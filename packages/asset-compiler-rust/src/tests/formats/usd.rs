@@ -1,4 +1,5 @@
 use super::*;
+mod confinement;
 pub(in crate::tests) mod driver;
 pub(in crate::tests) mod faces;
 pub(in crate::tests) mod fidelity;

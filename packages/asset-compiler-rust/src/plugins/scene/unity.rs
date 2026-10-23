@@ -35,6 +35,7 @@ mod build;
 mod builtin;
 mod convert;
 mod instance;
+mod load;
 mod materials;
 mod merge;
 mod meta;

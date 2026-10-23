@@ -7,7 +7,7 @@
 //! it, the format describes itself. Reading a `.blend` imposes no licence on the reader nor on
 //! the content read; the licence of the imported scene remains that of its author. The only two
 //! libraries used only decompress a wrapping: `flate2` 1.1.10 (MIT OR Apache-2.0, pure-Rust
-//! backend) for gzip, `ruzstd` 0.7.3 (MIT, pure Rust) for Zstandard, both already in `Cargo.toml`
+//! backend) for gzip, `ruzstd` 0.9.1 (MIT, pure Rust) for Zstandard, both already in `Cargo.toml`
 //! with their notice. Nothing is deciphered or circumvented.
 //!
 //! **What it reads.** The file's active scene — the one its global block designates —, by its
@@ -98,7 +98,7 @@ impl Plugin for Blend {
     /// The version names the layout read and the two decompressors: changing it invalidates
     /// caches, so every already-compiled `.blend` is reread.
     fn version(&self) -> &'static str {
-        "blend-sdna-layouts-scoped-flate2-1.1.10-ruzstd-0.7.3-gltf-11"
+        "blend-sdna-layouts-scoped-flate2-1.1.10-ruzstd-0.9.1-gltf-11"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["blend"]

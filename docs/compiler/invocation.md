@@ -25,7 +25,7 @@ prints the files hashed into the implementation hash (`build_inputs.rs`).
 | `triangleBudget` | Positive; `slice` only | required |
 | `threads` | Worker threads, 1–64 | auto (every core; cores / workers in a batch) |
 | `ramBudgetMb` | Admission budget, at least 64; a job estimated above it: `RAM_ADMISSION_BUDGET_EXCEEDED` | `4096` |
-| `resourceBaseUrl` | URL prefix serving the source folder; relative image URIs rewritten against it | required |
+| `resourceBaseUrl` | URL prefix serving the source folder; relative image URIs rewritten against it, an image address leaving the source folder (absolute, remote or climbing out) published `null` | required |
 | `simplification` | `qem-endpoints`: coarser levels above exact clusters; `none`: exact clusters alone, each a root; HLOD builds either way | `qem-endpoints` |
 | `--textures-format=` | `all`, `bc7`, `astc` or `etc2`: GPU block families cooked beside stored BC, kept where they pass the quality gate ([FORMAT.md](../format/textures.md#textures)) | `bc7` |
 | `--hlod=` | HLOD layers and assignment rules, JSON expert form ([HLOD](hlod.md#hlod)) | none |

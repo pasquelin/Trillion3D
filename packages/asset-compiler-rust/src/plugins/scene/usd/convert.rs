@@ -10,7 +10,8 @@ pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> R
     let started = Instant::now();
     let file = single_input(request.inputs, NAME, ".usd, .usda or .usdc")?;
     let images = crate::plugins::scene::image_root(request.source);
-    let stage = open(file)?;
+    let root = fs::canonicalize(&images).unwrap_or_else(|_| images.clone());
+    let stage = open(file, &root)?;
     (request.progress)(
         json!({"phase":"import-source","step":"scan","plugin":NAME,"layers":stage.layer_count()}),
     );
@@ -18,7 +19,7 @@ pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> R
     // Size and fingerprint from the one read pass, not a stat beside it.
     let (sha256, size) = crate::hash_file_sized(file)?;
     scene.read_source(file, usize::try_from(size).unwrap_or(usize::MAX), &sha256);
-    traverse(&mut scene, &stage, &images, request);
+    traverse(&mut scene, &stage, (&images, root), request);
     super::finish(
         scene,
         request,
@@ -29,9 +30,11 @@ pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> R
     )
 }
 
-/// Opens the composed layer. An unreadable layer stops here, named, having written nothing.
-fn open(file: &Path) -> Result<usd::Stage> {
-    usd::Stage::open(&file.to_string_lossy()).map_err(|error| {
+/// Opens the composed layer, every layer it names read under `root` alone (`resolver.rs`). An
+/// unreadable layer stops here, named, having written nothing.
+fn open(file: &Path, root: &Path) -> Result<usd::Stage> {
+    let builder = usd::Stage::builder().resolver(resolver::Confined::new(root));
+    builder.open(&file.to_string_lossy()).map_err(|error| {
         CompilerError::new(
             "IMPORT_ERROR",
             format!("usd: {}: {error}", file.to_string_lossy()),
@@ -43,14 +46,14 @@ fn open(file: &Path) -> Result<usd::Stage> {
 fn traverse(
     scene: &mut SceneTables,
     stage: &usd::Stage,
-    images: &Path,
+    (images, root): (&Path, PathBuf),
     request: &SceneRequest<'_>,
 ) {
     let mut world = World {
         stage,
         scene,
         images,
-        root: fs::canonicalize(images).unwrap_or_else(|_| images.to_path_buf()),
+        root,
         materials: HashMap::new(),
         meshes: HashMap::new(),
         cancelled: request.cancelled,

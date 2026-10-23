@@ -58,17 +58,21 @@ half = { version = "2.7.1", default-features = false }
 # Basis Universal payload transcoding for the `ktx2` driver — ETC1S under BasisLZ and UASTC LDR 4 × 4 —
 # to RGBA8 (Apache-2.0, marcogomez/basisu, notices retained alongside dependency). Pure Rust, without
 # `cc` or C++ source, its output verified bit for bit against the format's decoder.
-# Decoding only, no encoder, no editor code.
+# Decoding only, no encoder, no editor code. Its Zstandard is `ruzstd` 0.9.1 too, through
+# `vendor/ruzstd-0.7` (`[patch.crates-io]` below).
 basisu = { version = "0.1.0", default-features = false, features = ["std", "zstd"] }
-# Zstandard decompression for `ktx2` driver levels (MIT, KillingSpark/zstd-rs). Pure Rust,
-# decompression only; `hash` retains checksum verification when carried by a frame, and the
-# level's expected length, declared by the container index, bounds read and allocation.
-ruzstd = { version = "0.7.3", default-features = false, features = ["std", "hash"] }
+# Zstandard decompression for `ktx2` driver levels and `.blend` files (MIT, KillingSpark/zstd-rs).
+# Pure Rust, decompression only; `hash` retains checksum verification when carried by a frame, and
+# the expected length bounds read and allocation. 0.9.1 at least: before it, one compressed block
+# could decode to gigabytes whatever the read asked (RUSTSEC-2026-0344).
+ruzstd = { version = "0.9.1", default-features = false, features = ["std", "hash"] }
 # USD reading for the `usd` and `usdz` drivers: `.usda` (text) and `.usdc` (binary "crate") layers,
 # and layer composition (MIT, mxpv/openusd, notices retained alongside dependency). Pure Rust,
 # without C++ dependency: no editor code or SDK, no Pixar library. Read-only here.
-# Pinned version: names the driver and participates in cache identity.
-openusd = "0.7.0"
+# Pinned version: names the driver and participates in cache identity. 0.8.0 at least: before it, a
+# damaged `.usdc` could stop the process — an unimplemented old version, a count read from the file
+# allocated as-is (openusd 9484705).
+openusd = "0.8.0"
 # The page format, shared with the WebAssembly module: its header, its bit fields and its
 # dequantization are written there once; the compiler encodes with them, bounds each cluster's box
 # on what they decode to, and proves that what it encodes decodes identically.
@@ -120,8 +124,12 @@ trillion3d-math = { path = "../math/rust", features = ["golden"] }
 # of grey, which a block varying orthogonally to grey nulls — a red-to-green ramp came out flat in
 # mode 6 —; BC2's alpha rounds to the nearest; and BC7's search is rewritten for speed, every byte
 # it writes the same (`encode/bc7_search.rs`; `texture/blocks/tests/bc7_bytes.rs` holds it).
+#
+# `ruzstd` 0.7, which `basisu` 0.1.0 asks for, is `vendor/ruzstd-0.7`: the two names `basisu` reads,
+# served by `ruzstd` 0.9.1, so no Zstandard frame of a source is decoded by the unbounded one.
 [patch.crates-io]
 block_compression = { path = "vendor/block_compression" }
+ruzstd = { path = "vendor/ruzstd-0.7" }
 
 [build-dependencies]
 sha2 = "0.10"
