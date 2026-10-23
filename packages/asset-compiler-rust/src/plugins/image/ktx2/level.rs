@@ -47,7 +47,7 @@ fn plain<'a>(
     if announced < needed {
         return Err(DATA_TRUNCATED);
     }
-    let mut decoder = ruzstd::StreamingDecoder::new(level).map_err(|_| DATA_TRUNCATED)?;
+    let mut decoder = ruzstd::decoding::StreamingDecoder::new(level).map_err(|_| DATA_TRUNCATED)?;
     let mut out = Vec::with_capacity(surface.plain);
     decoder
         .by_ref()
@@ -58,4 +58,28 @@ fn plain<'a>(
         return Err(DATA_TRUNCATED);
     }
     Ok(Cow::Owned(out))
+}
+
+#[cfg(test)]
+mod tests {
+    // Behaviour: every Zstandard decoder built into the compiler is `ruzstd` 0.9.1 or later —
+    // `basisu`'s through `vendor/ruzstd-0.7` —, the first that bounds what one block decodes to.
+    #[test]
+    fn every_zstandard_decoder_is_the_bounded_one() {
+        let lock = include_str!("../../../../Cargo.lock");
+        let registry: Vec<(u32, u32, u32)> = lock
+            .split("[[package]]")
+            .filter(|package| package.contains("name = \"ruzstd\"") && package.contains("source ="))
+            .filter_map(|package| package.split("version = \"").nth(1)?.split('"').next())
+            .map(|version| {
+                let parts: Vec<u32> = version.split('.').map(|n| n.parse().unwrap_or(0)).collect();
+                (parts[0], parts[1], parts[2])
+            })
+            .collect();
+        assert!(!registry.is_empty(), "ruzstd is in the lock");
+        assert!(
+            registry.iter().all(|&version| version >= (0, 9, 1)),
+            "a ruzstd before 0.9.1 is built in: {registry:?}"
+        );
+    }
 }

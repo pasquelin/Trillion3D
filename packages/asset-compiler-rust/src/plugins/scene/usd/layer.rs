@@ -40,7 +40,8 @@ pub(super) fn variants(world: &World<'_>, prim: &usd::Prim) -> bool {
     field(world, prim, "variantSetNames").is_some()
 }
 
-/// Number of arcs written on this prim — references and payloads — whose target file is not there.
+/// Number of arcs written on this prim — references and payloads — whose target is not an
+/// ordinary file under the source folder: missing, or left out by the resolver (`resolver.rs`).
 pub(super) fn unresolved(world: &World<'_>, prim: &usd::Prim) -> usize {
     // Each field holds its own list type: `references` a reference list, `payload` a payload list.
     let assets = |name: &str| -> Vec<String> {
@@ -58,17 +59,8 @@ pub(super) fn unresolved(world: &World<'_>, prim: &usd::Prim) -> usize {
         .into_iter()
         .chain(assets("payload"))
         .filter(|asset| !asset.is_empty())
-        .filter(|asset| !anchored(world.images, asset).is_file())
+        .filter(|asset| resolver::confined(&world.root, &world.images.join(asset)).is_none())
         .count()
-}
-
-/// Path of an arc, anchored on the layer directory when it is relative.
-fn anchored(root: &Path, asset: &str) -> PathBuf {
-    let path = Path::new(asset);
-    match path.is_absolute() {
-        true => path.to_path_buf(),
-        false => root.join(path),
-    }
 }
 
 /// A composed field of this prim.

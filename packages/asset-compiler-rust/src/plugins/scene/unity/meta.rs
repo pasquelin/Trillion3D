@@ -7,7 +7,6 @@
 //! an ordinary YAML document, read as-is.
 use super::*;
 use std::collections::HashMap;
-use yaml_rust2::YamlLoader;
 
 /// What a `ModelImporter` declares and this driver knows how to apply.
 pub(super) struct ModelImport {
@@ -71,7 +70,7 @@ impl ModelImport {
 /// Missing or unreadable, it yields nothing and the caller keeps its defaults.
 pub(super) fn document(meta: &Path) -> Yaml {
     read_text(meta)
-        .and_then(|text| YamlLoader::load_from_str(&text).ok())
+        .and_then(|text| load::documents(&text).ok())
         .and_then(|documents| documents.into_iter().next())
         .unwrap_or(Yaml::BadValue)
 }

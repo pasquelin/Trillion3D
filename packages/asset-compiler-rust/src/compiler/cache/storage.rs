@@ -17,11 +17,32 @@ pub(crate) fn atomic_with<T>(
         std::process::id(),
         std::thread::current().id()
     ));
-    let mut file = BufWriter::new(File::create(&temp)?);
+    let mut file = BufWriter::new(fresh(&temp)?);
     let written = write(&mut file)?;
     file.into_inner().map_err(|error| error.into_error())?;
     fs::rename(temp, path)?;
     Ok(written)
+}
+
+/// The temporary file at `temp`, created by this call alone. Its name is foreseeable, so in a
+/// cache another user can write to, a link left there in advance would carry the bytes wherever
+/// it points: an exclusive creation follows no link and opens no file already there. What is
+/// there — a crashed process's leftover under a reused number, or such a link — is removed, never
+/// followed, and the creation tried once more; a second refusal is an error.
+fn fresh(temp: &Path) -> std::io::Result<File> {
+    let create = || {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(temp)
+    };
+    match create() {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            fs::remove_file(temp)?;
+            create()
+        }
+        created => created,
+    }
 }
 
 /// A product of the key folder as the manifest records it (`publish.rs`):
@@ -194,5 +215,36 @@ fn store_object(path: &Path, data: &[u8]) -> Result<()> {
         }
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => atomic(path, data),
         Err(error) => Err(error.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Behaviour: what lies at the temporary path — a crashed write's leftover, or a link — is
+    // replaced, never written through, and the product lands whole at its name.
+    #[test]
+    fn the_temporary_file_is_always_a_new_one() {
+        let dir = crate::tests::directories::scratch("storage", "fresh");
+        let path = dir.join("product.json");
+        let temp = path.with_extension(format!(
+            "tmp-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        fs::write(&temp, b"leftover").expect("leftover");
+        atomic(&path, b"first").expect("written over a leftover");
+        assert_eq!(fs::read(&path).expect("product"), b"first");
+        #[cfg(unix)]
+        {
+            let elsewhere = dir.join("elsewhere");
+            fs::write(&elsewhere, b"kept").expect("elsewhere");
+            std::os::unix::fs::symlink(&elsewhere, &temp).expect("link");
+            atomic(&path, b"second").expect("written beside a link");
+            assert_eq!(fs::read(&elsewhere).expect("elsewhere"), b"kept");
+            assert_eq!(fs::read(&path).expect("product"), b"second");
+        }
+        fs::remove_dir_all(&dir).ok();
     }
 }

@@ -32,6 +32,22 @@ class UnreadBinary extends Error {
 const decodeBytes = (bytes: Uint8Array<ArrayBuffer>, type: string) =>
   decodeRaw(new Blob([bytes], { type }))
 
+/** Schemes an image address may name whatever the document's: the web's, and inline data. */
+const IMAGE_SCHEMES = new Set(['http:', 'https:', 'data:'])
+
+/**
+ * The address of an image the document cites, resolved against the document. Any other scheme — a
+ * local `file:` cited by a served scene, a custom one — is read only where the document itself
+ * lives: the compiler writes none (`asset-compiler-rust/src/compiler/materials.rs`), so one met
+ * here comes from a forged table, and it is no image rather than a read outside the scene.
+ */
+function imageUrl(uri: string, documentUrl: string) {
+  const url = new URL(uri, documentUrl)
+  if (!IMAGE_SCHEMES.has(url.protocol) && url.protocol !== new URL(documentUrl).protocol)
+    throw new Error(`an image address of scheme ${url.protocol} is not read`)
+  return url.href
+}
+
 type Inputs = {
   document: TableDocument
   /** Address of the published document: relative image addresses resolve against it. */
@@ -57,7 +73,7 @@ export function preparedImages(inputs: Inputs) {
     if (skipped.has(rank)) return track(BAKED_IMAGE, fetchDecoded(BAKED_IMAGE, signal, meter))
     const image = document.images[rank]
     if (image.uri !== null) {
-      const url = new URL(image.uri, documentUrl).href
+      const url = imageUrl(image.uri, documentUrl)
       return track(url, fetchDecoded(url, signal, meter))
     }
     if (image.view === null) throw new Error(`image ${rank} names no source`)

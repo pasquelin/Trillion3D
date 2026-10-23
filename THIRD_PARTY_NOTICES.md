@@ -125,7 +125,7 @@ dependency. The fixtures that prove them are described in
 | `exr`              | 1.74.2  | BSD-3-Clause      | https://github.com/johannesvollmer/exrs                     | OpenEXR reads; pure Rust, without `unsafe`                                                                                          |
 | `texture2ddecoder` | 0.1.2   | MIT or Apache-2.0 | https://github.com/UniversalGameExtraction/texture2ddecoder | GPU block reconstruction (BCn, ETC2, EAC, ASTC) for the `dds` and `ktx2` drivers, through the `image::blocks` foundation; pure Rust |
 | `basisu`           | 0.1.0   | Apache-2.0        | https://github.com/marcogomez/basisu                        | Basis Universal payloads in KTX 2.0; pure Rust, its output verified byte for byte against the format's decoder                      |
-| `ruzstd`           | 0.7.3   | MIT               | https://github.com/KillingSpark/zstd-rs                     | Zstandard supercompression in KTX 2.0; pure Rust, decompression only                                                                |
+| `ruzstd`           | 0.9.1   | MIT               | https://github.com/KillingSpark/zstd-rs                     | Zstandard supercompression in KTX 2.0; pure Rust, decompression only                                                                |
 
 ## Other crates of the native compiler
 
@@ -139,7 +139,7 @@ https://www.apache.org/licenses/LICENSE-2.0.
 | crate               | version | licence                   | source                                          | used for                                                                                                                             |
 | ------------------- | ------- | ------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `ufbx`              | 0.11.3  | MIT OR PDDL-1.0           | https://github.com/ufbx/ufbx-rust               | FBX reading: the Rust binding and the C source of ufbx it carries, built by `cc`                                                     |
-| `openusd`           | 0.7.0   | MIT                       | https://github.com/mxpv/openusd                 | USD reading (`usda`, `usdc`, composition) for the `usd` and `usdz` drivers; pure Rust                                                |
+| `openusd`           | 0.8.0   | MIT                       | https://github.com/mxpv/openusd                 | USD reading (`usda`, `usdc`, composition) for the `usd` and `usdz` drivers; pure Rust                                                |
 | `image`             | 0.25.10 | MIT OR Apache-2.0         | https://github.com/image-rs/image               | PNG, JPEG, TGA, TIFF, WebP, BMP and GIF reads                                                                                        |
 | `image-webp`        | 0.2.4   | MIT OR Apache-2.0         | https://github.com/image-rs/image-webp          | WebP decoding, through `image`                                                                                                       |
 | `zip`               | 8.6.0   | MIT                       | https://github.com/zip-rs/zip2                  | ZIP archive reading (`zip` container driver)                                                                                         |
@@ -214,7 +214,7 @@ Read in the official repositories (`openusd` at https://github.com/mxpv/openusd/
 https://github.com/ufbx/ufbx-rust/blob/master/LICENSE; `image` at tag `v0.25.10`, `image-webp` on
 `main` and `serde_json` at tag `v1.0.151`, file `LICENSE-MIT`).
 
-`openusd` 0.7.0 (MIT, the standard MIT text above), the copyright line of its `LICENSE` file:
+`openusd` 0.8.0 (MIT, the standard MIT text above), the copyright line of its `LICENSE` file:
 
 ```text
 Copyright (c) 2024 Maksym Pavlenko

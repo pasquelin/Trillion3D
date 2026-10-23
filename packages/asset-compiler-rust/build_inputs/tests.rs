@@ -169,8 +169,9 @@ fn a_test_gate_holds_for_the_inline_modules_inside() {
 }
 
 // Behaviour: the compiler links the cluster hierarchy, the page codec and the maths, each once, the
-// codec and the maths reached through the hierarchy as well as directly, and the patched BC7 encoder
-// it vendors; the maths' golden harness and tests are no production source.
+// codec and the maths reached through the hierarchy as well as directly, the patched BC7 encoder it
+// vendors and the `ruzstd` 0.7 names `basisu` reads; the maths' golden harness and tests are no
+// production source.
 #[test]
 fn the_compiler_links_the_codec_and_the_maths_without_their_tests() {
     assert_eq!(
@@ -179,7 +180,8 @@ fn the_compiler_links_the_codec_and_the_maths_without_their_tests() {
             PathBuf::from("../geometry-rust"),
             PathBuf::from("../math/rust"),
             PathBuf::from("../page-codec-wasm"),
-            PathBuf::from("vendor/block_compression")
+            PathBuf::from("vendor/block_compression"),
+            PathBuf::from("vendor/ruzstd-0.7")
         ]
     );
     let mut sources = Vec::new();

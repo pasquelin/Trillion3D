@@ -96,7 +96,8 @@ fn zstandard(raw: &[u8], ceiling: usize, out: &mut Vec<u8>) -> Result<()> {
             break;
         }
         let mut source = rest;
-        let mut decoder = ruzstd::StreamingDecoder::new(&mut source).map_err(|_| truncated())?;
+        let mut decoder =
+            ruzstd::decoding::StreamingDecoder::new(&mut source).map_err(|_| truncated())?;
         decoder
             .by_ref()
             .take(room)

@@ -56,24 +56,28 @@ pub(crate) fn decode(uri: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// The file a glTF image URI designates under a resolution root, without ever
-/// leaving it: each component must be an ordinary filename, neither `.`, nor
-/// `..`, nor a root, nor a platform separator. The refusal is named — a report
-/// line for the caller that keeps one, and a missing fingerprint for the one
-/// that computes an identity.
-pub(crate) fn resolve_under(root: &Path, uri: &str) -> Result<PathBuf, &'static str> {
+/// The path, decoded, a glTF image URI designates under its resolution root,
+/// without ever leaving it: each component must be an ordinary filename, neither
+/// `.`, nor `..`, nor a root, nor a platform separator. The refusal is named — a
+/// report line for the caller that keeps one, a missing fingerprint for the one
+/// that computes an identity, no address for the published scene.
+pub(crate) fn relative_path(uri: &str) -> Result<String, &'static str> {
     if !crate::relative_image_uri(uri) {
         return Err("image-uri-not-relative");
     }
     let relative = decode(uri).ok_or("image-uri-undecodable")?;
-    let mut path = root.to_path_buf();
-    for component in relative.split('/') {
-        if !crate::is_safe_source_name(component) {
-            return Err("image-uri-outside-source");
-        }
-        path.push(component);
+    match relative.split('/').all(crate::is_safe_source_name) {
+        true => Ok(relative),
+        false => Err("image-uri-outside-source"),
     }
-    Ok(path)
+}
+
+/// The file a glTF image URI designates under a resolution root (`relative_path`).
+pub(crate) fn resolve_under(root: &Path, uri: &str) -> Result<PathBuf, &'static str> {
+    let relative = relative_path(uri)?;
+    Ok(relative
+        .split('/')
+        .fold(root.to_path_buf(), |path, part| path.join(part)))
 }
 
 #[cfg(test)]
