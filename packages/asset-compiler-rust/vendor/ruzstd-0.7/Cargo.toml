@@ -1,0 +1,22 @@
+# `ruzstd` 0.7 as `basisu` 0.1.0 names it, decoded by `ruzstd` 0.9.1 (`[patch.crates-io]` of the
+# compiler's `Cargo.toml`). Before 0.9.1 one compressed block could expand to gigabytes
+# (RUSTSEC-2026-0344), and no `basisu` release depends on the fixed decoder yet.
+[package]
+name = "ruzstd"
+version = "0.7.4"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+fixed = { package = "ruzstd", version = "0.9.1", default-features = false, features = ["std"] }
+
+# The features 0.7 declared, so a dependent that names one still resolves; the decoder is the
+# fixed one with `std` whatever it names.
+[features]
+default = ["hash", "std"]
+hash = ["fixed/hash"]
+std = []

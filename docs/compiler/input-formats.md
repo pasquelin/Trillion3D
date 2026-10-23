@@ -5,7 +5,10 @@ third-party tools. Fidelity first: no loss added without a measured bound, no lo
 re-encoded, sources never modified nor written beside. No proprietary format is read without an
 established legal reading (this page is not legal advice): each reader is written in this
 repository, its dependencies' licenses kept, no editor code or SDK reused, no protection bypassed.
-An unknown or ambiguous source is refused with the list of accepted formats.
+An unknown or ambiguous source is refused with the list of accepted formats. A source is read
+inside its own folder: a USD layer it names outside that folder, or anything that is not an
+ordinary file there, is left out (a reference or payload counted as `usd-composition-invalid`),
+and a Unity document carrying a YAML anchor or alias, which Unity never writes, is unreadable.
 
 | Format | Driver | Reader and condition | Dropped, counted by code |
 | - | - | - | - |

@@ -81,7 +81,7 @@ impl Plugin for Ktx2 {
     /// the same reason: an entry written in the external-decoder era carries mixed and
     /// truncated texels, and would without it be reread as if it were correct.
     fn version(&self) -> &'static str {
-        "ktx2-basisu-0.1.0-texture2ddecoder-0.1.2-ruzstd-0.7.3-eac11-dfd-cles"
+        "ktx2-basisu-0.1.0-texture2ddecoder-0.1.2-ruzstd-0.9.1-eac11-dfd-cles"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["ktx2"]

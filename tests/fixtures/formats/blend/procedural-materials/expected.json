@@ -69,7 +69,7 @@
     "notes": [],
     "plugin": {
       "name": "blend",
-      "version": "blend-sdna-layouts-scoped-flate2-1.1.10-ruzstd-0.7.3-gltf-11"
+      "version": "blend-sdna-layouts-scoped-flate2-1.1.10-ruzstd-0.9.1-gltf-11"
     },
     "unsupported": {
       "emission-clamped": 1

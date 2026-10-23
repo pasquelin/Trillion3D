@@ -54,13 +54,24 @@ pub(crate) fn rewrite_images(
     let base = resource_base.trim_end_matches('/');
     for image in images {
         if let Some(uri) = image.get("uri").and_then(Value::as_str) {
-            if relative_image_uri(uri) {
-                image["uri"] = json!(format!("{base}/{uri}"));
-            }
+            image["uri"] = served_uri(uri, base).map_or(Value::Null, Value::String);
         }
         remap_view_refs(image, "image.bufferView", view_map)?;
     }
     Ok(())
+}
+
+/// The address a viewer reads a published image at: a `data:` URI as written, a relative one
+/// under the resource base. Any other — absolute, remote, climbing out of the source, or carrying
+/// a control character the browser would drop before resolving it — names no file of the source:
+/// the compiler never read it (`support::uri::resolve_under`), and a viewer must not fetch it, so
+/// its address is published `null`: the image reads as a missing one.
+fn served_uri(uri: &str, base: &str) -> Option<String> {
+    if uri.starts_with("data:") {
+        return Some(uri.to_string());
+    }
+    let confined = crate::support::uri::relative_path(uri).is_ok();
+    (confined && !uri.contains(char::is_control)).then(|| format!("{base}/{uri}"))
 }
 pub(crate) fn validate_manifest(manifest: &Value) -> Result<()> {
     if manifest.get("status").and_then(Value::as_str) != Some("ready") {
@@ -106,4 +117,43 @@ pub(crate) fn verify_sidecar(declared: Option<&Value>, uri: &str, actual: &str) 
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Behaviour: the published scene names an image only under the resource base, or inline;
+    // an address that is absolute, remote or outside the source is published `null`.
+    #[test]
+    fn only_images_of_the_source_keep_an_address() {
+        let uris = [
+            "textures/wall.png",
+            "a%20b.png",
+            "data:image/png;base64,AAAA",
+            "https://example.com/x.png",
+            "//example.com/x.png",
+            "/x.png",
+            "../x.png",
+            "%2e%2e/x.png",
+            "a/../../x.png",
+            "a\tb.png",
+        ];
+        let images: Vec<Value> = uris.iter().map(|uri| json!({ "uri": uri })).collect();
+        let mut source = json!({ "images": images });
+        rewrite_images(&mut source, "/assets/", &BTreeMap::new()).expect("rewritten");
+        let published: Vec<Value> = source["images"]
+            .as_array()
+            .expect("images")
+            .iter()
+            .map(|image| image["uri"].clone())
+            .collect();
+        let mut expected = vec![
+            json!("/assets/textures/wall.png"),
+            json!("/assets/a%20b.png"),
+            json!("data:image/png;base64,AAAA"),
+        ];
+        expected.resize(uris.len(), Value::Null);
+        assert_eq!(published, expected);
+    }
 }

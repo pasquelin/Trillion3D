@@ -40,6 +40,7 @@ mod mesh;
 mod opacity;
 mod primvar;
 mod read;
+mod resolver;
 mod sampling;
 mod subset;
 mod surface;
@@ -67,7 +68,7 @@ impl Plugin for Usd {
     /// The version names the reader and the conversion generation: changing it invalidates
     /// caches, so every already compiled USD scene is reread.
     fn version(&self) -> &'static str {
-        "usd-openusd-0.7.0-gltf-10"
+        "usd-openusd-0.8.0-gltf-10"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["usd", "usda", "usdc"]
