@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { VG_PARAMS_STRIDE, type VoxelGridPasses } from './gridPasses.ts'
 import { topLevelBitmaskEntries } from './topLevelBitmaskWgsl.ts'
 import { VG_CLEAR_ROW_WORDS } from './clearTopLevelWgsl.ts'
@@ -11,7 +12,7 @@ export const cellsOf = (resolution: Vec3) => resolution[0] * resolution[1] * res
 
 /** The workgroups that cover `resolution` cells in blocks of four a side. */
 export const groupsOf = (resolution: Vec3) =>
-  resolution.map((n) => Math.ceil(n / 4)) as unknown as Vec3
+  resolution.map((n) => ceilDiv(n, 4)) as unknown as Vec3
 
 /** The bytes of the buffers a grid of `resolution` top-level cells holds: its cells, its bitmask, its majorants. */
 export const gridBytes = (resolution: Vec3) => ({
@@ -25,7 +26,7 @@ export function majorantChain(resolution: Vec3): Vec3[] {
   const chain: Vec3[] = []
   let size = resolution
   while (Math.max(...size) > 1) {
-    size = size.map((n) => Math.ceil(n / 4)) as unknown as Vec3
+    size = size.map((n) => ceilDiv(n, 4)) as unknown as Vec3
     chain.push(size)
   }
   return chain
@@ -54,7 +55,7 @@ export interface Encoding {
 
 /** Clears the top level of `resolution` cells in `topLevel` to the empty cell. */
 export function encodeClearTopLevel(c: Encoding & { topLevel: GPUBuffer; resolution: Vec3 }) {
-  const rows = Math.ceil(cellsOf(c.resolution) / VG_CLEAR_ROW_WORDS)
+  const rows = ceilDiv(cellsOf(c.resolution), VG_CLEAR_ROW_WORDS)
   const group = c.device.createBindGroup({
     layout: c.passes.clear.layout,
     entries: [{ binding: 0, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } }],

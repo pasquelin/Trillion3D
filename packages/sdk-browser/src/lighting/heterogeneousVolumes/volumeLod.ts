@@ -1,3 +1,6 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+
 /**
  * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME (`CalcLOD`, `HeterogeneousVolumes.cpp:801-871`): how many times coarser than its own resolution a
  * volume may be sampled from where the view sees it. The level is the log of the volume's smallest side in voxels over the pixels its bounds cover,
@@ -68,7 +71,7 @@ export function worldBoundsOf(
   return {
     origin: origin as [number, number, number],
     extent: half as [number, number, number],
-    radius: Math.hypot(extent[0], extent[1], extent[2]) * scale,
+    radius: hypot3(extent[0], extent[1], extent[2]) * scale,
   }
 }
 
@@ -118,7 +121,7 @@ export function calcLod(c: {
     const distance = view.orthographic
       ? 1
       : Math.max(
-          Math.hypot(
+          hypot3(
             bounds.origin[0] - view.eye[0],
             bounds.origin[1] - view.eye[1],
             bounds.origin[2] - view.eye[2],
@@ -126,7 +129,7 @@ export function calcLod(c: {
           view.near,
         )
     const coverage = (2 * Math.max(...bounds.extent)) / (distance * pixelWidth)
-    lod = Math.min(Math.max(Math.log2(c.voxelsMin / coverage), 0), maxLod)
+    lod = clamp(Math.log2(c.voxelsMin / coverage), 0, maxLod)
   }
   return { lod, bias: Math.min(c.mipBias + c.bias, maxLod - lod) }
 }

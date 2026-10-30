@@ -109,11 +109,3 @@ export const bounceBindingsWgsl = (group: number, grid: number, table: number) =
     `@group(${group}) @binding(${grid}) var<uniform> bounce:BounceGrid;
 @group(${group}) @binding(${table}) var cellTable:texture_2d_array<f32>;`,
   )
-
-/** The levels' uniform alone (`bounce`) at binding `grid` of group `group`: a program that reads no cell of the table. */
-const bounceUniformWgsl = (group: number, grid: number) =>
-  wgslBlock(
-    `bounceUniformWgsl(${group}, ${grid})`,
-    [BOUNCE_GRID_STRUCTS_WGSL],
-    `@group(${group}) @binding(${grid}) var<uniform> bounce:BounceGrid;`,
-  )

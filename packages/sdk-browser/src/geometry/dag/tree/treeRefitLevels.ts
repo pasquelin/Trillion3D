@@ -52,4 +52,3 @@ export function createRefitLevels(device: GPUDevice, label: string, count: numbe
     },
   }
 }
-type RefitLevels = ReturnType<typeof createRefitLevels>

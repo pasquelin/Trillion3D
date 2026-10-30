@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { TAU } from '../../../../../math/src/constants.ts'
 import { BOUNDING_SPHERE_RINGS } from './cones.ts'
@@ -69,7 +70,7 @@ export function sphereBuffers(device: GPUDevice, label: string) {
   })
   const indices = device.createBuffer({
     label: `${label} sphere indices`,
-    size: Math.ceil(sphere.indices.byteLength / 4) * 4,
+    size: ceilDiv(sphere.indices.byteLength, 4) * 4,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   })
   device.queue.writeBuffer(vertices, 0, sphere.vertices)

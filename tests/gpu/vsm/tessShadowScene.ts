@@ -1,5 +1,7 @@
 // The scene of the tessellated sheet's shadow proof (`tessShadowPage.ts`), and what its geometry says of it, with nothing of a browser: the sheet, the
 // camera, the spot, and the oracle that counts the floor pixels the displaced sheet shades under the spot from the geometry alone.
+import { TAU } from '../../../packages/math/src/constants.ts'
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 
 /** The sheet: its side, its height over the floor, the ridges across its second texture axis, how far the height 1 lies from the middle one. */
 export const SHEET = { side: 4, height: 1.2, ridges: 3, magnitude: 0.6 } as const
@@ -9,7 +11,7 @@ export const CAMERA = { height: 14, fov: 40 }
 export const SPOT = { outerConeAngle: 1.2, innerConeAngle: 0.9, distance: 12 } as const
 
 /** The ridge height 0 to 1 at texture coordinate `v`, as the graph writes it. */
-export const heightAt = (v: number) => 0.5 + 0.5 * Math.sin(2 * Math.PI * SHEET.ridges * v)
+export const heightAt = (v: number) => 0.5 + 0.5 * Math.sin(TAU * SHEET.ridges * v)
 
 /**
  * The height of the displaced sheet over the floor at `z`, which its ridges alone make vary (the displacement is along the sheet's normal, straight
@@ -60,7 +62,7 @@ export function spotShadowedPixels(
         (px + 0.5 - size.width / 2) * metresPerPixel,
         (py + 0.5 - size.height / 2) * metresPerPixel,
       ]
-      if (Math.hypot(x, z) > SHEET.height * tan) continue
+      if (hypot2(x, z) > SHEET.height * tan) continue
       if (sheetBlocks(x, z, 2000)) count++
     }
   return count

@@ -51,7 +51,10 @@ export function boxHierarchyOf(
   let minTexture = held.caches.get(minKey)
   if (!minTexture) {
     for (const [other, old] of held.caches)
-      if (other.startsWith(`min:${id}:`)) (old.destroy(), held.caches.delete(other))
+      if (other.startsWith(`min:${id}:`)) {
+        old.destroy()
+        held.caches.delete(other)
+      }
     minTexture = device.createTexture({
       label: `${id} min levels`,
       dimension: '3d',

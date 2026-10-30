@@ -1,5 +1,6 @@
 import { heldLightingCache } from './liveShadingGpu.ts'
 import type { State } from './liveShadingState.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
  * The existence mask of a volume at a grid of `size` voxels (`RenderExistenceMaskWithLiveShading` then `DilateExistenceMask`,
@@ -25,7 +26,7 @@ export function existenceMaskOf(c: {
     heldLightingCache(held.caches, device, `${role}:${key}:`, size, `${key} ${role}`)
   const raw = textureOf('mask')
   const dilated = textureOf('dilated')
-  const groups = [Math.ceil(size[0] / 4), Math.ceil(size[1] / 4), Math.ceil(size[2] / 4)] as const
+  const groups = [ceilDiv(size[0], 4), ceilDiv(size[1], 4), ceilDiv(size[2], 4)] as const
   const pass = encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume existence' })
   pass.setPipeline(c.existence)
   pass.setBindGroup(0, c.rawGroup(raw))

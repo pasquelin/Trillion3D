@@ -4,6 +4,7 @@ import { type VolumeHoldout } from '../../post/volumeHoldout.ts'
 import { HV_BINDING } from './liveShadingProgram.ts'
 import { type State, type Targets, bufferOf, composeOf, stepImage } from './liveShadingState.ts'
 import { HV_VIEW_BYTES, packView } from './liveShadingView.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** What the composition reads of the frame: the camera's unprojection numbers and the settings. */
 export interface ComposeFrame {
@@ -154,7 +155,7 @@ function layHoldout(c: ComposeFrame, compose: Composition, holdout: VolumeHoldou
 
 /** The volumes' image brought back to the view's size by steps and laid over the lit image. */
 export function composeVolumes(c: ComposeFrame) {
-  const { held, rt, device, target, ping, factor, scaled, settings, holdout, cameraMap } = c
+  const { held, rt, device, target, ping, factor, settings, holdout, cameraMap } = c
   const { gpu } = rt
   const size = gpu.targetSize
   if (!gpu.hdrTexture || !gpu.hdrView) return
@@ -173,7 +174,7 @@ export function composeVolumes(c: ComposeFrame) {
   let drawn = 0
   while (iterate && step > 1) {
     const by = step % 3 === 0 ? 3 : 2
-    const rect: [number, number] = [Math.ceil(size[0] / step) * by, Math.ceil(size[1] / step) * by]
+    const rect: [number, number] = [ceilDiv(size[0], step) * by, ceilDiv(size[1], step) * by]
     const next = stepImage(held, device, `step ${drawn}`, rect)
     drawCompose(c, compose, {
       name: `compose ${drawn++}`,

@@ -595,7 +595,7 @@ export async function createBouncePool(
   parts: PoolParts,
 ) {
   const kit = await createPoolKit(device, cascades, parts)
-  const { buffers, stats, ring } = kit
+  const { buffers, stats } = kit
   return {
     /** The statistics the last read brought back (`PoolStats`): a few images late. */
     stats,

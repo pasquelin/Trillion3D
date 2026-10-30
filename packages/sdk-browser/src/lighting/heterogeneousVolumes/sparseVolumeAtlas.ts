@@ -1,5 +1,6 @@
 import { PIXEL_FORMATS } from './sparseVolumeFile.ts'
 import { floatToHalf } from './halfFloat.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /** The cells of an atlas along each side for `tiles` tiles: the smallest cube, trimmed along z, then
  *  y, then x while the volume still holds them all. */
@@ -32,7 +33,7 @@ export function fallbackVoxel(format: number, value: Float32Array): Uint8Array {
   const { name, bytes } = PIXEL_FORMATS[format]
   const out = new Uint8Array(bytes)
   const view = new DataView(out.buffer)
-  const unorm = (x: number) => Math.floor(Math.min(Math.max(x, 0), 1) * 255)
+  const unorm = (x: number) => Math.floor(clamp(x, 0, 1) * 255)
   switch (name) {
     case 'R8':
       out[0] = unorm(value[0])

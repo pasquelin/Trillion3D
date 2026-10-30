@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { rand3dPcg16 } from '../../../../../math/src/wgsl/sampling.ts'
-import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
+import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { lightWordsOf } from '../../../gpu/core/lightWords.ts'
 import { radiosityKernelDeclarations } from './radiosityCommonWgsl.ts'
 

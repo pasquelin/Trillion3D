@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { probePoolOf, type BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import type {
   IrradianceFieldSettings,
@@ -55,7 +56,7 @@ export function irradianceFieldAtlases(
   rowProbes: number,
   pool: number,
 ) {
-  const rows = Math.ceil(pool / rowProbes)
+  const rows = ceilDiv(pool, rowProbes)
   const extent = (resolution: number) =>
     [rowProbes * (resolution + 2), rows * (resolution + 2)] as const
   return {

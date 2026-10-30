@@ -1,3 +1,4 @@
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
@@ -114,7 +115,7 @@ export function shapeOf(
 
 /** The strength of the probes' occlusion, held from 0 to 1. */
 const probeOcclusionStrength = (settings: SurfaceCacheSettings) =>
-  Math.min(Math.max(settings.surfaceCacheRadiosityProbeOcclusionStrength, 0), 1)
+  clamp(settings.surfaceCacheRadiosityProbeOcclusionStrength, 0, 1)
 
 /** Whether the probes' occlusion is asked for: it is on, with a strength over 0, for the radiosity's rays through the scene's triangles
  *  (the rays marched through the field are too imprecise to tell the distance of a hit). */

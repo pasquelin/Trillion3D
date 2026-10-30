@@ -1,3 +1,4 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import {
@@ -61,7 +62,7 @@ const LONGEST_STEP = 0.1
 
 /** Seconds from `before` to `now` (ms), at most `LONGEST_STEP`. */
 export const imageStep = (now: number, before: number) =>
-  Math.min(LONGEST_STEP, Math.max(0, (now - before) / 1000))
+  clamp((now - before) / 1000, 0, LONGEST_STEP)
 
 /** Whether `runtimeMeshDistanceFields` is on and the cut holds a mesh cut at run time whose triangles are known (`Primitive.rayTracing`). */
 function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) {

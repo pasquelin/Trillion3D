@@ -1,3 +1,4 @@
+import { clamp } from '../../../math/src/scalar/reals.ts'
 import {
   RAY_TRACING_LEAF_COUNT_SHIFT,
   RAY_TRACING_LEAF_TRIANGLES,
@@ -360,7 +361,7 @@ function exponent(extent: number) {
   if (extent <= 0) return RAY_TRACING_MIN_EXPONENT
   let e = Math.ceil(Math.log2(extent / 255))
   while (2 ** e * 255 < extent) e++
-  return Math.min(Math.max(e, RAY_TRACING_MIN_EXPONENT), 127)
+  return clamp(e, RAY_TRACING_MIN_EXPONENT, 127)
 }
 
 /** The words of the nodes of `wide`, as the compiler lays a node out (`ray_tracing/nodes.rs`). */
@@ -396,10 +397,7 @@ function nodeWords(wide: WideNode[]) {
       for (let a = 0; a < 3; a++)
         node.slots.forEach((slot, s) => {
           if (slot.kind === 'empty') return
-          const steps = Math.min(
-            Math.max(round((slot.box[end + a] - box[a]) / 2 ** exponents[a]), 0),
-            255,
-          )
+          const steps = clamp(round((slot.box[end + a] - box[a]) / 2 ** exponents[a]), 0, 255)
           view.setUint8(at + 32 + (end === 0 ? 0 : 24) + 8 * a + s, steps)
         })
   })

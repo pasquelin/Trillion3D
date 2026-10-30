@@ -3,6 +3,7 @@ import { SV_PARAMS_BYTES } from './voxelDataWgsl.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import type { SparseVoxelPasses } from './sparseVoxelPasses.ts'
 import { mipVolumeResolution } from './sparseVoxelPlan.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -107,7 +108,7 @@ export function encodeGenerateSparseVoxels(
   }
   const clear = (counter: GPUBuffer) =>
     dispatch(c, passes.clear, 'clear', [{ binding: 0, resource: wholeBuffer(counter) }], [1, 1, 1])
-  const groups = (resolution: Vec3) => resolution.map((n) => Math.ceil(n / 4)) as unknown as Vec3
+  const groups = (resolution: Vec3) => resolution.map((n) => ceilDiv(n, 4)) as unknown as Vec3
 
   clear(c.numVoxels)
   if (!c.refine) {

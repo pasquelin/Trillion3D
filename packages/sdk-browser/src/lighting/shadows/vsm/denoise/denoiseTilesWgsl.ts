@@ -14,12 +14,12 @@
  *      filter (a row of `DENOISE_LIST_ROW` groups at most, the layers in z) and zeroes the counter for the next use.
  * The sky and the pixels past the rect are not read; the marks are a superset of the pixels the filter changes.
  */
+import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../projection/maskFormat.ts'
 import {
   DENOISE_GROUP,
-  DENOISE_LIST_ROW,
   DENOISE_PARAMS_WGSL,
   PACKED_WORDS,
   TILE_BINDING,
@@ -28,7 +28,7 @@ import {
 
 /** The tiles a filter of `iterations` passes (n) has to reach: the sum of the probes of its passes, 2 + 4 + .. + 2^n pixels, in tiles of `DENOISE_GROUP`. */
 export const denoiseTileReach = (iterations: number) =>
-  iterations <= 0 ? 0 : Math.ceil((2 * (2 ** iterations - 1)) / DENOISE_GROUP)
+  iterations <= 0 ? 0 : ceilDiv(2 * (2 ** iterations - 1), DENOISE_GROUP)
 
 /** The stats of a tile are two words: the bits of what is above 0 and of what is below 1. */
 export const TILE_STAT_WORDS = 2

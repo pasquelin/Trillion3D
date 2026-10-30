@@ -2,7 +2,6 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { octWrapBorder } from '../../../../../math/src/wgsl/octahedral.ts'
 import {
-  WORD_LIGHT_FORMAT,
   lightAtlasDeps,
   lightAtlasScalar,
   lightOfTexel,
@@ -79,7 +78,7 @@ fn fixupLoad(entry:u32,slot:u32,block:vec2u,local:vec2u,lane:u32){
  mipLight0[lane]=light;
 }`
 
-const fixupMips = (format: LightAtlasFormat) =>
+const fixupMips = () =>
   `/** Second phase: the thread at \`local\` of the block at \`block\`, one of the first quarter, writes the texel of the second level that is the mean of
  *  the 2 × 2 texels of the first the block holds, and keeps it in the workgroup's memory. */
 fn fixupMipOne(slot:u32,block:vec2u,local:vec2u){
@@ -106,7 +105,7 @@ fn fixupMipTwo(slot:u32,block:vec2u,local:vec2u){
  }
 }`
 
-const fixupEntry = (format: LightAtlasFormat) =>
+const fixupEntry = () =>
   `@compute @workgroup_size(CACHE_TILE_SIDE,CACHE_TILE_SIDE)
 fn fixupMaps(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let entry=group.x;
@@ -148,8 +147,8 @@ export const cacheFixupProgram = (format: LightAtlasFormat) =>
     `${fixupDeclarations(format)}
 ${fixupHelpers(format)}
 ${fixupLoad(format)}
-${fixupMips(format)}
-${fixupEntry(format)}`,
+${fixupMips()}
+${fixupEntry()}`,
     [
       bounceBindingsWgsl(0, B.grid, B.table),
       QUEUED_PROBE_WGSL,

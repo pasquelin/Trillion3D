@@ -1,5 +1,3 @@
-import { viewProj } from '../../frame/backend/helpers.ts'
-
 /** The bytes of the view's uniform: two matrices and eleven vectors. */
 export const HV_VIEW_BYTES = (16 + 4 * 9 + 16 + 8) * 4
 

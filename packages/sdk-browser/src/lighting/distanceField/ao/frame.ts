@@ -319,7 +319,7 @@ export function encodeDistanceFieldOcclusion(
   encoder: GPUCommandEncoder,
   inputs: DfaoInputs,
 ) {
-  const { settings, image, field, objects } = inputs
+  const { settings, field, objects } = inputs
   const global = !!field && inputs.distances.global > 0 && (objects?.count ?? 0) > 0
   const traced = settings.objects && !!objects && objects.count > 0
   if (!global && !traced) return undefined

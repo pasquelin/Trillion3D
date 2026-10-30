@@ -144,7 +144,7 @@ interface UpdateText {
 
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
 const updateHeadText = ({ p, pixels, down, wave, half }: UpdateText) => {
-  const { F, S } = p
+  const { F } = p
   return `${LANE_PIXEL}${updateEntry(wave, half, pixels)}
  let ratio=view.viewport.x*view.render.z;let ratioP=${F}(ratio);
  for(var px=0;px<${pixels};px++){

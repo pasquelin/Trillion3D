@@ -1,3 +1,4 @@
+import { clamp, clampLowWins } from '../../../math/src/scalar/reals.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../contracts/distanceFieldAbi.ts'
 import { DISTANCE_FIELD_KERNEL_PULLBACK } from './distanceFieldKernel.ts'
 import { cross } from '../../../math/src/vector/vectorTuple.ts'
@@ -219,24 +220,24 @@ export function sceneOf(
         } else {
           const n = (box[b] - ox) * ix,
             far = (box[b + 3] - ox) * ix
-          entry = Math.max(entry, Math.min(n, far))
-          exit = Math.min(exit, Math.max(n, far))
+          entry = clampLowWins(n, entry, far)
+          exit = clamp(n, far, exit)
         }
         if (iy === Infinity) {
           if (oy < box[b + 1] || oy > box[b + 4]) continue
         } else {
           const n = (box[b + 1] - oy) * iy,
             far = (box[b + 4] - oy) * iy
-          entry = Math.max(entry, Math.min(n, far))
-          exit = Math.min(exit, Math.max(n, far))
+          entry = clampLowWins(n, entry, far)
+          exit = clamp(n, far, exit)
         }
         if (iz === Infinity) {
           if (oz < box[b + 2] || oz > box[b + 5]) continue
         } else {
           const n = (box[b + 2] - oz) * iz,
             far = (box[b + 5] - oz) * iz
-          entry = Math.max(entry, Math.min(n, far))
-          exit = Math.min(exit, Math.max(n, far))
+          entry = clampLowWins(n, entry, far)
+          exit = clamp(n, far, exit)
         }
         if (entry > exit) continue
         if (left[node] >= 0) {
@@ -353,8 +354,8 @@ function rayCrossesBox(
     const inverse = 1 / r
     const near = (volume[a] - o) * inverse,
       far = (volume[3 + a] - o) * inverse
-    entry = Math.max(entry, Math.min(near, far))
-    exit = Math.min(exit, Math.max(near, far))
+    entry = clampLowWins(near, entry, far)
+    exit = clamp(near, far, exit)
   }
   return entry <= exit
 }

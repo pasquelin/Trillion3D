@@ -3,7 +3,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DRAW_FARTHEST, DRAW_LANES, DRAW_SHARE, LIGHT_FIELD, baseOf } from './fields.ts'
 import { createSceneLightStore } from './store.ts'
-import { assignDrawn } from './storeTable.ts'
 import { LIGHT_FLAG, LIGHT_KIND, LIGHT_UNDRAWN_SHIFT, type SceneLight } from './contracts.ts'
 import { kindWord, rankAndFlags, LIGHT } from './store.fixture.ts'
 

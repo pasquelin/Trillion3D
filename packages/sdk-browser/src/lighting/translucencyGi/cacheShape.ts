@@ -1,3 +1,4 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import {
   BOUNCE_MAX_LEVELS,
   probePoolOf,
@@ -20,7 +21,7 @@ const MIN_TRACE_SCALE_WITHOUT_MARCH = 0.1
 export function clipmapsCovering(distance: number, extent: number, base: number) {
   let level = 0
   while (level < BOUNCE_MAX_LEVELS && extent * base ** level <= distance) level++
-  return Math.min(Math.max(level + 1, 1), BOUNCE_MAX_LEVELS)
+  return clamp(level + 1, 1, BOUNCE_MAX_LEVELS)
 }
 
 /** The shape of the volume's own cache: as many levels as cover the volume's end distance `end` (`translucencyGiEndDistanceOf`), their cells

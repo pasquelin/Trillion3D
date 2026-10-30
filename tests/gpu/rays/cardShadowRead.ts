@@ -1,6 +1,7 @@
 // The card shadow chain read back from the lighting's buffers: a kernel of the proof that reads
 // words of the buffers the engine keeps, whether the traced path was taken, and what the last
 // image's card shadows left in the masks and the traces.
+import { clampLowWins } from '../../../packages/math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { dispatchGrid, groupWidth } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
@@ -41,7 +42,7 @@ export function wordReader(device: GPUDevice) {
     ),
   )
   return async (source: GPUBuffer, offset: number, count: number) => {
-    const words = Math.max(0, Math.min(count, source.size / 4 - offset))
+    const words = clampLowWins(count, 0, source.size / 4 - offset)
     if (words === 0) return []
     return computeReadback(device, pipeline, words * 4, dispatchGrid(ceilDiv(words, 64)), {
       inputs: [new Uint32Array([offset, words]), { buffer: source }],

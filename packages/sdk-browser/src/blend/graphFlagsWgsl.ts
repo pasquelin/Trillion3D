@@ -1,9 +1,5 @@
 import { MODEL_SHIFT, SURFACE_MODEL_MASK } from '../materials/surface/surfaceModelWord.ts'
-import {
-  PIXEL_MODEL_MASK,
-  PIXEL_MODEL_SHIFT,
-  shadingFlagsOfNumber,
-} from '../materials/surface/pixelModel.ts'
+import { PIXEL_MODEL_MASK, PIXEL_MODEL_SHIFT } from '../materials/surface/pixelModel.ts'
 import { GRAPH_SHADING_MODELS } from '../../../sdk-core/src/world/material/graph/outputs.ts'
 import { LIGHTLESS_MODEL, volumeLightsNumber } from '../materials/surface/translucencyLighting.ts'
 

@@ -252,7 +252,7 @@ function stateOf(device: GPUDevice) {
   let state = states.get(device)
   if (!state) {
     const align = device.limits.minUniformBufferOffsetAlignment
-    const stride = Math.ceil((DENOISE_PARAM_WORDS * 4) / align) * align
+    const stride = ceilDiv(DENOISE_PARAM_WORDS * 4, align) * align
     state = {
       ring: device.createBuffer({
         label: `${VSM_DENOISE_PASS}.params`,

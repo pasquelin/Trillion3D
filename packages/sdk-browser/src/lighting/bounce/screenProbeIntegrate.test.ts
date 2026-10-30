@@ -81,7 +81,7 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
   )
   assert.match(tile.code, /const SP_TILE_ROW:u32=65535u;/)
   assert.match(tile.code, /atomicOr\(&tileModes,spTileBitOf\(s\.hair,rough\)\)/)
-  assert.match(tile.code, /if\(modes==0u\)\{\n  if\(inside\)\{\n   textureStore\(lightOut/)
+  assert.match(tile.code, /if\(modes==0u\)\{\n {2}if\(inside\)\{\n {3}textureStore\(lightOut/)
   for (const [mode, point] of integrate.points.entries())
     assert.match(
       integrate.code,
@@ -147,7 +147,7 @@ test('a simple tile takes the diffuse light over pi for its rough specular and s
   )
   assert.match(
     integrate.code,
-    /var L=sampleSphereEven\(e\);\n  if\(!sphere\)\{\n   let H=outOfFrame\(visibleGgxHalf\(e,widths,v\),frame\);\n   L=2\.0\*dot\(V,H\)\*H-V;/,
+    /var L=sampleSphereEven\(e\);\n {2}if\(!sphere\)\{\n {3}let H=outOfFrame\(visibleGgxHalf\(e,widths,v\),frame\);\n {3}L=2\.0\*dot\(V,H\)\*H-V;/,
   )
 })
 
@@ -157,11 +157,11 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   const code = integrate.code
   assert.match(
     code,
-    /if\(method==SP_METHOD_PREINTEGRATED\)\{\n  light=spPickedIrradiance\(picked,lit,ao\);/,
+    /if\(method==SP_METHOD_PREINTEGRATED\)\{\n {2}light=spPickedIrradiance\(picked,lit,ao\);/,
   )
   assert.match(
     code,
-    /\}else if\(method==SP_METHOD_SAMPLED&&mode!=SP_TILE_SIMPLE\)\{\n  light=spSampledDiffuse\(picked,pixel,s\.N,s\.hair&&mode>=SP_TILE_COMPLETE\)\*distantIlluminationRescale\(albedo,ao\);/,
+    /\}else if\(method==SP_METHOD_SAMPLED&&mode!=SP_TILE_SIMPLE\)\{\n {2}light=spSampledDiffuse\(picked,pixel,s\.N,s\.hair&&mode>=SP_TILE_COMPLETE\)\*distantIlluminationRescale\(albedo,ao\);/,
   )
   assert.doesNotMatch(
     code,
@@ -186,7 +186,7 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   assert.match(numerical.integrateEvery!.code, /const SP_INTEGRAL_METHOD:u32=2u;/)
   assert.match(
     numerical.integrateEvery!.code,
-    /else if\(method==SP_METHOD_NUMERICAL&&mode==SP_TILE_EVERY\)\{\n  light=spNumericalDiffuse\(picked,s\)\*distantIlluminationRescale\(albedo,ao\);/,
+    /else if\(method==SP_METHOD_NUMERICAL&&mode==SP_TILE_EVERY\)\{\n {2}light=spNumericalDiffuse\(picked,s\)\*distantIlluminationRescale\(albedo,ao\);/,
   )
   assert.match(numerical.integrateEvery!.code, /spIntegrateCell\(id\.xy,SP_TILE_EVERY\);/)
   assertProgramAssembles(numerical.integrateEvery!.code, undefined, 'integrateEvery')

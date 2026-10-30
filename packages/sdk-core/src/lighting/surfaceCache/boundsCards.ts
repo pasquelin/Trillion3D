@@ -1,3 +1,4 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import type { MeshCard, MeshCards } from '../meshCardsFile.ts'
 import type { Vec3 } from './cardTypes.ts'
 import { directionVector } from './cardTypes.ts'
@@ -30,7 +31,7 @@ function cardAxes(z: Vec3): { x: Vec3; y: Vec3 } {
   const seed: Vec3 = faces ? [1, 0, 0] : [0, 0, 1]
   const along = dot(seed, z)
   const flat = by((k) => seed[k] - z[k] * along)
-  const length = Math.hypot(...flat)
+  const length = hypot3(flat[0], flat[1], flat[2])
   const y = cross(
     by((k) => flat[k] / length),
     z,
