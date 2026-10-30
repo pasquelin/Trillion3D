@@ -25,6 +25,7 @@ const COLORS = [
   gpuLineColor(0, 1, 1, ALPHA),
 ]
 
+/** @internal Read by tileQuads.test.ts. */
 export const tileQuadsWgsl = wgslProgram(
   `struct Tiles{grid:vec4u,scale:vec4f}
 @group(0) @binding(0) var<uniform> tiles:Tiles;

@@ -32,9 +32,10 @@ export const ARG_QUEUE = 0,
   ARG_START = 3,
   ARG_END = 4,
   ARG_OCCLUDED = 5,
-  ARG_WINDOWS = 6,
-  ARG_VISIBLE_STATIC = 7,
-  ARG_LISTED = 8,
+  ARG_WINDOWS = 6
+/** @internal Read by shadowDice.test.ts. */
+export const ARG_VISIBLE_STATIC = 7
+export const ARG_LISTED = 8,
   PASS_ARG_WORDS = 9
 /** The lists of visible patches a chain keeps in its region of the visible buffer, a layer each (the image has the first only): the counter of the
  *  layer's state, and where its patches lie, from the start of the region or from its end (`fromEnd`), so that the two runs never meet. */
@@ -82,14 +83,17 @@ export const dispatchOffset = (chain: number, word: number) =>
  * them, as the patches the main pass hid name them.
  */
 const WINDOW_RECORD_WORDS = 4
-export const WINDOW_VIEW_AT = WINDOW_RECORD_WORDS,
-  WINDOW_VIEW_RECORDS = 6,
-  WINDOW_LENS_WORDS = 4,
-  WINDOW_VIEW_WORDS = WINDOW_VIEW_RECORDS * 4 + WINDOW_LENS_WORDS,
-  WINDOW_LENS_AT = WINDOW_VIEW_AT + WINDOW_VIEW_RECORDS * 4,
-  WINDOW_BIAS_AT = WINDOW_VIEW_AT + WINDOW_VIEW_WORDS,
-  WINDOW_BIAS_WORDS = 8,
-  WINDOW_POOL_AT = WINDOW_BIAS_AT + WINDOW_BIAS_WORDS,
+export const WINDOW_VIEW_AT = WINDOW_RECORD_WORDS
+/** @internal Read by shadowDice.test.ts. */
+export const WINDOW_VIEW_RECORDS = 6
+export const WINDOW_LENS_WORDS = 4
+/** @internal Read by shadowDice.test.ts. */
+export const WINDOW_VIEW_WORDS = WINDOW_VIEW_RECORDS * 4 + WINDOW_LENS_WORDS
+export const WINDOW_LENS_AT = WINDOW_VIEW_AT + WINDOW_VIEW_RECORDS * 4,
+  WINDOW_BIAS_AT = WINDOW_VIEW_AT + WINDOW_VIEW_WORDS
+/** @internal Read by shadowDice.test.ts. */
+export const WINDOW_BIAS_WORDS = 8
+export const WINDOW_POOL_AT = WINDOW_BIAS_AT + WINDOW_BIAS_WORDS,
   WINDOW_PAGE_SIDE = 8,
   WINDOW_PAGE_SLOTS = WINDOW_PAGE_SIDE * WINDOW_PAGE_SIDE,
   WINDOW_WORDS = WINDOW_POOL_AT + WINDOW_PAGE_SLOTS

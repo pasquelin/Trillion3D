@@ -9,7 +9,7 @@ import { DAG_NODE_FLOATS } from '../types.ts'
 import { nodeCornersWgsl } from '../nodeLayout.ts'
 
 /**
- * THE PLACEMENT TREE'S HOME, one whatever the world's size: a record table
+ * @internal THE PLACEMENT TREE'S HOME, one whatever the world's size: a record table
  * (`../../../gpu/core/recordTexture.ts`) of `r32uint` words, a record a node of the tree, its index within
  * the tree (`PlacementTree.nodes`) — `Node`, its twenty words laid as a `CullNode`
  * (`../nodeLayout.ts`) —, and beside the nodes the tree's two lists, each one line of words across the

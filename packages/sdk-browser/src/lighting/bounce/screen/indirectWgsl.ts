@@ -166,7 +166,7 @@ fn screenDiffuse(base:vec3f,diffuse:vec4f,seen:vec4f,foliage:bool)->vec3f{
  * short-range occlusion (`screenOcclusion`), unless the integration did: the multi-bounce of the pixel's base colour on its amount, taken at the intensity, then at the
  * strength on a pixel with backface diffuse light. The specular occlusion reads the amount as it is (`screenSpecularOcclusion`).
  */
-export const SCREEN_INDIRECT_WGSL = wgslBlock(
+const SCREEN_INDIRECT_WGSL = wgslBlock(
   'SCREEN_INDIRECT_WGSL',
   SCREEN_INDIRECT_DEPS,
   screenIndirectText(false),
@@ -179,7 +179,7 @@ export const SCREEN_INDIRECT_WGSL = wgslBlock(
  * (`screenProbes.w` bit 3 clear: they did not run, or another writer gave the words) a closure past the first reads the first's, as it did before the probes
  * kept a history for each. The short-range illumination is a sampled array, no fifth storage texture being bound in the pass.
  */
-export const SCREEN_INDIRECT_CLOSURES_WGSL = wgslBlock(
+const SCREEN_INDIRECT_CLOSURES_WGSL = wgslBlock(
   'SCREEN_INDIRECT_CLOSURES_WGSL',
   SCREEN_INDIRECT_DEPS,
   screenIndirectText(true),

@@ -1,13 +1,12 @@
 // The words the atlas's passes read: slot buffers, the picture's share, the pass's figures, and the slots a mip level still holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { freeSlot, type AtlasRect } from './layout.ts'
+import { freeSlot, type AtlasRect, type Point } from './layout.ts'
 import {
   FIGURE_BYTES,
   copyRects,
   figureBytes,
   filterRects,
-  holdsMip,
   scaleOffsetWords,
   slotWords,
 } from './slotData.ts'
@@ -46,10 +45,21 @@ test('the pass’s figures are laid out as the shader reads them', () => {
 })
 
 test('a mip level is held by a slot while both sides keep more than one texel', () => {
-  assert.equal(holdsMip({ x: 64, y: 64 }, 5), true)
-  assert.equal(holdsMip({ x: 64, y: 64 }, 6), false)
-  assert.equal(holdsMip({ x: 256, y: 16 }, 3), true)
-  assert.equal(holdsMip({ x: 256, y: 16 }, 4), false)
+  const holds = (size: Point, mip: number) => {
+    const origin = { x: 0, y: 0 }
+    const copy = {
+      id: 0,
+      srcOrigin: origin,
+      dstOrigin: origin,
+      size,
+      source: { width: 1, height: 1 },
+    }
+    return copyRects([copy], mip).to.length === 1
+  }
+  assert.equal(holds({ x: 64, y: 64 }, 5), true)
+  assert.equal(holds({ x: 64, y: 64 }, 6), false)
+  assert.equal(holds({ x: 256, y: 16 }, 3), true)
+  assert.equal(holds({ x: 256, y: 16 }, 4), false)
 })
 
 test('the slots copied at a level are where they were and where they go, at that level’s size', () => {

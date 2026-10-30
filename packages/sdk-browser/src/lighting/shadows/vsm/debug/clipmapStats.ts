@@ -31,7 +31,7 @@ interface ClipmapStatsState {
 
 const states = new WeakMap<WebgpuPagesRuntime, ClipmapStatsState>()
 
-/** The levels of the clipmap in the bytes of `vsmMappedRects` copied from its first map: a rect a level, from its map's first mip. */
+/** @internal The levels of the clipmap in the bytes of `vsmMappedRects` copied from its first map: a rect a level, from its map's first mip. */
 export function readClipmapStats(words: Uint32Array, levelCount: number): LevelStats[] {
   const levels: LevelStats[] = []
   for (let level = 0; level < levelCount; level++) {
@@ -46,7 +46,7 @@ export function readClipmapStats(words: Uint32Array, levelCount: number): LevelS
   return levels
 }
 
-/** The lines of the table: the title, a line a level (the rect, its width, height and area where it holds pages), the total area. */
+/** @internal The lines of the table: the title, a line a level (the rect, its width, height and area where it holds pages), the total area. */
 export function clipmapStatsLines(levels: readonly LevelStats[]): string[] {
   let total = 0
   const lines = levels.map(({ rect, area }) => {

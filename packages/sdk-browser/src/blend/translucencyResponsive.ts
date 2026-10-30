@@ -30,9 +30,10 @@ const layProgram = (type: string, entry: string, write: string) =>
  return mark;`,
   )
 
+/** @internal Read by translucencyScale.test.ts. */
 export const UPSAMPLE_RESPONSIVE_WGSL = layProgram('f32', 'upsampleResponsive', 'mark<=0.0')
 
-/** The same over the virtual-texture feedback target: a request is a non-zero word. */
+/** @internal The same over the virtual-texture feedback target: a request is a non-zero word. */
 export const LAY_FEEDBACK_WGSL = layProgram('u32', 'layFeedback', 'mark==0u')
 
 const laying = oncePerDevice((device: GPUDevice) => ({

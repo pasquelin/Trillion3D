@@ -41,11 +41,7 @@ export const litMostRays = (device: GPUDevice) =>
   )
 
 /** The resources for `rays` rays, in an allocator of the name `label` the host gives back with `dispose`. */
-export function createLitListResources(
-  device: GPUDevice,
-  label: string,
-  rays: number,
-): LitListResources {
+function createLitListResources(device: GPUDevice, label: string, rays: number): LitListResources {
   const a = gpuAllocator(device, label)
   return {
     capacity: rays,

@@ -23,10 +23,10 @@ import {
 } from './constants.ts'
 import { vsmBufferGroup, vsmComputePipe, type VsmComputePipe } from './passKit.ts'
 
-/** The most frames one accumulation holds; the frames past it are not kept. */
+/** @internal The most frames one accumulation holds; the frames past it are not kept. */
 export const VSM_ACCUMULATE_MAX_FRAMES = 512 * 1024
 
-/** The names of the stats buffer's words, in their order, for the CSV's header. */
+/** @internal The names of the stats buffer's words, in their order, for the CSV's header. */
 export const VSM_STAT_NAMES = (() => {
   const names = new Array<string>(VSM_STATS_WORDS)
   names[VSM_COUNT_WANTED] = 'REQUESTED_THIS_FRAME_PAGES'
@@ -55,7 +55,7 @@ fn ${ENTRY}(){
  for(var k=0u;k<${VSM_STATS_WORDS}u;k++){atomicStore(&accumulated[base+k],frameStats[k]);}
 }`
 
-/** The accumulation's progress: the setting last seen, the frames still to take (negative: no end). */
+/** @internal The accumulation's progress: the setting last seen, the frames still to take (negative: no end). */
 export interface VsmAccumulation {
   asked: number
   left: number
@@ -65,7 +65,7 @@ export interface VsmAccumulation {
 export type AccumulateStep = 'copy' | 'finish' | 'idle'
 
 /**
- * The step of a frame under `setting` (the progress `state` updated in place). A change of the
+ * @internal The step of a frame under `setting` (the progress `state` updated in place). A change of the
  * setting restarts the count (`setting` frames, or no end); 0 finishes a running accumulation, and so
  * does a count that ran out.
  */
@@ -85,7 +85,7 @@ export function accumulateStep(
   return running ? 'finish' : 'idle'
 }
 
-/** The CSV of the accumulated words `words` (the row count, then the rows): the stat names, then a line a frame. */
+/** @internal The CSV of the accumulated words `words` (the row count, then the rows): the stat names, then a line a frame. */
 export function vsmStatsCsv(words: Uint32Array) {
   const rows = Math.min(words[0], VSM_ACCUMULATE_MAX_FRAMES, (words.length - 1) / VSM_STATS_WORDS)
   const lines = [VSM_STAT_NAMES.join(',')]

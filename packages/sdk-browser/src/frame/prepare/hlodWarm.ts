@@ -90,7 +90,7 @@ function materialsOfCells(dag: Dag) {
   return materials
 }
 
-/** The textures a surface wears and the atlas each is read through: the one census of the engine (`forEachMaterialTexture`), the sheen colour among the colours. */
+/** @internal The textures a surface wears and the atlas each is read through: the one census of the engine (`forEachMaterialTexture`), the sheen colour among the colours. */
 export function actorMaps(surface: PageSurface): readonly ActorMap[] {
   const found: ActorMap[] = []
   forEachMaterialTexture(surface, (texture, kind) => void found.push({ kind, texture }))

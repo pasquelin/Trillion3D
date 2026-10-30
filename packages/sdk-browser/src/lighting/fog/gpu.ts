@@ -90,7 +90,7 @@ interface History {
   view: { -readonly [K in keyof FogGrid]: FogGrid[K] }
 }
 
-/** Whether `volume` holds the shadows of exactly the `count` words of lights `words` names, the lights being those of ids `owners` (a rank can hold another light than it did), as the last trace left it. */
+/** @internal Whether `volume` holds the shadows of exactly the `count` words of lights `words` names, the lights being those of ids `owners` (a rank can hold another light than it did), as the last trace left it. */
 export const tracedFor = (
   history: History,
   volume: unknown,

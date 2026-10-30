@@ -33,7 +33,7 @@ import {
 } from './slotData.ts'
 
 /** The pictures drawn into the atlas in one pass at most: the reference's eight bound textures. */
-export const SLOTS_PER_ADD_PASS = 8
+const SLOTS_PER_ADD_PASS = 8
 
 const VERTEX = 1
 const FRAGMENT = 2

@@ -4,7 +4,7 @@ import { encodeVoxelGridShadows } from './voxelGridShadows.ts'
 import { gridDebugModeOf, usesVoxelGrids } from './voxelGridSettings.ts'
 
 /** Whether the voxel grids are built for this image: while the shadows are made through them (`ShouldBuildVoxelGrids`, `HeterogeneousVolumes.cpp:910`). */
-export const buildsVoxelGrids = (c: Pick<FrameContext, 'settings'>) => usesVoxelGrids(c.settings)
+const buildsVoxelGrids = (c: Pick<FrameContext, 'settings'>) => usesVoxelGrids(c.settings)
 
 /**
  * The part of the image the voxel grids take over, none where they take none: in the shadows phase while the shadows are made through the grids, the

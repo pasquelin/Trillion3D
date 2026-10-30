@@ -48,7 +48,7 @@ const RESUME_DISPATCHES = 2
 /** What a pass that tests no previous pyramid writes for its matrix. */
 const ZERO_MATRIX = new Float32Array(16)
 const NO_VIEW = [0, 0]
-/** A chain that tests no pyramid: the cut in one pass, and the shadow maps' chain of a frame with no kept pyramid (`shadowSide`). */
+/** @internal A chain that tests no pyramid: the cut in one pass, and the shadow maps' chain of a frame with no kept pyramid (`shadowSide`). */
 export const NO_SIGHT = {
   mode: OCCLUSION_NONE,
   prevViewProj: ZERO_MATRIX,

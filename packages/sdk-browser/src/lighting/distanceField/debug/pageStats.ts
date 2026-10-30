@@ -63,7 +63,7 @@ interface PageStatsState {
 
 const states = new WeakMap<object, PageStatsState>()
 
-/** The lines of the table: the most pages, those allocated (none known without a maximum) and free, the combined, the empty and the updated. */
+/** @internal The lines of the table: the most pages, those allocated (none known without a maximum) and free, the combined, the empty and the updated. */
 export function pageStatsLines({ words, max }: PageStats) {
   const [combined, empty, updated, free] = words
   return [

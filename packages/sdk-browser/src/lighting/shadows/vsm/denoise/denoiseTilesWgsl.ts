@@ -34,7 +34,7 @@ export const denoiseTileReach = (iterations: number) =>
 export const TILE_STAT_WORDS = 2
 
 /** The kernel that marks and counts, shared by the kinds: it reads the stats, not the mask. */
-export const DENOISE_MARK_WGSL = wgslBlock(
+const DENOISE_MARK_WGSL = wgslBlock(
   'DENOISE_MARK_WGSL',
   [DENOISE_PARAMS_WGSL],
   /* wgsl */ `

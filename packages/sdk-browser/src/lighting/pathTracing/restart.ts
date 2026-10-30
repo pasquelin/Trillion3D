@@ -7,7 +7,7 @@ import type { PathTracingSettings, PathTracingProgress } from './framePlan.ts'
  * the exposure by more than a factor of 16 (a smaller change is taken up by the display, which divides by the pre-exposure the accumulation was begun with). The settings of the denoiser, the progress
  * bar and the wiper change nothing a sample holds: they do not restart.
  */
-export const PATH_TRACING_RESTART_FIELDS = [
+const PATH_TRACING_RESTART_FIELDS = [
   'pathTracingSamplesPerPixel',
   'pathTracingMaxBounces',
   'pathTracingBackgroundAlpha',
@@ -76,7 +76,7 @@ export interface PathTracingInputs {
 }
 
 /** The settings that restart, as one string to compare. */
-export const settingsKey = (settings: PathTracingSettings) =>
+const settingsKey = (settings: PathTracingSettings) =>
   PATH_TRACING_RESTART_FIELDS.map((field) => `${settings[field]}`).join('|')
 
 /** The run an image begins. */

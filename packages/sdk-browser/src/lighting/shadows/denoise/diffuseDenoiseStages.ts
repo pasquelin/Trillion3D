@@ -20,7 +20,7 @@ import {
 } from './diffuseDenoiseWgsl.ts'
 
 /** The formats of a diffuse sample's two textures: the mean colour with the hit share, and the weight (a count past a half float's ten bits needs a whole float). */
-export const DIFFUSE_COLOUR_FORMAT = 'rgba16float'
+const DIFFUSE_COLOUR_FORMAT = 'rgba16float'
 export const DIFFUSE_WEIGHT_FORMAT = 'r32float'
 
 /** The diffuse signal's passes' stages and layouts, once a device: every pass reads and writes a sample in two textures, and binds no light buffer. */

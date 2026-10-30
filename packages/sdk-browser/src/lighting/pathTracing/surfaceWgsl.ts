@@ -3,7 +3,7 @@ import { Frame3 } from '../../../../math/src/wgsl/basis.ts'
 import { PT_FUZZ_WGSL } from './fuzzWgsl.ts'
 
 /** The scatter types of a path (`PtSample.scatter`): the camera's ray before it has scattered, then what the first non-refractive bounce was. */
-export const PT_SCATTER = { camera: 0, diffuse: 1, specular: 2, refract: 3, volume: 4 } as const
+const PT_SCATTER = { camera: 0, diffuse: 1, specular: 2, refract: 3, volume: 4 } as const
 
 /** The scatter types as the shader names them. */
 export const PT_SCATTER_WGSL = wgslBlock(

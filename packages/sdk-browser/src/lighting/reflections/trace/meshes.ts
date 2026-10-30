@@ -22,7 +22,7 @@ import { reflectionTraceShader } from './trace.ts'
 import type { TraceLayouts } from './traceGroups.ts'
 
 /**
- * THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface cache's final light stored in `light`: the first compaction and the trace, both from one module of the
+ * @internal THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface cache's final light stored in `light`: the first compaction and the trace, both from one module of the
  * reflection's program (`reflectionTraceShader` with `meshes`) and over the opaque surface (the layer 0). Each is over the trace's group 0 of its own (`meshCompact`, `meshTrace`), the reflection
  * group, the meshes' fields and the grid's group 2 and the list of the rays traced in a group 3 — the shape the screen probes' stage has, so one `meshStageOf` makes the grid and the groups of both. Compiled off the
  * frame and not waited for: until they are `ready` the rays go to the scene stage as the screen left them.
@@ -101,7 +101,7 @@ const kernels = new WeakMap<TraceLayouts, MeshStageKernel>()
  * Whether this image traces the meshes' fields for the reflections: the project's switch and the quality's allowance, the view's detail flag (`meshDistanceFieldTrace`), the reflections' own
  * (`reflectionMeshDistanceFieldTrace`), the scene traces, and a scene stage that marches the global field (not one through the scene's triangles).
  */
-export const wantsReflectionMeshes = (
+const wantsReflectionMeshes = (
   trace: MeshDistanceFieldTraceSettings,
   sceneTraces: boolean,
   traced: boolean,

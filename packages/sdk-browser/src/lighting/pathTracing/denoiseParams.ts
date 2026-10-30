@@ -12,7 +12,7 @@ export const DN_DELTA_E_SCALE = 0.0141
 export const denoiseMips = (size: readonly [number, number]) =>
   Math.min(DN_MIPS, 1 + Math.floor(Math.log2(Math.min(size[0], size[1]))))
 
-/** The error distance of a CIE 2000 difference. */
+/** @internal The error distance of a CIE 2000 difference. */
 export const errorDistanceOfDeltaE = (deltaE: number) => Math.log2(2 + deltaE * DN_DELTA_E_SCALE)
 
 /** The blending factors of the temporal stage: Eta at -1 is one just-noticeable difference, Kappa at -1 makes the weight reach zero at `DeltaE`. */

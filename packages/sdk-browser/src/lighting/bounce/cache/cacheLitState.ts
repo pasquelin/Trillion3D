@@ -61,7 +61,7 @@ export function refuseHitLit(holder: CacheLitHolder, tiles: number, now: number)
   holder.litRefusal = refused
 }
 
-/** An image lit its hits at a slice of `tiles` tiles: the refusal is kept unless that slice (or enough smaller ones in a row) was admitted. */
+/** @internal An image lit its hits at a slice of `tiles` tiles: the refusal is kept unless that slice (or enough smaller ones in a row) was admitted. */
 export function admitHitLit(holder: CacheLitHolder, tiles: number) {
   holder.litRefusal = cacheLitAdmitted(holder.litRefusal, tiles)
 }

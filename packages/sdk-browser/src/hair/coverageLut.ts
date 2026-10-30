@@ -5,7 +5,7 @@ import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
 export const HAIR_COVERAGE_LUT_SIZE = 64
 
 /**
- * THE TABLE OF COVERAGE (`hairVisibilityCoverageMapping`): the share of a line that `count` segments, each
+ * @internal THE TABLE OF COVERAGE (`hairVisibilityCoverageMapping`): the share of a line that `count` segments, each
  * `width` of it wide and each at a place of the line drawn at random and alone, cover together, written
  * `table[count * HAIR_COVERAGE_LUT_SIZE + column]` for the width `(column + 0.5) / HAIR_COVERAGE_LUT_SIZE`
  * of the line. A segment misses a point with the probability one less its width, the segments being

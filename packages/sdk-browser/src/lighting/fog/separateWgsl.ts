@@ -157,7 +157,7 @@ const TAP_BLOCKS = [
   [4, 4, 1, 1],
 ] as const
 
-/** The nine taps (x offset, y offset, weight) of the filter. */
+/** @internal The nine taps (x offset, y offset, weight) of the filter. */
 export function gaussianTaps() {
   return TAP_BLOCKS.map(([x0, y0, width, height]) => {
     let weight = 0,

@@ -21,7 +21,7 @@ import {
 } from './renderCurveMath.ts'
 
 /** The invocations of a binner's group: a batch of segments is this many, and a cluster is binned in as many batches as it takes. */
-export const RENDER_CURVE_BIN_LANES = 256
+const RENDER_CURVE_BIN_LANES = 256
 /** The clusters a binner takes at most, and the tiles a batch asks entries of at most. */
 const MAX_CLUSTER_ROUNDS = 4096
 const MAX_TILES_TO_ALLOCATE = 1024
@@ -35,7 +35,7 @@ const COUNTER = RENDER_CURVE_COUNTER
 const ENTRY = RENDER_CURVE_ENTRY
 
 /** The index of layer `layer` of binner `binner` at `tile` in the buffer `tileSegments` (the layers of a binner: segments counted, segments written, tile info, first index of a refused tile). */
-export const RENDER_CURVE_TILE_LAYER_WGSL = wgslBlock(
+const RENDER_CURVE_TILE_LAYER_WGSL = wgslBlock(
   'RENDER_CURVE_TILE_LAYER_WGSL',
   [RENDER_CURVE_PARAMS_WGSL],
   `fn layerAt(binner:u32,layer:u32,tile:vec2u)->u32{

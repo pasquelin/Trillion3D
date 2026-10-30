@@ -30,10 +30,12 @@ export const HAIR_RASTER_DEFAULTS: HairRasterSettings = {
   numRasterizersNaive: RULES.hairVisibilityComputeRasterNumRasterizersNaive.default,
 }
 
-/** The lists the raster takes its segments from: the software share of the classification, its hardware share, or every segment
+/** @internal The lists the raster takes its segments from: the software share of the classification, its hardware share, or every segment
  *  (the values of the shader's `LIST`). */
 export const HAIR_LIST_SOFTWARE = 0
+/** @internal Read by binnedRaster.test.ts. */
 export const HAIR_LIST_HARDWARE = 1
+/** @internal Read by binnedRaster.test.ts. */
 export const HAIR_LIST_ALL = 2
 export type HairRasterList =
   typeof HAIR_LIST_SOFTWARE | typeof HAIR_LIST_HARDWARE | typeof HAIR_LIST_ALL

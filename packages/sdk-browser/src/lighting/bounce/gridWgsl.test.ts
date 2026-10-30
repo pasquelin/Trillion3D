@@ -7,7 +7,7 @@ import { poolShapeOf } from './pool/poolLayout.ts'
 import { markedCells } from './pool/pool.fixture.ts'
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
-import { BOUNCE_APPLY_WGSL } from './applyWgsl.ts'
+import { bounceApplyWgsl } from './applyWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { contractLightingShader } from '../../gpu/core/shaderTexts.fixture.ts'
@@ -15,7 +15,7 @@ import { contractLightingShader } from '../../gpu/core/shaderTexts.fixture.ts'
 const occurrences = (text: string, fragment: string) => text.split(fragment).length - 1
 
 test('the bounce passes read the one Lambert 1/π of the direct term', () => {
-  assert.equal(occurrences(wgslModule(BOUNCE_APPLY_WGSL), INVERSE_PI.text), 1)
+  assert.equal(occurrences(wgslModule(bounceApplyWgsl(false)), INVERSE_PI.text), 1)
 })
 
 test('a pixel the screen probes did not read has the sky light’s diffuse light, none where no sky light shines', () => {
@@ -25,7 +25,7 @@ test('a pixel the screen probes did not read has the sky light’s diffuse light
   const { indirectIrradiance, environmentSky } = shaderRun<{
     indirectIrradiance: (P: number[], N: number[]) => number[]
     environmentSky: (N: number[], ao: number) => number[]
-  }>(wgslModule(BOUNCE_APPLY_WGSL), ['indirectIrradiance', 'environmentSky'], {
+  }>(wgslModule(bounceApplyWgsl(false)), ['indirectIrradiance', 'environmentSky'], {
     skyLightApplied: () => shining,
     skyLightIrradiance: () => [0.5, 0.25, 0.125],
   })

@@ -41,7 +41,7 @@ export function disposeCloudShadowDebug(rt: WebgpuPagesRuntime) {
   states.delete(rt)
 }
 
-/** The matrix from clip space to the world, scene metres, of a map whose own goes to centimetres from `camera`: scaled to metres, then moved to the camera. */
+/** @internal The matrix from clip space to the world, scene metres, of a map whose own goes to centimetres from `camera`: scaled to metres, then moved to the camera. */
 export function worldFromClip(back: ArrayLike<number>, camera: ArrayLike<number>) {
   const out = scratch
   for (let column = 0; column < 4; column++)

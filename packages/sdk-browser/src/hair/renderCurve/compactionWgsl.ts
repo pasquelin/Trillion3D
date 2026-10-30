@@ -9,7 +9,7 @@ import {
 import { RENDER_CURVE_ENTRY_WORDS, RENDER_CURVE_SEGMENTS_PER_ENTRY } from './renderCurveMath.ts'
 
 /** The invocations of a compaction group: also the depth slices a tile's segments are sorted into. */
-export const RENDER_CURVE_COMPACT_LANES = 256
+const RENDER_CURVE_COMPACT_LANES = 256
 /** The entries of one tile a group takes at most, the depth slices of a tile, the z bins a tile's slices are gathered into at most, and the segments a z bin holds at most. */
 const MAX_TILE_ENTRIES = 1024
 const DEPTH_SLICES = RENDER_CURVE_COMPACT_LANES

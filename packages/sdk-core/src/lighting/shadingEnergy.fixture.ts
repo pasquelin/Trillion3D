@@ -2,7 +2,7 @@
 // builder bit for bit). Run `node packages/sdk-core/src/lighting/shadingEnergy.fixture.ts` to write the data (`shadingEnergyTable.ts`).
 import { writeFileSync } from 'node:fs'
 import { TAU } from '../../../math/src/constants.ts'
-import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.ts'
+import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
 import { SHADING_ENERGY_SIZE } from './shadingEnergy.ts'
 
 /** Points of the sequence a texel is the mean of. */

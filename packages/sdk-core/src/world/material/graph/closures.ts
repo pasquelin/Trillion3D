@@ -162,7 +162,7 @@ export function childrenOf(node: ClosureNode): readonly number[] {
 }
 
 /** The scalar `node` reads, none for a node that reads none. */
-export const operandOf = (node: ClosureNode): Operand | undefined =>
+const operandOf = (node: ClosureNode): Operand | undefined =>
   node.kind === 'horizontal' ? node.mix : node.kind === 'weight' ? node.weight : undefined
 
 /** The operands of `node` that are wires. */

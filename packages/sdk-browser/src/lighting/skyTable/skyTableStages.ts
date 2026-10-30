@@ -20,7 +20,7 @@ import {
 import { SKY_TABLE_PDF_FORMAT, SKY_TABLE_TEXTURE_FORMAT } from './skyTable.ts'
 
 /** The compute pipelines of the table's build by name, prepared off the frame. */
-export type SkyTableStageSet = Readonly<
+type SkyTableStageSet = Readonly<
   Record<'prepare' | 'mip' | 'compensate', PreparedPipeline<GPUComputePipeline>>
 >
 

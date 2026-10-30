@@ -22,7 +22,7 @@ import { VOXEL_PARAMS_WGSL } from '../../../../hair/voxelWgsl.ts'
 import { EYE_RAY_WGSL } from '../../../surfaceCache/sceneDebug/hardware/traceWgsl.ts'
 import { CASTER_HIT_FOUND, CASTER_HITS_FORMAT, CASTERS_GROUP } from './castersWgsl.ts'
 
-/** The object a hit of the hair carries: one of its own, for the colour of its own in the view of the instances. */
+/** @internal The object a hit of the hair carries: one of its own, for the colour of its own in the view of the instances. */
 export const CASTER_HAIR_OBJECT = 0xabcd
 
 /** The bindings of group 0: the volume's parameters, nodes, page index and voxels (the strands' voxel kernels' own, 0 to 3), then the parameters of the draw, the lighting's view and the hits written. */

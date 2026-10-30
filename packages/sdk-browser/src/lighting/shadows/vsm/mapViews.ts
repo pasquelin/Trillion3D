@@ -26,7 +26,7 @@ export const vsmMapsOf = (kind: LightKind, sunLevels = VSM_DEFAULT_SUN_LEVELS) =
         ? 6
         : 0
 
-/** The mips the raster draws of one map of a light of `kind`: a clipmap level's one, a local map's
+/** @internal The mips the raster draws of one map of a light of `kind`: a clipmap level's one, a local map's
  *  every mip. */
 export const vsmMapViewMips = (kind: LightKind) => (kind === 'directional' ? 1 : VSM_MIPS)
 

@@ -69,7 +69,7 @@ import { LIGHTING_CHANNELS_WGSL } from '../../../lightingChannelsWgsl.ts'
  * raster choice measure the sphere, and the instance's ball
  * (\`inst\`) is the object's, judged whole.
  */
-/** Group 0 of `vsmRenderCull` (VSM resources of the current frame). */
+/** @internal Group 0 of `vsmRenderCull` (VSM resources of the current frame). */
 export const VSM_RENDER_CULL_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'uniforms', binding: 0 },
   { resource: 'pageMarks', binding: 1 },

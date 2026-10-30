@@ -2,7 +2,7 @@
 // Run `node packages/sdk-core/src/lighting/glassEnergy.fixture.ts` to write the data (`glassEnergyTable.ts`).
 import { writeFileSync } from 'node:fs'
 import { TAU } from '../../../math/src/constants.ts'
-import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.ts'
+import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
 import { unorm16 } from './environmentBrdf.ts'
 import { GLASS_ENERGY_SIZE, glassEnergyEta } from './glassEnergy.ts'
 
@@ -126,7 +126,7 @@ export function glassEnergyTexel(
 }
 
 /** The table as 16-bit unsigned integers, `[in, out]` a texel, texel after texel along the view cosine, then the roughness, then the index. */
-export function glassEnergyTable(samples = GLASS_ENERGY_SAMPLES) {
+function glassEnergyTable(samples = GLASS_ENERGY_SAMPLES) {
   const n = GLASS_ENERGY_SIZE
   const table = new Uint16Array(n * n * n * 2)
   for (let layer = 0; layer < n; layer++)

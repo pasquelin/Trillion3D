@@ -32,7 +32,7 @@ function stackKey(texture: Texture) {
   return `${texture.channel ?? 0}|${wrapNibble(texture)}|${words.slice(1).join(',')}`
 }
 
-/** The log2 of the ratio of a texture's size to a sibling's, as the reference takes it: the smaller of
+/** @internal The log2 of the ratio of a texture's size to a sibling's, as the reference takes it: the smaller of
  *  the two sides' rounded-up, negative when the sibling is the larger. */
 export function sizeBias(
   width: number,

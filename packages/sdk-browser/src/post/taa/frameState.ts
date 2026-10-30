@@ -104,7 +104,7 @@ export function createTaaFrameState(): TaaFrameState {
  *  or not, so a view without the temporal accumulation meets a new noise at each image. */
 export const stochasticPhase = (taa: TaaFrameState | undefined) => taa?.stochasticSample ?? 0
 
-/** Slots of the resolve's stochastic pattern (`writeTaaView`): the image's noise index (`noise`)
+/** @internal Slots of the resolve's stochastic pattern (`writeTaaView`): the image's noise index (`noise`)
  *  modulo them. */
 export const STOCHASTIC_SLOTS = 8
 export const stochasticSlot = (taa: TaaFrameState) => taa.noise % STOCHASTIC_SLOTS

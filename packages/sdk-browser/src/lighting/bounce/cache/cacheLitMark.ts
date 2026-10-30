@@ -5,8 +5,9 @@ import { LIT_MATERIAL_WGSL } from '../../reflections/hitLighting/pathWgsl.ts'
 /** The bit of a ray's mark word that says its hit is to be lit again where it stands (the radiance cache's hit lighting). */
 export const CACHE_LIT_MARK = 0x80000000
 
-/** The bits of a mark word after the key of the hit's material (the low fifteen bits, which the sort by material reads): whether the surface faces the ray, whether it is two-sided. */
+/** @internal The bits of a mark word after the key of the hit's material (the low fifteen bits, which the sort by material reads): whether the surface faces the ray, whether it is two-sided. */
 export const CACHE_LIT_FRONT = 0x8000
+/** @internal Read by cacheHitLit.test.ts. */
 export const CACHE_LIT_TWO_SIDED = 0x10000
 
 /** The sides of a mark word (`cacheLitFront`, `cacheLitTwoSided`), which the pass that finishes a lit hit reads back. */

@@ -35,20 +35,16 @@ import {
  */
 
 /** The reflection bounces the hit lighting follows: the most a path is given (the reference's bound). */
-export const HIT_LIGHTING_MAX_BOUNCES = 64
+const HIT_LIGHTING_MAX_BOUNCES = 64
 
 /** The modes of `hardwareRayTracingLightingMode`. */
-export const HIT_LIGHTING_MODES = [
-  'surfaceCache',
-  'hitLighting',
-  'hitLightingForReflections',
-] as const
+const HIT_LIGHTING_MODES = ['surfaceCache', 'hitLighting', 'hitLightingForReflections'] as const
 /** The shadow modes of the hit lighting. */
-export const HIT_LIGHTING_SHADOW_MODES = ['off', 'hard', 'soft'] as const
+const HIT_LIGHTING_SHADOW_MODES = ['off', 'hard', 'soft'] as const
 /** The sky light modes of the hit lighting. */
-export const HIT_LIGHTING_SKYLIGHT_MODES = ['off', 'on', 'standalone'] as const
+const HIT_LIGHTING_SKYLIGHT_MODES = ['off', 'on', 'standalone'] as const
 /** How the shadow rays treat the translucent and masked surfaces. */
-export const HIT_LIGHTING_TRANSLUCENCY_MODES = ['opaque', 'masked', 'fractional'] as const
+const HIT_LIGHTING_TRANSLUCENCY_MODES = ['opaque', 'masked', 'fractional'] as const
 
 /** The most cells a side of the light grid has. */
 const LIGHT_GRID_MAX_RESOLUTION = 2048

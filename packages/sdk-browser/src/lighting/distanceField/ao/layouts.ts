@@ -106,8 +106,5 @@ export const dfaoLayoutsOf = (filterableMip: boolean) => {
   return held
 }
 
-/** The layouts with the coarse mip read by hand. */
-export const DFAO_LAYOUTS = dfaoLayoutsOf(false)
-
 /** A program of the occlusion. */
-export type DfaoProgram = keyof typeof DFAO_LAYOUTS
+export type DfaoProgram = keyof ReturnType<typeof dfaoLayouts>

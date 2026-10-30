@@ -206,7 +206,7 @@ export function stepImage(
 }
 
 /** Lets go of what a view held of the volumes. */
-export function release(held: State) {
+function release(held: State) {
   for (const buffer of held.buffers.values()) buffer.destroy()
   for (const image of held.steps.values()) image.destroy()
   held.buffers.clear()
@@ -239,7 +239,7 @@ function detachGpu(scene: SceneState) {
 }
 
 /** Lets go of what the scene's part held on the GPU: the frames uploaded and the stand-ins. */
-export const releaseScene = (scene: SceneState) => detachGpu(scene).destroy()
+const releaseScene = (scene: SceneState) => detachGpu(scene).destroy()
 
 /** Lets go of the scene's part a runtime kept past its last view, after `IDLE_KEEP_IMAGES` images without one (a short off period re-reads and recompiles nothing). */
 export function dropIdleScene(rt: WebgpuPagesRuntime) {

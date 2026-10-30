@@ -60,7 +60,7 @@ fn shadowCasterColor(word:u32)->vec3f{
   [VIEW_WGSL, WORLD_AT_WGSL, PAGE_INFO_STRUCT_WGSL, visPageIndex, visRowIn, ROOT_WORDS_WGSL],
 )
 
-/** The WGSL text of the false colour, for the tests. */
+/** @internal The WGSL text of the false colour, for the tests. */
 export const CASTER_COLOR_WGSL = CODE
 
 const pipelines = new WeakMap<GPUDevice, ReturnType<typeof screenPassPipeline>>()

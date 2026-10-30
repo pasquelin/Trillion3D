@@ -17,7 +17,7 @@ import { isKind, rangeWindow } from './lightReachWgsl.ts'
  * and for a program that binds no atlas, which keeps this default. A program that binds the atlas lists its own
  * (\`rectSourceWgsl\`, \`../rectLightAtlas/readWgsl.ts\`), which replaces it.
  */
-export const RECT_SOURCE_DEFAULT = wgslFn(
+const RECT_SOURCE_DEFAULT = wgslFn(
   'rectSourceAt',
   [],
   'fn rectSourceAt(slot:vec4f,a:vec3f,b:vec3f,d:vec3f,L:vec3f)->vec3f{return vec3f(1.0);}',

@@ -63,11 +63,6 @@ export const PT_VARIANCE_FORMAT = 'rgba32float' as const
 /** The light grid's counts and lists. */
 export const PT_GRID_FORMAT = 'r32uint' as const
 
-/** The bytes of the display's uniform (`PtDisplayView`) and of the error chain's (`PtErrorLevels`) and the normals' (`PtNormalView`). */
-export const PT_DISPLAY_VIEW_BYTES = 48
-export const PT_ERROR_LEVELS_BYTES = 16
-export const PT_NORMAL_VIEW_BYTES = 64
-
 /** The compute pipelines of one program by entry, prepared off the frame. */
 type Stages<Name extends string> = Readonly<Record<Name, PreparedPipeline<GPUComputePipeline>>>
 
@@ -131,7 +126,7 @@ const pathsEntries = (clouds: boolean) => {
   ]
 }
 
-/** The entries of the finish's two groups (the paths', sky's and lights'; the scene trace's and the hits'), with the clouds where `clouds`: the sampled textures they hold are what `PT_CLOUD_FINISH_TEXTURES` counts. */
+/** @internal The entries of the finish's two groups (the paths', sky's and lights'; the scene trace's and the hits'), with the clouds where `clouds`: the sampled textures they hold are what `PT_CLOUD_FINISH_TEXTURES` counts. */
 export function finishLayoutEntries(clouds: boolean) {
   const B = PT_TRACE_BINDINGS
   const first = PT_TRACE_SCENE.first
@@ -439,7 +434,7 @@ export type PathTracingVariant = 'plain' | 'clouds' | 'plainClosures' | 'cloudsC
  * cut the surfaces by (the programs `maskHold.use` returns), the others once. With the key `clouds` the pipelines of the path tracer where the clouds are traced: the trace and the finish made over the clouds'
  * bindings and code (`traceStages` with `clouds`), the rest those of `plain`; the keys ending in `Closures` are the same over the materials that carry the closure's weight. Made the first time the clouds are traced on a device and a set of graph masks; the cloudless trace and finish are not compiled for it.
  */
-export const pathTracingPipelinesOver = oncePerDeviceOverPrograms(
+const pathTracingPipelinesOver = oncePerDeviceOverPrograms(
   (device: GPUDevice, key: PathTracingVariant, programs): PathTracingPipelines =>
     pipelinesOf(
       device,

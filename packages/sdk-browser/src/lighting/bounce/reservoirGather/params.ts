@@ -36,7 +36,7 @@ export const RESERVOIR_PARAMS = fieldLayout('ReservoirParams', [
 export const PARAM_SLOT_BYTES = 256
 
 /** The slots of an image: validation, first rays, temporal resampling (or clearing), the spatial passes (at most 16), the upsampling, the accumulation, the bilateral filter. */
-export const MAX_SPATIAL_PASSES = 16
+const MAX_SPATIAL_PASSES = 16
 export const PARAM_SLOT = {
   validate: 0,
   rays: 1,
@@ -62,7 +62,6 @@ export function createParamBlock() {
   const bytes = new ArrayBuffer(PARAM_SLOT_BYTES * PARAM_SLOT.count)
   return { floats: new Float32Array(bytes), words: new Uint32Array(bytes), bytes }
 }
-export type ParamBlock = ReturnType<typeof createParamBlock>
 
 /** The first word of the field `field` in the slot `slot`. */
 export const wordOf = (slot: number, field: keyof typeof RESERVOIR_PARAMS.at) =>

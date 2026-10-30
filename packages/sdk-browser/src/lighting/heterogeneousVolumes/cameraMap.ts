@@ -9,7 +9,7 @@ import { standInTexture } from '../../gpu/core/standIns.ts'
  * Published by the frame that made it (`liveShadingFrame.ts`) for the image only, none where it made none; the blend pass binds
  * it or the one-texel stand-in that holds nothing (`cameraStandIn`), and the view says which (`BlendView.volumeCamera`).
  */
-export interface CameraMap {
+interface CameraMap {
   readonly view: GPUTextureView
   /** The camera's pixels a texel of the map covers, a side. */
   readonly factor: number

@@ -2,7 +2,7 @@ import type { AtlasRect, AtlasSlot, CopySlot, Point } from './layout.ts'
 import { toMip } from './layout.ts'
 
 /** Words of a slot in the buffers the passes read: its origin and its size, four whole numbers. */
-export const SLOT_WORDS = 4
+const SLOT_WORDS = 4
 /** Bytes of the pass's figures (`PassFigures`, `passWgsl.ts`). */
 export const FIGURE_BYTES = 32
 
@@ -12,7 +12,7 @@ const rectAt = (origin: Point, size: Point, mip: number): AtlasRect => ({
 })
 
 /** Whether a slot of `size` still holds a texel past its mip level `mip`: a level with a side of 1 texel is not made. */
-export const holdsMip = (size: Point, mip: number) => size.x >> mip > 1 && size.y >> mip > 1
+const holdsMip = (size: Point, mip: number) => size.x >> mip > 1 && size.y >> mip > 1
 
 /** The rectangles as the words the passes read, four a rectangle (a single zero rectangle for none, which a buffer binding needs). */
 export function slotWords(rects: readonly AtlasRect[]) {

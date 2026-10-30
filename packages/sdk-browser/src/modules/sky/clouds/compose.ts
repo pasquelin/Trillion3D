@@ -145,6 +145,7 @@ const COMPOSE_BEHIND_TARGET: GPUColorTargetState = {
   blend: { color: LIGHT_THROUGH, alpha: KEEP_ALPHA },
 }
 
+/** @internal Read by drawnPart.test.ts. */
 export const COMPOSE_TARGETS: Record<ComposeKind, GPUColorTargetState> = {
   behindWater: COMPOSE_BEHIND_TARGET,
   over: COMPOSE_TARGET,

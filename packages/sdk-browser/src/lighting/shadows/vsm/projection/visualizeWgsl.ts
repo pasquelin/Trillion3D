@@ -77,7 +77,7 @@ const MODE_CONSTANTS = Object.entries(VIRTUAL_SHADOW_MAP_VIEWS)
   .join('\n')
 
 /**
- * The colour a light adds at a pixel, `vsmVisualizeOutput`: from the light's record `k`, its trace's result `r` (the share, the rays traced, the distance to the occluder) and the page its
+ * @internal The colour a light adds at a pixel, `vsmVisualizeOutput`: from the light's record `k`, its trace's result `r` (the share, the rays traced, the distance to the occluder) and the page its
  * last ray read (`vsmSeen`), the pixel's colour `accumulator` so far. A pixel the light does not shade, or a light the view does not choose, leaves it as it is.
  */
 export const VSM_VISUALIZE_OUTPUT_WGSL = wgslBlock(
@@ -194,7 +194,7 @@ fn vsmVisualizeOutput(k:u32,r:VsmTraceResult,accumulator:vec4f,directional:bool)
 )
 
 /**
- * The colour a light adds at a pixel in the overdraw view (`vsmVisualizeOutput`, in the place of the views' above in a pool that holds the slice of counts): the count of draws of the pool texel the
+ * @internal The colour a light adds at a pixel in the overdraw view (`vsmVisualizeOutput`, in the place of the views' above in a pool that holds the slice of counts): the count of draws of the pool texel the
  * light's last ray read, in the red channel, the lights' counts added when every light is shown. The post pass (`../debug/visualizeView.ts`) gives the count its colour.
  */
 export const VSM_VISUALIZE_OVERDRAW_OUTPUT_WGSL = wgslBlock(

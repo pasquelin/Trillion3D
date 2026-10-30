@@ -83,7 +83,7 @@ export const closureColourLayers = (count: number) =>
   SURFACE_CLOSURES.colours * (closuresHeld(count) - 1)
 
 /** The word layers each closure past the first keeps for its own model and lobes: its flags (the pixel's flags with the closure's specular and lobe mark), then the four words of its lobes texel (`PHYSICAL_LOBES_FORMAT`, `physicalLobes.ts`). */
-export const CLOSURE_LOBE_LAYERS = 5
+const CLOSURE_LOBE_LAYERS = 5
 
 /** The word layers `count` closures add: a coverage each, the flags and lobes of each closure past the first, and the offsets (the last layer). */
 export const closureWordLayers = (count: number) =>
@@ -116,7 +116,7 @@ export const LUMINANCE_SHIFT = 17
 export const LUMINANCE_MAX = 0x7fff
 /** The bits of a closure's entry in the closure offsets word, and their mask. */
 export const SURFACE_CLOSURE_OFFSET_BITS = 4
-export const SURFACE_CLOSURE_OFFSET_MASK = 0xf
+const SURFACE_CLOSURE_OFFSET_MASK = 0xf
 
 /** The closures a pixel has, by its offsets word (the first, and one for each step that is not zero, never past what the record holds, `held`): the one count every shader that loops a pixel's closures reads. */
 export const closureCountOf = wgslFn(

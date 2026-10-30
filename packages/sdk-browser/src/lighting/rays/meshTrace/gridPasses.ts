@@ -167,7 +167,7 @@ export const objectCapacity = (count: number) => Math.max(1, ceilDiv(count, 256)
  * with the cells, the compaction's dispatch and the allocator of the runs, and the scatter's stand-in target. Held on the
  * view's GPU state and counted in its bytes.
  */
-export interface MeshGridView {
+interface MeshGridView {
   readonly key: MeshGridShapeKey
   readonly params: GPUBuffer
   readonly culledObjects: GPUBuffer

@@ -28,7 +28,7 @@ export type TranslucentObjectShadowField = (typeof TRANSLUCENT_OBJECT_SHADOW_RUL
 export const OBJECT_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf([flag('castVolumetricTranslucentShadow', false)] as const))()
 
-/** The light's setting: whether it lets translucent surfaces cast into its shadow; on. */
+/** @internal The light's setting: whether it lets translucent surfaces cast into its shadow; on. */
 export const LIGHT_TRANSLUCENT_SHADOW_DEFAULT = true
 
 /** The material's settings: the density of the shadow its surfaces cast, a scale on its opacity, the start offset of that shadow along the light (centimetres), and

@@ -7,9 +7,9 @@ import { PT_MATERIAL_WGSL } from './materialWgsl.ts'
 export const PT_HIT_MATERIAL_VECS = 3
 
 /** The words of a hit's material record. */
-export const PT_HIT_MATERIAL_WORDS = PT_HIT_MATERIAL_VECS * 4
+const PT_HIT_MATERIAL_WORDS = PT_HIT_MATERIAL_VECS * 4
 
-/** The bytes of a hit's material record. */
+/** @internal The bytes of a hit's material record. */
 export const PT_HIT_MATERIAL_BYTES = PT_HIT_MATERIAL_WORDS * 4
 
 /**

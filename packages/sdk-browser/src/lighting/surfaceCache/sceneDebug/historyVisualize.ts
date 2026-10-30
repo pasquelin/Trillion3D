@@ -25,6 +25,7 @@ const FIELD_OF_MODE: Readonly<Record<number, readonly [mask: number, shift: numb
   [VISUALIZE_MODE.screenProbeFramesAccumulated]: [0x0f, 0],
 }
 
+/** @internal Read by historyVisualize.test.ts. */
 export const HISTORY_VISUALIZE_WGSL = wgslProgram(
   `struct HistoryView{size:vec4f,field:vec4u}
 @group(0) @binding(0) var<uniform> shown:HistoryView;

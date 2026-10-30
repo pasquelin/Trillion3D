@@ -371,7 +371,7 @@ const castOf = (run: ScreenProbeRun): CastRun => ({
   groups: run.groups.cast,
 })
 
-/** The lists of the rays the screen leaves and of those the meshes' stage traces, each emptied by a copy of the head `listHead` holds. */
+/** @internal The lists of the rays the screen leaves and of those the meshes' stage traces, each emptied by a copy of the head `listHead` holds. */
 export function resetRayLists(
   encoder: Pick<GPUCommandEncoder, 'copyBufferToBuffer'>,
   resources: Pick<ScreenProbeResources, 'listHead' | 'sceneRays' | 'meshRays'>,

@@ -6,7 +6,7 @@ import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { device } from './prefilteredBuffers.fixture.ts'
 import { vsmLayout } from './layout.ts'
-import { VSM_OVERDRAW_SLICE, VSM_POOL_SLICES } from './constants.ts'
+import { VSM_POOL_SLICES } from './constants.ts'
 import { vsmResourceBytes, poolSliceBytes } from './layoutBytes.ts'
 import {
   createVsmResources,
@@ -45,13 +45,12 @@ test('the view is a mode of the views, a bit of its own', () => {
 test('only a layout that asks it makes the slice, a pool slice of the same bytes after the two', () => {
   assert.equal(OFF.overdraw, false)
   assert.equal(ON.overdraw, true)
-  assert.equal(VSM_OVERDRAW_SLICE, VSM_POOL_SLICES)
   const plain = device()
   assert.equal(createVsmResources(plain.device, MAPS).pagePool.length, VSM_POOL_SLICES)
   const fake = device()
   const res = createVsmResources(fake.device, { ...MAPS, overdraw: true })
   assert.equal(res.pagePool.length, VSM_POOL_SLICES + 1)
-  assert.equal(res.pagePool[VSM_OVERDRAW_SLICE]!.size, poolSliceBytes(ON))
+  assert.equal(res.pagePool[VSM_POOL_SLICES]!.size, poolSliceBytes(ON))
   assert.equal(vsmResourceBytes(ON) - vsmResourceBytes(OFF), poolSliceBytes(ON))
 })
 
@@ -72,7 +71,7 @@ test('the slice is bound by its own spec and counted or read by name', () => {
   assert.match(load, /fn vsmOverdrawLoad\(t:vec2u\)->u32/)
   const res = createVsmResources(device().device, { ...MAPS, overdraw: true })
   assert.deepEqual(vsmBindGroupEntries(res, [counting]), [
-    { binding: 7, resource: { buffer: res.pagePool[VSM_OVERDRAW_SLICE] } },
+    { binding: 7, resource: { buffer: res.pagePool[VSM_POOL_SLICES] } },
   ])
 })
 

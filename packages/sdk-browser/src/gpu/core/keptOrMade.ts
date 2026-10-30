@@ -1,7 +1,7 @@
 import { ledgerAdmitted } from './deviceLedger.ts'
 import { retire } from './frameRetire.ts'
 
-/** The updates in a row that ask at most a quarter of what a resource held before it is made again at the size asked. A memory
+/** @internal The updates in a row that ask at most a quarter of what a resource held before it is made again at the size asked. A memory
  *  housekeeping rule with no effect on the image: the resources of a frame only grow with what is asked, and a full update, which asks
  *  the most, would otherwise leave its size held for good. */
 export const SHRINK_AFTER_UPDATES = 30

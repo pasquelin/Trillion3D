@@ -15,7 +15,7 @@ import {
 import { pipelinesByVariant, stageDescriptors, type RankedPipelines } from '../stagePipelines.ts'
 import { oitLayouts } from './oitResources.ts'
 
-/** Whether a plan rank draws a layer of a mode the pixels sort: a blend of mode `normal` or `additive`, not a transmissive layer nor the water. */
+/** @internal Whether a plan rank draws a layer of a mode the pixels sort: a blend of mode `normal` or `additive`, not a transmissive layer nor the water. */
 export const oitRank = (rank: number) => {
   if (transmitsRank(rank) || waterRank(rank)) return false
   const mode = blendingOf(rank)
@@ -32,7 +32,7 @@ export interface OitPipelines extends RankedPipelines {
   apart(set: RankedPipelines): RankedPipelines
 }
 
-/** The sorted pass's pipelines from what compiles each rank (`at`, `undefined` where the stage has none yet). */
+/** @internal The sorted pass's pipelines from what compiles each rank (`at`, `undefined` where the stage has none yet). */
 export function oitPipelineSet(at: RankedPipelines['at']): OitPipelines {
   const apart = new WeakMap<RankedPipelines, RankedPipelines>()
   return {

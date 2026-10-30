@@ -15,10 +15,10 @@ export const rectBindingsOf = (b: {
 }): RectAtlasBindings => ({ group: b.group, atlas: b.rectAtlas!, sampler: b.rectSampler! })
 
 /** The bindings as a block name reads them. */
-export const rectAtlasBindingsLabel = (b: RectAtlasBindings) =>
-  `${b.group}, ${b.atlas}, ${b.sampler}`
+const rectAtlasBindingsLabel = (b: RectAtlasBindings) => `${b.group}, ${b.atlas}, ${b.sampler}`
 
 /**
+ * @internal Read by readWgsl.test.ts.
  * Where a ray meets a rectangle's face: the ray along \`L0\` from the point (unit here, then bent to point at the plane if it leaves it or grazes
  * it) is put on the plane of the face with corners \`a\`, \`b\` (across) and \`d\` (down) relative to the point. \`uv\` is the hit's place in
  * the picture, across and down from its top left corner \`a\`, \`distance\` the distance along the ray to the plane and \`reach\` the square root

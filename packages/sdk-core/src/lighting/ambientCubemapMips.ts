@@ -31,7 +31,7 @@ const MIN_CONE = 0.002
 const UNIT_AREA_RADIUS = 0.28209478
 /** How many mips finer than the cone's cap the source mip is taken. */
 const QUALITY_BIAS = 3
-/** The cosine above which a texel is out of the cone's centre, held under 1 so that the kernel has a width. */
+/** @internal The cosine above which a texel is out of the cone's centre, held under 1 so that the kernel has a width. */
 export const AMBIENT_CUBEMAP_MAX_COS = 0.9999
 /** `√8`: the diagonal of a square of side 2, over which a block's bounding sphere is sized. */
 export const AMBIENT_CUBEMAP_SQRT8 = 2.8284271

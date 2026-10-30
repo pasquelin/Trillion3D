@@ -323,7 +323,7 @@ fn stChild(nd:StNode,slot:u32,inst:StInstance)->WideChild{
 fn stVec3(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stTable[at],stTable[at+1u],stTable[at+2u]));}`
 
 /** The default any-hit test, which keeps every triangle: a program that lists the mask (`sceneMaskWgsl.ts`) replaces it. */
-export const ST_MASK_KEEPS_DEFAULT = wgslFn(
+const ST_MASK_KEEPS_DEFAULT = wgslFn(
   'stMaskKeeps',
   [],
   'fn stMaskKeeps(placement:u32,record:u32,triangle:u32,origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,c:vec3f)->bool{return true;}',
@@ -331,7 +331,7 @@ export const ST_MASK_KEEPS_DEFAULT = wgslFn(
 )
 
 /** The default of whether a record's surface is masked, which no program without the any-hit test needs: never. */
-export const ST_MASKED_DEFAULT = wgslFn(
+const ST_MASKED_DEFAULT = wgslFn(
   'stMasked',
   [],
   'fn stMasked(placement:u32,record:u32,flags:u32)->bool{return false;}',
@@ -339,7 +339,7 @@ export const ST_MASKED_DEFAULT = wgslFn(
 )
 
 /** The default of the accumulating shadow rays' pass over a translucent surface, which no program without them needs: never (the program that traces them lists its own, `litWgsl.ts`). */
-export const ST_ACCUMULATES_DEFAULT = wgslFn(
+const ST_ACCUMULATES_DEFAULT = wgslFn(
   'stAccumulates',
   [],
   'fn stAccumulates(placement:u32,record:u32)->bool{return false;}',

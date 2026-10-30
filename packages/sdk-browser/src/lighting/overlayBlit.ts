@@ -7,7 +7,7 @@ import { BLIT_WGSL } from './overlayWgsl.ts'
 const OVERLAY_BLIT_LABEL = 'Trillion3D debug overlay blit'
 
 /** The pipeline that lays a debug texture over the display image, once a device: its colour taken as premultiplied by its alpha. */
-export const overlayBlit = oncePerDevice((device: GPUDevice) => {
+const overlayBlit = oncePerDevice((device: GPUDevice) => {
   const module = device.createShaderModule({ label: OVERLAY_BLIT_LABEL, code: BLIT_WGSL })
   return preparedPipeline(device, {
     label: OVERLAY_BLIT_LABEL,

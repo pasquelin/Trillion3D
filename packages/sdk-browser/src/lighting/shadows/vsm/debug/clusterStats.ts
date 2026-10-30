@@ -10,7 +10,7 @@ import {
 } from '../render/renderParamsWgsl.ts'
 import { vsmFrameParity } from '../resources.ts'
 
-/** The frames a map stays listed after it drew its last cluster. */
+/** @internal The frames a map stays listed after it drew its last cluster. */
 export const CLUSTER_STATS_HOLD = 180
 /** The most maps listed (the reference's slots: 32 of one page and 96 of many). */
 const MOST_LISTED = 128
@@ -27,7 +27,7 @@ export function showsClusterStats(sections: string) {
   return text.split(',').some((name) => name.trim() === 'clusters')
 }
 
-/** The clusters each map drew in a frame, from the words of the feedback (`vsmFeedbackWords`): the hardware and the software raster's, summed. */
+/** @internal The clusters each map drew in a frame, from the words of the feedback (`vsmFeedbackWords`): the hardware and the software raster's, summed. */
 export function mapClusterCounts(words: Uint32Array, mapCount: number) {
   const counts = new Array<number>(mapCount)
   for (let id = 0; id < mapCount; id++) {
@@ -38,7 +38,7 @@ export function mapClusterCounts(words: Uint32Array, mapCount: number) {
 }
 
 /**
- * The rows of the table of one frame: a map is listed when it drew a cluster, and for `CLUSTER_STATS_HOLD` frames after its last one (`timers`, the frames left of each map listed, kept from frame to frame).
+ * @internal The rows of the table of one frame: a map is listed when it drew a cluster, and for `CLUSTER_STATS_HOLD` frames after its last one (`timers`, the frames left of each map listed, kept from frame to frame).
  * Each row is the map's id, its light's name and its clusters.
  */
 export function clusterStatsRows(

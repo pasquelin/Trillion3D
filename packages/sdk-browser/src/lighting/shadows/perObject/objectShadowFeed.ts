@@ -205,7 +205,7 @@ export function translucentCastersOf(rt: WebgpuPagesRuntime): readonly Transluce
 /** The box of a caster's local box under its world, held. */
 const worldBox = new Float64Array(6)
 
-/** The world bounds of a caster in centimetres into `into`: the box of its local box under its node's world, and the sphere round it. */
+/** @internal The world bounds of a caster in centimetres into `into`: the box of its local box under its node's world, and the sphere round it. */
 export function casterBounds(
   caster: TranslucentCaster,
   into: { origin: [number, number, number]; extent: [number, number, number]; radius: number },
@@ -219,7 +219,7 @@ export function casterBounds(
   return into
 }
 
-/** The view the shadows are sized for, from the image's camera: where it stands and how large a radius looks at a distance of one. */
+/** @internal The view the shadows are sized for, from the image's camera: where it stands and how large a radius looks at a distance of one. */
 export function objectShadowViewOf(
   cam: Pick<EngineCamera, 'world' | 'projection'>,
   viewport: readonly [number, number],
@@ -249,7 +249,7 @@ const createHeldLight = (): HeldLight => ({
   local: { kind: 'local', position: [0, 0, 0], radius: 0 },
 })
 
-/** One light the shadow plan projects, as the table reads it, into `into` where one is held. `mapId` is the light's id in the plan (`VsmProjectionLight.mapId`). */
+/** @internal One light the shadow plan projects, as the table reads it, into `into` where one is held. `mapId` is the light's id in the plan (`VsmProjectionLight.mapId`). */
 export function objectShadowLightRecord(
   light: SceneLight,
   mapId: number,

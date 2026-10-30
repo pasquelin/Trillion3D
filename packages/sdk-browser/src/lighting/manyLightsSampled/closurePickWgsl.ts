@@ -29,7 +29,7 @@ import {
 import { SAMPLED_BINDINGS } from './bindings.ts'
 import { SAMPLED_PARAMS_WGSL } from './paramsWgsl.ts'
 
-/** The word of the uniform (`denoiseU.y`) that says the sampled lighting picks one closure a pixel. */
+/** @internal The word of the uniform (`denoiseU.y`) that says the sampled lighting picks one closure a pixel. */
 export const STOCHASTIC_CLOSURES_WORD = 65
 
 /**

@@ -33,7 +33,7 @@ export interface SceneFogScreenSpaceScattering {
 export type ResolvedFogScreenSpaceScattering = Required<SceneFogScreenSpaceScattering>
 
 /** The defaults of the screen-space scattering. */
-export const FOG_SCREEN_SPACE_DEFAULTS: ResolvedFogScreenSpaceScattering = {
+const FOG_SCREEN_SPACE_DEFAULTS: ResolvedFogScreenSpaceScattering = {
   sceneColorScatteringAmountScale: 1,
   sceneColorScatteringAmountPower: 1,
   spreadScale: 0.1,

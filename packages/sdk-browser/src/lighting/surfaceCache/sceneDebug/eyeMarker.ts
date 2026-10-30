@@ -12,9 +12,9 @@ const MARKS = 1
 const LABEL = 'Trillion3D bounce marks the eye'
 
 /** The share of a level's answer at the eye above which the level takes the mark: a fixed half, as the cells of the view are read. */
-export const EYE_MARK_FADE = 0.5
+const EYE_MARK_FADE = 0.5
 
-/** The one thread of the mark: the probes round the eye in the finest level that holds it half a cell inside its edge (`markPointBiased`). */
+/** @internal The one thread of the mark: the probes round the eye in the finest level that holds it half a cell inside its edge (`markPointBiased`). */
 export const EYE_MARK_SHADER = wgslProgram(
   `@group(0) @binding(${GRID}) var<uniform> bounce:BounceGrid;
 @compute @workgroup_size(1)

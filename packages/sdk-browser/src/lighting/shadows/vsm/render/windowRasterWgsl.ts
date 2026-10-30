@@ -22,7 +22,7 @@ export const VSM_SOFTWARE_WINDOW_FRAME = wgslFn(
   `fn rasterViewport()->vec2f{return vec2f(${VSM_RENDER_WINDOW_PAGES_SOFTWARE * VSM_PAGE_TEXELS}.0);}`,
 )
 
-/** The slots of the group's table of page origins: the window's pages, `SW_SIDE` a side. */
+/** @internal The slots of the group's table of page origins: the window's pages, `SW_SIDE` a side. */
 export const VSM_SOFTWARE_SLOTS =
   VSM_RENDER_WINDOW_PAGES_SOFTWARE * VSM_RENDER_WINDOW_PAGES_SOFTWARE
 

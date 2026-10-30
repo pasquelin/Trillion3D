@@ -12,7 +12,7 @@ const BOUNDING_SPHERE_SIDES = 4
  * (the fourth lane one). The indices are of two triangles a quad of the arcs, and wind counter-clockwise seen from
  * outside, as the engine's front faces do: the draw culls the front faces, for the eye may be inside the sphere.
  */
-export function stencilSphere() {
+function stencilSphere() {
   const sides = BOUNDING_SPHERE_SIDES
   const rings = BOUNDING_SPHERE_RINGS
   const vertices = new Float32Array((sides + 1) * (rings + 1) * 4)

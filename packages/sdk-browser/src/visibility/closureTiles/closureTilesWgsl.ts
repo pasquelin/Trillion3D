@@ -39,11 +39,11 @@ export const CLOSURE_ARGS_BYTES = 12 * (MAX_CLOSURES - 1)
 /** The tiles along a side an entry's coordinate holds: twelve bits each, so frames to 32768 pixels a side, past any texture a device allows. */
 export const CLOSURE_TILE_COORD_MAX = 4096
 
-/** An entry of the list, as the kernel packs it (`packClosureTile`): twelve bits a coordinate, four the closure's index, four the tile's count of closures. */
+/** @internal An entry of the list, as the kernel packs it (`packClosureTile`): twelve bits a coordinate, four the closure's index, four the tile's count of closures. */
 export const packClosureTile = (x: number, y: number, index: number, count: number) =>
   ((x & 4095) | ((y & 4095) << 12) | ((index & 15) << 24) | ((count & 15) << 28)) >>> 0
 
-/** The tile, the closure's index and the count of closures an entry names. */
+/** @internal The tile, the closure's index and the count of closures an entry names. */
 export const unpackClosureTile = (word: number) => ({
   x: word & 4095,
   y: (word >>> 12) & 4095,
