@@ -38,6 +38,21 @@ test('a variant keeps what is above its cut, returns, and leaves the rest unreac
   assert.equal(CODE, CODE, 'the source text is untouched')
 })
 
+test('a cut inside a loop ends the iteration, so each pixel a lane takes runs up to it', () => {
+  const looped = `@compute @workgroup_size(32)
+fn main(@builtin(local_invocation_index) lane: u32) {
+  for (var px = 0; px < 2; px++) {
+    let a = load(lane, px); // a { in a comment counts for nothing
+    // @cut decode keep: if (a < -1e30) { sink[0] = 1u; }
+    store(lane, px, a);
+  }
+  // @cut after keep: ;
+  sink[1] = 0u;
+}`
+  assert.equal(cutAt(looped, 'decode').split('\n')[5].trim(), 'continue; }')
+  assert.equal(cutAt(looped, 'after').split('\n')[8].trim(), 'return; }')
+})
+
 test('a hash names the same code the same and other code otherwise', () => {
   assert.equal(hashOf(CODE), hashOf(`${CODE}`))
   assert.notEqual(hashOf(CODE), hashOf(`${CODE} `))
