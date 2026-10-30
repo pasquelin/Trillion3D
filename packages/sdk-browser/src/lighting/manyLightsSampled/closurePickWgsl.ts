@@ -52,7 +52,7 @@ fn settlePixel(coord:vec2i){
  settledCount=closureCountAt(coord);
  settledPick=select(0u,min(u32(f32(settledCount)*blueNoiseScalar(vec2u(coord),params.frame)),settledCount-1u),settledCount>=2u&&stochasticClosures());
 }
-/** The weight of each closure of the pixel last asked for its weights (\`closureWeightAt\`), read once for it. */
+/** The weight of each closure of the pixel last asked for its weights (closureWeightAt), read once for it. */
 var<private> weighedAt=vec2i(-1);
 var<private> weighed:array<f32,${MAX_CLOSURES}>;
 fn pixelWeight(coord:vec2i,closure:u32)->f32{
