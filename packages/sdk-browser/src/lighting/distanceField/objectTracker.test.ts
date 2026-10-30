@@ -28,7 +28,7 @@ type Root = { -readonly [K in keyof TrackedRoot]: TrackedRoot[K] }
 
 /** A tracker over one root of the given mark, and the flags it gives the placement. */
 function tracked(mark?: number) {
-  const tracker = createObjectTracker(new Map([[0, field]]), atlas)
+  const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
   const root: Root = { mesh: 0, world: { elements: new Float64Array(IDENTITY) }, mark }
   const roots = [root]
   tracker.sync(roots, () => false, 0, 1e9)
@@ -114,10 +114,60 @@ test('a root cut at run time is placed as the field built for it, once there is 
 
 test('a compiled mesh keeps its compiled field whatever the run-time resolver says', () => {
   const tracker = createObjectTracker(
-    new Map([[0, field]]),
+    new Map([[0, [field]]]),
     atlas,
     () => ({ ...field, mesh: -1 }) as MeshDistanceField,
   )
   tracker.sync([{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }], () => false, 0, 1e9)
   assert.equal(tracker.sourceOf(0).field, field)
+})
+
+/** A fake atlas that numbers the fields it is given and counts the placements it holds of each. */
+function countingAtlas() {
+  const ids = new Map<MeshDistanceField, number>()
+  const held = new Map<number, number>()
+  const atlas = {
+    reference(placed: MeshDistanceField) {
+      if (!ids.has(placed)) ids.set(placed, ids.size)
+      const id = ids.get(placed)!
+      held.set(id, (held.get(id) ?? 0) + 1)
+      return id
+    },
+    release: (id: number) => held.set(id, held.get(id)! - 1),
+  } as unknown as AtlasState
+  return { atlas, ids, held }
+}
+
+test('a mesh of two tiles is placed as two objects, each with its own field, and both go with the root', () => {
+  const tiles = [
+    { ...field, tile: 0, max: [0, 1, 1] },
+    { ...field, tile: 1, min: [0, -1, -1] },
+  ] as unknown as MeshDistanceField[]
+  const { atlas, ids, held } = countingAtlas()
+  const tracker = createObjectTracker(new Map([[0, tiles]]), atlas)
+  const roots: Root[] = [{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }]
+  tracker.sync(roots, () => false, 0, 1e9)
+  assert.equal(tracker.objects.length, 2)
+  assert.equal(new Set(tracker.objects.map((entry) => entry.key)).size, 2, 'distinct keys')
+  assert.deepEqual(
+    tracker.objects.map((entry) => entry.field),
+    tiles,
+    'the file’s order',
+  )
+  assert.deepEqual(
+    tracker.objects.map((entry) => entry.asset),
+    tiles.map((tile) => ids.get(tile)),
+    'each its own asset',
+  )
+  assert.equal(tracker.sourceOf(1).field, tiles[1])
+  tracker.sync([], () => false, 1, 1e9)
+  assert.equal(tracker.objects.length, 0, 'both gone with the root')
+  assert.deepEqual([...held.values()], [0, 0], 'their assets let go')
+})
+
+test('a mesh of one record is placed as one object, whose key names tile 0', () => {
+  const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
+  tracker.sync([{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }], () => false, 0, 1e9)
+  assert.equal(tracker.objects.length, 1)
+  assert.equal(tracker.objects[0].key, `0.0:${IDENTITY.join(',')}`)
 })

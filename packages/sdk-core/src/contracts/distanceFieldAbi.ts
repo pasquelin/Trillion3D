@@ -52,6 +52,11 @@ export const DISTANCE_FIELD_BAND_VOXELS = 4
 export const DISTANCE_FIELD_OBJECT_BORDER = 1
 /** The most bricks along one axis a field's indirection table holds, less one. */
 export const DISTANCE_FIELD_MAX_INDIRECTION = 1024
+/** The voxel, in the field's unit (centimetres), past which a mesh's field is cut into tiles; an
+ *  addition of the engine (the reference keeps one field per mesh, at most 128 voxels along an
+ *  axis, which loses a long mesh's thin parts), about the finest clipmap voxel of the global field
+ *  (50 m over 128 voxels). */
+export const DISTANCE_FIELD_TILE_VOXEL = 40
 /** The product holding every mesh's field, and the manifest's section naming it. */
 export const DISTANCE_FIELD_FILE = 'distanceFields.bin'
 /** The first four bytes of `distanceFields.bin`: `T3DF` read as a little-endian `u32`. */

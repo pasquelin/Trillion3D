@@ -22,7 +22,10 @@ import {
  * The mesh distance fields' file, as the compiler writes it
  * (`packages/asset-compiler-rust/src/distance_field/encode.rs`, `distanceFields.bin`): for each
  * compiled mesh that built one — and each HLOD cell whose actors' layer allowed one —, its box in
- * metres and its three mips, the finest first. A mip is
+ * metres and its three mips, the finest first. A long mesh's field may be written as several
+ * records, consecutive and naming the same mesh: its tiles, each the field of a sub-box of the
+ * mesh's box (in the mesh's object space, with its own mips), placed with the same world, so that
+ * their union is the mesh's field. A mip is
  * an indirection table — one `u32` for each cell of bricks, the rank of its brick or
  * `NO_DISTANCE_BRICK` where the cell lies beyond the band — and the bricks stored, 8 × 8 × 8
  * bytes each, a voxel the distance to the surface quantised to a byte over `[-band, band]`.
@@ -72,6 +75,11 @@ export interface MeshDistanceField {
   /** The box the field is built around, in the mesh's object space, metres. */
   readonly min: Vec3
   readonly max: Vec3
+  /** The rank of this record among the consecutive records of the same mesh (and the same
+   *  `hlodCell`) in the file: 0 for a mesh whose field is one record, else its tiles 0, 1, 2…, each
+   *  the field of a sub-box (`min`, `max`) of the mesh's box. A field built at run time is never
+   *  tiled. */
+  readonly tile: number
   /** Finest first. */
   readonly mips: readonly DistanceFieldMip[]
 }
@@ -185,6 +193,7 @@ export function parseDistanceFields(
   const count = view.getUint32(8, true)
   if (DISTANCE_FIELD_HEAD_BYTES + count * DISTANCE_FIELD_MESH_BYTES > bytes.byteLength)
     refuse('shorter than its records')
+  let previous: { mesh: number; hlodCell: boolean; tile: number } | undefined
   return Array.from({ length: count }, (_, k) => {
     const at = DISTANCE_FIELD_HEAD_BYTES + k * DISTANCE_FIELD_MESH_BYTES
     const real = (i: number) => view.getFloat32(at + 8 + i * 4, true)
@@ -197,9 +206,15 @@ export function parseDistanceFields(
         parts,
       ),
     )
+    const mesh = view.getUint32(at, true)
+    const hlodCell = (view.getUint32(at + 4, true) & DISTANCE_FIELD_FLAG_HLOD_CELL) !== 0
+    const tile =
+      previous && previous.mesh === mesh && previous.hlodCell === hlodCell ? previous.tile + 1 : 0
+    previous = { mesh, hlodCell, tile }
     return {
-      mesh: view.getUint32(at, true),
-      hlodCell: (view.getUint32(at + 4, true) & DISTANCE_FIELD_FLAG_HLOD_CELL) !== 0,
+      mesh,
+      hlodCell,
+      tile,
       mostlyTwoSided: (view.getUint32(at + 4, true) & DISTANCE_FIELD_FLAG_TWO_SIDED) !== 0,
       min: [real(0), real(1), real(2)],
       max: [real(3), real(4), real(5)],

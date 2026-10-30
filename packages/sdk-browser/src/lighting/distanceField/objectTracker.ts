@@ -21,8 +21,9 @@ export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from '
 /**
  * THE PLACEMENTS OF THE SCENE THAT HAVE A DISTANCE FIELD, kept level with the cut's roots. The
  * tracker reads the roots as they are — the rows their owners write, the worlds the engine moves —,
- * never changing them: a root whose mesh has a field is a placement of it (the roots that place the
- * same mesh at the same world, one for each primitive of a mesh, are one), and a placement is added,
+ * never changing them: a root whose mesh has a field is a placement of each of its tiles (a long
+ * mesh's field is several, each of a sub-box of its box; the roots that place the same mesh at the
+ * same world, one for each primitive of a mesh, are one for each tile), and a placement is added,
  * updated or removed as its root appears, moves, is shown or hidden, starts or stops moving, or is
  * gone. A placement is added to the atlas's meshes (`AtlasState.reference`), a mesh freed when its
  * last placement is gone. The world DAG's root places no mesh: the HLOD cells' fields are placed by
@@ -39,28 +40,35 @@ export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from '
 /** The field a root cut at run time has, none while it is being built or where it gets none (`runtime/runtimeFields.ts`). */
 export type RuntimeField = (root: TrackedRoot) => MeshDistanceField | undefined
 
-/** What the tracker places a root as: the field of its mesh, or the one it stands in for; for a root cut at run time, the one built for it. */
+/** What the tracker places a root as: the fields of its mesh, its tiles in the file's order, or the one it stands in for; for a root cut at run
+ *  time, the one built for it; none where it has none. */
 const wantedOf = (
-  fields: ReadonlyMap<number, MeshDistanceField>,
+  fields: ReadonlyMap<number, readonly MeshDistanceField[]>,
   runtime: RuntimeField | undefined,
   root: TrackedRoot,
-) =>
-  root.field ??
-  (root.runtime ? runtime?.(root) : root.mesh === undefined ? undefined : fields.get(root.mesh))
+): readonly MeshDistanceField[] => {
+  if (root.field) return [root.field]
+  if (root.runtime) {
+    const built = runtime?.(root)
+    return built ? [built] : []
+  }
+  return (root.mesh === undefined ? undefined : fields.get(root.mesh)) ?? []
+}
 
 /** Reads the roots again as a whole: the placements gone removed, the new ones added. */
 function resync(
   table: ObjectTable,
-  wantedOfRoot: (root: TrackedRoot) => MeshDistanceField | undefined,
+  wantedOfRoot: (root: TrackedRoot) => readonly MeshDistanceField[],
   roots: readonly TrackedRoot[],
   moving: (rank: number) => boolean,
   maxRadius: number,
 ) {
   const wanted = new Map<string, { rank: number; root: TrackedRoot; field: MeshDistanceField }>()
   roots.forEach((root, rank) => {
-    const field = wantedOfRoot(root)
-    const key = field && keyOf(field, root)
-    if (key && !wanted.has(key)) wanted.set(key, { rank, root, field: field! })
+    for (const field of wantedOfRoot(root)) {
+      const key = keyOf(field, root)
+      if (!wanted.has(key)) wanted.set(key, { rank, root, field })
+    }
   })
   const { objects } = table
   for (let at = objects.length - 1; at >= 0; at--) {
@@ -107,9 +115,9 @@ function poll(
   return true
 }
 
-/** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh), over `atlas`; `runtime` gives the field of a root cut at run time. */
+/** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh, the tiles of each), over `atlas`; `runtime` gives the field of a root cut at run time. */
 export function createObjectTracker(
-  fields: ReadonlyMap<number, MeshDistanceField>,
+  fields: ReadonlyMap<number, readonly MeshDistanceField[]>,
   atlas: AtlasState,
   runtime?: RuntimeField,
 ) {

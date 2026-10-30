@@ -35,7 +35,7 @@ function drawing(...actors: [instance: number, cell: number][]) {
 function scene(roots: readonly Root[], world: HlodDraws | undefined) {
   const hlod = createHlodObjects(fields)
   const atlas = createAtlasState()
-  const tracker = createObjectTracker(new Map([[0, meshField]]), atlas)
+  const tracker = createObjectTracker(new Map([[0, [meshField]]]), atlas)
   const sync = () => {
     const joined = hlod.join(roots, world)
     tracker.sync(joined, () => false, 0, 1e9)

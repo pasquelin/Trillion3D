@@ -1,14 +1,15 @@
 //! The distance field stage, in two steps: every compiled mesh whose build asks for a field
 //! (`distanceField`, `distanceFieldScale` above 0) has its field built from the level-0 triangles
-//! of the source mesh it is read from (`build_mesh_fields`); the fields of the HLOD cells whose
+//! of the source mesh it is read from (`build_mesh_fields`), as several tiles when the mesh is long
+//! enough for one field to be coarser than a tile voxel (`grid::tiles`); the fields of the HLOD cells whose
 //! layer allows one (`actors.rs`) are built with the world's actors, which come after; and all are
 //! written in one product, `distanceFields.bin`, which the manifest's `distanceFields` section
 //! names (`write_distance_fields`). A scene whose meshes and HLOD cells build none writes neither.
 use super::abi::DISTANCE_FIELD_FILE;
 use super::abi::DISTANCE_FIELD_UNITS_PER_METRE;
-use super::build::build;
+use super::build::build_box;
 use super::encode::{encode, report, Owner, Placed};
-use super::grid::bound_voxels;
+use super::grid::{bound_voxels, tiles};
 use super::scene::Scene;
 use super::DistanceFieldSettings;
 use crate::compiler::cache::storage::store_descriptor;
@@ -123,40 +124,53 @@ fn mesh_bounds(g: &Value, mesh: usize) -> Result<Option<([f64; 3], [f64; 3])>> {
 
 /// What building the fields of `inputs` holds at most beside the textures, which run with them
 /// (`compiler/build/stages.rs`), every mesh at once: its triangles as they are read, copied and
-/// packed (`TRIANGLE_BYTES`) and every voxel its mips could hold measured (`grid::bound_voxels`);
-/// and the device's batches, one mesh's at a time (`gpu.rs`, `ONE_MESH`), the largest; nothing
+/// packed (`TRIANGLE_BYTES`) and every voxel its mips could hold measured (`grid::bound_voxels`),
+/// summed over its tiles when it has some; and the device's batches, one mesh's at a time
+/// (`gpu.rs`, `ONE_MESH`), the largest — a tiled mesh's tiles are built one after another, so its largest tile's; nothing
 /// when no mesh asks for a field.
 pub(crate) fn working_bytes(inputs: &DistanceFieldInputs<'_>) -> Result<usize> {
     let (mut held, mut batches) = (0usize, 0usize);
     for (_, source) in asked(inputs) {
         let settings = &inputs.settings[source];
-        let voxels = bound_voxels(mesh_bounds(inputs.g, source)?, settings);
+        let bounds = mesh_bounds(inputs.g, source)?;
+        let per_tile: Vec<usize> = match bounds {
+            Some((low, high)) => (tiles(low, high, settings).iter())
+                .map(|(low, high, tile)| bound_voxels(Some((*low, *high)), tile))
+                .collect(),
+            None => vec![bound_voxels(None, settings)],
+        };
+        let voxels = per_tile.iter().fold(0usize, |a, &v| a.saturating_add(v));
+        let largest = per_tile.iter().copied().max().unwrap_or(0);
         let triangles = triangle_count(inputs.g, source)?;
         held = held
             .saturating_add(triangles.saturating_mul(TRIANGLE_BYTES))
             .saturating_add(voxels.saturating_mul(super::gpu::VOXEL_BYTES));
-        batches = batches.max(super::gpu::batch_bytes(voxels));
+        batches = batches.max(super::gpu::batch_bytes(largest));
     }
     Ok(held.saturating_add(batches))
 }
 
-/// The field of every compiled mesh that asks for one, in the order of the meshes.
+/// The field of every compiled mesh that asks for one — its tiles, in order, when it is long
+/// (`grid::tiles`), each a field of its own naming the same mesh —, in the order of the meshes.
 pub(crate) fn build_mesh_fields(inputs: &DistanceFieldInputs<'_>) -> Result<Vec<Placed>> {
     let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::DistanceFields);
     let asked = asked(inputs);
-    let built: Vec<Option<Placed>> = asked
+    let built: Vec<Vec<Placed>> = asked
         .par_iter()
         .map(|&(compiled, source)| {
             let read = (inputs.g, inputs.bin);
             let two_sided = inputs.settings[source].as_if_two_sided;
             let Some(scene) = Scene::read(read, source, (two_sided, false))? else {
-                return Ok(None);
+                return Ok(Vec::new());
             };
-            let field = build(&scene, &inputs.settings[source], inputs.cancelled)?;
-            Ok(Some(Placed {
-                owner: Owner::Mesh(compiled as u32),
-                field,
-            }))
+            (tiles(scene.low, scene.high, &inputs.settings[source]).iter())
+                .map(|(low, high, settings)| {
+                    Ok(Placed {
+                        owner: Owner::Mesh(compiled as u32),
+                        field: build_box(&scene, *low, *high, settings, inputs.cancelled)?,
+                    })
+                })
+                .collect()
         })
         .collect::<Result<_>>()?;
     Ok(built.into_iter().flatten().collect())

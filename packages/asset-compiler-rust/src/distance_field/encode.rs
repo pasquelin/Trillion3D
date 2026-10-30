@@ -12,6 +12,9 @@
 //! (`write_distance_fields`), read whole when the atlas takes the mip in and sent compressed like
 //! every object: the indirection table (a `u32` per cell, `0xffffffff` where no brick is stored)
 //! and the stored bricks, 512 bytes each.
+//!
+//! Several consecutive records may name the same mesh: its tiles (`grid::tiles`), each a field over
+//! a part of the mesh's box; every record is kept, in order.
 use super::abi::{
     DISTANCE_FIELD_FILE, DISTANCE_FIELD_FLAG_HLOD_CELL, DISTANCE_FIELD_FLAG_TWO_SIDED,
     DISTANCE_FIELD_HEAD_BYTES, DISTANCE_FIELD_MAGIC, DISTANCE_FIELD_MESH_BYTES,

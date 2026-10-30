@@ -76,6 +76,33 @@ test('a record says whether it is a compiled mesh’s field or an HLOD cell’s,
   assert.equal(fields[0].mips.length, DISTANCE_FIELD_MIPS)
 })
 
+test('consecutive records of one mesh are its tiles, ranked in the file’s order', () => {
+  const fields = parseDistanceFields(
+    fileOf([
+      [4, 0, 0],
+      [4, 0, 2],
+      [4, 0, 4],
+      [5, 0, 0],
+      [5, DISTANCE_FIELD_FLAG_HLOD_CELL, 0],
+    ]),
+  )
+  assert.deepEqual(
+    fields.map(({ mesh, tile }) => [mesh, tile]),
+    [
+      [4, 0],
+      [4, 1],
+      [4, 2],
+      [5, 0],
+      [5, 0],
+    ],
+  )
+  assert.deepEqual(
+    fields.slice(0, 3).map(({ min }) => min[0]),
+    [0, 2, 4],
+    'each its own sub-box',
+  )
+})
+
 test('a file read by parts holds no table or bricks: each mip reads its own bytes when asked', async () => {
   const file = fileOf([
     [4, 0, -1],

@@ -88,6 +88,7 @@ export function assemble(
   return {
     mesh,
     hlodCell: false,
+    tile: 0,
     mostlyTwoSided: scene.mostlyTwoSided,
     min: metres(grid.low),
     max: metres(grid.high),
