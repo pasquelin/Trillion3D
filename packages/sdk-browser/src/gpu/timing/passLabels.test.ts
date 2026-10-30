@@ -13,10 +13,16 @@ import * as deformationLabels from '../../deformation/pass.ts'
 
 const { ENGINE_PASSES, VSM_PASS_PREFIX } = engineLabels
 
-/** The labels a label module gives the passes to begin with: each of its `…_PASS` constants. */
+/**
+ * The labels a label module gives the passes to begin with: each of its `…_PASS` constants, but the
+ * virtual shadow maps' (`vsm.…`), which are one declared family by their prefix and no declaration of
+ * their own (the third test).
+ */
 const labelsOf = (labelModule: object) =>
   Object.entries(labelModule).flatMap(([name, value]) =>
-    name.endsWith('_PASS') && typeof value === 'string' ? [value] : [],
+    name.endsWith('_PASS') && typeof value === 'string' && !value.startsWith(VSM_PASS_PREFIX)
+      ? [value]
+      : [],
   )
 
 /** The labels the engine's passes begin with, as the label modules give them. */

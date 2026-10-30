@@ -103,7 +103,7 @@ export function banc(panne?: 'envoi') {
     clearResidencyChanges: () => {},
   }
   // The world's render scale: the cut asks it for the edge scale's fraction.
-  const mainView = { scale: createScaleControl(undefined) }
+  const mainView = { scale: createScaleControl(undefined), overrides: {} }
   const rt = {
     run: {
       gpuSelection: selection,

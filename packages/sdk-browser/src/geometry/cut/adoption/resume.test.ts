@@ -223,7 +223,7 @@ test('a GPU time budget coarsens the cut’s threshold by the lesser of the edge
   assert.equal(image(), 2 / (fraction / 2), 'the streaming scale, the lesser')
   residency.qualityScale = 1
   const { main } = rt.views
-  rt.views.active = { scale: createScaleControl(undefined) } as typeof main
+  rt.views.active = { scale: createScaleControl(undefined), overrides: {} } as typeof main
   // The aside view's own cut is this bench's selection again.
   Object.assign(rt.run, { asideCut: rt.run.gpuSelection })
   assert.equal(image(), 2, 'a view drawn beside the main one: its cut is not coarsened')

@@ -1,6 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { wordsOf } from '../../gpu/core/wordViews.ts'
+import { resolveCameraWorld } from '../../camera/world.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -102,7 +103,7 @@ export class WaterExclusionTable {
     if (epoch !== this.epoch || volumes.size !== seen.length) return false
     let v = 0
     for (const volume of volumes) {
-      volume.updateWorldMatrix(true, false)
+      resolveCameraWorld(volume)
       if (volume !== seen[v] || MODE[volume.mode] !== modes[v]) return false
       const e = volume.matrixWorld.elements,
         bodies = volume.bodies,
@@ -141,7 +142,7 @@ export class WaterExclusionTable {
     let ranks = 0,
       seen = 0
     for (const volume of volumes) {
-      volume.updateWorldMatrix(true, false)
+      resolveCameraWorld(volume)
       this.note(seen++, volume)
       inverse.copy(volume.matrixWorld)
       // A flat box has no inverse (it would be the zero matrix, which holds every point).

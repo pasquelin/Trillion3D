@@ -86,9 +86,11 @@ function recordingDevice() {
   return { gpu, device, written, follow, cubeTextures }
 }
 
-/** The scale each conversion of a float cube to half floats was dispatched with, in order (`convertCubeHalf`). */
+/** The scale each conversion of a float cube to half floats was dispatched with, in order (`convertCubeHalf`): the first word of its uniform block, written as the block's words (`uniformBlock`), read as a float. */
 const converted = (gpu: ReturnType<typeof fakeDevice>) =>
-  gpu.writes.filter((w) => w.buffer.label === 'Trillion3D cube half').map((w) => w.data[0])
+  gpu.writes
+    .filter((w) => w.buffer.label === 'Trillion3D cube half')
+    .map((w) => new Float32Array(w.data.buffer, w.data.byteOffset, 1)[0])
 
 /** Takes the float cube of `cube` away as the ambient cubemap does, once its peak is back: the light has to write the cube from the CPU. */
 async function takeFloats(device: GPUDevice, cube: SkyLightCubemap) {

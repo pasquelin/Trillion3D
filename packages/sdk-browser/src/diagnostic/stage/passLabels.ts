@@ -417,6 +417,7 @@ export const ENGINE_PASSES = [
   definePass({ label: TILE_CLASSIFICATION_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: SURFACE_COLOUR_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: HEIGHT_FOG_PASS, stage: 'lighting', block: 'other' }),
+  definePass({ label: SKY_SURFACES_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: FOG_SEPARATE_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: FOG_BLUR_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: FOG_UPSAMPLE_PASS, stage: 'lighting', block: 'other' }),
