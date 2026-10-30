@@ -29,6 +29,7 @@ export type {
 } from '../../sdk-core/src/runtime/safety/safety.ts'
 export type { CharacterMode } from '../../sdk-core/src/collision/characterModes.ts'
 export type { ClipPlane, ClipPlaneValues } from '../../sdk-core/src/contracts/viewOptions.ts'
+export type { ClosureNode, Operand } from '../../sdk-core/src/world/material/graph/closures.ts'
 export {
   clusterErrorAtDepth,
   clusterErrorPixels,
@@ -38,7 +39,7 @@ export type {
   CollisionEnabled,
   CollisionOptions,
 } from '../../sdk-core/src/physics/collisionChannels.ts'
-export type { ColorSpace } from '../../sdk-core/src/world/constants/index.ts'
+export type { ColorSpace, Filter, Wrap } from '../../sdk-core/src/world/constants/index.ts'
 export { createJob } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export { createModuleManager } from '../../sdk-core/src/modules/manager.ts'
@@ -140,6 +141,7 @@ export type {
   SceneHeightFog,
   SceneSkyLightScattering,
 } from '../../sdk-core/src/scene/core/fogHeight.ts'
+export type { SceneFogScreenSpaceScattering } from '../../sdk-core/src/scene/core/fogScreenSpace.ts'
 export { SceneNode } from '../../sdk-core/src/scene/core/node.ts'
 export type { SceneSecondLayer } from '../../sdk-core/src/scene/core/fogSecond.ts'
 export type { SceneVolumetricFog } from '../../sdk-core/src/scene/core/fogVolumetric.ts'

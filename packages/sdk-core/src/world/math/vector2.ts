@@ -4,7 +4,7 @@ import { Observed } from '../observed.ts'
 import type { XYLike } from './likes.ts'
 
 /** The two numbers `normalize` hands to `normalizeVector2`. */
-const plane = new Float64Array(2)
+const plane = /* @__PURE__ */ new Float64Array(2)
 
 /** A point in the plane: texture repeat and offset, lathe profiles, shape outlines. */
 export class Vector2 extends Observed {
@@ -128,8 +128,8 @@ export class Vector4 {
 }
 
 /** The point read and the `[radius, theta, phi]` written by `setFromVector3`. */
-const offset = new Float64Array(3),
-  angles = new Float64Array(3)
+const offset = /* @__PURE__ */ new Float64Array(3),
+  angles = /* @__PURE__ */ new Float64Array(3)
 
 /** A direction and a distance, in the convention of `spherical.ts`. */
 export class Spherical {

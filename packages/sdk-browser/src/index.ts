@@ -52,6 +52,11 @@ export type { WorldPhysicsOptions, GravityInput } from './physics/worldPhysicsOp
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export type { WaveSpec, Waves } from '../../sdk-core/src/fluids/waves.ts'
 export type { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
+export type { WaterBodyOptions } from '../../sdk-core/src/fluids/waterBody.ts'
+export type {
+  WaterExclusionMode,
+  WaterExclusionVolume,
+} from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
 export type { PhysicsStats } from './physics/protocol.ts'
 export * from './api/metricFamily.ts'
 export * from './diagnostic/world/index.ts'
