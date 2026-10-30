@@ -25,7 +25,6 @@ import { SV_BLAS_WGSL } from '../../lighting/heterogeneousVolumes/sparseVoxels/s
 import { AVSM_COMBINE_WGSL } from '../../lighting/heterogeneousVolumes/volumetricShadow/combineVolumetricShadowMapsWgsl.ts'
 import { AVSM_COMPRESS_WGSL } from '../../lighting/heterogeneousVolumes/volumetricShadow/compressVolumetricShadowMapWgsl.ts'
 import { avsmConvertToBeerProgram } from '../../lighting/heterogeneousVolumes/volumetricShadow/convertAvsmToBeerWgsl.ts'
-import { AVSM_CONVERT_BEER_WGSL } from '../../lighting/heterogeneousVolumes/volumetricShadow/convertBeerToAvsmWgsl.ts'
 import { avsmRenderProgram } from '../../lighting/heterogeneousVolumes/volumetricShadow/renderVolumetricShadowMapWgsl.ts'
 import { VG_CLEAR_TOP_LEVEL_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/clearTopLevelWgsl.ts'
 import { VG_RASTERIZE_BOTTOM_LEVEL_WGSL } from '../../lighting/heterogeneousVolumes/voxelGrid/rasterizeBottomLevelWgsl.ts'
@@ -85,7 +84,6 @@ export const HETEROGENEOUS_VOLUME_SHADERS: Record<string, string> = {
   HETEROGENEOUS_VOLUME_SPARSE_BLAS: SV_BLAS_WGSL,
   HETEROGENEOUS_VOLUME_SPARSE_MIN_LEVEL: SV_MIN_LEVEL_WGSL,
   HETEROGENEOUS_VOLUME_SPARSE_HIERARCHY: SV_BOX_HIERARCHY_WGSL,
-  HETEROGENEOUS_VOLUME_AVSM_FROM_BEER: AVSM_CONVERT_BEER_WGSL,
   HETEROGENEOUS_VOLUME_AVSM_TO_BEER_16: avsmConvertToBeerProgram('rgba16float'),
   HETEROGENEOUS_VOLUME_AVSM_TO_BEER_32: avsmConvertToBeerProgram('rgba32float'),
   HETEROGENEOUS_VOLUME_AVSM_COMPRESS: AVSM_COMPRESS_WGSL,
