@@ -41,7 +41,7 @@ pub(crate) fn pack(level: &[f32]) -> Vec<u8> {
         .par_chunks_mut(2 * 4096)
         .zip(level.par_chunks(4096))
         .for_each(|(out, texels)| {
-            for (pair, &value) in out.chunks_exact_mut(2).zip(texels) {
+            for (pair, &value) in out.as_chunks_mut::<2>().0.iter_mut().zip(texels) {
                 pair.copy_from_slice(&half_bits(value).to_le_bytes());
             }
         });

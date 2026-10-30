@@ -151,6 +151,10 @@ pub(super) fn cook_float(
     Ok(baked)
 }
 
+/// What a float route fixes: the block layout, the bytes of a texel, the packer of a level and the
+/// atlas kind the entry is filed under.
+type ExactRoute = (Layout, usize, fn(&[f32]) -> Vec<u8>, AtlasKind);
+
 /// The chain of a floating image `data` kept exactly in the float layout `route` names — `Float32`
 /// (four 32-bit channels, the half-float atlas), `SingleFloat` (the red as 32-bit floats),
 /// `HalfSingle` (the red as half-floats) — for the `readers` of atlas `kind`: its levels above the
@@ -164,12 +168,7 @@ pub(super) fn cook_exact(
     (readers, kind): (&[&AtlasTexture], AtlasKind),
     route: Route,
 ) -> std::result::Result<Baked, &'static str> {
-    let (layout, texel_bytes, store, entry_kind): (
-        Layout,
-        usize,
-        fn(&[f32]) -> Vec<u8>,
-        AtlasKind,
-    ) = match route {
+    let (layout, texel_bytes, store, entry_kind): ExactRoute = match route {
         Route::Float32 => (Layout::Float32, 16, hdr::pack_f32, AtlasKind::Hdr),
         Route::SingleFloat => (Layout::SingleFloat, 4, hdr::pack_red_f32, kind),
         _ => (Layout::HalfSingle, 2, hdr::pack_red_half, kind),

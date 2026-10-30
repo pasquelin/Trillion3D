@@ -97,8 +97,10 @@ pub(super) fn read_mask(cursor: &mut Cursor, bits: usize) -> Result<Vec<u64>> {
     let words = (bits / 64).max(1);
     let bytes = cursor.bytes(words * 8)?;
     Ok(bytes
-        .chunks_exact(8)
-        .map(|word| u64::from_le_bytes(word.try_into().expect("eight bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|word| u64::from_le_bytes(*word))
         .collect())
 }
 

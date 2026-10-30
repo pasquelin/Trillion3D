@@ -64,12 +64,15 @@ fn stage_mesh_products(
     Ok((voxels, distance, cards))
 }
 
+/// The lights product, the products it adds, the lightmap's file and the lightmap's section.
+type LightingStage = (Product, Vec<Product>, Option<Product>, Option<Value>);
+
 /// The scene's lights (their product), and the indirect light baked from its geometry and them: the
 /// lightmap's file and section, none for a job that asks for no bake.
 fn stage_lighting(
     inputs: &Products<'_>,
     progress: &(impl Fn(Value) + Sync),
-) -> Result<(Product, Vec<Product>, Option<Product>, Option<Value>)> {
+) -> Result<LightingStage> {
     let Products {
         scene,
         directory,

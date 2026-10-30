@@ -5,6 +5,9 @@ use super::*;
 use crate::distance_field::{build_mesh_fields, working_bytes, DistanceFieldInputs, Placed};
 use crate::texture::TexturePreview;
 
+/// The texture previews with their report, and the placed distance fields.
+type TexturesAndFields = ((Vec<TexturePreview>, Value), Vec<Placed>);
+
 /// The job's texture previews with their report, and its meshes' distance fields, the two built at
 /// once on the job's pool; the textures admitted beside what the fields hold at most
 /// (`distance_field::working_bytes`), or after them, alone, where the budget holds no more.
@@ -12,7 +15,7 @@ pub(super) fn textures_and_fields(
     job: &Job<'_>,
     built: &Built,
     progress: &(impl Fn(Value) + Sync),
-) -> Result<((Vec<TexturePreview>, Value), Vec<Placed>)> {
+) -> Result<TexturesAndFields> {
     let field_settings: Vec<_> = (job.mesh_builds.iter())
         .map(|build| build.distance_field)
         .collect();

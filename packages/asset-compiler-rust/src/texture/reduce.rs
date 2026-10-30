@@ -159,7 +159,12 @@ fn encode_level(level: &[f32], kind: AtlasKind) -> Vec<u8> {
         .par_chunks_mut(4096)
         .zip(level.par_chunks(4096))
         .for_each(|(out, texels)| {
-            for (texel, bytes) in texels.chunks_exact(4).zip(out.chunks_exact_mut(4)) {
+            for (texel, bytes) in texels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(out.as_chunks_mut::<4>().0.iter_mut())
+            {
                 for (channel, byte) in bytes.iter_mut().enumerate() {
                     *byte = match channel {
                         3 => unit_to_byte_f32(texel[3]),

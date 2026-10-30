@@ -125,7 +125,7 @@ fn bricks(mips: &[MipGrid], touched: &[(usize, usize)], voxels: &[u8]) -> Vec<Ve
             vec![clear; mip.cells()]
         })
         .collect();
-    for (&(mip, rank), measured) in touched.iter().zip(voxels.chunks_exact(BRICK_VOXELS)) {
+    for (&(mip, rank), measured) in touched.iter().zip(voxels.as_chunks::<BRICK_VOXELS>().0) {
         bricks[mip][rank] = Brick::of(measured.to_vec());
     }
     bricks

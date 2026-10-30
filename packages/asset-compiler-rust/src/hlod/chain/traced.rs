@@ -36,7 +36,7 @@ pub(super) fn flags_of(wears: &Wears, materials: &[Value], sky: &[bool]) -> u32 
             rank.is_some_and(|rank| sky.get(rank as usize).copied().unwrap_or(false))
         }
     };
-    material_flags(material, drawn_blended(material)) | u32::from(sky) * RAY_TRACING_FLAG_SKY
+    material_flags(material, drawn_blended(material)) | (u32::from(sky) * RAY_TRACING_FLAG_SKY)
 }
 
 /// The world's trees for ray tracing over `world`, whose actors `actors` wear materials of the
