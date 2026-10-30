@@ -155,7 +155,10 @@ export interface Shape {
 /** The quad of corners `c`, counter-clockwise seen from the side its normal `n` points to, added to `shape`. */
 export function quad(c: Vec[], n: Vec, shape: Shape = { positions: [], normals: [], indices: [] }) {
   const base = shape.positions.length / 3
-  for (const corner of c) (shape.positions.push(...corner), shape.normals.push(...n))
+  for (const corner of c) {
+    shape.positions.push(...corner)
+    shape.normals.push(...n)
+  }
   shape.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
   return shape
 }
