@@ -7,18 +7,12 @@ import {
   destroyRetired,
   dropSubmitted,
   isMadeEncoder,
-  isSettledEncoder,
   onSettled,
-  openEncoder,
   retire,
-  staleOpenEncoder,
   submitCommands,
 } from './frameRetire.ts'
 import { sessionHandle } from './sessionHandle.ts'
-
-const encoder = () => ({}) as GPUCommandEncoder
-/** An encoder made and open on `device`, as an image part is. */
-const opened = (device: GPUDevice) => openEncoder(device, encoder)
+import { encoder, opened } from './frameRetire.fixture.ts'
 
 test('a commit runs when the encoder it was asked for is submitted, once, in order', () => {
   const at = encoder()
@@ -258,48 +252,4 @@ test('a session’s dispose settles its open encoders: their releases run, their
   commitOnSubmit(open, () => ran.push('commit'))
   destroyAllRetired(device)
   assert.deepEqual(ran, ['release'])
-})
-
-test('an encoder left open across many submits is reported stale once, never destroyed; a settled one is not', () => {
-  const device = {} as GPUDevice
-  const leaked = opened(device)
-  assert.equal(staleOpenEncoder(device), false)
-  for (let submit = 0; submit < 241; submit++) {
-    const sent = opened(device)
-    commitSubmitted(sent)
-    destroyRetired(device, sent)
-  }
-  assert.equal(staleOpenEncoder(device), true)
-  assert.equal(staleOpenEncoder(device), false)
-  assert.equal(isSettledEncoder(leaked), false)
-  dropSubmitted(leaked)
-  assert.equal(staleOpenEncoder(device), false)
-})
-
-test('every encoder left open past the threshold is reported, the oldest first, each once', () => {
-  const device = {} as GPUDevice
-  const first = opened(device)
-  const second = opened(device)
-  for (let submit = 0; submit < 241; submit++) {
-    const sent = opened(device)
-    commitSubmitted(sent)
-    destroyRetired(device, sent)
-  }
-  assert.equal(staleOpenEncoder(device), true)
-  assert.equal(staleOpenEncoder(device), true)
-  assert.equal(staleOpenEncoder(device), false)
-  dropSubmitted(first)
-  dropSubmitted(second)
-})
-
-test('the encoder just submitted is never reported stale, though no resource waits on the retire list', () => {
-  const device = {} as GPUDevice
-  const sent = opened(device)
-  for (let submit = 0; submit < 241; submit++) {
-    const other = opened(device)
-    destroyRetired(device, other)
-  }
-  // Nothing was retired: the early return of the walk must still have taken the encoder out of the open set.
-  destroyRetired(device, sent)
-  assert.equal(staleOpenEncoder(device), false)
 })

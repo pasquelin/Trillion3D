@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DISTANCE_FIELD_BRICK } from '../contracts/distanceFieldAbi.ts'
-import { buildDistanceField, buildDistanceFieldOnGpu } from './distanceFieldCpu.fixture.ts'
+import { buildDistanceField, buildDistanceFieldOnGpu, sphere } from './distanceFieldCpu.fixture.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
 import type { MeshDistanceField } from './distanceFieldFile.ts'
 import { prepareField, voxelJobOf, type VoxelJob, type VoxelKernel } from './distanceFieldGpu.ts'
@@ -16,30 +16,6 @@ import {
 
 const f = Math.fround
 const BRICK_VOXELS = DISTANCE_FIELD_BRICK ** 3
-
-/** A sphere of radius `r` metres about the origin, `slices` × `stacks`, wound outward: no voxel of the grid lies on its edges, where the sign
- *  of a voxel is a tie the kernel marks doubtful. */
-function sphere(r: number, slices = 24, stacks = 12) {
-  const positions: number[] = []
-  for (let i = 0; i <= stacks; i++)
-    for (let j = 0; j <= slices; j++) {
-      const phi = (Math.PI * i) / stacks,
-        theta = (2 * Math.PI * j) / slices
-      positions.push(
-        r * Math.sin(phi) * Math.cos(theta),
-        r * Math.cos(phi),
-        r * Math.sin(phi) * Math.sin(theta),
-      )
-    }
-  const indices: number[] = []
-  for (let i = 0; i < stacks; i++)
-    for (let j = 0; j < slices; j++) {
-      const a = i * (slices + 1) + j,
-        b = a + slices + 1
-      indices.push(a, a + 1, b, a + 1, b + 1, b)
-    }
-  return { positions, indices }
-}
 
 /** The scene, grid and rays a build of `mesh` starts from, as `buildDistanceField` makes them. */
 function planOf(mesh: { positions: number[]; indices: number[] }, doubleSided = false) {
@@ -105,7 +81,8 @@ function stubKernel(
   }
 }
 
-const BALL = sphere(0.5)
+// No voxel of the grid lies on the ball's edges, where the sign of a voxel is a tie the kernel marks doubtful.
+const BALL = sphere(0.5, 24, 12)
 const bytes = (field: MeshDistanceField | undefined) =>
   field?.mips.map((mip) => [Array.from(mip.indirection), Array.from(mip.bricks)])
 

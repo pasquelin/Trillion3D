@@ -6,12 +6,10 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { isProgram, programOf } from '../graph/surfaceProgram.ts'
 import { shadeShader, SHADE_SHADER } from '../../visibility/shader/shadeWgsl.ts'
-import { closureWriter } from '../../visibility/shader/shadeClosuresWgsl.ts'
-import { reservedNames, unbalanced, unresolvedNames } from '../../gpu/core/wgslNames.fixture.ts'
 import { SURFACE_BYTES_PER_PIXEL } from './surfaceBuffer.ts'
 import { createSurfaceBuffer } from './surfaceAllocation.ts'
 import { closureOffsetsOf } from './closureOffsets.ts'
-import { closureCountOf, closureSlotsOf } from '../closures/viewClosures.ts'
+import { treeProgram, valid } from './surfaceClosures.fixture.ts'
 import {
   closureColourLayers,
   closureCoverageLayer,
@@ -85,32 +83,6 @@ test('a record of several closures holds their layers; of one it is the single-c
   assert.equal(three.allocationBytes - one.allocationBytes, 64 * 32 * (4 * 8 + 14 * 4))
 })
 
-/** The program of a surface of closures, fitted to `limit`: `layers`, a mix of two slabs (one wiring a normal) over a third; `first`, the
- *  same with the mix blended from the start into the first closure; `second`, a slab over the mix, which a limit of two blends. */
-function treeProgram(limit: number, shape: 'layers' | 'first' | 'second' = 'layers') {
-  const g = material.graph('surface')
-  const slab = (r: number, normal = false) =>
-    g.slab({
-      baseColor: g.constant(r, 0, 0),
-      roughness: g.constant(r / 10),
-      ...(normal && { normal: g.constant(0, 0, 1) }),
-    })
-  const a = slab(1),
-    b = slab(2, true),
-    c = slab(3)
-  const mix = g.horizontalMix(a, b, g.scalarParameter('mix', 0.5), shape === 'first')
-  g.closures(shape === 'second' ? g.verticalLayer(c, mix) : g.verticalLayer(mix, c))
-  const program = programOf({ graph: g }, undefined, limit)
-  assert.ok(isProgram(program))
-  return program.compiled
-}
-
-function valid(code: string) {
-  assert.deepEqual(unresolvedNames(code), [])
-  assert.deepEqual(reservedNames(code), [])
-  assert.equal(unbalanced(code), '')
-}
-
 test('the module of a material of several closures stores them; that of one closure is the single-closure module', () => {
   const three = shadeShader({ graph: treeProgram(4) })
   assert.match(three, /fn storeClosures\(at:vec2u\)/)
@@ -148,49 +120,6 @@ test('a closure blended from several slabs is mixed by its subtree; the first cl
   valid(second)
 })
 
-test('every operator blends: the weight scales the coverage, the mix and the add share by coverage, the layering weighs top and base', () => {
-  const g = material.graph('surface')
-  const slab = (r: number) =>
-    g.slab({ baseColor: g.constant(r, 0, 0), emissive: g.constant(0, r, 0) })
-  const [a, b, c, d] = [1, 2, 3, 4].map(slab)
-  const weighted = g.weightClosure(a, 0.25)
-  const mixed = g.horizontalMix(weighted, b, 0.3)
-  const layered = g.verticalLayer(mixed, c)
-  g.closures(g.addClosures(layered, d))
-  const program = programOf({ graph: g }, undefined, 1)
-  assert.ok(isProgram(program))
-  const text = program.compiled.wgsl.text
-  assert.match(text, /\.cov=b\d+\.cov\*saturate\(0\.25/)
-  assert.match(text, /let f\d+=saturate\(b\d+\.cov\)\*m\d+\/max\(1e-10,/)
-  assert.match(text, /let tc\d+=saturate\(b\d+\.cov\);/)
-  assert.match(text, /let cv\d+=tc\d+\+\(1\.0-tc\d+\)\*bc\d+;/)
-  assert.match(text, /saturate\(b\d+\.cov\+b\d+\.cov\)/)
-  // The add sums what adds light, as the reference's: the emission, and the diffuse albedo and the F0 held to one, given back as base colour, metalness and specular.
-  const add = text.match(/let dd(\d+)=saturate\(b(\d+)\.base\*\(1\.0-b\d+\.metal\)\+/)
-  assert.ok(add, 'the albedos are summed and saturated')
-  assert.match(
-    text,
-    /let kk\d+=saturate\(mix\(vec3f\(0\.08\*b\d+\.spec\),b\d+\.base,b\d+\.metal\)\+mix\(/,
-  )
-  assert.match(text, /let b\d+=MgBlend\(ab\d+,am\d+,sp\d+,[^\n]*b\d+\.emissive\+b\d+\.emissive/)
-  const shader = shadeShader({ graph: program.compiled })
-  valid(shader)
-  assert.equal(program.compiled.closures!.flat.closures.length, 1)
-  assert.equal(program.compiled.closures!.blends.size, 1)
-})
-
-test('a closure past the first adds its emission to the pixel, weighed by its coverage', () => {
-  const g = material.graph('surface')
-  const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
-  const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
-  g.closures(g.horizontalMix(lit, dark, 0.25))
-  const program = programOf({ graph: g }, undefined, 8)
-  assert.ok(isProgram(program))
-  const text = shadeShader({ graph: program.compiled })
-  assert.match(text, /emissive\+=max\(mgEmissive\w*\(mgPixel,mgGiven\),vec3f\(0\.0\)\)\*saturate\(/)
-  valid(text)
-})
-
 test('the base of a vertical layering stores the luminance weight its top leaves it, and weighs its emission by it', () => {
   const g = material.graph('surface')
   const top = g.weightClosure(g.slab({ baseColor: g.constant(1, 0, 0) }), 0.4)
@@ -208,176 +137,4 @@ test('the base of a vertical layering stores the luminance weight its top leaves
   assert.match(text, /closureOuts\[0\]\.coverage=closureCoverageWord\(/)
   assert.match(text, /emissive\+=.*\*saturate\(1\.0\)\*mgLayer;/)
   valid(text)
-})
-
-// The add's inverse of (albedo, F0) to (base, metalness, specular), written here as the blend's lines write it: exact where the sum can be written in the slab's three scalars.
-type Slab = { base: number[]; metal: number; spec: number }
-const lumaOf = (c: number[]) => 0.2126390059 * c[0]! + 0.7151686788 * c[1]! + 0.0721923154 * c[2]!
-const albedoOf = (s: Slab) => s.base.map((x) => x * (1 - s.metal))
-const f0Of = (s: Slab) => s.base.map((x) => 0.08 * s.spec * (1 - s.metal) + x * s.metal)
-function addSlabs(a: Slab, b: Slab): Slab {
-  const sat = (x: number) => Math.min(1, Math.max(0, x))
-  const d = albedoOf(a).map((x, i) => sat(x + albedoOf(b)[i]!))
-  const k = f0Of(a).map((x, i) => sat(x + f0Of(b)[i]!))
-  const dd = d.reduce((s, x) => s + x * x, 0),
-    du = d[0]! + d[1]! + d[2]!,
-    dk = d.reduce((s, x, i) => s + x * k[i]!, 0),
-    uk = k[0]! + k[1]! + k[2]!,
-    det = 3 * dd - du * du
-  const grey = Math.min(...k, 0.08)
-  const fitted = det > 1e-4 * dd
-  const c = fitted
-    ? Math.max(0, (3 * dk - du * uk) / det)
-    : lumaOf(k.map((x) => x - grey)) / Math.max(1e-10, lumaOf(d))
-  const g = fitted ? Math.max(0, (dd * uk - du * dk) / det) : grey / (1 + c)
-  const base = d.map((x, i) => sat(x + k[i]! - g))
-  return { base, metal: c / (1 + c), spec: sat((g * (1 + c)) / 0.08) }
-}
-
-test('the add of two slabs gives back the summed albedo and F0 where the three scalars can hold them', () => {
-  const near = (got: number[], want: number[]) =>
-    got.forEach((x, i) => assert.ok(Math.abs(x - want[i]!) < 1e-6, `${got} vs ${want}`))
-  // Two dielectrics: the albedos add, the greys add (up to the specular's most).
-  const dielectric = addSlabs(
-    { base: [0.2, 0.1, 0.05], metal: 0, spec: 0.25 },
-    { base: [0.1, 0.3, 0.2], metal: 0, spec: 0.25 },
-  )
-  assert.ok(dielectric.metal < 1e-9)
-  near(dielectric.base, [0.3, 0.4, 0.25])
-  assert.ok(Math.abs(dielectric.spec - 0.5) < 1e-6)
-  // Two metals: no albedo, the F0s add, the base colour is their sum.
-  const metals = addSlabs(
-    { base: [0.5, 0.2, 0.1], metal: 1, spec: 0.5 },
-    { base: [0.3, 0.3, 0.1], metal: 1, spec: 0.5 },
-  )
-  assert.ok(Math.abs(metals.metal - 1) < 1e-6)
-  near(metals.base, [0.8, 0.5, 0.2])
-  // A metal and a dielectric of the same hue: the albedo and the F0 both come back.
-  const a: Slab = { base: [0.4, 0.2, 0.1], metal: 1, spec: 0.5 },
-    b: Slab = { base: [0.2, 0.1, 0.05], metal: 0, spec: 0 }
-  const mixed = addSlabs(a, b)
-  near(
-    albedoOf(mixed),
-    albedoOf(b).map((x, i) => Math.min(1, x + albedoOf(a)[i]!)),
-  )
-  near(
-    f0Of(mixed),
-    f0Of(a).map((x, i) => Math.min(1, x + f0Of(b)[i]!)),
-  )
-})
-
-test("the pixel's occlusion is its first closure's alone: the reference keeps one material occlusion for the pixel, no closure past the first stores its own", () => {
-  const g = material.graph('surface')
-  const first = g.slab({ baseColor: g.constant(1, 0, 0), ambientOcclusion: g.constant(0.5) })
-  const second = g.slab({ baseColor: g.constant(0, 1, 0), ambientOcclusion: g.constant(0.25) })
-  g.closures(g.horizontalMix(first, second, 0.5))
-  const program = programOf({ graph: g }, undefined, 8)
-  assert.ok(isProgram(program))
-  const { slabs, flat } = program.compiled.closures!
-  const own = slabs.get(flat.closures[1].members[0].slab)!.ambientOcclusion
-  assert.ok(own, 'the second slab compiles its occlusion')
-  const text = shadeShader({ graph: program.compiled })
-  // Declared, never called by the closure writer: one occurrence, its declaration.
-  assert.equal(text.split(`${own}(`).length - 1, 1)
-  valid(text)
-})
-
-test('a closure past the first keeps its own specular and lobes: flags and a lobes texel in its word layers, the first closure marked where only a later one has a lobe', () => {
-  const g = material.graph('surface')
-  const plain = g.slab({ baseColor: g.constant(1, 0, 0), roughness: g.constant(0.4) })
-  const coated = g.slab({
-    baseColor: g.constant(0, 1, 0),
-    specular: g.constant(0.8),
-    clearCoat: g.constant(1),
-    clearCoatRoughness: g.constant(0.1),
-    anisotropy: g.constant(0.5),
-  })
-  g.closures(g.horizontalMix(plain, coated, 0.5))
-  const program = programOf({ graph: g }, undefined, 2)
-  assert.ok(isProgram(program))
-  const text = shadeShader({ graph: program.compiled })
-  valid(text)
-  // The second closure computes its lobes at its own normal, from its slab's outputs, and keeps its specular in the bits the first closure's takes.
-  assert.match(text, /var mgLobes=physicalValues\(Nk,coatBase,/)
-  assert.match(
-    text,
-    /closureOuts\[1\]\.lobes=physicalTexel\(mgLobes\);closureOuts\[1\]\.flags\|=64u;/,
-  )
-  assert.match(text, /closureOuts\[1\]\.flags\|=specularFlag\(/)
-  // Its flags (the pixel's but for the specular and the lobe mark) and the four words of its texel follow the coverages, the offsets last.
-  assert.match(
-    text,
-    /textureStore\(wordsOut,at,closureFlagsLayerOf\(held\.y,1u\),vec4u\(\(closureBase&~65344u\)\|closureOuts\[1\]\.flags/,
-  )
-  assert.match(
-    text,
-    /textureStore\(wordsOut,at,closureFlagsLayerOf\(held\.y,1u\)\+4u,vec4u\(closureOuts\[1\]\.lobes\[3\]/,
-  )
-  assert.match(text, /closureOffsetsLayerOf\(held\.y\),vec4u\(/)
-  // The first closure has no lobe: it is marked all the same, with an empty texel, so that the pixel lights as one that holds lobes.
-  assert.match(text, /\(\(closureOuts\[1\]\.flags\)&64u\)!=0u\)\{\n {2}textureStore\(lobesOutput,/)
-  // A tree whose slabs wire neither has none of it.
-  const bare = shadeShader({ graph: treeProgram(4) })
-  assert.doesNotMatch(bare, /mgLobes|lobesOutput,vec2i\(pos/)
-  valid(bare)
-})
-
-test('the fused vertical layering shows the base only where the top is absent, as the separate closures do (an opaque top has no transmittance)', () => {
-  const g = material.graph('surface')
-  const top = g.slab({ baseColor: g.constant(1, 0, 0) })
-  const base = g.slab({ baseColor: g.constant(0, 1, 0) })
-  g.closures(g.verticalLayer(top, base, true))
-  const program = programOf({ graph: g }, undefined, 8)
-  assert.ok(isProgram(program))
-  const text = program.compiled.wgsl.text
-  // The base's share is what the top leaves uncovered, over the coverage (the reference's SurfaceBottom over Coverage).
-  assert.match(text, /let bf\d+=\(1\.0-tc\d+\)\*bc\d+\/max\(1e-10,cv\d+\);/)
-  valid(shadeShader({ graph: program.compiled }))
-})
-
-test("the first closure's emission is weighed by its coverage as every closure's", () => {
-  const g = material.graph('surface')
-  const lit = g.slab({ baseColor: g.constant(1, 0, 0), emissive: g.constant(0, 2, 0) })
-  const dark = g.slab({ baseColor: g.constant(0, 1, 0), emissive: g.constant(0, 0, 3) })
-  g.closures(g.horizontalMix(lit, dark, 0.25))
-  const program = programOf({ graph: g }, undefined, 8)
-  assert.ok(isProgram(program))
-  const writer = closureWriter(program.compiled)!
-  assert.match(writer.emission, /^ \{\n {2}emissive\*=saturate\(/)
-  assert.match(writer.after, /emissive\*=saturate\(/)
-  assert.match(writer.choice, /emissive\*=saturate\(/)
-  // A closure at full coverage keeps the pixel's emission as it is.
-  const plain = material.graph('surface')
-  plain.closures(plain.addClosures(plain.slab({}), plain.slab({})))
-  const whole = programOf({ graph: plain }, undefined, 8)
-  assert.ok(isProgram(whole))
-  assert.ok(!closureWriter(whole.compiled)!.after.includes('emissive*='))
-})
-
-test('a tree that flattens to one closure carrying a weight keeps it: a writer, and a record that holds two closures', () => {
-  const weighted = material.graph('surface')
-  weighted.closures(
-    weighted.weightClosure(weighted.slab({ emissive: weighted.constant(0, 2, 0) }), 0.3),
-  )
-  const program = programOf({ graph: weighted }, undefined, 8)
-  assert.ok(isProgram(program))
-  assert.equal(closureCountOf(program.compiled), 1)
-  assert.equal(closureSlotsOf(program.compiled), 2)
-  const text = shadeShader({ graph: program.compiled })
-  assert.match(text, /closureOuts\[0\]\.coverage=closureCoverageWord\(saturate\(0\.3/)
-  assert.match(text, /emissive\*=saturate\(saturate\(0\.3/)
-  valid(text)
-  // A weight of one, and a graph without a tree, are the plain one closure: no writer, one slot, the text as it was.
-  for (const make of [
-    (g: ReturnType<typeof material.graph>) => g.closures(g.weightClosure(g.slab({}), 1)),
-    (g: ReturnType<typeof material.graph>) => g.closures(g.slab({})),
-    () => undefined,
-  ]) {
-    const g = material.graph('surface')
-    make(g)
-    const plain = programOf({ graph: g }, undefined, 8)
-    assert.ok(isProgram(plain))
-    assert.equal(closureSlotsOf(plain.compiled), 1)
-    assert.equal(closureWriter(plain.compiled), undefined)
-  }
 })

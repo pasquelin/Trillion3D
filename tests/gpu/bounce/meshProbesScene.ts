@@ -8,28 +8,13 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { measureOutput } from '../../../bench/core/paths.ts'
 import { compileFullCache } from '../../../scripts/native/native-compiler.ts'
-import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-
-type Vec = [number, number, number]
-interface Shape {
-  positions: number[]
-  normals: number[]
-  indices: number[]
-}
+import { colour, packShapes, quad, type Shape, type Vec } from '../world/generatedShapes.ts'
 
 /** Half the side of the ground, which lies in the plane `y = 0`. */
 const GROUND_HALF = 20
 /** The overhanging block: its corners. */
-export const BLOCK = { low: [-2.5, 1, -2.5] as Vec, high: [2.5, 2, 2.5] as Vec }
-
-/** A quad of corners `c`, counter-clockwise seen from the side its normal `n` points to, added to `shape`. */
-function quad(c: Vec[], n: Vec, shape: Shape) {
-  const base = shape.positions.length / 3
-  for (const corner of c) (shape.positions.push(...corner), shape.normals.push(...n))
-  shape.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
-  return shape
-}
+const BLOCK = { low: [-2.5, 1, -2.5] as Vec, high: [2.5, 2, 2.5] as Vec }
 
 /** The box from `low` to `high`, six quads with their normals out: on each axis `a`, the face looks along `a`, its corners go round in the
  *  order of the axes `a + 1` then `a + 2`, whose cross product is `a`, and are reversed for the low face. */
@@ -72,19 +57,7 @@ function writeSource(directory: string) {
     { positions: [], normals: [], indices: [] },
   )
   const shapes = [ground, box(BLOCK.low, BLOCK.high)]
-  const { views, accessors, chunks, accessor, byteLength } = bufferPacker(0)
-  const meshes = shapes.map((shape, material) => ({
-    primitives: [
-      {
-        attributes: { POSITION: accessor(shape.positions, 3), NORMAL: accessor(shape.normals, 3) },
-        indices: accessor(shape.indices, 1),
-        material,
-      },
-    ],
-  }))
-  const colour = (rgb: number[]) => ({
-    pbrMetallicRoughness: { baseColorFactor: [...rgb, 1], metallicFactor: 0, roughnessFactor: 0.8 },
-  })
+  const { views, accessors, chunks, byteLength, meshes } = packShapes(shapes)
   const gltf = {
     asset: { version: '2.0' },
     scene: 0,

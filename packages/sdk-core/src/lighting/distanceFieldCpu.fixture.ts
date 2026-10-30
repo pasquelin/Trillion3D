@@ -69,3 +69,26 @@ export async function buildDistanceFieldOnGpu(
   const measured = await measureField(kernel, prepared)
   return finishDistanceField(mesh, positions, indices, measured, options)
 }
+
+/** A sphere of radius `r` metres about the origin, `slices` × `stacks`, wound outward. */
+export function sphere(r: number, slices = 32, stacks = 16) {
+  const positions: number[] = []
+  for (let i = 0; i <= stacks; i++)
+    for (let j = 0; j <= slices; j++) {
+      const phi = (Math.PI * i) / stacks,
+        theta = (2 * Math.PI * j) / slices
+      positions.push(
+        r * Math.sin(phi) * Math.cos(theta),
+        r * Math.cos(phi),
+        r * Math.sin(phi) * Math.sin(theta),
+      )
+    }
+  const indices: number[] = []
+  for (let i = 0; i < stacks; i++)
+    for (let j = 0; j < slices; j++) {
+      const a = i * (slices + 1) + j,
+        b = a + slices + 1
+      indices.push(a, a + 1, b, a + 1, b + 1, b)
+    }
+  return { positions, indices }
+}

@@ -4,8 +4,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { measureOutput } from '../../../bench/core/paths.ts'
-import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
-import { compileModel } from '../world/generatedShapes.ts'
+import {
+  colour,
+  compileModel,
+  packShapes,
+  quad,
+  type Shape,
+  type Vec,
+} from '../world/generatedShapes.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import {
   DEFAULT_HLOD_CELL_SIZE,
@@ -15,22 +21,6 @@ import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodO
 
 /** Half the side of the ground, which lies in the plane `y = 0`. */
 export const GROUND_HALF = 20
-
-type Vec = [number, number, number]
-/** A mesh: its corners, their normals and its triangles' corner ranks. */
-interface Shape {
-  positions: number[]
-  normals: number[]
-  indices: number[]
-}
-
-/** The quad of corners `c`, counter-clockwise seen from the side its normal `n` points to. */
-function quad(c: Vec[], n: Vec, shape: Shape = { positions: [], normals: [], indices: [] }) {
-  const base = shape.positions.length / 3
-  for (const corner of c) (shape.positions.push(...corner), shape.normals.push(...n))
-  shape.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
-  return shape
-}
 
 /** The unit cube centred on the origin, six quads with their normals out. */
 function cube() {
@@ -149,20 +139,7 @@ function writeSource(directory: string, offset: Vec) {
     [0, 0, 1],
   )
   const shapes = [ground, cube(), panel]
-  const { views, accessors, chunks, accessor, byteLength } = bufferPacker(0)
-  const meshes = shapes.map((shape, material) => ({
-    primitives: [
-      {
-        attributes: { POSITION: accessor(shape.positions, 3), NORMAL: accessor(shape.normals, 3) },
-        indices: accessor(shape.indices, 1),
-        material,
-      },
-    ],
-  }))
-  const colour = (rgb: number[], extra = {}) => ({
-    pbrMetallicRoughness: { baseColorFactor: [...rgb, 1], metallicFactor: 0, roughnessFactor: 0.8 },
-    ...extra,
-  })
+  const { views, accessors, chunks, byteLength, meshes } = packShapes(shapes)
   const bytes = Buffer.concat(chunks)
   const gltf = {
     asset: { version: '2.0' },

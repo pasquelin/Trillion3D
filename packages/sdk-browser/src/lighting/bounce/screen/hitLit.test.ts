@@ -1,7 +1,7 @@
 // The screen probes' hit lighting (`hitLitWgsl.ts`, `hitLitStage.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hitLightingOf } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
+import { hit } from '../hitLighting.fixture.ts'
 import { singleBounceLightWord } from '../../reflections/hitLighting/listPasses.ts'
 import { HIT_LIGHT_MODE } from '../../reflections/hitLighting/constants.ts'
 import { reservedNames } from '../../../gpu/core/wgslNames.fixture.ts'
@@ -17,27 +17,6 @@ import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/scr
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import { hitLightingProbesRun } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
 import { SP_LIT_MARK, traceTracedShader } from './traceTracedWgsl.ts'
-
-const hit = (over = {}) =>
-  hitLightingOf({
-    reflectionHardwareRayTracingHitLighting: false,
-    reflectionHardwareRayTracingBucketMaterials: true,
-    hardwareRayTracingLightingMode: 'hitLighting',
-    hardwareRayTracingHitLightingAllowed: true,
-    hardwareRayTracingHitLightingDirectLighting: true,
-    hardwareRayTracingHitLightingShadowMode: 'soft',
-    hardwareRayTracingHitLightingSkylight: 'standalone',
-    hardwareRayTracingHitLightingReflectionCaptures: true,
-    hardwareRayTracingHitLightingForceOpaque: false,
-    hardwareRayTracingHitLightingShadowTranslucencyMode: 'masked',
-    reflectionMaxBounces: 5,
-    reflectionRayTracedTranslucentRefractions: true,
-    reflectionMaxRefractionBounces: 3,
-    rayTracingLightGridResolution: 256,
-    rayTracingLightGridMaxCount: 128,
-    rayTracingLightGridAxis: -1,
-    ...over,
-  })
 
 test('the probes light their hits only in the hit lighting mode, with one bounce, no refraction and no reflection capture whatever the reflections ask', () => {
   assert.equal(hitLightingProbesRun(hit()), true)

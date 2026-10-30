@@ -2,7 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
+import { assertLayoutHoldsTable } from './layout.fixture.ts'
 import {
   FIELD_OFFSETS_PROGRAM,
   FIELD_OFFSET_BINDINGS,
@@ -17,17 +17,7 @@ test('both offset kernels are modules a device takes, their bindings the layout 
     ['pixels', GBUFFER_OFFSETS_PROGRAM, gbufferOffsetEntries(), GBUFFER_OFFSET_BINDINGS],
     ['field', FIELD_OFFSETS_PROGRAM, fieldOffsetEntries(false), FIELD_OFFSET_BINDINGS],
   ] as const) {
-    assertProgramAssembles(code, undefined, name)
-    const declared = [...code.matchAll(/@group\(0\)\s*@binding\((\d+)\)/g)].map((m) => +m[1])
-    const FIELD_BINDINGS = 6
-    const expected = Object.entries(table).flatMap(([key, binding]) =>
-      key === 'field' ? Array.from({ length: FIELD_BINDINGS }, (_, at) => binding + at) : [binding],
-    )
-    assert.deepEqual(
-      entries.map((entry) => entry.binding).sort((a, b) => a - b),
-      expected.sort((a, b) => a - b),
-      `${name}: the layout holds the table`,
-    )
+    const declared = assertLayoutHoldsTable(name, code, entries, table)
     assert.ok(
       entries.every((entry) => declared.includes(entry.binding)),
       `${name}: declared`,

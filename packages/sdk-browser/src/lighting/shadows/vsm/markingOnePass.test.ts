@@ -16,22 +16,15 @@ import {
   vsmMarkingBytes,
 } from './markingPass.ts'
 import {
-  VSM_FRONT_DEPTH_BINDING,
-  VSM_WATER_DEPTH_BINDING,
   vsmCoarseMarkingWgsl,
   vsmMarkingClears,
-  vsmPixelPageMarkingWgsl,
   vsmResetPageTableWgsl,
   type VsmClearTarget,
 } from './markingWgsl.ts'
-import { markingFrontLayer, newFrontSeen, newMarkingFront } from './frame/vsmFrontLayer.ts'
-import { beginCamera } from '../../../frame/backend/state/previousCamera.ts'
-import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createVsmResources } from './resources.ts'
+import { recordingMarking } from './markingRecorder.fixture.ts'
 import { vsmLayout } from './layout.ts'
 import { pipelinesSettled } from '../../deferred/compileLedger.ts'
-import { AS_IS_FLAG, UNLIT_FLAG } from '../../../materials/surface/surfaceModelWord.ts'
 
 const TARGETS: VsmClearTarget[] = ['pageRequests', 'pageTable', 'pageMarks', 'receiverCover']
 
@@ -83,16 +76,8 @@ test('the clears in their order, by the maps they walk: every map’s requests, 
 })
 
 test('the marking records into the pass it is given: its clears, rects and coarse pages in order, the raster marks and rects between the clears', async () => {
-  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createVsmResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
-  const marking = createVsmMarking(device, res)
-  const steps: string[] = []
-  const pass = {
-    setPipeline: (p: { entryPoint: string }) => steps.push(p.entryPoint),
-    setBindGroup() {},
-    dispatchWorkgroups: () => void steps.push('dispatch'),
-    end: () => void steps.push('end'),
-  } as unknown as GPUComputePassEncoder
+  const { device, res, marking, steps, passWith } = recordingMarking()
+  const pass = passWith({ end: () => void steps.push('end') })
   const bin = { offset: 0, count: 1 },
     none = { offset: 0, count: 0 }
   const frame = {

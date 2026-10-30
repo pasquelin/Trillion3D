@@ -64,7 +64,10 @@ test('the entries hold each cascade of a sun and each face of a local light, in 
   )
 })
 
-test('every map an entry asks gets a tile: a local face its mip, a cascade the sphere in its level and a page more', () => {
+function writeTiles(
+  suns: Parameters<typeof writeDenseEntries>[2],
+  locals: Parameters<typeof writeDenseEntries>[3],
+) {
   const data = new ArrayBuffer(16 * DENSE_ENTRY_WORDS * 4)
   const tiles = new Map()
   const camera = { perspective: true, forward: [0, 0, -1], tanX: 1, tanY: 1 }
@@ -72,12 +75,20 @@ test('every map an entry asks gets a tile: a local face its mip, a cascade the s
   writeDenseEntries(
     new Uint32Array(data),
     new Float32Array(data),
-    [{ firstId: 0, firstLevel: 6, levelCount: 40 }],
-    [{ key: 1, spot: false, firstId: 50, mapCount: 2, resolution: 2048 }],
+    suns,
+    locals,
     camera,
     view,
     VSM_DEFAULT_SHADOWS,
     tiles,
+  )
+  return tiles
+}
+
+test('every map an entry asks gets a tile: a local face its mip, a cascade the sphere in its level and a page more', () => {
+  const tiles = writeTiles(
+    [{ firstId: 0, firstLevel: 6, levelCount: 40 }],
+    [{ key: 1, spot: false, firstId: 50, mapCount: 2, resolution: 2048 }],
   )
   assert.deepEqual(tiles.get(50), {
     mapId: 50,
@@ -92,22 +103,12 @@ test('every map an entry asks gets a tile: a local face its mip, a cascade the s
 })
 
 test('a cascade’s tile carries its draw bias, a spot light’s map its own and a point light’s cube none', () => {
-  const data = new ArrayBuffer(16 * DENSE_ENTRY_WORDS * 4)
-  const tiles = new Map()
-  const camera = { perspective: true, forward: [0, 0, -1], tanX: 1, tanY: 1 }
-  const view = { distanceScale: 1, maxCascades: 10, transitionScale: 1, near: 10 }
-  writeDenseEntries(
-    new Uint32Array(data),
-    new Float32Array(data),
+  const tiles = writeTiles(
     [{ firstId: 0, firstLevel: 6, levelCount: 40 }],
     [
       { key: 1, spot: true, firstId: 50, mapCount: 1, resolution: 2048 },
       { key: 2, spot: false, firstId: 60, mapCount: 6, resolution: 2048 },
     ],
-    camera,
-    view,
-    VSM_DEFAULT_SHADOWS,
-    tiles,
   )
   assert.ok(tiles.get(50).bias.constant > 0)
   assert.equal(tiles.get(60).bias, undefined)

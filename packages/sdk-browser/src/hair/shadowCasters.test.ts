@@ -10,21 +10,10 @@ import {
   type HairShadowInputs,
   type HairShadowLight,
 } from './shadowCasters.ts'
-
-/** The planes of a view that holds x and z within 10 and y within 1 of the origin, facing in. */
-const VIEW = Float64Array.from([
-  1, 0, 0, 10, -1, 0, 0, 10, 0, 1, 0, 1, 0, -1, 0, 1, 0, 0, 1, 10, 0, 0, -1, 10,
-])
-/** A groom one metre tall, five metres over the view. */
-const GROOM = boxSphereOf([-0.5, 5, -0.5, 0.5, 6, 0.5])
+import { GROOM, VIEW, sunAlong } from './shadowView.fixture.ts'
 
 const lit = (shadow: HairShadowInputs) =>
   hairReachedByLight(GROOM, hairShadowPlan(createHairShadowPlan(), shadow, VIEW))
-
-const sunAlong = (direction: [number, number, number]): HairShadowLight => ({
-  kind: 'directional',
-  direction,
-})
 
 test('a sun reaches a groom whose bounds, extended along its direction, meet the view', () => {
   // Straight down, the groom's box runs from 5 to 6 over the view: 4 metres short of the view at 2 metres a
