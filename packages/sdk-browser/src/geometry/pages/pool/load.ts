@@ -1,6 +1,7 @@
 import type { GpuPageContext, ResidentPage } from './types.ts'
 import { behind } from '../../../gpu/core/behind.ts'
 import { commitGpuPage } from './commit.ts'
+import { isGeometryPage } from '../install/installer.ts'
 import { checkDependencies, checkRoom, placeOf, placesFor, refusal } from './loadPlace.ts'
 import { refusedStatus } from '../../cluster/checked.ts'
 
@@ -126,6 +127,12 @@ async function runLoad(context: GpuPageContext, pin: Pin, job: Load): Promise<Re
     }))
     const bytes = await (job.fetched ?? readOf(context, key, signal, job.priority))
     check(signal)
+    // A geometry page is staged for the install passes, whose code may still be on its way.
+    const arriving = isGeometryPage(bytes) ? context.install.ready() : undefined
+    if (arriving) {
+      await arriving
+      check(signal)
+    }
     checkRoom(context, key, bytes)
     checkDependencies(context, key, bytes, job.dependencies)
     const given = job.victim === undefined ? undefined : resident.get(job.victim),
