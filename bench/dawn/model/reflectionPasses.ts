@@ -55,7 +55,7 @@ export const REFLECTION_PASSES: K.PassModel[] = [
     }),
     sources: [
       K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
-      K.engine('lighting/reflections/sceneTrace.ts', 'REFLECTION_SCENE_TRACE_WGSL'),
+      K.engine('lighting/reflections/sceneTrace.ts', 'reflectionSceneTraceWgsl'),
       K.engine('lighting/surfaceCache/hitWgsl.ts', 'surfaceHitWgsl'),
       K.engine('lighting/reflections/trace/trace.ts', 'reflectionTraceShader'),
     ],
@@ -113,7 +113,8 @@ export const REFLECTION_PASSES: K.PassModel[] = [
   },
   {
     label: passKey(REFLECTION_KEEP_DEPTH_PASS),
-    formula: 'the opaque depth of every pixel copied to the next image\'s history (one read, 4 B written)',
+    formula:
+      "the opaque depth of every pixel copied to the next image's history (one read, 4 B written)",
     work: (f) => ({ texels: f.P, bytes: 4 * f.P, passes: 1 }),
     sources: [
       K.engine('lighting/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
