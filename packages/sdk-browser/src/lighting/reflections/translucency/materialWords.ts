@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { saturate } from '../../../../../math/src/scalar/reals.ts'
 
 /** The words a placement's material takes in the scene trace's table (`sceneTraceResources.ts`): nineteen words, read by a hit through its placement. */
 export const TRACED_MATERIAL_WORDS = 19
@@ -59,8 +59,6 @@ export interface TracedSurface {
 /** The dielectric reflectance at normal incidence (the specular colour of a non-metal). */
 const DIELECTRIC_F0 = 0.04
 
-const clamp01 = (v: number) => clamp(v, 0, 1)
-
 /**
  * THE MATERIAL WORDS OF A SURFACE, written into `out` at `at` (`TRACED_MATERIAL_WORDS` floats): the diffuse colour (the base colour less its metalness), the specular colour (the dielectric
  * reflectance mixed to the base colour by the metalness), the roughness, the emitted light, the opacity (the coverage of a blended surface; one for an opaque one), and, for a transmissive one,
@@ -83,8 +81,8 @@ export function writeTracedMaterial(
     out[at + A.ior] = 1
     return
   }
-  const metal = clamp01(surface.metalness)
-  const transmission = clamp01(surface.transmission ?? 0)
+  const metal = saturate(surface.metalness)
+  const transmission = saturate(surface.transmission ?? 0)
   const tint = surface.attenuationColor ?? [1, 1, 1]
   for (let c = 0; c < 3; c++) {
     const base = surface.baseColor[c]!
@@ -93,8 +91,8 @@ export function writeTracedMaterial(
     out[at + A.emissive + c] = surface.emissive[c]!
     out[at + A.through + c] = transmission * tint[c]!
   }
-  out[at + A.opacity] = clamp01(surface.opacity)
-  out[at + A.roughness] = clamp01(surface.roughness)
+  out[at + A.opacity] = saturate(surface.opacity)
+  out[at + A.roughness] = saturate(surface.roughness)
   out[at + A.ior] = transmission > 0 ? Math.max(surface.ior ?? 1.5, 1) : 1
   const translucent = !!surface.transparent || transmission > 0
   new Uint32Array(out.buffer, out.byteOffset, out.length)[at + A.flags] =

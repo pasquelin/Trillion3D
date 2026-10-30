@@ -77,7 +77,8 @@ export function hairRasterPlan({
 export const hairRasterPlanKey = (plan: HairRasterPlan) =>
   `${plan.naive.join('')}|${plan.tiles}|${plan.compaction}|${plan.classification}`
 
-const clampInt = (value: number, least: number, most: number) =>
+/** `value` rounded down, then held between `least` and `most`. */
+export const clampInt = (value: number, least: number, most: number) =>
   clamp(Math.floor(value), least, most)
 
 /** The most tiles the raster may keep, and the most groups of each pass (the reference's bounds). */

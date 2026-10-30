@@ -96,7 +96,7 @@ export function readScenario(name: string): Scenario {
 
 /** Whether `name` is a setting the world takes: an accessor with a setter, on the world or up its prototype chain
  *  but not past it (`Object.prototype` has the setter of `__proto__`, which is no setting). */
-function hasSetter(world: object, name: string) {
+export function hasSetter(world: object, name: string) {
   for (let at: object | null = world; at && at !== Object.prototype; at = Object.getPrototypeOf(at))
     if (Object.hasOwn(at, name)) return Boolean(Object.getOwnPropertyDescriptor(at, name)?.set)
   return false

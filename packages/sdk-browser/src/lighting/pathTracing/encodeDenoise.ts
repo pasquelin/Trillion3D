@@ -10,7 +10,8 @@ import {
   wantsVarianceMap,
   wantsVarianceTexture,
 } from './denoiseParams.ts'
-import { DenoisePasses, levelView } from './denoisePasses.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
+import { DenoisePasses } from './denoisePasses.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingFrame, PathTracingSettings } from './framePlan.ts'
 import type { PathTracingGpu } from './gpuState.ts'
