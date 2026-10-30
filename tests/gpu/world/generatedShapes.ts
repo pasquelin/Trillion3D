@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { compileFullCache } from '../../../scripts/native/native-compiler.ts'
 import { measureOutput } from '../../../bench/core/paths.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
@@ -142,3 +143,40 @@ export function compileModel(
   })
   return pathToFileURL(resolve(out, 'cache/native/full/manifest.json')).href
 }
+
+export type Vec = [number, number, number]
+/** A mesh: its corners, their normals and its triangles' corner ranks. */
+export interface Shape {
+  positions: number[]
+  normals: number[]
+  indices: number[]
+}
+
+/** The quad of corners `c`, counter-clockwise seen from the side its normal `n` points to, added to `shape`. */
+export function quad(c: Vec[], n: Vec, shape: Shape = { positions: [], normals: [], indices: [] }) {
+  const base = shape.positions.length / 3
+  for (const corner of c) (shape.positions.push(...corner), shape.normals.push(...n))
+  shape.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
+  return shape
+}
+
+/** The glTF buffer views and accessors of `shapes`, and one mesh of one primitive for each, wearing the material of its rank. */
+export function packShapes(shapes: Shape[]) {
+  const { views, accessors, chunks, accessor, byteLength } = bufferPacker(0)
+  const meshes = shapes.map((shape, material) => ({
+    primitives: [
+      {
+        attributes: { POSITION: accessor(shape.positions, 3), NORMAL: accessor(shape.normals, 3) },
+        indices: accessor(shape.indices, 1),
+        material,
+      },
+    ],
+  }))
+  return { views, accessors, chunks, byteLength, meshes }
+}
+
+/** A rough dielectric material of colour `rgb`, with the glTF fields `extra` adds. */
+export const colour = (rgb: number[], extra = {}) => ({
+  pbrMetallicRoughness: { baseColorFactor: [...rgb, 1], metallicFactor: 0, roughnessFactor: 0.8 },
+  ...extra,
+})
