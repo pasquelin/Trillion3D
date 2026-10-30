@@ -162,7 +162,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
        *  entered a refused grant is asked again at. */
       const told = new Map<
         string,
-        { count: number; firstRefresh: number; lastRefresh: number; retryAt: number[] }
+        { count: number; firstRefresh: number; lastRefresh: number; retryInMs: number[] }
       >()
       let k = 0
       const forward = sdk.math.vector3()
@@ -194,10 +194,11 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
           const key = `${hold.reason} | frameHeld ${hold.frameHeld} | heldEmpty ${hold.heldEmpty}${
             names.length ? ` | compiles ${names.join(', ')}` : ''
           }${unsettled.length ? ` | unsettled ${unsettled.join(', ')}` : ''}`
-          const seen = told.get(key) ?? { count: 0, firstRefresh: k, lastRefresh: k, retryAt: [] }
+          const seen = told.get(key) ?? { count: 0, firstRefresh: k, lastRefresh: k, retryInMs: [] }
           seen.count++
           seen.lastRefresh = k
-          if (hold.retryAt && !seen.retryAt.includes(hold.retryAt)) seen.retryAt.push(hold.retryAt)
+          if (hold.retryInMs && !seen.retryInMs.includes(hold.retryInMs))
+            seen.retryInMs.push(hold.retryInMs)
           told.set(key, seen)
         }
         const { position } = body,
