@@ -1,6 +1,7 @@
 import type { AsideCut } from '../../gpu/core/aside.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import { notePrimeBuilt } from './primeBuilt.ts'
+import { primedExtent } from './primedExtent.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { createGpuRaster } from '../../visibility/raster/raster.ts'
 import { HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -36,10 +37,6 @@ const refused = new WeakMap<WebgpuPagesRuntime, string>()
 
 /** The runtime's primed pyramid, none while it holds none. */
 export const primeOf = (rt: WebgpuPagesRuntime) => primes.get(rt)
-
-/** The size of a primed draw of an image of `width × height`, its targets shifted right by `shift`
- *  and never under a pixel. */
-export const primedExtent = (value: number, shift: number) => Math.max(1, value >> shift)
 
 /**
  * The runtime's primed pyramid made, or kept when its key stands: its targets at the main view's

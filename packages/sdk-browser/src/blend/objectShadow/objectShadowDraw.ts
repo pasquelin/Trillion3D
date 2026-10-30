@@ -14,8 +14,8 @@ import { translucentCastersOf } from '../../lighting/shadows/perObject/objectSha
 import {
   objectShadowHeldDrawn,
   objectShadowHoldKey,
-  type ObjectShadowFrame,
-} from '../../lighting/shadows/perObject/objectShadowFrame.ts'
+} from '../../lighting/shadows/perObject/objectShadowHold.ts'
+import type { ObjectShadowFrame } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { objectShadowDrawLayout } from './objectShadowStage.ts'
 import { waterExclusionRevision, waterTableGroup } from '../water/waterExclusions.ts'

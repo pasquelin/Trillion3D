@@ -13,11 +13,7 @@ import {
   viewGpu,
   type WebgpuView,
 } from '../backend/state/view.ts'
-import {
-  removeWebgpuView,
-  renderWebgpuView,
-  resizeWebgpuView,
-} from '../backend/state/persistentView.ts'
+import { viewRenderer } from '../backend/state/viewRenderer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
@@ -144,7 +140,8 @@ function createHeld(
 
 /** Gives the mirrored view of `held` up: its view leaves the persistent ones, and its GPU resources are freed once the device has answered what the view asked. */
 function release(rt: WebgpuPagesRuntime, held: Held) {
-  removeWebgpuView(rt, held.view)
+  viewRenderer()
+    .remove(rt, held.view)
     .catch((error) => rt.diag.diagnosticFailure('planar-reflection-failed', error))
     .finally(() => destroyPlanarGpu(held.gpu, !states.has(rt)))
 }
@@ -171,7 +168,7 @@ function drawMirrored(
   const { reflection, plane, camera, view } = held
   const [width, height] = planarImageSize(drawn[0], drawn[1], reflection.screenPercentage)
   if (held.size?.[0] !== width || held.size[1] !== height) {
-    resizeWebgpuView(view, width, height)
+    viewRenderer().resize(view, width, height)
     held.size = [width, height]
     held.failed = false
   }
@@ -185,7 +182,7 @@ function drawMirrored(
   const outer = run.frameHeld
   run.frameHeld = true
   try {
-    renderWebgpuView(rt, view, camera, index)
+    viewRenderer().render(rt, view, camera, index)
     // An image the mirrored view drew is not the one the main view composited: the main view is drawn again.
     breakMainHeld(rt)
   } catch (error) {

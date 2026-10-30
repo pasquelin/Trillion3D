@@ -3,11 +3,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createReflectionPipelines,
   hardwareReflectionKernels,
   reflectionSceneLayout,
   reflectionLayout,
 } from '../../lighting/reflections/reflectionPipelines.ts'
+import { createReflectionPipelines } from '../../lighting/reflections/reflectionStages.ts'
 import { hitLightingKernels } from '../../lighting/reflections/hitLighting/kernels.ts'
 import { createHizPipelines } from '../../visibility/hiz/gpu/pipelines.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

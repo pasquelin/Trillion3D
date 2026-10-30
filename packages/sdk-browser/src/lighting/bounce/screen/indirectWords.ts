@@ -2,7 +2,6 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { askedComputeStage, dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
@@ -13,8 +12,8 @@ import {
   indirectWordsProgram,
 } from './indirectWordsWgsl.ts'
 import { tellLighting } from './frame.ts'
+import { heldIndirectWords } from './indirectWordsHeld.ts'
 import { screenProbeSettingsOf } from './settingsOf.ts'
-import { viewState } from '../../../frame/backend/state/viewState.ts'
 
 const NORMALS_VIEW = viewOf('normalRough')
 
@@ -62,29 +61,14 @@ const writerKernels = oncePerDevice((device: GPUDevice) => {
   return { amount: make(false), bent: make(true) }
 })
 
-/** The words of a view, at the size of its image, and the image they were last written in. */
-interface Held {
-  device: GPUDevice
-  texture: GPUTexture
-  view: GPUTextureView
-  params: GPUBuffer
-  size: readonly [number, number]
-  frame: number
-  group: GPUBindGroup | undefined
-  identity: ReturnType<typeof createWebgpuBindIdentity>
-}
-/** The view's words given back with it (retired: this image's commands may still name them). */
-const held = viewState<Held>((state) =>
-  retire(state.device, { destroy: () => (state.texture.destroy(), state.params.destroy()) }),
-)
 const paramWords = new Uint32Array(4)
 const paramFloats = new Float32Array(paramWords.buffer)
 
 function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const [width, height] = rt.gpu.targetSize
-  let state = held.get(rt.gpu)
+  let state = heldIndirectWords.get(rt.gpu)
   if (state && state.size[0] === width && state.size[1] === height) return state
-  held.release(rt.gpu)
+  heldIndirectWords.release(rt.gpu)
   const texture = device.createTexture({
     label: 'Trillion3D indirect words',
     size: [width, height],
@@ -105,7 +89,7 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     group: undefined,
     identity: createWebgpuBindIdentity(),
   }
-  held.set(rt.gpu, state)
+  heldIndirectWords.set(rt.gpu, state)
   return state
 }
 
@@ -163,10 +147,4 @@ export function writeIndirectWords(
       source.appliesOcclusion ? WORDS_MODE_OCCLUDING : WORDS_MODE,
     )
   return true
-}
-
-/** The words this image's writer wrote, none where it wrote none this image. */
-export function indirectWordsView(rt: WebgpuPagesRuntime) {
-  const state = held.get(rt.gpu)
-  return state && state.frame === rt.run.frame ? state.view : undefined
 }

@@ -44,7 +44,7 @@ import {
   separateFogTarget,
 } from './encodeFogSeparate.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
-import { directTiles } from './encodeLights.ts'
+import { directTiles } from './directTiles.ts'
 import { followSkyModule, skyStateOf, sunChannelOf } from './encodeCloudsSky.ts'
 import { requestSkyAir as askSkyLightAir } from './encodeSkyLight.ts'
 import { cloudTraceFrameOf } from './skyModuleGate.ts'

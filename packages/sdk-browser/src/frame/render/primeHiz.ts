@@ -7,7 +7,8 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { farFieldOf } from './primeFarField.ts'
 import { drawPrime } from './primeStage.ts'
 import { notePrimeBuilt } from './primeBuilt.ts'
-import { ensurePrime, primeOf, primedExtent, releasePrime } from './primeState.ts'
+import { primedExtent } from './primedExtent.ts'
+import { ensurePrime, primeOf, releasePrime } from './primeState.ts'
 
 /** Whether the main view primes at all this image: the setting is not `'off'`, and the drawn view
  *  is the main one. */

@@ -1,4 +1,4 @@
-import { createReflectionPipelines } from '../../lighting/reflections/reflectionPipelines.ts'
+import { createReflectionPipelines } from '../../lighting/reflections/reflectionStages.ts'
 import { closuresOf } from './closures.ts'
 import { surfaceCacheLightOf } from '../../lighting/surfaceCache/light.ts'
 import { createWebgpuVisibilityShaders } from '../../visibility/passes/shaders.ts'

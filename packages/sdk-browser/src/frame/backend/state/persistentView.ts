@@ -14,6 +14,7 @@ import { createViewScale } from '../../view/viewScale.ts'
 import type { RenderScale } from '../../scale/renderScaleOption.ts'
 import { createWebgpuView, viewGpu, type WebgpuView } from './view.ts'
 import { onView } from './viewSwitch.ts'
+import { registerViewRenderer } from './viewRenderer.ts'
 
 /** Where a view drawn beside the main one presents, and how it draws (`world.addView`). */
 export interface WebgpuViewOptions {
@@ -147,3 +148,9 @@ export async function removeWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView)
   rt.views.persistent.splice(at, 1)
   await releaseSettledCapture(rt, view)
 }
+
+registerViewRenderer({
+  render: renderWebgpuView,
+  resize: resizeWebgpuView,
+  remove: removeWebgpuView,
+})
