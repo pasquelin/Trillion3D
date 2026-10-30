@@ -13,7 +13,7 @@ test('package metadata exposes one environment-aware root', () => {
   assert.equal(packageJson.version, '1.0.0')
   assert.equal(packageJson.private, true)
   assert.equal(packageJson.bin['trillion3d-compile'], './dist/sdk-node/src/cli/cli.mjs')
-  assert.deepEqual(Object.keys(packageJson.exports), ['.', './module', './package.json'])
+  assert.deepEqual(Object.keys(packageJson.exports), ['.', './llm', './module', './package.json'])
   const conditions = ['browser', 'node', 'types', 'import', 'default']
   assert.deepEqual(Object.keys(packageJson.exports['.']), conditions)
   assert.equal(packageJson.exports['.'].default, './dist/sdk/index.js')

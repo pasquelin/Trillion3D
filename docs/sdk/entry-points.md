@@ -1,12 +1,13 @@
 # Entry points
 
-`trillion3d` 1.0.0 has one specifier with three environment branches, plus one prebuilt module:
+`trillion3d` 1.0.0 has one specifier with three environment branches, plus the LLM kit subpath and one prebuilt module:
 
 | Import | Resolver context | Source | Surface |
 | - | - | - | - |
 | `trillion3d` | Node ESM, `node` condition | `packages/sdk/node.mts` | common and native compilation; Node types, no DOM or WebGPU |
 | `trillion3d` | browser bundler, `browser` condition | `packages/sdk/browser.ts` | common and browser rendering; no `node:*` module reachable |
 | `trillion3d` | worker, common code, any other resolver | `packages/sdk/index.ts` | common maths and contracts; no DOM, WebGPU, filesystem or process API |
+| `trillion3d/llm` | any resolver | `packages/sdk/llm.ts` | the LLM kit: tool definitions, option schemas and prompts for agents (`getTrillion3dTools`, `toMcpTool`, `TRILLION3D_SYSTEM_PROMPT`, ...); left out of the main entries and the CDN module |
 | `trillion3d/module` | a page without a bundler, a CDN | `dist/trillion3d.module.js` | the browser branch built as one module, its workers, WebAssembly and chunks beside it ([README](../../README.md#public-sdk)); browser declarations |
 
 `browser` precedes `node`, and the final default is the common branch: a resolver ignoring `browser`

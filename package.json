@@ -38,6 +38,10 @@
       "import": "./dist/sdk/index.js",
       "default": "./dist/sdk/index.js"
     },
+    "./llm": {
+      "types": "./dist/sdk/llm.d.ts",
+      "import": "./dist/sdk/llm.js"
+    },
     "./module": {
       "types": "./dist/sdk/browser.d.ts",
       "default": "./dist/trillion3d.module.js"

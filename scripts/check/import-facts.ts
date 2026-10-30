@@ -92,6 +92,7 @@ export function importFacts(file: string, content: string): ImportFacts {
 export function candidates(importer: string, specifier: string): string[] {
   if (specifier === 'trillion3d')
     return ['packages/sdk/index.ts', 'packages/sdk/browser.ts', 'packages/sdk/node.mts']
+  if (specifier === 'trillion3d/llm') return ['packages/sdk/llm.ts']
   if (!specifier.startsWith('.')) return []
   const target = posix.normalize(posix.join(posix.dirname(importer), specifier))
   const stem = target.replace(/\.m?ts$/, '')

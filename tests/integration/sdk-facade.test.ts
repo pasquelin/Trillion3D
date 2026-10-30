@@ -162,7 +162,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // (ShadowViewpoint) left with the CPU streaming invalidations. The names the object and light signatures hand a caller are public
   // too: an object's capsule shadow body (ShadowCapsuleBody), the cubemap a sky light is lit by (SkyLightCubemap) and the options of a
   // sparse volume sample (SparseVolumeSampleOptions), with the pin and the wire that signature names (Pin, Wire).
-  assert.equal(inventory.exports.length, 892)
+  // The material blend list (Blendables, ChainedBlendable, WeightedBlendable), the packed page
+  // address, the shadow and volume grid views, the simple lights' entry and the toon profile's
+  // types are public too. The LLM kit is counted under its own entry (`trillion3d/llm`).
+  assert.equal(inventory.exports.length, 904)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with
