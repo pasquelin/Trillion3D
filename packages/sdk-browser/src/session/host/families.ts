@@ -22,6 +22,8 @@ const family = <M>(name: string, load: () => Promise<M>) =>
 export const families = {
   /** The engine's renderer: the page raster and every pass it draws with (`../engine/factory.ts`). */
   webgpu: family('WebGPU renderer', () => import('../../frame/backend/webgpuCode.ts')),
+  /** The explorer session's opening (`../explorer.ts`, with its preparation and engine), fetched when a world opens its first session. */
+  session: family('session', () => import('../../session/explorer.ts')),
   /** The physics session and its worker (`../../physics/worldPhysics.ts`). */
   physics: family('physics', () => import('../../physics/session/session.ts')),
   /** The particle steps and draws. */
@@ -44,9 +46,14 @@ export const families = {
   worldStream: family('world stream', () => import('../../geometry/hlod/worldRootPages.ts')),
   /** The stats module's panel (its words and its drawing), shown only once a world asks for it. */
   statsPanel: family('stats panel', () => import('../../modules/stats/panel/panel.ts')),
+  /** The prepared scene's load (`../../scene/drive/scene.ts`): its tables, build, partition cells
+   *  and replication, run once a scene is loaded (`../../scene/drive/loadScene.ts`). */
+  sceneDrive: family('scene load', () => import('../../scene/drive/scene.ts')),
   /** The CPU geometry-page decoder behind the public `page.decode`, and the format's gate
    *  `page.httpSource` checks each page by: the engine itself decodes no page on the CPU (the GPU
    *  reads them in place), so only a page that asks downloads it. */
+  /** The page tasks' worker pool and the CPU kernels they run (`../../geometry/work/host.ts`), loaded by the first task. */
+  pageWork: family('page tasks', () => import('../../geometry/work/workCode.ts')),
   pageCodec: family('page decoder', async () => {
     // The decoder is the SDK module's (`wasm/decode.rs`): the chunk arrives once the module has.
     await requireSdkWasm()
