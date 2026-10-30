@@ -26,6 +26,7 @@ import type { GpuSelection } from '../../../packages/sdk-browser/src/gpu/core/se
 import { placeTriangles } from './sceneTraceOracle.ts'
 import { ANSWER_WORDS, type Casts, KERNEL, RAYS, RAYS_BINDING } from './sceneTraceRays.ts'
 import { decode } from './sceneTraceCompare.ts'
+import { createMaskHold } from '../../../packages/sdk-browser/src/lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { HLOD_POSE, openTraceWorld, POSE } from './traceWorld.ts'
 
 /** What the batches are given: the cast of a batch of rays, the oracle's triangles, the eye, the trace's view and the trace. */
@@ -56,6 +57,8 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
   const pose = scene === 'hlod' ? HLOD_POSE : POSE
   const { world, canvas, runtime } = await openTraceWorld({}, scene)
   let trace: SceneTrace | undefined
+  // The masks' hold the trace is made over: the page keeps it for its one trace and drops it with it.
+  const maskHold = createMaskHold()
   const buffers: GPUBuffer[] = []
   try {
     world.setPose(pose)
@@ -97,7 +100,7 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
     // The trace as the engine builds it: its placements the cut's roots, its eye the camera's. The
     // view is not culled by distance or angle (mode 0, and the culling pass is not run): every placement is met.
     const selection = rt.run.gpuSelection!
-    const made = ensureSceneTrace(undefined, device, file, roots.length, selection)
+    const made = ensureSceneTrace(undefined, device, file, roots.length, selection, maskHold)
     assert.ok(made.sceneTrace, `the scene trace is made: ${made.why}`)
     trace = made.sceneTrace
     trace.syncPlacements(roots, selection, cacheRootsOf(rt))
@@ -117,6 +120,8 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
       maxIterations: SURFACE_CACHE_RULES.surfaceCacheHardwareRayTracingMaxIterations.default,
       skipsTranslucentSections:
         SURFACE_CACHE_RULES.surfaceCacheHardwareRayTracingMeshSectionVisibilityTest.default,
+      // Every primitive is met: the oracle's triangles leave no sky material out.
+      excludesSky: false,
     }
     trace.writeParams({ ...view, skipBackFaceDistance: 0, skipTwoSidedDistance: 0 })
 
@@ -177,6 +182,7 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
     return await batches({ cast, placed, eye, view, trace })
   } finally {
     trace?.dispose()
+    maskHold.dispose()
     for (const buffer of buffers) buffer.destroy()
     world.dispose()
     canvas.remove()
