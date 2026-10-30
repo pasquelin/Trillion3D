@@ -2,6 +2,11 @@
 export { Action, advanceMixers, Mixer } from '../../sdk-core/src/world/animation/mixer.ts'
 export { animation } from '../../sdk-core/src/world/animation/family.ts'
 export type { BankClock } from '../../sdk-core/src/world/animation/bankClock.ts'
+export { Blendables } from '../../sdk-core/src/world/effect/blendables.ts'
+export type {
+  ChainedBlendable,
+  WeightedBlendable,
+} from '../../sdk-core/src/world/effect/blendables.ts'
 export {
   blending,
   colorSpace,
