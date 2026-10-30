@@ -3,15 +3,12 @@
 // it already carried, and its lighting channels stored from `PLACEMENT_CHANNELS_SHIFT` (zero for the default).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPlacementInfo, type PlacementInfoSource } from './placementInfo.ts'
+import { placementWords } from './placementInfo.fixture.ts'
 import {
   PLACEMENT_CHANNELS_SHIFT,
   PLACEMENT_EVALUATE,
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_HOLDOUT,
-  PLACEMENT_INFO,
-  PLACEMENT_INFO_BYTES,
-  PLACEMENT_INFO_WORDS,
   PLACEMENT_NO_CONTACT_SHADOW,
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
@@ -20,34 +17,7 @@ import { offsetSwitchesOf } from '../../../../sdk-core/src/world/object/offsetSw
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 
-/** The switches words of the records the placements write, by rank. */
-function switchesOf(rows: (ReturnType<typeof objectOffsetRow> | undefined)[]) {
-  const info = createPlacementInfo()
-  const source: PlacementInfoSource = {
-    deformWord: () => 0,
-    offsets: (rank) => rows[rank],
-    hlod: () => 0,
-    infoShift: () => 0,
-    pageBase: () => 0,
-    outputs: () => undefined,
-    pageCount: () => 0,
-  }
-  info.bind(source)
-  info.markAll(rows.length)
-  const written: number[] = []
-  const buffer = { size: rows.length * PLACEMENT_INFO_BYTES } as GPUBuffer
-  const device = {
-    queue: {
-      writeBuffer: (_: GPUBuffer, at: number, data: Uint32Array) => {
-        for (let k = 0; k * PLACEMENT_INFO_WORDS < data.length; k++)
-          written[at / PLACEMENT_INFO_BYTES + k] =
-            data[k * PLACEMENT_INFO_WORDS + PLACEMENT_INFO.at.switches]
-      },
-    },
-  } as unknown as GPUDevice
-  info.flush(device, buffer, { size: 0 } as GPUBuffer, true)
-  return written
-}
+const switchesOf = (rows: Parameters<typeof placementWords>[0]) => placementWords(rows, 'switches')
 
 test('a placement carries the contact shadow mark only for an object that lets the rays through', () => {
   const stops = object.mesh(geometry.box(1, 1, 1))

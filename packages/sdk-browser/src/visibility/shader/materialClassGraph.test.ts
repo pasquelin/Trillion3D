@@ -4,8 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FEATURE_CLASS_KEYS } from './materialClass.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
+import { textured } from '../../materials/graph/texturedGraph.fixture.ts'
 import { graphClassKey } from '../../materials/graph/surfaceClasses.ts'
 import { hasPhysicalLobes } from '../../materials/surface/physicalLobes.ts'
 import { SHADE_SHADER, shadeShader } from './shadeWgsl.ts'
@@ -14,16 +14,6 @@ import { createWebgpuShadePipelines } from '../passes/shadePipelines.ts'
 import { CLASS_FEATURE } from './classWords.ts'
 
 const { HAS_UV, HAS_VERTEX_NORMAL } = CLASS_FEATURE
-
-/** The program of a graph that reads a texture, for the surface resolve. */
-function textured() {
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.channel(graph.textureSample(new WorldTexture()), 'rgb'))
-  graph.output('normal', graph.constant(0, 0, 1))
-  const program = programOf({ graph })
-  if (!isProgram(program)) throw new Error('the graph of the test does not compile')
-  return program
-}
 
 test('the resolve of a graph reads its values from the material table and asks the tiles of its textures', () => {
   const { compiled } = textured()

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DISTANCE_FIELD_BRICK, DISTANCE_FIELD_UNIQUE_BRICK } from '../contracts/distanceFieldAbi.ts'
-import { buildDistanceField } from './distanceFieldCpu.fixture.ts'
+import { buildDistanceField, sphere } from './distanceFieldCpu.fixture.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
 import type { MeshDistanceField } from './distanceFieldFile.ts'
 
@@ -23,29 +23,6 @@ function cube(side = 1) {
     [4, 5, 7, 6],
   ]
   const indices = faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d])
-  return { positions, indices }
-}
-
-/** A sphere of radius `r` metres about the origin, `slices` × `stacks`, wound outward. */
-function sphere(r: number, slices = 32, stacks = 16) {
-  const positions: number[] = []
-  for (let i = 0; i <= stacks; i++)
-    for (let j = 0; j <= slices; j++) {
-      const phi = (Math.PI * i) / stacks,
-        theta = (2 * Math.PI * j) / slices
-      positions.push(
-        r * Math.sin(phi) * Math.cos(theta),
-        r * Math.cos(phi),
-        r * Math.sin(phi) * Math.sin(theta),
-      )
-    }
-  const indices: number[] = []
-  for (let i = 0; i < stacks; i++)
-    for (let j = 0; j < slices; j++) {
-      const a = i * (slices + 1) + j,
-        b = a + slices + 1
-      indices.push(a, a + 1, b, a + 1, b + 1, b)
-    }
   return { positions, indices }
 }
 
@@ -143,7 +120,7 @@ test("a cube's voxels hold its distance to the surface, negative inside, positiv
 })
 
 test("a sphere's voxels agree in sign and to a centimetre in distance", () => {
-  const { positions, indices } = sphere(0.5)
+  const { positions, indices } = sphere(0.5, 32, 16)
   const field = buildDistanceField(0, positions, indices)!
   const { voxels, band } = voxelsOf(field)
   let signs = 0

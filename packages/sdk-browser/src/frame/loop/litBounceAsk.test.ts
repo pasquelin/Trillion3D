@@ -7,7 +7,7 @@ import { deferredLightingHarness } from './hold.fixture.ts'
 
 installGpuGlobals()
 
-test('asking the bounce program starts its compile with no probe grid, and the program a grid asks later is that one', async () => {
+async function recordingLighting() {
   const h = deferredLightingHarness()
   const started: string[] = []
   const compile = h.device.createRenderPipelineAsync.bind(h.device)
@@ -16,6 +16,11 @@ test('asking the bounce program starts its compile with no probe grid, and the p
     compile(descriptor)
   )
   const lighting = await createDeferredLighting(h.device, () => {})
+  return { h, started, lighting }
+}
+
+test('asking the bounce program starts its compile with no probe grid, and the program a grid asks later is that one', async () => {
+  const { h, started, lighting } = await recordingLighting()
   const direct = { lights: {} as GPUBuffer }
   const before = started.filter((label) => label.startsWith('BOUNCE')).length
   lighting.askBounce(direct)
@@ -34,14 +39,7 @@ test('asking the bounce program starts its compile with no probe grid, and the p
 })
 
 test('asking the bounce program warms the one with no toon data too, where the decision says toon', async () => {
-  const h = deferredLightingHarness()
-  const started: string[] = []
-  const compile = h.device.createRenderPipelineAsync.bind(h.device)
-  h.device.createRenderPipelineAsync = (descriptor) => (
-    started.push(descriptor.fragment?.module.label ?? ''),
-    compile(descriptor)
-  )
-  const lighting = await createDeferredLighting(h.device, () => {})
+  const { h, started, lighting } = await recordingLighting()
   lighting.askBounce({ lights: {} as GPUBuffer, toonUnified: true })
   await new Promise((resolve) => setImmediate(resolve))
   const bounce = started.filter((label) => label.startsWith('BOUNCE'))

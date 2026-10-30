@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
+import { assertStagesMatchLayout } from './denoiseLayout.fixture.ts'
 import { diffuseStagesOf } from './diffuseDenoiseStages.ts'
 import {
   diffuseFinalWgsl,
@@ -37,13 +36,7 @@ test('every pass assembles, has its entry and binds no light buffer', () => {
 })
 
 test('every pass binds what its text declares: each binding it reaches is in its layout, of the kind and format it reads', () => {
-  const { device, bindGroupLayouts } = fakeDevice()
-  const stages = diffuseStagesOf(device as unknown as GPUDevice)
-  assert.equal(bindGroupLayouts.length, Object.keys(stages).length)
-  Object.keys(stages).forEach((name, at) => {
-    const entries = bindGroupLayouts[at]!.entries as GPUBindGroupLayoutEntry[]
-    assert.deepEqual(layoutProblems(PROGRAMS[name as keyof typeof PROGRAMS], [entries]), [], name)
-  })
+  assertStagesMatchLayout(diffuseStagesOf, PROGRAMS)
 })
 
 test('the reconstruction reads the trace as it wrote it: the hit distance and the rays a pixel in the second texture, a miss far', () => {

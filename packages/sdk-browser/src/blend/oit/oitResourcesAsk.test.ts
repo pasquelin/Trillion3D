@@ -1,0 +1,111 @@
+// The sorted translucency buffers asked of the device: awaited by the frame, refused, given back during the ask.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
+import { disposeOit, oitBuffersAwaited, oitBuffersOf, type OitBuffers } from './oitResources.ts'
+import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
+
+test('the first buffers are waited for by the frame while they are asked, and not once granted or refused', async () => {
+  const s = session(Infinity)
+  try {
+    assert.equal(oitBuffersAwaited(s.owner), undefined)
+    const encoder = s.encode()
+    assert.equal(
+      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.diagnose),
+      undefined,
+    )
+    const pending = oitBuffersAwaited(s.owner)
+    assert.ok(pending)
+    await pending
+    assert.equal(oitBuffersAwaited(s.owner), undefined)
+    dropSubmitted(encoder)
+    // A growth keeps the sorting going: the frames do not wait for it.
+    const buffers = await s.image()
+    assert.ok(buffers)
+    buffers.own.nodes = 400_000
+    await s.image()
+    assert.equal(oitBuffersAwaited(s.owner), undefined)
+  } finally {
+    s.finish()
+  }
+})
+
+test('a pool refused by the device is drawn smaller through the engine grant and told as a gpu-out-of-memory diagnostic', async () => {
+  const s = session(Infinity)
+  try {
+    const buffers = await started(s)
+    buffers.own.nodes = 400_000
+    s.refusing.limit = 8_000_000
+    await s.image()
+    await s.image()
+    assert.deepEqual(s.diagnostics, ['gpu-out-of-memory'])
+  } finally {
+    s.finish()
+  }
+})
+
+test('a pool refused by a failure that is no refusal leaves no head buffer behind', async () => {
+  const s = session(0, 'throw')
+  try {
+    const heads = headsOf(s)
+    await s.image()
+    await settle()
+    assert.ok(heads.made() >= 1)
+    assert.equal(heads.destroyed(), heads.made())
+  } finally {
+    s.finish()
+  }
+})
+
+test('a view given back during its ask destroys what lands, counts no refusal, says nothing, and is not asked twice', async () => {
+  const s = session(Infinity)
+  try {
+    const heads = headsOf(s)
+    const encoder = s.encode()
+    assert.equal(
+      oitBuffersOf(s.gpu.device, s.owner, encoder, PIXELS, SAMPLES, s.diagnose),
+      undefined,
+    )
+    disposeOit(s.gpu.device, s.owner)
+    // The view asks again at once: the ask in flight is waited for, no second one is made.
+    const again = s.encode()
+    assert.equal(oitBuffersOf(s.gpu.device, s.owner, again, PIXELS, SAMPLES, s.diagnose), undefined)
+    assert.equal(oitBuffersAwaited(s.owner), undefined)
+    assert.equal(heads.made(), 1)
+    await settle()
+    assert.equal(heads.destroyed(), 1)
+    assert.equal(s.warnings.length, 0)
+    dropSubmitted(encoder)
+    dropSubmitted(again)
+  } finally {
+    s.finish()
+  }
+  // Refused after the view was given back: not a refusal of the view, nor the warning of the device.
+  const refused = session(0)
+  try {
+    const encoder = refused.encode()
+    oitBuffersOf(refused.gpu.device, refused.owner, encoder, PIXELS, SAMPLES, refused.diagnose)
+    disposeOit(refused.gpu.device, refused.owner)
+    await settle()
+    assert.equal(refused.warnings.length, 0)
+    dropSubmitted(encoder)
+  } finally {
+    refused.finish()
+  }
+})
+
+test('samples lowered after a refusal are asked again once the refusal lifts', async () => {
+  const s = session(Infinity)
+  try {
+    const buffers = await started(s)
+    assert.equal(buffers.samples, SAMPLES)
+    // The buffers held keep fewer samples than were asked, as after a refusal at the floor: the device now grants more.
+    const lowered = Object.assign(buffers, { samples: 1, asked: SAMPLES })
+    assert.equal(lowered.samples, 1)
+    let now: OitBuffers | undefined
+    for (let frame = 0; frame < 6 && now?.samples !== SAMPLES; frame++) now = await s.image()
+    assert.equal(now?.samples, SAMPLES)
+  } finally {
+    s.finish()
+  }
+})

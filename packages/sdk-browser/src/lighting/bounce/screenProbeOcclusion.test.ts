@@ -10,17 +10,7 @@ import { SP_QUANTIZE } from './screen/gatherWgsl.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { SP_THIN_FEATURE } from './screen/traceFeatureWgsl.ts'
 import { kernelShapeOf, screenProbeSources } from './screen/kernels.ts'
-
-const sources = screenProbeSources(kernelShapeOf(screenProbeSettings({ screenProbes: 'ultra' })), undefined, undefined, undefined, undefined, false)
-const code = <K extends keyof typeof sources>(name: K) => sources[name]!.code
-
-/** The greatest distance a gathered texel tells, in metres: the greatest half float, in centimetres. */
-const MAX_HIT = 65504 / 100
-
-/** The 8-bit unsigned normalised code the reference gives a hit distance, and the distance its filter reads back. */
-const encoded = (d: number) =>
-  d < 0 ? 0 : Math.round(Math.min(1, Math.sqrt(d / MAX_HIT) * (254 / 255) + 1 / 255) * 255)
-const decoded = (code: number) => ((code / 255) ** 2 * MAX_HIT - 1 / 255) * (255 / 254)
+import { code } from './screenProbeUltra.fixture.ts'
 
 test('the occlusion’s angles are the polynomial arc cosine: the normal’s from its saturated cosine, the horizons’ from their cosines as they are', () => {
   const occlusion = code('occlusion')

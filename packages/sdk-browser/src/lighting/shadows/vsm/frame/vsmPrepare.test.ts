@@ -23,11 +23,8 @@ import { VSM_RENDER_SOFTWARE_BIN, vsmRenderTiersDrawn } from '../render/renderPa
 /** A pipeline's name, before the tag the session gives its label (`vsm.projection @t3d:1`). */
 const nameOf = (descriptor: { label?: string }) => (descriptor.label ?? '').split(' ')[0]
 
-test('the first lit frame creates no shadow pipeline at once: prepare compiled them off the thread', async () => {
-  installGpuGlobals()
+function recordedBackend(sceneLights: ReturnType<typeof createSceneLightStore>) {
   const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
-  const sceneLights = createSceneLightStore()
-  sceneLights.add(SUN)
   const { fixture, backend } = quadBackend(gpu.device, { sceneLights })
   const made = { sync: [] as string[], async: [] as string[] }
   const device = gpu.device as GPUDevice
@@ -38,6 +35,14 @@ test('the first lit frame creates no shadow pipeline at once: prepare compiled t
   device.createComputePipelineAsync = async (d) => (made.async.push(nameOf(d)), compute(d))
   device.createRenderPipelineAsync = async (d) => (made.async.push(nameOf(d)), render(d))
   const shadow = (names: string[]) => names.filter((name) => name.startsWith('vsm.'))
+  return { fixture, backend, made, shadow }
+}
+
+test('the first lit frame creates no shadow pipeline at once: prepare compiled them off the thread', async () => {
+  installGpuGlobals()
+  const sceneLights = createSceneLightStore()
+  sceneLights.add(SUN)
+  const { fixture, backend, made, shadow } = recordedBackend(sceneLights)
   try {
     await backend.prepare()
     assert.deepEqual(shadow(made.sync), [], 'prepare creates none at once')
@@ -65,18 +70,8 @@ test('the first lit frame creates no shadow pipeline at once: prepare compiled t
 
 test('a sun with shadows added after the opening finds the shadow pipelines compiled: a scene with no light is laid out for one sun', async () => {
   installGpuGlobals()
-  const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
   const sceneLights = createSceneLightStore()
-  const { fixture, backend } = quadBackend(gpu.device, { sceneLights })
-  const made = { sync: [] as string[], async: [] as string[] }
-  const device = gpu.device as GPUDevice
-  const compute = device.createComputePipeline.bind(device),
-    render = device.createRenderPipeline.bind(device)
-  device.createComputePipeline = (d) => (made.sync.push(nameOf(d)), compute(d))
-  device.createRenderPipeline = (d) => (made.sync.push(nameOf(d)), render(d))
-  device.createComputePipelineAsync = async (d) => (made.async.push(nameOf(d)), compute(d))
-  device.createRenderPipelineAsync = async (d) => (made.async.push(nameOf(d)), render(d))
-  const shadow = (names: string[]) => names.filter((name) => name.startsWith('vsm.'))
+  const { fixture, backend, made, shadow } = recordedBackend(sceneLights)
   try {
     await backend.prepare()
     assert.ok(shadow(made.async).length >= 20, 'prepare compiled them with no light in the scene')

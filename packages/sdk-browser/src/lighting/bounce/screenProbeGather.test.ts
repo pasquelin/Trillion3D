@@ -2,22 +2,10 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { SP_QUANTIZE } from './screen/gatherWgsl.ts'
-import { kernelShapeOf, screenProbeSources } from './screen/kernels.ts'
-
-const sources = screenProbeSources(kernelShapeOf(screenProbeSettings({ screenProbes: 'ultra' })), undefined, undefined, undefined, undefined, false)
-const code = <K extends keyof typeof sources>(name: K) => sources[name]!.code
-
-/** The greatest distance a gathered texel tells, in metres: the greatest half float, in centimetres. */
-const MAX_HIT = 65504 / 100
-
-/** The 8-bit unsigned normalised code the reference gives a hit distance, and the distance its filter reads back. */
-const encoded = (d: number) =>
-  d < 0 ? 0 : Math.round(Math.min(1, Math.sqrt(d / MAX_HIT) * (254 / 255) + 1 / 255) * 255)
-const decoded = (code: number) => ((code / 255) ** 2 * MAX_HIT - 1 / 255) * (255 / 254)
+import { MAX_HIT, code, decoded, encoded, sources } from './screenProbeUltra.fixture.ts'
 
 test('a gathered texel keeps its nearest hit as an 8-bit code of the square root of its share of the greatest distance, none as the code 0', () => {
   const run = shaderRun<{
@@ -163,7 +151,7 @@ test('the octahedral irradiance is the harmonics evaluated as they are, never cl
   assert.match(
     body,
     // Under the occlusion, never clamped.
-    /irradiance\+=spOctahedralIrradiance\(places\[corner\],N\)\*picked\.weights\[corner\];\}\n  \}\n  return irradiance\*ao;/,
+    /irradiance\+=spOctahedralIrradiance\(places\[corner\],N\)\*picked\.weights\[corner\];\}\n {2}\}\n {2}return irradiance\*ao;/,
   )
   assert.match(body, /return max\(coefficients\[0u\]/)
 })

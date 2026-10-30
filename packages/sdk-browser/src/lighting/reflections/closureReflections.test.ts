@@ -17,8 +17,6 @@ import {
   reflectionResolveWgsl,
   resolvedReflectionWgsl,
 } from './weight.ts'
-import { traceGroups, type TraceInputs } from './trace/traceGroups.ts'
-import { REFLECTION_TRACE_BINDINGS as B, traceLayouts } from './trace/traceBindings.ts'
 import {
   CLOSURE_CLASSIFY_ENTRY,
   CLOSURE_LIST_ENTRY,
@@ -171,113 +169,6 @@ test('every indirect pass of several closures sets the closure its reflection re
     assert.doesNotMatch(one, /reflectionClosure/)
     assert.deepEqual(one, litPassShaders(bounce, { lobeless: true }).indirect)
   }
-})
-
-/** A device that hands back the descriptor of what it is asked to make, the trace's groups read as they are named. */
-const descriptors = {
-  features: new Set<string>(),
-  createBindGroupLayout: (descriptor: object) => descriptor,
-  createBindGroup: (descriptor: object) => descriptor,
-} as unknown as GPUDevice
-const entryOf = (group: GPUBindGroup, binding: number) =>
-  Array.from((group as unknown as GPUBindGroupDescriptor).entries).find(
-    (entry) => entry.binding === binding,
-  )?.resource
-
-test('the groups of a closure past the first bind its flags, its normals and roughness, its grids, its resolved pixels and its layers of the target; the kernels are the first closure’s', () => {
-  const { device } = fakeDevice()
-  const reflection = createScreenReflection(device, 16, 8, false, false, 3)
-  const layouts = traceLayouts(descriptors, false, 'r32uint')
-  const view = (name: string) => ({ name }) as unknown as GPUTextureView
-  const deep: object = new Proxy(() => undefined, { get: () => deep, apply: () => deep })
-  const inputs = {
-    flags: view('flags'),
-    normals: view('normals'),
-    lobes: view('lobes'),
-    closureNormals: [view('normals 1'), view('normals 2')],
-    lights: {},
-    fog: { cubemap: {}, sampler: {} },
-    field: deep,
-    hit: deep,
-    vectors: view('vectors'),
-    blue: view('blue'),
-  } as unknown as TraceInputs
-  const groups = traceGroups(
-    { ...reflection, device: descriptors, closureSides: reflection.closureSides },
-    {},
-    layouts,
-    inputs,
-  )
-  assert.equal(groups.closures.length, 2)
-  const [first, second] = groups.closures
-  const { sides } = reflection.closureSides
-  for (const [at, own] of [first!, second!].entries()) {
-    const side = sides[at]!
-    assert.equal(entryOf(own.classify[0]!, B.flags), side.flagsView)
-    assert.equal(entryOf(own.classify[0]!, B.normals), inputs.closureNormals![at])
-    assert.equal(
-      entryOf(own.classify[0]!, B.lobes),
-      side.lobesView,
-      'the lobes are the closure’s own, written with its flags',
-    )
-    assert.notEqual(side.lobesView, inputs.lobes)
-    assert.equal(
-      (entryOf(own.classify[0]!, B.tracingOut) as GPUBufferBinding).buffer,
-      side.grids.tracing,
-      'its own tile lists',
-    )
-    assert.equal(entryOf(own.clear[0]!, B.target), side.targetView, 'its two layers of the target')
-    assert.equal(entryOf(own.clear[0]!, B.resolvedOut), side.resolvedView)
-    assert.equal(entryOf(own.resolve[0]!, B.resolvedOut), side.resolvedView)
-    assert.equal(entryOf(own.generate[0]!, B.rays), side.grids.rays, 'its own rays')
-    assert.equal(entryOf(own.bilateral[0]!, B.target), side.targetView)
-  }
-  assert.notEqual(entryOf(first!.clear[0]!, B.target), entryOf(second!.clear[0]!, B.target))
-  assert.equal(entryOf(groups.opaque.clear[0]!, B.target), reflection.targetView)
-  assert.equal(entryOf(groups.opaque.classify[0]!, B.normals), inputs.normals)
-  // A closure whose normals the frame does not bind is not traced.
-  inputs.closureNormals = [inputs.closureNormals![0]!]
-  const again = traceGroups(
-    { ...reflection, device: descriptors, closureSides: reflection.closureSides },
-    {},
-    layouts,
-    inputs,
-  )
-  assert.equal(again.closures[1], undefined)
-})
-
-test('the front surface resolves into pixels of its own once it reflects, so the opaque surface’s accumulation reads its own', () => {
-  const { device } = fakeDevice()
-  const reflection = createScreenReflection(device, 16, 8, false)
-  const layouts = traceLayouts(descriptors, false, 'r32uint')
-  const view = (name: string) => ({ name }) as unknown as GPUTextureView
-  const deep: object = new Proxy(() => undefined, { get: () => deep, apply: () => deep })
-  const inputs = {
-    flags: view('flags'),
-    normals: view('normals'),
-    lobes: view('lobes'),
-    lights: {},
-    fog: { cubemap: {}, sampler: {} },
-    field: deep,
-    hit: deep,
-    vectors: view('vectors'),
-    blue: view('blue'),
-  } as unknown as TraceInputs
-  const resources = () => ({ ...reflection, device: descriptors })
-  // Before it reflects: the opaque surface's pixels are bound for it (it traces nothing).
-  assert.equal(reflection.front.views.resolved, undefined)
-  const before = traceGroups(resources(), {}, layouts, inputs)
-  assert.equal(entryOf(before.front.resolve[0]!, B.resolvedOut), reflection.resolvedView)
-  // Once its pass wrote the surface it resolves into its own, and the opaque surface keeps its.
-  const bytes = { targetBytes: 0 }
-  reflection.front.begin(1, view('front'), 1, bytes)
-  assert.ok(reflection.front.views.resolved)
-  assert.ok(bytes.targetBytes >= 16 * 8 * 8, 'its resolved pixels are counted')
-  const after = traceGroups(resources(), {}, layouts, inputs)
-  assert.equal(entryOf(after.front.resolve[0]!, B.resolvedOut), reflection.front.views.resolved)
-  assert.equal(entryOf(after.front.temporal[0]!, B.temporalIn), reflection.front.views.resolved)
-  assert.equal(entryOf(after.opaque.resolve[0]!, B.resolvedOut), reflection.resolvedView)
-  assert.equal(entryOf(after.opaque.temporal[0]!, B.temporalIn), reflection.resolvedView)
 })
 
 test('a closure whose layers no trace wrote reads the first closure’s: the two layers are copied into its own', () => {

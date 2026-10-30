@@ -103,7 +103,7 @@ test('an unchanged list does no work from one image to the next, and a changed o
   assert.equal(reads, 0, 'a settled list is not walked again')
 })
 
-test('ranks nobody reads are not computed and the next image that reads them has no history', () => {
+function rankedOnce() {
   const { device, writes, held } = fakeDevice()
   const store = createSceneLightStore()
   store.add({ ...LIGHT, id: 'a' })
@@ -111,6 +111,11 @@ test('ranks nobody reads are not computed and the next image that reads them has
   ranks.encode(store, 1)
   ranks.encode(store, 2)
   assert.equal(held()[0], 1)
+  return { store, ranks, writes, held }
+}
+
+test('ranks nobody reads are not computed and the next image that reads them has no history', () => {
+  const { store, ranks, writes, held } = rankedOnce()
   assert.ok(ranks.encode(store, 3, false))
   const count = writes.length
   ranks.encode(store, 4, false)
@@ -120,13 +125,7 @@ test('ranks nobody reads are not computed and the next image that reads them has
 })
 
 test('the words an unwanted view leaves are zeroed once, on the switch', () => {
-  const { device, writes, held } = fakeDevice()
-  const store = createSceneLightStore()
-  store.add({ ...LIGHT, id: 'a' })
-  const ranks = createPreviousRanks(device)
-  ranks.encode(store, 1)
-  ranks.encode(store, 2)
-  assert.equal(held()[0], 1)
+  const { store, ranks, writes, held } = rankedOnce()
   ranks.encode(store, 3, false)
   assert.equal(held()[0], 0)
   const count = writes.length

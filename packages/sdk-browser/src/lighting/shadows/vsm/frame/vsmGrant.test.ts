@@ -14,19 +14,14 @@ import {
   camera,
   disposeQuadRun,
   quadBackend,
-  quadScene,
 } from '../../../../frame/backend/testScenes.fixture.ts'
-import { webgpuPagesEngine } from '../../../../frame/backend/pages.ts'
-import { createTextureCaches } from '../../../../materials/texture/textureCaches.ts'
-import { createPageCache } from '../../../../geometry/streaming/pageCache.ts'
 import { VsmCacheManager } from '../cacheManager.ts'
 import { dropEngineVsmCache, type EngineVsm } from './engineVsm.ts'
 import { createVsmEngineStats } from './vsmStats.ts'
 import { createVsmSettle } from '../../../../frame/backend/state/vsmSettle.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
+import { POOL } from './vsmGrant.fixture.ts'
 
-/** The first physical pool slice: its size follows the pool's pages. */
-const POOL = 'vsm.physicalPool0'
 const MIB = 2 ** 20
 /** A device whose binding and buffers hold the largest pool: 512 MiB a slice. */
 const ROOMY_LIMITS = {
@@ -162,63 +157,6 @@ test('a device whose binding holds fewer pages than the setting names holds the 
   )
 })
 
-/** The sun's shadow set of a quality that toggles 3 -> 0 -> 5, with `mode` for what quality 0 does
- *  with the set held (`shadowDynamicDeallocationMode`). */
-async function toggleQuality(mode: number) {
-  installGpuGlobals()
-  const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
-  const sceneLights = createSceneLightStore()
-  sceneLights.add(SUN)
-  const fixture = quadScene()
-  const context = {
-    ...{ textureCaches: createTextureCaches(createPageCache()), ...fixture },
-    ...{ gpuDevice: gpu.device, maxResidentPages: 2, viewport: [32, 32] as [number, number] },
-    // A small pool: the set is made, freed and made again, each time in the fake device's memory.
-    ...{ sceneLights, shadowQuality: 0, shadowMaxPhysicalPages: 512 },
-    ...{ shadowDynamicDeallocationMode: mode },
-  }
-  const backend = webgpuPagesEngine(context)
-  const pools = () => gpu.buffers.filter((buffer) => buffer.label?.startsWith(POOL)).length
-  const freed = () => gpu.destroyed.filter((made) => made.label?.startsWith(POOL)).length
-  const frame = async () => {
-    backend.render(camera())
-    await backend.flush()
-    return backend.metrics().shadowVsmLights
-  }
-  try {
-    await backend.prepare()
-    assert.equal(await frame(), null, 'quality 0: the sun takes no map')
-    assert.equal(pools(), 0, 'and no pool is made')
-    context.shadowQuality = 3
-    assert.ok(await frame(), 'quality 3: the sun casts')
-    const made = pools()
-    assert.ok(made > 0, 'a pool is made for it')
-    context.shadowQuality = 0
-    // Freed (mode 1): no set, no count. Kept (0 and 2): the set counts no light.
-    assert.equal(await frame(), mode === 1 ? null : 0, 'back to 0: no map')
-    const freedAtZero = freed()
-    context.shadowQuality = 5
-    assert.ok(await frame(), 'quality 5: the sun casts again')
-    return { made, freedAtZero, alive: pools() - freed() }
-  } finally {
-    disposeQuadRun(backend, fixture)
-  }
-}
-
-test('shadowQuality 0 makes no shadow set; mode 1 frees the one held, any level above it shadows the sun again from a set of its own', async () => {
-  const { made, freedAtZero, alive } = await toggleQuality(1)
-  assert.equal(freedAtZero, made, 'every pool made is freed, the one held with its cache')
-  assert.equal(alive, 1, 'one pool alive: a new one, the first not reused')
-})
-
-test('shadowQuality 0 under mode 0 or 2 keeps the set held, and the sun casts again from it', async () => {
-  for (const mode of [0, 2]) {
-    const { made, freedAtZero, alive } = await toggleQuality(mode)
-    assert.equal(freedAtZero, 0, `mode ${mode}: no pool freed at quality 0`)
-    assert.equal(alive, made, `mode ${mode}: the pools made are the ones alive, none made again`)
-  }
-})
-
 test('a set kept while no light shadows drops its cache, forgets its plan and counts, and a repeat leaves the same state', () => {
   const cache = new VsmCacheManager()
   const entry = cache.lightEntryFor('sun', 1)
@@ -275,43 +213,5 @@ test('a set kept while no light shadows drops its cache, forgets its plan and co
       [10 + drop, 0],
       'the idle frame settles it at once',
     )
-  }
-})
-
-test('shadowCache and shadowUseReceiverMaskLocal change the set the sun is drawn from: another is made, the first freed with its cache', async () => {
-  installGpuGlobals()
-  for (const [setting, value] of [
-    ['shadowCache', false],
-    ['shadowUseReceiverMaskLocal', true],
-  ] as const) {
-    const gpu = fakeDevice({ ...BACKEND, limits: SHADOW_LIMITS })
-    const sceneLights = createSceneLightStore()
-    sceneLights.add(SUN)
-    const fixture = quadScene()
-    const context: Record<string, unknown> = {
-      ...{ textureCaches: createTextureCaches(createPageCache()), ...fixture },
-      ...{ gpuDevice: gpu.device, maxResidentPages: 2, viewport: [32, 32] as [number, number] },
-      ...{ sceneLights, shadowQuality: 3, shadowMaxPhysicalPages: 512 },
-    }
-    const backend = webgpuPagesEngine(context as unknown as Parameters<typeof webgpuPagesEngine>[0])
-    const pools = () => gpu.buffers.filter((buffer) => buffer.label?.startsWith(POOL)).length
-    const freed = () => gpu.destroyed.filter((made) => made.label?.startsWith(POOL)).length
-    const frame = async () => {
-      backend.render(camera())
-      await backend.flush()
-      return backend.metrics().shadowVsmLights
-    }
-    try {
-      await backend.prepare()
-      assert.ok(await frame(), `${setting}: the sun casts`)
-      const made = pools()
-      assert.ok((await frame()) && pools() === made && freed() === 0, 'the set is kept as it is')
-      context[setting] = value
-      assert.ok(await frame(), `${setting} ${value}: the sun casts`)
-      assert.equal(freed(), made, 'the first set is freed whole')
-      assert.equal(pools() - freed(), made, 'and another made')
-    } finally {
-      disposeQuadRun(backend, fixture)
-    }
   }
 })

@@ -8,9 +8,9 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import { VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
-import { createVsmMarking, vsmMarkingPipes, type VsmMarkingFrame } from './markingPass.ts'
+import { vsmMarkingPipes, type VsmMarkingFrame } from './markingPass.ts'
 import { vsmPixelPageMarkingWgsl } from './markingWgsl.ts'
-import { createVsmResources } from './resources.ts'
+import { recordingMarking } from './markingRecorder.fixture.ts'
 import { vsmLayout } from './layout.ts'
 import { FROXEL_MARK_ENTRY } from './froxel/froxelMarkWgsl.ts'
 
@@ -76,17 +76,11 @@ test('the strands’ pass holds the eight storage buffers a stage is given at le
 })
 
 test('the strands are marked after the surfaces, from the pixels or the froxels: one indirect dispatch at the list of all the tiles', async () => {
-  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createVsmResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
-  const marking = createVsmMarking(device, res)
-  const steps: string[] = []
-  const pass = {
-    setPipeline: (p: { entryPoint: string }) => steps.push(p.entryPoint),
-    setBindGroup() {},
-    dispatchWorkgroups: () => void steps.push('dispatch'),
+  const { device, marking, steps, passWith } = recordingMarking()
+  const pass = passWith({
     dispatchWorkgroupsIndirect: (buffer: GPUBuffer, offset: number) =>
       void steps.push(`indirect ${buffer.label} ${offset}`),
-  } as unknown as GPUComputePassEncoder
+  })
   const view = (format: GPUTextureFormat) =>
     device
       .createTexture({ size: [16, 16], format, usage: GPUTextureUsage.TEXTURE_BINDING })

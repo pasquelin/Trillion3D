@@ -52,22 +52,63 @@ const stub = (): object =>
 const withStubs = (fields: Record<string, unknown>) =>
   new Proxy(fields, { get: (target, key: string) => (key in target ? target[key] : stub()) })
 
-test('a group set is made again when an input comes back after another, never the set held for the one that left', () => {
-  const made: GPUBindGroupDescriptor[] = []
-  const device = {
-    createBindGroup: (descriptor: GPUBindGroupDescriptor) => (made.push(descriptor), descriptor),
-  } as unknown as GPUDevice
-  const kernel = { layout: {}, pipelines: {} }
-  const kernels = {
+/** A device whose bind groups are their own descriptors. */
+const bindGroupDevice = () =>
+  ({
+    createBindGroup: (descriptor: GPUBindGroupDescriptor) => descriptor,
+  }) as unknown as GPUDevice
+
+/** Kernels that are all `kernel`, but the cast ones `castKernel` names. */
+const kernelsOf = (kernel: object, castKernel: (key: string) => object = () => kernel) =>
+  ({
     features: {},
     occlusion: kernel,
     temporal: kernel,
     // The kernels over the probes: each one a kernel of the same kind, the levels of the filtered radiance none.
     cast: new Proxy({ mips: [] } as Record<string, unknown>, {
-      get: (target, key: string) => (key in target ? target[key] : kernel),
+      get: (target, key: string) => (key in target ? target[key] : castKernel(key)),
     }),
-  } as unknown as ScreenProbeKernels
-  const pair = () => [{}, {}]
+  }) as unknown as ScreenProbeKernels
+
+const pair = () => [{}, {}]
+
+/** The resources one closure set holds. */
+const own = () => ({
+  light: {},
+  rough: {},
+  back: {},
+  occlusion: {},
+  offsets: {},
+  shortRangeGi: {},
+  shortRangeGiHistory: pair(),
+  history: pair(),
+  shading: pair(),
+  keptDepth: pair(),
+})
+
+/** The resources of a view with the closures past the first described by `closures`. */
+const closureResources = (closures: unknown) =>
+  withStubs({
+    params: {},
+    counts: {},
+    pixels: {},
+    normal: {},
+    header: {},
+    indices: {},
+    moving: {},
+    tileList: {},
+    tileArgs: {},
+    irradiance: {},
+    mips: { all: {}, levels: [{}] },
+    ...own(),
+    info: pair(),
+    closures,
+  }) as unknown as ScreenProbeResources
+
+test('a group set is made again when an input comes back after another, never the set held for the one that left', () => {
+  const device = bindGroupDevice()
+  const kernel = { layout: {}, pipelines: {} }
+  const kernels = kernelsOf(kernel)
   const resources = withStubs({
     params: {},
     counts: {},
@@ -103,49 +144,11 @@ test('a group set is made again when an input comes back after another, never th
 })
 
 test("the pixels of each closure past the first have groups of their own over the closure's normals and textures, and move with them", () => {
-  const made: GPUBindGroupDescriptor[] = []
-  const device = {
-    createBindGroup: (descriptor: GPUBindGroupDescriptor) => (made.push(descriptor), descriptor),
-  } as unknown as GPUDevice
+  const device = bindGroupDevice()
   const kernel = { layout: {}, pipelines: {} }
-  const kernels = {
-    features: {},
-    occlusion: kernel,
-    temporal: kernel,
-    cast: new Proxy({ mips: [] } as Record<string, unknown>, {
-      get: (target, key: string) => (key in target ? target[key] : kernel),
-    }),
-  } as unknown as ScreenProbeKernels
-  const pair = () => [{}, {}]
-  const own = () => ({
-    light: {},
-    rough: {},
-    back: {},
-    occlusion: {},
-    offsets: {},
-    shortRangeGi: {},
-    shortRangeGiHistory: pair(),
-    history: pair(),
-    shading: pair(),
-    keptDepth: pair(),
-  })
+  const kernels = kernelsOf(kernel)
   const sets = [own(), own()]
-  const resources = withStubs({
-    params: {},
-    counts: {},
-    pixels: {},
-    normal: {},
-    header: {},
-    indices: {},
-    moving: {},
-    tileList: {},
-    tileArgs: {},
-    irradiance: {},
-    mips: { all: {}, levels: [{}] },
-    ...own(),
-    info: pair(),
-    closures: { held: 3, sets },
-  }) as unknown as ScreenProbeResources
+  const resources = closureResources({ held: 3, sets })
   const groupsOf = createScreenProbeGroups(device, kernels, resources, [])
   const a = inputsOf('a', 2)
   // The closures past the first are over their regions of the closure tiles' list (their occlusion and integration run over the overflow tiles).
@@ -190,50 +193,11 @@ test("the pixels of each closure past the first have groups of their own over th
 })
 
 test("the tile classification of a closure past the first is over the overflow kernels and its region of the closure tiles' list, and moves with the list", () => {
-  const made: GPUBindGroupDescriptor[] = []
-  const device = {
-    createBindGroup: (descriptor: GPUBindGroupDescriptor) => (made.push(descriptor), descriptor),
-  } as unknown as GPUDevice
+  const device = bindGroupDevice()
   const named = (name: string) => ({ layout: { name }, pipelines: {} })
   const kernel = named('plain')
-  const kernels = {
-    features: {},
-    occlusion: kernel,
-    temporal: kernel,
-    cast: new Proxy({ mips: [] } as Record<string, unknown>, {
-      get: (target, key: string) =>
-        key in target ? target[key] : key.endsWith('Overflow') ? named(key) : kernel,
-    }),
-  } as unknown as ScreenProbeKernels
-  const pair = () => [{}, {}]
-  const own = () => ({
-    light: {},
-    rough: {},
-    back: {},
-    occlusion: {},
-    offsets: {},
-    shortRangeGi: {},
-    shortRangeGiHistory: pair(),
-    history: pair(),
-    shading: pair(),
-    keptDepth: pair(),
-  })
-  const resources = withStubs({
-    params: {},
-    counts: {},
-    pixels: {},
-    normal: {},
-    header: {},
-    indices: {},
-    moving: {},
-    tileList: {},
-    tileArgs: {},
-    irradiance: {},
-    mips: { all: {}, levels: [{}] },
-    ...own(),
-    info: pair(),
-    closures: { held: 3, sets: [own(), own()] },
-  }) as unknown as ScreenProbeResources
+  const kernels = kernelsOf(kernel, (key) => (key.endsWith('Overflow') ? named(key) : kernel))
+  const resources = closureResources({ held: 3, sets: [own(), own()] })
   const groupsOf = createScreenProbeGroups(device, kernels, resources, [])
   const list = { tag: 'list' } as unknown as GPUBuffer
   const tiles = [4, 3] as const

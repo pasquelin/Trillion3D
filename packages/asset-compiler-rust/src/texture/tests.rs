@@ -11,6 +11,7 @@ mod cancellation;
 mod collect_textures;
 mod decode_failure;
 mod gate;
+mod gate_setting;
 mod gate_verdict;
 mod half_chain;
 mod image_source;

@@ -6,18 +6,7 @@ import assert from 'node:assert/strict'
 import { REFLECTION_COUNTS } from './constants.ts'
 import { REFLECTION_VIEW_AT } from './viewLayout.ts'
 import { stillView } from './viewWrite.fixture.ts'
-import { stageReflectionImage } from './image.ts'
-import type { ReflectionFrame } from './viewWrite.ts'
-import {
-  REFLECTION_RULES,
-  resolveReflections,
-} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
-
-/** The reflections' settings the options give, over the screen probes' the options give too. */
-const reflections = (options: object) =>
-  resolveReflections(resolveSettings(REFLECTION_RULES, options), screenProbeSettings(options))
+import { lanesOf, reflections } from './viewLanes.fixture.ts'
 
 /** The flags of what a view does besides the stages of the trace: every one on by default. */
 const DONE =
@@ -30,19 +19,6 @@ const DONE =
   REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE
 const SCENE = REFLECTION_COUNTS.REFLECTION_SCENE_TRACES
 const DISTANT = REFLECTION_COUNTS.REFLECTION_DISTANT_TRACES
-
-/** The lanes of the view a still frame writes, each as four words (`uints` as they are, the others as floats). */
-function lanesOf(extra: object) {
-  const { sent, write, held, frame } = stillView(extra)
-  write(frame, held)
-  const words = (field: keyof typeof REFLECTION_VIEW_AT) =>
-    sent.bits.slice(REFLECTION_VIEW_AT[field], REFLECTION_VIEW_AT[field] + 4)
-  const floats = (field: keyof typeof REFLECTION_VIEW_AT) => {
-    const lane = words(field)
-    return [...new Float32Array(lane.buffer, lane.byteOffset, 4)].map((x) => Math.fround(x))
-  }
-  return { words, floats }
-}
 
 test('a ray’s budget and stages travel with the view: the cache’s by default (no far trace), the reference’s with the cache off, the settings’ otherwise', () => {
   const lanes = (extra: object) => {
@@ -70,17 +46,20 @@ test('a ray’s budget and stages travel with the view: the cache’s by default
     [0.05, 2000, 0.4, 10000].map(Math.fround),
     'the scene’s extent bounds no ray: the longest ray alone does; the foliage pixels’ roughness bar and the bilateral filter’s depth weight scale ride beside them',
   )
-  assert.deepEqual(opaque(asked({ ...cacheOff, reflectionScreenSteps: 20, reflectionDistantScreenSteps: 8 })), [
-    20,
-    8,
-    SCENE | DISTANT | DONE,
-  ])
+  assert.deepEqual(
+    opaque(asked({ ...cacheOff, reflectionScreenSteps: 20, reflectionDistantScreenSteps: 8 })),
+    [20, 8, SCENE | DISTANT | DONE],
+  )
   assert.deepEqual(
     opaque(asked({ ...cacheOff, screenProbeSceneTraces: false })),
     [50, 16, DISTANT | DONE],
     'the scene trace off',
   )
-  assert.deepEqual(opaque(asked({ ...cacheOff, reflectionDistantScreenTraces: false })), [50, 16, SCENE | DONE])
+  assert.deepEqual(opaque(asked({ ...cacheOff, reflectionDistantScreenTraces: false })), [
+    50,
+    16,
+    SCENE | DONE,
+  ])
   // The far trace needs the screen: with the screen traces off neither is on.
   assert.deepEqual(opaque(asked({ ...cacheOff, reflectionScreenTraces: false })), [
     50,
@@ -215,97 +194,5 @@ test('the opaque surface’s spatial filter is part of its temporal pass: with t
     noTemporal[3] & bilateral,
     0,
     'the translucent surfaces’ denoiser filters whatever its temporal pass does',
-  )
-})
-
-test('the ceiling of a ray, in the display’s white, is divided by the image’s pre-exposure: the radiance a ray holds is not yet multiplied by it', () => {
-  const ceiling = (preExposure?: number) =>
-    lanesOf({ settings: reflections({}), preExposure }).floats('light')[0]
-  assert.equal(ceiling(), 40, 'none: the setting')
-  assert.equal(ceiling(0.25), 160)
-  assert.equal(ceiling(4), 10)
-})
-
-test('the exposure the hit lighting’s lights are strengthened under travels in the view, each view its own', () => {
-  const exposure = (value?: number) =>
-    lanesOf({ settings: reflections({}), exposure: value }).floats('radiance')[2]
-  assert.equal(exposure(), 1, 'none: unit')
-  assert.equal(exposure(0.5), 0.5)
-  assert.equal(exposure(8), 8)
-})
-
-test('the view tells whether the screen is traced against a lit image no cut has made another, and whether the depth kept is that image’s', () => {
-  const traced = (extra: object) => {
-    const { sent, write, held, frame } = stillView(extra)
-    write(frame, held)
-    return [sent.bits[REFLECTION_VIEW_AT.traced], sent.bits[REFLECTION_VIEW_AT.traced + 1]]
-  }
-  assert.deepEqual(traced({}), [1, 0], 'a held image, no depth of its image')
-  assert.deepEqual(traced({ depthKept: true }), [1, 1])
-  assert.deepEqual(
-    traced({ historyCut: true, depthKept: true }),
-    [0, 1],
-    'a cut of the view: no history',
-  )
-  assert.deepEqual(traced({ historyCut: false }), [1, 0])
-})
-
-test('the thickness of the depth test of a screen hit and the roughness scale of the reconstruction are the settings’, the thickness over the projection’s scale', () => {
-  const scalars = (options: object) => {
-    const { sent, write, held, frame } = stillView({ settings: reflections(options) })
-    write(frame, held)
-    const at = (field: 'historyThickness' | 'reconstructionScale') =>
-      Math.fround(sent.words[REFLECTION_VIEW_AT[field]])
-    return [at('historyThickness'), at('reconstructionScale')]
-  }
-  assert.deepEqual(scalars({}), [0.005, 1].map(Math.fround), 'the defaults: 0.5 % and 1')
-  assert.deepEqual(
-    scalars({
-      reflectionHistoryDepthTestRelativeThickness: 0.02,
-      reflectionReconstructionRoughnessScale: 2,
-    }),
-    [0.02, 2].map(Math.fround),
-  )
-})
-
-test('the sky light’s leaking is one colour, the strength times its tint, with the albedo a hit reflects it by beside it', () => {
-  const settings = reflections({
-    reflectionSkylightLeaking: 0.5,
-    reflectionSkylightLeakingTintRed: 1,
-    reflectionSkylightLeakingTintGreen: 0.5,
-    reflectionSkylightLeakingTintBlue: 0.25,
-    reflectionSkylightLeakingAverageAlbedo: 0.4,
-  })
-  assert.deepEqual(
-    settings.skylightLeakColor,
-    [0.5, 0.25, 0.125],
-    'the colour the screen probes take whole',
-  )
-  assert.equal(settings.skylightLeakAlbedo, 0.4, 'the albedo, applied by the reflections alone')
-  assert.deepEqual(reflections({}).skylightLeakColor, [0, 0, 0], 'none by default')
-})
-
-test('a fixed state frame index holds the image’s index and the turn of the ray sequence at itself, else the index moves with the image and the turn with the sequence', () => {
-  const staged = (options: object, frameIndex: number, turn: number) => {
-    const reflection = {
-      turn,
-      images: 0,
-      lit: { held: {} },
-      writeView() {},
-    } as unknown as Parameters<typeof stageReflectionImage>[0]
-    const frame = { frameIndex, settings: reflections(options) } as ReflectionFrame
-    stageReflectionImage(reflection, frame)
-    return [frame.frameIndex, frame.turn]
-  }
-  assert.deepEqual(staged({}, 9, 3), [9, 4], 'none: the engine’s index, the next turn')
-  assert.deepEqual(
-    staged({ reflectionFixedStateFrameIndex: 13, reflectionMaxRayDirections: 8 }, 9, 3),
-    [13, 5],
-    'held: the index, and the turn it gives modulo the sequence',
-  )
-  assert.deepEqual(
-    staged({ reflectionFixedStateFrameIndex: 0 }, 9, 3),
-    [0, 0],
-    'zero is an index, not none',
   )
 })

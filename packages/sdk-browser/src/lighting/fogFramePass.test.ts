@@ -7,6 +7,7 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createDeferredPlaceholders } from './deferred/setup.ts'
 import { unsettledMask, unsettledReasons } from '../frame/loop/unsettled.ts'
 import { settledRt } from '../frame/loop/hold.fixture.ts'
+import { assertCalledInOrder } from '../frame/render/callOrder.fixture.ts'
 import { historyHorizon } from './fog/layout.ts'
 import { HEIGHT_FOG_PASS } from '../diagnostic/stage/passLabels.ts'
 import { createHeightFogPass } from './fog/fogPass.ts'
@@ -120,14 +121,6 @@ test('the frame builds the fog volume once the indirect light made the transluce
     'encodeFogVolume(rt, device, compute.begin(encoder), cam, direct)',
     'encodeLightShaftOcclusion(rt, device, encoder, cam)',
   ].map((call) => source.indexOf(call))
-  assert.ok(
-    order.every((at) => at >= 0),
-    `each is called: ${order}`,
-  )
-  assert.deepEqual(
-    order,
-    [...order].sort((a, b) => a - b),
-    'in this order',
-  )
+  assertCalledInOrder(order)
   assert.equal(source.indexOf('encodeFogVolume('), source.lastIndexOf('encodeFogVolume('))
 })

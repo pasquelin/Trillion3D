@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
+import { assertStagesMatchLayout } from './denoiseLayout.fixture.ts'
 import { occlusionStagesOf } from './occlusionDenoiseStages.ts'
 import {
   occlusionFinalWgsl,
@@ -39,13 +38,7 @@ test('every pass has its entry, names no reserved word and binds no light buffer
 })
 
 test('every pass binds what its text declares: each binding it reaches is in its layout, of the kind and format it reads', () => {
-  const { device, bindGroupLayouts } = fakeDevice()
-  const stages = occlusionStagesOf(device as unknown as GPUDevice)
-  assert.equal(bindGroupLayouts.length, Object.keys(stages).length)
-  Object.keys(stages).forEach((name, at) => {
-    const entries = bindGroupLayouts[at]!.entries as GPUBindGroupLayoutEntry[]
-    assert.deepEqual(layoutProblems(PROGRAMS[name as keyof typeof PROGRAMS], [entries]), [], name)
-  })
+  assertStagesMatchLayout(occlusionStagesOf, PROGRAMS)
 })
 
 test('the injestion reads the occlusion and the distance in the two channels of the trace’s texture; a distance below zero is no sample', () => {
