@@ -68,9 +68,22 @@ fn addedTexel(uv:vec2f)->vec4f{
 @fragment fn blurTaps(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let uv=pixel.xy*blur.outTexel;
  var sum=vec4f(0.0);
- for(var i=0u;i<u32(blur.count);i++){
-  let tap=blur.taps[i];
-  sum+=fetch(uv+blur.axis*tap.x)*vec4f(tap.yzw,(tap.y+tap.z+tap.w)/3.0);
+ let count=u32(blur.count);
+ // The reads' offsets rise from the first to the last: where both ends of the kernel fall inside the
+ // image, as nearly every pixel's do, the edge changes no read, and each is taken where it falls.
+ let inner=blur.inTexel*0.5;
+ let first=uv+blur.axis*blur.taps[0].x;
+ let last=uv+blur.axis*blur.taps[max(count,1u)-1u].x;
+ if(all(first>=inner)&&all(last<=vec2f(1.0)-inner)){
+  for(var i=0u;i<count;i++){
+   let tap=blur.taps[i];
+   sum+=textureSampleLevel(image,reader,(uv+blur.axis*tap.x)*blur.scale,0.0)*vec4f(tap.yzw,(tap.y+tap.z+tap.w)/3.0);
+  }
+ } else {
+  for(var i=0u;i<count;i++){
+   let tap=blur.taps[i];
+   sum+=fetch(uv+blur.axis*tap.x)*vec4f(tap.yzw,(tap.y+tap.z+tap.w)/3.0);
+  }
  }
  if(blur.plus!=0.0){sum+=addedTexel(uv);}
  return sum;
