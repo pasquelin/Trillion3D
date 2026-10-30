@@ -1,4 +1,5 @@
 // The object grid of the reflection rig's clipmap (`rigCache.ts`): for each cell of each page of the field, the faces near it, nearest first, packed as the engine's grid pass does.
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import {
   GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CARD_INTERPOLATION_RANGE_IN_VOXELS as RANGE_VOXELS,
   GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CELL_SIZE as NAMED,
@@ -65,8 +66,9 @@ export function objectGrid({ centre, extent, pages }: RigClipmap, faces: readonl
                 for (const [a, b, c] of triangles)
                   distance = Math.min(distance, CENTIMETRES * triangleDistance(metres, a, b, c))
                 if (!(distance < reach)) return
-                const unit = Math.min(
-                  Math.max((distance + 0.25 * cellExtent) / (reach + 0.25 * cellExtent), 0),
+                const unit = clamp(
+                  (distance + 0.25 * cellExtent) / (reach + 0.25 * cellExtent),
+                  0,
                   1,
                 )
                 named.push(

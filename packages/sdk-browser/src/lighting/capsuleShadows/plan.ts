@@ -1,3 +1,5 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import {
@@ -66,7 +68,7 @@ function capsuleSourceRadius(sourceRadius: number, invRadius: number) {
 
 /** The angle, in radians, of a directional light's cone: five times its source angle, held between 1 and 30 degrees. */
 const capsuleSourceAngle = (sourceAngleDegrees: number) =>
-  (Math.min(Math.max(sourceAngleDegrees * 5, 1), 30) * Math.PI) / 180
+  clamp(sourceAngleDegrees * 5, 1, 30) * DEG2RAD
 
 /** The slope of the fade after the cosine `cos`, held finite. */
 const fadeSlope = (cos: number) => 1 / Math.max(1 - cos, 1e-6)

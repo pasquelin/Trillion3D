@@ -5,6 +5,8 @@ import {
 import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
 import { packVolume } from './liveShadingPack.ts'
 import { HV_ALL_LIGHTS } from './liveShadingPack.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 /**
  * THE RESOURCES OF THE LIVE SHADING: the buffer of a volume's data (`HvVolume`, `liveShadingWgsl.ts`),
  * the size of its lighting cache, the cache itself, and the downsampled image.
@@ -24,8 +26,7 @@ export function lightingCacheResolution(
   lodFactor = 1,
 ): [number, number, number] {
   const factor = Math.max(override > 0 ? override : lightingDownsample * lodFactor, 0.125)
-  const held = (side: number, most: number) =>
-    Math.min(Math.max(Math.trunc(side / factor), 1), most)
+  const held = (side: number, most: number) => clamp(Math.trunc(side / factor), 1, most)
   return [held(resolution[0], 1024), held(resolution[1], 1024), held(resolution[2], 512)]
 }
 
@@ -38,13 +39,13 @@ export function volumeResolutionOf(
   const axes = ['X', 'Y', 'Z'] as const
   return axes.map((axis, i) => {
     const set = settings(`heterogeneousVolumesVolumeResolution${axis}`)
-    return Math.min(Math.max(set > 0 ? set : resolution[i], 1), 1024)
+    return clamp(set > 0 ? set : resolution[i], 1, 1024)
   }) as [number, number, number]
 }
 
 /** The size of the image of the volumes at `factor` times fewer pixels a side (`GetDownsampledResolution`). */
 export const downsampledSize = (size: readonly [number, number], factor: number) =>
-  [Math.ceil(size[0] / factor), Math.ceil(size[1] / factor)] as const
+  [ceilDiv(size[0], factor), ceilDiv(size[1], factor)] as const
 
 /**
  * The lighting cache: a 3D texture of half floats, one level (the reference allocates mips and reads
@@ -81,7 +82,10 @@ export function heldLightingCache(
   let texture = caches.get(key)
   if (!texture) {
     for (const [other, old] of caches)
-      if (other.startsWith(prefix)) (old.destroy(), caches.delete(other))
+      if (other.startsWith(prefix)) {
+        old.destroy()
+        caches.delete(other)
+      }
     caches.set(key, (texture = createLightingCache(device, size, label, mips)))
   }
   return texture

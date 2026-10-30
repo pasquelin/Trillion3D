@@ -303,7 +303,7 @@ fn vsmRenderSoftware(cand:VsmRenderCandidate,scale:f32,focal:f32,cull:VsmBoxInVi
 /** The records of a caster's page rect \`pagesRect\` in map \`h\`'s mip \`mipLevel\`, a window of
  *  \`side\` pages a side at a time — \`VSM_RENDER_WINDOW_PAGES\` for the hardware raster,
  *  \`VSM_RENDER_WINDOW_PAGES_SOFTWARE\` for the software raster —: the window clipped to the pages
- *  whose flags hold the caster's stale layer (\`markMask\`)${marks ? ', each marked drawn (\`word\` says how), then to those that are pages to draw' : ''}, and one record a window that holds one,
+ *  whose flags hold the caster's stale layer (\`markMask\`)${marks ? ', each marked drawn (`word` says how), then to those that are pages to draw' : ''}, and one record a window that holds one,
  *  in the bin \`bin\` and counted with it — none past the list's capacity, counted all the same. */
 fn vsmRenderEmit(row:u32,word:u32,bin:u32,h:VsmHandle,mipLevel:u32,pagesRect:vec4u,markMask:u32,side:u32){
  let levelOffset=vsmTableLevelOrigin(h,mipLevel);${marks ? RECORD_MARK_BITS_TEXT : ''}${throttled ? '\n var counted=false;' : ''}

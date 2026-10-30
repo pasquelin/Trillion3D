@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { PAGE_SIZE } from '../../../../../sdk-core/src/lighting/surfaceCache/cardResolution.ts'
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { createRecordTexture, type RecordTexture } from '../../../gpu/core/recordTexture.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -264,10 +264,7 @@ function prepareDescent(
   pageCount: number,
 ) {
   const { descent: info } = tables
-  const nodeBudget = Math.max(
-    1,
-    Math.min(info.block[viewWord('nodeBudget')]!, b.views * MOST_VIEWS),
-  )
+  const nodeBudget = clampLowWins(info.block[viewWord('nodeBudget')]!, 1, b.views * MOST_VIEWS)
   const candCap = Math.max(
     1,
     Math.min(cutListCaps(rt.context).candidates, pageCount, b.views * MOST_VIEWS),

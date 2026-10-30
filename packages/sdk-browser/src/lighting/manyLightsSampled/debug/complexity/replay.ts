@@ -2,6 +2,7 @@
  * THE GPU SIDE OF THE LIGHT COMPLEXITY VIEW, run inside the sampling's own compute pass (`sampledLights.ts`) where the view asks: the replay of the weighing for the pixel under the cursor
  * (`replayWgsl.ts`, one group), and the cost of sampling every pixel (`costWgsl.ts`, a thread a pixel). Both are compiled when first asked, off the frame, and run when compiled.
  */
+import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import {
   computeBufferEntry,
@@ -167,8 +168,8 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
         pass.setPipeline(costPipeline)
         pass.setBindGroup(0, group)
         pass.dispatchWorkgroups(
-          Math.ceil(c.size[0] / SAMPLED_GROUP),
-          Math.ceil(c.size[1] / SAMPLED_GROUP),
+          ceilDiv(c.size[0], SAMPLED_GROUP),
+          ceilDiv(c.size[1], SAMPLED_GROUP),
         )
         request.encoded('cost')
       }

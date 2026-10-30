@@ -1,3 +1,4 @@
+import { DEG2RAD } from '../../../math/src/constants.ts'
 import {
   flagSetting as flag,
   nonNegativeSetting as nonNegative,
@@ -39,8 +40,8 @@ export const CAPSULE_SHADOW_RULES = /* @__PURE__ */ (() =>
     flag('capsuleShadowsFullResolution', false),
     positive('capsuleMaxDirectOcclusionDistance', 4),
     positive('capsuleMaxIndirectOcclusionDistance', 2),
-    number('capsuleShadowFadeAngleFromVertical', Math.PI / 3, [0, Math.PI]),
-    positive('capsuleIndirectConeAngle', Math.PI / 8),
+    number('capsuleShadowFadeAngleFromVertical', 60 * DEG2RAD, [0, Math.PI]),
+    positive('capsuleIndirectConeAngle', 22.5 * DEG2RAD),
     nonNegative('capsuleSkyAngleScale', 0.6),
     positive('capsuleMinSkyAngle', 15),
     number('capsuleIndirectSelfShadowingIntensity', 0.8, [0, 1]),

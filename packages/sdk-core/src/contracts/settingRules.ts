@@ -399,7 +399,7 @@ function readStamped<T extends SettingRules>(
   options: FieldOptions<T>,
   into: SettingValues<T>,
 ) {
-  let stamp = stamps.get(into)
+  const stamp = stamps.get(into)
   if (stamp?.rules === rules && stamp.options === options && stamp.epoch === settingsEpoch)
     return false
   // `into` is about to be overwritten: no stamp may vouch for it until it is read whole (a refusal

@@ -1,3 +1,6 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { RAD2DEG } from '../../../../math/src/constants.ts'
 import {
   CAPSULE_SHADOW_VIEW_RULES,
   capsuleIndirectOn,
@@ -294,7 +297,7 @@ function directFrame(rt: WebgpuPagesRuntime, cam: EngineCamera): DirectFrame | u
 function shapesWithin(frame: DirectFrame, at: ArrayLike<number> | undefined, reach: number) {
   const near = at
     ? frame.objects.filter(
-        (o) => Math.hypot(o.world[12] - at[0], o.world[13] - at[1], o.world[14] - at[2]) < reach,
+        (o) => hypot3(o.world[12] - at[0], o.world[13] - at[1], o.world[14] - at[2]) < reach,
       )
     : frame.objects
   const room = near.reduce((sum, o) => sum + o.bodies.length, 0) * CAPSULE_SHAPE_FLOATS
@@ -391,8 +394,7 @@ export function encodeCapsuleSunMasks(
         direction: [-sun.direction[0], -sun.direction[1], -sun.direction[2]],
         invRadius: 0,
         sourceRadius: 0,
-        sourceAngle:
-          (2 * Math.asin(Math.min(Math.max(sun.sourceRadius ?? 0, 0), 1)) * 180) / Math.PI,
+        sourceAngle: 2 * Math.asin(clamp(sun.sourceRadius ?? 0, 0, 1)) * RAD2DEG,
       },
       data: { shapes: frame.h.shapes, count },
       output: { sunMask, layer },

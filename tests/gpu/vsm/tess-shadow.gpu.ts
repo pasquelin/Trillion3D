@@ -43,7 +43,10 @@ function meanContrast(open: Uint8Array, image: Uint8Array, shaded: Uint8Array) {
   let sum = 0,
     n = 0
   for (let i = 0; i < shaded.length; i++)
-    if (shaded[i]) ((sum += lum(open, i) - lum(image, i)), n++)
+    if (shaded[i]) {
+      sum += lum(open, i) - lum(image, i)
+      n++
+    }
   return n ? sum / n : 0
 }
 

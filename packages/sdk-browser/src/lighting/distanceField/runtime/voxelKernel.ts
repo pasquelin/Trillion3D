@@ -1,3 +1,5 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import {
   VoxelKernelRefused,
   type VoxelJob,
@@ -45,12 +47,10 @@ async function pipelineOf(device: GPUDevice) {
 
 /** The next chunk's size, in invocations, from the `count` the last held and the `took` milliseconds it took. */
 const paced = (count: number, took: number, most: number) =>
-  Math.min(
+  clamp(
+    Math.floor(((count / Math.max(took, 0.1)) * TARGET_MS) / WORKGROUP) * WORKGROUP,
+    WORKGROUP * 16,
     most,
-    Math.max(
-      WORKGROUP * 16,
-      Math.floor(((count / Math.max(took, 0.1)) * TARGET_MS) / WORKGROUP) * WORKGROUP,
-    ),
   )
 
 /** The kernel of `device`: measures a job's voxels and hands the results back in order. A `VoxelKernelRefused` for a scene past one
@@ -113,7 +113,7 @@ export function createVoxelKernel(device: GPUDevice, signal?: AbortSignal): Voxe
         const pass = encoder.beginComputePass()
         pass.setPipeline(program)
         pass.setBindGroup(0, group)
-        pass.dispatchWorkgroups(Math.ceil(count / WORKGROUP))
+        pass.dispatchWorkgroups(ceilDiv(count, WORKGROUP))
         pass.end()
         encoder.copyBufferToBuffer(values, 0, read, 0, count * VALUE_BYTES)
         const sent = performance.now()

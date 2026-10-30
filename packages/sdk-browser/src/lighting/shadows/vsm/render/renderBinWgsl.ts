@@ -109,7 +109,6 @@ fn vsmBinPlace(tier:u32,valid:bool,lane:u32)->u32{
 const binHelpersText = (
   prefiltered: boolean,
   subgroups: boolean,
-  marks: boolean,
 ) => /* wgsl */ `@group(1) @binding(0) var<uniform> params:VsmRenderParams;
 @group(1) @binding(1) var<storage,read_write> counts:array<atomic<u32>>;
 @group(1) @binding(2) var<storage,read> records:array<vec4u>;
@@ -173,7 +172,7 @@ const binKernelText = (marks: boolean) => /* wgsl */ `
 export const vsmRenderBinWgsl = (layout: VsmLayout, subgroups = false, marks = false) =>
   wgslProgram(
     /* wgsl */ `
-${binHelpersText(layout.prefilteredDistant, subgroups, marks)}${binKernelText(marks)}
+${binHelpersText(layout.prefilteredDistant, subgroups)}${binKernelText(marks)}
 `,
     [
       VSM_CONSTANTS_WGSL,

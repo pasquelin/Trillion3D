@@ -143,7 +143,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   const readySeconds = (performance.now() - opened) / 1000
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
-  let census: unknown = null
+  let census: unknown
   world.onFrame(({ metrics }) => {
     engine = metrics as unknown as Record<string, unknown>
     const read = (engine.reflections as { censusReads?: number } | null | undefined) ?? null

@@ -3,7 +3,6 @@ import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { fastAcos } from '../../../../../math/src/wgsl/geometry.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import {
-  WORD_LIGHT_FORMAT,
   lightAtlasDeps,
   lightTexel,
   type LightAtlasFormat,

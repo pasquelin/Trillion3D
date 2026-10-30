@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { wgslBufferBindings } from '../../../gpu/core/wgslBindings.fixture.ts'
-import { CULL_BINDINGS, CULL_ENTRY, cullWgsl } from './cullWgsl.ts'
+import { CULL_BINDINGS, cullWgsl } from './cullWgsl.ts'
 
 test("the tile's box spans the depth range of its word where the cull to the tile's depth range is on, the card's whole depth, 0 to 1, where it is off", () => {
   const text = wgslSource(cullWgsl(4))

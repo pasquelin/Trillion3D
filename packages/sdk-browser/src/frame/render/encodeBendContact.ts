@@ -1,3 +1,4 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { CONTACT_SHADOW_VIEW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
@@ -122,7 +123,7 @@ function marchedLights(
         rank,
         projection: clipOf(cam.viewProjection, x, y, z, 1),
         ...reach,
-        distance: Math.hypot(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]),
+        distance: hypot3(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]),
       })
     }
   }

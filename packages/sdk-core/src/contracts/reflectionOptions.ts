@@ -1,3 +1,4 @@
+import { clamp } from '../../../math/src/scalar/reals.ts'
 import { DEG2RAD } from '../../../math/src/constants.ts'
 import { CENTIMETRES_PER_METRE } from '../page/format.ts'
 import {
@@ -393,12 +394,13 @@ type Density = ReturnType<typeof densityOf>
  *  its count raised by the scale, from the level's own up to 64. */
 function densityOf(values: ReflectionValues, knobs: ReflectionKnobs) {
   const scale = values.reflectionQualityScale
-  const block = Math.min(Math.max(knobs.downsample * (scale <= 0.25 ? 2 : 1), 1), 2)
+  const block = clamp(knobs.downsample * (scale <= 0.25 ? 2 : 1), 1, 2)
   return {
     block,
     blockY: values.reflectionDownsampleCheckerboard ? 1 : block,
-    samples: Math.min(
-      Math.max(Math.round(scale * knobs.reconstructionSamples), knobs.reconstructionSamples),
+    samples: clamp(
+      Math.round(scale * knobs.reconstructionSamples),
+      knobs.reconstructionSamples,
       64,
     ),
   }
@@ -595,7 +597,7 @@ function lobeOf(
     maxRoughnessFoliage: enabled ? (foliage >= 0 ? foliage : knobs.maxRoughnessFoliage) : 0,
     maxRoughnessEvaluateFoliage: evaluated >= 0 ? evaluated : knobs.maxRoughnessEvaluateFoliage,
     // Held to a thousandth up to one, as the width it is divided by.
-    roughnessFade: Math.min(Math.max(values.reflectionRoughnessFadeLength, 0.001), 1),
+    roughnessFade: clamp(values.reflectionRoughnessFadeLength, 0.001, 1),
     samplingBias: values.reflectionGGXSamplingBias,
     contrast: values.reflectionContrast,
     specularScale: values.reflectionSpecularScale,

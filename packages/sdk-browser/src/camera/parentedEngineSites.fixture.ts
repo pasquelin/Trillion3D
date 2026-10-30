@@ -3,7 +3,6 @@
 // write is recorded (view, blend, light and shadow uniforms included), with no GPU.
 import { createHash } from 'node:crypto'
 import { mock } from 'node:test'
-import { webgpuPagesEngine } from '../frame/backend/pages.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, writtenBytes } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'

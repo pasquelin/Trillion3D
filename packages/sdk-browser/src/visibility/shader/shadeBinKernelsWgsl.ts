@@ -9,7 +9,6 @@ import { SHADE_UNI_WGSL } from './pixelTriangleWgsl.ts'
 import { SUBGROUP_ALL_WGSL } from '../../gpu/core/subgroups.ts'
 import {
   SHADE_BIN_GROUP,
-  SHADE_BIN_NONE,
   SHADING_MASK_WGSL,
   shadeBinElementsWgsl,
   shadeBinMetaWgsl,

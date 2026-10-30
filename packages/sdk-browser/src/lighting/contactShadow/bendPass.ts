@@ -1,3 +1,4 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 import type { ContactShadowView } from '../../../../sdk-core/src/scene/light/contactShadowView.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
@@ -94,8 +95,7 @@ export function encodeBendContactShadow(
   encoder: GPUCommandEncoder,
   inputs: BendInputs,
 ) {
-  const kernel =
-    KERNELS[Math.min(2, Math.max(0, Math.trunc(inputs.settings.mode) || 0))](device).get()
+  const kernel = KERNELS[clamp(Math.trunc(inputs.settings.mode) || 0, 0, 2)](device).get()
   if (!kernel) return false
   const state = stateOf(device)
   const list = bendDispatchList(inputs.projection, inputs.size, inputs.min, inputs.max)

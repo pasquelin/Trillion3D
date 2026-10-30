@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
@@ -105,6 +106,6 @@ export function encodeRenderTransmittance(c: {
   })
   compute.setPipeline(pipeline)
   compute.setBindGroup(0, group)
-  compute.dispatchWorkgroups(Math.ceil(c.size[0] / 8), Math.ceil(c.size[1] / 8))
+  compute.dispatchWorkgroups(ceilDiv(c.size[0], 8), ceilDiv(c.size[1], 8))
   compute.end()
 }

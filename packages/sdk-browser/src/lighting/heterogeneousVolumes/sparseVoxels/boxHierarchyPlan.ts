@@ -1,4 +1,5 @@
 import { mipCountOf, mipVolumeResolution, voxelCountOf, voxelListBytes } from './sparseVoxelPlan.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -11,13 +12,13 @@ const BINDING_ALIGN_WORDS = 64
 
 /** The side of a level of the hierarchy: the volume's cut in halves, held up to the cell that covers its edge, never under one. */
 export const boxLevelResolution = (resolution: Vec3, level: number): [number, number, number] =>
-  resolution.map((n) => Math.max(Math.ceil(n / 2 ** level), 1)) as [number, number, number]
+  resolution.map((n) => Math.max(ceilDiv(n, 2 ** level), 1)) as [number, number, number]
 
 /** The levels the hierarchy of a volume has: down to a single node over the whole volume. */
 export const boxLevelCount = (resolution: Vec3) =>
   Math.ceil(Math.log2(Math.max(...resolution, 1))) + 1
 
-const alignWords = (n: number) => Math.ceil(n / BINDING_ALIGN_WORDS) * BINDING_ALIGN_WORDS
+const alignWords = (n: number) => ceilDiv(n, BINDING_ALIGN_WORDS) * BINDING_ALIGN_WORDS
 
 /**
  * The layout of the buffer of the boxes of a volume of `resolution` voxels whose sparse voxels start at mip `bias`: the header, the nodes of the

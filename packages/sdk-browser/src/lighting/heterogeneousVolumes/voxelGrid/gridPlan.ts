@@ -1,3 +1,6 @@
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
 
 /**
@@ -64,8 +67,8 @@ export interface GridBounds {
 /** The tangent of half a field of view given in degrees. */
 export const tanHalfFov = (fovDegrees: number) => Math.tan(((fovDegrees * 0.5) / 180) * Math.PI)
 
-const lengthOf = (v: Vec3) => Math.hypot(v[0], v[1], v[2])
-const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+const lengthOf = (v: Vec3) => hypot3(v[0], v[1], v[2])
+const distance = (a: Vec3, b: Vec3) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 /** The box that holds `a` and `b`; either may be none. */
 export function unionBounds(a: GridBounds | undefined, b: GridBounds): GridBounds {
@@ -113,7 +116,7 @@ export function viewBoundsAndMinimumVoxelSize(
     bounds = unionBounds(bounds, volume)
     const away = Math.max(distance(volume.origin, view.origin) - lengthOf(volume.extent), 0)
     const voxelWidth = away * width * options.shadingRateInFrustum
-    minimumVoxelSize = Math.min(Math.max(voxelWidth, volume.minimumVoxelSize), minimumVoxelSize)
+    minimumVoxelSize = clamp(voxelWidth, volume.minimumVoxelSize, minimumVoxelSize)
   }
   return { bounds, minimumVoxelSize }
 }
@@ -142,7 +145,7 @@ export function globalBoundsAndMinimumVoxelSize(
         : options.shadingRateOutOfFrustum
       if (options.useProjectedPixelSize)
         voxelWidth *= Math.max(distance(volume.origin, view.origin) - volume.radius, 0) * width
-      viewMinimum = Math.min(Math.max(voxelWidth, volume.minimumVoxelSize), viewMinimum)
+      viewMinimum = clamp(voxelWidth, volume.minimumVoxelSize, viewMinimum)
     }
     if (!aggregate) continue
     if (options.useProjectedPixelSize && meetsFrustum(view, aggregate))
@@ -163,8 +166,7 @@ export function topLevelGridResolution(
   const combined =
     s.bottomLevelGridResolution * (s.indirectionGrid ? s.indirectionGridResolution : 1)
   const cell = combined * globalMinimumVoxelSize
-  const side = (i: 0 | 1 | 2, limit: number) =>
-    Math.min(Math.max(Math.ceil((bounds.extent[i] * 2) / cell), 1), limit)
+  const side = (i: 0 | 1 | 2, limit: number) => clamp(ceilDiv(bounds.extent[i] * 2, cell), 1, limit)
   return [side(0, 128), side(1, 128), side(2, 256)]
 }
 
@@ -210,17 +212,17 @@ export function frustumGridResolution(
 ) {
   const bottom = s.bottomLevelGridResolution
   const rate = s.frustumGridShadingRate
-  const width = Math.ceil(view.width / rate)
-  const height = Math.ceil(view.height / rate)
+  const width = ceilDiv(view.width, rate)
+  const height = ceilDiv(view.height, rate)
   let farPlane = far
   if (s.orthoGrid && s.farPlaneAutoTransition && rate >= s.orthoGridShadingRate) {
     const globalMinimum = Math.max(minimumVoxelSize, s.minimumVoxelSizeInFrustum)
     const theta = ((view.fovDegrees * 0.5) / 180) * Math.PI
     farPlane = Math.min(farPlane, globalMinimum / Math.tan((2 * theta) / width))
   }
-  const maxDepth = Math.ceil((farPlane - near) / minimumVoxelSize)
-  const depth = Math.min(Math.ceil(s.frustumGridDepthSliceCount / rate), maxDepth)
-  const cells = (n: number) => Math.max(Math.ceil(n / bottom), 1)
+  const maxDepth = ceilDiv(farPlane - near, minimumVoxelSize)
+  const depth = Math.min(ceilDiv(s.frustumGridDepthSliceCount, rate), maxDepth)
+  const cells = (n: number) => Math.max(ceilDiv(n, bottom), 1)
   return {
     resolution: [cells(width), cells(height), cells(depth)] as [number, number, number],
     far: farPlane,
@@ -245,7 +247,7 @@ export function outwardFrustumPlanes(corners: readonly Vec3[]): Float32Array {
     const x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
     const y = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
     let n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]
-    const len = Math.hypot(n[0], n[1], n[2])
+    const len = hypot3(n[0], n[1], n[2])
     n = n.map((v) => v / len)
     let d = -(n[0] * a[0] + n[1] * a[1] + n[2] * a[2])
     // Outward: the centre of the frustum is behind it.
@@ -255,7 +257,7 @@ export function outwardFrustumPlanes(corners: readonly Vec3[]): Float32Array {
     }
     return [...n, d]
   }
-  const [lb, rb, lt, rt, flb, frb, flt, frt] = corners
+  const [lb, rb, lt, rt, flb, frb, flt] = corners
   return Float32Array.from([
     ...plane(lb, rb, lt),
     ...plane(rb, rt, frb),

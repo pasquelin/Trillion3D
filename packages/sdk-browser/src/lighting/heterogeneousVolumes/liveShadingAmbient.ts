@@ -1,6 +1,8 @@
 import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import { heldLightingCache } from './liveShadingGpu.ts'
 import { dropHeld, type State } from './liveShadingState.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 type Settings = (field: HeterogeneousVolumeField) => number
 
@@ -19,9 +21,9 @@ function ambientOcclusionResolution(
 ): [number, number, number] {
   const by = Math.max(factor * lodFactor, 0.125)
   return [
-    Math.min(Math.max(Math.trunc(resolution[0] / by), 1), 1024),
-    Math.min(Math.max(Math.trunc(resolution[1] / by), 1), 1024),
-    Math.min(Math.max(Math.trunc(resolution[2] / by), 1), 512),
+    clamp(Math.trunc(resolution[0] / by), 1, 1024),
+    clamp(Math.trunc(resolution[1] / by), 1, 1024),
+    clamp(Math.trunc(resolution[2] / by), 1, 512),
   ]
 }
 
@@ -83,7 +85,7 @@ export function ambientOcclusionOf(c: {
   const pass = c.encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume occlusion' })
   pass.setPipeline(c.pipeline)
   pass.setBindGroup(0, c.groupOf(words, texture, mask))
-  pass.dispatchWorkgroups(Math.ceil(size[0] / 4), Math.ceil(size[1] / 4), Math.ceil(size[2] / 4))
+  pass.dispatchWorkgroups(ceilDiv(size[0], 4), ceilDiv(size[1], 4), ceilDiv(size[2], 4))
   pass.end()
   return texture
 }

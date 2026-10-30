@@ -92,7 +92,7 @@ test('the program carries the cut: it assembles, the header holds its words, and
   // One rule of bucket: the histogram the budget is cut from, the blocks' and the listing take the page's listed bucket.
   assert.match(
     CONTEXT_WGSL,
-    /let bucket=listedBucket\(page,c,speed\);\n  atomicAdd\(&ctx\[CTX_HISTOGRAM\+c\*BUCKETS\+bucket\],tiles\)/,
+    /let bucket=listedBucket\(page,c,speed\);\n {2}atomicAdd\(&ctx\[CTX_HISTOGRAM\+c\*BUCKETS\+bucket\],tiles\)/,
   )
   assert.doesNotMatch(CONTEXT_WGSL, /priorityBucket\(scPageW\(page,PAGE_LAST_UPDATE\+c\),speed\)/)
   assert.doesNotMatch(CONTEXT_WGSL, /contextCutHistogram|contextCutSelect/)

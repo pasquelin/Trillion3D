@@ -5,21 +5,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  VSM_MAP_COARSE,
-  VSM_MIPS,
   VSM_PRESSURE_CALM_FRAMES,
   VSM_POOL_PAGES,
   VSM_MAP_UNSEEN,
   VSM_MAX_SINGLE_PAGE_MAPS,
 } from './constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
-import { vsmCacheKey, type VsmLightCache } from './lightCache.ts'
+import { vsmCacheKey } from './lightCache.ts'
 import { VsmMapIds } from './mapIds.ts'
 import { claimFrame } from './cacheAging.fixture.ts'
 import { VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
-import { PROJECTION, VIEW, mapsOf } from './clipmap.fixture.ts'
-import { scheduleDistantUpdates } from './distantLights.ts'
-import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'
 import { createShadowMobility } from '../casters/mobility.ts'
 import { MOVE_NONE } from '../../../placement/update.ts'
 

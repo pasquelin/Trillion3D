@@ -1,6 +1,8 @@
 // The hair strands' GPU work (`packages/sdk-browser/src/hair/`) run on a real device over a groom:
 // the tangents the pass writes once, and the integer bounds and voxel sizes of the macro groups it
 // reduces, read back and set against the same values computed here in doubles from the packed points.
+import { DEG2RAD } from '../../../packages/math/src/constants.ts'
+import { hypot3 } from '../../../packages/math/src/float/hypot.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { destroyRetired } from '../../../packages/sdk-browser/src/gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
@@ -29,7 +31,7 @@ import { MAX_MACRO_GROUPS } from '../../../packages/sdk-browser/src/hair/macroGr
 const EYE = [0, 0.5, 3]
 const WIDTH = 640
 const HEIGHT = 360
-const FOCAL = 1 / Math.tan(Math.PI / 6)
+const FOCAL = 1 / Math.tan(30 * DEG2RAD)
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const PROJECTION = [FOCAL / (WIDTH / HEIGHT), 0, 0, 0, 0, FOCAL, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0]
 const SIZE_IN_PIXEL = 1
@@ -85,7 +87,7 @@ function expectedTangents(points: Uint8Array) {
   }
   const unit = (a: number[], b: number[]) => {
     const d = a.map((v, k) => v - b[k]!)
-    const l = Math.hypot(d[0]!, d[1]!, d[2]!)
+    const l = hypot3(d[0]!, d[1]!, d[2]!)
     return d.map((v) => v / l)
   }
   return Array.from({ length: count }, (_, i) => {
@@ -94,7 +96,7 @@ function expectedTangents(points: Uint8Array) {
     if (i > 0 && [0, 1].includes(at(i - 1).kind)) sum = unit(here.p, at(i - 1).p)
     if (i + 1 < count && [0, 2].includes(at(i + 1).kind))
       sum = sum.map((v, k) => v + unit(at(i + 1).p, here.p)[k]!)
-    const l = Math.hypot(sum[0]!, sum[1]!, sum[2]!)
+    const l = hypot3(sum[0]!, sum[1]!, sum[2]!)
     if (!(l > 0)) return null
     const z = sum.map((v) => v / l) as [number, number, number]
     const frame = [0, 0, 0, 0, 0, 0]

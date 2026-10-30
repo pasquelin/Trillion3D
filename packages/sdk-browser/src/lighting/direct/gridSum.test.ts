@@ -18,7 +18,6 @@ import {
 } from '../../../../../bench/oracles/browser/gpuLightGridOracle.ts'
 import { gridLists } from '../../../../../bench/runner/lighting/lightGridWalk.ts'
 import { validateSceneLight } from '../../../../sdk-core/src/scene/light/validate.ts'
-import { near } from '../../../../math/src/float/near.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { NEAR, camera, pixelPoint, type Vec3 } from '../tiles/tileCamera.fixture.ts'
 import { testLight } from './testLight.fixture.ts'

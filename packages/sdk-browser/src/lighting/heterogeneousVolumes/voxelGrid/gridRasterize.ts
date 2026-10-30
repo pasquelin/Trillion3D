@@ -1,3 +1,4 @@
+import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { cellsOf, groupsOf, run, type Encoding } from './gridBuild.ts'
 import { VG_PARAMS_STRIDE } from './gridPasses.ts'
@@ -40,18 +41,18 @@ export function gridPools(c: {
 }) {
   const sampleBytes = VG_TILE_VOXELS * VG_SAMPLE_VECTORS * 16
   return {
-    tiles: Math.max(
+    tiles: clampLowWins(
+      c.cells * (c.indirection ? 64 : 1),
       1,
-      Math.min(c.cells * (c.indirection ? 64 : 1), Math.floor(c.maxBinding / sampleBytes)),
+      Math.floor(c.maxBinding / sampleBytes),
     ),
     // An emission and scattering cell takes 16 bytes, the larger of the buffers.
-    bottom: Math.max(
+    bottom: clampLowWins(
+      Math.floor((c.memoryMegabytes * 1e6) / 8),
       VG_TILE_VOXELS,
-      Math.min(Math.floor((c.memoryMegabytes * 1e6) / 8), Math.floor(c.maxBinding / 16)),
+      Math.floor(c.maxBinding / 16),
     ),
-    indirection: c.indirection
-      ? Math.max(64, Math.min(c.cells * 64, Math.floor(c.maxBinding / 4)))
-      : 1,
+    indirection: c.indirection ? clampLowWins(c.cells * 64, 64, Math.floor(c.maxBinding / 4)) : 1,
   }
 }
 

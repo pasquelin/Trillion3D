@@ -1,4 +1,5 @@
 // The desk lamp of the animated caster page: its paints, its jointed hierarchy, the clip that hops it across the desk, and its pose read and written.
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -62,7 +63,7 @@ export function lamp() {
     lampPaint.body,
     [0.26, 0, 0],
     head,
-  ).rotation.set(0, 0, Math.PI / 2)
+  ).rotation.set(0, 0, HALF_PI)
   add(geometry.sphere(0.12, 20, 14), lampPaint.bulb, [0.38, 0, 0], head)
   return root
 }

@@ -2,6 +2,8 @@
  * THE SYMBOLS THE LIGHT COMPLEXITY VIEW DRAWS in the world, as lines: a wire sphere for a point light, a spot's arc, a rectangle light's two nested rectangles, and the box round a voxel. The
  * symbols that face the camera take its right and up axes (unit vectors, `cameraAxes`).
  */
+import { TAU } from '../../../../../../math/src/constants.ts'
+import { hypot3 } from '../../../../../../math/src/float/hypot.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { DebugLines } from '../../../../hair/debugLines.ts'
 
@@ -16,7 +18,7 @@ const add = (a: Vec3, b: Vec3, scale = 1): Vec3 => [
 /** The unit right and up axes of the camera's view, from its world matrix. */
 export function cameraAxes(cam: Pick<EngineCamera, 'world'>): { right: Vec3; up: Vec3 } {
   const unit = (x: number, y: number, z: number): Vec3 => {
-    const length = Math.hypot(x, y, z) || 1
+    const length = hypot3(x, y, z) || 1
     return [x / length, y / length, z / length]
   }
   const w = cam.world
@@ -38,7 +40,7 @@ export function sphereSymbol(lines: DebugLines, centre: Vec3, radius: number, co
   ] as const) {
     let previous: Vec3 | undefined
     for (let step = 0; step <= SPHERE_SEGMENTS; step++) {
-      const angle = (step / SPHERE_SEGMENTS) * 2 * Math.PI
+      const angle = (step / SPHERE_SEGMENTS) * TAU
       const offset: [number, number, number] = [0, 0, 0]
       offset[a] = Math.cos(angle) * radius
       offset[b] = Math.sin(angle) * radius

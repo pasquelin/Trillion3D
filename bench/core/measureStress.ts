@@ -1,5 +1,4 @@
 // Stress cases, over `measure`.
-import { measure } from './measure.ts'
 
 export interface CasExtreme<Entree = unknown> {
   name: string

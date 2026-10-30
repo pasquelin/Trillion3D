@@ -1,4 +1,5 @@
 import type { TransparentTable } from './table.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { trackedBuffers } from '../../gpu/core/sizedBuffer.ts'
 
 /** The words of the compaction's uniform: the table's length, its groups, its items, the mask's
@@ -27,7 +28,7 @@ export function compactBuffers(device: GPUDevice, table: TransparentTable, buffe
   // buffer's `vec4u` view: one buffer, for the vertex stage reads both at the entry's rank and has no
   // storage buffer to spare for a second. The rows are a multiple of four, so that the entry count is four
   // fifths of the view's length (`clusterIdentity`, `../vertexReadsWgsl.ts`).
-  const rows = Math.ceil(table.capacity / 4) * 4
+  const rows = ceilDiv(table.capacity, 4) * 4
   const spanBuffer = make('Trillion3D transparent cluster spans', rows * 20)
   // Occlusion verdict of each entry, written by the transparent Hi-Z test a little earlier in the
   // same submission. Zero before any image, and zero on an image without a pyramid: nothing is then

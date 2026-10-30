@@ -1,3 +1,4 @@
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import type { CardView } from '../../../../../sdk-core/src/lighting/surfaceCache/cardViews.ts'
@@ -96,7 +97,7 @@ export function writeCardViews(
     u[o + at.rect + 3] = height
     // The pixels a metre spans along the picture's height: the second row of the matrix is that axis over
     // the half side of the page, the picture is `height` pixels over [-1, 1]; the width does not count.
-    f[o + at.lod] = 0.5 * height * Math.hypot(m[1]!, m[5]!, m[9]!)
+    f[o + at.lod] = 0.5 * height * hypot3(m[1]!, m[5]!, m[9]!)
     u[o + at.place] = place
   })
   return sources.length

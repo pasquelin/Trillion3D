@@ -1,3 +1,4 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { EngineError } from '../../contracts/cache.ts'
 
 /** What the objects of the volume (a fog volume, a heterogeneous volume, a local fog volume) share
@@ -19,7 +20,7 @@ export const volumeRefusal =
 
 /** The length of the column of `matrix` that begins at `at`: 0, 4 or 8 for an axis. */
 export const columnLength = (matrix: readonly number[], at: number) =>
-  Math.hypot(matrix[at], matrix[at + 1], matrix[at + 2])
+  hypot3(matrix[at], matrix[at + 1], matrix[at + 2])
 
 /** A finite number, else refused by `name`. */
 export function finiteNumber(

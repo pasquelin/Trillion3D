@@ -1,3 +1,4 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import {
   screenReflectionQualityOf,
   type ScreenSpaceTracingValues,
@@ -23,7 +24,7 @@ export const screenReflectionPlan = (values: ScreenSpaceTracingValues): ScreenRe
 export const screenReflectionTileMaxRoughness = (values: ScreenSpaceTracingValues) =>
   values.screenReflectionTilesMaxRoughness >= 0
     ? values.screenReflectionTilesMaxRoughness
-    : Math.min(Math.max(values.screenReflectionMaxRoughness, 0.01), 1)
+    : clamp(values.screenReflectionMaxRoughness, 0.01, 1)
 
 /** Whether the reflections go through the temporal filter of the reflections: where the view's anti-aliasing is not itself temporal
  *  (`temporalAccumulation` false), or the setting asks — never with the denoiser, which replaces that filter. */

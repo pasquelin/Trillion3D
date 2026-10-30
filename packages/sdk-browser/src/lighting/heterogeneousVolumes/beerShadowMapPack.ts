@@ -6,6 +6,7 @@ import {
 import { preparedComputePipeline } from '../deferred/fullscreen.ts'
 import { HV_SHADOW_BYTES, type HeterogeneousShadowMap } from './beerShadowMapGpu.ts'
 import { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The words a block of a map takes, the header of the shadow struct included. */
 const blockWords = (map: HeterogeneousShadowMap, precision: number) =>
@@ -87,10 +88,7 @@ export function encodePack(c: {
         ],
       }),
     )
-    pass.dispatchWorkgroups(
-      Math.ceil((map.resolution * map.faces) / 8),
-      Math.ceil(map.resolution / 8),
-    )
+    pass.dispatchWorkgroups(ceilDiv(map.resolution * map.faces, 8), ceilDiv(map.resolution, 8))
     pass.end()
   }
 }

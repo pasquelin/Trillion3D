@@ -25,7 +25,7 @@ const READS = { ...IMAGE_READS, relativeThickness: 0.03, historyThickness: 0.004
 
 test('a hit is read as the reference reads it: only a stopped trace that held no hit is a black hit, one that held a hit keeps its light, a near or back-face hit brings nothing, the cards of the placement met give the light', () => {
   const ray = PROGRAM.slice(PROGRAM.indexOf('fn spTracedRay('), PROGRAM.indexOf('@compute'))
-  assert.match(ray, /if\(!hit\.hit\)\{\n  out\.hit=!stComplete;\n  return out;\n \}/)
+  assert.match(ray, /if\(!hit\.hit\)\{\n {2}out\.hit=!stComplete;\n {2}return out;\n \}/)
   assert.match(
     ray,
     /var out=SpTraced\(vec3f\(0\.0\),tMax,false,0\.0\);/,

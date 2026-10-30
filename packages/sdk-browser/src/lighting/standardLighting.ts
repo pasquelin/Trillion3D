@@ -1,5 +1,6 @@
 import { INVERSE_PI, PI } from '../../../math/src/wgsl/constants.ts'
 import { wgslF32 } from '../../../math/src/wgsl/number.ts'
+import { PI as PI_NUMBER } from '../../../math/src/constants.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { inverseTranspose3, unitOrZero } from '../../../math/src/wgsl/inverseTranspose.ts'
 import {
@@ -38,7 +39,7 @@ const EON_ALBEDO_INVERSION = 0.189468
 const EON_FIRST_ORDER = 0.262048
 const EON_ROUGHNESS_SHARE = 0.4
 /** `0.5 - 2 / (3 pi)`, the mean of the first-order term, and the slope of its straight-line approximation `1 - 1 / (1 + it)`. */
-const EON_FON = 0.5 - 2 / (3 * Math.PI)
+const EON_FON = 0.5 - 2 / (3 * PI_NUMBER)
 const EON_AF_SLOPE = 1 - 1 / (1 + EON_FON)
 /** Shared opaque/forward lighting of one punctual light: the standard material's GGX lobe and its
  *  Lambert diffuse. The environment's irradiance is added apart (\`environmentLighting\`). Carries

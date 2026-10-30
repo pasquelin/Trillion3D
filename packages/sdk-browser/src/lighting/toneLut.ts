@@ -111,7 +111,7 @@ function makeTable(
  *  and bakes `table` in one compute pass over the cube. */
 function bakeInto(
   encoder: GPUCommandEncoder,
-  { programs, params, reading }: TableParts,
+  { params, reading }: TableParts,
   { group, size }: Table,
   values: ColorGradingValues,
   rank: number,

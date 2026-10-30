@@ -6,6 +6,7 @@
 //   - tess:  the graph's sheet, tessellated;
 //   - baked: the same heights written into the vertices of a dense plane, no tessellation;
 //   - open:  no sheet, the floor alone (the lit reference).
+import { HALF_PI, DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -64,7 +65,7 @@ function plane(baked: boolean) {
     place.needsUpdate = true
     shape.computeVertexNormals()
   }
-  return shape.rotateX(-Math.PI / 2)
+  return shape.rotateX(-HALF_PI)
 }
 
 async function open(canvas: HTMLCanvasElement) {
@@ -216,7 +217,7 @@ export async function run(options?: { flats?: boolean }): Promise<Reading> {
       }),
     }
   }
-  const across = 2 * CAMERA.height * Math.tan((CAMERA.fov * Math.PI) / 360)
+  const across = 2 * CAMERA.height * Math.tan(CAMERA.fov * 0.5 * DEG2RAD)
   return {
     errors: [],
     images,
@@ -232,6 +233,6 @@ export async function trace() {
   const kinds = ['tess', 'baked', 'open', 'tessFlat', 'bakedFlat'] as const
   const images = {} as Record<(typeof kinds)[number], Uint8Array>
   for (const kind of kinds) images[kind] = await shot(kind, 'sun')
-  const across = 2 * CAMERA.height * Math.tan((CAMERA.fov * Math.PI) / 360)
+  const across = 2 * CAMERA.height * Math.tan(CAMERA.fov * 0.5 * DEG2RAD)
   return { images, metresPerPixel: across / captured.height, size: { ...captured } }
 }

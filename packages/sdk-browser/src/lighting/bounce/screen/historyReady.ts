@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { lightInputsReady } from '../../lightInputsReady.ts'
 
@@ -38,5 +39,5 @@ export function followHistory(
  * under one display step of the range (1/256) after this many.
  */
 export function imagesToForget(most: number) {
-  return Math.ceil(Math.log(256) / Math.log(1 + 1 / most))
+  return ceilDiv(Math.log(256), Math.log(1 + 1 / most))
 }

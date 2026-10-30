@@ -1,3 +1,4 @@
+import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { sphereMeetsCone } from '../../../../../math/src/geometry/sphere.ts'
 import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
 
@@ -22,7 +23,7 @@ export function lightAffectsSphere(
   if (light.type !== 'spot') return true
   // A cone of no width reaches nothing, one of a quarter turn or more every sphere within range.
   if (light.coneAngle <= 0) return false
-  if (light.coneAngle >= Math.PI / 2) return true
+  if (light.coneAngle >= HALF_PI) return true
   // The cone is tested apex-back by the sphere's radius over its sine, the sphere that holds the apex reached (`sphereMeetsCone`).
   return sphereMeetsCone(
     [centre[0]!, centre[1]!, centre[2]!, radius],

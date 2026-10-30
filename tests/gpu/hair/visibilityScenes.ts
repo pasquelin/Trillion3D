@@ -2,6 +2,7 @@
 // (0, 0, 3) facing −z, ribbons standing upright in the plane z = 0 — so that a sample of the screen maps
 // to the plane by a product, and a ribbon covers it when the sample lies within its half width of its axis
 // and between its ends —, and a strand that crosses the near plane.
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
 import { parseHairStrands } from '../../../packages/sdk-core/src/hair/hairStrandsFile.ts'
 import { hairStrandsFixture } from '../../../packages/sdk-core/src/hair/hairStrandsFile.fixture.ts'
 import {
@@ -98,7 +99,7 @@ export function closedForm(camera: ReturnType<typeof proofCamera>) {
       Math.max(
         ribbon.radius,
         hairMinRadiusAtDepth1(pixelSize, samples, RASTERIZATION_SCALE) *
-          Math.hypot(DISTANCE, ribbon.y1),
+          hypot2(DISTANCE, ribbon.y1),
       ),
     /** The coverage of a ribbon by the screen point (`sx`, `sy`) when its half width is `half`, and
      *  whether the point is far enough from its edges (in pixels) for the answer to be no float's

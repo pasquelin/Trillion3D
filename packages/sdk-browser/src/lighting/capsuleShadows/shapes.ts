@@ -1,3 +1,5 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
 import { largestAxisScale } from '../../../../math/src/vector/vector.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -88,7 +90,7 @@ export const restCapsule = (
 
 /** A vector scaled to unit length; zero where it has none. */
 function unit(v: readonly [number, number, number]): [number, number, number] {
-  const length = Math.hypot(v[0], v[1], v[2])
+  const length = hypot3(v[0], v[1], v[2])
   return length > 1e-8 ? [v[0] / length, v[1] / length, v[2] / length] : [0, 0, 0]
 }
 
@@ -145,4 +147,4 @@ export function writeLightDirection(
 }
 
 /** The least visibility an object's indirect shadow leaves, held to 0 to 1. */
-export const minVisibilityOf = (value: number) => Math.min(Math.max(value, 0), 1)
+export const minVisibilityOf = (value: number) => saturate(value)

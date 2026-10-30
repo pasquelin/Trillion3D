@@ -567,7 +567,7 @@ export function encodeCapsuleDirectShadows(
     scissor?: readonly [number, number, number, number]
   },
 ) {
-  const { image, settings, sources, light, data, output } = job
+  const { image, settings, light, data, output } = job
   if (!capsuleDirectOn(settings) || data.count === 0) return false
   const programs = capsulePrograms(device)
   const key: CapsuleProgramKey = {

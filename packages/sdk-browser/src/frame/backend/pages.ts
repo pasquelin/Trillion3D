@@ -30,7 +30,7 @@ const persistentViews: PersistentViews = {
  *  cut (#1483). The state lives in the runtime; each method hands it to the module that owns that
  *  responsibility. A caller that keeps the runtime it made hands it as the second argument. */
 export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(context)) => {
-  const { run, setup } = rt
+  const { run } = rt
   const session: PagesSession = {}
   const backend: ReturnType<EngineFactory> = {
     id: WEBGPU_ENGINE_ID,

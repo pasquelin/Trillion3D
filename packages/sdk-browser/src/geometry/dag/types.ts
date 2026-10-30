@@ -2,12 +2,7 @@ import type { PlacementOf } from '../../placement/rows/rows.ts'
 import type { GeometryPageDescriptor } from '../../../../sdk-core/src/page/contracts.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import type { PageSurface } from '../pages/surface.ts'
-import type {
-  ClusterStructureIndex,
-  DrawDistance,
-  RootParent,
-  RootWorn,
-} from '../selection/types.ts'
+import type { ClusterStructureIndex, DrawDistance, RootParent } from '../selection/types.ts'
 import type { CullingLinks } from '../cut/links.ts'
 import type { PlacementTree } from './placement/placementTree.ts'
 import type { PackedWorld } from './worlds/worldLinks.ts'
