@@ -82,4 +82,6 @@ export function countedBy(
 
 /** The rays whose march took steps: every bucket of `work` counts each once. */
 const marchedRays = (words: Uint32Array) =>
-  words.subarray(REFLECTION_CENSUS.work, REFLECTION_CENSUS.work + REFLECTION_WORK_BUCKETS).reduce((a, b) => a + b, 0)
+  words
+    .subarray(REFLECTION_CENSUS.work, REFLECTION_CENSUS.work + REFLECTION_WORK_BUCKETS)
+    .reduce((a, b) => a + b, 0)

@@ -37,7 +37,9 @@ test('the vignette keeps a hit whole inside four fifths of the half extent and f
 })
 
 test('a screen hit stands against the noise of its pixel at the frame index modulo eight, the smaller vignette of this image and the last; no deterministic fade is left', () => {
-  const text = wgslModule(reflectionStagesWgsl(1, reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false)))
+  const text = wgslModule(
+    reflectionStagesWgsl(1, reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false)),
+  )
   assert.match(
     text,
     /fn reflectionHitVignette\(S:vec2f,Q:vec2f\)->f32\{\s*return min\(screenEdgeVignette\(S\/view\.viewport\.xy\*2\.0-1\.0\),screenEdgeVignette\(Q\/reflectionView\.radiance\.xy\*2\.0-1\.0\)\);/,
@@ -66,10 +68,9 @@ test('a screen hit stands against the noise of its pixel at the frame index modu
 test('no reflection draws a random number of its own: no seed, no hash, no frame rank; its only frame input is the pixel’s vote at the frame index modulo eight', () => {
   // The code, not the declarations nor the comments: the bounce grid it shares with the diffuse
   // declares the probe update's frame counters, which nothing here reads.
-  const text = withoutComments(wgslModule(reflectionStagesWgsl(1, reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false)))).replace(
-    /struct \w+\{[^}]*\}/g,
-    '',
-  )
+  const text = withoutComments(
+    wgslModule(reflectionStagesWgsl(1, reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false))),
+  ).replace(/struct \w+\{[^}]*\}/g, '')
   for (const name of ['seed', 'random', 'hash'])
     assert.doesNotMatch(text, new RegExp(`\\b${name}\\b`, 'i'), name)
   assert.deepEqual(

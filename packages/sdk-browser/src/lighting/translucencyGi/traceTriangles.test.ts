@@ -26,7 +26,9 @@ test('group 0 binds each binding once and the scene trace has a group of its own
 
 test('a cone is traced once: one that hits writes its light, one whose walk is whole and meets nothing the radiance cache’s', () => {
   assert.match(code, /if\(!hit\.hit&&stComplete\)\{\s*radiance=giFar\(d\);/)
-  assert.ok(code.includes('stTraceAvoiding(giOrigin-view.display.yzw,d,0.0,giReach,u32(gi.rays.z))'))
+  assert.ok(
+    code.includes('stTraceAvoiding(giOrigin-view.display.yzw,d,0.0,giReach,u32(gi.rays.z))'),
+  )
   assert.equal(code.match(/textureStore\(coneLight,id/g)?.length, 1)
 })
 

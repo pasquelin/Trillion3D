@@ -59,9 +59,11 @@ export const REFLECTION_CENSUS = {
   /** The same rays by the pyramid level of the last tile they passed above (0, 1, 2, 3 and over; the depth image is level 0). */
   behindMip: 8 + REFLECTION_FATES.length + REFLECTION_WORK_BUCKETS + REFLECTION_SCREEN_ENDS.length,
   /** The same rays by the iteration they stopped at (1 to 3, 4 to 10, 11 and over). */
-  behindStep: 12 + REFLECTION_FATES.length + REFLECTION_WORK_BUCKETS + REFLECTION_SCREEN_ENDS.length,
+  behindStep:
+    12 + REFLECTION_FATES.length + REFLECTION_WORK_BUCKETS + REFLECTION_SCREEN_ENDS.length,
   /** The rays that ended `leftScreen`: the one that never stepped, then the rest. */
-  leftScreen: 15 + REFLECTION_FATES.length + REFLECTION_WORK_BUCKETS + REFLECTION_SCREEN_ENDS.length,
+  leftScreen:
+    15 + REFLECTION_FATES.length + REFLECTION_WORK_BUCKETS + REFLECTION_SCREEN_ENDS.length,
 } as const
 export const REFLECTION_CENSUS_WORDS = REFLECTION_CENSUS.leftScreen + 2
 

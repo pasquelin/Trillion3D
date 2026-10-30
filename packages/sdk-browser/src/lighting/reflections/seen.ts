@@ -126,7 +126,12 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,coord:vec2u)->RadianceA
  * for the minimum occupancy (`ReflectionView.taps.z`) under which it gives the ray up; `none`, no such test. `probe`: the march keeps where its last miss behind a surface
  * stopped (`screenMarchStop`, `screenMarchReference.ts`), for the counting program (`reflectionStatistics`) alone.
  */
-export const reflectionSeenWgsl = (group: number, stored = false, lanes: MarchLanes = 'none', probe = false) =>
+export const reflectionSeenWgsl = (
+  group: number,
+  stored = false,
+  lanes: MarchLanes = 'none',
+  probe = false,
+) =>
   wgslBlock(
     `reflectionSeenWgsl(${group},${stored},${lanes}${probe ? ',probe' : ''})`,
     [

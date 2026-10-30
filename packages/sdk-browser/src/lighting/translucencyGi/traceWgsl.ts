@@ -215,11 +215,7 @@ fn giCellShare(id:vec3u,block:vec3u,lane:u32)->GiCellShared{
  * march and the radiance cache give (`giCone`), multiplied by the pre-exposure, held to `gi.trace.y` (the ray's largest channel scaled
  * down to it) and written to the format's precision (`giQuantize`, the draw of the written texel).
  */
-const giTraceEntry = (
-  format: GPUTextureFormat,
-  light: LightAtlasFormat,
-  filterableMip: boolean,
-) =>
+const giTraceEntry = (format: GPUTextureFormat, light: LightAtlasFormat, filterableMip: boolean) =>
   wgslBlock(
     `GI_TRACE_ENTRY(${format},${light},${filterableMip})`,
     [

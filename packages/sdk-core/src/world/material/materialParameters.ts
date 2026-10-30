@@ -152,7 +152,11 @@ export interface MaterialParameters {
   /** The scale of the second gradient laid in the shadowed part of its self shadow. @defaultValue 10 */ translucentSelfShadowSecondDensityScale?: number
   /** The weight of that second gradient, 0 to 1. @defaultValue 0 */ translucentSelfShadowSecondOpacity?: number
   /** The exponent of the lobe a subsurface surface scatters the sun back by. @defaultValue 30 */ translucentBackscatteringExponent?: number
-  /** The extinction, per channel, the density its self shadow crosses is divided by. @defaultValue [1, 0.833, 0.588] */ translucentMultipleScatteringExtinction?: readonly [number, number, number]
+  /** The extinction, per channel, the density its self shadow crosses is divided by. @defaultValue [1, 0.833, 0.588] */ translucentMultipleScatteringExtinction?: readonly [
+    number,
+    number,
+    number,
+  ]
   /** Whether a double-sided see-through surface is drawn in two passes, its back faces then its front faces, so a closed shape shows its far side through its near one; false draws both sides in one pass that culls neither, as the reference does. The two passes cost the surface twice the draws. @defaultValue false */ twoSidedPasses?: boolean
   /** Whether the roughness is raised to at least the one the change of the vertex normal across the pixel gives it (a curved surface far away reads rougher, so its highlight does not flicker). @defaultValue false */ normalCurvatureToRoughness?: boolean
   /** The greatest distance, in metres along each axis, the `worldPositionOffset` output may move a vertex: the offset is held to it, and the bounds of the surface's clusters grow by it where the view and the shadows decide what is seen. 0 holds nothing and grows nothing. @defaultValue 0 */ maxWorldPositionOffset?: number

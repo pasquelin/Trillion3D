@@ -10,7 +10,10 @@ import { installDissect, readSpec } from '../passes/dissectHooks.ts'
 import { installWorkHooks } from '../passes/passWorkHooks.ts'
 import { profiledAdapter } from '../report/profiles.ts'
 import { guardLayouts } from './layoutGuard.ts'
-import { TIMED_APART, TIMED_ENCODER } from '../../../packages/sdk-browser/src/gpu/core/timedEncoder.ts'
+import {
+  TIMED_APART,
+  TIMED_ENCODER,
+} from '../../../packages/sdk-browser/src/gpu/core/timedEncoder.ts'
 
 /** What one frame asked of the GPU: passes (timed or not), copies, bytes written, objects made
  *  (render bundles recorded included). */

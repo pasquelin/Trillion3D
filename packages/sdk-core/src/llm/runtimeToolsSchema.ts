@@ -468,12 +468,12 @@ const SHADING_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_light_shape',
-    "Changes from the next frame the visualization of the light shapes: whether each point, spot and rectangle light is drawn as a wireframe of its reach over the lit image (off by default), the seconds the shapes take to fade in or out, the distance and the delay that stagger the fade in (the farther shapes appear first) and the opacity of each wireframe.",
+    'Changes from the next frame the visualization of the light shapes: whether each point, spot and rectangle light is drawn as a wireframe of its reach over the lit image (off by default), the seconds the shapes take to fade in or out, the distance and the delay that stagger the fade in (the farther shapes appear first) and the opacity of each wireframe.',
     LIGHT_SHAPE_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_order_independent_translucency',
-    "Changes from the next frame how the normal and additive translucent layers are sorted per pixel (off by default; the project switch oitSortedPixels is read when the session opens): the run-time switch, the passes sorted, the fragments a pixel keeps (1 to 16, 4 by default), the method name the debug shows (1 multi-layer alpha blending, 0 k-buffer; the fragments are kept the same way), the transmittance under which a fragment behind the last one stored is dropped, and the figures of one pixel written over the image.",
+    'Changes from the next frame how the normal and additive translucent layers are sorted per pixel (off by default; the project switch oitSortedPixels is read when the session opens): the run-time switch, the passes sorted, the fragments a pixel keeps (1 to 16, 4 by default), the method name the debug shows (1 multi-layer alpha blending, 0 k-buffer; the fragments are kept the same way), the transmittance under which a fragment behind the last one stored is dropped, and the figures of one pixel written over the image.',
     ORDER_INDEPENDENT_TRANSLUCENCY_RULES,
   ),
   /* @__PURE__ */ settingTool(
@@ -591,7 +591,7 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_custom_depth',
-    "Changes from the next frame the custom depth: a second depth of the view, and a stencil, that holds only the objects which set renderCustomDepth, whatever stands in front of them, for an outline or a post-process material to read. Whether it is drawn and keeps its targets or writes the stencil (customDepth), when in the frame it is drawn (customDepthOrder), whether it keeps the temporal jitter and whether its target is cleared by the fast path.",
+    'Changes from the next frame the custom depth: a second depth of the view, and a stencil, that holds only the objects which set renderCustomDepth, whatever stands in front of them, for an outline or a post-process material to read. Whether it is drawn and keeps its targets or writes the stencil (customDepth), when in the frame it is drawn (customDepthOrder), whether it keeps the temporal jitter and whether its target is cleared by the fast path.',
     CUSTOM_DEPTH_RULES,
   ),
   /* @__PURE__ */ settingTool(

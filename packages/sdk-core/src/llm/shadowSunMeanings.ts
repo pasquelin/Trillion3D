@@ -11,7 +11,12 @@ import type { ShadowViewField } from './shadowViewMeanings.ts'
  *  contact shadows' (`contactShadowMeanings.ts`) the capsule shadows' (`capsuleShadowMeanings.ts`) and the ray-traced shadows' (`rayTracedShadowMeanings.ts`). */
 type ShadowSunField = Exclude<
   ShadowField,
-  ShadowViewField | ContactShadowField | CapsuleShadowField | RayTracedShadowField | RayTracedSkyLightField | TranslucentObjectShadowField
+  | ShadowViewField
+  | ContactShadowField
+  | CapsuleShadowField
+  | RayTracedShadowField
+  | RayTracedSkyLightField
+  | TranslucentObjectShadowField
 >
 
 /** What each of them means. */

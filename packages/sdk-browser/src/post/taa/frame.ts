@@ -7,7 +7,11 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { AccumulatedImage } from '../../lighting/deferred/program.ts'
 import type { Responsive } from '../../blend/responsive.ts'
 import { writtenFilter } from '../../blend/display/displayFilter.ts'
-import { shownTranslucency, shownTranslucencyDrawn, shownTranslucencyScaled } from '../../blend/translucency.ts'
+import {
+  shownTranslucency,
+  shownTranslucencyDrawn,
+  shownTranslucencyScaled,
+} from '../../blend/translucency.ts'
 import {
   drawFrameAt,
   renderedSize,

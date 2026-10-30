@@ -157,7 +157,7 @@ fn gbufferOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_i
  */
 export const fieldOffsetsProgram = (filterableMip: boolean) =>
   wgslProgram(
-  `${offsetDeclarations(FIELD_OFFSET_BINDINGS.queue, FIELD_OFFSET_BINDINGS.slots)}
+    `${offsetDeclarations(FIELD_OFFSET_BINDINGS.queue, FIELD_OFFSET_BINDINGS.slots)}
 /** How near a surface (in cells) a probe is too near. */
 const OFFSET_TOO_CLOSE_CELLS:f32=0.05;
 var<workgroup> tried:array<vec4f,OFFSET_THREADS>;
@@ -200,13 +200,13 @@ fn fieldOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_ind
   if(best.w>=tooClose){storeProbeOffset(entry,queued.slot,clamp(queued.offset+best.xyz,vec3f(-OFFSET_MAX_CELLS*cell),vec3f(OFFSET_MAX_CELLS*cell)));}
  }
 }`,
-  [
-    bounceBindingsWgsl(0, FIELD_OFFSET_BINDINGS.grid, FIELD_OFFSET_BINDINGS.table),
-    QUEUED_PROBE_WGSL,
-    BOUNCE_CM_WGSL,
-    globalDistanceFieldReadWgsl(0, FIELD_OFFSET_BINDINGS.field, filterableMip),
-  ],
-)
+    [
+      bounceBindingsWgsl(0, FIELD_OFFSET_BINDINGS.grid, FIELD_OFFSET_BINDINGS.table),
+      QUEUED_PROBE_WGSL,
+      BOUNCE_CM_WGSL,
+      globalDistanceFieldReadWgsl(0, FIELD_OFFSET_BINDINGS.field, filterableMip),
+    ],
+  )
 
 /** The program, the field's coarse mip read by hand. */
 export const FIELD_OFFSETS_PROGRAM = fieldOffsetsProgram(false)

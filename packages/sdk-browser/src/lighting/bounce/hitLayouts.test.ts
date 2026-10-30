@@ -120,7 +120,10 @@ test('the scene stages reach no binding of the reflection group but the ones of 
   const held = new Set(entries.map(({ binding }) => binding))
   for (const fog of [false, true]) {
     const stages = {
-      'the marched scene stage': [traceSceneShader(8, [4, 4], fog, [], undefined, false), ['traceScene', 'traceFar']],
+      'the marched scene stage': [
+        traceSceneShader(8, [4, 4], fog, [], undefined, false),
+        ['traceScene', 'traceFar'],
+      ],
       'the scene stage through the scene’s triangles': [
         traceTracedShader(8, [4, 4], fog),
         ['traceTriangles'],

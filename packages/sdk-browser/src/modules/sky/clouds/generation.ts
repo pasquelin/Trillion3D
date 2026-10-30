@@ -34,11 +34,7 @@ export async function compileKernels<E extends string>(
 
 /** `passes`, each a compute pass of its own so that the next reads what the last wrote, in one
  *  submission. */
-export function runGenerator(
-  device: GPUDevice,
-  label: string,
-  passes: readonly GeneratorPass[],
-) {
+export function runGenerator(device: GPUDevice, label: string, passes: readonly GeneratorPass[]) {
   const encoder = device.createCommandEncoder({ label })
   for (const { pipeline, group, workgroups } of passes) {
     const pass = encoder.beginComputePass({ label })

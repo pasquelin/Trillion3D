@@ -27,11 +27,7 @@ import { sceneMaskedLayoutEntries } from '../rays/sceneTrace/sceneMaskWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../surfaceCache/hitWgsl.ts'
 import { giFormatWgsl, giQuantizeWgsl, GI_VISIBLE_WGSL } from './frameWgsl.ts'
 import { TRANSLUCENCY_GI_GROUP } from './layout.ts'
-import {
-  GI_PARAMS_WGSL,
-  GI_SHARED_WGSL,
-  TRACE_GI_LIGHT,
-} from './traceWgsl.ts'
+import { GI_PARAMS_WGSL, GI_SHARED_WGSL, TRACE_GI_LIGHT } from './traceWgsl.ts'
 
 /**
  * The bindings of the cones' trace through the scene's triangles in group 0, clear of those the cut's tables (1, 6, 7, 9) and the surface cache's
