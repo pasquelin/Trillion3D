@@ -35,7 +35,7 @@ export const HARDWARE_PARAMS = fieldLayout('HardwareParams', [
 export const hardwareTiles = (size: readonly [number, number]) =>
   [ceilDiv(size[0], HARDWARE_TILE), ceilDiv(size[1], HARDWARE_TILE)] as const
 
-/** The rays a draw `size` pixels across and down may list: a thread for each pixel of each tile. */
+/** @internal The rays a draw `size` pixels across and down may list: a thread for each pixel of each tile. */
 export const hardwareRayCapacity = (size: readonly [number, number]) => {
   const [across, down] = hardwareTiles(size)
   return across * down * HARDWARE_RAY_GROUP

@@ -247,6 +247,3 @@ export function createFogTemporalGpu(device: GPUDevice, failed: (error: unknown)
     },
   }
 }
-
-/** The fog texture's temporal filter of a device. */
-export type FogTemporalGpu = ReturnType<typeof createFogTemporalGpu>

@@ -189,6 +189,3 @@ fn ptShowHit(path:ptr<function,PtPath>,bounce:u32,index:u32)->bool{
 }`,
   ),
 )
-
-/** The views of the payload over the materials laid out without the weight of the slab. */
-export const PT_VISUALIZE_WGSL = ptVisualizeWgsl(false)

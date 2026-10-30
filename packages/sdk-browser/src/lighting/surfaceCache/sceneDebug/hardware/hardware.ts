@@ -266,6 +266,3 @@ export function createSceneHardware(device: GPUDevice, target: HardwareTarget) {
     },
   }
 }
-
-/** The pass that traces the scene view through the triangles (`createSceneHardware`). */
-export type SceneHardware = ReturnType<typeof createSceneHardware>

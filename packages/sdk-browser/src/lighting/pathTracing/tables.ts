@@ -9,7 +9,7 @@ import { PT_LIGHT_FLOATS, type PathTracingLights } from './lightRecords.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
 
 /** The light grid's parameters (`PtGridParams`) as words: the box, the cells a side, the most lights a cell keeps, the axis (3 for the best of the three), the lights at infinity and all. */
-export function gridParamWords(
+function gridParamWords(
   lights: PathTracingLights,
   resolution: number,
   maxCount: number,

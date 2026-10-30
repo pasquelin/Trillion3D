@@ -31,7 +31,7 @@ type ResultStore = Pick<Storage, 'getItem' | 'setItem'>
 const STORE = 'trillion3d.hardwareBenchmark'
 
 /**
- * The store of a page's results: what the page keeps in memory — the same source for every world of the page — and, where it has one, in its local storage, which survives the
+ * @internal The store of a page's results: what the page keeps in memory — the same source for every world of the page — and, where it has one, in its local storage, which survives the
  * visit. A result is read from the local storage when it holds one, else from the memory; a local storage that is absent, refuses or is full (a private window, a quota)
  * leaves the memory, so a second world never measures again. `createPageStore` makes one with a memory of its own, which a test isolates.
  */

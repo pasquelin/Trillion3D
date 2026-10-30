@@ -25,7 +25,7 @@ import {
  * WHAT A PLANAR REFLECTION HOLDS ON THE GPU: the reflection image its mirrored view's lit image is prefiltered into, the blocks of the prefilter and of the
  * composite, and the bind groups over them. The image is `drawn` once the mirrored view has drawn an image and the prefilter has made it from it.
  */
-export interface PlanarImage {
+interface PlanarImage {
   readonly texture: GPUTexture
   readonly view: GPUTextureView
   readonly size: readonly [number, number]

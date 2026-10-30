@@ -5,7 +5,7 @@ import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /**
- * THE ENTRY OF AN OBJECT INTO THE GPU SCENE WAITS FOR ITS RESOLVE CLASSES, as a render proxy is
+ * @internal THE ENTRY OF AN OBJECT INTO THE GPU SCENE WAITS FOR ITS RESOLVE CLASSES, as a render proxy is
  * not created while the pipeline states it will draw with still precache. A source joining the
  * session (`joinCatalogued`) has no placement, no caster and no card — it is in no table of the
  * visibility, the shadow maps or the surface cache — until the pipelines of the classes its pages
@@ -37,7 +37,7 @@ export async function compiledClasses(
   )
 }
 
-/** The classes of the features alone, which the gate waits for (the graphs take keys past them). */
+/** @internal The classes of the features alone, which the gate waits for (the graphs take keys past them). */
 export const featureClasses = (keys: readonly number[]) =>
   keys.filter((key) => key < FEATURE_CLASS_KEYS)
 

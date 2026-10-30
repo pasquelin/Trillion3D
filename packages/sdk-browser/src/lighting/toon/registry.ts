@@ -53,7 +53,7 @@ const keyOf = (profile: ToonProfile) =>
   )
 
 /**
- * THE TOON PROFILES THE MATERIALS NAME, counted as the materials hold them: the row of the toon table a material's `toonProfile`
+ * @internal THE TOON PROFILES THE MATERIALS NAME, counted as the materials hold them: the row of the toon table a material's `toonProfile`
  * takes — 0, the default profile, for none; else a row from 1, the same row for the same profile (its fields as the default profile
  * completes them, `resolveToonProfile`, its images the same textures). A row is held until `releaseToonProfile` gives it back as many
  * times as it was taken; then it is free for the next profile. Throws past 255 profiles held, or past 16 that wear images (the
@@ -84,7 +84,7 @@ export function toonProfileRow(input: ToonProfileInput | null | undefined) {
   return row
 }
 
-/** Gives back one hold of `row` (0, the default profile, is never held); the last hold frees the row, and the table shrinks past its last held row. */
+/** @internal Gives back one hold of `row` (0, the default profile, is never held); the last hold frees the row, and the table shrinks past its last held row. */
 export function releaseToonProfile(row: number) {
   const entry = heldByRow.get(row)
   if (!entry || --entry.count > 0) return

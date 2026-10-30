@@ -78,7 +78,7 @@ interface HairProgramsSampled {
 
 /** The programs of an image drawn by the visibility samples, with the device's rasterizer writing them (`msaa`) or a compute raster doing it
  *  (`raster`). */
-export type HairSampledPrograms = HairProgramsCommon &
+type HairSampledPrograms = HairProgramsCommon &
   HairProgramsSampled &
   (
     | { readonly hardware: true; readonly msaa: NonNullable<ReturnType<typeof msaaPipelines>> }

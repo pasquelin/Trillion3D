@@ -153,9 +153,6 @@ function pixelTextures(
   }
 }
 
-/** The textures of the pixels of one closure. */
-export type PixelTextures = ReturnType<typeof pixelTextures>
-
 /**
  * THE PIXEL DATA OF THE CLOSURES past the first, for a view whose pixels hold `closures` of them (the reference's screen probe gather runs its integration and its
  * temporal pass for the overflow tiles with the closure's index and keeps the diffuse, rough specular and back light history as layers by closure,

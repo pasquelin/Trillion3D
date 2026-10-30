@@ -78,7 +78,7 @@ export interface CompileOptions {
 }
 
 /** The closures of a surface with a closure tree, compiled: what flattening it gave, and the functions of every slab. */
-export interface CompiledClosures {
+interface CompiledClosures {
   readonly flat: FlatClosures
   /** The slab the single-closure readers shade (`functions` are its attributes). */
   readonly primary: number

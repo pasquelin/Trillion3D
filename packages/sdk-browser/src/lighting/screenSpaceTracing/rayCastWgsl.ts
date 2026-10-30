@@ -162,7 +162,7 @@ export const SS_FURTHEST_WGSL = wgslBlock(
 )
 
 /** The factor that clips the step of a screen ray from start at the screen's border (above 1 when the step ends inside it): the one declaration the march's rays and the clip points' rays (ssRayOfClip) share. */
-export const SS_STEP_FACTOR_WGSL = wgslBlock(
+const SS_STEP_FACTOR_WGSL = wgslBlock(
   'SS_STEP_FACTOR_WGSL',
   [],
   `

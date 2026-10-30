@@ -46,7 +46,7 @@ import {
 /** The longest a ray goes, in metres. */
 const REACH = 10485.76
 
-/** Whether the numbered view `view` is one the rays paint: the shadow casters, their quality and the overview that holds both. */
+/** @internal Whether the numbered view `view` is one the rays paint: the shadow casters, their quality and the overview that holds both. */
 export const castersView = (view: number) =>
   view === VISUALIZE.overview ||
   view === VISUALIZE.shadowCasters ||
@@ -137,7 +137,7 @@ interface CastersState {
 }
 const states = new WeakMap<WebgpuPagesRuntime, CastersState>()
 
-/** The ray flags the settings ask for. */
+/** @internal The ray flags the settings ask for. */
 export const casterRayFlags = (materialMode: number, forceTwoSided: boolean) =>
   (materialMode === 0 ? CASTER_RAY.opaque : 0) | (forceTwoSided ? 0 : CASTER_RAY.cullBack)
 

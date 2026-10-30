@@ -6,7 +6,7 @@ import { RECT_ATLAS_ADD_PASS } from '../../diagnostic/stage/passLabels.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 
 /** The format a picture is held in while it is drawn into the atlas: 8 bits a channel, read as a colour in the working space (sRGB decoded). */
-export const PICTURE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
+const PICTURE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
 
 const MIP_WGSL = `
 @group(0) @binding(0) var above:texture_2d<f32>;
@@ -30,7 +30,7 @@ export const pictureProgram = oncePerDevice((device: GPUDevice) => {
 })
 
 /** The mip levels of a picture of `width` by `height`: down to one texel. */
-export const pictureMipCount = (width: number, height: number) =>
+const pictureMipCount = (width: number, height: number) =>
   Math.floor(Math.log2(Math.max(width, height))) + 1
 
 /**

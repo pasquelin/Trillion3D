@@ -14,7 +14,7 @@ import { VSM_LEVEL0_TEXELS, VSM_MIPS, VSM_PAGE_TEXELS } from '../../vsm/constant
  *  (`DrawBias`, three floats). */
 export const ATLAS_MAP_WORDS = 15
 /** The words of a map's page rect: the complement of the first page's x and y, the last page's x and y; zero while no entry asks. */
-export const ATLAS_RECT_WORDS = 4
+const ATLAS_RECT_WORDS = 4
 /** The tile's flag that leaves the movable casters' records out of the map (`shadowCachedCastFromMovable` off for a local light). */
 export const ATLAS_TILE_NO_DYNAMIC = 1
 /** The first word of map `mapId`'s tile in the atlas buffer. */
@@ -137,7 +137,7 @@ export function planAtlas(
 }
 
 /** The layers an atlas holds: the movable casters' and, while the static depths are kept (`cached`), the static casters'. */
-export const atlasLayers = (cached: boolean) => (cached ? 2 : 1)
+const atlasLayers = (cached: boolean) => (cached ? 2 : 1)
 
 /**
  * The resolution a sun's cascades are drawn at: the setting's `requested`, held to what a tile of the atlas of side `atlasSide` takes (the cascade's square and a page more, so a page

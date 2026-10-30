@@ -367,7 +367,7 @@ export const LIGHT_SHADOWED = { none: 0, static: 1, dynamic: 3 } as const
  */
 // The values below that are derived are pure calls a bundle that reads no light drops: arithmetic on names is code it cannot tell from a call that throws (a BigInt).
 export const LIGHT_CHANNELS_SHIFT = 5
-/** The bits of the kind word that hold a light's shadowed value. */
+/** @internal The bits of the kind word that hold a light's shadowed value. Read by `storeKindWord.test.ts`. */
 export const LIGHT_SHADOWED_BITS = 2
 /** The mask of a light's shadowed value in the kind word, once shifted down (`LIGHT_SHADOWED`). */
 export const LIGHT_SHADOWED_MASK = /* @__PURE__ */ (() => 2 ** LIGHT_SHADOWED_BITS - 1)()
@@ -383,7 +383,7 @@ export const LIGHT_PROFILE_SLICES = /* @__PURE__ */ (() => 2 ** (LIGHT_PROFILE_B
 export const LIGHT_UNDRAWN_SHIFT = /* @__PURE__ */ (() =>
   LIGHT_PROFILE_SHIFT + LIGHT_PROFILE_BITS)()
 export const LIGHT_FUNCTION_SHIFT = /* @__PURE__ */ (() => LIGHT_UNDRAWN_SHIFT + 1)()
-/** The bits of the kind word the parts fill: under the marker. */
+/** @internal The bits of the kind word the parts fill: under the marker. Read by `storeKindWord.test.ts`. */
 export const LIGHT_PAYLOAD_BITS = 23
 /** The constant bit above the parts (`LIGHT_PAYLOAD_BITS`) that keeps the lane a normal float. */
 export const LIGHT_KIND_MARKER = /* @__PURE__ */ (() => 2 ** LIGHT_PAYLOAD_BITS)()

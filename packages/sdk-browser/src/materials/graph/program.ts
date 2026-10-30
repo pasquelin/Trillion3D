@@ -60,7 +60,7 @@ const NEIGHBOURS_WGSL = wgslBlock(
 )
 
 /** The WGSL function name of the output `name`: `mgEmissive`, `mgBaseColor`… and `suffix`. */
-export const outputFunction = (name: GraphOutput, suffix = '') =>
+const outputFunction = (name: GraphOutput, suffix = '') =>
   `mg${name[0].toUpperCase()}${name.slice(1)}${suffix}`
 
 /** The name of the structure of the values a graph reads, and of the function that asks the tiles

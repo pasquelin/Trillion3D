@@ -24,6 +24,7 @@ const FLOATS = 4 * STRIDE
 const SELF_HIT = 0.01
 const SELF_HIT_LENGTH = 0.05
 
+/** @internal Read by traceLines.test.ts. */
 export const probeTraceSetupWgsl = wgslProgram(
   `struct Query{grid:vec4u,counts:vec4u,at:vec4f}
 @group(0) @binding(0) var<uniform> query:Query;
@@ -84,6 +85,7 @@ export const probeTraceSetupWgsl = wgslProgram(
   [SP_HITS, equalAreaDecode, unpackLight],
 )
 
+/** @internal Read by traceLines.test.ts. */
 export const probeTraceLinesWgsl = wgslProgram(
   `struct Draw{count:u32,tonemap:u32,depthTested:u32,pad:u32}
 @group(0) @binding(0) var<uniform> draw:Draw;

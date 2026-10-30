@@ -88,7 +88,7 @@ type Grid = LayerRoom & {
 /** The grid of each view: views of different sizes never remake one another's, and a view's release frees only its own. */
 const grids = perViewLayers<Grid>((old) => old.list.forEach((t) => t.destroy()))
 
-/** The view's half-resolution grid (made at `low` with a layer a light, for the most lights asked in the keeping window, as the local masks are). */
+/** @internal The view's half-resolution grid (made at `low` with a layer a light, for the most lights asked in the keeping window, as the local masks are). */
 export function gridFor(
   gpu: { viewKey?: object },
   device: GPUDevice,

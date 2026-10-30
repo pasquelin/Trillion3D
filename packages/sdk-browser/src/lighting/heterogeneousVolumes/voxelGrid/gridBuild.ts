@@ -21,7 +21,7 @@ export const gridBytes = (resolution: Vec3) => ({
   majorant: cellsOf(resolution) * 8,
 })
 
-/** The resolutions of the grids the majorant is folded down: each a quarter of the one before a side, up to one cell. */
+/** @internal The resolutions of the grids the majorant is folded down: each a quarter of the one before a side, up to one cell. */
 export function majorantChain(resolution: Vec3): Vec3[] {
   const chain: Vec3[] = []
   let size = resolution

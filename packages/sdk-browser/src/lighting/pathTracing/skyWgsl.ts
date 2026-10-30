@@ -81,7 +81,7 @@ fn ptSkySample(e:vec2f)->PtSky{
 )
 
 /** The sky light's resources a program that makes the table binds (`skyLightReadWgsl`, read by `skyRadiance`). */
-export const ptSkyBuildWgsl = (sky: SkyLightBindings) =>
+const ptSkyBuildWgsl = (sky: SkyLightBindings) =>
   wgslBlock(
     `PT_SKY_BUILD_WGSL(${sky.group},${sky.cube})`,
     [skyLightReadWgsl(sky), SKY_READ_WGSL],

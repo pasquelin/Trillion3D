@@ -27,7 +27,7 @@ import {
 } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 
 /**
- * THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it (the reference's packed pixel data of that closure,
+ * @internal THE SURFACE FLAGS OF A CLOSURE PAST THE FIRST, the pixel data the reflections read of it (the reference's packed pixel data of that closure,
  * `StochasticLighting.cpp:795-816` clearing it, the reference's `Reflections.usf:114,194` reading it by the overflow tile entry's closure index): a kernel over the overflow
  * tiles of the closure (`closureTilesOf`, indirect over `closureArgsAt`) writes, for each pixel of those tiles that holds the closure (its normal is not zero,
  * `closureClears`), the closure's own flags (the pixel's with the closure's specular and lobe mark, `SURFACE_CLOSURES`) and its lobes texel, and zero (no surface) for one that does not; the texture is emptied before it, so the pixels outside the overflow
@@ -37,7 +37,7 @@ import {
 export const CLOSURE_FLAGS_ENTRY = 'closureFlagsMain'
 
 /** The bindings of the kernel, in group 0. */
-export const CLOSURE_FLAGS_BINDINGS = {
+const CLOSURE_FLAGS_BINDINGS = {
   words: 0,
   normals: 1,
   flags: 2,
@@ -52,6 +52,7 @@ export const CLOSURE_FLAGS_FORMAT = SURFACE_WORDS_FORMAT
 /** The format of the lobes: the lobes target's. */
 export const CLOSURE_LOBES_FORMAT = PHYSICAL_LOBES_FORMAT
 
+/** @internal Read by closureReflections.test.ts and the engine shaders fixture. */
 export const closureFlagsWgsl = () =>
   wgslProgram(
     `@group(0) @binding(${B.words}) var words:texture_2d_array<u32>;
@@ -106,7 +107,7 @@ const programOf = oncePerDevice((device: GPUDevice) => {
 })
 
 /** The kernel of a device, once it is compiled; asked (started) until then. */
-export function closureFlagsKernel(device: GPUDevice) {
+function closureFlagsKernel(device: GPUDevice) {
   return programOf(device).kernel.get()
 }
 

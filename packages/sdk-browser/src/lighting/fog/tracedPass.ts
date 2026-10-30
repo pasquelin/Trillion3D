@@ -24,39 +24,37 @@ export const FOG_TRACED_HOLD = 'fog traced shadows'
 
 /** What the pass that traces the volume's lights' shadows (`tracedWgsl.ts`) is made of on a device, for the graph masks `programs` its rays cut by (`sceneMaskProgramsOf`): its group 0 (the fog's own beside the cut's tables) and the scene trace's group, its pipeline
  *  compiled off the frame (not waited for: the volume holds no traced shadow until it is `ready`) and the binder of the scene trace's group. The bind group of group 0 is the volume's (`FogGroups.traced`), not the device's: two volumes name other resources. */
-export const fogTracedKernel = oncePerDeviceOverPrograms(
-  (device: GPUDevice, _key: 'traced', programs) => {
-    const label = `${LABEL} ${sceneMaskKey(programs)}`
-    const layouts = [
-      device.createBindGroupLayout({
-        label,
-        entries: [...tracedLayoutEntries(), ...dagReadLayoutEntries()],
-      }),
-      device.createBindGroupLayout({
-        label: `${label} scene`,
-        entries: sceneMaskedLayoutEntries(FOG_TRACED_SCENE.first),
-      }),
-    ]
-    const stages = startedComputeStages(
-      device,
+const fogTracedKernel = oncePerDeviceOverPrograms((device: GPUDevice, _key: 'traced', programs) => {
+  const label = `${LABEL} ${sceneMaskKey(programs)}`
+  const layouts = [
+    device.createBindGroupLayout({
       label,
-      device.createPipelineLayout({ bindGroupLayouts: layouts }),
-      device.createShaderModule({ label, code: fogTracedProgram(programs) }),
-      [FOG_TRACED_ENTRY],
-    )
-    return {
-      layouts,
-      get ready() {
-        return stages.ready
-      },
-      get pending() {
-        return stages.pending
-      },
-      pipeline: () => stages.pipelineOf(FOG_TRACED_ENTRY),
-      sceneGroup: sceneTraceGroupBinder(device),
-    }
-  },
-)
+      entries: [...tracedLayoutEntries(), ...dagReadLayoutEntries()],
+    }),
+    device.createBindGroupLayout({
+      label: `${label} scene`,
+      entries: sceneMaskedLayoutEntries(FOG_TRACED_SCENE.first),
+    }),
+  ]
+  const stages = startedComputeStages(
+    device,
+    label,
+    device.createPipelineLayout({ bindGroupLayouts: layouts }),
+    device.createShaderModule({ label, code: fogTracedProgram(programs) }),
+    [FOG_TRACED_ENTRY],
+  )
+  return {
+    layouts,
+    get ready() {
+      return stages.ready
+    },
+    get pending() {
+      return stages.pending
+    },
+    pipeline: () => stages.pipelineOf(FOG_TRACED_ENTRY),
+    sceneGroup: sceneTraceGroupBinder(device),
+  }
+})
 
 /** The maker of the pass for a device, as the mask hold takes it (`maskHold.use`): one function a device, not one an image. */
 export const fogTracedMaker = heldMakerOf(fogTracedKernel)

@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /**
- * ONE LEVEL OF THE ERROR'S MIP CHAIN the adaptive sampling reads (`ptAdaptiveErrorLevel`): the pixel `out` of a level
+ * @internal ONE LEVEL OF THE ERROR'S MIP CHAIN the adaptive sampling reads (`ptAdaptiveErrorLevel`): the pixel `out` of a level
  * `outRes` wide, made from the pixels of the level above, `inRes` wide, that it covers. A pixel is (the mean of its error, the
  * mean of its squared error, its sample count, 0); two pixels are combined by `ptCombinePixels` so that the result is the weighted mean of both
  * with the samples interpolated, which makes a level of an odd size share the odd row and column between the pixels

@@ -148,7 +148,7 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
 }
 
 /** The path tracer's settings of `rt`, each as resolved. */
-export function pathTracingSettingsOf(rt: WebgpuPagesRuntime) {
+function pathTracingSettingsOf(rt: WebgpuPagesRuntime) {
   const settings: Record<string, unknown> = {}
   for (const field of Object.keys(PATH_TRACING_RULES) as (keyof typeof PATH_TRACING_RULES)[])
     settings[field] = readPathTracingSetting(rt, field)
@@ -163,7 +163,7 @@ export function pathTracingAccumulating(rt: WebgpuPagesRuntime) {
 }
 
 /** Lets the path tracer's resources go: the view is no more drawn by it. */
-export function releasePathTracing(rt: WebgpuPagesRuntime) {
+function releasePathTracing(rt: WebgpuPagesRuntime) {
   const held = states.get(rt)
   held?.gpu?.destroy()
   if (held) releaseDenoise(held.denoise)

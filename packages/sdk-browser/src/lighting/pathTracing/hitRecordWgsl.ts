@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { octDecode, octEncode } from '../../../../math/src/wgsl/octahedral.ts'
 
-/** The words of a hit's record (`PtHit`): six `vec4u`. */
+/** @internal The words of a hit's record (`PtHit`): six `vec4u`. */
 export const PT_HIT_WORDS = 24
 
 /** The bytes of a hit's record. */

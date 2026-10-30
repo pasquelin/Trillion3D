@@ -17,7 +17,7 @@ import { groupWidth } from '../../../../gpu/dispatch/grid.ts'
 import { VSM_RECORD_MAP_COUNT } from '../constants.ts'
 import { vsmLightMaps, vsmLightMips, type VsmViewLight } from '../mapViews.ts'
 
-/** The most passes a frame takes on any device: every map id a frame holds (`VSM_RECORD_MAP_COUNT`)
+/** @internal The most passes a frame takes on any device: every map id a frame holds (`VSM_RECORD_MAP_COUNT`)
  *  in passes of the dispatch limit every device guarantees (`groupWidth` without limits). The
  *  timed passes are sized for it (`gpu/timing/vsmPasses.ts`). */
 export const VSM_MAX_VIEW_PASSES = ceilDiv(VSM_RECORD_MAP_COUNT, groupWidth())

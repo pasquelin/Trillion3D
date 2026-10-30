@@ -52,7 +52,7 @@ const frameOf = (rt: Rt): RectLightAtlasFrame =>
   })
 
 /** The atlas's settings of this image. */
-export const rectLightAtlasConfig = (rt: Rt): AtlasConfig => ({
+const rectLightAtlasConfig = (rt: Rt): AtlasConfig => ({
   // No greater than the device's textures.
   maxResolution: Math.min(
     readRectLightAtlasSetting(rt, 'rectLightAtlasMaxResolution'),

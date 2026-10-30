@@ -109,7 +109,7 @@ export interface BindContext {
   readonly frame: HairRasterFrame
 }
 
-/** The bindings, in group 1, each kernel of the raster reads (an `auto` layout holds exactly the bindings its entry reaches). */
+/** @internal The bindings, in group 1, each kernel of the raster reads (an `auto` layout holds exactly the bindings its entry reaches). */
 export const HAIR_RASTER_SLOTS = {
   depthGrid: [1, 3, HAIR_TILE_PARAMS_BINDING, HAIR_TILE_GRID_BINDING],
   reset: [
@@ -190,7 +190,7 @@ const bindsOf = (slots: readonly number[], compacted = false) =>
   )
 
 /** The bind groups of the raster's kernels, one reader each. */
-export const binnedBinds = () => ({
+const binnedBinds = () => ({
   depthGrid: bindsOf(HAIR_RASTER_SLOTS.depthGrid),
   reset: bindsOf(HAIR_RASTER_SLOTS.reset),
   classify: bindsOf(HAIR_RASTER_SLOTS.classify),

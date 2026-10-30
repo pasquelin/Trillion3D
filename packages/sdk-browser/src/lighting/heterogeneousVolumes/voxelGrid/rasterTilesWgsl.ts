@@ -11,7 +11,7 @@ export const VG_TILE_PARAMS_BYTES = 16
 /** The bytes of the indirect arguments' parameters (`VgArgsParams`). */
 export const VG_ARGS_PARAMS_BYTES = 16
 /** The groups a dimension of the wrapped dispatch of the raster tiles holds before it carries to the next. */
-export const VG_WRAPPED_GROUPS = 128
+const VG_WRAPPED_GROUPS = 128
 
 /** The tile a group of the wrapped dispatch stands for (the groups' dimensions carry into the next, 128 a dimension). */
 export const VG_RASTER_TILE_OF = wgslFn(

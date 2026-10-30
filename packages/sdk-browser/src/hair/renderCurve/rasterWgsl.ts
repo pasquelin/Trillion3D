@@ -11,7 +11,7 @@ import { gridWalkAdvance } from '../gridWalkWgsl.ts'
 import { RENDER_CURVE_BIN_TILE_SIZE } from './renderCurveMath.ts'
 
 /** The invocations of a rasterizer's group: a quarter of a bin tile's pixels, each invocation drawing four of them (a device's group holds 256 at least). */
-export const RENDER_CURVE_RASTER_LANES = 256
+const RENDER_CURVE_RASTER_LANES = 256
 /** The format of the image the raster draws: the strands' colour premultiplied by their coverage, and the coverage. */
 export const RENDER_CURVE_OUTPUT_FORMAT: GPUTextureFormat = 'rgba16float'
 /** The side of a raster tile, the raster tiles of a bin tile (a side, then all), the rounds over a bin tile's pixels, and the segments a step takes. */

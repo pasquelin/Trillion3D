@@ -15,11 +15,6 @@ const put = (words: Float32Array, at: number, x: number, y: number, z: number, w
   words[at + 3] = w
 }
 
-/** The words of the composite's block (`PLANAR_COMPOSITE_LAYOUT`). */
-export const compositeWords = () => new Float32Array(PLANAR_COMPOSITE_LAYOUT.words)
-/** The words of the prefilter's block (`PLANAR_PREFILTER_LAYOUT`). */
-export const prefilterWords = () => new Float32Array(PLANAR_PREFILTER_LAYOUT.words)
-
 /**
  * The composite's block of `reflection` (`planar`, its plane and box) for the mirrored view drawn with `projection` (column-major): the plane, its
  * origin and axes with the reach along each, the distance fade (`scale` the reciprocal of the fade's length, `bias` its start), the normal's

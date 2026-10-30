@@ -1,7 +1,7 @@
 import { wgslConst, wgslFn, wgslStruct } from './decl.ts'
 
 /**
- * A RECTANGLE LIGHT SEEN FROM A POINT, SAMPLED BY THE SOLID ANGLE IT COVERS (`SphericalRect`): the rectangle with half sides `half` in the frame (`axis0` across, `axis1` down, `axis2` the
+ * @internal A RECTANGLE LIGHT SEEN FROM A POINT, SAMPLED BY THE SOLID ANGLE IT COVERS (`SphericalRect`): the rectangle with half sides `half` in the frame (`axis0` across, `axis1` down, `axis2` the
  * direction its face looks away from, which faces the point) whose centre is `toLight` from the point, projected to the sphere about the point and sampled in proportion to its area there, which
  * the corners' angles give in closed form (an area-preserving parametrization of the spherical rectangle).
  *
@@ -19,21 +19,21 @@ export const SphericalRect = wgslStruct(
   `struct SphericalRect{axis0:vec3f,axis1:vec3f,axis2:vec3f,x0:f32,x1:f32,y0:f32,y1:f32,z0:f32,b0:f32,b1:f32,k:f32,solid:f32,}`,
 )
 
-/** What a draw on the rectangle gives: the direction to its point, the distance and the inverse density. */
+/** @internal What a draw on the rectangle gives: the direction to its point, the distance and the inverse density. */
 export const RectSample = wgslStruct(
   'RectSample',
   [],
   `struct RectSample{direction:vec3f,distance:f32,invPdf:f32,}`,
 )
 
-/** The solid angle under which the rectangle is sampled by area. */
+/** @internal The solid angle under which the rectangle is sampled by area. */
 export const RECT_MIN_SOLID_ANGLE = wgslConst(
   'RECT_MIN_SOLID_ANGLE',
   [],
   'const RECT_MIN_SOLID_ANGLE:f32=1.0e-3;',
 )
 
-/** The arcsine fitted for accuracy near 1. */
+/** @internal The arcsine fitted for accuracy near 1. */
 export const sphericalRectAsin = wgslFn(
   'sphericalRectAsin',
   [],

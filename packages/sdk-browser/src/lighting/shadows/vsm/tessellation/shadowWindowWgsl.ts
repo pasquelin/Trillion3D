@@ -51,7 +51,7 @@ export const VSM_WINDOW_SPECS: readonly VsmBindingSpec[] = [
 
 /** The binding of the atlas buffer in group 2 of the fill: the depth bias of the maps the classic atlas draws, zeros in a frame of virtual shadow maps. */
 export const VSM_WINDOW_BIAS_BINDING = 0
-/** The fill's group of the bias: the atlas buffer (`atlasTileWgsl`), read in the compute stage. */
+/** @internal The fill's group of the bias: the atlas buffer (`atlasTileWgsl`), read in the compute stage. */
 export const VSM_WINDOW_BIAS_GROUP = 2
 
 /**

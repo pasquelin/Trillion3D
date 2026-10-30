@@ -21,7 +21,7 @@ export const sampledOfFrame = (rt: WebgpuPagesRuntime, frame: number) => {
 
 const pixels = new WeakMap<WebgpuPagesRuntime, SizedTexture>()
 
-/** The size of the debug texture of a view of `width` by `height` pixels (a block of `DEBUG_PIXEL_BLOCK` texels each way a pixel), none where it would pass the `limit` of a texture's edge. */
+/** @internal The size of the debug texture of a view of `width` by `height` pixels (a block of `DEBUG_PIXEL_BLOCK` texels each way a pixel), none where it would pass the `limit` of a texture's edge. */
 export function debugPixelsSize(width: number, height: number, limit: number) {
   const size = [
     Math.max(1, width * DEBUG_PIXEL_BLOCK),

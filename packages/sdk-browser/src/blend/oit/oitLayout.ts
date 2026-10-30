@@ -78,7 +78,7 @@ export const OIT_GROUP = 2
 const OIT_POOL_PIXELS = 8
 /** The fewest nodes a pool the device refused is drawn at. */
 export const OIT_POOL_FLOOR = 1024
-/** The frames a refusal of the device stands before the buffers are asked for again (when the pool has been spent for as many frames, or no buffer is held), and the extent or the device changing lifts it at once. */
+/** @internal The frames a refusal of the device stands before the buffers are asked for again (when the pool has been spent for as many frames, or no buffer is held), and the extent or the device changing lifts it at once. */
 export const OIT_RETRY_FRAMES = 60
 
 /** What the device refused: the extent it was refused at, and the frame (counted by the view). */
@@ -186,7 +186,7 @@ export function oitPoolDrawer(
   return { draw, bytes: oitPoolWords(pixels, samples, low, Math.max(floor, wanted)) * 4 }
 }
 
-/** The pools `oitPoolDrawer` draws in the order the halving asks them, `wanted` first, `floor` last. */
+/** @internal The pools `oitPoolDrawer` draws in the order the halving asks them, `wanted` first, `floor` last. */
 export function oitPoolDraws(
   pixels: number,
   samples: number,

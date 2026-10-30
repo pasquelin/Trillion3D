@@ -18,7 +18,7 @@ export const PT_LIGHT_FLOATS = 28
 /** The most lights the path tracer picks among at a point (a light's number is kept in a table of this length per thread). */
 export const PT_LIGHT_MAXIMUM = 256
 
-/** Where each part of a light's record lies, in floats (the shader's `PtLight`): the place in the eye's frame (`position`) and the kind in the fourth float,
+/** @internal Where each part of a light's record lies, in floats (the shader's `PtLight`): the place in the eye's frame (`position`) and the kind in the fourth float,
  *  the axis the light shines along (a sun's, the direction toward it; a spot's cone; a rectangle's normal), the colour times the strength and the range,
  *  the tangent (a rectangle's height axis) and the radius (a lamp's source, a sun's disk sine), the sizes (a rectangle's width and height, a spot's
  *  outer cosine and the reciprocal of the gap to the inner), the shares of its diffuse and specular light, the exponent of a falloff that is not the

@@ -140,7 +140,7 @@ export const FIELD_IRRADIANCE_READ = `fn fieldIrradiance(slot:u32,direction:vec3
 }`
 
 /** The read of a probe's occlusion map along a direction, over the `occlusionAtlas` the program declares. */
-export const FIELD_OCCLUSION_READ = `fn fieldOcclusion(slot:u32,direction:vec3f)->vec2f{
+const FIELD_OCCLUSION_READ = `fn fieldOcclusion(slot:u32,direction:vec3f)->vec2f{
  let res=u32(field[0].y);
  let uv=equalAreaEncode(direction);
  let q=uv*f32(res)-vec2f(0.5);

@@ -42,7 +42,7 @@ import {
 import { TRACE_TRACED_FOG, TRACE_TRACED_SCENE } from './traceTracedWgsl.ts'
 
 /** Whether the buffers for `rays` rays fit one storage binding of the device. */
-export const probeLitFits = (device: GPUDevice, rays: number) => rays <= litMostRays(device)
+const probeLitFits = (device: GPUDevice, rays: number) => rays <= litMostRays(device)
 
 /**
  * The binder of the screen probes' hit lighting over a view's `GroupParts`: `(kernels, rays, resources, hit, bucket)` the run of the image, whose groups over the kernels' layouts, the scene trace of the image and the lists are made again

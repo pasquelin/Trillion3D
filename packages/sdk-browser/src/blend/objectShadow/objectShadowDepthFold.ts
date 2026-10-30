@@ -35,7 +35,7 @@ export const foldedDepthRows = (width: number, height: number) =>
 /** The words of the pass's uniform: the depth's width and height, the table's row it goes to, the texels to write. */
 const DEPTH_FOLD_WORDS = 4
 
-/** The pass: a thread a texel of the region, the grid `WIDTH` texels across, the rows of the region down. */
+/** @internal The pass: a thread a texel of the region, the grid `WIDTH` texels across, the rows of the region down. */
 export const OBJECT_SHADOW_DEPTH_FOLD_WGSL = wgslProgram(
   `struct DepthFold{width:u32,height:u32,row:u32,texels:u32,}
 @group(0) @binding(0) var depth:texture_depth_2d;

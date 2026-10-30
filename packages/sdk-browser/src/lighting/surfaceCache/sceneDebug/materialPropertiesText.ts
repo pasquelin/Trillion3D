@@ -12,7 +12,7 @@ import { PIXEL_MODEL } from '../../../materials/surface/pixelModel.ts'
 export const MATERIAL_VECTORS = 10
 export const MATERIAL_WORDS = MATERIAL_VECTORS * 4
 
-/** Where each vector sits in the words. */
+/** @internal Where each vector sits in the words. */
 export const AT = {
   /** Base colour (rgb), metalness. */
   base: 0,

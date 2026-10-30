@@ -141,7 +141,7 @@ interface SurfaceCacheStats {
 }
 
 /** The words a scene operation list holds: the count, then the ids of the first operations. */
-export const SCENE_OPS_WORDS = 8
+const SCENE_OPS_WORDS = 8
 
 /** Indices each listed once, in the order they came. */
 export type IndexList = ReturnType<typeof createMarkedList>

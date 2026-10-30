@@ -63,10 +63,10 @@ export interface DenoiseView {
   normals: GPUTextureView
 }
 
-/** The filter dispatches a frame's denoise runs for `iterations` filter passes: those, and the last copy of the listed tiles into the mask (0 for 0). */
+/** @internal The filter dispatches a frame's denoise runs for `iterations` filter passes: those, and the last copy of the listed tiles into the mask (0 for 0). */
 export const denoisePasses = (iterations: number) => (iterations <= 0 ? 0 : iterations + 1)
 
-/** The words of one slot of the uniform: `DenoiseParams` (`denoiseWgsl.ts`), for the pass `pass` of `iterations` over `rect` (the pass `iterations` is the last copy), `layers` the layers of a suns' array. */
+/** @internal The words of one slot of the uniform: `DenoiseParams` (`denoiseWgsl.ts`), for the pass `pass` of `iterations` over `rect` (the pass `iterations` is the last copy), `layers` the layers of a suns' array. */
 export function writeDenoiseParams(
   into: Float32Array,
   view: DenoiseView,
@@ -369,7 +369,7 @@ export const prepareDenoise = (device: GPUDevice, kinds: readonly DenoiseKind[])
 }
 
 /** Whether the kernels of `kind` (the filter and the tile pass) are compiled (the denoise waits for them; the masks stay as written meanwhile). */
-export const denoiseReady = (device: GPUDevice, kind: DenoiseKind) => {
+const denoiseReady = (device: GPUDevice, kind: DenoiseKind) => {
   const { pipeline, stats } = pipesOf(device, kind)
   const { mark, args } = markPipesOf(device)
   return chainReady(pipeline, stats, mark, args)

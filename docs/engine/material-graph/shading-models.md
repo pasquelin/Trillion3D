@@ -23,7 +23,7 @@ keeps of environment light (probes', screen's, trace's, ambient cubemap's, coat'
 `reflectionWeight`, `coatLayerKeep`) is `energyTerms`: `W · (f0 · E + (f90 − f0) · Ef)` read at
 (N·V, perceptual roughness) from a 32 × 32 table of two 16-bit values (`E` = lobe albedo under
 Fresnel 1, `Ef` = its share under Fresnel's fifth power), `W = 1 + f0 · (1 − E) / E`. Texel = mean
-over 2^14 Owen-scrambled Sobol points (`math/src/sequence/owenSobol.ts`), held as data
+over 2^14 Owen-scrambled Sobol points (`math/src/sequence/owenSobol.fixture.ts`), held as data
 (`shadingEnergyTable.ts`, written by `node packages/sdk-core/src/lighting/shadingEnergy.fixture.ts`),
 in light buffer after environment BRDF (`LIGHT_BUFFER_AT.shadingEnergy`), read bilinear,
 edge-clamped.

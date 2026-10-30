@@ -124,7 +124,7 @@ export interface CapsSource {
   readonly adapterInfo?: AdapterStated
 }
 
-/** The record of a device with `features` and `adapterInfo`, the features named off in `off`
+/** @internal The record of a device with `features` and `adapterInfo`, the features named off in `off`
  *  absent. */
 export function gpuCapsFrom(
   features: FeatureSet,

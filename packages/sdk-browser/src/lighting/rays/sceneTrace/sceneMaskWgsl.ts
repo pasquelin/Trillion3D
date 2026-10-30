@@ -37,7 +37,7 @@ import { CORNER_WORD } from './sceneHitCornersWgsl.ts'
 import { NO_SCENE_MASKS, sceneMaskKey, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
 import { SCENE_TRACE_BINDINGS, sceneTraceLayoutEntries } from './sceneTraceWgsl.ts'
 
-/** The bindings of the any-hit test, in the scene trace's group, past the trace's (from `first`): the colour atlas's lanes and page table, the sampler of the maps, the surfaces' records and the graph frame (which a graph's mask is read and clocked by). The triangles' corners it reads are in the trace's geometry. */
+/** @internal The bindings of the any-hit test, in the scene trace's group, past the trace's (from `first`): the colour atlas's lanes and page table, the sampler of the maps, the surfaces' records and the graph frame (which a graph's mask is read and clocked by). The triangles' corners it reads are in the trace's geometry. */
 export const sceneMaskBindings = (first: number) => {
   const lanes = PREVIEW_LAYOUT_NAMES.map((_, lane) => first + SCENE_TRACE_BINDINGS + lane)
   const color: AtlasBindings = { lanes, pages: first + SCENE_TRACE_BINDINGS + lanes.length }
@@ -48,7 +48,7 @@ export const sceneMaskBindings = (first: number) => {
 /** The bindings the any-hit test takes from `first` end before `first + SCENE_MASK_END`: a program that binds more of its own in the group starts there. */
 export const SCENE_MASK_END = sceneMaskBindings(0).frame + 1
 
-/** The layout entries of the any-hit test from `first` (`sceneMaskBindings`), past the scene trace's own (`sceneTraceLayoutEntries`). */
+/** @internal The layout entries of the any-hit test from `first` (`sceneMaskBindings`), past the scene trace's own (`sceneTraceLayoutEntries`). */
 export const sceneMaskLayoutEntries = (first: number): GPUBindGroupLayoutEntry[] => {
   const b = sceneMaskBindings(first)
   return [

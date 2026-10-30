@@ -37,7 +37,7 @@ export const UNDRAWN_LOCATIONS: readonly BlendableLocation[] = [
   'replacingTonemapper',
 ]
 
-/** The comparisons of the stencil test of a post-process material: the pixel is kept where the reference
+/** @internal The comparisons of the stencil test of a post-process material: the pixel is kept where the reference
  *  value, compared to the pixel's custom stencil, satisfies it. */
 export const STENCIL_COMPARES = [
   'less',
@@ -53,7 +53,7 @@ export const STENCIL_COMPARES = [
 export type StencilCompare = (typeof STENCIL_COMPARES)[number]
 
 /** The images a scene texture node reads, by the name a graph gives them. */
-export const SCENE_TEXTURE_IDS = [
+const SCENE_TEXTURE_IDS = [
   'sceneColor',
   'sceneDepth',
   'customDepth',

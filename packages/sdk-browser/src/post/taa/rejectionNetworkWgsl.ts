@@ -22,7 +22,7 @@ export const REJECT_SHADING_LANES = (REJECT_SHADING_TILE * REJECT_SHADING_TILE) 
 export type Channels = 1 | 2 | 3 | 4
 
 /**
- * THE WIDTHS THE NETWORK'S OPERATORS ARE MADE FOR, by operator: a value is worked on at the number
+ * @internal THE WIDTHS THE NETWORK'S OPERATORS ARE MADE FOR, by operator: a value is worked on at the number
  * of channels it really carries, and a channel nobody reads is not worked on at all. Four channels
  * where the four are used: the translucency's blur (the colour and its coverage), the energy past
  * the clamp and the raw rejection (`measureRejection`). The names of the operators of width 4 are

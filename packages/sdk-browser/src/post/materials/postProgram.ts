@@ -106,7 +106,7 @@ function programOfGraph(graph: MaterialGraph): PostProgram {
   }
 }
 
-/** The program of `material`, kept while its graph keeps its shape; none for a material that is not drawable (a refusal, named with the
+/** @internal The program of `material`, kept while its graph keeps its shape; none for a material that is not drawable (a refusal, named with the
  *  others by `takeGraphRefusals`). */
 export function postProgramOf(material: Material): PostProgram | GraphRefusal {
   const graph = material.graph as MaterialGraph | undefined

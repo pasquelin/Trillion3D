@@ -23,8 +23,6 @@ export interface AtlasRect {
 export const INVALID_ORIGIN = -1
 /** The index of a slot that does not exist. */
 export const INVALID_SLOT = 0xffffffff
-/** The mip level a rectangle light with no picture carries: past every level, so that no read is made. */
-export const INVALID_MIP_LEVEL = 32
 
 export const newRect = (): AtlasRect => ({
   origin: { x: INVALID_ORIGIN, y: INVALID_ORIGIN },
@@ -54,7 +52,7 @@ export interface AtlasLayout {
 }
 
 /** The side a new atlas starts at. */
-export const FIRST_ATLAS_SIDE = 256
+const FIRST_ATLAS_SIDE = 256
 
 export const newLayout = (width = FIRST_ATLAS_SIDE, height = width): AtlasLayout => ({
   width,

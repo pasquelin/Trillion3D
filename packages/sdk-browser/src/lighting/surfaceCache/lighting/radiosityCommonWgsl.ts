@@ -178,7 +178,7 @@ fn radiosityRay(normal:vec3f,temporal:u32,probeCoord:vec2u,ray:vec2u)->vec3f{
 `,
   )
 
-/** The probes' occlusion, for a program that reads the distances the radiosity's rays met their surfaces at (`probeHitDistance`, at `binding`
+/** @internal The probes' occlusion, for a program that reads the distances the radiosity's rays met their surfaces at (`probeHitDistance`, at `binding`
  *  of group 0, one texel a ray, laid as the trace atlas is) and the visibility they give, beside the radiosity's shared text. */
 export const radiosityProbeVisibilityWgsl = (binding: number): WgslDecl =>
   wgslBlock(

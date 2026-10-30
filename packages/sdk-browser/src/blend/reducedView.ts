@@ -49,7 +49,7 @@ export function beginTranslucencyScale(rt: WebgpuPagesRuntime, device: GPUDevice
   }
 }
 
-/** Sets the size `set` is drawn at for an image drawn at `target`, and whether it is drawn apart: at a size other than the image's, the only
+/** @internal Sets the size `set` is drawn at for an image drawn at `target`, and whether it is drawn apart: at a size other than the image's, the only
  *  case that runs the passes of the smaller layers (the reference scales its translucency only when the sizes differ). */
 export function fitLayers(
   set: TranslucencyTargets,

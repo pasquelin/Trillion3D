@@ -236,7 +236,7 @@ export function cacheTraceBinder(device: GPUDevice, wiring: CacheWiring) {
   )
 }
 
-/** The entries of the own group of the trace through the scene's triangles: the texture the hits are marked in is named by the kernels that write it alone (`TracedCacheKernels.hitLit`), whatever atlas they are given. */
+/** @internal The entries of the own group of the trace through the scene's triangles: the texture the hits are marked in is named by the kernels that write it alone (`TracedCacheKernels.hitLit`), whatever atlas they are given. */
 export function cacheTracedEntries(
   wiring: CacheWiring,
   kernels: Pick<TracedCacheKernels, 'hitLit'>,

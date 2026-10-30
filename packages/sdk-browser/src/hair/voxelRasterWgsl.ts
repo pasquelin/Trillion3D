@@ -55,7 +55,7 @@ fn voxelAt(page:u32,offset:vec3u)->u32{
  return page*${names.params}.pageStride+offset.x+offset.y*n+offset.z*n*n;
 }`,
   )
-export const VOXEL_NODE_WGSL = voxelNodeWgsl()
+const VOXEL_NODE_WGSL = voxelNodeWgsl()
 
 /**
  * THE VOXELIZATION OF THE STRANDS: a thread a segment of the instance bound in group 0 (the macro group

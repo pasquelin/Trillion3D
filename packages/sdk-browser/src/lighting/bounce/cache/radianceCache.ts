@@ -293,7 +293,7 @@ interface HitLitInputs {
 }
 
 /**
- * The rays of an update cast through the scene's triangles (`traced`: the kernels that cast them, ready), written to the trace atlas, which the spread then writes to the raw atlas by slot; with `lit`, the hit lighting that runs between the two.
+ * @internal The rays of an update cast through the scene's triangles (`traced`: the kernels that cast them, ready), written to the trace atlas, which the spread then writes to the raw atlas by slot; with `lit`, the hit lighting that runs between the two.
  * None where the trace atlas the kernels need (with the marks texture for the ones that mark the hits) is refused: nothing is built then, and no atlas count moves for it.
  */
 export function tracedOf(

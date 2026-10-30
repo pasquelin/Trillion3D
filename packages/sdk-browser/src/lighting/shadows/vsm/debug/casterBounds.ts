@@ -15,7 +15,7 @@ import {
 } from '../../mobilityBits.ts'
 
 /** The view's name in `DiagnosticMode`. */
-export const SHADOW_CASTERS_VIEW = 'virtual-shadow-map-shadow-casters'
+const SHADOW_CASTERS_VIEW = 'virtual-shadow-map-shadow-casters'
 
 /** How the shadows keep a placement, and the colour its box is drawn with. */
 export interface CasterClass {
@@ -33,7 +33,7 @@ const NO_SHADOW = debugColor(0.5, 0.5, 0.5)
 const CONTACT_SHADOW = debugColor(1, 1, 0)
 
 /**
- * The class of a placement by its mobility word (`casters/mobilityState.ts`): a placement that casts no shadow into the maps is yellow where its object casts a contact shadow, grey where it does not; one cached as static is green, red when its deformation
+ * @internal The class of a placement by its mobility word (`casters/mobilityState.ts`): a placement that casts no shadow into the maps is yellow where its object casts a contact shadow, grey where it does not; one cached as static is green, red when its deformation
  * invalidates its pages; one cached as dynamic is cyan, purple where it moves or deforms (it invalidates), blue where its offset may invalidate. A placement that moves is cached as dynamic at
  * once, so the red of a static placement that moved in the image is that of one that deforms alone.
  */
@@ -48,7 +48,7 @@ export function casterClass(word: number): CasterClass {
   return { color: DYNAMIC, bounds: false }
 }
 
-/** The legend's entries: the label and the colour of each class. */
+/** @internal The legend's entries: the label and the colour of each class. */
 export const CASTER_LEGEND: readonly (readonly [string, number])[] = [
   ['Static, Not Invalidating', STATIC],
   ['Static, Invalidating', STATIC_INVALIDATING],

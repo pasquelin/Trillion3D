@@ -31,10 +31,10 @@ interface OitPixelFigures {
   }[]
 }
 
-/** The bytes copied for a pixel: the figures the combination wrote (`oitLayout.ts`). */
+/** @internal The bytes copied for a pixel: the figures the combination wrote (`oitLayout.ts`). */
 export const OIT_PIXEL_BYTES = OIT_DEBUG_WORDS * 4
 
-/** Reads the words copied for a pixel keeping `samples` fragments at most (`OIT_PIXEL_BYTES`): the fragments kept, the count that reached the pixel (shown as the reference stores it, held to `samples`), then each kept fragment's three words. */
+/** @internal Reads the words copied for a pixel keeping `samples` fragments at most (`OIT_PIXEL_BYTES`): the fragments kept, the count that reached the pixel (shown as the reference stores it, held to `samples`), then each kept fragment's three words. */
 export function readOitPixel(words: Uint32Array, samples: number): OitPixelFigures {
   const count = Math.min(words[1]!, samples)
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
@@ -56,7 +56,7 @@ export function readOitPixel(words: Uint32Array, samples: number): OitPixelFigur
 const f = (v: number) => v.toFixed(4)
 const triple = (v: readonly number[]) => v.map(f).join(' ')
 
-/** The lines of the figures: the global ones (method, samples, pass), then the pixel's; `depthOf` turns a sample's normalized depth into the scene depth shown. */
+/** @internal The lines of the figures: the global ones (method, samples, pass), then the pixel's; `depthOf` turns a sample's normalized depth into the scene depth shown. */
 export function oitDebugLines(
   method: number,
   samples: number,

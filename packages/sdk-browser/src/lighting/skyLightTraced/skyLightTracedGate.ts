@@ -48,7 +48,7 @@ export function skyLightTracedAsk(rt: WebgpuPagesRuntime): SkyLightRayAsk | unde
   return skyLightStateOf(rt).source?.part.light
 }
 
-/** The most rays a pixel casts, held to what the directions' buffer of 256 by 256 pixels fits in one storage binding of the device: 16 bytes a ray. */
+/** @internal The most rays a pixel casts, held to what the directions' buffer of 256 by 256 pixels fits in one storage binding of the device: 16 bytes a ray. */
 export const skyLightRaysMost = (device: GPUDevice, side: number) =>
   Math.max(
     1,
@@ -101,7 +101,7 @@ export function skyLightTracedCounts(
 }
 
 /** What the sky rays read of the strands' voxels. */
-export interface SkyLightHairVoxels {
+interface SkyLightHairVoxels {
   set: NonNullable<WebgpuPagesRuntime['gpu']['hair']>['voxel']['set'] & object
   jitter: number
   density: number

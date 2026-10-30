@@ -53,7 +53,7 @@ export interface LightShapeFrame {
 }
 
 /**
- * The switch's state at the time `now`, with the fade's length `fade`: the toggle time updated (a switch on stores the time, off stores it
+ * @internal The switch's state at the time `now`, with the fade's length `fade`: the toggle time updated (a switch on stores the time, off stores it
  * negated; a clock gone back resets it), and whether the shapes are drawn: while shown, and while a fade out has run less than `fade` seconds.
  */
 export function toggledShapes(
@@ -159,7 +159,7 @@ const KIND_RANK: Record<Kind, number> = { point: 0, spot: 1, rect: 2 }
 const BARN_COSINE = Math.cos(DEFAULT_BARN_DOOR_DEGREES * DEG2RAD)
 
 /**
- * The record of every local light the view `draw`s, in the order they are drawn (the farthest from the eye first), written into
+ * @internal The record of every local light the view `draw`s, in the order they are drawn (the farthest from the eye first), written into
  * `data` (grown as needed): the instance of each (`LIGHT_SHAPE_INSTANCE_FLOATS` floats, `lightShapeWgsl.ts`), and the kind of each in order.
  */
 export function lightShapeInstances(

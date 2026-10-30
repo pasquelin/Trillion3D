@@ -14,7 +14,7 @@ import { SAMPLED_BINDINGS } from './bindings.ts'
 export const DEBUG_PIXEL_BLOCK = 2
 
 /** The binding the debug texture is written through. */
-export const DEBUG_PIXELS_DECLARATION = `@group(0) @binding(${SAMPLED_BINDINGS.debugPixels}) var debugPixels:texture_storage_2d<rgba32float,write>;`
+const DEBUG_PIXELS_DECLARATION = `@group(0) @binding(${SAMPLED_BINDINGS.debugPixels}) var debugPixels:texture_storage_2d<rgba32float,write>;`
 
 /** What a pixel of the debug texture is, as its last texel holds it. */
 export const DEBUG_PIXEL_KIND = { none: 0, surface: 1, sky: 2 } as const

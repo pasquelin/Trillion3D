@@ -28,7 +28,7 @@ import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../projection/maskFormat.ts'
 
-/** The side of a group of the filter's kernels. */
+/** The side of a group of the filter's kernels, and of a tile of the penumbra tile list in pixels (the filter's groups are one tile each). */
 export const DENOISE_GROUP = 8
 
 /** The masks the filter runs on: the suns' array, a per-light layer, and the one-pass projection's packed
@@ -50,11 +50,8 @@ export const DENOISE_FORMAT: Record<DenoiseKind, GPUTextureFormat> = {
 /** The words of the filter's uniform (`DenoiseParams`): eight vectors of four. */
 export const DENOISE_PARAM_WORDS = 32
 
-/** The side of a tile of the penumbra tile list, in pixels (the filter's groups are one tile each). */
-export const DENOISE_TILE = DENOISE_GROUP
-
 /** The tiles of a row of the dispatch the marked tiles are dispatched in (the indirect arguments split a long list into rows). */
-export const DENOISE_LIST_ROW = 1024
+const DENOISE_LIST_ROW = 1024
 
 /** The bindings of the filter, in group 0: `orig` the mask as the projection wrote it (read where a neighbour lies in an unmarked tile), `flags` a word a tile (1 when marked), `list` the count of marked tiles and then the tiles. */
 export const DENOISE_BINDING = {
@@ -101,7 +98,7 @@ struct DenoiseParams{
  extra:vec4i,
 };
 @group(0) @binding(${DENOISE_BINDING.params}) var<uniform> dn:DenoiseParams;
-const DN_TILE:i32=${DENOISE_TILE};
+const DN_TILE:i32=${DENOISE_GROUP};
 const DN_LIST_ROW:u32=${DENOISE_LIST_ROW}u;
 fn dnClampTo(p:vec2i)->vec2i{return clamp(p,dn.rect.xy,dn.rect.zw-vec2i(1));}
 fn dnInRect(p:vec2i)->bool{return all(p<dn.rect.zw);}
@@ -115,7 +112,7 @@ fn dnTileIndex(p:vec2i)->u32{
 `,
 )
 
-export const DENOISE_GEOMETRY_WGSL = wgslBlock(
+const DENOISE_GEOMETRY_WGSL = wgslBlock(
   'DENOISE_GEOMETRY_WGSL',
   [DENOISE_PARAMS_WGSL],
   /* wgsl */ `
@@ -175,7 +172,7 @@ fn dnValueWeight(dv:f32)->f32{return exp(-DN_VALUE_SHARPNESS*dv*dv);}
 )
 
 /** What the filters share of the tile list: the flag of each tile (marked or not), the list of the marked ones, and the pixel a thread of the indirect dispatch filters (outside the rect where its group is past the list). */
-export const DENOISE_LIST_WGSL = wgslBlock(
+const DENOISE_LIST_WGSL = wgslBlock(
   'DENOISE_LIST_WGSL',
   [DENOISE_PARAMS_WGSL],
   /* wgsl */ `

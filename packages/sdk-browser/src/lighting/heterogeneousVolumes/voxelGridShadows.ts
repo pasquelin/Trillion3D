@@ -43,7 +43,7 @@ export interface VoxelGrids {
 }
 
 /** What the passes that build the grids ask of the frame (`GridBuildEnvironment`). */
-export function gridEnvironmentOf(c: FrameContext): GridBuildEnvironment {
+function gridEnvironmentOf(c: FrameContext): GridBuildEnvironment {
   const { device, held } = c
   return {
     device,
@@ -60,7 +60,7 @@ export function gridEnvironmentOf(c: FrameContext): GridBuildEnvironment {
  * The grids of the volumes of the image built (`FDeferredShadingSceneRenderer::RenderHeterogeneousVolumeShadows`, `HeterogeneousVolumes.cpp:995-1007`): the
  * ortho grid always, the frustum grid where the build asks for it (the shadows' does not), none where the volumes are not ready or meet no view.
  */
-export function encodeVoxelGrids(c: FrameContext): VoxelGrids {
+function encodeVoxelGrids(c: FrameContext): VoxelGrids {
   const sources = gridSourcesOf(c)
   if (!sources) return {}
   const env = gridEnvironmentOf(c)

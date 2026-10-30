@@ -23,7 +23,7 @@ const errorScopes = (scopes: ErrorScope[]) => ({
 })
 
 /** `error` caught by the innermost scope of its kind; whether one caught it. */
-export function catchError(scopes: readonly ErrorScope[], error: object) {
+function catchError(scopes: readonly ErrorScope[], error: object) {
   const filter = filterOf(error)
   const scope = scopes.findLast((open) => open.filter === filter)
   if (scope) scope.error ??= error

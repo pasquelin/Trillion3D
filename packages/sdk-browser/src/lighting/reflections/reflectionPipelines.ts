@@ -232,7 +232,7 @@ export function hardwareKernelKey(light: LightAtlasFormat, lit: boolean): Hardwa
   return keys[lit ? 1 : 0]
 }
 
-/** The scene stage over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns). */
+/** @internal The scene stage over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns). */
 export const hardwareReflectionKernels = (
   device: GPUDevice,
   light: LightAtlasFormat,

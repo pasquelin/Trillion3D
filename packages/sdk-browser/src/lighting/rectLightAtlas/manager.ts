@@ -258,6 +258,3 @@ export function createRectLightAtlasManager() {
     },
   }
 }
-
-/** The manager of the rectangle lights' atlas. */
-export type RectLightAtlasManager = ReturnType<typeof createRectLightAtlasManager>

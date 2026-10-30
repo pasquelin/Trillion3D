@@ -33,7 +33,7 @@ import {
  *  software raster does not bind the projection data (`vsmViewsLaid`), the entry `vsmRenderLayViews`
  *  lays the view of each map of the pass for it (`vsmLayView`): a thread a map. */
 
-/** Group 0 of `vsmRenderBin` where the bin marks the pages drawn. */
+/** @internal Group 0 of `vsmRenderBin` where the bin marks the pages drawn. */
 export const VSM_RENDER_BIN_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'uniforms', binding: 0 },
   { resource: 'pageTable', binding: 1 },

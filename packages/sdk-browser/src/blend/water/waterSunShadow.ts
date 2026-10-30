@@ -6,7 +6,7 @@ import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
 import { waterTileVertexWgsl } from './waterTileWgsl.ts'
 
 /**
- * THE SUN'S SHADOW ON THE WATER, laid on its separated sun: a draw over the tiles that hold water (the list,
+ * @internal THE SUN'S SHADOW ON THE WATER, laid on its separated sun: a draw over the tiles that hold water (the list,
  * `waterTileVertex`) of the share of the forward sun's shadow the projection wrote at each pixel
  * (`water.filters.z` the layer of its mask), blended as `destination · source` so that the separated sun the
  * shading wrote is multiplied by it, and the composite then adds the shadowed sun. The pixels of a tile that

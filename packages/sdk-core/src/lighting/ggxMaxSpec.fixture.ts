@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { PI, TAU } from '../../../math/src/constants.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
-import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.ts'
+import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
 import { unorm16 } from './environmentBrdf.ts'
 import { GGX_MAX_SIZE, GGX_MAX_VIEW_COSINES, GGX_MAX_VIEW_STEP } from './ggxMaxSpec.ts'
 import { GGX_MAX_SPEC_TABLE } from './ggxMaxSpecTable.ts'

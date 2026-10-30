@@ -23,6 +23,7 @@ import {
 const AT = { query: 0, base: 1, normal: 2, emission: 3, flags: 4, lobes: 5, found: 6 } as const
 const FOUND_BYTES = MATERIAL_WORDS * 4
 
+/** @internal Read by materialProperties.test.ts. */
 export const materialPropertiesWgsl = wgslProgram(
   `struct Query{cursor:vec4f}
 @group(0) @binding(${AT.query}) var<uniform> query:Query;

@@ -41,7 +41,7 @@ export const CORNER_WORD = wgslBlock(
 )
 
 /** `stCornerSurface`, the interpolation of the attributes of a triangle's corners. */
-export const CORNER_SURFACE = wgslBlock(
+const CORNER_SURFACE = wgslBlock(
   'CORNER_SURFACE',
   [octDecode, unitOrZero, CORNER_WORD],
   CORNER_SURFACE_TEXT,

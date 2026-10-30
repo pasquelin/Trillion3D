@@ -208,5 +208,5 @@ fn fieldOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_ind
     ],
   )
 
-/** The program, the field's coarse mip read by hand. */
+/** @internal The program, the field's coarse mip read by hand. */
 export const FIELD_OFFSETS_PROGRAM = fieldOffsetsProgram(false)

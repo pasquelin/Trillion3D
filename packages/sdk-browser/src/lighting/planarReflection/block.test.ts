@@ -2,12 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolvePlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
-import {
-  compositeWords,
-  prefilterWords,
-  writeCompositeBlock,
-  writePrefilterBlock,
-} from './block.ts'
+import { writeCompositeBlock, writePrefilterBlock } from './block.ts'
 import {
   mirroredCameraMatrix,
   planarBoxInFrustum,
@@ -84,7 +79,7 @@ test('the composite block: the reference fades as scale and bias, the angle fade
     id: 'lake',
     matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3, 0, 1],
   })
-  const words = compositeWords()
+  const words = new Float32Array(PLANAR_COMPOSITE_LAYOUT.words)
   writeCompositeBlock(words, lake, planarPlane(lake), new Float64Array(16).fill(1))
   const at = PLANAR_COMPOSITE_LAYOUT.at
   assert.deepEqual([...words.slice(at.plane, at.plane + 4)], [0, 1, 0, 3])
@@ -101,7 +96,7 @@ test('the composite block: the reference fades as scale and bias, the angle fade
 
 test('the prefilter block: the kernel radius from the roughness and the width, the camera frame', () => {
   const lake = resolvePlanarReflection({ id: 'lake', prefilterRoughness: 0.02 })
-  const words = prefilterWords()
+  const words = new Float32Array(PLANAR_PREFILTER_LAYOUT.words)
   const world = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1]
   const projection = new Float64Array(16)
   projection[0] = 2

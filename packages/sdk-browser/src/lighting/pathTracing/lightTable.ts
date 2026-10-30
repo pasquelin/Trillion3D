@@ -3,9 +3,9 @@ import { SHADING_ENERGY_SIZE } from '../../../../sdk-core/src/lighting/shadingEn
 import { SHEEN_LTC_SIZE } from '../../../../sdk-core/src/lighting/sheenLtc.ts'
 
 /** The words of the GGX energy table that heads the lights' buffer, then the sheen table's (two words a texel), then the glass energy table's (one word a texel), then the records. */
-export const PT_ENERGY_WORDS = SHADING_ENERGY_SIZE * SHADING_ENERGY_SIZE
-export const PT_SHEEN_WORDS = SHEEN_LTC_SIZE * SHEEN_LTC_SIZE * 2
-export const PT_GLASS_WORDS = GLASS_ENERGY_SIZE ** 3
+const PT_ENERGY_WORDS = SHADING_ENERGY_SIZE * SHADING_ENERGY_SIZE
+const PT_SHEEN_WORDS = SHEEN_LTC_SIZE * SHEEN_LTC_SIZE * 2
+const PT_GLASS_WORDS = GLASS_ENERGY_SIZE ** 3
 
 /** Where the tables begin in the lights' buffer, in words, and the words they take together. */
 export const PT_SHEEN_AT = PT_ENERGY_WORDS

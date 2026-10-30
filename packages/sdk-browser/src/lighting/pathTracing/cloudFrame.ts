@@ -13,10 +13,10 @@ import { ledgerAdmitted } from '../../gpu/core/deviceLedger.ts'
 import { volumeTablesBytes, type PathTracingGpu } from './gpuState.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
 
-/** The sampled textures the finish of a bounce binds where the clouds are traced, as its layout counts them (the cut's four, the scene trace's four, the air's depth table, the light grid's two, the sky's two, the cloud material's five and the acceleration map). A device that grants fewer (`maxSampledTexturesPerShaderStage`; the engine asks for more where the adapter offers them) traces no clouds. */
+/** @internal The sampled textures the finish of a bounce binds where the clouds are traced, as its layout counts them (the cut's four, the scene trace's four, the air's depth table, the light grid's two, the sky's two, the cloud material's five and the acceleration map). A device that grants fewer (`maxSampledTexturesPerShaderStage`; the engine asks for more where the adapter offers them) traces no clouds. */
 export const PT_CLOUD_FINISH_TEXTURES = 19
 
-/** Whether the device binds the textures the finish takes where the clouds are traced. */
+/** @internal Whether the device binds the textures the finish takes where the clouds are traced. */
 export const grantsPathTracedClouds = (device: GPUDevice) =>
   (device.limits?.maxSampledTexturesPerShaderStage ?? 16) >= PT_CLOUD_FINISH_TEXTURES
 
@@ -105,7 +105,7 @@ function clipFrame(up: readonly [number, number, number]) {
 }
 
 /**
- * The clouds' block of an image (`PtCloud`): the clip frame at the eye (up from the planet's centre, which the air's block places below the point of its ground plane where the planet stands), the layer's bottom
+ * @internal The clouds' block of an image (`PtCloud`): the clip frame at the eye (up from the planet's centre, which the air's block places below the point of its ground plane where the planet stands), the layer's bottom
  * and top radius (the planet's plus the part's altitude and thickness), the half side of the clip box (the farthest entry, and the march's length when it is measured from the eye) and the longest stretch, the width of
  * a texel of the map, the roughness cutoff (lifted when multiple scattering is left to the paths: mode 2), the flags and the sample the run is at.
  */

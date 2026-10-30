@@ -24,7 +24,6 @@ import { objectShadowClipMatrix } from './objectShadowClip.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { publishObjectShadowRead, releaseObjectShadowRead } from './objectShadowSelf.ts'
 
-export { objectShadowClipMatrix }
 import {
   OBJECT_SHADOW_DRAW_BINDING,
   OBJECT_SHADOW_DRAW_FLOATS,
@@ -335,7 +334,7 @@ export interface DrawnKey {
   readonly water: number
 }
 
-/** Whether the atlases are as the last image drew them, so that nothing is drawn or copied again: no graph reads time, and the hold's epoch, the scene, the casting, the atlas texture, the draw pipeline and the water volumes' revision are the same. */
+/** @internal Whether the atlases are as the last image drew them, so that nothing is drawn or copied again: no graph reads time, and the hold's epoch, the scene, the casting, the atlas texture, the draw pipeline and the water volumes' revision are the same. */
 export const atlasesAsDrawn = (
   state: Pick<
     Kept,

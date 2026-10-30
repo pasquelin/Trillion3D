@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { PT_ROUND_WGSL } from './viewWgsl.ts'
 
 /** The counts of the lists of retried paths, after the count of each bounce. */
-export const PT_RETRY_COUNTS = 2
+const PT_RETRY_COUNTS = 2
 
 /** The word of the queue the lists begin at, for `levels` bounces. */
 export const queueListBase = (levels: number) => levels + PT_RETRY_COUNTS

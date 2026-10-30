@@ -384,7 +384,7 @@ const hardwareSceneLayoutOf = oncePerDeviceKey((device: GPUDevice, light: LightA
 )
 
 /** The layout of the answer over the cards bindings `cards` (the final light, or the indirect light of the hit lighting's finishing pass) with the buffers `extra` past the hits. */
-export const hardwareAnswerLayout = (
+const hardwareAnswerLayout = (
   device: GPUDevice,
   light: LightAtlasFormat,
   cards: SurfaceHitBindings,

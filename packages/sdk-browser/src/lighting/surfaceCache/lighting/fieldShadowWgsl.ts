@@ -135,11 +135,13 @@ ${entry(FIELD_SHADOW_MESH_ENTRY, 'perLightTiles()')}`,
     [...shadowMaskCommonWgsl(format), MESH_SUN_TRACE_WGSL],
   )
 
-/** The pass through the global field over masks in the grey format, and over those of the light functions' coloured atlas, the coarse mip read by hand. */
+/** @internal The pass through the global field over masks in the grey format, and over those of the light functions' coloured atlas, the coarse mip read by hand. */
 export const FIELD_SHADOW_WGSL = fieldShadowProgram('grey', false)
+/** @internal The same pass over coloured masks. */
 export const FIELD_SHADOW_COLOURED_WGSL = fieldShadowProgram('colour', false)
-/** The pass through the suns' meshes over masks in the grey format, and in the coloured one. */
+/** @internal The pass through the suns' meshes over masks in the grey format, and in the coloured one. */
 export const FIELD_SHADOW_MESH_WGSL = fieldShadowMeshProgram('grey')
+/** @internal The same pass over coloured masks. */
 export const FIELD_SHADOW_MESH_COLOURED_WGSL = fieldShadowMeshProgram('colour')
 
 /** The pass through the global field over masks in `format` (the grey one, or the light functions' coloured atlas), the coarse mip read through

@@ -44,7 +44,7 @@ export interface FrontTiles {
   destroy(): void
 }
 
-/** The tiles of an image of `width × height` pixels. */
+/** @internal The tiles of an image of `width × height` pixels. */
 export const frontTileGrid = (width: number, height: number) =>
   [ceilDiv(width, FRONT_TILE_SIZE), ceilDiv(height, FRONT_TILE_SIZE)] as const
 

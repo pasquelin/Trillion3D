@@ -8,7 +8,7 @@ import { preparedPipeline } from '../../deferred/fullscreen.ts'
 import { SAMPLED_TILE, SAMPLED_TILE_MODES, SAMPLED_TILE_SIZE } from '../parameters.ts'
 import { DEBUG_COLORS, type DebugLines } from '../../../hair/debugLines.ts'
 
-/** The names the table writes, by tile mode. */
+/** @internal The names the table writes, by tile mode. */
 export const TILE_NAMES = [
   'Simple',
   'Complex',
@@ -22,7 +22,7 @@ export const TILE_NAMES = [
   'Single Textured Rect',
 ] as const
 
-/** The colour of a tile mode (r, g, b), the reference's palette: rectangle and textured lights' tiles a fifth toward red. */
+/** @internal The colour of a tile mode (r, g, b), the reference's palette: rectangle and textured lights' tiles a fifth toward red. */
 export function tileColor(mode: number): readonly [number, number, number] {
   const T = SAMPLED_TILE
   const kind =
@@ -57,6 +57,7 @@ const tileColourList = Array.from({ length: SAMPLED_TILE_MODES }, (_, mode) => {
   return `vec3f(${r},${g},${b})`
 }).join(',')
 
+/** @internal Read by engineShaders.manyLights.fixture.ts. */
 export const TILE_OVERLAY_WGSL = `struct Tiles{scale:vec2f,tilePixels:f32,stride:u32,empty:u32,pad0:u32,pad1:u32,pad2:u32}
 @group(0) @binding(0) var<uniform> tiles:Tiles;
 @group(0) @binding(1) var<storage,read> counts:array<u32>;

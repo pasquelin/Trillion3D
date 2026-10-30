@@ -37,7 +37,7 @@ import {
 const OIT_LIGHT_CLAMP = 65504
 
 /** The depth the collecting fragments are tested against, `oitSceneDepth(pixel)`, read from the texture the collect group binds; a program whose device cannot spare the texture reads it from the packed table instead (`foldOitDepth`). */
-export const OIT_DEPTH_TEXTURE_WGSL = wgslBlock(
+const OIT_DEPTH_TEXTURE_WGSL = wgslBlock(
   'OIT_DEPTH_TEXTURE_WGSL',
   [],
   `@group(${OIT_GROUP}) @binding(2) var oitDepth:texture_depth_2d;
@@ -45,7 +45,7 @@ fn oitSceneDepth(pixel:vec2u)->f32{return textureLoad(oitDepth,vec2i(pixel),0);}
 )
 
 /**
- * THE FRAGMENTS OF A PIXEL, PACKED (`oitLayout.ts` says where they lie): a fragment is its light (the colour it adds, already weighed by
+ * @internal THE FRAGMENTS OF A PIXEL, PACKED (`oitLayout.ts` says where they lie): a fragment is its light (the colour it adds, already weighed by
  * its opacity), its transmittance (what it lets through, per channel) and its depth. The depth is the float's own bits; the two colours are
  * the engine's 11-11-10 word (`packLight`), which keeps the light of a layer to a few percent and costs one word each. `oitClean` is the
  * one hold the packing takes a light by: no NaN, from 0 to what a kept sample holds.
@@ -89,7 +89,7 @@ fn oitHidden(last:OitFrag,depth:f32,threshold:f32)->bool{return depth>last.depth
 )
 
 /**
- * The multi-layer insertion of one fragment into the array of the nearest `samples` (`oitKept`, `oitCount` of them), as the reference's
+ * @internal The multi-layer insertion of one fragment into the array of the nearest `samples` (`oitKept`, `oitCount` of them), as the reference's
  * raster-ordered insertion does it: a fragment behind the last stored one whose merged transmittance is under the threshold in every channel is
  * dropped; else it is inserted by depth, and the one the array pushes out (the farthest, the fragment itself when it is behind them all) is
  * merged into the last by `oitMerge` when the array is full, stored at the end when it is not.
@@ -222,7 +222,7 @@ fn oitAdd(pixel:vec2u,f:OitFrag,key:vec2u){
   )
 
 /**
- * THE PIXEL'S FRAGMENTS IN KEY ORDER, read from the buffers `oit` and `oitB` (words) and the parameters `oitParams` the program declares: a fragment is
+ * @internal THE PIXEL'S FRAGMENTS IN KEY ORDER, read from the buffers `oit` and `oitB` (words) and the parameters `oitParams` the program declares: a fragment is
  * ordered by the triple (the primitive's place in the paint order, its triangle's rank, its place in the pixel's storage), which no two fragments
  * share, so that the order is total and the result the same whatever the order the fragments reached the buffer in. A pixel keeps at most
  * `OIT_LIST_BOUND` fragments in its list (`OIT_RUN` times `OIT_RUNS`), so the walk is bounded whatever the count that reached the pixel: the

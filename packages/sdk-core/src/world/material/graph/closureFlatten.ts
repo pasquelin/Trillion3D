@@ -16,7 +16,7 @@ export interface WeightTerm {
 }
 
 /** One slab of a closure: its terms inside the closure when several slabs are blended, and whether it sits under a vertical layering of the blended subtree. */
-export interface ClosureMember {
+interface ClosureMember {
   readonly slab: number
   readonly terms: readonly WeightTerm[]
   readonly under: boolean
@@ -38,7 +38,7 @@ export interface FlatClosure {
 }
 
 /** A vertical layering a closure is the base of: the closures of its top, and how many of their terms lie outside the layering (the terms from the root to it; the rest are the top's own coverage). */
-export interface VerticalLayer {
+interface VerticalLayer {
   readonly tops: readonly number[]
   readonly outside: number
 }

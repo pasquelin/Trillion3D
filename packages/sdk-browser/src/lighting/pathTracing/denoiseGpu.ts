@@ -6,7 +6,7 @@ const H16 = 'rgba16float' as const
 /** The room of a uniform slot (the device's offset alignment) and the slots a patch of the motion estimate uses at most, with the ones the rest of the denoiser uses. */
 const DN_SLOT_BYTES = 256
 /** The stride of the parameter slots on a device: its offset alignment, 256 at least. */
-export const slotBytesOf = (device: GPUDevice) =>
+const slotBytesOf = (device: GPUDevice) =>
   Math.max(DN_SLOT_BYTES, device.limits.minUniformBufferOffsetAlignment)
 const SLOTS_PER_PATCH = 240
 const SLOTS_FIXED = 64

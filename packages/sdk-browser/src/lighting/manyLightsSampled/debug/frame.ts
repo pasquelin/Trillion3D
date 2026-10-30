@@ -314,7 +314,7 @@ function sampleCounts(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, state:
 }
 
 /** Whether the image draws any view of the sampled lighting's debug (`encodeSampledDebug`). */
-export function sampledDebugAsked(rt: WebgpuPagesRuntime) {
+function sampledDebugAsked(rt: WebgpuPagesRuntime) {
   const values = followSampledLights(rt)
   return (
     values.sampledLights &&

@@ -12,7 +12,7 @@ import type { GridSource } from './voxelGrid/gridRasterize.ts'
 type Placed = ReturnType<typeof placementOf>
 
 /** The layout of the second group of the pass that samples a volume's material at the voxels of a grid: the buffer of samples. */
-export const gridSampleLayoutOf = oncePerDevice((device: GPUDevice) =>
+const gridSampleLayoutOf = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D heterogeneous volume grid samples',
     entries: [computeBufferEntry(HV_GRID_SAMPLE_BINDING.binding, 'storage')],

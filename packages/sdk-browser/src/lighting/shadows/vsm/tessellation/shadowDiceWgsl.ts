@@ -71,8 +71,9 @@ export const VSM_TESS_DICE_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'pagePool', binding: VSM_TESS_DICE_POOL_BINDING, slices: 1, access: 'atomic' },
   { resource: 'uniforms', binding: 1 },
 ]
-/** The group the dicing binds the `tess` buffer and the data atlas in, and the one it binds the pool in. */
+/** @internal The group the dicing binds the `tess` buffer and the data atlas in, and the one it binds the pool in. */
 export const VSM_TESS_DICE_TESS_GROUP = 1
+/** @internal Read by shadowDice.test.ts. */
 export const VSM_TESS_DICE_POOL_GROUP = 2
 
 /** The dicing's layers, in the order of the pool's slices and of the lists of visible patches (`VISIBLE_LISTS`): the entry point that dices the layer's

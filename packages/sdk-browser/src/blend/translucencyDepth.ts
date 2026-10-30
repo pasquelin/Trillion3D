@@ -6,7 +6,7 @@ import type { TranslucencyTargets } from './translucency.ts'
 import { pointGroup, pointPass, pointProgram, writePoint } from './translucencyPoint.ts'
 
 /**
- * THE DEPTH THE SMALLER LAYERS ARE TESTED AGAINST. Layers drawn into targets smaller than the image are tested against the scene's depth taken at
+ * @internal THE DEPTH THE SMALLER LAYERS ARE TESTED AGAINST. Layers drawn into targets smaller than the image are tested against the scene's depth taken at
  * their size: the texel of the scene's depth that lies under each texel of the smaller target, the first of its square, no filter (the point
  * filter). `DOWNSAMPLE_DEPTH_WGSL` reads it by integer coordinates, the destination texel times the ratio of the sizes, cut to the source's last
  * texel; the target is cleared to the far depth, so what the pass does not cover (past the drawn size) holds the background.

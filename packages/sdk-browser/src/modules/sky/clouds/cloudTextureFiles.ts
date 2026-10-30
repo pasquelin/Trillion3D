@@ -19,11 +19,11 @@ export const PATTERN_SIZE = 1024
 export const NOISE_VOLUME_SIZE = 128
 
 /** Bytes of `cloudPattern.bin`: 1024 × 1024 texels of four half floats (little-endian), row after row. */
-export const PATTERN_BYTES = PATTERN_SIZE * PATTERN_SIZE * 4 * 2
+const PATTERN_BYTES = PATTERN_SIZE * PATTERN_SIZE * 4 * 2
 
 /** Bytes of `cloudNoise.bin`: 128³ texels of four 8-bit channels, sRGB-encoded, slice after slice and
  *  row after row. */
-export const NOISE_VOLUME_BYTES = NOISE_VOLUME_SIZE ** 3 * 4
+const NOISE_VOLUME_BYTES = NOISE_VOLUME_SIZE ** 3 * 4
 
 /** A file's bytes, read once: the cached read, and the bytes it checks. A failed read is asked again
  *  at the next call. */

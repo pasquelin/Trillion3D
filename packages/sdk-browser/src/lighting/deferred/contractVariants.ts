@@ -242,7 +242,7 @@ function litTable(
 type LitTable<P> = ReturnType<typeof createLitVariants<P>>
 
 /**
- * THE ONE RESOLVER of the lit program a frame asks for: `pick`, `awaited` and the asks of the per-light and bounce programs all read it, so that the frame is held for exactly
+ * @internal THE ONE RESOLVER of the lit program a frame asks for: `pick`, `awaited` and the asks of the per-light and bounce programs all read it, so that the frame is held for exactly
  * the program it will be lent. With `toon`, the toon table's program (that of the sky light's occlusion and the capsule shadows where one is ready, else the plain toon table's),
  * lent only once its toon diffuse pipelines are compiled (`toonReady`): none before, the frame held on those pipelines (`asking`: the program whose pipelines `pick` and `awaited` ask held,
  * `askToon`, the one the frame would be lent; a resolve that only warms a program holds nothing), never a program without the toon data that would show the per-light ramp and then switch. A toon table that can never light, or not yet — its compile failed, or the device refused a

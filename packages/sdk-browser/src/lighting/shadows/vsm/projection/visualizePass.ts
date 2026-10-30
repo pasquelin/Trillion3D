@@ -62,7 +62,7 @@ export interface VsmVisualizeRequest {
   overdrawScale: number
 }
 
-/** The record, among the frame's `lights`, of the light the name `name` picks: the first whose name is exactly it, else the first whose name contains it; −1 (every light) for the empty name or a name no light bears. */
+/** @internal The record, among the frame's `lights`, of the light the name `name` picks: the first whose name is exactly it, else the first whose name contains it; −1 (every light) for the empty name or a name no light bears. */
 export function visualizedLight(lights: readonly { readonly id: string }[], name: string) {
   if (!name) return -1
   const exact = lights.findIndex((light) => light.id === name)
@@ -209,7 +209,8 @@ function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLoc
 }
 
 /** The views' state of `res`, if the views ever ran for it. */
-export const vsmVisualizeStateOf = (res: VsmResources) => res.projection?.visualize
+export const vsmVisualizeStateOf = (res: VsmResources): VsmProjectionState['visualize'] =>
+  res.projection?.visualize
 
 /** The views' state of the projection state `held`, made at its first ask, its targets of `width` × `height`. */
 function stateOf(device: GPUDevice, held: VsmProjectionState, width: number, height: number) {

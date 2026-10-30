@@ -5,7 +5,7 @@ import type { HitLightingSettings } from '../../../../../sdk-core/src/contracts/
 /** The bits of `ReflectionView.translucent.z`: the hit lighting runs, and it lights every hit (not only the ones the surface cache cannot light). */
 export const HIT_LIGHT = { on: 1, forced: 2 } as const
 
-/** `ReflectionView.translucent.w`: the shadow mode (0 off, 1 hard, 2 soft) in the low two bits, then these switches, then the shadow rays' translucency mode (0 opaque, 1 masked, 2 fractional) in the two bits from `translucencyShift`, then `captures`, then the reflection bounces (1 to 64) in the seven bits from `bouncesShift`, then the refraction events after the first (0 to 63) in the seven bits from `refractionsShift`. */
+/** @internal `ReflectionView.translucent.w`: the shadow mode (0 off, 1 hard, 2 soft) in the low two bits, then these switches, then the shadow rays' translucency mode (0 opaque, 1 masked, 2 fractional) in the two bits from `translucencyShift`, then `captures`, then the reflection bounces (1 to 64) in the seven bits from `bouncesShift`, then the refraction events after the first (0 to 63) in the seven bits from `refractionsShift`. */
 export const HIT_LIGHT_MODE = {
   direct: 4,
   skylight: 8,

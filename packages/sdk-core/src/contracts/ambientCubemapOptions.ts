@@ -33,7 +33,7 @@ export const AMBIENT_CUBEMAP_RULES = /* @__PURE__ */ (() =>
   ] as const))()
 
 /** The least side of the cube, in texels: its mip chain (`../lighting/ambientCubemapMips.ts`) must reach past the four mips the hemisphere's convolution sits above the last. */
-export const AMBIENT_CUBEMAP_MIN_SIZE = 16
+const AMBIENT_CUBEMAP_MIN_SIZE = 16
 
 /** The field of one ambient cubemap setting. */
 export type AmbientCubemapField = keyof typeof AMBIENT_CUBEMAP_RULES

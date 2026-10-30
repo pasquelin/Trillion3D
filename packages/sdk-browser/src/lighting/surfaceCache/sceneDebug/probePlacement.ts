@@ -22,6 +22,7 @@ const NORMAL = 10 / CM
 const YELLOW = gpuLineColor(1, 1, 0)
 const MAGENTA = gpuLineColor(1, 0, 1)
 
+/** @internal Read by probePlacement.test.ts. */
 export const probePlacementWgsl = wgslProgram(
   `struct Placement{grid:vec4u,scale:vec4f,reach:vec4f}
 @group(0) @binding(0) var<uniform> place:Placement;

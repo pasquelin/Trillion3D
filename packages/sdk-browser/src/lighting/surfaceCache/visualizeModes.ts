@@ -34,7 +34,7 @@ export const VISUALIZE_MODE = {
 const M = VISUALIZE_MODE
 
 /** The modes a card's layer is shown for, which the read library substitutes for the final light of each card. */
-export const VISUALIZE_LAYER_MODES = [
+const VISUALIZE_LAYER_MODES = [
   M.albedo,
   M.normals,
   M.emissive,
@@ -60,7 +60,7 @@ export const VISUALIZE_HISTORY_MODES: readonly number[] = [
 ]
 
 /** The numbers of the local position and the velocity, by name: the reference shows them with hardware ray tracing only and gives them no pass of their own, so here they draw as the scene (`VISUALIZE_MODE.scene`) and stay out of `VISUALIZE_MODE`. */
-export const VISUALIZE_SCENE_ALIAS = { localPosition: 14, velocity: 15 } as const
+const VISUALIZE_SCENE_ALIAS = { localPosition: 14, velocity: 15 } as const
 
 export const VISUALIZE_SCENE_ALIASES: readonly number[] = Object.values(VISUALIZE_SCENE_ALIAS)
 
@@ -157,7 +157,7 @@ export function visualizeLabelOf(mode: number, reflectionRays = ''): string {
 /** The pixels between the tiles of an overview and the display's edge. */
 export const OVERVIEW_TILE_MARGIN = 4
 
-/** The tiles the overview modes draw, in order, and how many fit a row. */
+/** @internal The tiles the overview modes draw, in order, and how many fit a row. */
 export const OVERVIEW_TILES: Readonly<
   Record<number, { modes: readonly number[]; perRow: number }>
 > = {

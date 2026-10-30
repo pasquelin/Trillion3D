@@ -26,7 +26,7 @@ import { atlasTileWgsl } from './atlasTileWgsl.ts'
 /** The groups of a copy: the atlas buffer at `ATLAS_COPY_ATLAS_BINDING`, the VSM tables at group 0 and the depth texture (out) at group 1. */
 export const ATLAS_COPY_ATLAS_BINDING = 0
 /** The threads a group of the copy out has, and the groups across a map's row. */
-export const ATLAS_COPY_THREADS = 64
+const ATLAS_COPY_THREADS = 64
 export const ATLAS_COPY_GROUPS_ACROSS = 64
 
 /** The VSM tables a copy reads (and in the out, the pool it joins to). */

@@ -7,7 +7,7 @@ import { visibleGgxHalf } from '../../../../../math/src/wgsl/sampling.ts'
 export const TRACED_PATH_OFFSET = 0.0005
 
 /** The blend modes of a hit's material as the path reads them. */
-export const TRACED_BLEND = { opaque: 0, translucent: 1 } as const
+const TRACED_BLEND = { opaque: 0, translucent: 1 } as const
 
 /**
  * A REFRACTION OR A REFLECTION SAMPLED AT A SURFACE (`rttSampleRefraction`): the ray `dir` meets the surface of normal `normal` (facing the ray) going from a

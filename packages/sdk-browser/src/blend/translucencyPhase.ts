@@ -22,7 +22,7 @@ export const imagePasses = ({
 }: Pick<WebgpuPagesRuntime, 'blendState' | 'context'>) =>
   blendState.translucencyPasses | poolPasses(context.particles)
 
-/** Whether this image splits its layers by pass: the depth of field is drawn on it, and the counting
+/** @internal Whether this image splits its layers by pass: the depth of field is drawn on it, and the counting
  *  variant does not measure the pass whole. Else every layer of the passes before the motion blur is
  *  drawn at once and composed after the depth of field's place, where there is none. */
 export function splitsTranslucency(rt: WebgpuPagesRuntime) {

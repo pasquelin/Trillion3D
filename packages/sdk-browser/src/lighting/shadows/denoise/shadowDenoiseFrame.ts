@@ -311,7 +311,7 @@ function stateFor(gpu: WebgpuPagesRuntime['gpu'], device: GPUDevice): State {
   return made
 }
 
-/** What image `frame` reads of `held`: pinned at the image's first encode, so that a second encoder of the image, encoded after the first was submitted and advanced the turn, reads the history the first read and writes the one it wrote. */
+/** @internal What image `frame` reads of `held`: pinned at the image's first encode, so that a second encoder of the image, encoded after the first was submitted and advanced the turn, reads the history the first read and writes the one it wrote. */
 export function readOf(held: History, frame: number) {
   if (held.read?.frame !== frame)
     held.read = { frame, turn: held.turn, last: held.last, rect: held.rect }

@@ -125,7 +125,7 @@ function kernelOf(device: GPUDevice, format: AtlasFormat, program: StandaloneMas
 
 /** The block of a light function material for the programs that evaluate it apart from the atlas: its graph's values (each texture at the slot of
  *  `places`), else its colour and the slot of its map; none while a texture of the graph has no slot. */
-export function materialBlockOf(
+function materialBlockOf(
   rt: WebgpuPagesRuntime,
   maps: LightFunctionMaps,
   graph: GraphSlot | undefined,

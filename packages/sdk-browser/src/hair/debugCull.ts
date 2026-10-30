@@ -8,7 +8,7 @@ const FRUSTUM_FAR = 0.9999
 
 /** A groom the sun's test was asked of, for the debug view: the sun (its rank among the lights that cast), its frame (nine numbers, the rows of its axes), the groom's box
  *  in that frame (extended along the sun's direction) and in the world (six numbers each), and whether the extended box reaches the camera's frustum. */
-export interface HairCullEntry {
+interface HairCullEntry {
   light: number
   readonly axes: Float64Array
   readonly inLight: Float64Array

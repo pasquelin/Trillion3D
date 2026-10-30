@@ -70,7 +70,7 @@ const itemsOf = (rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) => [
 /** The blend programs built again over `items`, in the feedback variant in place when they land: one
  *  swapped meanwhile — a texture came or went (`followFeedback`) — builds them again, or their
  *  pipelines would not match the pass. None when the device refuses them. */
-export async function buildGranted(
+async function buildGranted(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   items: ReturnType<typeof itemsOf>,

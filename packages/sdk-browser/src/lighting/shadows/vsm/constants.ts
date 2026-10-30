@@ -184,11 +184,8 @@ export const VSM_PROJECTION_GROUP_SIZE = 8
 export const VSM_PAGE_LIST = { lru: 0, available: 1, empty: 2, requested: 3 } as const
 export const VSM_PAGE_LISTS = Object.keys(VSM_PAGE_LIST).length
 
-/** Pool array slices: 0 dynamic, 1 static (with caching). */
+/** Pool array slices: 0 dynamic, 1 static (with caching). The slice past them (index `VSM_POOL_SLICES`) is made only for the overdraw view: the shadow raster's count of draws a texel (`layout.overdraw`). */
 export const VSM_POOL_SLICES = 2
-
-/** The pool's slice past the two, made only for the overdraw view: the shadow raster's count of draws a texel (`layout.overdraw`). */
-export const VSM_OVERDRAW_SLICE = VSM_POOL_SLICES
 
 /**
  * Declared: the width, in texels, of a row of the physical pool and of the page tables. The tables

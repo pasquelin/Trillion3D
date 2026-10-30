@@ -102,7 +102,7 @@ fn litTraceOf(g:vec2u,begin:f32)->LitTrace{
 /** The place of the texel g in the hit lighting's radiance buffer: a trace holds LIT_FIRST_VECS vec4u for its first vertex, then four for each vertex more a path of the view can hold (its reflection bounces over its refraction stretches; the vertex k, litVertexAt). */
 fn litSlot(g:vec2u)->u32{return (g.y*reflectionGridSize().x+g.x)*(${LIT_FIRST_VECS}u+${LIT_BOUNCE_VECS}u*(hitLightVertices()-1u));}`
 
-/** What the first pass asks of the reflections: the lobe's trace share, a sun shadow ray running as far as the view's longest ray, and no back face reaching it (the trace culls them). */
+/** @internal What the first pass asks of the reflections: the lobe's trace share, a sun shadow ray running as far as the view's longest ray, and no back face reaching it (the trace culls them). */
 export const LIT_DIRECT_HOST = litDirectHostWgsl({
   traceShare: 'reflectionTraceShare(alpha,0u)',
   sunReach: 'reflectionView.march.w',

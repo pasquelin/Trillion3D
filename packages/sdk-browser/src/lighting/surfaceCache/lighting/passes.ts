@@ -694,7 +694,7 @@ function stochasticShadingPasses(
   if (temporal) stochasticTemporalPass(e, kernels, buffers, read)
 }
 
-/** The passes between the lights of the tiles and their light: the shadow masks, the traces' arguments
+/** @internal Read by fieldShadowPasses.test.ts. The passes between the lights of the tiles and their light: the shadow masks, the traces' arguments
  *  and the traces, answered through the scene's triangles or through the distance fields. */
 export function shadowPasses(e: Encoding) {
   const { traced, field } = e

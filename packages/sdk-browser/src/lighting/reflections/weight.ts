@@ -360,5 +360,6 @@ export const NO_LOCAL_LIGHT_WGSL = wgslBlock(
   `fn resolvedLocalLight(sky:vec3f,N:vec3f,V:vec3f,rough:f32)->vec3f{return sky;}`,
 )
 
+/** @internal Read by weight.test.ts, weightLook.test.ts, weightIndirect.test.ts, closureReflections.test.ts and skyShadowing.test.ts. */
 export const { resolvedReflectionWgsl, resolvedReflectionOccludedWgsl, RESOLVED_INDIRECT_WGSL } =
   reflectionResolveWgsl(NO_LOCAL_LIGHT_WGSL)

@@ -24,7 +24,7 @@ import {
 /** Bytes between the uniforms of the blur steps: the offset a uniform binding is aligned to. */
 export const STEP_STRIDE = 256
 /** Bytes a blur step's uniform holds: the step's values and the sizes of the rect drawn. */
-export const STEP_BYTES = 32
+const STEP_BYTES = 32
 
 /** The textures of a size and what binds them. */
 export interface Targets {

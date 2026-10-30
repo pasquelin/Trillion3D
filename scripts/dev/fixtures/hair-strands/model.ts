@@ -20,7 +20,7 @@ const SCALP_SEGMENTS = 32
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 
 /** A number in [0, 1) from a rank and a salt: a 32-bit integer hash, so no platform draws another. */
-export function unit(rank: number, salt: number) {
+function unit(rank: number, salt: number) {
   let h = Math.imul(rank ^ Math.imul(salt, 0x9e3779b1), 0x85ebca6b)
   h ^= h >>> 13
   h = Math.imul(h, 0xc2b2ae35)

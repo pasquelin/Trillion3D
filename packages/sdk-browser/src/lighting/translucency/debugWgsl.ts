@@ -12,14 +12,14 @@ export const DEBUG_CULL_WORDS = DEBUG_CULL_PLANES * 4 + 4
 /** The words of the counts: the cells in view, then the cells marked, a word a cascade each. */
 export const DEBUG_COUNT_WORDS = 2 * TRANSLUCENCY_CASCADES
 /** The colour of a cascade's boxes, by the cascade's number: the inner one green, the outer one yellow. */
-export const DEBUG_CASCADE_COLORS = [gpuLineColor(0, 1, 0), gpuLineColor(1, 1, 0)] as const
+const DEBUG_CASCADE_COLORS = [gpuLineColor(0, 1, 0), gpuLineColor(1, 1, 0)] as const
 
 /** Where the counting binds: the frame, the camera's planes, the dilated marks and the counts. */
-export const DEBUG_CULL_BINDING = { frame: 0, planes: 1, marks: 2, counts: 3 } as const
+const DEBUG_CULL_BINDING = { frame: 0, planes: 1, marks: 2, counts: 3 } as const
 /** Where the boxes' kernel binds: the frame, the dilated marks, then the lines and their count (`gpuLineSink`). */
 export const DEBUG_BOXES_BINDING = { frame: 0, marks: 1, lines: 2, count: 3 } as const
 /** Where the spheres' draw binds: the frame, the viewer and the volume. */
-export const DEBUG_VISUALIZE_BINDING = { frame: 0, viewer: 1, volume: 2 } as const
+const DEBUG_VISUALIZE_BINDING = { frame: 0, viewer: 1, volume: 2 } as const
 
 const WORKGROUP = `@compute @workgroup_size(${TRANSLUCENCY_WORKGROUP},${TRANSLUCENCY_WORKGROUP},${TRANSLUCENCY_WORKGROUP})`
 /** The groups a dispatch over the cube takes along each axis of a 2D dispatch: `side` along the first, `side` squared along the second (the cube's depth slabs stacked). */

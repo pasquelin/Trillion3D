@@ -1,10 +1,11 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 
 /** The threads of a workgroup of the sort, its bins (one for each two threads), and the traces a thread takes. */
-export const SORT_THREADS = 256
+const SORT_THREADS = 256
+/** @internal Read by sortWgsl.test.ts. */
 export const SORT_BINS = SORT_THREADS / 2
-export const SORT_ELEMENTS_PER_THREAD = 16
-/** The traces one workgroup sorts. */
+const SORT_ELEMENTS_PER_THREAD = 16
+/** @internal The traces one workgroup sorts. */
 export const SORT_TRACES = SORT_THREADS * SORT_ELEMENTS_PER_THREAD
 
 /** The bindings of the sort, in group 0. */

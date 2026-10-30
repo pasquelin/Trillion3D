@@ -59,7 +59,7 @@ export interface CloudShown {
 }
 
 /** A composition held back for a stage of the frame (`CloudViewGpu.deferred`). */
-export type CloudDeferred =
+type CloudDeferred =
   | {
       readonly stage: 'water'
       readonly compose: (water?: GPUTextureView) => void

@@ -402,7 +402,7 @@ interface HairImageDemand {
   readonly needed: number
 }
 
-/** The sample bands, `rows` rows each but the last, and the lists of `tileCapacity` tiles; `readback`
+/** @internal The sample bands, `rows` rows each but the last, and the lists of `tileCapacity` tiles; `readback`
  *  the usage a proof adds. */
 export function allocateSamples(
   allocator: Parameters<typeof allocateHairTiles>[0],

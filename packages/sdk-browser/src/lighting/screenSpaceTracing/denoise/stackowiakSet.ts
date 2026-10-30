@@ -4,6 +4,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
  *  the quad's four pixels in the order of their track (left to right, then top to bottom), x then y. Each set holds the offsets that
  *  follow the previous ones' by increasing distance, the first set the quad's own four pixels. */
 export const STACKOWIAK_SET_COUNT = 56
+/** @internal Read by denoiseWgsl.test.ts. */
 export const STACKOWIAK_OFFSETS: readonly number[] = [
   -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, -1.5, 0.5, -1.5, -0.5, -0.5, 1.5, 1.5, -0.5, 0.5,
   -1.5, 2.5, -0.5, 1.5, 0.5, -0.5, -1.5, -1.5, -2.5, -0.5, -2.5, -1.5, -1.5, -0.5, 2.5, -1.5, 1.5,

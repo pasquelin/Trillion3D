@@ -71,10 +71,10 @@ export interface PathTracingImageContext {
 }
 
 /** The blocks of an image's dispatches: round `r` of bounce `b` of tile `t` is block `(t * (depth + 2) + b) * PT_STEPS + r`. */
-export const blockOf = (tile: number, depth: number, bounce: number, round = 0) =>
+const blockOf = (tile: number, depth: number, bounce: number, round = 0) =>
   (tile * (depth + 2) + bounce) * PT_STEPS + round
 
-/** The bits of the first flags word the view asked for sets (`PT_VIEW_FLAG`, `PT_CAPTURE`): the meshes translucent whole left out where the views do not include them, and, for the views whose value only the trace knows, the field it keeps. */
+/** @internal The bits of the first flags word the view asked for sets (`PT_VIEW_FLAG`, `PT_CAPTURE`): the meshes translucent whole left out where the views do not include them, and, for the views whose value only the trace knows, the field it keeps. */
 export function viewFlagsOf(settings: PathTracingSettings) {
   const mode = settings.pathTracingVisualize
   if (mode === 'none') return 0

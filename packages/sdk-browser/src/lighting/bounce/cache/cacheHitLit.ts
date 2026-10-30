@@ -58,21 +58,21 @@ export interface CacheHitLighting {
   exposure: number
 }
 
-/** The mode word the cache's hits are lit with (`cache.lit`): the settings' lights and shadows, the one bounce and no refraction or reflection capture. */
+/** @internal The mode word the cache's hits are lit with (`cache.lit`): the settings' lights and shadows, the one bounce and no refraction or reflection capture. */
 export const cacheHitLightWord = (hit: CacheHitLighting) => singleBounceLightWord(hit.settings)
 
 /** The word the maps' rays were lit with, after the trace: the hit lighting's where the trace ran its lit path (`ran`), the cards' (0) otherwise, whatever the settings or the kernels ask. */
 export const cacheLitWordOf = (hit: CacheHitLighting | null | undefined, ran: boolean) =>
   ran && hit ? cacheHitLightWord(hit) : 0
 
-/** The tiles of the trace atlas a slice may hold while the hit lighting runs: the most whose rays' radiance fits one storage binding of the device. */
+/** @internal The tiles of the trace atlas a slice may hold while the hit lighting runs: the most whose rays' radiance fits one storage binding of the device. */
 export const cacheLitMostTiles = (device: GPUDevice) => Math.floor(litMostRays(device) / TILE_RAYS)
 
 /** Whether the settings ask the cache's rays lit where their hits stand: they light the probes' hits (`hitLightingProbesRun`) and the cache's rays go through the triangles (`traced`). The user's mode alone: the word the maps are made under follows it, never what an image has (a scene trace, kernels, a budget). */
 export const cacheLitWanted = (queued: Pick<Queued, 'hit'>, traced: boolean) =>
   traced && !!queued.hit && hitLightingProbesRun(queued.hit.settings)
 
-/** Whether this image's cache rays are lit where their hits stand: the settings ask it (`cacheLitWanted`) and the image has the scene trace. An image without it lights them from the cards, the mode staying the user's. */
+/** @internal Whether this image's cache rays are lit where their hits stand: the settings ask it (`cacheLitWanted`) and the image has the scene trace. An image without it lights them from the cards, the mode staying the user's. */
 export const cacheLitAsked = (queued: Queued, traced: boolean) =>
   !!queued.rays && cacheLitWanted(queued, traced)
 
@@ -112,7 +112,7 @@ export const cacheTracedKernelOf = (
     isPending,
   )?.kernel
 
-/** The images in a row the hit lighting is admitted at a slice smaller than the one refused before a refusal is forgotten (else its count is kept, so that a refusal that comes back doubles the wait). */
+/** @internal The images in a row the hit lighting is admitted at a slice smaller than the one refused before a refusal is forgotten (else its count is kept, so that a refusal that comes back doubles the wait). */
 export const CACHE_LIT_CALM_IMAGES = 600
 
 /** A refusal of the hit lighting's resources (the lists, or the marks texture of the trace atlas), with the slice of tiles it was asked for, and the images admitted since at a smaller slice (counted in place: it is read every image). */

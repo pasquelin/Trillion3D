@@ -249,9 +249,9 @@ export const fogProgramsFor = (local: boolean, filterableMip: boolean) => {
   return programs
 }
 
-/** The programs of a session that supports the local fog volumes (the default), the coarse mip read by hand. */
+/** @internal The programs of a session that supports the local fog volumes (the default), the coarse mip read by hand. */
 export const FOG_PROGRAMS = fogProgramsFor(true, false)
 
-/** The programs of a session whose project switch `localFogVolumeSupport` is off: none holds any of the local
+/** @internal The programs of a session whose project switch `localFogVolumeSupport` is off: none holds any of the local
  *  fog volumes' code; the coarse mip read by hand. */
 export const fogProgramsWithoutLocal = () => fogProgramsFor(false, false)

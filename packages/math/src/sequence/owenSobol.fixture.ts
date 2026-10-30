@@ -62,7 +62,7 @@ function thirdDimension(index: number) {
 }
 
 /**
- * The first three dimensions of the point of the pixel (`x`, `y`) at `frame`, the sample `sampleIndex` of `sampleCount`, each in [0, 1):
+ * @internal The first three dimensions of the point of the pixel (`x`, `y`) at `frame`, the sample `sampleIndex` of `sampleCount`, each in [0, 1):
  * the index `(tile · sampleCount + sampleIndex)` of the sequence, `tile` the pixel's place on the Hilbert curve over its low 8 bits
  * plus 65536 a frame, the seed starting from zero so that every pixel follows the same sequence.
  */

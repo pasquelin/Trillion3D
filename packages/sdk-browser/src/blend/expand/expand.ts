@@ -37,7 +37,7 @@ type BlendPlanUpload = {
   keyWords: Uint32Array
 }
 
-/** The uploads and the verdict's clear of the kernels' buffers: the only writes the host sends them. */
+/** @internal The uploads and the verdict's clear of the kernels' buffers: the only writes the host sends them. */
 export function expandUploads(
   device: GPUDevice,
   buffers: ExpandBuffers,

@@ -162,7 +162,7 @@ export function startedTracedKernel(
 }
 
 /**
- * The trace that casts the rays through the scene's triangles (`cacheTracedProgramOf`), made once for the device and the format `light` the maps are stored in (the surface
+ * @internal The trace that casts the rays through the scene's triangles (`cacheTracedProgramOf`), made once for the device and the format `light` the maps are stored in (the surface
  * cache's final light is read in the same) when a scene has acceleration structures and the cache's rays are traced: compiled off the frame, not waited for by the cache's own
  * kernels — until it is `ready` the rays are marched through the field. Its layouts are the cache's own group with the cut's tables, and the scene trace's.
  */

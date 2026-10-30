@@ -25,7 +25,7 @@ const affineBarycentric = wgslFn(
 }`,
 )
 
-/** The perspective-correct weights of `p` on the screen corners `s0..s2` (`xy` read), `iw` their
+/** @internal The perspective-correct weights of `p` on the screen corners `s0..s2` (`xy` read), `iw` their
  *  `1/w`, `area` their signed area: the affine weights scaled by `1/w` and renormalised, kept
  *  affine where the scaled sum is zero; a fixed third each on a degenerate triangle. */
 export const perspectiveBarycentric = wgslFn(

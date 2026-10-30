@@ -27,6 +27,7 @@ const CROSS_SIZE = 0.02
 const FOUND_BYTES = 32
 const YELLOW = gpuLineColor(1, 1, 0)
 
+/** @internal Read by reflectionTraces.test.ts. */
 export const reflectionTraceWgsl = wgslProgram(
   `struct Query{cursor:vec4f}
 @group(0) @binding(${AT.query}) var<uniform> query:Query;

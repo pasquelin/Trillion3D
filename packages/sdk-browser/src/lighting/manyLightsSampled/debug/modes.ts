@@ -111,7 +111,7 @@ export function overviewLayout(view: number): { tiles: readonly number[]; perRow
 }
 
 /** The margin, in pixels, around the tiles of an overview. */
-export const OVERVIEW_MARGIN = 4
+const OVERVIEW_MARGIN = 4
 
 /** The rectangle (x, y, width, height) of tile `index` of a layout of `perRow` tiles a row over an image of `size`; the whole image for a lone view. */
 export function tileRect(
