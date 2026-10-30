@@ -1,27 +1,13 @@
 // The trace of the sun's test of the grooms out of view, and the lines it draws.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boxSphereOf } from './boxSphere.ts'
 import { armHairCullTrace, drawHairCull } from './debugCull.ts'
 import { createDebugLines } from './debugLines.ts'
-import {
-  createHairShadowPlan,
-  hairReachedByLight,
-  hairShadowPlan,
-  type HairShadowLight,
-} from './shadowCasters.ts'
-
-const VIEW = Float64Array.from([
-  1, 0, 0, 10, -1, 0, 0, 10, 0, 1, 0, 1, 0, -1, 0, 1, 0, 0, 1, 10, 0, 0, -1, 10,
-])
-const GROOM = boxSphereOf([-0.5, 5, -0.5, 0.5, 6, 0.5])
-const sun = (direction: [number, number, number]): HairShadowLight => ({
-  kind: 'directional',
-  direction,
-})
+import { createHairShadowPlan, hairReachedByLight, hairShadowPlan } from './shadowCasters.ts'
+import { GROOM, VIEW, sunAlong } from './shadowView.fixture.ts'
 
 test('an armed trace asks every sun and keeps what each found; a quiet one stops at the first that reaches', () => {
-  const lights = [sun([0, -1, 0]), sun([1, 0, 0]), sun([0, -1, 0])]
+  const lights = [sunAlong([0, -1, 0]), sunAlong([1, 0, 0]), sunAlong([0, -1, 0])]
   const reach = hairShadowPlan(createHairShadowPlan(), { lights, distance: 20 }, VIEW)
   const { trace } = reach
   armHairCullTrace(trace, false)
@@ -44,7 +30,7 @@ test('an armed trace asks every sun and keeps what each found; a quiet one stops
 })
 
 test("a trace is a view's: another view's test leaves it as it was", () => {
-  const lights = [sun([0, -1, 0])]
+  const lights = [sunAlong([0, -1, 0])]
   const first = hairShadowPlan(createHairShadowPlan(), { lights, distance: 20 }, VIEW)
   const second = hairShadowPlan(createHairShadowPlan(), { lights, distance: 20 }, VIEW)
   armHairCullTrace(first.trace, true)
@@ -58,7 +44,7 @@ test("a trace is a view's: another view's test leaves it as it was", () => {
 test('the trace draws the frustum, one bound for each sun and two boxes for each groom', () => {
   const reach = hairShadowPlan(
     createHairShadowPlan(),
-    { lights: [sun([0, -1, 0])], distance: 20 },
+    { lights: [sunAlong([0, -1, 0])], distance: 20 },
     VIEW,
   )
   armHairCullTrace(reach.trace, true)

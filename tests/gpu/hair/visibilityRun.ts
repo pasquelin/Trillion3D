@@ -36,16 +36,9 @@ import { hairFlagsOf } from '../../../packages/sdk-browser/src/hair/visibilityBl
 import { createSurfaceBuffer } from '../../../packages/sdk-browser/src/materials/surface/surfaceAllocation.ts'
 import { SURFACE_COLOUR_LAYERS } from '../../../packages/sdk-browser/src/materials/surface/surfaceOutputs.ts'
 import { invertMatrix4 } from '../../../packages/math/src/matrix/matrix4Inverse.ts'
-import {
-  checkCompaction,
-  checkGbuffer,
-  checkMaterial,
-  checkRuns,
-  checkSamples,
-  checkTiles,
-  checkTransmittance,
-  type Readbacks,
-} from './visibilityChecks.ts'
+import { checkRuns, checkSamples, checkTiles, checkTransmittance } from './visibilityChecks.ts'
+import { checkCompaction, checkGbuffer, checkMaterial } from './visibilityCompaction.ts'
+import type { Readbacks } from './visibilityReadbacks.ts'
 import {
   closedForm,
   FULL_COVERAGE,

@@ -6,6 +6,24 @@ Object.assign(globalThis, { GPUTextureUsage: { STORAGE_BINDING: 8, TEXTURE_BINDI
 
 type Gpu = Parameters<ReturnType<typeof localMaskMerge>['layersFor']>[0]
 
+const idleDevice = () =>
+  ({
+    createTexture: ({ label }: { label: string }) => ({
+      label,
+      createView: () => ({}),
+      destroy: () => {},
+    }),
+    queue: {},
+  }) as unknown as GPUDevice
+
+const mergeOfNothing = () =>
+  localMaskMerge({
+    label: 'merge',
+    passLabel: 'merge',
+    entry: 'main',
+    module: () => ({}) as GPUShaderModule,
+  })
+
 test('the layers are kept a view: one view asking or letting go leaves the other’s textures', () => {
   let made = 0
   const destroyed: string[] = []
@@ -20,12 +38,7 @@ test('the layers are kept a view: one view asking or letting go leaves the other
     },
     queue: {},
   } as unknown as GPUDevice
-  const merger = localMaskMerge({
-    label: 'merge',
-    passLabel: 'merge',
-    entry: 'main',
-    module: () => ({}) as GPUShaderModule,
-  })
+  const merger = mergeOfNothing()
   const a = {} as Gpu
   const b = {} as Gpu
   const first = merger.layersFor(a, device, [4, 4], 2)
@@ -39,20 +52,8 @@ test('the layers are kept a view: one view asking or letting go leaves the other
 })
 
 test('the layers shrink to the most lights asked once a keeping window passes', () => {
-  const device = {
-    createTexture: ({ label }: { label: string }) => ({
-      label,
-      createView: () => ({}),
-      destroy: () => {},
-    }),
-    queue: {},
-  } as unknown as GPUDevice
-  const merger = localMaskMerge({
-    label: 'merge',
-    passLabel: 'merge',
-    entry: 'main',
-    module: () => ({}) as GPUShaderModule,
-  })
+  const device = idleDevice()
+  const merger = mergeOfNothing()
   const view = {} as Gpu
   const big = merger.layersFor(view, device, [4, 4], 8, false, 0)
   assert.equal(merger.layersFor(view, device, [4, 4], 2, false, 10), big)
@@ -75,12 +76,7 @@ test('layers made on another device are destroyed at once and made again on the 
       }),
       queue: {},
     }) as unknown as GPUDevice
-  const merger = localMaskMerge({
-    label: 'merge',
-    passLabel: 'merge',
-    entry: 'main',
-    module: () => ({}) as GPUShaderModule,
-  })
+  const merger = mergeOfNothing()
   const view = {} as Gpu
   const first = merger.layersFor(view, deviceOf('old'), [4, 4], 2)
   const moved = merger.layersFor(view, deviceOf('new'), [4, 4], 2)
@@ -89,20 +85,8 @@ test('layers made on another device are destroyed at once and made again on the 
 })
 
 test('the blockers’ distances stay while a window asks them and go when one ends without', () => {
-  const device = {
-    createTexture: ({ label }: { label: string }) => ({
-      label,
-      createView: () => ({}),
-      destroy: () => {},
-    }),
-    queue: {},
-  } as unknown as GPUDevice
-  const merger = localMaskMerge({
-    label: 'merge',
-    passLabel: 'merge',
-    entry: 'main',
-    module: () => ({}) as GPUShaderModule,
-  })
+  const device = idleDevice()
+  const merger = mergeOfNothing()
   const view = {} as Gpu
   const withHits = merger.layersFor(view, device, [4, 4], 2, true, 0)
   assert.ok(withHits.hits)

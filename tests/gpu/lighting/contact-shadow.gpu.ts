@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { PIXEL_MODEL } from '../../../packages/sdk-browser/src/materials/surface/pixelModel.ts'
-import type { ContactCase } from './contactShadowPage.ts'
+import type { ContactCase } from './contactShadowProgram.ts'
 
 /** A light that casts a shadow and names a ray of a metre, 30 degrees over a platform 0.3 m high that
  *  starts 0.25 m ahead of the probe: the ray passes under its top and the platform is hit. */

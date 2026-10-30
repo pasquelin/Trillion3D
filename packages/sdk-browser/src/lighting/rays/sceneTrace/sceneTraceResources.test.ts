@@ -27,6 +27,19 @@ const VIEW = {
   excludesSky: true,
 } as const
 
+/** A trace with room for three placements, over a hold the test releases. */
+const traceOfThree = (t: Parameters<typeof testHold>[0]) =>
+  ensureTrace(testHold(t), undefined, fakeDevice().device, fileOf(), 3).sceneTrace!
+
+/** A red surface at a quarter of opacity, the words of a placement that wears it. */
+const redSurface = () => ({
+  baseColor: [1, 0, 0],
+  metalness: 0,
+  roughness: 0.5,
+  emissive: [0, 0, 0],
+  opacity: 0.25,
+})
+
 /** The words the table holds for each placement it has room for: its record, its culling word and its material. */
 const PLACEMENT_WORDS = 2 + TRACED_MATERIAL_WORDS
 
@@ -155,17 +168,8 @@ test('the table holds the file’s records, then the record of each placement; m
 })
 
 test('the table ends with the material of each placement, where the parameters say it begins: the grey of a placement that wears none, the surface’s words of one that does', (t) => {
-  const hold = testHold(t)
-  const { device } = fakeDevice()
-  const trace = ensureTrace(hold, undefined, device, fileOf(), 3).sceneTrace!
-  const surface = {
-    baseColor: [1, 0, 0],
-    metalness: 0,
-    roughness: 0.5,
-    emissive: [0, 0, 0],
-    opacity: 0.25,
-    transparent: true,
-  }
+  const trace = traceOfThree(t)
+  const surface = { ...redSurface(), transparent: true }
   trace.syncPlacements([{ mesh: 3, primitive: 5, worn: { surface } }, {}])
   const table = words((trace.table as unknown as { data: Uint8Array }).data)
   const floats = new Float32Array(table.buffer, table.byteOffset, table.length)
@@ -229,17 +233,8 @@ test('the culling is written to the parameters: the mode, the switches, the view
 })
 
 test('the material words are not made again while the surfaces stand at their versions and the cutouts’ stamp stands', (t) => {
-  const hold = testHold(t)
-  const { device } = fakeDevice()
-  const trace = ensureTrace(hold, undefined, device, fileOf(), 3).sceneTrace!
-  const surface = {
-    baseColor: [1, 0, 0],
-    metalness: 0,
-    roughness: 0.5,
-    emissive: [0, 0, 0],
-    opacity: 0.25,
-    version: 1,
-  }
+  const trace = traceOfThree(t)
+  const surface = { ...redSurface(), version: 1 }
   const root = { mesh: 3, primitive: 5, worn: { surface } }
   const opacityOf = () => {
     const table = words((trace.table as unknown as { data: Uint8Array }).data)

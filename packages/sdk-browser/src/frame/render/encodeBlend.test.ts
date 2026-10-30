@@ -13,6 +13,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createTranslucency } from '../../blend/translucency.ts'
 import { TRANSLUCENCY_COMPOSE_PASS, TRANSPARENTS_PASS } from '../../diagnostic/stage/passLabels.ts'
 import { drawing } from './encodeEffects.fixture.ts'
+import { assertCalledInOrder } from './callOrder.fixture.ts'
 import { encodeBlend } from './encodeBlend.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { frontStamp } from '../../lighting/reflections/frontLayer.ts'
@@ -170,15 +171,7 @@ test("the shadow maps' projection is made after the indirect light, just before 
     'encodeLightShaftOcclusion(rt, device, encoder, cam)',
     'encodeHeldVsmProjection(rt, projection)',
   ].map((call) => source.indexOf(call))
-  assert.ok(
-    order.every((at) => at >= 0),
-    `each is called: ${order}`,
-  )
-  assert.deepEqual(
-    order,
-    [...order].sort((a, b) => a - b),
-    'in this order',
-  )
+  assertCalledInOrder(order)
 })
 
 test('the lists of the lights are made before the surface cache is updated, and the unlit view keeps its cache', () => {

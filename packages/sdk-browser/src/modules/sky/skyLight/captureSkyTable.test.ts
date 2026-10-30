@@ -6,9 +6,8 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { FRAME_LAYOUT } from '../../../lighting/atmosphere/frameLayout.ts'
 import { DEFAULT_AIR_SHAPE, type AirShape } from '../../../lighting/atmosphere/shape.ts'
 import { createFaceDrawer } from './captureFaces.ts'
-import type { SkyLightInputs } from './captureInputs.ts'
-import { BLOCK_STRIDE } from './layout.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
+import { skyLightInput } from './skyLightInput.fixture.ts'
 import { createSkyLightTargets } from './targets.ts'
 
 async function drawn(shape: AirShape, position: [number, number, number]) {
@@ -17,37 +16,7 @@ async function drawn(shape: AirShape, position: [number, number, number]) {
   const made = createSkyLightPipelines(device, () => {}, shape)
   await Promise.all(Object.values(made.pipelines).map((p) => p.prepare()))
   const t = createSkyLightTargets(device, made, 8, 4)
-  const buffer = (usage: number) => device.createBuffer({ size: BLOCK_STRIDE, usage })
-  const view = () =>
-    device
-      .createTexture({
-        size: { width: 4, height: 4 },
-        format: 'rgba16float',
-        usage: GPUTextureUsage.TEXTURE_BINDING,
-      })
-      .createView()
-  const input = {
-    part: {
-      light: {
-        lowerHemisphereIsSolidColor: false,
-        lowerHemisphereColor: [0, 0, 0],
-        lowerHemisphereCoverage: 1,
-      },
-      quality: { skyLightAlwaysClear: false, skyLightShadowFromOpaque: false },
-    },
-    atmosphere: true,
-    fogShown: false,
-    preExposure: 1,
-    frame: 0,
-    position,
-    air: {
-      resolved: { planetRadius: 6360, groundHeight: 0, groundPosition: [0, 0] },
-      buffer: buffer(GPUBufferUsage.STORAGE),
-      transmittance: view(),
-      multiScatter: view(),
-      sampler: device.createSampler(),
-    },
-  } as unknown as SkyLightInputs
+  const input = skyLightInput(device, { atmosphere: true, fogShown: false, position })
   const encoder = device.createCommandEncoder()
   createFaceDrawer(device, made).draw(encoder, t, 0, 6, true, false, input)
   return { kit, t }

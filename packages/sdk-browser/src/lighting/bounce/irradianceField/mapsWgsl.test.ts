@@ -2,7 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
+import { assertLayoutHoldsTable } from './layout.fixture.ts'
 import {
   IRRADIANCE_BINDINGS,
   OCCLUSION_BINDINGS,
@@ -21,20 +21,15 @@ test('every kernel of the field’s maps is a module a device takes, its binding
       'irradianceMaps',
       IRRADIANCE_BINDINGS,
     ],
-    ['occlusion', occlusionProgram(16, undefined, false), occlusionEntries(false), 'occlusionMaps', OCCLUSION_BINDINGS],
+    [
+      'occlusion',
+      occlusionProgram(16, undefined, false),
+      occlusionEntries(false),
+      'occlusionMaps',
+      OCCLUSION_BINDINGS,
+    ],
   ] as const) {
-    assertProgramAssembles(code, undefined, name)
-    const declared = [...code.matchAll(/@group\(0\)\s*@binding\((\d+)\)/g)].map((m) => +m[1])
-    // The table names a group of consecutive bindings by its first (`field`: the global field's six).
-    const FIELD_BINDINGS = 6
-    const expected = Object.entries(table).flatMap(([key, binding]) =>
-      key === 'field' ? Array.from({ length: FIELD_BINDINGS }, (_, at) => binding + at) : [binding],
-    )
-    assert.deepEqual(
-      entries.map((entry) => entry.binding).sort((a, b) => a - b),
-      expected.sort((a, b) => a - b),
-      `${name}: the layout holds the table`,
-    )
+    const declared = assertLayoutHoldsTable(name, code, entries, table)
     // What a stage binds stays within the limits every device grants: 16 sampled textures, 8 storage buffers, 4 storage textures, 16 samplers.
     const count = (kind: 'texture' | 'storageTexture' | 'sampler' | 'storageBuffer') =>
       entries.filter((entry) =>

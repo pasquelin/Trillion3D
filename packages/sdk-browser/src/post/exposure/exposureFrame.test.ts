@@ -5,93 +5,13 @@
 // a measuring method starts from it over a normal frame.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { EXPOSURE_RULES } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
-import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { takeGraphClocks, newGraphClocks } from '../../materials/graph/clocks.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
-import { EXPOSURE_AT, encodeExposure } from './frame.ts'
-import { EXPOSURE_BYTES, METER_PARAMS, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
-import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { filterPrograms } from '../filters/filterPrograms.ts'
-import { askExposurePrograms, meterPrograms } from './meterPrograms.ts'
-import { beginPreExposure } from './pre.ts'
+import { EXPOSURE_AT } from './frame.ts'
+import { EXPOSURE_BYTES, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
+import { meterPrograms } from './meterPrograms.ts'
 import { createTaaFrameState } from '../taa/frameState.ts'
 import { AT, within } from './meter.fixture.ts'
-
-/** A lit view as the exposure reads it: its settings over the defaults, its scene's exposure, the
- *  world's clock when it has one, the image clocks `takeGraphClocks` fills each image. */
-function viewOf(
-  device: GPUDevice,
-  options: { exposure?: unknown; worldClock?: () => number; settings?: object } = {},
-) {
-  const { exposure = 'auto', worldClock, settings = {} } = options
-  return {
-    lights: { store: { environment: { exposure }, unlit: false } },
-    gpu: {
-      deferred: {
-        uniform: device.createBuffer({
-          size: 1024,
-          usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
-        }),
-      },
-    },
-    context: { ...resolveSettings(EXPOSURE_RULES, {}), ...settings, worldClock },
-    run: {
-      diagnostic: 'beauty',
-      graphClocks: newGraphClocks(),
-      gate: { temporalRevision: 0 },
-    },
-    views: { active: { overrides: { post: true } } },
-  } as unknown as WebgpuPagesRuntime
-}
-
-/** One image of the view at wall time `wall` ms: the clocks taken as the frame takes them, the
- *  pre-exposure begun, the exposure encoded. */
-function image(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  wall: number,
-  {
-    size = [1920, 1080],
-    view = {} as GPUTextureView,
-    scene = { need: () => undefined, view: () => ({}) } as unknown as SceneChain,
-  } = {},
-) {
-  const encoder = device.createCommandEncoder()
-  takeGraphClocks(rt.run.graphClocks, rt.context.worldClock, wall)
-  const pre = beginPreExposure(rt)
-  const settings = resolveSettings(EXPOSURE_RULES, rt.context)
-  encodeExposure(rt, device, encoder, scene, view, size, false, settings, pre)
-  return pre
-}
-
-/** The meter's buffers on the fake device, by what they hold (their sizes tell them apart). */
-function metersOf(buffers: { size: number; data: Uint8Array }[]) {
-  const words = (size: number) => {
-    const found = buffers.find((buffer) => buffer.size === size)!
-    return new Float32Array(found.data.buffer, found.data.byteOffset, size / 4)
-  }
-  return {
-    uniform: () => words(METER_PARAMS.words * 4),
-    exposure: () => words(EXPOSURE_BYTES),
-  }
-}
-
-async function readyDevice() {
-  const made = fakeDevice()
-  askExposurePrograms(made.device, true)
-  const programs = meterPrograms(made.device)
-  await Promise.all(
-    [programs.measure, programs.basic, programs.setup, programs.adapt].map((p) => p.prepare()),
-  )
-  await filterPrograms(made.device).prepare([
-    ['halve', HDR_FORMAT],
-    ['halveWide', HDR_FORMAT],
-  ])
-  return made
-}
+import { image, metersOf, readyDevice, viewOf } from './exposureFrame.fixture.ts'
 
 test('the exposure adapts on the world’s clock: a world held still moves it by none, slow motion by its own seconds', async () => {
   const { device, buffers } = await readyDevice()

@@ -14,7 +14,7 @@ import { createFogStandIns } from '../../../lighting/fog/read.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
 import { createSkyLightTargets } from './targets.ts'
 import { createFaceDrawer, skyCompiled } from './captureFaces.ts'
-import { BLOCK_STRIDE } from './layout.ts'
+import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightInputs } from './captureInputs.ts'
 
 test('the fog over a face with the meshes depth ends at the mesh; without it, it is endless', () => {
@@ -100,37 +100,13 @@ async function fogged(depthBuffer: boolean, atmosphere = true) {
     meshes.copyIn(encoder, face, lit, [8, 8], [8, 8], depthBuffer ? depthImage : undefined)
   commitSubmitted(encoder)
   assert.equal(meshes.ready, true)
-  const view = device
-    .createTexture({
-      size: { width: 4, height: 4 },
-      format: 'rgba16float',
-      usage: GPUTextureUsage.TEXTURE_BINDING,
-    })
-    .createView()
-  const input = {
-    part: {
-      light: {
-        lowerHemisphereIsSolidColor: false,
-        lowerHemisphereColor: [0, 0, 0],
-        lowerHemisphereCoverage: 1,
-      },
-      quality: { skyLightAlwaysClear: false, skyLightShadowFromOpaque: false },
-    },
+  const input = skyLightInput(device, {
     atmosphere,
     fog: createFogStandIns(device).read,
     fogShown: true,
     skyMeshes: meshes,
-    preExposure: 1,
-    frame: 0,
     position: [0, 0, 0],
-    air: {
-      resolved: { planetRadius: 6360, groundHeight: 0, groundPosition: [0, 0] },
-      buffer: device.createBuffer({ size: BLOCK_STRIDE, usage: GPUBufferUsage.STORAGE }),
-      transmittance: view,
-      multiScatter: view,
-      sampler: device.createSampler(),
-    },
-  } as unknown as SkyLightInputs
+  })
   kit.draws.length = 0
   createFaceDrawer(device, made).draw(device.createCommandEncoder(), t, 0, 6, true, false, input)
   return { draws: kit.draws.filter((draw) => draw.fragment === 'fogFaceMain'), made, meshes }
