@@ -9,11 +9,8 @@ import {
 import { objectShadowSize, translucentAtlasSide } from './objectShadowSize.ts'
 import { objectShadowInitializer, setupObjectProjection } from './objectShadowSetup.ts'
 import { packTranslucentShadows, sortByArea, writeShadowTile } from './transmissionAtlas.ts'
-import {
-  objectShadowHeldDrawn,
-  objectShadowHoldKey,
-  type ObjectShadowFrame,
-} from './objectShadowFrame.ts'
+import { objectShadowHeldDrawn, objectShadowHoldKey } from './objectShadowHold.ts'
+import type { ObjectShadowFrame } from './objectShadowFrame.ts'
 
 const S = OBJECT_SHADOW_DEFAULTS
 const bounds = {

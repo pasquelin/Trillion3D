@@ -8,7 +8,7 @@ import {
 } from '../visibility/types.ts'
 import { diagnosticCode, drawsLit } from '../visibility/shader/shadeMode.ts'
 import { writeBlendDiagnostic } from './diagnostic.ts'
-import { directTiles } from '../frame/render/encodeLights.ts'
+import { directTiles } from '../frame/render/directTiles.ts'
 import { DIRECT_AT } from '../lighting/deferred/view.ts'
 import { wantsContractLighting } from '../frame/prepare/lit.ts'
 import type { DiagnosticMode } from '../../../sdk-core/src/runtime/diagnostics.ts'

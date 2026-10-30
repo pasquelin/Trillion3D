@@ -1,4 +1,5 @@
-import { objectShadowHoldKey, type ObjectShadowFrame } from '../../perObject/objectShadowFrame.ts'
+import { objectShadowHoldKey } from '../../perObject/objectShadowHold.ts'
+import type { ObjectShadowFrame } from '../../perObject/objectShadowFrame.ts'
 import { projectedLightRect } from '../projection/perLightScissor.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../projection/maskFormat.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'

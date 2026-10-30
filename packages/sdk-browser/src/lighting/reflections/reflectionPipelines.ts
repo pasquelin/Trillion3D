@@ -7,11 +7,8 @@ import {
   sceneMaskKey,
   type SceneMaskPrograms,
 } from '../rays/sceneTrace/sceneMaskPrograms.ts'
-import { oncePerDevice, oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
-import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
-import { validated } from '../../gpu/core/errorScope.ts'
-import { shaderFailed } from '../../gpu/core/shaderModule.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import {
   COMPUTE,
@@ -21,22 +18,18 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { skyLightReadLayoutEntries } from '../../modules/sky/skyLight/read.ts'
 import { hizDepthEntries, hizLevelZeroEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { hasSubgroupsOf } from '../../gpu/core/subgroups.ts'
 import {
   grantsTranslucentReflection,
   translucentReflectionLight,
 } from '../../gpu/core/translucentReflection.ts'
 import { radianceCacheEntries } from './radianceCache/wgsl.ts'
-import { MARCH_VIRTUAL_LANES } from '../../visibility/hiz/gpu/screenMarchLanes.ts'
 import { reflectionTraceShader } from './trace/trace.ts'
 import {
   hardwareHitLayout,
   hardwareMaskedTraceLayout,
   hardwareSceneLayout,
   hardwareTraceLayout,
-  traceLayouts,
 } from './trace/traceBindings.ts'
-import { createTraceStages } from './trace/traceEncode.ts'
 import type { HitLitMode } from './hitLighting/constants.ts'
 import {
   REFLECTION_DEPTH_BINDING,
@@ -138,71 +131,6 @@ export const reflectionSceneLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The reflection's kernels — the tiles' classification, the trace, reuse, accumulation and filter of
- *  both surfaces — compiled once a device under one validation scope, with the counting of the rays
- *  (`statistics`, `reflectionStatistics`) or without it, each kept apart, and for the format the surface cache's final light is stored in
- *  (`light`): a format that moved brings kernels of its own. */
-const kernelsOf = (statistics: boolean) =>
-  oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
-    validated(device, async () => {
-      // The minimum occupancy counts the lanes of a subgroup of 32: the subgroups' sum where the device runs subgroups of exactly that size, so that it
-      // is the number the polyfill gives, else the count the workgroup keeps, over virtual subgroups of 32.
-      const wave32 = hasSubgroupsOf(device, MARCH_VIRTUAL_LANES)
-      const lanes = wave32 ? 'native' : 'polyfill'
-      const label = 'Trillion3D reflection trace (subgroups of 32 ' + lanes + ')'
-      const trace = device.createShaderModule({
-        label,
-        code: reflectionTraceShader(
-          statistics,
-          false,
-          lanes,
-          light,
-          undefined,
-          undefined,
-          undefined,
-          hasFloat32Filterable(device.features),
-        ),
-      })
-      // Every layout is made before the first `await`, in the scope.
-      const group = reflectionLayout(device),
-        layouts = traceLayouts(device, statistics, light)
-      if (await shaderFailed(trace)) return undefined
-      const stages = await createTraceStages(device, { trace }, group, layouts)
-      return { ...stages, light }
-    }),
-  )
-const counting = kernelsOf(true),
-  silent = kernelsOf(false)
-export const createReflectionPipelines = (
-  device: GPUDevice,
-  statistics = false,
-  light: LightAtlasFormat = WORD_LIGHT_FORMAT,
-) => (statistics ? counting : silent)(device, light)
-export type ReflectionPipelines = NonNullable<Awaited<ReturnType<typeof createReflectionPipelines>>>
-
-/** The format each view's kernels were last asked for (`followReflectionLight`). */
-const askedLight = new WeakMap<object, LightAtlasFormat>()
-
-/**
- * The kernels of `vis` follow the format `wanted` the surface cache's final light is stored in: those held are for another, so the kernels of `wanted` are asked of
- * the device, off the frame, and taken once built; until then the rays' hits bind the stand-ins of the format held (`surfaceHitReads`) and find no card.
- */
-export function followReflectionLight(
-  vis: { reflectionPipelines: ReflectionPipelines | undefined },
-  device: GPUDevice,
-  statistics: boolean,
-  wanted: LightAtlasFormat,
-) {
-  if (!vis.reflectionPipelines || vis.reflectionPipelines.light === wanted) return
-  if (askedLight.get(vis) === wanted) return
-  askedLight.set(vis, wanted)
-  createReflectionPipelines(device, statistics, wanted).then(
-    (next) => {
-      if (next && askedLight.get(vis) === wanted) vis.reflectionPipelines = next
-    },
-    () => askedLight.delete(vis),
-  )
-}
 /** The scene stage's program through the scene's triangles, compiled once a device, a set of mask programs, a format of the cache's light and a mode (`HitLitMode`): the trace's own (`none`, no hit lighting code in it), the one that also marks the hits to light again and holds the hit lighting's first pass (`direct`), or the one whose cards are read for their indirect light, for the second (`finish`). */
 const traceModulesOver = oncePerDeviceOverPrograms(
   (device: GPUDevice, key: `${LightAtlasFormat} ${HitLitMode}`, programs) => {
