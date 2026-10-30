@@ -9,12 +9,7 @@
  */
 import { unorm16 } from './environmentBrdf.ts'
 import { GGX_MAX_SPEC_TABLE } from './ggxMaxSpecTable.ts'
-
-/** Texels across (roughness) and down (anisotropy) of the table. */
-export const GGX_MAX_SIZE = 32
-/** The view cosines a texel holds a value for, and the width of the blend between two of them. */
-export const GGX_MAX_VIEW_COSINES = [0, 0.3333, 0.6666, 1] as const
-export const GGX_MAX_VIEW_STEP = 0.3333
+import { GGX_MAX_SIZE } from './ggxMaxSpecLayout.ts'
 
 let words: Uint32Array<ArrayBuffer> | null = null
 

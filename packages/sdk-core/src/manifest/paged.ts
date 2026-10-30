@@ -18,7 +18,9 @@ import { ownBuffer } from '../runtime/ownBuffer.ts'
 const MANIFEST_PAGES: PageKind = {
   prefix: 'manifest-page-',
   version: MANIFEST_BINARY_VERSION,
-  alsoVersions: READ_MANIFEST_VERSIONS.filter((version) => version !== MANIFEST_BINARY_VERSION),
+  alsoVersions: /* @__PURE__ */ READ_MANIFEST_VERSIONS.filter(
+    (version) => version !== MANIFEST_BINARY_VERSION,
+  ),
   records: 'primitives',
   unsupported: 'UNSUPPORTED_FORMAT',
   invalid: 'INVALID_CACHE',

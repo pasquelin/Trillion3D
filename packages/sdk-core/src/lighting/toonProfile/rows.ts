@@ -1,6 +1,6 @@
 import { toHalf } from '../../../../math/src/float/half.ts'
 import { alignUp, nextPow2 } from '../../../../math/src/scalar/integers.ts'
-import { GGX_MAX_SIZE } from '../ggxMaxSpec.ts'
+import { GGX_MAX_SIZE } from '../ggxMaxSpecLayout.ts'
 import { sampleToonRamps, type ToonProfile } from './profile.ts'
 
 /** The extinction of `profile`'s medium per centimetre, the unit of the shadow maps' occluder distance (the profile gives it per metre); the projection's view holds it by row (`toon/registry.ts`), no row of the toon buffer. */

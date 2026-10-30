@@ -8,7 +8,7 @@ const INLINE_PIXELS_VERSION = 21
 
 /** The manifest binary versions this build reads, newest first: every one from the inline-pixels one
  *  to the current one. */
-export const READ_MANIFEST_VERSIONS: readonly number[] = Array.from(
+export const READ_MANIFEST_VERSIONS: readonly number[] = /* @__PURE__ */ Array.from(
   { length: MANIFEST_BINARY_VERSION - INLINE_PIXELS_VERSION + 1 },
   (_, back) => MANIFEST_BINARY_VERSION - back,
 )

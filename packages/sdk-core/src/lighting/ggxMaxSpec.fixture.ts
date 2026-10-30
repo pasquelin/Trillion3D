@@ -5,7 +5,7 @@ import { PI, TAU } from '../../../math/src/constants.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
 import { owenSobolPoint } from '../../../math/src/sequence/owenSobol.fixture.ts'
 import { unorm16 } from './environmentBrdf.ts'
-import { GGX_MAX_SIZE, GGX_MAX_VIEW_COSINES, GGX_MAX_VIEW_STEP } from './ggxMaxSpec.ts'
+import { GGX_MAX_SIZE, GGX_MAX_VIEW_COSINES, GGX_MAX_VIEW_STEP } from './ggxMaxSpecLayout.ts'
 import { GGX_MAX_SPEC_TABLE } from './ggxMaxSpecTable.ts'
 
 /** The values a texel holds, one for each view cosine. */

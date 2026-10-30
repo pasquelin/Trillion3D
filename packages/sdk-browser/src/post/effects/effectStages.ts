@@ -1,5 +1,6 @@
 import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
-import { countKinds, effectPassTargets, effectTargetBytes } from './targets.ts'
+import { countKinds } from './targets.ts'
+import { effectPassTargets, effectTargetBytes } from './effectChainBytes.ts'
 import {
   type FusedBlend,
   type OverlayFrame,

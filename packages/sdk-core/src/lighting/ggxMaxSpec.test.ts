@@ -1,7 +1,8 @@
 // The GGX peak table of the toon shading (`ggxMaxSpec.ts`): held as data and checked against the builder, a texel at a time.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GGX_MAX_SIZE, ggxMaxSpecWords } from './ggxMaxSpec.ts'
+import { ggxMaxSpecWords } from './ggxMaxSpec.ts'
+import { GGX_MAX_SIZE } from './ggxMaxSpecLayout.ts'
 import { GGX_MAX_SPEC_TABLE } from './ggxMaxSpecTable.ts'
 import { GGX_MAX_VIEWS, ggxMaxEnergy, ggxMaxTexel } from './ggxMaxSpec.fixture.ts'
 
