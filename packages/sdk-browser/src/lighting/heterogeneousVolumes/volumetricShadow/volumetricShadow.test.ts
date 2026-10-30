@@ -7,7 +7,7 @@ import { AVSM_WGSL } from './avsmWgsl.ts'
 import { AVSM_COMBINE_WGSL } from './combineVolumetricShadowMapsWgsl.ts'
 import { AVSM_COMPRESS_WGSL } from './compressVolumetricShadowMapWgsl.ts'
 import { avsmConvertToBeerProgram } from './convertAvsmToBeerWgsl.ts'
-import { AVSM_CONVERT_BEER_WGSL, AVSM_PARAMS_BYTES } from './convertBeerToAvsmWgsl.ts'
+import { AVSM_PARAMS_BYTES } from './avsmParamsWgsl.ts'
 import {
   atlasWordsPerTexel,
   packAvsmParams,
@@ -51,7 +51,6 @@ test('the buffers hold the groups of 8 x 8 whole, the lists only the map', () =>
 
 test('each kernel text declares its entry point over the bindings its layout lists', () => {
   const cases: [string, string, number[]][] = [
-    [AVSM_CONVERT_BEER_WGSL, 'convertBeerLawShadowMapToVolumetricShadowMap', [0, 1, 2, 3, 4]],
     [
       avsmConvertToBeerProgram('rgba16float'),
       'convertVolumetricShadowMapToBeerLawShadowMap',
@@ -92,8 +91,8 @@ test('the list edit replaces the entry of least error and the compression is a r
   assert.equal(wgslModule(AVSM_LIST_EDIT_WGSL).includes('`'), false)
 })
 
-test('the compression and the conversion allocate once a block, behind barriers that every thread of the block reaches', () => {
-  for (const text of [AVSM_COMPRESS_WGSL, AVSM_CONVERT_BEER_WGSL]) {
+test('the compression allocates once a block, behind barriers that every thread of the block reaches', () => {
+  for (const text of [AVSM_COMPRESS_WGSL]) {
     const barriers = text.match(/workgroupBarrier\(\)/g) ?? []
     assert.ok(barriers.length >= 2)
     assert.match(text, /atomicAdd\(&allocator\[0\]/)

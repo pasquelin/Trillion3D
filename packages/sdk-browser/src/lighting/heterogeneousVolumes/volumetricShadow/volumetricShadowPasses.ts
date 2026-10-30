@@ -8,7 +8,6 @@ import { layoutStagesOf } from '../../../gpu/core/computeStages.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { AVSM_COMBINE_WGSL } from './combineVolumetricShadowMapsWgsl.ts'
 import { AVSM_COMPRESS_WGSL } from './compressVolumetricShadowMapWgsl.ts'
-import { AVSM_CONVERT_BEER_WGSL } from './convertBeerToAvsmWgsl.ts'
 import { avsmConvertToBeerProgram } from './convertAvsmToBeerWgsl.ts'
 import { avsmRenderProgram } from './renderVolumetricShadowMapWgsl.ts'
 
@@ -25,18 +24,6 @@ export const volumetricShadowPassesOf = oncePerDeviceKey(
     const stage = layoutStagesOf(device, label)
     const params = computeUniformEntry(0)
     return {
-      convertBeer: stage(
-        'convert from Beer',
-        device.createShaderModule({ label, code: AVSM_CONVERT_BEER_WGSL }),
-        'convertBeerLawShadowMapToVolumetricShadowMap',
-        [
-          params,
-          computeTextureEntry(1, 'unfilterable-float'),
-          computeStorageEntry(2, true),
-          computeStorageEntry(3, true),
-          computeStorageEntry(4, true),
-        ],
-      ),
       convertToBeer: stage(
         'convert to Beer',
         device.createShaderModule({ label, code: avsmConvertToBeerProgram(format) }),

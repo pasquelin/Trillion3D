@@ -60,7 +60,7 @@ export function orthographicShadowToWorld(
   return m
 }
 
-/** The world point a matrix gives `(u, v, z, 1)`, after the division by its fourth coordinate. */
+/** @internal The world point a matrix gives `(u, v, z, 1)`, after the division by its fourth coordinate. */
 export function shadowPointToWorld(
   m: ArrayLike<number>,
   u: number,
