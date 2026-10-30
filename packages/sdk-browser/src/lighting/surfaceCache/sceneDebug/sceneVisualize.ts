@@ -104,7 +104,13 @@ function makeKernel(
       computeBufferEntry(B.tone, 'uniform', FRAGMENT),
       ...toneReadEntries(B.tone + 1, FRAGMENT),
       ...skyLightReadLayoutEntries(SCENE_VISUALIZE_SKY_LIGHT, FRAGMENT),
-      ...seen(surfaceHitLayoutEntries(sceneVisualizeHit(mode, feedback, compressed), light, filterableMip)),
+      ...seen(
+        surfaceHitLayoutEntries(
+          sceneVisualizeHit(mode, feedback, compressed),
+          light,
+          filterableMip,
+        ),
+      ),
       computeBufferEntry(SCENE_VISUALIZE_LIGHTS, 'read-only-storage', FRAGMENT),
       ...seen(rayFogLayoutEntries(SCENE_VISUALIZE_FOG, true)),
     ],

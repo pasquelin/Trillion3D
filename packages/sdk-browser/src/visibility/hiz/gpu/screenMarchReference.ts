@@ -121,8 +121,8 @@ var<private> screenMarchStop:vec4f;
 `
     : ''
 }${
-  smooth
-    ? `/** The four pixels around p (pixel units, a pixel's centre at half) filtered bilinearly. */
+      smooth
+        ? `/** The four pixels around p (pixel units, a pixel's centre at half) filtered bilinearly. */
 fn screenBilinearDepth(p:vec2f)->f32{
  let q=p-vec2f(0.5);
  let b=vec2i(floor(q));
@@ -132,8 +132,8 @@ fn screenBilinearDepth(p:vec2f)->f32{
  return mix(top,bottom,f.y);
 }
 `
-    : ''
-}fn screenTileDepth(p:vec2f,mip:i32,top:i32)->f32{
+        : ''
+    }fn screenTileDepth(p:vec2f,mip:i32,top:i32)->f32{
  let level=min(mip+1,top);
  if(level<=0){return ${smooth ? 'min(hizFrontDepth(vec2i(floor(p))),screenBilinearDepth(p))' : 'hizFrontDepth(vec2i(floor(p)))'};}
  return hizCellNearest(vec2i(floor(p/exp2(f32(level)))),level);

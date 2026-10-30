@@ -185,7 +185,10 @@ export function cullPlacements(cache: SurfaceCache, view: CardView, limits: Card
 }
 
 /** Counts the placements that want mesh cards (`stats.meshCardsToAdd`) and gives them to the nearest, up to twice the captures of an image. */
-export function addNearest(cache: SurfaceCache, adds: { placement: Placement; distance: number }[]) {
+export function addNearest(
+  cache: SurfaceCache,
+  adds: { placement: Placement; distance: number }[],
+) {
   cache.stats.meshCardsToAdd = adds.length
   adds.sort((a, b) => a.distance - b.distance)
   for (const { placement } of adds.slice(0, 2 * maxCapturesPerFrame(cache.settings)))

@@ -33,69 +33,70 @@ const store = (name: Name) => computeStorageTextureEntry(B[name], DFAO_BENT_FORM
  * their bounds, the fragment stage the rest. `filterableMip` is whether the cones against the global field read its coarse mip
  * through the hardware's filter (`dfaoConeGlobalShader`).
  */
-const dfaoLayouts = (filterableMip: boolean) => ({
-  normals: [
-    params(),
-    ...hizDepthEntries(B.depth, COMPUTE),
-    texture('surfaceNormals'),
-    store('output'),
-  ],
-  clear: [params(), write('visibility')],
-  coneGlobal: [
-    params(),
-    texture('normals'),
-    write('visibility'),
-    ...globalReadLayoutEntries(B.field, filterableMip),
-  ],
-  coneObjects: [
-    params(),
-    texture('normals'),
-    write('visibility'),
-    read('tileData'),
-    ...sceneObjectEntries(B.objects, true),
-  ],
-  combine: [params(), texture('normals'), read('visibility'), store('output')],
-  upsampleOnly: [params(), texture('normals'), texture('bent'), store('output')],
-  updateHistory: [
-    params(),
-    texture('normals'),
-    texture('bent'),
-    texture('history', 'float'),
-    computeSamplerEntry(B.sampler, 'filtering'),
-    texture('vectors', 'uint'),
-    store('output'),
-  ],
-  filterHistory: [params(), texture('bent'), store('output')],
-  pack: [params(), texture('history'), write('packed')],
-  cullObjects: [
-    params(),
-    ...sceneObjectEntries(B.objects, false),
-    write('culledObjects'),
-    write('objectArgs'),
-  ],
-  tileCones: [params(), texture('normals'), write('tileAxis'), write('tileRanges')],
-  startOffsets: [
-    params(),
-    read('objectArgs'),
-    read('tileCounts'),
-    write('tileOffsets'),
-    write('tileData'),
-    write('tileArgs'),
-  ],
-  scatter: [
-    params(VERTEX | FRAGMENT),
-    read('culledObjects', VERTEX),
-    ...sceneObjectEntries(B.objects, false, VERTEX).slice(0, 1),
-    read('tileAxis', FRAGMENT),
-    read('tileRanges', FRAGMENT),
-    write('tileCounts', FRAGMENT),
-    read('tileOffsets', FRAGMENT),
-    write('tileData', FRAGMENT),
-    ...sceneObjectEntries(B.objects, true, FRAGMENT).filter(
-      (entry) => entry.binding !== B.objects + 1,
-    ),
-  ],
-}) as const satisfies Record<string, readonly GPUBindGroupLayoutEntry[]>
+const dfaoLayouts = (filterableMip: boolean) =>
+  ({
+    normals: [
+      params(),
+      ...hizDepthEntries(B.depth, COMPUTE),
+      texture('surfaceNormals'),
+      store('output'),
+    ],
+    clear: [params(), write('visibility')],
+    coneGlobal: [
+      params(),
+      texture('normals'),
+      write('visibility'),
+      ...globalReadLayoutEntries(B.field, filterableMip),
+    ],
+    coneObjects: [
+      params(),
+      texture('normals'),
+      write('visibility'),
+      read('tileData'),
+      ...sceneObjectEntries(B.objects, true),
+    ],
+    combine: [params(), texture('normals'), read('visibility'), store('output')],
+    upsampleOnly: [params(), texture('normals'), texture('bent'), store('output')],
+    updateHistory: [
+      params(),
+      texture('normals'),
+      texture('bent'),
+      texture('history', 'float'),
+      computeSamplerEntry(B.sampler, 'filtering'),
+      texture('vectors', 'uint'),
+      store('output'),
+    ],
+    filterHistory: [params(), texture('bent'), store('output')],
+    pack: [params(), texture('history'), write('packed')],
+    cullObjects: [
+      params(),
+      ...sceneObjectEntries(B.objects, false),
+      write('culledObjects'),
+      write('objectArgs'),
+    ],
+    tileCones: [params(), texture('normals'), write('tileAxis'), write('tileRanges')],
+    startOffsets: [
+      params(),
+      read('objectArgs'),
+      read('tileCounts'),
+      write('tileOffsets'),
+      write('tileData'),
+      write('tileArgs'),
+    ],
+    scatter: [
+      params(VERTEX | FRAGMENT),
+      read('culledObjects', VERTEX),
+      ...sceneObjectEntries(B.objects, false, VERTEX).slice(0, 1),
+      read('tileAxis', FRAGMENT),
+      read('tileRanges', FRAGMENT),
+      write('tileCounts', FRAGMENT),
+      read('tileOffsets', FRAGMENT),
+      write('tileData', FRAGMENT),
+      ...sceneObjectEntries(B.objects, true, FRAGMENT).filter(
+        (entry) => entry.binding !== B.objects + 1,
+      ),
+    ],
+  }) as const satisfies Record<string, readonly GPUBindGroupLayoutEntry[]>
 
 const layoutsHeld = new Map<boolean, ReturnType<typeof dfaoLayouts>>()
 /** The layouts of the programs, made once for each value of `filterableMip`. */

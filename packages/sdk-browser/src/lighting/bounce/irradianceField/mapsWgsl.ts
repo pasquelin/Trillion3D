@@ -166,13 +166,13 @@ export const irradianceProgram = (
  */
 const probeOutsideWgsl = (filterableMip: boolean) =>
   wgslBlock(
-  `PROBE_OUTSIDE_WGSL(${filterableMip})`,
-  [
-    BOUNCE_CM_WGSL,
-    globalDistanceFieldReadWgsl(0, OCCLUSION_BINDINGS.field, filterableMip),
-    QUEUED_PROBE_WGSL,
-  ],
-  `fn fieldProbeOutside(queued:QueuedProbe)->bool{
+    `PROBE_OUTSIDE_WGSL(${filterableMip})`,
+    [
+      BOUNCE_CM_WGSL,
+      globalDistanceFieldReadWgsl(0, OCCLUSION_BINDINGS.field, filterableMip),
+      QUEUED_PROBE_WGSL,
+    ],
+    `fn fieldProbeOutside(queued:QueuedProbe)->bool{
  if(gdfView.clipmaps==0u){return true;}
  let centre=queuedPosition(queued)*f32(BOUNCE_CM);
  var voxel=0.0;
@@ -186,7 +186,7 @@ const probeOutsideWgsl = (filterableMip: boolean) =>
  }
  return gdfDistanceToNearestSurface(centre)>voxel*0.5*gdfView.expandCovered;
 }`,
-)
+  )
 
 /**
  * THE OCCLUSION MAPS (`occlusionMaps`, `PrepareProbeOcclusionCS`, the unfiltered path): for every probe the frame queued, a workgroup, a texel of its occlusion map — `resolution` texels a side and a border of

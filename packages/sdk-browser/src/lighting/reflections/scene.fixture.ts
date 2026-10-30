@@ -256,7 +256,10 @@ export function reflectionRunner(
     counter.cells.push(cell)
   })
   const run = shaderRun<ReflectionFunctions>(
-    wgslModule(reflectionStagesWgsl(1, reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false)), reflectionLightViewWgsl(REFLECTION_GROUP)),
+    wgslModule(
+      reflectionStagesWgsl(1, reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false)),
+      reflectionLightViewWgsl(REFLECTION_GROUP),
+    ),
     REFLECTION_NAMES.filter((name) => !(name in overrides)),
     {
       reflectionView,

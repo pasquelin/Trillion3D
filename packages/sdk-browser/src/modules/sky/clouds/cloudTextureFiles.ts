@@ -1,4 +1,8 @@
-import { shippedBytes, sourceBytes, type ByteSource } from '../../../geometry/cluster/shippedBytes.ts'
+import {
+  shippedBytes,
+  sourceBytes,
+  type ByteSource,
+} from '../../../geometry/cluster/shippedBytes.ts'
 
 /**
  * THE TWO CLOUD TEXTURES THAT ARE FILES: the layout pattern and the noise volume, the reference
@@ -31,7 +35,9 @@ function fileReader(name: string, bytes: number, resource: () => Promise<BufferS
       if (read.length !== bytes)
         throw new RangeError(`the cloud ${name} holds ${read.length} bytes, not ${bytes}`)
       // A texture upload takes no shared memory: bytes a host hands in it are copied out.
-      return read.buffer instanceof ArrayBuffer ? (read as Uint8Array<ArrayBuffer>) : new Uint8Array(read)
+      return read.buffer instanceof ArrayBuffer
+        ? (read as Uint8Array<ArrayBuffer>)
+        : new Uint8Array(read)
     })().catch((error: unknown) => {
       pending = undefined
       throw error
