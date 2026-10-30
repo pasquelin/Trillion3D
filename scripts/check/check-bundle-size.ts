@@ -15,11 +15,14 @@ import { BUNDLE_ENTRY } from '../build/build-bundle.ts'
 import { FAMILY_MODULES, familyChunks, type Family } from '../build/bundle-fold.ts'
 import { coreSources } from '../build/core-sources.ts'
 
-/** The budget of the gzip core, in bytes: the 255 319 bytes CI's Node measured once each renderer,
- *  its shadow passes and the debug tools — the frame report and the pass table among them — left
- *  the core (693 537 bytes before), and about 3.7 kB of margin. A declared value, not a
- *  derived one; a pull request that crosses it says why, and raises it. */
-const CORE_BUDGET_BYTES = 259_000
+/** The budget of the gzip core, in bytes: the 337 473 bytes measured once the LLM kit left for its
+ *  own entry (`trillion3d/llm`) and the stats panel, the session runtime, the scene and model loads,
+ *  the page tasks and the page install shaders became families, and about 3.5 kB of margin. The
+ *  core had grown from 255 319 bytes (the budget of 259 000) to 632 720 while the gate went unrun;
+ *  what stays is read synchronously by the public API — the settings' rules a world resolves at
+ *  `createWorld`, the pass table of `gpuPassStageOf`, `DIAGNOSTICS`, the light store, the material
+ *  graph. A declared value, not a derived one; a pull request that crosses it says why, and raises it. */
+const CORE_BUDGET_BYTES = 341_000
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g
