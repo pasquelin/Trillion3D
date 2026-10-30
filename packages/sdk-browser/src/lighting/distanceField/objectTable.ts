@@ -65,12 +65,15 @@ export const CACHE_FULL = 1
 /** The regions changed since they were last taken, a flat list of boxes (six numbers each) for each cache. */
 export type ModifiedBoxes = [number[], number[]]
 
-/** Everything a placement is told apart by: what it places — a compiled mesh's field or cards, or, in an
- *  instance of the world DAG, an HLOD cell's — and its world. */
-export const keyOf = (placed: Pick<MeshDistanceField, 'mesh' | 'hlodCell'>, root: TrackedRoot) => {
+/** Everything a placement is told apart by: what it places — a compiled mesh's field (one of its tiles) or
+ *  cards, or, in an instance of the world DAG, an HLOD cell's — and its world. */
+export const keyOf = (
+  placed: Pick<MeshDistanceField, 'mesh' | 'hlodCell'> & { readonly tile?: number },
+  root: TrackedRoot,
+) => {
   const m = root.world.elements
   const owner = placed.hlodCell ? `h${root.instance ?? 0}:` : ''
-  return `${owner}${placed.mesh}:${Array.from({ length: 16 }, (_, k) => m[k]).join(',')}`
+  return `${owner}${placed.mesh}.${placed.tile ?? 0}:${Array.from({ length: 16 }, (_, k) => m[k]).join(',')}`
 }
 
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)

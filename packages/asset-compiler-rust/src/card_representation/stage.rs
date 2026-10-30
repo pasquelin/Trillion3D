@@ -65,13 +65,23 @@ fn skinned_meshes(g: &Value) -> BTreeSet<usize> {
 /// The cards of every compiled mesh that asks for some, in the order of the meshes.
 pub(crate) fn build_mesh_cards(inputs: &CardInputs<'_>) -> Result<Vec<PlacedCards>> {
     let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::MeshCards);
-    // The box of a mesh's distance field is the one its cards are fitted in.
-    let boxes: BTreeMap<u32, (Vec3, Vec3)> = (inputs.built.iter())
-        .filter_map(|placed| match placed.owner {
-            Owner::Mesh(mesh) => Some((mesh, placed.bounds())),
-            Owner::HlodCell(_) => None,
-        })
-        .collect();
+    // The box of a mesh's distance field is the one its cards are fitted in: a long mesh's field is
+    // several tiles, whose boxes join into the mesh's.
+    let mut boxes: BTreeMap<u32, (Vec3, Vec3)> = BTreeMap::new();
+    for placed in inputs.built {
+        let Owner::Mesh(mesh) = placed.owner else {
+            continue;
+        };
+        let (low, high) = placed.bounds();
+        (boxes.entry(mesh))
+            .and_modify(|(l, h)| {
+                for k in 0..3 {
+                    l[k] = l[k].min(low[k]);
+                    h[k] = h[k].max(high[k]);
+                }
+            })
+            .or_insert((low, high));
+    }
     let skinned = skinned_meshes(inputs.g);
     let asked: Vec<(usize, usize)> = (source_meshes(inputs.mesh_map).into_iter())
         .filter(|&(_, source)| {

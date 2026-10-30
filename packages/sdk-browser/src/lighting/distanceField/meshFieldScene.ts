@@ -113,7 +113,7 @@ function updateScene(
   }
 }
 
-/** The scene of the meshes' fields, for the meshes of `fields` and those cut at run time that `runtime` gives one, read by passes laid out by `sceneLayout`. */
+/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, read by passes laid out by `sceneLayout`. */
 export function createMeshFieldScene(
   device: GPUDevice,
   fields: readonly MeshDistanceField[],
@@ -121,15 +121,14 @@ export function createMeshFieldScene(
   runtime?: RuntimeField,
 ) {
   const atlas = createAtlasState()
-  const meshes = fields.filter((field) => !field.hlodCell)
+  // A mesh's tiles, in the file's order: a root places each of them.
+  const meshes = new Map<number, MeshDistanceField[]>()
+  for (const field of fields)
+    if (!field.hlodCell) meshes.set(field.mesh, [...(meshes.get(field.mesh) ?? []), field])
   const objects = createObjectBuffers(device)
   const scene: SceneParts = {
     atlas,
-    tracker: createObjectTracker(
-      new Map(meshes.map((field) => [field.mesh, field])),
-      atlas,
-      runtime,
-    ),
+    tracker: createObjectTracker(meshes, atlas, runtime),
     hlod: createHlodObjects(fields),
     objects,
     streaming: createStreaming(device, sceneLayout),

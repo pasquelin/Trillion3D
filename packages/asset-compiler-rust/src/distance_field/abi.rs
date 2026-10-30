@@ -24,6 +24,7 @@ pub const DISTANCE_FIELD_MIPS: usize = 3;
 pub const DISTANCE_FIELD_BAND_VOXELS: f64 = 4.0;
 pub const DISTANCE_FIELD_OBJECT_BORDER: usize = 1;
 pub const DISTANCE_FIELD_MAX_INDIRECTION: usize = 1024;
+pub const DISTANCE_FIELD_TILE_VOXEL: f64 = 40.0;
 pub const DISTANCE_FIELD_FILE: &str = "distanceFields.bin";
 pub const DISTANCE_FIELD_MAGIC: u32 = 1178874708;
 pub const DISTANCE_FIELD_VERSION: u32 = 3;

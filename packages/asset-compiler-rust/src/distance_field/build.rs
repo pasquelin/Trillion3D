@@ -59,8 +59,18 @@ pub(super) fn cell(rank: usize, bricks: [usize; 3]) -> [usize; 3] {
 }
 
 /// The grid of `scene`'s box at `settings` and its mips' placements.
+#[cfg(test)]
 pub(super) fn grids(scene: &Scene, settings: &DistanceFieldSettings) -> (Grid, Vec<MipGrid>) {
-    let grid = Grid::of(scene.low, scene.high, settings, scene.mostly_two_sided);
+    grids_over(scene, (scene.low, scene.high), settings)
+}
+
+/// The grid of the box `low, high` of `scene` at `settings` and its mips' placements.
+fn grids_over(
+    scene: &Scene,
+    (low, high): ([f64; 3], [f64; 3]),
+    settings: &DistanceFieldSettings,
+) -> (Grid, Vec<MipGrid>) {
+    let grid = Grid::of(low, high, settings, scene.mostly_two_sided);
     let mips = (0..DISTANCE_FIELD_MIPS)
         .map(|index| grid.mip(index))
         .collect();
@@ -135,7 +145,20 @@ pub(super) fn build(
     settings: &DistanceFieldSettings,
     cancelled: &AtomicBool,
 ) -> crate::Result<Field> {
-    let (grid, mips) = grids(scene, settings);
+    build_box(scene, scene.low, scene.high, settings, cancelled)
+}
+
+/// The field of the box `low, high` of `scene` — a tile of a long mesh (`grid::tiles`) —, built as
+/// `build` does: the grid covers the box, but the distances see all of `scene`'s triangles, so a
+/// voxel near the box's border is measured against the surface just outside it.
+pub(super) fn build_box(
+    scene: &Scene,
+    low: [f64; 3],
+    high: [f64; 3],
+    settings: &DistanceFieldSettings,
+    cancelled: &AtomicBool,
+) -> crate::Result<Field> {
+    let (grid, mips) = grids_over(scene, (low, high), settings);
     let rays = directions();
     let (measured, reason, remeasured) = match gpu::measure(scene, &mips, &rays, cancelled) {
         Ok((measured, remeasured)) => (measured, None, remeasured),
