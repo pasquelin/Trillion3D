@@ -54,7 +54,7 @@ import { residentGeometryPage } from '../../../packages/sdk-browser/src/geometry
 import {
   PAGE_JOB_WORDS,
   PAGE_JOBS_HEADER_WORDS,
-} from '../../../packages/sdk-browser/src/geometry/pages/install/transcodeWgsl.ts'
+} from '../../../packages/sdk-browser/src/geometry/pages/install/installLayout.ts'
 import { namedRanks } from '../../../packages/sdk-browser/src/geometry/pages/install/namedRanks.ts'
 
 /** The camera cut's kernel the double replays, on the selection's bind group: the cluster cull,

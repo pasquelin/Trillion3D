@@ -1,4 +1,4 @@
-import { loadClusterManifest } from '../scene/manifestLoad.ts'
+import { loadClusterManifest } from '../scene/manifestRead.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { AssetScope } from '../../../sdk-core/src/contracts/base.ts'
 import type { createDiagnosticChannel } from '../diagnostic/channel.ts'

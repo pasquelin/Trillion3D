@@ -5,13 +5,9 @@ import { uniformStride } from '../../../session/memory/pools.ts'
 import { GEOMETRY_PAGE_MAGIC, NO_UNIT } from '../../../../../sdk-core/src/page/format.ts'
 import { opensWithMagic } from '../../../../../sdk-core/src/page/pageMagic.ts'
 import { namedRanks } from './namedRanks.ts'
-import {
-  PAGE_INSTALL_LEVELS,
-  PAGE_JOB_WORDS,
-  PAGE_JOBS_HEADER_WORDS,
-  PAGE_LINK_WGSL,
-  PAGE_TRANSCODE_WGSL,
-} from './transcodeWgsl.ts'
+import { PAGE_INSTALL_LEVELS, PAGE_JOB_WORDS, PAGE_JOBS_HEADER_WORDS } from './installLayout.ts'
+import { families } from '../../../session/host/families.ts'
+import type * as InstallCode from './transcodeWgsl.ts'
 
 /** The bytes of the staging buffer: the pages on disk waiting for their pass. */
 const INSTALL_STAGING_BYTES = 4 << 20
@@ -51,8 +47,13 @@ type PageInstall = {
  */
 export type PageInstaller = {
   add(page: PageInstall): void
-  /** Settles once both passes are compiled; rejects when the device refuses one. */
+  /** Settles once both passes are compiled; rejects when the device refuses one or the passes'
+   *  code (the `pageInstall` family) cannot be fetched. */
   prepare(): Promise<void>
+  /** `undefined` once the passes' code has arrived, else a promise that settles when it has (and
+   *  rejects `FAMILY_LOAD_FAILED` when it cannot): what an asynchronous flow awaits before its
+   *  first `add`. */
+  ready(): Promise<void> | undefined
   /** Runs the passes over the pages staged, if any. */
   flush(): void
   /** Runs the passes if a page staged is to be written at byte `offset`: a page given up there
@@ -116,9 +117,10 @@ function installLevels(pages: readonly Staged[]) {
 const INSTALL_LABEL = 'Trillion3D page install'
 
 /** The bind group layout of both passes and the passes themselves — the transcode and the link —,
- *  asked off the frame at once (`preparedComputeStage`): a refusal of the device is one rejection of
- *  `prepare`, said by name where the pool is granted, never a throw in the load of a page. */
-function installStages(device: GPUDevice) {
+ *  asked off the frame as soon as their code (`code`, the `pageInstall` family) has arrived
+ *  (`preparedComputeStage`): a refusal of the device is one rejection of `prepare`, said by name
+ *  where the pool is granted, never a throw in the load of a page. */
+function installStages(device: GPUDevice, code: typeof InstallCode) {
   const layout = device.createBindGroupLayout({
     entries: [
       computeBufferEntry(0, 'read-only-storage'),
@@ -139,11 +141,11 @@ function installStages(device: GPUDevice) {
       `${INSTALL_LABEL} ${entryPoint}`,
     ).ask()
   const transcode = stage(
-    device.createShaderModule({ label: INSTALL_LABEL, code: PAGE_TRANSCODE_WGSL }),
+    device.createShaderModule({ label: INSTALL_LABEL, code: code.PAGE_TRANSCODE_WGSL }),
     'transcode',
   )
   const link = stage(
-    device.createShaderModule({ label: INSTALL_LABEL, code: PAGE_LINK_WGSL }),
+    device.createShaderModule({ label: INSTALL_LABEL, code: code.PAGE_LINK_WGSL }),
     'link',
   )
   return {
@@ -376,7 +378,7 @@ function createPageInstaller(
   device: GPUDevice,
   pool: () => GPUBuffer,
   { layout, transcode: first, link: second }: ReturnType<typeof installStages>,
-): Omit<PageInstaller, 'prepare'> {
+): Omit<PageInstaller, 'prepare' | 'ready'> {
   const s: Installer = {
     device,
     pool,
@@ -412,16 +414,37 @@ function createPageInstaller(
 }
 
 /** The installer of a pool, whose buffer is `pool()` at the time of a pass (it is replaced when it
- *  grows): its passes asked at once, off the frame, so that the first page finds them compiled; its
- *  buffers made at its first page, so that a pool that installs none holds none. */
+ *  grows): its passes asked off the frame as soon as their code has arrived, so that the first page
+ *  finds them compiled; its buffers made at its first page, so that a pool that installs none holds
+ *  none. The code is a family chunk (`pageInstall`), started with the installer: a flow that adds
+ *  pages awaits `ready()` first, after the fetch of the page it adds, which takes longer. */
 export function lazyInstaller(device: GPUDevice, pool: () => GPUBuffer): PageInstaller {
-  const stages = installStages(device)
-  let made: Omit<PageInstaller, 'prepare'> | undefined
+  let stages: ReturnType<typeof installStages> | undefined
+  let made: Omit<PageInstaller, 'prepare' | 'ready'> | undefined
+  let disposed = false
+  const stagesOf = (code: typeof InstallCode) => (stages ??= installStages(device, code))
+  const build = (code: typeof InstallCode) => {
+    if (!disposed) stagesOf(code)
+  }
+  // Started now; a refusal is told by the family and surfaces at `ready` and `prepare`.
+  families.pageInstall.load().then(build, () => undefined)
   return {
-    prepare: stages.prepare,
-    add: (page) => (made ??= createPageInstaller(device, pool, stages)).add(page),
+    prepare: async () => {
+      const code = await families.pageInstall.load()
+      await stagesOf(code).prepare()
+    },
+    ready: () => (stages ? undefined : families.pageInstall.load().then(build)),
+    add(page) {
+      if (disposed) return
+      if (!stages) throw new Error('INSTALL_PASSES_NOT_READY')
+      made ??= createPageInstaller(device, pool, stages)
+      made.add(page)
+    },
     flush: () => made?.flush(),
     flushAt: (offset) => made?.flushAt(offset),
-    dispose: () => made?.dispose(),
+    dispose: () => {
+      disposed = true
+      made?.dispose()
+    },
   }
 }
