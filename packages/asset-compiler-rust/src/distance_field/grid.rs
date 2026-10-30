@@ -3,7 +3,7 @@
 //! reference's units (centimetres).
 use super::abi::{
     DISTANCE_FIELD_BAND_VOXELS, DISTANCE_FIELD_MAX_INDIRECTION, DISTANCE_FIELD_MIPS,
-    DISTANCE_FIELD_OBJECT_BORDER, DISTANCE_FIELD_UNIQUE_BRICK,
+    DISTANCE_FIELD_OBJECT_BORDER, DISTANCE_FIELD_TILE_VOXEL, DISTANCE_FIELD_UNIQUE_BRICK,
 };
 use super::DistanceFieldSettings;
 use trillion3d_math::geometry::aabb::padded_about_centre;
@@ -16,6 +16,11 @@ const LEAST_HALF_EXTENT: f64 = 1.0;
 /// quarter of a voxel it names is a whole number of voxels in the divisor it is subtracted from,
 /// which is 0.
 const CENTRAL_DIFFERENCING_VOXELS: i64 = 0;
+
+/// The most tiles a mesh's field is cut into. A wide mesh (a street, a square) would need tiles in
+/// the hundreds at the tile voxel, its memory and the objects traced growing with its area: past
+/// this count it keeps its one field, as the reference does.
+const MOST_TILES: usize = 32;
 
 /// The box of the mesh and the bricks of its mip 0.
 pub(super) struct Grid {
@@ -59,6 +64,69 @@ fn mip0_bricks(size: Vec3, settings: &DistanceFieldSettings) -> [usize; 3] {
     let most = most_bricks(settings) as i64;
     let per_unit = settings.density * settings.scale;
     size.map(|s| round(s * per_unit / unique).clamp(1, most) as usize)
+}
+
+/// The tiles a mesh's field is built as, each a box `low, high` (centimetres) and the settings it
+/// is built at, ordered `x` fastest, then `y`, then `z`; one tile, the mesh's box and settings
+/// unchanged, when no axis of the field it would have is coarser than `DISTANCE_FIELD_TILE_VOXEL`.
+///
+/// This departs from the reference, which keeps one field per mesh, at most `most_bricks` bricks
+/// along an axis, whatever its size: a long mesh's voxels then grow with its length and its thin
+/// parts vanish. Here a mesh whose voxel would pass the tile voxel is cut into equal sub-boxes,
+/// each built at the tile voxel (the density lowered to it, never raised past the mesh's own), so
+/// the voxel stays the tile voxel along the mesh's whole length; a mesh that would need more than
+/// `MOST_TILES` keeps its one field. The tiles of a mesh overlap by
+/// their one-voxel border, and the global field takes the least distance where they meet, so they
+/// join without seam.
+pub(super) fn tiles(
+    low: Vec3,
+    high: Vec3,
+    settings: &DistanceFieldSettings,
+) -> Vec<(Vec3, Vec3, DistanceFieldSettings)> {
+    let whole = size(low, high);
+    let unique = DISTANCE_FIELD_UNIQUE_BRICK as f64;
+    let bricks = mip0_bricks(whole, settings);
+    let coarsest = (0..3)
+        .map(|k| whole[k] / (bricks[k] as f64 * unique))
+        .fold(0.0, f64::max);
+    if coarsest <= DISTANCE_FIELD_TILE_VOXEL {
+        return vec![(low, high, *settings)];
+    }
+    let mut tile = *settings;
+    tile.density = settings
+        .density
+        .min(1.0 / (DISTANCE_FIELD_TILE_VOXEL * settings.scale));
+    let count = tile_counts(whole, &tile);
+    let many = count.iter().product::<usize>();
+    if many == 1 || many > MOST_TILES {
+        return vec![(low, high, *settings)];
+    }
+    // The corner `i` of `n` cuts along axis `k`, the last exactly the box's.
+    let cut = |k: usize, i: usize| match i == count[k] {
+        true => high[k],
+        false => low[k] + whole[k] * i as f64 / count[k] as f64,
+    };
+    let mut tiles = Vec::with_capacity(count.iter().product());
+    for z in 0..count[2] {
+        for y in 0..count[1] {
+            for x in 0..count[0] {
+                let at = [x, y, z];
+                let from = [0, 1, 2].map(|k| cut(k, at[k]));
+                let to = [0, 1, 2].map(|k| cut(k, at[k] + 1));
+                tiles.push((from, to, tile));
+            }
+        }
+    }
+    tiles
+}
+
+/// The tiles along each axis that cut a box of `whole` (centimetres) into boxes of at most the
+/// most bricks at `tile`'s density. A tile's bricks are rounded as any field's (`mip0_bricks`), so
+/// its voxel may pass the target by that rounding, never by more than half a brick.
+fn tile_counts(whole: Vec3, tile: &DistanceFieldSettings) -> [usize; 3] {
+    let span =
+        most_bricks(tile) as f64 * DISTANCE_FIELD_UNIQUE_BRICK as f64 / (tile.density * tile.scale);
+    whole.map(|w| ((w / span).ceil() as usize).max(1))
 }
 
 /// The voxels the mips of a field at `settings` hold at most: of a mesh whose box is `bounds`
@@ -202,26 +270,4 @@ impl MipGrid {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The bricks of a mesh a thousand units across, of scale 1, at the density `density`.
-    fn bricks(density: f64) -> [usize; 3] {
-        let settings = DistanceFieldSettings {
-            density,
-            ..DistanceFieldSettings::default()
-        };
-        mip0_bricks([1000.0; 3], &settings)
-    }
-
-    #[test]
-    fn any_density_builds_a_field_held_between_one_brick_and_the_resolution_allowed() {
-        // A scale of 1 holds half of 256 voxels, in bricks of 7: 18.
-        assert_eq!(bricks(0.2), [18; 3]);
-        assert_eq!(bricks(0.5), [18; 3]);
-        assert_eq!(bricks(1.0e300), [18; 3]);
-        assert_eq!(bricks(0.01), [1; 3]);
-        assert_eq!(bricks(0.0), [1; 3]);
-        assert_eq!(bricks(-3.0), [1; 3]);
-    }
-}
+mod tests;
