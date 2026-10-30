@@ -164,8 +164,13 @@ test('generated inventory and explicit facade files are current', async () => {
   // sparse volume sample (SparseVolumeSampleOptions), with the pin and the wire that signature names (Pin, Wire).
   // The material blend list (Blendables, ChainedBlendable, WeightedBlendable), the packed page
   // address, the shadow and volume grid views, the simple lights' entry and the toon profile's
-  // types are public too. The LLM kit is counted under its own entry (`trillion3d/llm`).
-  assert.equal(inventory.exports.length, 904)
+  // types are public too, as are the ones the facades' signatures still named without exporting:
+  // Filter, Wrap, XYLike, XYZLike and Vector2 (already counted from the browser entry, now core's
+  // too), RayTracingTree, RectAtlasSlot, SceneFogScreenSpaceScattering, the material closures'
+  // ClosureNode and Operand, and the water body's WaterBodyOptions, SavedWaterBody,
+  // WaterExclusionMode and WaterExclusionVolume (browser only, as Object3D is).
+  // The LLM kit is counted under its own entry (`trillion3d/llm`).
+  assert.equal(inventory.exports.length, 913)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

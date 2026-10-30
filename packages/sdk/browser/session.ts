@@ -38,6 +38,7 @@ export type {
   SavedMaterial,
   SavedNode,
   SavedScene,
+  SavedWaterBody,
 } from '../../sdk-browser/src/session/saved/format.ts'
 export type {
   ViewFrameInfo,
