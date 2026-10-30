@@ -27,27 +27,35 @@ import { REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
  * `d − ko` at the footprint `factor` (`taaWindow`, a minimal contribution of 0.005) times its tone
  * weight; the five's box is the clamp box. Every sample is held below the largest small float, as
  * the stored history is; the display layers follow the colour's weights, their boxes the five's.
+ * The five are placed each where it lies, one after the other, as the reference's kernel does:
+ * every lane runs the same five, whatever its pixel — a 3 × 3 walk that skips four would run all
+ * nine on a wave whose lanes skip different ones.
  */
 const kernelText = (filtered: boolean, p: Precision) => {
   const { F, V2, V4, S } = p
   const bound = S ? `${wgslF32(HALF_MAX)}` : 'RANGE_BOUND'
-  return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});
-${layerText(filtered, 'vars', V4)} let side=select(vec2i(1),vec2i(-1),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
- let footprint=factor*factor;let inputMost=${wgslF32(MAX_10_BIT_FLOAT)};let movesFar=view.quality.z!=0.0;
- for(var dy=-1;dy<=1;dy++){for(var dx=-1;dx<=1;dx++){
-  let d=vec2i(dx,dy);
-  let zero=d==vec2i(0);let near=d==side;let far=d==-side;
-  let plusFar=(far.x&&zero.y)||(zero.x&&far.y);
-  let movedFar=(all(near)&&any(square))||(far.x&&zero.y&&!square.x)||(zero.x&&far.y&&!square.y);
-  let picked=all(zero)||(near.x&&zero.y)||(zero.x&&near.y)||select(plusFar,movedFar,movesFar);
-  if(!picked){continue;}
+  // The five offsets; the fifth is the corner again where both axes take it, and weighs nothing.
+  const offsets = [
+    'vec2i(0)',
+    'vec2i(side.x,0)',
+    'vec2i(0,side.y)',
+    'select(vec2i(-side.x,0),side,cornerX)',
+    'select(vec2i(0,-side.y),side,cornerY)',
+  ]
+  const tap = (d: string, slot: number) => `  {
+  let d=${d};
   let at=clampTexel(k+d);
   let sample=${V4}(min(sceneColorAt(at),vec4f(inputMost)));
   let offset=${V2}(d)-ko;
-  let weight=taaWindow${S}(dot(offset,offset)*footprint)*toneWeight${S}(sample.rgb);
+  let weight=${slot === 4 ? `select(${F}(1.0),${F}(0.0),cornerX&&cornerY)*` : ''}taaWindow${S}(dot(offset,offset)*footprint)*toneWeight${S}(sample.rgb);
   sum+=sample*weight;total+=weight;lo=min(lo,sample);hi=max(hi,sample);
-${layerText(filtered, 'tap', V4)} }}
- let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
+${layerText(filtered, 'tap', V4)} }
+`
+  return ` var sum=${V4}(0.0);var total=${F}(0.0);var lo=${V4}(${bound});var hi=${V4}(-${bound});
+${layerText(filtered, 'vars', V4)} let side=select(vec2i(1),vec2i(-1),ko<${V2}(0.0));let square=abs(ko)>=${V2}(0.25);
+ let footprint=factor*factor;let inputMost=${wgslF32(MAX_10_BIT_FLOAT)};let movesFar=view.quality.z!=0.0;
+ let cornerX=movesFar&&square.x;let cornerY=movesFar&&square.y;
+${offsets.map(tap).join('')} let filtered=min(sum/total,${V4}(${F}(min(${wgslF32(LARGEST_SCENE_COLOR)},${wgslF32(HALF_MAX)}))));
 ${layerText(filtered, 'scaled', V4)}`
 }
 
