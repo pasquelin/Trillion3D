@@ -115,4 +115,5 @@ export {
   transformPointsByMatricesBatch,
 } from '../../math/src/batch/points.ts'
 export type { Vec3Input } from '../../sdk-core/src/world/math/vector3.ts'
-export type { XYZLike } from '../../sdk-core/src/world/math/likes.ts'
+export { Vector2 } from '../../sdk-core/src/world/math/vector2.ts'
+export type { XYLike, XYZLike } from '../../sdk-core/src/world/math/likes.ts'

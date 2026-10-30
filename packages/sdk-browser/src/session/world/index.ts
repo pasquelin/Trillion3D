@@ -14,6 +14,7 @@ export type {
   SavedGeometry,
   SavedMaterial,
   SavedCamera,
+  SavedWaterBody,
 } from '../saved/format.ts'
 
 export type { QualityResolution, WorldQualityOptions } from './quality.ts'

@@ -34,10 +34,17 @@ test('a maths-only bundle keeps baseline bytes and excludes platform modules', a
   // lighting's new top-level symbols, all dropped from these bundles, push one more name past a letter:
   // every kept module unchanged. The package's 1_362 since one more name past a letter, the same
   // way: the core's bundle of the same modules keeps its 1_373. The package's 1_360 since the 4×4
-  // inverse's cofactors are one routine: fewer top-level names, one name a letter shorter.
-  assert.equal(baseline.outputFiles[0].contents.length, 1_373)
-  assert.equal(proposed.outputFiles[0].contents.length, 1_360)
-  assert.equal(browserProposed.outputFiles[0].contents.length, 3_025)
+  // inverse's cofactors are one routine: fewer top-level names, one name a letter shorter. The
+  // core's 1_371 again since the manifest's read versions are built inside a call marked pure (a
+  // subtraction on an imported binding in its arguments kept the table alive) and the 2D vector's
+  // scratch arrays are marked pure: neither is kept, one minified name two letters shorter. The
+  // package's 1_362 since its maths entry exports Vector2 too: none of its code is kept, but the
+  // module's names push two minified names a letter longer. The browser's 3_173 for the same
+  // reason: its lazily initialized modules now call the 2D vector's and the modules it imports,
+  // four empty initializers more, still none of their code.
+  assert.equal(baseline.outputFiles[0].contents.length, 1_371)
+  assert.equal(proposed.outputFiles[0].contents.length, 1_362)
+  assert.equal(browserProposed.outputFiles[0].contents.length, 3_173)
   assert.ok(
     !Object.keys(browserProposed.metafile.inputs).some((path) => path.includes('/sdk-node/')),
   )

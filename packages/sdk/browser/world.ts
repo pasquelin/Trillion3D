@@ -21,12 +21,10 @@ export {
 } from '../../sdk-core/src/world/constants/index.ts'
 export type {
   Blending,
-  Filter,
   Side,
   ToneMapping,
   TranslucencyLighting,
   TranslucencyPass,
-  Wrap,
 } from '../../sdk-core/src/world/constants/index.ts'
 export { Bloom } from '../../sdk-core/src/world/effect/bloom.ts'
 export { Box3 } from '../../sdk-core/src/world/math/box3.ts'
@@ -57,13 +55,7 @@ export { effect } from '../../sdk-core/src/world/effect/index.ts'
 export { EffectChain, EffectPass } from '../../sdk-core/src/world/effect/chain.ts'
 export type { EffectKind, EffectStage } from '../../sdk-core/src/world/effect/chain.ts'
 export { Euler } from '../../sdk-core/src/world/math/euler.ts'
-export type {
-  EulerLike,
-  XYLike,
-  XYZSink,
-  XYZWLike,
-  XYZWSink,
-} from '../../sdk-core/src/world/math/likes.ts'
+export type { EulerLike, XYZSink, XYZWLike, XYZWSink } from '../../sdk-core/src/world/math/likes.ts'
 export type { ExtrudeOptions } from '../../sdk-core/src/world/geometry/shape.ts'
 export { Frustum, Plane, Ray, Sphere, Triangle } from '../../sdk-core/src/world/math/volumes.ts'
 export { geometry } from '../../sdk-core/src/world/geometry/index.ts'
@@ -100,10 +92,12 @@ export type { OutlineOptions } from '../../sdk-core/src/world/effect/outline.ts'
 export { Quaternion } from '../../sdk-core/src/world/math/quaternion.ts'
 export type { SceneLink } from '../../sdk-core/src/world/object/sceneLink.ts'
 export { Skeleton } from '../../sdk-core/src/world/animation/skeleton.ts'
-export { Spherical, Vector2, Vector4 } from '../../sdk-core/src/world/math/vector2.ts'
+export { Spherical, Vector4 } from '../../sdk-core/src/world/math/vector2.ts'
 export { Sprite } from '../../sdk-core/src/world/object/sprite.ts'
 export { Texture } from '../../sdk-core/src/world/texture/texture.ts'
 export { TransformNode } from '../../sdk-core/src/world/object/transformNode.ts'
 export { Vector3 } from '../../sdk-core/src/world/math/vector3.ts'
 export type { ViewSet } from '../../sdk-core/src/world/camera/viewSet.ts'
+export { WaterExclusionVolume } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
+export type { WaterExclusionMode } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
 export type { WindOptions } from '../../sdk-core/src/world/animation/wind.ts'
