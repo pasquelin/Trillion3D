@@ -9,7 +9,7 @@ import '../../wasm/sdkWasm.fixture.ts'
 import { createBoxTransformLot, createMultiplyLot } from './batchRuntime.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { boxesByLoop, productsByLoop } from './batchOracles.fixture.ts'
-import { assertBits } from '../../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../../../../math/src/float/bits.fixture.ts'
 import {
   fillsBoxes,
   remplitMatrices,

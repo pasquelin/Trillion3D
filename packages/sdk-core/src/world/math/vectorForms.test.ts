@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from './vector3.ts'
 import { listen } from '../observed.ts'
-import { assertBits } from '../../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../../../../math/src/float/bits.fixture.ts'
 import { HOSTILE_FLOATS } from '../../../../../tests/kit/assert/hostile.ts'
 
 type V3 = [number, number, number]
