@@ -30,6 +30,8 @@ if (lance && agent && !agent.startsWith('pnpm')) {
  *  PATH. Exported here because this file already states which package manager the repo wants. */
 export function pnpmCommand(...args: string[]): [string, string[]] {
   const execpath = process.env.npm_execpath
-  if (execpath) return [process.execPath, [execpath, ...args]]
+  // A manager shipped as a script (`pnpm.cjs`) runs under current Node; one shipped as a native
+  // executable (pnpm 12's `@pnpm/exe`, a binary named `pnpm`) runs by itself.
+  if (execpath) return /\.[cm]?js$/.test(execpath) ? [process.execPath, [execpath, ...args]] : [execpath, args]
   return [process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', args]
 }
