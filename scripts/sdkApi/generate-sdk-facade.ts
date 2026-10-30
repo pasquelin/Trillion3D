@@ -6,7 +6,6 @@ const rows = [...analyzeEntries(), ...DOCUMENTED_GAPS]
 
 // Categories follow the folders of `packages/sdk-core/src/`: each facade file re-exports one area.
 const CATEGORY_RULES: [string, RegExp][] = [
-  ['llm', /\/llm\//],
   [
     'diagnostics',
     /\/runtime\/(?:diagnostics|stats|stageProfile|compareImages|paths)\.ts$|\/contracts\/metrics\.ts$/,
@@ -102,5 +101,14 @@ const nodeOnly = rows.filter((row) => row.entries.includes('node') && !row.entri
 await writeGenerated(
   'packages/sdk/node.mts',
   `export * from './common/index.ts';\n${exportLines(nodeOnly, 'packages/sdk/node.mts')}`,
+)
+// The LLM kit is its own subpath, `trillion3d/llm`: kept out of the entries above so the CDN core
+// does not carry it.
+await writeGenerated(
+  'packages/sdk/llm.ts',
+  exportLines(
+    rows.filter((row) => row.entries.includes('llm')),
+    'packages/sdk/llm.ts',
+  ),
 )
 await writeGenerated('packages/sdk/index.ts', "export * from './common/index.ts';\n")

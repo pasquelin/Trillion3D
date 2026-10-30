@@ -24,11 +24,12 @@ const config: KnipConfig = {
         'packages/sdk-browser/src/physics/physicsWorker.ts',
         'packages/sdk-browser/src/session/world/benchmarkWorker.ts',
         // The public API's source (`scripts/sdkApi/sdk-api-model.ts`, `ENTRIES`): the facade below is
-        // generated from these three entries, so every name they export is public.
+        // generated from these four entries, so every name they export is public.
         'packages/sdk-core/src/index.ts',
         'packages/sdk-browser/src/index.ts',
         'packages/sdk-node/src/index.mts',
-        'packages/sdk/{index,browser,node}.{ts,mts}',
+        'packages/sdk-core/src/llm/index.ts',
+        'packages/sdk/{index,browser,node,llm}.{ts,mts}',
         // The second pass of `check:unused` (`scripts/check/check-unused.ts`), read by knip itself.
         'knip.production.config.ts',
         // Every unit test runs by `node --test`: an entry by rule.
