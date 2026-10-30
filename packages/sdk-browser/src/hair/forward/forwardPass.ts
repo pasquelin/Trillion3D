@@ -85,6 +85,17 @@ const sameSources = (a: Sources, b: Sources) =>
   a.coverage === b.coverage &&
   a.light === b.light
 
+/** The entries the depth and the colour raster share: the gathered tiles and curves with the work list and the counters. */
+const gatheredRasterEntries = (f: ForwardResources, s: Sources): GPUBindingResource[] => [
+  buf(f.params),
+  buf(s.view),
+  buf(f.points),
+  buf(f.gatheredPrims),
+  buf(f.gatheredTiles),
+  buf(f.work),
+  buf(f.counters),
+]
+
 /** A bind group of group `at` of a pipeline, made from the entries `entries` names, kept while the pipeline and the resources it names stay. */
 const grouped = (
   entries: (f: ForwardResources, s: Sources, extra: GPUBuffer) => GPUBindingResource[],
@@ -154,26 +165,14 @@ function forwardBinds() {
       buf(f.counters),
     ]),
     depth: grouped((f, s) => [
-      buf(f.params),
-      buf(s.view),
-      buf(f.points),
-      buf(f.gatheredPrims),
-      buf(f.gatheredTiles),
-      buf(f.work),
-      buf(f.counters),
+      ...gatheredRasterEntries(f, s),
       s.sceneDepth,
       s.transmittance!,
       s.hairDepth!,
       s.coverage!,
     ]),
     color: grouped((f, s) => [
-      buf(f.params),
-      buf(s.view),
-      buf(f.points),
-      buf(f.gatheredPrims),
-      buf(f.gatheredTiles),
-      buf(f.work),
-      buf(f.counters),
+      ...gatheredRasterEntries(f, s),
       s.sceneDepth,
       s.light!,
       buf(s.nodes.nodeCounter),

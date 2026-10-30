@@ -8,3 +8,7 @@ export const layerView = (texture: GPUTexture, baseArrayLayer: number) =>
 /** Mip `level` of a layered texture `texture`, alone, as a one-level array. */
 export const arrayLevelView = (texture: GPUTexture, level: number) =>
   texture.createView({ dimension: '2d-array', baseMipLevel: level, mipLevelCount: 1 })
+
+/** Mip `level` of `texture`, alone. */
+export const levelView = (texture: GPUTexture, level: number) =>
+  texture.createView({ baseMipLevel: level, mipLevelCount: 1 })

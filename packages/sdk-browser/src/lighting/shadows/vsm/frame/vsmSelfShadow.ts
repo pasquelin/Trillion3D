@@ -14,6 +14,7 @@ import {
 import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { sunCount } from '../projection/projectionView.ts'
+import { rankOf } from './vsmLightRank.ts'
 import type { VsmFrame } from './vsmProject.ts'
 
 /** Which kinds of light give the first-person objects a self shadow this image. The textures of the feature are not let go here: their keeping windows (`keepFirstPersonSelfShadow`, once an image of the view) let them go after a run of images without an ask, so a toggle for an image keeps them. */
@@ -33,9 +34,6 @@ export function selfShadowLights(
   }
   return given
 }
-
-/** The rank, in the light buffer, of light `k` of the frame's lights. */
-const rankOf = ({ rt, plan }: VsmFrame, k: number) => rt.lights.store.slotOf(plan.projected[k]!.id)
 
 /** The local lights' self shadow on the one-pass path, taken into the capsule layers the projection reads, a view each light of the frame (`capsuleLocalLayers`). */
 export function encodeOnePassLocalSelfShadow(

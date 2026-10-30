@@ -2,6 +2,8 @@
 // options written into the live world through its public accessors (`world.reflections = { … }`, as a
 // scenario segment's `world` does), settled, and the scenario's segments played and measured under it.
 
+import { hasSetter } from './scenario.ts'
+
 /** One variant: its name and the options it sets, by family (the world's accessor) and option. */
 export type Variant = { name: string; world: Record<string, Record<string, unknown>> }
 
@@ -35,13 +37,6 @@ export function readVariants(text = process.env.BENCH_VARIANTS): Variant[] | nul
         fail(`${name}: ${family} must be an object of options`)
   }
   return parsed as Variant[]
-}
-
-/** Whether `name` is an accessor of the world with a setter, on the world or up its prototype chain (not `Object.prototype`'s). */
-function hasSetter(world: object, name: string) {
-  for (let at: object | null = world; at && at !== Object.prototype; at = Object.getPrototypeOf(at))
-    if (Object.hasOwn(at, name)) return Boolean(Object.getOwnPropertyDescriptor(at, name)?.set)
-  return false
 }
 
 /** Whether a value read back is the one written. A level or a distance rule also takes a switch (`true`/`false`), which reads back as its level or metres. */
