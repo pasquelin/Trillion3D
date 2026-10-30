@@ -47,7 +47,7 @@ pub(super) fn cook_channel(
 ) -> std::result::Result<Baked, &'static str> {
     let channel = if layout == Layout::Displacement { 3 } else { 0 };
     let mut pixels = reduce::tail(&source.chain(kind), source.first_level);
-    for texel in pixels.chunks_exact_mut(4) {
+    for texel in pixels.as_chunks_mut::<4>().0 {
         let value = texel[channel];
         let alpha = if layout == Layout::Displacement {
             value

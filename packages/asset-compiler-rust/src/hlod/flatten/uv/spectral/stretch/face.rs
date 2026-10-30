@@ -24,6 +24,9 @@ pub(crate) struct Carried {
     pub geometric: [f32; 3],
 }
 
+/// A face stretch's terms: plane area, plane gradients, surface gradients and surface area.
+type StretchTerms = (f32, [f32; 3], [f32; 3], f32);
+
 impl<'a> Chart<'a> {
     /// The plane corners of face `face` with vertex `moved` at `uv` instead (none moved for
     /// `u32::MAX`).
@@ -118,7 +121,7 @@ impl<'a> Chart<'a> {
         face: usize,
         uv: [[f32; 2]; 3],
         flat: f32,
-    ) -> Result<(f32, [f32; 3], [f32; 3], f32), (f32, f32)> {
+    ) -> Result<StretchTerms, (f32, f32)> {
         let area_3d = self.source.areas[self.faces[face].root as usize];
         let area_2d = signed_area_2d(uv[0], uv[1], uv[2]);
         if area_3d == 0.0 {

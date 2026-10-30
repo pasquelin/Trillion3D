@@ -53,7 +53,7 @@ fn written_flags(trees: &[&PrimitiveTree]) -> Vec<u32> {
             let Traced { mesh, flags, .. } = tree.traced;
             let translucent = flags & RAY_TRACING_FLAG_TRANSLUCENT != 0;
             let whole = mesh == RAY_TRACING_NO_PRIMITIVE || !opaque.contains(&mesh);
-            flags | RAY_TRACING_FLAG_ALL_TRANSLUCENT * u32::from(translucent && whole)
+            flags | (RAY_TRACING_FLAG_ALL_TRANSLUCENT * u32::from(translucent && whole))
         })
         .collect()
 }

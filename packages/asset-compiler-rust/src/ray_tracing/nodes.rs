@@ -27,6 +27,9 @@ use super::wide::{Slot, WideNode};
 /// The largest quantised coordinate.
 const STEPS: f64 = 255.0;
 
+/// Whether a corner is the high end of its box, with the rounding that goes with it.
+type Rounding = (bool, fn(f64) -> f64);
+
 /// The exponent `e` of the least power of two that `STEPS` steps of `2^e` span `extent`, no less
 /// than `RAY_TRACING_MIN_EXPONENT`, which a flat box gets: its scale is as good as any, its steps
 /// being zero. The shader reads no less (`sceneTraceWgsl.ts`).
@@ -82,7 +85,7 @@ pub(super) fn write_node(node: &WideNode, out: &mut Vec<u8>) {
     }
     out.extend(node.slots.iter().map(meta));
     // The low corners rounded down, the high corners up, an axis at a time.
-    let rounds: [(bool, fn(f64) -> f64); 2] = [(false, f64::floor), (true, f64::ceil)];
+    let rounds: [Rounding; 2] = [(false, f64::floor), (true, f64::ceil)];
     for (high_end, round) in rounds {
         let corner = |(low, high): Box3| if high_end { high } else { low };
         for axis in 0..3 {

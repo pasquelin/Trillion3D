@@ -138,7 +138,7 @@ fn one_channel_blocks_are_bc4_of_the_first_channel() {
     let level = encode_one_channel(&ramp, 16, 16);
     assert_eq!(level.len(), level_block_bytes(16, 16) / 2);
     let mut red = Vec::new();
-    for block in level.chunks_exact(8) {
+    for block in level.as_chunks::<8>().0 {
         decode_bc4_block(block, &mut words);
         red.extend(words.iter().map(|w| w.to_le_bytes()[2]));
     }

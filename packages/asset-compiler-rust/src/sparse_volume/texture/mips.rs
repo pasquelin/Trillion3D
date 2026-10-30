@@ -76,8 +76,8 @@ impl TextureData {
                 .collect();
             self.mips.push(level);
             for (rank, voxels) in averaged.iter().enumerate() {
-                for attribute in 0..2 {
-                    for (n, &value) in voxels[attribute].iter().enumerate() {
+                for (attribute, plane) in voxels.iter().enumerate() {
+                    for (n, &value) in plane.iter().enumerate() {
                         let side = TILE_RES as usize;
                         let coord = [
                             (n % side) as i32,
@@ -120,8 +120,8 @@ impl TextureData {
         for (&page, values) in pages.iter().zip(&borders) {
             let tile = self.mips[mip].page_table[linear(page, resolution)] as usize - 1;
             for (&local, value) in border_coords.iter().zip(values) {
-                for attribute in 0..2 {
-                    self.write_tile_voxel(tile, local, mip, attribute, value[attribute], None);
+                for (attribute, &texel) in value.iter().enumerate() {
+                    self.write_tile_voxel(tile, local, mip, attribute, texel, None);
                 }
             }
         }

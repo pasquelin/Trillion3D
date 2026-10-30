@@ -169,7 +169,7 @@ impl Description {
         let strands = self.counts.len();
         let poured: u64 = self.counts.iter().map(|&count| u64::from(count)).sum();
         let attribute = |held: usize, each: usize, over: usize| held == 0 || held == each * over;
-        self.positions.len() % 3 == 0
+        self.positions.len().is_multiple_of(3)
             && poured <= points as u64
             && attribute(self.root_uvs.len(), 2, strands)
             && attribute(self.colors.len(), 3, points)

@@ -210,8 +210,8 @@ pub(super) fn tree_of(cut: Cut, traced: Traced) -> Result<Option<PrimitiveTree>>
     };
     let traced = Traced {
         flags: kept_set
-            | RAY_TRACING_FLAG_ATTRIBUTES * u32::from(cut.attributed)
-            | RAY_TRACING_FLAG_NORMALS * u32::from(cut.normalled),
+            | (RAY_TRACING_FLAG_ATTRIBUTES * u32::from(cut.attributed))
+            | (RAY_TRACING_FLAG_NORMALS * u32::from(cut.normalled)),
         ..traced
     };
     Ok(Some(PrimitiveTree {

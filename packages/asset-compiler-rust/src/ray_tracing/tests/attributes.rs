@@ -197,7 +197,7 @@ fn a_mesh_with_a_uv_and_no_normal_does_not_flag_normals() {
 fn the_pole_normal_is_a_normal() {
     let positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let dag = [cluster(vec![0, 1, 2], (0.0, f64::INFINITY), false)];
-    let normals = attribute(FLAG_NORMAL, 3, vec![0.0, 0.0, 1.0].repeat(3));
+    let normals = attribute(FLAG_NORMAL, 3, [0.0, 0.0, 1.0].repeat(3));
     let tree = primitive_tree(&positions, &[&normals], &dag, Traced::default())
         .expect("a tree")
         .expect("a triangle");

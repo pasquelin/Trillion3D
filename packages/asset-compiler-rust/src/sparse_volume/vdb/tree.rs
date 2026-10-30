@@ -103,14 +103,12 @@ fn read_internal(
             origin[2] + at[2] * child_dim,
         ]
     };
-    let mut next = 0;
-    for n in (0..entries).filter(|&n| is_on(&value_mask, n)) {
+    for (next, n) in (0..entries).filter(|&n| is_on(&value_mask, n)).enumerate() {
         grid.tiles.push(Tile {
             origin: place(n),
             dim: child_dim,
             value: first4(&values[next * width..(next + 1) * width]),
         });
-        next += 1;
     }
     for n in (0..entries).filter(|&n| is_on(&child_mask, n)) {
         if depth == 0 {

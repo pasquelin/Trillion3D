@@ -205,12 +205,15 @@ fn read_part(
     Ok(out)
 }
 
+/// How `split_to_fit` measures a run: its byte count, the limit on it, and what is limited.
+type FitLimit<'a, T> = (&'a dyn Fn(&[T]) -> u64, u64, &'a str);
+
 /// `items` handed to `take` in as many runs as none takes more than `limit` bytes by `bytes`:
 /// halved by `halve`, in order, until each run fits. Refused, naming `what`, when one item alone
 /// does not.
 pub(crate) fn split_to_fit<T>(
     items: Vec<T>,
-    (bytes, limit, what): (&dyn Fn(&[T]) -> u64, u64, &str),
+    (bytes, limit, what): FitLimit<T>,
     halve: &dyn Fn(Vec<T>) -> (Vec<T>, Vec<T>),
     take: &mut dyn FnMut(Vec<T>) -> crate::Result<()>,
 ) -> crate::Result<()> {

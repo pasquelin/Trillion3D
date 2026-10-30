@@ -143,7 +143,7 @@ impl HairOptions {
     /// What named the ending point, for the cache key: `None` while it is the default, so that a job
     /// that gives the point, named or not, keeps its key.
     pub fn identity(&self) -> Option<Value> {
-        (!self.ending_point).then(|| json!(false))
+        (!self.ending_point).then_some(json!(false))
     }
 
     /// What named the groups, for the cache key: `None` while the job names none.

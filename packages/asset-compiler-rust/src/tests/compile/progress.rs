@@ -42,7 +42,8 @@ fn a17_a_compilation_progress_never_goes_back() {
 fn a17_lamps_are_a_known_phase() {
     let (root, options) = grid_fixture_displaced(24, 24, 1.0);
     let steps = ratios(&options);
-    for name in ["lights"] {
+    {
+        let name = "lights";
         let (_, ratio) = steps
             .iter()
             .find(|(phase, _)| phase == name)

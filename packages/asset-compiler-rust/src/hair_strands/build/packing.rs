@@ -171,7 +171,9 @@ pub(super) fn pack(raw: Raw, per_point: bool) -> Option<Group> {
     .for_each(|(((points, colors), roughness), &curve)| {
         let (start, count, length) = (starts[curve], counts[curve], measured[curve].length);
         for (k, point) in points
-            .chunks_exact_mut(HAIR_STRANDS_POINT_BYTES)
+            .as_chunks_mut::<HAIR_STRANDS_POINT_BYTES>()
+            .0
+            .iter_mut()
             .enumerate()
         {
             let i = start + k;

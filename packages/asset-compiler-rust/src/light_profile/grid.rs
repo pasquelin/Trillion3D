@@ -25,7 +25,7 @@ fn position(value: f32, sorted: &[f32]) -> f32 {
     }
     let (mut low, mut high) = (0, last);
     while low < high {
-        let test = (low + high + 1) / 2;
+        let test = (low + high).div_ceil(2);
         if value >= sorted[test] {
             low = test;
         } else {

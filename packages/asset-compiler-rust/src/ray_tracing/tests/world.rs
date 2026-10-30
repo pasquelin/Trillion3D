@@ -59,7 +59,7 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
     assert_eq!(clusters_of(&trees.actors[0].triangles), [0, 0]);
     assert_eq!(clusters_of(&trees.actors[1].triangles), [3]);
     assert!((trees.actors[0].error - 0.01414).abs() < 1e-4);
-    assert!((trees.actors[1].error - 1.4142).abs() < 1e-3);
+    assert!((trees.actors[1].error - std::f32::consts::SQRT_2).abs() < 1e-3);
     // The directory has an entry for each actor: its box, its rank among them and its cell.
     let directory = &trees.directory;
     assert_eq!(directory.triangle_count(), 2);
@@ -101,7 +101,7 @@ fn every_actor_is_cut_at_its_own_error_into_a_record_naming_its_cell() {
             word(rank, 2),
             RAY_TRACING_FLAG_ACTOR
                 | actor_flags
-                | RAY_TRACING_FLAG_ALL_TRANSLUCENT * u32::from(whole)
+                | (RAY_TRACING_FLAG_ALL_TRANSLUCENT * u32::from(whole))
         );
         assert_eq!(word(rank, 14), cells[rank] as u32);
     }

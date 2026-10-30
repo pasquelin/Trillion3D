@@ -202,7 +202,7 @@ fn read(d: &Description, ending_point: bool, per_point: bool) -> Vec<Raw> {
         let kept = count.min(HAIR_STRANDS_MAX_POINTS_PER_CURVE);
         // A curve of one point has no segment to extend: its ending point would be taken from the
         // last point of the curve before it.
-        let ending = ending_point && count >= 2 && count < HAIR_STRANDS_MAX_POINTS_PER_CURVE;
+        let ending = ending_point && (2..HAIR_STRANDS_MAX_POINTS_PER_CURVE).contains(&count);
         let added = kept + usize::from(ending);
         // The point a curve starts at is written on 24 bits, and a loader that streams a group reads
         // no more points of it than those bits count: a curve that starts past them would read other
