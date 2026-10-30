@@ -1,12 +1,12 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
-import { AVSM_PARAMS_BYTES } from './convertBeerToAvsmWgsl.ts'
+import { AVSM_PARAMS_BYTES } from './avsmParamsWgsl.ts'
 import { AVSM_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import type { VolumetricShadowPasses } from './volumetricShadowPasses.ts'
 
 type Size = readonly [number, number]
 
-/** The parameters of the passes (`AvsmParams`). */
+/** @internal The parameters of the passes (`AvsmParams`). */
 export function packAvsmParams(c: {
   resolution: Size
   maxSampleCount: number
@@ -30,7 +30,7 @@ export const paddedTexels = (resolution: Size) =>
 export const atlasWordsPerTexel = (maxSampleCount: number) =>
   ceilDiv(ceilDiv(maxSampleCount, 4), 4) * 4 + ceilDiv(maxSampleCount, 4) * 4
 
-/** The bytes of the buffers a volumetric shadow map of `resolution`, `faces` faces and `maxSampleCount` samples a texel takes. */
+/** @internal The bytes of the buffers a volumetric shadow map of `resolution`, `faces` faces and `maxSampleCount` samples a texel takes. */
 export const volumetricShadowBytes = (resolution: Size, faces: number, maxSampleCount: number) => {
   const texels = paddedTexels(resolution) * faces
   return {
@@ -107,39 +107,8 @@ function parameters(
   }
 }
 
-/**
- * A Beer shadow map as a volumetric shadow map: the allocator cleared, one dispatch over the map's groups, every group allocating its run of
- * the atlas. `parameters` is a uniform buffer; `allocator` holds one word.
- */
-export function encodeConvertBeerToVolumetric(
-  c: Encoding & {
-    beerView: GPUTextureView
-    resolution: Size
-    allocator: GPUBuffer
-    indirection: GPUBuffer
-    atlas: GPUBuffer
-    uniform: GPUBuffer
-  },
-) {
-  c.encoder.clearBuffer(c.allocator, 0, 4)
-  const params = plainParameters(c, c.uniform, c.resolution, 2)
-  dispatch(
-    c,
-    c.passes.convertBeer,
-    'convert from Beer',
-    [
-      params,
-      { binding: 1, resource: c.beerView },
-      { binding: 2, resource: { buffer: c.allocator } },
-      { binding: 3, resource: { buffer: c.indirection } },
-      { binding: 4, resource: { buffer: c.atlas } },
-    ],
-    groupsOf(c.resolution, 1),
-  )
-}
-
 /** Clears a texture to transparent black by a render pass, as the clear of a storage texture the next pass writes (the texture is a render target too). */
-export function clearTexture(encoder: GPUCommandEncoder, view: GPUTextureView) {
+function clearTexture(encoder: GPUCommandEncoder, view: GPUTextureView) {
   const pass = encoder.beginRenderPass({
     label: 'Trillion3D heterogeneous volume shadow map clear',
     colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],

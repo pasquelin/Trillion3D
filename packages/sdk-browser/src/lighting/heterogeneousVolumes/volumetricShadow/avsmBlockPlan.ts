@@ -3,8 +3,6 @@ import { atlasWordsPerTexel, paddedTexels } from './volumetricShadowEncode.ts'
 
 /** The words a block of the pack starts at a multiple of: what a storage binding's offset is aligned to (256 bytes). */
 export const AVSM_BLOCK_ALIGN = 64
-/** The words of a block before its indirection entries: the header of the shadow struct, padded to the alignment. */
-export const AVSM_BLOCK_HEAD = AVSM_BLOCK_ALIGN
 
 const alignUp = (words: number) => ceilDiv(words, AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
 
@@ -12,7 +10,8 @@ const alignUp = (words: number) => ceilDiv(words, AVSM_BLOCK_ALIGN) * AVSM_BLOCK
  *  the words of the indirection entries, where the atlas starts and the words in all. */
 export function avsmBlockLayout(resolution: number, faces: number, maxSampleCount: number) {
   const texels = paddedTexels([resolution, resolution]) * faces
-  const atlas = alignUp(AVSM_BLOCK_HEAD + texels * 4)
+  // The words of a block before its indirection entries are the header of the shadow struct, padded to the alignment.
+  const atlas = alignUp(AVSM_BLOCK_ALIGN + texels * 4)
   return {
     texels,
     indirectionBytes: texels * 16,

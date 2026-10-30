@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { AVSM_PARAMS_STRUCT } from './convertBeerToAvsmWgsl.ts'
+import { AVSM_PARAMS_STRUCT } from './avsmParamsWgsl.ts'
 import { AVSM_LIST_EDIT_WGSL } from './avsmListEditWgsl.ts'
 import { AVSM_WGSL } from './avsmWgsl.ts'
 
