@@ -13,7 +13,7 @@ import {
 } from './group.ts'
 import { readableCache } from './hitCards.ts'
 import { hardwareReflections, reflectionSceneRays } from './hardware.ts'
-import { followReflectionLight } from './reflectionPipelines.ts'
+import { followReflectionLight } from './reflectionStages.ts'
 import { surfaceCacheLightOf } from '../surfaceCache/light.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { rayFogReadOf } from './rayFog.ts'

@@ -14,7 +14,7 @@ import {
 import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/reflections/group.ts'
 import { createHitCards } from '../../../packages/sdk-browser/src/lighting/reflections/hitCards.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import { createReflectionPipelines } from '../../../packages/sdk-browser/src/lighting/reflections/reflectionPipelines.ts'
+import { createReflectionPipelines } from '../../../packages/sdk-browser/src/lighting/reflections/reflectionStages.ts'
 import {
   adoptLitImage,
   holdLitImage,

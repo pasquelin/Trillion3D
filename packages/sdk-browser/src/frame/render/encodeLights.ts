@@ -13,6 +13,7 @@ import {
 import { beginPreExposure } from '../../post/exposure/pre.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { DIRECT_AT } from '../../lighting/deferred/view.ts'
+import { directParams } from './directTiles.ts'
 import { uploadSceneLights } from '../backend/state/lightBuffer.ts'
 import { readSimpleLightSetting } from '../../../../sdk-core/src/contracts/simpleLightOptions.ts'
 import { followSkinTable } from '../../lighting/direct/skinTableSource.ts'
@@ -76,10 +77,6 @@ import { encodeSkyCapture } from './encodeSkyLight.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
-/** The floats the deferred and blend passes reread: lights, tiles in X and Y, exposure, display
- *  curve, the eye the fog is measured from, the composition's sharpening strength, then the image's
- *  pre-exposure and the scale it is shown at (`PreExposure`), then whether it carries an alpha channel. */
-const directParams = new Float32Array(DIRECT_AT.words)
 /**
  * The image's exposure words. Exposure is not a light: it sets conversion of radiance into an image,
  * and cannot light anything the declared lights do not already light. The word is the one the CPU
@@ -383,10 +380,6 @@ function encodeTileLists(
   tiles.update(viewProjection, cam.eye, width, height, lightGridCull(rt, device, cam))
   return tiles.encode(encoder, rt.run.frame)
 }
-
-/** Light tiles of this image, which the blend pass rereads: zero tiles when no list was encoded,
- *  never those of another image. */
-export const directTiles = () => directParams
 
 /** The probes traced again where a light, or the light functions the bounce reads, changed. */
 function restartOnLightChange(
