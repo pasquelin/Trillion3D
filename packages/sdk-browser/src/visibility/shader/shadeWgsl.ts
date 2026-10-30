@@ -97,8 +97,11 @@ fn shadePageSurface(page:PageInfo,pos:vec4f,id:u32)->SurfaceOut{
  if(tri*3u+2u>=page.indexCount){return emptySurface();}
  if(SHADE_STAGE==2u){let k=pageTriangle(page,pageHeader(page),tri);shadeProbe=k.x^k.y^k.z;return emptySurface();}
  let m=materialAt(page.material);
+ // @cut material -> emptySurface() keep: shadeSink(vec2u(pos.xy),bitcast<u32>(m.baseColor.x)^tri);
  // The triangle, decoded and transformed by the pixel (\`pixelTriangle\`).
  let t=pixelTriangle(page,tri);
+ // @cut positions -> emptySurface() keep: shadeSink(vec2u(pos.xy),bitcast<u32>(dot(t.p0+t.p1+t.p2+t.w0+t.w1+t.w2,vec4f(1.0))+dot(t.iw,vec3f(1.0))+m.baseColor.x));
+ // @cut normals -> emptySurface() keep: shadeSink(vec2u(pos.xy),bitcast<u32>(dot(t.p0+t.p1+t.p2+t.w0+t.w1+t.w2,vec4f(1.0))+dot(t.iw+t.n0+t.n1+t.n2,vec3f(1.0))+m.baseColor.x));
  let w0=t.w0;let w1=t.w1;let w2=t.w2;
  // A corner's pixel in x and y, its clip depth and w: the parts of \`framebuffer(c)\` and of \`c\`
  // the resolve reads (\`decodeTriangle\`).
@@ -122,7 +125,8 @@ ${o.displaced ? DISPLACED_PIXEL : ''}${o.voxel ? VOXEL_PIXEL : ''} var uv=vec2f(
 /** The pixel's other texture sets, its tile request and the reads of its maps (a graph's context first). */
 export const SURFACE_READS = (
   o: ShadeOptions,
-) => ` if(SHADE_STAGE==4u){shadeProbe=bitcast<u32>(dot(bary,vec3f(1.0))+select(0.0,dot(uv+ddx+ddy,vec2f(1.0)),HAS_UV)+dot(rgb,vec3f(1.0))+area);return emptySurface();}
+) => ` // @cut bary -> emptySurface() keep: shadeSink(vec2u(pos.xy),bitcast<u32>(dot(bary+t.n0+t.n1+t.n2,vec3f(1.0))+select(0.0,dot(uv+ddx+ddy,vec2f(1.0)),HAS_UV)+dot(rgb,vec3f(1.0))+area+dot(t.w0+t.w1+t.w2,vec4f(1.0))));
+ if(SHADE_STAGE==4u){shadeProbe=bitcast<u32>(dot(bary,vec3f(1.0))+select(0.0,dot(uv+ddx+ddy,vec2f(1.0)),HAS_UV)+dot(rgb,vec3f(1.0))+area);return emptySurface();}
  let model=(page.flags>>${MODEL_SHIFT}u)&7u;
  // A matcap material reads its image by the view-space normal: the base map at that coordinate,
  // from the triangle's world normals the decode turned to the row's side (\`decodeTriangle\`).
