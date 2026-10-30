@@ -392,23 +392,27 @@ export function releaseShadowDenoise(gpu: { viewKey?: object }, replaced = false
   releaseDenoiseState(gpu, replaced)
 }
 
+function dropHistory(state: State, key: string | number, held: History) {
+  state.histories.delete(key)
+  retire(state.device, {
+    destroy: () => held.pair.flatMap(texturesOf).forEach((t) => t.destroy()),
+  })
+}
+
+function dropLight(state: State, key: string | number, light: LightCache) {
+  light.uniforms.release(state.device)
+  state.lights.delete(key)
+}
+
 /** What a view lets go of while its denoiser is idle: the histories and bind groups of the shadows' lights unseen for `IDLE_KEEP_IMAGES` images (the shadows' state goes with the view's rays, `trimRayTraced`; the occlusion's stays with its own owner). Every image the rays run, whether or not a light is denoised in it. */
 export function trimShadowDenoise(gpu: { viewKey?: object }, frame: number) {
   const state = states.get(viewKey(gpu))
   if (!state) return
   for (const [key, held] of state.histories)
-    if (ownedBy('shadow', key) && idleTooLong(frame, held.used)) {
-      state.histories.delete(key)
-      retire(state.device, {
-        destroy: () => held.pair.flatMap(texturesOf).forEach((t) => t.destroy()),
-      })
-    }
+    if (ownedBy('shadow', key) && idleTooLong(frame, held.used)) dropHistory(state, key, held)
   // The bind groups of a light unseen as long go with it (they are made again where a pass needs them).
   for (const [key, light] of state.lights)
-    if (ownedBy('shadow', key) && idleTooLong(frame, light.used)) {
-      light.uniforms.release(state.device)
-      state.lights.delete(key)
-    }
+    if (ownedBy('shadow', key) && idleTooLong(frame, light.used)) dropLight(state, key, light)
 }
 
 /** What the image shares among the denoiser's calls, made at the first, at encode (the view's camera of the image before is the history's where the denoiser ran in that image, else the histories start again). */
@@ -636,18 +640,8 @@ function releaseSignal(gpu: { viewKey?: object }, signal: DenoiseSignalKind) {
       if (weight) retire(state.device, { destroy: () => weight.texture.destroy() })
     }
   }
-  for (const [key, held] of state.histories)
-    if (ownedBy(signal, key)) {
-      state.histories.delete(key)
-      retire(state.device, {
-        destroy: () => held.pair.flatMap(texturesOf).forEach((t) => t.destroy()),
-      })
-    }
-  for (const [key, light] of state.lights)
-    if (ownedBy(signal, key)) {
-      light.uniforms.release(state.device)
-      state.lights.delete(key)
-    }
+  for (const [key, held] of state.histories) if (ownedBy(signal, key)) dropHistory(state, key, held)
+  for (const [key, light] of state.lights) if (ownedBy(signal, key)) dropLight(state, key, light)
   if (!state.active.size) releaseShadowDenoise(gpu)
 }
 

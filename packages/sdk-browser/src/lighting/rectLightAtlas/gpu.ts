@@ -1,6 +1,7 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { chainReady, preparedComputePipeline, preparedPipeline } from '../deferred/fullscreen.ts'
@@ -137,9 +138,6 @@ export function makeAtlasTexture(device: GPUDevice, size: Point, format: GPUText
       storage,
   })
 }
-
-const levelView = (texture: GPUTexture, level: number) =>
-  texture.createView({ baseMipLevel: level, mipLevelCount: 1 })
 
 /** The size of mip level `level` of an atlas of `size`. */
 const levelSize = (size: Point, level: number): Point => ({

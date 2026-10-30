@@ -13,8 +13,8 @@ import { tanHalfFov } from './gridPlan.ts'
 
 type Vec3 = readonly [number, number, number]
 
-/** The bounds of a box as its two corners. */
-const cornersOf = (box: GridBounds) => ({
+/** The bounds of a box of centre and half sizes as its two corners. */
+export const cornersOf = (box: GridBounds) => ({
   min: box.origin.map((o, i) => o - box.extent[i]) as unknown as Vec3,
   max: box.origin.map((o, i) => o + box.extent[i]) as unknown as Vec3,
 })

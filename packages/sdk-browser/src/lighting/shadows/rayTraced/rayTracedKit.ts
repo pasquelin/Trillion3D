@@ -40,6 +40,31 @@ const LIGHT_AT = 16
 const LOD_AT = LIGHT_AT + 4
 const PARAM_WORDS = LOD_AT + 4
 
+/** The stage of each set of graph masks a ray traced kernel is cut by, started once and kept for the programs it was asked for. */
+export function sceneMaskStageOf(
+  device: GPUDevice,
+  layouts: () => GPUBindGroupLayout[],
+  programOf: (programs: SceneMaskPrograms) => string,
+  entry: string,
+  label: string,
+) {
+  const stages = new WeakMap<SceneMaskPrograms, ReturnType<typeof startedComputeStage>>()
+  return (programs: SceneMaskPrograms) => {
+    let stage = stages.get(programs)
+    if (!stage) {
+      stage = startedComputeStage(
+        device,
+        layouts(),
+        programOf(programs),
+        entry,
+        `${label} ${sceneMaskKey(programs)}`,
+      )
+      stages.set(programs, stage)
+    }
+    return stage
+  }
+}
+
 /** What the kernel is made of on a device: its group 0 layout, the stage of each set of graph masks (started once, off the frame), the scene trace's binder. */
 const kitOf = oncePerDevice((device: GPUDevice) => {
   const layout = device.createBindGroupLayout({
@@ -68,21 +93,13 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
   })
   const words = new ArrayBuffer(PARAM_WORDS * 4)
   /** The stage of each set of graph masks the rays cut by (the programs `maskHold.use` returns), started once: two sessions of a device with different sets each find their own, none is started again at every call. No frame waits for a candidate: the one the image binds is asked by `get`. */
-  const stages = new WeakMap<SceneMaskPrograms, ReturnType<typeof startedComputeStage>>()
-  const stageOf = (programs: SceneMaskPrograms) => {
-    let stage = stages.get(programs)
-    if (!stage) {
-      stage = startedComputeStage(
-        device,
-        [layout, reflectionLayout(device), scene],
-        rayTracedProgram(programs),
-        RAY_TRACED_ENTRY,
-        `Trillion3D ray traced shadow ${sceneMaskKey(programs)}`,
-      )
-      stages.set(programs, stage)
-    }
-    return stage
-  }
+  const stageOf = sceneMaskStageOf(
+    device,
+    () => [layout, reflectionLayout(device), scene],
+    rayTracedProgram,
+    RAY_TRACED_ENTRY,
+    'Trillion3D ray traced shadow',
+  )
   return {
     layout,
     idle: arrayView(idle),

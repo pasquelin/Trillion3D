@@ -7,7 +7,8 @@ import {
   usesTotalVariation,
 } from './denoiseParams.ts'
 import { DN_FLAG_SUBPIXEL, DN_FLAG_TOTAL_VARIATION } from './denoiseMotionWgsl.ts'
-import { arrayView, layerView, levelView, type DenoisePasses } from './denoisePasses.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
+import { arrayView, layerView, type DenoisePasses } from './denoisePasses.ts'
 import type { DenoiseGpu, DenoiseMotion } from './denoiseGpu.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingSettings } from './framePlan.ts'

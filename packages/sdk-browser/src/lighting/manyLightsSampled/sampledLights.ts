@@ -1291,6 +1291,19 @@ function compactionOf(c: EncodeContext) {
   return { lists, compactGroup, argsOver }
 }
 
+/** The bindings the bitmask pass reads the draw's depth, view, lights and tiles through, and the bits it writes. */
+function bitmaskEntries(c: EncodeContext): GPUBindGroupEntry[] {
+  const { inputs, r, words } = c
+  return [
+    { binding: D.words, resource: words },
+    { binding: D.depth, resource: inputs.depth },
+    { binding: D.view, resource: { buffer: inputs.view } },
+    { binding: D.lights, resource: { buffer: inputs.lights } },
+    { binding: D.tiles, resource: { buffer: inputs.tiles } },
+    { binding: B.tileBitmask, resource: r.bitmaskView },
+  ]
+}
+
 /** The tiles of the surfaces by mode, their lists and arguments, and the samples cleared where no light is drawn. */
 function encodeTiles(c: EncodeContext) {
   const { pass, run, inputs, g, r, words } = c
@@ -1298,14 +1311,7 @@ function encodeTiles(c: EncodeContext) {
   const { groups } = c
   const bitmaskGroup = groups.bitmask.get(
     [words, inputs.depth, inputs.view, inputs.lights, inputs.tiles, r.bitmaskView],
-    () => [
-      { binding: D.words, resource: words },
-      { binding: D.depth, resource: inputs.depth },
-      { binding: D.view, resource: { buffer: inputs.view } },
-      { binding: D.lights, resource: { buffer: inputs.lights } },
-      { binding: D.tiles, resource: { buffer: inputs.tiles } },
-      { binding: B.tileBitmask, resource: r.bitmaskView },
-    ],
+    () => bitmaskEntries(c),
   )
   const listed = inputs.frontTiles && c.stages.frontTiles
   if (listed) encodeFrontTiles(c, inputs.frontTiles!, listed)
@@ -1385,12 +1391,7 @@ function encodeFrontTiles(
       tiles.data,
     ],
     () => [
-      { binding: D.words, resource: words },
-      { binding: D.depth, resource: inputs.depth },
-      { binding: D.view, resource: { buffer: inputs.view } },
-      { binding: D.lights, resource: { buffer: inputs.lights } },
-      { binding: D.tiles, resource: { buffer: inputs.tiles } },
-      { binding: B.tileBitmask, resource: r.bitmaskView },
+      ...bitmaskEntries(c),
       { binding: B.tileAllocator, resource: { buffer: tiles.allocator } },
       { binding: B.tileData, resource: { buffer: tiles.data } },
     ],

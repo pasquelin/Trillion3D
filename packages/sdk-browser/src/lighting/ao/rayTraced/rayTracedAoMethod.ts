@@ -12,14 +12,13 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { sceneMaskStageOf } from '../../shadows/rayTraced/rayTracedKit.ts'
 import { releaseOcclusionDenoise } from '../../shadows/denoise/shadowDenoiseFrame.ts'
 import { reflectionGroup, reflectionLightView } from '../../reflections/group.ts'
 import { reflectionLayout } from '../../reflections/reflectionPipelines.ts'
 import { isPending, isReady } from '../../rays/sceneTrace/sceneMaskHold.ts'
-import { sceneMaskKey, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../rays/sceneTrace/sceneTraceGroup.ts'
 import { sceneRaysOf, type SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
@@ -58,21 +57,13 @@ export const rayTracedAoKit = oncePerDevice((device: GPUDevice) => {
   })
   const words = new ArrayBuffer(PARAM_WORDS * 4)
   /** The stage of each set of graph masks the rays cut by, started once: no frame waits for a candidate, the one the image binds is asked by `get`. */
-  const stages = new WeakMap<SceneMaskPrograms, ReturnType<typeof startedComputeStage>>()
-  const stageOf = (programs: SceneMaskPrograms) => {
-    let stage = stages.get(programs)
-    if (!stage) {
-      stage = startedComputeStage(
-        device,
-        [layout, reflectionLayout(device), scene],
-        rayTracedAoProgram(programs),
-        RAY_TRACED_AO_ENTRY,
-        `Trillion3D ray traced ambient occlusion ${sceneMaskKey(programs)}`,
-      )
-      stages.set(programs, stage)
-    }
-    return stage
-  }
+  const stageOf = sceneMaskStageOf(
+    device,
+    () => [layout, reflectionLayout(device), scene],
+    rayTracedAoProgram,
+    RAY_TRACED_AO_ENTRY,
+    'Trillion3D ray traced ambient occlusion',
+  )
   return {
     layout,
     scene,

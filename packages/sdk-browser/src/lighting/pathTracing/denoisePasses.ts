@@ -23,8 +23,6 @@ export interface DenoiseBinding {
 }
 
 /** The views of a texture a pass binds: one level of its chain, or a layer of one level, or the layers of one level (or all). */
-export const levelView = (texture: GPUTexture, level: number) =>
-  texture.createView({ baseMipLevel: level, mipLevelCount: 1 })
 export const layerView = (texture: GPUTexture, layer: number, level: number) =>
   texture.createView({
     dimension: '2d',

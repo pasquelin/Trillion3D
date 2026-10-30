@@ -16,6 +16,7 @@ import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { projectedLightRect } from '../projection/perLightScissor.ts'
 import { sunCount } from '../projection/projectionView.ts'
+import { rankOf } from './vsmLightRank.ts'
 import type { VsmFrame } from './vsmProject.ts'
 
 /** The lights that cast their shadow by rays this image: the scene trace the lighting made for it, and the rays a pixel casts to each light of the frame (0 for none). */
@@ -53,9 +54,6 @@ export function rayTracedPlan(
 
 /** The rectangle a light reaches, written by `projectedLightRect`. */
 const lightRect = new Int32Array(4)
-
-/** The rank, in the light buffer, of light `k` of the frame's lights. */
-const rankOf = ({ rt, plan }: VsmFrame, k: number) => rt.lights.store.slotOf(plan.projected[k]!.id)
 
 /** The suns' ray traced shadow, after the projection wrote the suns' mask: each sun that casts by rays takes its into its layer of `sunMask` by the minimum (a denoised sun goes through the denoiser where it can run this image, through the
  *  plain minimum where it cannot, so that its shadow is never lost). */
