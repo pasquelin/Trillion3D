@@ -1,6 +1,6 @@
 // `normalMatrix3` (`matrix3.ts`): on a non-finite 3×3, the engine's own convention.
 import test from 'node:test'
-import { assertBits } from '../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../float/bits.fixture.ts'
 import { normalMatrix3 } from './matrix3.ts'
 
 test('normalMatrix3: on a non-finite 3×3, the engine convention is nine zeros', () => {

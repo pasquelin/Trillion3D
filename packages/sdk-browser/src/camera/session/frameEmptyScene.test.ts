@@ -3,7 +3,7 @@ import '../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerCamera } from './camera.ts'
-import { assertBits } from '../../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../../../../math/src/float/bits.fixture.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 
 const canvas = { width: 800, height: 450 } as unknown as HTMLCanvasElement

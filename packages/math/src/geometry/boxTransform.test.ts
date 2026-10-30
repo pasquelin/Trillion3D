@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxEmpty, boxIsEmpty, boxTransform } from './box.ts'
-import { assertBits } from '../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../float/bits.fixture.ts'
 
 test('boxIsEmpty reports an inverted box, not a point box nor a NaN bound', () => {
   assert.equal(boxIsEmpty([1, 1, 1, 0, 0, 0], 0), true) // inverted

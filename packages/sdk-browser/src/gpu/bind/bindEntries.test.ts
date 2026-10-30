@@ -124,8 +124,13 @@ test('each bind-group constructor binds exactly the entries of its layout', asyn
       },
       gpuDrawCalls: 0,
     },
-    lights: { buffer: {}, store: { count: 0, epoch: 0, unlit: false } },
+    lights: {
+      buffer: {},
+      store: { count: 0, epoch: 0, unlit: false, simple: { capacity: 0, count: 0 } },
+    },
     bounce: { probes: undefined },
+    // No selected object: none casts a capsule shadow (`capsuleIndirectPlanned`).
+    layout: { selectionRoots: [] },
     views: { active: { overrides: NO_OVERRIDES } },
     context: {},
     // `lit` view with no light: the contract lights, so the pass binds its default resources.

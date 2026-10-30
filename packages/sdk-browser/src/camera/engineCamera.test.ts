@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
-import { assertBits } from '../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../../../math/src/float/bits.fixture.ts'
 import {
   createEngineCamera,
   defaultEngineCamera,

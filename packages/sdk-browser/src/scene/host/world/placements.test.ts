@@ -12,7 +12,7 @@ import { Euler } from '../../../../../sdk-core/src/world/math/euler.ts'
 import { collectClusterPages } from '../../../geometry/selection/collect.ts'
 import { hostWorldPlacements } from './placements.ts'
 import { blendFixture } from '../../../geometry/selection/blend.fixture.ts'
-import { assertBits } from '../../../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../../../../../math/src/float/bits.fixture.ts'
 import { chainWorld } from '../../../../../../tests/kit/assert/chainWorld.ts'
 import { rootOf } from '../../../geometry/selection/placements.ts'
 import {

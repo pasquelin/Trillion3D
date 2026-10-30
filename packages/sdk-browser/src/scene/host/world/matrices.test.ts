@@ -11,7 +11,7 @@ import { Quaternion } from '../../../../../sdk-core/src/world/math/quaternion.ts
 import { Euler } from '../../../../../sdk-core/src/world/math/euler.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { assertFiniteTransform, resolveHostSubtree } from './matrices.ts'
-import { assertBits } from '../../../../../../tests/kit/assert/bits.ts'
+import { assertBits } from '../../../../../math/src/float/bits.fixture.ts'
 
 /** Parent → child → grandchild → great-grandchild chain, hostile transforms included. */
 function hostileHierarchy() {
