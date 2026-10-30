@@ -137,6 +137,30 @@ export function image(
   }
 }
 
+/** The frame's `vec4f` fields `frameScope` reads by name. */
+const VEC_FIELDS = [
+  'eye',
+  'forward',
+  'view',
+  'grid',
+  'texture',
+  'sliceMap',
+  'depthMap',
+  'uv',
+  'previous',
+  'history',
+  'blend',
+  'lighting',
+  'tune',
+  'medium',
+  'particleColor',
+  'glow',
+  'staticLight',
+  'exposure',
+  'giGrid',
+  'giZ',
+] as const
+
 /** The frame of an image as `shaderRun` reads it: every field a JavaScript value, matrices as the
  *  run's `Mat`. */
 export function frameScope(img: FogVolumeImage) {
@@ -149,32 +173,10 @@ export function frameScope(img: FogVolumeImage) {
     viewProj: mat(at.viewProj),
     depthViewProj: mat(at.depthViewProj),
     prevViewProj: mat(at.prevViewProj),
-    ...Object.fromEntries(
-      (
-        [
-          'eye',
-          'forward',
-          'view',
-          'grid',
-          'texture',
-          'sliceMap',
-          'depthMap',
-          'uv',
-          'previous',
-          'history',
-          'blend',
-          'lighting',
-          'tune',
-          'medium',
-          'particleColor',
-          'glow',
-          'staticLight',
-          'exposure',
-          'giGrid',
-          'giZ',
-        ] as const
-      ).map((name) => [name, vec(at[name])]),
-    ),
+    ...(Object.fromEntries(VEC_FIELDS.map((name) => [name, vec(at[name])])) as Record<
+      (typeof VEC_FIELDS)[number],
+      number[]
+    >),
     offsets: Array.from({ length: 16 }, (_, k) => vec(at.offsets + 4 * k)),
     traced: Array.from(new Uint32Array(words.buffer, at.traced * 4, 4)),
     frame: Array.from(new Uint32Array(words.buffer, at.frame * 4, 4)),

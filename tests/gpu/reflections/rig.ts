@@ -26,6 +26,8 @@ import {
   hdrTargetDescriptor,
 } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
 import { encodeReflectionTrace } from '../../../packages/sdk-browser/src/lighting/reflections/trace/traceEncode.ts'
+import { usedAxis } from '../../../packages/sdk-browser/src/lighting/reflections/grids.ts'
+import { lightProfileStandIn } from '../../../packages/sdk-browser/src/lighting/lightProfile/profileStandIn.ts'
 import { standaloneHiz } from '../../kit/device/standaloneHiz.ts'
 import { createDeferredView } from '../../../packages/sdk-browser/src/lighting/deferred/view.ts'
 import { createDeferredPlaceholders } from '../../../packages/sdk-browser/src/lighting/deferred/setup.ts'
@@ -152,6 +154,9 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     vectors: reflection.noVectors,
     // The blue noise the rays are drawn from.
     blue: noiseViewOn(device),
+    // No light function nor profile: the stand-ins an image without them binds (`reflections/frame.ts`).
+    lightFunction: standIns.lightFunction,
+    lightProfile: lightProfileStandIn(device),
   }
   return {
     reflection,
@@ -180,6 +185,11 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
         frame.size,
         [settings.block, settings.blockY],
         settings.frontBlock,
+        // The grid this image uses, as the frame sizes it (`reflections/frame.ts`).
+        [
+          usedAxis(frame.size[0], settings.block, settings.frontBlock[0]),
+          usedAxis(frame.size[1], settings.blockY, settings.frontBlock[1]),
+        ],
         [settings.reconstruction, settings.frontReconstruction],
         !!told.front,
       )
