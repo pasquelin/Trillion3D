@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import { createWebgpuEffects } from '../../post/effects/webgpuEffects.ts'
-import { effectChainBytesAt } from '../../post/effects/targets.ts'
+import { effectChainBytesAt } from '../../post/effects/effectChainBytes.ts'
 import {
   DEFAULT_GEOMETRY_POOL_BUDGET,
   DEFAULT_TEXTURE_POOL_BUDGET,
