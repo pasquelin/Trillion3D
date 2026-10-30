@@ -29,8 +29,10 @@ fn the_file_holds_a_head_a_record_per_group_and_the_tables() {
     // padded to a word.
     assert_eq!(bytes.len(), 16 + 80 + 8 + 4 * 8 + 4 + 4);
     let all: Vec<u32> = bytes
-        .chunks_exact(4)
-        .map(|word| u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|word| u32::from_le_bytes(*word))
         .collect();
     assert_eq!(all[..4], [HAIR_STRANDS_MAGIC, HAIR_STRANDS_VERSION, 1, 4]);
     let record = &all[4..4 + HAIR_STRANDS_GROUP_WORDS];

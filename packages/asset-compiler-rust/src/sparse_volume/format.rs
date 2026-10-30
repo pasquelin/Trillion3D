@@ -153,7 +153,7 @@ pub(crate) fn write_voxel(
     value: [f32; 4],
     component: Option<usize>,
 ) {
-    let wants = |c: usize| component.map_or(true, |only| only == c);
+    let wants = |c: usize| component.is_none_or(|only| only == c);
     let put_half = |data: &mut [u8], at: usize, c: usize| {
         if wants(c) {
             data[at * 2..at * 2 + 2].copy_from_slice(&half_bits(value[c]).to_le_bytes());

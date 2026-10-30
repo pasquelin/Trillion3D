@@ -72,8 +72,8 @@ mod tests {
             floats: vec![0.0; ANIMATION_BANK_INVERSE_FLOATS + 2 * ANIMATION_BANK_KEY_FLOATS],
         };
         let bytes = encode(&[bake], &[]).expect("encode");
-        let words: Vec<u32> = (bytes.chunks_exact(4))
-            .map(|word| u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+        let words: Vec<u32> = (bytes.as_chunks::<4>().0.iter())
+            .map(|word| u32::from_le_bytes(*word))
             .collect();
         let head = ANIMATION_BANKS_HEADER_WORDS;
         assert_eq!(words[1], ANIMATION_BANKS_VERSION);

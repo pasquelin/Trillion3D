@@ -181,7 +181,10 @@ mod tests {
         }
     }
 
-    fn keys(surfels: &[Vec<Surfel>]) -> Vec<Vec<([i32; 3], i32, u32, u32)>> {
+    /// A surfel's comparable key: coordinate, nearest ray depth, and the bits of coverage and weight.
+    type SurfelKey = ([i32; 3], i32, u32, u32);
+
+    fn keys(surfels: &[Vec<Surfel>]) -> Vec<Vec<SurfelKey>> {
         let key = |s: &Surfel| {
             (
                 s.coord,

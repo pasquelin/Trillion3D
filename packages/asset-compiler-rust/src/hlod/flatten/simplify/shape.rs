@@ -184,7 +184,7 @@ mod tests {
             &HlodSimplifying::default(),
             &cancelled,
         );
-        let shaped = shaped.expect("not cancelled").ok().expect("a surface");
+        let shaped = shaped.expect("not cancelled").expect("a surface");
         assert!(!shaped.proxy.indices.is_empty());
     }
 }

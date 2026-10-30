@@ -191,8 +191,10 @@ pub fn encode(layers: &VolumetricLightmapLayers) -> Result<Encoded, String> {
         let digest = crate::compiler::cache::digest::digest_bytes(body);
         record.extend(
             digest
-                .chunks_exact(4)
-                .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]])),
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|w| u32::from_le_bytes(*w)),
         );
         bytes.extend(record.iter().flat_map(|word| word.to_le_bytes()));
         offset += body.len();
