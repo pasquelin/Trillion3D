@@ -2,6 +2,7 @@ import type { StatsReport, StatsParts } from '../../../../sdk-core/src/modules/s
 import type { StatsWords } from '../../../../sdk-core/src/modules/stats/words.ts'
 import type { StatsCorner } from './panel/layout.ts'
 export type { StatsCorner } from './panel/layout.ts'
+import { families } from '../../session/host/families.ts'
 import { collectStats, type StatsSource } from './collect.ts'
 
 export type { StatsSource } from './collect.ts'
@@ -53,7 +54,8 @@ export function startStats(world: StatsSource, options: StatsOptions): StatsHand
   const { parent } = options
   const ready =
     parts.panel && parent
-      ? import('./panel/panel.ts')
+      ? families.statsPanel
+          .load()
           .then(({ statsPanel }) => {
             if (stopped) return
             panel = statsPanel(parent, collector.report, {

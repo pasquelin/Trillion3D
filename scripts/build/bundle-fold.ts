@@ -21,6 +21,7 @@ export const FAMILY_MODULES = {
   measurement: ['sdk-browser/src/measurement/measurementCode.js'],
   benchmark: ['sdk-browser/src/session/world/hardwareBenchmark.js'],
   worldStream: ['sdk-browser/src/geometry/hlod/worldRootPages.js'],
+  statsPanel: ['sdk-browser/src/modules/stats/panel/panel.js'],
   pageCodec: ['sdk-browser/src/geometry/codec/geometryPage.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES

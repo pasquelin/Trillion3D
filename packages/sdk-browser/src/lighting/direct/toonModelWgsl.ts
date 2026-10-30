@@ -6,7 +6,7 @@ import {
   GGX_MAX_SIZE,
   GGX_MAX_VIEW_COSINES,
   GGX_MAX_VIEW_STEP,
-} from '../../../../sdk-core/src/lighting/ggxMaxSpec.ts'
+} from '../../../../sdk-core/src/lighting/ggxMaxSpecLayout.ts'
 import {
   TOON_PARAM,
   TOON_PROFILE_ROWS,

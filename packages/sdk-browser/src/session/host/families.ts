@@ -42,6 +42,8 @@ export const families = {
   benchmark: family('hardware benchmark', () => import('../../session/world/hardwareBenchmark.ts')),
   /** The world pages' server, under their detached source (`../../geometry/hlod/worldRoots.ts`, `stream`). */
   worldStream: family('world stream', () => import('../../geometry/hlod/worldRootPages.ts')),
+  /** The stats module's panel (its words and its drawing), shown only once a world asks for it. */
+  statsPanel: family('stats panel', () => import('../../modules/stats/panel/panel.ts')),
   /** The CPU geometry-page decoder behind the public `page.decode`, and the format's gate
    *  `page.httpSource` checks each page by: the engine itself decodes no page on the CPU (the GPU
    *  reads them in place), so only a page that asks downloads it. */
