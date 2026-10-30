@@ -133,21 +133,22 @@ test('the word format writes the text the passes held before the setting existed
   // Re-pinned after the morning's sweeps of 29/10, which changed these programs' shared text; and for the screen probes' rays, whose noise is drawn at their probe's tile (`spRayNoiseTexel`) and whose hits tell motion by one test (`spHitMoving`).
   // Re-pinned for the eye's words the screen probes' parameters hold and the two pose tables the scene stage binds: a hit of the field's march takes the speed of the placement that lit it (`spMarchMoving`).
   // Re-pinned 29/10 (diff of the generated programs against HEAD): `traced` changed for the scene trace's geometry buffer and its any-hit test (`rays/sceneTrace/sceneMaskWgsl.ts`); trace, scene, sceneFog, mesh and gi for the hit read's `hiRes` argument of `scEvaluate`; gather for `fieldSlotShift`.
+  // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`; the programs moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census, the traced volumetric fog).
   assert.deepEqual(got, {
-    fixup: '9bfe3a2ea6d87e7f',
-    filter: '7750a8b19dac1573',
-    trace: '94b12c369c693767',
-    splat: 'eb33fad2048864a8',
-    traced: 'b0733002c33cd08d',
-    irradiance: '6910ef3e1b772e26',
-    occlusion: '2d5a1e78d06440ec',
-    gather: '7b9bf7a82866a0be',
-    rays: 'a9e9d8034a8949c1',
-    scene: 'a90c9f4273ea0ab1',
-    sceneFog: '71faa829bf8ab36a',
-    mesh: '2cb76e86c74dd764',
-    stage: 'c430211b501cfedb',
-    gi: '80192adecdf91758',
+    fixup: '0411aa1e53d0b225',
+    filter: 'f024b1af33bf1589',
+    trace: 'e7ec83fa5f59c1a1',
+    splat: '473592ed72ba005a',
+    traced: '7dd22fd67ed84be4',
+    irradiance: '4eb05766700c31a1',
+    occlusion: '2de7987c64298271',
+    gather: 'e38b7d22e87e1308',
+    rays: '4b15caf46a0149df',
+    scene: 'f5b95078650cbe1a',
+    sceneFog: 'e439b8b0a4ba652b',
+    mesh: '1d7d76fa08d9348b',
+    stage: '0c02ac9c6fb59ec7',
+    gi: '040c26e652bc44cf',
     entries: '7398b779b1621dda',
     formats: '1f3697191cf3afc0',
   })
@@ -214,7 +215,10 @@ test('each format makes the passes it reaches: the declarations, the storage for
     assert.equal(sample(irradianceEntries(format), 4), lightAtlasSampleType(format))
     assert.equal(sample(raysEntries(format), 13), lightAtlasSampleType(format))
     assert.equal(sample(traceSceneEntries(false, format, false), 18), lightAtlasSampleType(format))
-    assert.equal(sample(traceGiEntries('rgba16float', format, false), 18), lightAtlasSampleType(format))
+    assert.equal(
+      sample(traceGiEntries('rgba16float', format, false), 18),
+      lightAtlasSampleType(format),
+    )
   }
   assert.deepEqual(
     lightAtlasDeps('rgba16float').map((decl) => decl.name),
