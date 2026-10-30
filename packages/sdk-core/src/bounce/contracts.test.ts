@@ -174,9 +174,12 @@ test('the reflections have the reference’s levels: off, then the rows high, ul
   assert.equal(front({ reflectionQuality: 'cinematic' }), true)
   assert.equal(front({ reflectionQuality: 'cinematic', reflectionFrontLayer: false }), true)
   assert.equal(front({ reflectionQuality: 'off', reflectionFrontLayer: true }), false)
-  // The far trace needs the screen trace; the lit image of a scene hit needs it unless asked for always.
+  // The far trace needs the screen trace, and the radiance cache, on by default, takes the opaque
+  // surface's far rays in its place; the lit image of a scene hit needs the screen trace unless
+  // asked for always. The flags below are read with the cache off.
+  assert.equal(reflections({}).distantTraces, false, 'the cache answers the far rays')
   const flags = (options: object) => {
-    const s = reflections(options)
+    const s = reflections({ reflectionRadianceCache: false, ...options })
     return [s.screenTraces, s.distantTraces, s.sampleSceneColor]
   }
   assert.deepEqual(flags({}), [true, true, true])
