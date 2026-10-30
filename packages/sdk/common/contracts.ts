@@ -89,7 +89,11 @@ export type {
   ExposureCurveTangentMode,
   ExposureCurveWeightMode,
 } from '../../sdk-core/src/contracts/exposureCurve.ts'
-export { geometryPageAddress, streamBundleAddress } from '../../sdk-core/src/page/contracts.ts'
+export {
+  geometryPageAddress,
+  packedPageAddress,
+  streamBundleAddress,
+} from '../../sdk-core/src/page/contracts.ts'
 export type {
   GeometryPageDescriptor,
   GeometryPageFormat,
