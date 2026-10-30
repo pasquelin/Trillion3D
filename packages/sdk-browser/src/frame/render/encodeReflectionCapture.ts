@@ -1,9 +1,6 @@
 import type { ResolvedReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
 import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
-import {
-  createReflectionCaptures,
-  type ReflectionCaptures,
-} from '../../lighting/reflectionCapture/capture.ts'
+import { createReflectionCaptures } from '../../lighting/reflectionCapture/capture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
 import { skyLightStateOf } from './skyLightState.ts'

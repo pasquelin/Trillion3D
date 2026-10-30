@@ -5,6 +5,7 @@
 // the final light, written as the passes of the cache would leave them. The object grid of the field names, for each of its
 // cells, the faces near it, nearest first, as the grid's pass does, and the table of instances takes a face of the grid to its
 // placement. A ray that meets a face finds its cards and its light; one that meets none finds a black hit, as the reference's.
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { resolveSettings } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import { SURFACE_CACHE_RULES } from '../../../packages/sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { createSurfaceCache } from '../../../packages/sdk-core/src/lighting/surfaceCache/state.ts'
@@ -90,7 +91,7 @@ function lightWord([r, g, b]: readonly number[]) {
     bits = new Uint32Array(float.buffer)
   const small = (x: number, mantissa: number) => {
     const top = (30 << mantissa) | ((1 << mantissa) - 1)
-    const v = Math.min(Math.max(x, 0), 131008)
+    const v = clamp(x, 0, 131008)
     if (v < 6.103515625e-5) return Math.min(Math.round(v * 2 ** (14 + mantissa)), top)
     float[0] = v
     const shift = 23 - mantissa

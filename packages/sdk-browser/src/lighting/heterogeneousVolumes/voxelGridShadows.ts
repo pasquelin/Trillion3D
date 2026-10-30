@@ -104,8 +104,11 @@ function debugStripOf(c: FrameContext, resolution: number) {
   const key = `grid shadow debug ${c.beerFormat} ${resolution}`
   let texture = c.held.caches.get(key)
   if (!texture) {
-    for (const [other, old] of c.held.caches)
-      if (other.startsWith('grid shadow debug ')) (old.destroy(), c.held.caches.delete(other))
+    for (const [other, old] of c.held.caches) {
+      if (!other.startsWith('grid shadow debug ')) continue
+      old.destroy()
+      c.held.caches.delete(other)
+    }
     texture = c.device.createTexture({
       label: 'Trillion3D heterogeneous volume grid shadow debug',
       size: [resolution, resolution],

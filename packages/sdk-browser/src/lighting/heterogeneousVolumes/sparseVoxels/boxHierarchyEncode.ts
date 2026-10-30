@@ -10,6 +10,7 @@ import {
 } from './sparseVoxelEncode.ts'
 import { mipCountOf, mipVolumeResolution, voxelCountOf } from './sparseVoxelPlan.ts'
 import { SV_PARAMS_BYTES } from './voxelDataWgsl.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -65,7 +66,7 @@ export function encodeBoxHierarchy(
         { binding: 1, resource: level === 0 ? c.extinction.createView() : levelView(level - 1) },
         { binding: 2, resource: levelView(level) },
       ],
-      size.map((n) => Math.ceil(n / 4)) as unknown as Vec3,
+      size.map((n) => ceilDiv(n, 4)) as unknown as Vec3,
     )
   }
   const minResolution = mipVolumeResolution(c.resolution, c.bias)

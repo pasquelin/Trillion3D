@@ -15,6 +15,8 @@ import { encodePreshadingMips } from './preshadingMips.ts'
 import { mipCountOf } from './sparseVoxels/sparseVoxelPlan.ts'
 import { type HvVariant } from './liveShadingProgram.ts'
 import { HV_VIEW_BYTES, packView } from './liveShadingView.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 type Placed = ReturnType<typeof placementOf>
 type Resources = NonNullable<ReturnType<typeof volumeResourcesOf>>
@@ -62,7 +64,7 @@ function volumeUniforms(
   holds: boolean,
   lod: LodValue,
 ) {
-  const { rt, device, held, settings } = c
+  const { device, held, settings } = c
   const { volume, entry, toWorld, toLocal, centre, extent } = item
   const { cacheSize } = resources
   const state = {
@@ -300,9 +302,9 @@ function encodeMarch(
         }),
       )
       pass.dispatchWorkgroups(
-        Math.ceil(cacheSize[0] / 4),
-        Math.ceil(cacheSize[1] / 4),
-        Math.ceil(cacheSize[2] / 4),
+        ceilDiv(cacheSize[0], 4),
+        ceilDiv(cacheSize[1], 4),
+        ceilDiv(cacheSize[2], 4),
       )
     }
     pass.setPipeline(resources.marchPipeline)
@@ -314,7 +316,7 @@ function encodeMarch(
         }
       : shadow.stand
     pass.setBindGroup(0, binds.groupFor(volumeBuffer, viewBuffer, images, false, beer, { ambient }))
-    pass.dispatchWorkgroups(Math.ceil(scaled[0] / 8), Math.ceil(scaled[1] / 8))
+    pass.dispatchWorkgroups(ceilDiv(scaled[0], 8), ceilDiv(scaled[1], 8))
     pass.end()
     c.first = false
     c.ping = 1 - c.ping
@@ -342,7 +344,7 @@ function bakeVolume(
     mode === 2
       ? cacheSize
       : mode === 1
-        ? resolution.map((side) => Math.min(Math.max(Math.trunc(side / by), 1), 1024))
+        ? resolution.map((side) => clamp(Math.trunc(side / by), 1, 1024))
         : resolution
   ) as [number, number, number]
   const format = settings('heterogeneousVolumesPreshadingPixelFormat')
@@ -365,7 +367,7 @@ function bakeVolume(
       0,
       binds.filling(`bake${k}`, [k, format, 0, 0, 0, 0, 0, 0], { cache: texture }),
     )
-    pass.dispatchWorkgroups(Math.ceil(size[0] / 4), Math.ceil(size[1] / 4), Math.ceil(size[2] / 4))
+    pass.dispatchWorkgroups(ceilDiv(size[0], 4), ceilDiv(size[1], 4), ceilDiv(size[2], 4))
     pass.end()
     encodePreshadingMips(device, encoder, texture, mips)
   })

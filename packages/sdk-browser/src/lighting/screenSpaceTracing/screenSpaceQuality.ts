@@ -1,3 +1,5 @@
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { ScreenReflectionQuality } from '../../../../sdk-core/src/contracts/screenSpaceTracingOptions.ts'
 import { roughnessMaskScale } from './screenSpaceMask.ts'
 
@@ -18,7 +20,7 @@ export const SCREEN_REFLECTION_LEVEL_CODE: Readonly<Record<ScreenReflectionQuali
 /** The steps and rays of a pixel's march, and whether its rays are drawn over the glossy lobe, by level code (1 to 4); `denoised` is the
  *  medium level's one difference when the reflections go to a denoiser. */
 export function screenReflectionMarch(code: number, denoised = false) {
-  const row = MARCH_BY_CODE[Math.min(Math.max(code, 1), 4) - 1]
+  const row = MARCH_BY_CODE[clamp(code, 1, 4) - 1]
   return { ...row, glossy: row.glossy || (code === 2 && denoised) }
 }
 const MARCH_BY_CODE = [
@@ -38,7 +40,7 @@ export function screenReflectionParams(
   turn: number,
 ): [number, number, number, number] {
   return [
-    Math.min(Math.max(intensity * 0.01, 0), 1),
+    clamp(intensity * 0.01, 0, 1),
     roughnessMaskScale(maxRoughness, code),
     enableDiscard ? 1 : 0,
     turn * 1551,
@@ -48,7 +50,7 @@ export function screenReflectionParams(
 /** The indirect light's workgroup at a quality `level` (1 to 4, clamped): the rays a pixel casts, the steps of each, and the tile of pixels
  *  a group traces, whose lanes (tile · rays) are 256. */
 export function screenGiConfig(level: number) {
-  const quality = Math.min(Math.max(Math.trunc(level), 1), 4)
+  const quality = clamp(Math.trunc(level), 1, 4)
   const { rays, steps, tile } = GI_BY_QUALITY[quality - 1]
   return { quality, rays, steps, tileX: tile[0], tileY: tile[1] }
 }
@@ -65,7 +67,7 @@ export const SCREEN_SPACE_GROUP_SIDE = 8
 export const SCREEN_SPACE_GROUP_THREADS = SCREEN_SPACE_GROUP_SIDE * SCREEN_SPACE_GROUP_SIDE
 export const TILE_MASK_BITS = 32
 /** Bytes of the mask of `tiles` tiles, one bit each, at least one word. */
-export const tileMaskBytes = (tiles: number) => 4 * Math.max(1, Math.ceil(tiles / TILE_MASK_BITS))
+export const tileMaskBytes = (tiles: number) => 4 * Math.max(1, ceilDiv(tiles, TILE_MASK_BITS))
 export const REDUCED_COLOR_MIPS = 5
 /** The levels the last lit image skips at the start of its reduced chain: the chain starts at half the image's size. */
 const REDUCED_COLOR_SKIPPED_MIPS = 1
@@ -75,8 +77,8 @@ export function reducedColorSize(width: number, height: number) {
   const multiple = 1 << (REDUCED_COLOR_MIPS - 1)
   const half = (n: number) => Math.floor(n / (1 << REDUCED_COLOR_SKIPPED_MIPS))
   return [
-    multiple * Math.ceil(half(width) / multiple),
-    multiple * Math.ceil(half(height) / multiple),
+    multiple * ceilDiv(half(width), multiple),
+    multiple * ceilDiv(half(height), multiple),
   ] as const
 }
 

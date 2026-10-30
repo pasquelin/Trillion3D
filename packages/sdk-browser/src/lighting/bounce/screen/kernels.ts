@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -171,7 +172,7 @@ const withList = <E extends string>(source: KernelSource<E>, width: number): Ker
 export function convertWorkgroupBytes(gather: number, extraAo: boolean, waves: number) {
   const texels = gather * gather
   const shared = texels * (36 + 16 + (extraAo ? 8 : 0)) + 9 * 16 + (extraAo ? 9 * 8 : 0)
-  return shared + (waves > 0 ? Math.ceil(texels / waves) * 9 * (16 + (extraAo ? 8 : 0)) : 0)
+  return shared + (waves > 0 ? ceilDiv(texels, waves) * 9 * (16 + (extraAo ? 8 : 0)) : 0)
 }
 
 /** The sources of the trace's two stages — the screen's, the scene's: the march through the global distance field and the radiance cache

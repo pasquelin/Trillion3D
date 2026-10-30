@@ -3,6 +3,7 @@ import {
   assertSidecarSection,
   type SidecarSection,
 } from '../../../../sdk-core/src/contracts/sidecarSection.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
  * THE SPARSE VOLUMES' FILE (`sparseVolumes.bin`, the manifest's `sparseVolumes` section), as the
@@ -21,9 +22,7 @@ const FRAME_HEAD_WORDS = 36
 export const TILE_RES = 16
 export const TILE_RES_PADDED = TILE_RES + 2
 const VOXELS_PER_PADDED_TILE = TILE_RES_PADDED ** 3
-const OCCUPANCY_WORDS = Math.ceil(VOXELS_PER_PADDED_TILE / 32)
-/** The parent of a page of the coarsest level. */
-const NO_PARENT = 0xffff_ffff
+const OCCUPANCY_WORDS = ceilDiv(VOXELS_PER_PADDED_TILE, 32)
 
 /** The formats an attribute texture takes, by the code the file holds. */
 export const PIXEL_FORMATS = [
@@ -120,7 +119,7 @@ export function parseSparseVolumeFrame(bytes: Uint8Array): SparseVolumeFrame {
   const tileIndices = take(pageCount)
   const parents = take(pageCount)
   const tileOffsets = take(tileCount + 1)
-  const voxelWords = take(Math.ceil(tileCount / 2))
+  const voxelWords = take(ceilDiv(tileCount, 2))
   const voxelsA = new Uint16Array(voxelWords.buffer, voxelWords.byteOffset, tileCount)
   const dataStart = at * 4
   if (dataStart + dataBytes > bytes.byteLength || tileOffsets[tileCount] !== dataBytes)

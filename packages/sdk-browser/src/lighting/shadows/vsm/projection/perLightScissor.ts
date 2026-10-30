@@ -1,3 +1,5 @@
+import { hypot2 } from '../../../../../../math/src/float/hypot.ts'
+
 /**
  * THE SCREEN RECTANGLE A LOCAL LIGHT REACHES (`perLightPass.ts`): the pixels inside the projection of
  * the sphere of its range, which the per-light path clears, projects, composites and draws, a light
@@ -28,7 +30,7 @@ function perspectiveAxis(
   scale: number,
   skew: number,
 ) {
-  const distance = Math.hypot(along, depth)
+  const distance = hypot2(along, depth)
   if (distance <= radius) return
   const centre = Math.atan2(along, depth)
   const half = Math.asin(radius / distance)

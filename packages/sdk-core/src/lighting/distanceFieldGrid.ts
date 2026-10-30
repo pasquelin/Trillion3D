@@ -1,3 +1,6 @@
+import { hypot3 } from '../../../math/src/float/hypot.ts'
+import { ceilDiv } from '../../../math/src/scalar/integers.ts'
+import { clamp, clampLowWins } from '../../../math/src/scalar/reals.ts'
 import {
   DISTANCE_FIELD_BAND_VOXELS,
   DISTANCE_FIELD_BRICK,
@@ -40,14 +43,14 @@ const roundNearest = (a: number, b: number) =>
 function mostBricks(settings: DistanceFieldBuildSettings) {
   const resolution = settings.distanceFieldMaxResolution
   const allowed = settings.distanceFieldScale <= 1 ? Math.floor(resolution / 2) : resolution
-  return Math.max(Math.min(roundNearest(allowed, UNIQUE), DISTANCE_FIELD_MAX_INDIRECTION - 1), 1)
+  return clampLowWins(roundNearest(allowed, UNIQUE), 1, DISTANCE_FIELD_MAX_INDIRECTION - 1)
 }
 
 /** The bricks along each axis at mip 0 of a box of `size`: its voxels at the density the scale gives, in bricks, held between 1 and the most. */
 function mip0Bricks(size: Vec3, settings: DistanceFieldBuildSettings) {
   const most = mostBricks(settings)
   const perUnit = settings.distanceFieldDensity * settings.distanceFieldScale
-  return size.map((s) => Math.min(Math.max(round((s * perUnit) / UNIQUE), 1), most))
+  return size.map((s) => clamp(round((s * perUnit) / UNIQUE), 1, most))
 }
 
 /** The box of the field and the placement of each mip. */
@@ -84,7 +87,7 @@ export function gridOf(
   const toVolume = 1 / halfMax
   const bricks0 = mip0Bricks(high.map((h, k) => h - low[k]) as Vec3, settings)
   const mip = (index: number): MipGrid => {
-    const bricks = bricks0.map((b) => Math.ceil(b / 2 ** index)) as Vec3
+    const bricks = bricks0.map((b) => ceilDiv(b, 2 ** index)) as Vec3
     const voxels = bricks.map((b) => b * UNIQUE)
     const border = 2 * DISTANCE_FIELD_OBJECT_BORDER
     const texel = voxels.map((v, k) => (high[k] - low[k]) / (v - border))
@@ -117,7 +120,7 @@ export function quantise(mip: MipGrid, distance: number) {
   const scale = 2 * mip.band,
     bias = -mip.band
   const rescaled = (distance * mip.toVolume - bias) / scale
-  return Math.min(Math.max(Math.floor(rescaled * 255 + 0.5), 0), 255)
+  return clamp(Math.floor(rescaled * 255 + 0.5), 0, 255)
 }
 
 /** The box the bricks of `mip` span: its low corner and its high one. */
@@ -157,7 +160,7 @@ export function voxelAt({ corner, voxel }: Frame, index: number, out: Vec3) {
  *  their centre, a billionth more. A brick none reaches is the band's far end all through, its voxels not measured one by one. */
 export function reached(scene: Scene, mip: MipGrid, { corner, voxel }: Frame) {
   const last = BRICK - 1
-  const halfDiagonal = 0.5 * last * Math.hypot(...voxel)
+  const halfDiagonal = 0.5 * last * hypot3(voxel[0], voxel[1], voxel[2])
   return (
     scene.nearest(
       corner[0] + 0.5 * last * voxel[0],

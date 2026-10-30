@@ -16,7 +16,6 @@ import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS, VSM_PROJECTION_RECORD_BYTES } from './constants.ts'
 import { VSM_FILTER_BYTE_WGSL, vsmFilterableBytesWgsl } from './filterableBytesWgsl.ts'
 import { propagateFilterable } from './filterablePropagateWgsl.ts'
-import { VSM_FILTER_LIST_FILTERABLE, VSM_FILTER_LIST_SEPARABLE } from './prefilteredConstants.ts'
 import { VSM_HISTORY_WGSL, VSM_PREFILTERED_WGSL } from './prefilteredWgsl.ts'
 import {
   VSM_HANDLE_WGSL,

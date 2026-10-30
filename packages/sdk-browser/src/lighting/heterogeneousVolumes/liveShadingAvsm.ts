@@ -13,6 +13,7 @@ import {
 } from './volumetricShadow/volumetricShadowEncode.ts'
 import { volumetricShadowPassesOf } from './volumetricShadow/volumetricShadowPasses.ts'
 import { VG_PARAMS_STRIDE } from './voxelGrid/gridPasses.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 type Settings = (field: HeterogeneousVolumeField) => number
 
@@ -29,7 +30,7 @@ export const avsmSettingsOf = (settings: Settings) => ({
 
 /** The words before the first block of the pack: the count of slices and the offset of each, padded to the alignment. */
 const headerWordsOf = (lights: readonly ShadowLight[]) =>
-  Math.ceil((2 + Math.max(...lights.map((l) => l.slice), 0)) / AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
+  ceilDiv(2 + Math.max(...lights.map((l) => l.slice), 0), AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
 
 type Scene = {
   held: State
@@ -97,7 +98,7 @@ export function encodeAvsmBuild(
       0,
       c.bindFor({ list: lists[done === 0 ? 0 : 2], params }, c.uniformOf(light.rank)),
     )
-    pass.dispatchWorkgroups(Math.ceil(resolution / 8), Math.ceil(resolution / 8), light.faces)
+    pass.dispatchWorkgroups(ceilDiv(resolution, 8), ceilDiv(resolution, 8), light.faces)
     pass.end()
     if (done > 0)
       encodeCombineVolumetricShadowMaps({

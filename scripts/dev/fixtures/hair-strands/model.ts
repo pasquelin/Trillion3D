@@ -2,6 +2,8 @@
  *  eight points that runs out along the sphere's normal and bends down, its width tapering from the root
  *  to the tip; and the scalp, a sphere just under their roots. No downloaded geometry, no groom asset.
  *  Everything is deterministic: positions in metres, from the strand's rank alone. */
+import { TAU } from '../../../../packages/math/src/constants.ts'
+
 export const STRAND_COUNT = 4096
 export const POINTS_PER_STRAND = 8
 export const HEAD_RADIUS = 0.5
@@ -83,7 +85,7 @@ function scalp() {
   for (let ring = 1; ring < SCALP_RINGS; ring++) {
     const theta = (Math.PI * ring) / SCALP_RINGS
     for (let s = 0; s < SCALP_SEGMENTS; s++) {
-      const phi = (2 * Math.PI * s) / SCALP_SEGMENTS
+      const phi = (TAU * s) / SCALP_SEGMENTS
       vertex(Math.sin(theta) * Math.cos(phi), Math.cos(theta), Math.sin(theta) * Math.sin(phi))
     }
   }

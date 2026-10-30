@@ -1,3 +1,4 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { FrameContext } from './liveShadingContext.ts'
@@ -49,7 +50,7 @@ function minimumVoxelSizeOf(item: Placed) {
   const m = item.toWorld
   const sizes = [0, 1, 2].map(
     (axis) =>
-      (2 * item.extent[axis] * Math.hypot(m[4 * axis], m[4 * axis + 1], m[4 * axis + 2])) /
+      (2 * item.extent[axis] * hypot3(m[4 * axis], m[4 * axis + 1], m[4 * axis + 2])) /
       Math.max(item.entry.resolution[axis], 1),
   )
   return Math.max(Math.min(...sizes), 0.001)

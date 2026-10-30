@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { atlasWordsPerTexel, paddedTexels } from './volumetricShadowEncode.ts'
 
 /** The words a block of the pack starts at a multiple of: what a storage binding's offset is aligned to (256 bytes). */
@@ -5,7 +6,7 @@ export const AVSM_BLOCK_ALIGN = 64
 /** The words of a block before its indirection entries: the header of the shadow struct, padded to the alignment. */
 export const AVSM_BLOCK_HEAD = AVSM_BLOCK_ALIGN
 
-const alignUp = (words: number) => Math.ceil(words / AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
+const alignUp = (words: number) => ceilDiv(words, AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
 
 /** The layout of the block of an adaptive volumetric shadow map of `resolution` texels a side, `faces` and at most `maxSampleCount` samples a texel:
  *  the words of the indirection entries, where the atlas starts and the words in all. */

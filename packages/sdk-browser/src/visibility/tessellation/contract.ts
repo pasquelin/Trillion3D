@@ -4,6 +4,7 @@
  * vertices and the triangles that join them, one for every triple of edge factors; a patch is a
  * sub-triangle of a source triangle, named by the barycentrics of its three corners.
  */
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The largest factor an edge of a pattern takes: a triangle with a larger one is split first. */
 export const TABLE_SIZE = 14
@@ -96,7 +97,7 @@ export const WINDOW_VIEW_AT = WINDOW_RECORD_WORDS,
  *  of them, at least one. */
 const WINDOW_PATCHES = 64
 export const windowCapacity = (maxCandidate: number) =>
-  Math.max(1, Math.ceil(maxCandidate / WINDOW_PATCHES))
+  Math.max(1, ceilDiv(maxCandidate, WINDOW_PATCHES))
 /** Which pyramid a pass's occlusion test of the patches reads: none, the previous image's — the main
  *  pass's, which keeps what it hides for the post pass — or the image's own, built from what the main
  *  pass drew — the post pass's, which drops what it hides. */

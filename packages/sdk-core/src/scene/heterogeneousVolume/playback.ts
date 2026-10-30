@@ -1,3 +1,4 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { ResolvedHeterogeneousVolume } from './contracts.ts'
 
 /**
@@ -16,6 +17,6 @@ export function advanceHeterogeneousVolumeFrame(
   const start = Math.min(volume.startFrame, end)
   let frame = volume.playing ? volume.frame + dt * volume.frameRate : volume.frame
   if (volume.looping) frame = ((frame - start) % (end - start + 1)) + start
-  else frame = Math.min(Math.max(frame, start), end)
+  else frame = clamp(frame, start, end)
   return frame
 }

@@ -10,7 +10,6 @@ import {
   cacheTracedProgramOf,
   cacheTraceProgramOf,
 } from './cache/cacheTraceWgsl.ts'
-import { ditherLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
 const CACHE_TRACE_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, false)
@@ -208,7 +207,7 @@ test('the trace through the triangles writes each ray to the trace atlas at its 
 test('a thread whose texel lies past the level’s rays traces none and writes none, in the march and in the trace through the triangles', () => {
   for (const program of [CACHE_TRACE_PROGRAM, CACHE_TRACED_PROGRAM])
     assert.match(program, /let inside=all\(at\*CACHE_TILE_SIDE\+local<vec2u\(trace\)\);/)
-  assert.match(CACHE_TRACED_PROGRAM, / if\(inside\)\{\n  let ray=traceTileRay\(/)
+  assert.match(CACHE_TRACED_PROGRAM, / if\(inside\)\{\n {2}let ray=traceTileRay\(/)
   assert.match(CACHE_TRACE_PROGRAM, / if\(inside\)\{ray=traceTileRay\(/)
   assert.match(CACHE_TRACE_PROGRAM, /if\(inside\)\{textureStore\(rawOut,base\+texel\*factor/)
 })

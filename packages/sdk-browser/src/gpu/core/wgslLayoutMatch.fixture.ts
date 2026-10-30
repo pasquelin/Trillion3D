@@ -135,7 +135,10 @@ export function layoutProblems(
       const e = groups[d.group]?.find((candidate) => candidate.binding === d.binding)
       const say = (why: string) => {
         const line = `${where} ${why}`
-        if (!seen.has(line)) (seen.add(line), problems.push(line))
+        if (!seen.has(line)) {
+          seen.add(line)
+          problems.push(line)
+        }
       }
       if (!e) {
         say('is not in the layout')

@@ -1,3 +1,5 @@
+import { clamp } from '../../../math/src/scalar/reals.ts'
+import { HALF_PI, TAU } from '../../../math/src/constants.ts'
 import { cubemapMipCount } from '../scene/core/fogCubemap.ts'
 
 /**
@@ -22,7 +24,7 @@ import { cubemapMipCount } from '../scene/core/fogCubemap.ts'
 export const AMBIENT_CUBEMAP_DIFFUSE_MIP = 4
 
 /** The most the cone's half angle is held to, a quarter turn: the hemisphere; also the angle of a texel as wide as the cube. */
-const MAX_CONE = Math.PI / 2
+const MAX_CONE = HALF_PI
 /** The least the cone's angle is held to, in radians. */
 const MIN_CONE = 0.002
 /** The radius of the sphere whose surface is one unit, `1 / (2 √π)`, with the cone's cap area the source mip is picked by. */
@@ -65,12 +67,9 @@ export function ambientCubemapLevelCone(size: number, level: number) {
   const count = cubemapMipCount(size)
   const normalized = level / (count - AMBIENT_CUBEMAP_DIFFUSE_MIP)
   const width = size * 2 ** -(normalized * count)
-  const cone = Math.min(Math.max(MAX_CONE * (1 / width), MIN_CONE), MAX_CONE)
-  const cap = 2 * Math.PI * UNIT_AREA_RADIUS * (UNIT_AREA_RADIUS * (1 - Math.cos(cone)))
-  const source = Math.min(
-    Math.max(Math.trunc(0.5 * Math.log2(cap) + count - QUALITY_BIAS), 0),
-    count - 1,
-  )
+  const cone = clamp(MAX_CONE * (1 / width), MIN_CONE, MAX_CONE)
+  const cap = TAU * UNIT_AREA_RADIUS * (UNIT_AREA_RADIUS * (1 - Math.cos(cone)))
+  const source = clamp(Math.trunc(0.5 * Math.log2(cap) + count - QUALITY_BIAS), 0, count - 1)
   const sin = Math.sin(cone),
     cos = Math.cos(cone)
   const kernelCos = Math.min(cos, AMBIENT_CUBEMAP_MAX_COS)

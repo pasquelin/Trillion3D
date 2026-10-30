@@ -1,10 +1,11 @@
+import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { frustumPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
 import type { FrameContext } from './liveShadingContext.ts'
 import { frameView } from './liveShadingContext.ts'
 import { outwardFrustumPlanes, viewFrustumCorners, type GridView } from './voxelGrid/gridPlan.ts'
 
 const unit = (m: ArrayLike<number>, at: number): [number, number, number] => {
-  const length = Math.hypot(m[at], m[at + 1], m[at + 2]) || 1
+  const length = hypot3(m[at], m[at + 1], m[at + 2]) || 1
   return [m[at] / length, m[at + 1] / length, m[at + 2] / length]
 }
 

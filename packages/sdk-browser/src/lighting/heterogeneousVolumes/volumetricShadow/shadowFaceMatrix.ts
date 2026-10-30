@@ -1,3 +1,5 @@
+import { hypot3 } from '../../../../../math/src/float/hypot.ts'
+
 type Vec3 = readonly [number, number, number]
 
 /** The basis of a shadow face: where it looks from and the unit axes it looks along (forward) and across (right, up). */
@@ -84,7 +86,7 @@ export function beerFaceBasis(
   let forward: Vec3
   let origin: Vec3
   if (light.directional) {
-    const length = Math.hypot(...light.direction) || 1
+    const length = hypot3(light.direction[0], light.direction[1], light.direction[2]) || 1
     forward = [
       light.direction[0] / length,
       light.direction[1] / length,
@@ -104,7 +106,7 @@ export function beerFaceBasis(
     a[0] * b[1] - a[1] * b[0],
   ]
   const side = cross(reference, forward)
-  const sideLength = Math.hypot(...side) || 1
+  const sideLength = hypot3(side[0], side[1], side[2]) || 1
   const right: Vec3 = [side[0] / sideLength, side[1] / sideLength, side[2] / sideLength]
   return { origin, forward, right, up: cross(forward, right) }
 }

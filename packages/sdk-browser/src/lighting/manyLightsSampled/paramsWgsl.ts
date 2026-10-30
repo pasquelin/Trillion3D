@@ -1,3 +1,4 @@
+import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { SAMPLED_BINDINGS } from './bindings.ts'
 import { guideAt, ranksAt, samplesOfPixel, type SampledGeometry } from './layout.ts'
@@ -127,12 +128,10 @@ function writeDenoiserWords(
     [
       settings.sampledLightsSpatialDepthWeight,
       settings.sampledLightsSpatialRadius,
-      Math.max(
+      clampLowWins(
+        settings.sampledLightsSpatialDisocclusionFrames,
         0,
-        Math.min(
-          settings.sampledLightsSpatialDisocclusionFrames,
-          settings.sampledLightsTemporalMaxFrames - 1,
-        ),
+        settings.sampledLightsTemporalMaxFrames - 1,
       ),
       settings.sampledLightsSpatialHistoryDeviation,
       settings.sampledLightsSpatialDisocclusionDiffuseVariance,

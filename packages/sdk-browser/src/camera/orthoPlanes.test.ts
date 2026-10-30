@@ -17,8 +17,6 @@ import { createEngineCamera } from './engineCamera.ts'
 import { readCameraWorld, type ViewCamera } from './world.ts'
 
 const BOX = { left: -4, right: 4, top: 4, bottom: -4 }
-/** 800 · (1 − 1 / 0.707107), in metres: the near plane of a view looking straight down. */
-const DOWN_NEAR = -3.3137049979706035
 
 /** An orthographic eye at `position` looking at `at`, its box declaring the planes 0.5 and 100.5. */
 function eye(position: [number, number, number], at: [number, number, number]): ViewCamera {

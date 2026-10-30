@@ -1,3 +1,4 @@
+import { clamp } from '../../../math/src/scalar/reals.ts'
 import {
   ANY_NUMBER,
   INT32_RANGE,
@@ -114,7 +115,7 @@ export function screenReflectionQualityOf(
   level: number,
   visualize: boolean,
 ): ScreenReflectionQuality {
-  const cap = Math.min(Math.max(level, 0), SCREEN_REFLECTION_QUALITIES.length - 1)
+  const cap = clamp(level, 0, SCREEN_REFLECTION_QUALITIES.length - 1)
   if (visualize) return 'visualize'
   if (quality >= 80 && cap >= 4) return 'veryHigh'
   if (quality >= 60 && cap >= 3) return 'high'

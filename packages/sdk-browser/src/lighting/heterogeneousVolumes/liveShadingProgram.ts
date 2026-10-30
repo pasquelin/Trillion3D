@@ -40,6 +40,7 @@ import {
   SVT_UNPACK,
   SVT_VOXEL,
 } from './sparseVolumeWgsl.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
  * THE PROGRAMS OF THE LIVE SHADING, assembled: the lighting cache and the march over the volume's
@@ -114,10 +115,7 @@ const HV_SAMPLED_FIXED = 13
 /** The sparse volumes a graph may read on a device that lets a stage sample `limit` textures: three sampled textures each, and three more
  *  for the colour atlas where the graph reads 2D textures. */
 export const sparseAllowed = (limit: number, textured: boolean) =>
-  Math.min(
-    HV_MAX_SPARSE,
-    Math.max(Math.floor((limit - HV_SAMPLED_FIXED - (textured ? 3 : 0)) / 3), 0),
-  )
+  clamp(Math.floor((limit - HV_SAMPLED_FIXED - (textured ? 3 : 0)) / 3), 0, HV_MAX_SPARSE)
 
 /** Where the colour atlas a volume graph's 2D textures are read from binds (`tileDeclarations`). */
 const HV_ATLAS = { lanes: [40, 41, 42], pages: 43 }

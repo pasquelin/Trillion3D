@@ -1,3 +1,4 @@
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
 import { AVSM_PARAMS_BYTES } from './convertBeerToAvsmWgsl.ts'
 import { AVSM_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
@@ -23,11 +24,11 @@ export function packAvsmParams(c: {
 
 /** The texels of a map of `resolution` once its groups of 8 x 8 are counted whole: what the conversions and the compression allocate for. */
 export const paddedTexels = (resolution: Size) =>
-  Math.ceil(resolution[0] / 8) * 8 * Math.ceil(resolution[1] / 8) * 8
+  ceilDiv(resolution[0], 8) * 8 * ceilDiv(resolution[1], 8) * 8
 
 /** The atlas words a fixed run of `maxSampleCount` samples takes a texel: the top level and the bottom level, each padded to four. */
 export const atlasWordsPerTexel = (maxSampleCount: number) =>
-  Math.ceil(Math.ceil(maxSampleCount / 4) / 4) * 4 + Math.ceil(maxSampleCount / 4) * 4
+  ceilDiv(ceilDiv(maxSampleCount, 4), 4) * 4 + ceilDiv(maxSampleCount, 4) * 4
 
 /** The bytes of the buffers a volumetric shadow map of `resolution`, `faces` faces and `maxSampleCount` samples a texel takes. */
 export const volumetricShadowBytes = (resolution: Size, faces: number, maxSampleCount: number) => {
@@ -48,8 +49,8 @@ interface Encoding {
 }
 
 const groupsOf = (resolution: Size, faces: number): [number, number, number] => [
-  Math.ceil(resolution[0] / 8),
-  Math.ceil(resolution[1] / 8),
+  ceilDiv(resolution[0], 8),
+  ceilDiv(resolution[1], 8),
   faces,
 ]
 
