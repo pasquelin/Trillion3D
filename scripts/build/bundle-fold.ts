@@ -22,7 +22,10 @@ export const FAMILY_MODULES = {
   benchmark: ['sdk-browser/src/session/world/hardwareBenchmark.js'],
   worldStream: ['sdk-browser/src/geometry/hlod/worldRootPages.js'],
   statsPanel: ['sdk-browser/src/modules/stats/panel/panel.js'],
+  sceneDrive: ['sdk-browser/src/scene/drive/scene.js'],
+  pageWork: ['sdk-browser/src/geometry/work/workCode.js'],
   pageCodec: ['sdk-browser/src/geometry/codec/geometryPage.js'],
+  session: ['sdk-browser/src/session/explorer.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 
