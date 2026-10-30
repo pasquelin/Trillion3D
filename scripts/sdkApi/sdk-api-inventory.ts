@@ -14,6 +14,7 @@ function classification(row: ExportRow): string {
 function environments(row: ExportRow): string {
   if (row.entries.includes('core')) return 'common, browser, node, worker'
   if (row.entries.includes('browser')) return 'browser'
+  if (row.entries.includes('llm')) return 'common, browser, node, worker (trillion3d/llm)'
   return 'node'
 }
 
@@ -21,6 +22,7 @@ const entryLabel: Record<ExportEntry, string> = {
   core: 'trillion3d (common)',
   browser: 'trillion3d (browser condition)',
   node: 'trillion3d (node condition)',
+  llm: 'trillion3d/llm',
 }
 
 interface InventoryEntry {

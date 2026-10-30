@@ -212,18 +212,6 @@ export type {
   SlimStructure,
 } from './manifest/binaryTypes.ts'
 export type { WorldRoots, WorldRootsBundle } from './manifest/worldRoots.ts'
-export * from './llm/types.ts'
-export { EXPLORER_OPTIONS_SCHEMA } from './llm/explorerOptionsSchema.ts'
-export { COMPILER_OPTIONS_SCHEMA } from './llm/compilerOptionsSchema.ts'
-export { TRILLION3D_RUNTIME_TOOLS } from './llm/runtimeToolsSchema.ts'
-export {
-  getTrillion3dTools,
-  toAnthropicTool,
-  toGeminiTool,
-  toMcpTool,
-  toOpenAiTool,
-} from './llm/toolDefinitions.ts'
-export { TRILLION3D_SYSTEM_PROMPT, getTrillion3dLlmPrompt } from './llm/systemPrompt.ts'
 
 /** Named by signatures of the public API (views, materials' graphs, lights, collision): exported so
  *  a caller can name what it is handed. */

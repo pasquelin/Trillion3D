@@ -8,6 +8,7 @@ export const ENTRIES = {
   core: 'packages/sdk-core/src/index.ts',
   browser: 'packages/sdk-browser/src/index.ts',
   node: 'packages/sdk-node/src/index.mts',
+  llm: 'packages/sdk-core/src/llm/index.ts',
 } as const
 export type ExportEntry = keyof typeof ENTRIES
 /** The published facade of `trillion3d` (`package.json` exports), one file per condition: what a
@@ -16,6 +17,7 @@ const PUBLIC_ENTRIES: Record<ExportEntry, string> = {
   core: 'packages/sdk/index.ts',
   browser: 'packages/sdk/browser.ts',
   node: 'packages/sdk/node.mts',
+  llm: 'packages/sdk/llm.ts',
 }
 type ExportKind = 'value' | 'type' | 'both'
 

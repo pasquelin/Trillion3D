@@ -5,6 +5,7 @@ pnpm-lock.yaml linguist-generated
 packages/sdk/index.ts linguist-generated
 packages/sdk/browser.ts linguist-generated
 packages/sdk/node.mts linguist-generated
+packages/sdk/llm.ts linguist-generated
 packages/sdk/common/** linguist-generated
 packages/sdk/browser/** linguist-generated
 # The record of scripts/check/check-english.ts (`--write`)
