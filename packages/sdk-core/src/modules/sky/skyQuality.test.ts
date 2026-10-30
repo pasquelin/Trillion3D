@@ -141,11 +141,7 @@ test('no setting is declared that nothing reads: the removed ones are no field o
   assert.ok(!('lightShaftAfterDof' in SKY_QUALITY_RULES), 'lightShaftAfterDof')
   // The capture draws the scene's sky meshes with a depth buffer, which this switch asks for: it is a field again.
   assert.equal(SKY_QUALITY_RULES.skyLightDepthBuffer.default, true)
-  for (const field of [
-    'indirectLightingIntensity',
-    'affectReflection',
-    'affectGlobalIllumination',
-  ])
+  for (const field of ['indirectLightingIntensity', 'affectReflection', 'affectGlobalIllumination'])
     assert.ok(!(field in SKY_LIGHT_RULES), field)
   assert.throws(
     () => resolveSkyLight({ indirectLightingIntensity: 4 }, DEFAULT_SKY_QUALITY),

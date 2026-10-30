@@ -12,7 +12,11 @@ test('the cache is on by default, a declared deviation from the reference’s of
   const read = createReflectionSettingsReader()
   const off = read({})
   assert.equal(off.radianceCache, true)
-  assert.equal(read({ reflectionRadianceCache: false }).radianceCache, false, 'the reference’s: off')
+  assert.equal(
+    read({ reflectionRadianceCache: false }).radianceCache,
+    false,
+    'the reference’s: off',
+  )
   assert.deepEqual(
     [
       off.radianceCacheMinRoughness,
@@ -39,7 +43,11 @@ test('the cache is on by default, a declared deviation from the reference’s of
 test('the cache, on by default, replaces the far trace of the opaque rays, and the numbers are held as the reference holds them', () => {
   const read = createReflectionSettingsReader()
   assert.equal(read({}).distantTraces, false, 'on by default: the cache replaces the far trace')
-  assert.equal(read({ reflectionRadianceCache: false }).distantTraces, true, 'the reference’s: the far trace')
+  assert.equal(
+    read({ reflectionRadianceCache: false }).distantTraces,
+    true,
+    'the reference’s: the far trace',
+  )
   const on = read({
     reflectionRadianceCache: true,
     reflectionRadianceCacheMinRoughness: 0.5,

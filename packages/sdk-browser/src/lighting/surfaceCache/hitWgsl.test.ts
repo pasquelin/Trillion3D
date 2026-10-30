@@ -237,7 +237,9 @@ test('the feedback buffer is bound only for a program that writes it', () => {
   assert.ok(!bindings(b).includes(b.cards + 8))
   assert.ok(bindings({ ...b, feedback: true }).includes(b.cards + 8))
   assert.ok(
-    wgslModule(surfaceHitWgsl({ ...b, feedback: true }, WORD_LIGHT_FORMAT, false)).includes('scFeedback'),
+    wgslModule(surfaceHitWgsl({ ...b, feedback: true }, WORD_LIGHT_FORMAT, false)).includes(
+      'scFeedback',
+    ),
   )
   assert.ok(!wgslModule(surfaceHitWgsl(b, WORD_LIGHT_FORMAT, false)).includes('scFeedback'))
 })

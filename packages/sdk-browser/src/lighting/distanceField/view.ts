@@ -192,12 +192,7 @@ export const globalReadLayoutEntries = (
   computeUniformEntry(first, { minBindingSize: GDF_VIEW.words * 4 }, visibility),
   computeTextureEntry(first + 1, 'uint', '3d', visibility),
   computeBufferEntry(first + 2, 'read-only-storage', visibility),
-  computeTextureEntry(
-    first + 3,
-    filterableMip ? 'float' : 'unfilterable-float',
-    '3d',
-    visibility,
-  ),
+  computeTextureEntry(first + 3, filterableMip ? 'float' : 'unfilterable-float', '3d', visibility),
   computeTextureEntry(first + 4, 'float', '3d', visibility),
   computeSamplerEntry(first + 5, 'filtering', visibility),
 ]

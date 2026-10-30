@@ -7,7 +7,15 @@ import { installGpu } from '../machine/device.ts'
 import { dissectModules, dissectSpec } from '../passes/dissectHooks.ts'
 import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
-import { FED, REFRESH_MS, createClock, runFrames, sessionFailure, settleLoading, warmUp } from '../capture/frames.ts'
+import {
+  FED,
+  REFRESH_MS,
+  createClock,
+  runFrames,
+  sessionFailure,
+  settleLoading,
+  warmUp,
+} from '../capture/frames.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
@@ -237,7 +245,11 @@ export async function playScenario(options: BenchOptions, stem: string) {
       switches: [
         ...options.switches,
         ...(FED ? ['BENCH_FED: two frames in flight'] : []),
-        ...(variants ? [`BENCH_VARIANTS: ${variants.map((v) => `${v.name} ${JSON.stringify(v.world)}`).join('; ')}`] : []),
+        ...(variants
+          ? [
+              `BENCH_VARIANTS: ${variants.map((v) => `${v.name} ${JSON.stringify(v.world)}`).join('; ')}`,
+            ]
+          : []),
       ],
       variants,
       engine: options.engine.root,

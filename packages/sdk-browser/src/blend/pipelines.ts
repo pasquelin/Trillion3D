@@ -28,10 +28,7 @@ import {
   waterRank,
 } from './plan/planCull.ts'
 import { blendLayoutsFor, type blendGroupLayouts } from './groupLayouts.ts'
-import {
-  foldsDepth,
-  type ObjectShadowAtlasRead,
-} from '../gpu/core/objectShadowRead.ts'
+import { foldsDepth, type ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import { createRoutedPipelines } from './routedPipelines.ts'
 import { track } from '../lighting/deferred/compileLedger.ts'
 import { createReach, type Reach, type ReachedBy } from './reach.ts'
