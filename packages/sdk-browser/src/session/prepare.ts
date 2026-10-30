@@ -12,7 +12,7 @@ import {
 import { readSetting } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { primeFirstView, sessionScene } from './sessionScene.ts'
 import { streamFailed } from '../scene/drive/streaming.ts'
-import { loadPreparedScene } from '../scene/drive/scene.ts'
+import { loadPreparedScene } from '../scene/drive/loadScene.ts'
 import { MAIN_THREAD_FRAME_MS } from './engine/common.ts'
 import { createFrameBudget } from '../geometry/integration/frameBudget.ts'
 import { sessionFamilies } from './familyUse.ts'

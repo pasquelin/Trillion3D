@@ -1,4 +1,5 @@
-import { openMeasuredWorld, type MeasuredWorld } from '../explorer.ts'
+import type { MeasuredWorld } from '../explorer.ts'
+import { families } from '../host/families.ts'
 import { buildWorldSource } from './source.ts'
 import type { createRequestLoop } from './requestLoop.ts'
 import type { createWorldContents } from './contents.ts'
@@ -80,10 +81,12 @@ async function openSession(
   built: NonNullable<ReturnType<typeof buildWorldSource>>,
 ) {
   const { inputs, state, placeCamera, moveNamed } = parts
-  const { canvas, open = openMeasuredWorld } = inputs
+  const { canvas } = inputs
   try {
     const scope = built.source.metadata.scope // its first model's scope, or the default
     await inputs.ready() // a lost device is asked again: it opens on what is granted, or fails
+    // The session's code is the `session` family, fetched here, at the open the world already awaits.
+    const open = inputs.open ?? (await families.session.load()).openMeasuredWorld
     const options: MeasuredWorldOptions = {
       ...inputs.options(),
       scope,
