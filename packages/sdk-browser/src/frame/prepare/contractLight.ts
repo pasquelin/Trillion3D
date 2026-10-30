@@ -118,7 +118,7 @@ export const worldVariant = (rt: WebgpuPagesRuntime): BlendVariant => ({
 
 /** The variant the programs are built for: the programs in place keep their object shadow verdict (their layout is the one bound), only `followBlendWorld` builds them for the
  *  setting's; the world's where there are none. The water's cut is the world's. */
-export const heldVariant = (rt: WebgpuPagesRuntime): BlendVariant => {
+const heldVariant = (rt: WebgpuPagesRuntime): BlendVariant => {
   const world = worldVariant(rt)
   return { ...world, objectShadow: rt.vis.blendPipelines?.world.objectShadow ?? world.objectShadow }
 }
@@ -286,7 +286,7 @@ export const bounceViewOf = (rt: WebgpuPagesRuntime, direct: DirectLightResource
   rt.lights.store.lightingView === 'bounce' && !!rt.gpu.deferred?.bounceReady(direct)
 
 /**
- * THE ONE DECISION of the toon program, from the settings, read the same by the pick, the wait, the asks and the draw: the frame applies the toon diffuse once to
+ * @internal THE ONE DECISION of the toon program, from the settings, read the same by the pick, the wait, the asks and the draw: the frame applies the toon diffuse once to
  * the sum of the lights where the image is lit, a material is toon (`toonDataOn`) and the view shows the whole lighting (the lighting term of the diagnostic mode is
  * 0 or 3, and not the bounced light's alone, `bounceViewOf`). `direct` is the key resources of the frame; none for the first frame's key, which has no probes.
  */

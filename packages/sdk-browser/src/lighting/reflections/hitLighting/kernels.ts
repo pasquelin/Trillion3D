@@ -49,7 +49,7 @@ export const litCompactLayout = oncePerDevice((device: GPUDevice) =>
   ]),
 )
 
-/** The layout of `litDispatch`'s group 0: the list it counts and the arguments it writes. */
+/** @internal The layout of `litDispatch`'s group 0: the list it counts and the arguments it writes. */
 export const litDispatchLayout = oncePerDevice((device: GPUDevice) =>
   compactLayoutOf(device, 'dispatch', [
     computeBufferEntry(C.list, 'storage'),
@@ -57,7 +57,7 @@ export const litDispatchLayout = oncePerDevice((device: GPUDevice) =>
   ]),
 )
 
-/** The layout of `litCopy`'s group 0: the list it hands on and the sorted copy it fills. */
+/** @internal The layout of `litCopy`'s group 0: the list it hands on and the sorted copy it fills. */
 export const litCopyLayout = oncePerDevice((device: GPUDevice) =>
   compactLayoutOf(device, 'copy', [
     computeBufferEntry(C.list, 'storage'),
@@ -65,7 +65,7 @@ export const litCopyLayout = oncePerDevice((device: GPUDevice) =>
   ]),
 )
 
-/** The layout of the sort's arguments entry (`sortTracesArgs`): the list it counts and the arguments it writes. */
+/** @internal The layout of the sort's arguments entry (`sortTracesArgs`): the list it counts and the arguments it writes. */
 export const litSortArgsLayout = oncePerDevice((device: GPUDevice) =>
   compactLayoutOf(device, 'sort arguments', [
     computeBufferEntry(SORT_BINDINGS.traces, 'read-only-storage'),
@@ -73,7 +73,7 @@ export const litSortArgsLayout = oncePerDevice((device: GPUDevice) =>
   ]),
 )
 
-/** The layout of the sort (`sortTracesByMaterial`): the list, the sorted copy it fills and the materials' texture. */
+/** @internal The layout of the sort (`sortTracesByMaterial`): the list, the sorted copy it fills and the materials' texture. */
 export const litSortLayout = oncePerDevice((device: GPUDevice) =>
   compactLayoutOf(device, 'sort', [
     computeBufferEntry(SORT_BINDINGS.traces, 'read-only-storage'),
@@ -88,7 +88,7 @@ const litCompactModule = oncePerDevice((device: GPUDevice) =>
 )
 
 /**
- * The stages that work on a list of traces to light, whatever the host that filled it: the arguments of the passes that follow, the unsorted hand-over, and the sort by material (`sortWgsl.ts`) with its arguments.
+ * @internal The stages that work on a list of traces to light, whatever the host that filled it: the arguments of the passes that follow, the unsorted hand-over, and the sort by material (`sortWgsl.ts`) with its arguments.
  * `litCompactModule` holds the first two, the sort's module is made here. Each reads or writes the buffers of its own layout alone. Their code and layouts never change: a device compiles them once, for every host, format and set of graph masks.
  */
 export const litListStages = oncePerDevice((device: GPUDevice) => {
@@ -305,7 +305,7 @@ const kernelsOver = oncePerDeviceOverPrograms(
   },
 )
 
-/** The hit lighting's kernels over the graph masks `programs` the rays cut the surfaces by. */
+/** @internal The hit lighting's kernels over the graph masks `programs` the rays cut the surfaces by. */
 export const hitLightingKernels = (
   device: GPUDevice,
   light: LightAtlasFormat,

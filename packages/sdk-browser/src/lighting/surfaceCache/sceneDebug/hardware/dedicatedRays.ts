@@ -39,6 +39,7 @@ const ENTRY = 'dedicatedReflectionRays'
 const LIGHT = '0.707,0.0,0.707'
 
 /**
+ * @internal Read by hardware.test.ts.
  * THE PIXELS THAT TRACE DEDICATED REFLECTION RAYS (`ENTRY`), a thread a pixel of the draw: the surface of the pixel the reflections read (`reflectionPixelTraces`, the one decision their stage makes: a clear coat, or
  * a lobe smooth enough) is red, green for a foliage pixel (`reflectionFoliage`), the darker the rougher; the pixels that trace none are the surface's albedo lit from one side, as a grey; the sky is the sky
  * light's radiance through the composition's table. Written to the radiance texture the blit lays over the display.

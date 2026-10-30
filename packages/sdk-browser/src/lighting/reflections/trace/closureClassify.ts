@@ -23,7 +23,7 @@ import {
 } from './traceBindings.ts'
 
 /**
- * THE CLASSIFICATION OF THE TILES OF A CLOSURE PAST THE FIRST, over its overflow tiles as the reference's is (`StochasticLighting.cpp:540-835`, the tile classification with the
+ * @internal THE CLASSIFICATION OF THE TILES OF A CLOSURE PAST THE FIRST, over its overflow tiles as the reference's is (`StochasticLighting.cpp:540-835`, the tile classification with the
  * closure's index over the overflow tile list; `Reflections.cpp:1511-1823`, the reflection tiles of each closure): not a sweep of the whole grid, three kernels.
  *
  * - `markClosureTiles`, indirect over the closure's overflow tiles (`closureArgsAt`, the 8 by 8 pixel tiles that hold the closure): each marks, by an atomic, the tracing tile that
@@ -34,7 +34,9 @@ import {
  * A tile that holds no pixel of the closure is in no list: nothing of the closure is traced, resolved or cleared there. The kernels exist in the program of a record of several closures alone.
  */
 export const CLOSURE_MARK_ENTRY = 'markClosureTiles'
+/** @internal Read by closureReflections.test.ts. */
 export const CLOSURE_LIST_ENTRY = 'listClosureTiles'
+/** @internal Read by closureReflections.test.ts. */
 export const CLOSURE_CLASSIFY_ENTRY = 'classifyClosureTiles'
 
 /** The workgroup of the kernel that lists the marked tiles. */
@@ -80,7 +82,7 @@ fn ${CLOSURE_CLASSIFY_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(num_wor
  let tile=vec2u(listed&0xffffu,listed>>16u);
 ${CLASSIFY_TILE_STATEMENTS}`
 
-/** The program of the three kernels. */
+/** @internal The program of the three kernels. */
 export const closureClassifyWgsl = () =>
   wgslProgram(kernels(), [
     directLightWgsl(),

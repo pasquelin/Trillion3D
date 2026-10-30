@@ -67,7 +67,7 @@ export interface PathTracingFrame {
 }
 
 /** A stage of the frame, in the order the image runs them. */
-export type PathTracingStage =
+type PathTracingStage =
   | 'clear'
   | 'adaptiveMask'
   | 'trace'

@@ -103,7 +103,7 @@ fn multiScatterMain(@builtin(global_invocation_id) id:vec3u){
  *  the zenith angle is spread over the table's height in two halves — above the horizon, below it,
  *  where the ground is —, each stretched so that the horizon, which moves with the eye's height, has
  *  the most texels. */
-export const SKY_VIEW_COORDINATES = `
+const SKY_VIEW_COORDINATES = `
 fn eyeToTable(v:vec3f)->vec3f{return vec3f(dot(frame.forward.xyz,v),dot(frame.left.xyz,v),dot(frame.up.xyz,v));}
 fn skyViewDirection(height:f32,uvIn:vec2f)->vec3f{
  let uv=subToUnit(uvIn,SKY_VIEW_SIZE);

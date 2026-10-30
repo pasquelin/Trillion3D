@@ -30,7 +30,7 @@ import {
  * job names them, no cache key holds them, and none moves a page: they restage nothing.
  */
 
-/** The stops either way the shadows' geometry level-of-detail bias may be set (`shadowGeometryLodBias`): two to the bias is a factor of the
+/** @internal The stops either way the shadows' geometry level-of-detail bias may be set (`shadowGeometryLodBias`): two to the bias is a factor of the
  *  tolerance the shaders read as an f32, which stays finite and normal at this size with room for the streaming quality scale (down to a
  *  tenth) and any tolerance a view asks. A bias of this size draws the coarsest cluster or the finest one whatever the exact number. */
 export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100

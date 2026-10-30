@@ -26,7 +26,7 @@ export const RAY_TRACING_MAGIC = 0x54523354
  *  are `RAY_TRACING_CORNER_BYTES`, and the primitives cut by a map at a texture set past the first
  *  carry that set's coordinates in a table of their own (`RAY_TRACING_MASK_CORNER_BYTES`). */
 export const RAY_TRACING_VERSION = 7
-/** The format of the corner attributes without the table of the cutout's coordinates, which the engine still reads: a record names no
+/** @internal The format of the corner attributes without the table of the cutout's coordinates, which the engine still reads: a record names no
  *  set (`RAY_TRACING_FLAG_MASK_SET`) and the head counts no cutout corners. */
 export const RAY_TRACING_ATTRIBUTE_VERSION = 5
 /** The format that gave every corner the coordinate of the second texture set (`RAY_TRACING_SECOND_SET_CORNER_BYTES` a corner), which the

@@ -180,7 +180,7 @@ function putTraceLanes(
   )
 }
 
-/** `ReflectionView.translucent.z`: the hit lighting runs (`HIT_LIGHT.on`) and lights every hit (`HIT_LIGHT.forced`). */
+/** @internal `ReflectionView.translucent.z`: the hit lighting runs (`HIT_LIGHT.on`) and lights every hit (`HIT_LIGHT.forced`). */
 export const hitLightFlags = (hit: ReflectionSettings['hit']) =>
   (hit.on ? HIT_LIGHT.on : 0) | (hit.forced ? HIT_LIGHT.forced : 0)
 

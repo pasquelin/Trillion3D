@@ -7,7 +7,7 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 
 type Vec3 = readonly [number, number, number]
 
-/** The parameters of a pass (`SvParams`): the grid it reads, the level of the voxels it emits, the volume's resolution at mip 0 and its
+/** @internal The parameters of a pass (`SvParams`): the grid it reads, the level of the voxels it emits, the volume's resolution at mip 0 and its
  *  local bounds. */
 export function packSparseVoxelParams(c: {
   resolution: Vec3

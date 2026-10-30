@@ -40,7 +40,7 @@ import type { WaterBodyOptions } from '../../../../sdk-core/src/fluids/waterBody
  * or after it.
  */
 
-/** The verdict of an image: where the camera stands, and how far under the water it is (metres, -1 out of it). */
+/** @internal The verdict of an image: where the camera stands, and how far under the water it is (metres, -1 out of it). */
 export interface WaterFacts {
   /** `possibly`: a wave or the near plane's corner can reach the camera; `inside`: it is wholly under the surface. */
   intersection: 'outside' | 'possibly' | 'inside'
@@ -157,7 +157,7 @@ function touches(body: Resolved, eye: ArrayLike<number>, radius: number, lift: n
   return dx * dx + dz * dz + dy * dy <= radius * radius
 }
 
-/** The distance from the eye to the corner of the near plane in the view's xy (`projection` the camera's, reversed and infinite). */
+/** @internal The distance from the eye to the corner of the near plane in the view's xy (`projection` the camera's, reversed and infinite). */
 export function nearCornerDistance(cam: Pick<EngineCamera, 'projection' | 'near' | 'perspective'>) {
   const x = 1 / cam.projection[0],
     y = 1 / cam.projection[5]
@@ -210,7 +210,7 @@ function reset(out: WaterFacts) {
 }
 
 /**
- * The verdict for a camera at `eye` among the `water` items, into `out`: `corner` the distance of the near plane's corner from the eye
+ * @internal The verdict for a camera at `eye` among the `water` items, into `out`: `corner` the distance of the near plane's corner from the eye
  * (`nearCornerDistance`), `trace` and `precise` the radii of the two spheres (metres).
  */
 export function classifyWaterView(

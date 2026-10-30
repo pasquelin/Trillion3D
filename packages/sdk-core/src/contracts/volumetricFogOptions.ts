@@ -69,7 +69,7 @@ export const volumetricFogKnobs = (level: VolumetricFogLevel): VolumetricFogKnob
   level === 'off' ? undefined : VOLUMETRIC_FOG_LEVEL_KNOBS[level]
 
 /** The ways the fog may be drawn into textures of its own: when the scene asks for it, never, always. */
-export const FOG_SEPARATE_COMPOSITION = ['auto', 'off', 'on'] as const
+const FOG_SEPARATE_COMPOSITION = ['auto', 'off', 'on'] as const
 
 /** The filters a surface may read the volume through: the plain trilinear one, a cubic one in the
  *  plane of the screen, or in the depth too. */

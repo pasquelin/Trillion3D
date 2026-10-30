@@ -6,7 +6,7 @@ import { SAMPLED_GROUP } from './layout.ts'
 
 const B = SAMPLED_BINDINGS
 
-/** The groups along a row of the dispatch over the layer's listed tiles: one group a tile, split in rows so that a long list stays under the limit of a dimension. */
+/** @internal The groups along a row of the dispatch over the layer's listed tiles: one group a tile, split in rows so that a long list stays under the limit of a dimension. */
 export const FRONT_TILE_ROW = 4096
 
 /** The listed tiles as a kernel that runs one group a tile reads them: the count, the tiles packed `x | y << 16`, and the tile of a group. */

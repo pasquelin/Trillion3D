@@ -39,7 +39,7 @@ const CM = 0.01
 const LEAST_BIAS_CM = 0.01
 const PARAM_WORDS = 16
 
-/** What the kernel is made of on a device: its group 0 layout, the stage of each set of graph masks (started once, off the frame), the scene trace's binder. */
+/** @internal What the kernel is made of on a device: its group 0 layout, the stage of each set of graph masks (started once, off the frame), the scene trace's binder. */
 export const rayTracedAoKit = oncePerDevice((device: GPUDevice) => {
   const layout = device.createBindGroupLayout({
     label: 'Trillion3D ray traced ambient occlusion',

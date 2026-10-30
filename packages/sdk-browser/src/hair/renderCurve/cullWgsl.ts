@@ -18,7 +18,7 @@ export const RENDER_CURVE_CULL_LANES = 64
  * does not cross the near plane lies in front of the scene's furthest depth over the pixels it covers (the nearest of 4 by 4 texels of
  * the level that covers it, from the buffer `hzb`).
  */
-export const RENDER_CURVE_BOX_CULL_WGSL = wgslBlock(
+const RENDER_CURVE_BOX_CULL_WGSL = wgslBlock(
   'RENDER_CURVE_BOX_CULL_WGSL',
   [RENDER_CURVE_PARAMS_WGSL, RENDER_CURVE_HZB_LEVEL_WGSL],
   `struct BoxCull{rectMin:vec3f,rectMax:vec3f,crossesNear:bool,visible:bool}

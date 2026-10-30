@@ -52,10 +52,11 @@ export type FrameView = ViewFilter & { instanceBase: number; active: boolean }
 /** The draws of the image's layers (`layerDraws`). */
 const LAYER_DRAWS = 3
 
-/** The views: 0 keeps every item but the sky's, then for each draw of the layers (`LAYER_DRAWS`) the view of its
+/** @internal The views: 0 keeps every item but the sky's, then for each draw of the layers (`LAYER_DRAWS`) the view of its
  *  passes and the view of the responsive items among them, then the sky pass's, then a face of the sky meshes' capture's (the two are
  *  never open in one expansion, and share a block of the instance list). */
 export const SKY_VIEW = 1 + 2 * LAYER_DRAWS
+/** @internal Read by skyView.test.ts. */
 export const FACE_SKY_VIEW = SKY_VIEW + 1
 export const VIEW_COUNT = FACE_SKY_VIEW + 1
 const colourView = (at: number) => 1 + 2 * at,

@@ -5,16 +5,16 @@ type Vec3 = readonly [number, number, number]
 
 /** The words of the header of the buffer of the boxes: the levels, where the leaf boxes begin, the volume's resolution, the offset of each level. */
 export const BOX_HEADER_WORDS = 20
-/** The most levels the header holds an offset for (a side of 1024 voxels has eleven). */
+/** @internal The most levels the header holds an offset for (a side of 1024 voxels has eleven). */
 export const BOX_MAX_LEVELS = 12
 /** The bytes the offset of a binding of the buffer is a multiple of. */
 const BINDING_ALIGN_WORDS = 64
 
-/** The side of a level of the hierarchy: the volume's cut in halves, held up to the cell that covers its edge, never under one. */
+/** @internal The side of a level of the hierarchy: the volume's cut in halves, held up to the cell that covers its edge, never under one. */
 export const boxLevelResolution = (resolution: Vec3, level: number): [number, number, number] =>
   resolution.map((n) => Math.max(ceilDiv(n, 2 ** level), 1)) as [number, number, number]
 
-/** The levels the hierarchy of a volume has: down to a single node over the whole volume. */
+/** @internal The levels the hierarchy of a volume has: down to a single node over the whole volume. */
 export const boxLevelCount = (resolution: Vec3) =>
   Math.ceil(Math.log2(Math.max(...resolution, 1))) + 1
 

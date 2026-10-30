@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 import {
   SHADING_ENERGY_ALONG_NORMAL,
   SHADING_ENERGY_SIZE,
-  SHADING_ENERGY_TABLE,
   shadingEnergyWords,
 } from './shadingEnergy.ts'
+import { SHADING_ENERGY_TABLE } from './shadingEnergyTable.ts'
 import {
   SHADING_ENERGY_SAMPLES,
   shadingEnergyTable,

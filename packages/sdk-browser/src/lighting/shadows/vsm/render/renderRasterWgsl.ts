@@ -74,6 +74,7 @@ import {
 export const VSM_RENDER_RASTER_VERTEX_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'projectionData', binding: 1 },
 ]
+/** @internal Read by rasterSkips.test.ts and resources.test.ts. */
 export const VSM_RENDER_RASTER_FRAGMENT_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'pagePool', binding: 2, access: 'atomic' },
   { resource: 'pageTable', binding: 4 },

@@ -3,7 +3,7 @@ import { luminance } from '../../../../../math/src/wgsl/color.ts'
 import { HV_FORMAT, HV_PIXEL_RAY_READ, HV_VIEW } from '../liveShadingProgram.ts'
 import { VG_TRACKING_WGSL } from './gridTrackingWgsl.ts'
 
-/** The ways the transmittance through the grids can be found, the debug mode less one (`RenderTransmittanceWithVoxelGridCS` permutations). */
+/** @internal The ways the transmittance through the grids can be found, the debug mode less one (`RenderTransmittanceWithVoxelGridCS` permutations). */
 export const VG_TRANSMITTANCE_MODES = [
   'dda-marching',
   'sample-marching',

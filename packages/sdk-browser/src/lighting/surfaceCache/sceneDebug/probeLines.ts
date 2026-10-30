@@ -16,7 +16,7 @@ import { createProbeTraces, type ProbeTraces } from './traceLines.ts'
  */
 
 /** Whether a view of the probes draws lines. */
-export const probeLinesShown = (view: ProbeDebug) =>
+const probeLinesShown = (view: ProbeDebug) =>
   view.placement > 0 || view.tileStats || view.traces || view.reflectionTraces
 
 /** What the probes' lines keep between images: the lines the GPU appends, the rays of the probe the traces view follows and the reflection ray under the cursor, made at the first image a view that draws is shown. */
@@ -27,7 +27,7 @@ export interface ProbeLineState {
 }
 
 /** Appends the lines of `view` to `lines`; whether the probes had an image cast to draw from. */
-export function appendProbeLines(
+function appendProbeLines(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,

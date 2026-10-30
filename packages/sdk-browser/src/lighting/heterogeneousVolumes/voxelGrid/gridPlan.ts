@@ -70,7 +70,7 @@ export const tanHalfFov = (fovDegrees: number) => Math.tan(((fovDegrees * 0.5) /
 const lengthOf = (v: Vec3) => hypot3(v[0], v[1], v[2])
 const distance = (a: Vec3, b: Vec3) => hypot3(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
-/** The box that holds `a` and `b`; either may be none. */
+/** @internal The box that holds `a` and `b`; either may be none. */
 export function unionBounds(a: GridBounds | undefined, b: GridBounds): GridBounds {
   if (!a) return { origin: b.origin, extent: b.extent }
   const side = (i: 0 | 1 | 2) => {
@@ -83,7 +83,7 @@ export function unionBounds(a: GridBounds | undefined, b: GridBounds): GridBound
 }
 
 /** Whether the box meets the view's frustum (`FConvexVolume::IntersectBox`). */
-export const meetsFrustum = (view: GridView, box: GridBounds) =>
+const meetsFrustum = (view: GridView, box: GridBounds) =>
   !frustumExcludesBox(
     view.planes,
     box.origin[0] - box.extent[0],

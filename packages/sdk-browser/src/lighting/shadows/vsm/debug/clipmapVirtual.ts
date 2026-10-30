@@ -20,7 +20,7 @@ import {
 } from '../resources.ts'
 
 /** The view's name in `DiagnosticMode`. */
-export const CLIPMAP_VIRTUAL_SPACE_VIEW = 'virtual-shadow-map-clipmap-virtual-space'
+const CLIPMAP_VIRTUAL_SPACE_VIEW = 'virtual-shadow-map-clipmap-virtual-space'
 
 /** The pixels of black round the square the clipmap is drawn in. */
 const BORDER = 2
@@ -92,7 +92,7 @@ ${SCREEN_PASS_VERTEX}
  return vec4f(clipmapColor(vec2f(pixel-border)/f32(clipmapView.side)),1.0);
 }`
 
-/** The view's program over a layout of the set. */
+/** @internal The view's program over a layout of the set (read by the tests and the shader fixture). */
 export const clipmapVirtualSpaceWgsl = (layout: VsmLayout) =>
   wgslProgram(CLIPMAP_WGSL, [
     VSM_CONSTANTS_WGSL,

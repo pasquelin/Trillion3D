@@ -18,7 +18,7 @@ import { markPoint } from './poolMarkWgsl.ts'
  * cache gives it: the parameters, the target's size and the fragment's functions.
  */
 
-/** The translucent mark's parameters (`translucentMark`): `size`, the target's extent in pixels (the pixel of a fragment over it is its place in the view); `invFade`, the
+/** @internal The translucent mark's parameters (`translucentMark`): `size`, the target's extent in pixels (the pixel of a fragment over it is its place in the view); `invFade`, the
  *  inverse of the probes a level's edge fades over; `hizMip`, the level of the opaque depth pyramid the test reads; `hizTest`, whether the test runs. */
 export const TRANSLUCENT_MARK_PARAMS = fieldLayout('TranslucentMarkParams', [
   ['size', 'vec2f'],

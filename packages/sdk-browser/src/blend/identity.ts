@@ -20,7 +20,7 @@ export type BlendViewGroups = {
   read?: ObjectShadowAtlasRead
 }
 
-/** The identities each view holds. */
+/** @internal The identities each view holds. */
 export const BLEND_IDENTITY_DEPTH = 4
 
 /** The groups of the view being drawn (`viewKey`). Four identities are held (`BLEND_IDENTITY_DEPTH`), each with its groups: the shadow maps' tables a lit pass binds are

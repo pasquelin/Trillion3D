@@ -2,7 +2,7 @@
 // the unit square once each (a (0,2)-net), and two pixels take different points.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { owenSobolPoint } from './owenSobol.ts'
+import { owenSobolPoint } from './owenSobol.fixture.ts'
 
 const block = (x: number, y: number) =>
   Array.from({ length: 16 }, (_, i) => owenSobolPoint(x, y, 0, i, 16))

@@ -73,7 +73,7 @@ interface MaterialState {
   group: GPUBindGroup | undefined
 }
 
-/** The copy of the last image of the display chain onto the display image and the canvas it was presented to. */
+/** @internal The copy of the last image of the display chain onto the display image and the canvas it was presented to. */
 export const POST_COPY_WGSL = `@group(0) @binding(0) var ppCopySource:texture_2d<f32>;
 struct PpCopyOut{@location(0) display:vec4f,@location(1) canvas:vec4f,}
 @fragment fn copy(@builtin(position) at:vec4f)->@location(0) vec4f{return textureLoad(ppCopySource,vec2i(at.xy),0);}
@@ -382,6 +382,3 @@ export function createPostMaterials(device: GPUDevice) {
     },
   }
 }
-
-/** The post-process materials on a device (`createPostMaterials`). */
-export type PostMaterials = ReturnType<typeof createPostMaterials>

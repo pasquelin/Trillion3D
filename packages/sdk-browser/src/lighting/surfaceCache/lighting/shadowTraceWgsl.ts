@@ -167,6 +167,7 @@ ${shadowTraceEntry(SHADOW_TRACE_ENTRY)}`,
     ],
   )
 
-/** The trace over masks in the grey format, and over those of the light functions' coloured atlas (the texel's factor then a colour: the ray's answer is still 0 or 1 of all of it). */
+/** @internal The trace over masks in the grey format, and over those of the light functions' coloured atlas (the texel's factor then a colour: the ray's answer is still 0 or 1 of all of it). */
 export const SHADOW_TRACE_WGSL = shadowTraceProgram('grey')
+/** @internal The same trace over coloured masks. */
 export const SHADOW_TRACE_COLOURED_WGSL = shadowTraceProgram('colour')

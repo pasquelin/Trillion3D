@@ -41,13 +41,13 @@ export const SAMPLE_MAG_NEAREST = 1,
   SAMPLE_TRANSFORMED = 128,
   /** Where the addressing nibble sits, above the filter bits: outside the zero test, so a
    *  repeating texture at the default filters keeps the default read. */
-  SAMPLE_WRAP_SHIFT = 8,
-  /** The filter bits: a texture whose bits are all zero takes the default read. */
-  SAMPLE_FILTER_MASK = (1 << SAMPLE_WRAP_SHIFT) - 1,
-  /** Above the addressing nibble, outside the zero test too: the texture is read once, at the level
-   *  the elongation moves, not with anisotropic taps (`virtualTextureAnisotropicFiltering` off,
-   *  `samplingFootprint.ts`). */
-  SAMPLE_ONE_READ = 1 << (SAMPLE_WRAP_SHIFT + 4),
+  SAMPLE_WRAP_SHIFT = 8
+/** @internal The filter bits: a texture whose bits are all zero takes the default read. Read by footprint-level.gpu.ts. */
+export const SAMPLE_FILTER_MASK = (1 << SAMPLE_WRAP_SHIFT) - 1
+/** Above the addressing nibble, outside the zero test too: the texture is read once, at the level
+ *  the elongation moves, not with anisotropic taps (`virtualTextureAnisotropicFiltering` off,
+ *  `samplingFootprint.ts`). */
+export const SAMPLE_ONE_READ = 1 << (SAMPLE_WRAP_SHIFT + 4),
   /** The bits of the word a `TileSlot` carries as its filter: the filter bits and the one read. */
   SAMPLE_SLOT_MASK = SAMPLE_FILTER_MASK | SAMPLE_ONE_READ
 

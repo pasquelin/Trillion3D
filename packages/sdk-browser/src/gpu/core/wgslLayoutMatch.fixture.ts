@@ -84,7 +84,7 @@ export function declaredBindings(text: string): DeclaredBinding[] {
 const STAGE_BIT = { vertex: 1, fragment: 2, compute: 4 } as const
 
 /** Per entry point, its stage and the (group, binding) pairs its code names, its calls followed. */
-export function reachedBindings(text: string) {
+function reachedBindings(text: string) {
   const functions = new Set(Array.from(text.matchAll(/\bfn (\w+)\(/g), (m) => m[1]))
   const globals = new Map(declaredBindings(text).map((d) => [d.name, d] as const))
   return Array.from(text.matchAll(/@(vertex|fragment|compute)\b[^{]*?\bfn (\w+)\(/g), (m) => {

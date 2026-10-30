@@ -4,7 +4,7 @@ import { cutTablesAt } from './queueGrowth.ts'
 import { writeDagUniforms } from './uniforms.ts'
 
 /**
- * THE FILTER'S BITS IN `work` (`shader/viewFilterWgsl.ts`): the region behind the group counts
+ * @internal THE FILTER'S BITS IN `work` (`shader/viewFilterWgsl.ts`): the region behind the group counts
  * (`dagWorkLayout`, `filter`) holds one view's bits at a time — a bit a placement, set when the
  * view does not draw it (`../selection/viewFilter.ts`) —, written before the cut of a view that
  * filters, and only when the region does not hold them already: the array's identity is the

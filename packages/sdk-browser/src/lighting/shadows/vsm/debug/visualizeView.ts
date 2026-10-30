@@ -71,13 +71,13 @@ const CACHED_REDRAWN: readonly (readonly [string, number])[] = [
   ['Force cached', debugColor(0.75, 1, 0)],
 ]
 
-/** The legend of the cached-page view: the kept pages are drawn for one light or where only they are asked, the others unless only the kept are. */
+/** @internal The legend of the cached-page view: the kept pages are drawn for one light or where only they are asked, the others unless only the kept are. */
 export const cachedPageLegend = (oneLight: boolean, cachedOnly: boolean) => [
   ...(oneLight || cachedOnly ? [CACHED_KEPT] : []),
   ...(cachedOnly ? [] : CACHED_REDRAWN),
 ]
 
-/** The name of a view as the legend writes it: its words, capitalised. */
+/** @internal The name of a view as the legend writes it: its words, capitalised. */
 export const viewTitle = (view: string) =>
   view
     .replace('virtual-shadow-map-', '')

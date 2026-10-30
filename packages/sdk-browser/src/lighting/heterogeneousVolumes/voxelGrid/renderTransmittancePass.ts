@@ -22,7 +22,7 @@ const read = (binding: number) => computeBufferEntry(binding, 'read-only-storage
  * off the frame, with its layout: the parameters, the grids' parameters, the ortho grid's five buffers and the frustum grid's two, the view,
  * the opaque depth and the image it writes.
  */
-export const transmittancePassOf = oncePerDeviceKey((device: GPUDevice, mode: number) => {
+const transmittancePassOf = oncePerDeviceKey((device: GPUDevice, mode: number) => {
   const label = `Trillion3D heterogeneous volume grid transmittance ${mode}`
   const layout = device.createBindGroupLayout({
     label,

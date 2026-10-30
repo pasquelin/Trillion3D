@@ -51,7 +51,7 @@ export interface ObjectShadowFrame {
 }
 
 /** The tuple of values a frame's masks are made of and how many times it moved (`objectShadowHoldKey`). */
-export interface ObjectShadowHold {
+interface ObjectShadowHold {
   readonly tuple: number[]
   epoch: number
 }

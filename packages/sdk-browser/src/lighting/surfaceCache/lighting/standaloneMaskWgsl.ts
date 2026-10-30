@@ -134,7 +134,7 @@ ${
  return lightFunctionShare(select(vec3f(0.0),given_colour,given_colour==given_colour),P);
 }`
 
-/** The material's text for the mask's program: what it reads and the share it gives at a texel. */
+/** @internal The material's text for the mask's program: what it reads and the share it gives at a texel. */
 export function standaloneMaskMaterial(p: StandaloneMaskProgram): StandaloneMaskMaterial {
   const material = materialText(p)
   const mapped = standaloneMaskMapped(p)

@@ -4,7 +4,7 @@
  * so that a lobe of reflectances F0 and F90 keeps `W · (E · F0 + Ef · (F90 − F0))` of the light, `W = 1 + F0 · (1 − E) / E`
  * restoring the energy its single scattering misses.
  *
- * Each texel of the 32 × 32 table is the mean, over 2¹⁴ points of an Owen-scrambled Sobol sequence (`../../../math/src/sequence/owenSobol.ts`),
+ * Each texel of the 32 × 32 table is the mean, over 2¹⁴ points of an Owen-scrambled Sobol sequence (`../../../math/src/sequence/owenSobol.fixture.ts`),
  * of the weight G2 / G1 of a half vector drawn from the distribution of the normals the view sees (bounded, with the spherical
  * caps), the light reflected about it kept above the horizon: across N·V and down r, both at the texel's centre. The table is
  * data (`shadingEnergyTable.ts`, written by `shadingEnergy.fixture.ts`, whose test checks it equal to the builder, bit for bit as
@@ -18,9 +18,6 @@ import { SHADING_ENERGY_TABLE } from './shadingEnergyTable.ts'
 
 /** Texels across (N·V) and down (roughness) of the table. */
 export const SHADING_ENERGY_SIZE = 32
-
-/** The table: a pair `[E, Ef]` a texel, a row of `SHADING_ENERGY_SIZE` N·V a roughness, roughness rising. */
-export { SHADING_ENERGY_TABLE }
 
 /**
  * The column of the table a view along the normal reads: N·V of one, which the clamped sampler takes at the centre of the

@@ -8,7 +8,7 @@ import { volumetricLightmapWgsl } from './sampleWgsl.ts'
 /** The words of a draw's uniform (`Viewer`): the view-projection, then the eye, the right, the up and the parameters, a vector each. */
 export const VISUALIZE_VIEWER_WORDS = 32
 /** The billboards one instance draws: the draw's call shape is a few instances' worth of quads each, not a quad an instance. */
-export const VISUALIZE_QUADS_PER_INSTANCE = 8
+const VISUALIZE_QUADS_PER_INSTANCE = 8
 /** The indices of one instance's quads, two triangles of the quad's four corners a quad (corner bit 0 is the right, bit 1 the top). */
 export const visualizeQuadIndices = () =>
   Uint16Array.from({ length: VISUALIZE_QUADS_PER_INSTANCE * 6 }, (_, at) => {

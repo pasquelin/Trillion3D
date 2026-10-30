@@ -35,7 +35,7 @@ fn levelVoxelAt(page:u32,level:u32,at:vec3u)->u32{
  return page*${names.params}.pageStride+levelOffset(level)+at.x+at.y*n+at.z*n*n;
 }`,
   )
-export const VOXEL_LEVELS_WGSL = voxelLevelsWgsl()
+const VOXEL_LEVELS_WGSL = voxelLevelsWgsl()
 
 export const MORTON = wgslBlock(
   'HAIR_VOXEL_MORTON_WGSL',

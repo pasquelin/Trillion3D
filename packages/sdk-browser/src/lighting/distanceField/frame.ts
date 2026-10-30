@@ -60,7 +60,7 @@ const origin: [number, number, number] = [0, 0, 0]
  *  (the reference counts the world's own delta, which a paused render does not stop: its state would depend on how long a compile took; a view's state here does not). */
 const LONGEST_STEP = 0.1
 
-/** Seconds from `before` to `now` (ms), at most `LONGEST_STEP`. */
+/** @internal Seconds from `before` to `now` (ms), at most `LONGEST_STEP`. */
 export const imageStep = (now: number, before: number) =>
   clamp((now - before) / 1000, 0, LONGEST_STEP)
 

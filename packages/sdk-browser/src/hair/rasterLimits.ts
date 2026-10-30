@@ -23,7 +23,7 @@ export const HAIR_TILE_CHUNK = 256
 /** The shares `hairThreadsPerSegment` picks among, the least first. */
 export const HAIR_THREADS_PER_SEGMENT = [2, 3, 4, 5, 6, 7, 8, 16, 32] as const
 
-/** The threads a group gives a segment of a tile that holds `count` segments: the workgroup shared evenly, in the whole numbers up to 8 and then 16
+/** @internal The threads a group gives a segment of a tile that holds `count` segments: the workgroup shared evenly, in the whole numbers up to 8 and then 16
  *  and 32, so that the threads of a group are all at work whether the tile holds a few long segments or many short ones. */
 export const hairThreadsPerSegment = (count: number) => {
   let threads = 1

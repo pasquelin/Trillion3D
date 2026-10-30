@@ -43,7 +43,7 @@ export interface VsmProjectionState {
 }
 
 /** What a set's virtual shadow map views hold: the colour targets (the suns' sum, then the lights'), the words of the view, and the targets' size. */
-export interface VsmVisualizeState {
+interface VsmVisualizeState {
   suns?: GPUTexture
   locals?: GPUTexture
   params: GPUBuffer

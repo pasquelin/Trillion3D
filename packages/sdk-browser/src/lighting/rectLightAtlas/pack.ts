@@ -149,7 +149,7 @@ function extendHorizons(layout: AtlasLayout) {
   }
 }
 
-/** Fits `slot` into `layout`: a free rectangle first, else the horizon that leaves the lowest line. Whether it fits. */
+/** @internal Read by pack.test.ts. Fits `slot` into `layout`: a free rectangle first, else the horizon that leaves the lowest line. Whether it fits. */
 export function fitAlignedSlot(layout: AtlasLayout, slot: AtlasSlot) {
   const alignment = 2 ** slotMaxMipLevel(slot.rect.size)
   if (!layout.horizons.length)

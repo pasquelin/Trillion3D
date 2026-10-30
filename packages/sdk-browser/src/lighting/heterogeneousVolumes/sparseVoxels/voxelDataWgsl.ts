@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 /** The bytes of the parameters every sparse voxel kernel reads (`SvParams`). */
 export const SV_PARAMS_BYTES = 64
 
-/** The threads a row of an indirect dispatch holds (32768 groups of 64): a list longer than that wraps to the next row, which a 1D dispatch
+/** @internal The threads a row of an indirect dispatch holds (32768 groups of 64): a list longer than that wraps to the next row, which a 1D dispatch
  *  past 65535 groups could not do. */
 export const SV_ROW_THREADS = 32768 * 64
 

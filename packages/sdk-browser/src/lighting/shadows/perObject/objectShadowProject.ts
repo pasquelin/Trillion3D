@@ -117,7 +117,7 @@ const programs = oncePerDevice((device) => {
 })
 
 /** The image the projection reads: the camera and the size drawn. */
-export interface ProjectionImage {
+interface ProjectionImage {
   readonly view: readonly [number, number]
   readonly projection: ArrayLike<number>
   readonly world: ArrayLike<number>
@@ -127,7 +127,7 @@ export interface ProjectionImage {
 }
 
 /** The range of a light's subjects in one atlas, in the subjects buffer, and the slot of the uniform buffer its draw reads. */
-export interface ProjectionRange {
+interface ProjectionRange {
   /** The id of the light the range belongs to (`VsmProjectionLight.mapId`). */
   light: number
   atlas: number
@@ -174,7 +174,7 @@ const f32 = (out: Float32Array, at: number, source: ArrayLike<number>, count: nu
   for (let i = 0; i < count; i++) out[at + i] = source[i]!
 }
 
-/** Writes the record of a subject placed in `slot` (`OBJECT_SHADOW_SUBJECT_FLOATS` floats) at `at`. */
+/** @internal Writes the record of a subject placed in `slot` (`OBJECT_SHADOW_SUBJECT_FLOATS` floats) at `at`. */
 export function writeSubject(
   out: Float32Array,
   at: number,
@@ -196,7 +196,7 @@ export function writeSubject(
 }
 
 /**
- * Writes the uniform of a draw (`OBJECT_SHADOW_PARAM_FLOATS` floats) at `at`. The words the program does not read (the camera matrix's position, the viewport's
+ * @internal Writes the uniform of a draw (`OBJECT_SHADOW_PARAM_FLOATS` floats) at `at`. The words the program does not read (the camera matrix's position, the viewport's
  * corner, the depth terms' fourth) are not written: zero in a buffer this alone fills, the 1 of the matrix's corner excepted.
  */
 export function writeParams(

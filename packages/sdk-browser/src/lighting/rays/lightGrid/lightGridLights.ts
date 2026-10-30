@@ -55,7 +55,7 @@ export const createLightGridLights = (): LightGridLights => {
 const copySign = (magnitude: number, sign: number) =>
   sign < 0 || Object.is(sign, -0) ? -magnitude : magnitude
 
-/** The box of a point light: its sphere. */
+/** @internal The box of a point light: its sphere. */
 export function pointLightBounds(c: ArrayLike<number>, radius: number, lo: number[], hi: number[]) {
   for (let a = 0; a < 3; a++) {
     lo[a] = c[a]! - radius
@@ -63,7 +63,7 @@ export function pointLightBounds(c: ArrayLike<number>, radius: number, lo: numbe
   }
 }
 
-/** The box of a spot light of unit axis `n` and cosine `cosOuter`: the ray from its place to the tip of the cone, the disc round the farthest part of the cone, and the points of the coordinate axes that lie inside the cone. */
+/** @internal The box of a spot light of unit axis `n` and cosine `cosOuter`: the ray from its place to the tip of the cone, the disc round the farthest part of the cone, and the points of the coordinate axes that lie inside the cone. */
 export function spotLightBounds(
   c: ArrayLike<number>,
   n: ArrayLike<number>,
@@ -82,7 +82,7 @@ export function spotLightBounds(
   }
 }
 
-/** The box of a rectangle light of unit normal `n`: the disc of its reach round it and the farthest corner of the box of that size in the direction of the normal. */
+/** @internal The box of a rectangle light of unit normal `n`: the disc of its reach round it and the farthest corner of the box of that size in the direction of the normal. */
 export function rectLightBounds(
   c: ArrayLike<number>,
   n: ArrayLike<number>,

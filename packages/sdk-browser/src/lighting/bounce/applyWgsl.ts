@@ -42,6 +42,3 @@ fn bounceIrradiance(coord:vec2i,N:vec3f,P:vec3f,exposure:f32)->vec3f{
  return select(vec3f(0.0),indirectIrradiance(P,N),screenOcclusionOnly())*exposure;
 }`,
   )
-
-/** The application for a view of one closure. */
-export const BOUNCE_APPLY_WGSL = bounceApplyWgsl(false)

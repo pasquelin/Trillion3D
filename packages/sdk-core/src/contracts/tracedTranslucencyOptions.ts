@@ -31,7 +31,7 @@ import {
  */
 
 /** The scene's translucency methods: the raster passes, or rays. */
-export const TRANSLUCENCY_TYPES = ['raster', 'rayTraced'] as const
+const TRANSLUCENCY_TYPES = ['raster', 'rayTraced'] as const
 /** The tri-state of a switch the scene can also decide: it follows the scene (the first name), is off, or is on. */
 const FOLLOW_OR = <const F extends string>(follow: F) => [follow, 'off', 'on'] as const
 /** The traced translucency's settings by field, each with the reference's default. */

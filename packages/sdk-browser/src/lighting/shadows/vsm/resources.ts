@@ -16,7 +16,7 @@
  * reader outside them (`../../direct/shadowWgsl.ts`: translucent surfaces) the first
  * (`VSM_FORWARD_LAYOUT`).
  */
-import { VSM_LOG2_PAGE, VSM_OVERDRAW_SLICE, VSM_PAGE_TEXELS, VSM_POOL_SLICES } from './constants.ts'
+import { VSM_LOG2_PAGE, VSM_PAGE_TEXELS, VSM_POOL_SLICES } from './constants.ts'
 import { VSM_STRUCTS_WGSL } from './pageTableWgsl.ts'
 import { VSM_PROJECTION_DATA_WGSL } from './projection/projectionDataWgsl.ts'
 import { VSM_UNIFORMS_WGSL } from './uniforms.ts'
@@ -276,7 +276,7 @@ export function createVsmResources(device: GPUDevice, options: VsmResourceOption
     tableBuffers,
   )
 
-  // The overdraw view's slice, after the two the readers bind (`VSM_OVERDRAW_SLICE`).
+  // The overdraw view's slice, after the two the readers bind (index `VSM_POOL_SLICES`).
   const pagePool = Array.from({ length: VSM_POOL_SLICES + (layout.overdraw ? 1 : 0) }, (_, s) =>
     buffer(`physicalPool${s}`, poolSliceBytes(layout)),
   )
@@ -669,7 +669,7 @@ function buildPool(
 }
 
 /**
- * The overdraw slice of the pool (`overdrawSlice`, `VSM_OVERDRAW_SLICE`) in `group`: a word a pool texel, laid as the other slices are. Writable (`atomic`), `vsmOverdrawAdd(t)` counts one more
+ * The overdraw slice of the pool (`overdrawSlice`, index `VSM_POOL_SLICES`) in `group`: a word a pool texel, laid as the other slices are. Writable (`atomic`), `vsmOverdrawAdd(t)` counts one more
  * draw of the texel; read-only, `vsmOverdrawLoad(t)` gives the count.
  */
 function vsmOverdrawWgsl(group: number, spec: VsmBindingSpec, layout: VsmLayout) {
@@ -721,7 +721,7 @@ export function vsmBindGroupEntries(
       continue
     }
     if (spec.resource === 'overdrawSlice') {
-      out.push({ binding: spec.binding, resource: { buffer: res.pagePool[VSM_OVERDRAW_SLICE]! } })
+      out.push({ binding: spec.binding, resource: { buffer: res.pagePool[VSM_POOL_SLICES]! } })
       continue
     }
     const buffer = FRAME_RESOURCES.has(spec.resource)

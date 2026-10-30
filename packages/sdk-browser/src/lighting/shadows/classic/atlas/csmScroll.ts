@@ -22,7 +22,7 @@ export interface CascadeCacheSettings {
   readonly maxExtraStaticSubjects: number
 }
 
-/** The reference's defaults of the three settings. */
+/** @internal The reference's defaults of the three settings (read by csmScroll.test.ts). */
 export const DEFAULT_CASCADE_CACHE: CascadeCacheSettings = {
   enabled: false,
   overlapAreaThrottle: 0.75,
@@ -69,7 +69,7 @@ const displacement = (current: CascadeBounds, cached: CascadeBounds) =>
     cached.centre[2] - current.centre[2],
   ] as const
 
-/** The share of the cached map's area that the current map still covers, 0 to 1. */
+/** @internal The share of the cached map's area that the current map still covers, 0 to 1 (read by csmScroll.test.ts). */
 export function overlapAreaRatio(current: CascadeBounds, cached: CascadeBounds) {
   const [dx, dy] = displacement(current, cached)
   const shared = overlap(around(0, 0, current.radius), around(dx, dy, cached.radius))
@@ -110,7 +110,7 @@ export function cascadeCacheMode(
 }
 
 /** The four numbers of a rectangle as fractions of a map: (u0, v0, u1, v1), v down. */
-export type UvRect = readonly [number, number, number, number]
+type UvRect = readonly [number, number, number, number]
 
 /** What a scroll copies: the part of the cached map to read, the part of the current map to write, and the displacement in depth. */
 export interface ScrollOverlap {

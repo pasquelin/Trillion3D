@@ -146,13 +146,13 @@ const refOf = (word: number) => (word & (SIBLING_DATA | SIBLING_SLOT_MASK)) >>> 
 export const siblingWord = (ref: number, bias: number) =>
   (refOf(ref) | ((bias + SIBLING_BIAS_ORIGIN) << SIBLING_BIAS_SHIFT)) >>> 0
 
-/** A list with `added` joined to it: a sibling already listed is replaced by its new word; the cap cuts the last. */
+/** @internal A list with `added` joined to it: a sibling already listed is replaced by its new word; the cap cuts the last. */
 export function mergeSiblings(list: readonly number[], added: readonly number[]) {
   const merged = list.filter((word) => !added.some((add) => refOf(add) === refOf(word)))
   return [...merged, ...added].slice(0, SIBLING_CAP)
 }
 
-/** The words of texture `slot`'s list, to its zero end. */
+/** @internal The words of texture `slot`'s list, to its zero end. */
 export function siblingList(words: Uint32Array, slot: number) {
   const at = siblingsAt(words, slot),
     list: number[] = []

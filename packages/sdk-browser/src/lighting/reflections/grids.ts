@@ -61,7 +61,7 @@ const REFLECTION_PENDING_WORDS = 2
 export const REFLECTION_PENDING_BYTES = REFLECTION_PENDING_WORDS * 4
 
 /** The grid's texels along `pixels` pixels, a texel a block of `block` pixels a side: what a view uses of it. */
-export const gridSide = (pixels: number, block: number) => ceilDiv(pixels, block)
+const gridSide = (pixels: number, block: number) => ceilDiv(pixels, block)
 
 /** The grid's extent over a view of `width × height` pixels: a texel a pixel, whatever the block. */
 const gridExtent = (width: number, height: number): [number, number] => [width, height]
@@ -137,7 +137,7 @@ const litRadianceWords = (vertices: number) => 8 + (vertices - 1) * LIT_BOUNCE_V
 export const usedAxis = (pixels: number, block: number, frontBlock: number) =>
   gridSide(pixels, Math.min(block, frontBlock))
 
-/** The bytes of the largest buffer the hit lighting binds for a grid of `grid` texels and paths of `vertices` vertices: the first pass's radiance (`litRadianceWords` words a trace), which the device must bind whole. */
+/** @internal The bytes of the largest buffer the hit lighting binds for a grid of `grid` texels and paths of `vertices` vertices: the first pass's radiance (`litRadianceWords` words a trace), which the device must bind whole. */
 export const litBindingBytes = (grid: readonly [number, number], vertices = 1) =>
   grid[0] * grid[1] * litRadianceWords(vertices) * 4
 

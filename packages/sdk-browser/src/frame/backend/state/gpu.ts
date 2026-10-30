@@ -208,7 +208,7 @@ export interface TransmissionBackdrop {
 export const taaWanted = (gpu: Pick<WebgpuGpuState, 'temporalLevel'>) =>
   isTaaLevelOn(gpu.temporalLevel)
 
-/** A view's image scratch, its images not yet drawn. */
+/** @internal A view's image scratch, its images not yet drawn. */
 export const createImageScratch = (): ImageScratch => ({
   composed: { color: undefined as unknown as GPUTextureView },
   resolved: {} as ImageScratch['resolved'],

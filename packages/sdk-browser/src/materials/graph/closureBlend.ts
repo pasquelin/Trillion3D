@@ -45,7 +45,7 @@ const FIELD_NAMES: Partial<Record<ClosureOutput, string>> = {
 }
 
 /** The fields a blend mixes: the closure outputs named above, with the type of the outputs' catalogue. */
-export const BLEND_FIELDS = CLOSURE_OUTPUTS.filter((output) => output in FIELD_NAMES).map(
+const BLEND_FIELDS = CLOSURE_OUTPUTS.filter((output) => output in FIELD_NAMES).map(
   (output) => [FIELD_NAMES[output]!, output, GRAPH_OUTPUTS[output].type] as const,
 )
 

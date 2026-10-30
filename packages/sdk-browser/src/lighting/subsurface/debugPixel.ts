@@ -29,7 +29,7 @@ export const PIXEL_FIELDS = {
 } as const
 
 /**
- * THE KERNEL THAT READS ONE PIXEL (`subsurfaceDebugPixel`): of the pixel asked, in full resolution, the lit image's colour and alpha, the lighting rebuilt from it into its diffuse and
+ * @internal THE KERNEL THAT READS ONE PIXEL (`subsurfaceDebugPixel`): of the pixel asked, in full resolution, the lit image's colour and alpha, the lighting rebuilt from it into its diffuse and
  * specular parts (`sssReconstruct`), its profile, its base colour and tint, the scattered image's light there (the colour over its alpha), the lighting mixed with it
  * by the tint (the fade is one at full resolution) and the final colour the recombine writes. The lit image is bound as `texA` and the scattered one as `texB`.
  */
@@ -100,9 +100,6 @@ const kernels = oncePerDevice((device: GPUDevice) => {
   )
   return { textures, output, stages }
 })
-
-/** What the debug pixel finds, as floats: `found[PIXEL_FIELDS.x + i]`. */
-export type FoundPixel = Float32Array
 
 /**
  * The reading of one pixel of the subsurface pass's image (`sssDebugPixelWgsl`): the kernel runs before the recombine, the buffer it fills is copied and mapped

@@ -34,7 +34,7 @@ export type StageTextureFeature<Name extends string = string> = {
 }
 
 /** The sampled textures a fragment stage is guaranteed on every device. */
-export const GUARANTEED_SAMPLED_TEXTURES = 16
+const GUARANTEED_SAMPLED_TEXTURES = 16
 
 /**
  * How a device's sampled textures a stage are spent, over the ordered optional `features`: each is granted where the textures bound so far, the guarantee and the features
@@ -42,7 +42,7 @@ export const GUARANTEED_SAMPLED_TEXTURES = 16
  * `spare` is what the limit leaves past what is bound: the textures an optional read still has (negative where a required feature does not fit). The one answer the programs
  * that bind more than the guarantee ask (the rectangle lights' pictures, the reflection group, the sorted translucency's depth, the object shadow's read).
  */
-export function stageTextureBudget<Name extends string>(
+function stageTextureBudget<Name extends string>(
   device: Pick<GPUDevice, 'limits'>,
   features: readonly StageTextureFeature<Name>[],
 ) {
@@ -58,7 +58,7 @@ export function stageTextureBudget<Name extends string>(
 }
 
 /**
- * THE ORDERED OPTIONAL SAMPLED TEXTURES OF THE BLENDS' WIDEST FRAGMENT STAGE (past the sixteen WebGPU guarantees), the one list every grant, layout and asked limit derives from: the rectangle lights'
+ * @internal THE ORDERED OPTIONAL SAMPLED TEXTURES OF THE BLENDS' WIDEST FRAGMENT STAGE (past the sixteen WebGPU guarantees), the one list every grant, layout and asked limit derives from: the rectangle lights'
  * pictures' atlas (`grantsRectPictures`), the reflection group's six (the depth pyramid's, the last lit image and the cache's four: `grantsTranslucentReflection`), the sorted translucency's collect
  * depth texture (bound by the programs that sort whatever the device grants, so `required`), then the blends' own object shadow (the packed table and the subjects' atlas, `objectShadowAtlasRead`).
  */

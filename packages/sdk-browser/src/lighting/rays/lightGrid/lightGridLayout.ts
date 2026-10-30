@@ -48,7 +48,7 @@ export interface LightGridPlan {
   all: boolean
 }
 
-/** The bytes a light's rank takes in a list, for `lights` lights: the smallest of 1, 2 and 4 that holds the ranks 0 to `lights - 1`. */
+/** @internal The bytes a light's rank takes in a list, for `lights` lights: the smallest of 1, 2 and 4 that holds the ranks 0 to `lights - 1`. */
 export const rankBytes = (lights: number) => (lights <= 1 << 8 ? 1 : lights <= 1 << 16 ? 2 : 4)
 
 /**

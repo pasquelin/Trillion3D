@@ -17,7 +17,7 @@ const STENCIL_EQUAL = 1
 const STENCIL_LESS = 2
 const STENCIL_GREATER = 4
 
-/** The mask of the stencil comparison `compare`: which of the three outcomes of the reference value against the pixel's stencil it keeps. */
+/** @internal The mask of the stencil comparison `compare`: which of the three outcomes of the reference value against the pixel's stencil it keeps. */
 export function stencilMaskOf(compare: StencilCompare) {
   switch (compare) {
     case 'less':
@@ -63,7 +63,7 @@ export function blendOf(material: Material, outputAlpha: boolean, allowBlend: bo
 
 /** Whether a material at `location` reads and writes the image as the display shows it: after the tone mapping, or in its place. The colours
  *  before it are in the exposure the image is held at (`View.PreExposure`). */
-export const readsDisplayColour = (location: BlendableLocation) =>
+const readsDisplayColour = (location: BlendableLocation) =>
   location === 'sceneColorAfterTonemapping' || location === 'replacingTonemapper'
 
 /** The scales of the exposure a material at `place` applies: what it multiplies the pixel it writes by, and what it multiplies the images it

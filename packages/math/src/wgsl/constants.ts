@@ -62,7 +62,7 @@ export const NO_INDEX = wgslConst('NO_INDEX', [], 'const NO_INDEX:u32=0xffffffff
 /** An eighth of a turn, π/4. */
 export const QUARTER_PI = f32Const('QUARTER_PI', QUARTER)
 
-/** The square root of two, the diagonal of a unit square. */
+/** @internal The square root of two, the diagonal of a unit square. */
 export const SQRT2 = f32Const('SQRT2', Math.SQRT2)
 
 /** The steps of the additive two-dimensional sequence, (1/p, 1/p²), p the plastic number. */
@@ -72,7 +72,7 @@ export const PLASTIC_STEP = wgslConst(
   `const PLASTIC_STEP:vec2f=vec2f(${wgslF32(PLASTIC_STEP_X)},${wgslF32(PLASTIC_STEP_Y)});`,
 )
 
-/** The least positive normal `f32`, 2⁻¹²⁶: a floor that keeps a quotient off the subnormals. */
+/** @internal The least positive normal `f32`, 2⁻¹²⁶: a floor that keeps a quotient off the subnormals. */
 export const FLOAT32_MIN_NORMAL = f32Const('FLOAT32_MIN_NORMAL', F32_MIN_NORMAL)
 
 /** The greatest finite half float, 65504: a half-float target's bound. */

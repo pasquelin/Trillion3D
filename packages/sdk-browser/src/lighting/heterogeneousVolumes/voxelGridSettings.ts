@@ -8,7 +8,7 @@ type Settings = (field: HeterogeneousVolumeField) => number
 
 /** The cells along a side of a bottom level, from the setting: held to a power of two (a cell is found by the Morton order of its place, which
  *  a side of three would leave holes in: it takes two). */
-export const bottomLevelResolutionOf = (settings: Settings) =>
+const bottomLevelResolutionOf = (settings: Settings) =>
   2 ** Math.floor(Math.log2(Math.max(settings('heterogeneousVolumesBottomLevelGridResolution'), 1)))
 
 /** The settings the plan of the grids reads (`gridPlan.ts`), the reference's cvars. */

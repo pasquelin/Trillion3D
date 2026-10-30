@@ -17,15 +17,16 @@ import {
  *  kept, the finished depth's farthest — in the same dispatches as the culling layer
  *  (`createHizPipelines`). */
 export const HIZ_WITH_TRACE = 'HIZ_WITH_TRACE'
-/** The name of the build's uniform in the shader: its emulations bind it by this name. */
+/** @internal The name of the build's uniform in the shader: its emulations bind it by this name. */
 export const HIZ_UNIFORM_VAR = 'hizUni'
-/** The pixels a plane's slopes reach on each side (`surfaceSlopeOf`: two neighbours), and the side
+/** @internal The pixels a plane's slopes reach on each side (`surfaceSlopeOf`: two neighbours), and the side
  *  of the full build's depth tile: a workgroup's pixels and that border. */
 export const HIZ_PLANE_REACH = 2
-/** The texels the tile holds behind the workgroup's first pixel: the reach, and one more, for the last
+/** @internal The texels the tile holds behind the workgroup's first pixel: the reach, and one more, for the last
  *  square of an odd level starts one texel back (`hizSquareStart`), so that its plane reaches one texel
  *  further behind the workgroup than any other. */
 export const HIZ_TILE_BEHIND = HIZ_PLANE_REACH + 1
+/** @internal Read by planeTile.test.ts. */
 export const HIZ_DEPTH_TILE = 2 * HIZ_BUILD_SIDE + HIZ_TILE_BEHIND + HIZ_PLANE_REACH
 
 /**
