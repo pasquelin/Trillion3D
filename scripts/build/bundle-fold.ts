@@ -26,6 +26,8 @@ export const FAMILY_MODULES = {
   pageWork: ['sdk-browser/src/geometry/work/workCode.js'],
   pageCodec: ['sdk-browser/src/geometry/codec/geometryPage.js'],
   session: ['sdk-browser/src/session/explorer.js'],
+  manifestLoad: ['sdk-browser/src/scene/manifestLoad.js'],
+  pageInstall: ['sdk-browser/src/geometry/pages/install/transcodeWgsl.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

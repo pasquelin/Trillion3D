@@ -59,6 +59,13 @@ export const families = {
     await requireSdkWasm()
     return import('../../geometry/codec/geometryPage.ts')
   }),
+  /** The manifest's read, its pages' checks and the voxel levels (`../../scene/manifestRead.ts`), fetched by the first model or session that reads one. */
+  manifestLoad: family('manifest load', () => import('../../scene/manifestLoad.ts')),
+  /** The geometry page install passes' WGSL (`../../geometry/pages/install/installer.ts`), fetched with the page cache and awaited before its first page is staged. */
+  pageInstall: family(
+    'page install',
+    () => import('../../geometry/pages/install/transcodeWgsl.ts'),
+  ),
 }
 export type FamilyName = keyof typeof families
 
