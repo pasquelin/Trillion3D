@@ -11,7 +11,7 @@ export type Variant = { name: string; world: Record<string, Record<string, unkno
 export const VARIANT_SETTLE = Number(process.env.BENCH_VARIANT_SETTLE ?? 60)
 
 /** The options the session reads once as it opens (`projectSwitches`, `frame/prepare/setup.ts`, and the cut's clip plane): a variant is applied after the session is open, so it could never reach them. */
-export const OPEN_ONLY_OPTIONS: ReadonlySet<string> = new Set([
+const OPEN_ONLY_OPTIONS: ReadonlySet<string> = new Set([
   'cutClipPlane',
   'localFogVolumeSupport',
   'shadowTranslucentQuality',
