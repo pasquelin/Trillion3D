@@ -68,6 +68,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
       sessionOptions(options, {
         gpuDevice: device.gpuDevice, // the world's one device: a session never asks another
         ...switches.held,
+        // Every family by rule, the page's settings included: a session reads some once, as it opens.
+        ...switches.ruled(),
         ...switches.raster,
         ...switches.streaming,
         ...switches.worldStreaming,
