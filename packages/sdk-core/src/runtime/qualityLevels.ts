@@ -169,8 +169,8 @@ export const QUALITY_LEVELS: QualityLevels = {
   },
   // The indirect light's levels write the screen probes' level (`SCREEN_PROBE_LEVELS`) and the sky light's intensity factor (`SKY_PRESET_LEVELS`): the two coarser
   // presets read the world's probes alone (`off`), the one below the top the `high` level, the top the
-  // default one; and the reflections' level (`REFLECTION_LEVELS`): the two coarser presets trace none (`off`),
-  // the one below the top the `high` level, the top the default one; the cinematic preset writes the level of
+  // default one; and the reflections' level (`REFLECTION_LEVELS`): the coarsest preset traces none (`off`),
+  // the next the screen's reflections alone (`medium`), the one below the top the `high` level, the top the default one; the cinematic preset writes the level of
   // its own name for both; the other settings of both stay at their defaults at every level. They write the translucency global
   // illumination volume's cells a side, march and filter too (`TRANSLUCENCY_GI_PRESET_LEVELS`).
   indirectLight: {
