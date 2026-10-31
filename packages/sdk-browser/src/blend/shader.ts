@@ -93,7 +93,6 @@ export const translucentLitKey = (
  *  module holding none of that code. */
 const blendProgram = (
   key: Partial<ContractKey>,
-  subgroups: boolean,
   clipping?: Clipping,
   programs: readonly SurfaceProgram[] = [],
   reads: VertexReads = NO_VERTEX_READS,
@@ -131,7 +130,7 @@ const blendProgram = (
   const graphs = programs.length ? blendGraphs(programs, stageLobes(options)) : undefined
   const bindings = {
     vsm: BLEND_VSM_BINDINGS,
-    trace: { ...BLEND_TRACE_BINDINGS, subgroups },
+    trace: BLEND_TRACE_BINDINGS,
     fog: { ...BLEND_FOG_BINDINGS, localFog },
     lightFunction: BLEND_LIGHT_FUNCTION_BINDINGS,
     // Where the layout holds no profile atlas (the folded read) the profiles are read from the packed table.
@@ -160,7 +159,7 @@ const blendProgram = (
     .map(([, text]) => text)
     .join('')
   return wgslBlock(
-    `blendProgram(${variantLabel(key)}, ${subgroups}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no local fog volumes'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
+    `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no local fog volumes'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
     [
       blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets),
       STANDARD_LIGHTING_WGSL,
@@ -213,8 +212,7 @@ const DUAL_SOURCE_WGSL = wgslBlock('DUAL_SOURCE_WGSL', [], 'enable dual_source_b
 
 /** The blend module's text (`blendProgram`), with what a pass adds to it: the transmissive stages
  *  (`stage`, `./transmission/transmitWgsl.ts`), the dual blend enabled for them where the device
- *  grants it (`dual`), a diagnostic variant's entries (`diagnostic`); its shadow traces vote over
- *  the subgroup where the device grants subgroups (`subgroups`); made to cut at the view's plane
+ *  grants it (`dual`), a diagnostic variant's entries (`diagnostic`); made to cut at the view's plane
  *  (`clipping`: by the vertex stage's clip distance, or by each fragment stage's pixel, the module
  *  the project switch makes, `../gpu/core/clipDistances.ts`), the plain module holding none of that
  *  code; with `graphs`, holding the programs of the graphs its items wear (`graphWgsl.ts`); with
@@ -238,7 +236,6 @@ export const blendShader = (
     stage,
     diagnostic,
     dual = false,
-    subgroups = false,
     clipping,
     graphs,
     reads = NO_VERTEX_READS,
@@ -257,7 +254,6 @@ export const blendShader = (
     stage?: WgslDecl
     diagnostic?: WgslDecl
     dual?: boolean
-    subgroups?: boolean
     clipping?: Clipping
     graphs?: readonly SurfaceProgram[]
     /** What its vertex stage reads: the clouds' shade and image, and the fog of the surfaces whose fog is per vertex (`VertexReads`). */
@@ -288,7 +284,6 @@ export const blendShader = (
   const code = wgslModule(
     blendProgram(
       translucentLitKey(key, scene),
-      subgroups,
       clipping,
       graphs,
       reads,

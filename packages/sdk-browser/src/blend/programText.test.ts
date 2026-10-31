@@ -150,7 +150,9 @@ const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef
 // at the image's pixel (`layerEntry`), the view's `reduced` ratio being 1 outside the passes of the smaller layers.
 // Retaken at 6f7bf6fe9d (translucent surfaces reflect the scene, order-independent sorted translucency): the module took the reflection view's `translucent` words and
 // the sorted layers' reads (`ordered`), the pin of the commit itself having been taken on a transient tree; the digest has held since.
-const BLEND = 'ea4e925d1b4a802c0ed4637c9507650c7870aa65498ba9a20e2d5d129d705a52'
+// Retaken when the shadow trace lost its block vote and its subgroup plumbing, and a translucent fragment's own trace
+// took at least `VSM_UNFILTERED_RAYS` rays, as it is never denoised.
+const BLEND = '09fcdcd573caa0e1ff7222a4fe7049c70fd787a7409329cd98765e5e9e1116d6'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */
