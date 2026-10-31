@@ -87,13 +87,13 @@ test('edge sizes: one texel, one row, one column, a tile edge, 1080p, a capped m
           `${width}×${height}, trace without the planes`,
         )
     }
-  // 1080p: twelve mips in three dispatches, where the per-level build took twelve.
+  // 1080p: eleven mips in three dispatches, where the per-level build took eleven.
   assert.deepEqual(
     hizBuildPasses(hizLevelSizes(1920, 1080)).map(({ source, levels }) => [source, levels]),
     [
-      [0, 4],
-      [4, 4],
-      [8, 3],
+      [0, 5],
+      [5, 5],
+      [10, 1],
     ],
   )
   assert.deepEqual(hizBuildPasses([[1, 1]]), [{ source: 0, width: 1, height: 1, levels: 0 }])
