@@ -16,6 +16,7 @@ import { packDrawn } from '../../geometry/runtime/runtimePack.ts'
 import { composesWithBackground } from '../../materials/surface/materialBlending.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldDynamic, type DynamicHeld } from './dynamic/dynamic.ts'
+import { behind } from '../../gpu/core/behind.ts'
 import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 
 /**
@@ -36,6 +37,9 @@ export type Cut = {
   held: boolean
   /** A dynamic geometry's resource: its vertices are rewritten in place (`dynamic/dynamic.ts`). */
   readonly dynamic?: DynamicHeld
+  /** The content key the table holds it under, where it is not its own: a refined resource's, whose
+   *  pages, under a key of their own, are seated apart from the first (`refine`). */
+  readonly content?: string
 }
 
 /**
@@ -81,7 +85,7 @@ async function readContent(
   blended: boolean,
   doubleSided: boolean,
 ): Promise<Content> {
-  const packed = packDrawn(drawn, blended, true)
+  const packed = packDrawn(drawn, blended, false)
   // A kind that is not faces shares no resource with the same bytes read as faces.
   const kind = drawnKind(drawn)
   return {
@@ -109,6 +113,8 @@ export function createWorldCuts(notices?: WorldNotices) {
     byKey: new Map(),
     readings: new WeakMap(),
     drawnBy: new Map(),
+    superseded: new Set(),
+    pending: Promise.resolve(),
     counts,
     dynamic: createWorldDynamic(notices, counts),
   }
@@ -121,10 +127,13 @@ export function createWorldCuts(notices?: WorldNotices) {
     of: (mesh: Mesh): Promise<Cut | null> => cutOf(state, mesh, made),
     /** The mesh no longer draws: its resource loses a user. */
     leave: (mesh: Mesh) => leave(state, mesh),
+    /** Settles once the refinements asked so far are done (`refine`). */
+    refined: () => state.pending,
     /** A session reads `cut`'s pages, or no longer does. */
     hold: (cut: Cut, held: boolean) => hold(state, cut, held),
     dispose() {
       for (const mesh of [...state.drawnBy.keys()]) leave(state, mesh)
+      for (const cut of [...state.superseded]) hold(state, cut, false)
       for (const pending of state.byKey.values())
         void pending.then((cut) => {
           if (cut) hold(state, cut, false)
@@ -138,6 +147,10 @@ type CutsState = {
   byKey: Map<string, Promise<Cut | null>>
   readings: WeakMap<Geometry, Map<string, Reading>>
   drawnBy: Map<Mesh, Cut>
+  /** The resources their refinements replaced that a mesh or a session still reads. */
+  superseded: Set<Cut>
+  /** The refinements, one after another (`refine`, `behind`). */
+  pending: Promise<unknown>
   counts: { duplicates: number; cuts: number }
   dynamic: ReturnType<typeof createWorldDynamic>
 }
@@ -146,7 +159,7 @@ function release(state: CutsState, cut: Cut) {
   if (cut.users.size || cut.held) return
   cut.runtime.urls.forEach((url) => URL.revokeObjectURL(url))
   cut.geometry.dispose()
-  state.byKey.delete(cut.key)
+  if (!state.superseded.delete(cut)) state.byKey.delete(cut.content ?? cut.key)
   state.dynamic.forget(cut)
 }
 
@@ -163,32 +176,72 @@ function hold(state: CutsState, cut: Cut, held: boolean) {
   release(state, cut)
 }
 
+/** The resource of `content` on the pages of `runtime`, no mesh drawing it yet. */
+const resource = (
+  { key, drawn, doubleSided }: Pick<Cut, 'key' | 'drawn' | 'doubleSided'>,
+  runtime: RuntimePrimitive,
+): Cut => ({
+  ...{ key, drawn, runtime, doubleSided, geometry: hostGeometry(drawn) },
+  ...{ users: new Set<Mesh>(), held: false },
+})
+
+/** Whether the run-time cut builds coarser levels of a resource: opaque faces that do not deform
+ *  (`geometry-rust/src/runtime.rs`, `cut`). */
+const refinable = (drawn: DrawnTriangles, blended: boolean) =>
+  !blended && !drawn.deformation && drawnKind(drawn) === 'faces'
+
+/**
+ * Cuts `first`, a static surface drawn on one level, again with its coarser levels, behind the
+ * refinements before it: one holds one page worker at most. The refined resource takes the key and
+ * keeps the first one's tree for the rays — the same triangles —; each mesh drawing the first is
+ * told its content changed, which seats it on the refined pages as a written geometry is. A
+ * resource released meanwhile, or a cut that built no level, keeps the first.
+ */
+function refine(state: CutsState, first: Cut, pending: Promise<Cut | null>) {
+  const current = () => state.byKey.get(first.key) === pending
+  void behind(state, async () => {
+    if (!current()) return
+    const runtime = await cutRuntimePrimitive(packDrawn(first.drawn, false, true), first.drawn)
+    if (!current() || !runtime.primitive.structure?.groups.length)
+      return runtime.urls.forEach((url) => URL.revokeObjectURL(url))
+    const { rayTracing } = first.runtime.primitive
+    if (rayTracing) runtime.primitive.rayTracing = rayTracing
+    const refined = resource({ ...first, key: `${first.key}/levels` }, runtime)
+    state.superseded.add(first)
+    state.byKey.set(first.key, Promise.resolve({ ...refined, content: first.key }))
+    for (const mesh of first.users) mesh._link?.content(mesh)
+    release(state, first)
+  }).catch(() => {}) // a refinement that fails keeps the first
+}
+
 /** The resource of a content, cut when the table holds none; a geometry object that is not
  *  the first to bring this content is counted as folded. */
-function resourceOf({ byKey, counts }: CutsState, content: Content, fresh: boolean) {
+function resourceOf(state: CutsState, content: Content, fresh: boolean) {
+  const { byKey, counts } = state
   const { key, drawn, blended, doubleSided } = content,
     packed = content.packed
   content.packed = null
-  let pending = byKey.get(key)
+  const pending = byKey.get(key)
   if (pending) {
     if (fresh) counts.duplicates++
     return pending
   }
   // A content read again after its resource was released packs its triangles again.
   counts.cuts++
-  pending = cutRuntimePrimitive(packed ?? packDrawn(drawn, blended, true), drawn).then(
-    (runtime) => ({
-      ...{ key, drawn, runtime, doubleSided, geometry: hostGeometry(drawn) },
-      ...{ users: new Set<Mesh>(), held: false },
-    }),
+  const cut: Promise<Cut | null> = cutRuntimePrimitive(
+    packed ?? packDrawn(drawn, blended, false),
+    drawn,
+  ).then(
+    (runtime) => resource({ key, drawn, doubleSided }, runtime),
     // A failed cut leaves no trace: the next mesh with this content tries again.
     () => {
-      if (byKey.get(key) === pending) byKey.delete(key)
+      if (byKey.get(key) === cut) byKey.delete(key)
       return null
     },
   )
-  byKey.set(key, pending)
-  return pending
+  byKey.set(key, cut)
+  if (refinable(drawn, blended)) void cut.then((first) => first && refine(state, first, cut))
+  return cut
 }
 
 /** `mesh` draws `cut`, or nothing: it leaves the resource it drew before. */

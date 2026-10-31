@@ -57,8 +57,11 @@ async function runCut(request: PageTaskRequest, started: number) {
   const { drawn, faces, blended, levels } = unpackDrawn(request.source)
   const cut = await cutDrawnTriangles(drawn, faces, blended, levels)
   // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform.
+  // A cut with levels refines one already made, which made the tree (`session/world/cuts.ts`).
   const tree =
-    faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined
+    faces && !drawn.deformation && !levels
+      ? rayTracingTreeOf(drawn.positions, drawn.indices)
+      : undefined
   if (tree) cut.rayTracing = tree
   const transfer = cut.pages.flatMap((page) => [page.index, page.geometry])
   if (tree) transfer.push(tree.nodes.buffer as ArrayBuffer, tree.triangles.buffer as ArrayBuffer)
