@@ -22,7 +22,12 @@
  * read it do not walk a forty-eight-byte record for a single flag, and the host only
  * rewrites the words its changes touch. The cold records come last.
  */
-import { CLUSTER_LEVEL_SHIFT, CLUSTER_NEVER, CLUSTER_TRANSPARENT } from './clusterFlags.ts'
+import {
+  CLUSTER_LEVEL_SHIFT,
+  CLUSTER_NEVER,
+  CLUSTER_SHADOW_CUTOUT,
+  CLUSTER_TRANSPARENT,
+} from './clusterFlags.ts'
 import { copiedWords } from './readoutWords.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { bitWords } from '../../../../math/src/scalar/integers.ts'
@@ -44,11 +49,17 @@ export const CLUSTER_WORDS = CLUSTER_LAYOUT.words
 export const COLD_WORDS = 9
 const CLUSTER_LEVEL_MAX = 0xffffff
 
-export function packClusterFlags(never: boolean, level: number, transparent = false) {
+export function packClusterFlags(
+  never: boolean,
+  level: number,
+  transparent = false,
+  shadowCutout = false,
+) {
   const bounded = clamp(Math.trunc(level) || 0, 0, CLUSTER_LEVEL_MAX)
   return (
     ((never ? CLUSTER_NEVER : 0) |
       (transparent ? CLUSTER_TRANSPARENT : 0) |
+      (shadowCutout ? CLUSTER_SHADOW_CUTOUT : 0) |
       (bounded << CLUSTER_LEVEL_SHIFT)) >>>
     0
   )

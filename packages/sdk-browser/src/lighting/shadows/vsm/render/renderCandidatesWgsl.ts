@@ -33,7 +33,11 @@ import { doubleAsSingle, fromF32 } from '../../../../../../math/src/wgsl/f32.ts'
 import { recordTextureWgsl } from '../../../../gpu/core/recordTextureWgsl.ts'
 import { COLD_TABLE, CLUSTER_TABLE, FLAG_TABLE } from '../../../../geometry/dag/cut/cutTables.ts'
 import { CLUSTER_LAYOUT } from '../../../../geometry/dag/layout.ts'
-import { CLUSTER_NEVER, CLUSTER_TRANSPARENT } from '../../../../geometry/dag/clusterFlags.ts'
+import {
+  CLUSTER_NEVER,
+  CLUSTER_SHADOW_CUTOUT,
+  CLUSTER_TRANSPARENT,
+} from '../../../../geometry/dag/clusterFlags.ts'
 import { CLUSTER_INFO } from '../../../../geometry/dag/info/clusterInfoLayout.ts'
 import {
   DRAW_DISTANCE_MARK,
@@ -314,7 +318,13 @@ ${CLUSTER_LAYOUT.wgsl}
 /** Each cluster record's longest edge (\`GpuSelection.edges\`, the cut's measure): what picks a
  *  cluster's raster in each map's view (\`vsmRenderSoftware\`). */
 @group(0) @binding(7) var<storage,read> edges:array<f32>;
-${wgslConsts({ ROOT_BOX_DOUBLES, CLUSTER_NEVER, CLUSTER_TRANSPARENT, WPO_ROW_ALWAYS })}
+${wgslConsts({
+  ROOT_BOX_DOUBLES,
+  CLUSTER_NEVER,
+  CLUSTER_TRANSPARENT,
+  CLUSTER_SHADOW_CUTOUT,
+  WPO_ROW_ALWAYS,
+})}
 /** The hot record \`r\`: the cluster's sphere and its parent's, both errors and the flags. */
 fn casterHot(r:u32)->Cluster{
  let a=clustersCluster(r,0u);let b=clustersCluster(r,1u);let c=clustersCluster(r,2u);
@@ -395,7 +405,8 @@ fn vsmRenderCaster(i:u32,w:u32){
  if((roots.word&${MOBILITY_SHADOWLESS}u)!=0u){return;}
  let r=recordOf(i,w);
  let cluster=casterHot(r);
- if((cluster.flags&(CLUSTER_NEVER|CLUSTER_TRANSPARENT))!=0u){return;}
+ // A blended cluster casts only when it asks (\`CLUSTER_SHADOW_CUTOUT\`): the rasters cut it by its opacity.
+ if((cluster.flags&CLUSTER_NEVER)!=0u||(cluster.flags&(CLUSTER_TRANSPARENT|CLUSTER_SHADOW_CUTOUT))==CLUSTER_TRANSPARENT){return;}
  let n=infoOf(i,w);
  if(n>=arrayLength(&info)){return;}
  let record=info[n];

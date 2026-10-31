@@ -27,6 +27,7 @@ import { vsmRenderContextBytes } from '../render/renderPass.ts'
 import { vsmRenderFloorBytes } from '../render/renderLists.ts'
 import { vsmRenderParamSlots } from '../render/renderParams.ts'
 import { vsmViewsLaid } from '../render/renderParamsWgsl.ts'
+import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
 import { INITIAL_VISIBLE } from '../../../../geometry/dag/visible/layout.ts'
 import { vsmViewsPerPass } from '../render/renderViewPasses.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
@@ -62,7 +63,7 @@ export function bytesBeside(
     views.mostMaps,
     views.mostMips,
     lightCount,
-    rt.layout.clusters.candidateCount,
+    shadowCasterCount(rt.layout.clusters),
     INITIAL_VISIBLE,
     vsmViewsLaid(device),
   )
