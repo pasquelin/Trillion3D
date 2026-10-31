@@ -36,7 +36,7 @@ pub fn compile(o: &Options, progress: impl Fn(Value) + Sync) -> Result<Value> {
     let picked = pick(o, &mut loaded.g, bin, &strands)?;
     // The pool is born and dies with this job: its workers adopt its counters, not a neighbour's.
     let pool = phases.pool(o.threads)?;
-    let images = read_images(&pool, &loaded.g, bin, (&picked, &image_root))?;
+    let images = read_images(&pool, (o, &mut loaded.g), bin, (&picked, &image_root))?;
     // Identity of the product, not the raw bytes of what the source declares:
     // conversion timings leave it, images the scene cites enter it.
     let key = super::cache::identity::cache_key(o, &loaded, (&image_root, &images.shas))?;
