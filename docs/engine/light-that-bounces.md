@@ -178,7 +178,7 @@ sheet; open-sky direction short-range occlusion found, beside its amount.
 
 Code `lighting/reflections/`, settings `contracts/reflectionOptions.ts`, levels
 `contracts/reflectionLevels.ts`. Level (`reflectionQuality`) sets the pixel-block side one grid
-texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `high`.
+texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium` and `high`; `medium` marches the screen alone (no scene march, far trace or radiance cache).
 
 - Classification pass lists each image: 8 × 8-texel tracing tiles where a pixel lobe is under the
   roughness a ray is cast for (`reflectionMaxRoughnessToTrace`) and 8 × 8-pixel resolve tiles where

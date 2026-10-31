@@ -48,7 +48,7 @@ import {
  * (`packages/sdk-browser/src/lighting/reflections/`), and each default is the reference's.
  *
  * LEVELS. `reflectionQuality` names one quality level (`REFLECTION_LEVELS`, `./reflectionLevels.ts`): `'off'` traces
- * no ray, every surface reads the probes' field alone; `'high'`, `'ultra'` (the default) and `'cinematic'` trace
+ * no ray, every surface reads the probes' field alone; `'medium'` traces the screen alone (no scene march, no far trace, no radiance cache); `'high'`, `'ultra'` (the default) and `'cinematic'` trace
  * and hold the values of their row of `REFLECTION_LEVEL_KNOBS`; `true` is the default level and `false` `'off'`, as
  * the temporal anti-aliasing's level reads them (`resolveSetting`). The other settings are individual, each
  * with its own default.
@@ -447,10 +447,12 @@ function frontLayerOf(
     frontTemporal: values.reflectionTemporal && (water?.temporal ?? true),
     // The translucent surfaces' denoiser runs its spatial filter whatever its temporal pass does (LumenReflections.cpp:2247-2248), unlike the opaque one's.
     frontBilateral: values.reflectionBilateralFilter && (water?.bilateral ?? true),
-    frontSceneTraces: probes.values.screenProbeSceneTraces && (water?.sceneTraces ?? true),
+    frontSceneTraces:
+      probes.values.screenProbeSceneTraces && knobs.sceneTraces && (water?.sceneTraces ?? true),
     frontDistantTraces:
       values.reflectionDistantScreenTraces &&
       values.reflectionScreenTraces &&
+      knobs.sceneTraces &&
       (water?.distantTraces ?? true),
   }
 }
@@ -485,8 +487,8 @@ export function resolveReflections(
     reconstructionSamples: density.samples,
     reconstructionMinWeight: knobs.reconstructionMinWeight,
     ...frontLayerOf(values, probes, enabled, knobs, density, water),
-    ...marchOf(values, probes),
-    marchesField: enabled && probes.values.screenProbeSceneTraces,
+    ...marchOf(values, probes, knobs),
+    marchesField: enabled && probes.values.screenProbeSceneTraces && knobs.sceneTraces,
     ...denoiserOf(values),
     ...lobeOf(values, probes, knobs, enabled),
   }
@@ -494,18 +496,23 @@ export function resolveReflections(
 
 /** The settings of the rays' march: the screen's, the scene's and the far trace's budgets and tolerances, what a hit takes of the lit
  *  image, the hardware rays' biases (in metres) and the fog and the ceiling a ray's radiance is held to. */
-function marchOf(values: ReflectionValues, probes: ScreenProbeSettings) {
+function marchOf(values: ReflectionValues, probes: ScreenProbeSettings, knobs: ReflectionKnobs) {
   const screenTraces = values.reflectionScreenTraces
   const sample = values.reflectionSampleSceneColor
-  const cache = radianceCacheOf(values, probes)
+  const cache = radianceCacheOf(values, probes, knobs)
   return {
     screenSteps: values.reflectionScreenSteps,
     screenMinimumOccupancy: values.reflectionScreenMinimumOccupancy,
     distantSteps: values.reflectionDistantScreenSteps,
     screenTraces,
-    sceneTraces: probes.values.screenProbeSceneTraces,
+    // A level that stops at the screen (`knobs.sceneTraces`) marches no scene, looks at no far screen and reads no cache.
+    sceneTraces: probes.values.screenProbeSceneTraces && knobs.sceneTraces,
     // The opaque surface's rays read the cache instead of the far trace.
-    distantTraces: values.reflectionDistantScreenTraces && screenTraces && !cache.radianceCache,
+    distantTraces:
+      values.reflectionDistantScreenTraces &&
+      screenTraces &&
+      knobs.sceneTraces &&
+      !cache.radianceCache,
     sampleSceneColor: sample === 2 || (sample === 1 && screenTraces),
     heightFog: values.reflectionHeightFog,
     hiResSurface: values.reflectionHiResSurface,
@@ -537,14 +544,18 @@ function marchOf(values: ReflectionValues, probes: ScreenProbeSettings) {
 
 /** The radiance cache the rough reflections read, the reference's holds on its numbers: the roughness it ends at not under the one it begins at, the
  *  longest ray not past the view's longest, the shortest not past the longest. */
-function radianceCacheOf(values: ReflectionValues, probes: ScreenProbeSettings) {
+function radianceCacheOf(
+  values: ReflectionValues,
+  probes: ScreenProbeSettings,
+  knobs: ReflectionKnobs,
+) {
   const least = values.reflectionRadianceCacheMinRoughness
   const longest = Math.min(
     values.reflectionRadianceCacheMaxTraceDistance / CENTIMETRES_PER_METRE,
     probes.values.screenProbeMaxTraceDistance,
   )
   return {
-    radianceCache: values.reflectionRadianceCache && probes.radianceCache,
+    radianceCache: values.reflectionRadianceCache && probes.radianceCache && knobs.sceneTraces,
     radianceCacheStochastic: values.reflectionRadianceCacheStochasticInterpolation,
     radianceCacheMinRoughness: least,
     radianceCacheMaxRoughness: Math.max(values.reflectionRadianceCacheMaxRoughness, least),
