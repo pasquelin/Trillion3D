@@ -3,6 +3,7 @@ use super::cut::Cut;
 use super::reduce::AtlasKind;
 use super::*;
 use crate::compiler::materials::AlphaMode;
+use crate::plugins::image::DecodedImage;
 
 /// A texture of an engine atlas, and which one: the same glTF texture can feed
 /// both. With it, what the materials read of it — the roles it plays, hence the
@@ -141,6 +142,73 @@ pub(super) fn atlas_textures(g: &Value, used: &BTreeSet<usize>) -> Vec<AtlasText
         }
     }
     wanted.into_values().collect()
+}
+
+/// The image the occlusion map of `material` shows.
+fn occlusion_image(g: &Value, material: &Value) -> Option<usize> {
+    let texture = texture_index(Role::Occlusion.reference(material))?;
+    let image = super::binding::texture_image(g.pointer(&format!("/textures/{texture}"))?)?;
+    Some(image as usize)
+}
+
+/// True when image `index` decodes to a red channel of zero on every texel. One that does not
+/// decode, or is not a byte image, is not blank: the bake reports it.
+fn is_blank(g: &Value, bin: &[u8], image_root: &Path, index: usize) -> bool {
+    let Some(image) = g.pointer(&format!("/images/{index}")) else {
+        return false;
+    };
+    super::source::with_image_bytes(g, bin, image_root, image, |bytes, _| {
+        match crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?.image {
+            DecodedImage::Rgba8(pixels) => Ok(pixels.pixels().all(|texel| texel.0[0] == 0)),
+            DecodedImage::RgbaF32 { .. } => Ok(false),
+        }
+    })
+    .unwrap_or(false)
+}
+
+/// Takes `occlusionTexture` off the used materials whose map is red zero everywhere: such a map
+/// holds no occlusion data, and read by the letter it would black out all indirect light. The
+/// materials then read as if they declared none, for the table and the atlas textures alike.
+/// Each image is decoded once, as many at once as the job admits, on the caller's pool.
+pub(crate) fn drop_blank_occlusion(
+    o: &Options,
+    g: &mut Value,
+    (bin, image_root): (&[u8], &Path),
+    used: &BTreeSet<usize>,
+) -> Result<()> {
+    let Some(materials) = g.get("materials").and_then(Value::as_array) else {
+        return Ok(());
+    };
+    let of = |id: &usize| occlusion_image(g, materials.get(*id)?);
+    let images: Vec<usize> = used
+        .iter()
+        .filter_map(of)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let answers =
+        super::admission::decode_admitted(o, 0, (&*g, bin, image_root), &images, |image| {
+            is_blank(g, bin, image_root, image)
+        })?;
+    let blank: BTreeSet<usize> = images
+        .into_iter()
+        .zip(answers)
+        .filter_map(|(image, blank)| blank.then_some(image))
+        .collect();
+    let dropped: Vec<usize> = used
+        .iter()
+        .filter(|id| of(*id).is_some_and(|image| blank.contains(&image)))
+        .copied()
+        .collect();
+    for id in dropped {
+        if let Some(material) = g
+            .pointer_mut(&format!("/materials/{id}"))
+            .and_then(Value::as_object_mut)
+        {
+            material.remove("occlusionTexture");
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn texture_index(reference: Option<&Value>) -> Option<usize> {
