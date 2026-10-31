@@ -87,3 +87,16 @@ test('an unknown alpha mode is refused by name, nothing written', async () => {
   assert.equal(floor[0].version, version)
   assert.equal(refreshes.length, 0)
 })
+
+test('the opacity of a surface that casts by it moves its shadow and leaves its mode alone', async () => {
+  const { api, draws, refreshes } = await scene()
+  const glass = [draws[5].declaration].flat()
+  for (const surface of glass)
+    Object.assign(surface, { transparent: true, transparentShadow: true, depthWrite: true })
+  api.setMaterial('4', { opacity: 0.75 })
+  const moved = refreshes.at(-1)
+  assert.deepEqual([moved?.from, moved?.to], ['blend', 'blend'])
+  assert.equal(glass[0].depthWrite, true, 'an opacity is no change of mode')
+  api.setMaterial('4', { opacity: 0.75 })
+  assert.equal(refreshes.at(-1), undefined, 'the same opacity moves nothing')
+})

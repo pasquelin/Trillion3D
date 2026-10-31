@@ -52,6 +52,9 @@ export interface MaskSet {
   readonly footprint?: string
   readonly frame: number
   readonly noise?: number
+  /** The module cuts a blended surface that casts by stochastic opacity by a noise of its pixel
+   *  (`MATERIAL_SHADOW_CUTOUT`, `maskKeepWgsl`): the shadow passes that know the pixel. */
+  readonly stochastic?: boolean
   readonly where?: { readonly group: number; readonly table: number }
 }
 
@@ -85,7 +88,7 @@ export const maskMovesDepth = (set: MaskSet) => set.programs.some((program) => p
 
 /** What tells two sets apart: the programs, by key, and whether it dithers. */
 export const masksKey = (set: MaskSet) =>
-  `${set.programs.map((mask) => mask.key).join(',')}${set.noise === undefined ? '' : `@${set.frame}.${set.noise}`}${set.where ? `#${set.where.group}.${set.frame}.${set.where.table}` : ''}`
+  `${set.programs.map((mask) => mask.key).join(',')}${set.noise === undefined ? '' : `@${set.frame}.${set.noise}`}${set.where ? `#${set.where.group}.${set.frame}.${set.where.table}` : ''}${set.stochastic ? '~' : ''}`
 
 /** The values of `mask`'s program a module declares (`rasterValues`), and the function of its
  *  output over the colour read `sample` (`rasterOutput`). */

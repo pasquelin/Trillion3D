@@ -9,6 +9,7 @@ import { primitiveName } from '../scene/primitiveLookup.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { alphaModeOf } from '../../../sdk-core/src/contracts/material.ts'
 import { alphaMoves, type AlphaChange } from '../placement/engineSceneUpdates.ts'
+import { asksTransparentShadow } from '../materials/surface/transparentShadow.ts'
 import {
   cutoffOf,
   invalid,
@@ -127,14 +128,18 @@ function setMaterial(
   // The mode the surfaces are drawn in once written, by the one rule (`alphaModeOf`): a masked
   // material cut at zero is an opaque one.
   const to = alphaModeOf(alphaModeFields(mode, cutoffOf(worn[0], patch)))
-  const alpha = alphaMoves(from, to, patch.alphaCutoff !== undefined)
-    ? { surfaces: worn, from, to }
-    : undefined
+  const cut = alphaMoves(from, to, patch.alphaCutoff !== undefined)
+  // The shadow of a surface that casts by its opacity reads that opacity: no cut moved, its mode stays.
+  const shadow =
+    patch.opacity !== undefined &&
+    patch.opacity !== worn[0].opacity &&
+    asksTransparentShadow(worn[0])
+  const alpha = cut || shadow ? { surfaces: worn, from, to } : undefined
   if (patch.tiling) refuseSharedTiling(id, rank, worn, scene().wearers, patch.tiling)
   // A created material no drawable wears yet is written alone: no engine draws it.
   const drawn = !created.has(id) || wearers.has(id)
   if (drawn && alpha && to !== from) refuseClass(engine, id, alpha)
-  for (const surface of worn) write(surface, patch, alpha?.to)
+  for (const surface of worn) write(surface, patch, cut ? to : undefined)
   return drawn ? refreshed(engine, alpha) : true
 }
 

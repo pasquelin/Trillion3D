@@ -104,6 +104,8 @@ export type SurfaceDeclaration = {
    *  (`VisMaterial.opacityMaskClipValue`, `ditherOpacityMask`). */
   readonly opacityMaskClipValue?: number
   readonly ditherOpacityMask?: boolean
+  /** See `VisMaterial.transparentShadow`. */
+  readonly transparentShadow?: boolean
   /** The scale on the opacity of its translucent object shadow (`VisMaterial.translucentShadowDensityScale`). */
   readonly translucentShadowDensityScale?: number
   /** See `VisMaterial.translucentShadowStartOffset`. */

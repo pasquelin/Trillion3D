@@ -124,6 +124,7 @@ const renderSettings = (d: SurfaceDeclaration) => ({
   allowNegativeEmissive: d.allowNegativeEmissive === true,
   opacityMaskClipValue: d.opacityMaskClipValue,
   ditherOpacityMask: d.ditherOpacityMask === true,
+  transparentShadow: d.transparentShadow === true,
   translucentShadowDensityScale: d.translucentShadowDensityScale,
   translucentShadowStartOffset: d.translucentShadowStartOffset,
   translucentSelfShadowDensityScale: d.translucentSelfShadowDensityScale,

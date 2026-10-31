@@ -1,5 +1,6 @@
 // What the virtual shadow maps ask of the GPU budget before the frame makes them: their mask with
 // the frame targets, the set the first lit frame draws, reserved before the pools grant themselves.
+import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { castingCount, fullMapsFor, maskNeedsFor, sunMapsFor } from './vsmLightMaps.ts'
 import { ensureMasks, masksGrowth, sharedMaskSize } from './vsmMask.ts'
@@ -58,7 +59,7 @@ export function vsmReserveBytes(rt: WebgpuPagesRuntime) {
   const { layout } = rt
   const casters = rt.lights.rootWords
     ? 0
-    : shadowRowBytes(layout.selectionRoots.length, layout.clusters.candidateCount)
+    : shadowRowBytes(layout.selectionRoots.length, shadowCasterCount(layout.clusters))
   return Math.max(0, vsmSetBytes(rt, device, list) - shadowHeldBytes(rt)) + casters
 }
 

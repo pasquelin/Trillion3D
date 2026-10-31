@@ -94,6 +94,8 @@ export type VisMaterial = {
    *  it cuts by a dither of the output (`../materials/graph/maskProgram.ts`). */
   opacityMaskClipValue?: number
   ditherOpacityMask?: boolean
+  /** Whether a blended surface casts a shadow as dark as it is opaque (`Material.transparentShadow`; `materials/surface/transparentShadow.ts`). */
+  transparentShadow?: boolean
   /** The scale on the opacity of the shadow the surface casts as a translucent object shadow (`Material.translucentShadowDensityScale`). */
   translucentShadowDensityScale?: number
   /** See `Material.translucentShadowStartOffset`. */
