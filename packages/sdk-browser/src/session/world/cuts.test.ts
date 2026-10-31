@@ -42,15 +42,18 @@ test('a blended wearer is cut apart from an opaque one of the same geometry', as
 // A static surface draws at once from pages of one level, then from the same triangles with their
 // coarser levels: the refined resource takes the content and its wearers are told, so the world
 // seats them on it; the first, worn by no one any more, is let go. Its rays keep the first's tree.
-test('a static mesh draws first on one level, then on its coarser levels, its wearers told', async () => {
+test('a static mesh draws first on one level, then on its coarser levels, its wearers read again', async () => {
   const cuts = createWorldCuts()
   const { link, heard } = countingLink()
+  const reread: unknown[] = []
+  cuts.reread = (each) => reread.push(each)
   const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
   mesh._link = link
   const first = (await cuts.of(mesh))!
   assert.equal(first.runtime.primitive.structure!.groups.length, 0)
   await cuts.refined()
-  assert.deepEqual(heard, [mesh])
+  assert.deepEqual(reread, [mesh], 'the contents read it again')
+  assert.deepEqual(heard, [], 'its scene link — its physics — hears no change: no triangle changed')
   const refined = (await cuts.of(mesh))!
   assert.notEqual(refined, first)
   // Filed under the same content, its pages under a key of their own: seated apart from the first.
@@ -76,5 +79,21 @@ test('a blended mesh is cut once, on one level', async () => {
   await cuts.refined()
   assert.deepEqual(heard, [])
   assert.equal(await cuts.of(mesh), first)
+  cuts.dispose()
+})
+
+test('a resource no mesh draws by its refinement’s turn, a session holding it, is refined once worn again', async () => {
+  const cuts = createWorldCuts()
+  const reread: unknown[] = []
+  cuts.reread = (each) => reread.push(each)
+  const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+  const first = (await cuts.of(mesh))!
+  cuts.hold(first, true)
+  cuts.leave(mesh)
+  await cuts.refined()
+  assert.deepEqual(reread, [], 'no mesh to read again')
+  assert.equal(await cuts.of(mesh), first, 'the one-level resource, still held')
+  await cuts.refined()
+  assert.deepEqual(reread, [mesh], 'refined once worn again')
   cuts.dispose()
 })

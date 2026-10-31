@@ -152,11 +152,14 @@ impl RootCover {
     }
 }
 
+/// The group above an instance's root in its part's space: `[error, x, y, z, radius]`.
+pub type PartParent = [f64; 5];
+
 /// The parent error and ball `error` and `sphere` of the assembly's space, in the space of the
 /// part an instance placed by `matrix` draws: the error over the shortest axis, the ball's centre
 /// brought back through the matrix, its radius over the longest — what the cut scales them by
 /// under the instance's own world (`placedScale`) —; `None` for a matrix that has no inverse.
-pub fn part_space(matrix: &Mat4, error: f64, sphere: [f64; 4]) -> Option<[f64; 5]> {
+pub fn part_space(matrix: &Mat4, error: f64, sphere: [f64; 4]) -> Option<PartParent> {
     let (least, most) = stretch(matrix);
     let [c0, c1, c2] = linear_columns(matrix);
     let det = dot(c0, cross(c1, c2));

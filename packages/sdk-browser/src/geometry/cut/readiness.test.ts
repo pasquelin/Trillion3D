@@ -38,8 +38,9 @@ function reference(resident: Uint8Array) {
   const ready = Uint8Array.from({ length: pages }, (_, p) =>
     (s.owners[p] < 0 ? root(p) : group(s.owners[p])) ? 1 : 0,
   )
+  const childless = (g: number) => s.childOffsets[g] === s.childOffsets[g + 1]
   const childReady = Uint8Array.from({ length: pages }, (_, p) =>
-    s.sources[p] < 0 || group(s.sources[p]) ? 1 : 0,
+    s.sources[p] < 0 || childless(s.sources[p]) || group(s.sources[p]) ? 1 : 0,
   )
   const open = new Int32Array(nodes)
   for (let p = 0; p < pages; p++) {
@@ -131,4 +132,30 @@ test('the state follows the resident pages: none held, none kept', () => {
   r.settle()
   assert.equal(r.hostBytes, 0, 'every page gone, every table released')
   assert.deepEqual(dense(r).open, reference(new Uint8Array(pages)).open)
+})
+
+test("an assembly's clusters over its instances' roots alone wait on no finer group", () => {
+  // Group 0 merged instances' roots, none of them a cluster of this DAG: it outputs pages 0 and 1;
+  // group 1 holds those and outputs the root, page 2.
+  const assembly = {
+    groupCount: 2,
+    childOffsets: Int32Array.from([0, 0, 2]),
+    children: Int32Array.from([0, 1]),
+    outputOffsets: Int32Array.from([0, 2, 3]),
+    outputs: Int32Array.from([0, 1, 2]),
+    sources: Int32Array.from([0, 0, 1]),
+    owners: Int32Array.from([1, 1, -1]),
+    error: new Float64Array(2),
+    sphere: new Float64Array(8),
+    roots: [2],
+  }
+  const r = createCutReadiness(assembly, undefined)
+  r.set(2, true)
+  r.settle()
+  // Their finer level is the instances, which draw themselves: the merged clusters draw only once
+  // their own error no longer shows, whatever is resident above them.
+  assert.deepEqual([0, 1, 2].map(r.isChildReady), [true, true, false])
+  for (const p of [0, 1]) r.set(p, true)
+  r.settle()
+  assert.deepEqual([0, 1, 2].map(r.isChildReady), [true, true, true])
 })

@@ -95,3 +95,43 @@ Notes:
 - Cost: the part's pages once; merged clusters grow with the nodes (about the triangles of the parts'
   roots, twice over the levels); each node carries `[error, x, y, z, radius]` per primitive of its
   part in the tables; every placement holds one more word (4 bytes) in the cut's frame words.
+
+## Run-time assemblies
+
+The browser merges the meshes a page builds the same way, with no compile step
+(`browser/session/world/assemblies/`). A placement joins when its geometry was cut with its levels
+and kept its roots (`RootTriangles`, at most 1 024 triangles; a geometry of one cluster keeps its one
+cut and takes its roots), is static (no waves, no skeleton, no body the simulation
+moves, nor a part a moving body carries), is no object the world names one by one (an outline's, a camera's `hidden` or `showOnly`:
+its pixels are its own), casts into the shadow maps as its own mesh says, wears a material that does not read where
+its object stands (`objectPosition`), and is shown. Placements of the same material, sides,
+casting, attributes, far field (`farField`) and switches (`offsetSwitches.ts`, worn by the merged
+mesh for all; shadow capsules join none) form a group; each group is cut into cubic cells of about
+256 placements (`cells.ts`, side measured from its first quiet placements, again when it holds
+four times more).
+
+- A cell left unchanged 0.5 s is merged in a page worker, two cells at a time
+  (`geometry-rust/src/runtime/assembly.rs`): the parts' roots once each, every placement's matrix
+  about the cell's origin.
+  The levels above the roots are built as the compiler builds them; each placement gets the group
+  replacing its root, in its part's space (`[error, x, y, z, radius]`, the error over the smallest
+  axis scale, the radius over the largest).
+- The merged primitive is drawn by a mesh no scene holds, standing at the cell's origin, seated
+  hidden until every page is resident; then it shows and its placements write the group into their
+  row (`rootParent`) in one frame: no image loses a placement or draws one twice. Its pages are asked for whether the cut sees them or
+  not (`sourceResident`): its finest level lies inside the placements it merges, whose depth hides
+  it from the cut's requests, and the coarser levels would otherwise stand in beside them for good.
+  A merged mesh not resident within thirty seconds of frames (each step counting 0.1 s at most: a
+  page in the background waits) is dropped and the cell left as is until it changes, or until a
+  session opens anew.
+- A group of the merged primitive over instances' roots alone waits on no finer group
+  (`finerGroup`, `geometry/cut/links.ts`): its finer level is the instances.
+- A placement that comes, goes, moves, hides or changes its material, casting or switches undoes its
+  cell at once; the cell is merged again once quiet. A refused request (`INVALID_ASSEMBLY`: fewer than two
+  placements, a part that does not hold what it names) leaves the cell's placements drawing alone,
+  a new session too.
+  A placement whose matrix has no inverse stays out of the levels and draws itself.
+- Cost: one page-worker job per cell (about a second for 256 pebbles); the merged pages (about the
+  roots' triangles, twice over the levels). A field of 10 000 pebbles (`a-field-of-pebbles`): near,
+  +4 % triangles (the merged clusters far off); four times farther, 1.25 M → 0.56 M; sixteen times,
+  1.26 M → 0.18 M.

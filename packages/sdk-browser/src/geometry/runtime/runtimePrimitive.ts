@@ -6,15 +6,16 @@ import type {
   Primitive,
 } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
-import type { PageCutPayload } from '../../../../sdk-core/src/page/taskContracts.ts'
+import type { PageCutPayload, RootTriangles } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { served } from '../streaming/served.ts'
 import { cutPagesOffThread } from '../work/host.ts'
 import { sphereFromBoundsBatch } from '../../../../math/src/batch/culling.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { drawnBounds, type DrawnShape } from '../../../../sdk-core/src/world/geometry/drawnKind.ts'
 
-/** A runtime primitive, and the addresses its pages are served from until it is released. */
-export type RuntimePrimitive = { primitive: Primitive; urls: string[] }
+/** A runtime primitive, the addresses its pages are served from until it is released, and, for a
+ *  level cut, the triangles its roots draw (`RootTriangles`), what an assembly climbs from. */
+export type RuntimePrimitive = { primitive: Primitive; urls: string[]; roots?: RootTriangles }
 
 /** A dynamic primitive's held box: six numbers, the least corner then the greatest. */
 export type HeldBox = Float64Array
@@ -112,8 +113,22 @@ export async function cutRuntimePrimitive(
   kind: DrawnShape,
 ): Promise<RuntimePrimitive> {
   const deformation = runtimeDeformation(unpackDrawn(packed).drawn)
-  const cut = await cutPagesOffThread(packed)
+  const cut = await cutPagesOffThread('cut', packed)
   const result = servePrimitive(cut, kind)
   if (deformation) result.primitive.deformation = deformation
-  return result
+  return { ...result, ...(cut.roots && { roots: cut.roots }) }
+}
+
+/** What an assembly draws: faces, no line nor sprite (`drawnBounds`). */
+const FACES: DrawnShape = {}
+
+/**
+ * Merges placements of static parts into the levels above them, off the thread that draws
+ * (`assembleRoots`, op `assemble`), and serves the pages: the primitive the assembly's placement
+ * draws, and each placement's parent — the group that replaces its root, in its part's space, five
+ * doubles, a radius of 0 for none. `packed` is `packAssembly`'s, yielded.
+ */
+export async function assembleRuntimePrimitive(packed: ArrayBuffer) {
+  const cut = await cutPagesOffThread('assemble', packed)
+  return { ...servePrimitive(cut, FACES), parents: cut.parents ?? new Float64Array(0) }
 }

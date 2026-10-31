@@ -43,6 +43,7 @@ Per primitive: clusters, the groups replacing them level by level, a culling tre
 whose dependencies close up to the root pages.
 
 Page assignment (`rust/compiler/pages/bundles.rs:assign_pages`):
+
 - Walk groups coarsest to finest (roots first, as one group); within a level by Morton code of the LOD
   balls' centres on a 1024-cell grid along the box's longest side, bits flipped on an odd level
   (`bundles/order.rs`); a group's clusters along the diagonal of their balls.
@@ -77,6 +78,8 @@ Simplified cooks differ from earlier ones in coarse pages (`objects/*.bin`, `wor
   `browser/geometry/cut/rule.ts:drawsCluster`.
 - Writes `geometry-rust/src/dag.rs` (the compiler's, and the browser's for a mesh a page makes:
   `geometry-rust/src/runtime.rs`, cut first on one level, then refined with its levels,
-  `browser/session/world/cuts.ts:refine`), `rust/compiler/pages/bundles.rs:assign_pages`,
+  `browser/session/world/cuts.ts:refine` — a surface the waves carry never, its error blind to them —,
+  and the levels above a cell of placements it merges,
+  `geometry-rust/src/runtime/assembly.rs`), `rust/compiler/pages/bundles.rs:assign_pages`,
   `rust/compiler/pages/dependencies.rs`; culling tree `codec/culling.rs:build_culling_bvh` (primitive's,
   world's (`world-roots.dag`) and run-time cut's hierarchy).

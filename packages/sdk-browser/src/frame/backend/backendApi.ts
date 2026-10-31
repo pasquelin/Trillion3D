@@ -28,7 +28,7 @@ import { disposeWebgpuPages, metricsOf } from '../io/metrics.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
 import { hostTableBytesOf } from '../io/besidePools.ts'
 import { runtimeMaterialApi } from '../io/runtimeMaterialApi.ts'
-import { addWebgpuPlacements } from '../../placement/append/webgpuAppend.ts'
+import { addWebgpuPlacements, webgpuSourceResident } from '../../placement/append/webgpuAppend.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { addWebgpuWorldRoots } from '../../placement/append/webgpuAppendWorld.ts'
 import { setWebgpuClearColor } from '../io/clearColor.ts'
@@ -121,6 +121,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     addPlacements: (source, primitive) => addWebgpuPlacements(rt, source, primitive),
     addTextureCaches: (caches) => rt.context.textureCaches.add(...caches),
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),
+    sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),
     ...runtimeMaterialApi(rt),
     setClearColor: (hex) => setWebgpuClearColor(rt, hex),
     setViewOriginCast: (cast) => setViewOriginCast(rt, cast),
@@ -166,6 +167,20 @@ export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
   ).finally(() => sweepSession(session)))
 }
 
+/** A view of the engine for the host: its render, resize, scale and temporal settings, and release. */
+async function addHostView(rt: WebgpuPagesRuntime, options: Parameters<Engine['addView']>[0]) {
+  const { view, setRenderScale, setTemporalAntialiasing } = await addWebgpuView(rt, options)
+  return {
+    render: (camera: Parameters<typeof renderWebgpuView>[2], index: number) =>
+      renderWebgpuView(rt, view, camera, index),
+    resize: (width: number, height: number, rect?: Parameters<typeof resizeWebgpuView>[3]) =>
+      resizeWebgpuView(view, width, height, rect),
+    setRenderScale,
+    setTemporalAntialiasing,
+    release: () => removeWebgpuView(rt, view),
+  }
+}
+
 /** What the host reads and asks of the engine: frames, captures, views, pages, metrics. */
 export function backendHostApi(rt: WebgpuPagesRuntime) {
   const { run } = rt
@@ -193,16 +208,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime) {
       return captureColorView(rt, camera, size)
     },
     captureHdrViews: (job) => captureHdrViews(rt, job),
-    async addView(options) {
-      const { view, setRenderScale, setTemporalAntialiasing } = await addWebgpuView(rt, options)
-      return {
-        render: (camera, index) => renderWebgpuView(rt, view, camera, index),
-        resize: (width, height, rect) => resizeWebgpuView(view, width, height, rect),
-        setRenderScale,
-        setTemporalAntialiasing,
-        release: () => removeWebgpuView(rt, view),
-      }
-    },
+    addView: (options) => addHostView(rt, options),
     capture() {
       return captureImage(rt)
     },

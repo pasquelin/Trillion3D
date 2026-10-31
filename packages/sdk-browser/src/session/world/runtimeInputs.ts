@@ -4,6 +4,7 @@ import type { ResolvedAtmosphere } from '../../../../sdk-core/src/scene/core/atm
 import type { SceneToneMapping } from '../../../../sdk-core/src/scene/core/environment.ts'
 import type { SceneExposure } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { openMeasuredWorld, MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { Scene } from './scene.ts'
@@ -40,6 +41,9 @@ export type WorldRuntimeInputs = {
   ready: () => Promise<unknown>
   /** The world's notices; each opening, tried or not; a session or a scene that failed, kept. */
   diagnostic: Pick<ReturnType<typeof worldDiagnostic>, 'notices' | 'failed' | 'opening'>
+  /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
+   *  their placements draw themselves, merged into no assembly (`assemblies/`). */
+  named?: () => readonly Object3D[]
   /** Opens a session; stands for the engine's own. */
   open?: typeof openMeasuredWorld
 }

@@ -4,11 +4,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementWords } from './placementInfo.fixture.ts'
+import { createPlacementInfo } from './placementInfo.ts'
 import {
   PLACEMENT_CHANNELS_SHIFT,
   PLACEMENT_EVALUATE,
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_HOLDOUT,
+  PLACEMENT_INFO_BYTES,
+  PLACEMENT_INFO_WORDS,
   PLACEMENT_NO_CONTACT_SHADOW,
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
@@ -69,4 +72,44 @@ test('what the views alone read of an object never reaches its placement’s rec
   assert.equal(row.bits, OBJECT_VIEW_BITS, 'the object’s word holds them alone')
   const [word] = switchesOf([row])
   assert.equal(word, PLACEMENT_EVALUATE | PLACEMENT_VELOCITY, 'the placement’s holds none')
+})
+
+// Placements joining one at a time take the room the table holds: it is made larger only when
+// short, by the one growth rule, never doubled at each placement more.
+test('a placement more takes the room the records hold; they grow only when short', () => {
+  const info = createPlacementInfo()
+  info.ensure(1000)
+  const room = info.capacity
+  for (let placements = 1001; placements <= room; placements++) info.ensure(placements)
+  assert.equal(info.capacity, room)
+  info.ensure(room + 1)
+  assert.equal(info.capacity, room * 2)
+})
+
+// A placement that takes the room the records held is sent with the next flush: its record marked.
+test('a placement more in the room the records hold is sent at the next flush', () => {
+  const info = createPlacementInfo()
+  info.bind({
+    deformWord: () => 0,
+    offsets: () => undefined,
+    hlod: () => 0,
+    infoShift: (rank) => rank,
+    pageBase: (rank) => rank,
+    outputs: () => undefined,
+    pageCount: () => 1,
+  })
+  const writes: [number, number][] = []
+  const device = {
+    queue: {
+      writeBuffer: (_: unknown, at: number, data: Uint32Array) => writes.push([at, data.length]),
+    },
+  } as unknown as GPUDevice
+  const buffer = { size: 1 << 20 } as GPUBuffer
+  info.ensure(1000)
+  info.ensure(1001)
+  info.flush(device, buffer, buffer, false)
+  writes.length = 0
+  info.ensure(1002)
+  info.flush(device, buffer, buffer, false)
+  assert.deepEqual(writes, [[1001 * PLACEMENT_INFO_BYTES, PLACEMENT_INFO_WORDS]])
 })

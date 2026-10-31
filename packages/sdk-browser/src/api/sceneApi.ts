@@ -76,6 +76,11 @@ function placementUpdates(check: () => void, engine: Engine) {
       engine.addPlacements?.(source, primitive) ??
         Promise.resolve('the engine takes no source in place')
     ),
+    /** Whether a source joined in place draws with all its pages (`Engine.sourceResident`); none
+     *  on an engine that cannot tell, which merges nothing (`session/world/assemblies`). */
+    sourceResident:
+      engine.sourceResident &&
+      ((rows: PlacementRows, row: number) => (check(), engine.sourceResident!(rows, row))),
     /** The caches a joining model's textures come from (`Engine.addTextureCaches`). */
     addTextureCaches: (caches: Parameters<NonNullable<Engine['addTextureCaches']>>[0]) => (
       check(),

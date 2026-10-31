@@ -29,6 +29,17 @@ export type SdkWasm = {
    *  the compiler cuts them, under `flags` (`wasm/cutAbi.ts`); 0 with the cut held and its length in
    *  word 0 of `answer`, 1 with a refusal's code there. */
   runtime_cut(request: number, flags: number, answer: number): number
+  /** The run-time assembly (`geometry-rust/src/wasm.rs`): the placements at `instances` of the
+   *  parts at `parts`, whose roots the request block holds, merged into the levels above them;
+   *  answered as `runtime_cut` answers, each placement's parent with the cut. */
+  runtime_assembly(
+    request: number,
+    parts: number,
+    partCount: number,
+    instances: number,
+    instanceCount: number,
+    answer: number,
+  ): number
   /** The page decoder (`../geometry/codec/geometryPage.ts`): `page_check` gates a page's header and
    *  answers its counts, `page_unpack` writes its indices and attributes into a block of the
    *  decoded bytes, `page_resident` writes the resident page the install pass writes into the pool

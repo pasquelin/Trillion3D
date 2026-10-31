@@ -37,7 +37,8 @@ export function wiredLights(scene: Object3D = object.group()) {
   const lights = createWorldLights(scene, () => sky)
   const calls = { relight: 0, invalidate: 0 }
   const contents = {
-    poses: { moved() {}, structure() {}, touchRange() {} },
+    poses: { structure() {}, touchRange() {} },
+    moved() {},
     changed() {},
     entered() {},
     stale() {},

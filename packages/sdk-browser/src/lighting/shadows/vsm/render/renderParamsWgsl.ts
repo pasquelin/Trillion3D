@@ -182,8 +182,9 @@ export const VSM_RENDER_TESSELLATE_LOCAL = 2
  *
  * The candidates read the rest: `listedBase`, the word of the shadow views' descent's flags its
  * listed pages start at (`../traversal/`), which they run a thread each over; `casterCap`, the
- * candidates the lists hold room for; `pageCount`, the cut's pages (its residency bits); `eye0` and `eye1`, the main view's eye
- * as three doubles' words (`translationAtEye`'s), the eye the cut's worlds are brought to.
+ * candidates the lists hold room for; `pageCount`, the width of the residency bits the cold
+ * records follow (`CutTables.pages`); `eye0` and `eye1`, the main view's eye as three doubles'
+ * words (`translationAtEye`'s), the eye the cut's worlds are brought to.
  */
 export const VSM_RENDER_PARAMS = fieldLayout('VsmRenderParams', [
   ['eyeHigh', 'vec3f'],

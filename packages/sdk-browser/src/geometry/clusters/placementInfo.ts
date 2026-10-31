@@ -49,18 +49,25 @@ interface InfoTables {
 
 const at = PLACEMENT_INFO.at
 
+/** The tables holding `placements`: made larger by the one growth rule only when their room is
+ *  short, and sent whole then; a placement more in the room they hold takes it, nothing copied,
+ *  its record marked. */
 const fit = (s: InfoTables, placements: number) => {
   if (placements <= s.count) return
-  const capacity = grownLength(s.words.length / PLACEMENT_INFO_WORDS, placements)
-  const next = new Uint32Array(capacity * PLACEMENT_INFO_WORDS)
-  next.set(s.words)
-  s.words = next
-  s.floats = new Float32Array(next.buffer)
-  const bases = new Int32Array(capacity).fill(-1)
-  bases.set(s.outputsBase)
-  s.outputsBase = bases
+  const held = s.words.length / PLACEMENT_INFO_WORDS
+  if (placements <= held) for (let rank = s.count; rank < placements; rank++) s.dirty.mark(rank)
+  else {
+    const capacity = grownLength(held, placements)
+    const next = new Uint32Array(capacity * PLACEMENT_INFO_WORDS)
+    next.set(s.words)
+    s.words = next
+    s.floats = new Float32Array(next.buffer)
+    const bases = new Int32Array(capacity).fill(-1)
+    bases.set(s.outputsBase)
+    s.outputsBase = bases
+    s.grown = true
+  }
   s.count = placements
-  s.grown = true
 }
 
 /** Placement `rank`'s record made from its sources. */

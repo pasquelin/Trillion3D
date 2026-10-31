@@ -135,11 +135,13 @@ test('rows a session does not grow are said by name, once, and their meshes wait
     createWorldRanks(),
     (what, reason) => said.push([what, reason]),
   )
+  // One resource, as the table hands every mesh of a content.
+  const a = cutOf('a')
   const first = mesh()
-  batches.seat(first, cutOf('a'), entry)
+  batches.seat(first, a, entry)
   batches.reopen()
   const second = mesh()
-  batches.seat(second, cutOf('a'), entry)
+  batches.seat(second, a, entry)
   const refusing = { growsInPlace: () => false, growPlacements() {} }
   assert.deepEqual(
     batches.growHeld(() => {}, refusing),
@@ -152,4 +154,48 @@ test('rows a session does not grow are said by name, once, and their meshes wait
   assert.equal(said.length, 1)
   assert.equal(said[0][1], 'its rows cannot grow in place')
   assert.equal(batches.seats.get(second)!.row, -1, 'it waits')
+})
+
+test('a mesh seated and unseated between two seat passes leaves no batch to hand the session', () => {
+  const handed: unknown[] = []
+  const grow = {
+    growsInPlace: () => true,
+    growPlacements() {},
+    addPlacements: (batch: unknown) => (handed.push(batch), Promise.resolve(undefined)),
+  }
+  const batches = createWorldBatches(() => {}, wear, createWorldRanks())
+  batches.seat(mesh(), cutOf('a'), entry)
+  batches.reopen()
+  // A merged cell's mesh seated as its build lands, its cell undone before the next frame.
+  const owner = mesh()
+  batches.seat(owner, cutOf('merged'), entry)
+  batches.unseat(owner)
+  assert.deepEqual(
+    batches.join(() => {}, grow),
+    [],
+  )
+  assert.deepEqual(handed, [], 'no resource let go is handed')
+})
+
+test('a content cut anew under the key of a batch no session held draws its new resource', () => {
+  const batches = createWorldBatches(() => {}, wear, createWorldRanks())
+  const placed = mesh()
+  batches.seat(placed, cutOf('a'), entry)
+  batches.unseat(placed) // its resource let go with it
+  const again = cutOf('a')
+  batches.seat(placed, again, entry)
+  assert.equal(batches.seats.get(placed)!.batch.cut, again)
+})
+
+test('a resource cut anew under the key of a batch a session still holds takes a batch of its own', () => {
+  const batches = createWorldBatches(() => {}, wear, createWorldRanks())
+  const held = mesh()
+  batches.seat(held, cutOf('a'), entry)
+  batches.reopen() // the session holds the first resource's batch
+  const again = cutOf('a')
+  const late = mesh()
+  batches.seat(late, again, entry)
+  const seat = batches.seats.get(late)!
+  assert.equal(seat.batch.cut, again, 'never the held batch of the first')
+  assert.notEqual(seat.batch, batches.seats.get(held)!.batch)
 })
