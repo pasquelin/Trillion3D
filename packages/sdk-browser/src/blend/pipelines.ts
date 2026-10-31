@@ -35,7 +35,6 @@ import { createReach, type Reach, type ReachedBy } from './reach.ts'
 import { filtersDisplay } from './equations.ts'
 import { blendCatchUp } from './blendCatchUp.ts'
 import { families } from '../session/host/families.ts'
-import { hasSubgroups } from '../gpu/core/subgroups.ts'
 import type { Clipping } from '../gpu/core/clipDistances.ts'
 import {
   blendVariantPipeline,
@@ -409,7 +408,6 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
     stage,
     diagnostic: variant ? DIAGNOSTIC_BLEND_WGSL : undefined,
     dual,
-    subgroups: hasSubgroups(device),
     clipping: setup.clipping,
     graphs: setup.graphs,
     offsets: setup.offsets,
