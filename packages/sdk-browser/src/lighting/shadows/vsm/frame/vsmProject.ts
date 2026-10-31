@@ -252,7 +252,7 @@ function classicOf(
 
 /** Whether the frame averages its rays over time (`VsmProjectionFrame.integrates`): the temporal antialiasing runs (`taaRuns`, the reader every pass uses) and the temporal sequences
  *  are not frozen (`noiseFrame` draws a frozen session at phase zero, every image the same jitter). Where it does not, a trace takes at least `VSM_UNFILTERED_RAYS`. */
-export const vsmFrameIntegrates = (rt: WebgpuPagesRuntime) =>
+const vsmFrameIntegrates = (rt: WebgpuPagesRuntime) =>
   taaRuns(rt) && rt.context.freezeTemporalSequences !== true
 
 /** The frame's projection context (`VsmProjectionFrame`), rebuilt in place in `scratch` from the

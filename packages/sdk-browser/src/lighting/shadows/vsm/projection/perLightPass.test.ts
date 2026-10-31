@@ -53,6 +53,7 @@ function perLightKit(
     height: 32,
     camera,
     frameIndex: 1,
+    integrates: true,
     lights,
   }
   writeVsmProjectionFrame(kit.res, frame)
