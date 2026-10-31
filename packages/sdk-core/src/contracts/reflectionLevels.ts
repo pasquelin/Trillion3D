@@ -88,13 +88,15 @@ export const REFLECTION_LEVEL_KNOBS: Readonly<
   },
 }
 
-/** What each quality preset below the top writes of the level, the reference's own scalability rows: the lowest
- *  allows no reflection, the second (`balanced`) the screen's reflections alone (`medium`, as the reference's medium row
- *  keeps its screen-space reflections when it allows no traced ones), the fourth is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`;
- *  `cinematic` is the level of its own name, the reference's fifth row. */
+/** What each quality preset below the top writes of the level: the lowest allows no reflection; `balanced` and
+ *  `fine` take `high`, every source of reflection (the screen's, then the scene's past it) sampled in blocks of two
+ *  pixels — a deliberate step above the reference's medium row, which keeps the screen's reflections alone: past the
+ *  screen it costs 0.1 to 0.9 ms (clock, light-that-bounces, from-clay-to-chrome, long-district) and keeps what leaves
+ *  the screen reflected (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`; `cinematic` is the
+ *  level of its own name, the reference's fifth row. `medium` stays a level a project may ask for. */
 export const REFLECTION_PRESET_LEVELS = {
   smooth: { reflectionQuality: 'off' },
-  balanced: { reflectionQuality: 'medium' },
+  balanced: { reflectionQuality: 'high' },
   fine: { reflectionQuality: 'high' },
   cinematic: { reflectionQuality: 'cinematic' },
 } as const
