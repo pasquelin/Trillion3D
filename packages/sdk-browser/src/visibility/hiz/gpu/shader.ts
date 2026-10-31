@@ -271,7 +271,7 @@ fn buildHiz(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_id) lid:ve
  * bounds, the culling farthest, the nearest and the finished depth's farthest (the first alone in
  * the culling build). It reduces
  * `HIZ_PASS_LEVELS` mips per dispatch through workgroup memory: each thread reads one 2 × 2
- * square of the source level and the workgroup reduces its 8 × 8 results down to one texel, each
+ * square of the source level and the workgroup reduces its `HIZ_BUILD_SIDE` × `HIZ_BUILD_SIDE` results down to one texel, each
  * level the bound of four taken in the same order as a per-level reduction, so every mip holds the
  * same value. The first pass reads the depth texture itself, reducing level 1 straight from it
  * (the planes' slopes are the only level-0 words it writes).
