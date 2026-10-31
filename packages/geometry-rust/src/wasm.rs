@@ -1,7 +1,8 @@
-//! The run-time cut's entry in the browser's kernels (`kernels.wasm`, which holds the page codec's
-//! entries beside it): the triangles of one request block (`read_request`, the block the page
-//! encoder reads) cut as the compiler cuts them (`runtime::cut`), the whole cut handed back as one
-//! held answer (`hold`), little-endian, its sections in this order:
+//! The run-time cut's entries in the browser's kernels (`kernels.wasm`, which holds the page codec's
+//! entries beside them): the triangles of one request block (`read_request`, the block the page
+//! encoder reads) cut as the compiler cuts them (`runtime::cut`), or the placements of the parts
+//! whose roots it holds assembled (`runtime::assemble`), the whole cut handed back as one held
+//! answer (`hold`, `answer.rs`), little-endian, its sections in this order:
 //!
 //! 1. the header, `CUT_HEADER_WORDS` words (`header`);
 //! 2. a page's words, `CUT_PAGE_WORDS` each (`page`);
@@ -12,20 +13,29 @@
 //! 7. a page's doubles, `CUT_PAGE_FLOATS` each (`page_floats`): its replacement error infinite on a
 //!    root;
 //! 8. a group's doubles, `CUT_GROUP_FLOATS` each (`group_floats`);
-//! 9. the culling hierarchy, `CULLING_STRIDE` doubles a node (`CullingNode::flat`).
-use crate::runtime::{cut, CutPage, Drawn};
+//! 9. the culling hierarchy, `CULLING_STRIDE` doubles a node (`CullingNode::flat`);
+//! 10. an assembly's parents, `CUT_PARENT_FLOATS` doubles a placement, in its order: the error and
+//!     the ball of the group that replaces its root in its part's space, a radius of 0 for none;
+//! 11. a level cut's roots (`RootCover`): `CUT_COVER_FLOATS` doubles — their error, then their
+//!     ball —, the count of their attribute columns and each one's flag and width, their
+//!     positions, their corners, then each column over their vertices.
+use crate::runtime::{assemble, cut, Drawn, Part};
+use crate::Mat4;
+use answer::answer;
 use trillion3d_page_codec::wasm::encode::{read_request, refuse, Request};
 use trillion3d_page_codec::wasm::held::hold;
-use trillion3d_page_codec::wasm::math::view_mut;
+use trillion3d_page_codec::wasm::math::{view, view_mut};
+
+mod answer;
 
 /// The cut keeps its source order (`runtime::Drawn::ordered`).
 pub const CUT_ORDERED: u32 = 1;
 /// The cut builds the coarser levels of a static surface (`runtime::Drawn::levels`).
 pub const CUT_LEVELS: u32 = 2;
 /// The layout of the answer, raised by every change of it.
-pub const CUT_VERSION: u32 = 1;
+pub const CUT_VERSION: u32 = 2;
 /// Words of the answer's header (`header`).
-pub const CUT_HEADER_WORDS: usize = 8;
+pub const CUT_HEADER_WORDS: usize = 10;
 /// Words of a page (`page`).
 pub const CUT_PAGE_WORDS: usize = 12;
 /// Words of a group (`group`).
@@ -34,6 +44,15 @@ pub const CUT_GROUP_WORDS: usize = 5;
 pub const CUT_PAGE_FLOATS: usize = 16;
 /// Doubles of a group (`group_floats`).
 pub const CUT_GROUP_FLOATS: usize = 5;
+/// Doubles of an assembly's placement's parent: its error, then its ball.
+pub const CUT_PARENT_FLOATS: usize = 5;
+/// Doubles of a level cut's roots, before their arrays: their error, then their ball.
+pub const CUT_COVER_FLOATS: usize = 5;
+/// Doubles of an assembly's part: the first and the count of its corners and of its vertices among
+/// the request's, the error its roots were made at, then their ball.
+pub const CUT_PART_FLOATS: usize = 9;
+/// Doubles of an assembly's placement: its part's rank, then its column-major matrix.
+pub const CUT_INSTANCE_FLOATS: usize = 17;
 
 /// The header's words: the version, then the count of each section.
 pub mod header {
@@ -44,6 +63,9 @@ pub mod header {
     pub const LISTS: usize = 4;
     pub const CORNERS: usize = 5;
     pub const GEOMETRY: usize = 6;
+    pub const PARENTS: usize = 7;
+    pub const COVER_VERTICES: usize = 8;
+    pub const COVER_CORNERS: usize = 9;
 }
 
 /// A page's words: its corners, its geometry, its first corner in its draw order, its header's
@@ -115,123 +137,59 @@ pub unsafe extern "C" fn runtime_cut(request: u32, flags: u32, meta: u32) -> u32
         levels: flags & CUT_LEVELS != 0,
     };
     match cut(&drawn) {
-        Ok(cut) => {
-            let answer = answer(&cut);
-            view_mut::<u32>(meta, 1)[0] = answer.len() as u32;
-            hold(answer);
-            0
-        }
+        Ok(cut) => held(meta, answer(&cut, &[])),
         Err(refusal) => refuse(meta, refusal.code),
     }
 }
 
-/// The answer of `cut`, laid as the module's documentation says.
-fn answer(cut: &crate::runtime::Cut) -> Vec<u8> {
-    let (pages, groups) = (&cut.pages, &cut.groups);
-    let mut head = [0u32; CUT_HEADER_WORDS];
-    head[header::VERSION] = CUT_VERSION;
-    head[header::PAGES] = pages.len() as u32;
-    head[header::GROUPS] = groups.len() as u32;
-    head[header::NODES] = cut.culling.len() as u32;
-    head[header::LISTS] = groups
+/// Assembles the `instance_count` placements at `instances` (`CUT_INSTANCE_FLOATS` doubles each)
+/// over the `part_count` parts at `parts` (`CUT_PART_FLOATS` doubles each), whose roots `request`
+/// holds. Returns as `runtime_cut` does, the answer carrying each placement's parent.
+///
+/// # Safety
+/// As `runtime_cut`; `parts` and `instances` must lie in live reservations of those many doubles.
+#[no_mangle]
+pub unsafe extern "C" fn runtime_assembly(
+    request: u32,
+    parts: u32,
+    part_count: u32,
+    instances: u32,
+    instance_count: u32,
+    meta: u32,
+) -> u32 {
+    let Request {
+        indices,
+        positions,
+        attributes,
+        ..
+    } = read_request(request);
+    let parts: Vec<Part> = (view::<f64>(parts, part_count as usize * CUT_PART_FLOATS))
+        .as_chunks::<CUT_PART_FLOATS>()
+        .0
         .iter()
-        .map(|g| g.children.len() + g.outputs.len())
-        .sum::<usize>() as u32;
-    head[header::CORNERS] = pages.iter().map(|p| p.cluster.indices.len()).sum::<usize>() as u32;
-    head[header::GEOMETRY] = pages.iter().map(|p| p.page.bytes.len()).sum::<usize>() as u32;
-    let mut out = Words(Vec::new());
-    out.u32s(head);
-    let (mut corner, mut byte) = (0, 0);
-    for CutPage {
-        cluster,
-        page,
-        start,
-    } in pages
-    {
-        let mut words = [0u32; CUT_PAGE_WORDS];
-        words[page::CORNER_COUNT] = cluster.indices.len() as u32;
-        words[page::CORNER_FIRST] = corner;
-        words[page::GEOMETRY_OFFSET] = byte;
-        words[page::GEOMETRY_BYTES] = page.bytes.len() as u32;
-        words[page::START] = *start;
-        words[page::VERTEX_COUNT] = page.header.vertex_count as u32;
-        words[page::FLAGS] = page.header.flags;
-        words[page::DECODED_BYTES] = page.header.decoded_bytes() as u32;
-        words[page::RESIDENT_BYTES] = page.header.resident_bytes() as u32;
-        words[page::LEVEL] = cluster.level as u32;
-        words[page::GROUP] = cluster.group.map_or(NONE, |g| g as u32);
-        words[page::SOURCE] = cluster.source.map_or(NONE, |g| g as u32);
-        out.u32s(words);
-        corner += cluster.indices.len() as u32;
-        byte += page.bytes.len() as u32;
+        .map(|p| Part {
+            corners: p[0] as usize..(p[0] + p[1]) as usize,
+            vertices: p[2] as usize..(p[2] + p[3]) as usize,
+            error: p[4],
+            sphere: [p[5], p[6], p[7], p[8]],
+        })
+        .collect();
+    let placed: Vec<(usize, Mat4)> =
+        (view::<f64>(instances, instance_count as usize * CUT_INSTANCE_FLOATS))
+            .as_chunks::<CUT_INSTANCE_FLOATS>()
+            .0
+            .iter()
+            .map(|p| (p[0] as usize, std::array::from_fn(|k| p[1 + k])))
+            .collect();
+    match assemble((positions, indices, &attributes), &parts, &placed) {
+        Ok(assembled) => held(meta, answer(&assembled.cut, &assembled.parents)),
+        Err(refusal) => refuse(meta, refusal.code),
     }
-    let mut list = 0;
-    for reduction in groups {
-        let mut words = [0u32; CUT_GROUP_WORDS];
-        words[group::LEVEL] = reduction.level as u32;
-        words[group::CHILDREN_FIRST] = list;
-        words[group::CHILDREN_COUNT] = reduction.children.len() as u32;
-        words[group::OUTPUTS_FIRST] = list + reduction.children.len() as u32;
-        words[group::OUTPUTS_COUNT] = reduction.outputs.len() as u32;
-        out.u32s(words);
-        list += (reduction.children.len() + reduction.outputs.len()) as u32;
-    }
-    for reduction in groups {
-        out.u32s((reduction.children.iter().chain(&reduction.outputs)).map(|&c| c as u32));
-    }
-    for page in pages {
-        out.u32s(page.cluster.indices.iter().copied());
-    }
-    out.align8();
-    for page in pages {
-        out.0.extend_from_slice(&page.page.bytes);
-    }
-    out.align8();
-    for CutPage { cluster, page, .. } in pages {
-        let mut floats = [0f64; CUT_PAGE_FLOATS];
-        let [low, high] = page.bounds;
-        floats[page_floats::LOD_ERROR] = cluster.lod_error;
-        floats[page_floats::PARENT_ERROR] = cluster.parent_error;
-        for axis in 0..3 {
-            floats[page_floats::MIN + axis] = f64::from(low[axis]);
-            floats[page_floats::MAX + axis] = f64::from(high[axis]);
-        }
-        floats[page_floats::SPHERE..page_floats::SPHERE + 4].copy_from_slice(&cluster.sphere);
-        floats[page_floats::PARENT_SPHERE..page_floats::PARENT_SPHERE + 4]
-            .copy_from_slice(&cluster.parent_sphere);
-        out.f64s(floats);
-    }
-    for reduction in groups {
-        let mut floats = [0f64; CUT_GROUP_FLOATS];
-        floats[group_floats::ERROR] = reduction.error;
-        floats[group_floats::SPHERE..group_floats::SPHERE + 4].copy_from_slice(&reduction.sphere);
-        out.f64s(floats);
-    }
-    for node in &cut.culling {
-        out.f64s(node.flat());
-    }
-    out.0
 }
 
-/// An answer being laid, little-endian.
-struct Words(Vec<u8>);
-impl Words {
-    /// Appends `values`, each as its little-endian bytes (`bytes`).
-    fn put<T, const N: usize>(
-        &mut self,
-        values: impl IntoIterator<Item = T>,
-        bytes: fn(T) -> [u8; N],
-    ) {
-        self.0.extend(values.into_iter().flat_map(bytes));
-    }
-    fn u32s(&mut self, values: impl IntoIterator<Item = u32>) {
-        self.put(values, u32::to_le_bytes);
-    }
-    fn f64s(&mut self, values: impl IntoIterator<Item = f64>) {
-        self.put(values, f64::to_le_bytes);
-    }
-    fn align8(&mut self) {
-        let padded = self.0.len().next_multiple_of(8);
-        self.0.resize(padded, 0);
-    }
+/// Holds `answer` for the loader, its length in `meta`: 0.
+unsafe fn held(meta: u32, answer: Vec<u8>) -> u32 {
+    view_mut::<u32>(meta, 1)[0] = answer.len() as u32;
+    hold(answer);
+    0
 }

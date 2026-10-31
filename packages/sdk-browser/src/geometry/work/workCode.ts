@@ -76,10 +76,13 @@ export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTas
   return new Uint8Array(answer.texels)
 }
 
-/** Drawn triangles, packed by `packDrawn`, cut into pages (`patientTask`). **The caller yields
- *  its buffer.** */
-export async function cutPagesOffThread(packed: ArrayBuffer): Promise<PageCutPayload> {
-  const answer = await patientTask('cut', new Uint8Array(packed))
+/** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s.
+ *  **The caller yields its buffer.** */
+export async function cutPagesOffThread(
+  op: 'cut' | 'assemble',
+  packed: ArrayBuffer,
+): Promise<PageCutPayload> {
+  const answer = await patientTask(op, new Uint8Array(packed))
   if (!answer.ok || !answer.cut) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
   return answer.cut
 }

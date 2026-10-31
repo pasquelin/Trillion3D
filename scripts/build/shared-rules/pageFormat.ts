@@ -183,6 +183,10 @@ export function runtimeCutAbiTs() {
       'CUT_GROUP_WORDS',
       'CUT_PAGE_FLOATS',
       'CUT_GROUP_FLOATS',
+      'CUT_PARENT_FLOATS',
+      'CUT_COVER_FLOATS',
+      'CUT_PART_FLOATS',
+      'CUT_INSTANCE_FLOATS',
       'NONE',
     ],
     [

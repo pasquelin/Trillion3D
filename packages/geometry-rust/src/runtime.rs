@@ -9,10 +9,14 @@
 //! a root's. A surface drawn in its source order — blended, or lines and sprites, whose quads have
 //! no area — keeps it, in runs, and has no coarser level: a level reorders what it reduces. So has
 //! a deformed one, whose skin and morph targets follow its source vertices.
+//!
+//! A static surface's cut keeps the triangles its roots draw (`RootCover`): what an assembly of its
+//! placements climbs from (`assembly.rs`).
+use crate::dag::assembly::RootCover;
 use crate::dag::bounds::{page_extents, page_grid};
 use crate::dag::{
-    build_dag, cut_finest, DagAttributes, DagCluster, DagGroup, DagSettings, DagStrategy, Grown,
-    InputRules, Trim, DAG_CLUSTER_TRIANGLES, DAG_CLUSTER_VERTICES,
+    build_dag, cut_finest, DagAttributes, DagBuild, DagCluster, DagGroup, DagSettings, DagStrategy,
+    Grown, InputRules, Trim, DAG_CLUSTER_TRIANGLES, DAG_CLUSTER_VERTICES,
 };
 use crate::Result;
 use trillion3d_page_codec::balls::points_ball;
@@ -41,12 +45,17 @@ pub struct CutPage {
     pub start: u32,
 }
 
-/// The cut: its pages, the groups that replace them, and the culling hierarchy over them.
+/// The cut: its pages, the groups that replace them, the culling hierarchy over them, and the
+/// triangles its roots draw, for a cut with coarser levels.
 pub struct Cut {
     pub pages: Vec<CutPage>,
     pub groups: Vec<DagGroup>,
     pub culling: Vec<CullingNode>,
+    pub cover: Option<RootCover>,
 }
+
+mod assembly;
+pub use assembly::{assemble, Assembled, Part};
 
 /// The cut of `drawn`: with its levels for a static surface drawn in no order of its own, which
 /// asks for them; one level otherwise.
@@ -61,23 +70,49 @@ pub fn cut(drawn: &Drawn) -> Result<Cut> {
     }
 }
 
-/// A static surface's cut: the compiler's hierarchy (`build_dag`), its frames kept as the page made
-/// them (`InputRules::as_made`), every cluster written over the vertices the build reads — the
-/// source's and those its reductions placed —, its first corner at its source rank.
-fn cut_levels(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
-    let attributes = DagAttributes { carried };
-    let settings = DagSettings {
+/// The settings every run-time hierarchy is built under: the compiler's, the frames kept as the
+/// page made them (`InputRules::as_made`).
+fn level_settings() -> DagSettings {
+    DagSettings {
         input: InputRules::as_made(),
         ..DagSettings::from(DagStrategy::QemEndpoints)
-    };
-    let mut built = build_dag(
+    }
+}
+
+/// A static surface's cut: the compiler's hierarchy (`build_dag`), paged (`paged`), and the
+/// triangles its roots draw.
+fn cut_levels(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
+    let attributes = DagAttributes { carried };
+    let built = build_dag(
         drawn.positions,
         attributes,
         drawn.indices,
-        settings,
+        level_settings(),
         &|| Ok(()),
     )?;
-    let (positions, carried) = Grown::arrays(&built.grown, drawn.positions, attributes);
+    paged(
+        built,
+        (drawn.positions, attributes),
+        drawn.deformation,
+        true,
+    )
+}
+
+/// The pages of a built hierarchy: every cluster written over the vertices the build reads — the
+/// source's (`source`) and those its reductions placed —, its first corner at its source rank;
+/// with `roots`, the triangles its roots draw (`RootCover`), read from the same arrays.
+fn paged(
+    mut built: DagBuild,
+    (source, attributes): (&[f32], DagAttributes),
+    deformation: &Deformation,
+    roots: bool,
+) -> Result<Cut> {
+    let (positions, carried) = Grown::arrays(&built.grown, source, attributes);
+    let cover = if roots {
+        RootCover::of(&built.clusters, positions, &carried)
+    } else {
+        None
+    };
     let origin = (built.grown.as_ref()).map_or(&[][..], |grown| grown.origin.as_slice());
     let extents = cut_finest(
         Trim::default(),
@@ -91,10 +126,13 @@ fn cut_levels(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
     let written = Written {
         positions,
         carried: &carried,
-        deformed: (drawn.deformation, origin),
+        deformed: (deformation, origin),
     };
     let pages = written.pages(built.clusters, &extents, starts)?;
-    Ok(finish(pages, built.groups))
+    Ok(Cut {
+        cover,
+        ..finish(pages, built.groups)
+    })
 }
 
 /// A cut of one level: the compiler's clusters, each a root drawn as it is, its first corner where
@@ -105,7 +143,10 @@ fn cut_flat(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
         vertices: DAG_CLUSTER_VERTICES,
     };
     let Clustered { indices, ends } = cluster(drawn.positions, drawn.indices, caps, drawn.ordered);
-    let starts: Vec<usize> = std::iter::once(0).chain(ends.iter().copied()).collect();
+    // One start per cluster: where the one before it ended.
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(ends[..ends.len().saturating_sub(1)].iter().copied())
+        .collect();
     let clusters: Vec<DagCluster> = (starts.iter().zip(&ends))
         .map(|(&from, &to)| {
             let corners = indices[from..to].to_vec();
@@ -190,6 +231,7 @@ fn finish(pages: Vec<CutPage>, groups: Vec<DagGroup>) -> Cut {
         pages,
         groups,
         culling,
+        cover: None,
     }
 }
 

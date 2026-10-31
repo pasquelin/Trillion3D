@@ -16,6 +16,7 @@
  * (`frame/prepare/layerGrowth.ts`). Refused, by name, where the catalogue, the pool or the
  * pass cannot hold it (`catalogueRefusal`, `blendRefusal`).
  */
+import { REQUEST_PRIORITY_MIN } from '../../geometry/dag/request/request.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { collectedSink, type Collected } from '../../geometry/selection/collect.ts'
@@ -27,6 +28,8 @@ import { forEachMaterialTexture } from '../../materials/classes/materialTextures
 import { appendWebgpuTexture } from '../../frame/io/appendTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { joinGrownRoots } from '../growth/webgpuGrowth.ts'
+import { rootRankOfRow } from '../update.ts'
+import type { PlacementRows } from '../rows/rows.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
 import { objectClassesCompiled } from './classGate.ts'
 import {
@@ -129,4 +132,34 @@ export async function addWebgpuPlacements(
     return 'the deformation stage or the float pool was refused'
   if (closed(rt)) return CLOSED
   return joinCatalogued(rt, into, copies)
+}
+
+/** Each root's last ask for its missing pages: one at a time, whatever the frames between two
+ *  residency updates. */
+const asked = new WeakMap<object, { readonly left: number }>()
+
+/** Whether row `row` of `rows` draws with all its pages (`PlacementGrowth.sourceResident`): the
+ *  root that reads it in the cut (`rootRankOfRow`, the rows' index the follow keeps), and every
+ *  page of its primitive resident in the residency the cut reads (`clusters.residency`). The pages
+ *  missing are asked for (`prefetch`), seen or not: the finest levels of a cell's merged mesh lie
+ *  inside the placements it merges, whose depth hides them from the cut's requests
+ *  (`../../geometry/dag/request/request.ts`), and the coarser ones would stand in for them beside
+ *  those placements for good. */
+export function webgpuSourceResident(rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) {
+  const { selectionRoots, clusters } = rt.layout
+  const root = selectionRoots[rootRankOfRow(selectionRoots, rows, row)]
+  const base = root?.packedBase
+  if (!root || base === undefined || shut(rt)) return false
+  // While its last ask is still to be read, a page missing answers.
+  const waiting = (asked.get(root)?.left ?? 0) > 0
+  const missing: number[] = []
+  for (let page = 0; page < root.pages.length; page++)
+    if (clusters.residency.flag(base + page) === 0) {
+      if (waiting) return false
+      missing.push(base + page)
+    }
+  if (!missing.length) return true
+  // Below every view's requests: its placements draw meanwhile.
+  asked.set(root, rt.services.residency.prefetch(missing, 1, REQUEST_PRIORITY_MIN))
+  return false
 }

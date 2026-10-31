@@ -33,7 +33,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
   const { contents, lights, schedule } = parts
   return {
     pose(node: Object3D) {
-      contents.poses.moved(node)
+      contents.moved(node)
       if (!isLightNode(node) || node.children.length) lights.boundsMoved()
       if (lights.held && lights.holds(node)) parts.relight()
       else parts.invalidate()
@@ -41,7 +41,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
     posed(nodes: readonly Object3D[]) {
       let relight = false
       for (const node of nodes) {
-        contents.poses.moved(node)
+        contents.moved(node)
         relight ||= !!lights.held && lights.holds(node)
       }
       lights.boundsMoved()
@@ -59,7 +59,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
     // A mesh's row carries the flag, written as a pose is; a light's is written with the lights.
     shadow(node: Object3D) {
       if (isLightNode(node)) return parts.relight()
-      contents.poses.moved(node)
+      contents.moved(node)
       parts.invalidate()
     },
     content(node: Object3D) {

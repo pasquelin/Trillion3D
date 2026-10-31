@@ -1,0 +1,198 @@
+/**
+ * THE STEPS OF A WORLD'S ASSEMBLIES: the placements of a group placed in their cells once quiet, a
+ * quiet cell merged in a page worker, and a merged cell given way to once its mesh is resident.
+ */
+import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
+import { assembleRuntimePrimitive } from '../../../geometry/runtime/runtimePrimitive.ts'
+
+import { newResource, type Cut } from '../cuts.ts'
+import { revokeUrls } from '../../../geometry/streaming/served.ts'
+import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
+import { cellGrid, cellOf, standsAt } from './cells.ts'
+import type { Cell, Group } from './cells.ts'
+import { assemblyRequest } from './request.ts'
+import { castAs } from './merged.ts'
+import { QUIET_MS, changed, giveUp, goLive, later, type AssemblyState } from './assemblyState.ts'
+
+/** What a page worker's build of a cell gives (`assembleRuntimePrimitive`). */
+type AssembledPrimitive = Awaited<ReturnType<typeof assembleRuntimePrimitive>>
+
+/** The cells merged at once: one page worker each, the others left to the streaming. */
+const BUILDS = 2
+/** How long a merged mesh may wait on all its pages before its cell gives it up until it changes,
+ *  counted in the time between steps (`STEP_MS_MAX` at most each): a page in the background, whose
+ *  frames stop, gives up none, whatever the display's rate. */
+const LIVE_MS = 30_000
+/** The most one step counts towards `LIVE_MS`. */
+export const STEP_MS_MAX = 100
+
+/** Whether every placement of `cell` holds a row: one waiting on one (a full batch) is merged once
+ *  it does. */
+function everyHoldsRow(state: AssemblyState, cell: Cell) {
+  for (const mesh of cell.members)
+    if ((state.parts.batches.seats.get(mesh)?.row ?? -1) < 0) return false
+  return true
+}
+
+/** A build of a cell: the version it merges, its resource's key, its placements in order and the
+ *  origin its merged mesh stands at. */
+type Build = {
+  version: number
+  key: string
+  order: Mesh[]
+  origin: readonly [number, number, number]
+}
+
+/** `built` landed for `cell`: its merged mesh seated hidden, held by the cell at once — a step that
+ *  throws then gives it up, its resource let go. False, the build let go, when the cell changed
+ *  meanwhile or the world is gone. */
+function land(state: AssemblyState, cell: Cell, build: Build, built: AssembledPrimitive) {
+  const { parents: placed, ...runtime } = built
+  if (state.disposed || cell.version !== build.version) return (revokeUrls(runtime.urls), false)
+  const { order, origin } = build
+  const first = state.joined.get(order[0])!.batch
+  let cut: Cut | undefined, owner: Mesh
+  try {
+    const { drawn, doubleSided } = first.cut
+    cut = newResource({ key: build.key, drawn, doubleSided }, runtime)
+    owner = new Mesh(cut.geometry, first.entry.material)
+  } catch (error) {
+    if (cut) state.parts.hold(cut, false)
+    else revokeUrls(runtime.urls)
+    throw error
+  }
+  cut.users.add(owner)
+  const merged = { owner, cut, order, parents: placed, live: false, waited: 0 }
+  cell.merged = merged
+  state.owners.set(owner, merged)
+  owner.position.set(...origin)
+  castAs(owner, order[0])
+  // Seated hidden: its coarse levels would draw over its placements' own until it goes live.
+  state.parts.batches.seat(owner, cut, first.entry)
+  state.parts.writeOwner(owner)
+  return true
+}
+
+/** Merges `cell` in a page worker; its placements give way once the merged mesh is resident. */
+function merge(state: AssemblyState, cell: Cell, order: Mesh[]) {
+  // The cell's origin, where its merged mesh stands: its vertices are held about it, in single
+  // precision, however far the cell lies.
+  const build: Build = {
+    version: (cell.merging = cell.version),
+    key: `assembly:${++state.merges}`,
+    order,
+    origin: standsAt(order[0]),
+  }
+  const rootsOf = (mesh: Mesh) => state.joined.get(mesh)!.batch.cut.runtime.roots!
+  state.building++
+  let landed = false
+  // Built inside the chain: a request that throws gives the cell up like a refused one.
+  void Promise.resolve()
+    .then(() => assembleRuntimePrimitive(assemblyRequest(order, rootsOf, build.origin)))
+    .then((built) => void (landed = land(state, cell, build, built)))
+    // A cell that cannot be merged draws its placements, and waits on nothing until it changes.
+    .catch((error) => {
+      if (cell.version !== build.version) return
+      // The merge refused by name is refused again; a worker gone may build it in the next session.
+      if (`${error}`.includes('INVALID_ASSEMBLY')) cell.refused = cell.version
+      giveUp(state, cell)
+    })
+    // A merged mesh landed is seated by the frame it asks.
+    .finally(() => {
+      if (cell.merging === build.version) cell.merging = undefined
+      state.building--
+      if (!state.disposed) state.wake(landed)
+    })
+}
+/** Every placement of `group` unplaced again, before those still waiting — they joined
+ *  earlier —, its cells undone: its side is measured anew. */
+function unplaceAll(state: AssemblyState, group: Group) {
+  const placed: Mesh[] = []
+  for (const cell of group.cells.values()) {
+    for (const mesh of cell.members) {
+      state.joined.get(mesh)!.cell = undefined
+      placed.push(mesh)
+    }
+    cell.members.clear()
+    changed(state, cell)
+  }
+  group.cells.clear()
+  group.unplaced = new Set([...placed, ...group.unplaced])
+}
+/** The placements of `group` waiting to be placed that are quiet, in the order they joined: the
+ *  walk stops at the first that is not, a frame asked once it is. */
+function quietRun(state: AssemblyState, group: Group, t: number) {
+  const ready: Mesh[] = []
+  for (const mesh of group.unplaced) {
+    const quietIn = QUIET_MS - (t - state.joined.get(mesh)!.at)
+    if (quietIn > 0) {
+      later(state, quietIn)
+      break
+    }
+    ready.push(mesh)
+  }
+  return ready
+}
+
+/** The placements of `group` that joined `QUIET_MS` ago, each placed in the cell it stands in —
+ *  each cell changed once —; the others wait. Its side is measured from the quiet ones, once some
+ *  are, and again once it holds four times more. False while some wait. */
+export function place(state: AssemblyState, group: Group, t: number) {
+  let ready = quietRun(state, group, t)
+  if (!ready.length) return !group.unplaced.size
+  // Measured against the quiet ones alone: a group still streaming in is not cut again each step.
+  if (group.count - group.unplaced.size + ready.length > 4 * group.sizedFrom) {
+    unplaceAll(state, group)
+    ready = quietRun(state, group, t)
+    const { side, corner } = cellGrid(ready.map(standsAt))
+    group.side = side
+    group.corner = corner
+    group.sizedFrom = ready.length
+  }
+  const touched = new Set<Cell>()
+  for (const mesh of ready) {
+    const key = cellOf(standsAt(mesh), group.side, group.corner)
+    let cell = group.cells.get(key)
+    if (!cell) group.cells.set(key, (cell = { key, members: new Set(), changed: t, version: 0 }))
+    cell.members.add(mesh)
+    state.joined.get(mesh)!.cell = cell
+    group.unplaced.delete(mesh)
+    touched.add(cell)
+  }
+  touched.forEach((cell) => changed(state, cell))
+  return !group.unplaced.size
+}
+/** Whether a source joined in place draws with all its pages (`PlacementGrowth.sourceResident`). */
+export type SourceResident = NonNullable<PlacementGrowth['sourceResident']>
+
+/** One step of `cell`, `dt` after the last: merged once quiet, given way to once its merged mesh is
+ *  `resident`. True while it waits on a frame; it leaves `pending` once it waits on nothing. */
+export function stepCell(
+  state: AssemblyState,
+  cell: Cell,
+  resident: SourceResident,
+  t: number,
+  dt: number,
+) {
+  const { parts } = state
+  const { merged } = cell
+  if (merged) {
+    const seat = parts.batches.seats.get(merged.owner)
+    if (seat?.batch.rows && seat.row >= 0 && resident(seat.batch.rows, seat.row))
+      goLive(state, merged, true)
+    else if ((merged.waited += dt) < LIVE_MS) return true
+    else giveUp(state, cell)
+  } else if (cell.merging !== undefined) return false
+  else if (cell.given !== cell.version && cell.members.size > 1) {
+    // Not quiet: a frame is asked once it is. Placements waiting on a row: the frame that seats
+    // them steps it again.
+    if (t - cell.changed < QUIET_MS) later(state, QUIET_MS - (t - cell.changed))
+    else if (state.building < BUILDS) {
+      if (everyHoldsRow(state, cell)) merge(state, cell, [...cell.members])
+    }
+    return false
+  }
+  // Drawn, given up, or nothing left to merge: it waits on nothing.
+  state.pending.delete(cell)
+  return false
+}

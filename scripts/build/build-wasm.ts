@@ -131,9 +131,9 @@ function main(): void {
   const FLAGS = {
     AR_wasm32_unknown_unknown: rustTool('llvm-ar'),
     CFLAGS_wasm32_unknown_unknown: '-msimd128',
-    // A path dependency (`packages/math/rust`) and a registry crate (`rayon`) are compiled under
-    // their absolute paths, which their panic locations would carry into the committed module: the
-    // checkout's root becomes `.`, cargo's home `cargo`. The flags go one per field, split by the
+    // A path dependency (`packages/math/rust`) and the registry crates (`smallvec`) are compiled
+    // under their absolute paths, which their panic locations would carry into the committed module:
+    // the checkout's root becomes `.`, cargo's home `cargo`. The flags go one per field, split by the
     // unit separator, so a root with a space stays one flag.
     CARGO_ENCODED_RUSTFLAGS: [
       '-C',

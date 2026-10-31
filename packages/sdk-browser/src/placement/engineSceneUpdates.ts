@@ -64,6 +64,11 @@ export type PlacementGrowth = {
    *  made over every root. `undefined` once it waits to join, or when there is nothing to draw —
    *  the session draws one world DAG, another's —; else the refusal, by name. */
   addWorldRoots?(roots: object): Promise<string | undefined>
+  /** Whether row `row` of `rows`, joined (`addPlacements`), draws now with every page of its
+   *  source resident in what the cut reads — what a run-time assembly waits on before its
+   *  instances give way to it (`session/world/assemblies`) —; the pages missing are asked for
+   *  meanwhile, whether the cut sees them or not. */
+  sourceResident?(rows: PlacementRows, row: number): boolean
 }
 
 /** What an engine lets a host change in the scene it prepared, without preparing it again. */
