@@ -5,7 +5,7 @@ import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 /** The deepest pyramid the camera builds. */
 export const HIZ_MAX_LEVELS = 16
 /** Mips one build pass reduces in workgroup memory: a 16 × 16 workgroup reduces a 32 × 32 source
- *  tile down to one texel (four levels, 8 × 8 workgroups, took a fifth longer on long-district). */
+ *  tile down to one texel. */
 export const HIZ_PASS_LEVELS = 5
 /** Threads per side of a build workgroup: each reduces one 2 × 2 square, and the workgroup
  *  halves them `HIZ_PASS_LEVELS - 1` more times down to one texel. */

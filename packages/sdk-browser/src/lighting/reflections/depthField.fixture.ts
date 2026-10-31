@@ -3,7 +3,7 @@
 // the Hi-Z oracle's reductions.
 import { f32Bits } from '../../../../math/src/float/bits.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { HIZ_SHADER, HIZ_UNIFORM_VAR, HIZ_WITH_TRACE } from '../../visibility/hiz/gpu/shader.ts'
+import { HIZ_DEPTH_TILE, HIZ_SHADER, HIZ_UNIFORM_VAR, HIZ_WITH_TRACE } from '../../visibility/hiz/gpu/shader.ts'
 import { pyramidBytes } from '../../visibility/hiz/gpu/oracle.ts'
 import { HIZ_BUILD_SIDE, HIZ_MAX_LEVELS } from '../../visibility/hiz/gpu/uniforms.ts'
 import {
@@ -139,7 +139,7 @@ export function depthField(
       ],
       hizPut: (i: number, _: number, word: number) => void (slopes[i] = word),
       // The workgroup's depth tile and its first pixel, which `hizLoadDepthTile` writes.
-      hizDepthTile: new Float64Array((2 * HIZ_BUILD_SIDE + 4) ** 2),
+      hizDepthTile: new Float64Array(HIZ_DEPTH_TILE ** 2),
       hizDepthOrigin: [0, 0],
     },
   )
