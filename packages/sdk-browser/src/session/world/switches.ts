@@ -266,9 +266,10 @@ export function worldSwitches(
       applyHeld(held, families, opened, given)
     },
     ruled: () =>
-      Object.assign({}, ...Object.values(families).map((family) => family.values())) as Partial<
-        MeasuredWorldOptions
-      >,
+      Object.assign(
+        {},
+        ...Object.values(families).map((family) => family.values()),
+      ) as Partial<MeasuredWorldOptions>,
     guides: held.guides,
     dispose: () => stop.abort(),
   }
