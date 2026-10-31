@@ -222,6 +222,11 @@ test('the streak follows the page’s frame, or the target’s own, whatever the
   near([clock.next(1000 / 60, 30)], [2])
   near([clock.next(2000 / 60, 30)], [2])
   near([clock.next(2000 / 60 + 1000 / 30, 30)], [1], 4)
+  const uneven = createMotionBlurClock()
+  uneven.next(0, 30)
+  near([uneven.next(58, 30)], [1000 / 30 / 58], 4)
+  near([uneven.next(74, 30)], [1000 / 30 / 58], 4)
+  near([uneven.next(90, 30)], [2.08], 2)
   const following = createMotionBlurClock()
   following.next(0, 0)
   // Without a target the streak follows a tenth of the way to each new frame, from 60 a second.
