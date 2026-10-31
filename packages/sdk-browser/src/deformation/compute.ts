@@ -25,12 +25,13 @@ import type { SessionDeformation } from './session.ts'
 
 /** The stage's image records, one per dispatch at its own aligned offset (`slot`): the image
  *  number, then the rows that dispatch deforms — its padding groups leave past them. Slot 0 is the
- *  clusters' dispatch, which the decode's list sizes, slot 1 the float-pool blocks'. */
+ *  clusters' dispatch, which the decode's list sizes, slot 1 the float-pool blocks', slot 2 the
+ *  transparent clusters'. */
 function deformationImage(device: GPUDevice) {
-  const slots = uniformSlots(device.limits, 2, 4)
+  const slots = uniformSlots(device.limits, 3, 4)
   const buffer = device.createBuffer({
     label: 'Trillion3D deformation image',
-    size: slots.offset(1)[0] + 16,
+    size: slots.offset(2)[0] + 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   // A record's two words that change, written at each slot; the queue copies them at the call.
@@ -44,11 +45,11 @@ function deformationImage(device: GPUDevice) {
       words[1] = 0
       device.queue.writeBuffer(buffer, 0, words)
     },
-    /** The image number and the rows of the float-pool blocks' dispatch. */
-    writePooled(frame: number, rows: number) {
+    /** The image number and the rows of the dispatch at `slot`, a table's. */
+    writeRows(slot: number, frame: number, rows: number) {
       words[0] = frame
       words[1] = rows
-      device.queue.writeBuffer(buffer, slots.offset(1)[0], words)
+      device.queue.writeBuffer(buffer, slots.offset(slot)[0], words)
     },
   }
 }
@@ -225,11 +226,29 @@ export async function createDeformationCompute(device: GPUDevice) {
   )
   const banks = animationBankPass(device, bankLayout, bankPipeline)
   const image = deformationImage(device)
-  const pooledBuffers: DeformationResource[] = []
-  // One group per dispatch slot (0 rows, 1 pooled), made again when a resource it names moved.
-  const held = [heldGroup(), heldGroup()]
+  const tableBuffers: DeformationResource[] = []
+  // One group per dispatch slot (0 rows, 1 pooled, 2 transparent), made again when a resource it
+  // names moved.
+  const held = [heldGroup(), heldGroup(), heldGroup()]
   const bind = (buffers: readonly DeformationResource[], slot: number) =>
     bindDeformation(device, layout, image, held[slot], buffers, slot)
+  /** The rows of `rows`, a table of the stage's dispatch `slot`, deformed: the passes' resources,
+   *  the table in place of the visible clusters' records. */
+  const encodeTable = (
+    steps: ComputeRun,
+    buffers: readonly DeformationResource[],
+    frame: number,
+    rows: { table: GPUBuffer; count: number },
+    slot: number,
+  ) => {
+    image.writeRows(slot, frame, rows.count)
+    const pass = steps.pass(DEFORM_PASS)
+    pass.setPipeline(pipeline)
+    tableBuffers.splice(0, tableBuffers.length, ...buffers)
+    tableBuffers[DEFORMATION_BINDING.pages] = rows.table
+    pass.setBindGroup(0, bind(tableBuffers, slot))
+    dispatchRows(pass, rows.count)
+  }
   /** The animation banks' tracks posed and the float-pool blocks deformed: once an image, before
    *  the cut. */
   const encode = (
@@ -243,15 +262,7 @@ export async function createDeformationCompute(device: GPUDevice) {
     const steps = poolRun.begin(encoder)
     if (deformation?.tracks.count)
       banks.encode(steps, buffers[DEFORMATION_BINDING.positions] as GPUBuffer, deformation)
-    if (!pooled?.count) return void steps.end()
-    image.writePooled(frame, pooled.count)
-    const pass = steps.pass(DEFORM_PASS)
-    pass.setPipeline(pipeline)
-    // The float-pool blocks' set: the passes' resources, their rows the pooled table.
-    pooledBuffers.splice(0, pooledBuffers.length, ...buffers)
-    pooledBuffers[DEFORMATION_BINDING.pages] = pooled.table
-    pass.setBindGroup(0, bind(pooledBuffers, 1))
-    dispatchRows(pass, pooled.count)
+    if (pooled?.count) encodeTable(steps, buffers, frame, pooled, 1)
     steps.end()
   }
   const encodeClusters = (
@@ -262,9 +273,21 @@ export async function createDeformationCompute(device: GPUDevice) {
     image.writeFrame(frame)
     encodeListed(steps, listedPipeline, buffers, bind(buffers, 0))
   }
+  /** The transparent clusters deformed: no decode lists them (`blendedRows.ts`). */
+  const encodeEntries = (
+    encoder: GPUCommandEncoder,
+    buffers: readonly DeformationResource[],
+    frame: number,
+    rows: { table: GPUBuffer; count: number },
+  ) => {
+    const steps = poolRun.begin(encoder)
+    encodeTable(steps, buffers, frame, rows, 2)
+    steps.end()
+  }
   return {
     encode,
     encodeClusters,
+    encodeEntries,
     dispose() {
       image.buffer.destroy()
       banks.dispose()

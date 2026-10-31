@@ -1,6 +1,7 @@
 import { createMaterialTable, type MaterialTable } from '../../../materials/table/materialTable.ts'
 import type { DeformationCompute } from '../../../deformation/compute.ts'
 import type * as DeformationCode from '../../../deformation/deformationCode.ts'
+import type { DeformedEntries } from '../../../deformation/blendedRows.ts'
 import type { SessionDeformation } from '../../../deformation/session.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { SHADE_UNIFORM_WORDS } from '../../../visibility/shader/request.ts'
@@ -41,6 +42,8 @@ export interface WebgpuVisState {
   deformationCode?: typeof DeformationCode
   deformationCompute?: DeformationCompute
   pooledDeformation?: { table: GPUBuffer; count: number }
+  /** The transparent clusters' deformation rows (`../../../deformation/blendedRows.ts`). */
+  deformedEntries?: DeformedEntries
   /** An opaque cluster has shown a surface as-is: the image's flags are read (`../../../geometry/clusters/infoWrite.ts`). */
   asIsShown: boolean
   visTexture: GPUTexture | undefined
