@@ -37,8 +37,10 @@ test('every texel a plane of the first pass reads lies in the workgroup’s tile
 test('the tile reaches one texel further behind than the planes’ reach, for the shifted square', () => {
   assert.equal(HIZ_TILE_BEHIND, HIZ_PLANE_REACH + 1)
   assert.equal(HIZ_DEPTH_TILE, 2 * HIZ_BUILD_SIDE + HIZ_TILE_BEHIND + HIZ_PLANE_REACH)
-  // 17 texels: the last cell, 8, is the first lane of the second workgroup and its square starts at 15.
-  assert.equal(hizSquareStart(8, 17, true), 15)
+  // An odd size one past a workgroup's pixels: its last cell is the first lane of the second workgroup, and its square starts one texel back.
+  const size = 2 * HIZ_BUILD_SIDE + 1
+  const start = 2 * HIZ_BUILD_SIDE - 1
+  assert.equal(hizSquareStart(HIZ_BUILD_SIDE, size, true), start)
   const [low] = tileAxis(1)
-  assert.ok(15 - HIZ_PLANE_REACH >= low, 'the plane of pixel 15 reads pixel 13')
+  assert.ok(start - HIZ_PLANE_REACH >= low, `the plane of pixel ${start} reads pixel ${start - HIZ_PLANE_REACH}`)
 })

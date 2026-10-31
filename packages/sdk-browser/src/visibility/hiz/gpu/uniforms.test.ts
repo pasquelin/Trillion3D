@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HIZ_SLOT_WORDS, hizUniformSlots } from './uniforms.ts'
+import { HIZ_MAX_LEVELS, HIZ_PASS_LEVELS, HIZ_SLOT_WORDS, hizUniformSlots } from './uniforms.ts'
 import { createGpuHiz } from './factory.ts'
 import { pyramidLayout } from './pyramid.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -35,8 +35,8 @@ test('a device aligning at 512 lays the build slots 512 bytes apart, the padding
   })
   const hiz = (await createGpuHiz(device, 64, 32))!
   const uniforms = buffers.find((b) => b.label === 'Trillion3D HiZ uniforms')!
-  // The deepest pyramid's four build passes.
-  assert.equal(uniforms.size, 4 * 512)
+  // The deepest pyramid's build passes.
+  assert.equal(uniforms.size, Math.ceil((HIZ_MAX_LEVELS - 1) / HIZ_PASS_LEVELS) * 512)
   const sent = () => writes.filter((w) => w.buffer.label === uniforms.label)
   const held = new Uint32Array(uniforms.size / 4)
   /** Every write so far over the buffer's zeros; throws if one reaches a slot's padding. */
