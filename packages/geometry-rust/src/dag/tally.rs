@@ -44,7 +44,8 @@ pub struct GroupTally {
 }
 impl GroupTally {
     /// Tally in JSON, one key per outcome: single form written by report and warning,
-    /// so added field missing nowhere.
+    /// so added field missing nowhere. The native compiler's alone: the browser writes no report.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn json(&self) -> serde_json::Value {
         let mut out = serde_json::Map::new();
         out.insert("reduced".into(), self.reduced.into());
@@ -76,6 +77,8 @@ pub struct DagStall {
     pub outcome: GroupOutcome,
 }
 impl DagStall {
+    /// The stall as the report lists it, the native compiler's alone.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn json(&self) -> serde_json::Value {
         let o = &self.outcome;
         serde_json::json!({

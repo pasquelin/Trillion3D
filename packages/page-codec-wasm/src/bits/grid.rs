@@ -1,5 +1,5 @@
 //! The grid every page of a primitive shares, written once for both cuts: the compiler's
-//! (`geometry_page::quant::page_grid`) and the one the engine runs on drawn triangles
+//! (`dag::bounds::page_grid`) and the one the engine runs on drawn triangles
 //! (`geometry-rust/src/runtime.rs`), in the SDK module. The position precision follows how fine the primitive's clusters are, as a
 //! mesh build sets it; the normals' and tangents' are the mesh's, or the format's.
 
