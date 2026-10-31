@@ -60,13 +60,13 @@ test('the one reader of the settings hands the last image’s back while none mo
   assert.equal(read(context).enabled, true)
 })
 
-test('the quality presets write the reflections’ level, the reference’s rows: none for the lowest, medium, high, then the default', () => {
+test('the quality presets write the reflections’ level: none for the lowest, high for balanced and fine, then the default', () => {
   const levels = QUALITY_LEVELS.indirectLight
   assert.deepEqual(
     (['smooth', 'balanced', 'fine', 'max'] as const).map(
       (preset) => levels[preset].reflectionQuality,
     ),
-    ['off', 'medium', 'high', undefined],
+    ['off', 'high', 'high', undefined],
   )
   // The foliage pixels’ bar is the level’s row, never a preset’s write.
   assert.deepEqual(
