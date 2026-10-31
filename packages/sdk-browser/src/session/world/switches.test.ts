@@ -18,6 +18,19 @@ function session() {
   return { explorer, written }
 }
 
+/** An open session that takes every switch and records those written through `setter`. */
+function recording(setter: string) {
+  const written: unknown[][] = []
+  const setters: Record<string, unknown> = {
+    [setter]: (...write: unknown[]) => void written.push(write),
+  }
+  const explorer = new Proxy(setters, {
+    get: (held, name) => held[name as string] ?? (() => {}),
+  }) as unknown as MeasuredWorld
+  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  return { explorer, written, runtime }
+}
+
 // #363: `createWorld(…, { temporalAntialiasing: false })` opens its sessions with it off, and
 // the property flips the open session in place, never reopening it.
 test('temporal antialiasing is given to the session and switched in place', () => {
@@ -125,13 +138,7 @@ test('the screen error and the bounce are the page’s settings, applied once ea
 // The motion blur's drawing is a family by rule of the world's registry (`MOTION_BLUR_RULES`): the
 // page's settings are written into the session once opened and, after, in place, once each.
 test('how the motion blur is drawn is the page’s setting, applied once each', () => {
-  const written: unknown[][] = []
-  // An open session that takes every switch and records the motion blur's.
-  const setters = { setMotionBlur: (...write: unknown[]) => void written.push(write) }
-  const explorer = new Proxy(setters, {
-    get: (held, name) => held[name as keyof typeof held] ?? (() => {}),
-  }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const { explorer, written, runtime } = recording('setMotionBlur')
   const switches = worldSwitches({ motionBlurQuality: 'medium' }, () => runtime, unseen)
   assert.deepEqual(
     [switches.motionBlur.motionBlurQuality, switches.motionBlur.motionBlurHalfResInput],
@@ -174,12 +181,7 @@ test('how the motion blur is drawn is the page’s setting, applied once each', 
 // The screen-space ambient occlusion's settings are a family by rule (`AMBIENT_OCCLUSION_RULES`), in the
 // image effects' quality group: the page's are written into the session once opened and, after, in place.
 test('how the ambient occlusion is set is the page’s setting, applied once each', () => {
-  const written: unknown[][] = []
-  const setters = { setAmbientOcclusion: (...write: unknown[]) => void written.push(write) }
-  const explorer = new Proxy(setters, {
-    get: (held, name) => held[name as keyof typeof held] ?? (() => {}),
-  }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const { explorer, written, runtime } = recording('setAmbientOcclusion')
   const switches = worldSwitches({ ambientOcclusionIntensity: 0.8 }, () => runtime, unseen)
   assert.deepEqual(
     [
@@ -209,12 +211,7 @@ test('how the ambient occlusion is set is the page’s setting, applied once eac
 // The volumetric fog's settings are a family by rule too (`VOLUMETRIC_FOG_RULES`), in the shadows'
 // quality group: the page's are written into the session once opened and, after, in place, once each.
 test('how the volumetric fog is drawn is the page’s setting, applied once each', () => {
-  const written: unknown[][] = []
-  const setters = { setVolumetricFog: (...write: unknown[]) => void written.push(write) }
-  const explorer = new Proxy(setters, {
-    get: (held, name) => held[name as keyof typeof held] ?? (() => {}),
-  }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const { explorer, written, runtime } = recording('setVolumetricFog')
   const switches = worldSwitches({ volumetricFogQuality: 'low' }, () => runtime, unseen)
   assert.deepEqual(
     [switches.volumetricFog.volumetricFogQuality, switches.volumetricFog.volumetricFogHistoryShare],
@@ -251,12 +248,7 @@ test('how the volumetric fog is drawn is the page’s setting, applied once each
 // quality presets write the atmosphere's levels in: the page's are written into the session once
 // opened and, after, in place, once each.
 test('how the sky is drawn is the page’s setting, applied once each', () => {
-  const written: unknown[][] = []
-  const setters = { setSkyQuality: (...write: unknown[]) => void written.push(write) }
-  const explorer = new Proxy(setters, {
-    get: (held, name) => held[name as keyof typeof held] ?? (() => {}),
-  }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const { explorer, written, runtime } = recording('setSkyQuality')
   const switches = worldSwitches({ atmosphereSamplesMax: 32 }, () => runtime, unseen)
   assert.deepEqual(
     [switches.skyQuality.atmosphereSamplesMax, switches.skyQuality.aerialDepthSlices],
