@@ -114,6 +114,7 @@ function runCut(): Pick<
   | 'awaitedScratch'
   | 'hostPendingScratch'
   | 'cutHeld'
+  | 'cutPosesHeld'
   | 'cutEpoch'
   | 'pageArrayEpoch'
   | 'pendingHeld'
@@ -125,6 +126,7 @@ function runCut(): Pick<
     awaitedScratch: [],
     hostPendingScratch: [],
     cutHeld: false,
+    cutPosesHeld: false,
     cutEpoch: 0,
     pageArrayEpoch: 0,
     pendingHeld: { epoch: -1, cut: -1, limited: false, ready: false, accepted: -1 },
@@ -140,6 +142,7 @@ function runLoop(): Pick<
   | 'shading'
   | 'frameHeld'
   | 'heldEmpty'
+  | 'stillImage'
   | 'hold'
   | 'imageWithheld'
   | 'initialLoad'
@@ -160,6 +163,7 @@ function runLoop(): Pick<
     shading: new Float64Array(SHADING.length),
     frameHeld: false,
     heldEmpty: false,
+    stillImage: false,
     hold: { heldOn: undefined, entries: 0, last: undefined },
     // No image is shown before the view has loaded (`../../loop/firstImage.ts`).
     imageWithheld: true,

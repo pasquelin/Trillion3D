@@ -48,12 +48,29 @@ test('a model moved every frame has a cut adopted on every frame, counted and ne
     assert.equal(adopter.metrics.ready, true, 'the GPU metrics are ready')
     assert.ok(adopter.metrics.selectedTriangles > 0, 'and the cut selects triangles')
     assert.equal(adopter.metrics.cutHeld, false, 'no image is held on a pose that has moved')
+    assert.equal(adopter.metrics.posesHeld, false)
   }
   // The model stops: the next readback is cut under the poses in place, and may hold the image.
   await frame(moving)
   assert.equal(selection.peek()?.worldRevision, selection.worldRevision)
   assert.equal(await frame(moving), true)
   assert.equal(adopter.metrics.cutHeld, true)
+  assert.equal(adopter.metrics.posesHeld, true)
+  dispose()
+})
+
+test('a cut read under a camera the view has left holds no image, the poses in place', async () => {
+  const { dag, uniforms, adopter, frame, dispose } = await bench()
+  await frame(dag.worlds)
+  await frame(dag.worlds)
+  assert.equal(adopter.metrics.posesHeld, true, 'the poses and the camera in place')
+  // The camera steps: the readback in flight was cut under the camera before.
+  uniforms.cameraWorld[0] += 0.25
+  await frame(dag.worlds)
+  assert.equal(adopter.metrics.posesHeld, false, 'a late cut of a camera that has moved')
+  // The readback cut under the camera in place lands.
+  await frame(dag.worlds)
+  assert.equal(adopter.metrics.posesHeld, true)
   dispose()
 })
 

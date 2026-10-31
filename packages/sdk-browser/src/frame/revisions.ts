@@ -33,7 +33,7 @@ export const bumpResources = (revisions: FrameRevisions) => {
  *
  * `stable` is true only after two consecutive frames whose revisions AND signature are identical.
  * That is the only honest way to cover states that converge from frame to frame without any write
- * announcing them — occluder history, occlusion verdicts reread with a lag.
+ * announcing them — a cut read back a few frames late, pages landing.
  * Two frames that produced exactly the same work would produce an identical third; one alone
  * proves nothing.
  *

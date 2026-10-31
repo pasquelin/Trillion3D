@@ -178,7 +178,7 @@ function adoptAndAdmit(rt: WebgpuPagesRuntime, cam: EngineCamera, pixelError: nu
   services.adoptViewCut()
   // A scene without a cluster DAG waits for no readback: its counts are the image's own, and it has
   // no cut to move — held, or a still view of unpaged surfaces alone would never be.
-  if (!run.gpuSelection) run.gpuMetricsReady = run.cutHeld = true
+  if (!run.gpuSelection) run.gpuMetricsReady = run.cutHeld = run.cutPosesHeld = true
   marks.adoptEnd = cpuNow()
   admitGpuCut(rt)
   marks.admissionEnd = cpuNow()

@@ -90,6 +90,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   hostPendingScratch: string[]
   /** True when adoption reread the sample already held: `desired` and `shown` have not moved. */
   cutHeld: boolean
+  /** True when the cut adopted was taken under the poses and the camera in place, its lists moved or
+   *  not: what a still view waits for (`cutMoving`), the occlusion verdicts wandering under the jitter. */
+  cutPosesHeld: boolean
   /** Age of the cut's lists: rises as soon as an adoption rewrites them, rendered or not. What a
    *  keeper of a list from one image to the next reads. */
   cutEpoch: number
@@ -127,6 +130,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   frameHeld: boolean
   /** What the frames that entered did, for a trace of why frames were drawn or held (`noteHold`, `../../loop/deviceAnswer.ts`). */
   hold: HoldLog
+  /** True when the image being drawn is drawn only for what settles over images — the view stands and nothing is unsettled
+   *  (`holdWebgpuFrame`), a term of `drawsEveryImage` alone drawing it: the lighting runs more of its updates in it. */
+  stillImage: boolean
   /** True when the frame held drew no image — a device answer in flight, targets not granted (`holdWebgpuFrame`): it is no image of the view's number (`../../loop/imageNumber.ts`), whatever it says of `frameHeld`. */
   heldEmpty: boolean
   /** True while every image is drawn and none is presented (`../../loop/firstImage.ts`), every
