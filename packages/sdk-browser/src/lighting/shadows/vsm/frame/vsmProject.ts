@@ -315,7 +315,7 @@ function takePerLightPath(
   selfShadow: GPUTextureView[] | undefined,
   traced: RayTracedPlan | undefined,
   views: GPUTextureView[],
-  denoise: { view: DenoiseView; iterations: number } | undefined,
+  denoise: { view: DenoiseView; iterations: { suns: number; locals: number } } | undefined,
 ) {
   const { rt, device, vsm, plan, cam } = frame
   perLightRanks.length = context.lights.length
@@ -347,13 +347,13 @@ function takePerLightPath(
     hairShadow,
     // The shadow mask denoise (`shadowDenoise`): the layer filtered once its light's shadow is complete.
     afterLayer:
-      mask && denoise
+      mask && denoise?.iterations.locals
         ? (encoder, layer, rect) =>
             denoiseLayer(
               device,
               encoder,
               denoise.view,
-              denoise.iterations,
+              denoise.iterations.locals,
               layer,
               [mask.texture.width, mask.texture.height],
               rect,
@@ -514,11 +514,13 @@ function encodeVsmProjection(
   // The one-pass projection, or each shadowed local light alone, lit after the others.
   const onePass = shadowsOnePass(rt)
   // The shadow mask denoise (`shadowDenoise`, a deliberate addition beyond the reference): its filter passes, none for off.
-  const denoiseIterations = readShadowSetting(rt, 'shadowDenoise')
-    ? readShadowSetting(rt, 'shadowDenoiseIterations')
-    : 0
+  const denoiseOn = readShadowSetting(rt, 'shadowDenoise')
+  const denoiseIterations = {
+    suns: denoiseOn ? readShadowSetting(rt, 'shadowDenoiseIterationsDirectional') : 0,
+    locals: denoiseOn ? readShadowSetting(rt, 'shadowDenoiseIterations') : 0,
+  }
   beginDenoiseFrame(device)
-  if (!denoiseIterations) releaseDenoise(device)
+  if (!denoiseIterations.suns && !denoiseIterations.locals) releaseDenoise(device)
   const mask = ensureMask(device, vsm, width, height, {
     suns,
     onePass,
@@ -565,7 +567,7 @@ function encodeVsmProjection(
   // Each shadowed local light lit alone: from a layer of its own mask, or, with the one-pass projection and the grid's pass left out
   // of the lighting, from its lane of the packed mask.
   const perLightMask = onePass ? undefined : mask.perLight
-  const denoise = denoiseIterations
+  const denoise = denoiseIterations.suns || denoiseIterations.locals
     ? {
         view: {
           view: context.camera.view,
@@ -592,7 +594,8 @@ function encodeVsmProjection(
       )
     : undefined
   writeProjectionHold(frame, context, source, onePass, maxLights, gridWords)
-  vsm.projectionHold.inputs.denoise = denoiseIterations
+  vsm.projectionHold.inputs.denoise = denoiseIterations.locals
+  vsm.projectionHold.inputs.denoiseDirectional = denoiseIterations.suns
   // What the pass writes and the light grid of a new buffer run it again.
   const held = vsm.projectionHold.held(
     mask.suns,
