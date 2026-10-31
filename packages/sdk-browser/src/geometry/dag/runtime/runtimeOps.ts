@@ -46,8 +46,13 @@ export type DagRun = ReturnType<typeof createDagDispatch> & {
 
 /** What a session writes of its roots on the GPU before every cut on the tables (`syncTables`):
  *  their worlds, boxes and stretches — into `frames`, the cut's own frame words, the stretch's one
- *  writer (`../../../placement/roots/rootPasses.ts`) —, then the tree's leaves. */
-export type RootsOnGpu = { roots(frames: RecordTexture): void; leaves?: TreeLeaves }
+ *  writer (`../../../placement/roots/rootPasses.ts`) —, then the tree's leaves. `composed`: whether
+ *  the composition writes placement `w`'s pose. */
+export type RootsOnGpu = {
+  roots(frames: RecordTexture): void
+  leaves?: TreeLeaves
+  composed?(w: number): boolean
+}
 
 /** The cut made from here differs. `withdrawn`: cuts in hand and in flight name pages the kernel
  *  may no longer choose — a page left, the roots changed —, and they are void; a residency that

@@ -50,8 +50,13 @@ export type ShadeClasses = {
   staged(stage: number): ShadeClasses
 }
 
+/** The pipelines of one set of classes (`preparedPipelines`), as what reads them all sees it. */
+type ClassPipelines = {
+  keys(): Iterable<number>
+  prune(keep: (key: number, id: unknown) => boolean): void
+}
 /** The pipelines a set of classes holds, plain and displaced: what says which programs are worn. */
-type ClassSets = { set: { keys(): Iterable<number> }; displaced: { keys(): Iterable<number> } }
+type ClassSets = { set: ClassPipelines; displaced: ClassPipelines }
 
 /** The text keys of the graph programs whose classes stand in `sets`. */
 function liveProgramKeys(sets: readonly ClassSets[]) {
@@ -158,6 +163,17 @@ function classSetsOf(
     return { layout: used, compute: { module, entryPoint, constants } }
   }
   const made: ClassSets[] = []
+  /** Every set made, each once, whichever of them is asked: its twins, the capture's among them. */
+  const prune = () => {
+    const current = (key: number, id: unknown) => classIdentity(key) === id
+    for (const { set, displaced } of made) {
+      set.prune(current)
+      displaced.prune(current)
+    }
+    // A released class takes its program's modules with it, unless another class of the program
+    // stands in a set.
+    keep(liveProgramKeys(made))
+  }
   // The capture's twin, one for the plain set and the layered one alike.
   let cardSet: ShadeClasses | undefined
   const classSet = (layer: boolean, cards = false, stage = 0): ShadeClasses => {
@@ -176,18 +192,7 @@ function classSetsOf(
     const shade: ShadeClasses = {
       ...set,
       displaced: displaced.of,
-      prune() {
-        const current = (key: number, id: unknown) => classIdentity(key) === id
-        set.prune(current)
-        displaced.prune(current)
-        layered?.prune()
-        // The capture's twin is every set's, its own included: it never prunes itself.
-        if (!cards) cardSet?.prune()
-        for (const twin of stages.values()) twin.prune()
-        // A released class takes its program's modules with it, unless another class of the program
-        // stands in a set (the layered twin's too).
-        keep(liveProgramKeys(made))
-      },
+      prune,
       withEmissiveAo: () => (layer ? shade : (layered ??= classSet(true, false, stage))),
       cards: () => (cards ? shade : (cardSet ??= classSet(true, true))),
       staged: (at) => {

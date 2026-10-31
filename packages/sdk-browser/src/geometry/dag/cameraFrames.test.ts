@@ -14,6 +14,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dagBindingOf } from './shader/bindings.fixture.ts'
 import { FRAME_ROW_WORDS } from './types.ts'
 import { FRAME_TABLE, MARK_WORD, ROOT_WORD } from './frameTable.ts'
+import { WORLD_TABLE } from './worlds/worldTable.ts'
 import { recordWordAt } from '../../gpu/core/recordTexture.fixture.ts'
 import { f32Bits } from '../../../../math/src/float/bits.ts'
 
@@ -32,7 +33,7 @@ async function narrow() {
   const fake = fakeDevice({ limits: { ...limits, maxStorageBuffersPerShaderStage: 16 } })
   const resources = await createDagResources(fake.device, dag)
   assert.ok(resources)
-  return { fake, resources }
+  return { fake, resources, dag }
 }
 
 test('the frame words are one record table the cut binds once, whatever one binding holds', async () => {
@@ -93,4 +94,32 @@ test("a record table grown in place leaves the cut's ledger the bytes it replace
   const textures = resources.textures.map(({ texture }) => texture)
   assert.ok(!textures.includes(replaced), "the replaced texture is no longer the cut's")
   assert.ok(textures.includes(worlds.texture), 'the grown one is')
+})
+
+test('a run of worlds leaves the pose the GPU composed between the placements it names', async () => {
+  const { frames } = (await narrow()).resources
+  const words = (frames.worlds.texture as unknown as { words: Uint32Array }).words
+  const at = (w: number) => recordWordAt(WORLD_TABLE, frames.worlds.texture, 'Matrix', w)
+  // The word the composition left at placement 2, which the host's mirror never held.
+  words[at(2)] = 0xc0ffee
+  const next = new Float32Array(48 * 16).fill(5)
+  frames.composedBy((w) => w === 2)
+  frames.writeNamedWorlds(next, Int32Array.from([1, 3]), 2)
+  assert.equal(words[at(2)], 0xc0ffee, 'the composed pose stands')
+  assert.equal(words[at(1)], f32Bits(5), 'the placements named go up')
+  assert.equal(words[at(3)], f32Bits(5))
+})
+
+test('a run of exact translations leaves the one the GPU composed', async () => {
+  const { resources, dag } = await narrow()
+  const { frames } = resources
+  const words = (frames.worlds.texture as unknown as { words: Uint32Array }).words
+  const at = (w: number) => recordWordAt(WORLD_TABLE, frames.worlds.texture, 'Origin', w)
+  words[at(2)] = 0xc0ffee
+  for (const w of [1, 2, 3]) (dag.worldSources[w].world.elements as number[])[12] += 40
+  frames.composedBy((w) => w === 2)
+  const before = words[at(1)]
+  frames.writeWorldOrigins(Int32Array.from([1, 2, 3]))
+  assert.equal(words[at(2)], 0xc0ffee, 'the composed translation stands')
+  assert.notEqual(words[at(1)], before, 'the placements named go up')
 })

@@ -98,6 +98,8 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
       isSky,
     )
   }
+  // The rows of the deformed clusters copy words of these records (`../deformation/blendedRows.ts`).
+  if (vis.deformedEntries) vis.deformedEntries.stale = true
   blendState.expand?.uploadDraws(blendState.drawsPacked)
   forgetViews(blendState)
   blendState.lobed = lobed

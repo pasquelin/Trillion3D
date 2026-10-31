@@ -238,14 +238,15 @@ export async function createDeformationCompute(device: GPUDevice) {
     steps: ComputeRun,
     buffers: readonly DeformationResource[],
     frame: number,
-    rows: { table: GPUBuffer; count: number },
+    rows: { table?: GPUBuffer; count: number },
     slot: number,
   ) => {
     image.writeRows(slot, frame, rows.count)
     const pass = steps.pass(DEFORM_PASS)
     pass.setPipeline(pipeline)
-    tableBuffers.splice(0, tableBuffers.length, ...buffers)
-    tableBuffers[DEFORMATION_BINDING.pages] = rows.table
+    tableBuffers.length = buffers.length
+    for (let i = 0; i < buffers.length; i++) tableBuffers[i] = buffers[i]
+    tableBuffers[DEFORMATION_BINDING.pages] = rows.table!
     pass.setBindGroup(0, bind(tableBuffers, slot))
     dispatchRows(pass, rows.count)
   }
@@ -278,7 +279,7 @@ export async function createDeformationCompute(device: GPUDevice) {
     encoder: GPUCommandEncoder,
     buffers: readonly DeformationResource[],
     frame: number,
-    rows: { table: GPUBuffer; count: number },
+    rows: { table?: GPUBuffer; count: number },
   ) => {
     const steps = poolRun.begin(encoder)
     encodeTable(steps, buffers, frame, rows, 2)

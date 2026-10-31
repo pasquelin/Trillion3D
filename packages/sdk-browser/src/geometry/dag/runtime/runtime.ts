@@ -48,6 +48,7 @@ export function createDagRuntime(
 function selectionOver(run: DagRun, roots: RootsOnGpu): GpuSelection {
   const { resources, state, links } = run
   const { frames } = resources
+  if (roots.composed) frames.composedBy(roots.composed)
   const live = () => !state.disposed && !state.dead
   // The one step every cut on these tables takes before it encodes, the main view's and each view
   // aside's: the root and mark words parked or marked since go up (`flushWords`), the roots'
