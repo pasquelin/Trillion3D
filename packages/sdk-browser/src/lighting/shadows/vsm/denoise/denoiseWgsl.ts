@@ -250,8 +250,10 @@ fn vsmDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid
 }
 `
 
-/** The packed mask's kernel, over `words` words a texel. Each lane (a light's 4 bits) is smoothed alone, the geometry weights shared; a lane uniformly 0 or 15 over the probe stays as it is. The lanes that vary are gathered in a bitmask and walked four at a time, a chunk's sums and weights held in `vec4f` registers (not in arrays sized by every lane of the texel, which spill), so the cost follows the lanes that vary, not the format's width. */
+/** The packed mask's kernel, over `words` words a texel. Each lane (a light's 4 bits) is smoothed alone, the geometry weights shared; a lane uniformly 0 or 15 over the probe stays as it is. The lanes that vary are gathered in a bitmask and walked four at a time, a chunk's sums and weights held in `vec4f` registers (not in arrays sized by every lane of the texel, which spill), so the cost follows the lanes that vary, not the format's width. Known trade-off: a pixel with more than four varying lanes takes one more pass of the probe and the 25 taps (texture loads and geometry weights again) per further chunk of four; the common case (4 lights or fewer varying at a pixel) pays once. Keeping every chunk's accumulators alive at once would bring back the register pressure the chunking removed. */
 const packedKernel = (format: GPUTextureFormat, words: number) => /* wgsl */ `
+/** dnValueWeight on four differences at once (a chunk of lanes). */
+fn dnValueWeight4(dv:vec4f)->vec4f{return exp(-DN_VALUE_SHARPNESS*dv*dv);}
 const DN_WORDS:u32=${words}u;
 const DN_NONE:u32=32u;
 @group(0) @binding(${DENOISE_BINDING.source}) var dnSrc:texture_2d<u32>;
@@ -280,19 +282,13 @@ fn dnLaneShare(w:vec4u,m:u32)->f32{return dnShare(dnWordAt(w,m/ONE_PASS_MASK_LAN
 fn dnChunkShares(w:vec4u,lanes:vec4u)->vec4f{return vec4f(dnLaneShare(w,lanes.x),dnLaneShare(w,lanes.y),dnLaneShare(w,lanes.z),dnLaneShare(w,lanes.w));}
 /** The lowest set bit of the mask as a lane, DN_NONE when the mask is empty. */
 fn dnLowLane(rest:u32)->u32{return select(DN_NONE,firstTrailingBit(rest),rest!=0u);}
-/** The lowest (up to) four lanes of the mask, the missing ones DN_NONE. */
-fn dnChunkLanes(rest:u32)->vec4u{
+struct DnChunk{lanes:vec4u,rest:u32};
+/** The lowest (up to) four lanes of the mask, the missing ones DN_NONE, and the mask without them. */
+fn dnChunk(rest:u32)->DnChunk{
  let r1=rest&(rest-1u);
  let r2=r1&(r1-1u);
  let r3=r2&(r2-1u);
- return vec4u(dnLowLane(rest),dnLowLane(r1),dnLowLane(r2),dnLowLane(r3));
-}
-/** The mask without its lowest four lanes. */
-fn dnChunkRest(rest:u32)->u32{
- let r1=rest&(rest-1u);
- let r2=r1&(r1-1u);
- let r3=r2&(r2-1u);
- return r3&(r3-1u);
+ return DnChunk(vec4u(dnLowLane(rest),dnLowLane(r1),dnLowLane(r2),dnLowLane(r3)),r3&(r3-1u));
 }
 /** The words r with the lane m set to the 4 bits q (r untouched for an empty slot). */
 fn dnPutLane(r:vec4u,m:u32,q:u32)->vec4u{
@@ -326,8 +322,11 @@ fn dnSmoothPacked(p:vec2i)->vec4u{
  let n=dnNormalView(p);
  let d=dnPlaneOffset(z,n,p);
  var spread=0.0;
- for(var rest=vary;rest!=0u;rest=dnChunkRest(rest)){
-  let lanes=dnChunkLanes(rest);
+ var rest=vary;
+ while(rest!=0u){
+  let chunk=dnChunk(rest);
+  let lanes=chunk.lanes;
+  rest=chunk.rest;
   var sum=vec4f(0.0);var sum2=vec4f(0.0);
   for(var j=-2;j<=2;j++){
    for(var i=-2;i<=2;i++){
@@ -343,8 +342,11 @@ fn dnSmoothPacked(p:vec2i)->vec4u{
  }
  let reach=dnReach(spread);
  var r=c;
- for(var rest=vary;rest!=0u;rest=dnChunkRest(rest)){
-  let lanes=dnChunkLanes(rest);
+ rest=vary;
+ while(rest!=0u){
+  let chunk=dnChunk(rest);
+  let lanes=chunk.lanes;
+  rest=chunk.rest;
   let centre=dnChunkShares(c,lanes);
   var acc=vec4f(0.0);var total=vec4f(0.0);
   for(var j=-2;j<=2;j++){
@@ -358,7 +360,7 @@ fn dnSmoothPacked(p:vec2i)->vec4u{
      geometry=dnGeometryWeight(d,z,n,q);
      v=dnChunkShares(dnWords(q),lanes);
      let dv=v-centre;
-     valueWeight=exp(-DN_VALUE_SHARPNESS*dv*dv);
+     valueWeight=dnValueWeight4(dv);
     }
     let weight=tap*geometry*valueWeight;
     acc+=v*weight;total+=weight;
