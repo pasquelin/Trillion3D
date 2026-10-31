@@ -4,7 +4,7 @@
 // are a local setup (`rustup target add wasm32-unknown-unknown`, `rustup component add
 // llvm-tools`), and a machine without them must still be able to validate the repo. The page decoder's
 // golden test runs natively in `pnpm run test:native`.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { WASM_CRATE } from '../native/native-crates.ts'
@@ -64,6 +64,41 @@ function instructionSet(path: string, disassemble?: (path: string) => string) {
   return { relaxed: /\brelaxed_/.test(code), simd: /\bf32x4\./.test(code) }
 }
 
+/**
+ * `module` without its `name` custom section: the function names, a fifth of the module's bytes,
+ * that no shipped module reads — a panic aborts. Every other section is kept as it is, the
+ * `target_features` one `checkInstructionSet` reads among them (cargo's `strip` drops it too).
+ */
+export function withoutNames(module: Uint8Array): Uint8Array {
+  const kept = [module.subarray(0, 8)]
+  let at = 8
+  const leb = () => {
+    let value = 0,
+      shift = 0,
+      byte: number
+    do {
+      byte = module[at++]
+      value += (byte & 0x7f) * 2 ** shift
+      shift += 7
+    } while (byte & 0x80)
+    return value
+  }
+  while (at < module.length) {
+    const start = at,
+      id = module[at++],
+      size = leb(),
+      end = at + size
+    let named = false
+    if (id === 0) {
+      const length = leb()
+      named = Buffer.from(module.subarray(at, at + length)).toString('utf8') === 'name'
+    }
+    if (!named) kept.push(module.subarray(start, end))
+    at = end
+  }
+  return Buffer.concat(kept)
+}
+
 /** The host's Rust target, as `rustc -vV` names it. */
 export const rustHost = (): string =>
   rustc('-vV')
@@ -119,12 +154,13 @@ function main(): void {
   if (!library) throw new Error(`No [lib] name in ${MANIFEST}`)
   const built = join(dirname(MANIFEST), 'target', TARGET, 'release', `${library}.wasm`)
   checkInstructionSet(built)
+  const shipped = withoutNames(readFileSync(built))
   for (const folder of OUTPUTS) {
     if (folder.includes('dist') && !existsSync(folder)) continue
     mkdirSync(folder, { recursive: true })
-    copyFileSync(built, join(folder, MODULE_NAME))
+    writeFileSync(join(folder, MODULE_NAME), shipped)
   }
-  console.log(`${MODULE_NAME}: ${statSync(built).size} bytes`)
+  console.log(`${MODULE_NAME}: ${shipped.length} bytes`)
 }
 
 if (import.meta.main) main()

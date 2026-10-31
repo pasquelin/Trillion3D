@@ -36,10 +36,10 @@ mod face;
 mod group;
 
 use super::{mikk, InputRules};
+use crate::par::*;
 use crate::simplify::CENTIMETRES;
 use face::{corner_weights, face_frame, nothing, something, unit_or_nothing, NEARLY, SMALL, V3};
 use group::{Fans, Grouping};
-use rayon::prelude::*;
 use trillion3d_math::vector::vec3::{cross, point_f32};
 use trillion3d_math::vector::vecn::scale;
 use trillion3d_page_codec::encode::Attribute;

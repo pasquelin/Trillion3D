@@ -18,14 +18,17 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 trillion3d-math = { path = "../math/rust" }
 trillion3d-page-codec = { path = "../page-codec-wasm" }
-# The levels' groups reduced side by side (MIT OR Apache-2.0). Where no thread can be spawned — the
-# browser's single-threaded module — the pool runs on the calling thread, in the same order: a
-# build orders by identity, never by which worker finished first.
-rayon = "1.10"
-# The reports a build tallies, and the errors read from JSON.
-serde_json = "1"
 # A vertex's few attribute sets held in place. Pinned: the version the compiler's lock carries.
 smallvec = "=1.16.1"
+
+# The reports a build tallies, and the errors read from JSON: the native compiler's alone, so the
+# browser's kernels link no JSON.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+serde_json = "1"
+# The levels' groups reduced side by side in the native compiler (MIT OR Apache-2.0); the browser's
+# single-threaded kernels run the same loops in order (`src/par.rs`): a build orders by identity,
+# never by which worker finished first.
+rayon = "1.10"
 
 [dev-dependencies]
 trillion3d-math = { path = "../math/rust", features = ["golden"] }

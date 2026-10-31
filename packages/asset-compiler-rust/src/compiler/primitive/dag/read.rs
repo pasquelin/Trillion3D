@@ -39,7 +39,7 @@ pub(super) fn read_dag(
     let voxel_seed = crate::voxel::VoxelSeed::of(&dag[..], &groups[..], seeded, role.shape);
     // The pages quantize every vertex, placed or not, from where it truly is, on the grid the
     // clusters the build made call for.
-    let grid = crate::geometry_page::quant::page_grid(precision, &extents)?;
+    let grid = crate::dag::bounds::page_grid(precision, &extents)?;
     Ok(Read {
         dag_report,
         warnings,

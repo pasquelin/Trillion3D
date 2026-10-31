@@ -14,7 +14,6 @@
 //! 8. a group's doubles, `CUT_GROUP_FLOATS` each (`group_floats`);
 //! 9. the culling hierarchy, `CULLING_STRIDE` doubles a node (`CullingNode::flat`).
 use crate::runtime::{cut, CutPage, Drawn};
-use trillion3d_page_codec::culling::CULLING_STRIDE;
 use trillion3d_page_codec::wasm::encode::{read_request, refuse, Request};
 use trillion3d_page_codec::wasm::held::hold;
 use trillion3d_page_codec::wasm::math::view_mut;
@@ -209,9 +208,7 @@ fn answer(cut: &crate::runtime::Cut) -> Vec<u8> {
         out.f64s(floats);
     }
     for node in &cut.culling {
-        let flat = node.flat();
-        debug_assert_eq!(flat.len(), CULLING_STRIDE);
-        out.f64s(flat);
+        out.f64s(node.flat());
     }
     out.0
 }
@@ -219,15 +216,19 @@ fn answer(cut: &crate::runtime::Cut) -> Vec<u8> {
 /// An answer being laid, little-endian.
 struct Words(Vec<u8>);
 impl Words {
+    /// Appends `values`, each as its little-endian bytes (`bytes`).
+    fn put<T, const N: usize>(
+        &mut self,
+        values: impl IntoIterator<Item = T>,
+        bytes: fn(T) -> [u8; N],
+    ) {
+        self.0.extend(values.into_iter().flat_map(bytes));
+    }
     fn u32s(&mut self, values: impl IntoIterator<Item = u32>) {
-        for value in values {
-            self.0.extend_from_slice(&value.to_le_bytes());
-        }
+        self.put(values, u32::to_le_bytes);
     }
     fn f64s(&mut self, values: impl IntoIterator<Item = f64>) {
-        for value in values {
-            self.0.extend_from_slice(&value.to_le_bytes());
-        }
+        self.put(values, f64::to_le_bytes);
     }
     fn align8(&mut self) {
         let padded = self.0.len().next_multiple_of(8);

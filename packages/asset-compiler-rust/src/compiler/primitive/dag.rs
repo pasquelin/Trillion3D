@@ -51,7 +51,7 @@ pub(crate) struct DagInputs {
     pub root_pages: usize,
     /// What its mesh's build names of its pages' grid (`meshBuild`'s position, normal and tangent
     /// precisions), the grid itself following its finest clusters unless named
-    /// (`geometry_page::quant::page_grid`).
+    /// (`dag::bounds::page_grid`).
     pub precision: trillion3d_page_codec::bits::grid::Precision,
     /// The largest world scale its mesh is placed at, which brings its bundles' bands to metres
     /// (`lay_bundles`).

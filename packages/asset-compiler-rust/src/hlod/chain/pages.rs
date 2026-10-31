@@ -9,7 +9,7 @@
 //! (`PageFacts`), which `dag_records::page_facts` writes.
 use super::merge::WorldDag;
 use super::*;
-use crate::geometry_page::quant::page_grid;
+use crate::dag::bounds::page_grid;
 use std::collections::BTreeMap;
 use trillion3d_page_codec::bits::grid::{PageGrid, Precision};
 use trillion3d_page_codec::encode::deformation::Deformation;

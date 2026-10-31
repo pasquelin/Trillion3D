@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkInstructionSet } from './build-wasm.ts'
+import { checkInstructionSet, withoutNames } from './build-wasm.ts'
 
 /** An unsigned integer in LEB128, as required by WebAssembly binary format lengths. */
 function leb128(n: number): number[] {
@@ -27,12 +27,16 @@ function leb128(n: number): number[] {
  * `target_features` whose content is the given text: exactly what `checkInstructionSet` reads,
  * without depending on a real capability encoding.
  */
-function fakeModule(features: string): Buffer {
+function fakeModule(features: string, ...others: [string, string][]): Buffer {
   const header = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]
-  const name = Buffer.from('target_features', 'utf8')
-  const payload = Buffer.from(features, 'latin1')
-  const body = [...leb128(name.length), ...name, ...payload]
-  return Buffer.from([...header, 0x00, ...leb128(body.length), ...body])
+  return Buffer.from([...header, ...[['target_features', features], ...others].flatMap(custom)])
+}
+
+/** A custom section `name` holding `text`. */
+function custom([name, text]: string[]): number[] {
+  const label = Buffer.from(name, 'utf8')
+  const body = [...leb128(label.length), ...label, ...Buffer.from(text, 'latin1')]
+  return [0x00, ...leb128(body.length), ...body]
 }
 
 function fakeFile(dir: string, features: string): string {
@@ -98,4 +102,15 @@ test('importing the script does not run compilation', () => {
   // If `main()` ran on import, this test would fail long before reaching here: `cargo`
   // is not guaranteed to be installed on the machine running `pnpm test`.
   assert.equal(typeof checkInstructionSet, 'function')
+})
+
+test('the shipped module leaves out the function names and keeps every other section', () => {
+  const names = 'x'.repeat(300)
+  const shipped = withoutNames(fakeModule('+simd128', ['name', names], ['producers', 'rustc']))
+  const sections = (bytes: Uint8Array, name: string) =>
+    WebAssembly.Module.customSections(new WebAssembly.Module(new Uint8Array(bytes)), name).length
+  assert.equal(sections(shipped, 'name'), 0)
+  assert.equal(sections(shipped, 'target_features'), 1)
+  assert.equal(sections(shipped, 'producers'), 1)
+  assert.deepEqual(shipped, fakeModule('+simd128', ['producers', 'rustc']))
 })

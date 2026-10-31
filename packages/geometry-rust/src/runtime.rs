@@ -9,14 +9,14 @@
 //! a root's. A surface drawn in its source order — blended, or lines and sprites, whose quads have
 //! no area — keeps it, in runs, and has no coarser level: a level reorders what it reduces. So has
 //! a deformed one, whose skin and morph targets follow its source vertices.
-use crate::dag::bounds::page_extents;
+use crate::dag::bounds::{page_extents, page_grid};
 use crate::dag::{
     build_dag, cut_finest, DagAttributes, DagCluster, DagGroup, DagSettings, DagStrategy, Grown,
     InputRules, Trim, DAG_CLUSTER_TRIANGLES, DAG_CLUSTER_VERTICES,
 };
-use crate::{CompilerError, Result};
+use crate::Result;
 use trillion3d_page_codec::balls::points_ball;
-use trillion3d_page_codec::bits::grid::{PageGrid, Precision};
+use trillion3d_page_codec::bits::grid::{Extent, Precision};
 use trillion3d_page_codec::clusters::{cluster, Caps, Clustered};
 use trillion3d_page_codec::culling::{build_culling_bvh, CullingNode, CullingPart};
 use trillion3d_page_codec::encode::deformation::Deformation;
@@ -48,26 +48,24 @@ pub struct Cut {
     pub culling: Vec<CullingNode>,
 }
 
-/// Whether `drawn` takes coarser levels: a static surface, drawn in no order of its own.
-fn builds_levels(drawn: &Drawn) -> bool {
-    let static_surface = drawn.deformation.skin.is_none() && drawn.deformation.targets.is_empty();
-    drawn.levels && !drawn.ordered && static_surface
-}
-
-/// The cut of `drawn`.
+/// The cut of `drawn`: with its levels for a static surface drawn in no order of its own, which
+/// asks for them; one level otherwise.
 pub fn cut(drawn: &Drawn) -> Result<Cut> {
-    match builds_levels(drawn) {
-        true => cut_levels(drawn),
-        false => cut_flat(drawn),
+    let deformation = drawn.deformation;
+    let static_surface = deformation.skin.is_none() && deformation.targets.is_empty();
+    let carried: Vec<&Attribute> = drawn.attributes.iter().collect();
+    if drawn.levels && !drawn.ordered && static_surface {
+        cut_levels(drawn, &carried)
+    } else {
+        cut_flat(drawn, &carried)
     }
 }
 
 /// A static surface's cut: the compiler's hierarchy (`build_dag`), its frames kept as the page made
 /// them (`InputRules::as_made`), every cluster written over the vertices the build reads — the
-/// source's and those its reductions placed.
-fn cut_levels(drawn: &Drawn) -> Result<Cut> {
-    let carried: Vec<&Attribute> = drawn.attributes.iter().collect();
-    let attributes = DagAttributes { carried: &carried };
+/// source's and those its reductions placed —, its first corner at its source rank.
+fn cut_levels(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
+    let attributes = DagAttributes { carried };
     let settings = DagSettings {
         input: InputRules::as_made(),
         ..DagSettings::from(DagStrategy::QemEndpoints)
@@ -87,103 +85,81 @@ fn cut_levels(drawn: &Drawn) -> Result<Cut> {
         positions,
         &built.indices,
     );
-    let grid = grid_of(&extents)?;
-    let pages = (built.clusters.into_iter())
-        .map(|cluster| {
-            let page = encode(
-                &cluster.indices,
-                positions,
-                &carried,
-                (drawn.deformation, origin),
-                grid,
-            )?;
-            let start = cluster.source_rank.saturating_mul(3);
-            Ok(CutPage {
-                cluster,
-                page,
-                start,
-            })
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let starts: Vec<u32> = (built.clusters.iter())
+        .map(|cluster| cluster.source_rank.saturating_mul(3))
+        .collect();
+    let written = Written {
+        positions,
+        carried: &carried,
+        deformed: (drawn.deformation, origin),
+    };
+    let pages = written.pages(built.clusters, &extents, starts)?;
     Ok(finish(pages, built.groups))
 }
 
-/// A cut of one level: the compiler's clusters, each a root drawn as it is.
-fn cut_flat(drawn: &Drawn) -> Result<Cut> {
+/// A cut of one level: the compiler's clusters, each a root drawn as it is, its first corner where
+/// the one before it ended.
+fn cut_flat(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
     let caps = Caps {
         triangles: DAG_CLUSTER_TRIANGLES,
         vertices: DAG_CLUSTER_VERTICES,
     };
     let Clustered { indices, ends } = cluster(drawn.positions, drawn.indices, caps, drawn.ordered);
-    let clusters: Vec<DagCluster> = (ends.iter().scan(0, |start, &end| {
-        let corners = indices[*start..end].to_vec();
-        *start = end;
-        Some(corners)
-    }))
-    .map(|corners| root(drawn.positions, corners))
-    .collect();
-    let grid = grid_of(&page_extents(drawn.positions, &clusters))?;
-    let carried: Vec<&Attribute> = drawn.attributes.iter().collect();
-    let mut start = 0;
-    let pages = (clusters.into_iter())
-        .map(|cluster| {
-            let page = encode(
-                &cluster.indices,
-                drawn.positions,
-                &carried,
-                (drawn.deformation, &[]),
-                grid,
-            )?;
-            let first = start;
-            start += cluster.indices.len() as u32;
-            Ok(CutPage {
-                cluster,
-                page,
-                start: first,
-            })
+    let starts: Vec<usize> = std::iter::once(0).chain(ends.iter().copied()).collect();
+    let clusters: Vec<DagCluster> = (starts.iter().zip(&ends))
+        .map(|(&from, &to)| {
+            let corners = indices[from..to].to_vec();
+            let sphere = points_ball(drawn.positions, &corners);
+            DagCluster::leaf(corners, 0.0, sphere, 0)
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect();
+    let written = Written {
+        positions: drawn.positions,
+        carried,
+        deformed: (drawn.deformation, &[]),
+    };
+    let extents = page_extents(drawn.positions, &clusters);
+    let starts = starts.iter().map(|&start| start as u32).collect();
+    let pages = written.pages(clusters, &extents, starts)?;
     Ok(finish(pages, Vec::new()))
 }
 
-/// A cluster nothing replaces, over `positions`: level 0, no error, its own ball its LOD ball.
-fn root(positions: &[f32], indices: Vec<u32>) -> DagCluster {
-    DagCluster {
-        sphere: points_ball(positions, &indices),
-        indices,
-        level: 0,
-        lod_error: 0.0,
-        parent_error: f64::INFINITY,
-        whole_box: None,
-        parent_sphere: [0.0; 4],
-        source_rank: 0,
-        group: None,
-        source: None,
+/// What every page of a cut is written over: the positions its clusters index, the attributes they
+/// carry, and the skin and morph targets with the source vertex of each position.
+struct Written<'a> {
+    positions: &'a [f32],
+    carried: &'a [&'a Attribute],
+    deformed: (&'a Deformation, &'a [u32]),
+}
+
+impl Written<'_> {
+    /// The page of each of `clusters`, written as the compiler writes it (`encode_deformed`) on the
+    /// grid their `extents` call for (`page_grid`), each first corner in the order it draws in from
+    /// `starts`.
+    fn pages(
+        &self,
+        clusters: Vec<DagCluster>,
+        extents: &[Extent],
+        starts: Vec<u32>,
+    ) -> Result<Vec<CutPage>> {
+        let grid = page_grid(Precision::default(), extents)?;
+        (clusters.into_iter().zip(starts))
+            .map(|(cluster, start)| {
+                let page = encode_deformed(
+                    &cluster.indices,
+                    self.positions,
+                    self.carried,
+                    self.deformed,
+                    grid,
+                )?;
+                Ok(CutPage {
+                    cluster,
+                    page,
+                    start,
+                })
+            })
+            .collect()
     }
-}
-
-/// The grid the clusters measured as `extents` call for, at the format's precisions: refused when
-/// one is too wide for the coarsest, as the compiler refuses it.
-fn grid_of(extents: &[trillion3d_page_codec::bits::grid::Extent]) -> Result<PageGrid> {
-    PageGrid::of(Precision::default(), extents).ok_or_else(|| {
-        CompilerError::new(
-            "PAGE_ATTRIBUTE_RANGE",
-            "A cluster is wider than the coarsest position grid holds",
-        )
-    })
-}
-
-/// The page of one cluster's corners, written as the compiler writes it (`encode_deformed`).
-fn encode(
-    corners: &[u32],
-    positions: &[f32],
-    carried: &[&Attribute],
-    deformed: (&Deformation, &[u32]),
-    grid: PageGrid,
-) -> Result<Encoded> {
-    Ok(encode_deformed(
-        corners, positions, carried, deformed, grid,
-    )?)
 }
 
 /// The cut of `pages` and `groups`, with the culling hierarchy over them: each page a part of its
@@ -193,12 +169,11 @@ fn finish(pages: Vec<CutPage>, groups: Vec<DagGroup>) -> Cut {
     let parts: Vec<CullingPart> = (pages.iter().enumerate())
         .map(|(rank, CutPage { cluster, page, .. })| {
             let [low, high] = page.bounds;
-            let root = !cluster.parent_error.is_finite();
             CullingPart {
                 min: low.map(f64::from),
                 max: high.map(f64::from),
                 level: cluster.level,
-                sphere: if root {
+                sphere: if cluster.is_root() {
                     cluster.sphere
                 } else {
                     cluster.parent_sphere

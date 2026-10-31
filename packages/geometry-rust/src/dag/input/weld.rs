@@ -16,7 +16,7 @@
 //! none (`Built::tangents`).
 use super::Built;
 use crate::dag::clusters::named_by;
-use rayon::prelude::*;
+use crate::par::*;
 use trillion3d_page_codec::edges::{first_uses, position_key};
 use trillion3d_page_codec::{FLAG_NORMAL, FLAG_TANGENT, UV_MASK};
 
