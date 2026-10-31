@@ -10,6 +10,7 @@ import { createWorldPoses } from './poses/poses.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import { createWorldMembers } from './members.ts'
+import { createWorldAssemblies } from './assemblies/assemblies.ts'
 import {
   noticeFolds,
   noticeRefused,
@@ -31,6 +32,14 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices) {
   const { cuts, materials, poses, batches, members, stale } = state
   return {
     cuts,
+    /** The static placements merged cell by cell (`assemblies/assemblies.ts`). */
+    assemblies: state.assemblies,
+    /** `node` moved, hid, showed or changed how it casts: its rows are written again before the
+     *  next frame, and the merged cells under it are undone. */
+    moved(node: Object3D) {
+      poses.moved(node)
+      state.assemblies.moved(node)
+    },
     /** The row each seated mesh holds. */
     seats: batches.seats,
     poses,
@@ -84,6 +93,7 @@ type ContentsState = {
   models: ReturnType<typeof createWorldModels>
   members: ReturnType<typeof createWorldMembers>
   joins: ReturnType<typeof createModelJoins>
+  assemblies: ReturnType<typeof createWorldAssemblies>
   resolved: Map<Mesh, Resolved>
   stale: Set<Mesh>
   unseated: Set<Mesh>
@@ -102,15 +112,25 @@ function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const worldModels = createWorldModels(ranks)
-  return {
+  const batches = createWorldBatches(
+    poses.touch,
+    (entry, cut, twoSided) => materials.surfaceOf(entry, cut.drawn, twoSided),
+    ranks,
+    refused,
+  )
+  const state: ContentsState = {
+    // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
+    assemblies: createWorldAssemblies({
+      batches,
+      shown: (mesh) => rootedUnder(mesh, scene, true),
+      touch: poses.touch,
+      writeOwner: (owner) => writeRow(state, owner),
+      hold: (cut, held) => cuts.hold(cut, held),
+      release: (cut) => cuts.release(cut),
+    }),
     ...{ scene, notices, cuts, materials, poses, ranks },
     models: worldModels,
-    batches: createWorldBatches(
-      poses.touch,
-      (entry, cut, twoSided) => materials.surfaceOf(entry, cut.drawn, twoSided),
-      ranks,
-      refused,
-    ),
+    batches,
     members: createWorldMembers(scene),
     joins: createModelJoins({ scene, models: worldModels, poses, refused }),
     resolved: new Map(),
@@ -119,10 +139,17 @@ function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState
     held: new Set(),
     seatEpoch: 0,
   }
+  // A resource that took its roots once its meshes were seated: they join their assemblies.
+  cuts.rooted = (mesh) => {
+    const seat = batches.seats.get(mesh)
+    if (seat) state.assemblies.seated(mesh, seat.batch)
+  }
+  return state
 }
 
 function forget(state: ContentsState, mesh: Mesh) {
   state.seatEpoch++
+  state.assemblies.left(mesh)
   state.resolved.delete(mesh)
   state.unseated.delete(mesh)
   state.cuts.leave(mesh)
@@ -164,10 +191,15 @@ async function resolve(state: ContentsState, landed?: () => void) {
   return lights
 }
 
+/** Whether `mesh`'s row is shown: a mesh of the scene while it and its ancestors are visible, a
+ *  live merged cell's wherever it is seated. */
+const shownIn = ({ scene, assemblies }: ContentsState, mesh: Mesh) =>
+  assemblies.owns(mesh) || rootedUnder(mesh, scene, true)
+
 /** Writes a seated mesh's world matrix and flag into its row. */
-function writeRow({ poses, batches, scene }: ContentsState, mesh: Mesh) {
+function writeRow(state: ContentsState, mesh: Mesh) {
   mesh.updateWorldMatrix(true, false)
-  poses.writeSeat(mesh, batches.seats.get(mesh)!, rootedUnder(mesh, scene, true))
+  state.poses.writeSeat(mesh, state.batches.seats.get(mesh)!, shownIn(state, mesh))
 }
 
 /**
@@ -196,10 +228,13 @@ function seat(state: ContentsState, session?: ModelSession) {
     const entry = state.resolved.get(mesh)
     if (entry === undefined) continue
     if (!entry) {
+      // Its cell gives its rows back before the row is parked.
+      state.assemblies.left(mesh)
       batches.unseat(mesh)
       continue
     }
     if (batches.seat(mesh, entry.cut, entry.entry)) writeRow(state, mesh)
+    state.assemblies.seated(mesh, batches.seats.get(mesh)!.batch)
   }
   growHeld(state, session)
   joinNew(state, session)
@@ -225,10 +260,11 @@ function plan(state: ContentsState) {
   const { batches, scene, poses, members, cuts } = state
   state.seatEpoch++
   const kept = batches.reopen()
+  state.assemblies.reopened()
   scene.updateMatrixWorld()
   for (const batch of kept)
     batch.owners.forEach(
-      (mesh, row) => mesh && poses.writeSeat(mesh, { batch, row }, rootedUnder(mesh, scene, true)),
+      (mesh, row) => mesh && poses.writeSeat(mesh, { batch, row }, shownIn(state, mesh)),
     )
   for (const model of members.models) {
     state.models.rootsOf(model) // its draws, its world DAG's pose among them: written with them

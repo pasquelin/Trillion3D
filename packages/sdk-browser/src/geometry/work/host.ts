@@ -65,10 +65,13 @@ export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTas
   return (await work()).decodeBlocksOffThread(blocks, surface)
 }
 
-/** Drawn triangles, packed by `packDrawn`, cut into pages (`patientTask`). **The caller yields
- *  its buffer.** */
-export async function cutPagesOffThread(packed: ArrayBuffer): Promise<PageCutPayload> {
-  return (await work()).cutPagesOffThread(packed)
+/** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
+ *  `packAssembly` packed, assembled (`assemble`) (`patientTask`). **The caller yields its buffer.** */
+export async function cutPagesOffThread(
+  op: 'cut' | 'assemble',
+  packed: ArrayBuffer,
+): Promise<PageCutPayload> {
+  return (await work()).cutPagesOffThread(op, packed)
 }
 
 /** The two CPU halves of a run-time mesh's distance field, in a worker where one lives (`runtimeFields.ts` puts the device between them). */

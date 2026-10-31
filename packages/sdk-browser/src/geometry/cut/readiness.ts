@@ -1,6 +1,6 @@
 import type { ClusterStructureIndex } from '../selection/types.ts'
 import { createSparseInts } from './sparseInts.ts'
-import { baseOpen, type CullingLinks } from './links.ts'
+import { baseOpen, finerGroup, holdsChildren, type CullingLinks } from './links.ts'
 
 /**
  * THE RESIDENCY THE CUT RULE READS (`./rule.ts`), derived from the per-cluster residency of one
@@ -15,8 +15,10 @@ import { baseOpen, type CullingLinks } from './links.ts'
  *
  * - `isReady` (the rule's `resident(c)`): its own group is ready, or, nothing replacing it, it and
  *   every root the group that produced it outputs are resident (`rootsResident`);
- * - `isChildReady` (the rule's `resident(childGroup(c))`): the group that produced it is ready; a
- *   cluster nothing produced has no finer group, and reads ready.
+ * - `isChildReady` (the rule's `resident(childGroup(c))`): the finer group it waits on is ready
+ *   (`finerGroup`): the group that produced it, unless that group holds no child of its own — an
+ *   assembly's group over its instances' roots alone, whose finer level is the instances — or
+ *   nothing produced it; with none, it reads ready.
  *
  * With the rule, a group then draws either all its outputs or all its members, never both and
  * never neither: every surface is drawn exactly once, by its nearest resident representation.
@@ -117,9 +119,11 @@ function propagate(
       touchedPages.push(member)
       if (s.sources[member] >= 0) work.push(s.sources[member])
     }
+    // Its outputs wait on it, unless it holds no child of its own (`finerGroup`).
+    const waits = holdsChildren(s, g)
     for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++) {
       touchedPages.push(s.outputs[i])
-      markNodes(links, state, s.outputs[i], value ? 1 : -1)
+      if (waits) markNodes(links, state, s.outputs[i], value ? 1 : -1)
     }
   }
   pending.length = 0
@@ -146,14 +150,15 @@ function isReadyIn(
   return rootsResident(structure!, source, (root) => state.resident.get(root) !== 0)
 }
 
-/** The rule's `resident(childGroup(c))`: the group that produced the cluster is ready. */
+/** The rule's `resident(childGroup(c))`: the finer group the cluster waits on (`finerGroup`), if
+ *  any, is ready. */
 function isChildReadyIn(
   structure: ClusterStructureIndex | undefined,
   state: ReadinessState,
   page: number,
 ) {
-  const source = structure ? structure.sources[page] : -1
-  return source < 0 || state.groupReady.get(source) !== 0
+  const g = structure ? finerGroup(structure, page) : -1
+  return g < 0 || state.groupReady.get(g) !== 0
 }
 
 /** Writes the first `count` open counts into `out`: the base counts less the closed ones. */

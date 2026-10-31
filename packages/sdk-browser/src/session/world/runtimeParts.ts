@@ -141,9 +141,32 @@ export function worldOpening(parts: WorldRuntimeParts) {
   }
 }
 
+/** The contents seated once the scene changed: rows, a first opening asked, pictures repainted. */
+function seatContents(
+  parts: WorldRuntimeParts,
+  reopens: WorldReopens,
+  session: WorldRuntimeParts['state']['explorer'],
+) {
+  const { inputs, state, contents } = parts
+  state.seatWanted = false
+  contents.seat(session ?? undefined)
+  // No session: this opens the first (or the one a failed opening left), never reopens one.
+  if (!session && !reopens.running) reopens.request()
+  // Values or pictures alone repaint the built surface (#335, #362, #572); a session opened
+  // meanwhile is new.
+  const painted = contents.repainted(),
+    open = state.explorer === session ? session : null
+  if (painted.length && !contents.repaint(painted, open?.refreshMaterials.bind(open)))
+    noticeRefused(
+      inputs.diagnostic.notices,
+      'a picture',
+      'it changed size where the atlas layout is fixed: it is not redrawn',
+    )
+}
+
 /** The change list, applied once before a frame: rows seated, poses written, lights stored. */
 export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
-  const { inputs, state, contents, lights, volumes, background } = parts
+  const { inputs, state, contents, lights, volumes, background, invalidate } = parts
   const { poses, cuts } = contents
   const uploads = vertexUploads(
     () => state.explorer,
@@ -156,22 +179,9 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
   )
   return () => {
     const session = state.explorer
-    if (state.seatWanted) {
-      state.seatWanted = false
-      contents.seat(session ?? undefined)
-      // No session: this opens the first (or the one a failed opening left), never reopens one.
-      if (!session && !reopens.running) reopens.request()
-      // Values or pictures alone repaint the built surface (#335, #362, #572); a session opened
-      // meanwhile is new.
-      const painted = contents.repainted(),
-        open = state.explorer === session ? session : null
-      if (painted.length && !contents.repaint(painted, open?.refreshMaterials.bind(open)))
-        noticeRefused(
-          inputs.diagnostic.notices,
-          'a picture',
-          'it changed size where the atlas layout is fixed: it is not redrawn',
-        )
-    }
+    if (state.seatWanted) seatContents(parts, reopens, session)
+    // The merged cells step: one waiting on its pages to draw asks the next frame.
+    if (contents.assemblies.step(session ?? undefined)) invalidate()
     if (!session || state.explorer !== session) return
     cuts.dynamic.upload(DYNAMIC_UPLOAD_BUDGET_BYTES, uploads)
     if (poses.pending)

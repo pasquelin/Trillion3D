@@ -27,7 +27,7 @@ import {
   CULL_SPHERE,
 } from '../dag/types.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
-import { served } from '../streaming/served.ts'
+import { revokeUrls, served } from '../streaming/served.ts'
 import { readSidecar } from './sidecarFile.ts'
 import type { ByteMeter } from './byteMeter.ts'
 
@@ -282,7 +282,7 @@ export async function readVoxelLevels(
       serveJoin(join, body.value, urls)
     })
   } catch (error) {
-    urls.forEach((url) => URL.revokeObjectURL(url))
+    revokeUrls(urls)
     throw error
   }
   return { urls, joined, kept }

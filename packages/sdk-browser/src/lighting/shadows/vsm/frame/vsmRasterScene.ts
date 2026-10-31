@@ -50,7 +50,8 @@ export function vsmRasterScene(
     rowCount: casters.room,
     recordCapacity: casters.records,
     packedPages: casters.rows,
-    pageCount: cut.pageCount,
+    // The width of the residency bits the cold records follow, not the pages held (`CutTables.pages`).
+    pageCount: tables.pages,
     // The shadow views' descent over the cut's hierarchy (`../traversal/`).
     descent: {
       tables: { ...tables.views, cold: tables.cold, previous: cut.previous },

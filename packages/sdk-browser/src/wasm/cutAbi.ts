@@ -14,12 +14,12 @@ export const CUT_LEVELS = 2
 /**
  * The layout of the answer, raised by every change of it.
  */
-export const CUT_VERSION = 1
+export const CUT_VERSION = 2
 
 /**
  * Words of the answer's header (`header`).
  */
-export const CUT_HEADER_WORDS = 8
+export const CUT_HEADER_WORDS = 10
 
 /**
  * Words of a page (`page`).
@@ -42,6 +42,27 @@ export const CUT_PAGE_FLOATS = 16
 export const CUT_GROUP_FLOATS = 5
 
 /**
+ * Doubles of an assembly's placement's parent: its error, then its ball.
+ */
+export const CUT_PARENT_FLOATS = 5
+
+/**
+ * Doubles of a level cut's roots, before their arrays: their error, then their ball.
+ */
+export const CUT_COVER_FLOATS = 5
+
+/**
+ * Doubles of an assembly's part: the first and the count of its corners and of its vertices among
+ * the request's, the error its roots were made at, then their ball.
+ */
+export const CUT_PART_FLOATS = 9
+
+/**
+ * Doubles of an assembly's placement: its part's rank, then its column-major matrix.
+ */
+export const CUT_INSTANCE_FLOATS = 17
+
+/**
  * No group: a root's replacement, a level-0 cluster's maker.
  */
 export const NONE = 4294967295
@@ -55,6 +76,9 @@ export const HEADER = {
   LISTS: 4,
   CORNERS: 5,
   GEOMETRY: 6,
+  PARENTS: 7,
+  COVER_VERTICES: 8,
+  COVER_CORNERS: 9,
 } as const
 
 /** A page's words. */

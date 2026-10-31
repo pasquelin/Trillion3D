@@ -9,7 +9,7 @@ import {
 import { runPageTask } from './task.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
-import { packDrawn } from '../runtime/runtimePack.ts'
+import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 function requete(overrides: Partial<PageTaskRequest>): PageTaskRequest {
@@ -100,4 +100,36 @@ test('a distance field is built in two worker tasks with the device between them
     requete({ op: 'fieldPlan', source: new ArrayBuffer(0), field: { doubleSided: false } }),
   )
   assert.equal(none.answer.ok && none.answer.fieldPlan, null, 'no triangle, no plan')
+})
+
+// A level cut hands its roots over with its pages; an assembly of placements of them hands its
+// pages and each placement's parent, every buffer transferred.
+test('a level cut gives its roots, and an assembly of them gives each placement its parent', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+  const { answer } = await runPageTask(
+    requete({ op: 'cut', source: packDrawn(drawn, false, true) }),
+  )
+  const roots = answer.ok ? answer.cut?.roots : undefined
+  assert.ok(roots && roots.drawn.indices.length > 0 && roots.drawn.normals.length > 0)
+  const { indices, positions } = roots.drawn
+  const parts = new Float64Array([
+    0,
+    indices.length,
+    0,
+    positions.length / 3,
+    roots.error,
+    ...roots.sphere,
+  ])
+  const placements = 6
+  const instances = new Float64Array(placements * 17)
+  for (let k = 0; k < placements; k++)
+    instances.set([0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, k * 3, 0, 0, 1], k * 17)
+  const assembled = await runPageTask(
+    requete({ op: 'assemble', source: packAssembly(roots.drawn, parts, instances) }),
+  )
+  const cut = assembled.answer.ok ? assembled.answer.cut : undefined
+  assert.ok(cut && cut.groups.length > 0)
+  assert.equal(cut.parents!.length, placements * 5)
+  for (let k = 0; k < placements; k++) assert.ok(cut.parents![k * 5 + 4] > 0, 'a parent ball')
+  assert.ok(assembled.transfer.includes(cut.parents!.buffer as ArrayBuffer))
 })

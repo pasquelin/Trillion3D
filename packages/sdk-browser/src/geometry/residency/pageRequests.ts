@@ -241,7 +241,9 @@ export function createPageRequests(
       const left = clamp(updates, 1, PREFETCH_UPDATES_MAX)
       const given =
         priority === undefined ? undefined : clamp(Math.floor(priority), 1, REQUEST_PRIORITY_MAX)
-      prefetches.push({ pages, left, ranks: new Uint32Array(pages.length), priority: given })
+      const ask = { pages, left, ranks: new Uint32Array(pages.length), priority: given }
+      prefetches.push(ask)
+      return ask as { readonly left: number }
     },
     /** The streaming pages requested, in the order above: read up to `count`. */
     get keys() {

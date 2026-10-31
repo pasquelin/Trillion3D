@@ -3,14 +3,16 @@ import type { PreparedField } from '../lighting/distanceFieldGpu.ts'
 import type { MeshDistanceField } from '../lighting/distanceFieldFile.ts'
 import type { RayTracingTree } from '../lighting/rayTracingTree.ts'
 import type { readCellPage } from '../scene/core/tablePartition.ts'
+import type { DrawnTriangles } from '../world/geometry/drawn.ts'
 
 /**
- * Off-main-thread page-task contract, version 15: `cut` turns drawn triangles into pages, which
+ * Off-main-thread page-task contract, version 16: `cut` turns drawn triangles into pages, which
  * come back as bytes with their descriptors, in the order of the culling hierarchy that comes back
  * with them (version 10), each with the bytes it takes in the pool once installed (version 13);
  * `cells` reads a partition's cell file into the rows it places, each naming the source node it
  * draws (version 14), `cellPage` a page of its cell index (#575), `fieldPlan` and `fieldFinish` the two CPU halves of a run-time mesh's
- * distance field, the device measuring the voxels between them (version 15), and `blocks` decodes a texture tile's BC blocks to RGBA8 for a
+ * distance field, the device measuring the voxels between them (version 15), a level cut hands back
+ * the triangles its roots draw and `assemble` merges placements of such roots (version 16), and `blocks` decodes a texture tile's BC blocks to RGBA8 for a
  * device that samples none (version 11, `texture/blockDecode.ts`). No geometry page is decoded on
  * the CPU: the GPU transcodes it into the pool and reads it in place (#1483), and a fetched
  * page's digest is taken where it lands (`crypto.subtle`, which runs off the main thread already).
@@ -25,15 +27,17 @@ import type { readCellPage } from '../scene/core/tablePartition.ts'
  * synchronous fallback) returns exactly the same values: the contract does not say how the work
  * travels, only what it returns.
  */
-export const PAGE_TASK_PROTOCOL = 15
+export const PAGE_TASK_PROTOCOL = 16
 
-/** `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
+/** `assemble`: the roots of parts and the placements of them (`packAssembly`), merged into the
+ *  levels above them. `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
  *  material wears them, then five four-byte arrays (`packDrawn`), cut into pages. `cells`:
  *  a partition's cell file, read into each node's parent, mesh, local matrix, track and whether it
  *  is drawn from its parent's own mesh. `cellPage`: a page
  *  of its cell index, read into the pages it lists or its cells. `blocks`: a tile record's BC7
  *  blocks — BC5 when `blocks.twoChannel` —, decoded to RGBA8. */
-export type PageTaskOp = 'cut' | 'cells' | 'cellPage' | 'blocks' | 'fieldPlan' | 'fieldFinish'
+export type PageTaskOp =
+  'cut' | 'assemble' | 'cells' | 'cellPage' | 'blocks' | 'fieldPlan' | 'fieldFinish'
 
 /** One page a `cut` wrote: its index and geometry bytes, their digests, and its descriptor — its
  *  cluster's level, errors, balls and groups as the compiler records a page's (`Page`). */
@@ -43,7 +47,7 @@ export interface PageCutPage {
   /** Fingerprint of the indices. */ indexSha256: string
   /** Fingerprint of the vertices. */ geometrySha256: string
   /** Triangles in the page. */ count: number
-  /** Its first corner in the order it draws in. */ start: number
+  /** Its first corner in the order it draws in; none for a cluster no source triangle begins (a merged one). */ start?: number
   /** Lowest corner. */ min: number[]
   /** Highest corner. */ max: number[]
   /** The ball its error is measured through. */ sphere: number[]
@@ -68,6 +72,20 @@ export interface PageCutPayload {
   /** The tree rays walk over the cut's triangles (`rayTracingTreeOf`), made in the same task: only for faces that do not deform, and none
    *  where its walk would not hold. Its buffers are transferred with the pages'. */
   rayTracing?: RayTracingTree
+  /** A level cut's roots, the triangles its coarsest clusters draw: what an assembly of its
+   *  placements climbs from. */
+  roots?: RootTriangles
+  /** An assembly's placements' parents, in their order: per placement the error and the ball of
+   *  the group that replaces its root in its part's space, five doubles, a radius of 0 for none. */
+  parents?: Float64Array
+}
+
+/** The triangles a level cut's roots draw — static: no deformation —, the error they were made at
+ *  and the ball around them (`geometry-rust/src/dag/assembly/cover.rs`, `RootCover`). */
+export interface RootTriangles {
+  drawn: DrawnTriangles
+  error: number
+  sphere: number[]
 }
 
 /** A message asking a worker to cut pages, or to read a partition's cells. */

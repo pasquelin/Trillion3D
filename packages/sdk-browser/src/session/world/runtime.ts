@@ -26,16 +26,7 @@ import {
  *  background —; and opened again for a lost device or an option alone (`reopen.ts`). */
 export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const { canvas, scene, camera } = inputs
-  const contents = createWorldContents(scene, inputs.diagnostic.notices),
-    lights = createWorldLights(scene, () => inputs.modules.sky),
-    volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
-      noticeRefused(
-        inputs.diagnostic.notices,
-        'a volume material',
-        error instanceof Error ? error.message : String(error),
-      ),
-    ),
-    background = createWorldBackground(scene)
+  const { contents, lights, volumes, background } = worldServices(inputs)
   const placeCamera = followPageCamera(camera, canvas)
   const track = worldReopens(
     canvas,
@@ -52,7 +43,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   }
   const invalidate = () => state.explorer?.invalidate()
   // A move by name through the session (#972), and the one the world offers its page.
-  const moveNamed = namedMove(scene, contents.poses, invalidate)
+  const moveNamed = namedMove(scene, contents, invalidate)
   const relight = () => ((state.lightsChanged = true), invalidate())
   // A world its page leads follows its canvas before each frame; a session's own loop, itself.
   const led = inputs.options().interactive === false
@@ -64,8 +55,19 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   }
   const reopens = createRequestLoop(worldOpening(parts))
   const apply = worldApply(parts, reopens)
+  // A cell quiet steps at the next frame; a merged one is seated by it.
+  contents.assemblies.wake = (seat) => {
+    state.seatWanted ||= seat
+    invalidate()
+  }
   const resolution = worldResolution(parts, reopens, apply)
   const schedule = () => parts.resolves.request()
+  if (inputs.named) contents.assemblies.named = inputs.named
+  // A mesh whose resource was refined is read again, and seated on the refined pages.
+  contents.cuts.reread = (mesh) => {
+    contents.stale(mesh)
+    schedule()
+  }
   const frame = worldFrame(parts, apply)
   // A scene holding something that has drawn nothing says why, once (`openWatch.ts`).
   watchFirstFrame(() => {
@@ -79,6 +81,22 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     sky: inputs.modules.scene,
   })
   return runtimeHandle(parts, reopens, frame, relight)
+}
+
+/** The scene's contents, lights, volumes and background, each fed by the one scene. */
+function worldServices(inputs: WorldRuntimeInputs) {
+  const { scene } = inputs
+  const contents = createWorldContents(scene, inputs.diagnostic.notices),
+    lights = createWorldLights(scene, () => inputs.modules.sky),
+    volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
+      noticeRefused(
+        inputs.diagnostic.notices,
+        'a volume material',
+        error instanceof Error ? error.message : String(error),
+      ),
+    ),
+    background = createWorldBackground(scene)
+  return { contents, lights, volumes, background }
 }
 
 /** A pass of the scene's resolution, once the device is granted: what changed is resolved, and
@@ -196,6 +214,7 @@ function runtimeHandle(
       inputs.modules.dispose()
       state.explorer?.dispose()
       track.dispose(state.explorer)
+      contents.assemblies.dispose()
       contents.cuts.dispose()
       contents.dispose()
       scene.traverse((node) => (node._link = null))

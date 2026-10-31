@@ -22,7 +22,7 @@ mod cover;
 mod lay;
 #[cfg(test)]
 mod tests;
-pub use cover::{part_space, RootCover};
+pub use cover::{part_space, PartParent, RootCover};
 use lay::{arrays_of, lay_instances, lay_origins};
 
 /// An instance of the assembly: the root of the part it draws and the transform it stands at, in

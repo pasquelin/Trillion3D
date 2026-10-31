@@ -1,9 +1,21 @@
 import { CULL_CHILD_COUNT, CULL_FIRST_PAGE, CULL_PAGE_COUNT } from '../dag/types.ts'
 import type { ClusterStructureIndex } from '../selection/types.ts'
 
-/** Per DAG: how many of each leaf's clusters a group produced — its open count with nothing
- *  resident; an inner node's is zero. A property of the DAG like its links, derived once and shared
- *  by its placements. */
+/** The group that produced `page`, when it waits on a finer level of its own: none for a cluster of
+ *  the finest level, nor for one of an assembly's group over its instances' roots alone — its finer
+ *  level is the instances, which draw themselves (`../dag/shader/rootParentWgsl.ts`). */
+export function finerGroup(structure: ClusterStructureIndex, page: number) {
+  const g = structure.sources[page]
+  return g >= 0 && holdsChildren(structure, g) ? g : -1
+}
+
+/** Whether group `g` holds a child of its own: its outputs wait on it (`finerGroup`). */
+export const holdsChildren = (structure: ClusterStructureIndex, g: number) =>
+  structure.childOffsets[g] < structure.childOffsets[g + 1]
+
+/** Per DAG: how many of each leaf's clusters wait on a finer group (`finerGroup`) — its open count
+ *  with nothing resident; an inner node's is zero. A property of the DAG like its links, derived
+ *  once and shared by its placements. */
 const baseOpenOf = new WeakMap<CullingLinks, Int32Array>()
 
 export function baseOpen(links: CullingLinks, structure: ClusterStructureIndex) {
@@ -12,7 +24,7 @@ export function baseOpen(links: CullingLinks, structure: ClusterStructureIndex) 
   base = new Int32Array(links.nodeCount)
   for (let page = 0; page < links.leafOfPage.length; page++) {
     const leaf = links.leafOfPage[page]
-    if (structure.sources[page] >= 0 && leaf >= 0) base[leaf]++
+    if (finerGroup(structure, page) >= 0 && leaf >= 0) base[leaf]++
   }
   baseOpenOf.set(links, base)
   return base

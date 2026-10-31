@@ -1,6 +1,7 @@
 import type { DrawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { sum } from '../../../../math/src/scalar/quantile.ts'
 import { drawnKind } from '../../../../sdk-core/src/world/geometry/drawnKind.ts'
+import { alignUp } from '../../../../math/src/scalar/integers.ts'
 
 /** The words before the arrays: five lengths, whether they are faces, whether a blended material
  *  wears them, a deformation's influences and targets, then whether the cut builds coarser levels. */
@@ -84,4 +85,36 @@ export function unpackDrawn(buffer: ArrayBuffer): {
       })),
     }
   return { drawn, faces, blended, levels }
+}
+
+/** The words before an assembly's arrays: the bytes of its packed roots, then the doubles of its
+ *  parts and of its placements, and a fourth that starts the roots on eight bytes. */
+const ASSEMBLY_WORDS = 4
+
+/**
+ * The roots of an assembly's parts and its placements as one buffer (`assembleRoots`, op
+ * `assemble`): its header (`ASSEMBLY_WORDS`), the roots packed as drawn triangles (`packDrawn`),
+ * then, from a multiple of eight, the parts' and the placements' doubles.
+ */
+export function packAssembly(roots: DrawnTriangles, parts: Float64Array, instances: Float64Array) {
+  const drawn = packDrawn(roots, false, false)
+  const at = alignUp(ASSEMBLY_WORDS * 4 + drawn.byteLength, 8)
+  const packed = new ArrayBuffer(at + (parts.length + instances.length) * 8)
+  new Uint32Array(packed, 0, ASSEMBLY_WORDS).set([drawn.byteLength, parts.length, instances.length])
+  new Uint8Array(packed, ASSEMBLY_WORDS * 4).set(new Uint8Array(drawn))
+  new Float64Array(packed, at).set(parts)
+  new Float64Array(packed, at + parts.length * 8).set(instances)
+  return packed
+}
+
+/** The roots, parts and placements `packAssembly` wrote, the roots copied out, the rest as views. */
+export function unpackAssembly(buffer: ArrayBuffer) {
+  const [bytes, parts, instances] = new Uint32Array(buffer, 0, ASSEMBLY_WORDS)
+  const roots = unpackDrawn(buffer.slice(ASSEMBLY_WORDS * 4, ASSEMBLY_WORDS * 4 + bytes)).drawn
+  const at = alignUp(ASSEMBLY_WORDS * 4 + bytes, 8)
+  return {
+    roots,
+    parts: new Float64Array(buffer, at, parts),
+    instances: new Float64Array(buffer, at + parts * 8, instances),
+  }
 }

@@ -18,6 +18,10 @@ export type CutTables = {
    *  (`../cut/cutTables.ts`): what the shadow casters judge a cluster by, as the cut does. */
   clusters: GPUTextureView
   cold: GPUTextureView
+  /** The pages its residency bits and cold records are laid out for: the packing's, the room a
+   *  growth keeps included (`cutView.clusterCount`), where the pages it holds are fewer
+   *  (`GpuSelection.pageCount`). */
+  pages: number
   treeRoot: number
   placements: number
   /** Each placement's first page and group links, its record shift, and the records the packing
@@ -58,6 +62,7 @@ const cutTablesOf = (resources: DagResources): CutTables => {
     },
     clusters: cutTables.clusters.view,
     cold: cutTables.cold.view,
+    pages: resources.pageCount,
     treeRoot: packed.placementTree ? 0 : NO_INDEX,
     placements: packed.live?.worlds ?? packed.worldCount,
     cutLinks: packed.cutLinks,

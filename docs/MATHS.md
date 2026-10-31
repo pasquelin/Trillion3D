@@ -37,6 +37,7 @@ squares left to right (WGSL `length()` order) and returns `Math.sqrt` of the sum
 the normal band, 2^-969 up to the largest finite double. Outside it (zero vector, components below
 about 1e-146 or past about 1e154) it returns `hypot3`, which scales first; a NaN component gives
 NaN. `length2(x, y)` is the same with `hypot2`, `lengthQuaternion` on four terms with `hypot4`.
+
 - A distance is that length of `a − b` per component (`distanceVector3`; `distanceSqVector3` without
   the root); a matrix column's length is the length of its three terms (`decomposeMatrix4`).
 - A normalise multiplies each component by `1 / (length || 1)`; a zero vector stays zero; a vector
@@ -278,22 +279,22 @@ no inverse (scale of zero) is drawn from the origin looking down −z.
 
 #### Sides — `packages/sdk-browser/src/materials/surface/materialSide.ts`
 
-| Function | Computes | Proof |
-| - | - | - |
-| `type Side = 'front' \| 'back' \| 'double'` | which faces of a surface are drawn | `materialSide.test.ts` |
-| `sideOf(material)` | the `Side` a mesh's surface record declares; first of an array decides, empty array front | `materialSide.test.ts` |
+| Function                                    | Computes                                                                                  | Proof                  |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
+| `type Side = 'front' \| 'back' \| 'double'` | which faces of a surface are drawn                                                        | `materialSide.test.ts` |
+| `sideOf(material)`                          | the `Side` a mesh's surface record declares; first of an array decides, empty array front | `materialSide.test.ts` |
 
 ### Batch functions
 
 `packages/math/src/batch/`: `batch.ts`, with `culling.ts` and `points.ts`, and `composeMatrix4Batch`
 in `packages/math/src/matrix/matrix4Compose.ts`.
 
-| Function | Computes |
-| - | - |
-| `frustumKeepsBoxBatch(kept, planes, boxes, n)` | `kept[i]` 1 where `!frustumExcludesBox`, returns the count kept |
-| `sphereFromBoundsBatch(out, boxes, n)` | four values per box, `sphereFromBounds` |
-| `boxUnionBatch(into, boxes, n)` | `into ∪ boxes[0] ∪ … ∪ boxes[n − 1]`, `boxUnion` |
-| `composeMatrix4Batch(out, positions, quaternions, scales, n)` | `T · R · S` per element, all flat or all sub-views |
-| `transformPointsBatch(out, m, points, n)` | `n` points by one affine matrix, `transformAffinePoint` |
-| `transformPointsByMatricesBatch(out, mats[], points, n)` | `n` points, one matrix each |
-| `transformDirectionsBatch(out, m, dirs, n)` | upper 3×3 then normalize, `transformDirectionVector3` |
+| Function                                                      | Computes                                                        |
+| ------------------------------------------------------------- | --------------------------------------------------------------- |
+| `frustumKeepsBoxBatch(kept, planes, boxes, n)`                | `kept[i]` 1 where `!frustumExcludesBox`, returns the count kept |
+| `sphereFromBoundsBatch(out, boxes, n)`                        | four values per box, `sphereFromBounds`                         |
+| `boxUnionBatch(into, boxes, n)`                               | `into ∪ boxes[0] ∪ … ∪ boxes[n − 1]`, `boxUnion`                |
+| `composeMatrix4Batch(out, positions, quaternions, scales, n)` | `T · R · S` per element, all flat or all sub-views              |
+| `transformPointsBatch(out, m, points, n)`                     | `n` points by one affine matrix, `transformAffinePoint`         |
+| `transformPointsByMatricesBatch(out, mats[], points, n)`      | `n` points, one matrix each                                     |
+| `transformDirectionsBatch(out, m, dirs, n)`                   | upper 3×3 then normalize, `transformDirectionVector3`           |

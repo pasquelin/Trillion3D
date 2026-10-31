@@ -3,6 +3,7 @@ import { rayTracingTreeOf, soupIndices } from '../../../../sdk-core/src/lighting
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   PAGE_TASK_PROTOCOL,
+  type PageCutPayload,
   type PageTaskAnswer,
   type PageTaskDone,
   type PageTaskRequest,
@@ -63,9 +64,30 @@ async function runCut(request: PageTaskRequest, started: number) {
       ? rayTracingTreeOf(drawn.positions, drawn.indices)
       : undefined
   if (tree) cut.rayTracing = tree
-  const transfer = cut.pages.flatMap((page) => [page.index, page.geometry])
+  const transfer = cutTransfer(cut)
   if (tree) transfer.push(tree.nodes.buffer as ArrayBuffer, tree.triangles.buffer as ArrayBuffer)
   return done(request, started, { cut }, transfer)
+}
+
+/** The buffers a cut's answer hands over: its pages', its roots' and its parents'. */
+function cutTransfer({ pages, roots, parents }: PageCutPayload) {
+  const transfer = pages.flatMap((page) => [page.index, page.geometry])
+  if (roots) {
+    const { positions, normals, uvs, colors, indices } = roots.drawn
+    for (const array of [positions, normals, uvs, colors, indices])
+      if (array?.length) transfer.push(array.buffer as ArrayBuffer)
+  }
+  if (parents) transfer.push(parents.buffer as ArrayBuffer)
+  return transfer
+}
+
+/** The assembly of the roots and placements `request` carries (`packAssembly`). */
+async function runAssemble(request: PageTaskRequest, started: number) {
+  const { assembleRoots } = await import('../runtime/runtimeCut.ts')
+  const { unpackAssembly } = await import('../runtime/runtimePack.ts')
+  const { roots, parts, instances } = unpackAssembly(request.source)
+  const cut = await assembleRoots(roots, parts, instances)
+  return done(request, started, { cut }, cutTransfer(cut))
 }
 
 /** The cell file `request` carries, decoded. */
@@ -158,6 +180,7 @@ export async function runPageTask(
   const started = cpuNow()
   try {
     if (request.op === 'cut') return await runCut(request, started)
+    if (request.op === 'assemble') return await runAssemble(request, started)
     if (request.op === 'cells') return await runCells(request, started)
     if (request.op === 'blocks') return await runBlocks(request, started)
     if (request.op === 'fieldPlan') return await runFieldPlan(request, started)

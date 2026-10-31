@@ -1,4 +1,7 @@
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
+import { Outline } from '../../../../sdk-core/src/world/effect/outline.ts'
 import type { ToneMapping } from '../../../../sdk-core/src/world/constants/index.ts'
 import type { SceneExposure } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { holdWorldDevice } from './device.ts'
@@ -45,23 +48,49 @@ type RuntimeNeeds = {
   step: () => void
 }
 
+/** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
+ *  each draws itself, merged into no assembly (`assemblies/cells.ts`, `standsApart`). The outlines'
+ *  are read again only once the chain changed. */
+function namedObjects(effects: EffectChain, cameras: () => readonly Camera[]) {
+  let seen = -1,
+    outlined: readonly Object3D[] = []
+  return () => {
+    if (effects.revision !== seen) {
+      seen = effects.revision
+      outlined = effects.passes.flatMap((pass) => (pass instanceof Outline ? pass.objects : []))
+    }
+    const named = [...outlined]
+    for (const camera of cameras()) named.push(...camera.hidden, ...(camera.showOnly ?? []))
+    return named
+  }
+}
+
+/** The objects a world names one by one: its outlines', its main camera's and its views'. */
+const worldNamed = ({ switches, state, views }: RuntimeNeeds) =>
+  namedObjects(switches.held.effects, () => [
+    state.camera,
+    ...views.list.map((view) => view.camera),
+  ])
+
+/** The device granted, and the models asked for meanwhile in the scene (`loader.ts`). */
+async function worldReady({ device, switches, loading }: RuntimeNeeds) {
+  await device.pending
+  // The first session opens once the quality is decided — the benchmark of an `auto` world runs here, never while frames are drawn — and the models are loaded, the two at once.
+  await Promise.all([
+    switches.decided(),
+    (async () => {
+      for (let base = loading(); base; base = loading()) await base
+    })(),
+  ])
+}
+
 /** The session runtime of a world (`runtime.ts`), opened with its options of the moment. */
 export function worldRuntimeOf(parts: RuntimeNeeds) {
   const { canvas, options, device, scene, state, frames, switches, pools, diagnostic } = parts
   const { views, modules } = parts
   const runtime = createWorldRuntime({
     canvas,
-    // The device granted, and the models asked for meanwhile in the scene (`loader.ts`).
-    ready: async () => {
-      await device.pending
-      // The first session opens once the quality is decided — the benchmark of an `auto` world runs here, never while frames are drawn — and the models are loaded, the two at once.
-      await Promise.all([
-        switches.decided(),
-        (async () => {
-          for (let base = parts.loading(); base; base = parts.loading()) await base
-        })(),
-      ])
-    },
+    ready: () => worldReady(parts),
     scene,
     camera: () => state.camera,
     options: () =>
@@ -97,6 +126,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
       if (state.animating) parts.invalidate()
     },
     drawn: () => frames.last !== null,
+    named: worldNamed(parts),
     display: () => ({
       exposure: state.exposure,
       toneMapping: state.toneMapping,
