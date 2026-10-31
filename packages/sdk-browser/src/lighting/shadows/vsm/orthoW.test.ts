@@ -69,6 +69,7 @@ test('the camera kind decides the projection path: an orthographic matrix scaled
       width: 64,
       height: 64,
       frameIndex: 0,
+      integrates: true,
       camera: { view: VIEW, projection: scaled, perspective },
     })
     const write = kit.upload()!

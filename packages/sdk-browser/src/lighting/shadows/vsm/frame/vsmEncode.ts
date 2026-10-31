@@ -103,6 +103,7 @@ const frameScratch = (vsm: EngineVsm) =>
       height: 0,
       camera: { view: undefined as never, projection: undefined as never, perspective: true },
       frameIndex: 0,
+      integrates: false,
       lights: [],
     },
     projecting: false,

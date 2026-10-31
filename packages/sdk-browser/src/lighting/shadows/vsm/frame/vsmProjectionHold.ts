@@ -7,6 +7,7 @@ import { copyMatrix4 } from '../../../../../../math/src/matrix/matrix4.ts'
 import { sameValues } from '../../../../../../math/src/matrix/matrixElements.ts'
 import {
   VSM_PROJECTION_MAX_PASS_LIGHTS,
+  vsmEffectiveRays,
   type VsmTraceCounts,
 } from '../projection/projectionView.ts'
 import { SHADOW_RAY_COUNT_MAX } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
@@ -26,11 +27,12 @@ const MAP_RADIX = 2 ** 24
 const RAY_DIGITS = SHADOW_RAY_COUNT_MAX + 1
 
 /** The rays and steps of a view's traces as one number, each count a digit of its own (rays 0 to
- *  `SHADOW_RAY_COUNT_MAX`, steps 0 to 64): a mask differs where they do. */
-export const vsmTraceKey = (counts: VsmTraceCounts) =>
-  counts.shadowRayCountDirectional +
+ *  `SHADOW_RAY_COUNT_MAX`, steps 0 to 64): a mask differs where they do. The rays are the ones the view writes (`vsmEffectiveRays` under `integrates`), so a frame
+ *  that switches between integrating and not never reuses a mask traced with the other count. */
+export const vsmTraceKey = (counts: VsmTraceCounts, integrates: boolean) =>
+  vsmEffectiveRays(counts.shadowRayCountDirectional, integrates) +
   RAY_DIGITS *
-    (counts.shadowRayCountLocal +
+    (vsmEffectiveRays(counts.shadowRayCountLocal, integrates) +
       RAY_DIGITS * (counts.shadowSamplesPerRayDirectional + 65 * counts.shadowSamplesPerRayLocal))
 
 /** What a projection was drawn from. */

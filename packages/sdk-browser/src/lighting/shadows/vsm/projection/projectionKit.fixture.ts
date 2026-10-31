@@ -48,7 +48,7 @@ export function projectionKit() {
     const context: Frame = {
       device: fake.device,
       hizDepth: fakeHizDepth,
-      ...{ width: 64, height: 32, camera: PROOF_CAMERA, frameIndex: 1 },
+      ...{ width: 64, height: 32, camera: PROOF_CAMERA, frameIndex: 1, integrates: true },
       ...frame,
       lights,
     }

@@ -13,6 +13,11 @@ import {
 /** The most rays a light traces. */
 export const SHADOW_RAY_COUNT_MAX = 16
 
+/** The rays a trace that nothing averages takes (`vsmEffectiveRays`): a frame with no temporal accumulation (a still capture, antialiasing that is not temporal) or a
+ *  translucent fragment's own trace, which no mask denoise filters, where the one-ray default (`shadowRayCountDirectional`, `shadowRayCountLocal`) would leave binary noise or a frozen
+ *  pattern. The count the soft shadows were drawn with before that default; a light of no ray (0) keeps its one tap. */
+export const VSM_UNFILTERED_RAYS = 8
+
 /** The clipmaps, the coarse pages, the marking of pages and the first person clipmap. */
 const CLIPMAP_AND_MARKING_RULES = /* @__PURE__ */ (() =>
   [

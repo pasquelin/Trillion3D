@@ -70,6 +70,8 @@ export interface VsmProjectionFrame {
   camera: VsmProjectionCamera
   /** The state frame index: drives the blue noise in time. */
   frameIndex: number
+  /** Whether the frame averages the rays' fresh jitter over time: the temporal antialiasing runs and the temporal sequences are not frozen. Where it does not, a trace takes at least `VSM_UNFILTERED_RAYS` (`vsmEffectiveRays`). */
+  integrates: boolean
   /** The view's rays and steps of a trace (`VsmProjectionView.traceRays`); absent, the defaults'. */
   trace?: VsmTraceCounts
   /** The classic shadows' words (`shadowVirtualEnable` off, `../../classic/classicView.ts`); absent, none. */

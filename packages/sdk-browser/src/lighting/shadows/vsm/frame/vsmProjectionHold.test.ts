@@ -4,7 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createVsmProjectionHold, vsmTraceKey } from './vsmProjectionHold.ts'
-import { SHADOW_RAY_COUNT_MAX } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
+import { vsmEffectiveRays } from '../projection/projectionView.ts'
+import { SHADOW_RAY_COUNT_MAX, VSM_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
 
 const IDENTITY = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 const mask = {}
@@ -56,7 +57,7 @@ test('any input that changed runs the projection again', () => {
     'lights epoch': (i) => (i.lightsEpoch = 5),
     'shadow pages': (i) => (i.shadowEpoch = 6),
     'stochastic phase': (i) => (i.phase = 7),
-    'rays and steps': (i) => (i.trace = vsmTraceKey({ ...EIGHT_BY_FOUR, shadowRayCountLocal: 4 })),
+    'rays and steps': (i) => (i.trace = vsmTraceKey({ ...EIGHT_BY_FOUR, shadowRayCountLocal: 4 }, true)),
     'target size': (i) => (i.size = [64, 33]),
     'a light’s channel': (i) => (i.lights = [{ mapId: 7 }, { mapId: 72 }]),
     'a light fewer': (i) => (i.lights = [{ mapId: 7 }]),
@@ -95,7 +96,17 @@ test('every pair of rays and steps the settings take has a key of its own', () =
             ...{ shadowRayCountDirectional: rd, shadowRayCountLocal: rl },
             ...{ shadowSamplesPerRayDirectional: sd, shadowSamplesPerRayLocal: sl },
           }
-          keys.add(vsmTraceKey(counts))
+          keys.add(vsmTraceKey(counts, true))
         }
   assert.equal(keys.size, rays.length ** 2 * steps.length ** 2)
+})
+
+test('a frame that switches between integrating and not keys on the rays the view writes', () => {
+  const one = { ...EIGHT_BY_FOUR, shadowRayCountDirectional: 1, shadowRayCountLocal: 1 }
+  assert.notEqual(vsmTraceKey(one, true), vsmTraceKey(one, false), 'one ray against the unfiltered count')
+  const unfiltered = { ...one, shadowRayCountDirectional: VSM_UNFILTERED_RAYS, shadowRayCountLocal: VSM_UNFILTERED_RAYS }
+  assert.equal(vsmTraceKey(one, false), vsmTraceKey(unfiltered, true), 'the key is the written count')
+  assert.equal(vsmEffectiveRays(0, false), 0, 'no ray stays one tap')
+  assert.equal(vsmEffectiveRays(SHADOW_RAY_COUNT_MAX, false), SHADOW_RAY_COUNT_MAX, 'a count over the floor is its own')
+  assert.equal(vsmEffectiveRays(1, false), VSM_UNFILTERED_RAYS)
 })

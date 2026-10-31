@@ -11,6 +11,9 @@ import { approxDiskMap, uniformDiskConcentric } from '../../../../../../math/src
 import { vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
 import { vsmLayout } from '../layout.ts'
 import { vsmSampleLightWgsl } from '../sampleLightWgsl.ts'
+import { vsmFragmentTraceWgsl } from '../../../direct/shadowTraceWgsl.ts'
+import { VSM_TRACE_KINDS_BOTH } from './traceWgsl.ts'
+import { VSM_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
 import { forwardPool } from '../../../direct/shadowBindings.ts'
 import { wgslSource } from '../../../../../../math/src/wgsl/source.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
@@ -156,4 +159,16 @@ test("a sun's ray is its axis moved across by the disk point times its radius, n
   const dir = vsmSunDirection(basis, 0.3, [1, 0])
   assert.ok(Math.abs(dir[0] - 0.3 / length) < 1e-6)
   assert.ok(Math.abs(dir[2] - 1 / length) < 1e-6)
+})
+
+test('only a fragment’s own trace takes a floor of unfiltered rays: a projection trace reads the view’s count, a light of no ray keeps its tap', () => {
+  const floor = `let rays=select(viewRays,max(viewRays,${VSM_UNFILTERED_RAYS}u),viewRays>0u);`
+  assert.ok(trace.includes('let rays=select(vsmView.traceRays.y,vsmView.traceRays.x,VSM_TRACE_KINDS==1u);'))
+  assert.ok(!trace.includes('viewRays'))
+  // A fragment's own trace is never filtered by the mask denoise: it takes the floor whatever the frame.
+  const lone = functionsOf(wgslSource(vsmFragmentTraceWgsl(0, { view: 0, noise: 1 }, VSM_TRACE_KINDS_BOTH)), ['vsmTraceLight'])
+  assert.ok(lone.includes(floor))
+  assert.ok(lone.includes('let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);'))
+  // The tap tests read the effective count, so no ray stays no ray.
+  for (const text of [trace, lone]) assert.match(text, /let single=directional&&rays==0u;/)
 })

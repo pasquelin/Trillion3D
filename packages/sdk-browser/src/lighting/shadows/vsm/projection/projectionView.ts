@@ -4,6 +4,7 @@
 
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { arrayOf, fieldLayout } from '../../../../gpu/core/fieldLayout.ts'
+import { VSM_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
 import { CLASSIC_VEC4S } from '../../classic/classicView.ts'
 import { TOON_PROFILE_ROWS } from '../../../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 
@@ -18,6 +19,11 @@ export type VsmTraceCounts = Pick<
   | 'shadowSamplesPerRayDirectional'
   | 'shadowSamplesPerRayLocal'
 >
+
+/** The rays a trace casts of a light set to `rays`: a frame that does not integrate over time (`VsmProjectionFrame.integrates`) takes at least `VSM_UNFILTERED_RAYS`, a light of no ray keeping its one tap.
+ *  The counts the view writes (`traceRays`) and the hold keys on (`vsmTraceKey`). */
+export const vsmEffectiveRays = (rays: number, integrates: boolean) =>
+  rays > 0 && !integrates ? Math.max(rays, VSM_UNFILTERED_RAYS) : rays
 
 /** The records of the view uniform: the frame's shadowed lights, a uniform of 48 bytes a light kept
  *  under the 64 KiB a device binds (`assignChannels`). */
