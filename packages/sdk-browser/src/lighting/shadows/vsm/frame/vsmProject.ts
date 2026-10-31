@@ -2,6 +2,7 @@
 import type { AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
+import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
@@ -179,7 +180,7 @@ export function encodeVsmRaster(
   const rootBoxes = rootWorlds?.boxes
   if (!cut || !tables || !pageLayout || !rootWords || !rootBoxes) return
   const rows = layout.placement.packedCount,
-    candidates = layout.clusters.candidateCount
+    candidates = shadowCasterCount(layout.clusters)
   // Nothing resident that may cast: the pages are drawn empty.
   if (rows <= 0 || candidates <= 0) {
     vsm.renderedPlan = plan
@@ -574,19 +575,20 @@ function encodeVsmProjection(
   // Each shadowed local light lit alone: from a layer of its own mask, or, with the one-pass projection and the grid's pass left out
   // of the lighting, from its lane of the packed mask.
   const perLightMask = onePass ? undefined : mask.perLight
-  const denoise = denoiseIterations.suns || denoiseIterations.locals
-    ? {
-        view: {
-          view: context.camera.view,
-          projection: context.camera.projection,
-          width: context.width,
-          height: context.height,
-          depth: source.depth,
-          normals: source.normalRough,
-        },
-        iterations: denoiseIterations,
-      }
-    : undefined
+  const denoise =
+    denoiseIterations.suns || denoiseIterations.locals
+      ? {
+          view: {
+            view: context.camera.view,
+            projection: context.camera.projection,
+            width: context.width,
+            height: context.height,
+            depth: source.depth,
+            normals: source.normalRough,
+          },
+          iterations: denoiseIterations,
+        }
+      : undefined
   const perLight = (onePass ? !shadowsBatched(rt) : perLightMask)
     ? takePerLightPath(
         frame,

@@ -148,6 +148,7 @@ function worldDeclaration(
     allowNegativeEmissive: material.allowNegativeEmissive === true,
     opacityMaskClipValue: material.opacityMaskClipValue,
     ditherOpacityMask: material.ditherOpacityMask === true,
+    transparentShadow: material.transparentShadow === true,
     translucentShadowDensityScale: material.translucentShadowDensityScale,
     translucentShadowStartOffset: material.translucentShadowStartOffset,
     translucentSelfShadowDensityScale: material.translucentSelfShadowDensityScale,

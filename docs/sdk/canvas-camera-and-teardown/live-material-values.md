@@ -88,7 +88,9 @@ Not a volume: glass volumes use physical `transmission`, `thickness`, `attenuati
 twice the path. glTF `KHR_materials_volume` without `attenuationDistance` attenuates over one
 metre.
 
-A blended or transmissive surface casts no shadow: shadow maps hold opaque surfaces and cutouts. A
+A blended or transmissive surface casts no shadow: shadow maps hold opaque surfaces and cutouts,
+except a blended surface of normal blending that asks `transparentShadow: true`
+(see [a see-through surface casts no shadow](../lights/a-see-through-surface-casts-no-shadow.md)). A
 shadow-casting light with a source size (point or spot `radius`, rectangle `size` whose shadow
 source radius is half its width, sun `angularRadius`) casts penumbrae hardening at contact, on
 opaque and blended surfaces; size zero casts hard shadows.

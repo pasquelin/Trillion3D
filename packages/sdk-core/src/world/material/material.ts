@@ -101,6 +101,7 @@ export class Material {
   /** Whether the `emissive` output of the material's graph may be negative: held at zero unless it is. */ allowNegativeEmissive = false
   /** The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn: unset, the `alphaTest` where above 0, else 0.3333. */ declare opacityMaskClipValue?: number
   /** Whether the `opacityMask` output of the material's graph cuts by a dither of the output instead of a hard threshold. */ ditherOpacityMask = false
+  /** Whether a see-through (`transparent`, normal blending) surface casts a shadow as dark as it is opaque: opacity 0.5 casts half a shadow, grey. */ transparentShadow = false
   /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter; 0.5 by default. */ translucentShadowDensityScale =
     MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowDensityScale.default as number
   /** Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default. */ translucentShadowStartOffset =
