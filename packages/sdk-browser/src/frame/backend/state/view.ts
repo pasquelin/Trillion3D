@@ -34,6 +34,7 @@ export const VIEW_RUN_KEYS = [
   'shownPacked',
   'noOccluderHistory',
   'cutHeld',
+  'cutPosesHeld',
   'gpuMetricsReady',
   'overBudget',
   'visible',

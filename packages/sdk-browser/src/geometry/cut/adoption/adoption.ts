@@ -15,6 +15,10 @@ type CutMetrics = CutTotals & {
   /** True when the frame reread the shown list it already held: `desired` and `shown` are those of
    *  the previous frame, at the same ranks. False by default, and false as soon as a doubt exists. */
   cutHeld: boolean
+  /** True when the cut adopted was taken under the poses and the camera in place: what a still view
+   *  waits for (`cutMoving`). Its lists may still move: under the antialiasing jitter the occlusion verdicts
+   *  wander, and with them the pages a cut asks placement by placement, the image unchanged. */
+  posesHeld: boolean
   /** True when this adoption actually rewrote `desired` or `shown`. Adoption does not happen only
    *  at render: a drain replays one after the fact, so every reader of these lists must know they
    *  moved under it, not only that the current frame held them. */
@@ -99,6 +103,7 @@ function mirrorShown(a: Adopter, cut: GpuCut) {
 function adoptCut(a: Adopter) {
   const { options, metrics } = a
   metrics.cutHeld = false
+  metrics.posesHeld = false
   metrics.listsRewritten = false
   metrics.counted = false
   const selection = options.selection(),
@@ -120,12 +125,16 @@ function adoptCut(a: Adopter) {
   if (drawnDelta.changed) options.onDrawnDelta()
   metrics.listsRewritten = delta.changed || drawnDelta.changed
   // A cut from poses a placement has left since draws and counts as a camera's late cut does —
-  // the frame's own list decides the draw —, but no image is held on it: the next readback,
-  // cut under the poses in place, may still ask for pages.
-  metrics.cutHeld = !metrics.listsRewritten && cut.worldRevision === selection?.worldRevision
+  // the frame's own list decides the draw —, but no image is held on it, nor on a cut read under a
+  // camera the view has left: the next readback, cut under the poses and the camera in place, may
+  // still ask for pages.
+  const samePoses = cut.worldRevision === selection?.worldRevision,
+    sameView = sameSelectionUniforms(cut.uniforms, options.uniforms)
+  metrics.cutHeld = !metrics.listsRewritten && samePoses
+  metrics.posesHeld = samePoses && sameView
   metrics.visible = desired.length
   countCut(metrics, cut)
-  if (!sameSelectionUniforms(cut.uniforms, options.uniforms)) return false
+  if (!sameView) return false
   mirrorShown(a, cut)
   return true
 }
@@ -163,6 +172,7 @@ export function createWebgpuCutAdopter(options: AdopterOptions) {
     options,
     metrics: {
       cutHeld: false,
+      posesHeld: false,
       listsRewritten: false,
       ready: false,
       counted: false,

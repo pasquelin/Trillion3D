@@ -84,7 +84,11 @@ function holdDecision(rt: WebgpuPagesRuntime) {
   const final = beginNoiseImage(rt, established && !every, taaRuns(rt))
   if (final) unsettled |= NOISE_PHASE
   // A change of the clock itself (the light began, the temporal pass turned on) draws an image although the gate stands.
-  return { unsettled, quiet: established && !every && !final && !run.gate.hold.noise.changed }
+  return {
+    unsettled,
+    established,
+    quiet: established && !every && !final && !run.gate.hold.noise.changed,
+  }
 }
 
 /**
@@ -106,8 +110,9 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run } = rt,
     awaited = frameTargetsAwaited(rt),
     answered = !deviceAnswering(rt)
+  run.stillImage = false
   if ((answered && !awaited) || rt.capture.capturing) {
-    const { unsettled, quiet } = holdDecision(rt)
+    const { unsettled, established, quiet } = holdDecision(rt)
     // Targets the device granted aside enter here, before anything is drawn: this frame is drawn
     // into them, never held on a display colour they never had. Its stillness is the scene's.
     const swapped = !awaited && answered && swapAsideTargets(rt, device)
@@ -117,6 +122,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
       beginTaaFrame(rt, run.gate.cam)
       run.frameHeld = false
       run.heldEmpty = false
+      run.stillImage = established && !swapped
       noteHold(rt, true, answered, awaited)
       return false
     }

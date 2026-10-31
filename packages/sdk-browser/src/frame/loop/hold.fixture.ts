@@ -32,6 +32,7 @@ export function settledRt() {
     lost: false,
     gpuMetricsReady: true,
     cutHeld: true,
+    cutPosesHeld: true,
     overBudget: false,
     coverageBudgetLimited: false,
     noOccluderHistory: false,
@@ -150,12 +151,7 @@ export function settledRt() {
 export const HOLD_WITHIN = 8 + STOCHASTIC_SLOTS + 1
 
 /** The counters a held frame rewrites (`recordHeldFrameWork`), in the signature's own names. */
-const COUNTERS = [
-  'submittedTriangles',
-  'gpuDrawCalls',
-  'blendDrawCalls',
-  'blendSubmittedTriangles',
-] as const
+const COUNTERS = ['gpuDrawCalls', 'blendDrawCalls'] as const
 
 /** The slot of the signature each of `COUNTERS` stands in, read off a sample of the signature's own function over distinct counters: the one place the layout is written stays the signature's. */
 const SIGNATURE_SLOT = (() => {
