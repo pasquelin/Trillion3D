@@ -31,6 +31,9 @@ export const RADIANCE_CACHE_BINDINGS = bindingTable({
 })
 /** The cascades' table, a texture array. */
 export const RADIANCE_CACHE_PROBES = 64
+/** The offset of the texel whose blue noise draws a ray's probe from the texel's own, whose blue noise draws the roughness the cache is read from
+ *  (\`cacheLimitsTexel\`): the two draws of a texel are not the same number. */
+const CACHE_PICK_OFFSET = '17u,59u'
 const C = RADIANCE_CACHE_BINDINGS.at
 
 /** The cache's entries of group 0, the final maps read in the format `light` stores them in. */
@@ -88,7 +91,7 @@ fn reflectionStochasticProbe(random:f32){
  *   a hundredth;
  * - `cacheReads`, after the scene stage: a ray marked as having met nothing within its distance (the scene stage sets the distance's lowest bit) takes the light the
  *   cache holds along it from its point, through a cone of its angle (the mip of the maps the cone's width in texels names, `1 / sqrt(1 - cos)` cones across the
- *   octahedron), from one probe drawn at one half (`cacheTrace.z`) or from the eight, with the sky light's leaking added, the height fog over the distance it went, the ceiling
+ *   octahedron), from one probe drawn by the texel's blue noise of the image (`cacheTrace.z`) or from the eight, with the sky light's leaking added, the height fog over the distance it went, the ceiling
  *   of a ray, and is written as the fresh texel with that distance as its hit.
  */
 const radianceCacheKernels = wgslBlock(
@@ -121,7 +124,9 @@ fn cacheReadsTexel(g:vec2u){
  let own=reflectingPixelAt(REFLECTION_LAYER,coord,surfaceFlagsAt(coord));
  let R=stored.ray.R;
  spCacheGatherOwnBiased(own.P,0u,interleavedGradientNoise(vec2f(g),f32(reflectionView.temporal.z%8u)));
- if(reflectionView.cacheTrace.z!=0.0){reflectionStochasticProbe(0.5);}
+ // The probe drawn by the texel's blue noise of the image, as the trace through the scene's triangles draws it: a constant draw picks the same probe at a
+ // point image after image, the light jumping where the pick crosses to the next probe, which the accumulation never averages.
+ if(reflectionView.cacheTrace.z!=0.0){reflectionStochasticProbe(blueNoiseScalar(g+vec2u(${CACHE_PICK_OFFSET}),reflectionView.temporal.x));}
  let size=1.0/sqrt(max(1.0-cos(stored.cone),1e-6));
  let far=spFarOf(own.P,R,size);
  let lit=far.radiance+reflectionSkylightLeak(vec3f(0.0));
