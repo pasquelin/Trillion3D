@@ -161,3 +161,63 @@ fn a_texture_names_its_compression_setting_in_its_extras() {
     assert_eq!(of(5), Err(UNKNOWN));
     assert_eq!(of(9), Ok(Compression::Default));
 }
+
+/// A scene whose material 0 reads occlusion from image 0 (`reds` in R) and metal-rough from the
+/// same one, written under `dir`; `drop_blank_occlusion` run on it.
+fn occluded_by(dir: &Path, reds: [u8; 2]) -> Value {
+    image::RgbaImage::from_fn(2, 1, |x, _| image::Rgba([reds[x as usize], 9, 9, 255]))
+        .save(dir.join("packed.png"))
+        .expect("image");
+    let mut g = json!({
+        "images": [{"uri": "packed.png"}],
+        "textures": [{"source": 0}],
+        "materials": [{
+            "pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}},
+            "occlusionTexture": {"index": 0, "strength": 0.5},
+        }],
+        "meshes": meshes_using(&[0]),
+    });
+    let used = used(&g, 0);
+    collect::drop_blank_occlusion(&options(dir), &mut g, (&[], dir), &used).expect("drop");
+    g
+}
+
+// A map whose red is zero over the whole image holds no occlusion: the material loses it, and the
+// texture it shares with the metal-rough keeps only that map's green and blue.
+#[test]
+fn a_blank_occlusion_map_is_dropped_and_no_longer_wanted() {
+    let dir = scratch("texture-preview", "blank-occlusion");
+    let g = occluded_by(&dir, [0, 0]);
+    assert!(g.pointer("/materials/0/occlusionTexture").is_none());
+    let found = atlas_textures(&g, &used(&g, 0));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].channels, [false, true, true, false]);
+}
+
+// A single non-zero red texel is data: the map stays and its red is wanted.
+#[test]
+fn an_occlusion_map_with_one_lit_texel_is_kept() {
+    let dir = scratch("texture-preview", "dim-occlusion");
+    let g = occluded_by(&dir, [0, 1]);
+    assert_eq!(g["materials"][0]["occlusionTexture"]["strength"], 0.5);
+    let found = atlas_textures(&g, &used(&g, 0));
+    assert_eq!(found[0].channels, [true, true, true, false]);
+}
+
+// A blank map alone in its image is not baked at all.
+#[test]
+fn an_image_only_a_blank_occlusion_reads_is_not_wanted() {
+    let dir = scratch("texture-preview", "blank-only");
+    image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 200, 200, 255]))
+        .save(dir.join("ao.png"))
+        .expect("image");
+    let mut g = json!({
+        "images": [{"uri": "ao.png"}],
+        "textures": [{"source": 0}],
+        "materials": [{"occlusionTexture": {"index": 0}}],
+        "meshes": meshes_using(&[0]),
+    });
+    let used = used(&g, 0);
+    collect::drop_blank_occlusion(&options(&dir), &mut g, (&[], &dir), &used).expect("drop");
+    assert!(atlas_textures(&g, &used).is_empty());
+}

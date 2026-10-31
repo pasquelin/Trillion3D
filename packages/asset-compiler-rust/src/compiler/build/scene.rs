@@ -111,14 +111,17 @@ pub(super) fn pick(
 }
 
 /// The images the picked meshes use, fingerprinted on `pool`. Materials keep the blend mode the
-/// source authored.
+/// source authored, but for a blank occlusion map, which they lose (`drop_blank_occlusion`).
 pub(super) fn read_images(
     pool: &rayon::ThreadPool,
-    g: &Value,
+    (o, g): (&Options, &mut Value),
     bin: &[u8],
     (picked, image_root): (&Picked, &Path),
 ) -> Result<Images> {
     let used_materials = crate::texture::collect::used_materials(g, &picked.meshes)?;
+    pool.install(|| {
+        crate::texture::collect::drop_blank_occlusion(o, g, (bin, image_root), &used_materials)
+    })?;
     let shas = pool.install(|| ImageShas::of(g, bin, image_root, &used_materials));
     Ok(Images {
         used_materials,
