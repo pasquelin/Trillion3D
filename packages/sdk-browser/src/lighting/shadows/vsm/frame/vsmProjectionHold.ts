@@ -17,7 +17,7 @@ const FIELD_WORDS = 7
 /** The words of a key, in `write`'s order: the view and the projection, the three revisions, the
  *  two epochs, the phase, the trace key, the two sizes, the light count, the light grid's two sizes
  *  and whether the depth pyramid cut it, the back-face cull, the distance-field cascade's inputs (`field`), the key of the shadows laid into the masks beside the projection (`contributors`), the passes of the masks' denoise (`denoise`) and the lights' first ids. */
-const KEY_WORDS = 16 + 16 + 15 + FIELD_WORDS + 2 + VSM_PROJECTION_MAX_PASS_LIGHTS
+const KEY_WORDS = 16 + 16 + 16 + FIELD_WORDS + 2 + VSM_PROJECTION_MAX_PASS_LIGHTS
 
 /** The radix of a light's first id in its key word, over any map id. */
 const MAP_RADIX = 2 ** 24
@@ -63,8 +63,10 @@ export interface VsmProjectionInputs {
   cullBackfacing: boolean
   /** The key of the shadows laid into the masks beside the projection (`MaskContributor.holdKey`, 0 for none): a contributor that comes, goes or changes what it adds changes the masks. */
   contributors: number
-  /** The passes of the masks' denoise (`shadowDenoise`, `shadowDenoiseIterations`; 0 for none): the mask holds its result, so another count is another mask. */
+  /** The passes of the masks' denoise (`shadowDenoise`, `shadowDenoiseIterations`, the local lights' passes; 0 for none): the mask holds its result, so another count is another mask. */
   denoise: number
+  /** The passes of the suns' mask denoise (`shadowDenoiseIterationsDirectional`; 0 for none), held the same way. */
+  denoiseDirectional: number
   /** What the classic suns' distance-field cascade is laid from, which the mask holds: the generation of the meshes' fields, their revision (placements and bricks changing) and the settings of the cascade. */
   field: {
     generation: number
@@ -99,6 +101,7 @@ export function createVsmProjectionHold() {
       cullBackfacing: true,
       contributors: 0,
       denoise: 0,
+      denoiseDirectional: 0,
       field: {
         generation: 0,
         revision: 0,
@@ -164,6 +167,7 @@ function write(key: Float64Array, inputs: VsmProjectionInputs) {
   key[at++] = inputs.cullBackfacing ? 1 : 0
   key[at++] = inputs.contributors
   key[at++] = inputs.denoise
+  key[at++] = inputs.denoiseDirectional
   const { field } = inputs
   key[at++] = field.generation
   key[at++] = field.revision

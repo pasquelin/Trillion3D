@@ -195,9 +195,11 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowSmrtRayLengthScaleDirectional:
     "The length of a directional light's ray (1.5, the default), in units of the receiver's distance to the eye: shorter limits the penumbra's size on the screen, longer needs more samples to keep the shadow attached to its contact.",
   shadowDenoise:
-    'Whether the shadow masks are denoised in the screen after the projection wrote them and before the lighting reads them (true, the default; an addition of the engine): an edge-aware a-trous filter guided by depth and normal that removes the grain of the soft shadows, which flickers in motion, and the blocks the adaptive ray stop leaves in a deep penumbra. Pixels whose neighbourhood is wholly lit or wholly shadowed are left as they are. On by default because the grain and the adaptive-stop blocks are visible defects: measured on orbit-around-a-clockwork at max, 2 iterations cost about 3.9 ms (+4.4 ms on the frame), 1 iteration 2.0 ms; a penumbra tile list will bring the cost down. false is the masks as the projection wrote them.',
+    'Whether the shadow masks are denoised in the screen after the projection wrote them and before the lighting reads them (true, the default; an addition of the engine): an edge-aware a-trous filter guided by depth and normal that removes the grain of the soft shadows, which flickers in motion. Pixels whose neighbourhood is wholly lit or wholly shadowed are left as they are. On by default because the grain of one ray a pixel is a visible defect on bright surfaces; it runs over the tiles that hold a penumbra alone. false is the masks as the projection wrote them.',
   shadowDenoiseIterations:
-    'Passes (2, the default, from 0 to 4) of the shadow mask denoise, each with a step twice the one before: more smooths a wider penumbra at a cost a pass; 0 runs none. Applies only with shadowDenoise.',
+    "Passes (2, the default, from 0 to 4) of the local lights' shadow mask denoise, each with a step twice the one before: more smooths a wider penumbra at a cost a pass; 0 runs none. Applies only with shadowDenoise.",
+  shadowDenoiseIterationsDirectional:
+    "Passes (1, the default, from 0 to 4) of the suns' shadow mask denoise: a sun's disk is small and its penumbrae thin, so the first pass covers them and a second only costs; 0 runs none. Applies only with shadowDenoise.",
   shadowResolutionLodBiasDirectional:
     "Resolution bias of a directional light's maps while it rests: each unit below 0 doubles the resolution, each above halves it (-1.5, the default and the value of 'cinematic'; 0 at the three lower quality levels). The clipmap never goes below the screen's own level.",
   shadowResolutionLodBiasDirectionalMoving:

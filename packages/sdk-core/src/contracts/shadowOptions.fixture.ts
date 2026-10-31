@@ -118,6 +118,7 @@ export const SHADOW_MAP_DEFAULTS = {
   shadowSmrtRayLengthScaleDirectional: 1.5,
   shadowDenoise: true,
   shadowDenoiseIterations: 2,
+  shadowDenoiseIterationsDirectional: 1,
   translucentRectLights: false,
   ...{ lightMinScreenRadius: 0.03, lightMaxDrawDistanceScale: 1 },
   lightDrawRangeFollowsFieldOfView: true,

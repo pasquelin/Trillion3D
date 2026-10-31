@@ -117,6 +117,7 @@ const FILTERING_AND_LOD_RULES = /* @__PURE__ */ (() =>
     count('shadowLightActiveFrameCount', 10, 1),
     flag('shadowDenoise', true),
     integer('shadowDenoiseIterations', 2, [0, 4]),
+    integer('shadowDenoiseIterationsDirectional', 1, [0, 4]),
   ] as const)()
 
 /** The rays of the soft shadows, the page pool, the distant lights, the resolutions and the translucent surfaces. */
@@ -274,6 +275,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowSmrtRayLengthScaleDirectional` | 1.5 | |
  * | `shadowDenoise` | true | |
  * | `shadowDenoiseIterations` | 2 | |
+ * | `shadowDenoiseIterationsDirectional` | 1 | |
  * | `shadowResolutionLodBiasDirectional` | -1.5 | 0 0 0 -1.5 |
  * | `shadowResolutionLodBiasDirectionalMoving` | -1.5 | 0 0 0 -1.5 |
  * | `shadowResolutionLodBiasLocal` | -1 | 1 -1 -1 -1 |
@@ -470,12 +472,14 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowSmrtRayLengthScaleDirectional` the length of a directional light's ray, in units of the receiver's distance
  * to the eye.
  *
- * `shadowDenoise` and `shadowDenoiseIterations` are a deliberate addition beyond the reference, which has no such pass:
+ * `shadowDenoise` (the master switch of both) and `shadowDenoiseIterations` / `shadowDenoiseIterationsDirectional` are a deliberate addition beyond the reference, which has no such pass:
  * a spatial denoise of the shadow masks, run after the projection wrote them and before the lighting reads them (the
  * suns' mask, the one-pass mask's lanes, each per-light layer), so that the soft shadows show no per-pixel grain, which
  * flickers in motion, and no blocks in a deep penumbra. It is an edge-aware
- * a-trous filter of 5x5 taps, `shadowDenoiseIterations` times (0 to 4, 2 by default; each doubles the step of the
- * taps, 0 is the same as off), its taps weighted by their distance to the receiver's plane (depth and normal), by the
+ * a-trous filter of 5x5 taps, `shadowDenoiseIterations` times over the local lights' masks (0 to 4, 2 by default; each
+ * doubles the step of the taps, 0 is the same as off) and `shadowDenoiseIterationsDirectional` times over the suns' mask
+ * (0 to 4, 1 by default: a sun's disk is small and its penumbrae thin, the first pass covers them, and a second
+ * costs 0.77 ms more on a long district for no change of the image, where the local lights' wide sources need two), its taps weighted by their distance to the receiver's plane (depth and normal), by the
  * normal and by the shadow value itself, which keeps the hard edges; its step grows with the penumbra the local
  * variance of the mask shows, and a pixel whose 3x3 neighbourhood is wholly lit or wholly shadowed is left as it is.
  * It gives cleaner shadows without temporal flicker, at a measured cost of about 2 ms a pass on a 4112x2294 display (the

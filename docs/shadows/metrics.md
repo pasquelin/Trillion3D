@@ -81,7 +81,7 @@ plane bias `2 * max(0, dot(slope, step))` (slope held to 0.05) less the offset's
 ## The shadow mask denoise (`shadowDenoise`, true by default)
 
 A deliberate addition beyond the reference. After the projection wrote the masks, an edge-aware a-trous
-filter (5x5 taps, `shadowDenoiseIterations` passes, 2 by default, 0 to 4) smooths the per-pixel grain of the one-ray trace in the penumbra, before the lighting reads them. Weights: distance to the
+filter (5x5 taps, `shadowDenoiseIterations` passes over the local lights' masks, 2 by default, 0 to 4; `shadowDenoiseIterationsDirectional` over the suns', 1 by default, 0 to 4) smooths the per-pixel grain of the one-ray trace in the penumbra, before the lighting reads them. Weights: distance to the
 receiver's plane (depth with the normal), the normal, the shadow value. Pixels whose 3x3 neighbourhood is wholly
 0 or wholly 1 are skipped. Pass `vsm.denoise`. Measured on orbit-around-a-clockwork at max: 2 iterations cost about 3.9 ms (+4.4 ms on the frame), 1 iteration 2.0 ms. It is on by default because the grain is a visible defect; a penumbra tile list will bring the cost down. `false` (or 0 passes) leaves the masks as written.
 

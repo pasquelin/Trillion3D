@@ -479,12 +479,12 @@ function dispatchPasses(
   return true
 }
 
-/** The suns' mask (the first `suns` layers of `sunsView`) and, where there are any, the local lights' packed mask of `localFormat`, filtered in the frame's compute run. */
+/** The suns' mask (the first `suns` layers of `sunsView`, `iterations.suns` passes) and, where there are any, the local lights' packed mask of `localFormat` (`iterations.locals` passes), filtered in the frame's compute run; a kind with 0 passes is left as written. */
 export function denoiseProjected(
   device: GPUDevice,
   steps: ComputeRun,
   view: DenoiseView,
-  iterations: number,
+  iterations: { suns: number; locals: number },
   masks: {
     suns: GPUTexture
     sunsView: GPUTextureView
@@ -494,11 +494,10 @@ export function denoiseProjected(
     localFormat: 'r32uint' | 'rg32uint' | 'rgba32uint'
   },
 ) {
-  // No pass: nothing is opened, nothing is encoded, the masks are as the projection wrote them.
-  if (!denoisePasses(iterations)) return
+  // No pass for a kind: nothing is opened, nothing is encoded, its masks are as the projection wrote them.
   const rect = [0, 0, view.width, view.height] as const
   const pass: OpenPass = (descriptor) => steps.pass(descriptor)
-  if (masks.sunCount > 0)
+  if (masks.sunCount > 0 && denoisePasses(iterations.suns))
     dispatchPasses(
       device,
       pass,
@@ -511,9 +510,9 @@ export function denoiseProjected(
       },
       view,
       rect,
-      iterations,
+      iterations.suns,
     )
-  if (masks.locals && masks.localsView)
+  if (masks.locals && masks.localsView && denoisePasses(iterations.locals))
     dispatchPasses(
       device,
       pass,
@@ -526,7 +525,7 @@ export function denoiseProjected(
       },
       view,
       rect,
-      iterations,
+      iterations.locals,
     )
 }
 

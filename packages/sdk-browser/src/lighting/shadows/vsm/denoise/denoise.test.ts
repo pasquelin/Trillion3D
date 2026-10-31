@@ -38,7 +38,7 @@ test('with the denoise off nothing is opened or encoded', () => {
     sunCount: 1,
     localFormat: 'r32uint' as const,
   }
-  denoiseProjected({} as GPUDevice, steps, SHADOW_MAP_DEFAULTS_FOR_TEST.view, 0, masks)
+  denoiseProjected({} as GPUDevice, steps, SHADOW_MAP_DEFAULTS_FOR_TEST.view, { suns: 0, locals: 0 }, masks)
 })
 
 test('the pass parameters carry the projection, the rect, the step and the copy flag', () => {
@@ -177,7 +177,7 @@ test('a packed mask’s lanes are filtered alone: a uniform lane stays, a graine
   assert.ok(lane0 > 0 && lane0 < 15, `lane 0 averaged: ${lane0}`)
 })
 
-test('the interior of a block the adaptive stop left is filtered, a region two steps from any change is not', () => {
+test('the interior of a small block is filtered, a region two steps from any change is not', () => {
   const block = filterOf((x, y) => (x >= 2 && x <= 9 && y >= 4 && y <= 7 ? 0 : 1))
   assert.ok(block.dnSmooth([5, 5], 0)[0] > 0, 'a block texel two rows from its edge is filtered')
   const lit = filterOf((x) => (x === 11 ? 0 : 1))
