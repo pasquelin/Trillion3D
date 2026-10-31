@@ -29,7 +29,9 @@ test('a blended surface rewritten in place reaches its record at the values refr
   const backend = backendOf({
     ...fixture,
     gpuDevice: device,
-  })
+    // The front stage compiles apart and holds the frames that need it; its record is the blend's.
+    reflectionFrontLayer: false,
+  } as Parameters<typeof backendOf>[0])
   /** The colour and opacity of the record the item names (its material word, `BlendItem.material`). */
   const rgba = () => {
     const last = writes.filter((w) => w.buffer.label === 'Trillion3D blend item records').at(-1)!

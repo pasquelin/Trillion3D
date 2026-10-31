@@ -105,8 +105,8 @@ test('the scene’s water asks for the front layer at every level that traces, w
   const plain = read(context)
   assert.deepEqual(
     [plain.frontBlock, plain.frontReconstruction, plain.frontTemporal, plain.frontSceneTraces],
-    [[1, 1], true, true, true],
-    'without water the front layer is the opaque trace’s',
+    [[2, 2], true, true, true],
+    'without water a ray stands for two pixels a side of the opaque trace’s block',
   )
 })
 
@@ -142,6 +142,7 @@ test('the transparents’ front layer is traced for the opaque pass’s block: t
   const read = createReflectionSettingsReader()
   const context: Record<string, unknown> = {
     reflectionFrontLayer: true,
+    reflectionFrontLayerDownsample: 1,
     reflectionQualityScale: 0.25,
     reflectionDownsampleCheckerboard: true,
   }
@@ -153,6 +154,8 @@ test('the transparents’ front layer is traced for the opaque pass’s block: t
   )
   assert.equal(settings.frontLayer, true)
   assert.deepEqual(settings.frontBlock, [2, 1], 'the opaque pass’s factor, the checkerboard’s row')
+  context.reflectionFrontLayerDownsample = 2
+  assert.deepEqual(read(context).frontBlock, [4, 4], 'coarser, square: no checkerboard row')
 })
 
 test('the hardware biases of the reflections carry their unit, and the pullback is the screen probes’ shared one', () => {
