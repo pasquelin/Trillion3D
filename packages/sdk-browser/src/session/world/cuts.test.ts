@@ -5,6 +5,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { createWorldCuts } from './cuts.ts'
+import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 // A cut encodes its pages in the SDK module (`runtimeCut.ts`), which the fixture instantiates from
@@ -35,5 +36,45 @@ test('a blended wearer is cut apart from an opaque one of the same geometry', as
     object.mesh(sphere, material.meshStandard({ transparent: true, opacity: 0.5 })),
   )
   assert.notEqual(opaque!.key, blended!.key)
+  cuts.dispose()
+})
+
+// A static surface draws at once from pages of one level, then from the same triangles with their
+// coarser levels: the refined resource takes the content and its wearers are told, so the world
+// seats them on it; the first, worn by no one any more, is let go. Its rays keep the first's tree.
+test('a static mesh draws first on one level, then on its coarser levels, its wearers told', async () => {
+  const cuts = createWorldCuts()
+  const { link, heard } = countingLink()
+  const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+  mesh._link = link
+  const first = (await cuts.of(mesh))!
+  assert.equal(first.runtime.primitive.structure!.groups.length, 0)
+  await cuts.refined()
+  assert.deepEqual(heard, [mesh])
+  const refined = (await cuts.of(mesh))!
+  assert.notEqual(refined, first)
+  // Filed under the same content, its pages under a key of their own: seated apart from the first.
+  assert.equal(refined.content, first.key)
+  assert.notEqual(refined.key, first.key)
+  assert.equal(refined.runtime.primitive.rayTracing, first.runtime.primitive.rayTracing)
+  assert.ok(refined.runtime.primitive.structure!.groups.length > 0)
+  assert.ok(refined.users.has(mesh) && !first.users.size)
+  assert.equal(cuts.counts.cuts, 1)
+  cuts.dispose()
+})
+
+// A blended surface keeps its paint order, which a level would reorder: it is cut once.
+test('a blended mesh is cut once, on one level', async () => {
+  const cuts = createWorldCuts()
+  const { link, heard } = countingLink()
+  const mesh = object.mesh(
+    geometry.sphere(1, 32, 16),
+    material.meshStandard({ transparent: true, opacity: 0.5 }),
+  )
+  mesh._link = link
+  const first = await cuts.of(mesh)
+  await cuts.refined()
+  assert.deepEqual(heard, [])
+  assert.equal(await cuts.of(mesh), first)
   cuts.dispose()
 })
