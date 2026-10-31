@@ -70,7 +70,7 @@ world.shadows = { shadowDynamicResolutionLoadBudget: null } // back to the defau
 Trace options: every lane traces exactly `shadowRayCountDirectional` / `shadowRayCountLocal` rays (1 each by
 default: one jittered ray per pixel per frame, integrated by the spatial denoise and the temporal antialiasing; the
 reference's adaptive ray count, a block vote, is not kept: declared deviation, it biases sparse occlusion into 8x4
-blocks), `shadowSmrtMaxRayAngleFromLight` (0.03), `shadowSmrtExtrapolateMaxSlopeLocal` (0.05) and
+blocks; the count is per frame for an integrated frame, while a still capture (frozen temporal sequences), a view without temporal antialiasing and a translucent fragment's own trace, which no mask denoise filters, take at least `VSM_UNFILTERED_RAYS` = 8, `VsmProjectionFrame.integrates`), `shadowSmrtMaxRayAngleFromLight` (0.03), `shadowSmrtExtrapolateMaxSlopeLocal` (0.05) and
 `...Directional` (5), `shadowSmrtTexelDitherScaleLocal` (2) and `...Directional` (2),
 `shadowSmrtMaxSlopeBiasLocal` (50), `shadowSmrtRayLengthScaleDirectional` (1.5),
 `shadowMarkPixelPagesMipModeLocal` (0: every mip; 1 even; 2 odd). Sun ray start dither: a UV step

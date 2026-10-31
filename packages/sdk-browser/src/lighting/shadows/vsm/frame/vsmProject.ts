@@ -68,6 +68,7 @@ import {
   shadowPageGroup,
 } from '../../casters/pageGroup.ts'
 import { lightingPhase } from '../../../surfaceCache/lighting/phase.ts'
+import { taaRuns } from '../../../../frame/backend/state/renderScale.ts'
 import { shadowEpoch } from '../../../../frame/backend/state/shadowEpoch.ts'
 import { shadowsUnsettled } from '../../../../frame/backend/state/lights.ts'
 import { lightGridCulled } from '../../../tiles/cullView.ts'
@@ -249,6 +250,11 @@ function classicOf(
   return classicScratch
 }
 
+/** Whether the frame averages its rays over time (`VsmProjectionFrame.integrates`): the temporal antialiasing runs (`taaRuns`, the reader every pass uses) and the temporal sequences
+ *  are not frozen (`noiseFrame` draws a frozen session at phase zero, every image the same jitter). Where it does not, a trace takes at least `VSM_UNFILTERED_RAYS`. */
+export const vsmFrameIntegrates = (rt: WebgpuPagesRuntime) =>
+  taaRuns(rt) && rt.context.freezeTemporalSequences !== true
+
 /** The frame's projection context (`VsmProjectionFrame`), rebuilt in place in `scratch` from the
  * plan's lights a channel reads (`planVsmFrame`), the camera, the phase and the depth
  * pyramid, and written once into the view uniform (`writeVsmProjectionFrame`): what the opaque
@@ -280,6 +286,7 @@ function projectionContext(
   context.camera.projection = projection
   context.camera.perspective = cam.perspective === 1
   context.frameIndex = lightingPhase(rt)
+  context.integrates = vsmFrameIntegrates(rt)
   const { shadows } = vsmMapSettings(rt)
   context.trace = shadows
   context.classic = shadows.shadowVirtualEnable
@@ -459,7 +466,7 @@ function writeProjectionHold(
   hold.lightsEpoch = lights.store.epoch
   hold.shadowEpoch = shadowEpoch(lights)
   hold.phase = context.frameIndex
-  hold.trace = vsmTraceKey(context.trace!)
+  hold.trace = vsmTraceKey(context.trace!, context.integrates)
   hold.size = gpu.allocatedSize
   // Zero: the one-pass projection is off, no pixel keeps a light in its mask.
   hold.maxLights = onePass ? maxLights : 0

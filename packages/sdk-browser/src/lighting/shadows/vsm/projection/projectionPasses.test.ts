@@ -18,6 +18,7 @@ import { vsmLayout } from '../layout.ts'
 import { VSM_PROJECTION_HEADER_WORDS, VSM_PROJECTION_VIEW_WORD } from './projectionView.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import { onePassMaskFormat } from './maskFormat.ts'
+import { VSM_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
 
 const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 const SUNS = vsmSunsProjectionWgsl(LAYOUT)
@@ -28,6 +29,8 @@ test('the suns’ pass stores a layer a sun under the uniform sun count', () => 
   const entry = functionsOf(SUNS, ['vsmProjectSuns'])
   assert.equal(entry.match(/textureStore\(/g)?.length, 1)
   assert.match(entry, /for\(var k=0u;k<vsmView\.sunCount;k\+\+\)\{/)
+  // A lane out of the rect stores nothing (every store is under `pixel.inRect`), so it leaves once its pixel is read; a pixel in the rect that no sun shades still stores its 1.
+  assert.match(entry, /let pixel=[^\n]*;\n if\(!pixel\.inRect\)\{return;\}/)
   assert.match(entry, /textureStore\(vsmSunMask,pixel\.pos,k,vec4f\(/)
   assert.match(SUNS, /texture_storage_2d_array<r32float,write>/)
   assert.match(SUNS, /lights:array<VsmProjectionLight,1024>/)
@@ -186,13 +189,29 @@ test('the view’s rays and steps are written into its uniform: a sun’s and a 
   assert.deepEqual(traced(), [4, 0, 2, 7], 'a sun’s rays and steps, then a local light’s')
 })
 
+test('the view’s rays are the effective ones: the setting where the frame integrates, at least the unfiltered count where it does not, 0 staying 0', () => {
+  const { project, upload } = projectionKit()
+  const rays = (counts: [number, number], integrates: boolean) => {
+    const trace = {
+      ...{ shadowRayCountDirectional: counts[0], shadowRayCountLocal: counts[1] },
+      ...{ shadowSamplesPerRayDirectional: 4, shadowSamplesPerRayLocal: 4 },
+    }
+    project([sun], { trace, integrates })
+    const data = upload()!.data
+    return [...new Uint32Array(data.buffer, data.byteOffset + 4 * VSM_PROJECTION_VIEW_WORD.traceRays, 2)]
+  }
+  assert.deepEqual(rays([1, 4], true), [1, 4], 'an integrated frame: the setting')
+  assert.deepEqual(rays([1, 4], false), [VSM_UNFILTERED_RAYS, VSM_UNFILTERED_RAYS], 'a frame that does not: at least the unfiltered count')
+  assert.deepEqual(rays([0, 16], false), [0, 16], 'no ray stays none, a count over the floor its own')
+})
+
 test('a trace takes the view’s rays and steps for its kind of light, one tap along the axis where its rays are 0', () => {
   // A projection pass reads its rays from the kind of light it traces (the loop they bound); a
   // fragment's lone trace from the light itself.
   const rays = (kind: string) => `let rays=select(vsmView.traceRays.y,vsmView.traceRays.x,${kind});`
   for (const pass of [SUNS, LOCALS, vsmPerLightProjectionWgsl(LAYOUT)])
     assert.ok(functionsOf(pass, ['vsmTraceLight']).includes(rays('VSM_TRACE_KINDS==1u')))
-  assert.ok(functionsOf(LONE, ['vsmTraceLight']).includes(rays('directional')))
+  assert.ok(functionsOf(LONE, ['vsmTraceLight']).includes(rays('directional').replace('let rays', 'let viewRays')))
   const trace = functionsOf(SUNS, ['vsmTraceLight'])
   for (const text of [
     'var stepCount=i32(select(vsmView.traceRays.w,vsmView.traceRays.z,directional));',

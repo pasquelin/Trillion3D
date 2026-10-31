@@ -64,6 +64,7 @@ test('the toon profiles’ extinctions are uploaded to the view uniform once, an
     height: 32,
     camera,
     frameIndex: 1,
+    integrates: true,
     lights: [],
   }
   writeVsmProjectionFrame(kit.res, frame)

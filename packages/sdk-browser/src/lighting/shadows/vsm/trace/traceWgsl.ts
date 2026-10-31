@@ -14,6 +14,7 @@
  * (`blueNoiseVec2`).
  * World unit = metre; a literal in centimetres is converted with `VSM_UNIT_PER_CM`.
  */
+import { VSM_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
 import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
 import { VSM_PROJECTION_LIGHT_STRUCT } from '../projection/projectionView.ts'
 import type { VsmInputType } from '../inputType.ts'
@@ -84,7 +85,7 @@ export interface VsmTraceHost {
   /** The kinds of light it traces by default (`vsmTraceLightWgsl`), both unless given. */
   kinds?: number
   /** The rays a LOCAL light's trace casts, in place of the view's (`VsmProjectionView.traceRays`, which stays the suns' and every other trace's): a trace that
-   *  wants one ray a receiver, the sampled lighting's. Left out, the view's count, in the very text it always had. */
+   *  wants one ray a receiver, the sampled lighting's. Left out, the view's count, in the very text it always had (a lone trace's with a floor of `VSM_UNFILTERED_RAYS`). */
   rays?: number
   /** The pixels it traces from (`../inputType.ts`): a strand's (`strands`) casts no screen ray, as the
    *  opaque depth holds the surfaces the strands stand in front of; the deferred buffers' unless given. */
@@ -122,7 +123,9 @@ const traceLightSetupText = (
  // rays (0) takes one tap, with no spread of the ray, no dither and no steps.
  // A projection group's pass traces one kind of light (\`VSM_TRACE_KINDS\`), so its ray count is read from the
  // kind alone, where the lane's own light (\`light\`, the one of its list) is not known to be one.
- let rays=select(${rays === undefined ? 'vsmView.traceRays.y' : `${rays}u`},vsmView.traceRays.x,${lone ? 'directional' : `VSM_TRACE_KINDS==${VSM_TRACE_KINDS_SUN}u`});
+${lone && rays === undefined ? ` let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);
+ // A translucent fragment's own trace is never denoised: it takes at least \`VSM_UNFILTERED_RAYS\`, a light of no ray keeping its one tap.
+ let rays=select(viewRays,max(viewRays,${VSM_UNFILTERED_RAYS}u),viewRays>0u);` : ` let rays=select(${rays === undefined ? 'vsmView.traceRays.y' : `${rays}u`},vsmView.traceRays.x,${lone ? 'directional' : `VSM_TRACE_KINDS==${VSM_TRACE_KINDS_SUN}u`});`}
  // A sun with no ray takes one tap along its axis; a local light with none one tap of its map (\`vsmLocalTap\`).
  let single=directional&&rays==0u;
  let tap=!directional&&rays==0u;

@@ -72,6 +72,7 @@ function header(projection: Float64Array, width: number, height: number) {
     width,
     height,
     frameIndex: 0,
+    integrates: true,
     camera,
     lights: [],
   })
