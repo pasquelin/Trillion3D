@@ -71,6 +71,7 @@ export function adoptGpuCut(
   cutAdopter.adopt()
   const metrics = cutAdopter.metrics
   run.cutHeld = metrics.cutHeld
+  run.cutPosesHeld = metrics.posesHeld
   views.main.cut!.adopted = cutAdopter.adopted
   // An adoption that rewrites the lists ages them, at render as in the drain.
   if (metrics.listsRewritten) run.cutEpoch++
@@ -85,7 +86,8 @@ export function adoptAsideCut(p: Publication, cut: ViewCut) {
   const { run } = p.rt
   const next = run.asideCut?.peek()
   const held = !!next && next === cut.adopted
-  run.cutHeld = held && next?.worldRevision === run.gpuSelection?.worldRevision
+  run.cutPosesHeld = !!next && next.worldRevision === run.gpuSelection?.worldRevision
+  run.cutHeld = held && run.cutPosesHeld
   if (!next || held) return false
   cut.adopted = next
   const { pageIds, drawablePageIds = NO_IDS } = next.result

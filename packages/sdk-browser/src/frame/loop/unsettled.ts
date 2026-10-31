@@ -64,7 +64,10 @@ function runMask(rt: WebgpuPagesRuntime) {
   if (timing.frameEncoder) mask |= BIT.frameEncoder
   // The image's GPU cut has not been read back yet: its counts are still on their way.
   if (!run.gpuMetricsReady) mask |= BIT.metricsPending
-  if (!run.cutHeld) mask |= BIT.cutMoving
+  // A cut taken under other poses or another camera: the next readback may still ask pages. Its lists themselves may
+  // move with the view still: the occlusion verdicts wander under the jitter, the image unchanged,
+  // and the pages a still cut asks are waited for by `cutPending` and `residencyBusy`.
+  if (!run.cutPosesHeld) mask |= BIT.cutMoving
   // A cut past the page budget is a steady state: its surface is drawn by the nearest resident
   // ancestor, and the pages the pool accepted are counted by `cutPending` below.
   if (run.overBudget) mask |= BIT.overBudget

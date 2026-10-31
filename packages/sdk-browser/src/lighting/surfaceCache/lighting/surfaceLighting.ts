@@ -1,6 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import { updateFrameFrozen } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import {
   createMeshShadowState,
   encodeMeshShadow,
@@ -126,9 +127,15 @@ import {
  * the image's shadows and radiosity rays are the distance field's. The shadows' memory and the scene trace are the
  * state's own, made when they are wanted and given back when they are not: they are no part of the lighting's shape. The scene
  * trace is also the other rays' (`SceneRays`, `inputs.probes`): the radiance cache, the screen probes and the reflections cast
- * theirs through it, each as its own program compiles, where the image has it. The pages' light settles over images after a change (`settle`: the images the updates take to cycle the atlas and blend): while
- * it does, the frame is not held.
+ * theirs through it, each as its own program compiles, where the image has it. The pages' light settles over images after a change (`settle`: the updates it takes to cycle the atlas and blend): while
+ * it does, the frame is not held. A still view (`stillRuns`) runs the updates of `STILL_LIGHTING_RUNS` images in each image it draws: the
+ * same updates in the same order — each listing the pages that waited longest, those the previous one lit having waited none —, so the
+ * light settles to the same result in a quarter of the images, each costing the lighting's passes again but not the rest of the frame.
+ * A declared departure from the reference, which updates once an image and never holds a view.
  */
+
+/** The updates a still view runs in each image it draws while its light settles (`stillRuns`). */
+const STILL_LIGHTING_RUNS = 4
 
 /** What an image's lighting reads that the frame holds: the lights, the sky, the clouds' shade, the light functions, the field. */
 export interface LightingInputs {
@@ -691,23 +698,48 @@ function fieldShadowsOf(
   }
 }
 
-/** The lighting's passes of the image over `encoding`, then the history the next image blends with, and the image's end. */
+/** The updates the image runs: one, or `STILL_LIGHTING_RUNS` in an image drawn only for what settles (`run.stillImage`) while its light
+ *  settles. Moving, loading or settled, a view runs one: its image is drawn for the view, not for the light. So does an image whose
+ *  further updates would repeat the first, which `settle` would yet count: the update frame frozen (no page is stamped, every update
+ *  lists the same ones), the indirect history lost (every update lists every page again), or the direct light's stochastic history
+ *  blended (one half and one noise an image). A session that times its converged image (`drawConverged`) times one update. */
+function stillRuns(
+  rt: WebgpuPagesRuntime,
+  state: SurfaceLightingState,
+  settings: SurfaceCacheSettings,
+  historyLost: boolean,
+  stochastic: boolean,
+) {
+  const repeats =
+    updateFrameFrozen(settings) ||
+    historyLost ||
+    (stochastic && settings.surfaceCacheDirectLightingStochasticTemporal)
+  return state.settle > 1 && rt.run.stillImage && !repeats && rt.context.drawConverged !== true
+    ? Math.min(STILL_LIGHTING_RUNS, state.settle)
+    : 1
+}
+
+/** The lighting's passes of the image over `encoding`, `runs` updates of them in turn, then the history the next image blends with, and the
+ *  image's end. Each update lists the pages that waited longest: the pages the one before lit, stamped with this image, waited none. */
 function runLightingPasses(
   state: SurfaceLightingState,
   settings: SurfaceCacheSettings,
   shape: LightingShape,
   encoding: Encoding,
+  runs: number,
 ) {
-  contextPasses(encoding)
-  directPasses(encoding)
+  for (let run = 0; run < runs; run++) {
+    contextPasses(encoding)
+    directPasses(encoding)
+    if (shape.radiosity) radiosityPasses(encoding)
+  }
   // The history the next image blends with is the one this image wrote, in the other half; a image that blends none leaves none.
   if (encoding.stochastic && settings.surfaceCacheDirectLightingStochasticTemporal) {
     state.stochasticRead = state.stochasticRead === 0 ? 1 : 0
     state.stochasticHistory = true
   } else state.stochasticHistory = false
-  if (shape.radiosity) radiosityPasses(encoding)
   state.pass.end()
-  state.settle = Math.max(0, state.settle - 1)
+  state.settle = Math.max(0, state.settle - runs)
   return 'lit' as const
 }
 
@@ -788,6 +820,8 @@ function lightStep(step: LightingStep) {
   )
   if (field === 'waiting' || field === 'none') return field
   const stochastic = stochasticOf(state, device, shape, settings, format, !!traced)
+  // The image's own history flag, which the upload clears.
+  const historyLost = state.historyLost
   uploadParams(state, device, step.ready.resources.params, cache, settings, shape, inputs, {
     feedback: feedbackWritten(inputs.feedback, rayTracingOf(rt)),
     tracedRadiosity: !!scene,
@@ -808,7 +842,8 @@ function lightStep(step: LightingStep) {
     // The light functions apart make masks: none where the image has none (the direct light off).
     standalone: uploadStandalone(standalone, rt, device, traced || field ? apart.ready : []),
   })
-  return runLightingPasses(state, settings, shape, encoding)
+  const runs = stillRuns(rt, state, settings, historyLost, !!stochastic)
+  return runLightingPasses(state, settings, shape, encoding, runs)
 }
 
 /**

@@ -56,6 +56,7 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
     beginNoiseImage(rt, false, taaRuns(rt))
     beginTaaFrame(rt, run.gate.cam)
     run.frameHeld = false
+    run.stillImage = false
   } else held = holdWebgpuFrame(rt, gpuDevice)
   // The frame's number moves once, whatever happens, after the passes have encoded: every pass of an image reads the number its hold's decision took.
   try {
@@ -150,7 +151,7 @@ function drawFrameInputs(
   run.diagnosticPixelError = pixelError
   // Nothing is held by default: only adoption of an already-read readback declares it, and every
   // path that does not go through it — a pending image, a view's first cut — remakes everything.
-  run.cutHeld = false
+  run.cutHeld = run.cutPosesHeld = false
   marks.gateEnd = cpuNow()
   const worldsMoved = uploadWorlds(rt)
   // The GPU deformation of this image, on the poses just uploaded (#357).
