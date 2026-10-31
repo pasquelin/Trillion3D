@@ -23,10 +23,10 @@
 //! re-split. Every level's new clusters are laid in the order of their identities, a level of one
 //! group excepted, which lays them in the order its reduction made them, and a cluster's
 //! neighbours follow that order, so the groups never depend on which reduction ends first.
+use crate::par::*;
 use crate::simplify::SolveRules;
 use crate::support::perf::{Phase, Timer};
 use crate::{invalid, CompilerError, Result};
-use rayon::prelude::*;
 use trillion3d_page_codec::hash::{word_map, WordMap};
 
 /// Triangles per cluster. Matches the page budget used by the exact path.

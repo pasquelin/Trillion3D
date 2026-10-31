@@ -6,7 +6,7 @@
 //! nothing it computes, every step comparing vertices for equality alone, so the vertex is named
 //! here by its first corner.
 use super::Corner;
-use rayon::prelude::*;
+use crate::par::*;
 
 /// Per corner of `corners`, the first corner of its vertex (the module's rule).
 pub(super) fn welded(corners: &[Corner]) -> Vec<u32> {

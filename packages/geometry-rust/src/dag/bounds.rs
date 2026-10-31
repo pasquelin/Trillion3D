@@ -5,7 +5,7 @@
 use trillion3d_math::geometry::aabb::{aabb_of, aabb_of_boxes};
 use trillion3d_math::vector::vec3::point;
 pub use trillion3d_page_codec::balls::{balls_ball, points_ball};
-use trillion3d_page_codec::bits::grid::Extent;
+use trillion3d_page_codec::bits::grid::{Extent, PageGrid, Precision};
 use trillion3d_page_codec::culling::CullingCluster;
 
 /// Box of the vertices a cluster's triangles use; an empty cluster, or one whose low x is not
@@ -63,4 +63,16 @@ pub fn page_extents<'a>(
             }
         })
         .collect()
+}
+
+/// The grid of the pages that draw `extents`, the precisions `precision` names or the format's —
+/// the compiler's primitives and world, and the run-time cut: refused when a cluster is too wide
+/// for the coarsest precision.
+pub fn page_grid(precision: Precision, extents: &[Extent]) -> crate::Result<PageGrid> {
+    PageGrid::of(precision, extents).ok_or_else(|| {
+        crate::CompilerError::new(
+            "PAGE_ATTRIBUTE_RANGE",
+            "A cluster is wider than the coarsest position grid holds",
+        )
+    })
 }

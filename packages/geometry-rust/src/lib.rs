@@ -5,6 +5,7 @@
 pub mod abi_meshes;
 pub mod dag;
 pub mod error;
+pub mod par;
 pub mod runtime;
 pub mod simplify;
 pub mod support;

@@ -36,7 +36,7 @@ The browser reads a bundle by one HTTP Range, checks its digest, inflates with
   `codec/disk.rs:write`). Callers: `rust/compiler/pages/record.rs:encode_page`,
   `rust/hlod/chain/pages.rs:encode_pages`, run-time cut (`geometry-rust/src/runtime.rs`, its request
   read by `codec/wasm/encode.rs:read_request`); grid one a primitive (`codec/bits/grid.rs:PageGrid::of`,
-  `rust/geometry_page/quant.rs:page_grid`). After streaming pages are assigned,
+  `geometry-rust/src/dag/bounds.rs:page_grid`). After streaming pages are assigned,
   `rust/compiler/pages/bundles/lay.rs:lay_bundles` rewrites each page's clusters in in-page order,
   naming vertices earlier ones store and, where its page is relative
   (`rust/compiler/pages/bundles/relative.rs`), those of pages it directly depends on
