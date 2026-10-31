@@ -51,7 +51,6 @@ export const vsmFragmentTraceWgsl = (
         noise: blueNoiseWgsl(0, t.noise, t.loadOnly),
         hiz: [REFLECTION_GROUP, REFLECTION_DEPTH_BINDING],
         lone: true,
-        subgroups: t.subgroups,
         kinds,
         rays,
         classic,

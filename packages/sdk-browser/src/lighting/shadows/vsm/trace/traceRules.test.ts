@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { functionsOf } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { VSM_TRACE_COMMON_WGSL, rayCountStatement } from './traceCommonWgsl.ts'
+import { VSM_TRACE_COMMON_WGSL } from './traceCommonWgsl.ts'
 import { approxDiskMap, uniformDiskConcentric } from '../../../../../../math/src/wgsl/sampling.ts'
 import { vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
 import { vsmLayout } from '../layout.ts'
@@ -94,32 +94,10 @@ test("a ray's cosine is its cone's own: finite where the sine reaches 1, and the
   assert.ok(rim.dir.every(Number.isFinite))
 })
 
-test("a fragment's local light stops its rays by the subgroup's vote, and traces them all without subgroups", () => {
-  // The statement in a loop of the trace's shape: a lane whose ray 0 misses (`hit` false).
-  const traced = (subgroups: boolean) =>
-    shaderRun<{ tracedRays: (rayCap: number) => number }>(
-      `fn tracedRays(rayCap:u32)->u32{
- let directional=false;
- var missed=0u;
- var stopped=false;
- var stopIndex=0u;
- var count=0u;
- for(var i=0u;i<rayCap;i++){
-  let running=!stopped;
-  var hit=false;
-  if(running){
-   count+=1u;
-   missed|=1u<<i;
-  }
-${rayCountStatement(true, subgroups)} }
- return count;
-}`,
-      ['tracedRays'],
-      { vsm: { adaptiveRayCount: 2 }, subgroupAllTrue: (c: boolean) => c },
-    ).tracedRays(8)
-  assert.equal(traced(true), 1)
-  assert.equal(traced(false), 8)
-  assert.equal(rayCountStatement(true, false), '')
+test('every lane traces exactly its ray count: no vote stops the loop, the result holds the cap', () => {
+  assert.match(trace, /for\(var i=0u;i<rayCap;i\+\+\)\{\n  if\(traced\)\{/)
+  assert.match(trace, /let rayCount=rayCap;/)
+  assert.doesNotMatch(trace, /stopIndex|\bstopped=|vsmVote|subgroupAll/)
 })
 
 test("a local map with a receiver cover starts its rays at the receiver footprint's mip, never finer than its own", () => {

@@ -41,7 +41,7 @@ test('on, each sun is sampled at the receiver’s biased point before its trace,
   const entry = vsmSunsEntryWgsl(true)
   // `receiver.P` is the point pushed along the normal by the bias (`vsmReceiverOf`).
   assert.match(entry, /vsmPrefilteredSample\(vsmView\.lights\[k\],receiver\.P,inLight\)/)
-  // The trace's `participating` is false for a lane shadowed whole: it votes neutrally, traces nothing.
+  // The trace's `participating` is false for a lane shadowed whole: it traces nothing.
   const traced = /vsmTraceLight\(vsmView\.lights\[k\],pixel,receiver,inLight&&!vsmPrefilteredWhole/
   assert.match(entry, traced)
   // The first-person pass then reads the combined result.

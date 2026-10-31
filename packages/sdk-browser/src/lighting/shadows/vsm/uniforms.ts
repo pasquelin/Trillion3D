@@ -37,7 +37,6 @@ struct VsmUniforms{
  markMipOffset:array<vec4u,2>,
  coverMipOffset:array<vec4u,2>,
  pageKeepFrames:u32,
- adaptiveRayCount:u32,
  traceConeCot:f32,
  traceReachSun:f32,
  traceSlopeCapLocal:f32,
@@ -94,11 +93,9 @@ export interface VsmFrameUniforms {
   screenRayLength: number
   /** The frames a page that no pixel asks for stays kept. */
   pageKeepFrames: number
-  /** The traces' settings: the ray after which an umbra stops a group (0 never), the cotangent of the
-   *  angle a local ray may lean off its light, a sun ray's reach, the steepest slopes the march
-   *  extends an occluder with (local, sun), the largest receiver-plane bias of a local ray, and the
-   *  start dither's scale (local, sun). */
-  adaptiveRayCount: number
+  /** The traces' settings: the cotangent of the angle a local ray may lean off its light, a sun
+   *  ray's reach, the steepest slopes the march extends an occluder with (local, sun), the largest
+   *  receiver-plane bias of a local ray, and the start dither's scale (local, sun). */
   traceConeCot: number
   traceReachSun: number
   traceSlopeCapLocal: number
@@ -154,27 +151,26 @@ export function writeVsmUniforms(
     u[24 + m] = layout.coverMipOffsets[m] ?? 0
   }
   u[32] = frame.pageKeepFrames
-  u[33] = frame.adaptiveRayCount
-  f[34] = frame.traceConeCot
-  f[35] = frame.traceReachSun
-  f[36] = frame.traceSlopeCapLocal
-  f[37] = frame.traceSlopeCapSun
-  f[38] = frame.tracePlaneBiasCap
-  f[39] = frame.traceDitherLocal
-  f[40] = frame.traceDitherSun
-  u[41] = frame.mipModeLocal
-  u[42] = frame.deferredBudget | 0
-  u[43] = frame.lodDeltaInvalidates
-  f[44] = frame.dof.strength
-  f[45] = frame.dof.infinityRadius
-  f[46] = frame.dof.minForeground
-  f[47] = frame.dof.maxBackground
-  f[48] = frame.dof.focusDistance
-  f[49] = frame.dof.blurExponent
-  f[50] = frame.dof.blurRadius
-  f[51] = frame.dof.width
-  u[52] = layout.hzbStaticLayer
-  f[53] = frame.subsurfaceMinSourceRadius
-  u[54] = frame.onePassMaxLights
-  u[55] = frame.cullBackfacing ? 1 : 0
+  f[33] = frame.traceConeCot
+  f[34] = frame.traceReachSun
+  f[35] = frame.traceSlopeCapLocal
+  f[36] = frame.traceSlopeCapSun
+  f[37] = frame.tracePlaneBiasCap
+  f[38] = frame.traceDitherLocal
+  f[39] = frame.traceDitherSun
+  u[40] = frame.mipModeLocal
+  u[41] = frame.deferredBudget | 0
+  u[42] = frame.lodDeltaInvalidates
+  f[43] = frame.dof.strength
+  f[44] = frame.dof.infinityRadius
+  f[45] = frame.dof.minForeground
+  f[46] = frame.dof.maxBackground
+  f[47] = frame.dof.focusDistance
+  f[48] = frame.dof.blurExponent
+  f[49] = frame.dof.blurRadius
+  f[50] = frame.dof.width
+  u[51] = layout.hzbStaticLayer
+  f[52] = frame.subsurfaceMinSourceRadius
+  u[53] = frame.onePassMaxLights
+  u[54] = frame.cullBackfacing ? 1 : 0
 }

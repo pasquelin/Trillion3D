@@ -22,8 +22,8 @@ import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from './projectionWgsl
 
 const layoutOptions = { coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 } as const
 const layout = vsmLayout(layoutOptions)
-const suns = vsmSunsProjectionWgsl(layout, false, 'strands')
-const locals = vsmLocalsProjectionWgsl(layout, 'rg32uint', false, 'strands')
+const suns = vsmSunsProjectionWgsl(layout, 'strands')
+const locals = vsmLocalsProjectionWgsl(layout, 'rg32uint', 'strands')
 const opaqueSuns = vsmSunsProjectionWgsl(layout)
 const pixelOf = (code: string) => {
   const at = code.indexOf('fn vsmPixelOf')

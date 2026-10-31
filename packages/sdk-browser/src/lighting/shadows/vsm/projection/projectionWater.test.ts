@@ -8,7 +8,7 @@ import { vsmLayout } from '../layout.ts'
 import { vsmSunsProjectionWgsl } from './projectionWgsl.ts'
 
 const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
-const water = vsmSunsProjectionWgsl(layout, false, 'water')
+const water = vsmSunsProjectionWgsl(layout, 'water')
 const pixelOf = (code: string) => {
   const at = code.indexOf('fn vsmPixelOf')
   return code.slice(at, code.indexOf('\n}\n', at))

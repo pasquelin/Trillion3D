@@ -5,7 +5,6 @@
  */
 import type { DiagnosticMode } from '../../../../../../sdk-core/src/runtime/diagnostics.ts'
 import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/runtime/diagnostics.ts'
-import { gpuCapsOf, nativeOrPolyfill } from '../../../../gpu/core/gpuCaps.ts'
 import {
   COMPUTE,
   computeBufferEntry,
@@ -16,7 +15,6 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
-import { hasSubgroupsOf } from '../../../../gpu/core/subgroups.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
@@ -29,7 +27,6 @@ import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../r
 import type { VsmLayout } from '../layout.ts'
 import { sharedEntries } from './projectionPipelines.ts'
 import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
-import { VSM_PROJECTION_HALF_LANES } from './projectionPixelWgsl.ts'
 import {
   projectsLocals,
   type VsmProjectionFrame,
@@ -146,8 +143,6 @@ function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLoc
   const byLayout = pipelines(device)
   let made = byLayout.get(layout)
   if (made && (!locals || (locals === 'grid' ? made.locals : made.perLight))) return made
-  const subgroups = hasSubgroupsOf(device, VSM_PROJECTION_HALF_LANES)
-  const tag = nativeOrPolyfill(gpuCapsOf(device), 'subgroups').tag
   if (!made) {
     const vsmLayout = device.createBindGroupLayout({
       label: 'vsm.visualize.vsm',
@@ -175,8 +170,8 @@ function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLoc
           vsmLayout,
           sunsLayout,
           device.createShaderModule({
-            label: `vsm.visualize.suns (${tag})`,
-            code: vsmVisualizeSunsWgsl(layout, subgroups),
+            label: `vsm.visualize.suns`,
+            code: vsmVisualizeSunsWgsl(layout),
           }),
           'vsmVisualizeSuns',
         ),
@@ -189,8 +184,8 @@ function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLoc
       made.vsmLayout,
       made.localsLayout,
       device.createShaderModule({
-        label: `vsm.visualize.locals (${tag})`,
-        code: vsmVisualizeLocalsWgsl(layout, subgroups),
+        label: `vsm.visualize.locals`,
+        code: vsmVisualizeLocalsWgsl(layout),
       }),
       'vsmVisualizeLocals',
     )
@@ -200,8 +195,8 @@ function pipelinesFor(device: GPUDevice, layout: VsmLayout, locals: VisualizeLoc
       made.vsmLayout,
       made.perLightLayout,
       device.createShaderModule({
-        label: `vsm.visualize.perLight (${tag})`,
-        code: vsmVisualizePerLightWgsl(layout, subgroups),
+        label: `vsm.visualize.perLight`,
+        code: vsmVisualizePerLightWgsl(layout),
       }),
       'vsmVisualizeLocals',
     )

@@ -1,8 +1,7 @@
 /**
  * The projection's kernels (`projectionWgsl.ts`), two, as the reference has two: the suns', a pass for
- * the suns in which every lane traces every sun in uniform flow, the adaptive ray count voted by the
- * group; and the local lights', one pass in which every pixel traces the lights of its own cell of the
- * light grid and packs their shares in its mask, the votes over the lanes that are active. Each is a
+ * the suns in which every lane traces every sun, its ray count alone; and the local lights', one pass in which every pixel traces the lights of its own cell of the
+ * light grid and packs their shares in its mask. Each is a
  * function of the input type (`../inputType.ts`), as the reference's one shader is: the pixel of a group
  * of the view's tiles (the surfaces'), of a tile of the list of all the tiles with strands (the
  * strands', `VSM_STRANDS_PIXEL_OF_WGSL`) or of a tile of the list of the tiles that hold water (the
@@ -184,9 +183,8 @@ const HAIR_LOCAL_SHARE = `
    }`
 
 /** The suns' kernel: every sun of the frame (the first `sunCount` records), a layer of the suns' mask a
- *  sun, each pixel of the rect written (a pixel no sun shades, 1). A thread never leaves alone: the
- *  loops that vote are bounded by uniform values, a thread out of the rect or out of a sun's region
- *  keeps iterating as a no-op. With `prefiltered`, each sun is first sampled in its prefiltered distant
+ *  sun, each pixel of the rect written (a pixel no sun shades, 1). A thread out of the rect or out of a sun's
+ *  region traces as a no-op. With `prefiltered`, each sun is first sampled in its prefiltered distant
  *  shadow (`PREFILTERED_TRACE`). */
 export const vsmSunsEntryWgsl = (
   prefiltered = false,
@@ -197,7 +195,6 @@ export const vsmSunsEntryWgsl = (
   return /* wgsl */ `${FIRST_PERSON_TRACE}
 @compute @workgroup_size(${VSM_PROJECTION_GROUP_SIZE * VSM_PROJECTION_GROUP_SIZE})
 fn vsmProjectSuns(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(local_invocation_index) groupIndex:u32){
- vsmLaneInit(groupIndex);
  let pixel=${t.pixel};${t.once}
  for(var k=0u;k<vsmView.sunCount;k++){
   let inLight=vsmLightParticipates(k,pixel.info,pixel.shifted);${t.each}
@@ -209,21 +206,8 @@ ${hair ? HAIR_SUN_STORE : '  if(pixel.inRect){textureStore(vsmSunMask,pixel.pos,
 `
 }
 
-/** The workgroup words of the local lights' loop bound (`localsBoundText`). */
-export const LOCALS_LIST_DECL = `/** The longest list of the group's pixels, and the bound of the loop that walks them. */
-var<workgroup> vsmListMost:atomic<u32>;
-var<workgroup> vsmListBound:u32;`
-
-/** The local lights' loop bound, from the pixel's list `list`: the lights it traces (`own`, held to the mask's lanes), then the group's longest list (`bound`, uniform). */
-export const localsBoundText = (subgroups: boolean) => ` let own=min(list.y,vsm.onePassMaxLights);
-${
-  subgroups
-    ? ' let longest=subgroupMax(own);\n if(subgroupElect()){atomicMax(&vsmListMost,longest);}'
-    : ' atomicMax(&vsmListMost,own);'
-}
- workgroupBarrier();
- if(groupIndex==0u){vsmListBound=atomicLoad(&vsmListMost);}
- let bound=workgroupUniformLoad(&vsmListBound);`
+/** The pixel's own count of local lights to trace (`own`: its list's, held to the mask's lanes), from its list `list`; each lane walks its own list, no lane waits for another's. */
+export const LOCALS_OWN = ` let own=min(list.y,vsm.onePassMaxLights);`
 
 /** The light of lane `lane` of the pixel's list: its record `k`, and whether the pixel takes part in its trace (`inLight`). */
 export const LOCALS_LANE_LIGHT = `  let listed=lane<own;
@@ -235,12 +219,9 @@ export const LOCALS_LANE_LIGHT = `  let listed=lane<own;
  *  one the lighting walks, `pixelCell`), in the order of the pruned grid (`lightGridWgsl.ts`) — the
  *  single-page lights last —, up to `vsm.onePassMaxLights` of them, and packs each share, dithered
  *  (`vsmFilterShadow`), in sixteenths, in four bits of its mask; the others are the lighting's to read from their own map. A light that
- *  does not shade the pixel packs a lit share. The group is in uniform flow, as the suns' pass is, so
- *  that the adaptive ray count votes over its 32-pixel halves (`vsmProjectionVoteWgsl`): the loop runs
- *  to the longest list of the group's pixels (`vsmListBound`), a pixel past its own list (or out of
- *  the rect) traces as a no-op and votes neutrally. */
+ *  does not shade the pixel packs a lit share. Each pixel's loop runs to its own list (`own`): the
+ *  lanes share nothing, no vote and no barrier, so none waits for the group's longest list. */
 export const vsmLocalsEntryWgsl = (
-  subgroups: boolean,
   input: VsmInputType = 'gbuffer',
   capsule = false,
   hair = false,
@@ -251,10 +232,8 @@ export const vsmLocalsEntryWgsl = (
 fn vsmMaskPack(mask:ptr<function,vec4u>,lane:u32,share:f32){
  (*mask)[lane/ONE_PASS_MASK_LANES]|=(u32(round(share*f32(ONE_PASS_MASK_MAX)))&ONE_PASS_MASK_MAX)<<((lane%ONE_PASS_MASK_LANES)*ONE_PASS_MASK_BITS);
 }
-${LOCALS_LIST_DECL}
 @compute @workgroup_size(${VSM_PROJECTION_GROUP_SIZE * VSM_PROJECTION_GROUP_SIZE})
 fn vsmProjectLocals(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(local_invocation_index) groupIndex:u32){
- vsmLaneInit(groupIndex);
  let pixel=${t.pixel};
  var mask=vec4u(0u);
  var list=vec2u(0u);
@@ -263,12 +242,12 @@ fn vsmProjectLocals(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(loc
   // A light past the mask is the overflow, recorded and not traced.
   if(list.y>vsm.onePassMaxLights){vsmStatsOr(VSM_OVERFLOW_FLAGS,VSM_OVERFLOW_ONE_PASS_MAX_LIGHTS);}
  }
-${localsBoundText(subgroups)}
- if(bound==0u){
+${LOCALS_OWN}
+ if(own==0u){
   if(pixel.inRect){textureStore(vsmLocalMask,pixel.pos,mask);}
   return;
  }${t.once}
- for(var lane=0u;lane<bound;lane++){
+ for(var lane=0u;lane<own;lane++){
 ${LOCALS_LANE_LIGHT}${t.each}
   let r=vsmSubsurfaceShadow(vsmTraceLight(vsmView.lights[k],pixel,receiver,inLight),pixel.info);
   if(listed){

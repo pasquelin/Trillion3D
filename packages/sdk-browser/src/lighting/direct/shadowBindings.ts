@@ -20,15 +20,12 @@ export const vsmBindingsLabel = (b: VsmConsumerBindings) =>
 export interface VsmTraceBindings {
   view: number
   noise: number
-  /** The device grants subgroups: a local light's rays vote over the fragment's subgroup
-   *  (`rayCountStatement`); without them a fragment traces every ray. */
-  subgroups?: boolean
   /** The blue noise is a read-only storage texture, read by load, not a sampled texture
    *  (`blueNoiseWgsl`). */
   loadOnly?: boolean
 }
 export const vsmTraceBindingsLabel = (t: VsmTraceBindings) =>
-  `${t.view} ${t.noise} ${!!t.subgroups} ${!!t.loadOnly}`
+  `${t.view} ${t.noise} ${!!t.loadOnly}`
 
 /** The pool's first slice at `binding` of group `group`, read as the VSM passes read it
  *  (`vsmPoolLoadOf`): the same words, compiled for the layout every pool shares

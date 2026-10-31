@@ -149,7 +149,6 @@ function frameUniforms(state: VsmFrameState, ids: VsmMapIds) {
     normalBias: shadows.shadowNormalBias / 1000,
     screenRayLength: shadows.shadowScreenRayLength,
     pageKeepFrames: shadows.shadowCacheMaxPageAgeSinceLastRequest,
-    adaptiveRayCount: shadows.shadowSmrtAdaptiveRayCount,
     traceConeCot: focalScale(shadows.shadowSmrtMaxRayAngleFromLight),
     traceReachSun: shadows.shadowSmrtRayLengthScaleDirectional,
     traceSlopeCapLocal: shadows.shadowSmrtExtrapolateMaxSlopeLocal,

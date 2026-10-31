@@ -5,13 +5,11 @@
  *
  * Two hosts evaluate it, on the same view uniform (`VsmProjectionView`, `../projection/projectionView.ts`), the same
  * blue noise and the same maps:
- * - the projection pass (`../projection/projectionWgsl.ts`), on the opaque pixels, 64 a workgroup: its 32-pixel
- *   halves vote their rays' count;
+ * - the projection pass (`../projection/projectionWgsl.ts`), on the opaque pixels, 64 a workgroup;
  * - the translucent surfaces at quality 1 (`shadowTranslucentQuality` 1; its default 0
  *   reads one sample, `../sampleLightWgsl.ts`), a fragment each (`../../../direct/shadowWgsl.ts`),
- *   `lone`: no lane of another voting beside it (`rayCountStatement`). A sun's trace takes every ray:
- *   a fragment's lanes share no workgroup to vote in; a local light's votes over its subgroup, and
- *   without subgroups traces every ray too.
+ *   `lone`: it reads its ray count from the light's own kind.
+ * Either way every lane traces exactly its ray count: no vote between lanes stops rays early.
  *
  * The host declares `vsmView` and `vsm` (`VsmUniforms`) and gives what the trace reads
  * (`VsmTraceHost`).
@@ -50,7 +48,7 @@ fn vsmNormalOffset(fromEye:vec3f)->f32{
  *  pixels a group, a translucent surface's fragment alone. */
 export const vsmReceiverTraceWgsl = (host: VsmTraceHost) =>
   wgslBlock(
-    `vsmReceiverTraceWgsl(${host.hiz.join(', ')}, ${host.lone}, ${!!host.subgroups}, ${host.kinds}${host.input === 'strands' ? ', strands' : ''}${host.rays === undefined ? '' : `, ${host.rays} rays`}${host.classic ? ', classic' : ''}${host.visualize ? ', visualize' : ''})`,
+    `vsmReceiverTraceWgsl(${host.hiz.join(', ')}, ${host.lone}, ${host.kinds}${host.input === 'strands' ? ', strands' : ''}${host.rays === undefined ? '' : `, ${host.rays} rays`}${host.classic ? ', classic' : ''}${host.visualize ? ', visualize' : ''})`,
     [
       VSM_CONSTANTS_WGSL,
       VSM_PROJECTION_DATA_WGSL,

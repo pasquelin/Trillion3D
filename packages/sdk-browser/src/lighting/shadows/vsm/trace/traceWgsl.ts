@@ -7,15 +7,13 @@
  * says where a ray reads, and how far it reaches — a sun's ray a share of the receiver's distance to
  * the eye, a local one most of the way to its light.
  *
- * A 32-pixel half of a compute projection group votes (`vsmVoteAllTrue`) to stop its rays early
- * (`rayCountStatement`); a fragment's trace (`lone`): a sun's traces every ray, a local light's
- * votes over its subgroup, and without subgroups traces every ray too. A ray is marched from its
+ * Every lane traces exactly its ray count, none stopped early by a vote: a block vote biases sparse
+ * occlusion into blocks, so the ray count is the light's alone. A ray is marched from its
  * far end to its start (`vsmMarch`), over the pool's stored depths read directly. Reads the view
  * `vsmView` the host declares, the pages of `pool` (`vsmPoolLoad`) and the blue noise `noise` declares
  * (`blueNoiseVec2`).
  * World unit = metre; a literal in centimetres is converted with `VSM_UNIT_PER_CM`.
  */
-import { SUBGROUP_ALL_WGSL } from '../../../../gpu/core/subgroups.ts'
 import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
 import { VSM_PROJECTION_LIGHT_STRUCT } from '../projection/projectionView.ts'
 import type { VsmInputType } from '../inputType.ts'
@@ -25,7 +23,6 @@ import { VSM_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
 import {
   VSM_TRACE_COMMON_WGSL,
   VSM_TRACE_RESULT_WGSL,
-  rayCountStatement,
   vsmRayNoiseWgsl,
 } from './traceCommonWgsl.ts'
 import { vsmLocalMipAt, vsmTraceMapWgsl } from './traceMapWgsl.ts'
@@ -82,11 +79,8 @@ export interface VsmTraceHost {
   noise: WgslDecl
   /** The depth pyramid's group and first binding (`hizDepthEntries`) the screen segment marches. */
   hiz: readonly [group: number, binding: number]
-  /** A fragment's trace, which votes beside no lane of a projection group. */
+  /** A fragment's trace, which reads its ray count from the light's own kind, not the pass's. */
   lone: boolean
-  /** A fragment's device grants subgroups: its local lights vote over its subgroup
-   *  (`rayCountStatement`); without them a fragment traces every ray. */
-  subgroups?: boolean
   /** The kinds of light it traces by default (`vsmTraceLightWgsl`), both unless given. */
   kinds?: number
   /** The rays a LOCAL light's trace casts, in place of the view's (`VsmProjectionView.traceRays`, which stays the suns' and every other trace's): a trace that
@@ -127,8 +121,7 @@ const traceLightSetupText = (
  // The view's rays and steps for this kind of light (\`VsmProjectionView.traceRays\`): a light with no
  // rays (0) takes one tap, with no spread of the ray, no dither and no steps.
  // A projection group's pass traces one kind of light (\`VSM_TRACE_KINDS\`), so its ray count is read from the
- // kind alone: the loop that votes (\`rayCountStatement\`) is bound by a value every lane of the group has,
- // where the lane's own light (\`light\`, the one of its list) is not known to be one.
+ // kind alone, where the lane's own light (\`light\`, the one of its list) is not known to be one.
  let rays=select(${rays === undefined ? 'vsmView.traceRays.y' : `${rays}u`},vsmView.traceRays.x,${lone ? 'directional' : `VSM_TRACE_KINDS==${VSM_TRACE_KINDS_SUN}u`});
  // A sun with no ray takes one tap along its axis; a local light with none one tap of its map (\`vsmLocalTap\`).
  let single=directional&&rays==0u;
@@ -147,7 +140,7 @@ const traceLightSetupText = (
 const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
  if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
   // The reference samples a local light with no ray once, at the ray start, with the receiver plane's optimal
-  // bias. A lane that tapped holds its result and does not march; it still reaches every vote of the group.
+  // bias. A lane that tapped holds its result and does not march.
   if(tap){
    result=vsmLocalTap(lightMap,startOffset,n,true,pixel.sceneDepth);
    traced=false;
@@ -193,19 +186,15 @@ const CLASSIC_TRACE_TEXT = /* wgsl */ `
  return result;
 }`
 
-const traceLightRaysText = (lone: boolean, subgroups: boolean) => /* wgsl */ `
+const traceLightRaysText = /* wgsl */ `
  var missed=0u;
  var occluderSum=0.0;
  let rayCap=max(rays,1u);
- var stopped=false;
- var stopIndex=0u;
  // The march's step offset: the pixel's noise for every ray of a sun; a local light's rays each take
  // the next of a Sobol seed's congruential steps from it, the top 24 bits of the word.
  var stepOffset=pixel.noise;
  for(var i=0u;i<rayCap;i++){
-  let running=traced&&!stopped;
-  var hit=false;
-  if(running){
+  if(traced){
    let noise4=vsmRayNoise4(pixel.pos,vsmView.frameIndex,i,rayCap);
    let disk=vsmLightDisk(directional,noise4.xy);
    let cone=vsmConeDirection(basis,s,disk);
@@ -234,14 +223,14 @@ const traceLightRaysText = (lone: boolean, subgroups: boolean) => /* wgsl */ `
    else{bias=vsmSunDitherBias(lightMap,uvOffset,t0,uvDepthSlope);}
    var ray=vsmRayBegin(light,lightMap,rayStart,rayEnd,bias,uvOffset);
    var hitDepth=0.0;
-   hit=vsmMarch(&ray,stepCount,stepOffset,&hitDepth);
+   let hit=vsmMarch(&ray,stepCount,stepOffset,&hitDepth);
    if(hit){occluderSum+=vsmRayOccluderDistance(&ray,hitDepth,length(rayStart));}
    else{missed|=1u<<i;}
    if(!directional){stepOffset=f32((bitcast<u32>(stepOffset)*0x915f77f5u+0x93d765ddu)>>8u)*${wgslF32(2 ** -24)};}
   }
-${rayCountStatement(lone, subgroups)} }
+ }
  if(traced){
-  let rayCount=select(rayCap,min(stopIndex+1u,rayCap),stopped);
+  let rayCount=rayCap;
   let missCount=countOneBits(missed);
   result.shadowFactor=f32(missCount)/f32(rayCount);
   result.rayCount=rayCount;
@@ -260,7 +249,6 @@ export const vsmTraceWgsl = ({
   noise,
   hiz,
   lone,
-  subgroups = false,
   kinds = VSM_TRACE_KINDS_BOTH,
   input = 'gbuffer',
   rays,
@@ -268,7 +256,7 @@ export const vsmTraceWgsl = ({
   visualize = false,
 }: VsmTraceHost) =>
   wgslBlock(
-    `vsmTraceWgsl(${hiz.join(', ')}, ${lone}, ${subgroups}, ${kinds}${input === 'strands' ? ', strands' : ''}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${visualize ? ', visualize' : ''})`,
+    `vsmTraceWgsl(${hiz.join(', ')}, ${lone}, ${kinds}${input === 'strands' ? ', strands' : ''}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${visualize ? ', visualize' : ''})`,
     [
       VSM_CONSTANTS_WGSL,
       Frame3,
@@ -287,10 +275,9 @@ export const vsmTraceWgsl = ({
       vsmTraceMapWgsl(pool),
       vsmTraceRayWgsl(pool, visualize),
       vsmRayNoiseWgsl(noise),
-      ...(lone && subgroups ? [SUBGROUP_ALL_WGSL] : []),
       ...(classic ? [classicTraceWgsl(pool)] : []),
     ],
-    `/** 'participating' = the lane takes part in the group's votes and traces. */
-${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText(lone, subgroups)}`}
+    `/** 'participating' = the lane takes part in the trace. */
+${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}
 `,
   )

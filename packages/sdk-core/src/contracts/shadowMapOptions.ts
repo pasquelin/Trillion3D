@@ -103,7 +103,6 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
 /** The soft shadow rays, and the resolution biases. */
 const FILTERING_AND_LOD_RULES = /* @__PURE__ */ (() =>
   [
-    integer('shadowSmrtAdaptiveRayCount', 1, [0, SHADOW_RAY_COUNT_MAX]),
     positive('shadowSmrtMaxRayAngleFromLight', 0.03),
     nonNegative('shadowSmrtExtrapolateMaxSlopeLocal', 0.05),
     nonNegative('shadowSmrtExtrapolateMaxSlopeDirectional', 5),
@@ -123,9 +122,9 @@ const FILTERING_AND_LOD_RULES = /* @__PURE__ */ (() =>
 /** The rays of the soft shadows, the page pool, the distant lights, the resolutions and the translucent surfaces. */
 const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   [
-    integer('shadowRayCountDirectional', 8, [0, SHADOW_RAY_COUNT_MAX]),
+    integer('shadowRayCountDirectional', 1, [0, SHADOW_RAY_COUNT_MAX]),
     integer('shadowSamplesPerRayDirectional', 4, [0, 64]),
-    integer('shadowRayCountLocal', 8, [0, SHADOW_RAY_COUNT_MAX]),
+    integer('shadowRayCountLocal', 1, [0, SHADOW_RAY_COUNT_MAX]),
     integer('shadowSamplesPerRayLocal', 4, [0, 64]),
     count('shadowMaxPhysicalPages', 4096, 1),
     integer('shadowDistantLightMode', 1, [0, 2]),
@@ -266,7 +265,6 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowDynamicResolutionPerVsmBiasHistoryWeight` | 0.9 | |
  * | `shadowDynamicResolutionMaxComputeResolutionLodBiasDirectional` | 99999 | |
  * | `shadowDynamicResolutionMaxComputeResolutionLodBiasLocal` | 99999 | |
- * | `shadowSmrtAdaptiveRayCount` | 1 | |
  * | `shadowSmrtMaxRayAngleFromLight` | 0.03 | |
  * | `shadowSmrtExtrapolateMaxSlopeLocal` | 0.05 | |
  * | `shadowSmrtExtrapolateMaxSlopeDirectional` | 5 | |
@@ -281,9 +279,9 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowResolutionLodBiasLocal` | -1 | 1 -1 -1 -1 |
  * | `shadowResolutionLodBiasLocalMoving` | 1 | 2 2 1 0 |
  * | `shadowLightActiveFrameCount` | 10 | |
- * | `shadowRayCountDirectional` | 8 | 0 4 8 16 |
+ * | `shadowRayCountDirectional` | 1 | 0 1 1 4 |
  * | `shadowSamplesPerRayDirectional` | 4 | 2 2 4 8 |
- * | `shadowRayCountLocal` | 8 | 0 4 4 16 |
+ * | `shadowRayCountLocal` | 1 | 0 1 1 4 |
  * | `shadowSamplesPerRayLocal` | 4 | 2 2 4 8 |
  * | `shadowMaxPhysicalPages` | 4096 | 512 512 2048 8192 |
  * | `shadowDistantLightMode` | 1 | |
@@ -465,9 +463,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowPrefilteredDistantHistoryBlendFactor` (0 to 1) is the share of the frame before that the filtered occlusion keeps
  * of itself: higher updates slower and aliases more over time, 0 turns the reprojection off.
  *
- * The `shadowSmrt...` settings shape the shadow trace of a ray: `shadowSmrtAdaptiveRayCount` is the ray after which
- * a group whose lanes all hit stops (and after whose first ray a group that all missed stops; 0 turns both off),
- * `shadowSmrtMaxRayAngleFromLight` the widest angle, in radians, a local light's ray may span from its light,
+ * The `shadowSmrt...` settings shape the shadow trace of a ray: `shadowSmrtMaxRayAngleFromLight` is the widest angle, in radians, a local light's ray may span from its light,
  * `shadowSmrtExtrapolateMaxSlope...` the steepest slope the march extends an occluder with (0 turns the
  * extrapolation off), `shadowSmrtTexelDitherScale...` the dither of a ray's start in the shadow map's texels,
  * `shadowSmrtMaxSlopeBiasLocal` the largest receiver-plane bias of a local ray and
@@ -477,13 +473,13 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowDenoise` and `shadowDenoiseIterations` are a deliberate addition beyond the reference, which has no such pass:
  * a spatial denoise of the shadow masks, run after the projection wrote them and before the lighting reads them (the
  * suns' mask, the one-pass mask's lanes, each per-light layer), so that the soft shadows show no per-pixel grain, which
- * flickers in motion, and no 8x4 blocks where the adaptive ray stop leaves them in a deep penumbra. It is an edge-aware
+ * flickers in motion, and no blocks in a deep penumbra. It is an edge-aware
  * a-trous filter of 5x5 taps, `shadowDenoiseIterations` times (0 to 4, 2 by default; each doubles the step of the
  * taps, 0 is the same as off), its taps weighted by their distance to the receiver's plane (depth and normal), by the
  * normal and by the shadow value itself, which keeps the hard edges; its step grows with the penumbra the local
  * variance of the mask shows, and a pixel whose 3x3 neighbourhood is wholly lit or wholly shadowed is left as it is.
  * It gives cleaner shadows without temporal flicker, at a measured cost of about 2 ms a pass on a 4112x2294 display (the
- * grain removed): it is on by default because the grain and the adaptive-stop blocks are visible defects (measured on orbit-around-a-clockwork at max: 2 iterations about 3.9 ms, +4.4 ms on the frame; 1 iteration 2.0 ms); a penumbra tile list will bring the cost down. Off, the masks and the image are
+ * grain removed): it is on by default because the grain is a visible defect (measured on orbit-around-a-clockwork at max: 2 iterations about 3.9 ms, +4.4 ms on the frame; 1 iteration 2.0 ms); a penumbra tile list will bring the cost down. Off, the masks and the image are
  * exactly those of the reference's method.
  *
  * `shadowRasterIndirectionMultiplier` is the factor, never read under 1, of the cut's cap of visible clusters
@@ -587,9 +583,9 @@ const BALANCED_SHADOWS = {
   // -1 from this level up, finer than the reference's rows (1, 0, 0): their spot shadows step in texels (declared, 2026-10-30).
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 2,
-  shadowRayCountDirectional: 4,
+  shadowRayCountDirectional: 1,
   shadowSamplesPerRayDirectional: 2,
-  shadowRayCountLocal: 4,
+  shadowRayCountLocal: 1,
   shadowSamplesPerRayLocal: 2,
   shadowMaxPhysicalPages: 512,
   shadowMaxResolution: 1024,
@@ -603,9 +599,9 @@ const FINE_SHADOWS = {
   shadowResolutionLodBiasDirectionalMoving: 0,
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 1,
-  shadowRayCountDirectional: 8,
+  shadowRayCountDirectional: 1,
   shadowSamplesPerRayDirectional: 4,
-  shadowRayCountLocal: 4,
+  shadowRayCountLocal: 1,
   shadowSamplesPerRayLocal: 4,
   shadowMaxPhysicalPages: 2048,
   shadowMaxResolution: 1024,
@@ -619,9 +615,9 @@ const CINEMATIC_SHADOWS = {
   shadowResolutionLodBiasDirectionalMoving: -1.5,
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 0,
-  shadowRayCountDirectional: 16,
+  shadowRayCountDirectional: 4,
   shadowSamplesPerRayDirectional: 8,
-  shadowRayCountLocal: 16,
+  shadowRayCountLocal: 4,
   shadowSamplesPerRayLocal: 8,
   shadowMaxPhysicalPages: 8192,
   shadowMaxResolution: 4096,
