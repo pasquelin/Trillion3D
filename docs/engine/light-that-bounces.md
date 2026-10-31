@@ -188,10 +188,11 @@ texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium`
   negative for first-person object pixel) into the ray texture beside pixel depth (negated where it
   casts none). Ray goes as far as longest ray whatever pixel roughness.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
-  project asks (`reflectionFrontLayer`, false default: never at `high`, always at `cinematic`).
+  project asks (`reflectionFrontLayer`, true default, a ray for `reflectionFrontLayerDownsample` pixels
+  a side, 2: never at `high`, always at `cinematic`).
   Without it a transparent surface reflects, along mirror direction, screen probes' radiance cache
-  where it covers its point (`reflectionTranslucencyRadianceCache`, true), else environment, then
-  last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 3) on a
+  where it covers its point (`reflectionTranslucencyRadianceCache`, true), else environment, and,
+  asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
   device granting 23 sampled textures per stage (`grantsTranslucentReflection`), environment alone
   otherwise. Its front pass writes covering depth alone.
 - Front pass draws only where a feature reads what it writes: `reflectionFrontLayer`, depth

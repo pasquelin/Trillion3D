@@ -145,11 +145,12 @@ import {
  *
  * THE FRONT LAYER of the transparents: the nearest transparent surface of a pixel is traced like an opaque one
  * (its own rays, history and filter) only where the level allows it and either the level asks for it or the
- * project does (`reflectionFrontLayer`, false by default): the reference's project setting of its high quality translucency
- * reflections, off by default and on at its cinematic level, off at its high one. Without it a transparent surface reads the
- * screen and the screen probes alone, never a ray.
+ * project does (`reflectionFrontLayer`, true by default, where the reference's project setting of its high quality translucency
+ * reflections is off: a march of twelve steps across the screen gives a thin pane a grain of chance hits). One ray stands for
+ * `reflectionFrontLayerDownsample` pixels a side over the opaque trace's block (2, four times fewer rays, the filter keeping the pane clean).
+ * Without it a transparent surface reads the screen and the screen probes alone, never a ray.
  *
- * THE TRANSLUCENT SURFACES' REFLECTION OF THE SCENE (`reflectionTranslucencyRadianceCache`, true; `reflectionTranslucencyScreenQuality`, 3): a blended, water or
+ * THE TRANSLUCENT SURFACES' REFLECTION OF THE SCENE (`reflectionTranslucencyRadianceCache`, true; `reflectionTranslucencyScreenQuality`, 0: twelve steps across the screen leave a thin pane a grain of chance hits): a blended, water or
  * transmissive fragment that is not the traced front layer reflects, along its mirror direction, in this order: the screen probes' radiance cache where it
  * covers the fragment's point (read through a cone of no width, one probe of the eight drawn at one half, the cache's level chosen by the noise of the fragment's pixel at
  * the frame modulo eight), else the environment through its lobe; then, where the quality is above 0 and the view was not cut, a march of the last lit image through the
@@ -223,9 +224,10 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     number('reflectionGGXSamplingBias', 0.1, [0, 1]),
     number('reflectionContrast', 1, [0.001, 1]),
     nonNegative('reflectionSpecularScale', 1),
-    flag('reflectionFrontLayer', false),
+    flag('reflectionFrontLayer', true),
+    integer('reflectionFrontLayerDownsample', 2, [1, 4]),
     flag('reflectionTranslucencyRadianceCache', true),
-    integer('reflectionTranslucencyScreenQuality', 3, [0, 4]),
+    integer('reflectionTranslucencyScreenQuality', 0, [0, 4]),
     number('reflectionSkylightLeaking', 0, [0, 1]),
     nonNegative('reflectionSkylightLeakingTintRed', 1),
     nonNegative('reflectionSkylightLeakingTintGreen', 1),
@@ -442,7 +444,14 @@ function frontLayerOf(
       enabled &&
       (!!water ||
         (knobs.frontLayerAllowed && (knobs.frontLayerTraced || values.reflectionFrontLayer))),
-    frontBlock: water ? water.block : [density.block, density.blockY],
+    frontBlock: water
+      ? water.block
+      : values.reflectionFrontLayerDownsample > 1
+        ? [
+            density.block * values.reflectionFrontLayerDownsample,
+            density.block * values.reflectionFrontLayerDownsample,
+          ]
+        : [density.block, density.blockY],
     frontReconstruction: values.reflectionReconstruction && (water?.reconstruction ?? true),
     frontTemporal: values.reflectionTemporal && (water?.temporal ?? true),
     // The translucent surfaces' denoiser runs its spatial filter whatever its temporal pass does (LumenReflections.cpp:2247-2248), unlike the opaque one's.
