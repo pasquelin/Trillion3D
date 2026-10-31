@@ -107,11 +107,12 @@ test('every code emitted by the Node adapter is in the catalogue', () => {
   assert.deepEqual(problems, [])
 })
 
-// Behaviour: every catalogue entry is a code some source writes — the compiler, the page codec, the
+// Behaviour: every catalogue entry is a code some source writes — the compiler, its geometry, the page codec, the
 // Node adapter or the browser runtime — so no entry outlives the code it describes.
 test('every catalogue code is emitted by a source', () => {
   const roots = [
     'packages/asset-compiler-rust/src',
+    'packages/geometry-rust/src',
     'packages/page-codec-wasm',
     'packages/sdk-node/src',
   ]

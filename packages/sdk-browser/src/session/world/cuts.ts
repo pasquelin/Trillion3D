@@ -81,7 +81,7 @@ async function readContent(
   blended: boolean,
   doubleSided: boolean,
 ): Promise<Content> {
-  const packed = packDrawn(drawn, blended)
+  const packed = packDrawn(drawn, blended, true)
   // A kind that is not faces shares no resource with the same bytes read as faces.
   const kind = drawnKind(drawn)
   return {
@@ -176,7 +176,7 @@ function resourceOf({ byKey, counts }: CutsState, content: Content, fresh: boole
   }
   // A content read again after its resource was released packs its triangles again.
   counts.cuts++
-  pending = cutRuntimePrimitive(packed ?? packDrawn(drawn, blended), drawn).then(
+  pending = cutRuntimePrimitive(packed ?? packDrawn(drawn, blended, true), drawn).then(
     (runtime) => ({
       ...{ key, drawn, runtime, doubleSided, geometry: hostGeometry(drawn) },
       ...{ users: new Set<Mesh>(), held: false },

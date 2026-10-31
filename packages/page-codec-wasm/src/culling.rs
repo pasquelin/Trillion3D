@@ -53,7 +53,8 @@ pub struct CullingPart {
     pub count: usize,
 }
 
-/// Numbers per part record, the run-time cut's input (`wasm/culling.rs`): the box's least corner
+/// Numbers per part record, the input of the builder's entry (`wasm/culling.rs`), which the tests'
+/// fixture primitives are built through: the box's least corner
 /// then its greatest, the LOD ball, the least own error, the replacement error (infinite for a
 /// root), the level, the first rank and the count.
 pub const CULLING_RECORD_FLOATS: usize = 15;

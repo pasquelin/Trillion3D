@@ -1,7 +1,7 @@
 //! Native exact-cluster compiler. Rendering, UI and platform IPC do not belong here.
 pub(crate) mod card_representation;
 pub mod coplanar;
-mod dag;
+use trillion3d_geometry::dag;
 pub(crate) mod displace;
 pub(crate) mod distance_field;
 pub(crate) mod hair_strands;
@@ -13,7 +13,7 @@ pub mod plugins;
 pub mod proxy;
 pub(crate) mod ray_tracing;
 pub mod shared_math;
-mod simplify;
+use trillion3d_geometry::simplify;
 pub(crate) mod sparse_volume;
 pub mod texture;
 pub mod volumetric_lightmap;

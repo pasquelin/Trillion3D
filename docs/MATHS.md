@@ -260,7 +260,7 @@ primitive, `pnpm run golden:write` rewrites them all.
 - WebAssembly twin: `packages/sdk-browser/src/geometry/decode/multiplyBatch.golden.test.ts`.
 - The grid rule (`PageGrid::of`, positions in centimetres on cells of one precision) has no
   TypeScript twin and no golden: the run-time cut runs the Rust rule in the SDK module
-  (`wasm/grid.rs`), tested in `packages/asset-compiler-rust/src/tests/geometry_page/grid.rs`.
+  (`geometry-rust/src/runtime.rs`), tested in `packages/asset-compiler-rust/src/tests/geometry_page/grid.rs`.
 
 ### Unit functions
 

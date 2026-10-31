@@ -48,13 +48,13 @@ pub(super) fn shaping_of(
     inputs: &PrimitiveInputs<'_>,
     read: &Reading<'_>,
     old: usize,
-) -> Result<crate::dag::MeshShaping> {
+) -> Result<crate::compiler::primitive::MeshShaping> {
     let build = &inputs.mesh_builds[old];
-    Ok(crate::dag::MeshShaping {
+    Ok(crate::compiler::primitive::MeshShaping {
         trim: build.trim,
         drop_near_collapsed: build.drop_near_collapsed,
         input: build.input,
-        ..crate::dag::MeshShaping::read(read.mesh, inputs.voxelized.contains(&old))?
+        ..crate::compiler::primitive::MeshShaping::read(read.mesh, inputs.voxelized.contains(&old))?
     })
 }
 

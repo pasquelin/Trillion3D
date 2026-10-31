@@ -16,10 +16,10 @@
 //! (`scripts/build/generate-shared-rules.ts`).
 //!
 //! The keep-set, by build. The `rlib` is the native compiler's: the page codec and every kernel
-//! below. The `cdylib` is the SDK's one WebAssembly module, `kernels.wasm` (`pnpm run build:wasm`,
-//! one shipped resource, one instantiation and one linear memory on the browser side): the page
-//! encoder (`wasm/encode.rs`) and the grid rule of a cut's clusters (`wasm/grid.rs`), the page
-//! decoder (`wasm/decode.rs`), the math-foundation batch kernels (`math.rs` and
+//! below. Its entries go into the SDK's one WebAssembly module, `kernels.wasm`, which the
+//! geometry crate builds (`geometry-rust`, `pnpm run build:wasm`; one shipped resource, one
+//! instantiation and one linear memory on the browser side): the page encoder (`wasm/encode.rs`),
+//! the page decoder (`wasm/decode.rs`), the math-foundation batch kernels (`math.rs` and
 //! `trillion3d_math::matrix`, ABI and shared buffer in `wasm/math.rs`), and the one hand-off of
 //! the answers sized only once built (`wasm/held.rs`).
 mod attributes;
@@ -240,4 +240,4 @@ pub mod cut;
 mod golden;
 pub(crate) mod header;
 #[cfg(target_arch = "wasm32")]
-pub(crate) mod wasm;
+pub mod wasm;

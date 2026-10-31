@@ -15,9 +15,11 @@ pub(crate) mod dag;
 pub(crate) mod displaced;
 pub(crate) mod pages;
 mod reading;
+pub(crate) mod shaping;
 pub(crate) mod stalls;
 pub(crate) mod triangles;
 pub(crate) mod warn;
+pub(crate) use shaping::MeshShaping;
 /// What the merged layers of a job take: the source meshes a merged layer may take
 /// (`Hlod::merged_meshes`), and what the layers take of them (`chain::merged_lods`).
 pub(crate) type Merged = BTreeMap<usize, crate::hlod::flatten::merge::Taken>;
@@ -129,7 +131,7 @@ fn build_primitive(
     inputs: &PrimitiveInputs<'_>,
     (old, primitive): (usize, usize),
     arrays: (&[f32], &[&encode::Attribute], &[u32]),
-    (deformation, shaping, carrying): (&Deformation, crate::dag::MeshShaping, &Carrying<'_>),
+    (deformation, shaping, carrying): (&Deformation, MeshShaping, &Carrying<'_>),
     traced: crate::ray_tracing::Traced,
 ) -> Result<DagResult> {
     let build = &inputs.mesh_builds[old];

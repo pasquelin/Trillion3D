@@ -3,7 +3,7 @@
 //! coarsened by heavy-edge matching, cut in two at its coarsest, the cut refined back up), aimed
 //! so each side holds a whole number of parts. One partitioner for every cut of the DAG: the
 //! triangle clusters (`clusters.rs`: level 0, a reduced group's re-split, the run-time cut) and
-//! the compiler's cluster groups (`asset-compiler-rust/src/dag/groups.rs`).
+//! the compiler's cluster groups (`geometry-rust/src/dag/groups.rs`).
 //!
 //! Elements no link joins still meet their nearest disjoint neighbours (`locality_links`), weakly,
 //! so a part never strings together islands far apart, and a part never waits on a link that

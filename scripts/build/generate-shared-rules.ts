@@ -28,7 +28,7 @@ import { meshCardsAbiRust } from './shared-rules/meshCards.ts'
 import { physicsLayoutHeader } from './shared-rules/layout.ts'
 import { physicsCookRulesRust } from './shared-rules/physicsCook.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
-import { pageEncoderAbiTs, pageFormatTs } from './shared-rules/pageFormat.ts'
+import { pageEncoderAbiTs, pageFormatTs, runtimeCutAbiTs } from './shared-rules/pageFormat.ts'
 import { rayTracingAbiRust } from './shared-rules/rayTracing.ts'
 import { waveModelHeader, waveTermsWgsl } from './shared-rules/waves.ts'
 
@@ -58,8 +58,9 @@ const outputs: Record<string, () => string> = {
   'packages/sdk-core/src/page/format.ts': pageFormatTs,
   'packages/sdk-core/src/contracts/writtenFormats.ts': writtenFormatsTs,
   'packages/sdk-browser/src/wasm/encodeAbi.ts': pageEncoderAbiTs,
+  'packages/sdk-browser/src/wasm/cutAbi.ts': runtimeCutAbiTs,
   'packages/asset-compiler-rust/src/shared_math/abi.rs': compilerAbiRust,
-  'packages/asset-compiler-rust/src/shared_math/abi/meshes.rs': meshAbiRust,
+  'packages/geometry-rust/src/abi_meshes.rs': meshAbiRust,
   'packages/asset-compiler-rust/src/distance_field/abi.rs': distanceFieldAbiRust,
   'packages/sdk-core/src/lighting/distanceFieldKernel.ts': distanceFieldKernelTs,
   'packages/asset-compiler-rust/src/physics_cook/rules.rs': physicsCookRulesRust,

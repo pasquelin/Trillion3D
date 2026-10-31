@@ -68,23 +68,7 @@ pub(crate) fn portable_sin(t: f32) -> f32 {
     sign * 16.0 * a / (5.0 * std::f32::consts::PI * std::f32::consts::PI - 4.0 * a)
 }
 
-/// Two triangles per quad of an `nx × ny` grid, corners named by `vertex(x, y)`: the one
-/// quad split every grid fixture of the crate shares.
-pub(crate) fn grid_indices(nx: usize, ny: usize, vertex: impl Fn(usize, usize) -> u32) -> Vec<u32> {
-    let mut indices = Vec::with_capacity(nx * ny * 6);
-    for y in 0..ny {
-        for x in 0..nx {
-            let (a, b, c, d) = (
-                vertex(x, y),
-                vertex(x + 1, y),
-                vertex(x, y + 1),
-                vertex(x + 1, y + 1),
-            );
-            indices.extend([a, b, c, b, d, c]);
-        }
-    }
-    indices
-}
+pub(crate) use trillion3d_geometry::testing::grid_indices;
 
 pub(super) fn grid_fixture_displaced(nx: usize, ny: usize, amplitude: f32) -> (PathBuf, Options) {
     let mut positions = Vec::new();

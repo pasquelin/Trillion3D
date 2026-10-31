@@ -25,7 +25,7 @@ const randomOf = lcgRandom
 /** A sheet of 48 × 32 cells, its pages as a blended surface is cut. */
 async function sheet() {
   const drawn = drawnTriangles(geometry.plane(12, 8, 48, 32), 'triangles')!
-  const cut = await cutDrawnTriangles(drawn, true, true)
+  const cut = await cutDrawnTriangles(drawn, true, true, false)
   return { cut, rest: Float32Array.from(drawn.positions) }
 }
 

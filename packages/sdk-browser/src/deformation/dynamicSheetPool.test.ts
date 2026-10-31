@@ -64,7 +64,7 @@ function poolOf({ roots, records }: Awaited<ReturnType<typeof scene>>) {
 }
 
 // The report's sheet, then one four times larger: cut in runs of its source order a cluster wide
-// (`../geometry/codec/clusterTriangles.ts`), 630 root pages, then 2 500.
+// (`../geometry/runtime/runtimeCut.ts`), 630 root pages, then 2 500.
 for (const [scale, least] of [
   [1, 600],
   [2, 2400],

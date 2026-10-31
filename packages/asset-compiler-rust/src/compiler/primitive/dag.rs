@@ -46,7 +46,7 @@ pub(crate) struct DagInputs {
     pub taken: Option<crate::hlod::flatten::merge::Taken>,
     /// How its mesh keeps its shape as its DAG is built, and what its finest level keeps
     /// (`dag::MeshShaping`).
-    pub shaping: crate::dag::MeshShaping,
+    pub shaping: crate::compiler::primitive::MeshShaping,
     /// Its first streaming pages at least are its root pages (`root_page_count`).
     pub root_pages: usize,
     /// What its mesh's build names of its pages' grid (`meshBuild`'s position, normal and tangent

@@ -28,9 +28,9 @@
 //! distance field of a cell's actors in `fields`, the measures in `measures`, the world's jobs in
 //! `schedule`.
 use super::*;
+use crate::compiler::primitive::MeshShaping;
 use crate::dag::{
     build_dag, DagAttributes, DagBuild, DagCluster, DagGroup, DagSettings, DagStrategy, InputRules,
-    MeshShaping,
 };
 use crate::hlod::flatten::bake::publish::{images, Image};
 use crate::hlod::flatten::{step, timed, Library};

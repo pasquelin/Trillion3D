@@ -56,7 +56,7 @@ test('a test, a fixture and an index, read whole, and a Rust crate, a script, a 
     'packages/sdk-browser/src/geometry/dag/uniforms.test.ts',
     'packages/sdk-browser/src/gpu/dag/uniforms.fixture.ts',
     'packages/sdk-browser/src/gpu/dag/index.ts',
-    'packages/asset-compiler-rust/src/dag/layout.rs',
+    'packages/geometry-rust/src/dag/layout.rs',
     'scripts/check/check-file-lines.ts',
     'bench/core/index.ts',
     'tests/integration/engine-structure.test.ts',

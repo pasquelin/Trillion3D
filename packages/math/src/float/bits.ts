@@ -7,7 +7,7 @@ const word = new Float32Array(1),
  *  an unsigned 32-bit word: what a shader reads by `bitcast<u32>` of the same float. */
 export const f32Bits = (value: number) => ((word[0] = value), wordBits[0])
 
-/** The float32 whose bits are `bits` (its low 32 bits, as a `Uint32Array` stores them): what a
+/** @internal The float32 whose bits are `bits` (its low 32 bits, as a `Uint32Array` stores them): what a
  *  shader reads by `bitcast<f32>` of the same word. */
 export const fromF32Bits = (bits: number) => ((wordBits[0] = bits), word[0])
 
