@@ -8,6 +8,7 @@ import { createPassTimer } from '../passes/passTimer.ts'
 import { hookAfter, type Proto } from '../page/hook.ts'
 import { installDissect, readSpec } from '../passes/dissectHooks.ts'
 import { installWorkHooks } from '../passes/passWorkHooks.ts'
+import { installPipelineNames, splitComputePass } from '../passes/splitDispatch.ts'
 import { profiledAdapter } from '../report/profiles.ts'
 import { guardLayouts } from './layoutGuard.ts'
 import {
@@ -125,6 +126,9 @@ export function installGpu(profile: {
   if (process.env.BENCH_SPLIT)
     for (const key of [TIMED_ENCODER, TIMED_APART])
       Object.defineProperty(encoder, key, { get: () => true, configurable: true })
+  // BENCH_SPLIT_DISPATCH: every dispatch of a compute pass timed in a pass of its own (`splitDispatch.ts`).
+  const splitDispatches = !!process.env.BENCH_SPLIT_DISPATCH
+  if (splitDispatches) installPipelineNames(g)
   for (const [name, kind] of [
     ['beginRenderPass', 'render'],
     ['beginComputePass', 'compute'],
@@ -135,10 +139,18 @@ export function installGpu(profile: {
       if (quietNow) return begin.call(this, descriptor)
       add(kind === 'render' ? 'renderPasses' : 'computePasses')
       if (descriptor?.timestampWrites) add('timedPasses')
-      const before = timer.size()
-      const pass = begin.call(this, timer.wrap(kind, descriptor, this.label))
-      timer.watch(pass, timer.size() > before)
-      return pass
+      const timed = (d: typeof descriptor) => {
+        const before = timer.size()
+        const pass = begin.call(this, timer.wrap(kind, d, this.label))
+        timer.watch(pass, timer.size() > before)
+        return pass
+      }
+      if (kind === 'compute' && splitDispatches && !descriptor?.timestampWrites)
+        return splitComputePass(
+          descriptor?.label || this.label || '(compute pass)',
+          (label) => timed({ ...descriptor, label }) as GPUComputePassEncoder,
+        )
+      return timed(descriptor)
     }
   }
   installWorkHooks(g, timer.recordOf)
