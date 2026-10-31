@@ -202,7 +202,7 @@ function disposeCut(rt: WebgpuPagesRuntime) {
   timing.gpuTiming?.dispose()
   rt.vis.pooledDeformation?.table.destroy()
   rt.vis.pooledDeformation = undefined
-  rt.vis.deformedEntries?.buffer?.destroy()
+  rt.vis.deformedEntries?.table?.destroy()
   rt.vis.deformedEntries = undefined
   rt.vis.deformationCompute?.dispose()
   rt.vis.deformationCompute = undefined

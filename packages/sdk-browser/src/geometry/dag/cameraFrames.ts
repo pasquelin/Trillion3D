@@ -3,7 +3,7 @@ import type { PackedDag } from './types.ts'
 import { FRAME_ROW_WORDS } from './types.ts'
 import { primitiveWordAt } from './worlds/worlds.ts'
 import { dagGroupEntries } from './shader/bindings.ts'
-import { writeRanges } from './runWrites.ts'
+import { writeRanges, type RangeTarget } from './runWrites.ts'
 import { createChangedRuns, type ChangedRuns } from '../residency/ranges.ts'
 import {
   createRecordTexture,
@@ -31,7 +31,15 @@ export function createCameraFrames(
   make?: TextureMaker,
 ) {
   const f = framesOf(device, frameData, worldCount, make)
-  const origins = createWorldOrigins(worldCount, f.worlds.target('Origin'), sources)
+  /** Whether the GPU writes placement `w`'s pose (`composedBy`). */
+  let composed = (_: number) => false
+  const kept = (w: number) => composed(w)
+  const matrices = hostPoses(f.worlds.target('Matrix'), 16, kept)
+  const origins = createWorldOrigins(
+    worldCount,
+    hostPoses(f.worlds.target('Origin'), 8, kept),
+    sources,
+  )
   // The worlds and their exact translations first: the poses the previous image drew start as them.
   writeSpan(f, f.worlds, 'Matrix', worlds, 16, 0, Infinity)
   origins.write()
@@ -43,6 +51,10 @@ export function createCameraFrames(
     /** The placements' record table (`worlds/worldTable.ts`): the one every pass reads, the composition
      *  writes and the proxy's instances grow (`proxy/proxyInstances.ts`). */
     worlds: f.worlds,
+    /** `read` says which placements the composition writes (`RootsOnGpu.composed`). */
+    composedBy(read: (w: number) => boolean) {
+      composed = read
+    },
     /** Every placement's exact translation — or those of `named`, increasing —, its doubles to
      *  its record, where each cut reads it at its own eye (`shader/worldPoseWgsl.ts`); those that
      *  moved (`createWorldOrigins`). */
@@ -67,7 +79,7 @@ export function createCameraFrames(
     /** The world matrices in `next` of the `count` increasing placements of `named`: the ones a
      *  call moved, each run to its records (`writeRanges`). */
     writeNamedWorlds: (next: Float32Array, named: Int32Array, count: number) =>
-      writeNamedRuns(f.worlds, 'Matrix', next, 16, named, count),
+      writeRanges(matrices, named, count, { data: next, sourceBase: 0, targetBase: 0, stride: 16 }),
     /** Word `slot` of placement `w`'s frame words, set in the host's row; its record receives the
      *  row at the next `flushWords`. */
     writeWord: (w: number, slot: number, value: number) => writeWord(f, w, slot, value),
@@ -148,6 +160,25 @@ function writeNamedRuns(
   count: number,
 ) {
   writeRanges(table.target(field), named, count, { data, sourceBase: 0, targetBase: 0, stride })
+}
+
+/** `target`, a field of the worlds' records of `stride` words a placement, for the host's poses: a
+ *  run reaches the placements between those it names, as the host holds them, and the host holds
+ *  no word of a pose the GPU composed (`kept`): the run is sent around it, or that pose would stand
+ *  rewritten at an old one until its parent next moved. */
+function hostPoses(target: RangeTarget, stride: number, kept: (w: number) => boolean): RangeTarget {
+  const bytes = stride * 4
+  return (offset, data, dataOffset, size) => {
+    const first = offset / bytes,
+      end = first + size / bytes
+    let from = first
+    for (let w = first; w <= end; w++) {
+      if (w < end && !kept(w)) continue
+      if (w > from)
+        target(from * bytes, data, dataOffset + (from - first) * bytes, (w - from) * bytes)
+      from = w + 1
+    }
+  }
 }
 
 /** Placements `[from, to)` of `data`, `stride` words each, to field `field` of `table`: one

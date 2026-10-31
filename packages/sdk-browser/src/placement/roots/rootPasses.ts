@@ -14,6 +14,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { COMPOSE_ROOTS_PASS } from '../../diagnostic/stage/passLabels.ts'
 import { encodeComposedRoots } from '../compose/gpuComposeEncode.ts'
+import { composedRoot } from '../compose/gpuComposeState.ts'
 import { encodeRootBoxes, rootBoxesKernel } from './rootBoxes.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
 import { leafKernel, treeLeaves } from '../tree/treeLeaves.ts'
@@ -73,6 +74,7 @@ function writeRoots(rt: WebgpuPagesRuntime, frames: GPUTextureView) {
 /** The roots on the GPU of runtime `rt`, as every cut of its session writes them first. */
 export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
   roots: (frames) => writeRoots(rt, frames.view),
+  composed: (w) => composedRoot(rt, w),
   leaves: treeLeaves(rt),
 })
 

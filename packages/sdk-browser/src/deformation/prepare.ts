@@ -45,7 +45,7 @@ export async function prepareDeformationGeometry(rt: WebgpuPagesRuntime, device:
   const { vis, layout, setup } = rt
   vis.pooledDeformation?.table.destroy()
   vis.pooledDeformation = undefined
-  vis.deformedEntries?.buffer?.destroy()
+  vis.deformedEntries?.table?.destroy()
   vis.deformedEntries = undefined
   vis.geometryBlocks.clear()
   vis.deformationCode = undefined // a refused import below leaves no earlier prepare's code
