@@ -144,7 +144,7 @@ test('the reflections trace with the reference’s budgets: 50 screen iterations
   )
 })
 
-test('the reflections have the reference’s levels: off, then the rows high, ultra — the default — and cinematic', () => {
+test('the reflections have the reference’s levels: off, then the rows medium, high, ultra — the default — and cinematic', () => {
   const rows = (options: object) => {
     const s = reflections(options)
     return [s.level, s.enabled, s.block, s.reconstructionSamples, s.reconstructionMinWeight]
@@ -154,6 +154,17 @@ test('the reflections have the reference’s levels: off, then the rows high, ul
     ['ultra', true, 1, 5, 0],
     'a ray every pixel: the reference’s default row',
   )
+  assert.deepEqual(rows({ reflectionQuality: 'medium' }), ['medium', true, 2, 3, 1])
+  // The medium level is the screen's reflections alone: no scene march, no far trace, no radiance cache.
+  const medium = reflections({ reflectionQuality: 'medium' })
+  assert.deepEqual(
+    [medium.screenTraces, medium.sceneTraces, medium.distantTraces, medium.radianceCache],
+    [true, false, false, false],
+  )
+  assert.equal(medium.marchesField, false)
+  assert.equal(medium.block, 2)
+  assert.equal(medium.frontLayer, false)
+  assert.equal(reflections({ reflectionQuality: 'high' }).sceneTraces, true)
   assert.deepEqual(rows({ reflectionQuality: 'high' }), ['high', true, 2, 3, 1])
   assert.deepEqual(rows({ reflectionQuality: 'cinematic' }), ['cinematic', true, 1, 5, 0])
   assert.deepEqual(

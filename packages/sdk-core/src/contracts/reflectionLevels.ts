@@ -1,15 +1,17 @@
 /**
  * THE REFLECTIONS' LEVELS: the values each quality level holds (`REFLECTION_LEVEL_KNOBS`), apart from the settings
  * that read them (`./reflectionOptions.ts`). The levels are the reference's own scalability rows of its reflections:
- * the two lowest allow none, the third traces one ray in a block of two pixels a side, reads three of the rays
+ * the lowest allows none; the second, `medium`, the screen's reflections alone (the reference's medium row allows no
+ * traced reflection and keeps its screen-space ones): the rays march the screen and go no further, with the sampling
+ * of the next row; then `high`, which traces one ray in a block of two pixels a side, reads three of the rays
  * around a pixel, filters at least a little, stops the rays of foliage pixels at a roughness of 0.2 (and the screen probes' rough specular
- * of them at 0.4) and traces no ray for the transparents' front layer, the top one traces a
+ * of them at 0.4) and traces no ray for the transparents' front layer; `ultra`, the default, which traces a
  * ray a pixel, reads five and filters only where a ray found nothing and allows that front layer to be traced where the
- * project asks for it (`reflectionFrontLayer`); the cinematic row holds the top one's values and traces it itself.
+ * project asks for it (`reflectionFrontLayer`); and the cinematic row, which holds the ultra values and traces that layer itself.
  */
 
 /** The levels, `'off'` first, then from the coarsest to the finest. */
-export const REFLECTION_LEVELS = ['off', 'high', 'ultra', 'cinematic'] as const
+export const REFLECTION_LEVELS = ['off', 'medium', 'high', 'ultra', 'cinematic'] as const
 /** A level of the reflections. */
 export type ReflectionLevel = (typeof REFLECTION_LEVELS)[number]
 /** The level of a view that names none: the reference's default row, a ray every pixel. */
@@ -33,12 +35,27 @@ export type ReflectionKnobs = {
    *  (`reflectionFrontLayer`) asks for it. */
   frontLayerAllowed: boolean
   frontLayerTraced: boolean
+  /** Whether the level's rays go on past the screen: the scene march (the global distance field), the far screen trace
+   *  and the radiance cache. False, the screen's reflections stand alone, and a ray the screen does not answer falls to
+   *  what a ray no stage settled is given (the environment through its lobe, the screen probes' rough light). */
+  sceneTraces: boolean
 }
 
 /** The values of each level that traces. */
 export const REFLECTION_LEVEL_KNOBS: Readonly<
   Record<Exclude<ReflectionLevel, 'off'>, ReflectionKnobs>
 > = {
+  // The screen's reflections alone: the sampling of `high`, no ray past the screen.
+  medium: {
+    downsample: 2,
+    reconstructionSamples: 3,
+    reconstructionMinWeight: 1,
+    maxRoughnessFoliage: 0.2,
+    maxRoughnessEvaluateFoliage: 0.4,
+    frontLayerAllowed: false,
+    frontLayerTraced: false,
+    sceneTraces: false,
+  },
   high: {
     downsample: 2,
     reconstructionSamples: 3,
@@ -47,6 +64,7 @@ export const REFLECTION_LEVEL_KNOBS: Readonly<
     maxRoughnessEvaluateFoliage: 0.4,
     frontLayerAllowed: false,
     frontLayerTraced: false,
+    sceneTraces: true,
   },
   ultra: {
     downsample: 1,
@@ -56,6 +74,7 @@ export const REFLECTION_LEVEL_KNOBS: Readonly<
     maxRoughnessEvaluateFoliage: 0.8,
     frontLayerAllowed: true,
     frontLayerTraced: false,
+    sceneTraces: true,
   },
   cinematic: {
     downsample: 1,
@@ -65,15 +84,17 @@ export const REFLECTION_LEVEL_KNOBS: Readonly<
     maxRoughnessEvaluateFoliage: 0.8,
     frontLayerAllowed: true,
     frontLayerTraced: true,
+    sceneTraces: true,
   },
 }
 
-/** What each quality preset below the top writes of the level, the reference's own scalability rows: the two lowest
- *  allow no reflection, the third is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`;
+/** What each quality preset below the top writes of the level, the reference's own scalability rows: the lowest
+ *  allows no reflection, the second (`balanced`) the screen's reflections alone (`medium`, as the reference's medium row
+ *  keeps its screen-space reflections when it allows no traced ones), the fourth is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`;
  *  `cinematic` is the level of its own name, the reference's fifth row. */
 export const REFLECTION_PRESET_LEVELS = {
   smooth: { reflectionQuality: 'off' },
-  balanced: { reflectionQuality: 'off' },
+  balanced: { reflectionQuality: 'medium' },
   fine: { reflectionQuality: 'high' },
   cinematic: { reflectionQuality: 'cinematic' },
 } as const
