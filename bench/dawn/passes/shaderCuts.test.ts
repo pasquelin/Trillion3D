@@ -53,6 +53,17 @@ fn main(@builtin(local_invocation_index) lane: u32) {
   assert.equal(cutAt(looped, 'after').split('\n')[8].trim(), 'return; }')
 })
 
+test('a loop named in a block comment is no loop: the cut ends the entry', () => {
+  const commented = `/** The ray stored for its texel, while it lasts {
+ *  read once. */
+fn ray(texel: vec2i) {
+  let r = load(texel);
+  // @cut fetch keep: if (r < -1e30) { sink[0] = 1u; }
+  store(texel, r);
+}`
+  assert.equal(cutAt(commented, 'fetch').split('\n')[5].trim(), 'return; }')
+})
+
 test('a hash names the same code the same and other code otherwise', () => {
   assert.equal(hashOf(CODE), hashOf(`${CODE}`))
   assert.notEqual(hashOf(CODE), hashOf(`${CODE} `))

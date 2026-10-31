@@ -18,6 +18,9 @@ import { passKey } from '../report/summary.ts'
  *  the sources again, and a file another session is half way through writing fails it once. */
 const VARIANT_TRIES = 40
 const VARIANT_RETRY_MS = 30_000
+/** The tries a cut's play gets: the whole shader played fine just before it, so a cut that fails this
+ *  often fails by itself — its stopped shader does not build or does not run — and is left out. */
+const CUT_TRIES = 3
 
 /** One play of the dissect scenario, with the shader as `spec` says: its numbers, played again
  *  while a try fails. */
@@ -26,12 +29,13 @@ async function playVariant(
   scenario: string,
   spec: DissectSpec,
   out: string,
+  tries = VARIANT_TRIES,
 ) {
   for (let i = 1; ; i++) {
     try {
       return await playVariantOnce(options, scenario, spec, out)
     } catch (error) {
-      if (i >= VARIANT_TRIES) throw error
+      if (i >= tries) throw error
       console.error(
         `[bench] dissect: try ${i} of ${spec.cut ?? 'the whole shader'} failed, again in ${VARIANT_RETRY_MS / 1000} s: ${String(error).slice(0, 200)}`,
       )
@@ -122,27 +126,47 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
       )
     }
     const [{ hash, cuts }] = modules
-    const run = (cut: string | null) => playVariant(options, scenario, { pass, hash, cut }, out)
+    const run = (cut: string | null) =>
+      playVariant(
+        options,
+        scenario,
+        { pass, hash, cut },
+        out,
+        cut === null ? VARIANT_TRIES : CUT_TRIES,
+      )
     const variants: Variant[] = []
+    // The cuts whose stopped shader never played: left out of the steps, named in the report.
+    const failed: string[] = []
     // The shader whole between every two cuts: a machine that drifts mid-way shows in them.
     variants.push(numbersOf(await run(null), pass, null))
     for (const cut of cuts) {
       console.error(`dissect: cut ${cut}`)
-      variants.push(numbersOf(await run(cut), pass, cut))
+      let played: Variant
+      try {
+        played = numbersOf(await run(cut), pass, cut)
+      } catch (error) {
+        console.error(`[bench] dissect: cut ${cut} left out: ${String(error).slice(0, 200)}`)
+        failed.push(cut)
+        continue
+      }
+      variants.push(played)
       variants.push(numbersOf(await run(null), pass, null))
     }
-    const result = stepsOf(cuts, variants)
+    const kept = cuts.filter((c) => !failed.includes(c))
+    if (!kept.length)
+      throw new Error(`BENCH_DISSECT: no cut of "${pass}" played (${failed.join(', ')})`)
+    const result = stepsOf(kept, variants)
     const stem = join(out, `${stamp()}-dissect-${pass.replace(/\W+/g, '-')}`)
-    writeFileSync(`${stem}.md`, dissectText(pass, segment.name, result, variants))
+    writeFileSync(`${stem}.md`, dissectText(pass, segment.name, result, variants, failed))
     writeFileSync(
       `${stem}.json`,
       JSON.stringify(
-        { pass, segment: segment.name, module: hash, cuts, ...result, variants },
+        { pass, segment: segment.name, module: hash, cuts: kept, failed, ...result, variants },
         null,
         1,
       ),
     )
-    return { stem, text: dissectText(pass, segment.name, result, variants) }
+    return { stem, text: dissectText(pass, segment.name, result, variants, failed) }
   } finally {
     rmSync(scenario, { force: true })
   }
