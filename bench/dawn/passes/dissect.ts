@@ -77,10 +77,16 @@ function numbersOf(play: BenchPlay, pass: string, cut: string | null): Variant {
     throw new Error(
       `BENCH_DISSECT: "${pass}" names several passes (${mine.map((p) => p.name).join(', ')}): name one`,
     )
+  const passMs = mine.reduce((sum, p) => sum + p.median, 0)
+  // The shader whole takes time: a pass that timed none is not the one that runs it (its work is timed in another).
+  if (cut === null && !(passMs > 0))
+    throw new Error(
+      `BENCH_DISSECT: "${pass}" timed no work (${mine.map((p) => p.name).join(', ')}): its dispatches are timed under another pass's name`,
+    )
   return {
     cut,
     frameMs: segment.numbers.gpuMs?.median ?? Number.NaN,
-    passMs: mine.reduce((sum, p) => sum + p.median, 0),
+    passMs,
     iqrMs: segment.numbers.gpuMs?.iqr ?? 0,
   }
 }
