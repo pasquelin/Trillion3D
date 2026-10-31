@@ -30,7 +30,7 @@ test('off, the suns’ pass is the text it was: no merged pool, no sample, the t
   let inLight=vsmLightParticipates(k,pixel.info,pixel.shifted);
   let own=vsmTraceLight(vsmView.lights[k],pixel,receiver,inLight);
   let r=vsmSubsurfaceShadow(vsmFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
-  if(pixel.inRect){textureStore(vsmSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));}
+  textureStore(vsmSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));
  }`),
   )
   // The local lights’ pass is the same text with the feature or without.

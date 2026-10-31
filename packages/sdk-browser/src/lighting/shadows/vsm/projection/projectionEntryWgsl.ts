@@ -174,7 +174,7 @@ const PREFILTERED_TRACE = /* wgsl */ `  let prefiltered=vsmPrefilteredSample(vsm
 /** The suns' store under the shadow the strands cast on the surfaces (the `hair` cut): the least of the light's share and the layer of the light (`vsmHairShadow`, a layer a light of the frame). */
 const HAIR_SUN_STORE = `  var held=select(1.0,r.shadowFactor,r.rayCount>0u);
   if(i32(k)<i32(textureNumLayers(vsmHairShadow))){held=min(held,textureLoad(vsmHairShadow,pixel.pos,i32(k),0).x);}
-  if(pixel.inRect){textureStore(vsmSunMask,pixel.pos,k,vec4f(held));}`
+  textureStore(vsmSunMask,pixel.pos,k,vec4f(held));`
 
 /** The local lights' share under the strands' shadow (the `hair` cut), as the capsules' is. */
 const HAIR_LOCAL_SHARE = `
@@ -183,7 +183,7 @@ const HAIR_LOCAL_SHARE = `
    }`
 
 /** The suns' kernel: every sun of the frame (the first `sunCount` records), a layer of the suns' mask a
- *  sun, each pixel of the rect written (a pixel no sun shades, 1). A thread out of the rect or out of a sun's
+ *  sun, each pixel of the rect written (a pixel no sun shades, 1). A thread out of the rect writes nothing and returns once its pixel is read; one out of a sun's
  *  region traces as a no-op. With `prefiltered`, each sun is first sampled in its prefiltered distant
  *  shadow (`PREFILTERED_TRACE`). */
 export const vsmSunsEntryWgsl = (
@@ -195,12 +195,13 @@ export const vsmSunsEntryWgsl = (
   return /* wgsl */ `${FIRST_PERSON_TRACE}
 @compute @workgroup_size(${VSM_PROJECTION_GROUP_SIZE * VSM_PROJECTION_GROUP_SIZE})
 fn vsmProjectSuns(@builtin(workgroup_id) groupId:vec3u,${t.groups}@builtin(local_invocation_index) groupIndex:u32){
- let pixel=${t.pixel};${t.once}
+ let pixel=${t.pixel};
+ if(!pixel.inRect){return;}${t.once}
  for(var k=0u;k<vsmView.sunCount;k++){
   let inLight=vsmLightParticipates(k,pixel.info,pixel.shifted);${t.each}
 ${prefiltered ? PREFILTERED_TRACE : '  let own=vsmTraceLight(vsmView.lights[k],pixel,receiver,inLight);'}
   let r=vsmSubsurfaceShadow(vsmFirstPersonTrace(own,k,pixel,receiver,inLight),pixel.info);
-${hair ? HAIR_SUN_STORE : '  if(pixel.inRect){textureStore(vsmSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));}'}
+${hair ? HAIR_SUN_STORE : '  textureStore(vsmSunMask,pixel.pos,k,vec4f(select(1.0,r.shadowFactor,r.rayCount>0u)));'}
  }
 }
 `

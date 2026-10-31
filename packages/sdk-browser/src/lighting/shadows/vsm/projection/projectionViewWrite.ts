@@ -23,6 +23,7 @@ import {
   VSM_PROJECTION_MAX_PASS_LIGHTS,
   VSM_PROJECTION_VIEW_WORD,
   sunCount,
+  vsmEffectiveRays,
 } from './projectionView.ts'
 import type { VsmProjectionFrame, VsmProjectionLight } from './projectionPass.ts'
 
@@ -60,7 +61,7 @@ const ORIGIN = [0, 0, 0] as const
 /** What the view's header is written from (`VsmProjectionFrame`). */
 type ViewInputs = Pick<
   VsmProjectionFrame,
-  'width' | 'height' | 'camera' | 'frameIndex' | 'trace' | 'classic'
+  'width' | 'height' | 'camera' | 'frameIndex' | 'integrates' | 'trace' | 'classic'
 >
 
 /** The view's matrices into `scratch`: its inverse — the eye its translation (words 12-14) —, the
@@ -122,8 +123,8 @@ function writeViewHeader(view: ViewWords, inputs: ViewInputs, count: number, sun
   // The rays and steps of a sun's trace, then a local light's.
   const rays = VSM_PROJECTION_VIEW_WORD.traceRays,
     trace = inputs.trace ?? VSM_DEFAULT_SHADOWS
-  u[rays] = trace.shadowRayCountDirectional
-  u[rays + 1] = trace.shadowRayCountLocal
+  u[rays] = vsmEffectiveRays(trace.shadowRayCountDirectional, inputs.integrates)
+  u[rays + 1] = vsmEffectiveRays(trace.shadowRayCountLocal, inputs.integrates)
   u[rays + 2] = trace.shadowSamplesPerRayDirectional
   u[rays + 3] = trace.shadowSamplesPerRayLocal
   const { classic } = inputs
