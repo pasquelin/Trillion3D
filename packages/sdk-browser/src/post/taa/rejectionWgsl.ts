@@ -1,9 +1,11 @@
 import { MEASURE_BYTE_WGSL } from './flickerLumaWgsl.ts'
 import {
-  LANE_ROWS,
+  LANE_ROWS_GUARANTEED,
+  type LaneRows,
   networkOf,
   rejectionWaveOf,
-  REJECT_SHADING_LANES,
+  rejectShadingLanes,
+  rowsSuffix,
   REJECT_SHADING_OVERSCAN,
   REJECT_SHADING_STRIDE,
   REJECT_SHADING_TILE,
@@ -99,10 +101,10 @@ const BETTER_BY = 0.1
 
 /** The measure's structure, its helper and the start of the rejection: the inputs held onto each
  *  other, the boxes and the clamp error. */
-const measureHeadText = ({
-  F,
-  V3,
-}: Precision) => `struct Measured{blend:array<${F},${LANE_ROWS}>,clampBlend:array<${F},${LANE_ROWS}>,plain:array<${F},${LANE_ROWS}>,raw:array<${F},${LANE_ROWS}>}
+const measureHeadText = (
+  rows: LaneRows,
+  { F, V3 }: Precision,
+) => `struct Measured{blend:array<${F},${rows}>,clampBlend:array<${F},${rows}>,plain:array<${F},${rows}>,raw:array<${F},${rows}>}
 fn minOf(v:${V3})->${F}{return min(min(v.x,v.y),v.z);}
 /** The rejection of the history \`heldHistory\` against the input \`input\` and the input held to the
  *  history \`heldInput\`, all in the measurement space: the filtered history held in the filtered
@@ -112,44 +114,44 @@ fn minOf(v:${V3})->${F}{return min(min(v.x,v.y),v.z);}
  *  the energy past it against the larger of the filtered difference and the box's size,
  *  the least of the channels; its 3×3 median, then the maximum of the energy and the minimum of the
  *  raw rejection, the clamp's lift. */
-fn measureRejection(input:PxW3,heldInput:PxW3,heldHistory:PxW3,cellError:array<${F},${LANE_ROWS}>,relax:array<${F},${LANE_ROWS}>,relaxing:bool,flickerOn:bool)->Measured{
+fn measureRejection(input:PxW3,heldInput:PxW3,heldHistory:PxW3,cellError:array<${F},${rows}>,relax:array<${F},${rows}>,relaxing:bool,flickerOn:bool)->Measured{
  let filteredHistory=blur3x3W3(heldHistory);
  var gap:PxW3;
- for(var r=0;r<${LANE_ROWS};r++){gap[r]=abs(input[r]-heldInput[r]);}
+ for(var r=0;r<${rows};r++){gap[r]=abs(input[r]-heldInput[r]);}
  let heldPair=statisticsAndVariationW3(heldInput,gap);
  let heldStats=heldPair.first;let gapVariation=heldPair.second;
  let heldBox=heldStats.box;let filteredInput=heldStats.blurred;
  var least:PxW3;
- for(var r=0;r<${LANE_ROWS};r++){least[r]=min(abs(gapVariation[r]),abs(heldStats.variation[r]));}
+ for(var r=0;r<${rows};r++){least[r]=min(abs(gapVariation[r]),abs(heldStats.variation[r]));}
  let leastPair=blurAndMinMaxW3(least,filteredInput);
  let leastBlurred=leastPair.first;var box=leastPair.second;
- var boxSize:array<${V3},${LANE_ROWS}>;var clampError:array<${V3},${LANE_ROWS}>;
- for(var r=0;r<${LANE_ROWS};r++){
+ var boxSize:array<${V3},${rows}>;var clampError:array<${V3},${rows}>;
+ for(var r=0;r<${rows};r++){
   boxSize[r]=heldBox.hi[r]-heldBox.lo[r];
   clampError[r]=max(max(${V3}(Q),leastBlurred[r]),boxSize[r]*${wgslF32(FILTERING_WEIGHT * 0.25)})+Q;
  }`
 
 /** The box moved toward the filtered history's own where the thin geometry relaxes it. */
-const measureRelaxText = ({ F }: Precision) => ` if(relaxing){
-  var weight:array<${F},${LANE_ROWS}>;
-  for(var r=0;r<${LANE_ROWS};r++){weight[r]=select(0.0,relax[r],relax[r]>${wgslF32(1 / THIN_MASK_BITS.most)});}
+const measureRelaxText = (rows: LaneRows, { F }: Precision) => ` if(relaxing){
+  var weight:array<${F},${rows}>;
+  for(var r=0;r<${rows};r++){weight[r]=select(0.0,relax[r],relax[r]>${wgslF32(1 / THIN_MASK_BITS.most)});}
   let historyBox=minMax3x3W3(filteredHistory);
-  for(var r=0;r<${LANE_ROWS};r++){box.lo[r]=lerp3(box.lo[r],historyBox.lo[r],weight[r]);}
+  for(var r=0;r<${rows};r++){box.lo[r]=lerp3(box.lo[r],historyBox.lo[r],weight[r]);}
   var held:PxW3;
-  for(var r=0;r<${LANE_ROWS};r++){
+  for(var r=0;r<${rows};r++){
    box.hi[r]=lerp3(box.hi[r],historyBox.hi[r],weight[r]);
    held[r]=clamp(filteredHistory[r],box.lo[r],box.hi[r]);
   }
   let heldRelaxed=minMax3x3W3(held);
-  for(var r=0;r<${LANE_ROWS};r++){if(weight[r]>0.0){box.lo[r]=heldRelaxed.lo[r];box.hi[r]=heldRelaxed.hi[r];}}
+  for(var r=0;r<${rows};r++){if(weight[r]>0.0){box.lo[r]=heldRelaxed.lo[r];box.hi[r]=heldRelaxed.hi[r];}}
  }`
 
 /** The energy past the clamp against the delta, the median of it, and the rejection's blends. */
-const measureEnergyText = (p: Precision) => {
+const measureEnergyText = (rows: LaneRows, p: Precision) => {
   const { V3, V4 } = p
   const rcp = rcpOf(p)
-  return ` var energy:Px;var delta:array<${V3},${LANE_ROWS}>;var m:Measured;
- for(var r=0;r<${LANE_ROWS};r++){
+  return ` var energy:Px;var delta:array<${V3},${rows}>;var m:Measured;
+ for(var r=0;r<${rows};r++){
   let history=filteredHistory[r];
   let lo=box.lo[r]-clampError[r];let hi=box.hi[r]+clampError[r];
   let plainClamped=clamp(history,lo,hi);
@@ -175,7 +177,7 @@ const measureEnergyText = (p: Precision) => {
   }
  }
  let spread=minMax3x3(median3x3(energy));
- for(var r=0;r<${LANE_ROWS};r++){
+ for(var r=0;r<${rows};r++){
   m.blend[r]=minOf(saturate(${V3}(1.0)-spread.hi[r].rgb*(${V3}(1.0)/delta[r])));
   m.clampBlend[r]=spread.lo[r].a;
  }
@@ -186,19 +188,19 @@ const measureEnergyText = (p: Precision) => {
 /** What the shading rejection measures of a frame's history against the image
  *  (`measureRejection`): the rejection, the clamp's lift, and, only while an analysis view is shown
  *  (`analysisShown`), the rejection without the flicker error's widening and the raw one. */
-const measureText = (p: Precision) =>
-  `\n${[measureHeadText(p), measureRelaxText(p), measureEnergyText(p)].join('\n')}`
-const measureWgsl = (p: Precision, wave?: Wave) =>
+const measureText = (rows: LaneRows, p: Precision) =>
+  `\n${[measureHeadText(rows, p), measureRelaxText(rows, p), measureEnergyText(rows, p)].join('\n')}`
+const measureWgsl = (rows: LaneRows, p: Precision, wave?: Wave) =>
   wgslBlock(
-    `REJECT_SHADING_MEASURE${p.S}_WGSL`,
+    `REJECT_SHADING_MEASURE${p.S}${rowsSuffix(rows)}_WGSL`,
     [
-      ...networkOf(p, wave),
-      ...annihilateWgsl(p, wave),
+      ...networkOf(p, wave, rows),
+      ...annihilateWgsl(p, wave, rows),
       DISPLAY_STEP_ERROR_WGSL,
       FLICKER_GATES_WGSL,
       p.S ? colorSpacesWgsl(p) : safeRcp,
     ],
-    measureText(p),
+    measureText(rows, p),
   )
 
 /** The shading rejection's bindings. */
@@ -258,11 +260,11 @@ fn analysisView(mode:u32,c:vec2i,word:u32,cellError:f32,cellCount:f32,plain:f32,
  *  the image's scale. A wave program fixes the size of its subgroups where the adapter runs others
  *  (`Wave.pinned`) and takes its column from its place in the subgroup (`subgroup_invocation_id`),
  *  the row of lanes the subgroup is, the shuffles' lanes; the rows are the workgroup's index's. */
-const tileEntryText = (name: string, wave: Wave | undefined) => {
+const tileEntryText = (rows: LaneRows, name: string, wave: Wave | undefined) => {
   const tile = REJECT_SHADING_TILE
-  return `@compute @workgroup_size(${REJECT_SHADING_LANES})${wave?.pinned ? ` @subgroup_size(${wave.lanes})` : ''}
+  return `@compute @workgroup_size(${rejectShadingLanes(rows)})${wave?.pinned ? ` @subgroup_size(${wave.lanes})` : ''}
 fn ${name}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_index) lane:u32${wave ? ',@builtin(subgroup_invocation_id) inSubgroup:u32' : ''}){
- laneX=i32(${wave ? 'inSubgroup' : `lane%${tile}u`});laneRow=i32(lane/${tile}u)*${LANE_ROWS};
+ laneX=i32(${wave ? 'inSubgroup' : `lane%${tile}u`});laneRow=i32(lane/${tile}u)*${rows};
  let origin=vec2i(wg.xy)*${REJECT_SHADING_STRIDE}-vec2i(${REJECT_SHADING_OVERSCAN});
  let size=vec2i(view.render.xy);
  let scale=view.preExposure.y;
@@ -271,13 +273,14 @@ fn ${name}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:vec3u
 
 /** The entry's head: the lane's place in the tile and the arrays the stages share. */
 const entryHeadText = (
+  rows: LaneRows,
   { F }: RejectionTypes,
   wave: Wave | undefined,
-) => `${tileEntryText('rejectShading', wave)}
- var pixel:array<vec2i,${LANE_ROWS}>;var place:array<vec2i,${LANE_ROWS}>;
- var inner:array<bool,${LANE_ROWS}>;var writes:array<bool,${LANE_ROWS}>;
- var word:array<u32,${LANE_ROWS}>;var composed:array<vec3f,${LANE_ROWS}>;var layers:array<vec4f,${LANE_ROWS}>;var opaque:array<vec3f,${LANE_ROWS}>;
- var relax:array<${F},${LANE_ROWS}>;`
+) => `${tileEntryText(rows, 'rejectShading', wave)}
+ var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
+ var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
+ var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
+ var relax:array<${F},${rows}>;`
 
 /** The store of the LDR luma `luma` of texel `g` (place `at`), in the luma's form. */
 const lumaStoreText = (form: StorageForm) =>
@@ -288,10 +291,15 @@ const lumaStoreText = (form: StorageForm) =>
     atomicOr(&lumaOut[at>>2u],(pack4x8unorm(vec4f(luma/(0.5+luma),0.0,0.0,0.0))&0xffu)<<shift);`
 
 /** Each texel of the tile loaded once, and the scene colour and LDR luma it writes. */
-const loadText = (colorFormat: GPUTextureFormat, lumaForm: StorageForm, reduced: boolean) => {
+const loadText = (
+  rows: LaneRows,
+  colorFormat: GPUTextureFormat,
+  lumaForm: StorageForm,
+  reduced: boolean,
+) => {
   const tile = REJECT_SHADING_TILE
   const overscan = REJECT_SHADING_OVERSCAN
-  return ` for(var r=0;r<${LANE_ROWS};r++){
+  return ` for(var r=0;r<${rows};r++){
   let t=vec2i(laneX,laneRow+r);let g=origin+t;
   place[r]=g;pixel[r]=clamp(g,vec2i(0),size-vec2i(1));
   inner[r]=all(t>=vec2i(${overscan}))&&all(t<vec2i(${tile - overscan}));
@@ -317,127 +325,125 @@ ${lumaStoreText(lumaForm)}
    }
   }
  }
- // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[2].z)+f32(composed[3].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[2])+f32(word[3])<-1e30){occluders[0]=1u;}`
+ // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=1u;}`
 }
 
 /** The thin geometry's relaxation, where the detection runs and some texel has one. */
-const relaxationText = ({
-  F,
-  cast,
-}: RejectionTypes) => ` // The thin geometry's relaxation, where the detection runs and some texel of the tile has one.
+const relaxationText = (
+  rows: LaneRows,
+  { F, cast }: RejectionTypes,
+) => ` // The thin geometry's relaxation, where the detection runs and some texel of the tile has one.
  var relaxing=false;
  if(${THIN_RUNS}){
   var some=false;
-  for(var r=0;r<${LANE_ROWS};r++){relax[r]=${cast(F, 'relaxationOf(pixel[r])')};some=some||relax[r]>0.0;}
+  for(var r=0;r<${rows};r++){relax[r]=${cast(F, 'relaxationOf(pixel[r])')};some=some||relax[r]>0.0;}
   relaxing=anyThread(some);
  }`
 
 /** The flicker measure (`flickerMeasureWgsl.ts`) over the tile, where the level rejects by it or an
  *  analysis view is shown: its error and count at each texel of the tile, none else. It is given the
  *  thin geometry's relaxation only where `thinAntiFlickers`; the rejection after it takes it whole. */
-const flickerReadText = () => ` var flick:Flicker;
+const flickerReadText = (rows: LaneRows) => ` var flick:Flicker;
  if(flickerMeasured()){flick=measureFlicker(pixel,place,writes,word,opaque,composed,layers,relax,relaxing&&thinAntiFlickers(),scale);}
  let cellError=flick.error;
- // @cut flicker keep: if(f32(cellError[0])+f32(cellError[1])+f32(cellError[2])+f32(cellError[3])<-1e30){occluders[0]=2u;}`
+ // @cut flicker keep: if(f32(cellError[0])+f32(cellError[1])+f32(cellError[${Math.min(2, rows - 1)}])+f32(cellError[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=2u;}`
 
 /** The histories and the rejection's input in the measurement space, and the texels the
  *  resurrected frame is closer to. */
-const historiesText = ({
-  F,
-  V3,
-  V4,
-  S,
-  cast,
-  bounded,
-}: RejectionTypes) => ` // The histories, the rejection's input and both in the measurement space.
+const historiesText = (
+  rows: LaneRows,
+  { F, V3, V4, S, cast, bounded }: RejectionTypes,
+) => ` // The histories, the rejection's input and both in the measurement space.
  let resurrecting=RESURRECTION&&view.resurrection.x!=0.0;
- var guide:array<${V4},${LANE_ROWS}>;var other:array<${V4},${LANE_ROWS}>;var blurIn:Px;
- for(var r=0;r<${LANE_ROWS};r++){
+ var guide:array<${V4},${rows}>;var other:array<${V4},${rows}>;var blurIn:Px;
+ for(var r=0;r<${rows};r++){
   guide[r]=${cast(V4, `textureLoad(guides,pixel[r],${GUIDE_LAYERS.previous},0)`)};
   if(resurrecting){other[r]=${cast(V4, `textureLoad(guides,pixel[r],${GUIDE_LAYERS.resurrected},0)`)};}
   blurIn[r]=${cast(V4, 'select(layers[r],vec4f(composed[r],0.0),isAnimated(word[r]))')};
  }
  let blurred=blur3x3(blurIn);
- var input:array<${V3},${LANE_ROWS}>;var exposedInput:PxW3;var exposedHistory:PxW3;
- for(var r=0;r<${LANE_ROWS};r++){
+ var input:array<${V3},${rows}>;var exposedInput:PxW3;var exposedHistory:PxW3;
+ for(var r=0;r<${rows};r++){
   let sharp=${cast(V3, 'select(opaque[r],vec3f(0.0),isAnimated(word[r]))')};
   input[r]=min(sharp*blurred[r].a+blurred[r].rgb,${V3}(${bounded('most')}));
   exposedInput[r]=linearToMeasure${S}(input[r]*${cast(F, 'scale')});
   exposedHistory[r]=guide[r].rgb*guide[r].rgb;
  }
- var closer:array<bool,${LANE_ROWS}>;
+ var closer:array<bool,${rows}>;
  if(resurrecting){
   var gap:PxW1;
-  for(var r=0;r<${LANE_ROWS};r++){
+  for(var r=0;r<${rows};r++){
    let ei=exposedInput[r];let past=other[r].rgb*other[r].rgb;
    let d=abs(ei-exposedHistory[r])-abs(ei-past);
    gap[r]=d.x+d.y+d.z;
   }
   let total=sum3x3W1(gap);
   var counts:PxW1;
-  for(var r=0;r<${LANE_ROWS};r++){counts[r]=select(${F}(0.0),${F}(1.0),total[r]>${wgslF32(CLOSER_SUM)});}
+  for(var r=0;r<${rows};r++){counts[r]=select(${F}(0.0),${F}(1.0),total[r]>${wgslF32(CLOSER_SUM)});}
   let count=sum3x3W1(counts);
-  for(var r=0;r<${LANE_ROWS};r++){
+  for(var r=0;r<${rows};r++){
    closer[r]=count[r]>${wgslF32(CLOSER_MORE_THAN)}&&(word[r]&${REPROJECT_BITS.resurrectionOffScreen}u)==0u&&!asksRestart(word[r]);
   }
  }
- // @cut histories keep: if(f32(exposedInput[0].x)+f32(exposedInput[1].y)+f32(exposedHistory[2].z)+f32(exposedHistory[3].x)+f32(blurIn[0].w)+select(0.0,1.0,closer[0])+select(0.0,1.0,closer[3])<-1e30){occluders[0]=3u;}`
+ // @cut histories keep: if(f32(exposedInput[0].x)+f32(exposedInput[1].y)+f32(exposedHistory[${Math.min(2, rows - 1)}].z)+f32(exposedHistory[${Math.min(3, rows - 1)}].x)+f32(blurIn[0].w)+select(0.0,1.0,closer[0])+select(0.0,1.0,closer[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=3u;}`
 
 /** The rejection of the last image's history. */
-const holdText = ({
-  cast,
-}: RejectionTypes) => ` // The input held to the history held in its box, the history held to the input.
+const holdText = (
+  rows: LaneRows,
+  { cast }: RejectionTypes,
+) => ` // The input held to the history held in its box, the history held to the input.
  let boxes=minMaxPairW3(exposedInput,exposedHistory);
  let inputBox=boxes.first;
- var visible:array<bool,${LANE_ROWS}>;
- for(var r=0;r<${LANE_ROWS};r++){
+ var visible:array<bool,${rows}>;
+ for(var r=0;r<${rows};r++){
   visible[r]=luma601(${cast('vec3f', 'inputBox.hi[r]-inputBox.lo[r]')})>${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE};
  }
- // @cut box1 keep: if(f32(inputBox.hi[0].x)+f32(inputBox.lo[1].y)+f32(inputBox.hi[2].z)+f32(inputBox.lo[3].x)+select(0.0,1.0,visible[0])+select(0.0,1.0,visible[3])<-1e30){occluders[0]=4u;}
+ // @cut box1 keep: if(f32(inputBox.hi[0].x)+f32(inputBox.lo[1].y)+f32(inputBox.hi[${Math.min(2, rows - 1)}].z)+f32(inputBox.lo[${Math.min(3, rows - 1)}].x)+select(0.0,1.0,visible[0])+select(0.0,1.0,visible[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=4u;}
  let heldHistory=heldInW3(exposedHistory,inputBox);
  let heldBoxes=minMaxPairW3(heldHistory,heldInW3(exposedInput,boxes.second));
  let heldInput=heldInW3(exposedInput,heldBoxes.first);
  let historyHeld=heldInW3(exposedHistory,heldBoxes.second);
- // @cut box2 keep: if(f32(heldInput[0].x)+f32(historyHeld[1].y)+f32(heldInput[2].z)+f32(historyHeld[3].x)<-1e30){occluders[0]=5u;}
+ // @cut box2 keep: if(f32(heldInput[0].x)+f32(historyHeld[1].y)+f32(heldInput[${Math.min(2, rows - 1)}].z)+f32(historyHeld[${Math.min(3, rows - 1)}].x)<-1e30){occluders[0]=5u;}
  let flickerOn=flickerRejects();
  let measured=measureRejection(exposedInput,heldInput,historyHeld,cellError,relax,relaxing,flickerOn);
  var blend=measured.blend;var clampBlend=measured.clampBlend;
- // @cut measure keep: if(f32(blend[0])+f32(blend[1])+f32(blend[2])+f32(blend[3])+f32(clampBlend[0])+f32(clampBlend[3])<-1e30){occluders[0]=6u;}
- var resurrect:array<bool,${LANE_ROWS}>;`
+ // @cut measure keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=6u;}
+ var resurrect:array<bool,${rows}>;`
 
 /** The resurrected frame's rejection, measured where some texel of the workgroup is closer. */
-const resurrectText = ({ F }: RejectionTypes) => ` if(resurrecting){
+const resurrectText = (rows: LaneRows, { F }: RejectionTypes) => ` if(resurrecting){
   var worth=false;
-  for(var r=0;r<${LANE_ROWS};r++){worth=worth||(closer[r]&&blend[r]<${wgslF32(NOT_GOOD_ENOUGH)}&&inner[r]);}
+  for(var r=0;r<${rows};r++){worth=worth||(closer[r]&&blend[r]<${wgslF32(NOT_GOOD_ENOUGH)}&&inner[r]);}
   if(anyThread(worth)){
    var exposedOther:PxW3;
-   for(var r=0;r<${LANE_ROWS};r++){exposedOther[r]=other[r].rgb*other[r].rgb;}
+   for(var r=0;r<${rows};r++){exposedOther[r]=other[r].rgb*other[r].rgb;}
    let otherBoxes=minMaxPairW3(exposedOther,heldInW3(exposedOther,inputBox));
    let otherInput=heldInW3(exposedInput,otherBoxes.second);
    let otherHistory=annihilateToGuideW3(exposedOther,exposedInput,otherBoxes.first);
-   var none:array<${F},${LANE_ROWS}>;
+   var none:array<${F},${rows}>;
    let fromOther=measureRejection(exposedInput,otherInput,otherHistory,none,none,false,flickerOn);
-   for(var r=0;r<${LANE_ROWS};r++){
+   for(var r=0;r<${rows};r++){
     resurrect[r]=closer[r]&&fromOther.blend[r]-blend[r]>${wgslF32(BETTER_BY)}&&inner[r];
     if(resurrect[r]){blend[r]=fromOther.blend[r];clampBlend[r]=fromOther.clampBlend[r];}
    }
   }
  }
- // @cut resurrect keep: if(f32(blend[0])+f32(blend[1])+f32(blend[2])+f32(blend[3])+f32(clampBlend[0])+f32(clampBlend[3])+select(0.0,1.0,resurrect[0])<-1e30){occluders[0]=7u;}`
+ // @cut resurrect keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])+select(0.0,1.0,resurrect[0])<-1e30){occluders[0]=7u;}`
 
 /** The history each pixel keeps and the outputs: shading history, field, rejection words, occluders. */
 const outputsText = (
+  rows: LaneRows,
   { F, V3, V4, S, cast }: RejectionTypes,
   guideFormat: GPUTextureFormat,
 ) => ` // The history each pixel keeps, its edges' 3×3 minimum, and the outputs.
  var keptEdge:PxW1;
- for(var r=0;r<${LANE_ROWS};r++){
+ for(var r=0;r<${rows};r++){
   if(resurrect[r]){guide[r]=other[r];}
   keptEdge[r]=guide[r].a;
  }
  let historyEdge=min3x3W1(keptEdge);
- // @cut edge keep: if(f32(historyEdge[0])+f32(historyEdge[1])+f32(historyEdge[2])+f32(historyEdge[3])+f32(guide[0].x)+f32(guide[3].y)<-1e30){occluders[0]=8u;}
- for(var r=0;r<${LANE_ROWS};r++){
+ // @cut edge keep: if(f32(historyEdge[0])+f32(historyEdge[1])+f32(historyEdge[${Math.min(2, rows - 1)}])+f32(historyEdge[${Math.min(3, rows - 1)}])+f32(guide[0].x)+f32(guide[${Math.min(3, rows - 1)}].y)<-1e30){occluders[0]=8u;}
+ for(var r=0;r<${rows};r++){
   if(!writes[r]){continue;}
   let g=place[r];
   if(resurrect[r]){
@@ -474,6 +480,7 @@ const outputsText = (
 }`
 
 const entryText = (
+  rows: LaneRows,
   t: RejectionTypes,
   guideFormat: GPUTextureFormat,
   colorFormat: GPUTextureFormat,
@@ -482,14 +489,14 @@ const entryText = (
   reduced: boolean,
 ) =>
   [
-    entryHeadText(t, wave),
-    loadText(colorFormat, lumaForm, reduced),
-    relaxationText(t),
-    flickerReadText(),
-    historiesText(t),
-    holdText(t),
-    resurrectText(t),
-    outputsText(t, guideFormat),
+    entryHeadText(rows, t, wave),
+    loadText(rows, colorFormat, lumaForm, reduced),
+    relaxationText(rows, t),
+    flickerReadText(rows),
+    historiesText(rows, t),
+    holdText(rows, t),
+    resurrectText(rows, t),
+    outputsText(rows, t, guideFormat),
   ].join('\n')
 
 /**
@@ -552,6 +559,7 @@ export const rejectShadingShader = (
   lumaForm: StorageForm = 'buffer',
   runAs?: Wave,
   reduced = false,
+  rows: LaneRows = LANE_ROWS_GUARANTEED,
 ) => {
   const p = half ? HALF_PRECISION : FULL_PRECISION
   const wave = rejectionWaveOf(runAs)
@@ -559,7 +567,7 @@ export const rejectShadingShader = (
     [
       rejectionBindingsText(guideFormat, maskForm, lumaForm),
       rejectionHelpersText(),
-      entryText(rejectionTypes(p), guideFormat, colorFormat, lumaForm, wave, reduced),
+      entryText(rows, rejectionTypes(p), guideFormat, colorFormat, lumaForm, wave, reduced),
     ].join('\n'),
     [
       ...p.enable,
@@ -580,8 +588,8 @@ export const rejectShadingShader = (
       RESURRECTION_WGSL,
       TRANSLUCENCY_WGSL,
       layersRead(reduced, '').uses,
-      measureWgsl(p, wave),
-      flickerMeasureWgsl(rejectionTypes(p), wave),
+      measureWgsl(rows, p, wave),
+      flickerMeasureWgsl(rejectionTypes(p), wave, rows),
       safeRcp,
     ],
   )

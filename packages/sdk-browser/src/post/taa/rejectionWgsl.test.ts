@@ -17,7 +17,7 @@ import { flickerMeasureWgsl } from './flickerMeasureWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { rejectionTypes } from './rejectionTypes.ts'
 import { DISPLAY_STEP_ERROR_WGSL, FLICKER_GATES_WGSL } from './rejectionShared.ts'
-import { LANE_ROWS } from './rejectionNetworkWgsl.ts'
+import { LANE_ROWS_GUARANTEED } from './rejectionNetworkWgsl.ts'
 import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import {
   LANES,
@@ -210,7 +210,9 @@ test('the flicker measure lists what it reads that the rejection’s bindings do
 
 test('the rejection’s analysis stages are worked out only while a view shows them, and nothing else of the measure depends on it', () => {
   const column = (seed: number) =>
-    Array.from({ length: LANE_ROWS }, (_, r) => texelAt(seed + r, 3 * seed + r).slice(0, 3))
+    Array.from({ length: LANE_ROWS_GUARANTEED }, (_, r) =>
+      texelAt(seed + r, 3 * seed + r).slice(0, 3),
+    )
   const measure = (shown: boolean, x: number, row: number) => {
     const { measureRejection } = operatorsOf<{
       measureRejection: (

@@ -23,6 +23,7 @@ import { measureFlickerLumaShader, measureThinCoverageShader } from './flickerLu
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import {
   REJECT_SHADING_STRIDE,
+  laneRowsOf,
   REJECT_SHADING_TILE,
   rejectionWaveOf,
 } from './rejectionNetworkWgsl.ts'
@@ -308,6 +309,8 @@ function lazyStagesOf(
   wave: Wave | undefined,
 ) {
   const held = new Map<string, PreparedStage>()
+  // The texels a lane of the shading rejection holds on this device, the same as the main modules'.
+  const rows = laneRowsOf(device.limits)
   const lazily = (
     key: string,
     layout: GPUBindGroupLayout,
@@ -344,10 +347,10 @@ function lazyStagesOf(
       const precise = half && (variant & 1) !== 0,
         runAs = (variant & 2) !== 0 ? wave : undefined
       return lazily(
-        `reduced reject ${variant} ${resurrects}`,
+        `reduced reject ${variant} ${resurrects} ${rows}`,
         layouts.rejectShading,
         'TAA_REJECT_SHADING reduced',
-        () => rejectShadingShader(guide, color, precise, mask, luma, runAs, true),
+        () => rejectShadingShader(guide, color, precise, mask, luma, runAs, true, rows),
         'rejectShading',
         resurrects ? { RESURRECTION: 1 } : undefined,
       )
@@ -366,13 +369,17 @@ async function computePipelines(
   // The wave the shading rejection runs as is the subgroup of the tile's width, the history update's
   // choice of it (`taaExecutionOf`, `waveOps.ts`): the one a device that runs it has.
   const wave = rejectionWaveOf(taaExecutionOf(device, true, REJECT_SHADING_TILE, false).wave)
+  // The texels a lane of the shading rejection holds: two where the device grants the 512
+  // invocations along x, else four (`laneRowsOf`).
+  const rows = laneRowsOf(device.limits)
   const modules: TwinModules = {
     velocity: createCheckedShaderModule(device, velocityShader(), 'TAA_VELOCITY'),
     reproject: createCheckedShaderModule(device, reprojectShader(guide), 'TAA_REPROJECT'),
     reject: shaderFamily(
       device,
       'TAA_REJECT_SHADING',
-      (precise, runAs) => rejectShadingShader(guide, color, precise, mask, luma, runAs),
+      (precise, runAs) =>
+        rejectShadingShader(guide, color, precise, mask, luma, runAs, false, rows),
       half,
       wave,
     ),
