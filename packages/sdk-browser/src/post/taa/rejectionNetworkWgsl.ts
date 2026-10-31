@@ -10,13 +10,36 @@ import type { Wave } from './waveOps.ts'
 export const REJECT_SHADING_TILE = 32
 export const REJECT_SHADING_OVERSCAN = 3
 export const REJECT_SHADING_STRIDE = REJECT_SHADING_TILE - 2 * REJECT_SHADING_OVERSCAN
-/** The texels of a column each invocation holds: four, one above the other. A texel a lane, the
- *  tile's 1024 lanes, is past the 256 invocations a workgroup holds at most
- *  (`maxComputeInvocationsPerWorkgroup`, its default and the least an adapter grants): four a lane
- *  is the fewest that fit. */
-export const LANE_ROWS = 4
-/** The invocations of a workgroup. */
-export const REJECT_SHADING_LANES = (REJECT_SHADING_TILE * REJECT_SHADING_TILE) / LANE_ROWS
+/** The texels of a column each invocation holds: four where the device grants no more than the
+ *  guaranteed 256 invocations a workgroup (`maxComputeInvocationsPerWorkgroup`, its default and the
+ *  least an adapter grants) — a texel a lane, the tile's 1024 lanes, is past it, so four a lane is
+ *  the fewest that fit —, two where the device grants 512 invocations along x: half the texels, half
+ *  the registers an invocation holds. Measured on an M2 Max, the rejection falls from 5.4 to 2.8 ms
+ *  at two a lane, one a lane no faster. */
+export type LaneRows = 2 | 4
+/** The texels a lane holds where the device grants no more than the guaranteed invocations. */
+export const LANE_ROWS_GUARANTEED = 4 satisfies LaneRows
+/** The texels of a column each invocation of a device holds: two where it grants the 512
+ *  invocations of the tile's 1024 texels two a lane, both in all (`maxComputeInvocationsPerWorkgroup`)
+ *  and along x (`maxComputeWorkgroupSizeX`), else four. */
+export const laneRowsOf = (
+  limits: Pick<
+    GPUSupportedLimits,
+    'maxComputeInvocationsPerWorkgroup' | 'maxComputeWorkgroupSizeX'
+  >,
+): LaneRows => {
+  const lanes = (REJECT_SHADING_TILE * REJECT_SHADING_TILE) / 2
+  return limits.maxComputeInvocationsPerWorkgroup >= lanes &&
+    limits.maxComputeWorkgroupSizeX >= lanes
+    ? 2
+    : LANE_ROWS_GUARANTEED
+}
+/** The invocations of a workgroup whose lanes hold `rows` texels each. */
+export const rejectShadingLanes = (rows: LaneRows) =>
+  (REJECT_SHADING_TILE * REJECT_SHADING_TILE) / rows
+/** The suffix of the names of the blocks whose text depends on the texels a lane holds: none at the
+ *  guaranteed four, so their names and texts are those of the program before the choice. */
+export const rowsSuffix = (rows: LaneRows) => (rows === LANE_ROWS_GUARANTEED ? '' : `_R${rows}`)
 
 /** The channels a value of the network carries: one (a scalar), two, three (a colour) or four. */
 export type Channels = 1 | 2 | 3 | 4
@@ -43,8 +66,8 @@ export const widthSuffix = (n: Channels) => (n === 4 ? '' : `W${n}`)
 
 /** The text of `line(r)` for each row `r` of a lane's column, one line each, the row written out:
  *  the operators below index their arrays by constants alone. */
-const eachRow = (line: (r: number) => string) =>
-  Array.from({ length: LANE_ROWS }, (_, r) => line(r)).join('\n')
+const eachRow = (rows: LaneRows, line: (r: number) => string) =>
+  Array.from({ length: rows }, (_, r) => line(r)).join('\n')
 
 /** The type of a value of `n` channels in precision `p`. */
 const typeOf = (p: Precision, n: Channels) => [p.F, p.V2, p.V3, p.V4][n - 1]
@@ -60,9 +83,9 @@ const fromCell = (n: Channels, expr: string) => (n === 4 ? expr : `${expr}.${'xy
  *  `c`, in a scope of its own: the column is dropped once the rows are folded. The lane's own column
  *  (`dx` 0) takes its four rows from the operator's argument `v`, the values it shared, and reads
  *  from workgroup memory only the row above and the row below. */
-const overColumn = (n: Channels, dx: number, fold: (r: number) => string) => {
+const overColumn = (rows: LaneRows, n: Channels, dx: number, fold: (r: number) => string) => {
   const w = widthSuffix(n)
-  return ` {let c=${dx === 0 ? `ownColumn${w}(v,s)` : `column${w}(v,${dx},s)`};\n${eachRow(fold)}\n }`
+  return ` {let c=${dx === 0 ? `ownColumn${w}(v,s)` : `column${w}(v,${dx},s)`};\n${eachRow(rows, fold)}\n }`
 }
 
 /** The cells the operators read around a lane's column, the variant's own: the two rows beside it
@@ -78,12 +101,12 @@ var<private> laneRow:i32;`
 
 /** The types and the column of the width `n`: the four texels of a lane (`Px`), the six rows its
  *  operators read (`Column`), the box (`Box`). */
-const widthTypesText = (p: Precision, n: Channels) => {
+const widthTypesText = (rows: LaneRows, p: Precision, n: Channels) => {
   const w = widthSuffix(n),
     T = typeOf(p, n)
   return `
-alias Px${w}=array<${T},${LANE_ROWS}>;
-alias Column${w}=array<${T},${LANE_ROWS + 2}>;
+alias Px${w}=array<${T},${rows}>;
+alias Column${w}=array<${T},${rows + 2}>;
 /** The column \`dx\` texels across of the shared values, the rows from one above the lane's first to
  *  one below its last: each cell read once, for the lane's rows to share. Row \`r\` of the lane, \`dy\`
  *  rows down, is \`c[r+1+dy]\`. */
@@ -91,8 +114,8 @@ fn column${w}(v:Px${w},dx:i32,s:u32)->Column${w}{
  var c:Column${w};
  c[0]=above${w}(dx,s);
  let m=across${w}(v,dx,s);
-${eachRow((r) => ` c[${r + 1}]=m[${r}];`)}
- c[${LANE_ROWS + 1}]=below${w}(dx,s);
+${eachRow(rows, (r) => ` c[${r + 1}]=m[${r}];`)}
+ c[${rows + 1}]=below${w}(dx,s);
  return c;
 }
 /** The lane's own column, the rows from one above its first to one below its last: the four it holds
@@ -100,8 +123,8 @@ ${eachRow((r) => ` c[${r + 1}]=m[${r}];`)}
 fn ownColumn${w}(v:Px${w},s:u32)->Column${w}{
  var c:Column${w};
  c[0]=above${w}(0,s);
-${eachRow((r) => ` c[${r + 1}]=v[${r}];`)}
- c[${LANE_ROWS + 1}]=below${w}(0,s);
+${eachRow(rows, (r) => ` c[${r + 1}]=v[${r}];`)}
+ c[${rows + 1}]=below${w}(0,s);
  return c;
 }
 struct Box${w}{lo:Px${w},hi:Px${w}}`
@@ -148,7 +171,7 @@ fn networkAt(x:i32,y:i32,s:u32)->u32{return s*${SLOT_CELLS}u+u32((y&${REJECT_SHA
 fn cell(dx:i32,dy:i32,s:u32)->${p.V4}{return network[networkAt(laneX+dx,laneRow+dy,s)];}`
 
 /** The exchanges and the reads of the width `n` over the tile in workgroup memory. */
-const widthTileText = (p: Precision, n: Channels) => {
+const widthTileText = (rows: LaneRows, p: Precision, n: Channels) => {
   const w = widthSuffix(n),
     T = typeOf(p, n)
   return `${sharesText(
@@ -156,23 +179,23 @@ const widthTileText = (p: Precision, n: Channels) => {
     n,
     'workgroupBarrier();',
     (x, s) =>
-      ` for(var r=0;r<${LANE_ROWS};r++){network[networkAt(laneX,laneRow+r,${s}u)]=${toCell(p, n, `${x}[r]`)};}`,
+      ` for(var r=0;r<${rows};r++){network[networkAt(laneX,laneRow+r,${s}u)]=${toCell(p, n, `${x}[r]`)};}`,
     'workgroupBarrier();',
   )}
 fn above${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, 'cell(dx,-1,s)')};}
-fn below${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `cell(dx,${LANE_ROWS},s)`)};}
+fn below${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `cell(dx,${rows},s)`)};}
 fn across${w}(v:Px${w},dx:i32,s:u32)->Px${w}{
  var o:Px${w};
- for(var r=0;r<${LANE_ROWS};r++){o[r]=${fromCell(n, 'cell(dx,r,s)')};}
+ for(var r=0;r<${rows};r++){o[r]=${fromCell(n, 'cell(dx,r,s)')};}
  return o;
 }`
 }
 
 /** The subgroups of a workgroup of the wave network: each holds one row of lanes, the tile's width. */
-const EDGE_GROUPS = REJECT_SHADING_LANES / REJECT_SHADING_TILE
+const edgeGroups = (rows: LaneRows) => rejectShadingLanes(rows) / REJECT_SHADING_TILE
 
 /** The cells of one exchange of the wave network: each subgroup's first and last row. */
-const EDGE_CELLS = 2 * EDGE_GROUPS * REJECT_SHADING_TILE
+const edgeCells = (rows: LaneRows) => 2 * edgeGroups(rows) * REJECT_SHADING_TILE
 
 /**
  * The wave network's tile: a subgroup is a row of the tile's lanes, so a column across is the
@@ -184,31 +207,31 @@ const EDGE_CELLS = 2 * EDGE_GROUPS * REJECT_SHADING_TILE
  * every lane read that one before it reached the last exchange's barrier, so one barrier an
  * exchange is enough. A `share2` stores two values' rows, a slot each, in the one exchange.
  */
-const waveTileText = (p: Precision) => `
-var<workgroup> network:array<${p.V4},${2 * slotsOf(p) * EDGE_CELLS}>;
+const waveTileText = (rows: LaneRows, p: Precision) => `
+var<workgroup> network:array<${p.V4},${2 * slotsOf(p) * edgeCells(rows)}>;
 var<private> sharePhase:u32;
 /** The shared first (\`bottom\` 0) or last row of the rows of subgroup \`group\`, at column \`x\`, in
  *  slot \`s\` of the half of the current exchange. */
-fn edgeAt(group:i32,bottom:i32,x:i32,s:u32)->u32{return (sharePhase*${slotsOf(p)}u+s)*${EDGE_CELLS}u+u32(((group&${EDGE_GROUPS - 1})*2+bottom)*${REJECT_SHADING_TILE}+(x&${REJECT_SHADING_TILE - 1}));}`
+fn edgeAt(group:i32,bottom:i32,x:i32,s:u32)->u32{return (sharePhase*${slotsOf(p)}u+s)*${edgeCells(rows)}u+u32(((group&${edgeGroups(rows) - 1})*2+bottom)*${REJECT_SHADING_TILE}+(x&${REJECT_SHADING_TILE - 1}));}`
 
 /** The exchanges and the reads of the width `n` over the wave network's edge rows. */
-const widthWaveText = (p: Precision, n: Channels) => {
+const widthWaveText = (rows: LaneRows, p: Precision, n: Channels) => {
   const w = widthSuffix(n),
     T = typeOf(p, n)
   return `${sharesText(
     p,
     n,
     'sharePhase^=1u;',
-    (x, s) => ` network[edgeAt(laneRow/${LANE_ROWS},0,laneX,${s}u)]=${toCell(p, n, `${x}[0]`)};
- network[edgeAt(laneRow/${LANE_ROWS},1,laneX,${s}u)]=${toCell(p, n, `${x}[${LANE_ROWS - 1}]`)};`,
+    (x, s) => ` network[edgeAt(laneRow/${rows},0,laneX,${s}u)]=${toCell(p, n, `${x}[0]`)};
+ network[edgeAt(laneRow/${rows},1,laneX,${s}u)]=${toCell(p, n, `${x}[${rows - 1}]`)};`,
     'workgroupBarrier();',
   )}
-fn above${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `network[edgeAt(laneRow/${LANE_ROWS}-1,1,laneX+dx,s)]`)};}
-fn below${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `network[edgeAt(laneRow/${LANE_ROWS}+1,0,laneX+dx,s)]`)};}
+fn above${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `network[edgeAt(laneRow/${rows}-1,1,laneX+dx,s)]`)};}
+fn below${w}(dx:i32,s:u32)->${T}{return ${fromCell(n, `network[edgeAt(laneRow/${rows}+1,0,laneX+dx,s)]`)};}
 fn across${w}(v:Px${w},dx:i32,s:u32)->Px${w}{
  var o:Px${w};
  let source=u32((laneX+dx)&${REJECT_SHADING_TILE - 1});
- for(var r=0;r<${LANE_ROWS};r++){o[r]=subgroupShuffle(v[r],source);}
+ for(var r=0;r<${rows};r++){o[r]=subgroupShuffle(v[r],source);}
  return o;
 }`
 }
@@ -222,8 +245,8 @@ const columnExtrema = (r: number) =>
 
 /** The fold of the column `dx` into each texel's minimum and maximum over the 3×3: the first column seeds them
  *  (`seed`), the others take the least and the greatest. */
-const foldColumn = (n: Channels, dx: number, seed: boolean) =>
-  overColumn(n, dx, (r) => {
+const foldColumn = (rows: LaneRows, n: Channels, dx: number, seed: boolean) =>
+  overColumn(rows, n, dx, (r) => {
     const [lo, hi] = columnExtrema(r)
     return seed
       ? `  b.lo[${r}]=${lo};b.hi[${r}]=${hi};`
@@ -233,8 +256,8 @@ const foldColumn = (n: Channels, dx: number, seed: boolean) =>
 /** The fold of the column `dx` into the box and the plus (`boxAndPlus3x3`): the left column seeds the
  *  box and the plus with its middle row, the own column folds its three into both, the right its
  *  three into the box and its middle row into the plus. */
-const foldBoxAndPlus = (n: Channels, dx: number) =>
-  overColumn(n, dx, (r) => {
+const foldBoxAndPlus = (rows: LaneRows, n: Channels, dx: number) =>
+  overColumn(rows, n, dx, (r) => {
     const [lo, hi] = columnExtrema(r)
     const [plusLo, plusHi] = dx === 0 ? ['l', 'h'] : [`c[${r + 1}]`, `c[${r + 1}]`]
     return dx === -1
@@ -245,13 +268,13 @@ const foldBoxAndPlus = (n: Channels, dx: number) =>
 /** The network's minima and maxima over the 3×3: the first column seeds each texel's, the others
  *  fold into it. Each operator is the fold over a value already shared (`...Shared`, in slot `s`)
  *  and the exchange that shares it. */
-const networkExtremaText = (n: Channels) => {
+const networkExtremaText = (rows: LaneRows, n: Channels) => {
   const w = widthSuffix(n)
   return `fn minMaxShared${w}(v:Px${w},s:u32)->Box${w}{
  var b:Box${w};
-${foldColumn(n, -1, true)}
-${foldColumn(n, 0, false)}
-${foldColumn(n, 1, false)}
+${foldColumn(rows, n, -1, true)}
+${foldColumn(rows, n, 0, false)}
+${foldColumn(rows, n, 1, false)}
  return b;
 }
 fn minMax3x3${w}(v:Px${w})->Box${w}{share${w}(v);return minMaxShared${w}(v,0u);}
@@ -261,16 +284,16 @@ fn max3x3${w}(v:Px${w})->Px${w}{return minMax3x3${w}(v).hi;}`
 
 /** The box over the 3×3 and the one over the texel and its four nearest, of one share and one pass
  *  over the columns: the plus takes the middle row of the columns beside and the own column's three. */
-const networkBoxAndPlusText = (n: Channels) => {
+const networkBoxAndPlusText = (rows: LaneRows, n: Channels) => {
   const w = widthSuffix(n)
   return `struct BoxAndPlus${w}{box:Box${w},plus:Box${w}}
 fn boxAndPlus3x3${w}(v:Px${w})->BoxAndPlus${w}{
  share${w}(v);
  let s=0u;
  var box:Box${w};var plus:Box${w};
-${foldBoxAndPlus(n, -1)}
-${foldBoxAndPlus(n, 0)}
-${foldBoxAndPlus(n, 1)}
+${foldBoxAndPlus(rows, n, -1)}
+${foldBoxAndPlus(rows, n, 0)}
+${foldBoxAndPlus(rows, n, 1)}
  return BoxAndPlus${w}(box,plus);
 }`
 }
@@ -280,13 +303,13 @@ const columnSum = (r: number) => `(c[${r + 1}]*w.y+c[${r + 2}]*w.z+c[${r}]*w.x)`
 
 /** The network's weighted sums over the 3×3 and what is made of them: the own column weighted by
  *  `h.y` first, then the right one's by `h.z` and the left one's by `h.x` added. */
-const networkSumsText = ({ V3 }: Precision, n: Channels) => {
+const networkSumsText = (rows: LaneRows, { V3 }: Precision, n: Channels) => {
   const w = widthSuffix(n)
   return `fn weightedSumShared${w}(v:Px${w},h:${V3},w:${V3},s:u32)->Px${w}{
  var o:Px${w};
-${overColumn(n, 0, (r) => `  o[${r}]=${columnSum(r)}*h.y;`)}
-${overColumn(n, 1, (r) => `  o[${r}]=o[${r}]+${columnSum(r)}*h.z;`)}
-${overColumn(n, -1, (r) => `  o[${r}]=o[${r}]+${columnSum(r)}*h.x;`)}
+${overColumn(rows, n, 0, (r) => `  o[${r}]=${columnSum(r)}*h.y;`)}
+${overColumn(rows, n, 1, (r) => `  o[${r}]=o[${r}]+${columnSum(r)}*h.z;`)}
+${overColumn(rows, n, -1, (r) => `  o[${r}]=o[${r}]+${columnSum(r)}*h.x;`)}
  return o;
 }
 fn weightedSum3x3${w}(v:Px${w},h:${V3},w:${V3})->Px${w}{share${w}(v);return weightedSumShared${w}(v,h,w,0u);}
@@ -296,7 +319,7 @@ fn sum3x3${w}(v:Px${w})->Px${w}{return weightedSum3x3${w}(v,${V3}(1.0),${V3}(1.0
 fn totalVariationShared${w}(v:Px${w},s:u32)->Px${w}{
  let sum=weightedSumShared${w}(v,${V3}(1.0),${V3}(0.125),s);
  var o:Px${w};
- for(var r=0;r<${LANE_ROWS};r++){o[r]=1.125*v[r]-sum[r];}
+ for(var r=0;r<${rows};r++){o[r]=1.125*v[r]-sum[r];}
  return o;
 }
 fn totalVariation3x3${w}(v:Px${w})->Px${w}{share${w}(v);return totalVariationShared${w}(v,0u);}`
@@ -305,8 +328,8 @@ fn totalVariation3x3${w}(v:Px${w})->Px${w}{share${w}(v);return totalVariationSha
 /** The fold of the column `dx` into the box, the binomial blur and the eighth of the sum of the nine:
  *  the own column seeds them, weighing the blur by the middle weight, the right then the left added
  *  as `weightedSum3x3` adds them. */
-const foldStatistics = (n: Channels, dx: number) =>
-  overColumn(n, dx, (r) => {
+const foldStatistics = (rows: LaneRows, n: Channels, dx: number) =>
+  overColumn(rows, n, dx, (r) => {
     const [lo, hi] = columnExtrema(r)
     const blur = `(c[${r + 1}]*0.5+c[${r + 2}]*0.25+c[${r}]*0.25)`
     const eighth = `(c[${r + 1}]*0.125+c[${r + 2}]*0.125+c[${r}]*0.125)`
@@ -318,17 +341,17 @@ const foldStatistics = (n: Channels, dx: number) =>
 /** The network's box, blur and total variation of one value, from one share and one pass over the
  *  columns: what `minMax3x3`, `blur3x3` and `totalVariation3x3` give it, which each would share and
  *  read again. */
-const networkStatisticsText = (n: Channels) => {
+const networkStatisticsText = (rows: LaneRows, n: Channels) => {
   const w = widthSuffix(n)
   return `struct Statistics${w}{box:Box${w},blurred:Px${w},variation:Px${w}}
 fn statisticsShared${w}(v:Px${w},s:u32)->Statistics${w}{
  var box:Box${w};var blurred:Px${w};var eighths:Px${w};
-${foldStatistics(n, 0)}
-${foldStatistics(n, 1)}
-${foldStatistics(n, -1)}
+${foldStatistics(rows, n, 0)}
+${foldStatistics(rows, n, 1)}
+${foldStatistics(rows, n, -1)}
  var o:Statistics${w};
  o.box=box;o.blurred=blurred;
- for(var r=0;r<${LANE_ROWS};r++){o.variation[r]=1.125*v[r]-eighths[r];}
+ for(var r=0;r<${rows};r++){o.variation[r]=1.125*v[r]-eighths[r];}
  return o;
 }
 fn statistics3x3${w}(v:Px${w})->Statistics${w}{share${w}(v);return statisticsShared${w}(v,0u);}`
@@ -343,7 +366,7 @@ const columnMids = (n: Channels, r: number) =>
  *  greatest lowest and the least highest; the own and right medians are kept for the left one's, whose
  *  three give the median median. The texel's median is that of the greatest lowest, the median median and
  *  the least highest. */
-const networkMedianText = (p: Precision, n: Channels) => {
+const networkMedianText = (rows: LaneRows, p: Precision, n: Channels) => {
   const w = widthSuffix(n),
     T = typeOf(p, n)
   return `fn lowMidHigh${w}(a:${T},b:${T},c:${T})->array<${T},3>{
@@ -354,17 +377,20 @@ fn medianShared${w}(v:Px${w},s:u32)->Px${w}{
  var low:Px${w};var high:Px${w};var ownMid:Px${w};var rightMid:Px${w};
  var o:Px${w};
 ${overColumn(
+  rows,
   n,
   0,
   (r) => `  {let k=${columnMids(n, r)};low[${r}]=k[0];ownMid[${r}]=k[1];high[${r}]=k[2];}`,
 )}
 ${overColumn(
+  rows,
   n,
   1,
   (r) =>
     `  {let k=${columnMids(n, r)};low[${r}]=max(low[${r}],k[0]);rightMid[${r}]=k[1];high[${r}]=min(high[${r}],k[2]);}`,
 )}
 ${overColumn(
+  rows,
   n,
   -1,
   (r) => `  {let k=${columnMids(n, r)};
@@ -467,7 +493,7 @@ const waveDirectives = ({ pinned }: Wave) =>
 
 /**
  * The convolution network of the shading rejection, in workgroup memory: a workgroup holds a
- * `REJECT_SHADING_TILE` square of render texels, each invocation a column of `LANE_ROWS` of them
+ * `REJECT_SHADING_TILE` square of render texels, each invocation a column of `rows` of them
  * (`laneX`, `laneRow`, its first); a value of the network is an array of the four texels' values
  * (`Px`, of the width its operator is made for, `NETWORK_WIDTHS`). An operator over the 3×3 of every
  * texel stores the tile's values once (`share`), then
@@ -500,14 +526,16 @@ const waveDirectives = ({ pinned }: Wave) =>
  * shuffle and only each subgroup's first and last row go through workgroup memory (`waveTileText`);
  * the operators are the same text, so the two give the same values.
  *
- * The declarations in the order the program writes them, in precision `p`: the tile, which the others read, first.
+ * The declarations in the order the program writes them, in precision `p` and with `rows` texels a
+ * lane (`laneRowsOf`): the tile, which the others read, first. The blocks of two a lane carry it in
+ * their names (`rowsSuffix`).
  */
-export const networkOf = (p: Precision, wave?: Wave) => {
+export const networkOf = (p: Precision, wave?: Wave, rows: LaneRows = LANE_ROWS_GUARANTEED) => {
   const W = NETWORK_WIDTHS
   const tile = wgslBlock(
-    `REJECT_SHADING_NETWORK_TILE${wave ? '_WAVE' : ''}${p.S}_WGSL`,
+    `REJECT_SHADING_NETWORK_TILE${wave ? '_WAVE' : ''}${p.S}${rowsSuffix(rows)}_WGSL`,
     [...p.enable, ...(wave ? [waveDirectives(wave)] : [])],
-    SHARED_TILE_TEXT + (wave ? waveTileText(p) : networkTileText(p)),
+    SHARED_TILE_TEXT + (wave ? waveTileText(rows, p) : networkTileText(p)),
   )
   /** The types, the exchange and the reads of a width, the operators of it all read. */
   const widths = new Map<Channels, ReturnType<typeof wgslBlock>>()
@@ -517,9 +545,10 @@ export const networkOf = (p: Precision, wave?: Wave) => {
       widths.set(
         n,
         (held = wgslBlock(
-          `REJECT_SHADING_NETWORK_WIDTH${n}${wave ? '_WAVE' : ''}${p.S}_WGSL`,
+          `REJECT_SHADING_NETWORK_WIDTH${n}${wave ? '_WAVE' : ''}${p.S}${rowsSuffix(rows)}_WGSL`,
           [tile],
-          widthTypesText(p, n) + (wave ? widthWaveText(p, n) : widthTileText(p, n)),
+          widthTypesText(rows, p, n) +
+            (wave ? widthWaveText(rows, p, n) : widthTileText(rows, p, n)),
         )),
       )
     return held
@@ -529,21 +558,30 @@ export const networkOf = (p: Precision, wave?: Wave) => {
     n: Channels,
     deps: readonly ReturnType<typeof wgslBlock>[],
     text: string,
-  ) => wgslBlock(`REJECT_SHADING_NETWORK_${name}${n}${p.S}_WGSL`, [widthOf(n), ...deps], text)
+  ) =>
+    wgslBlock(
+      `REJECT_SHADING_NETWORK_${name}${n}${p.S}${rowsSuffix(rows)}_WGSL`,
+      [widthOf(n), ...deps],
+      text,
+    )
   const extrema = new Map(
-    W.extrema.map((n) => [n, block('EXTREMA', n, [], networkExtremaText(n))] as const),
+    W.extrema.map((n) => [n, block('EXTREMA', n, [], networkExtremaText(rows, n))] as const),
   )
-  const sums = new Map(W.sums.map((n) => [n, block('SUMS', n, [], networkSumsText(p, n))] as const))
+  const sums = new Map(
+    W.sums.map((n) => [n, block('SUMS', n, [], networkSumsText(rows, p, n))] as const),
+  )
   const statistics = new Map(
-    W.statistics.map((n) => [n, block('STATISTICS', n, [], networkStatisticsText(n))] as const),
+    W.statistics.map(
+      (n) => [n, block('STATISTICS', n, [], networkStatisticsText(rows, n))] as const,
+    ),
   )
   return [
     tile,
     ...extrema.values(),
     ...sums.values(),
     ...statistics.values(),
-    ...W.median.map((n) => block('MEDIAN', n, [], networkMedianText(p, n))),
-    ...W.boxAndPlus.map((n) => block('BOXPLUS', n, [], networkBoxAndPlusText(n))),
+    ...W.median.map((n) => block('MEDIAN', n, [], networkMedianText(rows, p, n))),
+    ...W.boxAndPlus.map((n) => block('BOXPLUS', n, [], networkBoxAndPlusText(rows, n))),
     ...W.pairs.map((n) =>
       block(
         'PAIRS',
@@ -553,7 +591,7 @@ export const networkOf = (p: Precision, wave?: Wave) => {
       ),
     ),
     wgslBlock(
-      `REJECT_SHADING_NETWORK_REDUCE${wave ? '_WAVE' : ''}${p.S}_WGSL`,
+      `REJECT_SHADING_NETWORK_REDUCE${wave ? '_WAVE' : ''}${p.S}${rowsSuffix(rows)}_WGSL`,
       [tile],
       networkReduceText(p, !!wave),
     ),
