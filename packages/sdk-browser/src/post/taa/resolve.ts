@@ -4,7 +4,8 @@ import { taaResolveShader } from './resolveWgsl.ts'
 import { FULL_PRECISION, HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { historyFormatsOf, refusePackedFormats, type HistoryFormats } from './historyShape.ts'
 import { GUARANTEED_STORAGE_TEXTURES } from './storageForms.ts'
-import { taaExecutionOf, updateTile, type TaaExecution } from './waveOps.ts'
+import { taaExecutionOf, type TaaExecution } from './waveOps.ts'
+import { updateTileOf } from './updateTile.ts'
 
 /** The storage textures a history update binds at most: the colour and the validity it stores to,
  *  the display layers', the half-size image's. */
@@ -45,7 +46,7 @@ function makeUpdate(
   const precision = run.half ? HALF_PRECISION : FULL_PRECISION
   return {
     layout,
-    tile: updateTile(run),
+    tile: updateTileOf(run.wave),
     stage: preparedComputeStage(
       device,
       device.createPipelineLayout({ bindGroupLayouts: [layout] }),

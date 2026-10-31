@@ -10,10 +10,12 @@ import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.
 import { createShapeMemo, historyBytesPerPixel } from './historyShape.ts'
 import { TAA_LEVEL_KNOBS } from './levels.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
+import { HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { grantSubgroups, resolveLabelsOf } from './programVariants.fixture.ts'
-import { taaExecutionOf, updateTile, type Wave } from './waveOps.ts'
+import { taaExecutionOf, type Wave } from './waveOps.ts'
+import { updateTileOf } from './updateTile.ts'
 
 /** A device that grants `features`, with the subgroup sizes its adapter states where given. */
 const featuresDevice = (features: string[], min?: number, max?: number) =>
@@ -86,13 +88,18 @@ test('the wave variant is chosen as the device, its adapter and the settings all
   // The one object for one choice: a frame that asks again allocates nothing.
   const d = device(several, 8, 32)
   assert.equal(taaExecutionOf(d, true, 0), taaExecutionOf(d, true, 0))
-  assert.deepEqual(updateTile(taaExecutionOf(d, true, 0)), [8, 2])
-  assert.deepEqual(updateTile(taaExecutionOf(d, false, 0)), [8, 8])
-  // In 16 bits a lane takes two pixels, the second as many rows down as the lanes cover: the plain
-  // program's 32 lanes cover 8 × 8 as the 32-bit one's 64 do, a wave's lanes twice their rows.
+  assert.deepEqual(updateTileOf(taaExecutionOf(d, true, 0).wave), [8, 2])
+  assert.deepEqual(updateTileOf(taaExecutionOf(d, false, 0).wave), [8, 8])
+  // In 16 bits as in 32 a lane takes one pixel: the plain program's 64 lanes cover 8 × 8, a wave's
+  // lanes their rows.
   const f16 = device([...several, 'shader-f16'], 16, 16)
-  assert.deepEqual(updateTile(taaExecutionOf(f16, false, 0, true)), [8, 8])
-  assert.deepEqual(updateTile(taaExecutionOf(f16, true, 0, true)), [8, 4])
+  assert.deepEqual(updateTileOf(taaExecutionOf(f16, false, 0, true).wave), [8, 8])
+  assert.deepEqual(updateTileOf(taaExecutionOf(f16, true, 0, true).wave), [8, 2])
+  // The plain 16-bit program is the 32-bit one's shape: 64 lanes, one pixel each, no loop over pixels.
+  const plain16 = taaResolveShader(false, 'rgba16float', { half: true, precision: HALF_PRECISION })
+  assert.match(plain16, /var<workgroup> halfTile:array<vec4f,64>;\n@compute @workgroup_size\(64\)/)
+  assert.match(plain16, /let hp=vec2i\(wg\.xy\)\*vec2i\(8,8\)\+lanePixel\(lane\);/)
+  assert.doesNotMatch(plain16, /for\(var px/)
 })
 
 test('the wave program gathers the half-size image through the subgroup, the plain one through workgroup memory', () => {
@@ -112,14 +119,14 @@ test('the wave program gathers the half-size image through the subgroup, the pla
     /@compute @workgroup_size\(32\)\nfn resolve\(@builtin\(workgroup_id\) wg:vec3u,@builtin\(subgroup_invocation_id\) lane:u32\)/,
   )
   // The mean crosses lanes as 32-bit floats, the update adding it in its precision (16 bits where
-  // granted, two pixels a lane: the loop over a lane's pixels indents it).
+  // granted).
   assert.match(
     fixed,
     /mean\+=vec4f\(subgroupShuffleXor\(vec4f\(mean\),1u\)\);\n {2}mean\+=vec4f\(subgroupShuffleXor\(vec4f\(mean\),2u\)\);/,
   )
   assert.match(
     fixed,
-    /vec2i\(8,4\)\+lanePixel\(lane\)\+vec2i\(0,px\*4\)/,
+    /vec2i\(8,4\)\+lanePixel\(lane\);/,
     'a tile of 8 across and the lanes over 8 down',
   )
   assert.doesNotMatch(fixed, /workgroupBarrier|halfTile|subgroup_size/)
