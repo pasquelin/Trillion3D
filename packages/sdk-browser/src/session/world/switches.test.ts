@@ -294,3 +294,14 @@ test('the resolution asked at creation is the render scale, unless the page give
   assert.equal(made({ quality: { resolution: { mode: 'fast' } } }).renderScale, 0.5)
   assert.equal(made({ renderScale: 1, quality: { resolution: { mode: 'fast' } } }).renderScale, 1)
 })
+
+test('a switch the session reads once as it opens is given by the creation option', () => {
+  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const off = worldSwitches({}, () => runtime, unseen)
+  assert.equal(off.ruled().reflectionStatistics, false, 'off unless asked')
+  const options = { reflectionStatistics: true, oitSortedPixels: true }
+  const on = worldSwitches(options, () => runtime, unseen)
+  const given = sessionOptions(options, { ...on.held, ...on.ruled() })
+  assert.equal(given.reflectionStatistics, true)
+  assert.equal(given.oitSortedPixels, true)
+})

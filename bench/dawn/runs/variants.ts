@@ -10,6 +10,18 @@ export type Variant = { name: string; world: Record<string, Record<string, unkno
 /** The frames a variant settles, unmeasured, before its segments (`BENCH_VARIANT_SETTLE`). */
 export const VARIANT_SETTLE = Number(process.env.BENCH_VARIANT_SETTLE ?? 60)
 
+/** The options the session reads once as it opens (`projectSwitches`, `frame/prepare/setup.ts`, and the cut's clip plane): a variant is applied after the session is open, so it could never reach them. */
+export const OPEN_ONLY_OPTIONS: ReadonlySet<string> = new Set([
+  'cutClipPlane',
+  'localFogVolumeSupport',
+  'shadowTranslucentQuality',
+  'shadowTranslucentLocalLights',
+  'shadowVirtualEnable',
+  'reflectionStatistics',
+  'translucentRectLights',
+  'oitSortedPixels',
+])
+
 const fail = (text: string): never => {
   throw new Error(`BENCH_VARIANTS: ${text}`)
 }
@@ -35,6 +47,10 @@ export function readVariants(text = process.env.BENCH_VARIANTS): Variant[] | nul
     for (const [family, options] of Object.entries(world!))
       if (!options || typeof options !== 'object' || Array.isArray(options))
         fail(`${name}: ${family} must be an object of options`)
+      else
+        for (const option of Object.keys(options))
+          if (OPEN_ONLY_OPTIONS.has(option))
+            fail(`${option} is read when the session opens, use BENCH_WORLD`)
   }
   return parsed as Variant[]
 }

@@ -67,6 +67,9 @@ type WorldBase = {
   /** Settled once the quality is decided (`createWorldQuality`): the world's first session opens after it. */
   decided(): Promise<void>
   apply(opened: MeasuredWorld, given: MeasuredWorldOptions): void
+  /** Every family by rule resolved over the page and the preset, by field: what a session is
+   *  opened with, so a switch it reads once at its opening (`reflectionStatistics`) is the page's. */
+  ruled(): Partial<MeasuredWorldOptions>
   guides: Guides
   dispose(): void
 }
@@ -262,6 +265,10 @@ export function worldSwitches(
     apply(opened, given) {
       applyHeld(held, families, opened, given)
     },
+    ruled: () =>
+      Object.assign({}, ...Object.values(families).map((family) => family.values())) as Partial<
+        MeasuredWorldOptions
+      >,
     guides: held.guides,
     dispose: () => stop.abort(),
   }
