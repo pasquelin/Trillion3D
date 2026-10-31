@@ -54,8 +54,8 @@ async function runCut(request: PageTaskRequest, started: number) {
   const cutting = import('../runtime/runtimeCut.ts')
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
   const { cutDrawnTriangles } = await cutting
-  const { drawn, faces, blended } = unpackDrawn(request.source)
-  const cut = await cutDrawnTriangles(drawn, faces, blended)
+  const { drawn, faces, blended, levels } = unpackDrawn(request.source)
+  const cut = await cutDrawnTriangles(drawn, faces, blended, levels)
   // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform.
   const tree =
     faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined

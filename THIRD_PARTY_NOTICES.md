@@ -288,7 +288,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
   channel into the byte of its sRGB encoding — Fabian Giesen's "float->sRGB8 conversions"
   (https://gist.github.com/rygorous/2203834, placed in the public domain by its author), as
   published in `stb_image_resize.h` (https://github.com/nothings/stb).
-- Shipped in: the native asset compiler, `packages/asset-compiler-rust/src/dag/input/colour.rs`,
+- Shipped in: the native asset compiler, `packages/geometry-rust/src/dag/input/colour.rs`,
   where a vertex colour enters the cluster DAG.
 - Licence: stb's, either alternative; the MIT alternative applies here. The licence text of
   `stb_image_resize.h`, as published upstream:
@@ -342,7 +342,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - Shipped as: an altered version — a port to Rust, for meshes of triangles, of its weld, its
   per-triangle derivatives, its neighbours, its groups, its tangent spaces and its degenerate
   triangles' spaces — inside the native asset compiler,
-  `packages/asset-compiler-rust/src/dag/input/mikk.rs` and `mikk/`, where a mesh's stored tangents
+  `packages/geometry-rust/src/dag/input/mikk.rs` and `mikk/`, where a mesh's stored tangents
   are rebuilt before its cluster DAG. This is not the original software.
 - Licence: zlib. The licence text, as published upstream:
 

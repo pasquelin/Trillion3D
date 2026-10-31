@@ -49,9 +49,15 @@ impl Inherited {
 impl Resolved<'_> {
     /// The settings of mesh `mesh` of `g` a part takes from its assembly (`Inherited`), and its
     /// shape, which a copy of the part takes through its `extras` (`FROM_EXTRAS`).
-    fn of(&self, g: &Value, mesh: usize) -> Result<(Inherited, crate::dag::MeshShaping)> {
-        let shaping =
-            crate::dag::MeshShaping::read(&g["meshes"][mesh], self.voxelized.contains(&mesh))?;
+    fn of(
+        &self,
+        g: &Value,
+        mesh: usize,
+    ) -> Result<(Inherited, crate::compiler::primitive::MeshShaping)> {
+        let shaping = crate::compiler::primitive::MeshShaping::read(
+            &g["meshes"][mesh],
+            self.voxelized.contains(&mesh),
+        )?;
         Ok((Inherited::of(&self.builds[mesh]), shaping))
     }
 }

@@ -8,7 +8,7 @@ use super::*;
 pub(super) fn check_pages(built: &Built, label: &str) {
     let (positions, attributes) = (&built.positions, &built.attributes);
     let carried: Vec<&encode::Attribute> = attributes.iter().collect();
-    let extents = crate::geometry_page::quant::page_extents(positions, &built.dag);
+    let extents = crate::dag::bounds::page_extents(positions, &built.dag);
     let grid = crate::geometry_page::quant::page_grid(Default::default(), &extents)
         .unwrap_or_else(|e| panic!("{label}: grid: {e:?}"));
     for cluster in &built.dag {

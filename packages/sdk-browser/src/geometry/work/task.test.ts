@@ -39,7 +39,7 @@ test('an arbitrary request identifier comes back unchanged in every form of answ
 test("a cut's answer carries the tree of its rays, its buffers transferred with the pages'", async () => {
   const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
   const { answer, transfer } = await runPageTask(
-    requete({ op: 'cut', source: packDrawn(drawn, false) }),
+    requete({ op: 'cut', source: packDrawn(drawn, false, false) }),
   )
   assert.equal(answer.ok, true)
   const tree = answer.ok ? answer.cut?.rayTracing : undefined

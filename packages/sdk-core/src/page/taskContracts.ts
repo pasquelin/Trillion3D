@@ -1,4 +1,4 @@
-import type { CullingHierarchy } from '../contracts/geometry.ts'
+import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
 import type { PreparedField } from '../lighting/distanceFieldGpu.ts'
 import type { MeshDistanceField } from '../lighting/distanceFieldFile.ts'
 import type { RayTracingTree } from '../lighting/rayTracingTree.ts'
@@ -35,26 +35,34 @@ export const PAGE_TASK_PROTOCOL = 15
  *  blocks — BC5 when `blocks.twoChannel` —, decoded to RGBA8. */
 export type PageTaskOp = 'cut' | 'cells' | 'cellPage' | 'blocks' | 'fieldPlan' | 'fieldFinish'
 
-/** One page a `cut` wrote: its index and geometry bytes, their digests, and its descriptor. */
+/** One page a `cut` wrote: its index and geometry bytes, their digests, and its descriptor — its
+ *  cluster's level, errors, balls and groups as the compiler records a page's (`Page`). */
 export interface PageCutPage {
   /** The triangle indices. */ index: ArrayBuffer
   /** The vertex bytes. */ geometry: ArrayBuffer
   /** Fingerprint of the indices. */ indexSha256: string
   /** Fingerprint of the vertices. */ geometrySha256: string
   /** Triangles in the page. */ count: number
-  /** Its first source triangle. */ start: number
+  /** Its first corner in the order it draws in. */ start: number
   /** Lowest corner. */ min: number[]
   /** Highest corner. */ max: number[]
-  /** Bounding ball. */ sphere: number[]
+  /** The ball its error is measured through. */ sphere: number[]
+  /** How many simplifications made it, 0 for a cluster of the source. */ level: number
+  /** Its simplification error. */ lodError: number
+  /** The error of the group that replaces it, null on a root. */ parentError: number | null
+  /** The ball of the group that replaces it, null on a root. */ parentSphere: number[] | null
+  /** The group that replaces it, null on a root. */ group: number | null
+  /** The group that made it, null at level 0. */ source: number | null
   /** Bytes of the geometry page in the pool, once installed. */ residentBytes: number
   /** Vertices in the page. */ vertexCount: number
   /** Indices in the page. */ indexCount: number
   /** Which attributes it carries. */ flags: number
   /** Its size once unpacked. */ uncompressedBytes: number
 }
-/** What a `cut` returns: its pages. */
+/** What a `cut` returns: its pages and the groups that replace them. */
 export interface PageCutPayload {
   /** The pages written, in the order of their culling hierarchy. */ pages: PageCutPage[]
+  /** The reductions of its levels, none for a cut of one level. */ groups: ClusterGroup[]
   /** Their culling hierarchy, in the manifest's node layout (`page-codec-wasm/src/culling.rs`). */
   culling: CullingHierarchy
   /** The tree rays walk over the cut's triangles (`rayTracingTreeOf`), made in the same task: only for faces that do not deform, and none

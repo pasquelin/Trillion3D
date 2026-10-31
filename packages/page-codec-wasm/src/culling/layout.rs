@@ -1,4 +1,4 @@
-//! The flat layouts of the hierarchy: a part as the record the run-time cut sends
+//! The flat layouts of the hierarchy: a part as the record the builder's entry reads
 //! (`CULLING_RECORD_FLOATS`), a node as the numbers the manifest and the GPU read (`CULLING_STRIDE`).
 use super::*;
 

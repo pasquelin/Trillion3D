@@ -29,7 +29,7 @@ fn primitive(
             (pos, &[], triangles),
             DagInputs {
                 taken: None,
-                shaping: crate::dag::MeshShaping::default(),
+                shaping: crate::compiler::primitive::MeshShaping::default(),
                 root_pages: 1,
                 precision: Default::default(),
                 scale: None,

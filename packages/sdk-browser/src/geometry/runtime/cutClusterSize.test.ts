@@ -15,7 +15,7 @@ import { cutDrawnTriangles } from './runtimeCut.ts'
 
 test("the run-time cutter's clusters are the compiler's size", async () => {
   const drawn = drawnTriangles(geometry.sphere(1, 64, 32), 'triangles')!
-  const { pages } = await cutDrawnTriangles(drawn, false, false)
+  const { pages } = await cutDrawnTriangles(drawn, false, false, false)
   assert.ok(pages.length > 2, 'the sphere spans several clusters')
   for (const page of pages) {
     assert.ok(page.indexCount / 3 <= DAG_CLUSTER_TRIANGLES, `${page.indexCount / 3} triangles`)

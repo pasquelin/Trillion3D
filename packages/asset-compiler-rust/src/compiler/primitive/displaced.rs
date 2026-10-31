@@ -11,7 +11,8 @@
 use super::reading::{page_data, read_primitive};
 use super::{triangles, PrimitiveInputs};
 use crate::compiler::pages::record::Deformation;
-use crate::dag::{laid_source, DagAttributes, InputRules, MeshShaping};
+use crate::compiler::primitive::MeshShaping;
+use crate::dag::{laid_source, DagAttributes, InputRules};
 use crate::displace::{bake_mesh, Baked, Piece};
 use crate::Result;
 use std::collections::BTreeMap;

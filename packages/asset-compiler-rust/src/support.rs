@@ -4,6 +4,6 @@ pub(crate) mod digest;
 pub mod input;
 pub mod json;
 pub(crate) mod le;
-pub(crate) mod neighbours;
+pub(crate) use trillion3d_geometry::support::neighbours;
 pub(crate) mod perf;
 pub(crate) mod uri;

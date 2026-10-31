@@ -4,7 +4,6 @@ use crate::Result;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use trillion3d_math::matrix::linear::max_stretch;
-use trillion3d_math::matrix::transform_point;
 
 /// Where the scene places what it compiled, computed once for every stage that places — the
 /// depth layers, the lights, the partition, the world roots and the
@@ -54,13 +53,4 @@ pub fn mesh_scales(
     Ok(scales)
 }
 
-/// Cut vertices, transformed once by placing node.
-pub(crate) fn place(cut: &[f32], matrix: &Mat4, out: &mut Vec<f32>) {
-    out.reserve(cut.len());
-    for vertex in cut.as_chunks::<3>().0 {
-        let world = transform_point(matrix, vertex.map(f64::from));
-        out.push(world[0] as f32);
-        out.push(world[1] as f32);
-        out.push(world[2] as f32);
-    }
-}
+pub(crate) use trillion3d_geometry::place;

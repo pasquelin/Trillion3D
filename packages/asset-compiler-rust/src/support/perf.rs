@@ -85,11 +85,13 @@ impl JobPhases {
     /// when the guard drops: a batch worker that chains two jobs keeps nothing of
     /// the first.
     pub fn attach(&self) -> Attached {
+        install_geometry_clock();
         Attached(CURRENT.with(|current| current.borrow_mut().replace(self.0.clone())))
     }
     /// Attaches these counters for the whole life of the thread: a compilation's
     /// pool is born and dies with it, and its workers never serve another job.
     pub fn adopt(&self) {
+        install_geometry_clock();
         CURRENT.with(|current| *current.borrow_mut() = Some(self.0.clone()));
     }
     /// The pool of one job: born and dying with it, each worker adopting these
@@ -104,6 +106,23 @@ impl JobPhases {
     pub fn report(&self) -> Value {
         self.0.report()
     }
+}
+
+/// The cluster hierarchy's phases (`trillion3d_geometry::support::perf`) charged to this clock, each
+/// to the phase of the same name: the hierarchy is built by the shared crate, timed as the compiler's.
+fn install_geometry_clock() {
+    use trillion3d_geometry::support::perf::{install, Phase as Built};
+    install(|phase| {
+        Box::new(Timer::new(match phase {
+            Built::Weld => Phase::Weld,
+            Built::ClusterLevel0 => Phase::ClusterLevel0,
+            Built::Adjacency => Phase::Adjacency,
+            Built::Grouping => Phase::Grouping,
+            Built::Locks => Phase::Locks,
+            Built::Simplify => Phase::Simplify,
+            Built::Resplit => Phase::Resplit,
+        }))
+    });
 }
 
 /// Attachment guard: it restores to the thread the counters it carried before.

@@ -3,8 +3,9 @@
 //! clusters (`Assembly`) and its collider, cooked over its own level 0 alone (`level0_collision`).
 use crate::compiler::hierarchy::dag_hierarchy;
 use crate::compiler::pages::bundles::Assignment;
+use crate::compiler::primitive::MeshShaping;
 use crate::dag::assembly::{build_with_instances, Climbed, Instance};
-use crate::dag::{DagAttributes, DagCluster, DagSettings, MeshShaping, Trim};
+use crate::dag::{DagAttributes, DagCluster, DagSettings, Trim};
 use crate::hlod::flatten::merge::Taken;
 use crate::simplify::SolveRules;
 use crate::voxel::ShapePreservation;

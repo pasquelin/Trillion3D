@@ -14,7 +14,8 @@ export interface NativeCrate {
 
 export const NATIVE_CRATES: readonly NativeCrate[] = [
   { path: 'packages/asset-compiler-rust', allFeatures: true, wasm: false },
-  { path: 'packages/page-codec-wasm', allFeatures: false, wasm: true },
+  { path: 'packages/geometry-rust', allFeatures: false, wasm: true },
+  { path: 'packages/page-codec-wasm', allFeatures: false, wasm: false },
   { path: 'packages/math/rust', allFeatures: true, wasm: false },
 ]
 

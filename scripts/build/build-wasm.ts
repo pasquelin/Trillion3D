@@ -6,6 +6,7 @@
 // golden test runs natively in `pnpm run test:native`.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
 import { WASM_CRATE } from '../native/native-crates.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { runChecked } from '../check/run.ts'
@@ -95,13 +96,15 @@ function main(): void {
   const FLAGS = {
     AR_wasm32_unknown_unknown: rustTool('llvm-ar'),
     CFLAGS_wasm32_unknown_unknown: '-msimd128',
-    // A path dependency (`packages/math/rust`) is compiled under its absolute path, which its panic
-    // locations would carry into the committed module: the checkout's root becomes `.`. The flags
-    // go one per field, split by the unit separator, so a root with a space stays one flag.
+    // A path dependency (`packages/math/rust`) and a registry crate (`rayon`) are compiled under
+    // their absolute paths, which their panic locations would carry into the committed module: the
+    // checkout's root becomes `.`, cargo's home `cargo`. The flags go one per field, split by the
+    // unit separator, so a root with a space stays one flag.
     CARGO_ENCODED_RUSTFLAGS: [
       '-C',
       'target-feature=+simd128,-relaxed-simd',
       `--remap-path-prefix=${REPOSITORY_ROOT}=.`,
+      `--remap-path-prefix=${process.env.CARGO_HOME ?? join(homedir(), '.cargo')}=cargo`,
     ].join('\x1f'),
   }
 
@@ -111,7 +114,10 @@ function main(): void {
     { stdio: 'inherit', env: { ...process.env, ...FLAGS } },
   )
 
-  const built = join(dirname(MANIFEST), 'target', TARGET, 'release', 'trillion3d_page_codec.wasm')
+  // The module cargo writes is named after the crate's library (`[lib] name`).
+  const library = /^\[lib\]\s*\nname = "(\w+)"/m.exec(readFileSync(MANIFEST, 'utf8'))?.[1]
+  if (!library) throw new Error(`No [lib] name in ${MANIFEST}`)
+  const built = join(dirname(MANIFEST), 'target', TARGET, 'release', `${library}.wasm`)
   checkInstructionSet(built)
   for (const folder of OUTPUTS) {
     if (folder.includes('dist') && !existsSync(folder)) continue

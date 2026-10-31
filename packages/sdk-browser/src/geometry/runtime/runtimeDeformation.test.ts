@@ -33,7 +33,7 @@ function geometry() {
 test('runtime worker preserves skin and morph streams after flat and point permutations', () => {
   for (const reading of ['triangles', 'points'] as const) {
     const drawn = drawnTriangles(geometry(), reading, { flat: true })!
-    const packed = unpackDrawn(packDrawn(drawn, true)).drawn
+    const packed = unpackDrawn(packDrawn(drawn, true, false)).drawn
     assert.deepEqual(packed.deformation, drawn.deformation)
     for (let v = 0; v < drawn.positions.length / 3; v++) {
       const source = drawn.sourceVertices![v]

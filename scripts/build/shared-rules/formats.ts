@@ -25,7 +25,6 @@ const WRITTEN: readonly (readonly [string, readonly (string | readonly [string, 
     '../../page-codec-wasm/src/culling.rs',
     ['CULLING_FANOUT', 'CULLING_STRIDE', 'CULLING_RECORD_FLOATS'],
   ],
-  ['../../page-codec-wasm/src/wasm/clusters.rs', ['CLUSTER_SPATIAL', 'CLUSTER_ORDERED']],
   ['voxel.rs', ['VOXEL_VERSION']],
   [
     'voxel/bricks.rs',
@@ -88,6 +87,10 @@ const HEX = /_MAGIC$/
 
 const docOf = (doc: readonly string[]) => (doc.length ? `/**\n${comment(doc, ' * ')}\n */\n` : '')
 
+/** The constants only the tests read, marked `@internal` so the production pass of `check:unused`
+ *  passes them: the record of the culling builder's entry, which only fixture primitives use. */
+const TEST_ONLY = new Set(['CULLING_RECORD_FLOATS'])
+
 const joltDoc = [
   "The Jolt commit the engine's physics module is built from: the pin of the submodule",
   "`packages/physics-jolt-wasm/JoltPhysics`, read from the index as the compiler's cook reads",
@@ -113,7 +116,10 @@ export function writtenFormatsTs() {
       const found: RustConstant | undefined = constants.find((constant) => constant.name === rust)
       if (!found) throw new Error(`${path}: no constant '${rust}'`)
       const value = HEX.test(name) ? `0x${found.value.toString(16)}` : found.value
-      return `${docOf(found.doc)}export const ${name} = ${value}`
+      const doc = TEST_ONLY.has(name)
+        ? [`@internal ${found.doc[0]}`, ...found.doc.slice(1)]
+        : found.doc
+      return `${docOf(doc)}export const ${name} = ${value}`
     })
   })
   declarations.push(`${docOf(joltDoc)}export const JOLT_COMMIT = '${joltCommit()}'`)
