@@ -21,7 +21,7 @@ export function pipelineName(descriptor: GPUComputePipelineDescriptor) {
 }
 
 /** Names every compute pipeline the device makes (`names`). */
-export function installPipelineNames(g: typeof globalThis) {
+export function installPipelineNames(g: Record<string, { prototype: object }>) {
   const device = g.GPUDevice.prototype as unknown as Record<string, unknown>
   for (const key of ['createComputePipeline', 'createComputePipelineAsync'] as const) {
     const make = device[key] as (this: GPUDevice, d: GPUComputePipelineDescriptor) => unknown

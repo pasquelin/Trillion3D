@@ -139,7 +139,7 @@ export function installGpu(profile: {
       if (quietNow) return begin.call(this, descriptor)
       add(kind === 'render' ? 'renderPasses' : 'computePasses')
       if (descriptor?.timestampWrites) add('timedPasses')
-      const timed = (d: typeof descriptor) => {
+      const timed = (d?: GPURenderPassDescriptor | GPUComputePassDescriptor) => {
         const before = timer.size()
         const pass = begin.call(this, timer.wrap(kind, d, this.label))
         timer.watch(pass, timer.size() > before)
