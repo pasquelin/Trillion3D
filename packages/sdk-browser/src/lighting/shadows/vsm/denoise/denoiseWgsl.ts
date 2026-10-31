@@ -10,8 +10,8 @@
  *   - the normals' dot, to a power (`DN_NORMAL_POWER`);
  *   - the shadow value's difference, as a Gaussian (`DN_VALUE_SHARPNESS`), which keeps the hard edges.
  * A pixel whose probe (13 samples out to two steps: `dnProbed`) is wholly 0 or wholly 1 (fully shadowed, fully lit) is written as it is: the
- * lit and shadowed regions cost a read of thirteen texels and stay sharp, and a block the adaptive ray stop left in
- * a deep penumbra, which sits within two texels of one of another value, is filtered. Only the lanes of a packed texel that vary are weighed. The sky (depth 0) is never
+ * lit and shadowed regions cost a read of thirteen texels and stay sharp, and a small block in a deep penumbra,
+ * which sits within two texels of one of another value, is filtered. Only the lanes of a packed texel that vary are weighed, walked four at a time in registers. The sky (depth 0) is never
  * a tap, and the taps are held to the rect the pass filters (the pixels a per-light mask was written over).
  *
  * Three masks, one filter each: the suns' (`r32float`, a layer a sun), the per-light path's (`rgba8unorm`,
@@ -133,7 +133,7 @@ fn dnTapWeight(o:i32)->f32{
  let a=abs(o);
  return select(select(1.0,4.0,a==1),6.0,a==0);
 }
-/** Whether the offset (i, j) of the pass's probe is one of its 13 samples: the axes out to two steps and the four corners at two steps. The probe tells the uniform regions from the penumbra (and its spread sizes the reach): a block of the adaptive ray stop, a few texels wide, is met by it as the taps would meet it. */
+/** Whether the offset (i, j) of the pass's probe is one of its 13 samples: the axes out to two steps and the four corners at two steps. The probe tells the uniform regions from the penumbra (and its spread sizes the reach): a feature a few texels wide is met by it as the taps would meet it. */
 fn dnProbed(i:i32,j:i32)->bool{return i==0||j==0||(abs(i)==2&&abs(j)==2);}
 fn dnProbeAt(p:vec2i,i:i32,j:i32)->vec2i{return dnClampTo(p+vec2i(i,j)*i32(dn.phase.x));}
 /** The offset of tap o at the pass's reach, in whole pixels: the inner taps stand one step away (the grain of a texel is always met), the outer ones at the reach, which the penumbra widens. */
@@ -250,13 +250,10 @@ fn vsmDenoise(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_id) lid
 }
 `
 
-/** An array of `n` zeros, written out. */
-const zeros = (n: number) => `array<f32,${n}>(${Array<string>(n).fill('0.0').join(',')})`
-
-/** The packed mask's kernel, over `words` words a texel. Each lane (a light's 4 bits) is smoothed alone, the geometry weights shared; a lane uniformly 0 or 15 over the 3x3 stays as it is. */
+/** The packed mask's kernel, over `words` words a texel. Each lane (a light's 4 bits) is smoothed alone, the geometry weights shared; a lane uniformly 0 or 15 over the probe stays as it is. The lanes that vary are gathered in a bitmask and walked four at a time, a chunk's sums and weights held in `vec4f` registers (not in arrays sized by every lane of the texel, which spill), so the cost follows the lanes that vary, not the format's width. */
 const packedKernel = (format: GPUTextureFormat, words: number) => /* wgsl */ `
 const DN_WORDS:u32=${words}u;
-const DN_LANES:u32=${words * 8}u;
+const DN_NONE:u32=32u;
 @group(0) @binding(${DENOISE_BINDING.source}) var dnSrc:texture_2d<u32>;
 @group(0) @binding(${DENOISE_BINDING.orig}) var dnOrig:texture_2d<u32>;
 @group(0) @binding(${DENOISE_BINDING.result}) var dnDst:texture_storage_2d<${format},write>;
@@ -275,6 +272,35 @@ fn dnLaneVaries(andWord:u32,orWord:u32,lane:u32)->bool{
  let a=(andWord>>(lane*ONE_PASS_MASK_BITS))&ONE_PASS_MASK_MAX;
  return o!=0u&&a!=ONE_PASS_MASK_MAX;
 }
+/** The word k of a texel's words, by selects (no dynamic indexing of the vector): 0 past the fourth, which an empty slot of a chunk reads. */
+fn dnWordAt(w:vec4u,k:u32)->u32{return select(select(select(select(0u,w.w,k==3u),w.z,k==2u),w.y,k==1u),w.x,k==0u);}
+/** The share of the lane m (k*ONE_PASS_MASK_LANES+l across the words k) of a texel's words. */
+fn dnLaneShare(w:vec4u,m:u32)->f32{return dnShare(dnWordAt(w,m/ONE_PASS_MASK_LANES),m%ONE_PASS_MASK_LANES);}
+/** The shares of a chunk's four lanes (an empty slot, DN_NONE, reads 0). */
+fn dnChunkShares(w:vec4u,lanes:vec4u)->vec4f{return vec4f(dnLaneShare(w,lanes.x),dnLaneShare(w,lanes.y),dnLaneShare(w,lanes.z),dnLaneShare(w,lanes.w));}
+/** The lowest set bit of the mask as a lane, DN_NONE when the mask is empty. */
+fn dnLowLane(rest:u32)->u32{return select(DN_NONE,firstTrailingBit(rest),rest!=0u);}
+/** The lowest (up to) four lanes of the mask, the missing ones DN_NONE. */
+fn dnChunkLanes(rest:u32)->vec4u{
+ let r1=rest&(rest-1u);
+ let r2=r1&(r1-1u);
+ let r3=r2&(r2-1u);
+ return vec4u(dnLowLane(rest),dnLowLane(r1),dnLowLane(r2),dnLowLane(r3));
+}
+/** The mask without its lowest four lanes. */
+fn dnChunkRest(rest:u32)->u32{
+ let r1=rest&(rest-1u);
+ let r2=r1&(r1-1u);
+ let r3=r2&(r2-1u);
+ return r3&(r3-1u);
+}
+/** The words r with the lane m set to the 4 bits q (r untouched for an empty slot). */
+fn dnPutLane(r:vec4u,m:u32,q:u32)->vec4u{
+ let k=m/ONE_PASS_MASK_LANES;
+ let shift=(m%ONE_PASS_MASK_LANES)*ONE_PASS_MASK_BITS;
+ let hit=vec4<bool>(k==0u,k==1u,k==2u,k==3u);
+ return select(r,(r&~vec4u(ONE_PASS_MASK_MAX<<shift))|vec4u(q<<shift),hit);
+}
 fn dnSmoothPacked(p:vec2i)->vec4u{
  let c=dnWords(p);
  if(dn.phase.y>0.5){return c;}
@@ -287,69 +313,62 @@ fn dnSmoothPacked(p:vec2i)->vec4u{
    }
   }
  }
- var varies=false;
+ var vary=0u;
  for(var k=0u;k<DN_WORDS;k++){
-  for(var l=0u;l<ONE_PASS_MASK_LANES;l++){varies=varies||dnLaneVaries(allOf[k],anyOf[k],l);}
+  for(var l=0u;l<ONE_PASS_MASK_LANES;l++){
+   if(dnLaneVaries(allOf[k],anyOf[k],l)){vary=vary|(1u<<(k*ONE_PASS_MASK_LANES+l));}
+  }
  }
- if(!varies){return c;}
+ if(vary==0u){return c;}
  let depth=textureLoad(dnDepth,p,0);
  if(depth<=0.0){return c;}
  let z=dnViewZ(depth);
  let n=dnNormalView(p);
  let d=dnPlaneOffset(z,n,p);
- var sum=${zeros(words * 8)};var sum2=${zeros(words * 8)};
- for(var j=-2;j<=2;j++){
-  for(var i=-2;i<=2;i++){
-   if(dnProbed(i,j)){
-    let w=dnWords(dnProbeAt(p,i,j));
-    for(var k=0u;k<DN_WORDS;k++){
-     for(var l=0u;l<ONE_PASS_MASK_LANES;l++){
-      if(dnLaneVaries(allOf[k],anyOf[k],l)){
-       let v=dnShare(w[k],l);
-       sum[k*ONE_PASS_MASK_LANES+l]+=v;sum2[k*ONE_PASS_MASK_LANES+l]+=v*v;
-      }
-     }
+ var spread=0.0;
+ for(var rest=vary;rest!=0u;rest=dnChunkRest(rest)){
+  let lanes=dnChunkLanes(rest);
+  var sum=vec4f(0.0);var sum2=vec4f(0.0);
+  for(var j=-2;j<=2;j++){
+   for(var i=-2;i<=2;i++){
+    if(dnProbed(i,j)){
+     let v=dnChunkShares(dnWords(dnProbeAt(p,i,j)),lanes);
+     sum+=v;sum2+=v*v;
     }
    }
   }
- }
- var spread=0.0;
- for(var m=0u;m<DN_LANES;m++){
-  let mean=sum[m]/13.0;
-  spread=max(spread,sqrt(max(sum2[m]/13.0-mean*mean,0.0)));
+  let mean=sum/13.0;
+  let sd=sqrt(max(sum2/13.0-mean*mean,vec4f(0.0)));
+  spread=max(spread,max(max(sd.x,sd.y),max(sd.z,sd.w)));
  }
  let reach=dnReach(spread);
- var acc=${zeros(words * 8)};var total=${zeros(words * 8)};
- for(var j=-2;j<=2;j++){
-  for(var i=-2;i<=2;i++){
-   let tap=dnTapWeight(i)*dnTapWeight(j);
-   var geometry=1.0;
-   var w=c;
-   if(i!=0||j!=0){
-    let q=dnClampTo(p+vec2i(dnTapOffset(i,reach),dnTapOffset(j,reach)));
-    geometry=dnGeometryWeight(d,z,n,q);
-    w=dnWords(q);
-   }
-   for(var k=0u;k<DN_WORDS;k++){
-    for(var l=0u;l<ONE_PASS_MASK_LANES;l++){
-     if(dnLaneVaries(allOf[k],anyOf[k],l)){
-      let v=dnShare(w[k],l);
-      let weight=tap*geometry*select(dnValueWeight(v-dnShare(c[k],l)),1.0,i==0&&j==0);
-      acc[k*ONE_PASS_MASK_LANES+l]+=v*weight;total[k*ONE_PASS_MASK_LANES+l]+=weight;
-     }
-    }
-   }
-  }
- }
  var r=c;
- for(var k=0u;k<DN_WORDS;k++){
-  var word=0u;
-  for(var l=0u;l<ONE_PASS_MASK_LANES;l++){
-   let m=k*ONE_PASS_MASK_LANES+l;
-   let q=select(f32(dnQuantize(dnShare(c[k],l))),f32(dnQuantize(acc[m]/total[m])),dnLaneVaries(allOf[k],anyOf[k],l));
-   word=word|(u32(q)<<(l*ONE_PASS_MASK_BITS));
+ for(var rest=vary;rest!=0u;rest=dnChunkRest(rest)){
+  let lanes=dnChunkLanes(rest);
+  let centre=dnChunkShares(c,lanes);
+  var acc=vec4f(0.0);var total=vec4f(0.0);
+  for(var j=-2;j<=2;j++){
+   for(var i=-2;i<=2;i++){
+    let tap=dnTapWeight(i)*dnTapWeight(j);
+    var geometry=1.0;
+    var v=centre;
+    var valueWeight=vec4f(1.0);
+    if(i!=0||j!=0){
+     let q=dnClampTo(p+vec2i(dnTapOffset(i,reach),dnTapOffset(j,reach)));
+     geometry=dnGeometryWeight(d,z,n,q);
+     v=dnChunkShares(dnWords(q),lanes);
+     let dv=v-centre;
+     valueWeight=exp(-DN_VALUE_SHARPNESS*dv*dv);
+    }
+    let weight=tap*geometry*valueWeight;
+    acc+=v*weight;total+=weight;
+   }
   }
-  r[k]=word;
+  let share=acc/total;
+  r=dnPutLane(r,lanes.x,dnQuantize(share.x));
+  r=dnPutLane(r,lanes.y,dnQuantize(share.y));
+  r=dnPutLane(r,lanes.z,dnQuantize(share.z));
+  r=dnPutLane(r,lanes.w,dnQuantize(share.w));
  }
  return r;
 }
