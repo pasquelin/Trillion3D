@@ -3,8 +3,8 @@
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
-import { validated } from '../../gpu/core/errorScope.ts'
-import { shaderFailed } from '../../gpu/core/shaderModule.ts'
+import { validatedOrWhy } from '../../gpu/core/errorScope.ts'
+import { shaderErrors } from '../../gpu/core/shaderModule.ts'
 import { hasSubgroupsOf } from '../../gpu/core/subgroups.ts'
 import { MARCH_VIRTUAL_LANES } from '../../visibility/hiz/gpu/screenMarchLanes.ts'
 import { reflectionLayout } from './reflectionPipelines.ts'
@@ -13,12 +13,14 @@ import { traceLayouts } from './trace/traceBindings.ts'
 import { createTraceStages } from './trace/traceEncode.ts'
 
 /** The reflection's kernels — the tiles' classification, the trace, reuse, accumulation and filter of
- *  both surfaces — compiled once a device under one validation scope, with the counting of the rays
+ *  both surfaces — compiled once a device under one validation scope, refused with the compiler's or the device's words, with the counting of the rays
  *  (`statistics`, `reflectionStatistics`) or without it, each kept apart, and for the format the surface cache's final light is stored in
  *  (`light`): a format that moved brings kernels of its own. */
 const kernelsOf = (statistics: boolean) =>
-  oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
-    validated(device, async () => {
+  oncePerDeviceKey(async (device: GPUDevice, light: LightAtlasFormat) => {
+    // Why the module did not compile, by the compiler's own words.
+    let failed: string | undefined
+    const made = await validatedOrWhy(device, async () => {
       // The minimum occupancy counts the lanes of a subgroup of 32: the subgroups' sum where the device runs subgroups of exactly that size, so that it
       // is the number the polyfill gives, else the count the workgroup keeps, over virtual subgroups of 32.
       const wave32 = hasSubgroupsOf(device, MARCH_VIRTUAL_LANES)
@@ -40,11 +42,20 @@ const kernelsOf = (statistics: boolean) =>
       // Every layout is made before the first `await`, in the scope.
       const group = reflectionLayout(device),
         layouts = traceLayouts(device, statistics, light)
-      if (await shaderFailed(trace)) return undefined
+      const errors = await shaderErrors(trace)
+      if (errors.length) {
+        failed = `${label}: ${errors.map((error) => error.message).join('\n')}`
+        return undefined
+      }
       const stages = await createTraceStages(device, { trace }, group, layouts)
       return { ...stages, light }
-    }),
-  )
+    })
+    if (!made.value)
+      throw new Error(
+        `WEBGPU_REFLECTIONS_UNAVAILABLE: ${failed ?? made.refused ?? 'the device made no kernel'}`,
+      )
+    return made.value
+  })
 const counting = kernelsOf(true),
   silent = kernelsOf(false)
 export const createReflectionPipelines = (
