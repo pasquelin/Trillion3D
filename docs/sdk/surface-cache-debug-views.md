@@ -50,13 +50,13 @@ world.reflections = { reflectionRadianceCache: null } // back to the default, of
 
 ## Translucent surfaces that reflect the scene
 
-A blended, water or transmissive surface that is not the traced front layer (`reflectionFrontLayer`, off by default) reflects, in order: `reflectionTranslucencyRadianceCache` (`true`) reads the radiance cache where all eight probes cover the point; else the environment through its lobe. Then `reflectionTranslucencyScreenQuality` (`3`, 0 to 4; 0 off, 1 to 4 the same 12-step march) marches the last lit image's depth pyramid (if not cut); a hit, faded at borders and by `saturate(2 - 6.6 * roughness)`, replaces the answer above by its alpha share; weighed by reflectance. With fewer than 23 sampled textures a stage, or a `lightingDataFormat` other than `r11g11b10`: the traced front layer where there is one, else the environment. Run-time.
+A blended, water or transmissive surface that is not the traced front layer (`reflectionFrontLayer`, on by default) reflects, in order: `reflectionTranslucencyRadianceCache` (`true`) reads the radiance cache where all eight probes cover the point; else the environment through its lobe. Then `reflectionTranslucencyScreenQuality` (`3`, 0 to 4; 0 off, 1 to 4 the same 12-step march) marches the last lit image's depth pyramid (if not cut); a hit, faded at borders and by `saturate(2 - 6.6 * roughness)`, replaces the answer above by its alpha share; weighed by reflectance. With fewer than 23 sampled textures a stage, or a `lightingDataFormat` other than `r11g11b10`: the traced front layer where there is one, else the environment. Run-time.
 
 ```js
 const world = createWorld('viewer')
 world.reflections = { reflectionTranslucencyRadianceCache: false } // glass and water reflect the environment, then the last image
-world.reflections = { reflectionTranslucencyScreenQuality: 0 } // the cache or the environment alone, no march of the last image
-world.reflections = { reflectionTranslucencyScreenQuality: null } // back to the default, 3
+world.reflections = { reflectionTranslucencyScreenQuality: 3 } // the last image marched over the cache or the environment
+world.reflections = { reflectionTranslucencyScreenQuality: null } // back to the default, 0: the cache or the environment alone
 ```
 
 ## Short-range occlusion through the scene's triangles
