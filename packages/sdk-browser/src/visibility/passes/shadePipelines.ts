@@ -181,7 +181,8 @@ function classSetsOf(
         set.prune(current)
         displaced.prune(current)
         layered?.prune()
-        cardSet?.prune()
+        // The capture's twin is every set's, its own included: it never prunes itself.
+        if (!cards) cardSet?.prune()
         for (const twin of stages.values()) twin.prune()
         // A released class takes its program's modules with it, unless another class of the program
         // stands in a set (the layered twin's too).

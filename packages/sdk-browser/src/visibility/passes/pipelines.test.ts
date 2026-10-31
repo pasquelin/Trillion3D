@@ -21,3 +21,14 @@ test("the shade pipelines and their layouts are made under the build's scope", a
   assert.ok(shadeBindGroupLayout)
   assert.ok(shadeClasses.of(0).ready)
 })
+
+test('a released class prunes the capture twin every set shares, once it was asked', async () => {
+  const { device } = fakeDevice()
+  const { shadeClasses } = await createWebgpuShadePipelines(device, {} as GPUShaderModule, [0])
+  const cards = shadeClasses.cards()
+  shadeClasses.withEmissiveAo()
+  shadeClasses.staged(1)
+  shadeClasses.prune()
+  cards.prune()
+  assert.equal(cards.cards(), cards)
+})
