@@ -41,12 +41,13 @@ export function cutAt(code: string, name: string) {
 }
 
 /** Whether the end of `lines` lies inside a `for`, `while` or `loop` block: the blocks opened and
- *  not yet closed, each a loop when the text before its brace names one (comments left out). */
+ *  not yet closed, each a loop when the text before its brace names one (comments, line and block, left out). */
 function inLoop(lines: readonly string[]) {
   const open: boolean[] = []
   let before = ''
   let parens = 0
-  for (const line of lines)
+  const code = lines.join('\n').replace(/\/\*[\s\S]*?\*\//g, ' ')
+  for (const line of code.split('\n'))
     for (const char of line.replace(/\/\/.*$/, '') + ' ') {
       if (char === '(') parens++
       else if (char === ')') parens--
