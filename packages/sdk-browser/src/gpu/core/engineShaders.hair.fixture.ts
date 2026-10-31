@@ -105,15 +105,8 @@ const shadowMaps = () => {
   return {
     HAIR_VSM_MARKING: vsmPixelPageMarkingWgsl(layout, false, false, false, 'strands'),
     HAIR_VSM_MARKING_THROTTLED: vsmPixelPageMarkingWgsl(layout, false, false, true, 'strands'),
-    HAIR_VSM_PROJECTION_SUNS: vsmSunsProjectionWgsl(layout, false, 'strands'),
-    HAIR_VSM_PROJECTION_SUNS_SUBGROUPS: vsmSunsProjectionWgsl(layout, true, 'strands'),
-    HAIR_VSM_PROJECTION_LOCALS: vsmLocalsProjectionWgsl(layout, 'rg32uint', false, 'strands'),
-    HAIR_VSM_PROJECTION_LOCALS_SUBGROUPS: vsmLocalsProjectionWgsl(
-      layout,
-      'rg32uint',
-      true,
-      'strands',
-    ),
+    HAIR_VSM_PROJECTION_SUNS: vsmSunsProjectionWgsl(layout, 'strands'),
+    HAIR_VSM_PROJECTION_LOCALS: vsmLocalsProjectionWgsl(layout, 'rg32uint', 'strands'),
   }
 }
 

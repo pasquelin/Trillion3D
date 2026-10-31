@@ -7,13 +7,10 @@ import {
   computeStorageTextureEntry,
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import { gpuCapsOf, nativeOrPolyfill } from '../../../../gpu/core/gpuCaps.ts'
-import { hasSubgroupsOf } from '../../../../gpu/core/subgroups.ts'
 import { preparedComputePipeline, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
 import { PER_LIGHT_MASK_FORMAT } from './maskFormat.ts'
 import { VSM_PER_LIGHT_ENTRY, vsmPerLightProjectionWgsl } from './perLightProjectionWgsl.ts'
 import { PER_LIGHT_RECORD_BINDING_BYTES } from './perLightRecord.ts'
-import { VSM_PROJECTION_HALF_LANES } from './projectionPixelWgsl.ts'
 import {
   hairShadowEntry,
   sharedEntries,
@@ -51,9 +48,7 @@ export function perLightPipelinesOf(p: Pipelines, hair = false): PerLightPipelin
       ...(hair ? [hairShadowEntry()] : []),
     ],
   })
-  const label = `vsm.projection.perLight${hair ? '.hair' : ''} (${nativeOrPolyfill(gpuCapsOf(device), 'subgroups').tag})`
-  // The halves vote over their subgroups where every subgroup is a half (`hasSubgroupsOf`).
-  const subgroups = hasSubgroupsOf(device, VSM_PROJECTION_HALF_LANES)
+  const label = `vsm.projection.perLight${hair ? '.hair' : ''}`
   const made = {
     projectionLayout,
     projection: preparedComputePipeline(device, {
@@ -62,7 +57,7 @@ export function perLightPipelinesOf(p: Pipelines, hair = false): PerLightPipelin
       compute: {
         module: device.createShaderModule({
           label,
-          code: vsmPerLightProjectionWgsl(p.layout, subgroups, hair),
+          code: vsmPerLightProjectionWgsl(p.layout, hair),
         }),
         entryPoint: VSM_PER_LIGHT_ENTRY,
       },

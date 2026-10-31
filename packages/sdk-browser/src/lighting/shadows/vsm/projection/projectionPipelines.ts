@@ -13,8 +13,6 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
-import { gpuCapsOf, nativeOrPolyfill } from '../../../../gpu/core/gpuCaps.ts'
-import { hasSubgroupsOf } from '../../../../gpu/core/subgroups.ts'
 import { hizDepthEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { preparedComputePipeline, type PreparedPipeline } from '../../../deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
@@ -25,7 +23,6 @@ import {
   vsmSunsProjectionWgsl,
 } from './projectionWgsl.ts'
 import { onePassMaskFormat, VSM_SUN_MASK_FORMAT } from './maskFormat.ts'
-import { VSM_PROJECTION_HALF_LANES } from './projectionPixelWgsl.ts'
 import { SUBSURFACE_FORMAT } from '../../../../materials/surface/subsurface.ts'
 import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLobes.ts'
 import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../resources.ts'
@@ -206,7 +203,7 @@ export function sunsHairPass(p: Pipelines, input: VsmInputType = 'gbuffer'): Loc
   const passes = passesOf(p, input)
   if (passes.sunsHair) return passes.sunsHair
   const groupLayout = sunsLayoutOf(p.device, p.layout.prefilteredDistant, input, true)
-  const label = `${inputLabel('vsm.projection.suns.hair', input)} (${nativeOrPolyfill(gpuCapsOf(p.device), 'subgroups').tag})`
+  const label = `${inputLabel('vsm.projection.suns.hair', input)}`
   return (passes.sunsHair = {
     groupLayout,
     pipeline: preparedComputePipeline(p.device, {
@@ -215,12 +212,7 @@ export function sunsHairPass(p: Pipelines, input: VsmInputType = 'gbuffer'): Loc
       compute: {
         module: p.device.createShaderModule({
           label,
-          code: vsmSunsProjectionWgsl(
-            p.layout,
-            hasSubgroupsOf(p.device, VSM_PROJECTION_HALF_LANES),
-            input,
-            true,
-          ),
+          code: vsmSunsProjectionWgsl(p.layout, input, true),
         }),
         entryPoint: 'vsmProjectSuns',
       },
@@ -231,18 +223,14 @@ export function sunsHairPass(p: Pipelines, input: VsmInputType = 'gbuffer'): Loc
 /** The suns' pipeline of `p` over the pixels of `input`, made at its first ask. */
 export function sunsPipeline(p: Pipelines, input: VsmInputType = 'gbuffer') {
   const passes = passesOf(p, input)
-  const label = `${inputLabel('vsm.projection.suns', input)} (${nativeOrPolyfill(gpuCapsOf(p.device), 'subgroups').tag})`
+  const label = `${inputLabel('vsm.projection.suns', input)}`
   return (passes.suns ??= preparedComputePipeline(p.device, {
     label: VSM_PROJECTION_PASS,
     layout: passes.sunsPipelineLayout,
     compute: {
       module: p.device.createShaderModule({
         label,
-        code: vsmSunsProjectionWgsl(
-          p.layout,
-          hasSubgroupsOf(p.device, VSM_PROJECTION_HALF_LANES),
-          input,
-        ),
+        code: vsmSunsProjectionWgsl(p.layout, input),
       }),
       entryPoint: 'vsmProjectSuns',
     },
@@ -264,13 +252,12 @@ export function localsPipeline(
   if (!pass) {
     const groupLayout = localsLayoutOf(p.device, format, input, capsule, hair)
     const layout = p.device.createPipelineLayout({ bindGroupLayouts: [p.vsmLayout, groupLayout] })
-    const label = `${inputLabel(`vsm.projection.locals.${key.replaceAll(':', '.')}`, input)} (${nativeOrPolyfill(gpuCapsOf(p.device), 'subgroups').tag})`
+    const label = `${inputLabel(`vsm.projection.locals.${key.replaceAll(':', '.')}`, input)}`
     const module = p.device.createShaderModule({
       label,
       code: vsmLocalsProjectionWgsl(
         p.layout,
         format,
-        hasSubgroupsOf(p.device, VSM_PROJECTION_HALF_LANES),
         input,
         capsule,
         hair,

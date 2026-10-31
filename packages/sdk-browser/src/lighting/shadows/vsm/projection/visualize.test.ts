@@ -28,17 +28,6 @@ test('the views’ kernels are programs a device takes, and name no word of the 
   assertProgramAssembles(SUNS, 'vsmVisualizeSuns', 'the suns’ kernel')
   assertProgramAssembles(LOCALS, 'vsmVisualizeLocals', 'the local lights’ kernel')
   assertProgramAssembles(PER_LIGHT, 'vsmVisualizeLocals', 'the per-light kernel')
-  assertProgramAssembles(
-    vsmVisualizePerLightWgsl(LAYOUT, true),
-    'vsmVisualizeLocals',
-    'the per-light kernel with subgroups',
-  )
-  assertProgramAssembles(vsmVisualizeSunsWgsl(LAYOUT, true), 'vsmVisualizeSuns', 'with subgroups')
-  assertProgramAssembles(
-    vsmVisualizeLocalsWgsl(LAYOUT, true),
-    'vsmVisualizeLocals',
-    'with subgroups',
-  )
   // What these files write: no backtick in the text, none of the reference’s names.
   for (const code of [
     VSM_VISUALIZE_OUTPUT_WGSL.text,

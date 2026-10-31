@@ -180,8 +180,6 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
     "Most levels (99999, the default: no cap of its own) the compute throttle adds to the resolution bias of a directional light's maps, within shadowDynamicResolutionMaxResolutionLodBias less the pool's bias; 0 never lowers them.",
   shadowDynamicResolutionMaxComputeResolutionLodBiasLocal:
     "Most levels (99999, the default: no cap of its own) the compute throttle adds to the resolution bias of a point, spot or rectangle light's maps, within shadowDynamicResolutionMaxResolutionLodBias less the pool's bias; 0 never lowers them.",
-  shadowSmrtAdaptiveRayCount:
-    'The ray (1, the default) after which a group of pixels whose rays all hit stops tracing, an umbra; a group whose first ray missed everywhere stops after it; 0 turns the adaptive ray count off and every pixel traces them all.',
   shadowSmrtMaxRayAngleFromLight:
     "The widest angle, in radians (0.03, the default), a point, spot or rectangle light's ray may span from the light: smaller limits the penumbra's size on the screen, larger adds noise.",
   shadowSmrtExtrapolateMaxSlopeLocal:
@@ -211,11 +209,11 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowLightActiveFrameCount:
     'The frames a light that was just made or moved counts as moving (10, the default): its moving bias falls back to its resting one in equal steps over them, and every light counts as able to move.',
   shadowRayCountDirectional:
-    "Rays a pixel's shadow trace takes across a directional light's disk, from 0 to 16 (8, the default): more smooth the penumbra, in proportion to the cost; 0 reads the shadow map once along the light's axis, a hard edge. The quality levels write 0, 4 and 8 below the top one and 16 at 'cinematic' (the most a lane holds).",
+    "Rays a pixel's shadow trace takes across a directional light's disk, from 0 to 16 (1, the default: one jittered ray a pixel a frame, which the spatial denoise and the temporal antialiasing integrate): more smooth the penumbra, in proportion to the cost; 0 reads the shadow map once along the light's axis, a hard edge. The quality levels write 0, 1 and 1 below the top one and 4 at 'cinematic'.",
   shadowSamplesPerRayDirectional:
     "Steps each ray of a directional light's trace takes, from 0 to 64 (4, the default): more catch thinner occluders, in proportion to the cost; 0, one sample. The quality levels write 2, 2 and 4 below the top one and 8 at 'cinematic'.",
   shadowRayCountLocal:
-    "Rays a pixel's shadow trace takes across a point, spot or rectangle light's source, from 0 to 16 (8, the default): more smooth the penumbra, in proportion to the cost; 0 reads the shadow map once along the light's axis, a hard edge. The quality levels write 0, 4 and 4 below the top one and 16 at 'cinematic' (the most a lane holds).",
+    "Rays a pixel's shadow trace takes across a point, spot or rectangle light's source, from 0 to 16 (1, the default: one jittered ray a pixel a frame, which the spatial denoise and the temporal antialiasing integrate): more smooth the penumbra, in proportion to the cost; 0 reads the shadow map once along the light's axis, a hard edge. The quality levels write 0, 1 and 1 below the top one and 4 at 'cinematic'.",
   shadowSamplesPerRayLocal:
     "Steps each ray of a point, spot or rectangle light's trace takes, from 0 to 64 (4, the default): more catch thinner occluders, in proportion to the cost; 0, one sample. The quality levels write 2, 2 and 4 below the top one and 8 at 'cinematic'.",
   shadowMaxPhysicalPages:
