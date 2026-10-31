@@ -84,6 +84,8 @@ export const WEBGPU_REQUIRED_LIMITS = {
   // The virtual shadow maps (`../../lighting/shadows/vsm/`): workgroup votes and page lists, mask storage textures.
   maxComputeWorkgroupStorageSize: Infinity,
   maxComputeInvocationsPerWorkgroup: Infinity,
+  // The shading rejection's 512 invocations along x, two texels a lane (`../../post/taa/rejectionNetworkWgsl.ts`, `laneRowsOf`): the default 256 along x refuses `@workgroup_size(512)`.
+  maxComputeWorkgroupSizeX: Infinity,
   maxStorageTexturesPerShaderStage: Infinity,
   // The blends' widest fragment stage binds 17 where the rectangle lights' pictures are read (`../../gpu/core/rectPictures.ts`) and 23 where the forward
   // programs reflect the scene (`../../gpu/core/translucentReflection.ts`), 24 where the blends read their object's shadow from the packed table, 25 with the atlas sampled too, one more where they sort their translucency (`BLEND_TEXTURE_FEATURES`, `../../gpu/core/stageStorage.ts`, the list this total is of); an adapter that stops lower is asked what it offers.

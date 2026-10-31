@@ -3,7 +3,12 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { safeRcp } from '../../../../math/src/wgsl/reals.ts'
 import { colorSpacesWgsl, LUMA_TO_CHANNEL } from './colorSpaceWgsl.ts'
 import { FLICKER_GHOSTING } from './flickerRates.ts'
-import { LANE_ROWS, networkOf } from './rejectionNetworkWgsl.ts'
+import {
+  type LaneRows,
+  LANE_ROWS_GUARANTEED,
+  networkOf,
+  rowsSuffix,
+} from './rejectionNetworkWgsl.ts'
 import { TAA_VIEW_WGSL } from './bindingsWgsl.ts'
 import {
   annihilateWgsl,
@@ -26,10 +31,10 @@ const LUMA_STEP_ERROR = 0.5 / 255
 const THIN_GEOMETRY_GRADIENT = 0.00007
 
 /** The inputs of the measure: the luma and its history, held onto each other and blurred. */
-const inputsText = (t: RejectionTypes) => {
+const inputsText = (rows: LaneRows, t: RejectionTypes) => {
   const { F, V2, V3, V4, cast } = t
-  return ` var lumas:PxW2;var prev:array<${V4},${LANE_ROWS}>;var modification:array<${F},${LANE_ROWS}>;var still:array<${F},${LANE_ROWS}>;
- for(var r=0;r<${LANE_ROWS};r++){
+  return ` var lumas:PxW2;var prev:array<${V4},${rows}>;var modification:array<${F},${rows}>;var still:array<${F},${rows}>;
+ for(var r=0;r<${rows};r++){
   let c=pixel[r];
   let scene=opaque[r]*scale;
   // The flicker luma measured before the translucency, in the gamma space: squared to the measurement's.
@@ -43,44 +48,44 @@ const inputsText = (t: RejectionTypes) => {
  }
  // The input and the history each held onto the other, then blurred with the luma's modification.
  var swapped:PxW2;
- for(var r=0;r<${LANE_ROWS};r++){swapped[r]=lumas[r].yx;}
+ for(var r=0;r<${rows};r++){swapped[r]=lumas[r].yx;}
  let around=boxAndPlus3x3W2(lumas);
  let plus=around.plus;
  let crossed=annihilateToGuideW2(lumas,swapped,around.box);
  var held:PxW3;
- for(var r=0;r<${LANE_ROWS};r++){held[r]=${V3}(crossed[r].x,modification[r],crossed[r].y);}
+ for(var r=0;r<${rows};r++){held[r]=${V3}(crossed[r].x,modification[r],crossed[r].y);}
  let filtered=blur3x3W3(held);
  var withHeld:PxW3;
- for(var r=0;r<${LANE_ROWS};r++){withHeld[r]=${V3}(filtered[r].x,held[r].x,filtered[r].z);}
+ for(var r=0;r<${rows};r++){withHeld[r]=${V3}(filtered[r].x,held[r].x,filtered[r].z);}
  let box=minMax3x3W3(withHeld);
- var lo:array<${F},${LANE_ROWS}>;var hi:array<${F},${LANE_ROWS}>;var weight:array<${F},${LANE_ROWS}>;
- for(var r=0;r<${LANE_ROWS};r++){lo[r]=box.lo[r].x;hi[r]=box.hi[r].x;weight[r]=select(0.0,relax[r],relaxing&&relax[r]>${wgslF32(1 / THIN_MASK_BITS.most)});}`
+ var lo:array<${F},${rows}>;var hi:array<${F},${rows}>;var weight:array<${F},${rows}>;
+ for(var r=0;r<${rows};r++){lo[r]=box.lo[r].x;hi[r]=box.hi[r].x;weight[r]=select(0.0,relax[r],relaxing&&relax[r]>${wgslF32(1 / THIN_MASK_BITS.most)});}`
 }
 
 /** The measure's box, relaxed by the thin geometry, and the energy past it. */
-const boxText = ({ F, V2 }: RejectionTypes) => ` if(relaxing){
+const boxText = (rows: LaneRows, { F, V2 }: RejectionTypes) => ` if(relaxing){
   var kept:PxW1;
-  for(var r=0;r<${LANE_ROWS};r++){
+  for(var r=0;r<${rows};r++){
    lo[r]=lerpOf(lo[r],box.lo[r].z,weight[r]);hi[r]=lerpOf(hi[r],box.hi[r].z,weight[r]);
    kept[r]=clamp(filtered[r].z,lo[r],hi[r]);
   }
   let keptBox=minMax3x3W1(kept);
-  for(var r=0;r<${LANE_ROWS};r++){if(weight[r]>0.0){lo[r]=keptBox.lo[r];hi[r]=keptBox.hi[r];}}
+  for(var r=0;r<${rows};r++){if(weight[r]>0.0){lo[r]=keptBox.lo[r];hi[r]=keptBox.hi[r];}}
  }
  // In the responsive mode the clamp error follows the blur of the lesser total variation of the input's change and of the input. The mode is the
  // uniform's, so the branch is taken by the whole workgroup together, the network's barriers inside it.
- var variation:array<${F},${LANE_ROWS}>;
+ var variation:array<${F},${rows}>;
  if(shadingResponsive()){
   var pair:PxW2;
-  for(var r=0;r<${LANE_ROWS};r++){pair[r]=${V2}(abs(lumas[r].x-crossed[r].x),crossed[r].x);}
+  for(var r=0;r<${rows};r++){pair[r]=${V2}(abs(lumas[r].x-crossed[r].x),crossed[r].x);}
   let total=totalVariation3x3W2(pair);
   var least:PxW1;
-  for(var r=0;r<${LANE_ROWS};r++){least[r]=min(abs(total[r].x),abs(total[r].y));}
+  for(var r=0;r<${rows};r++){least[r]=min(abs(total[r].x),abs(total[r].y));}
   let blurred=blur3x3W1(least);
-  for(var r=0;r<${LANE_ROWS};r++){variation[r]=blurred[r];}
+  for(var r=0;r<${rows};r++){variation[r]=blurred[r];}
  }
- var energy:PxW2;var delta:array<${F},${LANE_ROWS}>;
- for(var r=0;r<${LANE_ROWS};r++){
+ var energy:PxW2;var delta:array<${F},${rows}>;
+ for(var r=0;r<${rows};r++){
   let boxSize=box.hi[r].y-box.lo[r].y;
   let clampError=max(max(Q,variation[r]),boxSize*${wgslF32(FILTERING_WEIGHT * 0.25)})+Q;
   let past=filtered[r].z;
@@ -94,12 +99,12 @@ const boxText = ({ F, V2 }: RejectionTypes) => ` if(relaxing){
 /** The history update replayed on the luma, what of its gradient is a flicker, and the outputs: the
  *  flicker history of the texels the workgroup writes, and the error and count of every texel of
  *  its tile. */
-const replayText = ({ F, V2, V4, rcp, cast }: RejectionTypes) => {
+const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) => {
   const G = wgslF32(FLICKER_GHOSTING)
   return ` // The history update replayed on the luma, and what of its gradient is a flicker.
- var swing:PxW2;var history:array<${F},${LANE_ROWS}>;var gradient:array<${F},${LANE_ROWS}>;var prevGradient:array<${F},${LANE_ROWS}>;
- var flickered:array<${F},${LANE_ROWS}>;var thinRegion:array<bool,${LANE_ROWS}>;
- for(var r=0;r<${LANE_ROWS};r++){
+ var swing:PxW2;var history:array<${F},${rows}>;var gradient:array<${F},${rows}>;var prevGradient:array<${F},${rows}>;
+ var flickered:array<${F},${rows}>;var thinRegion:array<bool,${rows}>;
+ for(var r=0;r<${rows};r++){
   let clampBlend=spread.lo[r].y;
   let blendFinal=saturate(1.0-max(spread.hi[r].x,0.0)*(1.0/delta[r]));
   let input=lumas[r].x;let past=lumas[r].y;
@@ -123,7 +128,7 @@ const replayText = ({ F, V2, V4, rcp, cast }: RejectionTypes) => {
  }
  let spreadSwing=max3x3W2(max3x3W2(swing));
  var out:Flicker;
- for(var r=0;r<${LANE_ROWS};r++){
+ for(var r=0;r<${rows};r++){
   var newGradient=prevGradient[r]*${wgslF32(FLICKER_GHOSTING - 1)}*(flickered[r]-1.0)+gradient[r];
   var total=prev[r].z*${wgslF32(1 - FLICKER_GHOSTING)}*still[r]+spreadSwing[r].x;
   var count=prev[r].w*${wgslF32(FLICKER_COUNT_MAX * (1 - FLICKER_GHOSTING))}*still[r]+spreadSwing[r].y;
@@ -164,13 +169,17 @@ const replayText = ({ F, V2, V4, rcp, cast }: RejectionTypes) => {
  * relaxation, and returns the error and the count of each texel of the tile — the ones it only
  * reads too —, writing the flicker history of the texels the workgroup writes.
  */
-export const flickerMeasureWgsl = (t: RejectionTypes, wave?: Wave) => {
+export const flickerMeasureWgsl = (
+  t: RejectionTypes,
+  wave?: Wave,
+  rows: LaneRows = LANE_ROWS_GUARANTEED,
+) => {
   const { F, S } = t
   return wgslBlock(
-    `FLICKER_MEASURE${S}_WGSL`,
+    `FLICKER_MEASURE${S}${rowsSuffix(rows)}_WGSL`,
     [
-      ...networkOf(t, wave),
-      ...annihilateWgsl(t, wave),
+      ...networkOf(t, wave, rows),
+      ...annihilateWgsl(t, wave, rows),
       colorSpacesWgsl(t),
       safeRcp,
       TAA_VIEW_WGSL,
@@ -178,8 +187,8 @@ export const flickerMeasureWgsl = (t: RejectionTypes, wave?: Wave) => {
       REPROJECTED_FLAGS_WGSL,
       DISPLAY_STEP_ERROR_WGSL,
     ],
-    `struct Flicker{error:array<${F},${LANE_ROWS}>,count:array<${F},${LANE_ROWS}>}
-fn measureFlicker(pixel:array<vec2i,${LANE_ROWS}>,place:array<vec2i,${LANE_ROWS}>,writes:array<bool,${LANE_ROWS}>,word:array<u32,${LANE_ROWS}>,opaque:array<vec3f,${LANE_ROWS}>,composed:array<vec3f,${LANE_ROWS}>,layers:array<vec4f,${LANE_ROWS}>,relax:array<${F},${LANE_ROWS}>,relaxing:bool,scale:f32)->Flicker{
-${[inputsText(t), boxText(t), replayText(t)].join('\n')}`,
+    `struct Flicker{error:array<${F},${rows}>,count:array<${F},${rows}>}
+fn measureFlicker(pixel:array<vec2i,${rows}>,place:array<vec2i,${rows}>,writes:array<bool,${rows}>,word:array<u32,${rows}>,opaque:array<vec3f,${rows}>,composed:array<vec3f,${rows}>,layers:array<vec4f,${rows}>,relax:array<${F},${rows}>,relaxing:bool,scale:f32)->Flicker{
+${[inputsText(rows, t), boxText(rows, t), replayText(rows, t)].join('\n')}`,
   )
 }

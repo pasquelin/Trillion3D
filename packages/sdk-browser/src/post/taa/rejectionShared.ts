@@ -4,7 +4,14 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { TAA_VIEW_WGSL } from './bindingsWgsl.ts'
 import { DISPLAY_STEP_ERROR, type Precision } from './colorSpaceWgsl.ts'
-import { type Channels, LANE_ROWS, networkOf, widthSuffix } from './rejectionNetworkWgsl.ts'
+import {
+  type Channels,
+  LANE_ROWS_GUARANTEED,
+  type LaneRows,
+  networkOf,
+  rowsSuffix,
+  widthSuffix,
+} from './rejectionNetworkWgsl.ts'
 import type { Wave } from './waveOps.ts'
 
 /** The display's step error `Q`, which the shading rejection and the flicker measure (`flickerMeasureWgsl.ts`) widen their clamps by. */
@@ -55,12 +62,12 @@ fn shadingResponsive()->bool{return view.rates.z>0.0;}`,
 /** The filtering weight of the binomial 3×3's centre: `1 / (1 + 4·½ + 4·¼)`. */
 export const FILTERING_WEIGHT = 1 / (1 + 4 * 0.5 + 4 * 0.25)
 /** Each of two values of `n` channels held in the 3×3 box of the other. */
-const annihilateText = (n: Channels) => {
+const annihilateText = (rows: LaneRows, n: Channels) => {
   const w = widthSuffix(n)
   return `/** \`v\` held in the box \`b\`. */
 fn heldIn${w}(v:Px${w},b:Box${w})->Px${w}{
  var o:Px${w};
- for(var r=0;r<${LANE_ROWS};r++){o[r]=clamp(v[r],b.lo[r],b.hi[r]);}
+ for(var r=0;r<${rows};r++){o[r]=clamp(v[r],b.lo[r],b.hi[r]);}
  return o;
 }
 /** \`toClamp\` held in the 3×3 box of \`guide\` held in the 3×3 box of \`toClamp\` (\`own\`, its 3×3 box): each
@@ -74,9 +81,17 @@ const ANNIHILATE_WIDTHS = [3, 2] as const
 
 /** The values held in each other's box, which the shading rejection and the flicker measure
  *  (`flickerMeasureWgsl.ts`) both bring onto each other. */
-export const annihilateWgsl = (p: Precision, wave?: Wave) => {
-  const network = networkOf(p, wave)
+export const annihilateWgsl = (
+  p: Precision,
+  wave?: Wave,
+  rows: LaneRows = LANE_ROWS_GUARANTEED,
+) => {
+  const network = networkOf(p, wave, rows)
   return ANNIHILATE_WIDTHS.map((n) =>
-    wgslBlock(`REJECT_SHADING_ANNIHILATE${n}${p.S}_WGSL`, network, annihilateText(n)),
+    wgslBlock(
+      `REJECT_SHADING_ANNIHILATE${n}${p.S}${rowsSuffix(rows)}_WGSL`,
+      network,
+      annihilateText(rows, n),
+    ),
   )
 }
