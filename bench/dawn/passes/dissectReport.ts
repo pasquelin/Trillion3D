@@ -46,12 +46,16 @@ export function dissectText(
   segment: string,
   result: ReturnType<typeof stepsOf>,
   variants: readonly Variant[],
+  failed: readonly string[] = [],
 ) {
   const total = result.wholePassMs || 1
+  const left = failed.length
+    ? ` The cuts ${failed.join(', ')} never played (their stopped shader failed): their steps are merged into the next.`
+    : ''
   return [
     `# Dissect — ${pass}, segment ${segment}`,
     '',
-    `The pass takes ${ms(result.wholePassMs, 3)} ms of a ${ms(result.wholeMs)} ms frame. Each cut variant ran the shader up to a named point; a step is the difference between a cut and the one before. Drift between the two whole runs: ${ms(result.driftMs, 3)} ms; steps under ${ms(result.noiseMs, 3)} ms are noise.`,
+    `The pass takes ${ms(result.wholePassMs, 3)} ms of a ${ms(result.wholeMs)} ms frame. Each cut variant ran the shader up to a named point; a step is the difference between a cut and the one before. Drift between the two whole runs: ${ms(result.driftMs, 3)} ms; steps under ${ms(result.noiseMs, 3)} ms are noise.${left}`,
     '',
     table(
       ['step', 'frame ms', 'pass ms', 'share of pass', ''],
