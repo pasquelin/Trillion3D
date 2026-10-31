@@ -12,6 +12,7 @@ import {
 } from './colorSpaceWgsl.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { Wave } from './waveOps.ts'
+import { updateLanesOf, updateTileOf } from './updateTile.ts'
 import { ANTI_ALIAS_NEUTRAL } from './spatialAntiAliasingWgsl.ts'
 import { TILE_CLAMP_WGSL } from './tileWgsl.ts'
 import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
@@ -71,22 +72,12 @@ const viewText = ({ V3, V4 }: Precision) => ` let shown=u32(view.params.w);
  else if(shown>=${FIRST_ANALYSIS_VIEW}u){color=${V4}(${V3}(rejected.rgb),1.0);}
 `
 
-/** The texels a workgroup of the update covers across: 8, the lanes' places in a tile (`lanePixel`). */
-const UPDATE_TILE_ACROSS = 8
-/** The lanes of a workgroup: a wave program's subgroup, else 64 for the 32-bit program and 32 for
- *  the 16-bit one, which takes two pixels a lane. */
-const lanesOf = (wave: Wave | undefined, pixels: number) => wave?.lanes ?? 64 / pixels
-/** The rows a lane's first pixel covers in its tile: its lanes over 8; a 16-bit program's second
- *  pixel lies as many rows below. */
-const tileDown = (wave: Wave | undefined, pixels: number) =>
-  lanesOf(wave, pixels) / UPDATE_TILE_ACROSS
-
 /**
  * The place of lane `t` in its tile, `x` across and `y` down: the lowest bit of `t` is the lowest of
  * `x`, the next the lowest of `y`, the two after the others of `x`, then those of `y` — the lanes
  * whose places differ by one pixel across or down are the lanes that differ in one of their lowest
  * four bits, so the 2×2 of a half-size texel is four lanes of consecutive places, and its mean two
- * exchanges (`halfText`). A tile of 32 lanes is 8 across and 4 down, one of 16 lanes 8 and 2.
+ * exchanges (`halfText`). A wave of 32 lanes covers 8 across and 4 down, one of 16 lanes 8 and 2.
  */
 const LANE_PIXEL = `fn lanePixel(t:u32)->vec2i{
  return vec2i(i32((t&1u)|((t>>1u)&6u)),i32(((t>>1u)&1u)|((t>>3u)&6u)));
@@ -100,7 +91,7 @@ export interface UpdateOptions {
   validity?: GPUTextureFormat
   half?: boolean
   wave?: Wave
-  /** The precision of its colours and weights: 16 bits takes two pixels a lane (`Precision`). */
+  /** The precision of its colours and weights (`Precision`). */
   precision?: Precision
 }
 
@@ -108,13 +99,13 @@ export interface UpdateOptions {
  *  fixes the subgroup it runs as — a workgroup of its lanes, its size pinned where the adapter
  *  runs others (`Wave.pinned`) — and takes its lane from the subgroup (`subgroup_invocation_id`);
  *  the plain one from the workgroup's index. */
-const updateEntry = (wave: Wave | undefined, half: boolean, pixels: number) =>
+const updateEntry = (wave: Wave | undefined, half: boolean) =>
   wave
     ? `enable subgroups;
 ${wave.pinned ? 'enable subgroup_size_control;\n' : ''}diagnostic(off,subgroup_uniformity);
 @compute @workgroup_size(${wave.lanes})${wave.pinned ? ` @subgroup_size(${wave.lanes})` : ''}
 fn resolve(@builtin(workgroup_id) wg:vec3u,@builtin(subgroup_invocation_id) lane:u32){`
-    : `${half ? `var<workgroup> halfTile:array<vec4f,${lanesOf(wave, pixels)}>;\n` : ''}@compute @workgroup_size(${lanesOf(wave, pixels)})
+    : `${half ? `var<workgroup> halfTile:array<vec4f,${updateLanesOf(wave)}>;\n` : ''}@compute @workgroup_size(${updateLanesOf(wave)})
 fn resolve(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane:u32){`
 
 /**
@@ -138,25 +129,21 @@ ${exchange(1)}${exchange(2)}  let quad=hp>>vec2u(1u);
 `
 }
 
-/** What the stages of the update's text share: the precision, the form of the program, the pixels a
- *  lane takes and the rows each covers in its tile. */
+/** What the stages of the update's text share: the precision and the form of the program. */
 interface UpdateText {
   readonly p: Precision
   readonly filtered: boolean
   readonly historyFormat: GPUTextureFormat
   readonly wave: Wave | undefined
   readonly half: boolean
-  readonly pixels: number
-  readonly down: number
 }
 
 /** The entry and the history pixel a lane takes: its place, its uv and the render texel it falls in. */
-const updateHeadText = ({ p, pixels, down, wave, half }: UpdateText) => {
+const updateHeadText = ({ p, wave, half }: UpdateText) => {
   const { F } = p
-  return `${LANE_PIXEL}${updateEntry(wave, half, pixels)}
+  return `${LANE_PIXEL}${updateEntry(wave, half)}
  let ratio=view.viewport.x*view.render.z;let ratioP=${F}(ratio);
- for(var px=0;px<${pixels};px++){
- let hp=vec2i(wg.xy)*vec2i(${UPDATE_TILE_ACROSS},${down * pixels})+lanePixel(lane)+vec2i(0,px*${down});
+ let hp=vec2i(wg.xy)*vec2i(${updateTileOf(wave).join(',')})+lanePixel(lane);
  let pixel=vec2f(hp)+vec2f(0.5);
  let uv=pixel*view.viewport.zw;
  let screen=uvToNdc(uv);
@@ -255,7 +242,7 @@ const updateWeightsText = ({ p }: UpdateText) => {
 }
 
 /** The kernel, the history held to its box, the validity, and the blend dithered to the history's format. */
-const updateBlendText = ({ p, down, filtered, historyFormat }: UpdateText) => {
+const updateBlendText = ({ p, filtered, historyFormat }: UpdateText) => {
   const { F, V3, V4, S } = p
   return `${kernelText(filtered, p)}
  // @cut kernel keep: if(f32(filtered.x)+f32(filtered.y)+f32(filtered.z)+f32(lo.x)+f32(hi.y)+f32(total)+f32(past.color.x)+f32(past.tag.x)+f32(prevWeight)+f32(currentWeight)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
@@ -275,8 +262,8 @@ const updateBlendText = ({ p, down, filtered, historyFormat }: UpdateText) => {
  let whScaled=${F}(wh*blendScale);let wcScaled=${F}(wc*blendScale);
  var color=blended*whScaled+filtered*wcScaled;
  // @cut blend keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
- // One draw a lane, at its first pixel, for each pixel it takes.
- let random=${F}(frameRandom(hp-vec2i(0,px*${down}),u32(view.jitter.w)).x);
+ // One draw a pixel.
+ let random=${F}(frameRandom(hp,u32(view.jitter.w)).x);
  color=${V4}(clamp(ditherFloat${S}(color.rgb,random,${V3}(${quantizationErrorsOf(historyFormat)})),${V3}(0.0),${V3}(${F}(min(${wgslF32(MAX_10_BIT_FLOAT)},${wgslF32(HALF_MAX)})))),color.a);
  // @cut dither keep: if(f32(color.x)+f32(color.y)+f32(color.z)+f32(color.w)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
@@ -287,8 +274,7 @@ const updateStoreText = ({ p, filtered, wave, half }: UpdateText) => {
   return `${viewText(p)}${layerText(filtered, 'kept', V4)} if(all(hp<vec2i(textureDimensions(historyOut)))){
 ${taaStores(filtered)} }
  // @cut stored keep: if(f32(color.x)+f32(validity)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}
-${half ? halfText(wave, p) : ''} }
-}`
+${half ? halfText(wave, p) : ''}}`
 }
 
 /**
@@ -358,15 +344,12 @@ export const taaResolveShader = (
   { validity = 'rgba8unorm', half = false, wave, precision = FULL_PRECISION }: UpdateOptions = {},
 ) => {
   const p = precision
-  const pixels = p.S ? 2 : 1
   const text: UpdateText = {
     p,
     filtered,
     historyFormat,
     wave,
     half,
-    pixels,
-    down: tileDown(wave, pixels),
   }
   return wgslProgram(
     [
