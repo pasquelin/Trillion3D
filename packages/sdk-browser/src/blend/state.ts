@@ -116,9 +116,6 @@ function tableState() {
     ...transparentOcclusionState(),
     /** Table entries changed by the residency journal, awaiting a partial upload. */
     dirtySpans: createChangedRuns(),
-    /** A span moved since the transparent clusters' deformation rows were written
-     *  (`../deformation/blendedRows.ts`). */
-    deformedEntriesStale: true,
     /** The transparent groups of each view, by `viewKey`: the main image, a face of the sky meshes' capture and a planar view keep
      *  their own, so one view's resources never void another's (`blendGroupsOf`). */
     viewGroups: new WeakMap<object, BlendViewGroups>(),

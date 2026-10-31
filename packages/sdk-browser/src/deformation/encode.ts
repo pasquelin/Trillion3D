@@ -1,5 +1,6 @@
 import type { ComputeRun } from '../gpu/core/lazyComputePass.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import type { TransparentTable } from '../blend/transparent/table.ts'
 import { createDeformedEntries, sendDeformedEntries, writeDeformedEntries } from './blendedRows.ts'
 
 /** The stage's buffers, refilled each image: the compute keeps its own copy when it binds them. */
@@ -48,22 +49,23 @@ export function encodeDeformedClusters(rt: WebgpuPagesRuntime, run: ComputeRun) 
 
 /** The deformation of the transparent clusters, once an image, as their instances are made and
  *  before anything draws them: no decode lists them (`blendedRows.ts`). Their rows are written
- *  again when a span moved (`deformedEntriesStale`). */
-export function encodeDeformedEntries(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
+ *  again when a span moved; called ahead of the spans' upload, which clears the marks it reads. */
+export function encodeDeformedEntries(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  table: TransparentTable,
+) {
   const { vis, blendState, run } = rt,
     device = rt.gpu.device
-  if (!device || !vis.deformation || !vis.deformationCompute || !fillBuffers(rt)) return
+  if (!device || !vis.deformation || !vis.deformationCompute) return
   const held = (vis.deformedEntries ??= createDeformedEntries())
-  if (held.frame === run.frame) return
-  if (blendState.deformedEntriesStale) {
-    if (!writeDeformedEntries(held, blendState, vis.deformation)) return
+  if (blendState.dirtySpans.count) held.stale = true
+  if (held.frame === run.frame || !fillBuffers(rt)) return
+  if (held.stale) {
+    writeDeformedEntries(held, table, blendState, vis.deformation)
     sendDeformedEntries(device, held)
-    blendState.deformedEntriesStale = false
+    held.stale = false
   }
   held.frame = run.frame
-  if (held.count)
-    vis.deformationCompute.encodeEntries(encoder, buffers, run.frame, {
-      table: held.buffer!,
-      count: held.count,
-    })
+  if (held.count) vis.deformationCompute.encodeEntries(encoder, buffers, run.frame, held)
 }

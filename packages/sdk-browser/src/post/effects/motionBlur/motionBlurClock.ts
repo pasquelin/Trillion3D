@@ -15,16 +15,10 @@ const START_FRAME = 1 / 60
  * - with none (0) the frame follows the page's: each new image's length moves it a tenth of the
  *   way, from 60 frames a second, so the streak is smooth where the rate is not;
  * - the first image has no frame before it: it takes the target's own length, a scale of 1.
- *
- * The frame the motion was measured over is the longer of the image's and the one before it: what
- * the physics draws moved by the frame before's length (`physics/step/stepClock.ts`, `drawn`), the
- * camera by the image's own. A short frame after a long one divided by its own length would
- * stretch the long frame's motion by their ratio; the steady rate is unchanged.
  */
 export function createMotionBlurClock() {
   let target = START_FRAME,
-    last = Number.NaN,
-    before = 0
+    last = Number.NaN
   return {
     next(now: number, targetFps: number) {
       const measured = Number.isNaN(last) ? undefined : (now - last) / 1000
@@ -32,9 +26,7 @@ export function createMotionBlurClock() {
       if (targetFps > 0) target = 1 / targetFps
       const frame = Math.max(measured ?? target, LEAST_FRAME_SECONDS)
       if (targetFps <= 0) target += (frame - target) * FOLLOW
-      const longest = Math.max(frame, before)
-      before = measured ?? 0
-      return target / longest
+      return target / frame
     },
   }
 }

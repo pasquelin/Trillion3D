@@ -16,12 +16,11 @@ export function encodeTransparentInstances(
   occluded = true,
 ) {
   const { blendState, run, vis } = rt,
-    { table, compaction, dirtySpans } = blendState,
+    { table, compaction } = blendState,
     selection = run.gpuSelection
   if (!table) return
-  if (dirtySpans.count) blendState.deformedEntriesStale = true
+  vis.deformationCode?.encodeDeformedEntries(rt, encoder, table)
   refreshTransparentSpans(rt)
-  vis.deformationCode?.encodeDeformedEntries(rt, encoder)
   if (!selection || !compaction?.encode) return
   if (!occluded) {
     encoder.clearBuffer(compaction.occludedBuffer)
