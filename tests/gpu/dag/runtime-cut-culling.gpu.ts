@@ -35,7 +35,7 @@ function columnGrid(side: number) {
 /** The grid cut at run time, as one root: its pages' boxes and the hierarchy the cut built, read
  *  through the engine's adapter (`cullingNodes`). */
 async function cutRoot(side: number): Promise<DagRoot> {
-  const cut = await cutDrawnTriangles(columnGrid(side), false, false)
+  const cut = await cutDrawnTriangles(columnGrid(side), false, false, false)
   const pages = cut.pages.map((page, id) => ({
     url: `p${id}`,
     level: 0,

@@ -1,5 +1,5 @@
 //! THE TRIANGLE CLUSTERER, one for the compiler's DAG levels and for the cuts the world makes at
-//! run time (`wasm/clusters.rs`, in the page worker): indexed triangles in, clusters out.
+//! run time (`geometry-rust/src/runtime.rs`, in the page worker): indexed triangles in, clusters out.
 //!
 //! Free to reorder (an opaque cut, a cooked mesh), the clusters are the parts of the triangles'
 //! graph (`partition_triangles`, by `partition.rs`): two triangles that run one edge between the
@@ -104,7 +104,7 @@ pub fn cluster(positions: &[f32], indices: &[u32], caps: Caps, keep_order: bool)
 /// Beside the parts, per corner of their triangles, the edges an edge carries out of its part:
 /// the count `carried` holds for its corner (zero past its end), plus each link of its edge to a
 /// triangle of another part, at most 255 — what the DAG carries from one cut to the next as the
-/// edges its clusters share with others (`asset-compiler-rust/src/dag/clusters.rs`).
+/// edges its clusters share with others (`geometry-rust/src/dag/clusters.rs`).
 pub fn partition_triangles(
     positions: &[f32],
     indices: &[u32],

@@ -47,7 +47,7 @@ unsafe fn release<T>(offset: u32, len: usize) {
 ///
 /// # Safety
 /// The range must lie in a live `arena_alloc` reservation, aligned for `T`.
-pub(crate) unsafe fn view<'a, T>(offset: u32, count: usize) -> &'a [T] {
+pub unsafe fn view<'a, T>(offset: u32, count: usize) -> &'a [T] {
     core::slice::from_raw_parts(offset as *const T, count)
 }
 
@@ -55,7 +55,7 @@ pub(crate) unsafe fn view<'a, T>(offset: u32, count: usize) -> &'a [T] {
 ///
 /// # Safety
 /// As `view` when `count` is not 0.
-pub(crate) unsafe fn view_or_empty<'a, T>(offset: u32, count: usize) -> &'a [T] {
+pub unsafe fn view_or_empty<'a, T>(offset: u32, count: usize) -> &'a [T] {
     match count {
         0 => &[],
         _ => view(offset, count),
@@ -66,7 +66,7 @@ pub(crate) unsafe fn view_or_empty<'a, T>(offset: u32, count: usize) -> &'a [T] 
 ///
 /// # Safety
 /// As `view`, and no other view of the range may be alive.
-pub(crate) unsafe fn view_mut<'a, T>(offset: u32, count: usize) -> &'a mut [T] {
+pub unsafe fn view_mut<'a, T>(offset: u32, count: usize) -> &'a mut [T] {
     core::slice::from_raw_parts_mut(offset as *mut T, count)
 }
 

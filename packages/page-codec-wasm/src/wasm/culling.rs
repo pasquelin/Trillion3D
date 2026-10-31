@@ -1,6 +1,7 @@
-//! Raw ABI of the culling hierarchy builder (`../culling.rs`) for the cuts the world makes at run
-//! time: byte offsets into `arena_alloc` reservations, like `encode.rs`. The loader is
-//! `packages/sdk-browser/src/geometry/codec/cullingHierarchy.ts`.
+//! Raw ABI of the culling hierarchy builder (`../culling.rs`) for pages built apart — the tests'
+//! fixture primitives: byte offsets into `arena_alloc` reservations, like `encode.rs`. The loader is
+//! `packages/sdk-browser/src/geometry/codec/cullingBuilder.fixture.ts`; the run-time cut builds its
+//! own hierarchy in Rust (`geometry-rust/src/runtime.rs`).
 //!
 //! The answer is built by `culling_build` and held for the loader (`held.rs`): the node count is
 //! known only once built.

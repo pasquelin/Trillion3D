@@ -73,6 +73,8 @@ openusd = "0.7.0"
 # dequantization are written there once; the compiler encodes with them, bounds each cluster's box
 # on what they decode to, and proves that what it encodes decodes identically.
 trillion3d-page-codec = { path = "../page-codec-wasm" }
+# The cluster hierarchy and its simplifier, which the browser's kernels build with too.
+trillion3d-geometry = { path = "../geometry-rust" }
 # The maths primitives — vectors, boxes, the 4×4 product, fdlibm's arc cosine —, written once for
 # the codec and the compiler.
 trillion3d-math = { path = "../math/rust" }

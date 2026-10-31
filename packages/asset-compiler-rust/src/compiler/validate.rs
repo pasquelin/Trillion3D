@@ -3,14 +3,12 @@ use crate::*;
 mod options;
 pub(crate) use options::validate_compile_options;
 
-pub(crate) fn invalid(message: impl Into<String>) -> CompilerError {
-    GLTF.bad(message)
-}
+pub(crate) use trillion3d_geometry::invalid;
 /// The typed readers of a JSON document — the one family, whatever the document —, each refusal
 /// named under the document's error code.
 pub(crate) struct Fields(pub(crate) &'static str);
 /// The readers of the source glTF.
-pub(crate) const GLTF: Fields = Fields("INVALID_GLTF");
+pub(crate) const GLTF: Fields = Fields(trillion3d_geometry::error::INVALID_GLTF);
 /// The readers of a job's options.
 pub(crate) const OPTIONS: Fields = Fields("INVALID_OPTIONS");
 impl Fields {
@@ -130,11 +128,15 @@ impl Fields {
         }
     }
 }
-impl CompilerError {
+/// A refusal named in the source it was raised in.
+pub(crate) trait Within {
     /// The same refusal, naming the source glTF mesh and primitive it was raised in: page ids
     /// restart at 0 in every primitive, so a page named alone is ambiguous in a cook of several.
     /// A cancellation is no refusal of that primitive and keeps its message.
-    pub(crate) fn within(mut self, mesh: usize, primitive: usize) -> Self {
+    fn within(self, mesh: usize, primitive: usize) -> Self;
+}
+impl Within for CompilerError {
+    fn within(mut self, mesh: usize, primitive: usize) -> Self {
         if self.code != crate::CANCELLED {
             self.message = format!("Mesh {mesh} primitive {primitive}: {}", self.message);
         }

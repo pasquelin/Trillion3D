@@ -1,7 +1,6 @@
 //! The grid every page of a primitive shares, written once for both cuts: the compiler's
 //! (`geometry_page::quant::page_grid`) and the one the engine runs on drawn triangles
-//! (`packages/sdk-browser/src/geometry/runtime/runtimeCut.ts`), through the SDK module
-//! (`wasm/grid.rs`). The position precision follows how fine the primitive's clusters are, as a
+//! (`geometry-rust/src/runtime.rs`), in the SDK module. The position precision follows how fine the primitive's clusters are, as a
 //! mesh build sets it; the normals' and tangents' are the mesh's, or the format's.
 
 use super::quant::rounded_cell;

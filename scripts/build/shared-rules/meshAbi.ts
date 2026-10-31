@@ -1,10 +1,10 @@
 // The compiler's settings of meshes and objects, written once in TypeScript and printed into the
-// compiler's Rust (`../generate-shared-rules.ts`): `shared_math/abi/meshes.rs`, which `abi.rs`
-// re-exports.
+// Rust (`../generate-shared-rules.ts`): `geometry-rust/src/abi_meshes.rs`, beside the mesh builder that
+// reads them, which the compiler's `abi.rs` re-exports.
 import * as compiler from '../../../packages/sdk-core/src/contracts/compilerAbi.ts'
 import { header, rustStrings } from './statements.ts'
 
-/** How each mesh is built and how each object is placed, `shared_math/abi/meshes.rs`. */
+/** How each mesh is built and how each object is placed, `geometry-rust/src/abi_meshes.rs`. */
 export function meshAbiRust() {
   const mesh = compiler.MESH_BUILD_RULES
   const shape = compiler.HLOD_SHAPE_RULES

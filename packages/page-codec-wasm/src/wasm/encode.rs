@@ -68,14 +68,23 @@ pub mod meta {
     pub const RESIDENT_BYTES: usize = 12;
 }
 
-/// Writes the page `request` describes. Returns 0, its header answered in `meta` and the page held;
-/// or 1 with the refusal's code in `meta`.
+/// A request block read (`request`): its triangles, its positions, the attributes it carries, its
+/// skin and morph targets, and the position precision of its grid. The run-time cut reads its
+/// triangles the same way (`trillion3d-geometry`, `runtime_cut`).
+pub struct Request<'a> {
+    pub indices: &'a [u32],
+    pub positions: &'a [f32],
+    pub attributes: Vec<Attribute>,
+    pub deformation: Deformation,
+    pub precision: i32,
+}
+
+/// The request block at `request`.
 ///
 /// # Safety
-/// `request` and `meta` must lie in live `arena_alloc` reservations of `REQUEST_WORDS` and
-/// `META_WORDS` words, and every offset the request names in one holding the counts it states.
-#[no_mangle]
-pub unsafe extern "C" fn encode_page(request: u32, meta: u32) -> u32 {
+/// `request` must lie in a live `arena_alloc` reservation of `REQUEST_WORDS` words, and every
+/// offset it names in one holding the counts it states.
+pub unsafe fn read_request<'a>(request: u32) -> Request<'a> {
     let r: &[u32] = view(request, REQUEST_WORDS);
     let vertices = r[request::VERTEX_COUNT] as usize;
     let indices = view(r[request::INDICES], r[request::INDEX_COUNT] as usize);
@@ -112,7 +121,6 @@ pub unsafe extern "C" fn encode_page(request: u32, meta: u32) -> u32 {
             });
         }
     }
-    let carried: Vec<&Attribute> = attributes.iter().collect();
     let influences = r[request::INFLUENCES] as usize;
     let mut deformation = Deformation::default();
     if r[request::JOINTS] != 0 {
@@ -133,8 +141,38 @@ pub unsafe extern "C" fn encode_page(request: u32, meta: u32) -> u32 {
             });
         }
     }
-    let grid = PageGrid::at(r[request::POSITION_PRECISION] as i32);
-    match encode_deformed(indices, positions, &carried, (&deformation, &[]), grid) {
+    Request {
+        indices,
+        positions,
+        attributes,
+        deformation,
+        precision: r[request::POSITION_PRECISION] as i32,
+    }
+}
+
+/// Writes the page `request` describes. Returns 0, its header answered in `meta` and the page held;
+/// or 1 with the refusal's code in `meta`.
+///
+/// # Safety
+/// `request` and `meta` must lie in live `arena_alloc` reservations of `REQUEST_WORDS` and
+/// `META_WORDS` words, and every offset the request names in one holding the counts it states.
+#[no_mangle]
+pub unsafe extern "C" fn encode_page(request: u32, meta: u32) -> u32 {
+    let Request {
+        indices,
+        positions,
+        attributes,
+        deformation,
+        precision,
+    } = read_request(request);
+    let carried: Vec<&Attribute> = attributes.iter().collect();
+    match encode_deformed(
+        indices,
+        positions,
+        &carried,
+        (&deformation, &[]),
+        PageGrid::at(precision),
+    ) {
         Ok(page) => {
             answer_header(meta, &page.header);
             let words = view_mut::<u32>(meta, META_WORDS);
@@ -170,7 +208,7 @@ pub(crate) unsafe fn answer_header(answer: u32, header: &Header) {
 ///
 /// # Safety
 /// `meta` must lie in a live `arena_alloc` reservation of `META_WORDS` words.
-pub(crate) unsafe fn refuse(meta: u32, code: &str) -> u32 {
+pub unsafe fn refuse(meta: u32, code: &str) -> u32 {
     let code = code.as_bytes();
     assert!(code.len() <= (META_WORDS - 1) * 4);
     *(meta as *mut u32) = code.len() as u32;

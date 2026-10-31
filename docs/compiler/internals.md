@@ -7,7 +7,7 @@ Paths are under `packages/asset-compiler-rust/src/`.
 | Import | Sources to drivers; converters write glTF under `native/imports/` | `plugins.rs`, `plugins/scene/convert.rs` |
 | Scene loading | Decompression, rendered nodes, GPU instancing | `compiler/source.rs`, `load/compressed.rs`, `source/nodes.rs`, `source/instancing.rs` |
 | Admission | Refuses a job above budget; waves | `compiler/plan.rs`, `compiler/budget.rs` |
-| Simplification and DAG | Level 0 clusters, groups simplified (borders locked) and re-split ([How a mesh coarsens](how-a-mesh-coarsens.md#how-a-mesh-coarsens)) | `dag.rs`, `dag/`, `src/simplify.rs`, `simplify/region.rs`, `page-codec-wasm/src/partition.rs`, `page-codec-wasm/src/clusters.rs`; corpus `src/tests/corpus.rs` |
+| Simplification and DAG | Level 0 clusters, groups simplified (borders locked) and re-split ([How a mesh coarsens](how-a-mesh-coarsens.md#how-a-mesh-coarsens)) | `geometry-rust/src/dag.rs`, `dag/`, `simplify.rs`, `simplify/region.rs`, `page-codec-wasm/src/partition.rs`, `page-codec-wasm/src/clusters.rs`; corpus `src/tests/corpus.rs` |
 | Pages | Quantized cluster pages, delta byte planes ([FORMAT.md](../format/pages.md#pages)), bundles, paged manifest | `page-codec-wasm/src/encode.rs`, `page-codec-wasm/src/disk.rs`, `pages/dependencies.rs`, `pages/manifest.rs` |
 | Deformation | Joints, weights, morph targets, soft-body ids, bounds | `page-codec-wasm/src/encode/deformation.rs`, `geometry_page/deform.rs` |
 | Coplanar cuts | Order of coplanar surfaces | `coplanar.rs` |

@@ -4,7 +4,7 @@
 //   packages/page-codec-wasm/src/deform.rs
 //   packages/page-codec-wasm/src/triangles.rs
 //   packages/page-codec-wasm/src/attributes.rs
-//   packages/asset-compiler-rust/src/dag.rs
+//   packages/geometry-rust/src/dag.rs
 // Edit the source, then run `pnpm run generate:shared-rules`.
 /** The `WGP3` quantized cluster page as every reader must know it (`docs/FORMAT.md`). */
 

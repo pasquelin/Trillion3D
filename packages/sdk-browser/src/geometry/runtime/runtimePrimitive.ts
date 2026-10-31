@@ -59,14 +59,14 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
     ...(boxes
       ? restBounds(boxes, id)
       : sprite || { min: page.min, max: page.max, sphere: page.sphere }),
-    role: 'exact',
+    role: page.level === 0 ? 'exact' : 'coarse',
     start: page.start,
-    level: 0,
-    lodError: 0,
-    parentError: null,
-    parentSphere: null,
-    group: null,
-    source: null,
+    level: page.level,
+    lodError: page.lodError,
+    parentError: page.parentError,
+    parentSphere: page.parentSphere,
+    group: page.group,
+    source: page.source,
     ...(kind.lines && { depthLayer: LINE_DEPTH_LAYER }),
     ...(!held && {
       geometry: {
@@ -87,7 +87,11 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
     pass: 'exact-clusters',
     clusterStrategy: 'dag-groups',
     pages,
-    structure: { version: 1, roots: pages.map((page) => page.id), groups: [] },
+    structure: {
+      version: 1,
+      roots: pages.filter((page) => page.parentError === null).map((page) => page.id),
+      groups: cut.groups,
+    },
     culling: sprite ? spriteCulling(cut.culling, sprite) : cut.culling,
     runtime: true,
     // Its tree is made with its cut, off the thread that draws (`geometry/work/task.ts`): a primitive with none is not met by a ray.

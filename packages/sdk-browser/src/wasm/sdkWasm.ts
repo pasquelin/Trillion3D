@@ -22,9 +22,13 @@ export type SdkWasm = {
   held_at(): number
   held_length(): number
   held_free(): void
-  /** The page encoder of the run-time cut (`../geometry/codec/encodeGeometryPage.ts`): 0 written, the
-   *  page held; 1 refused, its code in the answer block. */
+  /** The page encoder alone, over the run-time cut's request block (`../geometry/codec/pageRequest.ts`):
+   *  0 written, the page held; 1 refused, its code in the answer block. */
   encode_page(request: number, answer: number): number
+  /** The run-time cut (`geometry-rust/src/wasm.rs`): the triangles of the same request block cut as
+   *  the compiler cuts them, under `flags` (`wasm/cutAbi.ts`); 0 with the cut held and its length in
+   *  word 0 of `answer`, 1 with a refusal's code there. */
+  runtime_cut(request: number, flags: number, answer: number): number
   /** The page decoder (`../geometry/codec/geometryPage.ts`): `page_check` gates a page's header and
    *  answers its counts, `page_unpack` writes its indices and attributes into a block of the
    *  decoded bytes, `page_resident` writes the resident page the install pass writes into the pool
@@ -47,30 +51,9 @@ export type SdkWasm = {
     out: number,
     pool: number,
   ): number
-  /** The clusters of the run-time cut (`../geometry/codec/clusterTriangles.ts`): 0 built, the answer
-   *  held; 1 refused. */
-  cluster_build(
-    indices: number,
-    indexCount: number,
-    positions: number,
-    vertexCount: number,
-    rule: number,
-    caps: number,
-    meta: number,
-  ): number
-  /** The culling hierarchy of the run-time cut's pages (`../geometry/codec/cullingHierarchy.ts`): 0
+  /** The culling hierarchy of pages built apart (`../geometry/codec/cullingBuilder.fixture.ts`): 0
    *  built, the answer held; 1 refused. */
   culling_build(records: number, count: number, meta: number): number
-  /** The position precision of a primitive cut into clusters (`../geometry/runtime/cutGrid.ts`), one
-   *  signed word at `out`: 0 written, 1 when a cluster is too wide for the coarsest precision. */
-  grid_precision(
-    positions: number,
-    vertexCount: number,
-    indices: number,
-    ranges: number,
-    rangeCount: number,
-    out: number,
-  ): number
 }
 
 let pending: Promise<SdkWasm | null> | null = null

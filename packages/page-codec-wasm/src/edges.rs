@@ -1,5 +1,5 @@
 //! THE WELD AND THE DIRECTED EDGES of a triangle list, one for the clusterer (`clusters.rs`) and
-//! the compiler's DAG (`asset-compiler-rust/src/dag/clusters.rs`): vertices made one by their
+//! the compiler's DAG (`geometry-rust/src/dag/clusters.rs`): vertices made one by their
 //! position, and the edges between two positions, each found with those running it back.
 use trillion3d_math::scalar::normalized_bits;
 

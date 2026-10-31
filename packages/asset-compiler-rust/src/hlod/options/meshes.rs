@@ -2,7 +2,7 @@
 //! `compilerAbi.ts`): how the mesh of each actor it builds is built — what its finest level keeps
 //! and whether its near-collapsed triangles are dropped (`compiler/args/mesh_build.rs`), the size
 //! its cell keeps resident while the actor is loaded (`root_page_count`), and how it keeps its
-//! shape (`dag::MeshShaping`). A voxel layer's: how its cells' voxels are sampled, the six
+//! shape (`compiler::primitive::MeshShaping`). A voxel layer's: how its cells' voxels are sampled, the six
 //! `voxel…` settings of a mesh's build (`voxel::VoxelSettings`), and no other. Each setting its
 //! default, the reference's, when left out. The reference reads the build settings from the
 //! merging and proxy settings of those layers alone (an approximated layer's actors are built at
@@ -13,8 +13,8 @@ use super::*;
 use crate::compiler::args::mesh_build::mesh_build_of;
 use crate::compiler::args::name_match::present;
 use crate::compiler::pages::bundles::root_page_count;
+use crate::compiler::primitive::MeshShaping;
 use crate::compiler::validate::{Fields, OPTIONS};
-use crate::dag::MeshShaping;
 use crate::voxel::{ShapePreservation, VoxelSettings};
 
 /// How the mesh of an actor a layer builds is built: its shaping — what its finest level keeps,

@@ -1412,12 +1412,24 @@ dependencies = [
  "smallvec",
  "tar",
  "texture2ddecoder",
+ "trillion3d-geometry",
  "trillion3d-math",
  "trillion3d-page-codec",
  "ufbx",
  "wgpu",
  "yaml-rust2",
  "zip",
+]
+
+[[package]]
+name = "trillion3d-geometry"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "serde_json",
+ "smallvec",
+ "trillion3d-math",
+ "trillion3d-page-codec",
 ]
 
 [[package]]

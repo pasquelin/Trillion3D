@@ -16,7 +16,7 @@ import '../../wasm/sdkWasm.fixture.ts'
 
 /** The depth layer of every page the world cuts from `drawn`. */
 async function layers(drawn: NonNullable<ReturnType<typeof drawnTriangles>>) {
-  const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false), drawn)
+  const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false, false), drawn)
   urls.forEach((url) => URL.revokeObjectURL(url))
   return primitive.pages.map((page) => page.depthLayer ?? 0)
 }
@@ -43,6 +43,7 @@ test('the pages of a dashed line carry its distance along the line', async () =>
       drawnTriangles(path, 'lineStrip', { dashed })!,
       false,
       false,
+      false,
     )
     return cut.pages.map((page) => decodeGeometryPage(new Uint8Array(page.geometry)))
   }
@@ -64,6 +65,7 @@ test('a dashed line past 1024 units keeps its dashes at their distances', async 
   })
   const cut = await cutDrawnTriangles(
     drawnTriangles(path, 'lineStrip', { dashed: true })!,
+    false,
     false,
     false,
   )
@@ -96,7 +98,7 @@ test('a dashed line past 1024 units keeps its dashes at their distances', async 
 // and the ball of its radius there, which hold it however it turns.
 test("the pages of a sprite's quad are bounded by the cube of its radius", async () => {
   const drawn = drawnTriangles(geometry.plane(1, 1), 'sprite', { center: [0.5, 0] })!
-  const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false), drawn)
+  const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false, false), drawn)
   urls.forEach((url) => URL.revokeObjectURL(url))
   const r = Math.hypot(0.5, 1)
   for (const page of primitive.pages) {
@@ -115,12 +117,29 @@ test("the pages of a sprite's quad are bounded by the cube of its radius", async
 // Its tree for the rays is made with its cut, in the same task, for the faces of a mesh that does not deform.
 test('the primitive of a mesh of faces carries the tree its rays walk, a line or a dynamic geometry none', async () => {
   const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
-  const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false), drawn)
+  const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false, false), drawn)
   urls.forEach((url) => URL.revokeObjectURL(url))
   assert.equal(primitive.runtime, true)
   assert.equal(primitive.rayTracing!.triangles.length / 12, drawn.indices.length / 3)
   const edges = drawnTriangles(geometry.edges(geometry.box(1, 1, 1)), 'lineSegments')!
-  const lines = await cutRuntimePrimitive(packDrawn(edges, false), edges)
+  const lines = await cutRuntimePrimitive(packDrawn(edges, false, false), edges)
   lines.urls.forEach((url) => URL.revokeObjectURL(url))
   assert.equal(lines.primitive.rayTracing, undefined)
+})
+
+// A static mesh cut with its levels streams as a compiled one: its finest pages are the source,
+// its roots a coarser cover of fewer triangles, each group naming the pages it replaces.
+test('the primitive of a static mesh cut with its levels holds coarser roots and their groups', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 48, 24), 'triangles')!
+  const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false, true), drawn)
+  urls.forEach((url) => URL.revokeObjectURL(url))
+  const triangles = (pages: typeof primitive.pages) =>
+    pages.reduce((sum, page) => sum + page.count / 3, 0)
+  const structure = primitive.structure!
+  const exact = primitive.pages.filter((page) => page.role === 'exact')
+  const roots = primitive.pages.filter((page) => structure.roots.includes(page.id))
+  assert.equal(triangles(exact), drawn.indices.length / 3)
+  assert.ok(structure.groups.length > 0)
+  assert.ok(triangles(roots) < triangles(exact) / 2, `${triangles(roots)} root triangles`)
+  for (const page of roots) assert.equal(page.parentError, null)
 })

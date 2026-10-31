@@ -30,7 +30,7 @@ function geometry() {
 
 test('runtime cutter transfer and conservative joint bounds preserve influences beyond four', () => {
   const drawn = drawnTriangles(geometry(), 'triangles')!
-  const copied = unpackDrawn(packDrawn(drawn, false)).drawn
+  const copied = unpackDrawn(packDrawn(drawn, false, false)).drawn
   assert.equal(copied.deformation!.influences, 8)
   assert.deepEqual(copied.deformation!.joints, drawn.deformation!.joints)
   assert.equal(runtimeDeformation(copied)!.joints.length, 8 * 4)

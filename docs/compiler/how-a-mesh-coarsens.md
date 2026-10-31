@@ -1,6 +1,6 @@
 # How a mesh coarsens
 
-Every primitive's coarser levels are built by one cluster DAG (`asset-compiler-rust/src/dag`),
+Every primitive's coarser levels are built by one cluster DAG (`geometry-rust/src/dag`),
 carrying every page attribute (normal, stored tangent, texture sets, colour) and a skinned
 primitive's bones. The source is read as a mesh build reads it (`dag/input.rs`):
 

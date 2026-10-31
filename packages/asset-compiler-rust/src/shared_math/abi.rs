@@ -12,8 +12,7 @@
 //!   packages/sdk-core/src/scene/light/contracts.ts
 //! Edit the source, then run `pnpm run generate:shared-rules`.
 
-mod meshes;
-pub use meshes::*;
+pub use trillion3d_geometry::abi_meshes::*;
 
 /// Cache format this compiler writes (`base.ts` documents each format's change).
 pub const FORMAT_VERSION: u32 = 11;

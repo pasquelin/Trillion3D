@@ -38,8 +38,7 @@ export function compilerAbiRust() {
     '//!',
   )}
 
-mod meshes;
-pub use meshes::*;
+pub use trillion3d_geometry::abi_meshes::*;
 
 /// Cache format this compiler writes (\`base.ts\` documents each format's change).
 pub const FORMAT_VERSION: u32 = ${FORMAT_VERSION};

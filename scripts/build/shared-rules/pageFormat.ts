@@ -17,7 +17,7 @@ function codec() {
     bits: read('bits.rs'),
     deform: read('deform.rs'),
     triangles: read('triangles.rs'),
-    dag: rustConstants('packages/asset-compiler-rust/src/dag.rs', known),
+    dag: rustConstants('packages/geometry-rust/src/dag.rs', known),
   }
 }
 
@@ -122,7 +122,7 @@ export function pageFormatTs() {
     throw new Error(
       `attributes.rs: OPTIONAL no longer lists the readers' ${OPTIONAL_NAMES.length} attributes`,
     )
-  return `${header([`${CODEC}/lib.rs`, `${CODEC}/bits.rs`, `${CODEC}/deform.rs`, `${CODEC}/triangles.rs`, `${CODEC}/attributes.rs`, 'packages/asset-compiler-rust/src/dag.rs'], '//')}
+  return `${header([`${CODEC}/lib.rs`, `${CODEC}/bits.rs`, `${CODEC}/deform.rs`, `${CODEC}/triangles.rs`, `${CODEC}/attributes.rs`, 'packages/geometry-rust/src/dag.rs'], '//')}
 /** The \`WGP3\` quantized cluster page as every reader must know it (\`docs/FORMAT.md\`). */
 
 ${items.map(declaration).join('\n\n')}
@@ -165,6 +165,32 @@ export function pageEncoderAbiTs() {
     [
       ['request', 'REQUEST', "The request's words, by what each holds."],
       ['meta', 'META', "The answer's words on success."],
+    ],
+  )
+}
+
+/** The run-time cut's flags, the layout of its answer and its word tables (`geometry-rust/src/wasm.rs`),
+ *  printed for the SDK module's loader (`geometry/runtime/runtimeCut.ts`). */
+export function runtimeCutAbiTs() {
+  return wasmAbiTs(
+    'packages/geometry-rust/src/wasm.rs',
+    [
+      'CUT_ORDERED',
+      'CUT_LEVELS',
+      'CUT_VERSION',
+      'CUT_HEADER_WORDS',
+      'CUT_PAGE_WORDS',
+      'CUT_GROUP_WORDS',
+      'CUT_PAGE_FLOATS',
+      'CUT_GROUP_FLOATS',
+      'NONE',
+    ],
+    [
+      ['header', 'HEADER', "The header's words."],
+      ['page', 'PAGE', "A page's words."],
+      ['page_floats', 'PAGE_FLOATS', "A page's doubles."],
+      ['group', 'GROUP', "A group's words."],
+      ['group_floats', 'GROUP_FLOATS', "A group's doubles."],
     ],
   )
 }
