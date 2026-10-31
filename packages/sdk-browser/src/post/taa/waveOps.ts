@@ -104,12 +104,3 @@ export const executionOf = (rt: Pick<WebgpuPagesRuntime, 'context'>, device: GPU
     readTemporalSetting(rt, 'temporalWaveSize'),
     readTemporalSetting(rt, 'temporalHalfPrecision'),
   )
-
-/** The texels a workgroup of the history update covers across and down: a tile of 8 across and,
- *  down, the lanes over 8 — 64 lanes for the plain 32-bit variant, 32 for the plain 16-bit one, a
- *  subgroup's for a wave one — times the pixels a lane takes, two in 16 bits (`resolveWgsl.ts`). */
-export const updateTile = (execution: TaaExecution): readonly [number, number] => {
-  const pixels = execution.half ? 2 : 1
-  const lanes = execution.wave?.lanes ?? 64 / pixels
-  return [8, (lanes / 8) * pixels]
-}
