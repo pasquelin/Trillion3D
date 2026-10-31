@@ -93,7 +93,9 @@ fn sourceValue(at:vec2f)->vec4f{
 }
 ${finish ? FINISH_HOOKS_WGSL : PLAIN_HOOKS_WGSL}
 fn composeAt(at:vec2f,source:vec4f,gain:f32)->vec4f{
+ // @cut source -> source keep: ;
  let value=shownAt(source,at,gain);
+ // @cut finished -> value keep: ;
  let alpha=select(1.0,saturate(value.a),view.preExposure.z!=0.0);
  if(view.viewport.z!=0.0){return vec4f(value.rgb,alpha);}
  let color=${shown};
