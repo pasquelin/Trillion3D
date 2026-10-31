@@ -149,7 +149,7 @@ Group settings at `max`:
 - `edgeSmoothing`: `antialiasing: 'max'`.
 - `shadows`: `shadowDistanceScale` 1, `shadowNearLevels` 10, `shadowOverlapScale` 1,
   `shadowFarField` on, `shadowMaxResolution` 4096, `shadowResolutionLodBiasLocalMoving` 0,
-  `shadowRayCountDirectional` and `shadowRayCountLocal` 16, `shadowSamplesPerRayDirectional` and
+  `shadowRayCountDirectional` and `shadowRayCountLocal` 4, `shadowSamplesPerRayDirectional` and
   `shadowSamplesPerRayLocal` 8, `shadowMaxPhysicalPages` 8192 (needs a 512 MiB binding; a device
   holding less draws the largest pool that fits), `volumetricFogQuality` `'ultra'`.
 - `imageEffects`: `motionBlurQuality` `'veryHigh'`, `bloomQuality` `'highest'`,

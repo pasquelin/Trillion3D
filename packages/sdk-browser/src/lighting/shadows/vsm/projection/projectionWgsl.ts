@@ -4,24 +4,17 @@
  * workgroup.
  *
  * THE SUNS' PASS (`vsmSunsEntryWgsl`). 8×8 groups, pixels in Z-order inside a group (group index →
- * Z-order decode), 32-pixel halves. The votes of the adaptive ray count (all true) act on the 8×4 halves
- * of a group (Z-order indices 0-31, 32-63), by a workgroup counter per half (`vsmProjectionVoteWgsl`, 3
- * rotating slots, one barrier per vote), or by the half's subgroup on a device whose subgroups hold
- * 32 lanes: two votes a light at most. A thread never leaves alone (the early return past the rect, the
- * per-ray `break`): every loop that votes has a uniform bound (uniform buffer values), a thread out of
- * the rect / out of the light / whose half has voted to stop keeps iterating as a no-op and votes
- * neutrally (true for all-true, false for any-true), exactly the lanes a wave excludes. The whole
- * group leaves a ray loop at once, where both its halves voted to stop (`vsmGroupVoted`). Every sun
- * of the frame is a layer of the suns' mask (`r32float`): its shadow factor at each pixel.
+ * Z-order decode). Every lane traces exactly its ray count (`../trace/traceWgsl.ts`): no vote stops a
+ * half of the group early, and no barrier ties the lanes. A thread out of the rect or out of the light
+ * traces as a no-op. Every sun of the frame is a layer of the suns' mask (`r32float`): its shadow
+ * factor at each pixel.
  *
  * THE LOCAL LIGHTS' PASS (`vsmLocalsEntryWgsl`), one pass over the pruned light grid, which the
  * marking made (`lightGridWgsl.ts`): the shadowed lights of each cell, the lights whose map is a single page last.
  * Each pixel traces, of the shadowed lights of its own cell — the cell the lighting walks
  * (`pixelCell`) —, up to `shadowOnePassProjectionMaxLightsPerPixel` of them, in that order, which the
  * lighting reads its lane by (`vsmMaskLaneOf`). The pass is as the suns' is: 8×8 groups, pixels in
- * Z-order, the adaptive ray count voted by the 32-pixel halves (the half's subgroup, or workgroup
- * counters), in uniform flow — the light loop runs to the longest list of the group, a pixel past its
- * own traces as a no-op and votes neutrally.
+ * Z-order, each pixel's light loop running to its own list, no lane waiting for the group's longest.
  * The shares are packed in the pixel's mask, four bits a light (`maskFormat.ts`).
  *
  * The lights are those of the frame's plan: a record each in the view uniform (`vsmView.lights`), the
@@ -42,11 +35,9 @@ import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLob
 import { LOBE_AXIS_WGSL } from '../../../lobeAxisWgsl.ts'
 import { subsurfaceDensity } from '../../../subsurfaceDensity.ts'
 import { isFirstPerson } from '../../../../materials/surface/surfaceModel.ts'
-import { SUBGROUP_ALL_WGSL } from '../../../../gpu/core/subgroups.ts'
 import {
   VSM_PROJECTION_OPAQUE_WGSL,
   VSM_PROJECTION_PIXEL_WGSL,
-  vsmProjectionVoteWgsl,
 } from './projectionPixelWgsl.ts'
 import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from './projectionRegionWgsl.ts'
 import {
@@ -193,8 +184,7 @@ const WATER_BINDINGS_WGSL = /* wgsl */ `
  *  list, it holds the eight storage buffers a stage is given at least. */
 export const STRANDS_TILE_SLICE_WGSL = tileSliceWgsl('vsmLightGrid')
 
-/** What the traces of a pass of `kinds` over the pixels of `input` take; the pass's halves vote
- *  (`vsmProjectionVoteWgsl`), no lane alone. A pass of the views of the virtual shadow maps (`visualize`,
+/** What the traces of a pass of `kinds` over the pixels of `input` take; a pass of the views of the virtual shadow maps (`visualize`,
  *  `visualizeWgsl.ts`) keeps the page its last ray read and binds the tables `specs` name. */
 export const traceDeps = (
   layout: VsmLayout,
@@ -254,13 +244,11 @@ export const projectionCommon = (
   subsurfaceDensity,
 ]
 
-/** The suns' pass for the pool `layout` over the pixels of `input` (`../inputType.ts`); its halves vote
- *  over their subgroups with `subgroups` (`vsmProjectionVoteWgsl`). With the prefiltered distant shadow
+/** The suns' pass for the pool `layout` over the pixels of `input` (`../inputType.ts`); With the prefiltered distant shadow
  *  (`layout.prefilteredDistant`), it binds the merged pool and samples each sun's clipmap in it before the
  *  trace. */
 export function vsmSunsProjectionWgsl(
   layout: VsmLayout,
-  subgroups = false,
   input: VsmInputType = 'gbuffer',
   hair = false,
 ) {
@@ -277,7 +265,6 @@ export function vsmSunsProjectionWgsl(
 fn vsmFilterableMergedLoad(i:u32)->u32{return vsmFilterableMerged[i];}`,
           ]
         : []),
-      vsmProjectionVoteWgsl(subgroups),
       VSM_PROJECTION_PIXEL_WGSL,
       ...(surfaces ? [VSM_PROJECTION_OPAQUE_WGSL] : []),
       vsmProjectionRegionWgsl(input),
@@ -287,7 +274,6 @@ fn vsmFilterableMergedLoad(i:u32)->u32{return vsmFilterableMerged[i];}`,
     [
       ...projectionCommon(layout, pixelOfInput(input)),
       ...traceDeps(layout, VSM_TRACE_KINDS_SUN, input),
-      ...(subgroups ? [SUBGROUP_ALL_WGSL] : []),
       ...(surfaces ? [] : [FLAT_INDEX_WGSL]),
       ...(prefiltered
         ? [vsmProjectionPrefilteredWgsl(vsmPoolLoadOf(0, VSM_PROJECTION_VSM_SPECS, layout))]
@@ -297,13 +283,11 @@ fn vsmFilterableMergedLoad(i:u32)->u32{return vsmFilterableMerged[i];}`,
 }
 
 /** The local lights' pass for the pool `layout` over the pixels of `input` (`../inputType.ts`), writing a
- *  mask of `maskFormat`; its halves vote over their subgroups with `subgroups` (`vsmProjectionVoteWgsl`),
- *  as the suns' do. The strands' reads the light grid's cells in the shadowed lights' grid alone
+ *  mask of `maskFormat`. The strands' reads the light grid's cells in the shadowed lights' grid alone
  *  (`STRANDS_TILE_SLICE_WGSL`). */
 export function vsmLocalsProjectionWgsl(
   layout: VsmLayout,
   maskFormat: ReturnType<typeof onePassMaskFormat>,
-  subgroups = false,
   input: VsmInputType = 'gbuffer',
   capsule = false,
   hair = false,
@@ -327,17 +311,15 @@ export function vsmLocalsProjectionWgsl(
 @group(1) @binding(${VSM_PROJECTION_BINDING.capsule}) var vsmCapsule:texture_2d_array<f32>;`
           : ''
       }${hair ? HAIR_SHADOW_BINDING_WGSL : ''}`,
-      vsmProjectionVoteWgsl(subgroups),
       VSM_PROJECTION_PIXEL_WGSL,
       ...(strands ? [] : [VSM_PROJECTION_OPAQUE_WGSL]),
       vsmProjectionRegionWgsl(input),
       VSM_PROJECTION_SUBSURFACE_WGSL,
-      vsmLocalsEntryWgsl(subgroups, input, capsule, hair),
+      vsmLocalsEntryWgsl(input, capsule, hair),
     ].join('\n'),
     [
       ...projectionCommon(layout, pixelOfInput(input)),
       ...traceDeps(layout, VSM_TRACE_KINDS_LOCAL, input),
-      ...(subgroups ? [SUBGROUP_ALL_WGSL] : []),
       ...(strands ? [FLAT_INDEX_WGSL] : []),
       VIEW_WGSL,
       DIRECT_LIGHT_WGSL,

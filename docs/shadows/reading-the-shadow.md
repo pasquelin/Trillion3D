@@ -3,13 +3,12 @@
 One estimator shades every surface: the receiver's trace (`trace/receiverTraceWgsl.ts`) — the normal
 bias, a screen ray for the contact, then rays across the light's disk or sphere marched through the
 stored depths. Opaque surfaces read it from the mask, where the projection pass traced it 64 pixels
-a workgroup, its 32-pixel halves voting their ray count. A blended surface reads its own fragment on
+a workgroup, every lane tracing exactly its ray count: one jittered ray per pixel per frame by default (`shadowRayCountDirectional`, `shadowRayCountLocal`, fresh blue noise each frame), which the spatial denoise (`vsm/denoise/`) and the temporal antialiasing integrate. Declared deviation from the reference: its adaptive ray count (a block vote that stops a half of a group after the first ray, or at an umbra) is not kept, because it biases sparse occlusion into 8x4 blocks. A blended surface reads its own fragment on
 the same view and maps, as two project switches say (`shadowTranslucentQuality`,
 `shadowTranslucentLocalLights`, read once when the session opens, `frame/prepare/setup.ts`): by
 default one sample of the sun's map (`lighting/direct/shadowTraceWgsl.ts:vsmSampleFactor`, the local
 lights lit whole), at quality 1 the trace itself on the same view, noise, maps and depth pyramid
-(`vsmTraceFactor`), lone: no vote, so a fragment stops early only on its own narrow contact and
-never traces fewer rays than a voting pixel. A material asks more of its own:
+(`vsmTraceFactor`), lone: it reads its ray count from the light's own kind and traces every ray, as a pixel of the projection does. A material asks more of its own:
 `translucentDirectionalLightShadowQuality` above 0 takes the trace for the sun on its surfaces
 whatever the project switch says, `translucentLocalLightShadow` shadows the local lights on them,
 and `translucentLocalLightShadowQuality` above 0 takes the trace for those lights; the marks ride

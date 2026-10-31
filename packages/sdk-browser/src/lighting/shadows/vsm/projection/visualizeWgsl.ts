@@ -15,7 +15,6 @@ import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
 import { greenToRedTurbo } from '../../../../../../math/src/wgsl/turbo.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { NO_INDEX } from '../../../../../../math/src/wgsl/constants.ts'
-import { SUBGROUP_ALL_WGSL } from '../../../../gpu/core/subgroups.ts'
 import { VIEW_WGSL } from '../../../deferred/worldAtWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../direct/lightWgsl.ts'
 import { pixelCellWgsl } from '../../../direct/lightingWgsl.ts'
@@ -29,15 +28,13 @@ import type { VsmBindingSpec } from '../resources.ts'
 import type { VsmLayout } from '../layout.ts'
 import {
   LOCALS_LANE_LIGHT,
-  LOCALS_LIST_DECL,
-  localsBoundText,
+  LOCALS_OWN,
   VSM_PROJECTION_PIXEL_OF_WGSL,
 } from './projectionEntryWgsl.ts'
 import { VSM_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
 import {
   VSM_PROJECTION_OPAQUE_WGSL,
   VSM_PROJECTION_PIXEL_WGSL,
-  vsmProjectionVoteWgsl,
 } from './projectionPixelWgsl.ts'
 import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from './projectionRegionWgsl.ts'
 import {
@@ -238,7 +235,6 @@ const GROUP_SIZE = `@compute @workgroup_size(${VSM_PROJECTION_GROUP_SIZE * VSM_P
 const SUNS_ENTRY = /* wgsl */ `
 ${GROUP_SIZE}
 fn vsmVisualizeSuns(@builtin(workgroup_id) groupId:vec3u,@builtin(local_invocation_index) groupIndex:u32){
- vsmLaneInit(groupIndex);
  let pixel=vsmPixelOf(groupId.xy,groupIndex);
  let receiver=vsmReceiverOf(pixel,pixel.info.valid);
  var colour=vec4f(0.0);
@@ -253,11 +249,9 @@ fn vsmVisualizeSuns(@builtin(workgroup_id) groupId:vec3u,@builtin(local_invocati
 `
 
 /** The local lights' kernel of the views: the suns' sum (`vsmVizIn`) and the colours of the lights of the pixel's cell, in the order of the one-pass projection. */
-const localsEntry = (subgroups: boolean) => /* wgsl */ `
-${LOCALS_LIST_DECL}
+const localsEntry = /* wgsl */ `
 ${GROUP_SIZE}
 fn vsmVisualizeLocals(@builtin(workgroup_id) groupId:vec3u,@builtin(local_invocation_index) groupIndex:u32){
- vsmLaneInit(groupIndex);
  let pixel=vsmPixelOf(groupId.xy,groupIndex);
  var colour=vec4f(0.0);
  if(pixel.inRect){colour=textureLoad(vsmVizIn,pixel.pos,0);}
@@ -265,13 +259,13 @@ fn vsmVisualizeLocals(@builtin(workgroup_id) groupId:vec3u,@builtin(local_invoca
  if(pixel.info.valid){
   list=vsmShadowedList(pixelCell(vec2f(pixel.pos)-vec2f(vsmView.projectionRect.xy)+0.5,pixel.deviceZ));
  }
-${localsBoundText(subgroups)}
- if(bound==0u){
+${LOCALS_OWN}
+ if(own==0u){
   if(pixel.inRect){textureStore(vsmVizOut,pixel.pos,colour);}
   return;
  }
  let receiver=vsmReceiverOf(pixel,pixel.info.valid);
- for(var lane=0u;lane<bound;lane++){
+ for(var lane=0u;lane<own;lane++){
 ${LOCALS_LANE_LIGHT}
   vsmSeen.map=NO_INDEX;
   let r=vsmSubsurfaceShadow(vsmTraceLight(vsmView.lights[k],pixel,receiver,inLight),pixel.info);
@@ -285,7 +279,6 @@ ${LOCALS_LANE_LIGHT}
 const allLocalsEntry = /* wgsl */ `
 ${GROUP_SIZE}
 fn vsmVisualizeLocals(@builtin(workgroup_id) groupId:vec3u,@builtin(local_invocation_index) groupIndex:u32){
- vsmLaneInit(groupIndex);
  let pixel=vsmPixelOf(groupId.xy,groupIndex);
  var colour=vec4f(0.0);
  if(pixel.inRect){colour=textureLoad(vsmVizIn,pixel.pos,0);}
@@ -303,14 +296,13 @@ fn vsmVisualizeLocals(@builtin(workgroup_id) groupId:vec3u,@builtin(local_invoca
 /** The views' colour target, written by both kernels. */
 const OUTPUT_BINDING = `@group(1) @binding(${VSM_PROJECTION_BINDING.visualizeOut}) var vsmVizOut:texture_storage_2d<rgba16float,write>;`
 
-/** The suns' kernel of the views for the pool `layout`, over the opaque surfaces: `vsmVisualizeSuns` writes the sum of the suns' colours. The halves of a group vote as the projection's do (`subgroups`). */
-export function vsmVisualizeSunsWgsl(layout: VsmLayout, subgroups = false) {
+/** The suns' kernel of the views for the pool `layout`, over the opaque surfaces: `vsmVisualizeSuns` writes the sum of the suns' colours. */
+export function vsmVisualizeSunsWgsl(layout: VsmLayout) {
   return wgslProgram(
     [
       PROJECTION_VIEW,
       BINDINGS_WGSL,
       OUTPUT_BINDING,
-      vsmProjectionVoteWgsl(subgroups),
       VSM_PROJECTION_PIXEL_WGSL,
       VSM_PROJECTION_OPAQUE_WGSL,
       vsmProjectionRegionWgsl('gbuffer', !layout.overdraw),
@@ -321,7 +313,6 @@ export function vsmVisualizeSunsWgsl(layout: VsmLayout, subgroups = false) {
       ...projectionCommon(layout, VSM_PROJECTION_PIXEL_OF_WGSL, vsmVisualizeSpecs(layout)),
       ...traceDeps(layout, VSM_TRACE_KINDS_SUN, 'gbuffer', true, vsmVisualizeSpecs(layout)),
       vsmVisualizeOutputOf(layout),
-      ...(subgroups ? [SUBGROUP_ALL_WGSL] : []),
     ],
   )
 }
@@ -330,7 +321,7 @@ export function vsmVisualizeSunsWgsl(layout: VsmLayout, subgroups = false) {
  * The local lights' kernel of the views for the pool `layout`, where the frame projects them in one pass: `vsmVisualizeLocals` adds the colours of the lights of each pixel's cell to the suns'.
  * The cell is read in the shadowed lights' grid, as the strands' projection reads it: the eight storage buffers of a stage hold the tables, the lights and that grid alone.
  */
-export function vsmVisualizeLocalsWgsl(layout: VsmLayout, subgroups = false) {
+export function vsmVisualizeLocalsWgsl(layout: VsmLayout) {
   return wgslProgram(
     [
       PROJECTION_VIEW,
@@ -340,18 +331,16 @@ export function vsmVisualizeLocalsWgsl(layout: VsmLayout, subgroups = false) {
 @group(1) @binding(${VSM_PROJECTION_BINDING.deferredView}) var<uniform> view:View;
 @group(1) @binding(${VSM_PROJECTION_BINDING.directLights}) var<storage,read> directLights:DirectLights;
 @group(1) @binding(${VSM_PROJECTION_BINDING.lightGrid}) var<storage,read> vsmLightGrid:array<u32>;`,
-      vsmProjectionVoteWgsl(subgroups),
       VSM_PROJECTION_PIXEL_WGSL,
       VSM_PROJECTION_OPAQUE_WGSL,
       vsmProjectionRegionWgsl('gbuffer', !layout.overdraw),
       VSM_PROJECTION_SUBSURFACE_WGSL,
-      localsEntry(subgroups),
+      localsEntry,
     ].join('\n'),
     [
       ...projectionCommon(layout, VSM_PROJECTION_PIXEL_OF_WGSL, vsmVisualizeSpecs(layout)),
       ...traceDeps(layout, VSM_TRACE_KINDS_LOCAL, 'gbuffer', true, vsmVisualizeSpecs(layout)),
       vsmVisualizeOutputOf(layout),
-      ...(subgroups ? [SUBGROUP_ALL_WGSL] : []),
       VIEW_WGSL,
       DIRECT_LIGHT_WGSL,
       STRANDS_TILE_SLICE_WGSL,
@@ -363,14 +352,13 @@ export function vsmVisualizeLocalsWgsl(layout: VsmLayout, subgroups = false) {
 }
 
 /** The local lights' kernel of the views for the pool `layout`, where the frame projects them one by one: `vsmVisualizeLocals` adds the colour of every local light to the suns', with no grid. */
-export function vsmVisualizePerLightWgsl(layout: VsmLayout, subgroups = false) {
+export function vsmVisualizePerLightWgsl(layout: VsmLayout) {
   return wgslProgram(
     [
       PROJECTION_VIEW,
       BINDINGS_WGSL,
       OUTPUT_BINDING,
       `@group(1) @binding(${VSM_PROJECTION_BINDING.visualizeIn}) var vsmVizIn:texture_2d<f32>;`,
-      vsmProjectionVoteWgsl(subgroups),
       VSM_PROJECTION_PIXEL_WGSL,
       VSM_PROJECTION_OPAQUE_WGSL,
       vsmProjectionRegionWgsl('gbuffer', !layout.overdraw),
@@ -381,7 +369,6 @@ export function vsmVisualizePerLightWgsl(layout: VsmLayout, subgroups = false) {
       ...projectionCommon(layout, VSM_PROJECTION_PIXEL_OF_WGSL, vsmVisualizeSpecs(layout)),
       ...traceDeps(layout, VSM_TRACE_KINDS_LOCAL, 'gbuffer', true, vsmVisualizeSpecs(layout)),
       vsmVisualizeOutputOf(layout),
-      ...(subgroups ? [SUBGROUP_ALL_WGSL] : []),
     ],
   )
 }

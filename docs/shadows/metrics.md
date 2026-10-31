@@ -67,8 +67,10 @@ world.shadows = { shadowDynamicResolutionPerVsmBiasHistoryWeight: 0.5 } // ease 
 world.shadows = { shadowDynamicResolutionLoadBudget: null } // back to the default: off
 ```
 
-Trace options: `shadowSmrtAdaptiveRayCount` (1; 0 turns the vote off),
-`shadowSmrtMaxRayAngleFromLight` (0.03), `shadowSmrtExtrapolateMaxSlopeLocal` (0.05) and
+Trace options: every lane traces exactly `shadowRayCountDirectional` / `shadowRayCountLocal` rays (1 each by
+default: one jittered ray per pixel per frame, integrated by the spatial denoise and the temporal antialiasing; the
+reference's adaptive ray count, a block vote, is not kept: declared deviation, it biases sparse occlusion into 8x4
+blocks), `shadowSmrtMaxRayAngleFromLight` (0.03), `shadowSmrtExtrapolateMaxSlopeLocal` (0.05) and
 `...Directional` (5), `shadowSmrtTexelDitherScaleLocal` (2) and `...Directional` (2),
 `shadowSmrtMaxSlopeBiasLocal` (50), `shadowSmrtRayLengthScaleDirectional` (1.5),
 `shadowMarkPixelPagesMipModeLocal` (0: every mip; 1 even; 2 odd). Sun ray start dither: a UV step
@@ -79,10 +81,9 @@ plane bias `2 * max(0, dot(slope, step))` (slope held to 0.05) less the offset's
 ## The shadow mask denoise (`shadowDenoise`, true by default)
 
 A deliberate addition beyond the reference. After the projection wrote the masks, an edge-aware a-trous
-filter (5x5 taps, `shadowDenoiseIterations` passes, 2 by default, 0 to 4) smooths the per-pixel grain and the
-8x4 blocks of the adaptive ray stop in the penumbra, before the lighting reads them. Weights: distance to the
+filter (5x5 taps, `shadowDenoiseIterations` passes, 2 by default, 0 to 4) smooths the per-pixel grain of the one-ray trace in the penumbra, before the lighting reads them. Weights: distance to the
 receiver's plane (depth with the normal), the normal, the shadow value. Pixels whose 3x3 neighbourhood is wholly
-0 or wholly 1 are skipped. Pass `vsm.denoise`. Measured on orbit-around-a-clockwork at max: 2 iterations cost about 3.9 ms (+4.4 ms on the frame), 1 iteration 2.0 ms. It is on by default because the grain and the adaptive-stop blocks are visible defects; a penumbra tile list will bring the cost down. `false` (or 0 passes) leaves the masks as written.
+0 or wholly 1 are skipped. Pass `vsm.denoise`. Measured on orbit-around-a-clockwork at max: 2 iterations cost about 3.9 ms (+4.4 ms on the frame), 1 iteration 2.0 ms. It is on by default because the grain is a visible defect; a penumbra tile list will bring the cost down. `false` (or 0 passes) leaves the masks as written.
 
 ## The prefiltered distant shadow
 
@@ -248,8 +249,8 @@ UE: list froxel order.
 
 ## The projection is two passes
 
-The suns' pass traces every sun (`vsmProjectSuns`, adaptive ray
-count voted by the group, first-person clipmap and subsurface transmission merged in) into a layer
+The suns' pass traces every sun (`vsmProjectSuns`, every lane its
+own ray count, first-person clipmap and subsurface transmission merged in) into a layer
 of the suns' mask a sun (`r32float`). The local lights' pass (`vsmProjectLocals`): each pixel traces
 the shadowed lights of its light-grid cell, up to `shadowOnePassProjectionMaxLightsPerPixel` (16; 8,
 16 or 32 lights make the mask 32, 64 or 128 bits a pixel, `maskFormat.ts`), packing each share in

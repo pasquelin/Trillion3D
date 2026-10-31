@@ -8,9 +8,9 @@ const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapaci
 
 test('the capsule cut adds one binding and one min where a light’s share is packed, and only there', () => {
   const plain = vsmLocalsProjectionWgsl(layout, 'r32uint')
-  assert.equal(plain, vsmLocalsProjectionWgsl(layout, 'r32uint', false, 'gbuffer', false))
+  assert.equal(plain, vsmLocalsProjectionWgsl(layout, 'r32uint', 'gbuffer', false))
   assert.ok(!plain.includes('vsmCapsule'))
-  const capsule = vsmLocalsProjectionWgsl(layout, 'r32uint', false, 'gbuffer', true)
+  const capsule = vsmLocalsProjectionWgsl(layout, 'r32uint', 'gbuffer', true)
   assert.ok(
     capsule.includes(
       `@group(1) @binding(${VSM_PROJECTION_BINDING.capsule}) var vsmCapsule:texture_2d_array<f32>;`,

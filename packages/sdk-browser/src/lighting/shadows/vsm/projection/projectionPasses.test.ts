@@ -1,5 +1,5 @@
 // The projection is two passes, as the reference has two: the suns' (every sun a layer of the suns'
-// mask, the adaptive ray count voted by the group in uniform flow) and the local lights' (each pixel
+// mask, every lane tracing its own ray count) and the local lights' (each pixel
 // walks its cell of the light grid, packs up to the configured number of lights in four bits each).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,7 +24,7 @@ const SUNS = vsmSunsProjectionWgsl(LAYOUT)
 const LOCALS = vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint')
 const LONE = wgslSource(vsmFragmentTraceWgsl(0, { view: 0, noise: 1 }, VSM_TRACE_KINDS_BOTH))
 
-test('the suns’ pass stores a layer a sun under the uniform sun count, the votes in uniform flow', () => {
+test('the suns’ pass stores a layer a sun under the uniform sun count', () => {
   const entry = functionsOf(SUNS, ['vsmProjectSuns'])
   assert.equal(entry.match(/textureStore\(/g)?.length, 1)
   assert.match(entry, /for\(var k=0u;k<vsmView\.sunCount;k\+\+\)\{/)
@@ -59,34 +59,20 @@ test('the local lights’ pass walks its pixel’s shadowed lights and packs fou
   ])
 })
 
-test('the local lights’ pass is in uniform flow, its halves of 32 pixels voting as the suns’ do', () => {
+test('the local lights’ pass walks its own list, no vote and no barrier tying its lanes', () => {
   const entry = functionsOf(LOCALS, ['vsmProjectLocals'])
-  // Z-order tiles of 8×8: a lane's half is its group index over 32.
-  assert.match(entry, /vsmLaneInit\(groupIndex\);/)
-  assert.match(LOCALS, /vsmLaneHalf=groupIndex>>5u;vsmLaneInHalf=groupIndex&31u;/)
-  assert.match(LOCALS, /var<workgroup> vsmHalfVoted:vec2u;/)
-  // No lane leaves alone: no return before the group's bound is read, and the one after it is the
-  // group's (a bound of 0); the light loop is bound by the longest list of the group.
+  // A lane with no light stores its zero mask and leaves alone; the light loop runs to its own count.
   assert.equal(entry.match(/return;/g)?.length, 1)
-  assert.ok(entry.indexOf('return;') > entry.indexOf('workgroupUniformLoad(&vsmListBound)'))
-  assert.match(entry, /let bound=workgroupUniformLoad\(&vsmListBound\);/)
-  assert.match(entry, /for\(var lane=0u;lane<bound;lane\+\+\)\{/)
+  assert.match(entry, /if\(own==0u\)\{\n\s*if\(pixel\.inRect\)\{textureStore\(vsmLocalMask,pixel\.pos,mask\);\}\n\s*return;/)
+  assert.match(entry, /for\(var lane=0u;lane<own;lane\+\+\)\{/)
   // A pixel past its list traces as a no-op.
   assert.match(entry, /let inLight=listed&&vsmLightParticipates\(k,pixel\.info,pixel\.shifted\);/)
   assert.match(entry, /vsmTraceLight\(vsmView\.lights\[k\],pixel,receiver,inLight\)/)
-  // The stop of the adaptive ray count: both conditions, voted over the halves, the group leaving
-  // together; no vote by the lane alone.
-  const trace = functionsOf(LOCALS, ['vsmTraceLight'])
-  assert.match(trace, /halfStops=vsmVoteAllTrue\(!running\|\|!hit\);/)
-  assert.match(trace, /halfStops=vsmVoteAllTrue\(!running\|\|missed==0u\);/)
-  assert.match(trace, /vsmGroupVoted\(halfStops\)/)
-  assert.doesNotMatch(trace, /subgroupAllTrue\(!running/)
-  // The workgroup counters by default, the half's subgroup where the device's subgroups hold a half.
-  assert.match(LOCALS, /var<workgroup> vsmVoteFalse:array<atomic<u32>,6>;/)
-  assert.doesNotMatch(LOCALS, /subgroupAll/)
-  const native = vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint', true)
-  assert.match(native, /fn vsmVoteAllTrue\(c:bool\)->bool\{return subgroupAllTrue\(c\);\}/)
-  assert.doesNotMatch(native, /vsmVoteFalse/)
+  for (const module of [SUNS, LOCALS, vsmPerLightProjectionWgsl(LAYOUT)])
+    assert.doesNotMatch(
+      wgslSource(module),
+      /vsmVote|Voted|vsmLane|workgroupBarrier|workgroupUniformLoad|subgroup|halfStops|vsmListMost/,
+    )
 })
 
 test('nine lights: one vsm.projection pass, each light at its offset of the view', async () => {
@@ -168,67 +154,14 @@ test('the view’s sun count is the suns at the head of its records', () => {
   assert.equal(u[VSM_PROJECTION_VIEW_WORD.sunCount], 2)
 })
 
-test('no function that votes leaves before its first vote: a lane that returns early makes the barrier non-uniform', () => {
-  const vote = /\b(?:vsmVoteAllTrue|vsmGroupVoted|workgroupBarrier|subgroupAllTrue)\(/
-  for (const module of [SUNS, LOCALS]) {
-    const source = wgslSource(module)
-    const voting = [...source.matchAll(/\bfn (\w+)\(/g)]
-      .map((match) => functionsOf(source, [match[1]!]))
-      .filter((text) => vote.test(text))
-    // The trace and the votes themselves, and no other function of the module.
-    assert.ok(voting.some((text) => text.startsWith('fn vsmTraceLight(')))
-    for (const text of voting) {
-      const before = text.slice(0, text.search(vote))
-      assert.doesNotMatch(before, /\breturn\b/, text.slice(0, text.indexOf(')')))
-    }
-  }
-})
-
-test('no vote is conditional on a lane: never the right side of a && or ||, in either vote or any variant, and the ray count that bounds the loop is the kind’s', () => {
-  const vote = /\b(?:vsmVoteAllTrue|vsmGroupVoted|workgroupBarrier|subgroupAllTrue)\(/
-  const modules = [
-    SUNS,
-    LOCALS,
-    vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint', true),
-    vsmPerLightProjectionWgsl(LAYOUT),
-    vsmPerLightProjectionWgsl(LAYOUT, true),
-  ]
-  for (const module of modules) {
-    const source = wgslSource(module)
-    assert.match(source, /vsmGroupVoted\(halfStops\)/)
-    for (const line of source.split('\n')) {
-      // The votes' own bodies are the only lines to name them without calling them.
-      if (/\bfn \w+\(/.test(line)) continue
-      assert.doesNotMatch(line, new RegExp(`(?:&&|\\|\\|)\\s*!?${vote.source}`), line)
-    }
-    // The loop's bound is read from the kind, a lane's light not being known to be the group's.
-    const trace = functionsOf(source, ['vsmTraceLight'])
+test('the ray count that bounds the loop is the kind’s, a lane’s light not being known to be the group’s', () => {
+  for (const module of [SUNS, LOCALS, vsmPerLightProjectionWgsl(LAYOUT)]) {
+    const trace = functionsOf(wgslSource(module), ['vsmTraceLight'])
     assert.match(
       trace,
       /let rays=select\(vsmView\.traceRays\.y,vsmView\.traceRays\.x,VSM_TRACE_KINDS==1u\);/,
     )
   }
-})
-
-// A group whose lists are all empty stores its zero masks and leaves, every lane at once (the bound is
-// the group's, read uniformly); the longest list is taken by one atomic a subgroup where the device has
-// subgroups, one a pixel without.
-test('the local lights’ pass leaves a group with no light uniformly, taking the longest list by subgroups where it can', () => {
-  const entry = functionsOf(LOCALS, ['vsmProjectLocals'])
-  assert.match(entry, /atomicMax\(&vsmListMost,own\);/)
-  assert.match(
-    entry,
-    /if\(bound==0u\)\{\n\s*if\(pixel\.inRect\)\{textureStore\(vsmLocalMask,pixel\.pos,mask\);\}\n\s*return;/,
-  )
-  assert.ok(entry.indexOf('workgroupUniformLoad(&vsmListBound)') < entry.indexOf('if(bound==0u)'))
-  const native = functionsOf(vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint', true), [
-    'vsmProjectLocals',
-  ])
-  assert.match(
-    native,
-    /let longest=subgroupMax\(own\);\n if\(subgroupElect\(\)\)\{atomicMax\(&vsmListMost,longest\);\}/,
-  )
-  assert.doesNotMatch(native, /atomicMax\(&vsmListMost,own\)/)
 })
 
 test('a local light with no ray holds its tap and leaves the march, never the function', () => {
@@ -244,7 +177,7 @@ test('the view’s rays and steps are written into its uniform: a sun’s and a 
     return [...new Uint32Array(data.buffer, data.byteOffset + 4 * at, 4)]
   }
   project([sun])
-  assert.deepEqual(traced(), [8, 8, 4, 4], 'the rays and steps of the defaults')
+  assert.deepEqual(traced(), [1, 1, 4, 4], 'the rays and steps of the defaults')
   const trace = {
     ...{ shadowRayCountDirectional: 4, shadowRayCountLocal: 0 },
     ...{ shadowSamplesPerRayDirectional: 2, shadowSamplesPerRayLocal: 7 },
@@ -254,7 +187,7 @@ test('the view’s rays and steps are written into its uniform: a sun’s and a 
 })
 
 test('a trace takes the view’s rays and steps for its kind of light, one tap along the axis where its rays are 0', () => {
-  // A projection pass reads its rays from the kind of light it traces (the group votes in a loop they bound); a
+  // A projection pass reads its rays from the kind of light it traces (the loop they bound); a
   // fragment's lone trace from the light itself.
   const rays = (kind: string) => `let rays=select(vsmView.traceRays.y,vsmView.traceRays.x,${kind});`
   for (const pass of [SUNS, LOCALS, vsmPerLightProjectionWgsl(LAYOUT)])

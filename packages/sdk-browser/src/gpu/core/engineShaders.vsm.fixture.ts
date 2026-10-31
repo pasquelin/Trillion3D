@@ -171,11 +171,8 @@ export function vsmVariants() {
       layout,
       format,
     )
-  // The local lights' pass taking the longest list by the subgroups' maxima.
-  variants.VSM_PROJECTION_LOCALS_SUBGROUPS = vsmLocalsProjectionWgsl(layout, 'rg32uint', true)
-  // The per-light path's projection (`shadowOnePassProjection` false), with and without the subgroup vote.
+  // The per-light path's projection (`shadowOnePassProjection` false).
   variants.VSM_PROJECTION_PER_LIGHT = vsmPerLightProjectionWgsl(layout)
-  variants.VSM_PROJECTION_PER_LIGHT_SUBGROUPS = vsmPerLightProjectionWgsl(layout, true)
   // The marking's clears (`vsmMarkingClears`): every map's requests, a receiver mask of the suns', every
   // map's tables and flags; and the raster marks'.
   const suns = vsmMarkingClears({ ...layout, coverMode: 'suns' })
@@ -220,16 +217,15 @@ export function vsmVariants() {
   variants.VSM_PROJECTION_SUNS_CLASSIC = vsmSunsProjectionWgsl(classic)
   variants.VSM_PROJECTION_LOCALS_CLASSIC = vsmLocalsProjectionWgsl(classic, 'rg32uint')
   // The same, under the shadow the hair strands cast on the surfaces (the `hair` cut).
-  variants.VSM_PROJECTION_SUNS_CLASSIC_HAIR = vsmSunsProjectionWgsl(classic, false, 'gbuffer', true)
+  variants.VSM_PROJECTION_SUNS_CLASSIC_HAIR = vsmSunsProjectionWgsl(classic, 'gbuffer', true)
   variants.VSM_PROJECTION_LOCALS_CLASSIC_HAIR = vsmLocalsProjectionWgsl(
     classic,
     'rg32uint',
-    false,
     'gbuffer',
     false,
     true,
   )
-  variants.VSM_PROJECTION_PER_LIGHT_HAIR = vsmPerLightProjectionWgsl(classic, false, true)
+  variants.VSM_PROJECTION_PER_LIGHT_HAIR = vsmPerLightProjectionWgsl(classic, true)
   // The programs the layout changes: the cull and the descent asking the request bits, the three
   // page markings, the page management.
   variants.VSM_RENDER_CULL_PREFILTERED = vsmRenderCullWgsl(prefiltered)
