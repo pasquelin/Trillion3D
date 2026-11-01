@@ -197,7 +197,7 @@ pub(crate) fn drop_blank_occlusion(
         .collect();
     let dropped: Vec<usize> = used
         .iter()
-        .filter(|id| of(*id).is_some_and(|image| blank.contains(&image)))
+        .filter(|id| of(id).is_some_and(|image| blank.contains(&image)))
         .copied()
         .collect();
     for id in dropped {

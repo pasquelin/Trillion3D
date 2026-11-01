@@ -28,7 +28,10 @@ export function isCodeChange(paths: readonly string[]): boolean {
   return !paths.length || !paths.every(isDocumentation)
 }
 
-/** A step of `check:changed`; `check:x` names the gate `node scripts/check-x.ts`. */
+/** The script of the gate `step`: `check:x` is `node scripts/check/check-x.ts`. */
+export const gateScript = (step: string) => `scripts/check/${step.replace(':', '-')}.ts`
+
+/** A step of `check:changed`; `check:x` names a gate (`gateScript`). */
 export type ChangedStep =
   | 'compile:caches'
   | 'check:lines'
