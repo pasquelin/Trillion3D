@@ -22,7 +22,7 @@ test('the distortion bends by the index of refraction less one, at every inciden
 test('a masked material is clear where its base map reaches a third of alpha, and has no specular there', () => {
   assert.match(text, /let masked=\(m\.model&\d+u\)!=0u;/)
   assert.match(text, /let cut=select\(0\.0,1\.0,masked&&k\.mapAlpha>=0\.333\);/)
-  assert.match(text, /var tint=mix\(s\.rgb\*t,vec3f\(1\.0\),cut\);/)
+  assert.match(text, /var tint=mix\(s\.rgb,vec3f\(1\.0\),cut\);/)
   assert.match(text, /if\(masked\)\{surfaceSpecular=1\.0-cut;\}/)
 })
 

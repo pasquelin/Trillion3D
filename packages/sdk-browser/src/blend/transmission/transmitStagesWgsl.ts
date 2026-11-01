@@ -2,7 +2,6 @@ import { layerBody, layerEntry } from '../sceneEntry.ts'
 import { FLAG_DIAGNOSTIC_VIEW, FLAG_UNLIT_VIEW } from '../../visibility/types.ts'
 import { translucentMarksFrom } from '../../lighting/direct/shadowWgsl.ts'
 import { modelFlag } from '../../materials/surface/surfaceModelWord.ts'
-import { GRAPH_FLAG } from '../graphWgsl.ts'
 import { BLEND_PUSHED_DEPTH_WGSL } from '../pushedDepthWgsl.ts'
 import { BLEND_PRE_EXPOSED_WGSL } from '../viewLayout.ts'
 import type { CloudVertexText } from '../cloudVertexText.ts'
@@ -11,7 +10,7 @@ import { WORDS } from '../vertexReadsWgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { stageImports, stageLabel, stagePrologue, type StageOptions } from '../stageOptions.ts'
-import { thinLayerWgsl } from './transmitThinWgsl.ts'
+import { graphRefracts, thinLayerWgsl } from './transmitThinWgsl.ts'
 import { COVERED, coverageStageText, marked, responsiveStageText } from '../layerStagesWgsl.ts'
 
 /** The lit colour pass's functions and its prologue, up to where a program's shadow marks are set:
@@ -119,7 +118,7 @@ const distortionStagesText = (
 ) => `// The inverse ior of the fragment's surface: the material's (\`invIor\`, its record's), or, where its
 // graph wires a refraction, the graph's — the index of refraction it gives; an index of zero says none.
 fn transmitInvIor(in:VSOut,g:BlendGrads)->f32{
-${graphs ? ` if((g.graph.flags&${GRAPH_FLAG.refraction}u)!=0u&&g.graph.refraction!=0.0){return 1.0/g.graph.refraction;}\n` : ''} return materialAt(in.${WORDS.material}&${FACING_MATERIAL_MASK}u).invIor;
+${graphs ? ` if(${graphRefracts('g')}){return 1.0/g.graph.refraction;}\n` : ''} return materialAt(in.${WORDS.material}&${FACING_MATERIAL_MASK}u).invIor;
 }
 // The distortion accumulation: the offset of a refracting
 // fragment, positive and negative apart, of the inverse ior \`invIor\` its surface gives.
