@@ -29,7 +29,7 @@ import {
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
 } from './traceTracedWgsl.ts'
-import { TRACE_SCREEN_BINDINGS, TRACE_SCREEN_PROBES } from './traceWgsl.ts'
+import { TRACE_SCREEN_BINDINGS } from './traceWgsl.ts'
 
 /** The groups of the scene stage that casts its rays through the scene's triangles (`traceTracedWgsl.ts`): its own over a view's resources and
  *  the cut's tables, the scene trace's over the scene trace of the image — each made again only where a resource it names moved. */
@@ -96,19 +96,20 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   return {
     tracedScene: tracedSceneBinder(g),
     hitLit: hitLitBinder(g),
-    traceScreen: groupOf(device, kernels.traceScreen, [
-      ...namedEntries(TRACE_SCREEN_BINDINGS.at, {
+    traceScreen: groupOf(
+      device,
+      kernels.traceScreen,
+      namedEntries(TRACE_SCREEN_BINDINGS.at, {
         ...common,
         ...records,
         ...trace,
-        ...buffers({ ...field, sceneRays: r.sceneRays }),
+        ...buffers({ sceneRays: r.sceneRays }),
         keptDepth: r.keptDepth[last],
         vectors: inputs.vectors,
         flags: inputs.flags,
         blue: inputs.blue,
       }),
-      { binding: TRACE_SCREEN_PROBES, resource: inputs.probes },
-    ]),
+    ),
     traceScene: groupOf(device, kernels.traceScene, [
       ...namedEntries(TRACE_SCENE_BINDINGS.at, {
         ...common,

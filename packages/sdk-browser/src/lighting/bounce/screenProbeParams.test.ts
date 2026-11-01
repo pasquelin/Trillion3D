@@ -174,7 +174,7 @@ test('the screen probes parameters are the words of the settings and the image, 
   assert.deepEqual(words(at.grid), [120, 68, 102, 4080])
   assert.deepEqual(words(at.mode), [3, 2, screenProbeFlags(settings, image(11)), 3])
   assert.deepEqual(words(at.counts), [10, 8160, 50, 8])
-  assert.deepEqual(floats(at.weights), [-10000, -1000, 0.1, 10].map(Math.fround))
+  assert.deepEqual(floats(at.weights), [-10000, -1000, 0.005, 10].map(Math.fround))
   assert.deepEqual(floats(at.spatial), [1000, 10 * DEG2RAD, 1, 200].map(Math.fround))
   assert.deepEqual(floats(at.occlusion), [2, 3, 0.3, 1].map(Math.fround))
   assert.deepEqual(floats(at.scene), [0.05, 0.01, Math.cos(45 * DEG2RAD), 0.03].map(Math.fround))

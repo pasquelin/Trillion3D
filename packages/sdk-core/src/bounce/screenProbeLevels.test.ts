@@ -67,7 +67,7 @@ test('the screen probes default to their ultra level with every pass on, and a l
       values.screenProbeSpatialFilterPositionWeightScale,
       values.screenProbeSpatialFilterMaxHitAngle,
     ],
-    [true, true, 0.1, 1000, 10],
+    [true, true, 0.005, 1000, 10],
   )
   assert.deepEqual(
     [

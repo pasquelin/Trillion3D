@@ -85,11 +85,11 @@ const TRANSLUCENT_CONE_SIZE:f32=1000.0;
 const TRANSLUCENT_COVERAGE_RANDOM:f32=0.5;
 /** What a read answers, and whether it did. */
 struct TranslucentCached{radiance:vec3f,covered:bool,}
-fn translucentCache(P:vec3f,R:vec3f,random:f32)->TranslucentCached{
+fn translucentCache(P:vec3f,N:vec3f,R:vec3f,random:f32)->TranslucentCached{
  if(reflectionView.translucent.y==0u){return TranslucentCached(vec3f(0.0),false);}
  if(!reflectionCacheCovered(P,random).valid){return TranslucentCached(vec3f(0.0),false);}
  sp=spBase;
- spCacheGatherOwnBiased(P,0u,random);
+ spCacheGatherFacing(P,N,random);
  return TranslucentCached(spCacheSample(P,R,TRANSLUCENT_CONE_SIZE).radiance,true);
 }
 /** The screen ray of a translucent surface from P along R, sceneDepth the fragment's view distance and viewZ the part of R along the view (negative toward the eye). */
@@ -139,7 +139,7 @@ fn translucentScreen(P:vec3f,R:vec3f,rough:f32,pixel:vec2f)->vec4f{
 fn forwardScene(P:vec3f,N:vec3f,V:vec3f,rough:f32,pixel:vec2f)->Reflected{
  let R=2.0*dot(V,N)*N-V;
  var cached=TranslucentCached(vec3f(0.0),false);
- if(rough<${TRANSLUCENT_CACHE_ROUGHEST}){cached=translucentCache(P,R,TRANSLUCENT_COVERAGE_RANDOM);}
+ if(rough<${TRANSLUCENT_CACHE_ROUGHEST}){cached=translucentCache(P,N,R,TRANSLUCENT_COVERAGE_RANDOM);}
  var lit=Reflected(cached.radiance,cached.radiance);
  if(!cached.covered){lit=reflectionEnvironmentOf(N,V,rough);}
  let seen=translucentScreen(P,R,rough,pixel);

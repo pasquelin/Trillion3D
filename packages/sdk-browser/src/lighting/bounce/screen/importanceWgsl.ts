@@ -184,7 +184,12 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  let lit=spFlag(SP_FLAG_IMPORTANCE_LIGHTING);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  if(lane==0u){atomicStore(&subdivided,0u);}
- if(live&&lit&&spFlag(SP_FLAG_CACHE)){spCacheGather(probe.P,lane);}
+ let cached=live&&lit&&spFlag(SP_FLAG_CACHE);
+ // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all.
+ let under=select(spCacheUnder(probe.P,probe.N),probe.P,probe.foliage);
+ if(cached){spCacheGather(under,lane);}
+ workgroupBarrier();
+ if(cached&&lane==0u&&!probe.foliage){spCacheKeepFacing(under,probe.N);}
  workgroupBarrier();
  var light=0.0;
  if(live&&lit){

@@ -263,7 +263,7 @@ fn reflectionAskTriangles(x:u32,begin:f32,own:ReflectingPoint,g:vec2u){
  *  screen stopped knowing it, and its texel's fresh radiance written whole. Its cone angle, which dithers the march's step, is the
  *  inverse of its pdf. A pixel of a first-person object (the stored cone's sign) casts a ray that does not meet the stand-ins of
  *  first-person objects (ST_MEET_WORLD_SPACE). A ray the meshes' fields stage answered whole (REFLECTION_MESH_ANSWERED) goes on to the triangles alone, from its start. One whose
- *  walk through the triangles stopped short with no hit (reflectionWalkStopped) is left: the field's answer stands. */
+ *  walk through the triangles stopped short (reflectionWalkStopped) is left: the field's answer stands. */
 fn traceSceneRay(missed:vec2u){
  let g=vec2u(missed.x&0xffffu,missed.x>>16u);
  ${hardware ? 'if(reflectionWalkStopped(g)){return;}' : ''}

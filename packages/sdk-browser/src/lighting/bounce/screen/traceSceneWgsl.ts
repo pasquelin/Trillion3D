@@ -160,10 +160,10 @@ fn spMarchRay(start:vec3f,d:vec3f,begin:f32,reach:f32,side:f32,dithered:bool,coo
  out.instance=surface.instance;
  return out;
 }
+/** The normal of the side of \`probe\` a ray along \`d\` leaves by: a leaf's back for a ray that goes through it. */
+fn spLeavingNormal(probe:SpProbe,d:vec3f)->vec3f{return select(probe.N,-probe.N,probe.foliage&&dot(probe.N,d)<0.0);}
 fn spMarch(probe:SpProbe,d:vec3f,begin:f32,reach:f32,coord:vec2u,side:f32)->SpMarch{
- var normal=probe.N;
- if(probe.foliage&&dot(normal,d)<0.0){normal=-normal;}
- return spMarchRay(probe.P+(normal+d)*sp.scene.x,d,begin,reach,side,true,coord);
+ return spMarchRay(probe.P+(spLeavingNormal(probe,d)+d)*sp.scene.x,d,begin,reach,side,true,coord);
 }`,
   )
 
@@ -187,9 +187,9 @@ const sceneRay = (fog: boolean, light: LightAtlasFormat, filterableMip: boolean)
       ? [spMarchWgsl(light, filterableMip), SCENE_POSES, rayFogWgsl(TRACE_SCENE_FOG)]
       : [spMarchWgsl(light, filterableMip), SCENE_POSES],
     `struct SpScene{radiance:vec3f,word:u32,}
-/** What the radiance cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, then what lies past the near scene. */
+/** What the radiance cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, those on the side it leaves by kept, then what lies past the near scene. */
 fn spFarRay(probe:SpProbe,d:vec3f,side:f32)->SpFar{
- if(spFlag(SP_FLAG_CACHE)){spCacheGatherOwn(probe.P);}
+ if(spFlag(SP_FLAG_CACHE)){spCacheGatherFacing(probe.P,spLeavingNormal(probe,d),0.0);}
  return spFarOf(probe.P,d,side);
 }
 /** The light of a ray of \`probe\` along \`d\` that reached \`end\` metres, whether it \`hit\` a surface: the \`radiance\` it found, the sky light that leaks onto it and, where the stage lays it, the height fog over the whole. */

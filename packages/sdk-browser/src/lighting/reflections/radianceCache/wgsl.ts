@@ -64,14 +64,17 @@ export const COVERAGE_WGSL = wgslBlock(
  return CacheCoverage(cover.level,held,cover.minTrace);
 }
 fn reflectionStochasticProbe(random:f32){
- let a=cacheNow.alpha;
+ var shares:array<f32,8>;
+ var held=0.0;
+ for(var lane=0u;lane<8u;lane++){
+  shares[lane]=select(spCacheShare(lane),0.0,cacheNow.corner[lane]==0u);
+  held+=shares[lane];
+ }
  var sum=0.0;
  var pick=7u;
  for(var lane=0u;lane<8u;lane++){
-  let share=mix(vec3f(1.0)-a,a,vec3f(f32(lane&1u),f32((lane>>1u)&1u),f32((lane>>2u)&1u)));
-  let weight=share.x*share.y*share.z;
-  sum+=weight;
-  if(random<=sum&&weight>0.0){pick=lane;break;}
+  sum+=shares[lane];
+  if(random*held<=sum&&shares[lane]>0.0){pick=lane;break;}
  }
  for(var lane=0u;lane<8u;lane++){
   if(lane!=pick){cacheNow.corner[lane]=0u;}
@@ -123,7 +126,7 @@ fn cacheReadsTexel(g:vec2u){
  let coord=vec2i(reflectionPickedPixel(g));
  let own=reflectingPixelAt(REFLECTION_LAYER,coord,surfaceFlagsAt(coord));
  let R=stored.ray.R;
- spCacheGatherOwnBiased(own.P,0u,interleavedGradientNoise(vec2f(g),f32(reflectionView.temporal.z%8u)));
+ spCacheGatherFacing(own.P,own.N,interleavedGradientNoise(vec2f(g),f32(reflectionView.temporal.z%8u)));
  // The probe drawn by the texel's blue noise of the image, as the trace through the scene's triangles draws it: a constant draw picks the same probe at a
  // point image after image, the light jumping where the pick crosses to the next probe, which the accumulation never averages.
  if(reflectionView.cacheTrace.z!=0.0){reflectionStochasticProbe(blueNoiseScalar(g+vec2u(${CACHE_PICK_OFFSET}),reflectionView.temporal.x));}

@@ -247,7 +247,8 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     flag('screenProbeFastUpdateClamp', false),
     flag('screenProbeImportanceIncomingLighting', true),
     flag('screenProbeProbeRadianceHistory', true),
-    number('screenProbeMinPdfToTrace', 0.1, [0, 1]),
+    // 0.005, under the reference's 0.1: in a street the light comes from along the wall, where a surface's cosine is small, and a direction with no ray gives none; at 0.07 a wall still loses 6 % (declared, 2026-11-01).
+    number('screenProbeMinPdfToTrace', 0.005, [0, 1]),
     nonNegative('screenProbeSpatialFilterPositionWeightScale', 1000),
     number('screenProbeSpatialFilterMaxHitAngle', 10, [0.01, 180]),
     count('screenProbeDisocclusionMaxFrames', 4, 0),

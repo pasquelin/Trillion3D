@@ -51,6 +51,7 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
  * (`reflectionFar`), `hardware.x` at least; where it has something to trace, its start is pulled back by `hardware.z`, never before
  * `hardware.x`. The translucent primitives are passed (met, with the hit lighting's refraction events, which light them) and the back faces of the primitives that are not two-sided are culled; a ray meets the stand-ins of first-person
  * objects (`ST_MEET_WORLD_SPACE`) unless it is cast from a first-person pixel (`firstPerson`), so that a mesh does not meet its other copy.
+ * The scene stage's trace of it is a short walk (`ST_SHORT_WALK`): one that spends its boxes holding no hit leaves the field's answer; the hit lighting's retraces walk whole.
  *
  * THE ANSWER: a hit brings the light the cards of its placement hold at its point (`reflectionHardwareHit`), its normal facing the ray, with
  * the cone of the ray (`reflectionHitSpread`: the pixel's angle and the ray's `cone`) at the hit's distance for the radius and
@@ -86,7 +87,7 @@ export const reflectionSceneTraceHardwareWgsl = (
       REFLECTION_SCENE_TRACE_RESULT,
       ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL] : []),
       surfaceHitCardsWgsl(cards, light),
-      sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first),
+      sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, false, true),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
     ],
     `${HITS_DECLARATION}
@@ -141,7 +142,7 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  var hit:StHit;
  hit.normal=vec3f(0.0);
  hit.object=0xffffffffu;
- if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));}
+ if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags|ST_SHORT_WALK));}
  let at=reflectionHitAt(coord);
  let steps=min(select(0u,stSteps,ray.go),0x7fffffffu>>REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|select(REFLECTION_HIT_WHOLE,select(0u,REFLECTION_HIT_WHOLE,stComplete),ray.go)|(steps<<REFLECTION_HIT_STEPS_SHIFT);
@@ -158,7 +159,6 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
      : ''
  }
 }
-/** Whether the walk of the ray of grid texel coord stopped before it was whole, holding no hit. */
 fn reflectionWalkStopped(coord:vec2u)->bool{return (reflectionHits[reflectionHitAt(coord)]&(REFLECTION_HIT_FOUND|REFLECTION_HIT_WHOLE))==0u;}
 fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionSceneTrace{
  reflectionWork=0u;

@@ -125,7 +125,7 @@ test('the ray goes in the eye’s frame, off the surface by the normal bias as f
   // The ray along +x leans not at all on a normal along +y: the origin is the surface point, less the eye [10, 0, 0].
   assert.deepEqual(
     [traced.origin, traced.direction, traced.flags],
-    [[1, 2, 3], [1, 0, 0], 16 | 8 | 64 | 16384],
+    [[1, 2, 3], [1, 0, 0], 16 | 8 | 64 | 16384 | 32768],
   )
   // Along the normal it leans fully: 1 mm off the surface.
   walk(0, 0.05, [1, 0, 0])
@@ -138,11 +138,11 @@ test('a ray meets the stand-ins of first-person objects unless it is cast from a
   const MEET_WORLD_SPACE = 64
   const other = stage({ trace: HIT })
   other()
-  // The translucent passed (16), the back faces culled (8), the stand-ins met (64), the culled placements met (16384).
-  assert.equal(other.asked.ray!.flags, 16 | 8 | MEET_WORLD_SPACE | 16384)
+  // The translucent passed (16), the back faces culled (8), the stand-ins met (64), the culled placements met (16384), the walk short (32768).
+  assert.equal(other.asked.ray!.flags, 16 | 8 | MEET_WORLD_SPACE | 16384 | 32768)
   const first = stage({ trace: HIT })
   first(0, 0.05, [0, 1, 0], true)
-  assert.equal(first.asked.ray!.flags, 16 | 8 | 16384)
+  assert.equal(first.asked.ray!.flags, 16 | 8 | 16384 | 32768)
 })
 
 test('the ray goes from where the screen stopped knowing it less the pullback, never before its bias, to the longest ray', () => {

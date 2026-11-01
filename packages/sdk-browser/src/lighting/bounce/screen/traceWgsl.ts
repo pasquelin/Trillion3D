@@ -24,11 +24,9 @@ import { screenTraceDepthThresholdScale } from '../../distanceField/representati
 import { castFunctionWgsl, SS_FURTHEST_WGSL } from '../../screenSpaceTracing/rayCastWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../reflections/constantsWgsl.ts'
 import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../reflections/viewLayout.ts'
-import { atlasEntry } from '../atlas.ts'
-import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spHistoryDepth } from './historyWgsl.ts'
-import { spProbes, spReach } from './probesWgsl.ts'
+import { spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
   PROBE_PIXEL_BINDINGS,
@@ -39,7 +37,7 @@ import { SP_THIN_FEATURE, SP_FIXED_TOLERANCE } from './traceFeatureWgsl.ts'
 
 /** The screen trace's bindings: the probes' records and pixels, the ray words, the last image's pixels (their depths, the ones it
  *  was lit at) and the surfaces' vectors, the radiance and ends written, the list the rays the screen left are
- *  appended to; the cascades, whose level the probe stands in says how far the screen is trusted (`spLocalReach`). */
+ *  appended to. */
 export const TRACE_SCREEN_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   ray: [5, 'uint'],
@@ -47,17 +45,10 @@ export const TRACE_SCREEN_BINDINGS = bindingTable({
   vectors: [7, 'uint'],
   radiance: [8, { store: F.trace }],
   hit: [9, { store: F.hit }],
-  bounceGrid: [10, 'uniform'],
   sceneRays: [12, 'buffer'],
   flags: [13, 'uint'],
   blue: [14, 'float'],
 })
-/** The atlas of the cascades' probes of the screen trace. */
-export const TRACE_SCREEN_PROBES = 11
-export const traceScreenEntries = () => [
-  ...TRACE_SCREEN_BINDINGS.entries,
-  atlasEntry(TRACE_SCREEN_PROBES),
-]
 
 const S = TRACE_SCREEN_BINDINGS.at
 
@@ -175,7 +166,7 @@ fn spScreenNone()->SpScreenCast{
  return SpScreenCast(false,vec3f(0.0),vec4f(0.0),vec4f(0.0),0.0,vec3f(0.0),vec3f(0.0),0.0,1.0,1.0);
 }
 /** The begin of the screen stage: the ray's cast (\`aimed\`), not live where the screen is not traced along it. */
-fn spScreenBegin(probe:SpProbe,pixel:vec2u,reach:f32,d:vec3f)->SpScreenCast{
+fn spScreenBegin(probe:SpProbe,pixel:vec2u,d:vec3f)->SpScreenCast{
  var aimed=spScreenNone();
  // A pixel with backface diffuse light casts no ray toward its own backface, which would meet it at once; hair, where the setting keeps
  // it out of the screen trace, casts none.
@@ -192,7 +183,7 @@ fn spScreenBegin(probe:SpProbe,pixel:vec2u,reach:f32,d:vec3f)->SpScreenCast{
  // A ray toward the eye ends where its depth is a hundredth of its origin's view depth, under either projection: a perspective's clip w is the
  // view depth; an orthographic one's is the gap of the device depth to the eye's plane (\`slab.y\`), which the ray's rise (\`toward.z\`) closes.
  let ends=select(select(1e30,0.99*(reflectionView.slab.y-A.z)/toward.z,toward.z>0.0),select(1e30,-0.99*A.w/toward.w,toward.w<0.0),slabPerspective(reflectionView.slab));
- let span=min(reach,ends);
+ let span=min(spMaxTrace(),ends);
  let S0=clipToFramebuffer(A,size);
  let B=A+toward*span;
  let delta=clipToFramebuffer(B,size)-S0;
@@ -214,7 +205,9 @@ fn spScreenHit(probe:SpProbe,H:vec3f,hitPoint:vec3f,d:vec3f,noise:f32,seen0:SpSe
  var seen=seen0;
  let previous=spHitHistory(H,hitPoint,noise);
  if(!previous.kept){return seen;}
- if(spDeviceGap(spKeptDepth(previous.texel),previous.expected)>=sp.tuning.z*mix(0.5,2.0,noise)){return seen;}
+ // A perspective's device depth falls with distance: past a few metres the setting alone would pass any surface, so the gap is held to a tenth of the depth too.
+ let tolerance=select(sp.tuning.z,min(sp.tuning.z,0.1*previous.expected.z/previous.expected.w),slabPerspective(reflectionView.slab));
+ if(spDeviceGap(spKeptDepth(previous.texel),previous.expected)>=tolerance*mix(0.5,2.0,noise)){return seen;}
  if(spFlag(SP_FLAG_SKIP_FOLIAGE_HITS)||spFlag(SP_FLAG_SKIP_HAIR_HITS)||spFlag(SP_FLAG_SKIP_UNLIT_HITS)){
   let hitFlags=textureLoad(sceneFlags,vec2i(floor(H.xy)),0).r;
   if(spFlag(SP_FLAG_SKIP_FOLIAGE_HITS)&&((hitFlags&${SUBSURFACE_FLAG}u)!=0u||pixelModelOf(hitFlags)==${PIXEL_MODEL.subsurface}u)){return seen;}
@@ -260,12 +253,12 @@ const screenFixedText = (hierarchical: boolean) =>
       : `/** The screen's answer by a fixed number of steps over the furthest depth (\`ssCast\`, 16 steps from the pyramid's first level, a rough surface of 0.2, stopping at the first
  *  sample behind a surface), the ray cast from the probe's own point over at most a fifth of the screen's width at its depth, ending short of the eye plane (95 % of its depth),
  *  starting a step offset by the noise of its texel \`coord\`: a hit that is no uncertain one goes through the same checks as the hierarchical walk's (\`spScreenHit\`). */
-fn spScreenTraceFixed(probe:SpProbe,pixel:vec2u,reach:f32,d:vec3f,noise:f32,coord:vec2u)->SpSeen{
+fn spScreenTraceFixed(probe:SpProbe,pixel:vec2u,d:vec3f,noise:f32,coord:vec2u)->SpSeen{
  var seen=SpSeen(false,false,vec3f(0.0),0.0);
- let aimed=spScreenBegin(probe,pixel,reach,d);
+ let aimed=spScreenBegin(probe,pixel,d);
  if(!aimed.live){return seen;}
  let size=view.viewport.xy;
- let ray=spFixedRay(probe.P,d,min(reach,spFixedWide(probe.P,0.2*size.x)),2.0*aimed.scale);
+ let ray=spFixedRay(probe.P,d,min(spMaxTrace(),spFixedWide(probe.P,0.2*size.x)),2.0*aimed.scale);
  let traced=ssCast(ray,0.2,16u,interleavedGradientNoise(vec2f(coord)+vec2f(0.5),0.0)-0.9,1.0);
  let hit=traced.found&&!traced.uncertain;
  let H=vec3f(traced.hit.xy*size,traced.hit.z);
@@ -283,8 +276,8 @@ fn spScreenTraceFixed(probe:SpProbe,pixel:vec2u,reach:f32,d:vec3f,noise:f32,coor
 const screenTraceEntryText = (lanes: MarchLanes, hierarchical: boolean) =>
   `${
     lanes === 'none' && hierarchical
-      ? `fn spScreenTrace(probe:SpProbe,pixel:vec2u,reach:f32,d:vec3f,noise:f32)->SpSeen{
- let aimed=spScreenBegin(probe,pixel,reach,d);
+      ? `fn spScreenTrace(probe:SpProbe,pixel:vec2u,d:vec3f,noise:f32)->SpSeen{
+ let aimed=spScreenBegin(probe,pixel,d);
  if(!aimed.live){return SpSeen(false,false,vec3f(0.0),0.0);}
  return spScreenEnd(probe,aimed,spScreenMarch(aimed),d,noise);
 }`
@@ -294,9 +287,8 @@ const screenTraceEntryText = (lanes: MarchLanes, hierarchical: boolean) =>
 /**
  * THE SCREEN'S ANSWER TO A PROBE'S RAY: the previous lit image, at the point the ray meets in the depth. The ray leaves the
  * probe's surface twice a pixel's corner off its normal (the depth is point-sampled: a pixel's depth sticks out of the plane it
- * stands for), goes no further than the cascades trust the screen — `reach`, `spLocalReach`: past it the field of the world's
- * probes answers: twice the diagonal of the cell of the finest level that holds the probe, the scene's limit where none does
- * — and marches the depth pyramid (`screenMarch`, a surface `sp.tuning.w` of its depth thick, times `screenProbeThicknessScaleWithoutField` where the probe's surface has no distance field (`screenTraceDepthThresholdScale`) — the setting `screenProbeRelativeDepthThickness` times the projection's scale —, `sp.counts.z` iterations, down to the full-resolution depth by the setting `hizFullResDepth`). A
+ * stands for), goes as far as a ray looks — what the image shows of a far hit is the light it was lit with, which the world's probes only approach, and a street's
+ * sun comes back to its walls from far along it — and marches the depth pyramid (`screenMarch`, a surface `sp.tuning.w` of its depth thick, times `screenProbeThicknessScaleWithoutField` where the probe's surface has no distance field (`screenTraceDepthThresholdScale`) — the setting `screenProbeRelativeDepthThickness` times the projection's scale —, `sp.counts.z` iterations, down to the full-resolution depth by the setting `hizFullResDepth`). A
  * start off the screen, a hit near its edge, a hit the last image lit another surface at (its device depth then, in the history's depths,
  * against the one expected within `sp.tuning.z`, widened or narrowed by the noise), or on a thin
  * sheet that transmits light (`SUBSURFACE_FLAG`, the surface buffer's mark of backface diffuse light, or the subsurface shading model, by the setting `screenProbeSkipFoliageHits`), on hair (`screenProbeSkipHairHits`) or on an unlit surface (`screenProbeSkipUnlitHits`), or one with a thin feature in front of it (`spThinFeature`, `screenProbeThicknessCertaintySteps` samples, taken only where foliage hits are kept), is a miss, the next
@@ -391,7 +383,6 @@ const spTraceScreenEntry = (
     [SCENE_RAYS_LIST, packLight, ditherLight, spCompact(compaction)],
     `@group(0) @binding(${S.radiance}) var radianceOut:texture_storage_2d<${F.trace},write>;
 @group(0) @binding(${S.hit}) var hitOut:texture_storage_2d<${F.hit},write>;
-var<workgroup> probeReach:f32;
 var<workgroup> sceneBase:u32;
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -403,7 +394,6 @@ fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_inde
  let at=atlas*SP_TRACE+t;
  if(lane==0u){
   spCompactBegin();
-  probeReach=select(spMaxTrace(),spLocalReach(probe.P),live);
  }
  ${lanes === 'polyfill' ? 'screenMarchLane=lane;\n ' : ''}workgroupBarrier();
  var seen=SpSeen(false,false,vec3f(0.0),0.0);
@@ -414,7 +404,7 @@ ${
     ? ` if(live&&spFlag(SP_FLAG_SCREEN_TRACES)){
   let own=probePixels[index];
   let pixel=vec2u(own&0xffffu,own>>16u);
-  seen=${hierarchical ? 'spScreenTrace(probe,pixel,probeReach,spRayDirection(atlas,t,index),noise)' : 'spScreenTraceFixed(probe,pixel,probeReach,spRayDirection(atlas,t,index),noise,at)'};
+  seen=${hierarchical ? 'spScreenTrace(probe,pixel,spRayDirection(atlas,t,index),noise)' : 'spScreenTraceFixed(probe,pixel,spRayDirection(atlas,t,index),noise,at)'};
  }
 `
     : ` // The march counts the lanes still walking: every thread of the group takes part in it, in uniform control flow, those with no ray with none to march.
@@ -422,7 +412,7 @@ ${
  let direction=spRayDirection(atlas,t,index);
  if(live&&spFlag(SP_FLAG_SCREEN_TRACES)){
   let own=probePixels[index];
-  aimed=spScreenBegin(probe,vec2u(own&0xffffu,own>>16u),probeReach,direction);
+  aimed=spScreenBegin(probe,vec2u(own&0xffffu,own>>16u),direction);
  }
  let marched=spScreenMarch(aimed,sp.frames.w);
  if(aimed.live){seen=spScreenEnd(probe,aimed,marched,direction,noise);}
@@ -457,9 +447,7 @@ ${wgslConsts({ SP_TRACE: side })}`,
         lanes,
         lanes === 'polyfill' ? side * side : undefined,
       ),
-      bounceBindingsWgsl(0, S.bounceGrid, TRACE_SCREEN_PROBES),
       spCommon(samples),
-      spReach,
       spProbes(S.info, S.normal, S.counts),
       spRays(S.ray, S.pixels, S.blue),
       spVectors(S.vectors),
