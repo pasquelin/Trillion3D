@@ -53,7 +53,7 @@ shadow maps in group 2 (`cloudMapShadow`, `cloudShadowDepth`); capture too.
 
 **Density bound.** Every march first probes a point (`cloudProbeAt`, `CloudSite`), skips it where conservative
 density isn't above 0 (`cloudProbeDense`), reads the rest of the material after (`cloudPointOf`).
-Lamps' shadow rays read the whole material.
+Lamps' shadow rays read the whole material. A sample whose material holds no medium gathers no light: it leaves before the air, the shadows and the lamps are read, keeping the floor of the extinction. Layout types read at one scale share one read of the pattern.
 
 **Empty-space table** (`modules/sky/clouds/emptySpace.ts`). Where `cloudEmptySpaceSkipping` is on and
 the image isn't a reflection (`CloudTraceKey.emptySpace`), a compute pass writes, before the view's

@@ -208,14 +208,16 @@ fn cloudSiteAt(world:vec3f)->CloudSite{
  let scale=m.typePatternScale;
  l.gx=cloudLayoutGrad(cloudDdx);
  l.gy=cloudLayoutGrad(cloudDdy);
+ // A channel at the first's scale is the first's texel: one read gives them all, the default's four scales of 1 among them.
+ let first=textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.x,l.gx*scale.x,l.gy*scale.x);
+ l.pattern=vec4f(first.r,first.g,first.b,0.0);
+ if(scale.y!=scale.x){l.pattern.y=textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.y,l.gx*scale.y,l.gy*scale.y).g;}
+ if(scale.z!=scale.x){l.pattern.z=textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.z,l.gx*scale.z,l.gy*scale.z).b;}
  // The fourth channel, the storm's, weighs nothing without storm (\`mix\` by a storm amount of 0): not read then, its zero stands.
- var stormChannel=0.0;
- if(m.storm.x!=0.0){stormChannel=textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.w,l.gx*scale.w,l.gy*scale.w).a;}
- l.pattern=vec4f(
-  textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.x,l.gx*scale.x,l.gy*scale.x).r,
-  textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.y,l.gx*scale.y,l.gy*scale.y).g,
-  textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.z,l.gx*scale.z,l.gy*scale.z).b,
-  stormChannel);
+ if(m.storm.x!=0.0){
+  l.pattern.w=first.a;
+  if(scale.w!=scale.x){l.pattern.w=textureSampleGrad(layoutPattern,cloudSampler,patternXY*scale.w,l.gx*scale.w,l.gy*scale.w).a;}
+ }
  return l;
 }
 /** The coverage of the plain cloud types at the layout: the greatest of their weighted channels. */

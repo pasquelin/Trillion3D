@@ -118,6 +118,25 @@ for (const storm of [0, 0.6])
       assert.equal(shipped.reads.profile, storm ? 4 : 3, 'the profile')
     })
 
+test('types read at one scale take one read of the pattern, and the same values as a read each', () => {
+  const each = ['if(scale.y!=scale.x)', 'if(scale.z!=scale.x)', 'if(scale.w!=scale.x)'].reduce(
+    (text, condition) => {
+      assert.ok(text.includes(condition), `the shipped text holds ${condition}`)
+      return text.replace(condition, 'if(true)')
+    },
+    SOURCE,
+  )
+  for (const storm of [0, 0.6]) {
+    const material = { ...block(storm, [0, 0, 0]), typePatternScale: [1.3, 1.3, 1.3, 1.3] }
+    const shipped = run(SOURCE, material)
+    const apart = run(each, material)
+    assert.equal(shipped.reads.pattern, 1, 'one read gives every channel')
+    assert.equal(apart.reads.pattern, storm ? 4 : 3)
+    assert.deepEqual(shipped.density, apart.density)
+    assert.deepEqual(shipped.sample, apart.sample)
+  }
+})
+
 test('where a condition is on, the read matters: the storm channel and the mask each move the result', () => {
   const base = run(SOURCE, block(0.6, [0, 0, 0]))
   const stormy = run(SOURCE, block(0.6, [0, 0, 0]), (c) => c + 0.1)
