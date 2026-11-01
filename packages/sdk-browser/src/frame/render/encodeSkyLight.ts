@@ -1,6 +1,5 @@
 import { skyLightCubeWidth } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { cloudSeparatesAir } from '../../../../sdk-core/src/modules/sky/clouds.ts'
-import type { SceneFog } from '../../../../sdk-core/src/scene/core/fog.ts'
 import { cloudsInView } from '../../modules/sky/clouds/cloudModes.ts'
 import { airlessAirOf } from '../../lighting/atmosphere/airless.ts'
 import { airlessPlanet } from '../../lighting/atmosphere/frame.ts'
@@ -13,7 +12,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { airRequests, airShapeOfRuntime, atmosphereDeclared } from './airState.ts'
 import { previousMapsOf } from './encodeAtmosphere.ts'
-import { shownHeightFogOf } from './encodeFogVolume.ts'
+import { sceneShownFog } from './fogSettings.ts'
 import { reflectionCapturesSubmitted } from './encodeReflectionCapture.ts'
 import { skyMeshesOf } from './encodeSkyMeshes.ts'
 import { capturePreExposure } from './skyLightFog.ts'
@@ -94,14 +93,10 @@ function airOf(rt: WebgpuPagesRuntime, state: SkyLightState) {
   return { air, fog: fog(), atmosphere: false }
 }
 
-/** Whether the scene's fog is a height fog that shows in the sky capture (`inSkyCapture`). */
-const fogInSkyCapture = (fog: SceneFog | undefined) =>
-  !!fog && !!shownHeightFogOf(fog)?.inSkyCapture
-
 /** This image's inputs of the capture; none where there is no light. */
 function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs | undefined {
   const { source } = state,
-    { gpu, lights } = rt
+    { gpu } = rt
   if (!source || !gpu.device) return undefined
   const around = airOf(rt, state)
   return {
@@ -116,7 +111,7 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
     blend: source.blend,
     atmosphere: around?.atmosphere ?? false,
     fog: around?.fog,
-    fogShown: fogInSkyCapture(lights.store.environment?.fog),
+    fogShown: !!sceneShownFog(rt)?.inSkyCapture,
     clouds: source.clouds,
     skyMeshes: skyMeshesOf(rt),
   }

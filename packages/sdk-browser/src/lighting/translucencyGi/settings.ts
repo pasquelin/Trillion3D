@@ -15,6 +15,7 @@ import {
 } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { sceneBuildsFogVolume } from '../../frame/render/fogSettings.ts'
 import { litImageShown } from '../../frame/prepare/contractLight.ts'
 import { bounceLitImage } from '../bounce/screen/cast.ts'
 
@@ -27,7 +28,7 @@ export const translucencyGiSettings = (rt: WebgpuPagesRuntime) =>
  *  surface, the fog's cells or a heterogeneous volume. */
 const hasReaders = (rt: WebgpuPagesRuntime) =>
   rt.blendState.blendGpu.length > 0 ||
-  !!rt.lights.store.environment?.fog?.volumetric ||
+  sceneBuildsFogVolume(rt) ||
   !!rt.context.sceneHeterogeneousVolumes?.count
 
 /** Whether the volume is made this image: the setting is on, the lit image is shown, the screen probes cast (their parameters are the

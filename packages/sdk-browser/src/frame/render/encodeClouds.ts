@@ -8,7 +8,7 @@ import {
   cloudSetupOf,
   type CloudSetup,
 } from '../../modules/sky/clouds/cloudModes.ts'
-import { shownHeightFog } from '../../../../sdk-core/src/scene/core/fog.ts'
+import { sceneShownFog } from './fogSettings.ts'
 import { cloudHistoryKey, drawnPartOf } from '../../modules/sky/clouds/drawnPart.ts'
 import { advanceCloudView } from '../../modules/sky/clouds/reconstruct.ts'
 import { cloudTraceKey } from '../../modules/sky/clouds/traceExtraLayout.ts'
@@ -171,7 +171,7 @@ function cloudsHoldOut(rt: WebgpuPagesRuntime, part: CloudPart, setup: CloudSetu
   if (!holdoutOn(rt) || setup.direct || setup.mode.index !== 3 || separateFogTarget(rt))
     return false
   const sky = !!rt.gpu.atmosphere && atmosphereHoldout(rt)
-  const fog = fogHoldout(rt, shownHeightFog(rt.lights.store.environment?.fog))
+  const fog = fogHoldout(rt, sceneShownFog(rt))
   return part.settings.alphaHole || sky || fog
 }
 
@@ -322,6 +322,22 @@ function airOf(
   return writeAirlessFrame(rt, device, cam, part.settings.planetRadiusKm)
 }
 
+/** What the programs `made` read beyond the image, each only where they draw with it. */
+function extraOf(
+  rt: WebgpuPagesRuntime,
+  view: ReturnType<typeof viewOf>,
+  made: NonNullable<ReturnType<typeof programsOf>>,
+  shade: CloudViewFrame['hazeMaps']['cloudShadow'],
+): CloudViewFrame['extra'] {
+  return {
+    startDistance: made.key.emptySpace ? view.emptySpaceTable.view : undefined,
+    maps: made.key.opaqueShadow ? made.maps : undefined,
+    tileLights: made.tiles?.buffer,
+    skyLight: made.key.skyLight ? skyLightReadOf(rt) : undefined,
+    cloudShadow: made.key.volumeShadowMap ? shade : undefined,
+  }
+}
+
 /** What an image of `part` is made from, none where the view cannot draw the clouds yet: the
  *  material's textures not generated, the air's or the lit image's passes not ready, a program not
  *  compiled. The view's history moves on only for an image that draws. */
@@ -379,13 +395,7 @@ function frameOf(
     },
     material: entries,
     noise: made.maps.noise,
-    extra: {
-      startDistance: made.key.emptySpace ? view.emptySpaceTable.view : undefined,
-      maps: made.key.opaqueShadow ? made.maps : undefined,
-      tileLights: made.tiles?.buffer,
-      skyLight: made.key.skyLight ? skyLightReadOf(rt) : undefined,
-      cloudShadow: made.key.volumeShadowMap ? shade : undefined,
-    },
+    extra: extraOf(rt, view, made, shade),
     hazeMaps: { maps: made.maps, cloudShadow: shade },
   }
 }

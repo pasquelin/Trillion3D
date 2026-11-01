@@ -1,6 +1,5 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
-import { shownHeightFog, type SceneFog } from '../../../../sdk-core/src/scene/core/fog.ts'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
 import { fogCubemapView, type createFogCubemap } from '../../lighting/fog/cubemapGpu.ts'
 import { createFogVolumeGpu, type FogVolumeGpu } from '../../lighting/fog/gpu.ts'
@@ -10,7 +9,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { litImageShown } from '../prepare/contractLight.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { clearFogInputs, fogInputsOf } from './fogInputs.ts'
-import { fogSettingsOf } from './fogSettings.ts'
+import { fogSettingsOf, sceneMedium, sceneShownFog } from './fogSettings.ts'
 import { fogHiddenIn, publishFogView } from './fogView.ts'
 import { skyLightFogOf, type SkyLightFog } from './skyLightFog.ts'
 
@@ -37,42 +36,23 @@ const newState = (): FogVolumeState => ({
   },
 })
 
-/** The height fog each fog a scene set shows, resolved once; none where it shows nothing. */
-const shownOf = new WeakMap<object, ResolvedHeightFog | undefined>()
-
-/** The height fog a fog of the scene shows, resolved once; none for a distance fog and for a fog
- *  that shows nothing. */
-export function shownHeightFogOf(fog: SceneFog): ResolvedHeightFog | undefined {
-  if (!shownOf.has(fog)) shownOf.set(fog, shownHeightFog(fog))
-  return shownOf.get(fog)
-}
-
 /** The height fog this image shows over the lit image: the scene's, in a lit view of the lit image —
  *  the unlit view and the views that paint raw values show none. */
 function shownFog(rt: WebgpuPagesRuntime): ResolvedHeightFog | undefined {
-  const fog = rt.lights.store.environment?.fog
-  return fog && litImageShown(rt) ? shownHeightFogOf(fog) : undefined
+  return litImageShown(rt) ? sceneShownFog(rt) : undefined
 }
 
-/** The medium of the volume this image builds: the scene's, unless the run holds the quality `off`,
- *  draws no fog, the view does not show the fog (`fogHiddenIn`) or the volume reaches nowhere; none
- *  where the scene has no volume. */
-function volumeMedium(
-  rt: WebgpuPagesRuntime,
-  fog: ResolvedHeightFog,
-  settings: VolumetricFogValues,
-) {
-  const medium = fog.volumetric
-  const built = medium && medium.farEnd > 0 && settings.fogEnabled && !fogHiddenIn(rt, fog)
-  return built && settings.volumetricFogQuality !== 'off' ? medium : undefined
-}
+/** The medium of the volume this image builds: the scene's (`sceneMedium`), unless the view does not
+ *  show the fog (`fogHiddenIn`). */
+const volumeMedium = (rt: WebgpuPagesRuntime, fog: ResolvedHeightFog) =>
+  fogHiddenIn(rt, fog) ? undefined : sceneMedium(rt, fog)
 
 /** The medium of the volume this image builds, none where it builds none: what the light grid's
  *  cull keeps the lists of the cells behind the surfaces for (`lighting/tiles/cullView.ts`). The run's
  *  settings are not read where the scene has no volume. */
 export function fogVolumeMedium(rt: WebgpuPagesRuntime) {
   const fog = shownFog(rt)
-  return fog?.volumetric ? volumeMedium(rt, fog, fogSettingsOf(rt)) : undefined
+  return fog && volumeMedium(rt, fog)
 }
 
 /** Whether this image shows an atmosphere: the scene's, in a lit view of the lit image. */
@@ -95,10 +75,7 @@ function startVolume(rt: WebgpuPagesRuntime, device: GPUDevice, held: FogVolumeS
  *  wait for its pipelines. A scene with none makes nothing, and reads no setting. */
 export function askFogVolume(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
-  const fog = shownFog(rt)
-  if (!gpu.deferred || !fog?.volumetric) return
-  if (volumeMedium(rt, fog, fogSettingsOf(rt)))
-    startVolume(rt, device, (gpu.fogVolume ??= newState()))
+  if (gpu.deferred && fogVolumeMedium(rt)) startVolume(rt, device, (gpu.fogVolume ??= newState()))
 }
 
 /** What the programs read the fog through this image: the held object where nothing changed. */
@@ -140,7 +117,7 @@ function buildVolume(
   cubemap: GPUTextureView | undefined,
   sky: SkyLightFog | undefined,
 ) {
-  const medium = volumeMedium(rt, fog, settings)
+  const medium = volumeMedium(rt, fog)
   const buffer = rt.lights.buffer
   if (medium) startVolume(rt, device, held)
   if (!medium || !buffer || !held.gpu?.ready) {
