@@ -37,7 +37,7 @@ function counted(from: number) {
 function shadowRun(from: number) {
   const world = counted(from)
   const { cloudShadow } = shaderRun<{
-    cloudShadow: (rel: number[], toward: number[], o: object) => number[][]
+    cloudShadow: (rel: number[], toward: number[], o: object) => number[]
   }>(cloudTraceProgram(KEY), ['cloudShadow'], {
     cloudTrace: { samples: [0, 0, 1000, 0] },
     cloudShadowEach: 0.5,
@@ -53,11 +53,11 @@ function shadowRun(from: number) {
 test('a shadow ray reads the material of the samples whose density bound is above 0 alone', () => {
   const empty = shadowRun(10000)
   assert.deepEqual(empty.reads, { probes: 2, points: 0 }, 'empty air: two probes, no material')
-  assert.deepEqual(empty.through[0], [1, 1, 1])
+  assert.deepEqual(empty.through, [1, 1, 1])
   const partly = shadowRun(300)
   assert.deepEqual(partly.reads, { probes: 2, points: 1 }, 'the second sample only is read')
   // The second sample's segment is 0.75 of the ray (a sample spread by its square), 1000 cm long.
-  assert.ok(Math.abs(partly.through[0][0] - Math.exp(-0.75 * 10)) < 1e-6)
+  assert.ok(Math.abs(partly.through[0] - Math.exp(-0.75 * 10)) < 1e-6)
 })
 
 test('the ground bounce reads the material of the samples whose density bound is above 0 alone', () => {
@@ -134,7 +134,7 @@ test('a sample that holds no medium leaves before any light is gathered, at the 
   assert.ok(step.indexOf('exp(-CLOUD_SAFE_EXTINCTION*dtMeters)') < leaves)
   for (const light of ['cloudAirToLights(', 'cloudShadowsToLights(', 'cloudLocalLights('])
     assert.ok(step.indexOf(light) > leaves, `${light} after the shortcut`)
-  assert.ok(step.includes('max(spot.extinction*o.extinction[m],vec3f(CLOUD_SAFE_EXTINCTION))'))
+  assert.ok(step.includes('max(spot.extinction.x*o.extinction,vec3f(CLOUD_SAFE_EXTINCTION))'))
 })
 
 test('the layout’s texture gradients of a point are worked out once, by its site, and the material reads them from it', () => {
@@ -148,7 +148,7 @@ test('the layout’s texture gradients of a point are worked out once, by its si
 
 test('the default program marches the cloud’s shadow toward each light and binds no shadow map', () => {
   const code = cloudTraceProgram(KEY)
-  assert.ok(code.includes('let shadow=cloudShadow(rel,lights.list[k].toward,o);'))
+  assert.ok(code.includes('shade[k]*=cloudShadow(rel,lights.list[k].toward,o);'))
   assert.ok(code.includes('fn cloudShadow(rel:vec3f,toward:vec3f,o:CloudOctaves)'))
   assert.ok(!code.includes('cloudMapShadow') && !code.includes('cloudShadowBlock'))
   assert.equal(cloudTraceHasExtra(KEY), false, 'no group 2 for the plain program')
@@ -156,7 +156,7 @@ test('the default program marches the cloud’s shadow toward each light and bin
 
 test('a material that does not march its shadow reads the maps of the lights: nothing is marched', () => {
   const code = cloudTraceProgram(FROM_MAP)
-  assert.ok(code.includes('let shadow=cloudMapShadow(rel,k,o);'))
+  assert.ok(code.includes('shade[k]*=cloudMapShadow(rel,k,o);'))
   assert.ok(!code.includes('cloudShadow(rel'), 'no march toward a light')
   assert.ok(!code.includes('fn cloudShadow('), 'and none declared')
   assert.ok(code.includes('@group(2) @binding(9) var<uniform> cloudShadowBlock:CloudShadowBlock;'))
@@ -171,7 +171,7 @@ test('a material that does not march its shadow reads the maps of the lights: no
 
 test('the shade read from a map is exp(-d) for the first order and exp(-d e^n) for the order n', () => {
   const { cloudMapShadow } = shaderRun<{
-    cloudMapShadow: (rel: number[], k: number, o: { count: number }) => number[][]
+    cloudMapShadow: (rel: number[], k: number, o: { count: number }) => number[]
   }>(cloudTraceProgram(FROM_MAP), ['cloudMapShadow'], {
     cloudOrigin: [0, 0, 0],
     cloudMaterial: { multiScatter: [0.6, 0.25, 0.18, 2] },
@@ -179,11 +179,8 @@ test('the shade read from a map is exp(-d) for the first order and exp(-d e^n) f
     cloudShadowDepth: (k: number, p: number[]) => (k === 1 && p[0] === 100 ? 0.8 : 0),
   })
   const through = cloudMapShadow([10000, 0, 0], 1, { count: 3 })
-  assert.deepEqual(
-    through.map((order) => order[0]),
-    [Math.exp(-0.8), Math.exp(-0.8 * 0.25), Math.exp(-0.8 * 0.25 ** 2)],
-  )
-  assert.deepEqual(cloudMapShadow([10000, 0, 0], 0, { count: 3 })[2], [1, 1, 1], 'light 0: none')
+  assert.deepEqual(through, [Math.exp(-0.8), Math.exp(-0.8 * 0.25), Math.exp(-0.8 * 0.25 ** 2)])
+  assert.deepEqual(cloudMapShadow([10000, 0, 0], 0, { count: 3 }), [1, 1, 1], 'light 0: none')
 })
 
 test('a debug view marches every sample and writes its channels in place of the luminance’s; the default program holds none of it', () => {

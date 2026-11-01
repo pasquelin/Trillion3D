@@ -156,14 +156,14 @@ fn cloudLocalLights(rel:vec3f,o:CloudOctaves)->array<vec3f,3>{
  *  from the light's shadow map: the optical depth `d` of the map holds the light's strength already,
  *  so the order `n` lets through `exp(-d * e^n)`, the first order `exp(-d)`. */
 const MAP_SHADOW = `
-fn cloudMapShadow(rel:vec3f,k:u32,o:CloudOctaves)->array<vec3f,3>{
+fn cloudMapShadow(rel:vec3f,k:u32,o:CloudOctaves)->vec3f{
  let depth=cloudShadowDepth(k,cloudOrigin+rel*CLOUD_CM_TO_M);
  let base=saturate(cloudMaterial.multiScatter.y);
- var through=array<vec3f,3>(vec3f(1.0),vec3f(1.0),vec3f(1.0));
+ var through=vec3f(1.0);
  for(var m=0u;m<o.count;m++){
   var factor=1.0;
   if(m>0u){factor=pow(base,f32(m));}
-  through[m]=vec3f(exp(-depth*factor));
+  through[m]=exp(-depth*factor);
  }
  return through;
 }`

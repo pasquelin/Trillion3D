@@ -75,10 +75,10 @@ fn cloudPointAt(rel:vec3f)->CloudPoint{return cloudPointOf(cloudProbeAt(rel),rel
 
 /** The cloud's own shadow toward a light, marched through the material (the material's
  *  `rayMarchVolumeShadow`, the default): the extinction of the material along `toward`. */
-const SHADOW_MARCH = `/** What the cloud lets through toward a light from the point \`rel\`, for each order: the extinction
- *  of the material marched along \`toward\`, its samples spread by their square. */
-fn cloudShadow(rel:vec3f,toward:vec3f,o:CloudOctaves)->array<vec3f,3>{
- var acc=array<vec3f,3>(vec3f(0.0),vec3f(0.0),vec3f(0.0));
+const SHADOW_MARCH = `/** What the cloud lets through toward a light from the point \`rel\`, an order a channel: the extinction
+ *  of the material marched along \`toward\`, its samples spread by their square. The material's extinction is grey: one sum serves every order. */
+fn cloudShadow(rel:vec3f,toward:vec3f,o:CloudOctaves)->vec3f{
+ var depth=0.0;
  let reach=cloudTrace.samples.z;
  let each=cloudShadowEach;
  var before=0.0;
@@ -90,12 +90,9 @@ fn cloudShadow(rel:vec3f,toward:vec3f,o:CloudOctaves)->array<vec3f,3>{
   let probe=cloudProbeAt(at);
   if(!cloudProbeDense(probe)){continue;}
   if(probe.norm<=0.0||probe.norm>=1.0){break;}
-  let there=cloudPointOf(probe,at);
-  for(var m=0u;m<o.count;m++){acc[m]+=there.spot.extinction*o.extinction[m]*share;}
+  depth+=cloudPointOf(probe,at).spot.extinction.x*share;
  }
- var through:array<vec3f,3>;
- for(var m=0u;m<o.count;m++){through[m]=exp(-acc[m]*(reach*CLOUD_CM_TO_M));}
- return through;
+ return exp(-depth*(reach*CLOUD_CM_TO_M)*o.extinction);
 }`
 /** What the sample takes of the cloud's shadow toward light `k`, in the march's form and in the
  *  form that reads the clouds' shadow map (`cloudMapShadow`, `traceExtraWgsl.ts`). */
@@ -113,16 +110,16 @@ fn cloudStart(){
  cloudPointStart(cloudTrace.layer.xyz,cloudPlanetKm(cloudTrace.counts.w==1u,cloudTrace.sky.x));
  cloudShadowEach=1.0/floor(cloudTrace.samples.y);
 }
-/** The orders of multiple scattering: for each, its share of the scattering, of the extinction
- *  and of the phase's lobe against the uniform phase. */
-struct CloudOctaves{count:u32,scatter:array<f32,3>,extinction:array<f32,3>,lobe:array<f32,3>,}
+/** The orders of multiple scattering, one a channel: for each, its share of the scattering, of the
+ *  extinction and of the phase's lobe against the uniform phase. */
+struct CloudOctaves{count:u32,scatter:vec3f,extinction:vec3f,lobe:vec3f,}
 fn cloudOctaves()->CloudOctaves{
  let ms=cloudMaterial.multiScatter;
  var o:CloudOctaves;
  o.count=1u+u32(ms.w);
- o.scatter[0]=1.0;
- o.extinction[0]=1.0;
- o.lobe[0]=1.0;
+ o.scatter.x=1.0;
+ o.extinction.x=1.0;
+ o.lobe.x=1.0;
  var s=saturate(ms.x);
  var e=saturate(ms.y);
  var l=saturate(ms.z);
@@ -180,22 +177,13 @@ fn cloudAirToLights(planetKm:vec3f,lights:CloudLights)->array<vec3f,2>{
  for(var k=0u;k<lights.count;k++){air[k]=transmittanceToward(planetKm,lights.list[k].toward);}
  return air;
 }
-/** What the light of each order loses on the way to the sample: the air's transmittance, the sun's
- *  shadow in the opaque scene (the first light alone), and the cloud's own shadow toward each light. */
-fn cloudShadowsToLights(rel:vec3f,air:array<vec3f,2>,lights:CloudLights,o:CloudOctaves)->array<array<vec3f,3>,2>{
- var toLight:array<array<vec3f,3>,2>;
- for(var k=0u;k<lights.count;k++){
-  for(var m=0u;m<o.count;m++){toLight[k][m]=air[k];}
- }
- if(lights.count>0u){
-  let opaque=cloudOpaqueShadow(rel);
-  for(var m=0u;m<o.count;m++){toLight[0][m]*=opaque;}
- }
- for(var k=0u;k<lights.count;k++){
-  let shadow=${SHADOW_OF_LIGHT};
-  for(var m=0u;m<o.count;m++){toLight[k][m]*=shadow[m];}
- }
- return toLight;
+/** The share of each light that reaches the sample, an order a channel, the air's transmittance apart: the
+ *  sun's shadow in the opaque scene (the first light alone), and the cloud's own shadow toward each light. */
+fn cloudShadowsToLights(rel:vec3f,lights:CloudLights,o:CloudOctaves)->array<vec3f,2>{
+ var shade=array<vec3f,2>(vec3f(1.0),vec3f(1.0));
+ if(lights.count>0u){shade[0]=vec3f(cloudOpaqueShadow(rel));}
+ for(var k=0u;k<lights.count;k++){shade[k]*=${SHADOW_OF_LIGHT};}
+ return shade;
 }
 /** The sample counted in the sums that give the ray's mean distance, weighted by what it lets through. */
 fn cloudTapSums(t:f32,contributes:bool,extinction:vec3f,march:ptr<function,CloudMarched>){
@@ -230,26 +218,27 @@ fn cloudSampleStep(rel:vec3f,t:f32,norm:f32,spot:CloudSample,lights:CloudLights,
  let planetKm=(cloudPlanetEye+rel)/CM_PER_KM;
  let scattering=spot.albedo*spot.extinction;
  let air=cloudAirToLights(planetKm,lights);
- var toLight:array<array<vec3f,3>,2>;
+ var shade=array<vec3f,2>(vec3f(1.0),vec3f(1.0));
  var sky=lights.sky*select(saturate(cloudTrace.sky.y+norm),spot.ambientOcclusion,cloudTrace.sky.z==1.0);
  if(any(scattering>vec3f(0.0))){
   let seen=(*march).seen.transmittance;
   if(cloudMaterial.ground.x>0.5&&max(max(seen.x,seen.y),seen.z)>0.01){sky+=cloudGroundLight(rel,air,lights);}
-  toLight=cloudShadowsToLights(rel,air,lights,o);
- }else{
-  for(var k=0u;k<lights.count;k++){for(var m=0u;m<o.count;m++){toLight[k][m]=air[k];}}
+  shade=cloudShadowsToLights(rel,lights,o);
  }
  cloudTapSums(t,contributes,spot.extinction,march);
  let lamps=cloudLocalLights(rel,o);
+ // The extinction is grey: what each order keeps over the step is one number of a channel.
+ let extinctions=max(spot.extinction.x*o.extinction,vec3f(CLOUD_SAFE_EXTINCTION));
+ let keeps=exp(-extinctions*dtMeters);
  for(var j=0u;j<o.count;j++){
   let m=o.count-1u-j;
   var light=select(vec3f(0.0),sky,m==0u)+lamps[m];
   for(var k=0u;k<lights.count;k++){
-   light+=toLight[k][m]*lights.list[k].illuminance*mix(UNIFORM_PHASE,lights.list[k].phase,o.lobe[m]);
+   light+=air[k]*shade[k][m]*lights.list[k].illuminance*mix(UNIFORM_PHASE,lights.list[k].phase,o.lobe[m]);
   }
   let scattered=light*(scattering*o.scatter[m])+spot.emissive;
-  let extinction=max(spot.extinction*o.extinction[m],vec3f(CLOUD_SAFE_EXTINCTION));
-  let kept=exp(-extinction*dtMeters);
+  let extinction=extinctions[m];
+  let kept=keeps[m];
   let gathered=(*march).seen.transmittance*((scattered-scattered*kept)/extinction);
   (*march).seen.luminance+=gathered;
   if(contributes){(*march).nearest.luminance+=gathered;}
