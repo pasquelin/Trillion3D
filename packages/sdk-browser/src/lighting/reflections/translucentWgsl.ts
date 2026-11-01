@@ -26,6 +26,9 @@ import {
 /** The steps of the march of the last lit image a translucent surface looks at, and the factor of its tolerance on the slope of the ray (a 4 in a perspective view). */
 const SCREEN_STEPS = 12
 const SLOPE_TOLERANCE = 4
+/** The roughness past which a translucent surface reads the environment through its lobe: the cache answers along one mirror direction, a sharp reading
+ *  a rough lobe has no use for and the costliest of a blended fragment, by the thousand on a leaf. The opaque surfaces' bound (`reflectionRadianceCacheMaxRoughness`). */
+const TRANSLUCENT_CACHE_ROUGHEST = '0.35'
 
 /**
  * WHAT A TRANSLUCENT SURFACE REFLECTS OF THE SCENE (`forwardScene`), in the fragment stage of the blends, the water and the transmissive stages, along the mirror
@@ -34,7 +37,7 @@ const SLOPE_TOLERANCE = 4
  * parameters `spBase` copied to the fragment's own `sp`).
  *
  * In order:
- * - `translucentCache`: where the cache covers `P` (`reflectionCacheCovered`, its level chosen by a fixed half, all eight probes
+ * - `translucentCache`: where the surface is smoother than `TRANSLUCENT_CACHE_ROUGHEST` and the cache covers `P` (`reflectionCacheCovered`, its level chosen by a fixed half, all eight probes
  *   round the point holding a map), the light the cache holds along `R` through a cone of no width, one probe of the eight drawn at one half (`reflectionStochasticProbe`);
  *   elsewhere, or where the setting is off (`ReflectionView.translucent.y`), the environment through the lobe (`reflectionEnvironmentOf`);
  * - `translucentScreen`: unless the view was cut since the last lit image (`ReflectionView.traced.x`) or the quality is 0 (`translucent.x`), a march of the depth pyramid
@@ -136,7 +139,8 @@ fn translucentScreen(P:vec3f,R:vec3f,rough:f32,pixel:vec2f)->vec4f{
 /** What a translucent surface that is not the traced front reflects of the scene at framebuffer pixel pixel: the cache or the environment, the last lit image over it. */
 fn forwardScene(P:vec3f,N:vec3f,V:vec3f,rough:f32,pixel:vec2f)->Reflected{
  let R=2.0*dot(V,N)*N-V;
- let cached=translucentCache(P,R,TRANSLUCENT_COVERAGE_RANDOM);
+ var cached=TranslucentCached(vec3f(0.0),false);
+ if(rough<${TRANSLUCENT_CACHE_ROUGHEST}){cached=translucentCache(P,R,TRANSLUCENT_COVERAGE_RANDOM);}
  var lit=Reflected(cached.radiance,cached.radiance);
  if(!cached.covered){lit=reflectionEnvironmentOf(N,V,rough);}
  let seen=translucentScreen(P,R,rough,pixel);
