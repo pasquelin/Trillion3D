@@ -1,16 +1,21 @@
 //! The dense solver of the quadrics: LU factorisation with partial pivoting, a solve and its
 //! iterative refinement.
 
-/// LU factorisation with partial pivoting of the `n × n` row-major `a`, in place; false when a
-/// pivot falls under `epsilon`: the matrix is singular.
-pub(super) fn lup_factorize(a: &mut [f64], pivot: &mut [usize], n: usize, epsilon: f64) -> bool {
-    for (i, p) in pivot.iter_mut().enumerate().take(n) {
+/// LU factorisation with partial pivoting of the `N × N` `a`, in place; false when a pivot falls
+/// under `epsilon`: the matrix is singular.
+#[inline]
+pub(super) fn lup_factorize<const N: usize>(
+    a: &mut [[f64; N]; N],
+    pivot: &mut [usize; N],
+    epsilon: f64,
+) -> bool {
+    for (i, p) in pivot.iter_mut().enumerate() {
         *p = i;
     }
-    for i in 0..n {
-        let (mut max_value, mut max_index) = (a[n * i + i].abs(), i);
-        for j in i + 1..n {
-            let v = a[n * j + i].abs();
+    for i in 0..N {
+        let (mut max_value, mut max_index) = (a[i][i].abs(), i);
+        for (j, row) in a.iter().enumerate().skip(i + 1) {
+            let v = row[i].abs();
             if v > max_value {
                 max_value = v;
                 max_index = j;
@@ -21,14 +26,14 @@ pub(super) fn lup_factorize(a: &mut [f64], pivot: &mut [usize], n: usize, epsilo
         }
         if max_index != i {
             pivot.swap(i, max_index);
-            for j in 0..n {
-                a.swap(n * i + j, n * max_index + j);
-            }
+            a.swap(i, max_index);
         }
-        for j in i + 1..n {
-            a[n * j + i] /= a[n * i + i];
-            for k in i + 1..n {
-                a[n * j + k] -= a[n * j + i] * a[n * i + k];
+        let row = a[i];
+        for below in a.iter_mut().skip(i + 1) {
+            let f = below[i] / row[i];
+            below[i] = f;
+            for k in i + 1..N {
+                below[k] -= f * row[k];
             }
         }
     }
@@ -36,49 +41,58 @@ pub(super) fn lup_factorize(a: &mut [f64], pivot: &mut [usize], n: usize, epsilo
 }
 
 /// `x` solving `LU·x = b` permuted by `pivot`.
-pub(super) fn lup_solve(lu: &[f64], pivot: &[usize], n: usize, b: &[f64], x: &mut [f64]) {
-    for i in 0..n {
-        x[i] = b[pivot[i]];
+#[inline]
+pub(super) fn lup_solve<const N: usize>(
+    lu: &[[f64; N]; N],
+    pivot: &[usize; N],
+    b: &[f64; N],
+) -> [f64; N] {
+    let mut x = [0.0; N];
+    for i in 0..N {
+        let mut v = b[pivot[i]];
         for j in 0..i {
-            x[i] -= lu[n * i + j] * x[j];
+            v -= lu[i][j] * x[j];
         }
+        x[i] = v;
     }
-    for i in (0..n).rev() {
-        for j in i + 1..n {
-            x[i] -= lu[n * i + j] * x[j];
+    for i in (0..N).rev() {
+        let mut v = x[i];
+        for j in i + 1..N {
+            v -= lu[i][j] * x[j];
         }
-        x[i] /= lu[n * i + i];
+        x[i] = v / lu[i][i];
     }
+    x
 }
 
-/// `lup_solve` refined by up to four Newton steps against `a`; true once a step's mean squared
-/// correction falls under 1e-4.
-pub(super) fn lup_solve_iterate(
-    a: &[f64],
-    lu: &[f64],
-    pivot: &[usize],
-    n: usize,
-    b: &[f64],
-    x: &mut [f64],
-) -> bool {
-    lup_solve(lu, pivot, n, b, x);
-    let (mut residual, mut error) = ([0.0; 4], [0.0; 4]);
+/// `lup_solve` refined by up to four Newton steps against `a`; the solution once a step's mean
+/// squared correction falls under 1e-4.
+#[inline]
+pub(super) fn lup_solve_iterate<const N: usize>(
+    a: &[[f64; N]; N],
+    lu: &[[f64; N]; N],
+    pivot: &[usize; N],
+    b: &[f64; N],
+) -> Option<[f64; N]> {
+    let mut x = lup_solve(lu, pivot, b);
     for _ in 0..4 {
-        for i in 0..n {
-            residual[i] = b[i];
-            for j in 0..n {
-                residual[i] -= a[n * i + j] * x[j];
+        let mut residual = [0.0; N];
+        for i in 0..N {
+            let mut r = b[i];
+            for j in 0..N {
+                r -= a[i][j] * x[j];
             }
+            residual[i] = r;
         }
-        lup_solve(lu, pivot, n, &residual[..n], &mut error[..n]);
+        let error = lup_solve(lu, pivot, &residual);
         let mut mean_squared = 0.0;
-        for i in 0..n {
+        for i in 0..N {
             x[i] += error[i];
             mean_squared += error[i] * error[i];
         }
         if mean_squared < f64::from(1e-4_f32) {
-            return true;
+            return Some(x);
         }
     }
-    false
+    None
 }

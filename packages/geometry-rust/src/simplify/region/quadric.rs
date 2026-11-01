@@ -92,12 +92,9 @@ pub fn triangle(q: &mut [f64], p: [V3; 3], s: [&[f32]; 3], weights: &[f32]) {
     let dist = -dot(n, p[0]);
     let mut dn = scale(n, dist);
     let mut d2 = dist * dist;
-    let a_rows = [
-        p01[0], p01[1], p01[2], p02[0], p02[1], p02[2], n[0], n[1], n[2],
-    ];
-    let mut lu = a_rows;
+    let mut lu = [p01, p02, n];
     let mut pivot = [0usize; 3];
-    let invertible = lup_factorize(&mut lu, &mut pivot, 3, 1e-12);
+    let invertible = lup_factorize(&mut lu, &mut pivot, 1e-12);
     for i in 0..m {
         let gi = HEAD + 3 * i;
         let di = HEAD + 3 * m + i;
@@ -109,14 +106,13 @@ pub fn triangle(q: &mut [f64], p: [V3; 3], s: [&[f32]; 3], weights: &[f32]) {
         let mut grad = [0.0; 3];
         if invertible {
             let b = [f64::from(a1 - a0), f64::from(a2 - a0), 0.0];
-            lup_solve(&lu, &pivot, 3, &b, &mut grad);
+            grad = lup_solve(&lu, &pivot, &b);
             let residual = [
                 b[0] - dot(grad, p01),
                 b[1] - dot(grad, p02),
                 b[2] - dot(grad, n),
             ];
-            let mut error = [0.0; 3];
-            lup_solve(&lu, &pivot, 3, &residual, &mut error);
+            let error = lup_solve(&lu, &pivot, &residual);
             grad = [grad[0] + error[0], grad[1] + error[1], grad[2] + error[2]];
         }
         let d = f64::from(a0) - dot(grad, p[0]);
@@ -147,25 +143,15 @@ pub fn triangle(q: &mut [f64], p: [V3; 3], s: [&[f32]; 3], weights: &[f32]) {
 }
 
 /// The weighed value of attribute float `i` of `values`, read in single precision.
+#[inline]
 fn weighed(weights: &[f32], values: &[f32], i: usize) -> f64 {
     f64::from(weights[i] * values[i])
 }
 
-/// The gradient of attribute float `i` in quadric `q` and its offset per unit area once the
-/// quadric is expressed about `point` (`inv_a` the inverse of its area), whose attributes are
-/// `values`; none where the weight of `i` is 0.
-fn about(
-    q: &[f64],
-    i: usize,
-    (point, inv_a): (V3, f64),
-    (values, weights): (&[f32], &[f32]),
-) -> Option<(V3, f64)> {
-    if weights[i] == 0.0 {
-        return None;
-    }
-    let gi = HEAD + 3 * i;
-    let g = [q[gi], q[gi + 1], q[gi + 2]];
-    Some((g, weighed(weights, values, i) - dot(g, point) * inv_a))
+/// A weighed attribute's offset per unit area, of gradient `g`, its quadric about `point`.
+#[inline]
+fn offset_about(weight: f32, value: f32, (g, point, inv_a): (V3, V3, f64)) -> f64 {
+    f64::from(weight * value) - dot(g, point) * inv_a
 }
 
 /// Expresses quadric `q` about `point`, whose attributes are `values`: its plane and attribute
@@ -176,24 +162,30 @@ pub fn rebase(q: &mut [f64], point: V3, values: &[f32], weights: &[f32]) {
         return;
     }
     let m = weights.len();
+    let (head, rest) = q[..HEAD + 4 * m].split_at_mut(HEAD);
+    let (gradients, offsets) = rest.split_at_mut(3 * m);
     let inv_a = 1.0 / a;
-    let nv = [q[NV], q[NV + 1], q[NV + 2]];
+    let nv = [head[NV], head[NV + 1], head[NV + 2]];
     let dist2a = -dot(nv, point);
     let dist_half = 0.25 * dist2a * inv_a;
     let mut dn = scale(nv, dist_half);
     let mut d2 = dist_half * dist2a;
-    q[DV] = dist2a;
-    for i in 0..m {
-        let Some((g, qd)) = about(q, i, (point, inv_a), (values, weights)) else {
+    head[DV] = dist2a;
+    let floats = weights.iter().zip(&values[..m]);
+    for ((g, offset), (&weight, &value)) in
+        (gradients.as_chunks::<3>().0.iter().zip(offsets)).zip(floats)
+    {
+        if weight == 0.0 {
             continue;
-        };
+        }
+        let qd = offset_about(weight, value, (*g, point, inv_a));
         let d = qd * a;
-        q[HEAD + 3 * m + i] = d;
+        *offset = d;
         dn = [dn[0] + qd * g[0], dn[1] + qd * g[1], dn[2] + qd * g[2]];
         d2 += qd * d;
     }
-    q[DN..DN + 3].copy_from_slice(&dn);
-    q[D2] = d2;
+    head[DN..DN + 3].copy_from_slice(&dn);
+    head[D2] = d2;
 }
 
 /// Adds quadric `q`, expressed about `point` whose attributes are `values`, to the sum `into`.
@@ -203,33 +195,45 @@ pub fn add_about(into: &mut [f64], q: &[f64], point: V3, values: &[f32], weights
         return;
     }
     let m = weights.len();
+    let (head, rest) = into[..HEAD + 4 * m].split_at_mut(HEAD);
+    let (sum_gradients, sum_offsets) = rest.split_at_mut(3 * m);
     for k in 0..6 {
-        into[C + k] += q[C + k];
+        head[C + k] += q[C + k];
     }
     let inv_a = 1.0 / qa;
     let nv = [q[NV], q[NV + 1], q[NV + 2]];
     let dist2a = -dot(nv, point);
     let dist_half = 0.25 * dist2a * inv_a;
+    let mut dn = [head[DN], head[DN + 1], head[DN + 2]];
+    let mut d2 = head[D2];
     for k in 0..3 {
-        into[DN + k] += dist_half * nv[k];
-        into[NV + k] += nv[k];
+        dn[k] += dist_half * nv[k];
+        head[NV + k] += nv[k];
     }
-    into[D2] += dist_half * dist2a;
-    into[DV] += dist2a;
-    for i in 0..m {
-        let Some((g, qd)) = about(q, i, (point, inv_a), (values, weights)) else {
+    d2 += dist_half * dist2a;
+    head[DV] += dist2a;
+    let gradients = q[HEAD..HEAD + 3 * m].as_chunks::<3>().0;
+    let floats = weights.iter().zip(&values[..m]);
+    for (((g, sum), offset), (&weight, &value)) in
+        (gradients.iter().zip(sum_gradients.as_chunks_mut::<3>().0))
+            .zip(sum_offsets)
+            .zip(floats)
+    {
+        if weight == 0.0 {
             continue;
-        };
-        let gi = HEAD + 3 * i;
+        }
+        let qd = offset_about(weight, value, (*g, point, inv_a));
         let qda = qd * qa;
         for k in 0..3 {
-            into[gi + k] += g[k];
-            into[DN + k] += qd * g[k];
+            sum[k] += g[k];
+            dn[k] += qd * g[k];
         }
-        into[HEAD + 3 * m + i] += qda;
-        into[D2] += qd * qda;
+        *offset += qda;
+        d2 += qd * qda;
     }
-    into[AREA] += qa;
+    head[DN..DN + 3].copy_from_slice(&dn);
+    head[D2] = d2;
+    head[AREA] += qa;
 }
 
 /// `pᵀCp + 2·dnᵀp + d2`: the quadric's error at `p` before its attributes.
@@ -256,22 +260,35 @@ pub fn evaluate(q: &[f64], p: V3, values: &[f32], weights: &[f32]) -> f32 {
     clean(total)
 }
 
-/// `Q(p, s)` with every weighed attribute at its best value at `p`, written into `values`
-/// unweighed; the floats of zero weight are left as they are.
-pub fn solve_and_evaluate(q: &[f64], p: V3, values: &mut [f32], weights: &[f32]) -> f32 {
+/// `Q(p, s)` with each weighed attribute at its best value at `p`, handed to `best` by its float.
+#[inline]
+fn solved(q: &[f64], p: V3, weights: &[f32], mut best: impl FnMut(usize, f64)) -> f32 {
     let m = weights.len();
     let a = q[AREA];
     let mut total = geometric(q, p);
-    for i in 0..m {
-        if weights[i] == 0.0 {
+    for (i, &weight) in weights.iter().enumerate() {
+        if weight == 0.0 {
             continue;
         }
         let pgd = gradient_term(q, p, m, i);
         let s = pgd / a;
-        values[i] = (s / f64::from(weights[i])) as f32;
+        best(i, s);
         total -= pgd * s;
     }
     clean(total)
+}
+
+/// `Q(p, s)` with every weighed attribute at its best value at `p`, written into `values`
+/// unweighed; the floats of zero weight are left as they are.
+pub fn solve_and_evaluate(q: &[f64], p: V3, values: &mut [f32], weights: &[f32]) -> f32 {
+    solved(q, p, weights, |i, s| {
+        values[i] = (s / f64::from(weights[i])) as f32;
+    })
+}
+
+/// [`solve_and_evaluate`]'s error alone: weighing a pair leaves the values to the collapse.
+pub fn solved_error(q: &[f64], p: V3, weights: &[f32]) -> f32 {
+    solved(q, p, weights, |_, _| ())
 }
 
 pub(super) fn clean(q: f64) -> f32 {
