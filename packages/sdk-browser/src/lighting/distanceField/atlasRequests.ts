@@ -111,6 +111,7 @@ function processReady(state: AtlasState, budget: AtlasBudget, records: AssetMip[
     if (!asset || asset.field !== request.field || request.reversed !== asset.mips.length) continue
     const mip = mipOf(asset.field, request.reversed)
     if (!state.ready(mip)) {
+      state.fetch(mip)
       state.requests.push(request)
       continue
     }
