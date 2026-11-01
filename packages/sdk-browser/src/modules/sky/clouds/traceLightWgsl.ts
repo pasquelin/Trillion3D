@@ -94,10 +94,16 @@ fn cloudShadow(rel:vec3f,toward:vec3f,o:CloudOctaves)->vec3f{
  }
  return exp(-depth*(reach*CLOUD_CM_TO_M)*o.extinction);
 }`
-/** What the sample takes of the cloud's shadow toward light `k`, in the march's form and in the
+/** What the sample takes of the cloud's shadow toward each light, in the march's form and in the
  *  form that reads the clouds' shadow map (`cloudMapShadow`, `traceExtraWgsl.ts`). */
-const SHADOW_OF_LIGHT = 'cloudShadow(rel,lights.list[k].toward,o)'
-const SHADOW_OF_LIGHT_FROM_MAP = 'cloudMapShadow(rel,k,o)'
+const SHADOW_OF_FIRST = 'cloudShadow(rel,lights.first.toward,o)'
+const SHADOW_OF_SECOND = 'cloudShadow(rel,lights.second.toward,o)'
+const FIRST_FROM_MAP = 'cloudMapShadow(rel,0u,o)'
+const SECOND_FROM_MAP = 'cloudMapShadow(rel,1u,o)'
+/** The sample's lamps, which a program of no lamp holds no line of: an array by order, that a
+ *  register cannot hold. */
+const LAMPS_READ = ' let lamps=cloudLocalLights(rel,o);\n'
+const LAMPS_TERM = '+lamps[m]'
 
 const LIGHT = `
 /** The shadow ray's samples sit mid-segment. */
@@ -143,22 +149,26 @@ fn cloudPhase(cosTheta:f32)->f32{
 /** A light of the air: the direction toward it, its illuminance before the cloud's scale (\`raw\`, what
  *  the ground bounces) and after it, the phase toward the ray. */
 struct CloudLight{toward:vec3f,raw:vec3f,illuminance:vec3f,phase:f32,}
-struct CloudLights{list:array<CloudLight,2>,count:u32,sky:vec3f,}
+/** The air's one or two lights, named and not listed: a sample reads them many times along a ray, and what a
+ *  runtime index reaches stands in memory, not in registers. */
+struct CloudLights{first:CloudLight,second:CloudLight,count:u32,sky:vec3f,}
+/** The light \`toward\`, its illuminance \`outer\` outside the air, \`ground\` the air's transmittance
+ *  toward it at the ground, \`scale\` the cloud's, for a ray along \`dir\`. */
+fn cloudLightOf(toward:vec3f,outer:vec3f,ground:vec3f,scale:vec3f,dir:vec3f)->CloudLight{
+ var l:CloudLight;
+ l.toward=toward;
+ l.raw=select(outer*ground,outer,cloudTrace.sizes.y==1u);
+ l.illuminance=l.raw*scale*f32(cloudTrace.switches.w);
+ l.phase=cloudPhase(dot(toward,dir));
+ return l;
+}
 /** The lights of the air for a ray along \`dir\`, and the sky light. */
 fn cloudLights(dir:vec3f)->CloudLights{
  let suns=airSuns();
  var l:CloudLights;
  l.count=suns.count;
- for(var k=0u;k<suns.count;k++){
-  let second=k==1u;
-  let outer=select(atmo(${ATMOSPHERE_SLOT.sunIlluminance}u).xyz,atmo(${ATMOSPHERE_SLOT.secondIlluminance}u).xyz,second);
-  let ground=select(atmo(${ATMOSPHERE_SLOT.sunTransmittance}u).xyz,atmo(${ATMOSPHERE_SLOT.secondTransmittance}u).xyz,second);
-  l.list[k].toward=suns.list[k].toward;
-  let scale=select(cloudTrace.lightScale0.xyz,cloudTrace.lightScale1.xyz,second)*f32(cloudTrace.switches.w);
-  l.list[k].raw=select(outer*ground,outer,cloudTrace.sizes.y==1u);
-  l.list[k].illuminance=l.list[k].raw*scale;
-  l.list[k].phase=cloudPhase(dot(suns.list[k].toward,dir));
- }
+ l.first=cloudLightOf(suns.list[0].toward,atmo(${ATMOSPHERE_SLOT.sunIlluminance}u).xyz,atmo(${ATMOSPHERE_SLOT.sunTransmittance}u).xyz,cloudTrace.lightScale0.xyz,dir);
+ if(suns.count>1u){l.second=cloudLightOf(suns.list[1].toward,atmo(${ATMOSPHERE_SLOT.secondIlluminance}u).xyz,atmo(${ATMOSPHERE_SLOT.secondTransmittance}u).xyz,cloudTrace.lightScale1.xyz,dir);}
  l.sky=cloudDistantSky()*f32(cloudTrace.switches.z);
  return l;
 }
@@ -169,20 +179,22 @@ struct CloudAccum{luminance:vec3f,transmittance:vec3f,tapSum:f32,tapWeights:f32,
 /** What a ray gathers: all the samples (\`seen\`), and those before the nearest surface of the pixel's
  *  block (\`nearest\`). */
 struct CloudMarched{seen:CloudAccum,nearest:CloudAccum,}
+/** Something of each light, named as \`CloudLights\` names them. */
+struct CloudEach{first:vec3f,second:vec3f,}
 /** The air's transmittance toward each light from the planet-relative point \`planetKm\`: one where
  *  the tint is taken once per ray. */
-fn cloudAirToLights(planetKm:vec3f,lights:CloudLights)->array<vec3f,2>{
- var air=array<vec3f,2>(vec3f(1.0),vec3f(1.0));
+fn cloudAirToLights(planetKm:vec3f,lights:CloudLights)->CloudEach{
+ var air=CloudEach(vec3f(1.0),vec3f(1.0));
  if(cloudTrace.sizes.y!=1u){return air;}
- for(var k=0u;k<lights.count;k++){air[k]=transmittanceToward(planetKm,lights.list[k].toward);}
+ air.first=transmittanceToward(planetKm,lights.first.toward);
+ if(lights.count>1u){air.second=transmittanceToward(planetKm,lights.second.toward);}
  return air;
 }
 /** The share of each light that reaches the sample, an order a channel, the air's transmittance apart: the
  *  sun's shadow in the opaque scene (the first light alone), and the cloud's own shadow toward each light. */
-fn cloudShadowsToLights(rel:vec3f,lights:CloudLights,o:CloudOctaves)->array<vec3f,2>{
- var shade=array<vec3f,2>(vec3f(1.0),vec3f(1.0));
- if(lights.count>0u){shade[0]=vec3f(cloudOpaqueShadow(rel));}
- for(var k=0u;k<lights.count;k++){shade[k]*=${SHADOW_OF_LIGHT};}
+fn cloudShadowsToLights(rel:vec3f,lights:CloudLights,o:CloudOctaves)->CloudEach{
+ var shade=CloudEach(cloudOpaqueShadow(rel)*${SHADOW_OF_FIRST},vec3f(1.0));
+ if(lights.count>1u){shade.second=${SHADOW_OF_SECOND};}
  return shade;
 }
 /** The sample counted in the sums that give the ray's mean distance, weighted by what it lets through. */
@@ -218,7 +230,7 @@ fn cloudSampleStep(rel:vec3f,t:f32,norm:f32,spot:CloudSample,lights:CloudLights,
  let planetKm=(cloudPlanetEye+rel)/CM_PER_KM;
  let scattering=spot.albedo*spot.extinction;
  let air=cloudAirToLights(planetKm,lights);
- var shade=array<vec3f,2>(vec3f(1.0),vec3f(1.0));
+ var shade=CloudEach(vec3f(1.0),vec3f(1.0));
  var sky=lights.sky*select(saturate(cloudTrace.sky.y+norm),spot.ambientOcclusion,cloudTrace.sky.z==1.0);
  if(any(scattering>vec3f(0.0))){
   let seen=(*march).seen.transmittance;
@@ -232,10 +244,8 @@ fn cloudSampleStep(rel:vec3f,t:f32,norm:f32,spot:CloudSample,lights:CloudLights,
  let keeps=exp(-extinctions*dtMeters);
  for(var j=0u;j<o.count;j++){
   let m=o.count-1u-j;
-  var light=select(vec3f(0.0),sky,m==0u)+lamps[m];
-  for(var k=0u;k<lights.count;k++){
-   light+=air[k]*shade[k][m]*lights.list[k].illuminance*mix(UNIFORM_PHASE,lights.list[k].phase,o.lobe[m]);
-  }
+  var light=select(vec3f(0.0),sky,m==0u)+lamps[m]+air.first*shade.first[m]*lights.first.illuminance*mix(UNIFORM_PHASE,lights.first.phase,o.lobe[m]);
+  if(lights.count>1u){light+=air.second*shade.second[m]*lights.second.illuminance*mix(UNIFORM_PHASE,lights.second.phase,o.lobe[m]);}
   let scattered=light*(scattering*o.scatter[m])+spot.emissive;
   let extinction=extinctions[m];
   let kept=keeps[m];
@@ -260,16 +270,21 @@ const DEBUG_LIGHT: readonly (readonly [string, string])[] = [
 ]
 
 /** The light's text for a trace that marches the cloud's shadow or reads the clouds' shadow maps,
- *  and for a debug view of the tracing or not. */
-const lightWgsl = (fromMap: boolean, debug: boolean) => {
+ *  for a debug view of the tracing or not, and for a program that holds lamps or not. */
+const lightWgsl = (fromMap: boolean, debug: boolean, lamps: boolean) => {
   let text = fromMap
-    ? LIGHT.replace(SHADOW_MARCH, '').replace(SHADOW_OF_LIGHT, SHADOW_OF_LIGHT_FROM_MAP)
+    ? LIGHT.replace(SHADOW_MARCH, '')
+        .replace(SHADOW_OF_FIRST, FIRST_FROM_MAP)
+        .replace(SHADOW_OF_SECOND, SECOND_FROM_MAP)
     : LIGHT
+  if (!lamps) text = text.replace(LAMPS_READ, '').replace(LAMPS_TERM, '')
   if (debug) for (const [plain, debugged] of DEBUG_LIGHT) text = text.replace(plain, debugged)
   return wgslBlock('CLOUD_LIGHT_WGSL', [CLOUD_POINT_WGSL], text)
 }
 
-const LIGHTS = wgslVariants((fromMap) => wgslVariants((debug) => lightWgsl(fromMap, debug)))
+const LIGHTS = wgslVariants((fromMap) =>
+  wgslVariants((debug) => wgslVariants((lamps) => lightWgsl(fromMap, debug, lamps))),
+)
 
 /**
  * THE LIGHT OF ONE SAMPLE of the view tracing: what the lights of the air and the sky give the
@@ -302,4 +317,5 @@ const LIGHTS = wgslVariants((fromMap) => wgslVariants((debug) => lightWgsl(fromM
  *   other (`fromMap`).
  * - A debug view of the tracing (`debug`) is lit by the first light alone, with no air's tint.
  */
-export const cloudLightWgsl = (fromMap: boolean, debug = false) => LIGHTS(fromMap)(debug)
+export const cloudLightWgsl = (fromMap: boolean, debug = false, lamps = true) =>
+  LIGHTS(fromMap)(debug)(lamps)

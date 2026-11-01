@@ -202,8 +202,8 @@ export function cloudTraceProgram(key: CloudTraceKey, shape: AirShape = DEFAULT_
       { ...CLOUD_TRACE_AIR, lights: key.localLights },
       traceOwn(key),
       [
-        cloudLightWgsl(key.volumeShadowMap, key.debugView !== 0),
-        cloudGroundWgsl(key.volumeShadowMap, key.debugView !== 0),
+        cloudLightWgsl(key.volumeShadowMap, key.debugView !== 0, key.localLights),
+        cloudGroundWgsl(key.volumeShadowMap, key.debugView !== 0, key.localLights),
         cloudTraceExtraWgsl(key),
         fogBlockOf({ ...AIR_FOG_BINDINGS, localFog: shape.localFog }),
         HALF_MAX,
