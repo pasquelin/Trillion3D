@@ -234,20 +234,34 @@ test('the quality presets write the reference’s rows of the volume: cells of 1
   for (const level of Object.values(levels)) resolveSettings(TRANSLUCENCY_GI_RULES, level)
 })
 
-test('the volume is made whenever it is enabled, the lit image shown and the screen probes cast, with no blended surface nor fog volume in the scene', () => {
-  // A scene that holds neither (`vis.blendPipelines` none): only the setting, the lit image and the screen probes decide.
-  const scene = (more: { bounce?: boolean; unlit?: boolean }) =>
+test('the volume is made where it is enabled, the lit image shown, the screen probes cast and something of the scene reads it', () => {
+  const scene = (more: {
+    bounce?: boolean
+    unlit?: boolean
+    blends?: number
+    fog?: boolean
+    volumes?: number
+  }) =>
     ({
       vis: {},
-      context: {},
+      context: { sceneHeterogeneousVolumes: { count: more.volumes ?? 0 } },
+      blendState: { blendGpu: { length: more.blends ?? 1 } },
       bounce: { wanted: more.bounce ?? true },
-      lights: { store: { unlit: more.unlit ?? false } },
+      lights: {
+        store: {
+          unlit: more.unlit ?? false,
+          environment: more.fog ? { fog: { volumetric: {} } } : undefined,
+        },
+      },
       run: { diagnostic: 'beauty' },
     }) as unknown as WebgpuPagesRuntime
-  assert.equal(wanted(scene({}), values), true)
+  assert.equal(wanted(scene({}), values), true, 'a blended surface reads it')
   assert.equal(wanted(scene({}), { ...values, translucencyGi: false }), false)
   assert.equal(wanted(scene({ bounce: false }), values), false, 'no screen probes cast')
   assert.equal(wanted(scene({ unlit: true }), values), false, 'the lit image is not shown')
+  assert.equal(wanted(scene({ blends: 0 }), values), false, 'nothing reads it')
+  assert.equal(wanted(scene({ blends: 0, fog: true }), values), true, 'the fog’s cells read it')
+  assert.equal(wanted(scene({ blends: 0, volumes: 1 }), values), true, 'a volume reads it')
 })
 
 // The volume the surfaces read holds the ambient and the directional light in the two halves of one texture (`giSampleVolume`) in place of two
