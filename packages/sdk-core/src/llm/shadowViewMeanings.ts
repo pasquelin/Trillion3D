@@ -201,7 +201,7 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowDenoiseIterationsDirectional:
     "Passes (1, the default, from 0 to 4) of the suns' shadow mask denoise: a sun's disk is small and its penumbrae thin, so the first pass covers them and a second only costs; 0 runs none. Applies only with shadowDenoise.",
   shadowResolutionLodBiasDirectional:
-    "Resolution bias of a directional light's maps while it rests: each unit below 0 doubles the resolution, each above halves it (-1.5, the default and the value of 'cinematic'; 0 at the three lower quality levels). The clipmap never goes below the screen's own level.",
+    "Resolution bias of a directional light's maps while it rests: each unit below 0 doubles the resolution, each above halves it (-1.5, the default and the value of 'fine' and 'cinematic'; 0 at the two lower quality levels). The clipmap never goes below the screen's own level.",
   shadowResolutionLodBiasDirectionalMoving:
     "Resolution bias of a directional light while it moves — its direction changed — (-1.5, the default and the value of 'cinematic'; 0 at the three lower levels); it falls back to shadowResolutionLodBiasDirectional over shadowLightActiveFrameCount frames, and is never finer than that.",
   shadowResolutionLodBiasLocal:
