@@ -14,7 +14,8 @@ import {
 /** The reference's scalability rows of the shadow maps' settings: smooth, balanced, fine. */
 const ROWS = {
   shadowMarkCoarsePagesLocal: [2, 2, 2],
-  shadowResolutionLodBiasDirectional: [0, 0, 0],
+  // Finer than the reference's 0 at the third level: a low sun's shadow of a ledge steps in texels (declared).
+  shadowResolutionLodBiasDirectional: [0, 0, -1.5],
   shadowResolutionLodBiasDirectionalMoving: [0, 0, 0],
   // Finer than the reference's 1 and 0 from the second level: its spot shadows step in texels (declared).
   shadowResolutionLodBiasLocal: [1, -1, -1],
