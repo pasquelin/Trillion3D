@@ -40,16 +40,16 @@ test('a map’s lens reads its projection at the mip, a sun’s with no near pla
   assert.equal(flat.perspective, false, 'an orthographic map')
 })
 
-// The error a placement scales is its smallest axis scale, as the camera's cut (`placedScale`) and
+// The error a placement scales is its largest axis scale, as the camera's cut (`placedScale`) and
 // the casters' candidates take it; the radius takes the largest stretch. A node's subtree is needed
 // where its error shows at the edge scale of its ball, multiplied out (`vsmRenderErrorShows`).
-test('the descent takes the error at the placement’s smallest axis scale and the radius at its largest', () => {
+test('the descent takes the error and the radius at the placement’s largest axis scale', () => {
   const asked: unknown[][] = []
   const lens = { focal: 10, near: 0.1, perspective: true }
   const scope = {
     ...C,
     worldsLinear: () => 'linear',
-    minAxisScale: () => 0.5,
+    maxAxisScale: () => 0.5,
     framesStretchBits: () => 0x40400000,
     vsmDescentBall: () => [1, 2, 3],
     // The node's view of the running entry (`vsmDescentBegin`): its map's record, its box, its mip's lens.
@@ -98,7 +98,7 @@ test('the reach of a node is its error in pixels over the ball’s edge scale, u
     ['vsmDescentReach'],
     {
       ...C,
-      minAxisScale: () => 0.5,
+      maxAxisScale: () => 0.5,
       worldsLinear: () => 'linear',
       descentHeld: {
         pd: {},
@@ -153,7 +153,7 @@ test('a leaf the descent drops as too coarse has none of its clusters drawn in t
         },
         vsmDescentBall: () => centre.value,
         framesStretchBits: () => 0x3f800000,
-        minAxisScale: () => 1,
+        maxAxisScale: () => 1,
         worldsLinear: () => 'linear',
       }
       const resident = { value: true }
@@ -225,7 +225,7 @@ test('a leaf is kept whatever its floor where the host turned the too-coarse cul
     descentHeld: { pd: { lightViewToClip: ortho }, box: { shiftedToClip: ortho }, lens },
     vsmDescentBall: () => [0, 0, -50],
     framesStretchBits: () => 0x3f800000,
-    minAxisScale: () => 1,
+    maxAxisScale: () => 1,
     worldsLinear: () => 'linear',
   })
   const node = {

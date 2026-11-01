@@ -29,9 +29,8 @@
  *   (`maxParentError`) shown at the edge scale of the node's ball (`vsmRenderEdgeScale`), multiplied
  *   out as the cull's own comparison is (`vsmRenderErrorShows`). A scale that only grows as the ball
  *   holds more and the error does, so no node it drops holds a cluster the cull would draw in that
- *   mip (`vsmRenderLodAt` asks its parent's error to show). The error is taken at the placement's
- *   smallest axis scale (`minAxisScale`), as the cull and the camera's cut take it, the radius at
- *   its largest;
+ *   mip (`vsmRenderLodAt` asks its parent's error to show). The error and the radius are taken at
+ *   the placement's largest axis scale (`maxAxisScale`), as the cull and the camera's cut take them;
  * - a leaf not too coarse (`viewFloor`): a leaf none of whose clusters waits for a finer group
  *   (`childResident` of all its pages), whose floor (`minError`) shows past the threshold even at
  *   the ball's largest edge scale, is dropped, as the reference's cluster cull drops it
@@ -344,10 +343,10 @@ fn vsmDescentScales(node:CullNode,w:u32)->vec2f{
  return descentHeld.scales;
 }
 /** Whether the error \`error\` of node \`node\` of placement \`w\` shows in the running entry's mip view
- *  (\`vsmRenderErrorShows\`), the error taken at the placement's smallest axis scale as the cull and
+ *  (\`vsmRenderErrorShows\`), the error taken at the placement's largest axis scale as the cull and
  *  the camera's cut take it. */
 fn vsmDescentShows(node:CullNode,w:u32,error:f32)->bool{
- return vsmRenderErrorShows(vsmDescentScales(node,w).x,error*minAxisScale(worldsLinear(w)),descentHeld.lens.focal);
+ return vsmRenderErrorShows(vsmDescentScales(node,w).x,error*maxAxisScale(worldsLinear(w)),descentHeld.lens.focal);
 }
 /** The pixels the running entry's map spans of the error the subtree of \`node\` replaces, the
  *  reference's priority of a node (its threshold over the edge scale): none where the map does not
@@ -356,7 +355,7 @@ fn vsmDescentReach(node:CullNode,w:u32)->f32{
  if(!vsmDescentBoxInMap(descentHeld.pd,descentHeld.box)){return 0.0;}
  let scale=vsmDescentScales(node,w).x;
  if(!(scale>0.0)){return FLOAT32_MAX;}
- return node.maxParentError*minAxisScale(worldsLinear(w))*descentHeld.lens.focal/scale;
+ return node.maxParentError*maxAxisScale(worldsLinear(w))*descentHeld.lens.focal/scale;
 }
 /** Whether the running entry's view needs the subtree of \`node\`: the error it replaces shows (\`vsmDescentShows\`),
  *  or none bounds it; a node the map does not hold is not. */
@@ -379,7 +378,7 @@ fn vsmDescentClosed(first:u32,count:u32)->bool{
  *  asked before the pages, which are many reads. */
 fn viewFloor(node:CullNode,w:u32)->bool{
  if(!floorApplies(node)){return false;}
- if(!(vsmDescentScales(node,w).y*params.threshold<descentHeld.lens.focal*node.minError*minAxisScale(worldsLinear(w)))){return false;}
+ if(!(vsmDescentScales(node,w).y*params.threshold<descentHeld.lens.focal*node.minError*maxAxisScale(worldsLinear(w)))){return false;}
  return vsmDescentClosed(pageBaseOf(w)+node.firstPage,node.pageCount);
 }
 /** A kept leaf's request priority: the reach of the error its pages replace over the threshold, as

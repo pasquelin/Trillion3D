@@ -19,28 +19,27 @@ import { SUNS_LAYOUT } from '../layout.fixture.ts'
 const LAYOUT = SUNS_LAYOUT
 const CASTERS = vsmRenderCandidatesWgsl()
 
-test('a placement’s axis scales are the lengths of its matrix’s columns, the error taking the smallest', () => {
-  const { axisScales, minAxisScale } = shaderRun<{
-    axisScales(l: Mat3): number[]
-    minAxisScale(l: Mat3): number
-  }>(DAG_AXIS_SCALES_WGSL, ['axisScales', 'minAxisScale'], {})
+test('a placement’s axis scale is the longest of its matrix’s columns, what an error may reach along any axis', () => {
+  const { maxAxisScale } = shaderRun<{ maxAxisScale(l: Mat3): number }>(
+    DAG_AXIS_SCALES_WGSL,
+    ['maxAxisScale'],
+    {},
+  )
   const stretched = new Mat3([
     [0, 2, 0],
     [0.5, 0, 0],
     [0, 0, 3],
   ])
   // Columns of length 2, 0.5 and 3: a stretched placement.
-  assert.deepEqual(Array.from(axisScales(stretched)), [0.5, 3])
-  assert.equal(minAxisScale(stretched), 0.5)
+  assert.equal(maxAxisScale(stretched), 3)
   const sheared = new Mat3([
     [3, 4, 0],
     [0, 1, 0],
     [0, 0, 2],
   ])
-  assert.deepEqual(Array.from(axisScales(sheared)), [1, 5])
-  assert.equal(minAxisScale(sheared), 1)
+  assert.equal(maxAxisScale(sheared), 5)
   assert.equal(
-    minAxisScale(
+    maxAxisScale(
       new Mat3([
         [1, 0, 0],
         [0, 1, 0],
@@ -51,7 +50,7 @@ test('a placement’s axis scales are the lengths of its matrix’s columns, the
   )
 })
 
-test('the errors a caster hands the cull are scaled by the smallest axis scale, a root’s parent staying negative', () => {
+test('the errors a caster hands the cull are scaled by the largest axis scale, a root’s parent staying negative', () => {
   const { vsmRenderErrors } = shaderRun<{ vsmRenderErrors(...a: unknown[]): number[] }>(
     CASTERS,
     ['vsmRenderErrors'],

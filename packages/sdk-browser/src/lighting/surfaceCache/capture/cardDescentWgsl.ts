@@ -168,9 +168,9 @@ fn cardBoxOutside(v:u32,pose:mat4x4f,lo:vec3f,hi:vec3f,reach:f32)->bool{
 const hooksText = /* wgsl */ `
 /** Whether the running entry's view does not hold the box \`lo\`..\`hi\` of placement \`w\`. */
 fn outsideFrustum(w:u32,lo:vec3f,hi:vec3f)->bool{return cardBoxOutside(descentView,worldsWorld(w),lo,hi,deformReach);}
-/** The pixels an error of placement \`w\` spans in the running entry's view: the error at the placement's smallest axis
- *  scale (\`minAxisScale\`), as the camera's cut and the shadow maps' take it. */
-fn cardPixels(w:u32,error:f32)->f32{return error*minAxisScale(worldsLinear(w))*cardPixelsPerMetre(descentView);}
+/** The pixels an error of placement \`w\` spans in the running entry's view: the error at the placement's largest axis
+ *  scale (\`maxAxisScale\`), as the camera's cut and the shadow maps' take it. */
+fn cardPixels(w:u32,error:f32)->f32{return error*maxAxisScale(worldsLinear(w))*cardPixelsPerMetre(descentView);}
 /** Whether the running entry's view needs the error \`node\`'s subtree replaces: it spans more than the
  *  threshold, or none bounds it. */
 fn cardNeeded(node:CullNode,w:u32)->bool{
@@ -229,7 +229,7 @@ fn cardEmitPage(i:u32,w:u32){
   hi=cluster.sphere.xyz+vec3f(cluster.sphere.w);
  }
  let pose=worldsWorld(w);
- let scale=minAxisScale(worldsLinear(w));
+ let scale=maxAxisScale(worldsLinear(w));
  let childIn=childResident(i);
  var v=cardFirstView(w);
  while(v<params.views&&cardPlace(v)==w){

@@ -7,8 +7,8 @@
  * the roots' double worlds, which no pass composes again —, six doubles in `members`.
  * A parked placement, its root none, keeps the leaf it had: the refit passes over it. Beside the
  * box, an instance of an assembly's leaf holds the group above its root as the world holds it
- * (`PARENT_LEAF`): the centre of its ball carried by the world, its radius by the world's largest
- * axis scale and its error by the smallest — as the cut scales them (`placedScale`) —, both grown
+ * (`PARENT_LEAF`): the centre of its ball carried by the world, its radius and its error by the
+ * world's largest axis scale — as the cut scales them (`placedScale`) —, both grown
  * past the rounding, and a one in the last word; zeros for any other placement. A cut whose
  * packing names no group above any root holds the box alone: the kernel is made with the stride
  * `PARENT_LEAF` (`LEAF_STRIDE`, `leafStride`) and writes no ball.
@@ -62,7 +62,7 @@ export const TREE_LEAVES_WGSL = wgslProgram(
 @group(0) @binding(2) var<storage,read_write> members:array<vec2u>;
 @group(0) @binding(3) var<storage,read> ranks:array<u32>;
 /** Placement \`w\`'s parent leaf (\`PARENT_LEAF\`) at \`world\`: the ball of the group above its root
- *  carried by the world, its radius by the largest axis scale, its error by the smallest, grown by
+ *  carried by the world, its radius and its error by the largest axis scale, grown by
  *  the margins; zeros — and no one — when its mark names none or a number is not finite. */
 fn writeParentLeaf(w:u32,world:array<vec2u,16>,mark:u32){
  let at=w*${LEAF_STRIDE_CONSTANT}+${PARENT_LEAF}u;
@@ -75,11 +75,11 @@ fn writeParentLeaf(w:u32,world:array<vec2u,16>,mark:u32){
   let la=length(vec3f(doubleAsSingle(world[0]),doubleAsSingle(world[1]),doubleAsSingle(world[2])));
   let lb=length(vec3f(doubleAsSingle(world[4]),doubleAsSingle(world[5]),doubleAsSingle(world[6])));
   let lc=length(vec3f(doubleAsSingle(world[8]),doubleAsSingle(world[9]),doubleAsSingle(world[10])));
-  let most=max(la,max(lb,lc));let least=min(la,min(lb,lc));
+  let most=max(la,max(lb,lc));
   let grown=ball.w*most;
   let reach=max(max(abs(c.x),abs(c.y)),abs(c.z))+grown;
   let r=grown+${MARGIN}*reach;
-  let e=bitcast<f32>(nodesWord(record,${PARENT_ERROR}u))*least*(1.0+${PARENT_MARGIN});
+  let e=bitcast<f32>(nodesWord(record,${PARENT_ERROR}u))*most*(1.0+${PARENT_MARGIN});
   if(r>=0.0&&r<3.0e38&&e>=0.0&&e<3.0e38&&reach<3.0e38){cx=c.x;cy=c.y;cz=c.z;radius=r;err=e;named=1u;}
  }
  members[at]=vec2u(bitcast<u32>(cx),bitcast<u32>(cy));

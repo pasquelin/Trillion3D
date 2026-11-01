@@ -330,7 +330,7 @@ fn casterHot(r:u32)->Cluster{
  let a=clustersCluster(r,0u);let b=clustersCluster(r,1u);let c=clustersCluster(r,2u);
  return Cluster(bitcast<vec4f>(a),bitcast<vec4f>(b),bitcast<f32>(c.x),bitcast<f32>(c.y),c.z);
 }
-/** A cluster's two errors in world units under a placement whose smallest axis scale is \`scale\`, as
+/** A cluster's two errors in world units under a placement whose largest axis scale is \`scale\`, as
  *  the camera's cut scales the errors it compares (\`placedScale\`): a root's parent error, negative,
  *  stays negative whatever the scale, even none. */
 fn vsmRenderErrors(lodError:f32,parentError:f32,scale:f32)->vec2f{
@@ -479,7 +479,7 @@ fn vsmRenderCaster(i:u32,w:u32){
  let inst=vec4f(ball.xyz-(pose*vec4f(centre,1.0)).xyz,ball.w);
  let lod=vec4f(l*(own.xyz-centre),own.w*stretch);
  let parent=vec4f(l*(cluster.parentSphere.xyz-centre),cluster.parentSphere.w*stretch);
- let errors=vsmRenderErrors(cluster.lodError,cluster.parentError,minAxisScale(l));
+ let errors=vsmRenderErrors(cluster.lodError,cluster.parentError,maxAxisScale(l));
  candidates[slot]=VsmRenderCandidate(high,low,slot,axes[0],corners,axes[1],flags,axes[2],vsmRenderPrevShift(w,centre,high.xyz,low),vsmRenderEdge(n,record.flags,stretch),lod,parent,inst,errors,select(0.0,roots.disableSq,offsetEvaluated||placementOffset),roots.viewBits,vec4f(axisFit,prevAxes[0].x),vec4f(prevAxes[0].yz,prevAxes[1].xy),vec4f(prevAxes[1].z,prevAxes[2]),vec4f(record.displacementReach*stretch,record.displacementFadeOut,0.0,0.0));
  let at=VISIBLE_HEADER_WORDS+VISIBLE_RECORD_WORDS*slot;
  casters[at]=i;
