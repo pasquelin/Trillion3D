@@ -13,9 +13,8 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { cameraSeen, NEVER_SEEN, previousCameraOf } from '../backend/state/previousCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
-import { shownHeightFogOf } from './encodeFogVolume.ts'
 import { fogLays } from './encodeHeightFog.ts'
-import { fogSettingsOf } from './fogSettings.ts'
+import { fogSettingsOf, sceneShownFog } from './fogSettings.ts'
 
 /**
  * THE FOG DRAWN INTO TEXTURES OF ITS OWN, in the order of the image (`../../lighting/fog/separate.ts`
@@ -56,7 +55,7 @@ export function planSeparateFog(
   cam: EngineCamera,
   air: boolean,
 ) {
-  const { gpu, lights } = rt
+  const { gpu } = rt
   if (gpu.fogSeparate) gpu.fogSeparate.look = gpu.fogSeparate.temporal = undefined
   const binding = gpu.deferred?.fogBinding()
   if (!fogLays(rt, air)) {
@@ -64,9 +63,8 @@ export function planSeparateFog(
     return false
   }
   if (!binding || !gpu.hdrView) return false
-  const fog = lights.store.environment?.fog
   const settings = fogSettingsOf(rt)
-  const separate = separateFogOf(settings, fog ? shownHeightFogOf(fog) : undefined)
+  const separate = separateFogOf(settings, sceneShownFog(rt))
   if (!separate) {
     disposeFogSeparate(gpu)
     return false
