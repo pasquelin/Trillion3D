@@ -14,6 +14,7 @@ import {
   type CloudTraceKey,
 } from './traceExtraLayout.ts'
 import { KEY } from './trace.fixture.ts'
+import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 
 const FROM_MAP: CloudTraceKey = { ...KEY, volumeShadowMap: true }
 
@@ -122,6 +123,18 @@ test('the view march probes a point, skips it where its density bound is zero, a
   assert.ok(at('cloudPointOf(') > at('cloudProbeDense('), 'the material after the density bound')
   assert.ok(at('cloudPointOf(') > at('probe.norm<=0.0'), 'and after the altitude test')
   assert.ok(!march.includes('cloudPointAt('), 'no read of the whole material at a point')
+})
+
+test('a sample that holds no medium leaves before any light is gathered, at the floor of the extinction', () => {
+  const code = wgslSource(cloudTraceProgram(KEY))
+  const step = code.slice(code.indexOf('fn cloudSampleStep('))
+  const leaves = step.indexOf('return;')
+  assert.ok(step.indexOf('!any(spot.extinction>vec3f(0.0))') < leaves)
+  assert.ok(step.indexOf('!any(spot.emissive!=vec3f(0.0))') < leaves)
+  assert.ok(step.indexOf('exp(-CLOUD_SAFE_EXTINCTION*dtMeters)') < leaves)
+  for (const light of ['cloudAirToLights(', 'cloudShadowsToLights(', 'cloudLocalLights('])
+    assert.ok(step.indexOf(light) > leaves, `${light} after the shortcut`)
+  assert.ok(step.includes('max(spot.extinction*o.extinction[m],vec3f(CLOUD_SAFE_EXTINCTION))'))
 })
 
 test('the layout’s texture gradients of a point are worked out once, by its site, and the material reads them from it', () => {

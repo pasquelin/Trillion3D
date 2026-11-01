@@ -219,6 +219,13 @@ fn cloudTapSums(t:f32,contributes:bool,extinction:vec3f,march:ptr<function,Cloud
  * light through; the lamps' light joins every order.
  */
 fn cloudSampleStep(rel:vec3f,t:f32,norm:f32,spot:CloudSample,lights:CloudLights,o:CloudOctaves,dtMeters:f32,closestCm:f32,march:ptr<function,CloudMarched>){
+ // No medium here: no light is gathered, whatever reaches the point, and the ray passes through it at the floor of the extinction.
+ if(!any(spot.extinction>vec3f(0.0))&&!any(spot.emissive!=vec3f(0.0))){
+  let kept=vec3f(exp(-CLOUD_SAFE_EXTINCTION*dtMeters));
+  (*march).seen.transmittance*=kept;
+  if(closestCm>t){(*march).nearest.transmittance*=kept;}
+  return;
+ }
  let contributes=t<=closestCm;
  let planetKm=(cloudPlanetEye+rel)/CM_PER_KM;
  let scattering=spot.albedo*spot.extinction;
