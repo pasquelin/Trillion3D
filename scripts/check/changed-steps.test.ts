@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { changedSteps } from './changed-steps.ts'
+import { existsSync } from 'node:fs'
+import { changedSteps, gateScript } from './changed-steps.ts'
+import { TREE_GATES } from './validate-steps.ts'
 import { goldenChecks } from '../native/golden-checks.ts'
+
+// Behaviour: a gate run by its name has its script where the name says: a gate that moves fails here,
+// not in the middle of `check:changed`.
+test('every gate run by its name has its script', () => {
+  for (const gate of [...TREE_GATES, 'check:unused']) assert.ok(existsSync(gateScript(gate)), gate)
+})
 
 // Behaviour: the native step runs for a Rust source, the message catalogue the compiler embeds, and
 // not a golden value alone (only the golden step reads it); a TypeScript change leaves it out.

@@ -45,6 +45,8 @@ test('a disposed session frees every virtual shadow map resource, and says nothi
   const made = vsmResources(gpu)
   assert.ok(made.length, 'the shadow maps were made')
   said.length = 0
+  // A slow machine's opening may have been reported (`openWatch.ts`): only the closing is measured.
+  warned.mock.resetCalls()
   await backend.dispose()
   for (let tick = 0; tick < 8; tick++) await new Promise((next) => setTimeout(next, 0))
   assert.deepEqual(
