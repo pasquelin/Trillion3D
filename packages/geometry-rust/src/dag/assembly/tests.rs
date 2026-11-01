@@ -130,24 +130,24 @@ fn a_mesh_with_nothing_to_climb_over_is_built_as_any_is() {
 }
 
 // Behaviour: a parent's error and ball go back into the part's space through the instance's
-// transform: the error over its shortest axis, the ball's centre brought back, its radius over its
-// longest axis; a matrix with no inverse has none.
+// transform: the error and the radius over its longest axis, as the cut scales them, the ball's
+// centre brought back; a matrix with no inverse has none.
 #[test]
 fn a_parent_goes_back_into_the_parts_space() {
     let matrix = placed(2.0, [10.0, 0.0, 0.0]);
     let back = part_space(&matrix, 6.0, [14.0, 4.0, 2.0, 8.0]).expect("invertible");
     assert_eq!(back, [3.0, 2.0, 2.0, 1.0, 4.0]);
     assert!(part_space(&placed(0.0, [0.0; 3]), 1.0, [0.0; 4]).is_none());
-    // Stretched unevenly, the error follows the shortest axis, the radius the longest.
+    // Stretched unevenly, both follow the longest axis: the cut reads back the error it was given.
     let mut stretched = placed(1.0, [0.0; 3]);
     stretched[0] = 4.0;
     let back = part_space(&stretched, 8.0, [4.0, 0.0, 0.0, 8.0]).expect("invertible");
-    assert_eq!(back, [8.0, 1.0, 0.0, 0.0, 2.0]);
+    assert_eq!(back, [2.0, 1.0, 0.0, 0.0, 2.0]);
 }
 
 // Behaviour: an instance's root carried by a mirroring transform has its triangles turned over, its
-// normals reflected and its tangents' sign reversed; its error scales by the shortest axis, its
-// ball's radius by the longest.
+// normals reflected and its tangents' sign reversed; its error and its ball's radius scale by the
+// longest axis.
 #[test]
 fn a_mirrored_instance_turns_its_triangles_and_its_tangents_over() {
     let attribute = |flag, width, values: Vec<f32>| Attribute {
@@ -180,7 +180,7 @@ fn a_mirrored_instance_turns_its_triangles_and_its_tangents_over() {
     assert_eq!(carried.positions[3..6], [-2.0, 0.0, 0.0]);
     assert_eq!(carried.carried[0].values[..3], [0.0, 0.0, 1.0]);
     assert_eq!(carried.carried[1].values[..4], [-1.0, 0.0, 0.0, -1.0]);
-    assert_eq!(carried.lod_error, 0.5);
+    assert_eq!(carried.lod_error, 1.0);
     assert_eq!(carried.sphere, [0.0, 0.0, 0.0, 4.0]);
 }
 

@@ -26,12 +26,13 @@ pub struct RootCover {
     pub sphere: [f64; 4],
 }
 
-/// The scale `matrix` puts on a length as the cut measures it (`placedScale`): its shortest axis
-/// for an error, its longest for a radius.
-fn stretch(matrix: &Mat4) -> (f64, f64) {
-    let lengths = linear_columns(matrix).map(length);
-    let least = lengths.iter().copied().fold(f64::INFINITY, f64::min);
-    (least, lengths.iter().copied().fold(0.0, f64::max))
+/// The scale `matrix` puts on a length as the cut measures it (`placedScale`): its longest axis,
+/// for a radius as for an error, which may lie along any axis.
+fn stretch(matrix: &Mat4) -> f64 {
+    linear_columns(matrix)
+        .map(length)
+        .into_iter()
+        .fold(0.0, f64::max)
 }
 
 /// `layout` sorted and without its colour, and the width of that colour.
@@ -101,8 +102,8 @@ impl RootCover {
 
     /// The cover carried by `matrix`: its positions placed, its normals and the directions of its
     /// tangents turned by the axes of the matrix without their scale, and, when the matrix mirrors,
-    /// its triangles turned over and its tangents' sign reversed; its error scaled by the shortest
-    /// axis, its ball's centre placed and its radius scaled by the longest.
+    /// its triangles turned over and its tangents' sign reversed; its error and its ball's radius
+    /// scaled by the longest axis, its ball's centre placed.
     pub(super) fn carried_by(&self, matrix: &Mat4) -> Self {
         let axes = linear_columns(matrix).map(unit_or_itself);
         let mirrors = determinant(matrix) < 0.0;
@@ -139,14 +140,14 @@ impl RootCover {
         let indices = (self.indices.as_chunks::<3>().0.iter())
             .flat_map(|&[a, b, c]| if mirrors { [a, c, b] } else { [a, b, c] })
             .collect();
-        let (least, most) = stretch(matrix);
+        let most = stretch(matrix);
         let [x, y, z, radius] = self.sphere;
         let [x, y, z] = transform_point(matrix, [x, y, z]);
         Self {
             positions,
             carried,
             indices,
-            lod_error: self.lod_error * least,
+            lod_error: self.lod_error * most,
             sphere: [x, y, z, radius * most],
         }
     }
@@ -156,14 +157,14 @@ impl RootCover {
 pub type PartParent = [f64; 5];
 
 /// The parent error and ball `error` and `sphere` of the assembly's space, in the space of the
-/// part an instance placed by `matrix` draws: the error over the shortest axis, the ball's centre
-/// brought back through the matrix, its radius over the longest — what the cut scales them by
-/// under the instance's own world (`placedScale`) —; `None` for a matrix that has no inverse.
+/// part an instance placed by `matrix` draws: the error and the radius over the longest axis — what
+/// the cut scales them by under the instance's own world (`placedScale`) —, the ball's centre brought
+/// back through the matrix; `None` for a matrix that has no inverse.
 pub fn part_space(matrix: &Mat4, error: f64, sphere: [f64; 4]) -> Option<PartParent> {
-    let (least, most) = stretch(matrix);
+    let most = stretch(matrix);
     let [c0, c1, c2] = linear_columns(matrix);
     let det = dot(c0, cross(c1, c2));
-    if !(least > 0.0 && most.is_finite() && det.is_finite() && det != 0.0) {
+    if !(most > 0.0 && most.is_finite() && det.is_finite() && det != 0.0) {
         return None;
     }
     let rows = [cross(c1, c2), cross(c2, c0), cross(c0, c1)].map(|row| row.map(|x| x / det));
@@ -173,5 +174,5 @@ pub fn part_space(matrix: &Mat4, error: f64, sphere: [f64; 4]) -> Option<PartPar
         sphere[2] - matrix[14],
     ];
     let [x, y, z] = std::array::from_fn(|r| dot(rows[r], from));
-    Some([error / least, x, y, z, sphere[3] / most])
+    Some([error / most, x, y, z, sphere[3] / most])
 }
