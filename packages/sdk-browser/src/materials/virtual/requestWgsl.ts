@@ -1,9 +1,11 @@
 import { WRAP_MAP } from '../../visibility/wrapModes.ts'
 import {
   FEEDBACK_EVERY,
+  FEEDBACK_MISSING,
   FEEDBACK_STRIDE,
   FEEDBACK_STRIDE_BITS,
   FEEDBACK_STRIDE_MASK,
+  FEEDBACK_SWAP_SHIFT,
   PICK_SHIFT,
 } from './feedback.ts'
 import { MAP_CHOICES, PICK_BLENDS, PICK_TAPS } from './pickCounts.ts'
@@ -81,7 +83,11 @@ fn feedbackOffset(word:u32)->vec2u{return select(vec2u(word&${FEEDBACK_STRIDE_MA
  * every tile the pose reads, a sliver's included, so what a settled pose reads is what it asked,
  * never what the pool kept of an earlier pose.
  *
- * It does so on every other row (`feedbackMissing`), the rows swapping each image: the others post
+ * While the last tiles served are verified, the image's own pixels do the same (`FEEDBACK_MISSING`):
+ * the reduction hears no other, so no other walks its picks.
+ *
+ * It does so on every other row of the pixels that speak (`feedbackMissing`), the rows swapping each
+ * time they speak (`feedbackSwap`): the others post
  * their own pick as an ordinary image does, missing or not, and the reduction stamps the place it
  * reads (`stampWgsl.ts`). A pixel's missing pick names the ancestor it reads, never its resident
  * ones: were every pixel of a surface asking its missing normal tile, the base tile they all read
@@ -96,7 +102,10 @@ export const FEEDBACK_RULE_WGSL = wgslBlock(
  *  zero and none of its code is reached — one module serves the pipelines with the target and
  *  without it, whose targets leave the request's location empty. */
 override FEEDBACK:bool=true;
-fn feedbackMissing(p:vec2f,word:u32)->bool{return feedbackEvery(word)&&((u32(p.y)+word)&1u)==0u;}
+/** What swaps the asking rows, its lowest bit: each image where every pixel speaks; once a round
+ *  where a pixel speaks once a round, the pick turn, the phase being the speaking pixel's own row. */
+fn feedbackSwap(word:u32)->u32{return word>>select(${PICK_SHIFT}u,${FEEDBACK_SWAP_SHIFT}u,feedbackEvery(word));}
+fn feedbackMissing(p:vec2f,word:u32)->bool{return (word&${FEEDBACK_EVERY | FEEDBACK_MISSING}u)!=0u&&(((u32(p.y)/feedbackStride(word))+feedbackSwap(word))&1u)==0u;}
 /** The pixel speaks this image: it is its square's speaking pixel (\`feedbackStride\`). */
 fn feedbackPhase(p:vec2f,word:u32)->bool{return all((vec2u(p)&vec2u(feedbackStride(word)-1u))==feedbackOffset(word));}
 struct RequestPick{sel:u32,next:bool,along:u32,}
@@ -127,7 +136,7 @@ type RequestLoop = {
 
 /**
  * THE REQUEST LOOP of every surface that asks tiles, under `FEEDBACK_RULE_WGSL`: a pixel out of its
- * phase asks nothing; on a convergence's asking rows it names the first of its picks whose tile is
+ * phase asks nothing; on the asking rows of a convergence or a verification it names the first of its picks whose tile is
  * missing (`everyPick`, `PICK_TURNS` per choice); else its own pick (`requestPick`). Each surface
  * brings only its choices and its pick; the loop is this one text.
  */
@@ -154,8 +163,8 @@ const m = WRAP_MAP
  * a pixel speaks only if it is its phase (`feedbackPhase`, all of them during a convergence), and it
  * asks for ONE map, chosen by its POSITION (`requestPick`): a tile covers dozens of pixels, so each
  * map, each of the two blend levels and each end of an anisotropic footprint is named by a share
- * of them. The image's pick turn shifts that position (`PICK_CYCLE`), and a convergence image
- * names every pick of every pixel (`everyPick`). The camera cutout reads the
+ * of them. The image's pick turn shifts that position (`PICK_CYCLE`), and an asking row names
+ * every pick of its pixels (`everyPick`). The camera cutout reads the
  * base map as the shading does (`maskAlphaWgsl`), so a masked base map asks one level too. The
  * pick rank is `WRAP_MAP`'s; a missing map lets the base colour speak (`mapPick`). Hosts build their slots from the page row or the transparent item.
  */

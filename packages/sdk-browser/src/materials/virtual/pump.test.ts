@@ -234,7 +234,7 @@ test('a surface’s textures are listed once while it is not written', () => {
   assert.equal(reads, 2, 'listed again once the surface was written')
 })
 
-test('the pose is verified after the last tile: every pixel is asked, and the view waits, for a whole round of the jitter after a tile served or left pending', () => {
+test('the pose is verified after the last tile: its speaking pixels name what is missing, and the view waits, for a whole round of the jitter after a tile served or left pending', () => {
   const { pump, counters } = pumpOf(40)
   for (const phases of [1, 11]) {
     const images = verifyImages(phases)
@@ -252,7 +252,7 @@ test('the pose is verified after the last tile: every pixel is asked, and the vi
       )
       counters.quiet++
     }
-    assert.equal(counters.verifying(images), false, 'every pixel heard to ask nothing more')
+    assert.equal(counters.verifying(images), false, 'a whole round heard to ask nothing more')
   }
   pump(1)
   assert.equal(counters.verifying(verifyImages(1)), true, '32 landed, 8 left pending')
