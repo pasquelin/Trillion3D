@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { litImageShown } from '../prepare/contractLight.ts'
-import { shownHeightFog } from '../../../../sdk-core/src/scene/core/fog.ts'
+import { sceneShownFog } from './fogSettings.ts'
 import { fogHoldout } from '../prepare/alphaHoldout.ts'
 
 /** Whether the image shows a fog — the scene's, height or distance —, an atmosphere (`air`, whose haze
@@ -26,6 +26,6 @@ export function encodeHeightFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEncod
   const target = fogTarget(rt, air)
   if (!target) return
   // A height fog that holds its light out punches a hole in the alpha (`SceneHeightFog.holdout`).
-  const holdout = fogHoldout(rt, shownHeightFog(rt.lights.store.environment?.fog))
+  const holdout = fogHoldout(rt, sceneShownFog(rt))
   target.deferred.fog(encoder, target.hdrView, holdout)
 }

@@ -186,10 +186,19 @@ const sceneHeightFog = (fog: SceneFog | undefined) =>
 const fogShows = (h: ResolvedHeightFog) =>
   h.baseDensity + h.second.baseDensity > MIN_DENSITY && h.maxOpacity > MIN_OPACITY
 
-/** The height fog a scene's fog is where it shows (`fogShows`), none otherwise. */
+/** The height fog each fog a scene set shows, resolved once; none where it shows nothing. */
+const shownOf = new WeakMap<object, ResolvedHeightFog | undefined>()
+
+/** The height fog a scene's fog is where it shows (`fogShows`), resolved once, none otherwise: a
+ *  scene's fog is a validated copy nothing edits in place (`validateSceneFog`), and what comes back
+ *  is shared by every reader of that fog. */
 export function shownHeightFog(fog: SceneFog | undefined) {
-  const h = sceneHeightFog(fog)
-  return h && fogShows(h) ? h : undefined
+  if (!fog) return undefined
+  if (!shownOf.has(fog)) {
+    const h = sceneHeightFog(fog)
+    shownOf.set(fog, h && fogShows(h) ? h : undefined)
+  }
+  return shownOf.get(fog)
 }
 
 /** Checks a fog and returns it validated, a copy: a linear fog, a colour of three finite numbers
