@@ -13,6 +13,10 @@ open (later changes do nothing); no quality level writes them:
 - `translucentRectLights` (`false`): whether a rectangle light lights the surface as a rectangle.
   Off, as a point light at its centre; opaque surfaces always take the rectangle.
 
+A transmissive surface takes the full trace of the sun whatever these say, unless its material sets
+`translucentDirectionalLightShadowQuality`: glass stands a hair before what is behind it, which one
+sample of the map cannot tell apart under a grazing sun. A blended surface keeps the one sample.
+
 ```js
 // Glass under a lamp is shadowed by what stands between them: one sample of each light's map.
 const world = createWorld('viewer', { shadowTranslucentLocalLights: true })
