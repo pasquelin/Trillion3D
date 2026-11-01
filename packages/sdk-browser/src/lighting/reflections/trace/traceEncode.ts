@@ -41,7 +41,7 @@ import {
   type TraceResources,
 } from './traceGroups.ts'
 
-/** The kernels' entries on their module, the opaque surface's then the front one's. */
+/** The kernels' entries on their module, the opaque surface's then the front one's, each compiled for its surface's layer (`REFLECTION_LAYER_WGSL`): what reads the surface's block of pixels (`reflectionBlock`) reads its own. */
 const ENTRIES = {
   generate: ['generateRays', 'generateRays'],
   screen: ['traceScreen', 'traceScreen'],
@@ -51,10 +51,14 @@ const ENTRIES = {
   resolve: ['resolveSurface', 'resolveSurface'],
   temporal: ['temporalSurface', 'temporalSurface'],
   bilateral: ['bilateralOpaque', 'bilateralFront'],
+  classify: ['classifyTiles', 'classifyTiles'],
 } as const
 
-/** The reflections' kernels on the trace's module (`REFLECTION_TRACE_SHADER`) — the classification
- *  (`../tiles.ts`) and each surface's —, over the reflection group's layout `groupLayout`
+type SurfaceKernel = keyof typeof ENTRIES
+const SURFACE_KERNELS = Object.keys(ENTRIES) as SurfaceKernel[]
+
+/** The reflections' kernels on the trace's module (`REFLECTION_TRACE_SHADER`), each surface's —
+ *  its classification (`../tiles.ts`) among them —, over the reflection group's layout `groupLayout`
  *  (`reflectionLayout`) and their groups 0's layouts `layouts` (`traceLayouts`), made by the caller
  *  before its first `await`, in its validation scope. */
 export async function createTraceStages(
@@ -73,12 +77,13 @@ export async function createTraceStages(
       resolve: layouts.resolve,
       temporal: layouts.temporal,
       bilateral: layer === 0 ? layouts.bilateral : layouts.bilateralFront,
+      classify: layouts.classify,
     }) as const
   // The surface's layer, the pipeline's (`REFLECTION_LAYER_WGSL`): 0 the opaque, 1 the front.
   const surface = async (layer: number) => {
     const own = kernelLayouts(layer)
     const built = await Promise.all(
-      KERNELS.map((kernel) =>
+      SURFACE_KERNELS.map((kernel) =>
         buildComputeStages(
           device,
           [own[kernel], groupLayout],
@@ -88,15 +93,14 @@ export async function createTraceStages(
         ).then((s) => s[ENTRIES[kernel][layer]]),
       ),
     )
-    return Object.fromEntries(KERNELS.map((kernel, at) => [kernel, built[at]])) as Record<
-      (typeof KERNELS)[number],
+    return Object.fromEntries(SURFACE_KERNELS.map((kernel, at) => [kernel, built[at]])) as Record<
+      SurfaceKernel,
       GPUComputePipeline
     >
   }
-  const [opaque, front, classify, keepDepth] = await Promise.all([
+  const [opaque, front, keepDepth] = await Promise.all([
     surface(0),
     surface(1),
-    buildComputeStages(device, [layouts.classify, groupLayout], modules.trace, ['classifyTiles']),
     buildComputeStages(device, [layouts.keepDepth, groupLayout], modules.trace, ['keepDepth']),
   ])
   return {
@@ -105,7 +109,6 @@ export async function createTraceStages(
     group: groupLayout,
     opaque,
     front,
-    classify: classify.classifyTiles,
     keepDepth: keepDepth.keepDepth,
   }
 }
@@ -363,7 +366,7 @@ export function encodeReflectionTrace(
     for (const side of sides) {
       const grids = side === 'opaque' ? reflection.grids : reflection.front.grids
       if (label === REFLECTION_TRACE_PASS) {
-        pass.setPipeline(stages.classify)
+        pass.setPipeline(stages[side].classify)
         pass.setBindGroup(0, groups[side].classify[parity])
         const [x, y] = classifyGroups(size, side === 'opaque' ? block : frontBlock, classifying)
         pass.dispatchWorkgroups(x, y)
