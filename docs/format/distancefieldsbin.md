@@ -4,7 +4,7 @@ Signed distance fields of meshes that built one and HLOD cells whose layer allow
 (`rust/distance_field/encode.rs`, read by `sdk-core/src/lighting/distanceFieldFile.ts`; settings in
 [COMPILER.md](../compiler/distance-fields.md#distance-fields)). Little-endian.
 
-- Head, 16 bytes: magic `T3DF`, version (3), field count, a reserved word.
+- Head, 16 bytes: magic `T3DF`, version (4), field count, a reserved word.
 - 200-byte record per field: owner, flags, box low and high corners in metres (six `f32`), three
   56-byte mip records, finest first: bricks per axis (three `u32`), distance scale and bias,
   volume-to-virtual-coordinate scale and add (three `f32` each), bricks stored, data start in its
@@ -20,14 +20,15 @@ Flags (third word of the record):
 | 0 (`1`) | `DISTANCE_FIELD_FLAG_TWO_SIDED` | a quarter of triangles or more two-sided (or build asked for all): hits less accurate |
 | 1 (`2`) | `DISTANCE_FIELD_FLAG_HLOD_CELL` | first word names a cell of the world's HLOD chain ([World HLOD](prepared-scene-tables.md#world-hlod)); box in world space |
 
-Version 1 is refused (`UNSUPPORTED_FORMAT`). The manifest's `distanceFields` section names the file and
+Version 3 is laid out as version 4 and still read: its distances to the faces of long triangles can
+lie a byte off the CPU's. Version 1 is refused (`UNSUPPORTED_FORMAT`). The manifest's `distanceFields` section names the file and
 lists per field `{ "mesh": <mesh or cell>, "twoSided": <bool>, "mips": [...] }`, `"hlodCell": true` on
 an HLOD cell's:
 
 ```json
 {
   "distanceFields": {
-    "version": 3,
+    "version": 4,
     "file": "distanceFields.bin",
     "meshes": [
       { "mesh": 0, "twoSided": false, "mips": [{ "bricks": [4, 4, 1], "stored": 11 }] },

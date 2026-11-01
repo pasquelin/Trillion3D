@@ -40,7 +40,7 @@ pub(crate) use cook::{cook, merged_lods, Cooked, Instance};
 
 /// Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`
 /// (World HLOD).
-pub(crate) const WORLD_ROOTS_VERSION: u32 = 37;
+pub(crate) const WORLD_ROOTS_VERSION: u32 = 38;
 /// The table a load reads: bundles, pages and HLOD cells, as records (`records.rs`).
 pub(crate) const WORLD_ROOTS_FILE: &str = "world-roots.table";
 /// The world clusters and groups the world stream reads on its first use, as records.

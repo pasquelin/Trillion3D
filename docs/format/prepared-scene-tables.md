@@ -223,7 +223,9 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
     source primitive wearing its material, its clusters the source's last LOD as exact root clusters,
     drawn whole at every distance. The partition's root lists it with no node and no row (a total of
     zero); the core's `meshPages` name its pages. Layout is 36's.
-- DAG layout (versions 36 and 37): a 24-byte header (magic, version, cluster count, group count, pool
+  - 38: the distances a cell's closing measures come from a triangle's normal packed in double
+    precision, so a long thin triangle gives the CPU's. Layout is 36's.
+- DAG layout (versions 36 to 38): a 24-byte header (magic, version, cluster count, group count, pool
   length, node count), 188-byte clusters, 64-byte groups, 128-byte culling nodes, then a `u32` pool.
   - A cluster holds: level, triangles, its actor's rank (`hlodMaterials`), bundle, offset, HLOD cell
     (its level plus one is its HLOD layer); two zeros; `f64` error, parent error (NaN for a root),

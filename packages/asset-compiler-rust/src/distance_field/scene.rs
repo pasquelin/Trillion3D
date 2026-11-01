@@ -4,15 +4,22 @@
 //! material is double-sided or the build asks for it. The mesh cards' build casts its rays on the
 //! same scene with the blended triangles kept (`Scene::read`, `Scene::hit`).
 use super::abi::DISTANCE_FIELD_UNITS_PER_METRE;
+use super::ray_tree::RayTree;
 use crate::compiler::primitive::triangles::mesh_primitives;
 use crate::hlod::flatten::bake::tree::Tree;
+use crate::ray_tracing::abi::RAY_TRACING_STACK;
 use crate::trace::surface::Traceable;
 use crate::Result;
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::OnceLock;
 use trillion3d_math::geometry::ray_box::{inverse, ray_aabb};
 use trillion3d_math::geometry::triangle::triangle_cross;
 use trillion3d_math::vector::vec3::normalized_or;
 use trillion3d_math::vector::vecn::dot;
+
+#[cfg(test)]
+mod tests;
 
 type Vec3 = [f64; 3];
 
@@ -25,21 +32,28 @@ const INSIDE_SHARE: f64 = 0.25;
 /// and left out of the scene.
 const DEGENERATE_CROSS_SQUARED: f64 = 1.0e-8;
 
-/// The fewest back faces that are more than a quarter of `rays` rays.
-pub(super) fn enough_back_faces(rays: usize) -> usize {
-    (INSIDE_SHARE * rays as f64).floor() as usize + 1
-}
+/// The rays that cost what building a `RayTree` does, for each of its triangles: a triangle takes
+/// about a microsecond and the tree spares a ray about a quarter of one.
+const RAYS_PER_TRIANGLE: usize = 4;
 
 /// The queryable triangles of one mesh.
 pub(crate) struct Scene {
     tree: Tree,
     /// Per leaf slot of the tree, whether its triangle is two-sided.
     two_sided: Vec<bool>,
+    /// Whether every triangle is: none is then ever a back face.
+    every_two_sided: bool,
     /// Whether a quarter of the mesh's triangles or more are two-sided, or the build asks for all.
     pub mostly_two_sided: bool,
     /// The box of every vertex of the mesh, in the reference's unit.
     pub low: Vec3,
     pub high: Vec3,
+    /// The rays the voxels have cast so far (`Scene::ray_tree`).
+    cast: AtomicUsize,
+    /// The tree those rays walk, once they have paid for it.
+    ray_tree: OnceLock<RayTree>,
+    /// Whether a worker has taken it on: the others go on with `tree` until it stands.
+    ray_tree_begun: AtomicBool,
 }
 
 /// The nearest triangle a ray meets (`Scene::hit`).
@@ -133,14 +147,30 @@ impl Scene {
             .flat_map(|&t| centimetres[t * 9..t * 9 + 9].iter().copied())
             .collect();
         let tree = Tree::from_soup(soup);
-        let two_sided = tree.order.iter().map(|&rank| flags[kept[rank]]).collect();
+        let two_sided: Vec<bool> = tree.order.iter().map(|&rank| flags[kept[rank]]).collect();
+        let every_two_sided = two_sided.iter().all(|&sided| sided);
         Some(Self {
             tree,
             two_sided,
+            every_two_sided,
             mostly_two_sided,
             low,
             high,
+            cast: AtomicUsize::new(0),
+            ray_tree: OnceLock::new(),
+            ray_tree_begun: AtomicBool::new(false),
         })
+    }
+
+    /// The fewest back faces that make a voxel inside: more than a quarter of `rays` rays, or more
+    /// than all of them when every triangle is two-sided, none of which is ever a back face: no ray
+    /// is then cast.
+    pub(super) fn enough_back_faces(&self, rays: usize) -> usize {
+        if self.every_two_sided {
+            rays + 1
+        } else {
+            (INSIDE_SHARE * rays as f64).floor() as usize + 1
+        }
     }
 
     /// The scene's tree, its triangles in leaf order (`gpu.rs` packs it).
@@ -155,7 +185,7 @@ impl Scene {
 
     /// Whether a triangle lies within `radius` of `at`.
     pub(super) fn reaches(&self, at: Vec3, radius: f64) -> bool {
-        self.tree.nearest(at, radius * radius).1.is_some()
+        self.tree.within(at, radius * radius)
     }
 
     /// The distance from `at` to the nearest triangle, none when none lies nearer than `limit`.
@@ -164,12 +194,29 @@ impl Scene {
         found.map(|_| nearest2.sqrt())
     }
 
+    /// The tree a voxel's rays along `directions` walk, none while they walk the scene's: a scene
+    /// of one leaf has no walk to shorten, and a larger one builds it once the rays it has cast have
+    /// cost what building it does (`RAYS_PER_TRIANGLE`), so a scene of few rays spares the build.
+    fn ray_tree(&self, directions: &[Vec3]) -> Option<&RayTree> {
+        if self.ray_tree.get().is_none() && self.tree.nodes.len() > 1 {
+            let cast = self.cast.fetch_add(directions.len(), Ordering::Relaxed);
+            if cast >= RAYS_PER_TRIANGLE * self.tree.order.len()
+                && !self.ray_tree_begun.swap(true, Ordering::Relaxed)
+            {
+                self.ray_tree
+                    .get_or_init(|| RayTree::of(&self.tree, directions));
+            }
+        }
+        (self.ray_tree.get()).filter(|tree| tree.walks(directions))
+    }
+
     /// The signed distance from `at` to the surface, held to `trace` either way: the nearest
     /// triangle's distance when one lies within `trace`, negative when the rays `directions` leave
     /// `at` across `volume` meet back faces first more than a quarter of the time; `trace`
     /// otherwise. The rays stop once the sign is settled: when enough have met back faces, or when
-    /// the ones left, all meeting back faces, could not make enough. A tie between two triangles
-    /// along a ray goes to the lower slot of the tree.
+    /// the ones left, all meeting back faces, could not make enough, so none is cast when no
+    /// triangle can be a back face. A tie between two triangles along a ray goes to the lower slot
+    /// of the tree.
     pub(super) fn signed_distance(
         &self,
         at: Vec3,
@@ -179,7 +226,12 @@ impl Scene {
         let Some(distance) = self.distance(at, trace) else {
             return trace;
         };
-        let enough = enough_back_faces(directions.len());
+        let enough = self.enough_back_faces(directions.len());
+        if enough > directions.len() {
+            return distance;
+        }
+        let ray_tree = self.ray_tree(directions);
+        let mut pending = Vec::with_capacity(ray_tree.map_or(0, |_| RAY_TRACING_STACK));
         let mut back = 0usize;
         for (cast, &direction) in directions.iter().enumerate() {
             if back + directions.len() - cast < enough {
@@ -190,7 +242,11 @@ impl Scene {
                 continue;
             }
             let start = [0, 1, 2].map(|k| at[k] - PULLBACK * trace * direction[k]);
-            let Some((_, slot)) = self.tree.first_hit_beyond((start, ray), 0.0, None) else {
+            let met = match ray_tree {
+                Some(tree) => tree.first_hit(&self.tree, (start, ray), &mut pending),
+                None => self.tree.first_hit_beyond((start, ray), 0.0, None),
+            };
+            let Some((_, slot)) = met else {
                 continue;
             };
             if self.two_sided[slot] {
@@ -205,6 +261,11 @@ impl Scene {
             }
         }
         distance
+    }
+
+    /// Whether `origin + t·ray` meets a triangle for `near < t < 1`, either face.
+    pub(crate) fn met(&self, line: (Vec3, Vec3), near: f64) -> bool {
+        self.tree.met_beyond(line, near)
     }
 
     /// The nearest triangle `origin + t·ray` meets for `near < t < 1`, either face, but for the

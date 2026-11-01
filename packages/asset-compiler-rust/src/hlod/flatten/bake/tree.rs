@@ -9,8 +9,9 @@ use trillion3d_math::geometry::ray_box::ray_span;
 use trillion3d_math::vector::vec3::point;
 use trillion3d_page_codec::proxy::bvh::{build_ordered, Node};
 mod queries;
+pub(crate) use queries::beats;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// A tree over triangles: its nodes in preorder, and its leaves' triangles in leaf order, each
 /// named by its rank in the soup it was built from (`order`).
@@ -49,7 +50,7 @@ fn box_distance2(node: &Node, point: [f64; 3]) -> f64 {
 /// Where `origin + t·ray`, `inverse` its direction's reciprocal (`ray_box::inverse`), first meets
 /// `node`'s box for `t` in `[from, to]`: that `t`, none when the ray misses the box there
 /// (`ray_span`).
-fn entered(node: &Node, line: ([f64; 3], [f64; 3]), range: (f64, f64)) -> Option<f64> {
+pub(crate) fn entered(node: &Node, line: ([f64; 3], [f64; 3]), range: (f64, f64)) -> Option<f64> {
     ray_span(
         (node.low.map(f64::from), node.high.map(f64::from)),
         line,

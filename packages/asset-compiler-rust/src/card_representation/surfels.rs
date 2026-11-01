@@ -3,10 +3,11 @@
 //! share of its rays that did (its coverage), the first cell along the ray it is visible from
 //! (`min_ray_z`) and the share of the hemisphere around it that sees out of the mesh. A surfel
 //! inside the mesh's geometry is dropped (`visibility.rs`).
-use super::visibility::visibility;
+use super::visibility::{validity, visibility, Rays};
 use super::volume::{Basis, Volume};
 use crate::distance_field::Scene;
 use rayon::prelude::*;
+use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use trillion3d_math::vector::vecn::{add, dot, scale};
 
@@ -26,7 +27,7 @@ pub(super) struct Cast<'a> {
 }
 
 /// The surfels found so far by all the directions of one try of the volume, against the count past
-/// which the try is dropped: a surfel only ever joins (`visibility` has already removed the ones
+/// which the try is dropped: a surfel only ever joins (`validity` has already removed the ones
 /// inside geometry before one is counted), so a count past the limit means the try's total is past
 /// it, and the try may stop at once.
 pub(super) struct Overflow {
@@ -61,7 +62,24 @@ pub(super) struct Surfel {
     pub weighted: f32,
 }
 
+/// A surfel found valid, its rays cast no further than that took: whether it is ever measured
+/// depends on the try being kept (`finished`).
+struct Valid {
+    coord: [i32; 3],
+    /// Its samples, in its row's.
+    samples: Range<usize>,
+    rays: Rays,
+}
+
+/// The surfels of one row of columns, and the samples they were found from.
+#[derive(Default)]
+pub(super) struct Row {
+    surfels: Vec<Valid>,
+    samples: Vec<Sample>,
+}
+
 /// One ray's hit: where, which way the surface faces and the cell it lies in.
+#[derive(Clone)]
 pub(super) struct Sample {
     pub position: Vec3,
     pub normal: Vec3,
@@ -69,32 +87,54 @@ pub(super) struct Sample {
     pub cell_z: i32,
 }
 
-/// The surfels of direction `direction`, column by column — the second axis' cells outermost —,
-/// each column's from the nearest cell to the farthest. The rows of columns are independent: they
-/// are cast on all the workers, then joined in row order, so the surfels come out in the order a
-/// serial walk gives them. Once `overflow` has passed its limit the columns left are not cast: the
-/// surfels returned are then partial, and the try is dropped by the caller.
-pub(super) fn along(cast: &Cast<'_>, direction: usize, overflow: &Overflow) -> Vec<Surfel> {
+/// The valid surfels of direction `direction`, row by row of columns — the second axis' cells
+/// outermost —, each column's from the nearest cell to the farthest. The rows are independent:
+/// they are cast on all the workers. Once `overflow` has passed its limit the columns left are not
+/// cast: the surfels returned are then partial, and the try is dropped by the caller.
+pub(super) fn along(cast: &Cast<'_>, direction: usize, overflow: &Overflow) -> Vec<Row> {
     let basis = &cast.volume.bases[direction];
-    let rows: Vec<Vec<Surfel>> = (0..basis.size[1])
+    (0..basis.size[1])
         .into_par_iter()
         .map(|y| {
-            let mut found = Vec::new();
+            let mut row = Row::default();
             for x in 0..basis.size[0] {
                 if overflow.passed() {
                     break;
                 }
-                let before = found.len();
+                let before = row.surfels.len();
                 let mut samples = column(cast, basis, (x, y));
                 samples.sort_by(order);
                 for cell in samples.chunk_by(|a, b| a.cell_z == b.cell_z) {
-                    cell_surfels(cast, cell, [x, y, cell[0].cell_z], &mut found);
+                    cell_surfels(cast, cell, [x, y, cell[0].cell_z], &mut row);
                 }
                 overflow
                     .found
-                    .fetch_add(found.len() - before, Ordering::Relaxed);
+                    .fetch_add(row.surfels.len() - before, Ordering::Relaxed);
             }
-            found
+            row
+        })
+        .collect()
+}
+
+/// The surfels of a kept try's direction, from what `along` found of it: their rays cast to the
+/// last on all the workers, then joined in row order, so the surfels come out in the order a
+/// serial walk gives them.
+pub(super) fn finished(cast: &Cast<'_>, rows: Vec<Row>) -> Vec<Surfel> {
+    let rows: Vec<Vec<Surfel>> = rows
+        .into_par_iter()
+        .map(|row| {
+            let measured = row.surfels.into_iter().map(|surfel| {
+                let span = &row.samples[surfel.samples];
+                let coverage = span.len() as f32 / RAYS_PER_COLUMN as f32;
+                let open = visibility(cast, span, surfel.rays);
+                Surfel {
+                    coord: surfel.coord,
+                    min_ray_z: span[0].min_ray_z,
+                    coverage,
+                    weighted: coverage * (open + 1.0),
+                }
+            });
+            measured.collect()
         })
         .collect();
     rows.into_iter().flatten().collect()
@@ -102,7 +142,7 @@ pub(super) fn along(cast: &Cast<'_>, direction: usize, overflow: &Overflow) -> V
 
 /// The order a column's samples are taken in: by cell, then the farthest-hidden first, then by
 /// position.
-fn order(a: &Sample, b: &Sample) -> std::cmp::Ordering {
+pub(super) fn order(a: &Sample, b: &Sample) -> std::cmp::Ordering {
     (a.cell_z.cmp(&b.cell_z))
         .then(b.min_ray_z.cmp(&a.min_ray_z))
         .then(a.position[0].total_cmp(&b.position[0]))
@@ -114,28 +154,27 @@ fn order(a: &Sample, b: &Sample) -> std::cmp::Ordering {
 /// run on the column's first samples, whichever cell the run is of (it indexes its sample array
 /// without the cell's offset), so a cell after the first is measured on another cell's samples: here
 /// it is measured on its own.
-fn span(samples: &[Sample]) -> usize {
+pub(super) fn span(samples: &[Sample]) -> usize {
     (samples.iter())
         .take_while(|sample| sample.min_ray_z == samples[0].min_ray_z)
         .count()
 }
 
-/// The surfels of one cell, from its samples `cell`: a surfel for each run of samples seen from
-/// the same cell along the ray. A run starts only with another sample after it, so the cell's last
-/// sample alone makes none.
-fn cell_surfels(cast: &Cast<'_>, cell: &[Sample], coord: [i32; 3], found: &mut Vec<Surfel>) {
+/// The valid surfels of one cell, from its samples `cell`: a surfel for each run of samples seen
+/// from the same cell along the ray. A run starts only with another sample after it, so the cell's
+/// last sample alone makes none.
+fn cell_surfels(cast: &Cast<'_>, cell: &[Sample], coord: [i32; 3], row: &mut Row) {
     let mut begin = 0;
     while begin + 1 < cell.len() {
-        let first = cell[begin].min_ray_z;
         let size = span(&cell[begin..]);
-        let (open, valid) = visibility(cast, &cell[begin..begin + size]);
-        if valid {
-            let coverage = size as f32 / RAYS_PER_COLUMN as f32;
-            found.push(Surfel {
+        let run = &cell[begin..begin + size];
+        if let Some(rays) = validity(cast, run) {
+            let from = row.samples.len();
+            row.samples.extend_from_slice(run);
+            row.surfels.push(Valid {
                 coord,
-                min_ray_z: first,
-                coverage,
-                weighted: coverage * (open + 1.0),
+                samples: from..from + size,
+                rays,
             });
         }
         begin += size;
@@ -147,7 +186,7 @@ fn cell_surfels(cast: &Cast<'_>, cell: &[Sample], coord: [i32; 3], found: &mut V
 /// the volume and continued past each surface it meets — to the start of the cell after the one
 /// that surface lies in — until it leaves the volume. A surface becomes a sample where it lies
 /// beyond the cell after the previous one and faces the card squarely enough.
-fn column(cast: &Cast<'_>, basis: &Basis, (x, y): (i32, i32)) -> Vec<Sample> {
+pub(super) fn column(cast: &Cast<'_>, basis: &Basis, (x, y): (i32, i32)) -> Vec<Sample> {
     let volume = cast.volume;
     let (voxel, pullback) = (volume.voxel, volume.pullback());
     let depth = basis.size[2];

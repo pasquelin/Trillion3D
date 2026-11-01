@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { length3 } from '../../../math/src/vector/vector.ts'
+import { cross } from '../../../math/src/vector/vectorTuple.ts'
 import { DISTANCE_FIELD_BRICK } from '../contracts/distanceFieldAbi.ts'
 import { buildDistanceField, buildDistanceFieldOnGpu, sphere } from './distanceFieldCpu.fixture.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
@@ -111,17 +113,26 @@ test('the scene words hold the tree, the triangles about the box centre, the ray
       assert.equal(floats[at + 4 + a], f(high[a] - origin[a]))
     }
   })
-  // The triangles in leaf order about the centre; one-sided here, the flag of the first corner 0.
+  // The triangles in leaf order about the centre, each corner followed by a component of the unit
+  // normal of its winding; one-sided here, the lowest bit of the first component 0.
   const slots = scene.tree.triangles.length / 9
-  for (let slot = 0; slot < slots; slot++)
+  for (let slot = 0; slot < slots; slot++) {
+    const at = trianglesAt + 12 * slot
     for (let c = 0; c < 3; c++)
-      for (let a = 0; a < 3; a++) {
+      for (let a = 0; a < 3; a++)
         assert.equal(
-          floats[trianglesAt + 12 * slot + 4 * c + a],
+          floats[at + 4 * c + a],
           f(scene.tree.triangles[9 * slot + 3 * c + a] - origin[a]),
         )
-        assert.equal(w[trianglesAt + 12 * slot + 4 * c + 3], 0)
-      }
+    const [x, y, z] = [0, 1, 2].map((c) => floats[at + 4 * c + 3])
+    const { triangles } = scene.tree
+    const edge = (c: number) =>
+      [0, 1, 2].map((k) => triangles[9 * slot + 3 * c + k] - triangles[9 * slot + k])
+    const [nx, ny, nz] = cross(edge(1), edge(2))
+    const size = length3(nx, ny, nz)
+    assert.ok(Math.abs(x - nx / size) + Math.abs(y - ny / size) + Math.abs(z - nz / size) < 1e-6)
+    assert.equal(w[at + 3] & 1, 0)
+  }
   // Every node's box holds the corners of the triangles below it, and a leaf names its slots, a node its children.
   const below = (node: number): number[] =>
     scene.tree.left[node] < 0
@@ -176,10 +187,7 @@ test('a double-sided mesh marks the first corner of every triangle two-sided', (
   const { words } = voxelJobOf(prepareField(scene, grid.mips, directions, touched))
   const trianglesAt = 4 * words[1]
   for (let slot = 0; slot < scene.tree.triangles.length / 9; slot++)
-    assert.deepEqual(
-      [0, 1, 2].map((c) => words[trianglesAt + 12 * slot + 4 * c + 3]),
-      [1, 0, 0],
-    )
+    assert.equal(words[trianglesAt + 12 * slot + 3] & 1, 1)
 })
 
 test('the points sent are the voxels of the touched bricks, the mip in the fourth float', () => {

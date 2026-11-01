@@ -8,7 +8,7 @@
 //! nearest triangle nearer than the trace distance, strictly, else the trace distance; then, for a
 //! voxel with one, the 98 rays, each `direction × trace` from a start pulled back by a ten
 //! thousandth of the trace, skipped when it misses the mip's volume, each meeting the nearest
-//! triangle of the whole tree — a tie to the lower slot — and counted when that is a back face of
+//! triangle of the whole tree — a tie is doubtful — and counted when that is a back face of
 //! a triangle that is not two-sided, stopping as soon as a quarter of the rays are counted or the
 //! rays left could not make a quarter. The bricks themselves are classified on the CPU, with the
 //! tree (`Scene::reaches`): a brick no triangle lies near is the band's far end all through, as
@@ -19,19 +19,24 @@
 //! GPU build — its rays would have to meet the nearest triangle over several bindings, each ray's
 //! first hit kept across them —, and neither has a device that does not open or a batch that fails.
 //! Any of them returns an error, and the field is built on the CPU (`build.rs`). One mesh runs on
-//! the device at a time, the others packing and classifying meanwhile.
+//! the device at a time; a worker waiting for its turn takes the pool's other work (`turn.rs`).
 //!
 //! Precision: the GPU's field is the CPU's, byte for byte. Positions are taken about the box centre
-//! in single precision, about `6·10⁻⁸ R` of rounding for a box of half size `R`; every box is
+//! in single precision, about `6·10⁻⁸ R` of rounding for a box of half size `R`; a triangle's unit
+//! normal is packed from double precision, so a long thin one keeps its plane; every box is
 //! recomputed from the corners as packed and widened past the kernel's rounding, so no box prunes a
 //! triangle it holds. A step single precision may decide otherwise than double is never taken on
 //! trust: the kernel marks its voxel doubtful (`layout::DOUBTFUL`) wherever a step comes within the
 //! doubt (`layout::DOUBT`, some thirty times that rounding) of its other outcome — a ray passing that
 //! near a triangle's edge, its plane or its own ends, two meetings that near each other along a ray,
-//! the nearest triangle that near the trace distance —, and the host marks one whose distance lies
-//! that near a step of its byte (`near_a_step`). Every voxel marked is measured again on the CPU in
-//! double precision (`remeasure`); every other one took the steps the CPU takes, so its byte is the
-//! CPU's. The proof is the comparison of both builds, byte for byte (`gpu/tests.rs`).
+//! the nearest triangle that near the trace distance; on a ray grazing a triangle the doubt is what
+//! the height rounds to along it —, and the host marks one whose distance lies that near a step of
+//! its byte (`near_a_step`). A doubtful ray alone marks nothing: the sign only
+//! asks whether enough rays meet a back face, and the kernel marks the voxel only when the rays
+//! it is sure of are too few and, with the doubtful ones, enough. Every voxel marked is measured
+//! again on the CPU in double precision (`remeasure`); every other one took the steps the CPU
+//! takes, or steps its sign does not hang on, so its byte is the CPU's. The proof is the comparison
+//! of both builds, byte for byte (`gpu/tests.rs`).
 //!
 //! A device may drop invocations of this kernel and raise no error: measured on an Apple GPU, a
 //! batch of sponza lost whole SIMD groups now and then — 0.1 to 4 % of the field's bytes wrong,
@@ -53,12 +58,13 @@ use rayon::prelude::*;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::atomic::AtomicBool;
-use std::sync::Mutex;
 use trillion3d_page_codec::proxy::PROXY_LEAF_TRIANGLES;
+use turn::device_turn;
 mod layout;
 mod pack;
 #[cfg(test)]
 mod tests;
+mod turn;
 
 /// The voxels' positions in the batches: a position and its mip, four floats, and a value is the
 /// distance's bits and the count of back faces its rays met.
@@ -80,9 +86,6 @@ pub(super) fn batch_bytes(voxels: usize) -> usize {
     let size = (size_of::<Item>(), size_of::<Value>());
     held_bytes(size, voxels).saturating_add(unwritten_bytes(size.1, voxels))
 }
-
-/// The device runs one mesh's voxels at a time: its buffers are a batch's worth, not a mesh's.
-static ONE_MESH: Mutex<()> = Mutex::new(());
 
 /// The kernel's program: the prelude, the tree's walks and the kernel, its bindings
 /// (`layout::bindings`).
@@ -210,9 +213,7 @@ pub(super) fn measure(
     }
     let mut doubtful: Vec<Doubtful> = Vec::new();
     let mut voxels = {
-        let _alone = ONE_MESH
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _alone = device_turn();
         let uploaded = scoped(device, || {
             let buffer = device.buffer("distance field scene", bytes.len() as u64, FILLED)?;
             device.queue().write_buffer(&buffer, 0, bytes);
@@ -230,8 +231,8 @@ pub(super) fn measure(
         let total = touched.len() * BRICK_VOXELS;
         let mut voxels: Vec<u8> = Vec::with_capacity(total);
         let mut next = 0;
-        // Serial on purpose: this runs under `ONE_MESH`, inside a rayon worker, and a parallel
-        // loop here could steal another mesh's job that locks it again on the same thread.
+        // Serial on purpose: this holds the device's turn, inside a rayon worker, and a parallel
+        // loop here could steal another mesh's job, which would then wait for that turn for ever.
         // The brick the last voxel was in, its mip and its frame: a batch may start or end
         // mid-brick, and a brick's frame is made once.
         let brick_at = |brick: usize| {

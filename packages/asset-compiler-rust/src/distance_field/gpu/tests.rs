@@ -177,6 +177,37 @@ fn parts_thinner_than_a_voxel_are_the_same_on_the_gpu() {
     assert_same("thin parts", &thin_parts(), false);
 }
 
+/// A slanted ribbon of two triangles, 700 metres long and one wide, then twenty centimetres, then
+/// two: the products a thin triangle's foot is made of cancel, and the rounding of its cross product
+/// tilts its plane by more than a voxel's byte holds.
+#[test]
+fn long_thin_triangles_are_the_same_on_the_gpu() {
+    for width in [0.5, 0.1, 0.01] {
+        let a = [-350.0, -2.0, -width];
+        let b = [350.0, 2.0, -width * 0.7];
+        let c = [343.0, 1.8, width];
+        let d = [-339.5, -1.6, width * 1.2];
+        assert_same("ribbon", &[[a, b, c], [a, c, d]], true);
+    }
+}
+
+/// A closed beam 700 metres long, then 1.8 km long and four centimetres across, its faces long thin
+/// triangles whose `t` single precision rounds past the beam's width: inside is told from outside
+/// as on the CPU.
+#[test]
+fn a_long_thin_beam_is_the_same_on_the_gpu() {
+    assert_same(
+        "beam",
+        &cuboid([-350.0, -0.1, -0.07], [350.0, 0.1, 0.07]),
+        false,
+    );
+    assert_same(
+        "beam",
+        &cuboid([-900.0, -0.02, -0.014], [900.0, 0.02, 0.014]),
+        false,
+    );
+}
+
 #[test]
 fn a_random_triangle_soup_is_the_same_on_the_gpu() {
     assert_same("soup", &random_soup(150), false);

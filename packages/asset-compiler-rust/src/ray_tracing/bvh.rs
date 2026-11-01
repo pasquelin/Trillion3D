@@ -14,17 +14,21 @@ use trillion3d_math::geometry::aabb::{aabb_of_f32, extend_aabb_f32, half_area};
 const BINS: usize = 16;
 
 /// A box as its low and its high corner.
-pub(super) type Box3 = ([f32; 3], [f32; 3]);
+pub(crate) type Box3 = ([f32; 3], [f32; 3]);
 
 /// What the tree is built from for a triangle: its box and its centre.
-pub(super) struct Item {
+pub(crate) struct Item {
     pub bounds: Box3,
     pub centre: [f32; 3],
 }
 
 impl Item {
     pub(super) fn of(triangle: &CutTriangle) -> Self {
-        let bounds = aabb_of_f32(triangle.corners);
+        Self::of_bounds(aabb_of_f32(triangle.corners))
+    }
+
+    /// What the tree is built from for a triangle of box `bounds`.
+    pub(crate) fn of_bounds(bounds: Box3) -> Self {
         Self {
             bounds,
             centre: centre_of(bounds),
@@ -50,10 +54,13 @@ pub(super) struct Node {
     pub kind: Kind,
 }
 
+/// The bytes of a node, for what a build holds while it runs.
+pub(crate) const BINARY_NODE_BYTES: usize = size_of::<Node>();
+
 /// The tree: its nodes, the root first, and the items in the order its leaves take them.
-pub(super) struct Binary {
-    pub nodes: Vec<Node>,
-    pub order: Vec<usize>,
+pub(crate) struct Binary {
+    pub(super) nodes: Vec<Node>,
+    pub(super) order: Vec<usize>,
 }
 
 /// The box of the items `ids`.
@@ -233,7 +240,7 @@ fn unset() -> Node {
 
 /// The tree over `items`, of which there is at least one: every node split at its cheapest cut, or,
 /// `even`, in halves, which is as shallow as a tree of the same leaves can be.
-pub(super) fn build(items: &[Item], even: bool) -> Binary {
+pub(crate) fn build(items: &[Item], even: bool) -> Binary {
     let mut order: Vec<usize> = (0..items.len()).collect();
     let mut nodes = vec![unset()];
     // The nodes to fill: where each lies, the range of the order it covers and its box.

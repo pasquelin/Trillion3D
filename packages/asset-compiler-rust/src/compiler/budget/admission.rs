@@ -1,5 +1,5 @@
 //! One admission for the jobs of a compile that share its RAM room: the primitives, the textures,
-//! the HLOD actors.
+//! the HLOD actors, the meshes' fields.
 //!
 //! A pool runs as many jobs as it has workers, whatever each one holds: the widest jobs of a scene
 //! could then commit several times the room at once. Each job instead names the jobs whose results

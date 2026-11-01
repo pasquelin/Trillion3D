@@ -12,13 +12,13 @@ import { fetchVerified } from '../../geometry/cluster/pages.ts'
 import { readBase, readSidecar, verifiedPart } from '../../geometry/cluster/sidecarFile.ts'
 import {
   DISTANCE_FIELD_MIPS,
-  DISTANCE_FIELD_VERSION,
+  DISTANCE_FIELD_PARTS_VERSION,
 } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 
 /** An object of the cache: its URL from the manifest, its size and its SHA-256. */
 type CacheObject = { url: string; bytes: number; sha256: string }
 
-/** The section's objects holding the mips' data (`mips`, version 3), or its parts (`baseBytes`,
+/** The section's objects holding the mips' data (`mips`, since version 3), or its parts (`baseBytes`,
  *  `baseSha256`, `mipSha256`, version 2), none for a file of a compiler that wrote neither. */
 type Parts = {
   version: number
@@ -34,7 +34,7 @@ type Parts = {
  * THE MESHES' DISTANCE FIELDS OF A CACHE (`distanceFields.bin`, the manifest's `distanceFields`
  * section): megabytes of bricks the view mostly never asks for, read by parts.
  *
- * - Each mip an object of its own (`mips`, version 3): the file, its head and records, is read once
+ * - Each mip an object of its own (`mips`, since version 3): the file, its head and records, is read once
  *   beside the manifest (`readSidecar`), each mip's object whole when the atlas takes the mip in
  *   (`DistanceFieldMip.read`), checked against its size and digest; mips that share an object
  *   share one read.
@@ -55,7 +55,8 @@ export async function readDistanceFields(
     (metadata as unknown as { distanceFields?: unknown }).distanceFields,
   ) as Parts | undefined
   if (!section) return undefined
-  const mips = section.version === DISTANCE_FIELD_VERSION ? objectsOf(section.mips) : undefined
+  const mips =
+    section.version === DISTANCE_FIELD_PARTS_VERSION ? undefined : objectsOf(section.mips)
   const { baseBytes, baseSha256, mipSha256 } = section
   if (mips || baseBytes === undefined || baseSha256 === undefined || !mipSha256) {
     const file = await readSidecar(
@@ -86,7 +87,7 @@ export async function readDistanceFields(
   return parseDistanceFields(new Uint8Array(head), { fileBytes: section.bytes, read })
 }
 
-/** The objects of a section of version 3, each `{url, bytes, sha256}`, or `INVALID_CACHE`. */
+/** The objects of a section since version 3, each `{url, bytes, sha256}`, or `INVALID_CACHE`. */
 function objectsOf(mips: unknown): readonly CacheObject[] {
   const named = (o: unknown): o is CacheObject => {
     const { url, bytes, sha256 } = (o ?? {}) as Partial<CacheObject>

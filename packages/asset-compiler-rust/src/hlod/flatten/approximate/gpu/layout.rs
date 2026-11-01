@@ -29,7 +29,7 @@ pub(crate) const FIELD_NODE_RECORDS: usize = 6;
 /// A boxed tree node: its low corner, its high corner, its children, a leaf's first slot and
 /// count.
 pub(crate) const BOX_NODE_RECORDS: usize = 4;
-/// A triangle's three corners.
+/// A triangle's three corners, a component of its unit normal after each (`pack::triangle_records`).
 pub(crate) const TRIANGLE_RECORDS: usize = 3;
 /// A wrapped mesh: its field's first node, its first triangle, and its shell's radius, zero for
 /// none.

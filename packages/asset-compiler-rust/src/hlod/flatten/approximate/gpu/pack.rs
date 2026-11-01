@@ -3,7 +3,9 @@
 //! what the CPU rounded. Positions and links are packed as the bake packs them
 //! (`flatten/gpu/pack.rs`).
 use super::layout::MAX_DEPTH;
-use crate::hlod::flatten::gpu::pack::{local, pack_links};
+use crate::hlod::flatten::gpu::pack::{float, local, pack_links};
+use trillion3d_math::geometry::triangle::triangle_cross;
+use trillion3d_math::vector::vec3::normalized_or;
 use trillion3d_page_codec::proxy::bvh::Node;
 
 /// The single-precision corners of a triangle as packed.
@@ -17,6 +19,17 @@ pub(crate) fn check_depth(nodes: &[Node]) -> crate::Result<()> {
     crate::hlod::flatten::gpu::pack::check_depth(nodes, MAX_DEPTH, "a shell's tree")
 }
 
+/// A triangle's records: each corner as packed, then a component of its unit normal by its winding,
+/// made in double precision from `corners` before they were rounded, zero on a triangle too small
+/// to give one (`tree.wgsl`).
+pub(crate) fn triangle_records(packed: &Corners, [a, b, c]: [[f64; 3]; 3]) -> [[u32; 4]; 3] {
+    let normal = normalized_or(triangle_cross(a, b, c), [0.0; 3]);
+    std::array::from_fn(|k| {
+        let [x, y, z] = packed[k].map(f32::to_bits);
+        [x, y, z, float(normal[k])]
+    })
+}
+
 /// Each of `count` triangles appended, its `corners` about `origin` (`layout::TRIANGLE_RECORDS`);
 /// the corners returned as packed.
 pub(crate) fn pack_triangles(
@@ -28,11 +41,9 @@ pub(crate) fn pack_triangles(
     out.reserve(count * 12);
     let mut packed = Vec::with_capacity(count);
     for slot in 0..count {
-        let own = corners(slot).map(|c| local(c, origin));
-        for c in &own {
-            out.extend(c.map(f32::to_bits));
-            out.push(0);
-        }
+        let whole = corners(slot);
+        let own = whole.map(|c| local(c, origin));
+        out.extend(triangle_records(&own, whole).as_flattened());
         packed.push(own);
     }
     packed

@@ -14,7 +14,7 @@ use trillion3d_math::geometry::aabb::half_area;
 
 /// A child of a node.
 #[derive(Clone, Copy)]
-pub(super) enum Slot {
+pub(crate) enum Slot {
     Empty,
     /// A node: the box of its subtree. It is the next of the node's internal children not yet met.
     Inner(Box3),
@@ -29,7 +29,7 @@ pub(super) enum Slot {
 
 impl Slot {
     /// The box of what the slot holds, none when it is empty.
-    pub(super) fn bounds(&self) -> Option<Box3> {
+    pub(crate) fn bounds(&self) -> Option<Box3> {
         match *self {
             Self::Empty => None,
             Self::Inner(bounds) | Self::Leaf { bounds, .. } => Some(bounds),
@@ -38,7 +38,7 @@ impl Slot {
 }
 
 /// A node of eight children.
-pub(super) struct WideNode {
+pub(crate) struct WideNode {
     pub bounds: Box3,
     /// The rank of the first of its internal children among the nodes.
     pub child_base: usize,
@@ -49,7 +49,7 @@ pub(super) struct WideNode {
 
 /// The wide tree: its nodes, the root first, and the rank among the binary tree's items of each
 /// triangle in the order the leaves take them.
-pub(super) struct Wide {
+pub(crate) struct Wide {
     pub nodes: Vec<WideNode>,
     pub triangles: Vec<usize>,
 }
@@ -104,7 +104,7 @@ pub(super) fn stack_need(wide: &Wide) -> usize {
 }
 
 /// The wide tree of `binary`.
-pub(super) fn collapse(binary: &Binary) -> Wide {
+pub(crate) fn collapse(binary: &Binary) -> Wide {
     let nodes = &binary.nodes;
     let mut wide = Wide {
         nodes: Vec::new(),

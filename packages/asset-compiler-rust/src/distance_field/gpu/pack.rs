@@ -5,8 +5,8 @@
 //! (`approximate/gpu/pack.rs`): recomputed from the corners as packed, widened past the rounding.
 use super::layout::{DOUBT, HEAD_WORDS, MAX_DEPTH};
 use crate::distance_field::grid::MipGrid;
-use crate::distance_field::scene::{enough_back_faces, Scene};
-use crate::hlod::flatten::approximate::gpu::pack::{pack_boxed_nodes, Corners};
+use crate::distance_field::scene::Scene;
+use crate::hlod::flatten::approximate::gpu::pack::{pack_boxed_nodes, triangle_records, Corners};
 use crate::hlod::flatten::gpu::pack::{base, check_depth, float, local};
 
 /// The doubt in the scene's units, in single precision as the kernel reads it: `DOUBT` of the
@@ -52,18 +52,18 @@ pub(super) fn pack(
     let nodes_base = base(&words);
     pack_boxed_nodes(&mut words, &tree.nodes, &packed);
     let triangles_base = base(&words);
-    for (corners, &two_sided) in packed.iter().zip(scene.two_sided()) {
-        for (k, corner) in corners.iter().enumerate() {
-            words.extend(corner.map(f32::to_bits));
-            words.push(u32::from(k == 0 && two_sided));
-        }
+    for (slot, (corners, &two_sided)) in packed.iter().zip(scene.two_sided()).enumerate() {
+        let mut records = triangle_records(corners, tree.corners(slot));
+        // Its lowest bit, a unit of single precision of a normal, marks a two-sided triangle.
+        records[0][3] = (records[0][3] & !1) | u32::from(two_sided);
+        words.extend(records.as_flattened());
     }
     let head = [
         [
             nodes_base,
             triangles_base,
             tree.nodes.len() as u32,
-            enough_back_faces(rays.len()) as u32,
+            scene.enough_back_faces(rays.len()) as u32,
         ],
         [rays.len() as u32, rays_base, mips_base, doubt.to_bits()],
     ];

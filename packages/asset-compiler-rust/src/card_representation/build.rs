@@ -3,7 +3,7 @@
 use super::abi::MESH_CARDS_DIRECTIONS;
 use super::cards::{card, local_bounds, Card};
 use super::clusters::{limit, of_direction, Cluster, Params};
-use super::surfels::{along, Cast, Overflow, Surfel};
+use super::surfels::{along, finished, Cast, Overflow, Surfel};
 use super::volume::Volume;
 use super::CardSettings;
 use crate::distance_field::{hemisphere, Scene};
@@ -49,8 +49,9 @@ fn grown((low, high): (Vec3, Vec3)) -> (Vec3, Vec3) {
 /// `MOST_VOXELS` voxels a side at most, the next half of them, and so on while the surfels are
 /// more than `MOST_SURFELS` and the side holds more than one voxel. A try that is to be dropped
 /// stops as soon as its surfels pass `MOST_SURFELS` (`Overflow`); the last try, whatever it finds,
-/// is kept and runs whole. None once `cancelled` is raised: the token is read before each
-/// direction's rays are cast.
+/// is kept and runs whole. A surfel counts once its rays settle that it is valid; the rest of its
+/// rays, which only its weight reads, are cast once its try is kept. None once `cancelled` is
+/// raised: the token is read before each direction's rays are cast.
 fn surfel_scene(
     scene: &Scene,
     (rays, normal_threshold): (&[Vec3], f32),
@@ -69,12 +70,15 @@ fn surfel_scene(
         most /= 2;
         let last = most <= 1;
         let overflow = Overflow::new(if last { usize::MAX } else { MOST_SURFELS });
-        let surfels: Vec<Vec<Surfel>> = (0..MESH_CARDS_DIRECTIONS)
+        let found: Vec<_> = (0..MESH_CARDS_DIRECTIONS)
             .into_par_iter()
             .map(|direction| going(cancelled).map(|()| along(&cast, direction, &overflow)))
             .collect::<Option<_>>()?;
         if !overflow.passed() {
-            return Some((volume, surfels));
+            let surfels: Option<Vec<Vec<Surfel>>> = (found.into_par_iter())
+                .map(|rows| going(cancelled).map(|()| finished(&cast, rows)))
+                .collect();
+            return Some((volume, surfels?));
         }
     }
 }
@@ -171,7 +175,7 @@ mod tests {
             };
             let never = Overflow::new(usize::MAX);
             let surfels: Vec<Vec<Surfel>> = (0..MESH_CARDS_DIRECTIONS)
-                .map(|direction| along(&cast, direction, &never))
+                .map(|direction| finished(&cast, along(&cast, direction, &never)))
                 .collect();
             let total: usize = surfels.iter().map(Vec::len).sum();
             most /= 2;

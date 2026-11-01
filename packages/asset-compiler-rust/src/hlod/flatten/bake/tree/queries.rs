@@ -12,8 +12,11 @@ use trillion3d_page_codec::proxy::bvh::Node;
 const PENDING: usize = 64;
 
 /// Whether a meeting at `t` with the triangle `slot` beats `held`: it is nearer, or at the same `t`
-/// from a lower slot, so the triangle that wins never depends on the order the walk reaches them in.
-pub(super) fn beats(held: Option<(f64, usize)>, (t, slot): (f64, usize)) -> bool {
+/// from a lower slot, so of the triangles a walk reaches, the one that wins does not depend on the
+/// order it reaches them in. Which ones it reaches can: where a meeting lies on a box's face and
+/// rounding puts the box's entry just past it, the box is refused once the walk holds any meeting
+/// before that entry, so the order boxes are entered in can decide between two such meetings.
+pub(crate) fn beats(held: Option<(f64, usize)>, (t, slot): (f64, usize)) -> bool {
     held.is_none_or(|(best, at)| t < best || (t == best && slot < at))
 }
 
@@ -58,12 +61,22 @@ impl<T: AsRef<[f32]>> Tree<T> {
     }
 
     /// Whether `origin + t·ray` meets any triangle for `t > 0`.
-    pub fn blocked(&self, (origin, ray): ([f64; 3], [f64; 3])) -> bool {
+    pub fn blocked(&self, line: ([f64; 3], [f64; 3])) -> bool {
+        self.meets(line, (0.0, f64::INFINITY))
+    }
+
+    /// Whether `origin + t·ray` meets any triangle for `near < t < 1`, either face.
+    pub fn met_beyond(&self, line: ([f64; 3], [f64; 3]), near: f64) -> bool {
+        self.meets(line, (near, 1.0))
+    }
+
+    /// Whether `origin + t·ray` meets any triangle for `t` inside `span`, stopped at the first.
+    fn meets(&self, (origin, ray): ([f64; 3], [f64; 3]), span: (f64, f64)) -> bool {
         let line = (origin, inverse(ray));
         let mut found = false;
-        let mut enter = |node: &Node| entered(node, line, (0.0, f64::INFINITY)).is_some();
+        let mut enter = |node: &Node| entered(node, line, span).is_some();
         self.walk(&mut enter, |slot| {
-            found = ray_triangle(origin, ray, self.corners(slot), (0.0, f64::INFINITY)).is_some();
+            found = ray_triangle(origin, ray, self.corners(slot), span).is_some();
             found
         });
         found
@@ -73,6 +86,19 @@ impl<T: AsRef<[f32]>> Tree<T> {
     /// the point itself on an empty tree.
     pub fn closest(&self, point: [f64; 3]) -> [f64; 3] {
         self.nearest(point, f64::INFINITY).1.unwrap_or(point)
+    }
+
+    /// Whether a triangle lies nearer `point` than `limit2` (squared), stopped at the first found:
+    /// what `nearest` says of it, whichever triangle tells.
+    pub fn within(&self, point: [f64; 3], limit2: f64) -> bool {
+        let mut found = false;
+        let mut enter = |node: &Node| box_distance2(node, point) < limit2;
+        self.walk(&mut enter, |slot| {
+            let [a, b, c] = self.corners(slot);
+            found = distance2(closest_point(point, a, b, c), point) < limit2;
+            found
+        });
+        found
     }
 
     /// The squared distance from `point` to the triangles' nearest point, and that point, among
@@ -120,8 +146,8 @@ impl<T: AsRef<[f32]>> Tree<T> {
     /// The nearest triangle `origin + t·ray` meets for `near < t < 1`, either face — `t` and its
     /// leaf slot —, but for the triangle at leaf slot `skip`: how a ray goes on
     /// past a surface it has met. The nearer boxes along the ray are entered first, so the first
-    /// triangle met bounds the rest of the walk; of triangles met at the same `t`, the one at the
-    /// lowest leaf slot is returned (`beats`).
+    /// triangle met bounds the rest of the walk; of the triangles it reaches at the same `t`, the
+    /// one at the lowest leaf slot is returned (`beats`).
     pub fn first_hit_beyond(
         &self,
         (origin, ray): ([f64; 3], [f64; 3]),

@@ -7,14 +7,14 @@ use trillion3d_math::sequence::random::xorshift64;
 use trillion3d_math::vector::vecn::distance2;
 
 /// A small deterministic generator: no two runs differ.
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 
 impl Rng {
-    fn next(&mut self) -> f64 {
+    pub(crate) fn next(&mut self) -> f64 {
         (xorshift64(&mut self.0) >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    fn between(&mut self, low: f64, high: f64) -> f64 {
+    pub(crate) fn between(&mut self, low: f64, high: f64) -> f64 {
         low + (high - low) * self.next()
     }
 }
@@ -34,7 +34,7 @@ fn scattered(count: usize) -> Vec<f32> {
 
 /// A `side` by `side` grid of unit quads at height 1, two triangles each: every interior edge and
 /// vertex is shared by several, so a ray along an axis through a lattice point meets ties.
-fn lattice(side: usize) -> Vec<f32> {
+pub(crate) fn lattice(side: usize) -> Vec<f32> {
     let mut soup = Vec::new();
     for i in 0..side {
         for j in 0..side {
@@ -85,7 +85,7 @@ fn rays(rng: &mut Rng) -> Vec<([f64; 3], [f64; 3])> {
     rays
 }
 
-fn soups() -> Vec<Vec<f32>> {
+pub(crate) fn soups() -> Vec<Vec<f32>> {
     let lattice = lattice(9);
     vec![
         scattered(1),
@@ -193,6 +193,7 @@ fn the_nearest_point_is_the_one_measuring_every_triangle_gives() {
                     nearest(limit2).0,
                     "{point:?} within {limit2}"
                 );
+                assert_eq!(tree.within(point, limit2), nearest(limit2).1.is_some());
             }
             let found = tree.closest(point);
             assert_eq!(distance2(found, point), nearest(f64::INFINITY).0);

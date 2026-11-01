@@ -15,7 +15,7 @@
 //! names it.
 pub(crate) mod abi;
 mod attributes;
-mod bvh;
+pub(crate) mod bvh;
 mod cut;
 mod encode;
 mod nodes;
@@ -23,7 +23,7 @@ mod stage;
 #[cfg(test)]
 mod tests;
 mod tree;
-mod wide;
+pub(crate) mod wide;
 mod word;
 mod world;
 
