@@ -141,22 +141,23 @@ export const rayInverseDirection = wgslFn(
 
 /** The slab test (`../geometry/slab.ts`, which divides where this multiplies by the reciprocal):
  *  where the ray from `origin`, its direction's reciprocal `inverse`, enters the box `[low, high]`,
- *  from 0 on, or `limit + 1` when it misses before `limit`. */
-export const rayBoxEntry = wgslFn(
-  'rayBoxEntry',
+ *  from the distance `start` on, a box it left before then not met, or `limit + 1` when it misses
+ *  before `limit`. */
+export const rayBoxFrom = wgslFn(
+  'rayBoxFrom',
   [],
-  `fn rayBoxEntry(low:vec3f,high:vec3f,origin:vec3f,inverse:vec3f,limit:f32)->f32{
+  `fn rayBoxFrom(low:vec3f,high:vec3f,origin:vec3f,inverse:vec3f,start:f32,limit:f32)->f32{
  let first=(low-origin)*inverse;
  let second=(high-origin)*inverse;
  let near=min(first,second);
  let far=max(first,second);
- let entry=max(max(near.x,near.y),max(near.z,0.0));
+ let entry=max(max(near.x,near.y),max(near.z,start));
  let exit=min(min(far.x,far.y),min(far.z,limit));
  return select(limit+1.0,entry,entry<=exit);
 }`,
 )
 
-/** The slab test's whole span (`rayBoxEntry`, unbounded): where the ray from `origin`, its
+/** The slab test's whole span (`rayBoxFrom`, unbounded): where the ray from `origin`, its
  *  direction's reciprocal `inverse`, enters the box `[low, high]`, from 0 on, and where it
  *  leaves it — a span whose entry is not below its exit misses. */
 export const rayBoxSpan = wgslFn(

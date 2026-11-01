@@ -62,7 +62,7 @@ export const REFLECTION_LEVEL_KNOBS: Readonly<
     reconstructionMinWeight: 1,
     maxRoughnessFoliage: 0.2,
     maxRoughnessEvaluateFoliage: 0.4,
-    frontLayerAllowed: false,
+    frontLayerAllowed: true,
     frontLayerTraced: false,
     sceneTraces: true,
   },

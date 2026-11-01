@@ -54,6 +54,8 @@ export interface SurfaceHitBindings {
   readonly cards: number
   readonly instances: number
   readonly feedback?: boolean
+  /** Whether the program's marches keep where they first came near a surface (`GdfTraceResult.nearTime`). */
+  readonly near?: boolean
   /** Whether the hit gathers the surface (albedo, emission, normal: `scEvaluateMaterialCards`) in place of its final light, so that the albedo, normal and emissive layers are bound
    *  beside the tables and the depth, at `SURFACE_CACHE_LAYER_AT`, and the final layer is not (`SurfaceCacheRead.material`). */
   readonly material?: boolean
@@ -256,10 +258,10 @@ export function surfaceHitWgsl(
   filterableMip: boolean,
 ) {
   return wgslBlock(
-    `SURFACE_HIT_WGSL(${b.group},${b.field},${b.grid},${b.cards},${b.instances},${!!b.feedback},${light},${filterableMip}${b.visualize ? ',visualize' : ''})`,
+    `SURFACE_HIT_WGSL(${b.group},${b.field},${b.grid},${b.cards},${b.instances},${!!b.feedback},${b.near ? 'near,' : ''}${light},${filterableMip}${b.visualize ? ',visualize' : ''})`,
     [
       surfaceHitCardsWgsl(b, light),
-      globalDistanceFieldTraceWgsl(b.group, b.field, filterableMip),
+      globalDistanceFieldTraceWgsl(b.group, b.field, filterableMip, b.near),
       globalObjectGridReadWgsl(b.group, b.field, b.grid, filterableMip),
     ],
     `struct ScHitSurface{radiance:vec3f,face:vec3f,valid:bool,instance:u32,}

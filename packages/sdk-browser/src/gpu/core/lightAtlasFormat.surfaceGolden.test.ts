@@ -31,9 +31,10 @@ const digest = (value: unknown) =>
 // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`. The traces' and the passes' texts moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census of steps and screen ends, the traced volumetric fog); `layoutsShadow` and `layoutsRadiosityTraced` with the distance field's control block, one word longer, which they bind.
 // Re-pinned 29/10 for the march's hit, which names the object of the grid whose cards lit it (`ScHitSurface.instance`): every trace that reads a hit of the field.
 // Re-pinned 29/10 (diff of the generated programs against HEAD): the scene trace's geometry in one buffer and its any-hit test (`stMaskKeeps`, `rays/sceneTrace/sceneMaskWgsl.ts`) changed only the programs that list the scene trace — SURFACE_CACHE_SHADOW_TRACE*, SURFACE_CACHE_RADIOSITY_TRACED, REFLECTION_TRACE_HARDWARE_SHADER and CACHE_TRACED_PROGRAM; the others changed for the hit read's `hiRes` argument of `scEvaluate` (every program that lists the surface cache's hit: SURFACE_CACHE_RESAMPLE*, TRANSLUCENCY_GI_TRACE*, CACHE_TRACE_PROGRAM), the lobes' `coatSampleAlpha2` (every REFLECTION_TRACE_* shader) and the radiosity trace's comments (SURFACE_CACHE_RADIOSITY_TRACE_WGSL).
+// Re-pinned 01/11, none of it the surface cache's word format: a box of a walk is tested from where its ray starts (`rayBoxFrom`), in every program that walks the scene's trees; the reflections' scene stage lists its mirror rays for the triangles (`trace/trace.ts`).
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: 'b6dfc18a86e2f37b',
-  REFLECTION_TRACE_STATISTICS_SHADER: 'a8b5633500f0223b',
+  REFLECTION_TRACE_SHADER: '456281b7820c9378',
+  REFLECTION_TRACE_STATISTICS_SHADER: '6dabdca1ec869530',
   SURFACE_CACHE_RESOLVE_WGSL: '3d49d6105d5fd6bf',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -53,8 +54,8 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_SHADOW_MASK_WGSL: 'cbbd582e42b717b6',
   SURFACE_CACHE_SHADOW_MASK_COLOURED_WGSL: '59c53568a4628532',
   SURFACE_CACHE_SHADOW_ARGS_WGSL: 'e748644cfeec6aa4',
-  SURFACE_CACHE_SHADOW_TRACE_WGSL: 'b7898336cd27a184',
-  SURFACE_CACHE_SHADOW_TRACE_COLOURED_WGSL: '77f4cb431af363ca',
+  SURFACE_CACHE_SHADOW_TRACE_WGSL: '150631b186fadb07',
+  SURFACE_CACHE_SHADOW_TRACE_COLOURED_WGSL: '3a9bcffcac63a8cf',
   SURFACE_CACHE_STOCHASTIC_GENERATE_WGSL: '8ad2001552e4fb53',
   SURFACE_CACHE_STOCHASTIC_COMPACT_WGSL: '63623ec4c29fa2bf',
   SURFACE_CACHE_STOCHASTIC_COMPACT_COLOURED_WGSL: 'b94d4f827513a8f9',
@@ -63,7 +64,7 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_STOCHASTIC_TEMPORAL_WGSL: 'a56b3f99563278ab',
   SURFACE_CACHE_RADIOSITY_BUILD_WGSL: 'f5b5ddbbc2041500',
   SURFACE_CACHE_RADIOSITY_TRACE_WGSL: '1f2dbe9d69d29dbd',
-  SURFACE_CACHE_RADIOSITY_TRACED_WGSL: 'c9d9813d7f0bd948',
+  SURFACE_CACHE_RADIOSITY_TRACED_WGSL: 'e0f28ea84b27a176',
   SURFACE_CACHE_RADIOSITY_FILTER_WGSL: 'b4fb5e5496e2e7b5',
   SURFACE_CACHE_RADIOSITY_INTEGRATE_WGSL: '014b65b2cfb9cc5e',
   SURFACE_CACHE_TILE_DEPTH_RANGE: '4c5ec16d5eb973a9',
@@ -74,12 +75,12 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '040c26e652bc44cf',
   TRANSLUCENCY_GI_TRACE_PACKED: '91ac24e0dc78b6fe',
-  REFLECTION_TRACE_HARDWARE_SHADER: 'a9a27b8b2725fc68',
-  REFLECTION_TRACE_NATIVE_SHADER: 'b9e2904bb4995d06',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: 'acd736c9c2513025',
-  REFLECTION_TRACE_POLYFILL_SHADER: '3c6f30a87c293528',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'a937f627f7c08f16',
-  CACHE_TRACED_PROGRAM: '7dd22fd67ed84be4',
+  REFLECTION_TRACE_HARDWARE_SHADER: 'ed8899d31651ff15',
+  REFLECTION_TRACE_NATIVE_SHADER: 'f4780a2563e3145f',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: 'ffb0b35c68a9e940',
+  REFLECTION_TRACE_POLYFILL_SHADER: '365e8a73323831fc',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'ad28b11d76af298f',
+  CACHE_TRACED_PROGRAM: 'abf31519825da8a8',
   CACHE_TRACE_PROGRAM: 'e7ec83fa5f59c1a1',
 }
 

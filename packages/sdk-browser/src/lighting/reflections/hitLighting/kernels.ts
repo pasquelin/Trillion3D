@@ -248,49 +248,48 @@ const kernelsOver = oncePerDeviceOverPrograms(
     const list = litListStages(device)
     const direct = reflectionTraceModule(device, light, programs, 'direct')
     const finish = reflectionTraceModule(device, light, programs, 'finish')
-    const passes = [0, 1].map((layer) => ({
-      direct: startedComputeStages(
-        device,
-        `${label} direct ${layer}`,
-        device.createPipelineLayout({
-          bindGroupLayouts: [
-            hardwareLitLayout(device),
-            reflectionHitLayout(device),
-            hardwareMaskedTraceLayout(device),
-          ],
-        }),
-        direct,
-        ['litDirect'],
-        { REFLECTION_LAYER: layer },
-      ),
-      finish: startedComputeStages(
-        device,
-        `${label} finish ${layer}`,
-        device.createPipelineLayout({
-          bindGroupLayouts: [
-            hardwareFinishLayout(device, light),
-            reflectionLayout(device),
-            hardwareFinishSceneLayout(device),
-          ],
-        }),
-        finish,
-        ['litFinish'],
-        { REFLECTION_LAYER: layer },
-      ),
-    }))
-    const all = [compact, ...list.all, ...passes.flatMap((p) => [p.direct, p.finish])]
-    const layers: LitListKernels[] = passes.map((p) => ({
+    // The opaque surface's alone (`REFLECTION_LAYER_WGSL`): the front's rays stay the field's (`../trace/trace.ts`).
+    const litDirect = startedComputeStages(
+      device,
+      `${label} direct`,
+      device.createPipelineLayout({
+        bindGroupLayouts: [
+          hardwareLitLayout(device),
+          reflectionHitLayout(device),
+          hardwareMaskedTraceLayout(device),
+        ],
+      }),
+      direct,
+      ['litDirect'],
+      { REFLECTION_LAYER: 0 },
+    )
+    const litFinish = startedComputeStages(
+      device,
+      `${label} finish`,
+      device.createPipelineLayout({
+        bindGroupLayouts: [
+          hardwareFinishLayout(device, light),
+          reflectionLayout(device),
+          hardwareFinishSceneLayout(device),
+        ],
+      }),
+      finish,
+      ['litFinish'],
+      { REFLECTION_LAYER: 0 },
+    )
+    const all = [compact, ...list.all, litDirect, litFinish]
+    const opaque: LitListKernels = {
       get compact() {
         return compact.pipelineOf('litCompact')
       },
       list,
       get direct() {
-        return p.direct.pipelineOf('litDirect')
+        return litDirect.pipelineOf('litDirect')
       },
       get finish() {
-        return p.finish.pipelineOf('litFinish')
+        return litFinish.pipelineOf('litFinish')
       },
-    }))
+    }
     return {
       light,
       get ready() {
@@ -299,8 +298,8 @@ const kernelsOver = oncePerDeviceOverPrograms(
       get pending() {
         return all.some((stage) => stage.pending)
       },
-      // The pipelines of a surface's `layer`, read once `ready`: the object is cached with the device before the stages are compiled.
-      layer: (layer: number) => layers[layer]!,
+      // The pipelines, read once `ready`: the object is cached with the device before the stages are compiled.
+      opaque,
     }
   },
 )

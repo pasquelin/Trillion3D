@@ -171,6 +171,8 @@ export interface LightingInputs {
   /** Whether the radiance cache of the world's probes, the screen probes or the reflections cast their rays through the scene's triangles this image: the
    *  scene trace is then made for them as well (`SceneRays`), whatever the lighting's own rays are. */
   readonly probes: boolean
+  /** Whether the reflections' mirror rays alone ask for the scene trace: a stage that casts rays by what it finds (`sceneRaysOf`) then finds none. */
+  readonly mirrorsAlone: boolean
 }
 
 /**
@@ -187,6 +189,8 @@ export interface SceneRays {
   readonly minHitDistance: number
   readonly selfIntersections: number
   readonly frame: number
+  /** Whether the reflections' mirror rays alone asked for it (`LightingInputs.mirrorsAlone`). */
+  readonly mirrorsAlone: boolean
 }
 
 /** What the surface cache keeps of its lighting. */
@@ -235,7 +239,13 @@ export interface SurfaceLightingState {
 }
 
 /** The scene trace the lighting made for the world probes' rays in the image `frame`, none where it made none in that image. */
-export const sceneRaysOf = (state: SurfaceLightingState | undefined, frame: number) =>
+export const sceneRaysOf = (state: SurfaceLightingState | undefined, frame: number) => {
+  const rays = mirrorRaysOf(state, frame)
+  return rays?.mirrorsAlone ? undefined : rays
+}
+
+/** The scene trace of the image `frame` for the reflections' mirror rays, which also make it where nothing else asks for it. */
+export const mirrorRaysOf = (state: SurfaceLightingState | undefined, frame: number) =>
   state?.rays?.frame === frame ? state.rays : undefined
 
 export function createSurfaceLighting(): SurfaceLightingState {
@@ -520,7 +530,7 @@ function tracedOf(
   shape: LightingShape,
   eye: ArrayLike<number>,
   direction: LightingInputs['direction'],
-  probes: boolean,
+  { probes, mirrorsAlone }: Pick<LightingInputs, 'probes' | 'mirrorsAlone'>,
   format: AtlasFormat,
 ): { traced?: TracedShadows; scene?: TracedScene; rays?: SceneRays } {
   const needs = tracedNeeds(state, rt, device, settings, shape, probes, format)
@@ -587,6 +597,7 @@ function tracedOf(
             settings.surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache,
           selfIntersections: settings.surfaceCacheHardwareRayTracingAvoidSelfIntersections,
           frame: rt.run.frame,
+          mirrorsAlone,
         }
       : undefined,
     scene: radiosity && { kernels: radiosity, sceneTrace, views },
@@ -803,7 +814,7 @@ function lightStep(step: LightingStep) {
     shape,
     inputs.image.eye,
     inputs.direction,
-    inputs.probes,
+    inputs,
     format,
   )
   state.rays = rays

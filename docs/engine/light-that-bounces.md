@@ -187,9 +187,16 @@ texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium`
   where its lobe traces, draws its ray (direction, cone angle, inverse ray pdf at least 10⁻⁵,
   negative for first-person object pixel) into the ray texture beside pixel depth (negated where it
   casts none). Ray goes as far as longest ray whatever pixel roughness.
+- A ray the screen missed marches the global distance field, which melts what is thin. One of the
+  opaque layer whose pixel roughness is at most 0.1 (none past 0.15, drawn by the noise between), and whose march came within a voxel of a
+  surface after leaving its own, or met one, is then traced through the scene's triangles from
+  there, its answer over the field's: a mirror shows shapes, and a ray that meets nothing, a lake's
+  toward the sky, spares the walk of the scene. The share of such rays falls with the noise from 50 m to 150 m from the eye,
+  where a mirror is a few pixels. Every other ray stays the field's: on WebGPU a ray through the
+  triangles is a tree walked by a compute program.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default, a ray for `reflectionFrontLayerDownsample` pixels
-  a side, 2: never at `high`, always at `cinematic`).
+  a side, 2: on by default from `high`, always at `cinematic`).
   Without it a transparent surface reflects, along mirror direction, screen probes' radiance cache
   where it covers its point (`reflectionTranslucencyRadianceCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a

@@ -58,6 +58,9 @@ export const REFLECTION_CONSTANTS = {
   REFLECTION_MIN_CONE: 0.00001,
 } as const
 
+/** The storage buffers the field's scene stage holds where it counts its rays (`reflectionStatistics`), one past WebGPU's guarantee. */
+export const REFLECTION_COUNTED_STORAGE = 9
+
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
  * What a ray may spend — the screen march's iterations, the steps of its march through the global distance

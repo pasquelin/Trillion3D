@@ -192,6 +192,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: GPUBindGroupEntry[]) {
           rays,
           traceOut: grids.fresh,
           pendingIn: list(grids.pending),
+          refinedOut: list(grids.refined),
         },
         sceneEntries,
       ),

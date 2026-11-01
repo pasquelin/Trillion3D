@@ -126,7 +126,7 @@ test('the parameters end with the culling: the table word of its flags, its mode
 test('a placement the image’s culling left out is passed by before anything of it is read, and no ray culls by distance or angle', () => {
   assert.match(
     SCENE_TRACE_PROBE,
-    /fn stEnter\(w:u32,best:StHit,inverse:vec3f\)->StHit\{\n if\(stDone\|\|w>=stParams\.placements\|\|stTable\[stParams\.cullWord\+w\]!=0u\)\{return best;\}\n let slot=/,
+    /fn stEnter\(w:u32,best:StHit,inverse:vec3f\)->StHit\{\n if\(stDone\|\|w>=stParams\.placements\)\{return best;\}\n let leftOut=stTable\[stParams\.cullWord\+w\];\n if\(leftOut==ST_UNDRAWN\|\|\(leftOut!=0u&&\(stRay\.flags&ST_MEET_CULLED\)==0u\)\)\{return best;\}\n let slot=/,
   )
   const enter = SCENE_TRACE_PROBE.slice(SCENE_TRACE_PROBE.indexOf('fn stEnter'))
   assert.doesNotMatch(enter, /stParams\.cullRadius|culledTanAngleSq/)

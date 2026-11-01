@@ -17,7 +17,7 @@ import { followReflectionLight } from './reflectionStages.ts'
 import { surfaceCacheLightOf } from '../surfaceCache/light.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { rayFogReadOf } from './rayFog.ts'
-import { sceneRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
+import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
 import { holdLitImage, vectorsReach } from './litImage.ts'
 import {
@@ -100,7 +100,7 @@ function writeFrame(
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
-  frame.cardDepthBias = sceneRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
+  frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
   frame.settings = settings
   frame.hitUnlit = false
   stageReflectionImage(reflection, frame)
@@ -307,7 +307,7 @@ export function traceReflections(
   }
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
-  // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off or the scene stage casts through triangles.
+  // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
   const meshes = reflectionMeshesOf(
     rt,
     reflection.device,
@@ -315,7 +315,6 @@ export function traceReflections(
     reflection.meshes,
     stages,
     settings,
-    !!hardware,
     reflection.frame.viewProjection,
     reflection.grids.meshRays,
   )
@@ -338,7 +337,7 @@ export function traceReflections(
     closuresOf(rt, surfaces),
   )
   reflection.depthImage = reflection.frame.image ?? NEVER_SEEN
-  reflection.census.copy(encoder, rt.run.frame, !hardware)
+  reflection.census.copy(encoder, rt.run.frame)
   writes?.feedback.end(encoder, writes.cache)
   // A copy: the scratch grid is the module's, refilled by the next runtime's trace before this image's fold reads the ask.
   const ask = reflection.litAsk

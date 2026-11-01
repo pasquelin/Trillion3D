@@ -8,6 +8,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
   traceLayouts,
 } from './traceBindings.ts'
+import { REFLECTION_COUNTED_STORAGE } from '../constants.ts'
 import { REFLECTION_RAY_FORMAT } from '../grids.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { KERNELS, device, filterableDevice, reached } from './traceLayouts.fixture.ts'
@@ -27,6 +28,18 @@ for (const statistics of [false, true]) {
     }
   })
 }
+
+test('the field’s scene stage holds the guarantee’s storage buffers, and one more to count', () => {
+  const buffers = (statistics: boolean) => {
+    const { scene } = traceLayouts(device, statistics) as unknown as Record<
+      string,
+      { entries: { buffer?: { type?: string } }[] }
+    >
+    return scene.entries.filter(({ buffer }) => buffer?.type?.endsWith('storage')).length
+  }
+  assert.equal(buffers(false), 8)
+  assert.equal(buffers(true), REFLECTION_COUNTED_STORAGE)
+})
 
 test('the scene stage reads the cache’s depth, direct, indirect and final layers, the feedback and the tables, and no other layer', () => {
   const program = reflectionTraceShader(false)

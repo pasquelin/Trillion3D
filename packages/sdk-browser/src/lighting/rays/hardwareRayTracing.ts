@@ -5,6 +5,8 @@ import type { SurfaceCacheSettings } from '../../../../sdk-core/src/contracts/su
  * the radiosity of the surface cache, the screen probes, the radiance cache, the reflections) as their settings ask; where it does not,
  * they are marched through the global distance field, as the reference's lighting chooses by the same test. WebGPU exposes no ray
  * tracing hardware: a ray through the triangles there is a tree walked by a compute program, many times the cost of the field's march.
+ * The reflections alone go past this test, for the mirror rays the march took near a surface (`../reflections/trace/trace.ts`): the field
+ * melts what is thin, and a mirror shows nothing else.
  */
 export const hardwareRayTracing = (): boolean => false
 

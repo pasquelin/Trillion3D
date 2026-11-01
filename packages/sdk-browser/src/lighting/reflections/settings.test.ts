@@ -19,19 +19,16 @@ test('a view that counts nothing makes no buffer and reads nothing back', () => 
   census.dispose()
 })
 
-test('a census counts the rays of the screen stage whatever marched the scene’s, and how they ended only where the field did', () => {
+test('a census counts the rays of the screen stage and how the field’s march ended them', () => {
   const words = new Uint32Array(REFLECTION_CENSUS_WORDS)
   words[REFLECTION_CENSUS.screen] = 7
   words[REFLECTION_CENSUS.left] = 3
   words[REFLECTION_CENSUS.fates + 1] = 2
   words[REFLECTION_CENSUS.work] = 5
-  const marched = countedBy(words, 1, 9, true)
-  assert.deepEqual([marched.rays, marched.screenRays, marched.sceneRays], [10, 7, 3])
-  assert.equal(marched.sceneEnded?.hit, 2)
-  assert.equal(marched.sceneWork?.[0], 5)
-  const triangles = countedBy(words, 1, 9, false)
-  assert.deepEqual([triangles.rays, triangles.screenRays, triangles.sceneRays], [10, 7, 3])
-  assert.deepEqual([triangles.sceneEnded, triangles.sceneWork], [null, null])
+  const counted = countedBy(words, 1, 9)
+  assert.deepEqual([counted.rays, counted.screenRays, counted.sceneRays], [10, 7, 3])
+  assert.equal(counted.sceneEnded?.hit, 2)
+  assert.equal(counted.sceneWork?.[0], 5)
 })
 
 test('the one reader of the settings hands the last image’s back while none moved, and follows the reflections’ and the screen probes’', () => {
@@ -79,8 +76,15 @@ test('the quality presets write the reflections’ level: none for the lowest, h
 
 test('the scene’s water asks for the front layer at every level that traces, with its own block and denoising', () => {
   const read = createReflectionSettingsReader()
-  const context: Record<string, unknown> = { reflectionQuality: 'high' }
-  assert.equal(read(context).frontLayer, false, 'the level high traces no front layer')
+  const context: Record<string, unknown> = {
+    reflectionQuality: 'high',
+    reflectionFrontLayer: false,
+  }
+  assert.equal(
+    read(context).frontLayer,
+    false,
+    'a project that turns the front layer off traces none',
+  )
   const water = {
     block: [2, 1] as [number, number],
     reconstruction: true,
