@@ -3,8 +3,8 @@
 //! them from the prelude generated here (`prelude`). What it lays out like the other programs —
 //! the workgroup, the stack, the bindings — lives in `flatten/gpu/layout.rs`.
 use crate::distance_field::scene::PULLBACK;
-// A boxed node and a triangle are the shell queries' records; a triangle's first corner carries
-// in its fourth word 1 when the triangle is two-sided. The bindings are theirs, a voxel a point.
+// A boxed node and a triangle are the shell queries' records; the lowest bit of a triangle's first
+// fourth word marks it two-sided (`pack.rs`). The bindings are theirs, a voxel a point.
 pub(super) use crate::hlod::flatten::approximate::gpu::layout::{
     bindings, BOX_NODE_RECORDS, MAX_DEPTH, STACK, TRIANGLE_RECORDS,
 };

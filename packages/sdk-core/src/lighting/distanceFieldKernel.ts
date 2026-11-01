@@ -45,15 +45,21 @@ fn result(value: f32, stopped: bool) -> vec2u {
     return vec2u(bitcast<u32>(value), select(0u, 1u, stopped));
 }
 
-// The three corners of the triangle whose first record is \`at\`.
+// A triangle: its three corners, and its unit normal by its winding, made in double precision from
+// the corners before they were rounded, each component in a corner's fourth float, zero on a
+// triangle too small to give one.
 struct Triangle {
     a: vec3f,
     b: vec3f,
     c: vec3f,
+    normal: vec3f,
 }
 
 fn triangle_at(at: u32) -> Triangle {
-    return Triangle(f4(at).xyz, f4(at + 1u).xyz, f4(at + 2u).xyz);
+    let a = f4(at);
+    let b = f4(at + 1u);
+    let c = f4(at + 2u);
+    return Triangle(a.xyz, b.xyz, c.xyz, vec3f(a.w, b.w, c.w));
 }
 
 // The squared distance from \`p\` to the box \`low\`, \`high\`.
@@ -66,56 +72,50 @@ fn holds(low: vec3f, high: vec3f, p: vec3f) -> bool {
     return all(p >= low) && all(p <= high);
 }
 
-// The squared distance from \`p\` to triangle \`t\`: to the plane's foot inside it, else to the nearest
-// point of the corner or edge whose region holds the point, by its barycentric signs.
-fn triangle_distance2(t: Triangle, p: vec3f) -> f32 {
-    let ab = t.b - t.a;
-    let ac = t.c - t.a;
+// The squared distance from the corner-relative point \`start\` to the edge \`edge\` out of that corner.
+fn edge_distance2(start: vec3f, edge: vec3f) -> f32 {
+    let along = clamp(dot(start, edge) / max(dot(edge, edge), 1e-30), 0.0, 1.0);
+    let off = start - edge * along;
+    return dot(off, off);
+}
+
+// The squared distance from \`p\` to triangle \`t\`, \`limit2\` where it lies no nearer than that, within
+// the rounding of a position however long and thin it is: the foot is held against each edge by
+// its own side, a distance from that edge, and its height comes from the packed normal. A foot's
+// barycentrics and a cross product of two long edges are differences of products that cancel on a
+// thin triangle. Outside a side, or on a triangle with no normal, the nearest of the edges it
+// lies outside.
+fn triangle_distance2(t: Triangle, p: vec3f, limit2: f32) -> f32 {
     let ap = p - t.a;
-    let d1 = dot(ab, ap);
-    let d2 = dot(ac, ap);
-    if d1 <= 0.0 && d2 <= 0.0 {
-        return dot(ap, ap);
+    let height = dot(ap, t.normal);
+    let plane2 = height * height;
+    if plane2 >= limit2 {
+        return limit2;
     }
+    let ab = t.b - t.a;
+    let bc = t.c - t.b;
+    let ca = t.a - t.c;
     let bp = p - t.b;
-    let d3 = dot(ab, bp);
-    let d4 = dot(ac, bp);
-    if d3 >= 0.0 && d4 <= d3 {
-        return dot(bp, bp);
-    }
-    let vc = d1 * d4 - d3 * d2;
-    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        let q = ap - ab * (d1 / (d1 - d3));
-        return dot(q, q);
-    }
     let cp = p - t.c;
-    let d5 = dot(ab, cp);
-    let d6 = dot(ac, cp);
-    if d6 >= 0.0 && d5 <= d6 {
-        return dot(cp, cp);
+    let sides = vec3f(dot(cross(ab, ap), t.normal), dot(cross(bc, bp), t.normal), dot(cross(ca, cp), t.normal));
+    if all(sides > vec3f(0.0)) {
+        return plane2;
     }
-    let vb = d5 * d2 - d1 * d6;
-    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        let q = ap - ac * (d2 / (d2 - d6));
-        return dot(q, q);
+    var nearest = limit2;
+    if sides.x <= 0.0 {
+        nearest = min(nearest, edge_distance2(ap, ab));
     }
-    let va = d3 * d6 - d5 * d4;
-    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
-        let w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        let q = bp - (t.c - t.b) * w;
-        return dot(q, q);
+    if sides.y <= 0.0 {
+        nearest = min(nearest, edge_distance2(bp, bc));
     }
-    let sum = va + vb + vc;
-    if sum <= 0.0 {
-        // A degenerate triangle: the nearest of its corners.
-        return min(dot(ap, ap), min(dot(bp, bp), dot(cp, cp)));
+    if sides.z <= 0.0 {
+        nearest = min(nearest, edge_distance2(cp, ca));
     }
-    let q = ap - ab * (vb / sum) - ac * (vc / sum);
-    return dot(q, q);
+    return nearest;
 }
 // The voxels of a mesh's distance field: one voxel per invocation, its value written at its own
 // rank — no order between invocations reaches the values. The scene's records, the head first
-// (\`layout.rs\`); the walks and the distance to a triangle are \`approximate/gpu/tree.wgsl\`'s.
+// (\`layout.rs\`); the triangles and the boxes are \`approximate/gpu/tree.wgsl\`'s.
 // What the CPU measures voxel by voxel (\`scene.rs\`, \`Scene::signed_distance\`), in the same steps:
 // the nearest triangle nearer than the trace distance, else the trace distance; then the rays.
 
@@ -169,8 +169,7 @@ fn nearest_distance2(p: vec3f, limit2: f32) -> f32 {
         if kids.x == NONE {
             let span = scene[node + 3u];
             for (var slot = span.x; slot < span.x + span.y; slot = slot + 1u) {
-                let d = triangle_distance2(triangle_at(triangles + slot * TRIANGLE_RECORDS), p);
-                best = min(best, d);
+                best = triangle_distance2(triangle_at(triangles + slot * TRIANGLE_RECORDS), p, best);
             }
             continue;
         }
@@ -205,72 +204,85 @@ fn nearest_distance2(p: vec3f, limit2: f32) -> f32 {
     return best;
 }
 
-// What a ray meets of one triangle: \`t\` when it meets it for 0 < t < 1, else -1; and whether the
-// meeting is doubtful — the ray passes within \`doubt\` (the scene's units) of the triangle's edges,
-// of its plane while running along it, or of its own ends —, where single precision may decide
-// otherwise than double: such a voxel is measured again on the CPU (\`gpu.rs\`).
+// What a ray meets of one triangle: \`t\` when it meets it for 0 < t < 1, else -1; whether that is a
+// back face of a triangle not two-sided; whether the meeting is doubtful — the ray passes within
+// its doubt of the triangle's edges, of its plane while running along it, or of its own ends —,
+// where single precision may decide otherwise than double: such a voxel is measured again on the
+// CPU (\`gpu.rs\`); and how far, as a share of the ray, \`t\` may lie from double precision's.
 struct Meeting {
     t: f32,
+    back: bool,
     doubtful: bool,
+    unsure: f32,
 }
 
-// Where the ray \`origin + t·ray\` meets the triangle whose first record is \`record\`, either face,
-// as the CPU's test decides it (\`ray_triangle\`), with the doubt of the meeting.
-fn ray_triangle(record: u32, origin: vec3f, ray: vec3f, doubt: f32) -> Meeting {
+// How far inside the edge \`edge\` the corner-relative point \`start\` lies, in the plane of \`normal\`.
+fn inside_edge(edge: vec3f, start: vec3f, normal: vec3f) -> f32 {
+    return dot(cross(edge, start), normal) / max(length(edge), 1e-30);
+}
+
+// Where the ray \`origin + t·ray\`, of length \`length_of_ray\`, meets the triangle whose first record
+// is \`record\`, either face, as the CPU's test decides it (\`ray_triangle\`), with the doubt of the
+// meeting. The lowest bit of its first record's fourth word marks it two-sided (\`pack.rs\`).
+fn ray_triangle(record: u32, origin: vec3f, ray: vec3f, length_of_ray: f32, doubt: f32) -> Meeting {
     let tri = triangle_at(record);
-    let e0 = tri.b - tri.a;
-    let e1 = tri.c - tri.a;
-    let normal = cross(e0, e1);
-    let area2 = length(normal);
-    let length_of_ray = length(ray);
-    let perpendicular = cross(ray, e1);
-    let determinant = dot(e0, perpendicular);
     let offset = origin - tri.a;
+    let height = dot(offset, tri.normal);
+    let closing = dot(ray, tri.normal);
     // A ray nearly along the plane: doubtful when it runs within the doubt of it.
-    if abs(determinant) < 1e-5 * length_of_ray * area2 {
-        let unit = normal / max(area2, 1e-30);
-        let near = min(abs(dot(offset, unit)), abs(dot(offset + ray, unit)));
-        let crosses = dot(offset, unit) * dot(offset + ray, unit) <= 0.0;
-        return Meeting(-1.0, crosses || near < doubt);
+    if abs(closing) < 1e-5 * length_of_ray {
+        let end = height + closing;
+        return Meeting(-1.0, false, height * end <= 0.0 || min(abs(height), abs(end)) < doubt, 0.0);
     }
-    let inverse = 1.0 / determinant;
-    let u = dot(offset, perpendicular) * inverse;
-    let across = cross(offset, e0);
-    let v = dot(ray, across) * inverse;
-    let t = dot(e1, across) * inverse;
-    let w = 1.0 - u - v;
-    // The meeting point's distances to the three edges, and the ray's ends' to the plane.
-    let edge = min(min(u * area2 / length(e1), v * area2 / length(e0)), w * area2 / length(tri.c - tri.b));
+    let reciprocal_closing = 1.0 / closing;
+    let t = -height * reciprocal_closing;
     let along = t * length_of_ray;
-    let inside_span = along > -doubt && along < length_of_ray + doubt;
-    let doubtful = inside_span
-        && (abs(edge) < doubt || abs(along) < doubt || abs(length_of_ray - along) < doubt)
-        && edge > -doubt;
-    if abs(determinant) < 1e-12 || u < 0.0 || u > 1.0 || v < 0.0 || u + v > 1.0 || t <= 0.0
-        || t >= 1.0 {
-        return Meeting(-1.0, doubtful);
+    // The height rounds by a few units of single precision of the offset and the ray, which a ray
+    // grazing the plane carries along it: on such a ray that, not the doubt, is what is unsure.
+    let grazing = length_of_ray * abs(reciprocal_closing);
+    let unsure = max(doubt, 1e-6 * (dot(abs(offset), vec3f(1.0)) + length_of_ray) * grazing);
+    if along <= -unsure || along >= length_of_ray + unsure {
+        return Meeting(-1.0, false, false, 0.0);
     }
-    return Meeting(t, doubtful);
+    // The meeting point's distances from the three edges, and the ray's ends' from the plane.
+    let at = offset + ray * t;
+    let ab = tri.b - tri.a;
+    let ca = tri.a - tri.c;
+    var edge = inside_edge(ab, at, tri.normal);
+    if edge > -unsure {
+        edge = min(edge, inside_edge(tri.c - tri.b, at - ab, tri.normal));
+    }
+    if edge > -unsure {
+        edge = min(edge, inside_edge(ca, at + ca, tri.normal));
+    }
+    if edge <= -unsure {
+        return Meeting(-1.0, false, false, 0.0);
+    }
+    let doubtful = abs(edge) < unsure || abs(along) < unsure || abs(length_of_ray - along) < unsure;
+    let met = edge >= 0.0 && t > 0.0 && t < 1.0;
+    let back = closing > 0.0 && (scene[record].w & 1u) == 0u;
+    return Meeting(select(-1.0, t, met), back, doubtful, unsure / length_of_ray);
 }
 
 struct Hit {
     found: bool,
     t: f32,
-    slot: u32,
+    back: bool,
     doubtful: bool,
+    unsure: f32,
 }
 
-// The nearest triangle \`origin + t·ray\` meets for 0 < t < 1, either face; of triangles met at the
-// same \`t\`, the lowest leaf slot, so the one that wins never depends on the order the walk reaches
-// them in. The nearer boxes along the ray are entered first, so the first triangle met bounds the
-// rest of the walk; a box entered beyond the nearest meeting holds no nearer one, at it a tie.
+// The nearest triangle \`origin + t·ray\` meets for 0 < t < 1, either face, the ray doubtful where two
+// meetings lie too near each other to tell, so the one that wins never depends on the order the
+// walk reaches them in. The nearer boxes along the ray are entered first, so the first triangle met
+// bounds the rest of the walk; a box entered beyond the nearest meeting holds no nearer one.
 fn first_hit(origin: vec3f, ray: vec3f, doubt: f32) -> Hit {
     let nodes = scene[0].x;
     let triangles = scene[0].y;
     let inverse = reciprocal(ray);
-    var best = Hit(false, 1.0, 0u, false);
-    var doubtful = false;
-    let tie = doubt / length(ray);
+    let length_of_ray = length(ray);
+    let tie = doubt / length_of_ray;
+    var best = Hit(false, 1.0, false, false, tie);
     let root = slab(f4(nodes).xyz, f4(nodes + 1u).xyz, origin, inverse, 0.0, 1.0);
     if root < 0.0 {
         return best;
@@ -280,9 +292,9 @@ fn first_hit(origin: vec3f, ray: vec3f, doubt: f32) -> Hit {
     var depth = 1u;
     while depth > 0u {
         depth = depth - 1u;
-        // A box entered within the tie of the best meeting may hold one double precision puts
-        // first: it is walked, and the tie test below flags the voxel.
-        let reach = best.t + tie;
+        // A box entered within the best meeting's doubt may hold one double precision puts first:
+        // it is walked, and the tie test below flags the voxel.
+        let reach = best.t + best.unsure;
         if bitcast<f32>(stack[depth].x) > reach {
             continue;
         }
@@ -291,18 +303,24 @@ fn first_hit(origin: vec3f, ray: vec3f, doubt: f32) -> Hit {
         if kids.x == NONE {
             let span = scene[node + 3u];
             for (var slot = span.x; slot < span.x + span.y; slot = slot + 1u) {
-                let meeting = ray_triangle(triangles + slot * TRIANGLE_RECORDS, origin, ray, doubt);
-                doubtful = doubtful || meeting.doubtful;
+                let record = triangles + slot * TRIANGLE_RECORDS;
+                let meeting = ray_triangle(record, origin, ray, length_of_ray, doubt);
+                // A doubtful ray counts only for its doubt (\`field\`): nothing it meets next changes it.
+                if meeting.doubtful {
+                    best.doubtful = true;
+                    return best;
+                }
                 let t = meeting.t;
                 if t < 0.0 {
                     continue;
                 }
-                // Two meetings nearer each other than the doubt: which is first is doubtful.
-                if best.found && slot != best.slot && abs(t - best.t) < tie {
-                    doubtful = true;
+                // Two meetings nearer each other than their doubts: which is first is doubtful.
+                if best.found && abs(t - best.t) < meeting.unsure + best.unsure - tie {
+                    best.doubtful = true;
+                    return best;
                 }
-                if t < best.t || (best.found && t == best.t && slot < best.slot) {
-                    best = Hit(true, t, slot, false);
+                if t < best.t {
+                    best = Hit(true, t, meeting.back, false, meeting.unsure);
                 }
             }
             continue;
@@ -335,7 +353,6 @@ fn first_hit(origin: vec3f, ray: vec3f, doubt: f32) -> Hit {
             depth = depth + 1u;
         }
     }
-    best.doubtful = doubtful;
     return best;
 }
 
@@ -349,7 +366,11 @@ fn second(point: vec4f, back: u32, doubtful: bool) -> u32 {
 }
 
 // A voxel's value: the signed distance to the surface held to the trace distance, and the back
-// faces its rays met, \`DOUBTFUL\` set when a step came within the doubt of deciding otherwise. The point is the voxel's position, its mip in the fourth float.
+// faces its rays met for certain, \`DOUBTFUL\` set when a step came within the doubt of deciding
+// otherwise and that could change the voxel. A ray whose first meeting is in doubt is one the CPU
+// may count or not, and the sign only asks whether enough rays count: a doubtful ray leaves it open
+// only while the rays counted for certain are too few and with the doubtful ones are enough. The
+// point is the voxel's position, its mip in the fourth float.
 @compute @workgroup_size(WORKGROUP)
 fn field(@builtin(global_invocation_id) id: vec3u) {
     if id.x >= params.count {
@@ -375,11 +396,11 @@ fn field(@builtin(global_invocation_id) id: vec3u) {
     }
     let volume_low = f4(mip).xyz;
     let volume_high = f4(mip + 1u).xyz;
-    var doubtful = edge;
+    var open = 0u;
     var back = 0u;
     for (var shot = 0u; shot < rays.x; shot = shot + 1u) {
-        // The rays left, all meeting back faces, could not make enough.
-        if back + rays.x - shot < head.w {
+        // The rays left and the doubtful ones, all meeting back faces, could not make enough.
+        if back + open + rays.x - shot < head.w {
             break;
         }
         let direction = f4(rays.y + shot).xyz;
@@ -391,33 +412,19 @@ fn field(@builtin(global_invocation_id) id: vec3u) {
             continue;
         }
         let hit = first_hit(p - PULLBACK * trace * direction, ray, doubt);
-        doubtful = doubtful || hit.doubtful;
-        if !hit.found {
+        if hit.doubtful {
+            open = open + 1u;
             continue;
         }
-        let record = head.y + hit.slot * TRIANGLE_RECORDS;
-        let tri = triangle_at(record);
-        let normal = cross(tri.b - tri.a, tri.c - tri.a);
-        let facing = dot(direction, normal);
-        // Corners each rounded by up to a thirtieth of the doubt (\`DOUBT\`) turn the normal by up to
-        // twice that times the edges, and the cross and the dot round by a few units of single
-        // precision of the edges' product: a ray within four times that of the plane may face it
-        // otherwise than double precision would.
-        let one_sided = scene[record].w == 0u;
-        let e0 = length(tri.b - tri.a);
-        let e1 = length(tri.c - tri.a);
-        let edges = e0 + e1 + length(tri.c - tri.b);
-        let turned = doubt / 4.0 * edges + 2e-6 * e0 * e1;
-        doubtful = doubtful || (one_sided && abs(facing) <= turned);
-        if facing > 0.0 && one_sided {
+        if hit.back {
             back = back + 1u;
             if back >= head.w {
-                values[at] = vec2u(bitcast<u32>(-nearest), second(point, back, doubtful));
+                values[at] = vec2u(bitcast<u32>(-nearest), second(point, back, edge));
                 return;
             }
         }
     }
-    values[at] = vec2u(bitcast<u32>(nearest), second(point, back, doubtful));
+    values[at] = vec2u(bitcast<u32>(nearest), second(point, back, edge || back + open >= head.w));
 }
 `
 

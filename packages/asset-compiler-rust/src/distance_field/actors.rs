@@ -6,6 +6,7 @@ use super::brick::{Brick, BRICK_VOXELS};
 use super::build::build;
 use super::encode::{Owner, Placed};
 use super::grid::most_bricks;
+use super::ray_tree::RAY_TREE_TRIANGLE_BYTES;
 use super::scene::Scene;
 use super::DistanceFieldSettings;
 use std::mem::size_of;
@@ -26,11 +27,13 @@ pub(crate) struct ActorTriangles<'a> {
 
 /// The bytes a triangle holds while a cell's field is built: its corners (nine floats) three times —
 /// the cell's list, the scene's soup and the tree's order —, its place in that order and among the
-/// triangles kept, its side's flag twice, and its share of the tree's nodes.
+/// triangles kept, its side's flag twice, its share of the tree's nodes, and what it holds in the
+/// tree the voxels' rays walk.
 const FIELD_TRIANGLE_BYTES: usize = 3 * size_of::<[f32; 9]>()
     + 2 * size_of::<usize>()
     + 2 * size_of::<bool>()
-    + size_of::<Node>() * 2 / PROXY_LEAF_TRIANGLES;
+    + size_of::<Node>() * 2 / PROXY_LEAF_TRIANGLES
+    + RAY_TREE_TRIANGLE_BYTES;
 
 /// The bytes a cell of the field's volume holds while it is measured: the voxels of its brick, the
 /// brick as measured and its word of the indirection table.

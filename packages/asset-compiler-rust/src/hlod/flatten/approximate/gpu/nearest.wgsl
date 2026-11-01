@@ -32,7 +32,7 @@ fn nearest(@builtin(global_invocation_id) id: vec3u) {
             let span = scene[node + 3u];
             for (var slot = span.x; slot < span.x + span.y; slot = slot + 1u) {
                 let record = head.y + slot * TRIANGLE_RECORDS;
-                let d = triangle_distance2(triangle_at(record), p);
+                let d = triangle_distance2(triangle_at(record), p, best);
                 if d < best {
                     best = d;
                     found = true;

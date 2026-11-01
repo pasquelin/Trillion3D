@@ -15,6 +15,10 @@ use std::sync::atomic::AtomicBool;
 /// What a cell of the indirection table holds when its brick is not stored.
 pub(super) const NO_BRICK: u32 = u32::MAX;
 
+/// What a voxel of a built field keeps at most: its byte, as much again of the growth of the list it
+/// is stored in (`Mip::voxels`), and its cell's word of the indirection table, a share of a byte.
+pub(super) const KEPT_VOXEL_BYTES: usize = 3;
+
 /// One mip of a field.
 pub(super) struct Mip {
     /// The bricks along each axis.

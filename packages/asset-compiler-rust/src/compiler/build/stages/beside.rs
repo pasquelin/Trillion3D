@@ -2,7 +2,7 @@
 //! (`distance_field::Scene::read`), so the device's batches and the CPU's doubtful voxels fill what
 //! the textures leave idle, rather than running after them.
 use super::*;
-use crate::distance_field::{build_mesh_fields, working_bytes, DistanceFieldInputs, Placed};
+use crate::distance_field::{build_mesh_fields, plan_mesh_fields, DistanceFieldInputs, Placed};
 use crate::texture::TexturePreview;
 
 /// The texture previews with their report, and the placed distance fields.
@@ -10,7 +10,7 @@ type TexturesAndFields = ((Vec<TexturePreview>, Value), Vec<Placed>);
 
 /// The job's texture previews with their report, and its meshes' distance fields, the two built at
 /// once on the job's pool; the textures admitted beside what the fields hold at most
-/// (`distance_field::working_bytes`), or after them, alone, where the budget holds no more.
+/// (`distance_field::FieldPlan::working_bytes`), or after them, alone, where the budget holds no more.
 pub(super) fn textures_and_fields(
     job: &Job<'_>,
     built: &Built,
@@ -25,13 +25,16 @@ pub(super) fn textures_and_fields(
         mesh_map: &job.picked.mesh_map,
         settings: &field_settings,
         cancelled: &job.o.cancelled,
+        ram_budget: job.o.ram_budget_bytes(),
+        workers: built.pool.current_num_threads(),
     };
-    let beside = working_bytes(&fields)?;
+    let plan = plan_mesh_fields(&fields)?;
+    let beside = plan.working_bytes;
     let stage = texture_stage(job, built, beside);
     let (textures, distance) = built.pool.install(|| {
         rayon::join(
             || stage_textures(&built.pool, &stage, progress),
-            || build_mesh_fields(&fields),
+            || build_mesh_fields(&fields, &plan),
         )
     });
     // A budget that holds the textures alone but not the fields beside them bakes them after the

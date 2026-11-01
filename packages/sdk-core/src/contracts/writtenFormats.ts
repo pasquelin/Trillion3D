@@ -225,7 +225,7 @@ export const VOLUMETRIC_LIGHTMAP_CELL_TEXELS = 125
  * Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`
  * (World HLOD).
  */
-export const WORLD_ROOTS_VERSION = 37
+export const WORLD_ROOTS_VERSION = 38
 
 /**
  * Bytes a row takes in its cell's rows bundle (`lay_rows`), little-endian: its mesh's published

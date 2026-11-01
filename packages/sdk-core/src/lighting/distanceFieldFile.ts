@@ -88,8 +88,8 @@ const refuse: SidecarRefusal = sidecarRefusal('distance fields')
 
 const VOXELS = DISTANCE_FIELD_BRICK ** 3
 
-/** The formats this engine reads: the one whose mips follow the records in the file, then the one
- *  whose mips are objects of their own. */
+/** The first and last formats this engine reads: the one whose mips follow the records in the file,
+ *  then those whose mips are objects of their own. */
 const DISTANCE_FIELD_VERSIONS = [DISTANCE_FIELD_PARTS_VERSION, DISTANCE_FIELD_VERSION] as const
 
 /**
@@ -187,7 +187,7 @@ export function parseDistanceFields(
   // A file whose mips are objects of their own is read only by them, one whose mips follow its
   // records never so.
   const objects = parts !== undefined && parts.fileBytes === undefined
-  if (objects !== (version === DISTANCE_FIELD_VERSION))
+  if (objects !== (version !== DISTANCE_FIELD_PARTS_VERSION))
     refuse(`a file of version ${version} read ${objects ? 'by objects' : 'whole or by ranges'}`)
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const count = view.getUint32(8, true)
