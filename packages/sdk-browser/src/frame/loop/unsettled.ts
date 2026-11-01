@@ -7,8 +7,7 @@ import { screenProbesSettling } from '../../lighting/bounce/screen/frame.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
-import { verifyImages } from '../../materials/virtual/convergeRules.ts'
-import { taaPhaseCount } from '../../post/taa/frame.ts'
+import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
 import { exposureMoving } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
 
@@ -84,12 +83,8 @@ function loadMask(rt: WebgpuPagesRuntime) {
   if (!services.bootstrapState.ready) mask |= BIT.bootstrap
   if (services.residency.busy) mask |= BIT.residencyBusy
   if (services.clustersOwed()) mask |= BIT.clustersOwed
-  // Pending tiles must render on arrival, and settle must read what the pose requests: every pixel heard to ask nothing more after the last tile (`verifying`).
-  if (
-    vis.textures?.counters.pending ||
-    vis.textures?.counters.verifying(verifyImages(taaPhaseCount(rt))) ||
-    run.textureConverging
-  )
+  // Pending tiles must render on arrival, and settle must read what the pose requests: a whole round heard to ask nothing more after the last tile (`verifying`).
+  if (vis.textures?.counters.pending || texturesVerifying(rt) || run.textureConverging)
     mask |= BIT.texturesPending
   // A shadow page stale and read, a request report on its way: each must find a frame
   // (`shadowsUnsettled`).

@@ -192,7 +192,8 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 - Uploads per frame: 32 tiles, then host ceilings in bytes and ms; a pass's first tile goes.
 - Image feedback: one pixel per 16 × 16 square, every square pixel once in 256 images. Named tiles
   served by priority: pixels that named a tile times (its level + 1), coarser first. A tile served
-  three or more levels coarser also asks the tile two levels finer.
+  three or more levels coarser also asks the tile two levels finer. For a jitter round after a tile
+  served or left pending, those pixels name what is missing; only a barrier asks every pixel.
 - A place unread for 16 images is free; least recently read leaves first, over the following 31
   images, finer level first within an image.
 - A pool with places above 95% in use or pinned adds a level offset to every atlas read (at most 4

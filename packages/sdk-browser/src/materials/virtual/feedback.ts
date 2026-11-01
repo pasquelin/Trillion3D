@@ -22,8 +22,9 @@ import { TILE_QUEUE_BYTES, type TileQueueCut } from './queueCut.ts'
 
 /** Phase word: the `FEEDBACK_EVERY` bit asks for every pixel; otherwise the four low bits give the
  *  column and the next four the row of the speaking pixel in each `FEEDBACK_STRIDE` square,
- *  therefore `FEEDBACK_EVERY` phases before the whole square has been heard. Above them, from
- *  `PICK_SHIFT`, every image carries its pick turn (`PICK_CYCLE`). */
+ *  therefore `FEEDBACK_EVERY` phases before the whole square has been heard. `FEEDBACK_MISSING` has
+ *  the speaking pixels name what is missing. Above them, from `PICK_SHIFT`, every image carries its
+ *  pick turn (`PICK_CYCLE`). */
 export const FEEDBACK_STRIDE = 16
 export const FEEDBACK_EVERY = FEEDBACK_STRIDE * FEEDBACK_STRIDE
 /** The bits of a coordinate inside a `FEEDBACK_STRIDE` square, and their count: the shift of the
@@ -33,8 +34,16 @@ export const FEEDBACK_STRIDE_BITS = floorLog2(FEEDBACK_STRIDE)
 /** The side of the square of pixels one speaking pixel stands for under phase word `word`: the
  *  CPU's read of the one stride rule (`FEEDBACK_STRIDE_WGSL`, `requestWgsl.ts`). */
 export const feedbackStrideOf = (word: number) => (word & FEEDBACK_EVERY ? 1 : FEEDBACK_STRIDE)
-/** First bit above the phase and the `FEEDBACK_EVERY` bit. */
-export const PICK_SHIFT = floorLog2(FEEDBACK_EVERY) + 1
+/** The image's speaking pixels name what is missing, as a convergence's do (`feedbackMissing`,
+ *  `requestWgsl.ts`), and the others stay silent: the reduction hears them alone, and an atomic for
+ *  every pixel of an image is what only a barrier can afford (`reduce.ts`). */
+export const FEEDBACK_MISSING = FEEDBACK_EVERY * 2
+/** The bit of the phase word that flips from one image to the next, what swaps the rows when every
+ *  pixel speaks: the phase's lowest bit, the row's highest in the order `reversedMortonOffset`
+ *  spreads them (the word's lowest bit flips once in 128 images). */
+export const FEEDBACK_SWAP_SHIFT = 2 * FEEDBACK_STRIDE_BITS - 1
+/** First bit above the phase and the `FEEDBACK_EVERY` and `FEEDBACK_MISSING` bits. */
+export const PICK_SHIFT = floorLog2(FEEDBACK_MISSING) + 1
 
 /** The tiles an image asked, by feedback rank, each with the pixels that named it: the first
  *  `count` entries of `index` and `weight`. */
@@ -56,8 +65,9 @@ export type WebgpuTileFeedback = {
   /** Counts `entries` ranks from now on, in new buffers: a page table grew. What came
    *  back, or is coming, counted the ranks before: dropped, never read. */
   grow(entries: number): void
-  /** Word the uniform carries: the phase, or "every pixel" during a convergence, and the pick turn. */
-  phaseWord(every: boolean): number
+  /** Word the uniform carries: the phase, or "every pixel" during a convergence, whether the
+   *  speaking pixels name what is missing, and the pick turn. */
+  phaseWord(every: boolean, missing?: boolean): number
   /** Copies the list to a free readback buffer and empties it, in the image; the eviction queues
    *  of `cut` ride behind it, handed to it when they land (`evictSort.ts`). */
   encode(encoder: GPUCommandEncoder, cut?: TileQueueCut): void
@@ -202,8 +212,9 @@ export function createWebgpuTileFeedback(device: GPUDevice, entries: number): We
       return fb.gen.count
     },
     grow: (ranks) => growFeedback(device, fb, ranks),
-    phaseWord: (every) =>
+    phaseWord: (every, missing = false) =>
       (every ? FEEDBACK_EVERY : 0) |
+      (missing ? FEEDBACK_MISSING : 0) |
       reversedMortonOffset(fb.phase, FEEDBACK_STRIDE) |
       (fb.pick << PICK_SHIFT),
     encode: (encoder, cut) => encodeFeedback(fb, ring, stagedOf, encoder, cut),
