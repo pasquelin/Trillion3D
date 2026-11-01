@@ -91,7 +91,7 @@ pub(crate) struct CompiledPrimitive {
     pub ray_tracing: Option<crate::ray_tracing::PrimitiveTree>,
 }
 /// Whether the engine draws `material` blended, sorted back to front and never merged with another
-/// surface: `alphaMode` `BLEND` as the source authored it, or a transmission, whatever its mode
+/// surface: `alphaMode` `BLEND` as the job reads it (`texture/cutouts.rs`), or a transmission, whatever its mode
 /// (`transmissive_material`). The one test of a primitive's `pass`.
 pub(crate) fn drawn_blended(material: Option<&Value>) -> bool {
     transmissive_material(material)

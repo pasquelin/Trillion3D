@@ -110,8 +110,9 @@ pub(super) fn pick(
     })
 }
 
-/// The images the picked meshes use, fingerprinted on `pool`. Materials keep the blend mode the
-/// source authored, but for a blank occlusion map, which they lose (`drop_blank_occlusion`).
+/// The images the picked meshes use, fingerprinted on `pool`. Materials keep what the source
+/// authored, but for a blank occlusion map, which they lose (`drop_blank_occlusion`), and a blend
+/// whose image holds a cutout, which they cut (`cut_blended_cutouts`).
 pub(super) fn read_images(
     pool: &rayon::ThreadPool,
     (o, g): (&Options, &mut Value),
@@ -120,7 +121,8 @@ pub(super) fn read_images(
 ) -> Result<Images> {
     let used_materials = crate::texture::collect::used_materials(g, &picked.meshes)?;
     pool.install(|| {
-        crate::texture::collect::drop_blank_occlusion(o, g, (bin, image_root), &used_materials)
+        crate::texture::collect::drop_blank_occlusion(o, g, (bin, image_root), &used_materials)?;
+        crate::texture::cutouts::cut_blended_cutouts(o, g, (bin, image_root), &used_materials)
     })?;
     let shas = pool.install(|| ImageShas::of(g, bin, image_root, &used_materials));
     Ok(Images {

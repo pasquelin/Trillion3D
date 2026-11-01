@@ -7,7 +7,8 @@ pub(crate) const ALPHA_CUTOFF_DEFAULT: f64 = 0.5;
 
 /// How a material's alpha draws, as glTF names it: a mode glTF does not name draws opaque, and a
 /// `MASK` that declares no cutoff cuts at glTF's own half (`ALPHA_CUTOFF_DEFAULT`). The mode is the
-/// one the source authored, never re-judged from its textures. The one reading of `alphaMode` and
+/// one the source authored but for a blend whose image is a cutout (`texture/cutouts.rs`), cut
+/// before anything reads it. The one reading of `alphaMode` and
 /// `alphaCutoff`: the material table, the coverage test and the blended pass all judge by it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum AlphaMode {

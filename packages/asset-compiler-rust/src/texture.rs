@@ -37,6 +37,7 @@ pub(crate) mod blocks;
 pub(crate) mod collect;
 mod curves;
 pub(crate) mod cut;
+pub(crate) mod cutouts;
 mod entry;
 mod gate;
 pub(crate) mod hdr;

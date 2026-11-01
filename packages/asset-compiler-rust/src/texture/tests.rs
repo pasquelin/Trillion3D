@@ -9,6 +9,7 @@ mod bake_files;
 mod box_reduce;
 mod cancellation;
 mod collect_textures;
+mod cutouts;
 mod decode_failure;
 mod gate;
 mod gate_setting;

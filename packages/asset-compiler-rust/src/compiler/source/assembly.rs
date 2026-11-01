@@ -27,6 +27,7 @@
 use crate::*;
 
 mod carriers;
+pub(crate) use carriers::width_of;
 mod expand;
 pub(crate) mod parts;
 pub(crate) mod plan;
