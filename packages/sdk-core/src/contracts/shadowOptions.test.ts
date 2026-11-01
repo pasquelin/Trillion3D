@@ -32,7 +32,7 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
     ...RAY_TRACED_SHADOW_DEFAULTS,
     ...RAY_TRACED_SKY_LIGHT_DEFAULTS,
     ...{
-      shadowGeometryLodBias: 0,
+      shadowGeometryLodBias: 0.5,
       shadowOcclusionCulling: true,
       shadowOcclusionFullUpdate: false,
       shadowDynamicHzb: false,

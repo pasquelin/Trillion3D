@@ -49,10 +49,11 @@ export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100
  *  device, `vsmViewsPerPass` in
  *  `packages/sdk-browser/src/lighting/shadows/vsm/render/renderViewPasses.ts`) are drawn in several
  *  passes, each light whole in one, or, off, every light in one pass: the pages are the same either
- *  way —, the level of detail the shadow maps take of the clusters: `shadowGeometryLodBias`, 0 where the reference takes 1, within
+ *  way —, the level of detail the shadow maps take of the clusters: `shadowGeometryLodBias`, 0.5 where the reference takes 1, within
  *  `SHADOW_GEOMETRY_LOD_BIAS_LIMIT` stops either way — each map's view selects its own clusters, at the error the cut allows times two to this bias over
- *  the streaming's quality scale, in the map's pixels: 0 the cut's own error, higher coarser; a coarser cut draws a simplified surface further from
- *  the one lit than the receiver's bias reaches, and it shadows that surface or whatever lies just before it: a dark dot on a ball, a band across a pane —, the occlusion culling of the shadow
+ *  the streaming's quality scale, in the map's pixels: 0 the cut's own error, higher coarser. At 1 a simplified surface stands further from the one lit than the receiver's bias reaches, and it
+ *  shadows that surface or whatever lies just before it: a band across a pane. At 0 a thin ceiling lost its shadow at the resting view of `light-that-bounces`
+ *  (12.5 m), the sun coming through it; at 0.5 a strip of it does at 14 m alone, the cause not found: the default stands between —, the occlusion culling of the shadow
  *  maps' casters: `shadowOcclusionCulling`, on — whether the raster culls the casters hidden in a
  *  map behind what its pages already hold, in two passes against the maps' depth pyramid (the
  *  previous frame's, then this frame's) —, `shadowDynamicHzb`, off — whether the pyramid holds a
@@ -72,7 +73,7 @@ export const SHADOW_RULES = /* @__PURE__ */ (() =>
     flag('shadowFarField', true),
     flag('shadowMultipassViews', true),
     // No bound but the one the shaders need (`SHADOW_GEOMETRY_LOD_BIAS_LIMIT`).
-    number('shadowGeometryLodBias', 0, [
+    number('shadowGeometryLodBias', 0.5, [
       -SHADOW_GEOMETRY_LOD_BIAS_LIMIT,
       SHADOW_GEOMETRY_LOD_BIAS_LIMIT,
     ]),
