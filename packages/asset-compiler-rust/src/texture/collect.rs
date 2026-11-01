@@ -144,62 +144,95 @@ pub(super) fn atlas_textures(g: &Value, used: &BTreeSet<usize>) -> Vec<AtlasText
     wanted.into_values().collect()
 }
 
-/// The image the occlusion map of `material` shows.
-fn occlusion_image(g: &Value, material: &Value) -> Option<usize> {
-    let texture = texture_index(Role::Occlusion.reference(material))?;
+/// The image the map `role` of `material` shows.
+fn role_image(g: &Value, material: &Value, role: Role) -> Option<usize> {
+    let texture = texture_index(role.reference(material))?;
     let image = super::binding::texture_image(g.pointer(&format!("/textures/{texture}"))?)?;
     Some(image as usize)
 }
 
-/// True when image `index` decodes to a red channel of zero on every texel. One that does not
-/// decode, or is not a byte image, is not blank: the bake reports it.
-fn is_blank(g: &Value, bin: &[u8], image_root: &Path, index: usize) -> bool {
+/// The image the base colour of `material` shows.
+pub(super) fn base_colour_image(g: &Value, material: &Value) -> Option<usize> {
+    role_image(g, material, Role::BaseColor)
+}
+
+/// What `answer` says of image `index`. One that does not decode, or is not a byte image, says
+/// nothing: the bake reports it.
+fn image_says(
+    g: &Value,
+    bin: &[u8],
+    image_root: &Path,
+    index: usize,
+    answer: impl Fn(&image::RgbaImage) -> bool,
+) -> bool {
     let Some(image) = g.pointer(&format!("/images/{index}")) else {
         return false;
     };
     super::source::with_image_bytes(g, bin, image_root, image, |bytes, _| {
         match crate::plugins::image::decode(bytes, PREVIEW_MAX_ALLOC)?.image {
-            DecodedImage::Rgba8(pixels) => Ok(pixels.pixels().all(|texel| texel.0[0] == 0)),
+            DecodedImage::Rgba8(pixels) => Ok(answer(&pixels)),
             DecodedImage::RgbaF32 { .. } => Ok(false),
         }
     })
     .unwrap_or(false)
 }
 
-/// Takes `occlusionTexture` off the used materials whose map is red zero everywhere: such a map
-/// holds no occlusion data, and read by the letter it would black out all indirect light. The
-/// materials then read as if they declared none, for the table and the atlas textures alike.
-/// Each image is decoded once, as many at once as the job admits, on the caller's pool.
-pub(crate) fn drop_blank_occlusion(
+/// The used materials whose image (`image_of`) `answer` says yes of. Each image is decoded once,
+/// as many at once as the job admits, on the caller's pool.
+pub(super) fn materials_whose_image(
     o: &Options,
-    g: &mut Value,
+    g: &Value,
     (bin, image_root): (&[u8], &Path),
     used: &BTreeSet<usize>,
-) -> Result<()> {
+    image_of: impl Fn(&Value) -> Option<usize>,
+    answer: impl Fn(&image::RgbaImage) -> bool + Sync,
+) -> Result<Vec<usize>> {
     let Some(materials) = g.get("materials").and_then(Value::as_array) else {
-        return Ok(());
+        return Ok(Vec::new());
     };
-    let of = |id: &usize| occlusion_image(g, materials.get(*id)?);
-    let images: Vec<usize> = used
+    let shown: Vec<(usize, usize)> = used
         .iter()
-        .filter_map(of)
+        .filter_map(|&id| Some((id, image_of(materials.get(id)?)?)))
+        .collect();
+    let images: Vec<usize> = shown
+        .iter()
+        .map(|&(_, image)| image)
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
     let answers =
-        super::admission::decode_admitted(o, 0, (&*g, bin, image_root), &images, |image| {
-            is_blank(g, bin, image_root, image)
+        super::admission::decode_admitted(o, 0, (g, bin, image_root), &images, |image| {
+            image_says(g, bin, image_root, image, &answer)
         })?;
-    let blank: BTreeSet<usize> = images
+    let yes: BTreeSet<usize> = images
         .into_iter()
         .zip(answers)
-        .filter_map(|(image, blank)| blank.then_some(image))
+        .filter_map(|(image, said)| said.then_some(image))
         .collect();
-    let dropped: Vec<usize> = used
-        .iter()
-        .filter(|id| of(id).is_some_and(|image| blank.contains(&image)))
-        .copied()
-        .collect();
+    Ok(shown
+        .into_iter()
+        .filter(|(_, image)| yes.contains(image))
+        .map(|(id, _)| id)
+        .collect())
+}
+
+/// Takes `occlusionTexture` off the used materials whose map is red zero everywhere: such a map
+/// holds no occlusion data, and read by the letter it would black out all indirect light. The
+/// materials then read as if they declared none, for the table and the atlas textures alike.
+pub(crate) fn drop_blank_occlusion(
+    o: &Options,
+    g: &mut Value,
+    source: (&[u8], &Path),
+    used: &BTreeSet<usize>,
+) -> Result<()> {
+    let dropped = materials_whose_image(
+        o,
+        g,
+        source,
+        used,
+        |material| role_image(g, material, Role::Occlusion),
+        |pixels| pixels.pixels().all(|texel| texel.0[0] == 0),
+    )?;
     for id in dropped {
         if let Some(material) = g
             .pointer_mut(&format!("/materials/{id}"))
