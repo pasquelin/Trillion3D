@@ -58,8 +58,10 @@ pub struct DirectedEdges {
 }
 
 impl DirectedEdges {
-    /// The runs of `edges`, which `sort` puts in increasing order (a pool may sort them).
-    pub fn of(mut edges: Vec<(u32, u32, u32)>, sort: impl FnOnce(&mut [(u32, u32, u32)])) -> Self {
+    /// The runs of `edges`, which `sort` puts in increasing order (a pool may sort them). Each
+    /// run's way back, its key turned around, is found by sorting those keys and walking them
+    /// along the runs: the runs' keys are in the same order.
+    pub fn of(mut edges: Vec<(u32, u32, u32)>, sort: impl Fn(&mut [(u32, u32, u32)])) -> Self {
         sort(&mut edges);
         let mut starts: Vec<usize> = Vec::new();
         for (at, e) in edges.iter().enumerate() {
@@ -67,17 +69,23 @@ impl DirectedEdges {
                 starts.push(at);
             }
         }
+        let key = |run: usize| (edges[starts[run]].0, edges[starts[run]].1);
+        let runs = starts.len();
+        let mut turned: Vec<(u32, u32, u32)> = (0..runs)
+            .map(|run| (key(run).1, key(run).0, run as u32))
+            .collect();
+        sort(&mut turned);
+        let mut back = vec![u32::MAX; runs];
+        let mut at = 0;
+        for &(from, to, run) in &turned {
+            while at < runs && key(at) < (from, to) {
+                at += 1;
+            }
+            if at < runs && key(at) == (from, to) {
+                back[run as usize] = at as u32;
+            }
+        }
         starts.push(edges.len());
-        let keys: Vec<(u32, u32)> = starts[..starts.len() - 1]
-            .iter()
-            .map(|&at| (edges[at].0, edges[at].1))
-            .collect();
-        let back = (keys.iter())
-            .map(|&(from, to)| {
-                keys.binary_search(&(to, from))
-                    .map_or(u32::MAX, |r| r as u32)
-            })
-            .collect();
         Self {
             edges,
             starts,
@@ -98,5 +106,42 @@ impl DirectedEdges {
     pub fn back(&self, run: usize) -> Option<usize> {
         let back = self.back[run];
         (back != u32::MAX).then_some(back as usize)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use trillion3d_math::sequence::random::xorshift64;
+
+    // Behaviour: each run's way back is the run a search of the keys finds: no edge, one edge, an
+    // edge from a position to itself, runs of several edges, runs with no way back.
+    #[test]
+    fn each_run_finds_the_run_going_the_other_way() {
+        let sorted = |edges: &mut [(u32, u32, u32)]| edges.sort_unstable();
+        let none = DirectedEdges::of(Vec::new(), sorted);
+        assert_eq!(none.runs(), 0);
+        let one = DirectedEdges::of(vec![(4, 2, 0)], sorted);
+        assert_eq!((one.runs(), one.back(0)), (1, None));
+        let itself = DirectedEdges::of(vec![(3, 3, 0)], sorted);
+        assert_eq!(itself.back(0), Some(0));
+        let mut state = 0x51_7c_c1_b7_u64;
+        for case in 0..3000 {
+            let positions = 2 + case % 30;
+            let count = xorshift64(&mut state) as usize % 200;
+            let edges: Vec<(u32, u32, u32)> = (0..count as u32)
+                .map(|tag| {
+                    let word = xorshift64(&mut state);
+                    let end = |bits: u32| (word >> bits) % positions as u64;
+                    (end(0) as u32, end(32) as u32, tag)
+                })
+                .collect();
+            let directed = DirectedEdges::of(edges, sorted);
+            let key = |run: usize| (directed.run(run)[0].0, directed.run(run)[0].1);
+            let keys: Vec<(u32, u32)> = (0..directed.runs()).map(key).collect();
+            for (run, &(from, to)) in keys.iter().enumerate() {
+                assert_eq!(directed.back(run), keys.binary_search(&(to, from)).ok());
+            }
+        }
     }
 }

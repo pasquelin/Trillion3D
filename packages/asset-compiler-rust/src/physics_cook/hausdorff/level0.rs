@@ -20,6 +20,28 @@ impl<'a> Level0<'a> {
         }
     }
 
+    /// The distance from level 0 to `cut` when it is `limit` or less, none else: a search only keeps a cut that
+    /// holds, so one that fails stops at the first sample that shows it, the cut's grid built only
+    /// for a cut whose own side held.
+    pub(crate) fn distance_within(&self, cut: &[u32], limit: f64) -> Option<f64> {
+        let level0 = &self.grid;
+        let measured = if level0.triangles.is_empty() || cut.is_empty() {
+            raised(0.0, 0.0)
+        } else {
+            let samples = distinct_samples(level0.pos, cut);
+            let floor = one_sided_samples(&samples, level0, 0.0, limit);
+            if floor > limit {
+                return None;
+            }
+            let grid_cut = Grid::new(level0.pos, cut);
+            raised(
+                floor,
+                one_sided_samples(&self.samples, &grid_cut, floor, limit),
+            )
+        };
+        (measured <= limit).then_some(measured)
+    }
+
     /// `floor.max(distance(level 0, cut))`, a zero as `+0`; the floor raised to `0` when either
     /// side is empty. A search passes `0.0`.
     pub(crate) fn distance(&self, cut: &[u32], floor: f64) -> f64 {
@@ -32,6 +54,9 @@ impl<'a> Level0<'a> {
             || Grid::new(level0.pos, cut),
         );
         let floor = floor.max(to_level0);
-        raised(floor, one_sided_samples(&self.samples, &grid_cut, floor))
+        raised(
+            floor,
+            one_sided_samples(&self.samples, &grid_cut, floor, f64::INFINITY),
+        )
     }
 }
