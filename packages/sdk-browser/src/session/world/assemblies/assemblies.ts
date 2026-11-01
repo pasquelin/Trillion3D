@@ -26,7 +26,7 @@ import {
   type AssemblyState,
   type Parts,
 } from './assemblyState.ts'
-import { STEP_MS_MAX, place, stepCell } from './stepping.ts'
+import { STEP_MS_MAX, place, quietRun, stepCell } from './stepping.ts'
 
 /** `mesh` joins the group `key` its batch, casting and switches name, to be placed once quiet;
  *  none for a mesh that joins no assembly, or that is hidden: a merged cell shows whatever it holds. */
@@ -101,11 +101,50 @@ function reopen(state: AssemblyState) {
 /** Every placement under `node` leaves its cell and joins its group again, placed once quiet. */
 function rejoin(state: AssemblyState, node: Object3D) {
   if (!state.eligible) return
+  node.traverse((child) => reseat(state, child as Mesh))
+}
+
+/** `mesh` leaves its cell and joins its group again, placed once quiet. */
+function reseat(state: AssemblyState, mesh: Mesh) {
+  const seat = state.parts.batches.seats.get(mesh)
+  leave(state, mesh)
+  if (seat) join(state, mesh, seat.batch)
+}
+
+/** `node` moved, hid, showed or changed how it casts: every placement under it leaves its cell and
+ *  joins its group again, placed once quiet. One still waiting to be placed only waits again, its
+ *  group read once it is quiet (`reread`): under a parent that turns, all of them move each frame. */
+function moved(state: AssemblyState, node: Object3D) {
+  if (!state.eligible) return
+  const t = cpuNow()
+  let waiting = false
   node.traverse((child) => {
-    const seat = state.parts.batches.seats.get(child as Mesh)
-    leave(state, child as Mesh)
-    if (seat) join(state, child as Mesh, seat.batch)
+    const mesh = child as Mesh
+    const joined = state.joined.get(mesh)
+    // A hidden placement joins no group, whichever it would name.
+    if (!joined && !state.parts.shown(mesh)) return
+    if (!joined || joined.cell) {
+      reseat(state, mesh)
+      return
+    }
+    joined.at = t
+    joined.moved = waiting = true
+    // The walk of a group's waiting stops at the first not quiet: they stand in the order they joined.
+    joined.group.unplaced.delete(mesh)
+    joined.group.unplaced.add(mesh)
   })
+  if (waiting) later(state)
+}
+
+/** A placement that only waited again (`moved`) joins the group it names now, if any, before it is
+ *  placed. */
+function reread(state: AssemblyState, mesh: Mesh) {
+  const joined = state.joined.get(mesh)
+  if (!joined?.moved) return
+  joined.moved = false
+  const seat = state.parts.batches.seats.get(mesh)
+  if (seat && state.parts.shown(mesh)) regroupMesh(state, mesh, seat.batch)
+  else leave(state, mesh)
 }
 
 /** The objects the world names one by one now stand apart (`standsApart`): each one that came or
@@ -173,7 +212,10 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
   const t = cpuNow(),
     dt = Math.min(t - (state.stepped ?? t), STEP_MS_MAX)
   state.stepped = t
-  for (const group of state.unplaced) if (place(state, group, t)) state.unplaced.delete(group)
+  for (const group of state.unplaced) {
+    for (const mesh of quietRun(state, group, t)) reread(state, mesh)
+    if (place(state, group, t)) state.unplaced.delete(group)
+  }
   // A session that cannot tell when a merged mesh is resident merges nothing.
   const resident = session?.sourceResident
   if (!resident) return false
@@ -213,7 +255,7 @@ export function createWorldAssemblies(parts: Parts) {
     reopened: () => state.disposed || reopen(state),
     /** `node` moved, hid, showed or changed how it casts: every placement under it leaves its cell
      *  and joins its group again — the one its casting names now —, placed again once quiet. */
-    moved: (node: Object3D) => state.disposed || rejoin(state, node),
+    moved: (node: Object3D) => state.disposed || moved(state, node),
     /** One step before a frame: quiet placements placed in their cells, quiet cells merged, merged
      *  cells resident given way to. True while something waits on a frame. */
     step: (session: ModelSession | undefined) => !state.disposed && stepAll(state, session),

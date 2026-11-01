@@ -121,7 +121,7 @@ function unplaceAll(state: AssemblyState, group: Group) {
 }
 /** The placements of `group` waiting to be placed that are quiet, in the order they joined: the
  *  walk stops at the first that is not, a frame asked once it is. */
-function quietRun(state: AssemblyState, group: Group, t: number) {
+export function quietRun(state: AssemblyState, group: Group, t: number) {
   const ready: Mesh[] = []
   for (const mesh of group.unplaced) {
     const quietIn = QUIET_MS - (t - state.joined.get(mesh)!.at)
