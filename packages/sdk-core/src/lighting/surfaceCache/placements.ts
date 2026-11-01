@@ -32,12 +32,18 @@ export interface PlacementSource {
   readonly lightingChannels?: number
 }
 
+/** What a move reads its mesh's box in: every placement of a turning group moves each image. */
+const MESH_BOX = new Float64Array(6)
+
 /** Puts the box of `placement` in the world, centimetres, and its greater half side. */
 function updateBounds(placement: Placement) {
   const { min, max } = placement.mesh
-  const box = [...min, ...max]
+  for (let k = 0; k < 3; k++) {
+    MESH_BOX[k] = min[k]
+    MESH_BOX[k + 3] = max[k]
+  }
   const bounds = placement.bounds
-  boxTransform(bounds, 0, box, 0, placement.world)
+  boxTransform(bounds, 0, MESH_BOX, 0, placement.world)
   for (let k = 0; k < 6; k++) bounds[k] *= CM
   placement.extentMax =
     0.5 * Math.max(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2])

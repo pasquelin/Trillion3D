@@ -86,6 +86,8 @@ export function readableCache(rt: Pick<WebgpuPagesRuntime, 'surfaceCache'>) {
 /** The table from the grid's objects to the cache's placements (`hitInstances.ts`) on `device`. */
 function createInstanceTable(device: GPUDevice) {
   let table: InstanceTable | undefined
+  /** The placements the table was last written of, and their version then. */
+  let read: { placements: object; version: number } | undefined
   let rankedRoots: readonly TrackedRoot[] | undefined
   let rankedCount = -1
   const ranks = new Map<TrackedRoot, number>()
@@ -103,7 +105,14 @@ function createInstanceTable(device: GPUDevice) {
   return {
     /** The buffer of the table of `rt`'s placements, written where it changed. */
     update(rt: WebgpuPagesRuntime, state: NonNullable<WebgpuPagesRuntime['surfaceCache']>) {
-      rank(cacheRootsOf(rt))
+      const roots = cacheRootsOf(rt),
+        { placements } = state
+      // Each frame asks; the words change only with the placements held and the roots they stand for.
+      const same = roots === rankedRoots && roots.length === rankedCount
+      if (table && same && read?.placements === placements && read.version === placements.version)
+        return table.buffer
+      read = { placements, version: placements.version }
+      rank(roots)
       const words = instanceWords(
         state.cache.placements.keys(),
         state.placements.rootsOf,

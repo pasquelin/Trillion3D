@@ -52,9 +52,11 @@ const newMip = (): SurfaceMip => ({
   spanOffset: -1,
 })
 
+/** What a move reads its matrix in: every placement of a turning group moves each image. */
+const MOVED = new Float64Array(16)
+
 /** The matrix `world` (metres, by column) in centimetres. */
-function matrixInCentimetres(world: ArrayLike<number>) {
-  const m = new Float64Array(16)
+function matrixInCentimetres(world: ArrayLike<number>, m = new Float64Array(16)) {
   m.set(world)
   m[12] *= CM
   m[13] *= CM
@@ -127,21 +129,31 @@ function orthonormalize(x: Float64Array, y: Float64Array, z: Float64Array) {
  *  matrix turned it round — and the half sides, the depth at least a centimetre. */
 function placeCard(card: Card, instance: MeshCardsInstance) {
   const m = instance.localToWorld
-  const [ox, oy, oz] = card.localOrigin
-  transformAffinePoint(card.origin, m, ox, oy, oz)
-  const [dx, dy, dz] = [card.axes[0], card.axes[1], card.axes[2]].map(directionVector)
-  const sx = [0, 1, 2].map((row) => transformDirectionRow(m, row, dx[0], dx[1], dx[2]))
-  const sy = [0, 1, 2].map((row) => transformDirectionRow(m, row, dy[0], dy[1], dy[2]))
-  const sz = [0, 1, 2].map((row) => transformDirectionRow(m, row, dz[0], dz[1], dz[2]))
-  const lengthX = length3(sx[0], sx[1], sx[2])
-  const lengthY = length3(sy[0], sy[1], sy[2])
-  const lengthZ = length3(sz[0], sz[1], sz[2])
+  const local = card.localOrigin
+  transformAffinePoint(card.origin, m, local[0], local[1], local[2])
+  const dx = directionVector(card.axes[0]),
+    dy = directionVector(card.axes[1]),
+    dz = directionVector(card.axes[2])
+  const sx0 = transformDirectionRow(m, 0, dx[0], dx[1], dx[2]),
+    sx1 = transformDirectionRow(m, 1, dx[0], dx[1], dx[2]),
+    sx2 = transformDirectionRow(m, 2, dx[0], dx[1], dx[2])
+  const sy0 = transformDirectionRow(m, 0, dy[0], dy[1], dy[2]),
+    sy1 = transformDirectionRow(m, 1, dy[0], dy[1], dy[2]),
+    sy2 = transformDirectionRow(m, 2, dy[0], dy[1], dy[2])
+  const sz0 = transformDirectionRow(m, 0, dz[0], dz[1], dz[2]),
+    sz1 = transformDirectionRow(m, 1, dz[0], dz[1], dz[2]),
+    sz2 = transformDirectionRow(m, 2, dz[0], dz[1], dz[2])
+  const lengthX = length3(sx0, sx1, sx2)
+  const lengthY = length3(sy0, sy1, sy2)
+  const lengthZ = length3(sz0, sz1, sz2)
   const holdY = Math.max(lengthY, DEGENERATE),
     holdZ = Math.max(lengthZ, DEGENERATE)
-  for (let k = 0; k < 3; k++) {
-    card.axisY[k] = sy[k] / holdY
-    card.axisZ[k] = sz[k] / holdZ
-  }
+  card.axisY[0] = sy0 / holdY
+  card.axisY[1] = sy1 / holdY
+  card.axisY[2] = sy2 / holdY
+  card.axisZ[0] = sz0 / holdZ
+  card.axisZ[1] = sz1 / holdZ
+  card.axisZ[2] = sz2 / holdZ
   writeCrossVector3(
     card.axisX,
     0,
@@ -153,8 +165,7 @@ function placeCard(card: Card, instance: MeshCardsInstance) {
     card.axisY[2],
   )
   orthonormalize(card.axisX, card.axisY, card.axisZ)
-  card.axisXFlipped =
-    dotScalar3(sx[0], sx[1], sx[2], card.axisX[0], card.axisX[1], card.axisX[2]) < 0
+  card.axisXFlipped = dotScalar3(sx0, sx1, sx2, card.axisX[0], card.axisX[1], card.axisX[2]) < 0
   card.extent[0] = card.localExtent[0] * lengthX
   card.extent[1] = card.localExtent[1] * lengthY
   card.extent[2] = Math.max(card.localExtent[2] * lengthZ, 1)
@@ -334,7 +345,7 @@ export function moveMeshCards(
   cards: readonly Card[],
   world: ArrayLike<number>,
 ) {
-  const m = matrixInCentimetres(world)
+  const m = matrixInCentimetres(world, MOVED)
   if (!isOrthogonal(m)) return false
   placeInstance(instance, m)
   for (const card of cards) {

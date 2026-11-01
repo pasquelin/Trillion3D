@@ -55,7 +55,9 @@ export interface TrackedObject {
   /** The world box, centimetres, and the world matrix, as the records last took them. */
   box: Float64Array
   world: Float64Array
-  key: string
+  /** What it is told apart by at that world (`keyAt`), spelled when it is asked: only a whole read
+   *  of the roots asks, and a placement that moves is taken each frame. */
+  readonly key: string
 }
 
 /** The two kinds of cache the global field keeps: the mostly static meshes', then the full one. */
@@ -65,16 +67,18 @@ export const CACHE_FULL = 1
 /** The regions changed since they were last taken, a flat list of boxes (six numbers each) for each cache. */
 export type ModifiedBoxes = [number[], number[]]
 
+/** What a key tells apart: a compiled mesh's field (one of its tiles) or cards, or an HLOD cell's. */
+type Placed = Pick<MeshDistanceField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
+
 /** Everything a placement is told apart by: what it places — a compiled mesh's field (one of its tiles) or
- *  cards, or, in an instance of the world DAG, an HLOD cell's — and its world. */
-export const keyOf = (
-  placed: Pick<MeshDistanceField, 'mesh' | 'hlodCell'> & { readonly tile?: number },
-  root: TrackedRoot,
-) => {
-  const m = root.world.elements
+ *  cards, or, in an instance of the world DAG, an HLOD cell's — and the world `m` it stands at. */
+export const keyAt = (placed: Placed, root: TrackedRoot, m: ArrayLike<number>) => {
   const owner = placed.hlodCell ? `h${root.instance ?? 0}:` : ''
   return `${owner}${placed.mesh}.${placed.tile ?? 0}:${Array.from({ length: 16 }, (_, k) => m[k]).join(',')}`
 }
+
+/** The key of `placed` at the world `root` has now (`keyAt`). */
+export const keyOf = (placed: Placed, root: TrackedRoot) => keyAt(placed, root, root.world.elements)
 
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
@@ -145,7 +149,9 @@ export function addObject(
     root,
     rank,
     field,
-    key: keyOf(field, root),
+    get key() {
+      return keyAt(this.field, this.root, this.world)
+    },
     box,
     moving,
     asset: table.atlas.reference(field),
@@ -195,7 +201,7 @@ export function updateObject(
   const visible = rootVisible(entry.root)
   const parked = !!entry.root.parked
   noteChange(table, entry, { box, visible, parked, moving })
-  entry.world.set(Array.from({ length: 16 }, (_, k) => entry.root.world.elements[k]))
+  entry.world.set(entry.root.world.elements)
   const mark = entry.root.mark ?? 0
   Object.assign(entry, {
     rank,
@@ -206,7 +212,6 @@ export function updateObject(
     box,
     mark,
   })
-  entry.key = keyOf(entry.field, entry.root)
   table.upload.add(at)
   return true
 }

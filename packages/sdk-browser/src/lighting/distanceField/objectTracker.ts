@@ -73,11 +73,12 @@ function resync(
   const { objects } = table
   for (let at = objects.length - 1; at >= 0; at--) {
     const entry = objects[at]
-    const same = wanted.get(entry.key)
+    const { key } = entry
+    const same = wanted.get(key)
     if (!same || same.field !== entry.field) removeObject(table, at)
     else {
       entry.root = same.root
-      wanted.delete(entry.key)
+      wanted.delete(key)
       const state = { rank: same.rank, moving: moving(same.rank), maxRadius }
       if (!updateObject(table, entry, at, state)) removeObject(table, at)
     }
