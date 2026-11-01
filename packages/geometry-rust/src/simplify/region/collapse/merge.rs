@@ -7,6 +7,7 @@ use super::{
 };
 use crate::simplify::region::quadric::{self, Optimizer, PositionQuadric};
 use trillion3d_math::geometry::aabb::extend_aabb_f32;
+use trillion3d_math::geometry::triangle::facing;
 use trillion3d_math::join::{GreatestRoot, Join};
 use trillion3d_math::vector::vecn::{add, distance2};
 
@@ -31,6 +32,8 @@ pub struct Scratch {
     wedge_ids: Vec<u32>,
     pub wedge_quadrics: Vec<f64>,
     pub wedge_values: Vec<f32>,
+    /// Per gathered triangle the collapse moves one corner of, its positions (`moved_wedge`).
+    moved: Vec<[P; 3]>,
 }
 
 impl Simplifier {
@@ -136,8 +139,12 @@ impl Simplifier {
             }
         }
         optimizer.add_edges(&edges);
-        let adj_tris = &s.adj_tris;
-        let valid = |simplifier: &Self, p: P| -> bool {
+        // The corners the collapse moves, read once: every position tried turns the same triangles.
+        s.moved.clear();
+        s.moved
+            .extend(s.adj_tris.iter().filter_map(|&t| self.moved_wedge(t)));
+        let moved = &s.moved;
+        let valid = |p: P| -> bool {
             // Near the neighbourhood: within twice its box's diagonal.
             let outside: f32 = (0..3)
                 .map(|a| (low[a] - p[a]).max(0.0).max(p[a] - high[a]).powi(2))
@@ -145,7 +152,9 @@ impl Simplifier {
             if outside > distance2(high, low) * 4.0 {
                 return false;
             }
-            !adj_tris.iter().any(|&t| simplifier.tri_will_invert(t, p))
+            !moved
+                .iter()
+                .any(|&[p0, p1, p2]| facing([p1, p0, p2], 1, p) < 0.0)
         };
         let plus = |q: quadric::V3| -> P { add(q.map(|x| x as f32), p0) };
         let new_position = match locked {
@@ -154,7 +163,7 @@ impl Simplifier {
                     penalty += LOCK_PENALTY;
                 }
                 // The first valid of the three, each solved only when the ones before it fail.
-                let usable = |p: Option<quadric::V3>| p.map(plus).filter(|&p| valid(self, p));
+                let usable = |p: Option<quadric::V3>| p.map(plus).filter(|&p| valid(p));
                 let found = usable(optimizer.optimize_volume())
                     .or_else(|| usable(optimizer.optimize()))
                     .or_else(|| usable(optimizer.optimize_linear([0.0; 3], about(p1, p0))));
@@ -162,7 +171,7 @@ impl Simplifier {
                     Some(p) => p,
                     None => {
                         let middle = [0, 1, 2].map(|a| (p0[a] + p1[a]) * 0.5);
-                        if !valid(self, middle) {
+                        if !valid(middle) {
                             penalty += INVERSION_PENALTY;
                         }
                         middle
@@ -171,7 +180,7 @@ impl Simplifier {
             }
             [kept0, _] => {
                 let p = if kept0 { p0 } else { p1 };
-                if !valid(self, p) {
+                if !valid(p) {
                     penalty += INVERSION_PENALTY;
                 }
                 p
@@ -179,10 +188,14 @@ impl Simplifier {
         };
         let rebased = about(new_position, p0);
         // Per wedge, the attributes its vertices take.
-        s.wedge_values.clear();
-        s.wedge_values.resize(wedges * m, 0.0);
         let one_locked = locked[0] != locked[1];
-        if one_locked || self.zero_weights {
+        // Weighing a pair reads the values only to price a locked merge.
+        let valued = move_verts || one_locked;
+        s.wedge_values.clear();
+        if valued {
+            s.wedge_values.resize(wedges * m, 0.0);
+        }
+        if valued && (one_locked || self.zero_weights) {
             let farthest = if distance2(new_position, p0) > distance2(new_position, p1) {
                 0
             } else {
@@ -201,19 +214,23 @@ impl Simplifier {
         let mut surface = 0.0_f32;
         for w in 0..wedges {
             let q = &s.wedge_quadrics[w * size..(w + 1) * size];
-            let values = &mut s.wedge_values[w * m..(w + 1) * m];
             let area = q[quadric::AREA];
             if area > 1e-8 {
-                let wedge_error = if one_locked {
-                    quadric::evaluate(q, rebased, values, &self.weights)
+                let wedge_error = if valued {
+                    let values = &mut s.wedge_values[w * m..(w + 1) * m];
+                    if one_locked {
+                        quadric::evaluate(q, rebased, values, &self.weights)
+                    } else {
+                        let e = quadric::solve_and_evaluate(q, rebased, values, &self.weights);
+                        self.corrected.apply(values);
+                        e
+                    }
                 } else {
-                    let e = quadric::solve_and_evaluate(q, rebased, values, &self.weights);
-                    self.corrected.apply(values);
-                    e
+                    quadric::solved_error(q, rebased, &self.weights)
                 };
                 error += f64::from(wedge_error).min(area) as f32;
-            } else {
-                values.fill(0.0);
+            } else if valued {
+                s.wedge_values[w * m..(w + 1) * m].fill(0.0);
             }
             surface = (f64::from(surface) + area) as f32;
         }
@@ -224,7 +241,7 @@ impl Simplifier {
             error = surface;
         }
         if self.edge_length_bound > 0.0 {
-            error = error.max(self.longest_edge_made(&s.adj_tris, new_position));
+            error = error.max(self.longest_edge_made(&s.moved, new_position));
         }
         if move_verts {
             self.move_to(s, ([p0, p1], new_position), locked[0] || locked[1]);
@@ -237,14 +254,12 @@ impl Simplifier {
 
     /// The largest square, over the edge length bound's, of an edge the collapse makes: from `p`,
     /// where it moves the one corner it moves of a gathered triangle, to that triangle's two other
-    /// corners. A triangle it moves two corners of, or none, makes no such edge.
-    fn longest_edge_made(&self, adj_tris: &[usize], p: P) -> f32 {
+    /// corners (`moved`). A triangle it moves two corners of, or none, makes no such edge.
+    fn longest_edge_made(&self, moved: &[[P; 3]], p: P) -> f32 {
         let bound2 = self.edge_length_bound * self.edge_length_bound;
         let mut longest2 = 0.0_f32;
-        for &tri in adj_tris {
-            if let Some([_, next, last]) = self.moved_wedge(tri) {
-                longest2 = longest2.max(distance2(p, next)).max(distance2(p, last));
-            }
+        for &[_, next, last] in moved {
+            longest2 = longest2.max(distance2(p, next)).max(distance2(p, last));
         }
         // A bound whose square leaves the float range makes 0/0 or ∞/∞ here: it counts nothing.
         (longest2 / bound2).max(0.0)

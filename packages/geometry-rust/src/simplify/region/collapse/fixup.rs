@@ -3,7 +3,7 @@
 //! recomputed, and the largest triangle kept aside for a simplification that would leave none.
 use super::{attributes, position, Backup, Simplifier, EDGE_WEIGHT, NONE, P};
 use crate::simplify::region::quadric::{self, EdgeQuadric};
-use trillion3d_math::geometry::triangle::{facing, next_corner, prev_corner};
+use trillion3d_math::geometry::triangle::{next_corner, prev_corner};
 
 impl Simplifier {
     /// The quadric of triangle `tri` from its vertices as they are now.
@@ -68,14 +68,6 @@ impl Simplifier {
         let corner = tri * 3 + moved;
         let corners = [corner, next_corner(corner), prev_corner(corner)];
         Some(corners.map(|c| self.position(self.indexes[c])))
-    }
-
-    /// Whether moving the one corner of triangle `tri` the collapse moves to `p` turns it around.
-    pub fn tri_will_invert(&self, tri: usize, p: P) -> bool {
-        let Some([p0, p1, p2]) = self.moved_wedge(tri) else {
-            return false;
-        };
-        facing([p1, p0, p2], 1, p) < 0.0
     }
 
     /// Removes triangle `tri`: its corners leave the lists and release their vertices.

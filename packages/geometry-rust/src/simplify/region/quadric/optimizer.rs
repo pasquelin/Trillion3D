@@ -70,14 +70,13 @@ impl Optimizer {
     /// The position of least error, if the system is well posed.
     pub fn optimize(&self) -> Option<V3> {
         let (m, b) = self.reduced()?;
-        let full = [m[0], m[3], m[4], m[3], m[1], m[5], m[4], m[5], m[2]];
+        let full = [[m[0], m[3], m[4]], [m[3], m[1], m[5]], [m[4], m[5], m[2]]];
         let mut lu = full;
         let mut pivot = [0usize; 3];
-        if !lup_factorize(&mut lu, &mut pivot, 3, 1e-12) {
+        if !lup_factorize(&mut lu, &mut pivot, 1e-12) {
             return None;
         }
-        let mut p = [0.0; 3];
-        lup_solve_iterate(&full, &lu, &pivot, 3, &b, &mut p).then_some(p)
+        lup_solve_iterate(&full, &lu, &pivot, &b)
     }
 
     /// The position of least error that keeps the volume, if that constraint is well posed.
@@ -88,19 +87,18 @@ impl Optimizer {
             return None;
         }
         let full = [
-            m[0], m[3], m[4], nv[0], //
-            m[3], m[1], m[5], nv[1], //
-            m[4], m[5], m[2], nv[2], //
-            nv[0], nv[1], nv[2], 0.0,
+            [m[0], m[3], m[4], nv[0]],
+            [m[3], m[1], m[5], nv[1]],
+            [m[4], m[5], m[2], nv[2]],
+            [nv[0], nv[1], nv[2], 0.0],
         ];
         let rhs = [b[0], b[1], b[2], -self.dv];
         let mut lu = full;
         let mut pivot = [0usize; 4];
-        if !lup_factorize(&mut lu, &mut pivot, 4, 1e-12) {
+        if !lup_factorize(&mut lu, &mut pivot, 1e-12) {
             return None;
         }
-        let mut p = [0.0; 4];
-        lup_solve_iterate(&full, &lu, &pivot, 4, &rhs, &mut p).then_some([p[0], p[1], p[2]])
+        lup_solve_iterate(&full, &lu, &pivot, &rhs).map(|p| [p[0], p[1], p[2]])
     }
 
     /// The position of least error on the segment from `p0` to `p1`, keeping the volume when that
