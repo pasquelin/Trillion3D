@@ -86,7 +86,7 @@ Notes:
 - Assembly primitives carrying levels get no finest-detail trim, no voxels, no merged HLOD level; the
   collider covers the mesh's own triangles (nodes collide as their parts do).
 - A node naming `boneInfluences` is refused by name; a spline-bent assembly mesh is refused.
-- A node's error scales by its transform's smallest axis scale, its ball's radius by the largest.
+- A node's error and its ball's radius scale by its transform's largest axis scale.
 - Ray tracing and the sun's shadow maps still hold each node beside the merged clusters far away.
 - The reference has one switch for assemblies and voxels together; here each is its own setting
   (`allowAssemblies`, the voxel settings).
@@ -114,8 +114,8 @@ four times more).
   (`geometry-rust/src/runtime/assembly.rs`): the parts' roots once each, every placement's matrix
   about the cell's origin.
   The levels above the roots are built as the compiler builds them; each placement gets the group
-  replacing its root, in its part's space (`[error, x, y, z, radius]`, the error over the smallest
-  axis scale, the radius over the largest).
+  replacing its root, in its part's space (`[error, x, y, z, radius]`, the error and the radius over
+  the largest axis scale).
 - The merged primitive is drawn by a mesh no scene holds, standing at the cell's origin, seated
   hidden until every page is resident; then it shows and its placements write the group into their
   row (`rootParent`) in one frame: no image loses a placement or draws one twice. Its pages are asked for whether the cut sees them or
