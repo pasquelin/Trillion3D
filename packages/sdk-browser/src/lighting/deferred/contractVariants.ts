@@ -104,9 +104,7 @@ export function createLitVariants<P>(
     },
     /** Waits for the programs a frame asked for, never a twin compiling beside them. */
     settle() {
-      return Promise.all(
-        table.variants.flat().map((variant) => (variant.asked ? variant.pending : undefined)),
-      ).then(() => {})
+      return Promise.all([...table.asked].map((variant) => variant.pending)).then(() => {})
     },
     release() {
       for (const variant of table.variants.flat())
@@ -126,6 +124,9 @@ const standIn = (narrow: boolean, set: number) =>
  *  each compiled once, a failed one replaced by its stand-in. */
 class LitVariantTable<P> {
   readonly variants: Variant<P>[][] = Array.from({ length: 2 << CUT_COUNT }, () => [{}, {}])
+  /** The programs a frame asked for, a handful of a table of tens of thousands: what every frame
+   *  waits on (`settle`), read without walking the table. */
+  readonly asked = new Set<Variant<P>>()
   private readonly build: (bounce: boolean, key: ContractKey) => Promise<P>
   private readonly options: LitVariantsOptions<P>
   constructor(
@@ -182,6 +183,7 @@ class LitVariantTable<P> {
     const variant = this.variant(narrow, set, bounce),
       instead = standIn(narrow, set)
     variant.asked = true
+    this.asked.add(variant)
     this.compile(bounce, narrow, set, onFailure)
     return variant.failed && instead !== undefined
       ? this.ask(bounce, false, instead, onFailure)
