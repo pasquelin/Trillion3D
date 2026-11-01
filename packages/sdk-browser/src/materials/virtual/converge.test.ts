@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MAP_CHOICES, PICK_BLENDS, PICK_TAPS } from './pickCounts.ts'
-import { FEEDBACK_EVERY, PICK_SHIFT } from './feedback.ts'
+import {
+  FEEDBACK_EVERY,
+  FEEDBACK_MISSING,
+  FEEDBACK_STRIDE_BITS,
+  FEEDBACK_STRIDE_MASK,
+  FEEDBACK_SWAP_SHIFT,
+  PICK_SHIFT,
+  createWebgpuTileFeedback,
+  feedbackStrideOf,
+} from './feedback.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TILE_REQUEST_WGSL } from './requestWgsl.ts'
 import { SHADE_REQUEST_WGSL } from '../../visibility/shader/request.ts'
 import { blendRequestWgsl } from '../../blend/requestWgsl.ts'
@@ -96,24 +106,50 @@ test('a page made resident after the last drain image draws one more image', () 
 // tile unstamped (`stampWgsl.ts`), and the GPU's queue gave it up while the image read it. The
 // asking rows now alternate with rows that post their own read, swapping each image.
 test('a convergence image asks the missing picks on every other row and posts the read on the others', () => {
-  assert.match(
-    wgslSource(TILE_REQUEST_WGSL),
-    /fn feedbackMissing\(p:vec2f,word:u32\)->bool\{return feedbackEvery\(word\)&&\(\(u32\(p\.y\)\+word\)&1u\)==0u;\}/,
+  assert.ok(
+    wgslSource(TILE_REQUEST_WGSL).includes(
+      `fn feedbackMissing(p:vec2f,word:u32)->bool{return (word&${FEEDBACK_EVERY | FEEDBACK_MISSING}u)!=0u&&(((u32(p.y)/feedbackStride(word))+feedbackSwap(word))&1u)==0u;}`,
+    ),
+  )
+  assert.ok(
+    wgslSource(TILE_REQUEST_WGSL).includes(
+      `fn feedbackSwap(word:u32)->u32{return word>>select(${PICK_SHIFT}u,${FEEDBACK_SWAP_SHIFT}u,feedbackEvery(word));}`,
+    ),
   )
   // The shaders' rule, mirrored: does pixel row `y` of image word `word` ask, or post its read.
-  const asks = (y: number, word: number) => (word & FEEDBACK_EVERY) !== 0 && ((y + word) & 1) === 0
+  const asks = (y: number, word: number) => {
+    const stride = feedbackStrideOf(word),
+      swap = word >>> (stride === 1 ? FEEDBACK_SWAP_SHIFT : PICK_SHIFT)
+    return (
+      (word & (FEEDBACK_EVERY | FEEDBACK_MISSING)) !== 0 &&
+      ((Math.floor(y / stride) + swap) & 1) === 0
+    )
+  }
   const choices = MAP_CHOICES + 1
-  for (let phase = 0; phase < FEEDBACK_EVERY; phase++) {
-    const word = FEEDBACK_EVERY | phase | (3 << PICK_SHIFT),
-      next = FEEDBACK_EVERY | ((phase + 1) % FEEDBACK_EVERY) | (3 << PICK_SHIFT)
+  // The words the images really carry: the phase is spread over the square, and the word's lowest
+  // bit flips once in 128 images. A barrier of a few images asked on the same rows all along.
+  const feedback = createWebgpuTileFeedback(fakeDevice().device, 4)
+  /** The row of the first square where word `word` speaks. */
+  const speaking = (word: number) => (word >>> FEEDBACK_STRIDE_BITS) & FEEDBACK_STRIDE_MASK
+  const firstRound: boolean[] = []
+  for (let image = 0; image < 2 * FEEDBACK_EVERY; image++) {
+    const phase = image % FEEDBACK_EVERY
+    const word = feedback.phaseWord(true)
+    const verified = feedback.phaseWord(false, true)
+    const row = speaking(verified)
+    assert.equal(asks(row, feedback.phaseWord(false)), false, 'an ordinary image reads')
+    assert.notEqual(asks(row, verified), asks(row + 16, verified), 'one speaking row in two asks')
+    // A pixel speaks once a round: the next round, the same pixel of the same phase does the other.
+    if (image < FEEDBACK_EVERY) firstRound[phase] = asks(row, verified)
+    else assert.notEqual(asks(row, verified), firstRound[phase], `image ${image}: it swapped`)
+    feedback.submitted()
+    const next = feedback.phaseWord(true)
     // A block where every pixel misses a pick: the reading rows post every map of the block.
     const read = new Set<number>()
     for (let y = 0; y < 2; y++)
       for (let x = 0; x < choices; x++) if (!asks(y, word)) read.add((x + y + 3) % choices)
-    assert.equal(read.size, choices, `image ${phase}: every map of the block is read and stamped`)
+    assert.equal(read.size, choices, `image ${image}: every map of the block is read and stamped`)
     for (let y = 0; y < 2; y++)
       assert.notEqual(asks(y, word), asks(y, next), `row ${y} asks one image in two`)
   }
-  for (let y = 0; y < 4; y++)
-    assert.equal(asks(y, 5 << PICK_SHIFT), false, 'an ordinary image reads')
 })

@@ -4,9 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   FEEDBACK_EVERY,
+  FEEDBACK_MISSING,
   FEEDBACK_STRIDE,
   PICK_SHIFT,
   createWebgpuTileFeedback,
+  feedbackStrideOf,
 } from './feedback.ts'
 import { reversedMortonOffset } from '../../../../math/src/sequence/reversedMorton.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -28,6 +30,18 @@ test('ordinary images turn the pick once per whole phase round', () => {
     feedback.submitted()
   }
   assert.equal(picks.size, PICK_CYCLE, 'one pixel of the square named every pick')
+})
+
+// While the last tiles are verified, the pixels the reduction hears name what is missing. Every pixel
+// walking its picks cost the image twice over for answers of which one in 256 was read, and a
+// reduction of every pixel on a live image loses the device: only a barrier hears them all.
+test('an image that verifies speaks by the pixels of an ordinary one', () => {
+  const feedback = createWebgpuTileFeedback(fakeDevice().device, 4)
+  const word = feedback.phaseWord(false, true)
+  assert.equal(word & FEEDBACK_EVERY, 0)
+  assert.equal(word & FEEDBACK_MISSING, FEEDBACK_MISSING)
+  assert.equal(feedbackStrideOf(word), FEEDBACK_STRIDE)
+  assert.equal(word & ~FEEDBACK_MISSING, feedback.phaseWord(false), 'the same phase and pick')
 })
 
 // One pixel in 16 × 16 speaks an image; a round of images names each pixel of the square once, and

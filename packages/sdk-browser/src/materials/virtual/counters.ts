@@ -26,7 +26,7 @@ export function createTileCounters() {
     scratches: 0,
     /** The passes in a row that served no tile and left none pending. */
     quiet: 0,
-    /** Whether the image asks every pixel of its feedback and the view waits for the answer: a tile was served or left pending in the last `images` passes (`verifyImages`). */
+    /** Whether the image's speaking pixels name what is missing and the view waits for the answer: a tile was served or left pending in the last `images` passes (`verifyImages`). */
     verifying(images: number) {
       return this.quiet < images
     },
