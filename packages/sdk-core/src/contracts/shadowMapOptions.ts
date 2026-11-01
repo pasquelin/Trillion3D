@@ -281,7 +281,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowDenoise` | true | |
  * | `shadowDenoiseIterations` | 2 | |
  * | `shadowDenoiseIterationsDirectional` | 1 | |
- * | `shadowResolutionLodBiasDirectional` | -1.5 | 0 0 0 -1.5 |
+ * | `shadowResolutionLodBiasDirectional` | -1.5 | 0 0 -1.5 -1.5 |
  * | `shadowResolutionLodBiasDirectionalMoving` | -1.5 | 0 0 0 -1.5 |
  * | `shadowResolutionLodBiasLocal` | -1 | 1 -1 -1 -1 |
  * | `shadowResolutionLodBiasLocalMoving` | 1 | 2 2 1 0 |
@@ -604,7 +604,8 @@ const BALANCED_SHADOWS = {
 /** What the fine level writes of the shadow settings. */
 const FINE_SHADOWS = {
   shadowMarkCoarsePagesLocal: 2,
-  shadowResolutionLodBiasDirectional: 0,
+  // -1.5, finer than the reference's row (0): a low sun's shadow of a ledge or a crease steps in texels at 0 (declared, 2026-11-01).
+  shadowResolutionLodBiasDirectional: -1.5,
   shadowResolutionLodBiasDirectionalMoving: 0,
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 1,
