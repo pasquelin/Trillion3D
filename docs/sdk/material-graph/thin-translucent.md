@@ -19,8 +19,8 @@ model 11 in an opaque surface is lit as `defaultLit`), and marks the temporal pa
 as if its opacity were one.
 
 A glTF material with `KHR_materials_transmission` is such a surface, as the reference imports it:
-the transmittance colour is the base colour times the transmission, the lit layer covers by the
-largest of one minus the transmission, the metalness and the roughness, and the coverage is one. A
+the transmittance colour is the base colour, the lit layer covers by the largest of one minus the
+transmission, the metalness and the roughness, and the coverage is one. A
 material whose alpha mode is `mask` is clear (covers nothing, transmits all, has no specular) where
 its base map's alpha reaches 0.333 and glass elsewhere (it is not cut by its cutoff).
 
