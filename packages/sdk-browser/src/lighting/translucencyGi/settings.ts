@@ -23,11 +23,17 @@ const resolved = {} as TranslucencyGiValues
 export const translucencyGiSettings = (rt: WebgpuPagesRuntime) =>
   resolveSettingsStamped(TRANSLUCENCY_GI_RULES, rt.context, resolved)
 
-/** Whether the volume is made this image: the setting is on, the lit image is shown and the screen probes cast (their parameters are the
- *  march's, and, where the cache is shared, they own the radiance cache the cells read). Whatever reads it, the surfaces or the fog's cells,
- *  does not decide: the volume is built whenever it is enabled. */
+/** Whether the scene holds anything that reads the volume, in view or not, so that one that comes into view finds it settled: a blended
+ *  surface, the fog's cells or a heterogeneous volume. */
+const hasReaders = (rt: WebgpuPagesRuntime) =>
+  rt.blendState.blendGpu.length > 0 ||
+  !!rt.lights.store.environment?.fog?.volumetric ||
+  !!rt.context.sceneHeterogeneousVolumes?.count
+
+/** Whether the volume is made this image: the setting is on, the lit image is shown, the screen probes cast (their parameters are the
+ *  march's, and, where the cache is shared, they own the radiance cache the cells read) and the scene holds something that reads it. */
 export const wanted = (rt: WebgpuPagesRuntime, settings: TranslucencyGiValues) =>
-  settings.translucencyGi && litImageShown(rt) && bounceLitImage(rt)
+  settings.translucencyGi && litImageShown(rt) && bounceLitImage(rt) && hasReaders(rt)
 
 /** The view distance, centimetres, at which the end distance is the setting's own: the scale is the view distance over it. */
 const END_DISTANCE_VIEW_DISTANCE = 20000
