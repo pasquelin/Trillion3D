@@ -2,7 +2,7 @@ import {
   ALL_LIGHTING_CHANNELS_MASK,
   storedLightingChannels,
 } from '../../contracts/lightingChannelsAbi.ts'
-import { splitDouble } from '../../../../math/src/float/splitDouble.ts'
+import { writeSplitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { AXIS_DIRECTIONS } from './cardResolution.ts'
 import {
   cardIsAllocated,
@@ -47,11 +47,11 @@ function packObjectAxes(card: Card) {
 
 /** The page count of mip `resLevel` of `card` as it is told to the GPU — pages along X, pages along
  *  Y shifted by 16 —, and the index of its first page; both 0 for a mip not made. */
-function mipRecord(card: Card, resLevel: number) {
+function writeMipRecord(u32: Uint32Array, at: number, card: Card, resLevel: number) {
   const mip = cardIsAllocated(card) ? mipOf(card, resLevel) : undefined
-  return mip && mip.spanSize > 0
-    ? ([mip.sizeX | (mip.sizeY << 16), mip.spanOffset] as const)
-    : ([0, 0] as const)
+  const made = !!mip && mip.spanSize > 0
+  u32[at] = made ? mip.sizeX | (mip.sizeY << 16) : 0
+  u32[at + 1] = made ? mip.spanOffset : 0
 }
 
 /**
@@ -81,10 +81,10 @@ export function writeCardWords(
     return
   }
   const allocated = cardIsAllocated(card)
-  const parts = [0, 1, 2].map((k) => splitDouble(card.origin[k]))
-  f32[at] = parts[0][0]
-  f32[at + 1] = parts[1][0]
-  f32[at + 2] = parts[2][0]
+  const { origin, axisX, axisY, axisZ } = card
+  writeSplitDouble(f32, at, at + 7, origin[0])
+  writeSplitDouble(f32, at + 1, at + 11, origin[1])
+  writeSplitDouble(f32, at + 2, at + 15, origin[2])
   u32[at + 3] =
     (card.resBiasX & 0xff) |
     ((card.resBiasY & 0xff) << 8) |
@@ -92,16 +92,17 @@ export function writeCardWords(
     ((storedLightingChannels(lightingChannels) & ALL_LIGHTING_CHANNELS_MASK) <<
       CARD_CHANNELS_SHIFT) |
     (card.visible && allocated ? 1 << 24 : 0)
-  ;[card.axisX, card.axisY, card.axisZ].forEach((axis, k) => {
-    f32.set(axis, at + 4 + 4 * k)
-    f32[at + 7 + 4 * k] = parts[k][1]
-  })
-  const [coarseSize, coarseFirst] = allocated ? mipRecord(card, card.minResLevel) : [0, 0]
-  const [fineSize, fineFirst] = allocated ? mipRecord(card, card.maxResLevel) : [0, 0]
-  u32[at + 16] = coarseSize
-  u32[at + 17] = coarseFirst
-  u32[at + 18] = fineSize
-  u32[at + 19] = fineFirst
+  f32[at + 4] = axisX[0]
+  f32[at + 5] = axisX[1]
+  f32[at + 6] = axisX[2]
+  f32[at + 8] = axisY[0]
+  f32[at + 9] = axisY[1]
+  f32[at + 10] = axisY[2]
+  f32[at + 12] = axisZ[0]
+  f32[at + 13] = axisZ[1]
+  f32[at + 14] = axisZ[2]
+  writeMipRecord(u32, at + 16, card, card.minResLevel)
+  writeMipRecord(u32, at + 18, card, card.maxResLevel)
   f32[at + 20] = (card.box[0] + card.box[3]) * 0.5
   f32[at + 21] = (card.box[1] + card.box[4]) * 0.5
   f32[at + 22] = (card.box[2] + card.box[5]) * 0.5
@@ -136,14 +137,15 @@ export function writeMeshCardsWords(
     u32.fill(0, at, at + MESH_CARDS_WORDS)
     return
   }
-  const parts = [12, 13, 14].map((k) => splitDouble(instance.localToWorld[k]))
-  f32[at] = parts[0][0]
-  f32[at + 1] = parts[1][0]
-  f32[at + 2] = parts[2][0]
+  const { localToWorld, rotation } = instance
+  writeSplitDouble(f32, at, at + 7, localToWorld[12])
+  writeSplitDouble(f32, at + 1, at + 11, localToWorld[13])
+  writeSplitDouble(f32, at + 2, at + 15, localToWorld[14])
   f32[at + 3] = 0
   for (let row = 0; row < 3; row++) {
-    f32.set(instance.rotation.subarray(row * 3, row * 3 + 3), at + 4 + 4 * row)
-    f32[at + 7 + 4 * row] = parts[row][1]
+    f32[at + 4 + 4 * row] = rotation[row * 3]
+    f32[at + 5 + 4 * row] = rotation[row * 3 + 1]
+    f32[at + 6 + 4 * row] = rotation[row * 3 + 2]
   }
   u32[at + 16] = instance.firstCard
   u32[at + 17] = (instance.numCards & 0xffff) | (instance.mostlyTwoSided ? 0x20000 : 0)

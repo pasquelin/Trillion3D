@@ -7,7 +7,7 @@ import {
   setPlacement,
 } from '../../../../sdk-core/src/lighting/surfaceCache/placements.ts'
 import type { SurfaceCache } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
-import { cardRootVisible, keyOf } from '../distanceField/objectTable.ts'
+import { cardRootVisible, keyAt, keyOf } from '../distanceField/objectTable.ts'
 import { hardwareRayTracing } from '../rays/hardwareRayTracing.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -58,7 +58,12 @@ interface Held {
   root: CardRoot
   roots: readonly TrackedRoot[]
   readonly cards: MeshCards
-  key: string
+  /** The world it was last told at, and what it is held under there (`keyAt`), spelled when asked:
+   *  only a whole read of the roots asks, and a placement that moves is told each frame. */
+  readonly world: Float64Array
+  readonly key: string
+  /** The rank of its root in the list last read (`createRanker`). */
+  rank: number
   version: number
   live: boolean
   surfaceVersion: number
@@ -88,6 +93,8 @@ interface PlacementState {
   runtimeCount: number
   runtimeCards: boolean
   nextId: number
+  /** Moves when the placements the cache holds or the roots they stand for may have changed. */
+  version: number
 }
 
 /** A number for each surface met, from 0. */
@@ -131,9 +138,11 @@ function shareOf(state: PlacementState, cardsOfMesh: MeshCards, root: CardRoot) 
 
 /** Tells the cache the placement `entry` stands as its root has it now. */
 function tell(state: PlacementState, cache: SurfaceCache, entry: Held, channels: number) {
+  if (!entry.live) state.version++
   const surface = entry.root.worn?.surface
+  const world = worldOf(entry.root)
   setPlacement(cache, entry.id, {
-    world: worldOf(entry.root),
+    world,
     cards: entry.cards,
     shareId: shareOf(state, entry.cards, entry.root),
     emissive: surface ? emits(surface) : false,
@@ -142,7 +151,7 @@ function tell(state: PlacementState, cache: SurfaceCache, entry: Held, channels:
   })
   entry.channels = channels
   entry.version = entry.root.worldAt ?? 0
-  entry.key = keyOf(entry.cards, entry.root)
+  entry.world.set(world)
   entry.live = true
 }
 
@@ -155,6 +164,7 @@ function release(state: PlacementState, cache: SurfaceCache, entry: Held) {
 
 /** Reads the roots again as a whole: the placements gone forgotten, the new ones told. */
 function resync(state: PlacementState, cache: SurfaceCache, roots: readonly CardRoot[]) {
+  state.version++
   const wanted = new Map<string, { root: CardRoot; cards: MeshCards; roots: TrackedRoot[] }>()
   for (const root of roots) {
     const own = cardsOf(state, root)
@@ -165,22 +175,27 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
     else wanted.set(key, { root, cards: own, roots: [root] })
   }
   for (const entry of [...state.held]) {
-    const same = wanted.get(entry.key)
+    const { key } = entry
+    const same = wanted.get(key)
     if (!same || same.cards !== entry.cards) release(state, cache, entry)
     else {
       entry.root = same.root
       entry.roots = same.roots
-      wanted.delete(entry.key)
+      wanted.delete(key)
     }
   }
-  for (const [key, { root, cards: own, roots: sharing }] of wanted) {
+  for (const { root, cards: own, roots: sharing } of wanted.values()) {
     const id = state.free.pop() ?? state.nextId++
     const entry: Held = {
       id,
       root,
       roots: sharing,
       cards: own,
-      key,
+      world: Float64Array.from(worldOf(root)),
+      get key() {
+        return keyAt(this.cards, this.root, this.world)
+      },
+      rank: -1,
       version: NaN,
       live: false,
       surfaceVersion: root.worn?.surface.version ?? 0,
@@ -193,18 +208,19 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
 
 /** Brings each placement held to the state of its root: moved, shown or hidden, its object's lighting channels
  *  changed (`channelsOf`, by the placement), its material written. */
-function poll(state: PlacementState, cache: SurfaceCache, channelsOf: (entry: Held) => number) {
+function poll(state: PlacementState, cache: SurfaceCache, channelsOf: (rank: number) => number) {
   for (const entry of state.held) {
     const visible = cardRootVisible(entry.root, hardwareRayTracing())
     if (!visible) {
       if (entry.live) {
         removePlacement(cache, entry.id)
         entry.live = false
+        state.version++
       }
       continue
     }
     const version = entry.root.worldAt ?? 0
-    const channels = channelsOf(entry)
+    const channels = channelsOf(entry.rank)
     if (!entry.live || version !== entry.version || channels !== entry.channels)
       tell(state, cache, entry, channels)
     const surfaceVersion = entry.root.worn?.surface.version ?? 0
@@ -248,6 +264,7 @@ function emptyPlacementState(cards: readonly MeshCards[]): PlacementState {
     runtimeCount: 0,
     runtimeCards: false,
     nextId: 0,
+    version: 0,
   }
 }
 
@@ -263,6 +280,11 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
     /** How many placements are held. */
     get count() {
       return state.held.size
+    },
+    /** Moves when the placements the cache holds or the roots they stand for may have changed: a
+     *  placement that only moved leaves it. */
+    get version() {
+      return state.version
     },
     /** The roots the placement `id` stands for, as the list was last read: the roots of its mesh at its world, one for
      *  each primitive the mesh has, so that a ray that met any primitive finds the cards. None for a number that names none. */
@@ -301,8 +323,9 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
         lastCount = roots.length
         lastEpoch = epoch
         resync(state, cache, roots)
+        for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
       }
-      poll(state, cache, (entry) => channelsOfRank(rankOfRoot(entry.root, roots)))
+      poll(state, cache, channelsOfRank)
     },
   }
 }
