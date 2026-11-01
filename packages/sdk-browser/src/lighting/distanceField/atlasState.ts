@@ -88,7 +88,9 @@ export function createAtlasState() {
   // The tables and bricks of the mips read by parts (`DistanceFieldMip.read`), from their reading
   // to their upload: the atlas holds a mip's bytes only that long.
   const data = new Map<DistanceFieldMip, DistanceFieldMipData>()
-  const reading = new Set<DistanceFieldMip>()
+  const reading = new Map<DistanceFieldMip, object>()
+  // The reads under way, those of a mip dropped meanwhile among them: they hold the browser's room until they end.
+  let underWay = 0
   return {
     assets,
     byField,
@@ -99,14 +101,20 @@ export function createAtlasState() {
     /** Starts reading `mip` if it is neither held nor being read, and fewer than `MOST_MIPS_READING` are. */
     fetch(mip: DistanceFieldMip) {
       if (this.ready(mip) || !mip.read || reading.has(mip)) return
-      if (reading.size >= MOST_MIPS_READING) return
-      reading.add(mip)
+      if (underWay >= MOST_MIPS_READING) return
+      underWay++
+      const read = {}
+      reading.set(mip, read)
       mip.read().then(
-        (read) => {
-          if (reading.delete(mip)) data.set(mip, read)
+        (bytes) => {
+          underWay--
+          if (reading.get(mip) !== read) return
+          reading.delete(mip)
+          data.set(mip, bytes)
         },
         (error: unknown) => {
-          this.failure ??= error
+          underWay--
+          if (reading.get(mip) === read) this.failure ??= error
         },
       )
     },

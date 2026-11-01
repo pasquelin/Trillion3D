@@ -46,6 +46,22 @@ interface SurfaceLightingFrame {
   readonly lightFunction: GPUTextureView
 }
 
+/** Whether a stage casts through the scene's triangles this image, the reflections' mirror rays apart. The path tracer casts every ray of its view through them, whatever the device's hardware; so do the reservoirs, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`). */
+const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: SurfaceLightingFrame) =>
+  pathTracingOn(rt) ||
+  reservoirsTraced(rt) ||
+  tracedTranslucencyTraced(rt) ||
+  sceneVisualizeTraced(rt) ||
+  rayTracedShadowsTraced(rt) ||
+  rayTracedAoTraced(rt) ||
+  skyLightTracedWanted(rt) ||
+  castersTraced(rt) ||
+  (hardwareRayTracing() &&
+    (radianceCacheTraced(rt) ||
+      screenProbesTraced(rt) ||
+      occlusionTraced(rt) ||
+      translucencyGiTraced(rt, device, frame.cam)))
+
 /** Lights the surface cache for this image on `encoder`. */
 export function lightSurfaceCache(
   rt: WebgpuPagesRuntime,
@@ -67,6 +83,8 @@ export function lightSurfaceCache(
     return
   }
   const field = fieldSettingsOf(rt, state)
+  const traces = tracesTriangles(rt, device, frame)
+  const mirrorsAlone = !traces && reflectionsTraced(rt)
   const outcome = encodeLighting(
     lighting,
     rt,
@@ -89,22 +107,8 @@ export function lightSurfaceCache(
       direction: cameraForward<[number, number, number]>([0, 0, 0], frame.cam.world),
       transportEpoch: lights.store.transportEpoch,
       meshReach: reachOf(rt, state) + state.settings.surfaceCacheCardCaptureMargin,
-      // The path tracer casts every ray of its view through the scene's triangles, whatever the device's hardware; so do the reservoirs, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`).
-      probes:
-        pathTracingOn(rt) ||
-        reservoirsTraced(rt) ||
-        tracedTranslucencyTraced(rt) ||
-        sceneVisualizeTraced(rt) ||
-        rayTracedShadowsTraced(rt) ||
-        rayTracedAoTraced(rt) ||
-        skyLightTracedWanted(rt) ||
-        castersTraced(rt) ||
-        (hardwareRayTracing() &&
-          (radianceCacheTraced(rt) ||
-            screenProbesTraced(rt) ||
-            occlusionTraced(rt) ||
-            reflectionsTraced(rt) ||
-            translucencyGiTraced(rt, device, frame.cam))),
+      probes: traces || mirrorsAlone,
+      mirrorsAlone,
       image: {
         noiseFrame: noiseFrame(rt),
         eye: frame.cam.eye,

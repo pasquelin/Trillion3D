@@ -99,7 +99,7 @@ export function createWorldBatches(
     leaving: new Map(),
     short: new Set(),
   }
-  const { seats, short } = state
+  const { seats } = state
   return {
     seats,
     unseat: (mesh: Mesh) => unseat(state, mesh),

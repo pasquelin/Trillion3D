@@ -99,17 +99,14 @@ const kernels = new WeakMap<TraceLayouts, MeshStageKernel>()
 
 /**
  * Whether this image traces the meshes' fields for the reflections: the project's switch and the quality's allowance, the view's detail flag (`meshDistanceFieldTrace`), the reflections' own
- * (`reflectionMeshDistanceFieldTrace`), the scene traces, and a scene stage that marches the global field (not one through the scene's triangles).
+ * (`reflectionMeshDistanceFieldTrace`) and the scene traces. The mirror rays then go on through the triangles from the same list.
  */
-const wantsReflectionMeshes = (
-  trace: MeshDistanceFieldTraceSettings,
-  sceneTraces: boolean,
-  traced: boolean,
-) => sceneTraces && !traced && trace.enabled && trace.reflections
+const wantsReflectionMeshes = (trace: MeshDistanceFieldTraceSettings, sceneTraces: boolean) =>
+  sceneTraces && trace.enabled && trace.reflections
 
 /**
- * THE MESHES' FIELDS STAGE OF THIS IMAGE's OPAQUE REFLECTIONS: the scene's meshes culled to the view's grid (`meshStageOf`) and the stage's pipelines and groups, or none while the trace is off, the scene
- * stage casts through triangles, or any resource is not ready (the kernels compile on the first image that asks, not waited for).
+ * THE MESHES' FIELDS STAGE OF THIS IMAGE's OPAQUE REFLECTIONS: the scene's meshes culled to the view's grid (`meshStageOf`) and the stage's pipelines and groups, or none while the trace is off or a
+ * resource is not ready (the kernels compile on the first image that asks, not waited for).
  */
 export function reflectionMeshesOf(
   rt: WebgpuPagesRuntime,
@@ -118,12 +115,11 @@ export function reflectionMeshesOf(
   state: MeshStageState,
   stages: { layouts: TraceLayouts; light: LightAtlasFormat },
   settings: Pick<ReflectionSettings, 'sceneTraces'>,
-  traced: boolean,
   viewProjection: ArrayLike<number>,
   rays: GPUBuffer | undefined,
 ): MeshStageRun | undefined {
   const trace = meshTraceSettingsOf(rt)
-  if (!rays || !wantsReflectionMeshes(trace, settings.sceneTraces, traced)) return undefined
+  if (!rays || !wantsReflectionMeshes(trace, settings.sceneTraces)) return undefined
   // The view's one grid: the screen probes' (where they keep one), so the meshes are culled once for both.
   if (rt.bounce.screen) state.grid = rt.bounce.screen.meshes.grid
   let kernel = kernels.get(stages.layouts)

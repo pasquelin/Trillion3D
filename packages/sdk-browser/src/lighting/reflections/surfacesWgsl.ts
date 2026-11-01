@@ -161,8 +161,9 @@ fn reflectingPixelAt(layer:u32,coord:vec2i,flags:u32)->ReflectingPixel{
 }
 /** A ray's origin and the normal of the lobe it traces, which the scene stage alone needs of its pixel: the point from the depth and the top lobe's normal, none of the
  *  lobes decoded (\`lobesAt\`), the roughness or the eye. */
-struct ReflectingPoint{P:vec3f,topN:vec3f,}
+struct ReflectingPoint{P:vec3f,topN:vec3f,topRough:f32,}
 fn reflectingPointAt(layer:u32,coord:vec2i)->ReflectingPoint{
- return ReflectingPoint(surfacePointAt(layer,coord),surfaceTopRawAt(coord,surfaceFlagsAt(coord)).xyz);
+ let top=surfaceTopRawAt(coord,surfaceFlagsAt(coord));
+ return ReflectingPoint(surfacePointAt(layer,coord),top.xyz,reflectionSmoothed(top.a));
 }`,
 )

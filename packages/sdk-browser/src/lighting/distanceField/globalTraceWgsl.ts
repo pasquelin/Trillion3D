@@ -40,9 +40,13 @@ import { globalDistanceFieldReadWgsl } from './globalReadWgsl.ts'
  * by the share of the length that `steps` jittered steps of a trace starting there span —, as the distance it
  * starts at and the length left; unchanged where it never meets the box. Both need a field of one clipmap at least.
  */
-const GDF_TRACE_TEXT = `
+/** The half voxels of its clipmap (`voxelExtent`) from a surface within which a ray counts as having come near it (`GdfTraceResult.nearTime`), once it stood further than that from the one it left: a thin thing the field holds no surface of still reads about one voxel away. */
+const GDF_NEAR_VOXELS = 2
+/** The half voxels of its clipmap past which a ray has left the surface it started from, whatever the field reads there: a grazing ray never stands further than `GDF_NEAR_VOXELS` from it. */
+const GDF_LEFT_VOXELS = 4
+const gdfTraceText = (near: boolean) => `
 struct GdfTraceInput{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32,expandByTime:bool,initialMax:f32,rayBias:f32,rayEndBias:f32,dithered:bool,ditherCoord:vec2f,turn:f32,}
-struct GdfTraceResult{hitTime:f32,clipmap:u32,steps:u32,expand:f32,}
+struct GdfTraceResult{hitTime:f32,clipmap:u32,steps:u32,expand:f32,${near ? 'nearTime:f32,' : ''}}
 struct GdfClipped{start:f32,length:f32,}
 /** A ray from \`start\` along \`dir\` between \`minTrace\` and \`maxTrace\`: expanded by the time, not dithered, no bias. */
 fn gdfTraceInput(start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,stepFactor:f32,minStepFactor:f32)->GdfTraceInput{
@@ -66,9 +70,9 @@ fn gdfClipmapAt(p:vec3f)->u32{
  return 0u;
 }
 fn gdfTrace(input:GdfTraceInput)->GdfTraceResult{
- var out=GdfTraceResult(-1.0,0u,0u,0.0);
+ var out=GdfTraceResult(-1.0,0u,0u,0.0${near ? ',-1.0' : ''});
  let traceNoise=interleavedGradientNoise(input.ditherCoord,input.turn);
- var maxDistance=input.initialMax;
+${near ? ' var leftOrigin=false;\n' : ''} var maxDistance=input.initialMax;
  var minTime=input.minTrace;
  let first=gdfClipmapAt(input.start+input.minTrace*input.dir);
  for(var clipmap=first;clipmap<gdfView.clipmaps&&out.hitTime<0.0;clipmap++){
@@ -99,7 +103,7 @@ fn gdfTrace(input:GdfTraceInput)->GdfTraceResult{
      toSurface=gdfDecode(gdfAtlasSample(page.page,page.local),range);
     }
     maxDistance=max(maxDistance,toSurface);
-    let expandTime=select(maxDistance,time-bias,input.expandByTime);
+${near ? `    let nearNow=toSurface<${GDF_NEAR_VOXELS}.0*voxelExtent;\n    if(leftOrigin&&nearNow&&out.nearTime<0.0){out.nearTime=min(time,time+toSurface);}\n    if(!nearNow||time>=${GDF_LEFT_VOXELS}.0*voxelExtent){leftOrigin=true;}\n` : ''}    let expandTime=select(maxDistance,time-bias,input.expandByTime);
     let expandScale=mix(gdfView.expandNotCovered,gdfView.expandCovered,coverage);
     let expand=voxelExtent*saturate(expandTime/(2.0*voxelExtent))*expandScale;
     var stops=toSurface<expand;
@@ -147,14 +151,19 @@ fn gdfClipRayOutside(origin:vec3f,dir:vec3f,span:f32,steps:u32)->GdfClipped{
 
 /** The march through the field and the helpers around it, over the reads at the bindings `first` on of the
  *  group `group` (`globalDistanceFieldReadWgsl`, which says what `filterableMip` is). */
-export function globalDistanceFieldTraceWgsl(group: number, first: number, filterableMip: boolean) {
+export function globalDistanceFieldTraceWgsl(
+  group: number,
+  first: number,
+  filterableMip: boolean,
+  near = false,
+) {
   return wgslBlock(
-    `GLOBAL_DISTANCE_FIELD_TRACE_WGSL ${group}, ${first}, ${filterableMip}`,
+    `GLOBAL_DISTANCE_FIELD_TRACE_WGSL ${group}, ${first}, ${filterableMip}${near ? ', near' : ''}`,
     [
       globalDistanceFieldReadWgsl(group, first, filterableMip),
       interleavedGradientNoise,
       segmentBoxSpan,
     ],
-    GDF_TRACE_TEXT,
+    gdfTraceText(near),
   )
 }

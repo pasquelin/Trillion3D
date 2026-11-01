@@ -86,7 +86,7 @@ export const resolvedBytes = (width: number, height: number) =>
 
 /** Bytes of a surface's textures over targets of `width × height` pixels: the grid's 8 + 3 · 4 = 20
  *  a texel, a pixel's, the history's 2 · 16 = 32 a pixel, the four tile lists, the list of the rays the screen
- *  missed, 8 a texel at most, and with `meshes` the list of the rays the meshes' fields stage traces, 4 a texel at most. */
+ *  missed, 8 a texel at most, and with `meshes` the list of the rays the meshes' fields stage traces, 4 a texel at most, and of the mirror rays, 8. */
 export const gridBytes = (width: number, height: number, meshes = false) => {
   const [w, h] = gridExtent(width, height)
   return (
@@ -95,6 +95,7 @@ export const gridBytes = (width: number, height: number, meshes = false) => {
     2 * listBytes(tilesOf(w, h), 1) +
     2 * listBytes(tilesOf(width, height), 1) +
     listBytes(w * h, REFLECTION_PENDING_WORDS) +
+    listBytes(meshes ? w * h : 1, REFLECTION_PENDING_WORDS) +
     (meshes ? listBytes(w * h, 1) : 0)
   )
 }
@@ -187,7 +188,7 @@ const destroyLitState = (state: ReturnType<typeof createLitState>) => {
 }
 
 /** A surface's textures and lists over targets of `pixels`, each written by one kernel and read by the
- *  next. `meshes` for the surface the meshes' fields stage traces (the opaque one): the list of its rays is made for it alone. */
+ *  next. `meshes` for a surface the meshes' fields stage traces (the opaque one, a closure past the first): the lists of its rays and of its mirror rays are made for it alone, a list of one standing for the second on the front surface. */
 export function createReflectionGrids(
   device: GPUDevice,
   label: string,
@@ -217,6 +218,8 @@ export function createReflectionGrids(
     clear: list('clear tiles', tilesOf(pixels[0], pixels[1])),
     /** The rays the screen missed, listed every image (`trace/trace.ts`). */
     pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
+    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`trace/trace.ts`). */
+    refined: list('rays refined', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
     /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`trace/meshes.ts`); only where `meshes`. */
     ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
   }

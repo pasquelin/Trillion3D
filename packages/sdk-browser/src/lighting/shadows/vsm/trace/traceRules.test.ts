@@ -98,7 +98,7 @@ test("a ray's cosine is its cone's own: finite where the sine reaches 1, and the
 })
 
 test('every lane traces exactly its ray count: no vote stops the loop, the result holds the cap', () => {
-  assert.match(trace, /for\(var i=0u;i<rayCap;i\+\+\)\{\n  if\(traced\)\{/)
+  assert.match(trace, /for\(var i=0u;i<rayCap;i\+\+\)\{\n {2}if\(traced\)\{/)
   assert.match(trace, /let rayCount=rayCap;/)
   assert.doesNotMatch(trace, /stopIndex|\bstopped=|vsmVote|subgroupAll/)
 })
@@ -163,12 +163,19 @@ test("a sun's ray is its axis moved across by the disk point times its radius, n
 
 test('only a fragment’s own trace takes a floor of unfiltered rays: a projection trace reads the view’s count, a light of no ray keeps its tap', () => {
   const floor = `let rays=select(viewRays,max(viewRays,${VSM_UNFILTERED_RAYS}u),viewRays>0u);`
-  assert.ok(trace.includes('let rays=select(vsmView.traceRays.y,vsmView.traceRays.x,VSM_TRACE_KINDS==1u);'))
+  assert.ok(
+    trace.includes('let rays=select(vsmView.traceRays.y,vsmView.traceRays.x,VSM_TRACE_KINDS==1u);'),
+  )
   assert.ok(!trace.includes('viewRays'))
   // A fragment's own trace is never filtered by the mask denoise: it takes the floor whatever the frame.
-  const lone = functionsOf(wgslSource(vsmFragmentTraceWgsl(0, { view: 0, noise: 1 }, VSM_TRACE_KINDS_BOTH)), ['vsmTraceLight'])
+  const lone = functionsOf(
+    wgslSource(vsmFragmentTraceWgsl(0, { view: 0, noise: 1 }, VSM_TRACE_KINDS_BOTH)),
+    ['vsmTraceLight'],
+  )
   assert.ok(lone.includes(floor))
-  assert.ok(lone.includes('let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);'))
+  assert.ok(
+    lone.includes('let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);'),
+  )
   // The tap tests read the effective count, so no ray stays no ray.
   for (const text of [trace, lone]) assert.match(text, /let single=directional&&rays==0u;/)
 })

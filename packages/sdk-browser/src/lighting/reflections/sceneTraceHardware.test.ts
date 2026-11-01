@@ -3,6 +3,7 @@
 // answers where it hits, where it leaves the scene, where the trace stopped short and where the screen's surface leaves it nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { reflectionTraceShader } from './trace/trace.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
@@ -117,14 +118,14 @@ fn testWork()->u32{return reflectionWork;}`,
   return Object.assign(walk, { asked, run })
 }
 
-test('the ray goes in the eye’s frame, off the surface by the normal bias as far as it leans on it, passing the translucent, culling the back faces and meeting the first-person stand-ins', () => {
+test('the ray goes in the eye’s frame, off the surface by the normal bias as far as it leans on it, passing the translucent, culling the back faces, meeting the first-person stand-ins and what the image’s culling left out', () => {
   const walk = stage({ trace: HIT })
   walk()
   const traced = walk.asked.ray as Record<string, unknown>
   // The ray along +x leans not at all on a normal along +y: the origin is the surface point, less the eye [10, 0, 0].
   assert.deepEqual(
     [traced.origin, traced.direction, traced.flags],
-    [[1, 2, 3], [1, 0, 0], 16 | 8 | 64],
+    [[1, 2, 3], [1, 0, 0], 16 | 8 | 64 | 16384],
   )
   // Along the normal it leans fully: 1 mm off the surface.
   walk(0, 0.05, [1, 0, 0])
@@ -137,11 +138,11 @@ test('a ray meets the stand-ins of first-person objects unless it is cast from a
   const MEET_WORLD_SPACE = 64
   const other = stage({ trace: HIT })
   other()
-  // The translucent passed (16), the back faces culled (8), the stand-ins met (64).
-  assert.equal(other.asked.ray!.flags, 16 | 8 | MEET_WORLD_SPACE)
+  // The translucent passed (16), the back faces culled (8), the stand-ins met (64), the culled placements met (16384).
+  assert.equal(other.asked.ray!.flags, 16 | 8 | MEET_WORLD_SPACE | 16384)
   const first = stage({ trace: HIT })
   first(0, 0.05, [0, 1, 0], true)
-  assert.equal(first.asked.ray!.flags, 16 | 8)
+  assert.equal(first.asked.ray!.flags, 16 | 8 | 16384)
 })
 
 test('the ray goes from where the screen stopped knowing it less the pullback, never before its bias, to the longest ray', () => {
@@ -214,7 +215,7 @@ test('the lit image a hit may take is read once, for the mark of the hits to lig
   assert.match(hit, /reflectionSeenFrom\(light\.radiance,held,screen,at,hit\.normal\)/)
 })
 
-test('a hit no card lights is black, a hit all the same; a trace that stopped holding no hit is a black hit, one that held a hit gives the cards’ light', () => {
+test('a hit no card lights is black, a hit all the same; a trace that stopped holding no hit leaves the field’s answer, one that held a hit gives the cards’ light', () => {
   const dark = stage({ trace: HIT, light: [0, 0, 0] })(0)
   assert.deepEqual([dark.fate, dark.answer.hit, dark.answer.color], ['hit', true, [0, 0, 0]])
   const stopped = stage({ trace: HIT, complete: false })(0)
@@ -227,9 +228,15 @@ test('a hit no card lights is black, a hit all the same; a trace that stopped ho
   const nothing = stage({ trace: MISS, complete: false })(0)
   assert.deepEqual(
     [nothing.fate, nothing.answer.hit, nothing.answer.color, nothing.open],
-    ['hit', true, [0, 0, 0], false],
+    ['open', false, [0, 0, 0], true],
+    'the stage has no answer of its own',
   )
-  assert.equal(nothing.answer.distance, 200, 'at the end of the ray')
+  assert.ok(
+    reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT).includes(
+      'if(reflectionWalkStopped(g)){return;}',
+    ),
+    'its kernel leaves the texel to the field',
+  )
 })
 
 test('a ray that hits nothing leaves the scene', () => {

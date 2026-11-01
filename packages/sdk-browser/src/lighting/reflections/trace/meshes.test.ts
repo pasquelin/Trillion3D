@@ -21,10 +21,14 @@ for (const compaction of ['native', 'polyfill'] as const) {
   })
 }
 
-test('the program without the stage has neither kernel, and its scene stage still leaves an answered ray', () => {
+test('the program without the stage has neither kernel, and its scene stage still leaves an answered ray to the triangles alone', () => {
   const code = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT)
   assert.doesNotMatch(code, /compactReflectionMeshes/)
-  assert.ok(code.includes(`if(missed.y==${REFLECTION_MESH_ANSWERED}){return;}`))
+  assert.ok(
+    code.includes(
+      `if(missed.y==${REFLECTION_MESH_ANSWERED}){reflectionAskTriangles(missed.x,0.0,own,g);return;}`,
+    ),
+  )
   // The scene stage through the scene's triangles runs no meshes' stage: nothing to leave.
   assert.doesNotMatch(reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT), /missed\.y==/)
 })

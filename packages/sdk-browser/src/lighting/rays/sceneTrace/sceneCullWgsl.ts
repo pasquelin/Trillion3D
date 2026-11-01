@@ -19,7 +19,7 @@ import {
 } from '../../../geometry/dag/frameTable.ts'
 import { DAG_READ_TABLES_WGSL } from '../../../geometry/dag/shader/bindings.ts'
 import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
-import { sceneTraceParamsWgsl } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_UNDRAWN, sceneTraceParamsWgsl } from './sceneTraceWgsl.ts'
 
 /** The culling modes (`rayTracingCulling`): none, the objects behind the camera by distance and solid angle, all objects
  *  by distance and solid angle, all objects by distance or solid angle. */
@@ -56,8 +56,8 @@ export const SCENE_CULL_ENTRY = 'cullPlacements'
 /**
  * THE SCENE TRACE'S CULLING OF THE PLACEMENTS, one thread a placement, once an image: the placements the rays can meet
  * are chosen on the GPU for the image, as the instances of a ray tracing scene are, so that no ray tests it. A placement
- * is left out (a nonzero word at `stParams.cullWord` + its rank in the table, which `stEnter` reads) when it is culled,
- * in this order:
+ * is left out (a nonzero word at `stParams.cullWord` + its rank in the table, which `stEnter` reads: `SCENE_CULL_UNDRAWN` for one outside its draw distances, which no
+ * ray meets, 1 for any other, which a ray that sets `ST_MEET_CULLED` meets all the same) when it is culled, in this order:
  *  - as a primitive (`scCullBounds`, the test of a primitive's bounds): its bounds are the box of its root, grown by the
  *    deformation's reach, carried to the world — the box's centre and half extents, its sphere the box's half diagonal at
  *    the world's greatest axis scale, held to the half diagonal of the box the world makes of it;
@@ -88,6 +88,7 @@ export const SCENE_CULL_WGSL = wgslProgram(
     SC_MODE_DISABLED: SCENE_CULL_MODE.disabled,
     SC_MODE_DISTANCE_AND_ANGLE: SCENE_CULL_MODE.distanceAndSolidAngle,
     SC_MODE_DISTANCE_OR_ANGLE: SCENE_CULL_MODE.distanceOrSolidAngle,
+    SC_UNDRAWN_WORD: SCENE_CULL_UNDRAWN,
   })}
 @group(${SCENE_CULL_GROUP}) @binding(${SCENE_CULL_BINDING.culled}) var<storage,read_write> stCulled:array<u32>;
 /** The squared distance from the eye, the origin, to the box of centre \`centre\` and half extents \`extent\`. */
@@ -95,6 +96,8 @@ fn scBoxDistanceSq(centre:vec3f,extent:vec3f)->f32{
  let gap=max(abs(centre)-extent,vec3f(0.0));
  return dot(gap,gap);
 }
+/** Whether a primitive whose centre lies \`lengthSq\` squared from the eye stands nearer than its least draw distance \`near\`, where the switch is on. */
+fn scNearerThanDrawn(lengthSq:f32,near:f32)->bool{return (stParams.cullFlags&SC_MIN_DRAW)!=0u&&lengthSq<near*near;}
 /** Whether a primitive of bounds \`centre\`, \`extent\` (the box) and \`radius\` (the sphere), its least draw distance
  *  \`minDrawDistance\`, is culled by the mode of \`stParams\`: always so when it is nearer than that distance (where the
  *  switch is on), far (mode 3) or far and small (modes 1 and 2), small (mode 3). A mode 1 considers the objects behind
@@ -103,15 +106,14 @@ fn scCullBounds(centre:vec3f,extent:vec3f,radius:f32,minDrawDistance:f32)->bool{
  let mode=stParams.cullMode;
  if(mode==SC_MODE_DISABLED){return false;}
  let lengthSq=dot(centre,centre);
- let minDraw=(stParams.cullFlags&SC_MIN_DRAW)!=0u;
- let nearEnough=lengthSq<minDrawDistance*minDrawDistance;
- if(mode<SC_MODE_DISTANCE_AND_ANGLE&&!(dot(stParams.viewDirection,centre)< -radius||(minDraw&&nearEnough))){return false;}
+ let tooNear=scNearerThanDrawn(lengthSq,minDrawDistance);
+ if(mode<SC_MODE_DISTANCE_AND_ANGLE&&!(dot(stParams.viewDirection,centre)< -radius||tooNear)){return false;}
  let distanceToSphere=max(sqrt(lengthSq)-radius,0.0);
  let distanceSq=select(distanceToSphere*distanceToSphere,scBoxDistanceSq(centre,extent),(stParams.cullFlags&SC_BOX_DISTANCE)!=0u);
  let farEnough=distanceSq>stParams.cullRadius*stParams.cullRadius;
  let small=radius*radius/lengthSq<stParams.culledTanAngleSq;
  let orMode=mode==SC_MODE_DISTANCE_OR_ANGLE;
- if(minDraw&&nearEnough){return true;}
+ if(tooNear){return true;}
  if(orMode&&farEnough){return true;}
  if(orMode&&small){return true;}
  return farEnough&&small;
@@ -133,12 +135,12 @@ fn scCullInstance(world:mat4x4f,centre:vec3f,half:vec3f,extent:vec3f,drawDistanc
  let visible=select(visibleDistance||visibleAngle,visibleDistance&&visibleAngle,mode==SC_MODE_DISTANCE_OR_ANGLE);
  return !visible||outsideDrawDistances(distance,0.0,drawDistances.x,drawDistances.y,stParams.viewDistanceScale);
 }
-/** Whether placement \`w\` is left out of the image: as a primitive, then as an instance. */
-fn scCulled(w:u32)->bool{
+/** The word of placement \`w\` in the image: 0 kept; left out, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where it stands outside its draw distances, else 1. */
+fn scCulled(w:u32)->u32{
  let root=framesWord(w,SC_ROOT_WORD);
- if(root==NO_INDEX){return false;}
+ if(root==NO_INDEX){return 0u;}
  let mark=framesWord(w,SC_MARK_WORD);
- if(reachUnbounded(mark)){return false;}
+ if(reachUnbounded(mark)){return 0u;}
  let world=worldsWorldAtEye(w,stParams.eyeXY,stEyeZ());
  let reach=vec3f(markReach(mark));
  let low=nodesLow(root)-reach;
@@ -155,12 +157,14 @@ fn scCulled(w:u32)->bool{
   if(!instance){near=bitcast<f32>(framesWord(w,SC_NEAR_WORD));}
   else if((stParams.cullFlags&SC_INSTANCE_DRAW)!=0u){drawDistances=vec2f(bitcast<f32>(framesWord(w,SC_NEAR_WORD)),bitcast<f32>(framesWord(w,SC_FAR_WORD)));}
  }
- return scCullBounds(centre,extent,drawSphereRadius(world,half),near)||scCullInstance(world,centre,half,extent,drawDistances);
+ if(!scCullBounds(centre,extent,drawSphereRadius(world,half),near)&&!scCullInstance(world,centre,half,extent,drawDistances)){return 0u;}
+ let undrawn=scNearerThanDrawn(dot(centre,centre),near)||outsideDrawDistances(length(centre),0.0,drawDistances.x,drawDistances.y,stParams.viewDistanceScale);
+ return select(1u,SC_UNDRAWN_WORD,undrawn);
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_CULL_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
  let w=flatIndex(g,n,WORKGROUP_THREADS);
  if(w>=stParams.placements){return;}
- stCulled[stParams.cullWord+w]=select(0u,1u,scCulled(w));
+ stCulled[stParams.cullWord+w]=scCulled(w);
 }`,
   [
     sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params),

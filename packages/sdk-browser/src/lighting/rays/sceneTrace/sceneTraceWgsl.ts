@@ -3,7 +3,7 @@ import { wgslBlock, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import {
   faceNormal,
-  rayBoxEntry,
+  rayBoxFrom,
   rayInverseDirection,
   rayTriangleBarycentric,
   rayTriangleDistance,
@@ -156,9 +156,12 @@ export const sceneTraceBindEntries = (
     resource: { buffer },
   }))
 
+/** The word of the culling's table (`sceneCullWgsl.ts`) for a placement outside its draw distances, which no ray meets; any other word but zero is a placement culled by size or distance. */
+export const SCENE_CULL_UNDRAWN = 2
+
 /** What a ray's `flags` choose: the first hit, ignoring the faces toward the ray or those away from it, the shadow
  *  rule (the placements that cast none), the translucent primitives left out, the near hits passed by, the stand-ins of
- *  first-person objects met. */
+ *  first-person objects met, the placements this image's culling left out by size or distance met all the same (`sceneCullWgsl.ts`). */
 const SCENE_TRACE_FLAGS = {
   anyHit: 1,
   cullFront: 2,
@@ -174,6 +177,7 @@ const SCENE_TRACE_FLAGS = {
   meetSky: 2048,
   pathRay: 4096,
   accumulate: 8192,
+  meetCulled: 16384,
 } as const
 
 const R = RAY_TRACING_RECORD_AT
@@ -224,6 +228,8 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_MEET_SKY: SCENE_TRACE_FLAGS.meetSky,
   ST_PATH_RAY: SCENE_TRACE_FLAGS.pathRay,
   ST_ACCUMULATE: SCENE_TRACE_FLAGS.accumulate,
+  ST_MEET_CULLED: SCENE_TRACE_FLAGS.meetCulled,
+  ST_UNDRAWN: SCENE_CULL_UNDRAWN,
   ST_MATERIAL_WORDS: TRACED_MATERIAL_WORDS,
   ST_MATERIAL_FLAGS_AT: TRACED_MATERIAL_AT.flags,
   ST_MATERIAL_TRANSLUCENT: TRACED_MATERIAL_FLAGS.translucent,
@@ -392,6 +398,7 @@ fn stBarycentric(origin:vec3f,direction:vec3f,ti:u32)->vec2f{
 function stInstanceWalk(name: string, test: string) {
   return wideTraversal({
     name,
+    from: 'stRay.tMin',
     params: ',inst:StInstance',
     returns: 'StHit',
     start:
@@ -450,7 +457,9 @@ const ST_ENTER = `/** The nearer of best and what the ray meets of placement w, 
  *  none of a placement the image's culling left out (sceneCullWgsl.ts), else entered and taken into its primitive's
  *  space. A placement of the world DAG is entered as the world's directory, which enters the actors the cut draws (stActor). */
 fn stEnter(w:u32,best:StHit,inverse:vec3f)->StHit{
- if(stDone||w>=stParams.placements||stTable[stParams.cullWord+w]!=0u){return best;}
+ if(stDone||w>=stParams.placements){return best;}
+ let leftOut=stTable[stParams.cullWord+w];
+ if(leftOut==ST_UNDRAWN||(leftOut!=0u&&(stRay.flags&ST_MEET_CULLED)==0u)){return best;}
  let slot=stTable[stParams.placementWord+w];
  if(slot==NO_INDEX){return best;}
  let world=(slot&ST_WORLD_BIT)!=0u;
@@ -472,9 +481,9 @@ fn stEnter(w:u32,best:StHit,inverse:vec3f)->StHit{
   let high=nodesHigh(entry.root)+reach;
   let centre=(entry.world*vec4f((low+high)*0.5,1.0)).xyz;
   let extent=transformHalfExtent(entry.world,(high-low)*0.5);
-  if(rayBoxEntry(centre-extent,centre+extent,stRay.origin,inverse,best.distance)>best.distance){return best;}
+  if(rayBoxFrom(centre-extent,centre+extent,stRay.origin,inverse,stRay.tMin,best.distance)>best.distance){return best;}
  }
- if(rayBoxEntry(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX),entry.origin,rayInverseDirection(entry.direction),best.distance)>best.distance){return best;}
+ if(rayBoxFrom(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX),entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
  let cells=select(NO_INDEX,stParams.cellsWord+(slot&~ST_WORLD_BIT)*stParams.cells,world);
  let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags));
  var hit:StHit;
@@ -504,6 +513,7 @@ ${placementTreeCast({
   root: 'stParams.treeRoot',
   table: 'tree',
   enter: 'best=stEnter(w,best,inverse);',
+  from: 'stRay.tMin',
   stop: 'if(stDone){done=true;break;}',
   visit: '',
   steps: `${TREE_STEPS}u`,
@@ -586,7 +596,7 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false) =>
       unitOrZero,
       transformHalfExtent,
       faceNormal,
-      rayBoxEntry,
+      rayBoxFrom,
       rayInverseDirection,
       rayTriangleDistance,
       rayTriangleBarycentric,

@@ -52,7 +52,7 @@ function enter(flags: number, mark: number, best: Hit) {
       reachUnbounded: () => true,
       stVec3: () => [0, 0, 0],
       rayInverseDirection: () => [1, 1, 1],
-      rayBoxEntry: () => 0,
+      rayBoxFrom: () => 0,
       stBlas: () => met,
     },
   )

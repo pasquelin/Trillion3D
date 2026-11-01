@@ -10,15 +10,13 @@ export const REFLECTION_CENSUS_BYTES = REFLECTION_CENSUS_WORDS * 4
 const IN_FLIGHT = 3
 
 /** What the census keeps between images: the censuses that came back and the image the last counted, the metrics
- *  shown for them, whether the view traces this image and whether its scene stage marched its rays through the field (`countedBy`). */
+ *  shown for them and whether the view traces this image. */
 interface CensusState {
   reads: number
   frame: number
   shownReads: number
   shown: ReflectionFrameMetrics
   tracing: boolean
-  marched: boolean
-  shownMarched: boolean
 }
 
 /** What the last census that came back counted: the same object until the next one does; null while the view
@@ -26,10 +24,9 @@ interface CensusState {
 function metricsOf(state: CensusState, words: Uint32Array): ReflectionFrameMetrics | null {
   if (!state.tracing) return null
   const { reads } = state
-  if (state.shownReads !== reads || state.shownMarched !== state.marched) {
-    state.shown = reads ? countedBy(words, reads, state.frame, state.marched) : WAITING
+  if (state.shownReads !== reads) {
+    state.shown = reads ? countedBy(words, reads, state.frame) : WAITING
     state.shownReads = reads
-    state.shownMarched = state.marched
   }
   return state.shown
 }
@@ -39,7 +36,7 @@ export interface ReflectionCensus {
   buffer: GPUBuffer | undefined
   idle(): void
   clear(encoder: GPUCommandEncoder): void
-  copy(encoder: GPUCommandEncoder, image: number, marched?: boolean): void
+  copy(encoder: GPUCommandEncoder, image: number): void
   submitted(): void
   metrics(): ReflectionFrameMetrics | null
   dispose(): void
@@ -80,8 +77,6 @@ export function createReflectionCensus(device: GPUDevice, statistics: boolean): 
     shownReads: 0,
     shown: WAITING,
     tracing: false,
-    marched: true,
-    shownMarched: true,
   }
   const ring = createReadbackRing(
     device,
@@ -105,10 +100,9 @@ export function createReflectionCensus(device: GPUDevice, statistics: boolean): 
     /** The counters emptied, before the image's trace. */
     clear: (encoder: GPUCommandEncoder) => encoder.clearBuffer(buffer),
     /** The image `image` traced: its counts copied to a staging buffer of the ring, if one is free,
-     *  after its trace; `marched`, whether its scene stage marched its rays through the field (the default), the metrics then holding how they ended. */
-    copy(encoder: GPUCommandEncoder, image: number, marched = true) {
+     *  after its trace. */
+    copy(encoder: GPUCommandEncoder, image: number) {
       state.tracing = true
-      state.marched = marched
       const staging = ring.take(image)
       if (staging) encoder.copyBufferToBuffer(buffer, 0, staging, 0, REFLECTION_CENSUS_BYTES)
     },

@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
-  rayBoxEntry,
+  rayBoxFrom,
   rayInverseDirection,
   rayTriangleDistance,
 } from '../../../../math/src/wgsl/geometry.ts'
@@ -17,7 +17,7 @@ struct WideChild{box:Box,offset:u32,count:u32,present:bool,}`,
 /** The slab tests and the triangle test a traversal calls. */
 export const WIDE_TRAVERSAL_WGSL = wgslBlock(
   'WIDE_TRAVERSAL_WGSL',
-  [WIDE_NODE_WGSL, rayInverseDirection, rayBoxEntry, rayTriangleDistance],
+  [WIDE_NODE_WGSL, rayInverseDirection, rayBoxFrom, rayTriangleDistance],
   '',
 )
 
@@ -28,6 +28,8 @@ export const WIDE_TRAVERSAL_WGSL = wgslBlock(
  */
 type WideTraversal = {
   name: string
+  /** Where the ray starts, an expression: what lies before it is not walked (`rayBoxFrom`). None, from its origin. */
+  from?: string
   /** Parameters after `limit`, with their leading comma. */
   params: string
   returns: string
@@ -78,6 +80,10 @@ const hook = (statement: string | undefined, indent: number) =>
  * query's walk of one placement's hierarchy is its instance (`rayPlacementWgsl.ts`), the scene
  * trace's walk of a primitive's compressed tree another (`sceneTrace/sceneTraceWgsl.ts`).
  */
+/** The test of a box of the walk (`low`, `high` of `box`) against the ray, from where it starts. */
+const boxEntry = (t: WideTraversal, box: string) =>
+  `rayBoxFrom(${box}.low,${box}.high,origin,inverse,${t.from ?? '0.0'},best.distance)`
+
 export const wideTraversal = (t: WideTraversal) => `
 fn ${t.name}(origin:vec3f,direction:vec3f,limit:f32${t.params})->${t.returns}{
  ${t.start}
@@ -89,7 +95,7 @@ fn ${t.name}(origin:vec3f,direction:vec3f,limit:f32${t.params})->${t.returns}{
  let steps=${t.steps};
  for(var step=0u;step<steps;step++){${hook(t.stop, 2)}${hook(t.visit, 2)}${hook(t.load, 2)}
   let frame=${t.box};
-  if(rayBoxEntry(frame.low,frame.high,origin,inverse,best.distance)>best.distance){
+  if(${boxEntry(t, 'frame')}>best.distance){
    if(depth==0u){break;}
    depth--;node=stack[depth];continue;
   }${hook(t.open, 2)}
@@ -98,7 +104,7 @@ fn ${t.name}(origin:vec3f,direction:vec3f,limit:f32${t.params})->${t.returns}{
   for(var slot=0u;slot<${t.children};slot++){${hook(t.stop, 3)}
    let child=${t.child};
    if(!child.present){continue;}
-   let span=rayBoxEntry(child.box.low,child.box.high,origin,inverse,best.distance);
+   let span=${boxEntry(t, 'child.box')};
    if(span>best.distance){continue;}
    if(child.count>0u){
     for(var k=0u;k<${t.leaf};k++){

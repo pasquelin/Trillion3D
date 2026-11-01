@@ -38,7 +38,7 @@ const TRANSLUCENT_CACHE_ROUGHEST = '0.35'
  *
  * In order:
  * - `translucentCache`: where the surface is smoother than `TRANSLUCENT_CACHE_ROUGHEST` and the cache covers `P` (`reflectionCacheCovered`, its level chosen by a fixed half, all eight probes
- *   round the point holding a map), the light the cache holds along `R` through a cone of no width, one probe of the eight drawn at one half (`reflectionStochasticProbe`);
+ *   round the point holding a map), the light the cache holds along `R` through a cone of no width, its eight probes weighed by the fractions of the point between them (`spCacheSample`: one probe drawn at a fixed number jumps from probe to probe along the surface, and one drawn by a pixel's noise shows its grain on a mirror);
  *   elsewhere, or where the setting is off (`ReflectionView.translucent.y`), the environment through the lobe (`reflectionEnvironmentOf`);
  * - `translucentScreen`: unless the view was cut since the last lit image (`ReflectionView.traced.x`) or the quality is 0 (`translucent.x`), a march of the depth pyramid
  *   along `R` (`translucentScreenRay`: the ray from `P` over at most the fragment's depth, stopped short of the eye plane and extended to the border of the screen, its
@@ -90,7 +90,6 @@ fn translucentCache(P:vec3f,R:vec3f,random:f32)->TranslucentCached{
  if(!reflectionCacheCovered(P,random).valid){return TranslucentCached(vec3f(0.0),false);}
  sp=spBase;
  spCacheGatherOwnBiased(P,0u,random);
- reflectionStochasticProbe(0.5);
  return TranslucentCached(spCacheSample(P,R,TRANSLUCENT_CONE_SIZE).radiance,true);
 }
 /** The screen ray of a translucent surface from P along R, sceneDepth the fragment's view distance and viewZ the part of R along the view (negative toward the eye). */

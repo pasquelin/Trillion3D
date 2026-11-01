@@ -144,12 +144,9 @@ interface LitGroups {
 }
 const held = new WeakMap<object, LitGroups>()
 /** The run of each surface's list (`encodeLitList`), written over each image; it is used by the encoding of the same image. */
-const binders = {
-  opaque: litRunBinder<LitListKernels, LitListArgs>(REFLECTION_HARDWARE_SCENE.group),
-  front: litRunBinder<LitListKernels, LitListArgs>(REFLECTION_HARDWARE_SCENE.group),
-}
+const opaqueBinder = litRunBinder<LitListKernels, LitListArgs>(REFLECTION_HARDWARE_SCENE.group)
 /** The run of the list of each closure past the first, by its grids. */
-const closureBinders = new WeakMap<ReflectionGrids, typeof binders.opaque>()
+const closureBinders = new WeakMap<ReflectionGrids, typeof opaqueBinder>()
 
 /** A closure past the first as the hit lighting lights its traces: its grids and the pixels it traces for (the first closure's kernels, the closure's textures). */
 export interface LitSide {
@@ -181,7 +178,7 @@ function groupsOf(
   const { next } = state.identity
   next.length = 0
   // The layouts follow the device and the light's format: `light` names them.
-  next.push(light, own.pending, hits, own.rays, own.fresh)
+  next.push(light, own.refined, hits, own.rays, own.fresh)
   next.push(
     pixels.flags,
     pixels.normals,
@@ -222,7 +219,7 @@ function groupsOf(
   return (state.groups = {
     compact: group(litCompactLayout(device), [
       listed(C.params, buffer(lit.params)),
-      listed(C.pending, buffer(own.pending)),
+      listed(C.pending, buffer(own.refined)),
       listed(C.hits, buffer(hits)),
       listed(C.list, buffer(lit.list)),
       listed(C.materials, materials),
@@ -270,17 +267,11 @@ function groupsOf(
 export function resetHitLighting(
   encoder: GPUCommandEncoder,
   reflection: TraceResources,
-  sides: readonly ('opaque' | 'front')[],
   grid: readonly [number, number],
   vertices: number,
   closures: readonly LitSide[] = [],
 ) {
-  for (const side of sides)
-    encoder.clearBuffer(
-      (side === 'opaque' ? reflection.grids : reflection.front.grids).lit(grid, vertices).list,
-      0,
-      4,
-    )
+  encoder.clearBuffer(reflection.grids.lit(grid, vertices).list, 0, 4)
   for (const { grids } of closures) encoder.clearBuffer(grids.lit(grid, vertices).list, 0, 4)
 }
 
@@ -296,17 +287,14 @@ export function encodeHitLighting(
   reflection: TraceResources,
   inputs: TraceInputs,
   rays: SceneRays,
-  side: 'opaque' | 'front' | LitSide,
+  side: 'opaque' | LitSide,
   scene: { maskedScene: GPUBindGroup },
   grid: readonly [number, number],
   depthGroup: GPUBindGroup,
 ) {
-  const opaque = side === 'opaque'
   const closure = typeof side === 'object' ? side : undefined
-  const own = closure ? closure.grids : opaque ? reflection.grids : reflection.front.grids
-  const pixels = closure ? closure.pixels : opaque ? inputs : reflection.front.views
-  // A closure past the first is lit by the opaque surface's kernels (the layer 0).
-  const layer = opaque || closure ? 0 : 1
+  const own = closure ? closure.grids : reflection.grids
+  const pixels = closure ? closure.pixels : inputs
   const lit = own.lit(grid, run.vertices)
   const groups = groupsOf(
     reflection,
@@ -327,17 +315,17 @@ export function encodeHitLighting(
     reflection.device.queue.writeBuffer(lit.params, 0, PARAMS)
     state.width = grid[0]
   }
-  let binder = closure ? closureBinders.get(own) : binders[side as 'opaque' | 'front']
+  let binder = closure ? closureBinders.get(own) : opaqueBinder
   if (!binder) {
     binder = litRunBinder<LitListKernels, LitListArgs>(REFLECTION_HARDWARE_SCENE.group)
     closureBinders.set(own, binder)
   }
-  const bound = binder(run.kernels.layer(layer), lit, groups, run.bucket)
+  const bound = binder(run.kernels.opaque, lit, groups, run.bucket)
   // The first pass binds the reflection group of the run (without the lit image), the second the image's own.
   const view = (bound.view ??= { index: REFLECTION_GROUP, direct: run.group, finish: depthGroup })
   view.direct = run.group
   view.finish = depthGroup
   // The light grid is built once an image, in the first encoding of a list, before its hits are lit.
   bound.grid = run.grid
-  encodeLitList(pass, bound, own.pending)
+  encodeLitList(pass, bound, own.refined)
 }

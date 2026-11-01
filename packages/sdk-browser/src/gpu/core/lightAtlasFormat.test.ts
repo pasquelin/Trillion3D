@@ -139,7 +139,7 @@ test('the word format writes the text the passes held before the setting existed
     filter: 'f024b1af33bf1589',
     trace: 'e7ec83fa5f59c1a1',
     splat: '473592ed72ba005a',
-    traced: '7dd22fd67ed84be4',
+    traced: 'abf31519825da8a8',
     irradiance: '4eb05766700c31a1',
     occlusion: '2de7987c64298271',
     gather: 'e38b7d22e87e1308',

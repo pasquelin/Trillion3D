@@ -37,14 +37,12 @@ export const WAITING: ReflectionCountedMetrics = {
   sceneWork: null,
 }
 
-/** The metrics a census `words` of image `frame` gives, `reads` the censuses that came back; `marched` whether the image's scene stage marched its rays
- *  through the field, the one that counts how they ended and the steps they took (`sceneEnded`, `sceneWork`): the stage that casts them through the
- *  scene's triangles (`hardware.ts`) binds no counters, its eighth storage buffer being the last the stage may hold, and leaves both unknown. */
+/** The metrics a census `words` of image `frame` gives, `reads` the censuses that came back. The march through the field counts how the scene stage's rays
+ *  ended and the steps they took (`sceneEnded`, `sceneWork`); the triangles a mirror's ray then walks (`hardware.ts`) are not counted. */
 export function countedBy(
   words: Uint32Array,
   reads: number,
   frame: number,
-  marched: boolean,
 ): ReflectionCountedMetrics {
   const at = REFLECTION_CENSUS
   const fate = (name: ReflectionFate) => words[at.fates + REFLECTION_FATES.indexOf(name)]
@@ -65,18 +63,16 @@ export function countedBy(
       step: Array.from(words.subarray(at.behindStep, at.behindStep + 3)),
     },
     screenLeft: { never: words[at.leftScreen], stepped: words[at.leftScreen + 1] },
-    ...(marched && {
-      sceneEnded: {
-        noField: fate('noField'),
-        hit: fate('hit'),
-        open: fate('open'),
-        bound: fate('bound'),
-        distant: fate('distant'),
-      },
-      sceneWork: Array.from(words.subarray(at.work, at.work + REFLECTION_WORK_BUCKETS)),
-      sceneStepsMean: marchedRays(words) ? words[at.workSum] / marchedRays(words) : null,
-      sceneStepsMax: marchedRays(words) ? words[at.workMax] : null,
-    }),
+    sceneEnded: {
+      noField: fate('noField'),
+      hit: fate('hit'),
+      open: fate('open'),
+      bound: fate('bound'),
+      distant: fate('distant'),
+    },
+    sceneWork: Array.from(words.subarray(at.work, at.work + REFLECTION_WORK_BUCKETS)),
+    sceneStepsMean: marchedRays(words) ? words[at.workSum] / marchedRays(words) : null,
+    sceneStepsMax: marchedRays(words) ? words[at.workMax] : null,
   }
 }
 
