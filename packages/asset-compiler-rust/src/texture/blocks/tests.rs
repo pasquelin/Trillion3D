@@ -2,6 +2,8 @@
 //! which reconstructs BC7 and ASTC by the specification and shares no line with
 //! the writers here. What it reads back bounds the loss, format by format.
 #[cfg(test)]
+mod bc7_bytes;
+#[cfg(test)]
 pub(crate) mod etc2;
 #[cfg(test)]
 pub(crate) mod two_channel;

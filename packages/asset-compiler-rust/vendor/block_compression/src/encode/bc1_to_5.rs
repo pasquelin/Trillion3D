@@ -93,8 +93,8 @@ impl BlockCompressorBC15 {
                 let offset = pixel_y * stride + pixel_x * 4;
                 let alpha = rgba_data[offset + 3] as f32 / 255.0;
 
-                // Convert alpha to 4 bits (0-15)
-                let alpha4 = (alpha * 15.0) as u32;
+                // Convert alpha to 4 bits (0-15), to the nearest
+                let alpha4 = (alpha * 15.0 + 0.5) as u32;
                 let bit_position = y * 16 + x * 4;
 
                 if bit_position < 32 {
@@ -171,7 +171,25 @@ impl BlockCompressorBC15 {
     }
 
     fn compute_axis3(axis: &mut [f32; 3], covar: &[f32; 6], power_iterations: i32) {
-        let mut a_vector = [1.0; 3];
+        // Trillion3D patch: from the row of the largest variance, at unit order, not from grey, which
+        // a covariance of two channels going opposite ways sends to zero.
+        let rows = [
+            [covar[0], covar[1], covar[2]],
+            [covar[1], covar[3], covar[4]],
+            [covar[2], covar[4], covar[5]],
+        ];
+        let mut largest = rows[0];
+        let mut variance = covar[0];
+        for (row, entry) in [(rows[1], covar[3]), (rows[2], covar[5])] {
+            if entry > variance {
+                (largest, variance) = (row, entry);
+            }
+        }
+        let mut a_vector = if variance > 0.0 {
+            largest.map(|value| value / variance)
+        } else {
+            [1.0; 3]
+        };
 
         for i in 0..power_iterations {
             Self::ssymv(axis, covar, &a_vector);

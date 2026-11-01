@@ -115,9 +115,11 @@ sha2 = { version = "0.10", features = ["asm"] }
 trillion3d-math = { path = "../math/rust", features = ["golden"] }
 
 # `block_compression` 0.10.0 as published (git 454e069802a600b8e225fb2c9dca3049630b8523), its MIT
-# licence kept, with one fix: `encode/common.rs:compute_axis` starts its power iteration from the
-# covariance row of the largest diagonal instead of grey, which a block varying orthogonally to grey
-# nulls — a red-to-green ramp came out flat in mode 6.
+# licence kept, with the changes `THIRD_PARTY_NOTICES.md` lists: `encode/common.rs:compute_axis` and
+# `compute_axis3` start their power iteration from the covariance row of the largest diagonal instead
+# of grey, which a block varying orthogonally to grey nulls — a red-to-green ramp came out flat in
+# mode 6 —; BC2's alpha rounds to the nearest; and BC7's search is rewritten for speed, every byte
+# it writes the same (`encode/bc7_search.rs`; `texture/blocks/tests/bc7_bytes.rs` holds it).
 [patch.crates-io]
 block_compression = { path = "vendor/block_compression" }
 

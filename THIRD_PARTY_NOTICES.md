@@ -158,9 +158,11 @@ https://www.apache.org/licenses/LICENSE-2.0.
 
 `block_compression` is a Rust port of Intel's ISPC Texture Compressor. It is carried in
 `packages/asset-compiler-rust/vendor/block_compression` as published (git
-454e069802a600b8e225fb2c9dca3049630b8523), with one change marked in
-`src/encode/common.rs:compute_axis`: its principal-axis search starts from the covariance row of the
-largest diagonal entry instead of grey. Its licence, kept in the vendored folder:
+454e069802a600b8e225fb2c9dca3049630b8523), with three changes, each marked `Trillion3D patch`:
+`src/encode/common.rs:compute_axis` and `src/encode/bc1_to_5.rs:compute_axis3`, whose principal-axis
+searches start from the covariance row of the largest diagonal entry instead of grey; the BC7 search
+rewritten for speed around `src/encode/bc7_search.rs`, which writes the same bytes; and BC2's alpha
+rounded to its nearest four bits. Its licence, kept in the vendored folder:
 
 ```
 Copyright (c) 2025, Nils Hasenbanck

@@ -23,8 +23,8 @@ fn texel_bytes(texels: &fit::Texels) -> [u8; 64] {
 /// (`fit::block_texels`) — and the same part inside the level: the one searched, whose bytes and
 /// read-back the others take, since a block is encoded from its texels alone.
 fn first_alike(pixels: &[u8], size @ (width, height): (u32, u32)) -> Vec<u32> {
-    use std::collections::HashMap;
-    use std::hash::{DefaultHasher, Hash, Hasher};
+    use std::hash::{Hash, Hasher};
+    use trillion3d_page_codec::hash::{WordHasher, WordMap};
     let (across, _) = blocks_of(width, height);
     let across = across as usize;
     let count = across * blocks_of(width, height).1 as usize;
@@ -37,12 +37,12 @@ fn first_alike(pixels: &[u8], size @ (width, height): (u32, u32)) -> Vec<u32> {
     let digests: Vec<u64> = (0..count)
         .into_par_iter()
         .map(|block| {
-            let mut hasher = DefaultHasher::new();
+            let mut hasher = WordHasher::default();
             key(block).hash(&mut hasher);
             hasher.finish()
         })
         .collect();
-    let mut first: HashMap<u64, u32> = HashMap::new();
+    let mut first: WordMap<u64, u32> = WordMap::default();
     (0..count)
         .map(|block| {
             let seen = *first.entry(digests[block]).or_insert(block as u32);

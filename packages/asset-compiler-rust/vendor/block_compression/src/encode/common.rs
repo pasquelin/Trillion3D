@@ -3,6 +3,7 @@ pub(crate) const fn sq(x: f32) -> f32 {
     x * x
 }
 
+#[inline(always)]
 pub(crate) fn get_unquant_value(bits: u32, index: i32) -> i32 {
     match bits {
         2 => {
@@ -204,116 +205,266 @@ pub(crate) fn opt_endpoints(
     }
 }
 
-// Principal Component Analysis (PCA) bound
-pub(crate) fn get_pca_bound(covar: &[f32; 10], channels: usize) -> f32 {
-    const POWER_ITERATIONS: u32 = 4; // Quite approximative, but enough for bounding
+// Trillion3D patch: the principal axes and their bounds, one body for `N` matrices side by side: the
+// lanes of a vector for BC7's search (`bc7_search.rs`), one lane for BC6H's. Each lane's operations
+// and their order are the published scalar code's, nothing fused or reordered, so it rounds the same.
 
-    let mut covar_scaled = *covar;
-    let inv_var = 1.0 / (256.0 * 256.0);
-    for covar_scaled in covar_scaled.iter_mut() {
-        *covar_scaled *= inv_var;
+/// One value of `N` matrices side by side.
+pub(crate) type Lane<const N: usize> = [f32; N];
+/// What `compute_stats_masked` sums, of `N` subsets, moment by moment.
+pub(crate) type Stats<const N: usize> = [Lane<N>; 15];
+/// A symmetric matrix's ten values, of `N` matrices.
+type Covariance<const N: usize> = [Lane<N>; 10];
+
+macro_rules! lanes {
+    ($($name:ident: $op:tt),*) => {$(
+        #[inline(always)]
+        pub(crate) fn $name<const N: usize>(a: Lane<N>, b: Lane<N>) -> Lane<N> {
+            let mut out = [0.0; N];
+            for lane in 0..N {
+                out[lane] = a[lane] $op b[lane];
+            }
+            out
+        }
+    )*};
+}
+lanes!(add: +, sub: -, mul: *, div: /);
+
+// The next two take a value, not an array of it: on Darwin `[value; N]` is a call to
+// `memset_pattern16`, far dearer than the sum it feeds.
+#[inline(always)]
+fn add_value<const N: usize>(a: Lane<N>, value: f32) -> Lane<N> {
+    let mut out = [0.0; N];
+    for lane in 0..N {
+        out[lane] = a[lane] + value;
     }
-
-    const EPS: f32 = sq(0.001);
-    covar_scaled[0] += EPS;
-    covar_scaled[4] += EPS;
-    covar_scaled[7] += EPS;
-
-    let mut axis = [0.0; 4];
-    compute_axis(&mut axis, &covar_scaled, POWER_ITERATIONS, channels);
-
-    let mut a_vec = [0.0; 4];
-    if channels == 3 {
-        ssymv3(&mut a_vec, &covar_scaled, &axis);
-    } else if channels == 4 {
-        ssymv4(&mut a_vec, &covar_scaled, &axis);
-    }
-
-    let mut sq_sum = 0.0;
-    for &value in a_vec[..channels].iter() {
-        sq_sum += sq(value);
-    }
-    let lambda = sq_sum.sqrt();
-
-    let mut bound = covar_scaled[0] + covar_scaled[4] + covar_scaled[7];
-    if channels == 4 {
-        bound += covar_scaled[9];
-    }
-    bound -= lambda;
-
-    f32::max(bound, 0.0)
+    out
 }
 
-pub(crate) fn ssymv3(a: &mut [f32; 4], covar: &[f32; 10], b: &[f32; 4]) {
-    a[0] = covar[0] * b[0] + covar[1] * b[1] + covar[2] * b[2];
-    a[1] = covar[1] * b[0] + covar[4] * b[1] + covar[5] * b[2];
-    a[2] = covar[2] * b[0] + covar[5] * b[1] + covar[7] * b[2];
+#[inline(always)]
+fn mul_value<const N: usize>(a: Lane<N>, value: f32) -> Lane<N> {
+    let mut out = [0.0; N];
+    for lane in 0..N {
+        out[lane] = a[lane] * value;
+    }
+    out
 }
 
-pub(crate) fn ssymv4(a: &mut [f32; 4], covar: &[f32; 10], b: &[f32; 4]) {
-    a[0] = covar[0] * b[0] + covar[1] * b[1] + covar[2] * b[2] + covar[3] * b[3];
-    a[1] = covar[1] * b[0] + covar[4] * b[1] + covar[5] * b[2] + covar[6] * b[3];
-    a[2] = covar[2] * b[0] + covar[5] * b[1] + covar[7] * b[2] + covar[8] * b[3];
-    a[3] = covar[3] * b[0] + covar[6] * b[1] + covar[8] * b[2] + covar[9] * b[3];
+#[inline(always)]
+fn root<const N: usize>(a: Lane<N>) -> Lane<N> {
+    let mut out = [0.0; N];
+    for lane in 0..N {
+        out[lane] = a[lane].sqrt();
+    }
+    out
 }
 
-pub(crate) fn compute_axis(
-    axis: &mut [f32; 4],
-    covar: &[f32; 10],
+#[inline(always)]
+fn inverse<const N: usize>(a: Lane<N>) -> Lane<N> {
+    let mut out = [0.0; N];
+    for lane in 0..N {
+        out[lane] = 1.0 / a[lane];
+    }
+    out
+}
+
+/// All ones in the lanes of `a` that `holds`.
+#[inline(always)]
+fn lanes_where<const N: usize>(a: Lane<N>, holds: impl Fn(usize, f32) -> bool) -> [u32; N] {
+    let mut take = [0; N];
+    for lane in 0..N {
+        take[lane] = if holds(lane, a[lane]) { !0 } else { 0 };
+    }
+    take
+}
+
+/// `a` in the lanes `take` holds all ones, `b` in the others.
+#[inline(always)]
+fn pick<const N: usize>(take: [u32; N], a: Lane<N>, b: Lane<N>) -> Lane<N> {
+    let mut out = [0.0; N];
+    for lane in 0..N {
+        out[lane] =
+            f32::from_bits((a[lane].to_bits() & take[lane]) | (b[lane].to_bits() & !take[lane]));
+    }
+    out
+}
+
+/// `a` in the lanes `take` holds all ones, `value` in the others.
+#[inline(always)]
+fn pick_value<const N: usize>(take: [u32; N], a: Lane<N>, value: f32) -> Lane<N> {
+    let mut out = [0.0; N];
+    for lane in 0..N {
+        out[lane] = f32::from_bits((a[lane].to_bits() & take[lane]) | (value.to_bits() & !take[lane]));
+    }
+    out
+}
+
+const DIAGONAL: [usize; 4] = [0, 4, 7, 9];
+const ROWS: [[usize; 4]; 4] = [[0, 1, 2, 3], [1, 4, 5, 6], [2, 5, 7, 8], [3, 6, 8, 9]];
+const INV_VAR: f32 = 1.0 / (256.0 * 256.0);
+const EPS: f32 = sq(0.001);
+
+/// Row `row` of `covar` times `vector`, the channels added left to right.
+#[inline(always)]
+fn row_product<const CHANNELS: usize, const N: usize>(
+    covar: &Covariance<N>,
+    vector: &[Lane<N>; 4],
+    row: usize,
+) -> Lane<N> {
+    let mut sum = mul(covar[ROWS[row][0]], vector[0]);
+    for p in 1..CHANNELS {
+        sum = add(sum, mul(covar[ROWS[row][p]], vector[p]));
+    }
+    sum
+}
+
+/// The principal axis of each matrix of `covar`, by power iteration.
+///
+/// Trillion3D patch: the power iteration used to start from the grey vector (1, 1, 1, 1). A block
+/// whose colours vary along an axis orthogonal to grey — a red-to-green ramp, ΔR = −ΔG — has that
+/// vector in its covariance's null space: the iteration stays on grey, every texel projects to the
+/// same point, and every one-subset mode encodes a flat block (14 dB on a ramp mode 6 holds at 45).
+/// The standard fix starts from the covariance row of the largest diagonal entry, scaled by that
+/// entry so the start is of unit order like the grey vector was: a start strictly better than grey,
+/// not a guarantee — that row can still miss the dominant axis. Every caller adds `EPS` to the
+/// diagonal, so the entry is never zero; a flat block starts, and stays, on (1, 0, 0[, 0]).
+#[inline(always)]
+fn compute_axes<const CHANNELS: usize, const N: usize>(
+    covar: &Covariance<N>,
     power_iterations: u32,
-    channels: usize,
-) {
-    // Trillion3D patch: the power iteration used to start from the grey vector (1, 1, 1, 1). A
-    // block whose colours vary along an axis orthogonal to grey — a red-to-green ramp, ΔR = −ΔG —
-    // has that vector in its covariance's null space: the iteration stays on grey, every texel
-    // projects to the same point, and every one-subset mode encodes a flat block (14 dB on a ramp
-    // mode 6 holds at 45). The standard fix starts from the covariance row of the largest
-    // diagonal entry, scaled by that entry so the start is of unit order like the grey vector
-    // was: a start strictly better than grey, not a guarantee — that row can still miss the
-    // dominant axis. Every caller adds `EPS` to the diagonal, so the entry is never zero; a flat
-    // block starts, and stays, on (1, 0, 0[, 0]).
-    const DIAGONAL: [usize; 4] = [0, 4, 7, 9];
-    const ROWS: [[usize; 4]; 4] = [[0, 1, 2, 3], [1, 4, 5, 6], [2, 5, 7, 8], [3, 6, 8, 9]];
-    let mut largest = 0;
-    for p in 1..channels {
-        if covar[DIAGONAL[p]] > covar[DIAGONAL[largest]] {
-            largest = p;
+) -> [Lane<N>; 4] {
+    let mut largest = covar[DIAGONAL[0]];
+    let mut row = [[0.0; N]; 4];
+    for p in 0..CHANNELS {
+        row[p] = covar[ROWS[0][p]];
+    }
+    for c in 1..CHANNELS {
+        let diagonal = covar[DIAGONAL[c]];
+        let take = lanes_where(diagonal, |lane, value| value > largest[lane]);
+        largest = pick(take, diagonal, largest);
+        for p in 0..CHANNELS {
+            row[p] = pick(take, covar[ROWS[c][p]], row[p]);
         }
     }
-    let mut a_vec = [1.0, 1.0, 1.0, 1.0];
+
     // A NaN covariance — an empty subset of a partition, 0 / 0 — survives `EPS`: its diagonal is
     // not a finite positive number, and the start falls back to grey, as before the patch.
-    let diagonal = covar[DIAGONAL[largest]];
-    if diagonal.is_finite() && diagonal > 0.0 {
-        for p in 0..channels {
-            a_vec[p] = covar[ROWS[largest][p]] / diagonal;
-        }
+    let starts = lanes_where(largest, |_, diagonal| diagonal.is_finite() && diagonal > 0.0);
+    let mut a_vec = [[0.0; N]; 4];
+    for p in 0..CHANNELS {
+        a_vec[p] = pick_value(starts, div(row[p], largest), 1.0);
     }
 
     for i in 0..power_iterations {
-        if channels == 3 {
-            ssymv3(axis, covar, &a_vec);
-        } else if channels == 4 {
-            ssymv4(axis, covar, &a_vec);
+        let mut axis = [[0.0; N]; 4];
+        for row in 0..CHANNELS {
+            axis[row] = row_product::<CHANNELS, N>(covar, &a_vec, row);
         }
-
-        a_vec[..channels].copy_from_slice(&axis[..channels]);
+        a_vec = axis;
 
         // Renormalize every other iteration
         if i % 2 == 1 {
-            let mut norm_sq = 0.0;
-            for p in 0..channels {
-                norm_sq += sq(axis[p]);
+            let mut norm_sq = mul(axis[0], axis[0]);
+            for p in 1..CHANNELS {
+                norm_sq = add(norm_sq, mul(axis[p], axis[p]));
             }
 
-            let rnorm = 1.0 / norm_sq.sqrt();
-            for value in a_vec[..channels].iter_mut() {
-                *value *= rnorm;
+            let rnorm = inverse(root(norm_sq));
+            for p in 0..CHANNELS {
+                a_vec[p] = mul(a_vec[p], rnorm);
             }
         }
     }
 
-    axis[..channels].copy_from_slice(&a_vec[..channels]);
+    a_vec
+}
+
+/// The covariances of `stats`, of `CHANNELS` channels.
+#[inline(always)]
+fn covariances<const CHANNELS: usize, const N: usize>(stats: &Stats<N>) -> Covariance<N> {
+    let term = |square: usize, a: usize, b: usize| {
+        sub(stats[square], div(mul(stats[a], stats[b]), stats[14]))
+    };
+    let mut covar = [[0.0; N]; 10];
+    covar[0] = term(0, 10, 10);
+    covar[1] = term(1, 10, 11);
+    covar[2] = term(2, 10, 12);
+
+    covar[4] = term(4, 11, 11);
+    covar[5] = term(5, 11, 12);
+
+    covar[7] = term(7, 12, 12);
+
+    if CHANNELS == 4 {
+        covar[3] = term(3, 10, 13);
+        covar[6] = term(6, 11, 13);
+        covar[8] = term(8, 12, 13);
+        covar[9] = term(9, 13, 13);
+    }
+    covar
+}
+
+/// The principal axis of each subset of `stats`.
+#[inline(always)]
+pub(crate) fn pca_axes<const CHANNELS: usize, const N: usize>(stats: &Stats<N>) -> [Lane<N>; 4] {
+    const POWER_ITERATIONS: u32 = 8; // 4 not enough for HQ
+
+    let mut covar = covariances::<CHANNELS, N>(stats);
+    for value in &mut covar {
+        *value = mul_value(*value, INV_VAR);
+    }
+    for at in DIAGONAL {
+        covar[at] = add_value(covar[at], EPS);
+    }
+
+    compute_axes::<CHANNELS, N>(&covar, POWER_ITERATIONS)
+}
+
+// Principal Component Analysis (PCA) bound
+#[inline(always)]
+fn pca_bounds<const CHANNELS: usize, const N: usize>(covar: &Covariance<N>) -> Lane<N> {
+    const POWER_ITERATIONS: u32 = 4; // Quite approximative, but enough for bounding
+
+    let mut scaled = *covar;
+    for value in &mut scaled {
+        *value = mul_value(*value, INV_VAR);
+    }
+    for at in [0, 4, 7] {
+        scaled[at] = add_value(scaled[at], EPS);
+    }
+
+    let axis = compute_axes::<CHANNELS, N>(&scaled, POWER_ITERATIONS);
+
+    let mut sq_sum = [0.0; N];
+    for row in 0..CHANNELS {
+        let value = row_product::<CHANNELS, N>(&scaled, &axis, row);
+        sq_sum = add(sq_sum, mul(value, value));
+    }
+    let lambda = root(sq_sum);
+
+    let mut bound = add(add(scaled[0], scaled[4]), scaled[7]);
+    if CHANNELS == 4 {
+        bound = add(bound, scaled[9]);
+    }
+    bound = sub(bound, lambda);
+
+    let mut held = [0.0; N];
+    for lane in 0..N {
+        held[lane] = f32::max(bound[lane], 0.0);
+    }
+    held
+}
+
+/// What `block_pca_bound_split` measures of a partition in two subsets, of `N` partitions.
+#[inline(always)]
+pub(crate) fn pca_bounds_split<const CHANNELS: usize, const N: usize>(
+    (one, other): (&Stats<N>, &Stats<N>),
+) -> Lane<N> {
+    let bound = add(
+        pca_bounds::<CHANNELS, N>(&covariances::<CHANNELS, N>(one)),
+        pca_bounds::<CHANNELS, N>(&covariances::<CHANNELS, N>(other)),
+    );
+    mul_value(root(bound), 256.0)
 }
 
 pub(crate) fn compute_stats_masked(
@@ -356,26 +507,8 @@ pub(crate) fn compute_stats_masked(
     }
 }
 
-pub(crate) fn covar_from_stats(covar: &mut [f32; 10], stats: [f32; 15], channels: usize) {
-    covar[0] = stats[0] - stats[10] * stats[10] / stats[14];
-    covar[1] = stats[1] - stats[10] * stats[11] / stats[14];
-    covar[2] = stats[2] - stats[10] * stats[12] / stats[14];
-
-    covar[4] = stats[4] - stats[11] * stats[11] / stats[14];
-    covar[5] = stats[5] - stats[11] * stats[12] / stats[14];
-
-    covar[7] = stats[7] - stats[12] * stats[12] / stats[14];
-
-    if channels == 4 {
-        covar[3] = stats[3] - stats[10] * stats[13] / stats[14];
-        covar[6] = stats[6] - stats[11] * stats[13] / stats[14];
-        covar[8] = stats[8] - stats[12] * stats[13] / stats[14];
-        covar[9] = stats[9] - stats[13] * stats[13] / stats[14];
-    }
-}
-
-pub(crate) fn compute_covar_dc_masked(
-    covar: &mut [f32; 10],
+pub(crate) fn block_pca_axis(
+    axis: &mut [f32; 4],
     dc: &mut [f32; 4],
     block: &[f32; 64],
     mask: u32,
@@ -389,33 +522,12 @@ pub(crate) fn compute_covar_dc_masked(
         dc[p] = stats[10 + p] / stats[14];
     }
 
-    covar_from_stats(covar, stats, channels);
-}
-
-pub(crate) fn block_pca_axis(
-    axis: &mut [f32; 4],
-    dc: &mut [f32; 4],
-    block: &[f32; 64],
-    mask: u32,
-    channels: usize,
-) {
-    const POWER_ITERATIONS: u32 = 8; // 4 not enough for HQ
-
-    let mut covar = [0.0; 10];
-    compute_covar_dc_masked(&mut covar, dc, block, mask, channels);
-
-    const INV_VAR: f32 = 1.0 / (256.0 * 256.0);
-    for covar in covar.iter_mut() {
-        *covar *= INV_VAR;
-    }
-
-    const EPS: f32 = sq(0.001);
-    covar[0] += EPS;
-    covar[4] += EPS;
-    covar[7] += EPS;
-    covar[9] += EPS;
-
-    compute_axis(axis, &covar, POWER_ITERATIONS, channels);
+    let stats = stats.map(|moment| [moment]);
+    let axes = match channels {
+        3 => pca_axes::<3, 1>(&stats),
+        _ => pca_axes::<4, 1>(&stats),
+    };
+    *axis = axes.map(|[value]| value);
 }
 
 pub(crate) fn block_pca_bound_split(
@@ -427,21 +539,13 @@ pub(crate) fn block_pca_bound_split(
     let mut stats = [0.0; 15];
     compute_stats_masked(&mut stats, block, mask, channels);
 
-    let mut covar1 = [0.0; 10];
-    covar_from_stats(&mut covar1, stats, channels);
-
-    for i in 0..15 {
-        stats[i] = full_stats[i] - stats[i];
-    }
-
-    let mut covar2 = [0.0; 10];
-    covar_from_stats(&mut covar2, stats, channels);
-
-    let mut bound = 0.0;
-    bound += get_pca_bound(&covar1, channels);
-    bound += get_pca_bound(&covar2, channels);
-
-    bound.sqrt() * 256.0
+    let other: Stats<1> = std::array::from_fn(|i| [full_stats[i] - stats[i]]);
+    let one = stats.map(|moment| [moment]);
+    let [bound] = match channels {
+        3 => pca_bounds_split::<3, 1>((&one, &other)),
+        _ => pca_bounds_split::<4, 1>((&one, &other)),
+    };
+    bound
 }
 
 pub(crate) fn block_quant(
@@ -509,21 +613,34 @@ pub(crate) fn block_segment_core(ep: &mut [f32], block: &[f32; 64], mask: u32, c
     let mut axis = [0.0; 4];
     let mut dc = [0.0; 4];
     block_pca_axis(&mut axis, &mut dc, block, mask, channels);
+    segment_along_axis(ep, block, mask, channels, (axis, dc));
+}
 
+/// Trillion3D patch: the segment of the texels of `mask` along their `axis`, from their mean `dc`:
+/// every texel's position along it first, the sixteen side by side, then the extremes of those of
+/// `mask`, in rank order.
+pub(crate) fn segment_along_axis(
+    ep: &mut [f32],
+    block: &[f32; 64],
+    mask: u32,
+    channels: usize,
+    (axis, dc): ([f32; 4], [f32; 4]),
+) {
     let mut ext = [f32::INFINITY, f32::NEG_INFINITY];
 
-    // Find min/max
-    let mut mask_shifted = mask << 1;
-    for k in 0..16 {
-        mask_shifted >>= 1;
-        if (mask_shifted & 1) == 0 {
-            continue;
+    let mut dots = [0.0; 16];
+    for p in 0..channels {
+        let (channel, axis, dc) = (&block[16 * p..16 * p + 16], axis[p], dc[p]);
+        for k in 0..16 {
+            dots[k] += axis * (channel[k] - dc);
         }
+    }
 
-        let mut dot = 0.0;
-        for p in 0..channels {
-            dot += axis[p] * (block[16 * p + k] - dc[p]);
-        }
+    // Find min/max
+    let mut left = mask & 0xFFFF;
+    while left != 0 {
+        let dot = dots[left.trailing_zeros() as usize];
+        left &= left - 1;
 
         ext[0] = f32::min(ext[0], dot);
         ext[1] = f32::max(ext[1], dot);

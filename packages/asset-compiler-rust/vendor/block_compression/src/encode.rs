@@ -6,6 +6,8 @@ mod bc1_to_5;
 mod bc6h;
 #[cfg(feature = "bc7")]
 mod bc7;
+#[cfg(feature = "bc7")]
+mod bc7_search;
 #[cfg(any(feature = "bc6h", feature = "bc7"))]
 mod common;
 
