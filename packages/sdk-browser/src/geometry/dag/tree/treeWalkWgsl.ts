@@ -1,7 +1,7 @@
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
-import { rayBoxEntry, rayInverseDirection } from '../../../../../math/src/wgsl/geometry.ts'
+import { rayBoxFrom, rayInverseDirection } from '../../../../../math/src/wgsl/geometry.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { NODE_CHILD_COUNT, NODE_FIRST_CHILD, NODE_KIND } from '../nodeLayout.ts'
 import { TREE_GROUP } from '../placement/placementTree.ts'
@@ -26,6 +26,8 @@ type TreeWalk = {
   table: string
   /** Statements entering placement `w`, which the walk leaves when they `return`. */
   enter: string
+  /** Where the ray starts, an expression: what lies before it is not walked (`rayBoxFrom`). None, from its origin. */
+  from?: string
   /** Where the ray enters placement `w`'s world box, an expression of `w` past `best.distance` where it
    *  meets none: a group's members are then entered nearest first, as a cell's children are. A host
    *  that reads no member's box leaves it out: a group's members are entered in turn. */
@@ -46,7 +48,7 @@ type TreeWalk = {
  *  the slot no placement holds (`NO_INDEX`), with the functions of its cast (`placementTreeCast`). */
 export const PLACEMENT_TREE_WALK_WGSL = wgslBlock(
   'PLACEMENT_TREE_WALK_WGSL',
-  [rayBoxEntry, rayInverseDirection, doubleAsSingle, NO_INDEX],
+  [rayBoxFrom, rayInverseDirection, doubleAsSingle, NO_INDEX],
   wgslConsts({
     WALK_DEPTH: TREE_DEPTH,
     WALK_LIST,
@@ -64,7 +66,7 @@ const childEntry = (t: TreeWalk) => {
   const [low, high] = [`${t.table}Low(first+k)`, `${t.table}High(first+k)`].map((corner, side) =>
     t.grow ? `${corner}${side ? '+' : '-'}vec3f(${t.grow})` : corner,
   )
-  const cell = `rayBoxEntry(${low},${high},origin,inverse,best.distance)`
+  const cell = `rayBoxFrom(${low},${high},origin,inverse,${t.from ?? '0.0'},best.distance)`
   if (!t.entry) return `let e=${cell};`
   return `var e=best.distance+1.0;
     if(!group){e=${cell};}

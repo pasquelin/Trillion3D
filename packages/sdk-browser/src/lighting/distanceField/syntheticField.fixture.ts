@@ -174,11 +174,17 @@ function scopeOf(field: Field, cells: Uint32Array = new Uint32Array(4)) {
   }
 }
 
-/** The march of the field `field` and the reads around it. */
-export function build(field: Field) {
+/** The march of the field `field` and the reads around it; `near`, the march that keeps where a ray came near a surface. */
+export function build(field: Field, near = false) {
   return shaderRun<{
     gdfTraceInput: (...a: unknown[]) => Input
-    gdfTrace: (input: Input) => { hitTime: number; clipmap: number; steps: number; expand: number }
+    gdfTrace: (input: Input) => {
+      hitTime: number
+      clipmap: number
+      steps: number
+      expand: number
+      nearTime: number
+    }
     gdfNormal: (p: Vec3, clipmap: number, fallback: Vec3) => Vec3
     gdfClipmapAt: (p: Vec3) => number
     gdfClipRayOutside: (
@@ -189,7 +195,7 @@ export function build(field: Field) {
     ) => { start: number; length: number }
     gdfCoverageSample: (page: number, local: Vec3) => number
   }>(
-    wgslModule(globalDistanceFieldTraceWgsl(0, 0, false)),
+    wgslModule(globalDistanceFieldTraceWgsl(0, 0, false, near)),
     [
       'gdfTraceInput',
       'gdfTrace',

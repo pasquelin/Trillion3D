@@ -19,14 +19,13 @@ import {
 } from './traceBindings.ts'
 import type { TraceInputs, TraceResources } from './traceGroups.ts'
 
-/** The groups of the scene stage that casts its rays through the scene's triangles (`../sceneTraceHardware.ts`): for the answer and for the trace of the rays, one for each surface and the
+/** The groups of the scene stage that casts its rays through the scene's triangles (`../sceneTraceHardware.ts`): for the answer and for the trace of the rays, the opaque surface's, each closure's and the
  *  scene trace's, with what they were made over. */
 type HardwareGroups = {
   opaque: GPUBindGroup
-  front: GPUBindGroup
   scene: GPUBindGroup
-  /** The trace's group 0 for each surface, and its scene trace group with the any-hit test. */
-  hits: { opaque: GPUBindGroup; front: GPUBindGroup }
+  /** The trace's group 0, and its scene trace group with the any-hit test. */
+  hits: GPUBindGroup
   maskedScene: GPUBindGroup
   /** The answer's and the trace's groups of each closure past the first (`TraceResources.closureSides`), in their order; none for one whose normals the frame does not bind. */
   closures: ({ surface: GPUBindGroup; hits: GPUBindGroup } | undefined)[]
@@ -59,19 +58,19 @@ export function hardwareTraceGroups(
   hits: { lit: boolean; grid: readonly [number, number] },
 ): HardwareGroups {
   const words = reflectionHitWords(hits.lit)
-  const { device, grids, front, trace } = reflection
+  const { device, grids, trace } = reflection
   const layout = hardwareSceneLayout(device, light)
   const { identity } = trace.hardware
   const { sceneTrace, views } = rays
   const { hit } = inputs
   const { next } = identity
   next.length = 0
-  next.push(layout, grids, front.grids, front.views.flags, front.views.normals, front.views.lobes)
+  next.push(layout, grids)
   next.push(inputs.flags, inputs.normals, inputs.lobes, inputs.lights)
   next.push(inputs.fog.cubemap, inputs.fog.sampler)
   next.push(inputs.vectors, reflection.depthView)
   next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.instances)
-  next.push(grids.hits(words, hits.grid), front.grids.hits(words, hits.grid))
+  next.push(grids.hits(words, hits.grid))
   const sides = reflection.closureSides?.sides ?? []
   for (const side of sides)
     next.push(
@@ -110,7 +109,7 @@ export function hardwareTraceGroups(
           vectors: inputs.vectors,
           depthHistory: reflection.depthView,
           traceOut: own.fresh,
-          pendingIn: { buffer: own.pending },
+          pendingIn: { buffer: own.refined },
         }),
         ...surfaceHitCardsEntries(REFLECTION_HIT_BINDINGS, hit),
         ...rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog),
@@ -131,7 +130,7 @@ export function hardwareTraceGroups(
           lobes: pixels.lobes,
           rays: own.rays,
           lights: { buffer: inputs.lights },
-          pendingIn: { buffer: own.pending },
+          pendingIn: { buffer: own.refined },
           hits: { buffer: own.hits(words, hits.grid) },
         }),
         ...dagReadGroupEntries(views),
@@ -145,9 +144,8 @@ export function hardwareTraceGroups(
       return { surface: surface(pixels, side.grids), hits: hitsOf(pixels, side.grids) }
     }),
     opaque: surface(inputs, grids),
-    front: surface(front.views, front.grids),
     scene,
-    hits: { opaque: hitsOf(inputs, grids), front: hitsOf(front.views, front.grids) },
+    hits: hitsOf(inputs, grids),
     maskedScene,
   })
 }

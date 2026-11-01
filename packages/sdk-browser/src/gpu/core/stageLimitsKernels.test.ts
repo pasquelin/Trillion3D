@@ -69,10 +69,10 @@ test("the reflections' hit lighting fits WebGPU's defaults: the scene stage with
   const { device, pipelineLayouts: layouts } = fakeDevice()
   hardwareReflectionKernels(device, WORD_LIGHT_FORMAT, undefined, true)
   hitLightingKernels(device, WORD_LIGHT_FORMAT)
-  // The trace and its answer, then the compaction, its dispatch, the copy, the sort's arguments and the sort, and the first and second passes of both surfaces.
-  assert.equal(layouts.length, 2 + 5 + 4)
+  // The trace and its answer, then the compaction, its dispatch, the copy, the sort's arguments and the sort, and the first and second passes.
+  assert.equal(layouts.length, 2 + 5 + 2)
   withinDefaults(layouts, 'the reflection hit lighting')
-  for (const layout of layouts.slice(-4))
+  for (const layout of layouts.slice(-2))
     assert.ok(
       (storageBufferCount(layout) ?? 0) <= 8,
       'a lit pass binds at most eight storage buffers',

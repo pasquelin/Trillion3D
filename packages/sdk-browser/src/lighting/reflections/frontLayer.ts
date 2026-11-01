@@ -11,7 +11,7 @@
  *   very image's, for the reflections and the lights' screen rays alike;
  * - a fragment that reflects (lit, of the physical model) writes the surface the trace reads, as the
  *   surface buffer holds the opaque one's: its flags, its normal and roughness, its lobes — where the settings trace the front
- *   layer (`ReflectionSettings.frontLayer`, `reflectionFrontLayer`: off by default, never at the level `high`, always at
+ *   layer (`ReflectionSettings.frontLayer`, `reflectionFrontLayer`: on by default from the level `high`, always at
  *   `cinematic`); without it the pass writes the covering depth alone and no front surface is traced.
  *
  * The nearest of the fragments that do either is kept (its depth, `depth`). The trace answers the

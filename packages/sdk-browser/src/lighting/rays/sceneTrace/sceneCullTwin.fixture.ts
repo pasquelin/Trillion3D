@@ -129,7 +129,7 @@ export function shipped(p: Placed, c: Culling) {
     viewDirection: c.direction,
     viewDistanceScale: c.scale,
   }
-  const kernel = shaderRun<{ scCulled(w: number): boolean }>(SCENE_CULL_WGSL, ['scCulled'], {
+  const kernel = shaderRun<{ scCulled(w: number): number }>(SCENE_CULL_WGSL, ['scCulled'], {
     stParams: params,
     framesWord: (_w: number, k: number) =>
       k === ROOT_WORD
@@ -145,7 +145,7 @@ export function shipped(p: Placed, c: Culling) {
     nodesLow: () => p.low,
     nodesHigh: () => p.high,
   })
-  return kernel.scCulled(0)
+  return kernel.scCulled(0) !== 0
 }
 
 /** The placement at `distance` metres along `direction`, its box a cube of half side `half`. */

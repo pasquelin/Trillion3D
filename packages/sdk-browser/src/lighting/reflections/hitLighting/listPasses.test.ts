@@ -59,8 +59,8 @@ test('the list’s stages are compiled once a device, whatever the format of the
   const first = hitLightingKernels(device, WORD_LIGHT_FORMAT)
   const second = hitLightingKernels(device, 'rgba16float')
   assert.notEqual(first, second)
-  assert.equal(first.layer(0).list, second.layer(1).list)
-  assert.equal(first.layer(0).list, stages)
-  // The compaction once, then per format the first and second passes of both surfaces; the list's four were made with `litListStages`.
-  assert.equal(pipelineLayouts.length - before, 4 + 4 + 1)
+  assert.equal(first.opaque.list, second.opaque.list)
+  assert.equal(first.opaque.list, stages)
+  // The compaction once, then per format the first and second passes; the list's four were made with `litListStages`.
+  assert.equal(pipelineLayouts.length - before, 2 + 2 + 1)
 })

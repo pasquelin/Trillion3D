@@ -102,7 +102,7 @@ import {
  * (0.1 cm) along its normal as far as the ray leans on it, to the longest ray, culling the back faces of the primitives that are not
  * two-sided and passing the translucent ones; the surface cache is read at the triangle it meets, with the cone of the ray, the
  * hit bringing no light where no card gives any, and a trace that stopped after `surfaceCacheHardwareRayTracingMaxIterations`
- * triangles having met nothing being a black hit (one that met a triangle keeps its hit's light). A ray that meets nothing goes on as a march's would: to the screen's far trace, which
+ * triangles having met nothing keeping the field's answer (one that met a triangle keeps its hit's light). A ray that meets nothing goes on as a march's would: to the screen's far trace, which
  * begins where the ray leaves the scene trace's culling radius, then to the environment. Off, or where the scene has
  * no acceleration structures, the rays are marched through the global distance field.
  *
@@ -152,7 +152,7 @@ import {
  *
  * THE TRANSLUCENT SURFACES' REFLECTION OF THE SCENE (`reflectionTranslucencyRadianceCache`, true; `reflectionTranslucencyScreenQuality`, 0: twelve steps across the screen leave a thin pane a grain of chance hits): a blended, water or
  * transmissive fragment that is not the traced front layer reflects, along its mirror direction, in this order: the screen probes' radiance cache where it
- * covers the fragment's point (read through a cone of no width, one probe of the eight drawn at one half, the cache's level chosen by the noise of the fragment's pixel at
+ * covers the fragment's point (read through a cone of no width, its eight probes weighed by the fragment's place between them, the cache's level chosen by the noise of the fragment's pixel at
  * the frame modulo eight), else the environment through its lobe; then, where the quality is above 0 and the view was not cut, a march of the last lit image through the
  * depth pyramid in 12 steps (from no offset, rougher surfaces looking at coarser levels) whose hit, faded at the border of both images and by
  * `saturate(2 - 6.6 * roughness)`, replaces what the first answered by the share of its alpha. A device that grants fewer than 23 sampled textures a stage,

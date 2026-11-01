@@ -111,12 +111,11 @@ export async function createTraceStages(
 }
 type TraceStages = Awaited<ReturnType<typeof createTraceStages>>
 
-/** The scene stage that casts its rays through the scene's triangles, compiled: its pipeline for the opaque surface (0) and the
- *  transparents' front one (1) (`hardwareReflectionKernels`, `../reflectionPipelines.ts`). */
+/** The scene stage that casts the opaque surface's rays through the scene's triangles, compiled (`hardwareReflectionKernels`, `../reflectionPipelines.ts`). */
 interface HardwareStage {
   /** The trace of the rays through the triangles, then `pipeline` answers from what they met. */
-  hit(layer: number): GPUComputePipeline
-  pipeline(layer: number): GPUComputePipeline
+  hit(): GPUComputePipeline
+  pipeline(): GPUComputePipeline
   /** The format of the surface cache's final light the stage is for (`lightAtlasFormat`). */
   readonly light: LightAtlasFormat
   /** Whether the stage marks the hits to light again, the records of its hits being a word longer (`reflectionHitWords`). */
@@ -270,23 +269,22 @@ function dispatchReflectionMeshes(
   }
 }
 
-/** The scene stage through the scene's triangles over the list `over`: the trace of the rays, then the answer from the triangles they met (the second dispatch sees the first's writes), for the surface of the layer `layer` whose groups are `hit` and `answer`. */
+/** The mirror rays through the scene's triangles over the list `over` (`trace.ts`): the trace of the rays, then the answer from the triangles they met (the second dispatch sees the first's writes), the groups those of the surface `hit` and `answer` name. */
 function dispatchHardwareScene(
   pass: GPUComputePassEncoder,
   traced: {
     stage: HardwareStage
     groups: { maskedScene: GPUBindGroup; scene: GPUBindGroup }
   },
-  layer: number,
   hit: GPUBindGroup,
   answer: GPUBindGroup,
   over: GPUBuffer,
 ) {
-  pass.setPipeline(traced.stage.hit(layer))
+  pass.setPipeline(traced.stage.hit())
   pass.setBindGroup(0, hit)
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.maskedScene)
   pass.dispatchWorkgroupsIndirect(over, 0)
-  pass.setPipeline(traced.stage.pipeline(layer))
+  pass.setPipeline(traced.stage.pipeline())
   pass.setBindGroup(0, answer)
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.scene)
   pass.dispatchWorkgroupsIndirect(over, 0)
@@ -304,8 +302,8 @@ function dispatchHardwareScene(
  * traces, across and down (the level's row), `frontBlock` the front layer's, `grid` the grid this image uses (`usedAxis` of them along each axis: what the buffers of the scene stage's hits and of the hit lighting are sized on), `reconstruct` whether the opaque surface's and
  * the front one's resolve reads the neighbours' rays. The clear of the unused tracing tiles runs only where a resolve reads
  * a texel of another tile: a surface reconstructing, or tracing for blocks larger than one pixel. With `hardware` and the scene
- * trace of the image (`inputs.rays`) the scene stage is the program that casts its rays through the scene's triangles
- * (`../sceneTraceHardware.ts`), over its own groups (`traceHardwareGroups.ts`). With `meshes` (`meshes.ts`) the opaque surface's scene pass starts with the meshes' fields stage over the
+ * trace of the image (`inputs.rays`) the opaque surface's and the closures' scene stages are followed by the program that casts the mirror rays the
+ * march listed through the scene's triangles (`../sceneTraceHardware.ts`), over its own groups (`traceHardwareGroups.ts`). With `meshes` (`meshes.ts`) the opaque surface's scene pass starts with the meshes' fields stage over the
  * rays the screen missed. With `cache` (`../radianceCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing
  * within their distance read the radiance cache after the scene stage. The history's parity turns every call.
  * With `closures` and the sides of the closures past the first (`TraceResources.closureSides`), each such closure is traced after the opaque surface, by the same
@@ -354,7 +352,7 @@ export function encodeReflectionTrace(
   if (lit && traced) {
     litScratch.length = 0
     for (const at of past) litScratch.push(litSideOf(reflection.closureSides!.sides[at]!, inputs))
-    resetHitLighting(encoder, reflection, sides, grid, lit.vertices, litScratch)
+    resetHitLighting(encoder, reflection, grid, lit.vertices, litScratch)
   }
   for (const { label, kernels } of PASSES) {
     // The hit lighting pass exists only for an image that lights hits again.
@@ -370,7 +368,13 @@ export function encodeReflectionTrace(
         const [x, y] = classifyGroups(size, side === 'opaque' ? block : frontBlock, classifying)
         pass.dispatchWorkgroups(x, y)
       }
-      if (label === REFLECTION_HIT_LIGHTING_PASS && lit && traced && inputs.rays)
+      if (
+        label === REFLECTION_HIT_LIGHTING_PASS &&
+        side === 'opaque' &&
+        lit &&
+        traced &&
+        inputs.rays
+      )
         encodeHitLighting(
           pass,
           lit,
@@ -388,20 +392,17 @@ export function encodeReflectionTrace(
         if (kernel === 'screen' && side === 'opaque') cache?.limits(pass, grids.tracing)
         if (kernel === 'scene' && side === 'opaque' && meshes)
           dispatchReflectionMeshes(pass, groups.opaque, parity, meshes, reflection.grids)
-        if (kernel === 'scene' && traced) {
-          dispatchHardwareScene(
-            pass,
-            traced,
-            side === 'opaque' ? 0 : 1,
-            traced.groups.hits[side],
-            traced.groups[side],
-            grids[LISTS[kernel]],
-          )
-          continue
-        }
         pass.setPipeline(stages[side][kernel])
         pass.setBindGroup(0, groups[side][kernel][parity])
         pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
+        if (kernel === 'scene' && side === 'opaque' && traced)
+          dispatchHardwareScene(
+            pass,
+            traced,
+            traced.groups.hits,
+            traced.groups.opaque,
+            grids.refined,
+          )
       }
       // The rays that met nothing within the distance the cache shortened them to, given the cache's light (`../radianceCache/wgsl.ts`).
       if (label === REFLECTION_SCENE_PASS && side === 'opaque') cache?.reads(pass, grids.tracing)
@@ -451,22 +452,14 @@ export function encodeReflectionTrace(
           const listed = reflectionMeshLists(stages.layouts, reflection.device, grids.meshRays!)
           if (listed) dispatchReflectionMeshes(pass, own, parity, meshes, grids, listed)
         }
-        if (kernel === 'scene' && traced) {
-          const answer = traced.groups.closures[at]
-          if (answer)
-            dispatchHardwareScene(
-              pass,
-              traced,
-              0,
-              answer.hits,
-              answer.surface,
-              grids[LISTS[kernel]],
-            )
-          continue
-        }
         pass.setPipeline(stages.opaque[kernel])
         pass.setBindGroup(0, own[kernel][parity])
         pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
+        if (kernel === 'scene' && traced) {
+          const answer = traced.groups.closures[at]
+          if (answer)
+            dispatchHardwareScene(pass, traced, answer.hits, answer.surface, grids.refined)
+        }
       }
       if (label === REFLECTION_SCENE_PASS) cache?.reads(pass, grids.tracing)
     }

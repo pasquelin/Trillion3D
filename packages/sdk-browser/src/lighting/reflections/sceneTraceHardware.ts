@@ -39,9 +39,9 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
 @group(0) @binding(${REFLECTION_TRACE_BINDINGS.hits}) var<storage,read_write> reflectionHits:array<u32>;`
 
 /**
- * The scene's answer to a reflection (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
- * structures: the ray traced against the primitives' triangles (`../rays/sceneTrace/sceneTraceWgsl.ts`, in group
- * `REFLECTION_HARDWARE_SCENE.group`) instead of marched through the global distance field, the light of the triangle it meets read
+ * The scene's answer to a mirror ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
+ * structures: the ray the march of the global distance field listed, traced against the primitives' triangles
+ * (`../rays/sceneTrace/sceneTraceWgsl.ts`, in group `REFLECTION_HARDWARE_SCENE.group`) over the field's answer, the light of the triangle it meets read
  * in the surface cache's final lighting from the cards of the placement it met (`scHitPlacement`, `scEvaluateMeshCards`,
  * `../surfaceCache/hitWgsl.ts`, in group 0 with the feedback the finer page a cone would have read is asked by). The ray is taken to
  * the eye's frame the scene trace works in (`view.display.yzw`).
@@ -56,7 +56,7 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
  * the cone of the ray (`reflectionHitSpread`: the pixel's angle and the ray's `cone`) at the hit's distance for the radius and
  * `hardware.w` for the depth of a texel from the point, held to the ceiling of a ray, fogged, or the lit image where it agrees
  * and wins the pixel's noise (`reflectionSeenAt`); a hit no card gives any light of is black, a hit all the same. Where the trace found
- * no hit and stopped before its walk was whole (`stComplete`), it is a black hit at the end of the ray; otherwise a ray that hits nothing
+ * no hit and stopped before its walk was whole (`stComplete`, `reflectionWalkStopped`), the field's answer stands; otherwise a ray that hits nothing
  * leaves the scene (`open`, the stage then looking at the screen past it and at the sky). How the ray ended and the triangles it
  * tested are left in `reflectionFate` and `reflectionWork`, as the march's are.
  *
@@ -130,7 +130,7 @@ fn reflectionSceneRayOf(P:vec3f,N:vec3f,R:vec3f,begin:f32,firstPerson:bool)->Ref
  // Where it has something to trace, its start is pulled back by hardware.z, never before hardware.x.
  ray.start=max(max(begin,bias)-reflectionView.hardware.z,bias);
  ray.origin=P+N*(saturate(dot(N,R))*reflectionView.hardware.y);
- ray.flags=${lit ? 'select(ST_SKIP_TRANSLUCENT,ST_MEET_TRANSLUCENT,hitLightOn()&&hitLightRefractions()>0u)' : 'ST_SKIP_TRANSLUCENT'}|ST_CULL_BACK|select(ST_MEET_WORLD_SPACE,0u,firstPerson);
+ ray.flags=${lit ? 'select(ST_SKIP_TRANSLUCENT,ST_MEET_TRANSLUCENT,hitLightOn()&&hitLightRefractions()>0u)' : 'ST_SKIP_TRANSLUCENT'}|ST_CULL_BACK|ST_MEET_CULLED|select(ST_MEET_WORLD_SPACE,0u,firstPerson);
  return ray;
 }
 /** The first word of the record of the texel coord in the hits' buffer. */
@@ -158,6 +158,8 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
      : ''
  }
 }
+/** Whether the walk of the ray of grid texel coord stopped before it was whole, holding no hit. */
+fn reflectionWalkStopped(coord:vec2u)->bool{return (reflectionHits[reflectionHitAt(coord)]&(REFLECTION_HIT_FOUND|REFLECTION_HIT_WHOLE))==0u;}
 fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionSceneTrace{
  reflectionWork=0u;
  let ray=reflectionSceneRayOf(P,N,lobe.R,begin,firstPerson);
@@ -178,10 +180,6 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
    hit.object=reflectionHits[at+3u];
    // @cut found -> ReflectionSceneTrace(RadianceAnswer(vec3f(0.0),false,0.0),false) keep: if(f32(hit.distance)+f32(hit.normal.x)+f32(hit.object)+f32(flags)+f32(ray.origin.x)+f32(ray.start)+f32(P.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
    answer=reflectionHardwareHit(ray.origin,lobe.R,hit,coord,cone);
-   open=false;
-  }else if((flags&REFLECTION_HIT_WHOLE)==0u){
-   // A trace that stopped before its walk was whole, holding no hit, is a black hit at the end of the ray.
-   answer=RadianceAnswer(vec3f(0.0),true,ray.far);
    open=false;
   }
  }

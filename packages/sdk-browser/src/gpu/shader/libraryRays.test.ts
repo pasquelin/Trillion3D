@@ -23,7 +23,7 @@ test('the slab entry is where the slab cut starts, from 0 on, or past the limit 
     const limit = 4
     const span = Float64Array.from([0, limit])
     const inverse = run.rayInverseDirection(direction) as V
-    const entry = run.rayBoxEntry(low, high, origin, inverse, limit) as number
+    const entry = run.rayBoxFrom(low, high, origin, inverse, 0, limit) as number
     if (slabCut(span, low, 0, high, 0, origin, direction)) {
       nearRelative(entry, span[0], `entry ${i}`)
       hits++

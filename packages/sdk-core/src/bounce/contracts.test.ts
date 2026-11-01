@@ -176,12 +176,13 @@ test('the reflections have the reference’s levels: off, then the rows medium, 
   assert.deepEqual(rows({ reflectionQuality: false }).slice(0, 2), ['off', false])
   assert.equal(reflections({ reflectionQuality: 'off' }).maxRoughness, 0)
   assert.equal(reflections({}).maxRoughness, 0.4)
-  // The transparents' front layer is on by default where the level allows it: never at the high level, at the
+  // The transparents' front layer is on by default where the level allows it: from the high level on, at the
   // cinematic level whatever the project says, at the default level unless the project refuses it.
   const front = (options: object) => reflections(options).frontLayer
   assert.equal(front({}), true)
   assert.equal(front({ reflectionFrontLayer: false }), false)
-  assert.equal(front({ reflectionQuality: 'high', reflectionFrontLayer: true }), false)
+  assert.equal(front({ reflectionQuality: 'high', reflectionFrontLayer: true }), true)
+  assert.equal(front({ reflectionQuality: 'medium', reflectionFrontLayer: true }), false)
   assert.equal(front({ reflectionQuality: 'cinematic' }), true)
   assert.equal(front({ reflectionQuality: 'cinematic', reflectionFrontLayer: false }), true)
   assert.equal(front({ reflectionQuality: 'off', reflectionFrontLayer: true }), false)
