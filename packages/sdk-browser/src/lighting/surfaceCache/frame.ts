@@ -119,6 +119,8 @@ export interface SurfaceCacheFrameState {
   readonly feedback: SurfaceFeedback
   /** The GPU's update of the scene, made when `surfaceCacheGpuDrivenUpdate` first asks for it (`gpuDriven.ts`). */
   gpuDriven?: GpuDrivenUpdate
+  /** The texture tiles served up to the last update: one more is a change of what the cards hold. */
+  tilesServed: number
   /** What the rays that read the cache bind of it: its tables, layers, the field's object grid and the table of instances (`surfaceHitReads`). */
   readonly hit: ReturnType<typeof createHitCards>
   atlases?: SurfaceAtlases
@@ -184,6 +186,7 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
     source: { meshCards: rt.context.meshCards },
     settings,
     tables: createSurfaceTables(device),
+    tilesServed: 0,
     feedback: createSurfaceFeedback(device),
     hit: createHitCards(device),
     demanded: false,
@@ -679,7 +682,11 @@ function updateImage(
   const orthographic = cam.perspective === 0
   const clipmapExtent = reachOf(rt, state)
   const gpuDriven = gpuDrivenOf(device, state)
+  const served = rt.vis.textures?.counters.served ?? 0
+  const surfacesChanged = rt.vis.graphsAnimated || served !== state.tilesServed
+  state.tilesServed = served
   const work = updateSurfaceCache(cache, state.settings, {
+    surfacesChanged,
     origins: eyes,
     orthographic,
     clipmapExtent,

@@ -185,6 +185,9 @@ export interface SurfaceCache {
   readonly captured: KeyedHeap
   /** The pages asked to be captured again, by the frame of the request. */
   readonly recapture: KeyedHeap
+  /** The update frame the surfaces last changed at beyond what `recapture` hears (`UpdateView.surfacesChanged`): a page captured since holds what they show,
+   *  and captured again it would give the same texels. */
+  surfacesChangedAt: number
   readonly sharing: CardSharing
   /** Whether cards copy one another, and whether a card that lowers its level takes it from its own
    *  finer one, as of the last image. */
@@ -214,6 +217,7 @@ export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache
     unlocked: createKeyedHeap(),
     captured: createKeyedHeap(),
     recapture: createKeyedHeap(),
+    surfacesChangedAt: 0,
     sharing: createCardSharing(),
     allowCardSharing: false,
     allowDownsampleFromSelf: false,
