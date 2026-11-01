@@ -93,22 +93,32 @@ fn reached(t: [[f64; 3]; 3], count: Option<Cell>) -> Option<(Cell, Cell)> {
 
 /// Whether the triangle `t`, in voxels, overlaps voxel `cell`, touching counted: no axis among the
 /// box's three, the triangle's normal and the nine crossings of an edge with a box axis separates
-/// them.
+/// them. A box axis reads one coordinate of each corner and a crossing two: their products with
+/// the axes' zeros, which change no sum, are left out.
 fn overlaps(t: [[f64; 3]; 3], cell: Cell) -> bool {
     let centre = cell.map(|c| c as f64 + 0.5);
     let t = t.map(|c| sub(c, centre));
     let half = 0.5 + SLACK;
-    let separates = |axis: [f64; 3]| {
-        let p = t.map(|c| dot(c, axis));
-        let reach = half * (axis[0].abs() + axis[1].abs() + axis[2].abs());
+    let apart = |p: [f64; 3], reach: f64| {
         p[0].min(p[1]).min(p[2]) > reach || p[0].max(p[1]).max(p[2]) < -reach
     };
-    let units = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    if (0..3).any(|k| apart(t.map(|c| c[k]), half)) {
+        return false;
+    }
     let edges = [sub(t[1], t[0]), sub(t[2], t[1]), sub(t[0], t[2])];
-    let crossed = edges.iter().flat_map(|&e| units.map(|a| cross(e, a)));
-    !(units.into_iter().any(separates)
-        || separates(cross(edges[0], edges[1]))
-        || crossed.into_iter().any(separates))
+    let normal = cross(edges[0], edges[1]);
+    let reach = normal[0].abs() + normal[1].abs() + normal[2].abs();
+    if apart(t.map(|c| dot(c, normal)), half * reach) {
+        return false;
+    }
+    !edges.iter().any(|e| {
+        (0..3).any(|k| {
+            // The crossing with axis `k` is `e[v]` along `u` and `-e[u]` along `v`.
+            let (u, v) = ((k + 1) % 3, (k + 2) % 3);
+            let reach = half * (e[v].abs() + e[u].abs());
+            apart(t.map(|c| c[u] * e[v] + c[v] * -e[u]), reach)
+        })
+    })
 }
 
 /// The triangles of `triangles` — ranks in `world` — overlapping each of `candidates`, cells of side
@@ -194,6 +204,53 @@ mod tests {
             tags: vec![0; 4],
             ..World::default()
         }
+    }
+
+    /// The separating-axis test written out, every axis whole: what `overlaps` answers.
+    fn overlaps_by_whole_axes(t: [[f64; 3]; 3], cell: Cell) -> bool {
+        let centre = cell.map(|c| c as f64 + 0.5);
+        let t = t.map(|c| sub(c, centre));
+        let half = 0.5 + SLACK;
+        let separates = |axis: [f64; 3]| {
+            let p = t.map(|c| dot(c, axis));
+            let reach = half * (axis[0].abs() + axis[1].abs() + axis[2].abs());
+            p[0].min(p[1]).min(p[2]) > reach || p[0].max(p[1]).max(p[2]) < -reach
+        };
+        let units = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let edges = [sub(t[1], t[0]), sub(t[2], t[1]), sub(t[0], t[2])];
+        let crossed = edges.iter().flat_map(|&e| units.map(|a| cross(e, a)));
+        !(units.into_iter().any(separates)
+            || separates(cross(edges[0], edges[1]))
+            || crossed.into_iter().any(separates))
+    }
+
+    // Behaviour: reading only the coordinates an axis has gives the answer of every axis whole, on
+    // random triangles of every size, on corners lying on a voxel's faces and on collapsed ones.
+    #[test]
+    fn overlaps_answers_as_the_whole_axes_do() {
+        let mut rng = crate::tests::random::Xorshift::new(0x7a1);
+        let cells = [[0, 0, 0], [1, -1, 0], [-3, 2, 5]];
+        let (mut kept, mut left) = (0, 0);
+        for case in 0..200_000 {
+            let size = [0.25, 2.0, 40.0, 1e6][case % 4];
+            let snap = |x: f32| match case % 3 {
+                // Corners on the voxels' faces and on half voxels, where a slack decides.
+                0 => (f64::from(x) * 8.0).round() * 0.5,
+                1 => (f64::from(x) * 8.0).round() * 0.5 + 1e-8,
+                _ => f64::from(x) * size,
+            };
+            let mut corner = || [0; 3].map(|_| snap(rng.unit() - 0.5));
+            let mut t = [corner(), corner(), corner()];
+            if case % 7 == 0 {
+                t[2] = t[case % 2];
+            }
+            for cell in cells {
+                let whole = overlaps_by_whole_axes(t, cell);
+                assert_eq!(overlaps(t, cell), whole, "{t:?} in {cell:?}");
+                *(if whole { &mut kept } else { &mut left }) += 1;
+            }
+        }
+        assert!(kept > 1000 && left > 1000, "{kept} kept, {left} left");
     }
 
     // Behaviour: a triangle is listed in the cells within the rays' reach of the ones it overlaps,

@@ -189,25 +189,31 @@ pub(crate) fn collision_cut(
     thresholds.sort_by(f64::total_cmp);
     thresholds.dedup();
     let level0 = hausdorff::Level0::new(pos, source);
-    let measure = |threshold: f64| {
+    // Only a cut that holds is kept: one that may fail is measured until it fails.
+    let within = |threshold: f64| {
         let (flat, ends) = cut_tiles(dag, order, culling, threshold);
-        let hausdorff = level0.distance(&flat, 0.0);
-        ((flat, ends), hausdorff)
+        let hausdorff = level0.distance_within(&flat, t)?;
+        Some(((flat, ends), hausdorff))
     };
     let (mut held, mut failed) = (0, thresholds.len() - 1);
-    let mut best = measure(thresholds[failed]);
-    if best.1 > t && failed > held {
-        best = measure(thresholds[held]);
+    let mut best = (failed > held)
+        .then(|| within(thresholds[failed]))
+        .flatten();
+    if best.is_none() {
         while failed - held > 1 {
             let middle = (held + failed) / 2;
-            let tried = measure(thresholds[middle]);
-            if tried.1 <= t {
-                (held, best) = (middle, tried);
-            } else {
-                failed = middle;
+            match within(thresholds[middle]) {
+                Some(tried) => (held, best) = (middle, Some(tried)),
+                None => failed = middle,
             }
         }
     }
+    // Level 0 last, when no cut above it held: it is kept whatever it measures.
+    let best = best.unwrap_or_else(|| {
+        let (flat, ends) = cut_tiles(dag, order, culling, thresholds[0]);
+        let hausdorff = level0.distance(&flat, 0.0);
+        ((flat, ends), hausdorff)
+    });
     let ((flat, ends), hausdorff) = best;
     (tiles_of(&flat, &ends), hausdorff)
 }

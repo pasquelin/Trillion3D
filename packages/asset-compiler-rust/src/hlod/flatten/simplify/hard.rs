@@ -7,11 +7,12 @@
 use super::convert::clockwise_normal;
 use super::proxy::Proxy;
 use std::collections::BTreeMap;
+use trillion3d_math::sequence::rows::deal;
 use trillion3d_math::vector::vecn::dot;
 
 /// Lists of indices laid end to end: list `i` is `items[starts[i]..starts[i + 1]]`.
 struct Rows {
-    starts: Vec<usize>,
+    starts: Vec<u32>,
     items: Vec<usize>,
 }
 
@@ -19,25 +20,13 @@ impl Rows {
     /// `rows` lists from the `(list, item)` pairs `pairs`, each list holding its items in the
     /// order the pairs give them.
     fn of(rows: usize, pairs: &[(usize, usize)]) -> Self {
-        let mut starts = vec![0; rows + 1];
-        for &(row, _) in pairs {
-            starts[row + 1] += 1;
-        }
-        for row in 0..rows {
-            starts[row + 1] += starts[row];
-        }
-        let mut next = starts.clone();
-        let mut items = vec![0; pairs.len()];
-        for &(row, item) in pairs {
-            items[next[row]] = item;
-            next[row] += 1;
-        }
+        let (starts, items) = deal(rows, pairs.iter().copied());
         Self { starts, items }
     }
 
     /// List `i`.
     fn row(&self, i: usize) -> &[usize] {
-        &self.items[self.starts[i]..self.starts[i + 1]]
+        &self.items[self.starts[i] as usize..self.starts[i + 1] as usize]
     }
 }
 
