@@ -49,7 +49,7 @@ function summaryOf(pointer?: ProgressPointer) {
   if (!pointer) return 'ready'
   const parts = []
   if (typeof pointer.selectedTriangles === 'number')
-    parts.push(`${pointer.selectedTriangles.toLocaleString()} triangles`)
+    parts.push(`${pointer.selectedTriangles.toLocaleString('en-US')} triangles`)
   if (typeof pointer.primitives === 'number') parts.push(`${pointer.primitives} primitives`)
   if (pointer.metrics?.wallMs) parts.push(`${Math.round(pointer.metrics.wallMs)} ms`)
   return parts.join(', ') || 'ready'
