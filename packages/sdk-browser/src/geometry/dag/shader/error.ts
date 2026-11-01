@@ -7,8 +7,8 @@
  * plane taking a point that passes it —: an edge of length `L` at a point of scale `s` spans
  * `L · F / s` pixels, `F` the view's pixels per unit at unit depth on its vertical axis
  * (`viewPixels`, half the projection's vertical scale times the view's height in pixels). An
- * orthographic view's scales are one. A placement's sphere is scaled by the largest of its axes'
- * scales, an error by the smallest (`placedScale`, `primitiveWgsl.ts`). A deformation moves no LOD
+ * orthographic view's scales are one. A placement's sphere and its errors are scaled by the largest
+ * of its axes' scales (`placedScale`, `primitiveWgsl.ts`). A deformation moves no LOD
  * ball and adds to no error: a deformed placement is cut at its rest pose's balls and errors, only
  * its boxes follow it.
  *
@@ -76,12 +76,12 @@ fn edgeScales(c:vec3f,r:f32)->vec2f{
 /** The edge scales of sphere \`sphere\` of the placement read last (\`viewWorld\` made \`e\`), its
  *  radius scaled by the placement's largest axis scale. */
 fn sphereEdges(sphere:vec4f,e:mat4x4f)->vec2f{
- return edgeScales(transformPoint(e,sphere.xyz),sphere.w*placedScale.y);
+ return edgeScales(transformPoint(e,sphere.xyz),sphere.w*placedScale);
 }
 /** Whether an error \`error\` of the placement read last, at edge scale \`edge\`, shows at the
  *  threshold: \`edge <= (F / t) · scale · error\`, the threshold multiplied out; a zero error never. */
 fn errorShows(edge:f32,error:f32)->bool{
- return error>0.0&&edge*cutView.pixelError<=viewPixels()*placedScale.x*error;
+ return error>0.0&&edge*cutView.pixelError<=viewPixels()*placedScale*error;
 }
 /** The cut rule's two comparisons on a cluster (\`../../cut/rule.ts\`): the error it replaces shows
  *  (\`x\`: no parent, or the parent's error at its sphere shows), and its own does not (\`y\`). */
@@ -98,7 +98,7 @@ fn requestPriority(p:f32)->u32{
 /** A kept leaf's priority: the error its pages replace, its reach over the threshold — \`F · scale ·
  *  error / (t · edge)\`, one or more for a leaf the cut needs —; unbounded without a ceiling. */
 fn leafPriority(node:CullNode,e:mat4x4f)->u32{
- let reach=viewPixels()*placedScale.x*node.maxParentError/(cutView.pixelError*sphereEdges(node.sphere,e).x);
+ let reach=viewPixels()*placedScale*node.maxParentError/(cutView.pixelError*sphereEdges(node.sphere,e).x);
  return requestPriority(select(INF,reach,node.maxParentError>=0.0));
 }
 `,

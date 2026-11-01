@@ -102,14 +102,14 @@ test('an instance’s leaf holds its group’s ball and error as its world carri
       assert.deepEqual([...leaf.centre, leaf.radius, leaf.error], [0, 0, 0, 0, 0], `placement ${w}`)
       continue
     }
-    // The ball in the world's doubles, its radius at the largest axis scale and its error at the
-    // smallest — the scales the cut's own test takes (`placedScale`).
+    // The ball in the world's doubles, its radius and its error at the largest axis scale — the
+    // scale the cut's own test takes (`placedScale`).
     const m = roots[w].world.elements,
       [x, y, z, r] = parent!.sphere,
       scale = [0, 4, 8].map((c) => Math.hypot(m[c], m[c + 1], m[c + 2]))
     const exact = [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i])
     const radius = r * Math.max(...scale),
-      error = parent!.error * Math.min(...scale),
+      error = parent!.error * Math.max(...scale),
       far = Math.max(...exact.map(Math.abs)) + radius
     const off = Math.hypot(...exact.map((v, i) => leaf.centre[i] - v))
     assert.ok(off + radius <= leaf.radius, `placement ${w}: the ball holds the group's`)
