@@ -121,7 +121,7 @@ export const DAG_FLOOR_WGSL = wgslBlock(
  *  (\`floorApplies\`). */
 fn floorPrunes(open:u32,node:CullNode,e:mat4x4f)->bool{
  if(!floorApplies(node)||open!=0u){return false;}
- return sphereEdges(node.sphere,e).y*cutView.pixelError<viewPixels()*placedScale.x*node.minError;
+ return sphereEdges(node.sphere,e).y*cutView.pixelError<viewPixels()*placedScale*node.minError;
 }
 `,
 )

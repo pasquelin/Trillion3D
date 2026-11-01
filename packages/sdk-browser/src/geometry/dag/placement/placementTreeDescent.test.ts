@@ -117,7 +117,7 @@ test("a growth's batch far from the packed placements fills its own groups: none
  *  JavaScript: the instance's own (`outsideRootParent`, its ball and error in its part's space, read
  *  by its pose) and its group of the placement tree's (`outsideGroupRootParent`, the ball in the
  *  render frame's world and the error scaled to it). */
-function parentKernel(pose: Mat, scale: number[], tree: Map<number, number>, node: number[]) {
+function parentKernel(pose: Mat, scale: number, tree: Map<number, number>, node: number[]) {
   const view = {
     occlusion: OCCLUSION_TWO_PASS,
     cameraWorld: [0, 0, 0],
@@ -147,10 +147,9 @@ test('a group of the placement tree rejects only what none of its instances’ o
   const next = lcgRandom(23),
     range = (low: number, high: number) => low + next() * (high - low)
   const pose = new Mat(Array(16).fill(0)),
-    scale = [1, 1],
     tree = new Map<number, number>(),
     node = [0, 0, 0, 0, 0]
-  const kernel = parentKernel(pose, scale, tree, node)
+  const kernel = parentKernel(pose, 1, tree, node)
   let shown = 0,
     rejected = 0
   for (let n = 0; n < 4000; n++) {
@@ -163,10 +162,9 @@ test('a group of the placement tree rejects only what none of its instances’ o
       const s = range(0.2, 5),
         at = [range(-300, 300), range(-300, 300), -range(1, 30000)]
       pose.m.splice(0, 16, s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, ...at, 1)
-      scale[0] = scale[1] = s
       const ball = [range(-3, 3), range(-3, 3), range(-3, 3), range(0.1, 8)]
       node.splice(0, 5, ...ball, range(0, 2) ** 2)
-      if (!kernel.outsideRootParent(0, ROOT_PARENT_MARK)) any = true
+      if (!parentKernel(pose, s, tree, node).outsideRootParent(0, ROOT_PARENT_MARK)) any = true
       // The group's ball: the instances' balls in the world, its error theirs scaled to it.
       for (let a = 0; a < 3; a++) {
         const centre = s * ball[a] + at[a]
@@ -209,10 +207,9 @@ test('a group of instances at uneven scales, from their worlds through the leave
   const next = lcgRandom(61),
     range = (low: number, high: number) => low + next() * (high - low)
   const pose = new Mat(Array(16).fill(0)),
-    scale = [1, 1],
     words = new Map<number, number>(),
     node = [0, 0, 0, 0, 0]
-  const kernel = parentKernel(pose, scale, words, node)
+  const kernel = parentKernel(pose, 1, words, node)
   let kept = 0,
     rejected = 0
   for (let n = 0; n < 300; n++) {
@@ -221,7 +218,7 @@ test('a group of instances at uneven scales, from their worlds through the leave
     // run as shipped.
     const roots = placementField(9, 6),
       count = Math.ceil(range(0, 4))
-    const poses = Array.from({ length: count }, () => {
+    const drawn = Array.from({ length: count }, () => {
       const w = Math.floor(range(0, roots.length)),
         axes = [range(0.2, 5), range(0.2, 5), range(0.2, 5)],
         at = [range(-300, 300), range(-300, 300), -range(1, 30000)]
@@ -247,6 +244,8 @@ test('a group of instances at uneven scales, from their worlds through the leave
       roots[w].rootParent = { error: range(0, 2) ** 2, sphere: ball }
       return { w, axes, at, parent: roots[w].rootParent }
     })
+    // A placement drawn twice stands at its last pose: the one its root holds.
+    const poses = [...new Map(drawn.map((pose) => [pose.w, pose])).values()]
     const dag = packDagSelection(roots),
       named = new Set(poses.map(({ w }) => w))
     roots.forEach((_, w) => named.has(w) || (dag.rootNodes[w] = NO_INDEX))
@@ -266,10 +265,9 @@ test('a group of instances at uneven scales, from their worlds through the leave
       for (const { w, axes, at, parent } of poses) {
         if (Math.floor(tree.slot[w] / TREE_SPAN) !== g) continue
         pose.m.splice(0, 16, axes[0], 0, 0, 0, 0, axes[1], 0, 0, 0, 0, axes[2], 0, ...at, 1)
-        scale[0] = Math.min(...axes)
-        scale[1] = Math.max(...axes)
         node.splice(0, 5, ...parent.sphere, parent.error)
-        if (!kernel.outsideRootParent(0, ROOT_PARENT_MARK)) opens = true
+        const own = parentKernel(pose, Math.max(...axes), words, node)
+        if (!own.outsideRootParent(0, ROOT_PARENT_MARK)) opens = true
       }
       const rejects = kernel.outsideGroupRootParent(5)
       if (opens) assert.equal(rejects, false, `trial ${n}: an instance that opens keeps its group`)

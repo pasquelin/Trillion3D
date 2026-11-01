@@ -101,7 +101,7 @@ fn rasteredInHardware(w:u32,n:u32,r:u32,cluster:Cluster,flags:u32)->bool{
  var sphere=cluster.sphere;
  let moving=(flags&FLAG_DYNAMIC)!=0u||deformReach>0.0||info[n].wpo!=0u;
  if(moving||!(sphere.w>0.0)){sphere=vec4f(c,length(e));}
- return sphereEdges(sphere,viewWorld(w)).x<placedScale.y*edge*cutView.hardwareEdge;
+ return sphereEdges(sphere,viewWorld(w)).x<placedScale*edge*cutView.hardwareEdge;
 }
 /** The depth bucket of the box of cluster \`r\` of placement \`w\`: the view depth of its centre,
  *  clamped to the buckets' span and spread over \`DEPTH_BUCKETS\` by its logarithm, the nearest
