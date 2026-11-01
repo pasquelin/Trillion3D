@@ -56,6 +56,21 @@ fn spCacheHeld(cover:CacheCoverage,P:vec3f){
 }
 `
 
+const cacheFacingWgsl = `/** A point of a surface of normal \`N\`, just under it: a floor that stands on the probes' lattice, as a ground at zero does, then keeps the probes in its plane, whichever way the depth rounds. */
+fn spCacheUnder(P:vec3f,N:vec3f)->vec3f{return P-N*0.02;}
+/** Of the probes gathered round \`P\`, under a surface of normal \`N\`, those on its side. One behind it stands in the wall the surface belongs to, and its rays, which
+ *  start a cell's diagonal away, are still inside for every direction along the wall: it would answer black for the light that comes along the street. A point no probe faces keeps them all. */
+fn spCacheKeepFacing(P:vec3f,N:vec3f){
+ var facing=0u;
+ for(var lane=0u;lane<8u;lane++){
+  if(cacheNow.corner[lane]!=0u&&dot(cacheNow.place[lane]-P,N)>=0.0){facing|=1u<<lane;}
+ }
+ if(facing==0u){return;}
+ for(var lane=0u;lane<8u;lane++){
+  if(((facing>>lane)&1u)==0u){cacheNow.corner[lane]=0u;}
+ }
+}`
+
 const cacheGatherWgsl = (scope: CacheGatherScope) =>
   scope === 'workgroup'
     ? `/** The probes round \`P\` the workgroup reads, found by its lanes: a lane the corner of its rank. */
@@ -75,7 +90,13 @@ fn spCacheGatherOwnBiased(P:vec3f,bias:u32,random:f32){
  spCacheHeld(cover,P);
  for(var lane=0u;lane<8u;lane++){spCacheCorner(cover,bottom,spacing,lane);}
 }
-fn spCacheGatherOwn(P:vec3f){spCacheGatherOwnBiased(P,0u,0.0);}`
+fn spCacheGatherOwn(P:vec3f){spCacheGatherOwnBiased(P,0u,0.0);}
+/** The probes on the side of normal \`N\` of the surface at \`P\`, the thread reads, the level drawn by \`random\`. */
+fn spCacheGatherFacing(P:vec3f,N:vec3f,random:f32){
+ let under=spCacheUnder(P,N);
+ spCacheGatherOwnBiased(under,0u,random);
+ spCacheKeepFacing(under,N);
+}`
 
 /** The texel reads of a probe's map: the taps, the light of a level, the light at a fraction of a level, the sky share. */
 const cacheTexelsText = (light: LightAtlasFormat) => `
@@ -117,12 +138,16 @@ fn spCacheSky(slot:u32,uv:vec2f,res:u32)->f32{
 
 /** What a probe gives along a ray, the cache's sample, and what lies past the screen; the distance word is read from the raw atlas of the format `light`. */
 const cacheSampleText = (light: LightAtlasFormat) => `
-/** What the probe at corner \`i\` gives along the ray \`d\` from \`P\`, of a cone \`size\` texels of its grid a side: nothing where it holds no map. */
+/** The share of the probe at corner \`i\`: the fractions of the point between the eight. */
+fn spCacheShare(i:u32)->f32{
+ let a=cacheNow.alpha;
+ let share=mix(vec3f(1.0)-a,a,vec3f(f32(i&1u),f32((i>>1u)&1u),f32((i>>2u)&1u)));
+ return share.x*share.y*share.z;
+}
+/** What the probe at corner \`i\`, one that holds a map, gives along the ray \`d\` from \`P\`, of a cone \`size\` texels of its grid a side. */
 fn spCacheProbe(i:u32,P:vec3f,d:vec3f,res:u32,size:f32)->CacheSample{
  // The table names a probe by its slot plus one, zero for none (\`traced\`): its maps lie at the slot itself.
- let named=cacheNow.corner[i];
- if(named==0u){return CacheSample(vec3f(0.0),0.0,0.0);}
- let slot=named-1u;
+ let slot=cacheNow.corner[i]-1u;
  let radius=sp.cache.x*cacheMinTrace(cacheNow.levelHeld-1u);
  let local=P-cacheNow.place[i];
  let b=dot(d,local);
@@ -140,18 +165,26 @@ fn spCacheProbe(i:u32,P:vec3f,d:vec3f,res:u32,size:f32)->CacheSample{
   select(0.0,spCacheSky(slot,uv,res),apart));
 }
 /** The cache's light and distance along the ray \`d\` from the point \`P\` the workgroup gathered for, of a cone \`size\` texels of its
- *  grid a side: the eight probes' weighed by the fractions of the point between them, the sky filled in where it is kept apart. */
+ *  grid a side: the probes' held among the eight, weighed by the fractions of the point between them over what those fractions add to (a probe that is not there
+ *  knows nothing of the light: it is no black probe), the sky filled in where it is kept apart. */
 fn spCacheSample(P:vec3f,d:vec3f,size:f32)->CacheSample{
  var out=CacheSample(vec3f(0.0),0.0,0.0);
  let res=spCacheRes();
- let a=cacheNow.alpha;
+ var held=0.0;
  for(var i=0u;i<8u;i++){
-  let share=mix(vec3f(1.0)-a,a,vec3f(f32(i&1u),f32((i>>1u)&1u),f32((i>>2u)&1u)));
-  let weight=share.x*share.y*share.z;
+  if(cacheNow.corner[i]==0u){continue;}
+  let weight=spCacheShare(i);
   let s=spCacheProbe(i,P,d,res,size);
+  held+=weight;
   out.radiance+=s.radiance*weight;
   out.distance+=s.distance*weight;
   out.sky+=s.sky*weight;
+ }
+ if(held>0.0){
+  let share=1.0/held;
+  out.radiance*=share;
+  out.distance*=share;
+  out.sky*=share;
  }
  if(out.sky>0.0&&skyLit()){out.radiance=mix(out.radiance,skyProbeRadiance(d),out.sky);}
  return out;
@@ -178,7 +211,7 @@ fn spFarOf(P:vec3f,d:vec3f,size:f32)->SpFar{
  *
  * The eight probes are found once for a point (`spCacheCorner`, the level that covers it — `cacheCoverage`; none, `spCacheCovers`
  * false, and the caller reads the sky —, the eight probes round it and their places — the probe the table names for
- * the cell, which it publishes once its map is traced, else none, which gives no light and no distance —, and the weights of the interpolation, the fractions
+ * the cell, which it publishes once its map is traced, else none, whose share the others take —, and the weights of the interpolation, the fractions
  * of the point between them): by the workgroup of a probe, a lane each (`spCacheGather`, the caller's barrier after), or by a thread
  * for the point of its own ray (`spCacheGatherOwn`), as `scope` says. A ray then reads each probe by
  * a direction moved onto the sphere round it of radius `sp.cache.x` times the nearest a ray of its probe starts
@@ -210,6 +243,7 @@ export const spCacheRead = (
     ],
     cacheGatheredWgsl(final, raw, sky, scope, light, group) +
       cacheHeldWgsl +
+      cacheFacingWgsl +
       cacheGatherWgsl(scope) +
       cacheTexelsText(light) +
       cacheSampleText(light),

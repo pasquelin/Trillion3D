@@ -71,7 +71,14 @@ function cacheScene(
   const skyMap = {
     load: (at: number[]) => (slots.push(slotOf(at, finalSide(0))), [sky, 0, 0, 0]),
   }
-  const run = (flags: number, size: number, copy = false, bias = 0, direction = [0, 0, 1]) => {
+  const run = (
+    flags: number,
+    size: number,
+    copy = false,
+    bias = 0,
+    direction = [0, 0, 1],
+    facing?: number[],
+  ) => {
     const globals = {
       bounce: {
         ...oneLevel(cache.side),
@@ -101,6 +108,7 @@ function cacheScene(
       spCacheGather: (P: number[], lane: number) => void
       spCacheGatherOwn: (P: number[]) => void
       spCacheGatherOwnBiased: (P: number[], bias: number, random: number) => void
+      spCacheGatherFacing: (P: number[], N: number[], random: number) => void
       spCacheCopy: () => void
       spCacheSample: (
         P: number[],
@@ -122,7 +130,7 @@ function cacheScene(
       [
         ...(scope === 'workgroup'
           ? ['spCacheGather']
-          : ['spCacheGatherOwn', 'spCacheGatherOwnBiased']),
+          : ['spCacheGatherOwn', 'spCacheGatherOwnBiased', 'spCacheGatherFacing']),
         'spCacheCopy',
         'spCacheSample',
       ],
@@ -130,6 +138,7 @@ function cacheScene(
     )
     const P = [0.3, 0.4, 0.2]
     if (scope === 'workgroup') for (let lane = 0; lane < 8; lane++) kit.spCacheGather(P, lane)
+    else if (facing) kit.spCacheGatherFacing(P, facing, 0)
     else if (bias) kit.spCacheGatherOwnBiased(P, bias, 0)
     else kit.spCacheGatherOwn(P)
     if (copy) kit.spCacheCopy()
@@ -140,15 +149,12 @@ function cacheScene(
   return { run }
 }
 
-test('a ray reads the cache by the eight probes round its point, each at its trilinear share, none where the table publishes none, the level of detail its cone asks, and the sky where it is kept apart', () => {
-  const alpha = [0.3, 0.4, 0.2],
-    share = (k: number) =>
-      alpha.reduce((product, a, axis) => product * ((k >> axis) & 1 ? a : 1 - a), 1)
+test('a ray reads the cache by the eight probes round its point, each at its trilinear share, the others taking the share of one the table does not publish, the level of detail its cone asks, and the sky where it is kept apart', () => {
   const whole = cacheScene(Array(8).fill(true), 1).run(0, 16).sample
   assert.ok(Math.abs(whole.distance - 20) < 1e-3, `every probe went 20 m: ${whole.distance}`)
-  // The probe at corner 5 is not published to the table: it gives nothing, its share of the point is lost.
+  // The probe at corner 5 is not published to the table: it knows nothing, so the others share its weight, and no black takes its place.
   const missing = cacheScene([true, true, true, true, true, false, true, true], 1).run(0, 16).sample
-  assert.ok(Math.abs(missing.distance - 20 * (1 - share(5))) < 1e-3, `${missing.distance}`)
+  assert.ok(Math.abs(missing.distance - 20) < 1e-3, `${missing.distance}`)
   assert.deepEqual(cacheScene(Array(8).fill(false), 1).run(0, 16).sample.radiance, [0, 0, 0])
   // A cone of the grid's own width reads the first level; a cone four texels of a map of sixteen the second but one, where
   // the map has them, the first where it has one alone.
@@ -163,6 +169,18 @@ test('a ray reads the cache by the eight probes round its point, each at its tri
   filled.radiance.forEach((c, i) =>
     assert.ok(Math.abs(c - (own.radiance[i] * 0.5 + [2, 3, 4][i] * 0.5)) < 1e-3, `${i}`),
   )
+})
+
+test('a surface reads the probes on its own side: one behind stands in its wall, and answers black along it', () => {
+  // The four corners past the point along +x are the odd ones, their slots their ranks.
+  const along = cacheScene(Array(8).fill(true), 1, 0, 'private').run(0, 16, false, 0, [0, 0, 1], [1, 0, 0])
+  assert.deepEqual([...new Set(along.slots)].sort(), [1, 3, 5, 7])
+  assert.ok(Math.abs(along.sample.distance - 20) < 1e-3, `${along.sample.distance}`)
+  // A point no probe faces keeps them all: it has nothing better to read.
+  const none = cacheScene([true, false, true, false, true, false, true, false], 1, 0, 'private')
+  const behind = none.run(0, 16, false, 0, [0, 0, 1], [1, 0, 0])
+  assert.equal(new Set(behind.slots).size, 4)
+  assert.ok(Math.abs(behind.sample.distance - 20) < 1e-3, `${behind.sample.distance}`)
 })
 
 test('a thread gathering the probes for its own ray (private scope) samples the same as the workgroup scope, and the whole-struct copy round-trips', () => {

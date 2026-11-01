@@ -92,7 +92,8 @@ const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
     flag('surfaceCacheDirectLightingCullToTileDepthRange', true),
     integer('surfaceCacheDirectLightingBatchShadows', 2, [0, 2]),
     nonNegative('surfaceCacheDirectLightingGlobalSdfShadowRayBias', 1),
-    flag('surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs', true),
+    // Off, where the reference's is on: a mesh's coarse field shadows the mesh's own surface under a low sun, and the street then loses half of its bounce (declared, 2026-11-01).
+    flag('surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs', false),
     nonNegative('surfaceCacheDirectLightingMeshSdfShadowRayBias', 2),
     flag('surfaceCacheDirectLightingCloudTransmittance', true),
     gatedFlag('surfaceCacheDirectLightingHardwareRayTracing', true, 'rayTracingEnable'),
@@ -268,7 +269,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * Without acceleration structures, or with that
  * option off, the shadow is one ray through the global distance field, started
  * off the texel by `surfaceCacheDirectLightingGlobalSdfShadowRayBias` (1) voxels, more where the surface grazes
- * the light, except for a sun with shadows while `surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs` is on (the default): its ray is traced through the
+ * the light, except for a sun with shadows while `surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs` is on (off by default): its ray is traced through the
  * distance fields of the meshes the cards' volume reaches, started off the texel by `surfaceCacheDirectLightingMeshSdfShadowRayBias` (2) centimetres, three times
  * that where the surface grazes the light; the lights wear the clouds' shade unless `surfaceCacheDirectLightingCloudTransmittance` is off. The
  * indirect light (`surfaceCacheRadiosity`, on) is a probe every `surfaceCacheRadiosityProbeSpacing` (4, a power
