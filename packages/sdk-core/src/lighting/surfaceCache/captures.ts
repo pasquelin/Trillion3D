@@ -270,7 +270,9 @@ function recaptureInvalidated(c: Capturing) {
 }
 
 /** Captures again the pages captured longest ago, as many as a share of the budget and of the
- *  capture atlas allow, to follow what the materials change. */
+ *  capture atlas allow, to follow what the materials change: only those captured before the surfaces
+ *  last changed (`SurfaceCache.surfacesChangedAt`). The reference refreshes for ever, whatever holds
+ *  still; here surfaces that hold still cost nothing, a quarter of the frame of a small scene. */
 function refreshOldest(c: Capturing, budget: number) {
   const { cache, work } = c
   let texelsLeft = refreshTexels(cache.settings, c.spacePages)
@@ -278,6 +280,7 @@ function refreshOldest(c: Capturing, budget: number) {
   while (cache.captured.size > 0) {
     const index = cache.captured.top()
     if (cache.frame - cache.captured.keyOf(index) <= 0) break
+    if (cache.captured.keyOf(index) > cache.surfacesChangedAt) break
     const page = cache.pages.at(index)
     // A page whose capture is still on its way back holds no light to refresh yet; capturing it
     // again would stamp it anew, so the capture on its way could never confirm it.
