@@ -61,3 +61,16 @@ Audit a local asset and license manifest offline with `pnpm audit:assets <manife
 - Unity Asset Store: other engines permitted, not raw asset distribution.
 - Sketchfab: per-download license (CC-BY requires attribution and a change notice).
 - Demos and public repository tests: assets owned outright or redistributable.
+
+## A blend that is a cutout
+
+A source says `BLEND` of a leaf as of a pane, and a converter says it of all it cannot tell apart.
+The compiler reads the material's base image and cuts at a half a blended material whose alpha stands
+at its two ends: at most 15 % of its texels between a tenth and nine tenths, at most 4 % of them on a
+plateau short of a true end (a surface's own alpha, an atlas's glass), at least 1 % of true holes
+and 1 % above nine tenths. A material of transmission, one whose `baseColorFactor` alpha lowers the
+image's, one that shows a part of its image (`KHR_texture_transform`), one on vertices that carry an
+alpha, every material of a scene that animates material factors (`KHR_animation_pointer`) and a JPEG
+base image, which holds no alpha, stay blended. The image alone cannot tell which part of it a mesh's
+coordinates reach. Only the job's document changes, never the source file; `texture/cutouts.rs` holds
+the rule.

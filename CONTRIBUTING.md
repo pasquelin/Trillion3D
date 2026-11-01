@@ -40,7 +40,9 @@
 ## Image and fidelity
 
 - No image loss (AGENTS.md rule 1): never a lower displayed resolution or draw distance, never
-  transparency turned into masking inside the engine.
+  transparency turned into masking inside the engine. One exception, a material that was never
+  transparent: the compiler cuts a blended material whose base image's alpha is a cutout, from the
+  image alone (`texture/cutouts.rs`). A source file is never edited.
 - **Two proof classes**, on the pull request's `Image proof class:` line (none declared is class 1):
   1. **Refactor or pure optimisation:** 0 px against `develop`.
   2. **Rendering technique:** within a stated bound of a named reference image (mean and 99.9th

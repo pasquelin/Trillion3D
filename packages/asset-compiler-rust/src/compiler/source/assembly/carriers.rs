@@ -25,7 +25,7 @@ type Key = (Option<usize>, Vec<(&'static str, usize)>);
 
 /// The width of the accessor `id` of `g`: the component count its vector type names (`element_shape`,
 /// the one table of the widths), none for a scalar or a matrix.
-fn width_of(g: &Value, id: &Value) -> Option<usize> {
+pub(crate) fn width_of(g: &Value, id: &Value) -> Option<usize> {
     let accessor = g.get("accessors")?.get(id.as_u64()? as usize)?;
     let (columns, rows) = element_shape(accessor.get("type")?.as_str()?)?;
     (columns == 1 && rows > 1).then_some(rows)
