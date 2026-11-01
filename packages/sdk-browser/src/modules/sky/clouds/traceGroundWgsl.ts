@@ -25,7 +25,7 @@ const CLOUD_GROUND_LENGTH_CM:f32=500000.0;
 const CLOUD_GROUND_STEPS:f32=5.0;
 /** The light the ground bounces into the sample at \`rel\` centimetres from the eye, \`air\` the air's
  *  transmittance toward each of \`lights\` there. */
-fn cloudGroundLight(rel:vec3f,air:array<vec3f,2>,lights:CloudLights)->vec3f{
+fn cloudGroundLight(rel:vec3f,air:CloudEach,lights:CloudLights)->vec3f{
  let centre=cloudPlanetEye+rel;
  // With no air the view holds no planet: its centre is the eye, and the ground's normal is the
  // sample's direction from the eye, as the engines that fixed this law draw it.
@@ -44,12 +44,12 @@ fn cloudGroundLight(rel:vec3f,air:array<vec3f,2>,lights:CloudLights)->vec3f{
   let there=cloudPointOf(probe,at);
   depth+=there.spot.extinction*(reach*CLOUD_CM_TO_M*share);
  }
- var bounced=vec3f(0.0);
- for(var k=0u;k<lights.count;k++){bounced+=air[k]*lights.list[k].raw;}
- let lambert=saturate(dot(lights.list[0].toward,normal))*(cloudTrace.ground.rgb/CLOUD_PI);
+ var bounced=air.first*lights.first.raw;
+ if(lights.count>1u){bounced+=air.second*lights.second.raw;}
+ let lambert=saturate(dot(lights.first.toward,normal))*(cloudTrace.ground.rgb/CLOUD_PI);
  return bounced*(lambert*(2.0*CLOUD_PI*UNIFORM_PHASE))*exp(-depth);
 }`
 
 /** The ground's bounce over the light of the same kind of trace (`cloudLightWgsl`). */
-export const cloudGroundWgsl = (fromMap: boolean, debug = false) =>
-  wgslBlock('CLOUD_GROUND_WGSL', [cloudLightWgsl(fromMap, debug)], GROUND)
+export const cloudGroundWgsl = (fromMap: boolean, debug = false, lamps = true) =>
+  wgslBlock('CLOUD_GROUND_WGSL', [cloudLightWgsl(fromMap, debug, lamps)], GROUND)

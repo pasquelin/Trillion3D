@@ -64,7 +64,7 @@ test('the ground bounce reads the material of the samples whose density bound is
   const run = (from: number) => {
     const world = counted(from)
     const { cloudGroundLight } = shaderRun<{
-      cloudGroundLight: (rel: number[], air: number[][], lights: object) => number[]
+      cloudGroundLight: (rel: number[], air: object, lights: object) => number[]
     }>(cloudTraceProgram(KEY), ['cloudGroundLight'], {
       cloudTrace: { counts: [0, 0, 0, 1], ground: [0.4, 0.4, 0.4, 0] },
       PI: Math.PI,
@@ -72,15 +72,8 @@ test('the ground bounce reads the material of the samples whose density bound is
       cloudBottomCm: 636000000,
       ...world.stubs,
     })
-    const lights = { count: 1, list: [{ raw: [1, 1, 1], toward: [0, 0, 1] }] }
-    cloudGroundLight(
-      [0, 0, 0],
-      [
-        [1, 1, 1],
-        [1, 1, 1],
-      ],
-      lights,
-    )
+    const lights = { count: 1, first: { raw: [1, 1, 1], toward: [0, 0, 1] } }
+    cloudGroundLight([0, 0, 0], { first: [1, 1, 1], second: [1, 1, 1] }, lights)
     return world.reads
   }
   assert.deepEqual(run(Infinity), { probes: 5, points: 0 }, 'empty air: five probes, no material')
@@ -137,6 +130,13 @@ test('a sample that holds no medium leaves before any light is gathered, at the 
   assert.ok(step.includes('max(spot.extinction.x*o.extinction,vec3f(CLOUD_SAFE_EXTINCTION))'))
 })
 
+test('a program with no lamp holds no line of them along a ray, and one with lamps reads them', () => {
+  const none = wgslSource(cloudTraceProgram({ ...KEY, localLights: false }))
+  assert.ok(!none.includes('lamps[m]') && !none.includes('let lamps='))
+  const lit = wgslSource(cloudTraceProgram({ ...KEY, localLights: true }))
+  assert.ok(lit.includes('let lamps=cloudLocalLights(rel,o);') && lit.includes('+lamps[m]'))
+})
+
 test('the layout’s texture gradients of a point are worked out once, by its site, and the material reads them from it', () => {
   const code = cloudTraceProgram(KEY)
   const worked = (name: string) => functionText(code, name).split('cloudLayoutGrad(').length - 1
@@ -148,7 +148,8 @@ test('the layout’s texture gradients of a point are worked out once, by its si
 
 test('the default program marches the cloud’s shadow toward each light and binds no shadow map', () => {
   const code = cloudTraceProgram(KEY)
-  assert.ok(code.includes('shade[k]*=cloudShadow(rel,lights.list[k].toward,o);'))
+  assert.ok(code.includes('cloudShadow(rel,lights.first.toward,o)'))
+  assert.ok(code.includes('cloudShadow(rel,lights.second.toward,o)'))
   assert.ok(code.includes('fn cloudShadow(rel:vec3f,toward:vec3f,o:CloudOctaves)'))
   assert.ok(!code.includes('cloudMapShadow') && !code.includes('cloudShadowBlock'))
   assert.equal(cloudTraceHasExtra(KEY), false, 'no group 2 for the plain program')
@@ -156,7 +157,8 @@ test('the default program marches the cloud’s shadow toward each light and bin
 
 test('a material that does not march its shadow reads the maps of the lights: nothing is marched', () => {
   const code = cloudTraceProgram(FROM_MAP)
-  assert.ok(code.includes('shade[k]*=cloudMapShadow(rel,k,o);'))
+  assert.ok(code.includes('cloudMapShadow(rel,0u,o)'))
+  assert.ok(code.includes('cloudMapShadow(rel,1u,o)'))
   assert.ok(!code.includes('cloudShadow(rel'), 'no march toward a light')
   assert.ok(!code.includes('fn cloudShadow('), 'and none declared')
   assert.ok(code.includes('@group(2) @binding(9) var<uniform> cloudShadowBlock:CloudShadowBlock;'))
