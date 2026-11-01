@@ -62,10 +62,12 @@ export const DISTANCE_FIELD_FILE = 'distanceFields.bin'
 /** The first four bytes of `distanceFields.bin`: `T3DF` read as a little-endian `u32`. */
 export const DISTANCE_FIELD_MAGIC = 0x46443354
 /** Format of `distanceFields.bin` and of the manifest's `distanceFields` section
- *  (`asset-compiler-rust/src/distance_field/encode.rs` lays it out). Version 3: the file is its
- *  head and records, and each mip's data is an object of its own, which the section names in
- *  record order (`mips`, a mesh's finest first) and a record from its first byte. */
-export const DISTANCE_FIELD_VERSION = 3
+ *  (`asset-compiler-rust/src/distance_field/encode.rs` lays it out). The file is its head and
+ *  records, and each mip's data is an object of its own, which the section names in record order
+ *  (`mips`, a mesh's finest first) and a record from its first byte. Version 4 is laid out as
+ *  version 3, which the engine still reads; its distances to the faces of long triangles are the
+ *  CPU's, byte for byte. */
+export const DISTANCE_FIELD_VERSION = 4
 /** The format before, which the engine still reads: the mips' data follow the records in the file,
  *  read by ranges (`baseBytes`, `baseSha256`, `mipSha256` in the section), or the file whole. A
  *  record's flags say whether it is an HLOD cell's field (`DISTANCE_FIELD_FLAG_HLOD_CELL`). */

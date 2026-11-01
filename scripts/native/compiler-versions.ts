@@ -46,6 +46,7 @@ export function cacheVersions(cache: string): Record<string, string> {
     textures: field(head, 'textures', 'version'),
     scenePlugin: field(head, 'scenePlugin', 'version'),
     worldRoots: field(head, 'worldRoots', 'version'),
+    distanceFields: field(head, 'distanceFields', 'version'),
     physicsFormat: field(physics, 'formatVersion'),
     physicsStage: field(physics, 'stage', 'version'),
     jolt: field(physics, 'jolt'),
@@ -67,6 +68,7 @@ export function cacheVersions(cache: string): Record<string, string> {
 const FAMILIES: { file: RegExp; versions: string[] | null }[] = [
   { file: /\/native\/full\/manifest\.json$/, versions: ['cacheFormat'] },
   { file: /\/world-roots\.(bin|dag|table)$/, versions: ['worldRoots'] },
+  { file: /\/distanceFields\.bin$/, versions: ['distanceFields', 'worldRoots'] },
   { file: /\/manifest-page-<sha>\.bin$/, versions: ['manifestBinary', 'cacheFormat'] },
   { file: /\/lights\.json$/, versions: ['lights'] },
   {

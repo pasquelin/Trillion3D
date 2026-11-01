@@ -33,6 +33,7 @@ mod build;
 mod encode;
 mod gpu;
 mod grid;
+mod ray_tree;
 mod samples;
 mod scene;
 mod settings;
@@ -41,7 +42,7 @@ mod stage;
 /// A box's six faces, four corners each wound outward, corner bit `k` set at its high end on axis
 /// `k`: the closed boxes the tests measure.
 #[cfg(test)]
-const BOX_FACES: [[usize; 4]; 6] = [
+pub(crate) const BOX_FACES: [[usize; 4]; 6] = [
     [0, 4, 6, 2],
     [1, 3, 7, 5],
     [0, 1, 5, 4],
@@ -56,5 +57,5 @@ pub(crate) use samples::hemisphere;
 pub(crate) use scene::Scene;
 pub(crate) use settings::DistanceFieldSettings;
 pub(crate) use stage::{
-    build_mesh_fields, source_meshes, working_bytes, write_distance_fields, DistanceFieldInputs,
+    build_mesh_fields, plan_mesh_fields, source_meshes, write_distance_fields, DistanceFieldInputs,
 };

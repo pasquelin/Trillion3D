@@ -93,7 +93,7 @@ fn in_shell(nodes: u32, triangles: u32, q: vec3f, radius: f32) -> bool {
         if (first & LEAF) != 0u {
             for (var slot = first & ~LEAF; slot < second; slot = slot + 1u) {
                 let t = triangle_at(triangles + slot * TRIANGLE_RECORDS);
-                if triangle_distance2(t, q) < limit {
+                if triangle_distance2(t, q, limit) < limit {
                     return true;
                 }
             }

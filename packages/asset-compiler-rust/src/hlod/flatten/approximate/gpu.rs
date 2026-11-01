@@ -34,10 +34,12 @@
 //!   cell, at least `R / 8192` (1024 cells across the diagonal at most): every flip lies some
 //!   thousand times closer to the surface than the bisection can tell. An open solid's half level
 //!   moves by the sum's error over the field's slope, as small against a cell. A shell's test, a
-//!   squared distance against a squared radius, flips only within the same rounding of its rim.
+//!   squared distance against a squared radius, flips only within the rounding of its distance.
 //! - The closing: each distance is the nearest triangle's, measured in single precision about the
-//!   centre, within a few `6·10⁻⁸ R` of the CPU's double one; every box is recomputed from the
-//!   corners as packed and widened past the pass's rounding, so no box prunes the nearest triangle.
+//!   centre, within a few `6·10⁻⁸ R` of the CPU's double one however long and thin the triangle:
+//!   its normal is packed from double precision (`pack::triangle_records`), and its foot held
+//!   against each edge alone (`tree.wgsl`); every box is recomputed from the corners as packed and
+//!   widened past the pass's rounding, so no box prunes the nearest triangle.
 //!   The band's edge, the limit, lies two cells past the iso-level the closing meshes: a node that
 //!   enters or leaves the band by a rounding changes no crossing.
 //!

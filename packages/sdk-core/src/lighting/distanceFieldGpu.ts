@@ -18,6 +18,8 @@ import {
   type Frame,
   type MipGrid,
 } from './distanceFieldGrid.ts'
+import { length3 } from '../../../math/src/vector/vector.ts'
+import { triangleCross } from '../../../math/src/geometry/triangle.ts'
 import { enoughBackFaces, signedDistance, type Scene, type Vec3 } from './distanceFieldScene.ts'
 
 /**
@@ -145,6 +147,31 @@ function packedBoxes(
   return boxes
 }
 
+/** The triangles of `scene` into `words` from `at`: each corner as `corners` holds it, then a
+ *  component of the triangle's unit normal made from its corners unrounded, zero on one too small to
+ *  give one, whose lowest bit on the first marks a two-sided triangle (`pack.rs`). */
+function packTriangles(
+  words: Uint32Array<ArrayBuffer>,
+  at: number,
+  scene: Scene,
+  corners: Float32Array,
+) {
+  const floats = new Float32Array(words.buffer)
+  const { triangles } = scene.tree
+  const normal = new Float64Array(3)
+  for (let slot = 0; slot < triangles.length / 9; slot++) {
+    const first = 9 * slot
+    triangleCross(normal, 0, triangles, first, first + 3, first + 6)
+    const size = length3(normal[0], normal[1], normal[2])
+    const record = at + 12 * slot
+    for (let c = 0; c < 3; c++) {
+      floats.set(corners.subarray(first + 3 * c, first + 3 * c + 3), record + 4 * c)
+      floats[record + 4 * c + 3] = size > 1e-12 ? normal[c] / size : 0
+    }
+    words[record + 3] = (words[record + 3] & ~1) | (scene.twoSided ? 1 : 0)
+  }
+}
+
 /** The scene words about `origin`, for the voxels of `mips` along `directions` (three numbers each), and the doubt in the scene's units. */
 function pack(scene: Scene, mips: readonly MipGrid[], directions: Float64Array, origin: Vec3) {
   const { tree } = scene
@@ -190,13 +217,8 @@ function pack(scene: Scene, mips: readonly MipGrid[], directions: Float64Array, 
     words.fill(DISTANCE_FIELD_KERNEL_NONE, at + 8 + (leaf ? 0 : 2), at + 12)
     if (leaf) words.set([tree.first[node], tree.size[node]], at + 12)
   }
-  for (let slot = 0; slot < triangles; slot++)
-    for (let c = 0; c < 3; c++) {
-      const at = trianglesAt + 12 * slot + 4 * c
-      floats.set(corners.subarray(9 * slot + 3 * c, 9 * slot + 3 * c + 3), at)
-      words[at + 3] = c === 0 && scene.twoSided ? 1 : 0
-    }
-  words.set([nodesAt / 4, trianglesAt / 4, nodes, enoughBackFaces(rays)], 0)
+  packTriangles(words, trianglesAt, scene, corners)
+  words.set([nodesAt / 4, trianglesAt / 4, nodes, enoughBackFaces(scene, rays)], 0)
   words.set([rays, raysAt / 4, mipsAt / 4], 4)
   floats[7] = doubt
   return { words, doubt }

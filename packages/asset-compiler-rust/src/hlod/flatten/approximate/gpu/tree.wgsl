@@ -17,15 +17,21 @@ fn result(value: f32, stopped: bool) -> vec2u {
     return vec2u(bitcast<u32>(value), select(0u, 1u, stopped));
 }
 
-// The three corners of the triangle whose first record is `at`.
+// A triangle: its three corners, and its unit normal by its winding, made in double precision from
+// the corners before they were rounded, each component in a corner's fourth float, zero on a
+// triangle too small to give one.
 struct Triangle {
     a: vec3f,
     b: vec3f,
     c: vec3f,
+    normal: vec3f,
 }
 
 fn triangle_at(at: u32) -> Triangle {
-    return Triangle(f4(at).xyz, f4(at + 1u).xyz, f4(at + 2u).xyz);
+    let a = f4(at);
+    let b = f4(at + 1u);
+    let c = f4(at + 2u);
+    return Triangle(a.xyz, b.xyz, c.xyz, vec3f(a.w, b.w, c.w));
 }
 
 // The squared distance from `p` to the box `low`, `high`.
@@ -38,50 +44,44 @@ fn holds(low: vec3f, high: vec3f, p: vec3f) -> bool {
     return all(p >= low) && all(p <= high);
 }
 
-// The squared distance from `p` to triangle `t`: to the plane's foot inside it, else to the nearest
-// point of the corner or edge whose region holds the point, by its barycentric signs.
-fn triangle_distance2(t: Triangle, p: vec3f) -> f32 {
-    let ab = t.b - t.a;
-    let ac = t.c - t.a;
+// The squared distance from the corner-relative point `start` to the edge `edge` out of that corner.
+fn edge_distance2(start: vec3f, edge: vec3f) -> f32 {
+    let along = clamp(dot(start, edge) / max(dot(edge, edge), 1e-30), 0.0, 1.0);
+    let off = start - edge * along;
+    return dot(off, off);
+}
+
+// The squared distance from `p` to triangle `t`, `limit2` where it lies no nearer than that, within
+// the rounding of a position however long and thin it is: the foot is held against each edge by
+// its own side, a distance from that edge, and its height comes from the packed normal. A foot's
+// barycentrics and a cross product of two long edges are differences of products that cancel on a
+// thin triangle. Outside a side, or on a triangle with no normal, the nearest of the edges it
+// lies outside.
+fn triangle_distance2(t: Triangle, p: vec3f, limit2: f32) -> f32 {
     let ap = p - t.a;
-    let d1 = dot(ab, ap);
-    let d2 = dot(ac, ap);
-    if d1 <= 0.0 && d2 <= 0.0 {
-        return dot(ap, ap);
+    let height = dot(ap, t.normal);
+    let plane2 = height * height;
+    if plane2 >= limit2 {
+        return limit2;
     }
+    let ab = t.b - t.a;
+    let bc = t.c - t.b;
+    let ca = t.a - t.c;
     let bp = p - t.b;
-    let d3 = dot(ab, bp);
-    let d4 = dot(ac, bp);
-    if d3 >= 0.0 && d4 <= d3 {
-        return dot(bp, bp);
-    }
-    let vc = d1 * d4 - d3 * d2;
-    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        let q = ap - ab * (d1 / (d1 - d3));
-        return dot(q, q);
-    }
     let cp = p - t.c;
-    let d5 = dot(ab, cp);
-    let d6 = dot(ac, cp);
-    if d6 >= 0.0 && d5 <= d6 {
-        return dot(cp, cp);
+    let sides = vec3f(dot(cross(ab, ap), t.normal), dot(cross(bc, bp), t.normal), dot(cross(ca, cp), t.normal));
+    if all(sides > vec3f(0.0)) {
+        return plane2;
     }
-    let vb = d5 * d2 - d1 * d6;
-    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        let q = ap - ac * (d2 / (d2 - d6));
-        return dot(q, q);
+    var nearest = limit2;
+    if sides.x <= 0.0 {
+        nearest = min(nearest, edge_distance2(ap, ab));
     }
-    let va = d3 * d6 - d5 * d4;
-    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
-        let w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-        let q = bp - (t.c - t.b) * w;
-        return dot(q, q);
+    if sides.y <= 0.0 {
+        nearest = min(nearest, edge_distance2(bp, bc));
     }
-    let sum = va + vb + vc;
-    if sum <= 0.0 {
-        // A degenerate triangle: the nearest of its corners.
-        return min(dot(ap, ap), min(dot(bp, bp), dot(cp, cp)));
+    if sides.z <= 0.0 {
+        nearest = min(nearest, edge_distance2(cp, ca));
     }
-    let q = ap - ab * (vb / sum) - ac * (vc / sum);
-    return dot(q, q);
+    return nearest;
 }

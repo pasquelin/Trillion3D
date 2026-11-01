@@ -28,9 +28,10 @@ import {
   WORLD_ROOTS_VERSION,
 } from '../contracts/writtenFormats.ts'
 
-/** The versions this reader reads: the compiler's, and 36, laid out the same (37 only adds the
- *  fallback meshes an instanced layer without cluster DAG names). */
-const WORLD_ROOTS_READABLE_VERSIONS: readonly number[] = [36, WORLD_ROOTS_VERSION]
+/** The versions this reader reads: the compiler's, and 36 and 37, laid out the same (37 only adds
+ *  the fallback meshes an instanced layer without cluster DAG names, 38 only measures a closing's
+ *  distances to long thin triangles as the CPU does). */
+const WORLD_ROOTS_READABLE_VERSIONS: readonly number[] = [36, 37, WORLD_ROOTS_VERSION]
 
 /** Bytes of each header and record (`records.rs`, `dag_records.rs`). */
 const [TABLE_HEADER, BUNDLE, PAGE, HLOD_CELL] = [64, 56, 24, 124]

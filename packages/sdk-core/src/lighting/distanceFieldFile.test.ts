@@ -157,13 +157,16 @@ test('a file whose mips are objects of their own names each from its first byte,
   )
 })
 
-test('a file of version 3 is read by its objects alone, one of version 2 never so', () => {
+test('a file of versions 3 and 4 is read by its objects alone, one of version 2 never so', () => {
   const head = DISTANCE_FIELD_HEAD_BYTES + DISTANCE_FIELD_MESH_BYTES
   const v2 = fileOf([[4, 0, -1]])
-  const v3 = v2.slice(0, head)
-  new DataView(v3.buffer).setUint32(4, DISTANCE_FIELD_VERSION, true)
   const read = async () => new ArrayBuffer(4)
-  assert.throws(() => parseDistanceFields(v3), /version 3 read whole or by ranges/)
-  assert.throws(() => parseDistanceFields(v3, { fileBytes: head, read }), /version 3 read whole/)
+  for (const version of [3, DISTANCE_FIELD_VERSION]) {
+    const objects = v2.slice(0, head)
+    new DataView(objects.buffer).setUint32(4, version, true)
+    const whole = new RegExp(`version ${version} read whole`)
+    assert.throws(() => parseDistanceFields(objects), whole)
+    assert.throws(() => parseDistanceFields(objects, { fileBytes: head, read }), whole)
+  }
   assert.throws(() => parseDistanceFields(v2, { read }), /version 2 read by objects/)
 })

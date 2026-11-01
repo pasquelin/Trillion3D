@@ -1,7 +1,8 @@
 import { clamp, clampLowWins } from '../../../math/src/scalar/reals.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../contracts/distanceFieldAbi.ts'
 import { DISTANCE_FIELD_KERNEL_PULLBACK } from './distanceFieldKernel.ts'
-import { cross } from '../../../math/src/vector/vectorTuple.ts'
+import { boxFromPoints } from '../../../math/src/geometry/box.ts'
+import { triangleCross } from '../../../math/src/geometry/triangle.ts'
 import { binaryTreeOf } from './rayTracingTree.ts'
 
 /**
@@ -107,33 +108,42 @@ function triangleDistanceSquared(tri: Float64Array, t: number, px: number, py: n
   return dx * dx + dy * dy + dz * dz
 }
 
-/**
- * The scene of the triangles `indices` name in `positions` (metres): `doubleSided` for all, `asIfTwoSided` as the build asks. None where no
- * triangle is left.
- */
-export function sceneOf(
-  positions: ArrayLike<number>,
-  indices: ArrayLike<number>,
-  doubleSided: boolean,
-  asIfTwoSided: boolean,
-): Scene | undefined {
-  const count = Math.floor(indices.length / 3)
-  const centimetres = Float32Array.from(positions, (v) => f(v * DISTANCE_FIELD_UNITS_PER_METRE))
+/** What the queries walk: the tree, its boxes (six numbers a node), one stack and one normal. */
+interface Walk extends SceneTree {
+  readonly box: Float64Array
+  readonly stack: Int32Array
+  readonly normal: Float64Array
+}
+
+/** The triangles of `indices` that are not degenerate in `centimetres`. */
+function keptTriangles(centimetres: Float32Array, indices: ArrayLike<number>) {
   const kept: number[] = []
-  for (let t = 0; t < count; t++) {
+  const n = new Float64Array(3)
+  for (let t = 0; t < Math.floor(indices.length / 3); t++) {
     const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[3 * t + k])
-    const e1 = [0, 1, 2].map((k) => centimetres[b + k] - centimetres[a + k])
-    const e2 = [0, 1, 2].map((k) => centimetres[c + k] - centimetres[a + k])
-    const [nx, ny, nz] = cross(e1, e2)
-    if (nx * nx + ny * ny + nz * nz >= DEGENERATE_CROSS_SQUARED) kept.push(t)
+    triangleCross(n, 0, centimetres, a, b, c)
+    if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] >= DEGENERATE_CROSS_SQUARED) kept.push(t)
   }
-  if (kept.length === 0) return undefined
-  const low: Vec3 = [Infinity, Infinity, Infinity],
-    high: Vec3 = [-Infinity, -Infinity, -Infinity]
-  for (let k = 0; k < centimetres.length; k++) {
-    low[k % 3] = Math.min(low[k % 3], centimetres[k])
-    high[k % 3] = Math.max(high[k % 3], centimetres[k])
+  return kept
+}
+
+/** The box of every corner of `centimetres`, the ones left out of the tree included. */
+function boundsOf(centimetres: Float32Array) {
+  const box = new Float64Array(6)
+  boxFromPoints(box, 0, centimetres, 0, centimetres.length / 3)
+  return {
+    low: [box[0], box[1], box[2]] as Vec3,
+    high: [box[3], box[4], box[5]] as Vec3,
   }
+}
+
+/** The tree over the triangles `kept`: the triangles in leaf order, and the nodes as flat arrays,
+ *  the box, the two children or the range of slots. */
+function walkOf(
+  centimetres: Float32Array,
+  indices: ArrayLike<number>,
+  kept: readonly number[],
+): Walk {
   const soup = new Float32Array(kept.length * 9)
   kept.forEach((t, rank) => {
     for (let k = 0; k < 3; k++)
@@ -144,10 +154,9 @@ export function sceneOf(
     soup,
     Uint32Array.from({ length: kept.length * 3 }, (_, k) => k),
   )!
-  // The triangles in leaf order, and the nodes as flat arrays: the box, the two children or the range of slots.
-  const tri = new Float64Array(kept.length * 9)
+  const triangles = new Float64Array(kept.length * 9)
   tree.order.forEach((rank, slot) => {
-    for (let k = 0; k < 9; k++) tri[slot * 9 + k] = soup[rank * 9 + k]
+    for (let k = 0; k < 9; k++) triangles[slot * 9 + k] = soup[rank * 9 + k]
   })
   const { nodes } = tree
   const box = new Float64Array(nodes.length * 6)
@@ -161,136 +170,200 @@ export function sceneOf(
     if (node.leaf) [first[k], size[k]] = [node.leaf.first, node.leaf.count]
   })
   const stack = new Int32Array(Math.max(64, nodes.length))
-  const boxDistance = (node: number, x: number, y: number, z: number) => {
-    const b = 6 * node
-    const dx = Math.max(box[b] - x, x - box[b + 3], 0),
-      dy = Math.max(box[b + 1] - y, y - box[b + 4], 0),
-      dz = Math.max(box[b + 2] - z, z - box[b + 5], 0)
-    return dx * dx + dy * dy + dz * dz
+  return { triangles, left, right, first, size, box, stack, normal: new Float64Array(3) }
+}
+
+/** The squared distance from `(x, y, z)` to the box of `node`. */
+function boxDistance(box: Float64Array, node: number, x: number, y: number, z: number) {
+  const b = 6 * node
+  const dx = Math.max(box[b] - x, x - box[b + 3], 0),
+    dy = Math.max(box[b + 1] - y, y - box[b + 4], 0),
+    dz = Math.max(box[b + 2] - z, z - box[b + 5], 0)
+  return dx * dx + dy * dy + dz * dz
+}
+
+/** `Scene.nearest` over `walk`. */
+function nearestIn(walk: Walk, x: number, y: number, z: number, limit: number) {
+  const { triangles, left, right, first, size, box, stack } = walk
+  let best = limit * limit,
+    found = false,
+    top = 0
+  stack[top++] = 0
+  while (top > 0) {
+    const node = stack[--top]
+    if (boxDistance(box, node, x, y, z) >= best) continue
+    if (left[node] < 0) {
+      for (let slot = first[node]; slot < first[node] + size[node]; slot++) {
+        const d = triangleDistanceSquared(triangles, slot * 9, x, y, z)
+        if (d < best) {
+          best = d
+          found = true
+        }
+      }
+    } else if (boxDistance(box, left[node], x, y, z) < boxDistance(box, right[node], x, y, z)) {
+      // The nearer child last, so it is walked first.
+      stack[top++] = right[node]
+      stack[top++] = left[node]
+    } else {
+      stack[top++] = left[node]
+      stack[top++] = right[node]
+    }
   }
-  const sided = doubleSided ? count : 0
+  return found ? best : -1
+}
+
+/** Whether the ray from `(ox, oy, oz)`, of reciprocals `(ix, iy, iz)` — `Infinity` along an axis it
+ *  runs along —, enters the box at word `b` before `t` reaches `nearest`. */
+function entersBox(
+  box: Float64Array,
+  b: number,
+  ox: number,
+  oy: number,
+  oz: number,
+  ix: number,
+  iy: number,
+  iz: number,
+  nearest: number,
+) {
+  let entry = 0,
+    exit = nearest
+  if (ix === Infinity) {
+    if (ox < box[b] || ox > box[b + 3]) return false
+  } else {
+    const n = (box[b] - ox) * ix,
+      far = (box[b + 3] - ox) * ix
+    entry = clampLowWins(n, entry, far)
+    exit = clamp(n, far, exit)
+  }
+  if (iy === Infinity) {
+    if (oy < box[b + 1] || oy > box[b + 4]) return false
+  } else {
+    const n = (box[b + 1] - oy) * iy,
+      far = (box[b + 4] - oy) * iy
+    entry = clampLowWins(n, entry, far)
+    exit = clamp(n, far, exit)
+  }
+  if (iz === Infinity) {
+    if (oz < box[b + 2] || oz > box[b + 5]) return false
+  } else {
+    const n = (box[b + 2] - oz) * iz,
+      far = (box[b + 5] - oz) * iz
+    entry = clampLowWins(n, entry, far)
+    exit = clamp(n, far, exit)
+  }
+  return entry <= exit
+}
+
+/** Where the ray `o + t · r` meets the triangle at word `t0` of `tri`, either face, -1 where it does
+ *  not (`ray_triangle`). */
+function meeting(
+  tri: Float64Array,
+  t0: number,
+  ox: number,
+  oy: number,
+  oz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+) {
+  const ax = tri[t0],
+    ay = tri[t0 + 1],
+    az = tri[t0 + 2]
+  const e1x = tri[t0 + 3] - ax,
+    e1y = tri[t0 + 4] - ay,
+    e1z = tri[t0 + 5] - az
+  const e2x = tri[t0 + 6] - ax,
+    e2y = tri[t0 + 7] - ay,
+    e2z = tri[t0 + 8] - az
+  const hx = ry * e2z - rz * e2y,
+    hy = rz * e2x - rx * e2z,
+    hz = rx * e2y - ry * e2x
+  const det = e1x * hx + e1y * hy + e1z * hz
+  if (Math.abs(det) < 1e-300) return -1
+  const sx = ox - ax,
+    sy = oy - ay,
+    sz = oz - az
+  const u = (sx * hx + sy * hy + sz * hz) / det
+  if (u < 0 || u > 1) return -1
+  const qx = sy * e1z - sz * e1y,
+    qy = sz * e1x - sx * e1z,
+    qz = sx * e1y - sy * e1x
+  const v = (rx * qx + ry * qy + rz * qz) / det
+  if (v < 0 || u + v > 1) return -1
+  return (e2x * qx + e2y * qy + e2z * qz) / det
+}
+
+/** `Scene.hitsBackFace` over `walk`. */
+function hitsBackFaceIn(
+  walk: Walk,
+  ox: number,
+  oy: number,
+  oz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+) {
+  const { triangles, left, right, first, size, box, stack } = walk
+  const ix = Math.abs(rx) < DIVISOR_FLOOR ? Infinity : 1 / rx,
+    iy = Math.abs(ry) < DIVISOR_FLOOR ? Infinity : 1 / ry,
+    iz = Math.abs(rz) < DIVISOR_FLOOR ? Infinity : 1 / rz
+  let nearest = 1,
+    slotHit = -1,
+    top = 0
+  stack[top++] = 0
+  while (top > 0) {
+    const node = stack[--top]
+    if (!entersBox(box, 6 * node, ox, oy, oz, ix, iy, iz, nearest)) continue
+    if (left[node] >= 0) {
+      stack[top++] = right[node]
+      stack[top++] = left[node]
+      continue
+    }
+    for (let slot = first[node]; slot < first[node] + size[node]; slot++) {
+      const t = meeting(triangles, slot * 9, ox, oy, oz, rx, ry, rz)
+      if (t > 0 && t < nearest) {
+        nearest = t
+        slotHit = slot
+      }
+    }
+  }
+  if (slotHit < 0) return false
+  // The triangle's cross product by its winding, against the ray's direction: positive is a back face.
+  const t0 = slotHit * 9
+  triangleCross(walk.normal, 0, triangles, t0, t0 + 3, t0 + 6)
+  return rx * walk.normal[0] + ry * walk.normal[1] + rz * walk.normal[2] > 0
+}
+
+/**
+ * The scene of the triangles `indices` name in `positions` (metres): `doubleSided` for all, `asIfTwoSided` as the build asks. None where no
+ * triangle is left.
+ */
+export function sceneOf(
+  positions: ArrayLike<number>,
+  indices: ArrayLike<number>,
+  doubleSided: boolean,
+  asIfTwoSided: boolean,
+): Scene | undefined {
+  const centimetres = Float32Array.from(positions, (v) => f(v * DISTANCE_FIELD_UNITS_PER_METRE))
+  const kept = keptTriangles(centimetres, indices)
+  if (kept.length === 0) return undefined
+  const walk = walkOf(centimetres, indices, kept)
+  const twoSided = doubleSided || asIfTwoSided
   return {
-    tree: { triangles: tri, left, right, first, size },
-    low,
-    high,
-    mostlyTwoSided: sided * 4 >= count || asIfTwoSided,
-    twoSided: doubleSided || asIfTwoSided,
-    nearest(x, y, z, limit) {
-      let best = limit * limit,
-        found = false,
-        top = 0
-      stack[top++] = 0
-      while (top > 0) {
-        const node = stack[--top]
-        if (boxDistance(node, x, y, z) >= best) continue
-        if (left[node] < 0) {
-          for (let slot = first[node]; slot < first[node] + size[node]; slot++) {
-            const d = triangleDistanceSquared(tri, slot * 9, x, y, z)
-            if (d < best) {
-              best = d
-              found = true
-            }
-          }
-        } else if (boxDistance(left[node], x, y, z) < boxDistance(right[node], x, y, z)) {
-          // The nearer child last, so it is walked first.
-          stack[top++] = right[node]
-          stack[top++] = left[node]
-        } else {
-          stack[top++] = left[node]
-          stack[top++] = right[node]
-        }
-      }
-      return found ? best : -1
-    },
-    hitsBackFace(ox, oy, oz, rx, ry, rz) {
-      const ix = Math.abs(rx) < DIVISOR_FLOOR ? Infinity : 1 / rx,
-        iy = Math.abs(ry) < DIVISOR_FLOOR ? Infinity : 1 / ry,
-        iz = Math.abs(rz) < DIVISOR_FLOOR ? Infinity : 1 / rz
-      let nearest = 1,
-        slotHit = -1,
-        top = 0
-      stack[top++] = 0
-      while (top > 0) {
-        const node = stack[--top]
-        const b = 6 * node
-        let entry = 0,
-          exit = nearest
-        if (ix === Infinity) {
-          if (ox < box[b] || ox > box[b + 3]) continue
-        } else {
-          const n = (box[b] - ox) * ix,
-            far = (box[b + 3] - ox) * ix
-          entry = clampLowWins(n, entry, far)
-          exit = clamp(n, far, exit)
-        }
-        if (iy === Infinity) {
-          if (oy < box[b + 1] || oy > box[b + 4]) continue
-        } else {
-          const n = (box[b + 1] - oy) * iy,
-            far = (box[b + 4] - oy) * iy
-          entry = clampLowWins(n, entry, far)
-          exit = clamp(n, far, exit)
-        }
-        if (iz === Infinity) {
-          if (oz < box[b + 2] || oz > box[b + 5]) continue
-        } else {
-          const n = (box[b + 2] - oz) * iz,
-            far = (box[b + 5] - oz) * iz
-          entry = clampLowWins(n, entry, far)
-          exit = clamp(n, far, exit)
-        }
-        if (entry > exit) continue
-        if (left[node] >= 0) {
-          stack[top++] = right[node]
-          stack[top++] = left[node]
-          continue
-        }
-        for (let slot = first[node]; slot < first[node] + size[node]; slot++) {
-          const t0 = slot * 9
-          const ax = tri[t0],
-            ay = tri[t0 + 1],
-            az = tri[t0 + 2]
-          const e1x = tri[t0 + 3] - ax,
-            e1y = tri[t0 + 4] - ay,
-            e1z = tri[t0 + 5] - az
-          const e2x = tri[t0 + 6] - ax,
-            e2y = tri[t0 + 7] - ay,
-            e2z = tri[t0 + 8] - az
-          const hx = ry * e2z - rz * e2y,
-            hy = rz * e2x - rx * e2z,
-            hz = rx * e2y - ry * e2x
-          const det = e1x * hx + e1y * hy + e1z * hz
-          if (Math.abs(det) < 1e-300) continue
-          const sx = ox - ax,
-            sy = oy - ay,
-            sz = oz - az
-          const u = (sx * hx + sy * hy + sz * hz) / det
-          if (u < 0 || u > 1) continue
-          const qx = sy * e1z - sz * e1y,
-            qy = sz * e1x - sx * e1z,
-            qz = sx * e1y - sy * e1x
-          const v = (rx * qx + ry * qy + rz * qz) / det
-          if (v < 0 || u + v > 1) continue
-          const t = (e2x * qx + e2y * qy + e2z * qz) / det
-          if (t > 0 && t < nearest) {
-            nearest = t
-            slotHit = slot
-          }
-        }
-      }
-      if (slotHit < 0) return false
-      // The triangle's cross product by its winding, against the ray's direction: positive is a back face.
-      const t0 = slotHit * 9
-      const e1 = [0, 1, 2].map((k) => tri[t0 + 3 + k] - tri[t0 + k])
-      const e2 = [0, 1, 2].map((k) => tri[t0 + 6 + k] - tri[t0 + k])
-      const [nx, ny, nz] = cross(e1, e2)
-      return rx * nx + ry * ny + rz * nz > 0
-    },
+    tree: walk,
+    ...boundsOf(centimetres),
+    mostlyTwoSided: twoSided,
+    twoSided,
+    nearest: (x, y, z, limit) => nearestIn(walk, x, y, z, limit),
+    hitsBackFace: (ox, oy, oz, rx, ry, rz) => hitsBackFaceIn(walk, ox, oy, oz, rx, ry, rz),
   }
 }
 
-/** The fewest back faces that are more than a quarter of `rays` rays. */
-export const enoughBackFaces = (rays: number) => Math.floor(INSIDE_SHARE * rays) + 1
+/** The fewest back faces that make a voxel inside (`Scene::enough_back_faces`): more than a quarter
+ *  of `rays` rays, or more than all of them for a two-sided scene, which has no back face: no ray is
+ *  then cast. */
+export const enoughBackFaces = ({ twoSided }: Pick<Scene, 'twoSided'>, rays: number) =>
+  twoSided ? rays + 1 : Math.floor(INSIDE_SHARE * rays) + 1
 
 /** The signed distance from `(x, y, z)` to the surface, held to `trace` either way (`Scene::signed_distance`): the nearest triangle's distance
  *  where one lies within `trace`, negative where more than a quarter of the rays `directions` (three numbers each) that cross `volume`
@@ -306,7 +379,7 @@ export function signedDistance(
   if (near < 0) return trace
   const distance = Math.sqrt(near)
   const rays = directions.length / 3
-  const enough = enoughBackFaces(rays)
+  const enough = enoughBackFaces(scene, rays)
   let back = 0
   for (let cast = 0; cast < rays; cast++) {
     if (back + rays - cast < enough) break
