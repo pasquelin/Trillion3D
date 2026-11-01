@@ -1,5 +1,7 @@
+use super::bc7_search::{clamp_segment, interpolated, quant_bytes, texels_of, Moments, Texels};
 use super::common::*;
 use crate::BC7Settings;
+use std::ops::Range;
 
 #[derive(Default)]
 struct Mode45Parameters {
@@ -11,8 +13,49 @@ struct Mode45Parameters {
     swap: u32,
 }
 
+/// The block one rotation of modes 4 and 5 searches (`rotated`), and what every candidate of that
+/// rotation reads of it.
+struct Rotated {
+    rotation: u32,
+    block: [f32; 64],
+    texels: Texels,
+    /// The colours' segment before its quantisation: the same for either mode and either swap.
+    segment: [f32; 8],
+    /// The rotated channel's texels, searched on their own.
+    channel: [f32; 16],
+}
+
+impl Rotated {
+    const EMPTY: Self = Self {
+        rotation: 0,
+        block: [0.0; 64],
+        texels: [[0; 4]; 16],
+        segment: [0.0; 8],
+        channel: [0.0; 16],
+    };
+}
+
+/// What `mode` of the partitioned ones searches: its weights' bits, its subsets, its channels.
+const fn shape(mode: usize) -> (u32, usize, usize) {
+    let bits = if mode == 0 || mode == 1 { 3 } else { 2 };
+    let pairs = if mode == 0 || mode == 2 { 3 } else { 2 };
+    let channels = if mode == 7 { 4 } else { 3 };
+    (bits, pairs, channels)
+}
+
+/// The partition of the rank `part` holds in `pairs` subsets.
+const fn part_id(part: i32, pairs: usize) -> i32 {
+    (part & 63) + if pairs == 3 { 64 } else { 0 }
+}
+
 pub(crate) struct BlockCompressorBC7<'a> {
     block: [f32; 64],
+    /// The texels of the three colours, the fourth channel zero, and of all four.
+    colours: Texels,
+    texels: Texels,
+    moments: Moments,
+    /// The segments of the partitions a mode searches, by rank (`part_segments`).
+    segments: [[f32; 24]; 64],
     data: [u32; 5],
     best_err: f32,
     opaque_err: f32,
@@ -28,6 +71,10 @@ impl<'a> BlockCompressorBC7<'a> {
     pub(crate) fn new(settings: &'a BC7Settings) -> Self {
         Self {
             block: [0.0; 64],
+            colours: [[0; 4]; 16],
+            texels: [[0; 4]; 16],
+            moments: Moments::ZERO,
+            segments: [[0.0; 24]; 64],
             data: [0; 5],
             best_err: f32::INFINITY,
             opaque_err: 0.0,
@@ -96,39 +143,43 @@ impl<'a> BlockCompressorBC7<'a> {
         let levels = 1 << bits;
         let levels2 = levels * 2 - 1;
 
+        // Trillion3D patch: the four channels side by side, each with `/ 255.0 * levels2` once.
+        let ep: &[f32; 8] = ep[..8].try_into().expect("a subset's two ends");
+        let qep: &mut [i32; 8] = (&mut qep[..8]).try_into().expect("a subset's two ends");
         for i in 0..2 {
-            let mut qep_b = [0; 8];
+            let mut scaled = [0.0; 4];
+            for p in 0..4 {
+                scaled[p] = ep[i * 4 + p] / 255.0;
+            }
+            for p in 0..4 {
+                scaled[p] *= levels2 as f32;
+            }
 
+            let mut qep_b = [[0; 4]; 2];
+            let mut ep_b = [[0.0; 4]; 2];
             for b in 0..2 {
                 for p in 0..4 {
-                    let v = ((ep[i * 4 + p] / 255.0 * levels2 as f32 - b as f32) / 2.0 + 0.5)
-                        as i32
-                        * 2
-                        + b as i32;
-                    qep_b[b * 4 + p] = i32::clamp(v, b as i32, levels2 - 1 + b as i32);
+                    let v = ((scaled[p] - b as f32) / 2.0 + 0.5) as i32 * 2 + b as i32;
+                    qep_b[b][p] = i32::clamp(v, b as i32, levels2 - 1 + b as i32);
                 }
-            }
-
-            let mut ep_b = [0.0; 8];
-            for j in 0..8 {
-                ep_b[j] = qep_b[j] as f32;
-            }
-
-            if mode == 0 {
-                for j in 0..8 {
-                    ep_b[j] = Self::unpack_to_byte(qep_b[j], 5) as f32;
+                for p in 0..4 {
+                    ep_b[b][p] = match mode {
+                        0 => Self::unpack_to_byte(qep_b[b][p], 5) as f32,
+                        _ => qep_b[b][p] as f32,
+                    };
                 }
             }
 
             let mut err0 = 0.0;
             let mut err1 = 0.0;
             for p in 0..channels {
-                err0 += sq(ep[i * 4 + p] - ep_b[p]);
-                err1 += sq(ep[i * 4 + p] - ep_b[4 + p]);
+                err0 += sq(ep[i * 4 + p] - ep_b[0][p]);
+                err1 += sq(ep[i * 4 + p] - ep_b[1][p]);
             }
 
+            let kept = if err0 < err1 { 0 } else { 1 };
             for p in 0..4 {
-                qep[i * 4 + p] = if err0 < err1 { qep_b[p] } else { qep_b[4 + p] };
+                qep[i * 4 + p] = qep_b[kept][p];
             }
         }
     }
@@ -243,9 +294,14 @@ impl<'a> BlockCompressorBC7<'a> {
         // Refine
         let refine_iterations = self.settings.refine_iterations_channel;
         for _ in 0..refine_iterations {
+            let before = *qblock;
             Self::channel_opt_endpoints(&mut ep, channel_block, bits, *qblock);
             Self::channel_quant_dequant(qep, &mut ep, epbits);
             err = Self::channel_opt_quant(qblock, channel_block, bits, &ep);
+            if *qblock == before {
+                // The same weights: every round left would give this one's endpoints.
+                break;
+            }
         }
 
         err
@@ -272,23 +328,27 @@ impl<'a> BlockCompressorBC7<'a> {
         qblock[0] = 0;
         qblock[1] = 0;
 
-        let mut total_err = 0.0;
+        // Trillion3D patch: the endpoints and the texels are whole numbers, so is every error, and
+        // each weight's value is made once (`bc7_search.rs`).
+        let (low, high) = (ep[0] as i32, ep[1] as i32);
+        let mut values = [0; 16];
+        for q in 0..levels {
+            values[q as usize] = interpolated(low, high - low, get_unquant_value(bits, q));
+        }
+        let span = ep[1] - ep[0] + 0.001;
+
+        let mut total_err = 0;
 
         for k in 0..16 {
-            let proj = (channel_block[k] - ep[0]) / (ep[1] - ep[0] + 0.001);
+            let proj = (channel_block[k] - ep[0]) / span;
 
             let q1 = (proj * levels as f32 + 0.5) as i32;
             let q1_clamped = i32::clamp(q1, 1, levels - 1);
 
-            let mut err0 = 0.0;
-            let mut err1 = 0.0;
-            let w0 = get_unquant_value(bits, q1_clamped - 1);
-            let w1 = get_unquant_value(bits, q1_clamped);
-
-            let dec_v0 = (((64 - w0) * ep[0] as i32 + w0 * ep[1] as i32 + 32) / 64) as f32;
-            let dec_v1 = (((64 - w1) * ep[0] as i32 + w1 * ep[1] as i32 + 32) / 64) as f32;
-            err0 += sq(dec_v0 - channel_block[k]);
-            err1 += sq(dec_v1 - channel_block[k]);
+            let texel = channel_block[k] as i32;
+            let near = values[q1_clamped as usize - 1] - texel;
+            let far = values[q1_clamped as usize] - texel;
+            let (err0, err1) = (near * near, far * far);
 
             let best_err = if err0 < err1 { err0 } else { err1 };
 
@@ -302,7 +362,7 @@ impl<'a> BlockCompressorBC7<'a> {
             total_err += best_err;
         }
 
-        total_err
+        total_err as f32
     }
 
     fn channel_opt_endpoints(
@@ -356,12 +416,7 @@ impl<'a> BlockCompressorBC7<'a> {
 
     pub(crate) fn block_segment(ep: &mut [f32], block: &[f32; 64], mask: u32, channels: usize) {
         block_segment_core(ep, block, mask, channels);
-
-        for i in 0..2 {
-            for p in 0..channels {
-                ep[4 * i + p] = f32::clamp(ep[4 * i + p], 0.0, 255.0);
-            }
-        }
+        clamp_segment(ep, channels);
     }
 
     fn bc7_code_mode01237(
@@ -500,56 +555,57 @@ impl<'a> BlockCompressorBC7<'a> {
         bc7_code_qblock(&mut self.data, &mut pos, *qblock, 4, 0);
     }
 
-    fn bc7_enc_mode01237_part_fast(
-        &self,
-        qep: &mut [i32; 24],
-        qblock: &mut [u32; 2],
-        part_id: i32,
-        mode: usize,
-    ) -> f32 {
-        let pattern = get_pattern(part_id);
-        let bits = if mode == 0 || mode == 1 { 3 } else { 2 };
-        let pairs = if mode == 0 || mode == 2 { 3 } else { 2 };
-        let channels = if mode == 7 { 4 } else { 3 };
-
-        let mut ep = [0.0; 24];
-        for j in 0..pairs {
-            let mask = get_pattern_mask(part_id, j as u32);
-            Self::block_segment(&mut ep[j * 8..], &self.block, mask, channels);
+    /// The texels a line of `channels` channels reads.
+    fn texels_of_channels(&self, channels: usize) -> &Texels {
+        match channels {
+            3 => &self.colours,
+            _ => &self.texels,
         }
-
-        Self::ep_quant_dequant(qep, &mut ep, mode, channels);
-
-        block_quant(qblock, &self.block, bits, &ep, pattern, channels)
     }
 
+    /// The segments of the partitions at `ranks` of `part_list`, kept by rank for `mode` and every
+    /// mode that reads the same (`bc7_enc_mode01237`).
+    fn part_segments(&mut self, mode: usize, part_list: &[i32; 64], ranks: Range<usize>) {
+        let (_, pairs, channels) = shape(mode);
+        let slots = self.segments[ranks.clone()].iter_mut();
+        let items = (part_list[ranks].iter().zip(slots)).flat_map(|(&part, segment)| {
+            let id = part_id(part, pairs);
+            let subsets = segment.chunks_exact_mut(8).take(pairs).enumerate();
+            subsets.map(move |(j, ep)| (get_pattern_mask(id, j as u32), ep))
+        });
+        self.moments.segments(&self.block, channels, items);
+    }
+
+    /// `mode` over the first `part_count` partitions of `part_list`, whose segments are made
+    /// (`part_segments`).
     fn bc7_enc_mode01237(&mut self, mode: usize, part_list: &[i32; 64], part_count: usize) {
-        if part_count == 0 {
+        if part_count == 0 || self.perfect() {
             return;
         }
 
-        let bits = if mode == 0 || mode == 1 { 3 } else { 2 };
-        let pairs = if mode == 0 || mode == 2 { 3 } else { 2 };
-        let channels = if mode == 7 { 4 } else { 3 };
+        let (bits, pairs, channels) = shape(mode);
+        let texels = self.texels_of_channels(channels);
 
         let mut best_qep = [0; 24];
         let mut best_qblock = [0; 2];
         let mut best_part_id = -1;
         let mut best_err = f32::INFINITY;
 
-        for &part in part_list[..part_count].iter() {
-            let mut part_id = part & 63;
-            part_id = if pairs == 3 { part_id + 64 } else { part_id };
+        for (rank, &part) in part_list[..part_count].iter().enumerate() {
+            let id = part_id(part, pairs);
 
+            let mut ep = self.segments[rank];
             let mut qep = [0; 24];
             let mut qblock = [0; 2];
-            let err = self.bc7_enc_mode01237_part_fast(&mut qep, &mut qblock, part_id, mode);
+            Self::ep_quant_dequant(&mut qep, &mut ep, mode, channels);
+            let subsets = (&ep[..], get_pattern(id), pairs);
+            let err = quant_bytes(&mut qblock, texels, (bits, channels), subsets, best_err);
 
             if err < best_err {
                 best_qep[..(8 * pairs)].copy_from_slice(&qep[..(8 * pairs)]);
                 best_qblock.copy_from_slice(&qblock);
 
-                best_part_id = part_id;
+                best_part_id = id;
                 best_err = err;
             }
         }
@@ -574,14 +630,17 @@ impl<'a> BlockCompressorBC7<'a> {
 
             Self::ep_quant_dequant(&mut qep, &mut ep, mode, channels);
 
-            let pattern = get_pattern(best_part_id);
-            let err = block_quant(&mut qblock, &self.block, bits, &ep, pattern, channels);
+            let subsets = (&ep[..], get_pattern(best_part_id), pairs);
+            let err = quant_bytes(&mut qblock, texels, (bits, channels), subsets, best_err);
 
             if err < best_err {
                 best_qep[..(8 * pairs)].copy_from_slice(&qep[..(8 * pairs)]);
                 best_qblock.copy_from_slice(&qblock);
 
                 best_err = err;
+            } else {
+                // Nothing moved: the next round would start from the same weights.
+                break;
             }
         }
 
@@ -598,56 +657,118 @@ impl<'a> BlockCompressorBC7<'a> {
     fn bc7_enc_mode02(&mut self) {
         let part_list: [i32; 64] = std::array::from_fn(|part| part as i32);
 
+        // Trillion3D patch: mode 2 reads mode 0's sixteen partitions first, of the same channels.
+        self.part_segments(0, &part_list, 0..16);
         self.bc7_enc_mode01237(0, &part_list, 16);
 
         if self.settings.skip_mode2 == 0 {
+            self.part_segments(2, &part_list, 16..64);
             self.bc7_enc_mode01237(2, &part_list, 64);
         }
     }
 
+    /// The 64 partitions of two subsets, the `count` of least bound first, each `part` the rank a
+    /// partition is and its bound.
+    fn ranked_parts(&self, channels: usize, count: usize) -> [i32; 64] {
+        let bounds = self.moments.split_bounds(channels);
+        let mut part_list = std::array::from_fn(|part| part as i32 + bounds[part] * 64);
+        partial_sort_list(&mut part_list, 64, count as u32);
+        part_list
+    }
+
     fn bc7_enc_mode13(&mut self) {
-        if self.settings.fast_skip_threshold_mode1 == 0
-            && self.settings.fast_skip_threshold_mode3 == 0
-        {
+        let mode1 = self.settings.fast_skip_threshold_mode1 as usize;
+        let mode3 = self.settings.fast_skip_threshold_mode3 as usize;
+        if mode1 == 0 && mode3 == 0 {
             return;
         }
 
-        let mut full_stats = [0.0; 15];
-        compute_stats_masked(&mut full_stats, &self.block, 0xFFFFFFFF, 3);
+        let partial_count = usize::max(mode1, mode3);
+        let part_list = self.ranked_parts(3, partial_count);
 
-        let mut part_list = [0; 64];
-        for part in 0..64 {
-            let mask = get_pattern_mask(part, 0);
-            let bound12 = block_pca_bound_split(&self.block, mask, full_stats, 3);
-            let bound = bound12 as i32;
-            part_list[part as usize] = part + bound * 64;
+        // Trillion3D patch: modes 1 and 3 read the same partitions, of the same three channels.
+        self.part_segments(1, &part_list, 0..partial_count);
+        self.bc7_enc_mode01237(1, &part_list, mode1);
+        self.bc7_enc_mode01237(3, &part_list, mode3);
+    }
+
+    /// The block as rotation `rotation` of modes 4 and 5 searches it.
+    fn rotated(&self, rotation: u32) -> Rotated {
+        let mut block = [0.0; 64];
+
+        for k in 0..16 {
+            for p in 0..3 {
+                block[k + p * 16] = self.block[k + p * 16];
+            }
+
+            if rotation < 3 {
+                // Apply channel rotation
+                if self.settings.channels == 4 {
+                    block[k + rotation as usize * 16] = self.block[k + 3 * 16];
+                }
+                if self.settings.channels == 3 {
+                    block[k + rotation as usize * 16] = 255.0;
+                }
+            }
         }
 
-        let partial_count = u32::max(
-            self.settings.fast_skip_threshold_mode1,
-            self.settings.fast_skip_threshold_mode3,
-        );
-        partial_sort_list(&mut part_list, 64, partial_count);
-        self.bc7_enc_mode01237(
-            1,
-            &part_list,
-            self.settings.fast_skip_threshold_mode1 as usize,
-        );
-        self.bc7_enc_mode01237(
-            3,
-            &part_list,
-            self.settings.fast_skip_threshold_mode3 as usize,
-        );
+        let mut segment = [0.0; 8];
+        Self::block_segment(&mut segment, &block, 0xFFFFFFFF, 3);
+
+        Rotated {
+            rotation,
+            block,
+            texels: texels_of(&block),
+            segment,
+            channel: std::array::from_fn(|k| self.block[k + rotation as usize * 16]),
+        }
+    }
+
+    /// One line of the block, `ep` its segment, refined as `mode` does: its weights and its error,
+    /// `ep` and `qep` as they end, or an error of at least `best`, which only the last round's can
+    /// be held to: every round before feeds the next. The block and its texels are `searched`.
+    fn refine_line(
+        &self,
+        (mode, bits, channels): (usize, u32, usize),
+        (block, texels): (&[f32; 64], &Texels),
+        (ep, qep): (&mut [f32; 8], &mut [i32; 8]),
+        best: f32,
+    ) -> ([u32; 2], f32) {
+        Self::ep_quant_dequant(qep, ep, mode, channels);
+
+        let rounds = self.settings.refine_iterations[mode];
+        let quant = |qblock: &mut [u32; 2], ep: &[f32; 8], round| {
+            let limit = if round == rounds { best } else { f32::INFINITY };
+            quant_bytes(qblock, texels, (bits, channels), (&ep[..], 0, 1), limit)
+        };
+
+        let mut qblock = [0; 2];
+        let mut err = quant(&mut qblock, ep, 0);
+
+        for round in 1..=rounds {
+            let before = qblock;
+            opt_endpoints(ep, block, bits, qblock, 0xFFFFFFFF, channels);
+            Self::ep_quant_dequant(qep, ep, mode, channels);
+            err = quant(&mut qblock, ep, round);
+            if qblock == before {
+                // The same weights: every round left would give this one's endpoints.
+                break;
+            }
+        }
+
+        (qblock, err)
     }
 
     fn bc7_enc_mode45_candidate(
         &self,
-        best_candidate: &mut Mode45Parameters,
-        best_err: &mut f32,
-        mode: usize,
-        rotation: u32,
-        swap: u32,
+        (best_candidate, best_err): (&mut Mode45Parameters, &mut f32),
+        (mode, swap): (usize, u32),
+        rotated: &Rotated,
     ) {
+        if *best_err == 0.0 {
+            return;
+        }
+
         let mut bits = 2;
         let mut abits = 2;
         let mut aepbits = 8;
@@ -663,56 +784,32 @@ impl<'a> BlockCompressorBC7<'a> {
             abits = 2;
         }
 
-        let mut candidate_block = [0.0; 64];
-
-        for k in 0..16 {
-            for p in 0..3 {
-                candidate_block[k + p * 16] = self.block[k + p * 16];
-            }
-
-            if rotation < 3 {
-                // Apply channel rotation
-                if self.settings.channels == 4 {
-                    candidate_block[k + rotation as usize * 16] = self.block[k + 3 * 16];
-                }
-                if self.settings.channels == 3 {
-                    candidate_block[k + rotation as usize * 16] = 255.0;
-                }
-            }
-        }
-
-        let mut ep = [0.0; 8];
-        Self::block_segment(&mut ep, &candidate_block, 0xFFFFFFFF, 3);
-
+        let mut ep = rotated.segment;
         let mut qep = [0; 8];
-        Self::ep_quant_dequant(&mut qep, &mut ep, mode, 3);
+        let (qblock, mut err) = self.refine_line(
+            (mode, bits, 3),
+            (&rotated.block, &rotated.texels),
+            (&mut ep, &mut qep),
+            *best_err,
+        );
 
-        let mut qblock = [0; 2];
-        let mut err = block_quant(&mut qblock, &candidate_block, bits, &ep, 0, 3);
-
-        // Refine
-        let refine_iterations = self.settings.refine_iterations[mode];
-        for _ in 0..refine_iterations {
-            opt_endpoints(&mut ep, &candidate_block, bits, qblock, 0xFFFFFFFF, 3);
-            Self::ep_quant_dequant(&mut qep, &mut ep, mode, 3);
-            err = block_quant(&mut qblock, &candidate_block, bits, &ep, 0, 3);
+        // The channel's error only adds to it.
+        if err >= *best_err {
+            return;
         }
-
-        let channel_data: [f32; 16] =
-            std::array::from_fn(|k| self.block[k + rotation as usize * 16]);
 
         // Encoding selected channel
         let mut aqep = [0; 2];
         let mut aqblock = [0; 2];
 
-        err += self.opt_channel(&mut aqblock, &mut aqep, &channel_data, abits, aepbits);
+        err += self.opt_channel(&mut aqblock, &mut aqep, &rotated.channel, abits, aepbits);
 
         if err < *best_err {
             best_candidate.qep.copy_from_slice(&qep[..8]);
             best_candidate.qblock.copy_from_slice(&qblock);
             best_candidate.aqblock.copy_from_slice(&aqblock);
             best_candidate.aqep.copy_from_slice(&aqep);
-            best_candidate.rotation = rotation;
+            best_candidate.rotation = rotated.rotation;
             best_candidate.swap = swap;
             *best_err = err;
         }
@@ -722,10 +819,21 @@ impl<'a> BlockCompressorBC7<'a> {
         let mut best_candidate = Mode45Parameters::default();
         let mut best_err = self.best_err;
 
-        let channel0 = self.settings.mode45_channel0;
-        for p in channel0..self.settings.channels {
-            self.bc7_enc_mode45_candidate(&mut best_candidate, &mut best_err, 4, p, 0);
-            self.bc7_enc_mode45_candidate(&mut best_candidate, &mut best_err, 4, p, 1);
+        // Trillion3D patch: mode 4, its swap, and mode 5 search one rotation's colours alike.
+        let chosen = self.settings.mode45_channel0..self.settings.channels;
+        let mut rotations = [Rotated::EMPTY; 4];
+        for p in chosen.clone() {
+            rotations[p as usize] = self.rotated(p);
+        }
+
+        for p in chosen.clone() {
+            for swap in 0..2 {
+                self.bc7_enc_mode45_candidate(
+                    (&mut best_candidate, &mut best_err),
+                    (4, swap),
+                    &rotations[p as usize],
+                );
+            }
         }
 
         // Mode 4
@@ -734,8 +842,12 @@ impl<'a> BlockCompressorBC7<'a> {
             self.bc7_code_mode45(&best_candidate, 4);
         }
 
-        for p in channel0..self.settings.channels {
-            self.bc7_enc_mode45_candidate(&mut best_candidate, &mut best_err, 5, p, 0);
+        for p in chosen {
+            self.bc7_enc_mode45_candidate(
+                (&mut best_candidate, &mut best_err),
+                (5, 0),
+                &rotations[p as usize],
+            );
         }
 
         // Mode 5
@@ -748,14 +860,10 @@ impl<'a> BlockCompressorBC7<'a> {
     fn bc7_enc_mode6(&mut self) {
         const MODE: usize = 6;
         const BITS: u32 = 4;
+        let channels = self.settings.channels as usize;
 
         let mut ep = [0.0; 8];
-        Self::block_segment(
-            &mut ep,
-            &self.block,
-            0xFFFFFFFF,
-            self.settings.channels as usize,
-        );
+        self.moments.whole_segment(&self.block, channels, &mut ep);
 
         if self.settings.channels == 3 {
             ep[3] = 255.0;
@@ -763,38 +871,12 @@ impl<'a> BlockCompressorBC7<'a> {
         }
 
         let mut qep = [0; 8];
-        Self::ep_quant_dequant(&mut qep, &mut ep, MODE, self.settings.channels as usize);
-
-        let mut qblock = [0; 2];
-        let mut err = block_quant(
-            &mut qblock,
-            &self.block,
-            BITS,
-            &ep,
-            0,
-            self.settings.channels as usize,
+        let (mut qblock, err) = self.refine_line(
+            (MODE, BITS, channels),
+            (&self.block, self.texels_of_channels(channels)),
+            (&mut ep, &mut qep),
+            self.best_err,
         );
-
-        let refine_iterations = self.settings.refine_iterations[MODE];
-        for _ in 0..refine_iterations {
-            opt_endpoints(
-                &mut ep,
-                &self.block,
-                BITS,
-                qblock,
-                0xFFFFFFFF,
-                self.settings.channels as usize,
-            );
-            Self::ep_quant_dequant(&mut qep, &mut ep, MODE, self.settings.channels as usize);
-            err = block_quant(
-                &mut qblock,
-                &self.block,
-                BITS,
-                &ep,
-                0,
-                self.settings.channels as usize,
-            );
-        }
 
         if err < self.best_err {
             self.best_err = err;
@@ -803,51 +885,41 @@ impl<'a> BlockCompressorBC7<'a> {
     }
 
     fn bc7_enc_mode7(&mut self) {
-        if self.settings.fast_skip_threshold_mode7 == 0 {
+        let count = self.settings.fast_skip_threshold_mode7 as usize;
+        if count == 0 || self.perfect() {
             return;
         }
 
-        let mut full_stats = [0.0; 15];
-        compute_stats_masked(
-            &mut full_stats,
-            &self.block,
-            0xFFFFFFFF,
-            self.settings.channels as usize,
-        );
+        let part_list = self.ranked_parts(self.settings.channels as usize, count);
+        self.part_segments(7, &part_list, 0..count);
+        self.bc7_enc_mode01237(7, &part_list, count);
+    }
 
-        let mut part_list = [0; 64];
-        for part in 0..64 {
-            let mask = get_pattern_mask(part, 0);
-            let bound12 = block_pca_bound_split(
-                &self.block,
-                mask,
-                full_stats,
-                self.settings.channels as usize,
-            );
-            let bound = bound12 as i32;
-            part_list[part as usize] = part + bound * 64;
-        }
-
-        partial_sort_list(&mut part_list, 64, self.settings.fast_skip_threshold_mode7);
-        self.bc7_enc_mode01237(
-            7,
-            &part_list,
-            self.settings.fast_skip_threshold_mode7 as usize,
-        );
+    /// Trillion3D patch: whether the best is exact. Every mode must beat it strictly, and no error
+    /// is under zero, so nothing left to search can be kept.
+    fn perfect(&self) -> bool {
+        self.best_err == 0.0
     }
 
     pub(crate) fn compress_block_bc7_core(&mut self) {
-        if self.settings.mode_selection[0] != 0 {
+        self.texels = texels_of(&self.block);
+        self.colours = self.texels.map(|[r, g, b, _]| [r, g, b, 0]);
+        self.moments.fill(&self.texels);
+
+        let open = |step: &Self, selection: usize| {
+            step.settings.mode_selection[selection] != 0 && !step.perfect()
+        };
+        if open(self, 0) {
             self.bc7_enc_mode02();
         }
-        if self.settings.mode_selection[1] != 0 {
+        if open(self, 1) {
             self.bc7_enc_mode13();
             self.bc7_enc_mode7();
         }
-        if self.settings.mode_selection[2] != 0 {
+        if open(self, 2) {
             self.bc7_enc_mode45();
         }
-        if self.settings.mode_selection[3] != 0 {
+        if open(self, 3) {
             self.bc7_enc_mode6();
         }
     }
