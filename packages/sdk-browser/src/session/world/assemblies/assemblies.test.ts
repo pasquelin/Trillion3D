@@ -96,6 +96,45 @@ test('a node that moves once a mesh named a group is walked', (t) => {
   assert.equal(walks, 1)
 })
 
+test('a placement still waiting only waits again when it moves, its group read once quiet', (t) => {
+  const { assemblies, calls, seats, advance } = world(t)
+  const placed = mesh(0, { traverse: (visit: (node: unknown) => void) => visit(placed) })
+  const stone = batch()
+  seats.set(placed, { batch: stone, row: 0 })
+  assemblies.seated(placed, stone)
+  assert.equal(calls.shown, 1)
+  for (let frame = 0; frame < 9; frame++) {
+    advance(100)
+    assemblies.moved(placed as unknown as Object3D)
+    assemblies.step(sourceResident)
+  }
+  assert.equal(calls.shown, 1, 'it moves: nothing is read of it')
+  advance(500)
+  assemblies.step(sourceResident)
+  assert.equal(calls.shown, 2, 'quiet: its group is read, once')
+  advance(1000)
+  assemblies.step(sourceResident)
+  assert.equal(calls.shown, 2)
+})
+
+test('a placement that waits leaves its group once quiet if it no longer names it', (t) => {
+  const { assemblies, calls, seats, advance } = world(t)
+  const placed = mesh(0, {
+    physics: { type: 'static' },
+    traverse: (visit: (node: unknown) => void) => visit(placed),
+  })
+  const stone = batch()
+  seats.set(placed, { batch: stone, row: 0 })
+  assemblies.seated(placed, stone)
+  assemblies.moved(placed as unknown as Object3D)
+  ;(placed as unknown as { physics: unknown }).physics = { type: 'dynamic' }
+  advance(500)
+  assemblies.step(sourceResident)
+  const before = calls.shown
+  assemblies.moved(placed as unknown as Object3D)
+  assert.equal(calls.shown, before + 1, 'out of its group: a move asks whether it is shown')
+})
+
 test('an ordinary placement is not the mesh a merged cell is drawn by', (t) => {
   const { assemblies } = world(t)
   const placed = mesh()

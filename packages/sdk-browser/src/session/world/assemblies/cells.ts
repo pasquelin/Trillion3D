@@ -48,7 +48,9 @@ export type Group = {
   unplaced: Set<Mesh>
 }
 /** A placement in a group: the batch it joined from, when, the cell it is placed in once placed. */
-export type Joined = { group: Group; batch: Batch; at: number; cell?: Cell }
+/** A placement of a group: `at` the last time it moved or joined, `moved` once it only waited again
+ *  since it last read its group (`assemblies.ts`), `cell` once placed. */
+export type Joined = { group: Group; batch: Batch; at: number; moved?: boolean; cell?: Cell }
 
 /** The placements a cell is sized for. */
 const CELL_PLACEMENTS = 256
