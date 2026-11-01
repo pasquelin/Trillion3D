@@ -14,8 +14,10 @@
 //! rank order whatever runs first.
 //! The recursion, the graph's bisection and the Morton order live in `recurse`.
 mod bisect;
+mod links;
 mod order;
 
+use links::links_by_element;
 use std::ops::Range;
 use trillion3d_math::join::{GreatestRoot, Join};
 use trillion3d_math::vector::vecn::distance2;
@@ -123,8 +125,8 @@ impl Partitioner {
                 start = i;
             }
         }
-        // Every link as it is made, both ways: (element, other, when).
-        let mut made: Vec<(u32, u32, u32)> = Vec::new();
+        // Every link as it is made, both ways: (element, other).
+        let mut made: Vec<(u32, u32)> = Vec::new();
         for i in 0..n {
             if runs[i].len() >= RUN_FOR_LINKS {
                 continue;
@@ -164,23 +166,11 @@ impl Partitioner {
                 }
             }
             for &(other, _) in nearest.iter().filter(|(o, _)| *o != u32::MAX) {
-                made.push((me, other, made.len() as u32));
-                made.push((other, me, made.len() as u32));
+                made.push((me, other));
+                made.push((other, me));
             }
         }
-        // A link made twice counts once, when first made; each element's links, the last made
-        // first.
-        made.sort_unstable();
-        made.dedup_by_key(|&mut (e, other, _)| (e, other));
-        made.sort_unstable_by_key(|&(e, _, when)| (e, std::cmp::Reverse(when)));
-        self.link_start = vec![0; n + 1];
-        for &(e, _, _) in &made {
-            self.link_start[e as usize + 1] += 1;
-        }
-        for e in 0..n {
-            self.link_start[e + 1] += self.link_start[e];
-        }
-        self.link_to = made.iter().map(|&(_, other, _)| other).collect();
+        (self.link_start, self.link_to) = links_by_element(n, &made);
     }
 
     /// The graph over the elements in rank order: `links` hands each element's own links, as

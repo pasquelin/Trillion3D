@@ -78,16 +78,21 @@ pub(super) fn distinct_samples(pos: &[f32], from: &[u32]) -> Vec<P> {
 /// Largest distance from the samples of `from` to the triangles of `to`, exact above `floor`, the
 /// floor raised to each distance found ([`RunningFloor`]).
 pub(super) fn one_sided(pos: &[f32], from: &[u32], to: &Grid, floor: f64) -> f64 {
-    one_sided_samples(&distinct_samples(pos, from), to, floor)
+    one_sided_samples(&distinct_samples(pos, from), to, floor, f64::INFINITY)
 }
 
-/// [`one_sided`] from the samples of `from` already taken ([`distinct_samples`]).
-pub(super) fn one_sided_samples(samples: &[P], to: &Grid, floor: f64) -> f64 {
+/// [`one_sided`] from the samples of `from` already taken ([`distinct_samples`]), given up once the
+/// floor passes `limit`: a result past `limit` only says the full measure is past it too, a result
+/// within it is the full measure.
+pub(super) fn one_sided_samples(samples: &[P], to: &Grid, floor: f64, limit: f64) -> f64 {
     let running = RunningFloor::new(floor);
     samples
         .par_iter()
         .map(|&p| {
             let floor = running.get();
+            if floor > limit {
+                return floor;
+            }
             running.raise(to.nearest(p, floor))
         })
         .reduce(|| 0.0, f64::max)
