@@ -1,6 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { relatedTests } from './affected-tests.ts'
-import { changedSteps, formatPattern, isCodeChange, sourcePattern } from './changed-steps.ts'
+import {
+  changedSteps,
+  formatPattern,
+  gateScript,
+  isCodeChange,
+  sourcePattern,
+} from './changed-steps.ts'
 import { goldenChecks } from '../native/golden-checks.ts'
 import { heavyStep } from '../native/heavy-lock.ts'
 import { pnpmCommand } from '../lint/only-pnpm.ts'
@@ -99,9 +105,9 @@ async function main(): Promise<void> {
       case 'tests':
         runUnitTests(testFiles)
         break
-      // `check:x` is `node scripts/check-x.ts`, run directly: `pnpm run` would add a second to each.
+      // Run directly: `pnpm run` would add a second to each.
       default:
-        run('node', [`scripts/${step.replace(':', '-')}.ts`])
+        run('node', [gateScript(step)])
     }
   if (!code) console.log('Documentation only: no scene cache, type check or unit test.')
   else if (!testFiles.length) console.log('No related unit test; the CI runs the whole suite.')
