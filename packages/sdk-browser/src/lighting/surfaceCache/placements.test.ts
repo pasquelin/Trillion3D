@@ -58,3 +58,24 @@ test('a setting turned off takes the cards back, and on gives them again', () =>
   placements.sync(cache, roots, 0, () => 1, true)
   assert.equal(cache.placements.size, 1)
 })
+
+test('a placement that moves keeps its number and the version; one that comes moves the version', () => {
+  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
+  const placements = createCardPlacements([])
+  const moved = root(0, true) as CardRoot & { worldAt?: number }
+  const roots: CardRoot[] = [moved]
+  placements.sync(cache, roots, 0, () => 1, true)
+  const [id] = cache.placements.keys()
+  const { version } = placements
+  moved.world.elements = identity(3)
+  moved.worldAt = 1
+  placements.sync(cache, roots, 0, () => 1, true)
+  assert.equal(placements.version, version, 'a move changes no placement held')
+  assert.equal(cache.placements.get(id)?.world[12], 3)
+  placements.sync(cache, roots, 1, () => 1, true)
+  assert.deepEqual([...cache.placements.keys()], [id], 'read as a whole, it is the same one')
+  const later = placements.version
+  placements.sync(cache, [moved, root(5, true)], 1, () => 1, true)
+  assert.ok(placements.version > later)
+  assert.equal(cache.placements.size, 2)
+})
