@@ -54,6 +54,10 @@ import { WIDE_TRAVERSAL_WGSL, wideTraversal } from '../wideTraversalWgsl.ts'
  *  of the file need (`RAY_TRACING_STACK`, `stack_need`), so that the walk of a tree is never cut short by it. */
 const BLAS_STACK = RAY_TRACING_STACK
 
+/** The boxes of the trees a ray that asks it (`ST_SHORT_WALK`, in a program of `sceneTraceWgsl`'s `shortWalk`) tests, the placement tree's children and the primitives' nodes together: a pass waits for its
+ *  slowest ray, and a ray that grazes a street walks the trees of every block along it, milliseconds on any machine. Past it the trace is incomplete: a nearer triangle may stay untested. */
+const ST_MOST_NODES = 512
+
 /** The bit of a placement's word in the table (`sceneTraceResources.ts`) that says it is a placement of the world DAG: the
  *  word then holds its instance in the bits under, and its structure is the world's directory. */
 export const SCENE_TRACE_WORLD_BIT = 0x80000000
@@ -178,6 +182,7 @@ const SCENE_TRACE_FLAGS = {
   pathRay: 4096,
   accumulate: 8192,
   meetCulled: 16384,
+  shortWalk: 32768,
 } as const
 
 const R = RAY_TRACING_RECORD_AT
@@ -229,6 +234,7 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_PATH_RAY: SCENE_TRACE_FLAGS.pathRay,
   ST_ACCUMULATE: SCENE_TRACE_FLAGS.accumulate,
   ST_MEET_CULLED: SCENE_TRACE_FLAGS.meetCulled,
+  ST_SHORT_WALK: SCENE_TRACE_FLAGS.shortWalk,
   ST_UNDRAWN: SCENE_CULL_UNDRAWN,
   ST_MATERIAL_WORDS: TRACED_MATERIAL_WORDS,
   ST_MATERIAL_FLAGS_AT: TRACED_MATERIAL_AT.flags,
@@ -395,7 +401,7 @@ fn stBarycentric(origin:vec3f,direction:vec3f,ti:u32)->vec2f{
 }`
 
 /** The wide traversal of one instance's nodes, `test` the line run on each leaf entry: the nearest hit under `limit`, ended at once by an any-hit ray. */
-function stInstanceWalk(name: string, test: string) {
+function stInstanceWalk(name: string, test: string, visit: string) {
   return wideTraversal({
     name,
     from: 'stRay.tMin',
@@ -413,7 +419,7 @@ function stInstanceWalk(name: string, test: string) {
     stack: BLAS_STACK,
     load: 'var nd=stNodeHead(node);',
     open: 'nd=stNodeOpen(nd,node);',
-    visit: '',
+    visit,
     stop: 'if(stDone){break;}',
     test,
     overflow: 'stComplete=false;',
@@ -422,7 +428,8 @@ function stInstanceWalk(name: string, test: string) {
 }
 
 /** The walk of one primitive's structure, the engine's wide traversal. */
-const ST_BLAS = stInstanceWalk('stBlas', 'best=stTriangle(inst,origin,direction,index,best);')
+const stBlasWgsl = (visit: string) =>
+  stInstanceWalk('stBlas', 'best=stTriangle(inst,origin,direction,index,best);', visit)
 
 /** The actor of an entry of the world's directory, entered as a placement is: the entry (a box where a triangle's corners are,
  *  then the actor's rank among the actors' records, a zero word and its HLOD cell) read, the cell's word asked whether the cut
@@ -447,10 +454,8 @@ fn stActor(dir:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->StHit
 }`
 
 /** The walk of the world's directory, the same traversal over a tree of actors' boxes. */
-const ST_DIRECTORY = stInstanceWalk(
-  'stDirectory',
-  'best=stActor(inst,origin,direction,index,best);',
-)
+const stDirectoryWgsl = (visit: string) =>
+  stInstanceWalk('stDirectory', 'best=stActor(inst,origin,direction,index,best);', visit)
 
 /** One placement entered unless this image's culling left it out, then taken into its primitive's space. */
 const ST_ENTER = `/** The nearer of best and what the ray meets of placement w, inverse the inverse of the ray's direction:
@@ -497,13 +502,20 @@ fn stEnter(w:u32,best:StHit,inverse:vec3f)->StHit{
 }`
 
 /** The trace itself: the placement tree's walk, then the normal of the nearest hit turned into the world. */
-const stTraceWgsl = (reach: boolean) => `/** The trace of ray: see the library's comment. */
+/** A box of a tree tested, the walks' `visit` in a program of short walks: the boxes a ray has left (`ST_MOST_NODES` if it asks a short walk, past any tree's otherwise), spent, end its trace, incomplete. */
+const ST_SHORT_WALK_WGSL = `var<private> stBoxesLeft:u32;
+fn stNode(){
+ stBoxesLeft--;
+ if(stBoxesLeft==0u){stComplete=false;stDone=true;}
+}`
+
+const stTraceWgsl = (reach: boolean, shortWalk: boolean, visit: string) => `/** The trace of ray: see the library's comment. */
 fn stTrace(ray:StRay)->StHit{
  stRay=ray;
  stDone=false;
  stComplete=true;
  stSteps=0u;
-${reach ? ' stReached=ray.tMax;\n' : ''} var best=StHit(ray.tMax,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),false,false,false);
+${shortWalk ? ` stBoxesLeft=select(0xffffffffu,${ST_MOST_NODES}u,(ray.flags&ST_SHORT_WALK)!=0u);\n` : ''}${reach ? ' stReached=ray.tMax;\n' : ''} var best=StHit(ray.tMax,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),false,false,false);
 ${placementTreeCast({
   eyeXY: 'stParams.eyeXY',
   eyeZ: 'stParams.eyeZ',
@@ -515,7 +527,7 @@ ${placementTreeCast({
   enter: 'best=stEnter(w,best,inverse);',
   from: 'stRay.tMin',
   stop: 'if(stDone){done=true;break;}',
-  visit: '',
+  visit,
   steps: `${TREE_STEPS}u`,
   cut: 'stComplete=false;',
 })}
@@ -573,18 +585,20 @@ ${placementTreeCast({
  * exponents and met by the slab test, the node's own box the grid its children are quantised on.
  * Every triangle the ray meets nearer than the best hit is a step of `params.maxIterations`, before
  * the ray's `tMin` and its culling and skipping flags judge it: the bound spent, the trace stops with the hit it holds and is
- * incomplete. The walks themselves are bounded by their structures alone: the tree's boxes
- * (`TREE_STEPS`) and the record's nodes, each visited once. The stack of a structure's walk holds as many nodes as
+ * incomplete. The walks of a ray are bounded by their structures: the tree's boxes
+ * (`TREE_STEPS`) and the record's nodes, each visited once; a ray that asks a short walk (`ST_SHORT_WALK`) stops
+ * the same way after `ST_MOST_NODES` boxes, whichever tree they are of. The stack of a structure's walk holds as many nodes as
  * the compiler lets any walk need (`RAY_TRACING_STACK`, `stack_need`: at a node the walk keeps the hit internal
  * children but the nearest, so the need is the sum along a path of the internal children less one, and no tree is
  * written whose need is more): a full stack is a file of another compiler, and leaves the child out and marks the trace
  * incomplete, never silently.
  *
- * `reach` adds `stReached`, read by a program that wants the distance a bound-stopped trace had got to (`ST_REACHED`); the text of the programs that do not ask is unchanged.
+ * `reach` adds `stReached`, read by a program that wants the distance a bound-stopped trace had got to (`ST_REACHED`); the text of the programs that do not ask is unchanged. `shortWalk` counts the nodes for the rays of a program that ask a short walk (`ST_SHORT_WALK`), which have an answer to leave where the walk stops.
  */
-export const sceneTraceWgsl = (group: number, first: number, reach = false) =>
-  wgslBlock(
-    `SCENE_TRACE_WGSL(${group},${first}${reach ? ',reach' : ''})`,
+export const sceneTraceWgsl = (group: number, first: number, reach = false, shortWalk = false) => {
+  const visit = shortWalk ? 'stNode();' : ''
+  return wgslBlock(
+    `SCENE_TRACE_WGSL(${group},${first}${reach ? ',reach' : ''}${shortWalk ? ',short' : ''})`,
     [
       sceneTraceBindings(group, first),
       DAG_READ_TABLES_WGSL,
@@ -610,15 +624,17 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false) =>
     [
       ST_TYPES,
       ST_NODE_READS,
+      ...(shortWalk ? [ST_SHORT_WALK_WGSL] : []),
       ...(reach ? [ST_REACHED] : []),
       stTriangleWgsl(reach),
-      ST_BLAS,
+      stBlasWgsl(visit),
       ST_ACTOR,
-      ST_DIRECTORY,
+      stDirectoryWgsl(visit),
       ST_ENTER,
-      stTraceWgsl(reach),
+      stTraceWgsl(reach, shortWalk, visit),
     ].join('\n'),
   )
+}
 
 /** `stOccluded(ray)`, listed by the programs that ask only whether a ray is stopped (the shadow rays' helper): by a hit (the first, for a shadow ray), or by a trace that did not finish, whose walk may have left a nearer triangle untested. */
 export const sceneOccludedWgsl = (group: number, first: number) =>

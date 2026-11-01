@@ -141,11 +141,15 @@ Code `bounce/screen/`, settings `screenProbe…` in
 `bounce/screenProbeOptions.ts`. A screen probe ray the screen did not answer is answered by one
 scene stage (`traceSceneWgsl.ts`, one pass), in order:
 
+- The screen answers first, as far as a ray looks: a far hit it shows keeps the light it was lit
+  with, which the world's probes only approach.
 - Ray marched through global distance field from where screen lost it (two biases back) to range
   radiance cache is trusted (`spLocalReach`); hit gives surface cache final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
 - Radiance cache read (`cacheReadWgsl.ts`), environment where it covers none, for the ray march left,
-  distance = ray end; never for a ray march stopped.
+  distance = ray end; never for a ray march stopped. Of the eight probes round the point, those on
+  the surface's side (`spCacheKeepFacing`): one behind stands in the wall, its rays inside it along
+  the wall. A probe the cell does not hold is left out, the others' weights renormalised.
 - `screenProbeSceneTraces` turns march off: screen, then radiance cache alone. Stage asks for surface
   cache (`demandSurfaceCache`) as reflections do.
 
@@ -193,7 +197,9 @@ texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium`
   there, its answer over the field's: a mirror shows shapes, and a ray that meets nothing, a lake's
   toward the sky, spares the walk of the scene. The share of such rays falls with the noise from 50 m to 150 m from the eye,
   where a mirror is a few pixels. Every other ray stays the field's: on WebGPU a ray through the
-  triangles is a tree walked by a compute program.
+  triangles is a tree walked by a compute program. A pass lasts as long as its slowest ray, and a
+  ray grazing a street would walk the trees of every block along it: one that has tested 512 boxes
+  of them stops (`ST_SHORT_WALK`) and leaves the field's answer.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default, a ray for `reflectionFrontLayerDownsample` pixels
   a side, 2: on by default from `high`, always at `cinematic`).

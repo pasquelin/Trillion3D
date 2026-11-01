@@ -138,8 +138,8 @@ test('the format the atlas stores its light in makes the atlas again and empties
   assert.equal(updateSurfaceCache(cache, defaults, { ...view, light: 'rgba16float' }).reset, false)
 })
 
-test('the sun’s shadow on the cards is traced through the meshes’ fields by default, from two centimetres off the texel', () => {
-  assert.equal(defaults.surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs, true)
+test('the sun’s shadow on the cards is traced through the global field by default, from two centimetres off the texel', () => {
+  assert.equal(defaults.surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs, false)
   assert.equal(defaults.surfaceCacheDirectLightingMeshSdfShadowRayBias, 2)
 })
 
