@@ -191,8 +191,8 @@ test('a material reads the shadows of the lights as the project does, until it a
       plain.translucentLocalLightShadowQuality,
       plain.translucentDirectionalLightShadowQuality,
     ],
-    [false, 0, 0],
-    'off by default',
+    [false, 0, undefined],
+    "off by default, the sun's read left to the surface",
   )
   const asking = new Material('meshStandard', {
     translucentLocalLightShadow: true,

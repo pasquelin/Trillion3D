@@ -129,3 +129,19 @@ test('a sky surface is a blended layer that replaces what is behind it, tested a
   assert.equal(plain.transparent, false)
   assert.equal(plain.opacity, 0.4)
 })
+
+// A pane stands a hair before the wall behind it, which one sample of the sun's map cannot tell apart
+// under a grazing sun: a band of that wall's shadow crossed every pane of a facade.
+test('glass takes the sun through the trace, a blended surface by one sample, and either may say otherwise', () => {
+  const sun = (d: Parameters<typeof declareSurface>[0]) =>
+    declareSurface(d).translucentDirectionalLightShadowQuality
+  assert.equal(sun({ family: 'physical', transmission: 0.85 }), 1)
+  assert.equal(sun({ transparent: true }), 0)
+  assert.equal(
+    sun({ family: 'physical', transmission: 0.85, translucentDirectionalLightShadowQuality: 0 }),
+    0,
+  )
+  // What the record holds decides: a family that transmits nothing asks nothing.
+  assert.equal(sun({ family: 'standard', transmission: 0.85 }), 0)
+  assert.equal(sun({ transparent: true, translucentDirectionalLightShadowQuality: 1 }), 1)
+})

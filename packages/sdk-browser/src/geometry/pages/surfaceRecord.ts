@@ -118,7 +118,6 @@ const renderSettings = (d: SurfaceDeclaration) => ({
   contactShadows: d.contactShadows === true,
   translucentLocalLightShadow: d.translucentLocalLightShadow === true,
   translucentLocalLightShadowQuality: d.translucentLocalLightShadowQuality ?? 0,
-  translucentDirectionalLightShadowQuality: d.translucentDirectionalLightShadowQuality ?? 0,
   translucencyLighting: d.translucencyLighting ?? DEFAULT_TRANSLUCENCY_LIGHTING,
   translucencyPass: d.translucencyPass ?? 'afterDepthOfField',
   allowNegativeEmissive: d.allowNegativeEmissive === true,
@@ -228,13 +227,18 @@ const thinOf = (d: SurfaceDeclaration, lit: boolean) =>
 /** Its physical lobes and volume: silent on any other family. Zero says "no attenuation" without
  *  shipping an infinity as far as a uniform. */
 function lobes(d: SurfaceDeclaration, { physical, lit }: Reading) {
+  const transmission = thinOf(d, lit) ? 1 : valueIf(physical, d.transmission, 0)
   return {
     anisotropy: valueIf(physical, d.anisotropy, 0),
     anisotropyRotation: valueIf(physical, d.anisotropyRotation, 0),
     clearcoat: valueIf(physical, d.clearcoat, 0),
     clearcoatRoughness: valueIf(physical, d.clearcoatRoughness, 0),
     specularIntensity: physical ? d.specularIntensity : undefined,
-    transmission: thinOf(d, lit) ? 1 : valueIf(physical, d.transmission, 0),
+    transmission,
+    // Glass stands a hair before what is behind it, which one sample of the map cannot tell apart at a
+    // grazing sun: it takes the opaque surfaces' trace unless it says otherwise.
+    translucentDirectionalLightShadowQuality:
+      d.translucentDirectionalLightShadowQuality ?? (transmission > 0 ? 1 : 0),
     ior: valueIf(physical, d.ior, DEFAULT_IOR, DEFAULT_IOR),
     // A glTF material refracts only when it declares its ior, or its graph wires a refraction: the
     // default 1.5 is there for Fresnel, and bending every transmissive surface by it would distort

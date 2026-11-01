@@ -137,7 +137,7 @@ export class Material {
     'afterDepthOfField'
   /** Whether the shadow of a point, spot or rectangle light reaches a see-through surface even where the project switch `shadowTranslucentLocalLights` is off. It is read as `translucentLocalLightShadowQuality` says. */ translucentLocalLightShadow = false
   /** How a see-through surface reads the shadow of the local lights that reach it, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the light's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Needs `translucentLocalLightShadow`, or the project switch `shadowTranslucentLocalLights`, for the lights to be shadowed at all. */ translucentLocalLightShadowQuality = 0
-  /** How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). */ translucentDirectionalLightShadowQuality = 0
+  /** How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Left unset, a transmissive surface takes the trace, a blended one the sample. */ declare translucentDirectionalLightShadowQuality?: number
   /** Physics matter preset of the bodies wearing it. */ declare physics?: PhysicsMaterialPreset
   /** kg/m³, for a body's mass. */ declare density?: number
   /** Physics friction. */ declare friction?: number
