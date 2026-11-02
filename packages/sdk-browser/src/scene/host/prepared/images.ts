@@ -42,8 +42,9 @@ const IMAGE_SCHEMES = new Set(['http:', 'https:', 'data:'])
  * here comes from a forged table, and it is no image rather than a read outside the scene.
  */
 function imageUrl(uri: string, documentUrl: string) {
-  const url = new URL(uri, documentUrl)
-  if (!IMAGE_SCHEMES.has(url.protocol) && url.protocol !== new URL(documentUrl).protocol)
+  const base = new URL(documentUrl),
+    url = new URL(uri, base)
+  if (!IMAGE_SCHEMES.has(url.protocol) && url.protocol !== base.protocol)
     throw new Error(`an image address of scheme ${url.protocol} is not read`)
   return url.href
 }

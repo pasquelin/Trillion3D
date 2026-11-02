@@ -72,8 +72,14 @@ mod tests {
             .filter(|package| package.contains("name = \"ruzstd\"") && package.contains("source ="))
             .filter_map(|package| package.split("version = \"").nth(1)?.split('"').next())
             .map(|version| {
-                let parts: Vec<u32> = version.split('.').map(|n| n.parse().unwrap_or(0)).collect();
-                (parts[0], parts[1], parts[2])
+                let parts: Vec<u32> = version
+                    .split('.')
+                    .map(|n| n.parse().expect("a ruzstd version's number"))
+                    .collect();
+                let [major, minor, patch] = parts[..] else {
+                    panic!("a ruzstd version of three numbers: {version}")
+                };
+                (major, minor, patch)
             })
             .collect();
         assert!(!registry.is_empty(), "ruzstd is in the lock");

@@ -4,9 +4,7 @@ use crate::texture::cutouts::{cut_blended_cutouts, holds_a_cut};
 
 /// An image of alphas `alphas` in a row.
 fn row(alphas: &[u8]) -> image::RgbaImage {
-    rgba_from(alphas.len() as u32, 1, |x, _| {
-        [9, 9, 9, alphas[x as usize]]
-    })
+    rgba_from(alphas.len() as u32, 1, |x, _| [9, 9, 9, alphas[x as usize]])
 }
 
 /// A scene whose material 0 blends image 0, of alphas `alphas` in a row, written under `dir`, with

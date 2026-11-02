@@ -12,16 +12,22 @@ pub(crate) fn atomic_with<T>(
     path: &Path,
     write: impl FnOnce(&mut BufWriter<File>) -> Result<T>,
 ) -> Result<T> {
-    let temp = path.with_extension(format!(
-        "tmp-{}-{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
+    let temp = temp_path(path);
     let mut file = BufWriter::new(fresh(&temp)?);
     let written = write(&mut file)?;
     file.into_inner().map_err(|error| error.into_error())?;
     fs::rename(temp, path)?;
     Ok(written)
+}
+
+/// The file `atomic_with` writes `path` into before renaming it: beside it, unique to the process
+/// and the thread.
+fn temp_path(path: &Path) -> std::path::PathBuf {
+    path.with_extension(format!(
+        "tmp-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ))
 }
 
 /// The temporary file at `temp`, created by this call alone. Its name is foreseeable, so in a
@@ -228,11 +234,7 @@ mod tests {
     fn the_temporary_file_is_always_a_new_one() {
         let dir = crate::tests::directories::scratch("storage", "fresh");
         let path = dir.join("product.json");
-        let temp = path.with_extension(format!(
-            "tmp-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let temp = temp_path(&path);
         fs::write(&temp, b"leftover").expect("leftover");
         atomic(&path, b"first").expect("written over a leftover");
         assert_eq!(fs::read(&path).expect("product"), b"first");
