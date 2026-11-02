@@ -3,7 +3,6 @@ import type { CutDelta, createCutDelta } from './delta.ts'
 import type { createCutPending } from './pending.ts'
 import type { createWebgpuCutAdopter } from './adoption.ts'
 import type { GroupClosure } from '../groupClosure.ts'
-import { copyRankList } from './copyRanks.ts'
 import type { CutTotals } from '../../../gpu/core/selection.ts'
 import type { WebgpuResidencySets } from '../../residency/sets.ts'
 import type { WebgpuPagesCore } from '../../../frame/backend/runtime.ts'
@@ -92,8 +91,6 @@ export function adoptAsideCut(p: Publication, cut: ViewCut) {
   cut.adopted = next
   const { pageIds, drawablePageIds = NO_IDS } = next.result
   adoptView(p, cut, pageIds, drawablePageIds)
-  copyRankList(run.desiredPacked, cut.asked.ids, cut.asked.count)
-  copyRankList(run.shownPacked, cut.drawn.ids, cut.drawn.count)
   run.cutEpoch++
   run.pagesEntered = cut.asked.enteredCount
   run.pagesExited = cut.asked.exitedCount

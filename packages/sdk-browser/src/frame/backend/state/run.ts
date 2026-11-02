@@ -73,10 +73,12 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  image; the main view has none. */
   asideCut: AsideCut | undefined
   shown: PageRec[]
-  /** The packed rank of each shown page, rank by rank: one record serves many placements. */
+  /** The packed rank of each shown page, rank by rank: one record serves many placements. The main
+   *  view's is a copy, made with its `shown`; a view aside's is its drawn difference's own. */
   shownPacked: RankList
   desired: PageRec[]
-  /** The packed rank of each desired page, rank by rank. */
+  /** The packed rank of each desired page, rank by rank: the difference that writes `desired`
+   *  names its own ranks there (`createCutDelta`), read in the image, never kept or written. */
   desiredPacked: RankList
   /** Pages the residency path had to touch this image; null before a GPU cut reported one. */
   pagesEntered: number | null
