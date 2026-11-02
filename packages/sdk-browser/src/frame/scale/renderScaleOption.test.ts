@@ -28,11 +28,11 @@ test('a page asks the controller, its bounds, or one fixed scale: fixed within [
   assert.ok(Math.abs(displayResolutionFraction(1920 * 1080) - Math.sqrt(1101600 / 2073600)) < 1e-9)
   assert.ok(Math.abs(displayResolutionFraction(7680 * 4320) - 1 / 3) < 1e-9)
   assert.equal(autoFloor(1), 0.5)
-  // A dense display's default is already 0.5: the controller may draw half its pixels below it.
+  // A dense display's default is already 0.5: the controller may draw a quarter of its pixels.
   for (const asked of [undefined, 'auto', { min: 0.1 }] as const)
     assert.deepEqual(
       renderScaleBounds(asked, UHD),
-      { auto: true, min: 0.5 * Math.SQRT1_2, max: 0.5 },
+      { auto: true, min: 0.25, max: 0.5 },
       JSON.stringify(asked),
     )
   assert.deepEqual(

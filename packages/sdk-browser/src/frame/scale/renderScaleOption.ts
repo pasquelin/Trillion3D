@@ -11,8 +11,8 @@ import { displayResolutionFraction } from './displayResolutionFraction.ts'
  */
 export type RenderScale = number | 'auto' | { min?: number; max?: number }
 
-/** Smallest fixed render scale, and the controller's floor where the display's default is √½ or
- *  more (`autoFloor`): half the display per axis. */
+/** Smallest fixed render scale: half the display per axis, the controller's floor where the
+ *  display's default is 1 (`autoFloor`). */
 export const MIN_RENDER_SCALE = 0.5
 
 /** What a page's `RenderScale` asks, in `[autoFloor, 1]`: the controller's bounds, or one
@@ -27,11 +27,13 @@ export interface RenderScaleBounds {
 const clampScale = (value: number | undefined, fallback: number, least = MIN_RENDER_SCALE) =>
   value === undefined || Number.isNaN(value) ? fallback : clamp(value, least, 1)
 
-/** The least the controller draws at on a display whose default fraction is `fallback`: the lesser
- *  of `MIN_RENDER_SCALE` and half the default's pixels (`√½` of it per axis) — 0.5 on a 720-tall
- *  drawing buffer, about 0.43 on 2560×1440 and 0.39 on 2880×1800, 0.35 from 3840×2160 on, whose
- *  default is already 0.5. */
-export const autoFloor = (fallback: number) => Math.min(MIN_RENDER_SCALE, fallback * Math.SQRT1_2)
+/** The least the controller draws a moving camera at on a display whose default fraction is
+ *  `fallback` (held within 0.5 and 1): half of it per axis, a quarter of its pixels — 0.5 on a
+ *  720-tall drawing buffer, about 0.36 on 1920×1080, 0.30 on 2560×1440 and 0.28 on 2880×1800,
+ *  0.25 from 3840×2160 on. The passes drawn at the display's size are as costly at any scale, so
+ *  the floor is low enough for the rest of the frame to give way to them. A camera that stands is
+ *  drawn at the default (`followStanding`). */
+export const autoFloor = (fallback: number) => fallback / 2
 
 /** Whether `option` leaves the scale to the controller within its own bounds: absent, `'auto'`, or
  *  a number that is none (NaN). */
