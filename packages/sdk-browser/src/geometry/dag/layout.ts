@@ -25,7 +25,6 @@
 import {
   CLUSTER_LEVEL_SHIFT,
   CLUSTER_NEVER,
-  CLUSTER_SHADOW_CUTOUT,
   CLUSTER_TRANSPARENT,
 } from './clusterFlags.ts'
 import { copiedWords } from './readoutWords.ts'
@@ -53,13 +52,11 @@ export function packClusterFlags(
   never: boolean,
   level: number,
   transparent = false,
-  shadowCutout = false,
 ) {
   const bounded = clamp(Math.trunc(level) || 0, 0, CLUSTER_LEVEL_MAX)
   return (
     ((never ? CLUSTER_NEVER : 0) |
       (transparent ? CLUSTER_TRANSPARENT : 0) |
-      (shadowCutout ? CLUSTER_SHADOW_CUTOUT : 0) |
       (bounded << CLUSTER_LEVEL_SHIFT)) >>>
     0
   )

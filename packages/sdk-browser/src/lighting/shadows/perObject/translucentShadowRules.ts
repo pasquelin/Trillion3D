@@ -1,7 +1,8 @@
 /**
- * THE RULES OF AN OBJECT'S TRANSLUCENT SHADOW, the CPU side of the per-object shadows a translucent surface casts into the
- * maps of a light that has no virtual maps (the classic mode, `shadowVirtualEnable` off): which light x object pairs make one,
- * how many texels it is given and how far it fades. Lengths are centimetres, the unit the shadow settings are written in.
+ * THE RULES OF AN OBJECT'S TRANSLUCENT SHADOW, the CPU side of the per-object shadows a translucent surface casts into a light's
+ * mask: a blended surface that asks its shadow (`transparentShadow`) under any maps, and a node that casts a volumetric translucent
+ * shadow under the classic ones (`shadowVirtualEnable` off). Which light x object pairs make one, how many texels it is given and
+ * how far it fades. Lengths are centimetres, the unit the shadow settings are written in.
  */
 
 /** The format of the atlases' coefficient targets and of the depth pass that adds into them. */

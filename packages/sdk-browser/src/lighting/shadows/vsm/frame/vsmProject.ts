@@ -344,29 +344,31 @@ function takePerLightPath(
       mask &&
       afterBoth(
         afterBoth(
-          afterBoth(
-            capsuleLightMask(rt, cam),
-            selfShadow && perLightSelfShadow(frame, context.lights, selfShadow),
-          ),
-          traced?.locals ? perLightRayTraced(frame, context.lights, traced, views) : undefined,
+          capsuleLightMask(rt, cam),
+          selfShadow && perLightSelfShadow(frame, context.lights, selfShadow),
         ),
-        contributors.length ? contributorsLocal(contributors) : undefined,
+        traced?.locals ? perLightRayTraced(frame, context.lights, traced, views) : undefined,
       ),
     hairShadow,
-    // The shadow mask denoise (`shadowDenoise`): the layer filtered once its light's shadow is complete.
+    // The shadow mask denoise (`shadowDenoise`): the layer filtered once its light's shadow is complete; the contributors' shadows, which need
+    // none, laid after it.
     afterLayer:
-      mask && denoise?.iterations.locals
-        ? (encoder, layer, rect) =>
-            denoiseLayer(
-              device,
-              encoder,
-              denoise.view,
-              denoise.iterations.locals,
-              layer,
-              [mask.texture.width, mask.texture.height],
-              rect,
-            )
-        : undefined,
+      mask &&
+      afterBoth(
+        denoise?.iterations.locals
+          ? (encoder, _light, layer, rect) =>
+              denoiseLayer(
+                device,
+                encoder,
+                denoise.view,
+                denoise.iterations.locals,
+                layer,
+                [mask.texture.width, mask.texture.height],
+                rect,
+              )
+          : undefined,
+        contributors.length ? contributorsLocal(contributors) : undefined,
+      ),
   })
 }
 
@@ -544,7 +546,8 @@ function encodeVsmProjection(
   // The lights that give the first-person pixels a self shadow: their masks are projected again, not held.
   const selfShadow = selfShadowLights(rt, vsm.state.maps.shadows, context.lights)
   const selfLocals = selfShadow.locals ? views : undefined
-  // The translucent objects' shadows of the lights, read back into their masks; none unless the project switch is on and an object casts one.
+  // The translucent objects' shadows of the lights, read back into their masks; none unless an object casts one (a surface that asks its shadow,
+  // or the volumetric shadows' switch with the classic maps: `objectShadowsOn`).
   const objectShadows = objectShadowsOn(rt)
   if (objectShadows) {
     translucentLights.length = context.lights.length
@@ -651,8 +654,6 @@ function encodeVsmProjection(
   if (context.visualize)
     encodeVsmVisualize(steps, vsm.res, context, source, target, context.visualize)
   if (suns) encodeCapsuleSunMasks(rt, cam, steps.apart(), context.lights, suns, mask.sunsView)
-  if (suns)
-    for (const c of contributors) c.sun?.(steps.apart(), context.lights, suns, mask.sunsView)
   if (selfShadow.suns)
     encodeFirstPersonSelfShadow(
       rt,
@@ -687,6 +688,9 @@ function encodeVsmProjection(
       localsView: mask.localsView,
       localFormat: mask.localFormat,
     })
+  // The contributors' shadows are smooth and the same at every image: laid after the denoise, which would spend itself on them.
+  if (suns)
+    for (const c of contributors) c.sun?.(steps.apart(), context.lights, suns, mask.sunsView)
   vsm.projectionHold.keep()
   return 1
 }

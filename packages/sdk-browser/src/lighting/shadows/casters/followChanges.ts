@@ -10,7 +10,6 @@
  */
 import { boxEmpty, boxesOverlap, boxUnion } from '../../../../../math/src/geometry/box.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
-import { castsFromRecord } from '../../../materials/surface/transparentShadow.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootOfPacked } from '../../../geometry/selection/placements.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -46,7 +45,7 @@ function declareResident(rt: FollowRuntime, wants: (rec: PageRec) => boolean) {
   for (let i = 0; i < count; i++) {
     const page = pages[i],
       rec = layout.recordOf(page)
-    if (!rec || !castsFromRecord(rec) || !wants(rec)) continue
+    if (!rec || rec.transparent || !wants(rec)) continue
     const rank = rootOfPacked(layout.placement, page)
     if (rank < 0) continue
     let box = perRoot.get(rank)

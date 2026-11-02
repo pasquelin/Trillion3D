@@ -99,9 +99,11 @@ export interface PerLightInputs {
     layer: GPUTextureView,
     rect: readonly [number, number, number, number],
   ) => void
-  /** Told of each light once its layer is complete (after `afterMask`'s shadows), with the rectangle of pixels it reaches: the shadow mask denoise filters the layer there (`../denoise/`); absent, none. */
+  /** Told of each light once its layer is complete (after `afterMask`'s shadows), with the rectangle of pixels it reaches: the shadow mask denoise filters the layer there (`../denoise/`),
+   *  and the shadows that need none are laid after it (`MaskContributor`); absent, none. */
   afterLayer?: (
     encoder: GPUCommandEncoder,
+    light: VsmProjectionLight,
     layer: GPUTextureView,
     rect: readonly [number, number, number, number],
   ) => void
@@ -219,13 +221,10 @@ class PerLightFrame implements PerLightLights {
       1,
     )
     compute.end()
-    this.inputs.afterMask?.(
-      encoder,
-      frame.lights[this.ints[i * this.strideWords + PER_LIGHT_RECORD_AT.record]],
-      mask.layers[i % mask.layers.length],
-      [x0, y0, x1, y1],
-    )
-    this.inputs.afterLayer?.(encoder, mask.layers[i % mask.layers.length], [x0, y0, x1, y1])
+    const light = frame.lights[this.ints[i * this.strideWords + PER_LIGHT_RECORD_AT.record]]
+    const layer = mask.layers[i % mask.layers.length]
+    this.inputs.afterMask?.(encoder, light, layer, [x0, y0, x1, y1])
+    this.inputs.afterLayer?.(encoder, light, layer, [x0, y0, x1, y1])
     // The last light's mask encoded: the layers hold the frame's.
     if (i === this.count - 1) this.stale = false
   }

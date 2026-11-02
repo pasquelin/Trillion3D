@@ -243,11 +243,15 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
       .then(() => undefined),
     ...(readShadowSetting(rt, 'shadowDenoise')
       ? prepareDenoise(device, [
-          ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional') ? (['sun'] as const) : []),
+          ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
+            ? (['sun'] as const)
+            : []),
           ...(readShadowSetting(rt, 'shadowDenoiseIterations')
             ? ([
                 'light',
-                onePassMaskFormat(readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')),
+                onePassMaskFormat(
+                  readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel'),
+                ),
               ] as const)
             : []),
         ])

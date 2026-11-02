@@ -65,10 +65,6 @@ export const MATERIAL_RECORD = fieldLayout('Material', [
  *  (`VisMaterial.computeFogPerPixel`; always for water); `contactShadows`, the material asks (`asksContact`); `sky`, the material of a
  *  sky dome (`VisMaterial.sky`): the surface is drawn by the sky pass, unlit, ahead of the atmosphere and the fog, and the atmosphere draws no sky pixel of its own where one exists. */
 export const MATERIAL_FLAG = { fogPerPixel: 1, contactShadows: 2, sky: 4 } as const
-/** The bit of a record's `flags` above those: the shadow rasters alone read it, so that no triangle
- *  word carries it (`TRI_MATERIAL_FLAGS`). A blended surface that casts by stochastic opacity
- *  (`asksTransparentShadow`), which they cut by a noise against its alpha. */
-export const MATERIAL_SHADOW_CUTOUT = 8
 /** Words and `rgba32uint` texels of one record. */
 export const MATERIAL_RECORD_WORDS = MATERIAL_RECORD.words,
   MATERIAL_RECORD_TEXELS = MATERIAL_RECORD_WORDS / 4

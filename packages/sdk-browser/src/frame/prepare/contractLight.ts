@@ -53,7 +53,7 @@ import { waterTraces } from '../../blend/water/waterReflection.ts'
 import { waterSeparates } from '../../blend/water/waterTargets.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
 import { waterExclusionVolumes } from '../../blend/water/waterExclusions.ts'
-import { objectShadowsOn } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
+import { volumetricShadowsOn } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { drawsLit, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
@@ -113,7 +113,8 @@ export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
 /** What the world asks of the blend programs now (`BlendVariant`). */
 export const worldVariant = (rt: WebgpuPagesRuntime): BlendVariant => ({
   exclusion: waterExclusionVolumes(rt).volumes.size > 0,
-  objectShadow: objectShadowsOn(rt),
+  // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
+  objectShadow: volumetricShadowsOn(rt),
 })
 
 /** The variant the programs are built for: the programs in place keep their object shadow verdict (their layout is the one bound), only `followBlendWorld` builds them for the

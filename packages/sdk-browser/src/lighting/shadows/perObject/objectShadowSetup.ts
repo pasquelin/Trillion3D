@@ -1,6 +1,7 @@
 import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import {
+  cross2,
   dotVector3,
   length3,
   normalizeVector3OrZero,
@@ -21,11 +22,13 @@ const HALF_WORLD_MAX = 4398046511104
 const WORLD_MAX = 8796093022208
 const OLD_HALF_WORLD_MAX = 1048576
 
-/** A bounding box and sphere: centre, half extents, sphere radius. */
+/** A bounding box and sphere: centre, half extents, sphere radius; and, where the object turns, the box it holds turned with it. */
 export interface Bounds {
   readonly origin: Vec3
   readonly extent: Vec3
   readonly radius: number
+  /** The object's own box about `origin`, by its three half axes (each a side's direction times half its length): its edges are the object's. */
+  readonly axes?: readonly [Vec3, Vec3, Vec3]
 }
 
 /** A light as the projection needs it: a directional light by the direction it shines in, a local light by its position and radius. */
@@ -94,7 +97,12 @@ export function objectShadowInitializer(
     return {
       preShadowTranslation: [-bounds.origin[0], -bounds.origin[1], -bounds.origin[2]],
       axes: frameFrom(forward),
-      subject: { origin: [0, 0, 0], extent: bounds.extent, radius: bounds.radius },
+      subject: {
+        origin: [0, 0, 0],
+        extent: bounds.extent,
+        radius: bounds.radius,
+        axes: bounds.axes,
+      },
       wAxis: [0, 0, 0, 1],
       minLightW: -OLD_HALF_WORLD_MAX,
       maxDistanceToCastInLightW: clamp(
@@ -127,6 +135,7 @@ export function objectShadowInitializer(
       ],
       extent: bounds.extent,
       radius: bounds.radius,
+      axes: bounds.axes,
     },
     wAxis: [0, 0, 1, 0],
     minLightW: 0.1,
@@ -134,17 +143,26 @@ export function objectShadowInitializer(
   }
 }
 
-/** The eight corners of a box, and its twelve edges as index pairs. */
-function boxCorners(origin: Vec3, extent: Vec3) {
+/** The eight corners of a box (its own, turned, where it has `axes`), and its twelve edges as index pairs. */
+function boxCorners({ origin, extent, axes }: Bounds) {
   const points: Vec3[] = []
+  const [a, b, c] = axes ?? [
+    [extent[0], 0, 0],
+    [0, extent[1], 0],
+    [0, 0, extent[2]],
+  ]
   for (let x = 0; x < 2; x++)
     for (let y = 0; y < 2; y++)
-      for (let z = 0; z < 2; z++)
+      for (let z = 0; z < 2; z++) {
+        const sx = x ? -1 : 1
+        const sy = y ? -1 : 1
+        const sz = z ? -1 : 1
         points.push([
-          origin[0] + (x ? -extent[0] : extent[0]),
-          origin[1] + (y ? -extent[1] : extent[1]),
-          origin[2] + (z ? -extent[2] : extent[2]),
+          origin[0] + sx * a[0] + sy * b[0] + sz * c[0],
+          origin[1] + sx * a[1] + sy * b[1] + sz * c[1],
+          origin[2] + sx * a[2] + sy * b[2] + sz * c[2],
         ])
+      }
   const edges: [number, number][] = []
   for (let x = 0; x < 2; x++) {
     const b = x * 4
@@ -154,10 +172,31 @@ function boxCorners(origin: Vec3, extent: Vec3) {
   return { points, edges }
 }
 
+/** The share of the area a later trial frame must save to win over an earlier one: a tie keeps the first, a square frame before an oblique one. */
+const TIE_SHARE = 1e-4
+
+/** The least sine between the two sides of an oblique frame: a flatter one would stretch its texels past use. */
+const MIN_OBLIQUE_SINE = 0.1
+
+/** A frame across the light: the dots that read its coordinates, and the rectangle of the points in it. */
+interface ShadowFrame {
+  x: Vec3
+  y: Vec3
+  min: [number, number]
+  max: [number, number]
+}
+
+/** The axis of the box an edge runs along: its corners' indices differ in one bit (`boxCorners`: 4 for x, 2 for y, 1 for z). */
+const edgeAxis = (a: number, b: number) => ((a ^ b) === 4 ? 0 : (a ^ b) === 2 ? 1 : 2)
+
 /**
- * The frame, around the light's x axis, that holds the points in the smallest rectangle: each edge of the box gives a trial x axis
- * (the edge with its part along the light's axis taken out), the rectangle of the points on it is measured, and the smallest of non-zero area wins, its x
- * axis the long one. `null` if no trial has an area.
+ * The frame, across the light's x axis, that holds the points in the smallest rectangle. Each edge of the box gives a side (the edge with its part
+ * along the light's axis taken out): a square frame is a side and its perpendicular; an oblique frame is the sides of two axes of the box, the
+ * coordinates then read along both (a sun's edges of one axis are one side; a local light's, which converge, their mean). The face of a box that
+ * the light sees slanted is a parallelogram: an oblique frame along its edges fills the rectangle with it and lays its edges along the rows and
+ * columns of texels, where a square frame would cross them in steps that the shadow shows as teeth. The rectangle of the points in each frame is
+ * measured, and the smallest of non-zero area wins (a square frame where an oblique one is no smaller), its x axis the long one; its sides are
+ * turned so that the frame keeps the hand of the light's. The frame is given by the dots that read its coordinates (`x`, `y`). `null` if no trial has an area.
  */
 function bestShadowTransform(
   points: readonly Vec3[],
@@ -165,42 +204,70 @@ function bestShadowTransform(
 ) {
   const z: Vec3 = [1, 0, 0]
   let bestArea = Infinity
-  let best: { xAxis: Vec3; min: [number, number]; max: [number, number] } | null = null
-  for (const [a, b] of edges) {
-    const delta: Vec3 = [
-      points[b]![0] - points[a]![0],
-      points[b]![1] - points[a]![1],
-      points[b]![2] - points[a]![2],
-    ]
-    const along = dotVector3(delta, z)
-    const trialX = safeNormal([
-      delta[0] - z[0] * along,
-      delta[1] - z[1] * along,
-      delta[2] - z[2] * along,
-    ])
-    const trialY = safeNormal(cross(z, trialX))
+  let best: ShadowFrame | null = null
+  const trial = (tx: Vec3, ty: Vec3) => {
+    const turned = cross2(tx[1], tx[2], ty[1], ty[2])
+    if (Math.abs(turned) < MIN_OBLIQUE_SINE) return
+    // The light's hand: a frame the other way round would turn the casters' faces; the second side is taken the other way.
+    const flip = Math.sign(turned)
+    const det = Math.abs(turned)
+    // The dots that read the coordinates along the sides (the frame's dual): x along tx, y along flip * ty.
+    const x1 = (flip * ty[2]) / det
+    const x2 = (-flip * ty[1]) / det
+    const y1 = -tx[2] / det
+    const y2 = tx[1] / det
     let minX = Infinity
     let minY = Infinity
     let maxX = -Infinity
     let maxY = -Infinity
     for (const p of points) {
-      const px = dotVector3(p, trialX)
-      const py = dotVector3(p, trialY)
+      const px = p[1] * x1 + p[2] * x2
+      const py = p[1] * y1 + p[2] * y2
       minX = Math.min(minX, px)
       maxX = Math.max(maxX, px)
       minY = Math.min(minY, py)
       maxY = Math.max(maxY, py)
     }
-    const area = (maxX - minX) * (maxY - minY)
-    if (area < bestArea - 0.05 && area > DELTA) {
-      bestArea = area
-      best =
-        maxY - minY > maxX - minX
-          ? { xAxis: trialY, min: [minY, -maxX], max: [maxY, -minX] }
-          : { xAxis: trialX, min: [minX, minY], max: [maxX, maxY] }
-    }
+    const area = (maxX - minX) * (maxY - minY) * det
+    // A trial wins only where it is smaller by a share of the area, whatever the unit (a sun's in centimetres squared, a local light's in tangents squared).
+    if (!(area < bestArea * (1 - TIE_SHARE) && area > DELTA)) return
+    bestArea = area
+    // The long side along x: the frame (y, -x) keeps the hand, its dots y's and minus x's.
+    best =
+      maxY - minY > maxX - minX
+        ? { x: [0, y1, y2], y: [0, -x1, -x2], min: [minY, -maxX], max: [maxY, -minX] }
+        : { x: [0, x1, x2], y: [0, y1, y2], min: [minX, minY], max: [maxX, maxY] }
   }
-  return best && bestArea > DELTA ? best : null
+  // The sides of the box's three axes, their signs made one.
+  const axes: Vec3[] = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ]
+  for (const [a, b] of edges) {
+    const delta = subtract(points[b]!, points[a]!)
+    const along = dotVector3(delta, z)
+    const side = safeNormal([
+      delta[0] - z[0] * along,
+      delta[1] - z[1] * along,
+      delta[2] - z[2] * along,
+    ])
+    if (side[1] === 0 && side[2] === 0) continue
+    trial(side, cross(z, side))
+    const sum = axes[edgeAxis(a, b)]!
+    const sign = dotVector3(sum, side) < 0 ? -1 : 1
+    for (let k = 1; k < 3; k++) sum[k] = sum[k]! + sign * side[k]!
+  }
+  // The oblique frames, after the square ones: an oblique one wins only where it is smaller.
+  for (let i = 0; i < 3; i++)
+    for (let j = i + 1; j < 3; j++) {
+      const tx = safeNormal(axes[i]!)
+      const ty = safeNormal(axes[j]!)
+      if ((tx[1] !== 0 || tx[2] !== 0) && (ty[1] !== 0 || ty[2] !== 0)) trial(tx, ty)
+    }
+  // The trials set it: the flow analysis cannot see into them.
+  const found = best as ShadowFrame | null
+  return found && bestArea > DELTA ? found : null
 }
 
 /** The row-major product `a` then `b` for row vectors, which is the column-major product `b` times `a`. */
@@ -227,7 +294,7 @@ export function setupObjectProjection(
   border = OBJECT_SHADOW_BORDER,
 ): ObjectShadowProjection | null {
   const directional = init.wAxis[3] === 1
-  const { points, edges } = boxCorners(init.subject.origin, init.subject.extent)
+  const { points, edges } = boxCorners(init.subject)
   const lightPoint = (p: Vec3): Vec3 => [
     dotVector3(p, init.axes[0]),
     dotVector3(p, init.axes[1]),
@@ -242,10 +309,8 @@ export function setupObjectProjection(
   }
   const best = bestShadowTransform(projected, edges)
   if (!best) return null
-  const zAxis: Vec3 = [1, 0, 0]
-  const yAxis = safeNormal(cross(zAxis, best.xAxis))
   // The light's frame, then the shadow's basis: a point's view coordinates are its light coordinates' dots with the basis.
-  const basis: Vec3[] = [best.xAxis, yAxis, zAxis]
+  const basis: Vec3[] = [best.x, best.y, [1, 0, 0]]
   const toView = new Float64Array(16)
   for (let c = 0; c < 3; c++)
     for (let r = 0; r < 3; r++) {

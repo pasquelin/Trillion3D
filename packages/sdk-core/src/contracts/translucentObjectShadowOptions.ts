@@ -1,12 +1,15 @@
 import { flagSetting as flag, nonNegativeSetting as nonNegative, rulesOf } from './settingRules.ts'
 
 /**
- * THE TRANSLUCENT OBJECT SHADOWS: the per-object shadows a translucent surface casts into the classic shadow maps of a light
- * (`shadowVirtualEnable` off), a Fourier series of the opacity along the light, added into two float atlases and read back where
- * the light's shadow is projected (`packages/sdk-browser/src/lighting/shadows/perObject/`). Four settings, one place each:
+ * THE TRANSLUCENT OBJECT SHADOWS: the per-object shadows a translucent surface casts into a light's shadow, a Fourier series of the
+ * opacity along the light, added into two float atlases and read back where the light's shadow is projected
+ * (`packages/sdk-browser/src/lighting/shadows/perObject/`). A blended surface that asks its shadow (`Material.transparentShadow`)
+ * casts one under any shadow maps, by its opacity alone; the volumetric ones are cast into the classic maps (`shadowVirtualEnable` off).
+ * Four settings, one place each:
  *
- * - the view's, `translucentObjectShadows` (off): the project switch. Off, no object shadow is made: no pass, no resource, and the
- *   programs of the translucent surfaces hold none of its code;
+ * - the view's, `translucentObjectShadows` (off): the project switch of the volumetric shadows. Off, with no surface that asks its
+ *   shadow, no object shadow is made: no pass, no resource; off, the programs of the translucent surfaces hold none of its code (a
+ *   surface that asks its shadow does not read it back);
  * - the light's, `castTranslucentShadows` (on, `Light`, `SceneLight`): the light lets translucent surfaces cast into its shadow;
  * - the object's, `castVolumetricTranslucentShadow` (off, `Object3D`): the object casts a volumetric translucent shadow; it needs the
  *   object to cast a dynamic shadow;

@@ -261,7 +261,7 @@ export interface BlendPipelineOptions {
   radianceMark?: boolean
   /** Whether the project switch `oitSortedPixels` is on (read once when the session opens): the programs hold the stage that collects the layers a pixel sorts, on a device that grants it. */
   oit?: boolean
-  /** What the world asks of the programs (`BlendVariant`): with `exclusion`, the world holds a water exclusion volume, the water programs cut the surface inside a volume that excludes its body and the vertex stage carries the body's rank; with `objectShadow`, the project switch `translucentObjectShadows` is on (`objectShadowsOn`), the programs read their object's shadow, on a device that grants it (`objectShadowAtlasRead`), and their group-0 layouts hold the read's bindings. Programs and layouts are built again when it changes (`followBlendWorld`). */
+  /** What the world asks of the programs (`BlendVariant`): with `exclusion`, the world holds a water exclusion volume, the water programs cut the surface inside a volume that excludes its body and the vertex stage carries the body's rank; with `objectShadow`, the volumetric translucent shadows are cast (`volumetricShadowsOn`: the project switch `translucentObjectShadows`, with the classic maps), the programs read their object's shadow, on a device that grants it (`objectShadowAtlasRead`), and their group-0 layouts hold the read's bindings. Programs and layouts are built again when it changes (`followBlendWorld`). */
   world?: BlendVariant
   /** The closures per pixel the graph programs are compiled for (`limitOf`, the runtime's applied limit): the programs of a material with a closure tree hold that many. */
   closures?: number

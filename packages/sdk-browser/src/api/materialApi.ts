@@ -9,7 +9,6 @@ import { primitiveName } from '../scene/primitiveLookup.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { alphaModeOf } from '../../../sdk-core/src/contracts/material.ts'
 import { alphaMoves, type AlphaChange } from '../placement/engineSceneUpdates.ts'
-import { asksTransparentShadow } from '../materials/surface/transparentShadow.ts'
 import {
   cutoffOf,
   invalid,
@@ -129,12 +128,7 @@ function setMaterial(
   // material cut at zero is an opaque one.
   const to = alphaModeOf(alphaModeFields(mode, cutoffOf(worn[0], patch)))
   const cut = alphaMoves(from, to, patch.alphaCutoff !== undefined)
-  // The shadow of a surface that casts by its opacity reads that opacity: no cut moved, its mode stays.
-  const shadow =
-    patch.opacity !== undefined &&
-    patch.opacity !== worn[0].opacity &&
-    asksTransparentShadow(worn[0])
-  const alpha = cut || shadow ? { surfaces: worn, from, to } : undefined
+  const alpha = cut ? { surfaces: worn, from, to } : undefined
   if (patch.tiling) refuseSharedTiling(id, rank, worn, scene().wearers, patch.tiling)
   // A created material no drawable wears yet is written alone: no engine draws it.
   const drawn = !created.has(id) || wearers.has(id)

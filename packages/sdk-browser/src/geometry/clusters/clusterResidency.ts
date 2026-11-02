@@ -15,7 +15,6 @@ import { UNTESSELLATED } from '../../visibility/tessellation/rowWgsl.ts'
 import type { ClusterState } from './clusterState.ts'
 import type { createInfoWriter } from './infoWrite.ts'
 import { createInfoStage } from './infoStage.ts'
-import { castsFromRecord } from '../../materials/surface/transparentShadow.ts'
 
 /** Where the cluster records go and which cluster each page's record is: the cut's buffers and
  *  tables, none before the cut exists (`GpuSelection.cutTables`, `GpuSelection.info`). */
@@ -74,8 +73,6 @@ const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: numbe
   if (held === offset && r.epochOf.get(n) === clusters.infoEpoch) return
   const written = r.write(rec, offset)
   r.stage!.put(n, written.words)
-  // A blended cluster that casts (`castsFromRecord`) is read by the shadow casters alone: it joins
-  // no class the material pass resolves, nor the tessellation's.
   if (!rec.transparent) {
     const before = r.classOf.get(n) - 1
     if (before !== written.classKey) {
@@ -113,7 +110,6 @@ const setResident = (r: Records, page: number, rec: PageRec, resident: boolean) 
   clusters.noteResidencyChange(page)
   r.onResidenceChange(rec, page)
   if (!rec.transparent) clusters.candidateCount += resident ? 1 : -1
-  else if (castsFromRecord(rec)) clusters.castingBlendedCount += resident ? 1 : -1
 }
 
 /** The cut was made anew: its packing may rank the records otherwise, and its buffer holds none.
@@ -133,7 +129,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
   for (let i = 0; i < count; i++) {
     const page = pages[i],
       rec = r.recordOf(page)
-    if (!rec || !castsFromRecord(rec) || !rowHasGeometry(rec)) continue
+    if (!rec || rec.transparent || !rowHasGeometry(rec)) continue
     const offset = clusters.offsetOf(page)
     if (offset >= 0 && !awaitsPageBytes(rec)) ensure(r, infoOf(target, page), page, rec, offset)
   }
@@ -162,8 +158,8 @@ const followTouched = (r: Records, target: InfoTarget) => {
     const offset = clusters.offsetOf(page),
       inSlot = offset >= 0 && !awaitsPageBytes(rec)
     // An opaque cluster draws from its record; a blended one from its slot itself
-    // (`../../blend/transparent/spans.ts`), and casts from its record when it asks.
-    if (castsFromRecord(rec) && rowHasGeometry(rec)) {
+    // (`../../blend/transparent/spans.ts`).
+    if (!rec.transparent && rowHasGeometry(rec)) {
       const n = infoOf(target, page)
       if (inSlot) ensure(r, n, page, rec, offset)
       else release(r, n)

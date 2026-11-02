@@ -88,15 +88,14 @@ test('an unknown alpha mode is refused by name, nothing written', async () => {
   assert.equal(refreshes.length, 0)
 })
 
-test('the opacity of a surface that casts by it moves its shadow and leaves its mode alone', async () => {
+test('the opacity of a surface that casts by it is a value alone: no class moves, its mode stays', async () => {
+  // Its shadow is a translucent object shadow, which reads the opacity where it is written (`transparentShadow.ts`).
   const { api, draws, refreshes } = await scene()
   const glass = [draws[5].declaration].flat()
   for (const surface of glass)
     Object.assign(surface, { transparent: true, transparentShadow: true, depthWrite: true })
   api.setMaterial('4', { opacity: 0.75 })
-  const moved = refreshes.at(-1)
-  assert.deepEqual([moved?.from, moved?.to], ['blend', 'blend'])
+  assert.equal(refreshes.at(-1), undefined, 'no engine moves a drawable')
+  assert.equal(api.material('4').opacity, 0.75)
   assert.equal(glass[0].depthWrite, true, 'an opacity is no change of mode')
-  api.setMaterial('4', { opacity: 0.75 })
-  assert.equal(refreshes.at(-1), undefined, 'the same opacity moves nothing')
 })
