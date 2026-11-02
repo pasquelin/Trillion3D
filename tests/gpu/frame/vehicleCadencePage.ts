@@ -17,24 +17,14 @@ import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { catchDevice, playDisplay, REFRESH } from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
-import {
-  heldOnAnswer,
-  lastHold,
-} from '../../../packages/sdk-browser/src/frame/loop/deviceAnswer.fixture.ts'
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
-import {
-  unsettledMask,
-  unsettledReasons,
-} from '../../../packages/sdk-browser/src/frame/loop/unsettled.ts'
 import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
 import {
   createWebgpuPagesRuntime,
   type WebgpuPagesRuntime,
 } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import { revisionCalls, traceRevisions } from '../world/resourceTrace.ts'
 
-// Diagnostic, removable: the runtime of the world (the renderer family hands the session a factory that makes it), traced for who moves its resources' revision and read for the
-// reasons a view is unsettled.
+// Diagnostic, removable: the runtime of the world (the renderer family hands the session a factory that makes it), read for the device the compiles in flight are kept by.
 let runtime: WebgpuPagesRuntime | undefined
 const family = families.webgpu
 const familyGet = family.get.bind(family)
@@ -45,7 +35,6 @@ family.get = () => {
       ...code,
       webgpuPagesEngine: ((context: never) => {
         runtime = createWebgpuPagesRuntime(context)
-        traceRevisions(runtime.run)
         return code.webgpuPagesEngine(context, runtime)
       }) as typeof code.webgpuPagesEngine,
     }
@@ -158,12 +147,18 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       const waits = new Map<string, { from: number; to: number; frames: number }>()
       /** The render sizes the frames reported: a size that steps down says the budget refused the targets. */
       const sizes = new Set<string>()
-      /** The frames the page was told of (`world.onFrame`), by what the engine did with each (`lastHold`): how many, the refreshes of the page between which, and the frames
-       *  entered a refused grant is asked again at. */
+      /** Every image of the run, by what the engine did with it and why (`world.diagnostic.why`): how many, the refreshes of the page between which, and the
+       *  milliseconds a refused grant was to be asked again in (`WhyImage.retryInMs`). */
       const told = new Map<
         string,
         { count: number; firstRefresh: number; lastRefresh: number; retryInMs: number[] }
       >()
+      /** The verdicts and the causes of every image of the run, every view's, summed over the reads: what moved the revisions, by origin. */
+      const totals = {
+        verdicts: {} as Record<string, number>,
+        causes: {} as Record<string, number>,
+      }
+      const why = await world.diagnostic.why.open()
       let k = 0
       const forward = sdk.math.vector3()
       world.onFrame(({ delta, metrics }) => {
@@ -171,9 +166,12 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         timerStats = metrics.gpuTimer
         timerError = metrics.gpuPassMs?.error ?? timerError
         const engine = engineDevice()
+        const read = why.read()
+        const images = read?.images ?? []
         if (engine) {
           for (const name of heldCompiles(engine)) waitedFor.add(`compile: ${name}`)
-          const answer = heldOnAnswer(runtime)
+          // The answer the last image read was held on (`WhyImage.answer`).
+          const answer = images.at(-1)?.answer
           if (answer) waitedFor.add(`answer: ${answer}`)
           for (const name of [
             ...heldCompiles(engine).map((n) => `compile: ${n}`),
@@ -186,19 +184,30 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
           }
         }
         sizes.add(`${metrics.renderWidth}x${metrics.renderHeight}`)
-        const hold = lastHold(runtime)
-        if (hold) {
-          const names = hold.reason === 'drawn' ? [] : [...heldCompiles(engine!)]
-          const unsettled =
-            hold.reason === 'drawn' || !runtime ? [] : unsettledReasons(unsettledMask(runtime))
-          const key = `${hold.reason} | frameHeld ${hold.frameHeld} | heldEmpty ${hold.heldEmpty}${
-            names.length ? ` | compiles ${names.join(', ')}` : ''
-          }${unsettled.length ? ` | unsettled ${unsettled.join(', ')}` : ''}`
+        for (const counts of Object.values(read?.counts ?? {}))
+          for (const table of ['verdicts', 'causes'] as const)
+            for (const [name, count] of Object.entries(counts[table]))
+              totals[table][name] = (totals[table][name] ?? 0) + count
+        for (const image of images) {
+          // The compiles in flight now are the ones the last image read waits on, if it was held on them;
+          // an older image's are gone.
+          const names =
+            image === images[images.length - 1] && image.answer === 'pipelines' && engine
+              ? [...heldCompiles(engine)]
+              : []
+          const key = [
+            image.verdict,
+            ...(image.because ? [`because ${image.because}`] : []),
+            ...(image.answer ? [`answer ${image.answer}`] : []),
+            ...(image.term ? [`term ${image.term}`] : []),
+            ...(names.length ? [`compiles ${names.join(', ')}`] : []),
+            ...(image.reasons.length ? [`unsettled ${image.reasons.join(', ')}`] : []),
+          ].join(' | ')
           const seen = told.get(key) ?? { count: 0, firstRefresh: k, lastRefresh: k, retryInMs: [] }
           seen.count++
           seen.lastRefresh = k
-          if (hold.retryInMs && !seen.retryInMs.includes(hold.retryInMs))
-            seen.retryInMs.push(hold.retryInMs)
+          if (image.retryInMs !== null && !seen.retryInMs.includes(image.retryInMs))
+            seen.retryInMs.push(image.retryInMs)
           told.set(key, seen)
         }
         const { position } = body,
@@ -243,6 +252,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         await new Promise((done) => setTimeout(done, 0))
         if (world.physics.error) throw new Error(String(world.physics.error))
       }
+      why.close()
       result.frames = frames
       result.refreshes = refreshes
       result.speed = car.speed
@@ -254,8 +264,8 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         sizes: [...sizes],
         told: Object.fromEntries(told),
         waits: Object.fromEntries(waits),
-        entered: lastHold(runtime)?.byReason ?? 'no frame entered',
-        revisions: runtime ? revisionCalls(runtime.run) : [],
+        entered: totals.verdicts,
+        causes: totals.causes,
       }
     } finally {
       world.dispose()

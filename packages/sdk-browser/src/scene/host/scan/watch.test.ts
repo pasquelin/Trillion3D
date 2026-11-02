@@ -11,6 +11,7 @@ import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts
 import { pointLight, directionalLight } from '../graph/graphLights.fixture.ts'
 import { createHostSceneWatch } from './watch.ts'
 import { createFrameGateCore } from '../../../frame/gate/gateCore.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 function graphe() {
   const source = new Group()
@@ -115,7 +116,7 @@ test('a write the engine made itself is settled with its revision, not announced
   const before = gate.revisions.scene
   // What `setTransform` does: writes the node, then declares the scene changed.
   mesh.position.x = 5
-  gate.sceneChanged()
+  gate.sceneChanged(CAUSE.posesMoved)
   gate.readScene(source, draws)
   assert.equal(gate.revisions.scene, before + 1, 'one change, one revision')
   gate.readScene(source, draws)
@@ -124,7 +125,7 @@ test('a write the engine made itself is settled with its revision, not announced
   // last read of it, and the write the journal holds for it is read once at the next take — a host
   // write in the same task could not be told apart —, then none after.
   new Group().add(mesh)
-  gate.sceneChanged()
+  gate.sceneChanged(CAUSE.posesMoved)
   gate.readScene(source, draws)
   const reparented = gate.revisions.scene
   assert.equal(reparented, before + 3, 'the reparent costs its announce and its one read')

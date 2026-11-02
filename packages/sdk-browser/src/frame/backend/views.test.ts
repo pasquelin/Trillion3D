@@ -14,6 +14,7 @@ import { captureAside } from '../io/captureAside.ts'
 import { VsmCacheManager } from '../../lighting/shadows/vsm/cacheManager.ts'
 import { VIEW_GPU_KEYS, VIEW_RUN_KEYS, VIEW_VIS_KEYS, createWebgpuView } from './state/view.ts'
 import { releaseWebgpuView, useWebgpuView } from './state/viewSwitch.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { LIGHT_BUFFER_AT } from './state/lightBufferLayout.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOT } from '../../lighting/fog/viewSlots.ts'
 
@@ -35,7 +36,7 @@ test('no reader keeps the main view once another is drawn, and switching back fi
     temporal = rt.gpu.temporal!,
     sample = temporal.frame.sample
   assert.ok(temporal.frame.hasHistory && rt.vis.gpuHiz)
-  const side = createWebgpuView(16, 16)
+  const side = createWebgpuView(16, 16, { role: VIEW_ROLE.aside })
   useWebgpuView(rt, side)
   const objects = (values: unknown[]) => values.filter((v) => typeof v === 'object' && v)
   // Every runtime group, not only the traded keys: a reader elsewhere holding the main view fails.
@@ -66,7 +67,7 @@ test('no reader keeps the main view once another is drawn, and switching back fi
 // and Hi-Z stays the one occlusion path.
 test('a Hi-Z pyramid the device refuses another view is refused as its targets, Hi-Z kept', async () => {
   const { rt, gpu, events } = await drawnQuad()
-  const side = createWebgpuView(16, 16)
+  const side = createWebgpuView(16, 16, { role: VIEW_ROLE.aside })
   const pop = gpu.device.popErrorScope.bind(gpu.device)
   let refused = false
   Object.assign(gpu.device, {
@@ -95,7 +96,7 @@ test('a Hi-Z pyramid the device refuses another view is refused as its targets, 
 test('a host resize while another view is drawn lands on the main view', async () => {
   const { rt } = await drawnQuad()
   const host = rt.setup.viewport,
-    side = createWebgpuView(16, 16)
+    side = createWebgpuView(16, 16, { role: VIEW_ROLE.aside })
   useWebgpuView(rt, side)
   assert.notEqual(rt.setup.viewport, host, 'the side view draws at its own size')
   host[0] = 48
@@ -111,7 +112,7 @@ test('a host resize while another view is drawn lands on the main view', async (
 test('the drawn list follows the cut of the view drawn, the records stay', async () => {
   const { rt } = await drawnQuad()
   assert.equal(rt.run.shown.length, 2)
-  const side = createWebgpuView(32, 32)
+  const side = createWebgpuView(32, 32, { role: VIEW_ROLE.aside })
   useWebgpuView(rt, side)
   renderWebgpuPages(rt, awayCamera())
   await flushWebgpuPages(rt)
@@ -131,7 +132,7 @@ test("each view keeps its own packed ranks: another view's cut never lands on th
     [rt.run.desiredPacked, rt.run.shownPacked].map((l) => [...l.ids.subarray(0, l.count)])
   const main = packed()
   assert.equal(main[1].length, 2, 'the main view shows its two pages')
-  const side = createWebgpuView(32, 32)
+  const side = createWebgpuView(32, 32, { role: VIEW_ROLE.aside })
   useWebgpuView(rt, side)
   renderWebgpuPages(rt, awayCamera())
   await flushWebgpuPages(rt)

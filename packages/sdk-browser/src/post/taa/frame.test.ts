@@ -17,6 +17,7 @@ import { VELOCITY_INPUT_BINDINGS } from './nearestSurfaceWgsl.ts'
 import { velocityInputEntries } from './inputs.ts'
 import { SURFACE_VELOCITY_WGSL, surfaceVelocityShader } from './surfaceVelocityWgsl.ts'
 import { velocityShader } from './nearestVelocityWgsl.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The uniform's words a frame writes: whether the history describes nothing (a cut, none yet),
  *  and whether a placement moved. */
@@ -131,7 +132,7 @@ test('motion restarts the convergence count: a still view after it holds once it
   assert.ok(images >= samples, `${images} still images, at least ${samples}`)
   assert.equal(temporal.frame.sample, 0, 'held at the end of a jitter cycle')
   // A resource landing restarts it too.
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.pageLanded)
   frame(true)
   assert.equal(temporal.frame.accumulated, 1)
 })

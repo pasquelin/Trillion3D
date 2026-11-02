@@ -121,6 +121,14 @@ export type {
   InspectedShadowMap,
 } from './diagnostic/inspection/types.ts'
 export { CLUSTER_STATE } from './diagnostic/inspection/types.ts'
+export type {
+  WhyCountsByName,
+  WhyHandle,
+  WhyImage,
+  WhyProgress,
+  WhyViewRole,
+  WhyWindow,
+} from './diagnostic/why/types.ts'
 export type { TransparentOcclusionAudit } from './blend/transparent/occlusionAudit.ts'
 export type { CpuStepSummary } from './diagnostic/time/stage/profiler.ts'
 export type { ArrivalPlan } from './geometry/integration/host.ts'

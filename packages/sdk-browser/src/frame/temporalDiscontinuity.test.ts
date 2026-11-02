@@ -40,7 +40,7 @@ test('each persistent view retains its own camera discontinuity revision', () =>
   a.temporalRevision = 1
   enter(gate, a)
   const revision = gate.temporalRevision
-  const main = gate.useViewHold(createViewHold(1, 1))
+  const main = gate.useViewHold(createViewHold(1, 1, 0))
   enter(gate, b)
   assert.equal(gate.temporalRevision, 1)
   gate.useViewHold(main)

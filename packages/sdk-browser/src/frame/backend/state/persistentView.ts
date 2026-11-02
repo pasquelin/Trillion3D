@@ -13,6 +13,7 @@ import { createGpuPresenter } from '../../../gpu/core/presentation.ts'
 import { createViewScale } from '../../view/viewScale.ts'
 import type { RenderScale } from '../../scale/renderScaleOption.ts'
 import { createWebgpuView, viewGpu, type WebgpuView } from './view.ts'
+import { CAUSE, VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 import { onView } from './viewSwitch.ts'
 import { registerViewRenderer } from './viewRenderer.ts'
 
@@ -56,7 +57,7 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
   const width = at?.width ?? Math.max(1, options.canvas!.width),
     height = at?.height ?? Math.max(1, options.canvas!.height)
   const scale = createViewScale(options.renderScale, rt.views.main.scale)
-  const view = createWebgpuView(width, height, scale, true)
+  const view = createWebgpuView(width, height, { role: VIEW_ROLE.pageView, scale, own: true })
   view.rect = at
   view.gpu.temporalLevel = temporalAntialiasingLevel(options.temporalAntialiasing)
   const presenter = options.canvas
@@ -77,7 +78,10 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
   return {
     view,
     /** Another render scale, from its next image. */
-    setRenderScale: (next: RenderScale) => (scale.set(next), rt.run.gate.resourcesChanged()),
+    setRenderScale: (next: RenderScale) => (
+      scale.set(next),
+      rt.run.gate.resourcesChanged(CAUSE.renderScale)
+    ),
     /** Its temporal antialiasing's level, `'off'` none, from its next image. */
     setTemporalAntialiasing: (level: TemporalAntialiasingLevel) =>
       setWebgpuTemporalAntialiasing(rt, level, view),
@@ -112,8 +116,8 @@ export function renderWebgpuView(
   const mainHeld = run.frameHeld
   view.every = views.mainImages - (view.drawnBeside ?? views.mainImages - 1)
   view.drawnBeside = views.mainImages
+  view.index = index
   const metrics = onView(rt, view, drawView, camera)
-  metrics.index = index
   run.frameHeld &&= mainHeld
   return metrics
 }
@@ -125,11 +129,13 @@ function drawView(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   return viewMetrics(rt, rt.views.active)
 }
 
-/** The drawn view's image, written into the record the view keeps — no frame allocates one —: its
- *  timer's last sample, its size and scale, what it drew and holds. */
+/** The drawn view's image, written into the record the view keeps — no frame allocates one —: the
+ *  index the world draws it at, its timer's last sample, its size and scale, what it drew and
+ *  holds, what became of it and why. */
 function viewMetrics(rt: WebgpuPagesRuntime, view: WebgpuView) {
   const { gpu, timing, run } = rt
   const metrics = (view.metrics ??= {} as ViewFrameMetrics)
+  metrics.index = view.index
   metrics.gpuFrameMs = timing.lastGpuFrameMs
   metrics.gpuPassMs = timing.lastGpuPassMs
   metrics.renderWidth = gpu.targetSize[0]
@@ -137,6 +143,8 @@ function viewMetrics(rt: WebgpuPagesRuntime, view: WebgpuView) {
   metrics.renderScale = view.scale.drawn
   metrics.drawnTriangles = run.selectedTriangles
   metrics.frameTargetBytes = viewTargetBytes(gpu)
+  metrics.frameVerdict = run.frameVerdict
+  metrics.drawnBecause = run.drawnBecause
   return metrics
 }
 

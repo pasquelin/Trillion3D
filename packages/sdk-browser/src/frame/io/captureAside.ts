@@ -18,6 +18,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { fetchHostPages } from './hostPages.ts'
 import { rigViewTemporal, setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { readCutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts'
+import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /** Targets asked of the device, or pools funded again beside them, while a capture draws:
  *  it waits for them and draws again, never reading pages a funding moved. */
@@ -64,7 +65,11 @@ export async function captureAside<T>(
   // (`shadowsUnsettled`).
   capture.capturing = true
   // A view of its own identity: its suns' clipmaps and per-view shadow entries are the capture's, never the main view's.
-  const view = createWebgpuView(size.width, size.height, undefined, true, overrides)
+  const view = createWebgpuView(size.width, size.height, {
+    role: VIEW_ROLE.aside,
+    own: true,
+    overrides,
+  })
   let drawn = false
   try {
     await deviceAnswer(rt)
@@ -101,7 +106,8 @@ export async function startCaptureAccumulation(rt: WebgpuPagesRuntime, images: n
     view = rt.views.active
   if (images < 2 || !main.temporal || !taaWanted(main)) return
   rt.gpu.temporalLevel = main.temporalLevel
-  if (await rigViewTemporal(rt, view, rt.gpu.device, true)) breakHeldFrame(rt, view)
+  if (await rigViewTemporal(rt, view, rt.gpu.device, true))
+    breakHeldFrame(rt, view, CAUSE.captureAccumulation)
 }
 
 /**

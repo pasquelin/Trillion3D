@@ -42,6 +42,7 @@ import {
   createPlanarPipelines,
   type PlanarPipelines,
 } from '../../lighting/planarReflection/pipelines.ts'
+import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE PLANAR REFLECTIONS IN THE FRAME (`context.scenePlanarReflection`). Before the main view is drawn, each reflection the viewer faces and whose box meets the view's
@@ -99,12 +100,11 @@ function createHeld(
   camera.matrixAutoUpdate = false
   const plane = planarPlane(reflection)
   setViewSet(camera, plane, reflection.hidden)
-  const view = createWebgpuView(
-    1,
-    1,
-    createViewScale(1, rt.views.main.scale),
-    true,
-    mirroredOverrides((encoder, lit, drawn, allocated, depth) => {
+  const view = createWebgpuView(1, 1, {
+    role: VIEW_ROLE.planarReflection,
+    scale: createViewScale(1, rt.views.main.scale),
+    own: true,
+    overrides: mirroredOverrides((encoder, lit, drawn, allocated, depth) => {
       const held = state.held.get(id)
       if (!held) return
       const cam = rt.run.gate.cam
@@ -122,7 +122,7 @@ function createHeld(
         allocated,
       )
     }),
-  )
+  })
   view.timing.gpuTiming = createViewGpuTiming(rt, device, view)
   // Among the persistent views from the start, parked until it is seen.
   view.parked = true
@@ -184,7 +184,7 @@ function drawMirrored(
   try {
     viewRenderer().render(rt, view, camera, index)
     // An image the mirrored view drew is not the one the main view composited: the main view is drawn again.
-    breakMainHeld(rt)
+    breakMainHeld(rt, CAUSE.reflectionDrawn)
   } catch (error) {
     rt.diag.diagnosticFailure('planar-reflection-failed', error)
     held.failed = true
@@ -193,6 +193,54 @@ function drawMirrored(
   } finally {
     run.frameHeld &&= outer
   }
+}
+
+/** The mirrored view of `reflection`, made the first time it is seen. The store holds a new object
+ *  when one changed: the view takes its plane and lists again, and the image it held, drawn under
+ *  the settings before, is not held. */
+function heldFor(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  state: PlanarState,
+  reflection: ResolvedPlanarReflection,
+) {
+  const held = state.held.get(reflection.id)
+  if (!held) {
+    const made = createHeld(rt, device, state, reflection)
+    state.held.set(reflection.id, made)
+    return made
+  }
+  if (held.reflection !== reflection) {
+    held.reflection = reflection
+    held.plane = planarPlane(reflection)
+    setViewSet(held.camera, held.plane, reflection.hidden)
+    held.failed = false
+    breakHeldFrame(rt, held.view, CAUSE.reflectionChanged)
+  }
+  return held
+}
+
+/** Parks the mirrored view `view` or brings it back. The cut it adopted before, and the readback
+ *  still pending beside it, are of the residency before the park: it draws from a readback asked
+ *  after the park, never from those. A view that stops drawing runs no image to trim its shadow
+ *  state: it lets go of the traced lights', the denoiser's, the self shadow's, the field cascade's
+ *  and the heterogeneous volumes' memory (and its place among the scene's holders) when it
+ *  parks. */
+function park(view: WebgpuView, parked: boolean) {
+  if (view.parked && !parked) {
+    if (view.cut) view.cut.adopted = undefined
+    view.run.asideCut?.dispose()
+    view.run.asideCut = undefined
+  }
+  if (parked && !view.parked) {
+    releaseRayTracedLocal(view.gpu)
+    releaseFieldShadow(view.gpu)
+    releaseObjectShadows(view.gpu)
+    releaseViewVolumes(view.gpu)
+    releaseFirstPersonSelfShadow(view.gpu)
+    releaseShadowDenoise(view.gpu)
+  }
+  view.parked = parked
 }
 
 /**
@@ -227,41 +275,14 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
   let index = 0
   for (const reflection of store.values) {
     live.add(reflection.id)
-    let held = state.held.get(reflection.id)
-    if (held) {
-      // The store holds a new object when one changed.
-      if (held.reflection !== reflection) {
-        held.reflection = reflection
-        held.plane = planarPlane(reflection)
-        setViewSet(held.camera, held.plane, reflection.hidden)
-        held.failed = false
-        // The image it held was drawn under the settings before.
-        breakHeldFrame(rt, held.view)
-      }
-    } else state.held.set(reflection.id, (held = createHeld(rt, device, state, reflection)))
+    const held = heldFor(rt, device, state, reflection)
     // The viewer faces the plane and the reflection's box meets the view's frustum; a perspective camera only.
     held.active =
       main.perspective !== 0 &&
       planeDistance(held.plane, main.eye[0], main.eye[1], main.eye[2]) > 0 &&
       planarBoxInFrustum(held.plane, main.planes)
     // Parked while it draws nothing or has failed (its resources are kept); every sweep over the persistent views still reaches it.
-    const parked = !held.active || held.failed
-    // The cut it adopted before, and the readback still pending beside it, are of the residency before the park: it draws from a readback asked after the park, never from those.
-    if (held.view.parked && !parked) {
-      if (held.view.cut) held.view.cut.adopted = undefined
-      held.view.run.asideCut?.dispose()
-      held.view.run.asideCut = undefined
-    }
-    // A view that stops drawing runs no image to trim its shadow state: it lets go of the traced lights', the denoiser's, the self shadow's, the field cascade's and the heterogeneous volumes' memory (and its place among the scene's holders) when it parks.
-    if (parked && !held.view.parked) {
-      releaseRayTracedLocal(held.view.gpu)
-      releaseFieldShadow(held.view.gpu)
-      releaseObjectShadows(held.view.gpu)
-      releaseViewVolumes(held.view.gpu)
-      releaseFirstPersonSelfShadow(held.view.gpu)
-      releaseShadowDenoise(held.view.gpu)
-    }
-    held.view.parked = parked
+    park(held.view, !held.active || held.failed)
     if (held.active) drawMirrored(rt, held, main, drawn[0] > 0 ? drawn : viewport, index++)
   }
   for (const [id, held] of state.held)

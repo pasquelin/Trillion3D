@@ -6,6 +6,7 @@ import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { defaultEngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { breakHeldFrame } from '../backend/state/view.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * The contract's light store has changed. Nothing is recomputed here: the next image rereads the
@@ -16,7 +17,7 @@ export function refreshSceneLights(rt: WebgpuPagesRuntime) {
   const { lights } = rt
   rt.capture.capturedRevision = -1
   // Origin of the scene change: a declared light was added, set or removed.
-  rt.run.gate.movedInPlace()
+  rt.run.gate.movedInPlace(CAUSE.sceneLights)
   rt.diag.engineDiagnostic('direct-lighting-changed', 'Contract lights updated', {
     version: 1,
     lights: lights.store.count,
@@ -35,7 +36,8 @@ export function refreshSimpleLights(rt: WebgpuPagesRuntime) {
   rt.capture.capturedRevision = -1
   // Every view that shows the lights draws them again: the drawn one, the main one and those drawn beside it.
   const { main, active, persistent } = rt.views
-  for (const view of new Set([main, active, ...persistent])) breakHeldFrame(rt, view)
+  for (const view of new Set([main, active, ...persistent]))
+    breakHeldFrame(rt, view, CAUSE.simpleLights)
 }
 
 /**
@@ -45,7 +47,7 @@ export function refreshSimpleLights(rt: WebgpuPagesRuntime) {
  */
 export function refreshFogVolumes(rt: WebgpuPagesRuntime) {
   rt.capture.capturedRevision = -1
-  rt.run.gate.movedInPlace()
+  rt.run.gate.movedInPlace(CAUSE.fogVolumes)
 }
 
 /** Re-renders the last camera once new pages arrived, unless a readback is holding the image. */
@@ -62,7 +64,7 @@ export function syncResident(rt: WebgpuPagesRuntime) {
   // A complete cut is reselected for the latest camera; CPU arrival alone
   // never authorizes replacing any region's GPU fallback.
   // Origin of the resource change: residency just moved under the held image.
-  run.gate.resourcesChanged()
+  run.gate.resourcesChanged(CAUSE.residentSynced)
   renderWebgpuPages(rt, run.lastCamera)
 }
 

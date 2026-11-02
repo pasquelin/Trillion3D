@@ -5,6 +5,7 @@ import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import type { ArrivalPlan } from '../../geometry/integration/host.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** Names to the rank journal every packed instance of `rec`: they all share its pool address. */
 function touchInstances(
@@ -49,7 +50,7 @@ export function acceptPage(
   // still waited for is no longer the previous one, and the next frame must read them.
   if (!affectsImage || affectsImage(recs)) {
     run.pageArrayEpoch++
-    run.gate.resourcesChanged()
+    run.gate.resourcesChanged(CAUSE.pageLanded)
   }
   // Every instance of each record is named: one record serves all its primitive's placements, and
   // each placement's cluster record and cut readiness follow its own packed rank.
@@ -116,7 +117,7 @@ export function dropPage(rt: WebgpuPagesCore, url: string, again = false) {
   }
   run.deferredDrops.delete(url)
   run.pageArrayEpoch++
-  run.gate.resourcesChanged()
+  run.gate.resourcesChanged(CAUSE.pageDropped)
   for (let i = 0; i < recs.length; i++) {
     const rec = recs[i]
     rec.array = undefined

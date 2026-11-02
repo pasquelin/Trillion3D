@@ -15,6 +15,7 @@ import { acceptPage, dropPage } from '../io/pageApi.ts'
 import { geometryFailedAhead, readGeometryAhead } from '../../geometry/rows/page/pageSlots.ts'
 import { markWebgpuLost } from '../io/lost.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The clusters' residency: the residency follower, the writer of cluster records and the pass
  *  that brings them level with the pool (`../../geometry/clusters/clusterResidency.ts`). */
@@ -66,7 +67,7 @@ export function createClusterSyncFor(rt: WebgpuPagesCore) {
     classes: rt.vis.presentClasses,
     displacedClasses: rt.vis.displacedClasses,
     // Origin of the resource change: the page enters residency or leaves it.
-    onResidenceChange: () => run.gate.resourcesChanged(),
+    onResidenceChange: () => run.gate.resourcesChanged(CAUSE.pageResidence),
   })
 }
 

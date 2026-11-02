@@ -19,6 +19,7 @@ import { dropRaster } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { queueTableGrowth } from './growthQueue.ts'
 import { depthLayerSlots } from './visibility.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** Whether the session draws every coplanar layer `pages` carry, granting the slots it lacks;
  *  false when the device refuses them. */
@@ -54,7 +55,7 @@ async function grant(rt: WebgpuPagesRuntime, device: GPUDevice, slots: number) {
   uniform.commit()
   dropRaster(rt)
   // Origin of the resource change: the slots and the uniforms were replaced.
-  run.gate.resourcesChanged()
+  run.gate.resourcesChanged(CAUSE.layersGrown)
   rt.diag.engineDiagnostic('coplanar-layers-grown', 'Coplanar layers granted in place', {
     layers: slots - 1,
   })

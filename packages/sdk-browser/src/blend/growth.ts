@@ -51,6 +51,7 @@ import { keyFor, worldVariant } from '../frame/prepare/contractLight.ts'
 import { wantsContractLighting } from '../frame/prepare/lit.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import { variantKey, type BlendVariant } from './variant.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 
 /** Why the transparent pass cannot take a surface where the session stands, said by name; none
  *  when it can. */
@@ -156,7 +157,7 @@ export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
         vis.blendBindGroupLayout = built.blendBindGroupLayout
       }
       // Installed, or replaced meanwhile and asked again: the image is drawn again.
-      if (built) rt.run.gate.resourcesChanged()
+      if (built) rt.run.gate.resourcesChanged(CAUSE.blendPipelines)
     })
     .finally(() => following.delete(rt))
 }

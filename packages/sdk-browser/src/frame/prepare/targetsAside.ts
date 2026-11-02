@@ -20,6 +20,7 @@ import {
   type TargetGrant,
   type TargetSet,
 } from './targetsSet.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /*
  * Targets of another render size or other members at the display's size in place are made BESIDE
@@ -131,7 +132,7 @@ export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   makeVsmMask(rt, device)
   if (resized) {
     invalidateOccluderHistory(run)
-    run.gate.resourcesChanged()
+    run.gate.resourcesChanged(CAUSE.targetsResized)
   }
   rt.diag.engineDiagnostic('frame-allocation', 'GPU targets allocated', targetAllocationOf(rt))
   return true

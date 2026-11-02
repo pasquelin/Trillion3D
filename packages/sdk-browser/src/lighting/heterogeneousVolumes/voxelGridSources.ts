@@ -8,6 +8,7 @@ import { storageBuffersOf, volumeResourcesOf } from './liveShadingResources.ts'
 import type { Program, placementOf } from './liveShadingState.ts'
 import { NO_LOD, worldBoundsOf } from './volumeLod.ts'
 import type { GridSource } from './voxelGrid/gridRasterize.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 type Placed = ReturnType<typeof placementOf>
 
@@ -37,7 +38,7 @@ function samplePipelineOf(c: FrameContext, program: Program) {
       .then(
         (pipeline) => {
           program.raster = pipeline
-          rt.run.gate.resourcesChanged()
+          rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
         },
         (error: unknown) => rt.diag.diagnosticFailure('heterogeneous-volume-program-failed', error),
       )

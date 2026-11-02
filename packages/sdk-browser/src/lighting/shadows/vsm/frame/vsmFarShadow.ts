@@ -21,6 +21,7 @@ import { hasDistanceFields } from '../../../distanceField/frame.ts'
 import { breakHeldFrame } from '../../../../frame/backend/state/view.ts'
 import { noDofBias } from '../dofBias.ts'
 import type { VsmMapSettings } from '../mapSettings.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
 /**
  * The draw distances the casters take (`VsmRenderScene.drawDistance`): the view's factor, the
@@ -43,7 +44,7 @@ const watches = new WeakMap<object, ReturnType<typeof settingsWatch<typeof SHADO
  * Follows the shadow settings at the frame's entry, before the frame is held: the settings are the
  * view's quality (a host sets them in the context, read live), so a change of any of them - the
  * gate that turns every shadow on or off, the pool, the traces - is a change of the view, and the
- * revision that names it moves where it is read (`viewReplaced`): a frame held on the settings
+ * revision that names it moves where it is read (`breakView`): a frame held on the settings
  * of the one before would never plan the set the new ones ask. The first reading moves it once. The maps' cache follows what its pages hold
  * on its own (`followCacheContent`).
  */
@@ -51,7 +52,7 @@ export function followShadowSettings(rt: WebgpuPagesRuntime) {
   let watch = watches.get(rt)
   if (!watch) watches.set(rt, (watch = settingsWatch(SHADOW_RULES)))
   watch.read(rt.context)
-  if (watch.moved) breakHeldFrame(rt, rt.views.active)
+  if (watch.moved) breakHeldFrame(rt, rt.views.active, CAUSE.shadowSettings)
 }
 
 /** The shadow settings the session holds, resolved into the one object each call rewrites. */

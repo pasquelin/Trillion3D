@@ -12,6 +12,7 @@ import { updateTransformTree } from '../../../../sdk-core/src/world/transform/pa
 import { hostScene } from './hostWrite.fixture.ts'
 import { setWebgpuTransform } from './transform.ts'
 import { appendRootsUnder } from './movedNode.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 test('a pose written, then a pass of the page’s tree another reader ran: the root is named', () => {
   const { source, meshes, rt, sent, image } = hostScene(100)
@@ -73,7 +74,7 @@ test('a hide reads the see-through draws under the node alone, at 10² as at 10�
 test('a reshape the engine owes is walked, an engine move after it in the same task or not', () => {
   const { meshes, rt, run, sent, image } = hostScene(30)
   sent.length = 0
-  run.gate.sceneChanged()
+  run.gate.sceneChanged(CAUSE.sceneReshaped)
   setWebgpuTransform(
     rt,
     meshes[2].name,

@@ -12,6 +12,7 @@ import { wantsContractLighting } from '../prepare/lit.ts'
 
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { deferredLightingHarness, settledRt, surface, view } from './hold.fixture.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 installGpuGlobals()
 
@@ -31,7 +32,9 @@ async function lightTurnedOn() {
   }
   Object.assign(rt.lights, { store })
   // The wiring of `../prepare/preparePages.ts`: an arrived program breaks the hold.
-  const lighting = await createDeferredLighting(h.device, () => rt.run.gate.resourcesChanged())
+  const lighting = await createDeferredLighting(h.device, () =>
+    rt.run.gate.resourcesChanged(CAUSE.litProgram),
+  )
   rt.gpu.deferred = lighting
   let drawn = 0
   /** `renderWebgpuPages` reduced to its two outcomes: the frame held, or encoded and kept. */
@@ -46,7 +49,7 @@ async function lightTurnedOn() {
   }
   assert.equal(render(), true, 'the unlit view draws at once')
   Object.assign(store, { count: 1, unlit: false, epoch: 2 })
-  rt.run.gate.sceneChanged()
+  rt.run.gate.sceneChanged(CAUSE.sceneLights)
   for (let frame = 0; frame < 4; frame++) assert.equal(render(), false, 'held while compiling')
   assert.equal(drawn, 1, 'no frame is drawn with the unlit stand-in while the lit view is wanted')
   assert.equal(lighting.usesContract, false)

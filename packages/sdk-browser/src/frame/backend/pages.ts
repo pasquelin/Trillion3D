@@ -19,6 +19,7 @@ import {
   prepareSession,
   type PagesSession,
 } from './backendApi.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 /** What the sky meshes' capture draws and gives up its faces' views with. */
 const persistentViews: PersistentViews = {
   render: renderWebgpuView,
@@ -51,7 +52,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
       dropTaaHistory(rt.gpu.temporal?.frame)
       followFrameDifference(rt)
       // The diagnostic view changes the table rows and the shading: the scene must be rebuilt.
-      run.gate.sceneChanged()
+      run.gate.sceneChanged(CAUSE.diagnosticView)
     },
     refreshSceneLights() {
       refreshSceneLights(rt)

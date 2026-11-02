@@ -9,6 +9,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { selectionRoot } from '../../gpu/core/transformShear.fixture.ts'
 import { hostScene } from './hostWrite.fixture.ts'
 import { setWebgpuTransforms } from './transform.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 const CHAIN = 100
 
@@ -33,7 +34,7 @@ function chained(count: number) {
     s.roots.push(root)
   }
   Object.assign(s.rt.layout, { worldUpdates: new Float32Array(s.roots.length * 16) })
-  s.run.gate.sceneChanged()
+  s.run.gate.sceneChanged(CAUSE.sceneReshaped)
   s.image()
   return { ...s, links, reads: () => reads }
 }

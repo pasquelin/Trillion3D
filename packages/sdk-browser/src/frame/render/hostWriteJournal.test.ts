@@ -14,6 +14,7 @@ import {
 } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { pointLight } from '../../scene/host/graph/graphLights.fixture.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 test('a hide and a light set in one task: the root hidden is parked', () => {
   const { meshes, rt, parks, image } = hostScene(100)
@@ -95,7 +96,7 @@ test('a light out of a world names itself: its colour written scans it alone', (
     const lamp = pointLight()
     source.add(lamp)
     // A light the host adds is a reshape the engine announces: the watch reads the list anew.
-    run.gate.sceneChanged()
+    run.gate.sceneChanged(CAUSE.sceneLights)
     image()
     const reads = countScans([...meshes, lamp])
     const before = reads()

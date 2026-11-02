@@ -31,6 +31,9 @@ export function followHistory(
   view.frame = view.begun ? view.frame + 1 : 0
 }
 
+/** The natural logarithm of a display's 256 steps, what a history forgets down to (`imagesToForget`). */
+const LOG_DISPLAY_STEPS = Math.log(256)
+
 /**
  * The images a history of `most` frames takes to forget a change to what a display tells apart: an exponential
  * average of `most + 1` frames (`accumulationShare`) keeps the share `most / (most + 1)` of what it held at each
@@ -39,5 +42,5 @@ export function followHistory(
  * under one display step of the range (1/256) after this many.
  */
 export function imagesToForget(most: number) {
-  return ceilDiv(Math.log(256), Math.log(1 + 1 / most))
+  return ceilDiv(LOG_DISPLAY_STEPS, Math.log(1 + 1 / most))
 }

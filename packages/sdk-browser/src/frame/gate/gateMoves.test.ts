@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createFrameGateCore } from './gateCore.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { POSES_PARENT, creeRig, poseRig } from '../../../../../tests/kit/device/cameraRig.ts'
 
 type Pose = (typeof POSES_PARENT)[number]
@@ -21,7 +22,7 @@ test('the frame entry counts the camera moves alone, not a view the engine repla
   image()
   assert.equal(gate.moves, first, 'a still camera counts no move')
   const view = gate.revisions.view
-  gate.viewReplaced()
+  gate.breakView(CAUSE.skyFaceWaiting)
   image()
   assert.ok(gate.revisions.view > view, 'the view revision moved')
   assert.equal(gate.moves, first, 'and no move was counted')

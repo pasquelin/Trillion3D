@@ -1,7 +1,33 @@
 // The bound windows: each reads, ranks and forgets the images filed since it opened or was reset.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { file, profilerOf } from './profiler.fixture.ts'
+import { createStepWindows } from './stepWindows.ts'
+
+test('a window dropped unclosed is closed once collected: its slowest images are ranked no more', async () => {
+  setFlagsFromString('--expose-gc')
+  const gc = runInNewContext('gc') as () => void
+  // The row the windows file, each of its numbers read counted: a table of slowest images ranks
+  // an image by copying it.
+  let reads = 0
+  const row = new Proxy(new Float64Array(2), {
+    get: (target, key) => (
+      typeof key === 'string' && /^\d+$/.test(key) && reads++,
+      target[key as never]
+    ),
+  })
+  const windows = createStepWindows(row, { names: ['aMs', 'bMs'], stepCapacity: 4, worstCount: 1 })
+  ;(() => void windows.openWindow(true))()
+  for (let turn = 0; turn < 20 && windows.readers(); turn++) {
+    gc()
+    await new Promise(setImmediate)
+  }
+  assert.equal(windows.readers(), 0, 'its rows filed no more')
+  windows.record(1, 5, true)
+  assert.equal(reads, 0, 'no table ranks the image')
+})
 
 test("a window's reset opens it again unread, and leaves every other window as it was", () => {
   const profiler = profilerOf()

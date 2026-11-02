@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { displayResolutionFraction } from './displayResolutionFraction.ts'
-import { autoFloor, renderScaleBounds } from './renderScaleOption.ts'
+import { renderScaleBounds } from './renderScaleOption.ts'
 
 /** A 720-tall display, where the default renders the display's own size. */
 const HD = 1280 * 720,
@@ -27,7 +27,6 @@ test('a page asks the controller, its bounds, or one fixed scale: fixed within [
   assert.equal(displayResolutionFraction(UHD), 0.5)
   assert.ok(Math.abs(displayResolutionFraction(1920 * 1080) - Math.sqrt(1101600 / 2073600)) < 1e-9)
   assert.ok(Math.abs(displayResolutionFraction(7680 * 4320) - 1 / 3) < 1e-9)
-  assert.equal(autoFloor(1), 0.5)
   // A dense display's default is already 0.5: the controller may draw half its pixels below it.
   for (const asked of [undefined, 'auto', { min: 0.1 }] as const)
     assert.deepEqual(

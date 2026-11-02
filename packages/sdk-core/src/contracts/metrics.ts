@@ -76,6 +76,23 @@ export interface GpuTimerStats {
   maxPending: number
   queryCount: number
 }
+/** What became of an image (`FrameMetrics.frameVerdict`): `drawn`; `still`, held, the previous image
+ *  to the bit; `heldOnAnswer`, held on an answer the device still owes (a compile, a buffer);
+ *  `targetsAwaited`, held on targets the device has not granted; `swapped`, drawn into targets
+ *  made aside and swapped in; `noiseFinal`, the last image of a view's establishment, drawn at the
+ *  noise's canonical phase before the view holds; `withheld`, drawn and not shown, before the view
+ *  has loaded or while a load blocks on slow streaming. */
+export const FRAME_VERDICTS = [
+  'drawn',
+  'still',
+  'heldOnAnswer',
+  'targetsAwaited',
+  'swapped',
+  'noiseFinal',
+  'withheld',
+] as const
+/** One of `FRAME_VERDICTS`. */
+export type FrameVerdict = (typeof FRAME_VERDICTS)[number]
 /** What one frame cost and held: times, triangles, pages, memory. */ export interface FrameMetrics
   extends ShadowFrameMetrics, TextureFrameMetrics, GpuMemoryFrameMetrics {
   /** Time between two frames, ms: from the rAF timestamp of the frame drawn before this one to its
@@ -171,6 +188,19 @@ export interface GpuTimerStats {
    * Absent from an engine that does not hold its frames.
    */
   frameHeld?: boolean | null
+  /** What became of the main view's image (`FrameVerdict`). Absent from an engine that does not
+   *  hold its frames. */
+  frameVerdict?: FrameVerdict | null
+  /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
+   *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
+   *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,
+   *  …), else the view's `firstImage`, the first revision that moved since the kept image (`scene`,
+   *  `view`, `resources`), `confirming` (the image after a change, which proves it settled) or
+   *  `unstable` (the last two images differed in their work), else `noiseClock` (the noise's clock
+   *  changed); `swapped` a quiet image drawn into targets swapped in, `forced` an image a
+   *  measurement draws whatever the hold says. The whole story, every reason and every cause, is
+   *  `world.diagnostic.why`. */
+  drawnBecause?: string | null
   /** Sticky loading error; failed URLs require an explorer reload after three attempts. */
   streamingError?: string | null
   /** Latest GPU pass sample of this backend; null when the device exposes no timestamp queries. */
@@ -254,6 +284,10 @@ export interface ViewFrameMetrics {
   /** The render scale it was drawn at. */ renderScale: number
   /** Triangles it drew. */ drawnTriangles: number | null
   /** Its frame targets' bytes: images, history, effect chain. */ frameTargetBytes: number
+  /** What became of its image and why it was drawn, as `FrameMetrics.frameVerdict` and
+   *  `drawnBecause` are the main view's. */
+  frameVerdict: FrameVerdict
+  drawnBecause: string | null
 }
 /** What the engine withholds now, by name: a capability the device, a setting or a program still
  *  compiling keeps from the image (`'temporal antialiasing'`, …); it leaves the list once served. */

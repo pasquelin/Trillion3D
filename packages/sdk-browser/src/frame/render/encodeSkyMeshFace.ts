@@ -10,6 +10,7 @@ import { directLightResources } from '../prepare/contractLight.ts'
 import { followTargets } from '../prepare/followTargets.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * A FACE OF THE SKY MESHES' CAPTURE (`ViewOverrides.skyMeshCapture`, `encodeSkyMeshes.ts`) as the light draw it is: the scene's sky surfaces,
@@ -70,7 +71,7 @@ export function encodeSkyMeshFace(rt: WebgpuPagesRuntime, device: GPUDevice, cam
         gpu.depthView,
       )
     // An image that waits for a program is no image to hold still: the face is drawn again at the next one.
-    else if (state === 'waiting') rt.run.gate.viewReplaced()
+    else if (state === 'waiting') rt.run.gate.breakView(CAUSE.skyFaceWaiting)
     // A face with no sky surface in its cut holds no image of the meshes: the cube is not whole, the capture keeps the atmosphere.
     else capture?.empty()
     submitColorCopy(rt, device, encoder, height, width)

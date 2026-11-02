@@ -45,6 +45,7 @@ import { composeState, linkedRanks, linkRanks, takeSlot, unlinkHeld } from './gp
 import { settleSlot } from './gpuComposeSlot.ts'
 import type { ComposeState } from './gpuComposeState.ts'
 import { installComposedWorld } from './gpuComposeWorld.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A row linked to a parent: its rows, its rank there, its mesh's local matrix. */
 export type PlacementLink = { rows: PlacementRows; index: number; local: ArrayLike<number> }
@@ -57,7 +58,7 @@ function settleAlone(
   world: ArrayLike<number>,
 ) {
   if (settleSlot(rt, state, { slot, p: slot, world, relinked: false }))
-    rt.run.gate.engineMovedInPlace()
+    rt.run.gate.engineMovedInPlace(CAUSE.placementsComposed)
 }
 
 /** A reader's new local moves the slot's version too: its views read that version alone. Whether
@@ -116,7 +117,7 @@ export function composeWebgpuPlacements(
     readThroughViews(state.readers, slot, viewsOf(), state, rt.layout.selectionRoots)
   // Poses moved and no node entered or left: the frame hears it as any engine pose write. A still
   // world sent again — every slot a frame sends (`geometry/partition/follow.ts`) — moves nothing.
-  if (moved || relinked) rt.run.gate.engineMovedInPlace()
+  if (moved || relinked) rt.run.gate.engineMovedInPlace(CAUSE.placementsComposed)
 }
 
 /** The roots and the blended items of a growth read views on their new rows (`../growth/growth.ts`): the

@@ -10,41 +10,12 @@ import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
 import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
 import { exposureMoving } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
+import { bitNames, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 
-/** What can still change the frame, one bit each; `unsettledReasons` names them. */
-const REASONS = [
-  'lost',
-  'capturing',
-  'capturePending',
-  'frameEncoder',
-  'metricsPending',
-  'cutMoving',
-  'overBudget',
-  'noOccluderHistory',
-  'deferredDrops',
-  'bootstrap',
-  'residencyBusy',
-  'clustersOwed',
-  'texturesPending',
-  'shadowsPending',
-  'cutPending',
-  'bounceProbes',
-  'deforming',
-  'reflections',
-  'hlodWarming',
-  'exposure',
-  'fogVolume',
-  'translucencyVolume',
-  'translucencyGi',
-  'screenProbes',
-  'occlusion',
-  'casterSettling',
-  'noisePhase',
-] as const
-const BIT = Object.fromEntries(REASONS.map((reason, index) => [reason, 1 << index])) as Record<
-  (typeof REASONS)[number],
-  number
->
+/** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
+const BIT = Object.fromEntries(
+  UNSETTLED_REASONS.map((reason, index) => [reason, 1 << index]),
+) as Record<UnsettledReason, number>
 export const TEXTURES_PENDING = BIT.texturesPending,
   SHADOWS_PENDING = BIT.shadowsPending,
   /** The final image of an establishment, drawn at the canonical phase of the noise before the view is held (`finalNoiseImage`). */
@@ -152,5 +123,4 @@ export function viewLoading(rt: WebgpuPagesRuntime) {
   return ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 || (!!world && !world.shown)
 }
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */
-export const unsettledReasons = (mask: number) =>
-  REASONS.filter((reason) => (mask & BIT[reason]) !== 0)
+export const unsettledReasons = (mask: number) => bitNames(UNSETTLED_REASONS, [mask])

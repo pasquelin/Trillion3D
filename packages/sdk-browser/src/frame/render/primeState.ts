@@ -10,6 +10,7 @@ import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { createWebgpuView, type WebgpuView } from '../backend/state/view.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE PRIMED PYRAMID'S OWN: a view that holds nothing but what a small depth-only draw needs — a
@@ -97,7 +98,7 @@ function makePrime(
   key: string,
   rasters: GraphRasters,
 ): Prime {
-  const view = createWebgpuView(width, height)
+  const view = createWebgpuView(width, height, { role: VIEW_ROLE.aside })
   const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
   const depth = device.createTexture({
     label: 'Trillion3D primed depth',

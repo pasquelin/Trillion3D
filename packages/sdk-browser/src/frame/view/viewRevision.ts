@@ -1,7 +1,8 @@
 import { createViewFingerprint } from './viewFingerprint.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { ViewCamera } from '../../camera/world.ts'
-import { bumpView, createFrameHold, type FrameRevisions } from '../revisions.ts'
+import { createFrameHold } from '../revisions.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * Origin of the view revision. The camera is not written by the engine: the host hands it over
@@ -19,36 +20,32 @@ function createViewRevision() {
     quality = NaN
   return {
     same: fingerprint.same,
-    /** Rereads this frame's view; increments `view` and returns true if any of these numbers moved. */
-    read(
-      revisions: FrameRevisions,
-      cam: EngineCamera,
-      viewportWidth: number,
-      viewportHeight: number,
-      pixelError: number,
-    ) {
+    /** Rereads this frame's view and returns what moved (`CAUSE`), which the gate's view
+     *  revision follows (`viewChanged`): the pose, the projection or the viewport (`viewMoved`),
+     *  else the depth range or the quality threshold (`viewQuality`); -1 nothing. */
+    read(cam: EngineCamera, viewportWidth: number, viewportHeight: number, pixelError: number) {
       // The camera pose, ancestors included, is the one frame entry has just copied: every entry
       // calls `readCameraWorld` before this read, and nothing else enters here. That is the order the contract (`../../camera/world.ts`) guarantees, and it is
       // by this fingerprint alone that a pose decides to hold or replay a frame.
       const same = fingerprint.same(cam, viewportWidth, viewportHeight)
-      if (same && far === cam.far && quality === pixelError) return false
+      if (same && far === cam.far && quality === pixelError) return -1
       fingerprint.keep(cam, viewportWidth, viewportHeight)
       far = cam.far
       quality = pixelError
-      bumpView(revisions)
-      return true
+      return same ? CAUSE.viewQuality : CAUSE.viewMoved
     },
   }
 }
 
 /** One view's hold, which the frame gate holds while that view is drawn (`../gate/gateCore.ts`): its view
- *  fingerprint, its view revision and the frame it last kept; `moves`, the images its view moved at,
- *  counted by the frame entry (`enterFrame`): the camera's pose and projection, the viewport and the
- *  quality threshold, never a view the engine replaced (a mirror, the sky meshes, a shadow setting). */
+ *  fingerprint, its view revision and the frame it last kept, none yet, `seenAt` the causes
+ *  stamped so far (`createFrameHold`); `moves`, the images its view moved at, counted by the
+ *  gate (`viewChanged`): the camera's pose and projection, the viewport and the quality threshold,
+ *  never a view the engine replaced (a mirror, the sky meshes, a shadow setting). */
 export type ViewHold = ReturnType<typeof createViewHold>
-export const createViewHold = (values: number, view: number) => ({
+export const createViewHold = (values: number, view: number, seenAt: number) => ({
   fingerprint: createViewRevision(),
-  hold: createFrameHold(values),
+  hold: createFrameHold(values, seenAt),
   view,
   camera: undefined as ViewCamera | undefined,
   cameraRevision: 0,
