@@ -34,6 +34,10 @@ export function createFrameGateCore(holdValues: number) {
     get hold() {
       return core.own.hold
     },
+    /** The images the drawn view's camera moved at (`ViewHold.moves`). */
+    get moves() {
+      return core.own.moves
+    },
     useViewHold: (next: ViewHold | undefined) => useViewHold(core, next),
     /** Copied engine camera of the drawn view (`../backend/state/viewSwitch.ts`). Frame
      *  entry copies the host's into it, once, and everything downstream reads it. Allocated here,

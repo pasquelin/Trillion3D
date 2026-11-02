@@ -282,7 +282,7 @@ test('the resolution asked at creation is the render scale, unless the page give
   const runtime = { explorer: null, renew() {}, invalidate() {} }
   const made = (options: Parameters<typeof worldSwitches>[0]) =>
     worldSwitches(options, () => runtime, unseen).held
-  assert.equal(made({}).renderScale, undefined, 'the display default, fixed')
+  assert.equal(made({}).renderScale, undefined, "none: 'auto', up to the display default")
   assert.equal(made({ quality: { resolution: { mode: 'fast' } } }).renderScale, 0.5)
   assert.equal(made({ renderScale: 1, quality: { resolution: { mode: 'fast' } } }).renderScale, 1)
 })

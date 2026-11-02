@@ -13,7 +13,8 @@ import {
  * The run-time settings of the dynamic resolution, the heuristic that fits the render scale — and,
  * beside it, the cut's edge scale (`cutEdgeScaleBudgetMs`, `./cutOptions.ts`) — to a GPU time
  * budget (`packages/sdk-browser/src/frame/scale/dynamicResolution.ts`). The render scale's own
- * bounds are the page's `renderScale` (its minimum 50 % by default). Run-time settings, as
+ * bounds are the page's `renderScale` (by default from the controller's floor, `autoFloor`, to the
+ * display's default fraction). Run-time settings, as
  * `./settingRules.ts` says, read again at each GPU time the frame hands the heuristic.
  */
 
@@ -25,11 +26,12 @@ const BLEND: SettingRange = [0, 1]
  *  the most. */
 const HISTORY_SIZES: SettingRange = [1, 4096]
 
-/** The dynamic resolution's settings by field, each with the reference's default, in the order the
- *  heuristic reads them:
- *  - `dynamicResolutionFrameTimeBudgetMs`, 33.3, the frame's GPU time budget the render scale is
+/** The dynamic resolution's settings by field, each with the reference's default but the budget, in
+ *  the order the heuristic reads them:
+ *  - `dynamicResolutionFrameTimeBudgetMs`, 0, the frame's GPU time budget the render scale is
  *    fitted to, in milliseconds; 0 is the page's frame cap interval, the display's refresh unless
- *    the page caps the frame rate (`packages/sdk-browser/src/frame/cadence.ts`);
+ *    the page caps the frame rate (`packages/sdk-browser/src/frame/cadence.ts`), where the
+ *    reference fixes 33.3, a frame of 30 a second;
  *  - `dynamicResolutionThrottlingMaxPercent`, 0 — none —, the most the render scale may be, in
  *    percent of the display, when above 0, within the page's bounds, whatever the budget allows;
  *  - `dynamicResolutionHeadroomPercent`, 10, the share of the budget left free;
@@ -50,7 +52,7 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *    resolution would not shorten it. The CPU time is the engine's own for the image, the one thread's. */
 export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   rulesOf([
-    nonNegative('dynamicResolutionFrameTimeBudgetMs', 33.3),
+    nonNegative('dynamicResolutionFrameTimeBudgetMs', 0),
     number('dynamicResolutionThrottlingMaxPercent', 0, PERCENT),
     number('dynamicResolutionHeadroomPercent', 10, [0, 99]),
     number('dynamicResolutionOverBudgetHeadroomPercent', 0, [0, 99]),

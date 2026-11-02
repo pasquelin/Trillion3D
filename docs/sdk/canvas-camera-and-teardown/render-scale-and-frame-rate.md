@@ -1,11 +1,16 @@
 # Render scale, dynamic resolution and frame rate
 
-`world.renderScale` (also `createWorld` option, `'auto'`): per-axis fraction of the display drawn
-before temporal antialiasing rebuilds the image.
+`world.renderScale` (also `createWorld` option, `'auto'` by default): per-axis fraction of the display
+drawn before temporal antialiasing rebuilds the image.
 
-- `'auto'`: dynamic resolution, 0.5 to 1 from GPU frame time against frame time budget
-  (`dynamicResolutionFrameTimeBudgetMs`, 33.3 ms; the frame cap's interval where 0); without GPU
-  timestamps stays 1.
+- Absent or `'auto'`: dynamic resolution, from the controller's floor to the display's default
+  fraction (`displayResolutionFraction`: 1 on a 720-tall drawing buffer, about 0.73 on 1920×1080, 0.5
+  on 3840×2160 and past it), from GPU frame time against the frame time budget
+  (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless
+  the page caps its frames). The floor is the lesser of 0.5 and half the default's pixels (about
+  0.39 on 2880×1800, 0.35 from 3840×2160 on). A view whose camera stands still (three images, or
+  since it opened) is drawn at the default, whatever its scene does: only a moving camera is drawn
+  below it. Without GPU timestamps the scale stays at the default.
 - `{ min, max }` bounds it, a number fixes it. A read gives the last image's scale.
 - Without temporal antialiasing the scale is chosen the same way and the image is upscaled by
   Catmull-Rom cubic over the drawn pixels.

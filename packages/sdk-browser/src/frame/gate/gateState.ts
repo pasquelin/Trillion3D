@@ -104,10 +104,10 @@ export function enterFrame(
   aspect?: number,
 ) {
   readCameraWorld(cam, camera, aspect, context, viewport)
-  if (trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1))
-    bumpView(core.revisions)
+  const cut = trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1)
+  if (cut) bumpView(core.revisions)
   core.pixelError = context.pixelError ?? DEFAULT_PIXEL_ERROR
-  viewChanged(core, cam, viewport, core.pixelError)
+  if (viewChanged(core, cam, viewport, core.pixelError) || cut) core.own.moves++
   readScene(core, source, drawn)
   return held(core)
 }

@@ -6,6 +6,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { makeTargets, targetsFit } from './targets.ts'
 import { frameTargetAllocation } from './targetAllocation.ts'
 import { requestFrameTargets } from './targetGrant.ts'
+import { frameSizeOf, type FrameSize } from '../backend/state/renderScale.ts'
 import { standardSurface } from '../../scene/host/graph/graph.fixture.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
@@ -143,6 +144,8 @@ test('the frame targets hold the responsiveness only while the temporal pass rea
 })
 
 test('targets that fit ask nothing of the device: the steady frame is free', () => {
+  // The default scale, dynamic: a frame may be drawn below the display, so its display colour is a
+  // target apart, made beside the render targets, even where the bounds' maximum is the display.
   const scale = createScaleControl(undefined)
   const rt = {
     setup: { viewport: [32, 32] },
@@ -155,7 +158,7 @@ test('targets that fit ask nothing of the device: the steady frame is free', () 
     context: {},
     capture: { capturing: false },
     gpu: {
-      colorTexture: {},
+      displayTexture: {},
       hdrTexture: {},
       feedbackTexture: {},
       targetSize: [32, 32],
@@ -170,6 +173,12 @@ test('targets that fit ask nothing of the device: the steady frame is free', () 
   } as unknown as WebgpuPagesRuntime
   // A bare device: any creation or error scope would throw.
   assert.equal(requestFrameTargets(rt, {} as GPUDevice), undefined)
+  const size = frameSizeOf(rt, {} as FrameSize)
+  assert.deepEqual(
+    [size.renderWidth, size.apart],
+    [32, true],
+    'targets at the most, the colour apart',
+  )
 })
 
 // Every pass up to the resolve draws at the render size; the display colour is apart. S11:

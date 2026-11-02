@@ -27,12 +27,18 @@ export function runtime(option: RenderScale = { min: 0.5, max: 1 }, display = DI
       displayTexture: {},
     },
     vis: {},
-    views: { active: { scale } },
+    setup: { viewport: display },
+    views: { active: { scale }, main: { scale }, mainImages: 0 },
     run: {
       diagnostic: 'beauty',
       frame: 0,
       textureConverging: false,
-      gate: { temporalRevision: 0, revisions, resourcesChanged: () => void revisions.resources++ },
+      gate: {
+        temporalRevision: 0,
+        revisions,
+        moves: 0,
+        resourcesChanged: () => void revisions.resources++,
+      },
     },
     capture: { capturing: false },
     context: {},
@@ -45,6 +51,9 @@ export function runtime(option: RenderScale = { min: 0.5, max: 1 }, display = DI
 const cam = { viewProjection: IDENTITY_MATRIX4, eye: [0, 0, 0] } as unknown as EngineCamera
 /** An image entry on `rt`: a moving one moves the view first; the first image of a view moves. */
 export const enter = (rt: WebgpuPagesRuntime, quiet: boolean) => {
-  if (!quiet) rt.run.gate.revisions.view++
+  if (!quiet) {
+    rt.run.gate.revisions.view++
+    ;(rt.run.gate as { moves: number }).moves++
+  }
   beginTaaFrame(rt, cam)
 }
