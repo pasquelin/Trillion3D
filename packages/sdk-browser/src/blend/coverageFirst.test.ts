@@ -14,6 +14,10 @@ import { blendFrontShader } from './frontStageWgsl.ts'
 import { FLAG_UNLIT_VIEW } from '../visibility/types.ts'
 import { FACING_SHIFT } from './facing.ts'
 import { NO_SHADING_MODEL } from '../lighting/direct/shadingModelScope.fixture.ts'
+import type { Blending } from '../../../sdk-core/src/world/constants/index.ts'
+import { BLEND_MODE, BLEND_MODES } from '../materials/surface/materialBlending.ts'
+import { MATERIAL_FLAG } from '../materials/table/materialLayout.ts'
+import { TRI_MATERIAL_SHIFT } from './vertexReadsWgsl.ts'
 
 const DERIVATIVE = /\b(?:dpdx|dpdy|fwidth)(?:Fine|Coarse)?\(|\btextureSample(?:Bias|Compare)?\(/
 // The first test a stage returns at: the material's coverage (\`blendKeeps\`, through the layer's
@@ -55,7 +59,13 @@ test('the blend and transmissive stages take every derivative before their cover
 })
 
 /** The blend fragment stage run in JavaScript, its reads and lights counted. */
-function runBlendFragment(alpha: number, flags: number, facing = 0, dash = [0, 0]) {
+function runBlendFragment(
+  alpha: number,
+  flags: number,
+  facing = 0,
+  dash = [0, 0],
+  { cutoff = 0.5, mode = 'normal' as Blending, tri = 0 } = {},
+) {
   const counts = { color: 0, data: 0, lights: 0, discarded: 0 }
   const names = [
     'blendFragment',
@@ -112,6 +122,7 @@ function runBlendFragment(alpha: number, flags: number, facing = 0, dash = [0, 0
     surfaceModel: 0,
     ...NO_SHADING_MODEL,
     thinSubsurface: [0, 0, 0],
+    [BLEND_MODE]: BLEND_MODES.indexOf(mode),
   }
   // `discard` demotes and goes on: counted, it runs as a helper would. The program of a scene
   // without lobes: a lobed one sets none on a fragment whose item names no record.
@@ -127,8 +138,8 @@ function runBlendFragment(alpha: number, flags: number, facing = 0, dash = [0, 0
     view: [0, 0, 0],
     bary: [1, 0, 0],
     color: [1, 1, 1, 1],
-    alphaAo: [0.5, 1, ...dash],
-    words: [0, 0, facing << FACING_SHIFT],
+    alphaAo: [cutoff, 1, ...dash],
+    words: [tri, 0, facing << FACING_SHIFT],
     maps: [2, 3, 0, 4],
     pbr: [0.5, 0.25, 1, 1],
     emissive: [0, 0, 0, 0],
@@ -156,4 +167,16 @@ test('a fragment the material rejects reads its base colour alone, and lights no
   const unlit = runBlendFragment(0.75, FLAG_UNLIT_VIEW)
   assert.deepEqual(unlit.counts, { color: 1, data: 3, lights: 0, discarded: 0 })
   assert.deepEqual(unlit.out.color, [0.5, 0.5, 0.5, 0.75])
+})
+
+test('a fragment of no opacity lights nothing, where its opacity weighs what it lays', () => {
+  const LIT = 1
+  const clear = { color: 1, data: 0, lights: 0, discarded: 1 }
+  for (const mode of ['normal', 'additive'] as const)
+    assert.deepEqual(runBlendFragment(0, LIT, 0, [0, 0], { cutoff: 0, mode }).counts, clear)
+  // The modes that do not weigh by it still lay the fragment, and a sky surface is opaque whatever its base alpha.
+  const kept = { color: 1, data: 3, lights: 4, discarded: 0 }
+  assert.deepEqual(runBlendFragment(0, LIT, 0, [0, 0], { cutoff: 0, mode: 'multiply' }).counts, kept)
+  const sky = MATERIAL_FLAG.sky << TRI_MATERIAL_SHIFT
+  assert.deepEqual(runBlendFragment(0, LIT, 0, [0, 0], { cutoff: 0, tri: sky }).counts, kept)
 })

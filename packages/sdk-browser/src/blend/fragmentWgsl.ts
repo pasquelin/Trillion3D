@@ -13,7 +13,7 @@ import { DIAGNOSTIC_PALETTE_WGSL } from '../diagnostic/colors.ts'
 import { DIAGNOSTIC_VIEWS } from '../visibility/shader/shadeMode.ts'
 import { DISPLAY_MASK_GROUP, DISPLAY_ROUTE_WGSL, displayMaskWgsl } from './display/displayFilter.ts'
 import type { CloudVertexText } from './cloudVertexText.ts'
-import { TRI_CHANNELS_SHIFT, WORDS } from './vertexReadsWgsl.ts'
+import { TRI_CHANNELS_SHIFT, WORDS, materialFlagOf } from './vertexReadsWgsl.ts'
 import {
   stageImports,
   stageLabel,
@@ -41,13 +41,16 @@ import { OIT_DEPTH_FOLDED_WGSL } from './objectShadow/objectShadowSelfWgsl.ts'
 const blendLayerText = (o: StageOptions) => `${BLEND_DIAGNOSTIC}
 // A blend layer's surface, its stages' one prologue after their derivatives \`g\`: \`kept\` false for
 // a fragment the material rejects (\`blendKeeps\`), or a dashed line's gap (\`lineDash\`: its distance
-// along the line rides the first coordinate), which the stage discards before anything else is
-// read; else its lobes begun and its surface (\`blendSurface\`).
+// along the line rides the first coordinate), or a clear one (\`blendClear\`), which the stage discards
+// before anything else is read; else its lobes begun and its surface (\`blendSurface\`).
 struct BlendLayer{kept:bool,s:BlendSurface,}
+// Whether the fragment lays nothing: a layer weighed by its opacity, of none. A decal is mostly that,
+// and each layer of them would light the pixel for nothing.
+fn blendClear(in:VSOut,base:vec4f)->bool{return (${modeIs('normal', 'additive')})&&blendAlpha(in,base)<=0.0&&!${materialFlagOf('sky')};}
 fn blendLayer(in:VSOut,front:bool,g:BlendGrads)->BlendLayer{
  var l:BlendLayer;
  let base=blendBase(in,g);
- if(!blendKeeps(in,base,front)||!lineDash(in.uv.x,in.alphaAo.zw)){return l;}
+ if(!blendKeeps(in,base,front)||!lineDash(in.uv.x,in.alphaAo.zw)||blendClear(in,base)){return l;}
  blendPhysicalBegin(in,g);
 ${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} l.kept=true;
  l.s=blendSurface(in,front,g,base);
