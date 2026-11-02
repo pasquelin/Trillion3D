@@ -1,7 +1,7 @@
 // One holder at a time per machine for a lock file: the GPU bench lock (`bench/dawn/runs/lock.ts`) and
 // the heavy-step lock (`scripts/native/heavy-lock.ts`) are two policies over this one mechanism. The holder
 // is a JSON record naming its process; a holder whose process is dead is taken over.
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { readJson } from '../git/repository-files.ts'
 
@@ -47,30 +47,32 @@ function linkHolder(path: string, holder: string): boolean {
   }
 }
 
-/** Takes a dead holder's lock away, once: a rename only one process wins. The renamed lock is
- *  checked to be the dead one it read — a live holder may have taken the lock meanwhile, and its
- *  lock is linked back, never renamed over a lock a third process took in between; that live
- *  holder is returned. */
-function clearDead<T extends Holder>(
-  path: string,
-  dead: T | null,
-  alive: (pid: number) => boolean,
-): T | null {
-  const aside = `${path}.${process.pid}.dead`
-  try {
-    renameSync(path, aside)
-  } catch {
-    return null // gone already: the next attempt reads whoever holds it now
+/** What a process waits for a takeover under way before it tries again, and the tries it has: a takeover may read the holder's process, and one a crash left takes three tries to get past. */
+const TAKEOVER_PAUSE_MS = 25
+const ATTEMPTS = 8
+
+const pause = new Int32Array(new SharedArrayBuffer(4))
+
+/** Takes a dead holder's lock away. Only the process that holds the takeover's own file removes a
+ *  lock, and it reads the holder again under it: nobody else removes a dead holder's lock meanwhile,
+ *  and a process that read that holder long ago finds the new one instead of removing its lock. The
+ *  live holder it finds is returned. Whoever finds a takeover under way tries again, one whose
+ *  process died being forgotten. */
+function clearDead<T extends Holder>(path: string, alive: (pid: number) => boolean): T | null {
+  const takeover = `${path}.takeover`
+  if (!linkHolder(takeover, JSON.stringify({ pid: process.pid }))) {
+    const holder = lockHolder(takeover)
+    if (holder && !alive(holder.pid)) rmSync(takeover, { force: true })
+    Atomics.wait(pause, 0, 0, TAKEOVER_PAUSE_MS)
+    return null
   }
   try {
-    const moved = lockHolder<T>(aside)
-    if (moved && moved.pid !== dead?.pid && alive(moved.pid)) {
-      linkHolder(path, readFileSync(aside, 'utf8'))
-      return moved
-    }
+    const current = lockHolder<T>(path)
+    if (current && current.pid !== process.pid && alive(current.pid)) return current
+    rmSync(path, { force: true })
     return null
   } finally {
-    rmSync(aside, { force: true })
+    rmSync(takeover, { force: true })
   }
 }
 
@@ -81,7 +83,7 @@ type Taken = { release: () => boolean }
 /**
  * Takes the lock at `path` for `holder` (this process's record) at once, or returns the live
  * holder that has it — live by `alive`, which a policy may make stricter than a running process.
- * A dead holder's lock is taken over. `null` when three attempts all lost a race.
+ * A dead holder's lock is taken over. `null` when every attempt lost a race.
  */
 export function tryLock<T extends Holder>(
   path: string,
@@ -90,11 +92,11 @@ export function tryLock<T extends Holder>(
 ): Taken | { holder: T } | null {
   mkdirSync(dirname(path), { recursive: true })
   const record = JSON.stringify(holder)
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (!linkHolder(path, record)) {
       const current = lockHolder<T>(path)
       if (current && current.pid !== process.pid && alive(current.pid)) return { holder: current }
-      const taken = clearDead(path, current, alive)
+      const taken = clearDead<T>(path, alive)
       if (taken) return { holder: taken }
       continue
     }
