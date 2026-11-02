@@ -1,8 +1,9 @@
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { finishLayout } from '../../post/finish/finishLayout.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
-import type { ComposeInput } from './shaders.ts'
-import { makeFullscreenPipeline } from './fullscreen.ts'
+import { composeConstants, type ComposeInput } from './shaders.ts'
+import { fullscreenDescriptor, makeFullscreenPipeline, preparedPipeline } from './fullscreen.ts'
+import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { toneReadEntries } from '../toneLutRead.ts'
 import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
@@ -42,7 +43,23 @@ function compositionLayouts(
   return { asIs: layout(true), flagless: layout(false) }
 }
 
-/** One input's composition: into the capture target, or into it and the canvas at once. */
+/** The pipelines a frame binds: into the capture target (`draw`), into it and the canvas at once
+ *  (`present`), or into the canvas alone (`canvas`), for a frame whose display colour nothing reads. */
+export type ComposeEntry = 'draw' | 'present' | 'canvas'
+/** The entries in the order of their keys (`droppingKey`). */
+const ENTRIES: readonly ComposeEntry[] = ['draw', 'present', 'canvas']
+const DISPLAY_TARGET = { format: DISPLAY_FORMAT },
+  CANVAS_TARGET = { format: CANVAS_FORMAT }
+/** Each entry's entry point and colour targets. */
+const ENTRY_POINTS: Record<ComposeEntry, [string, GPUColorTargetState[]]> = {
+  draw: ['compose', [DISPLAY_TARGET]],
+  present: ['composePresent', [DISPLAY_TARGET, CANVAS_TARGET]],
+  canvas: ['compose', [CANVAS_TARGET]],
+}
+
+/** One input's composition keeping every test (`composeOverrides`, `shaders.ts`): its module and
+ *  groups, and the pipelines of `draw` and `present`; the canvas alone's are prepared at the first
+ *  frame that asks (`createCompositions`). */
 async function composeInput(
   device: GPUDevice,
   sources: CompositionSources,
@@ -51,32 +68,124 @@ async function composeInput(
   input: ComposeInput,
   finish: boolean,
 ) {
-  const display = { format: DISPLAY_FORMAT }
   const name = `${label}_COMPOSE_${finish ? 'FINISH_' : ''}${input.toUpperCase()}`
   const code = (finish ? sources.finish! : sources.plain)[input]
   const module = await createCheckedShaderModule(device, code, name)
   const groups = finish ? [layouts[input], finishLayout(device)] : layouts[input]
-  const [draw, present] = await Promise.all([
-    makeFullscreenPipeline(device, module, groups, 'compose', [display]),
-    makeFullscreenPipeline(device, module, groups, 'composePresent', [
-      display,
-      { format: CANVAS_FORMAT },
-    ]),
-  ])
-  // The canvas alone, for a frame whose display colour nothing reads: compiled at the first that
-  // asks, and the frame composes both until it has landed.
-  let canvas: GPURenderPipeline | undefined, building: Promise<void> | undefined
+  const make = (entry: ComposeEntry) =>
+    makeFullscreenPipeline(device, module, groups, ...ENTRY_POINTS[entry])
+  const [draw, present] = await Promise.all([make('draw'), make('present')])
+  return { module, groups, draw, present }
+}
+
+const UPSCALES_BIT = 1,
+  FRINGES_BIT = 2,
+  AS_IS_BIT = 4,
+  FINISH_BIT = 8,
+  ENTRY_SHIFT = 4
+
+/** What names a pipeline that drops tests, as a number, so a frame allocates none to find it
+ *  (`droppingOf` reads it back): the entry, the program (finishing or not), the input, and the
+ *  answers the frame gives the tests it may drop — whether its source is drawn below the display's
+ *  size (`upscales`), whether its finishing draws the colour fringe (`fringes`, always kept in a
+ *  plain program, which has none). */
+const droppingKey = (
+  entry: ComposeEntry,
+  finish: boolean,
+  input: ComposeInput,
+  upscales: boolean,
+  fringes: boolean,
+) =>
+  (ENTRIES.indexOf(entry) << ENTRY_SHIFT) |
+  (finish ? FINISH_BIT : 0) |
+  (input === 'asIs' ? AS_IS_BIT : 0) |
+  (upscales ? UPSCALES_BIT : 0) |
+  (fringes ? FRINGES_BIT : 0)
+function droppingOf(key: number) {
+  const input: ComposeInput = key & AS_IS_BIT ? 'asIs' : 'flagless'
   return {
-    draw,
-    present,
-    get canvas() {
-      building ??= makeFullscreenPipeline(device, module, groups, 'compose', [
-        { format: CANVAS_FORMAT },
-      ]).then(
-        (made) => void (canvas = made),
-        () => undefined,
-      )
-      return canvas
+    entry: ENTRIES[key >> ENTRY_SHIFT],
+    finish: (key & FINISH_BIT) !== 0,
+    input,
+    upscales: (key & UPSCALES_BIT) !== 0,
+    fringes: (key & FRINGES_BIT) !== 0,
+  }
+}
+
+/** The pipelines of one input keeping every test (`composeInput`). */
+type InputPipelines = Awaited<ReturnType<typeof composeInput>>
+
+/**
+ * The pipelines prepared off the frame at the first frame that could bind them, by `droppingKey`, on
+ * the module of those that keep every test — `of(finish)`'s — with the constants of the tests they
+ * keep (`composeConstants`): those that drop the tests a frame answers false — it composes with
+ * those that keep them meanwhile, the same image to the bit —, and the canvas alone's, whatever
+ * they keep. Each is named after its module, its entry and the tests it drops.
+ */
+function droppingPipelines(
+  device: GPUDevice,
+  of: (finish: boolean) => Record<ComposeInput, InputPipelines>,
+) {
+  const dropping = preparedPipelines((key: number) => {
+    const { entry, finish, input, upscales, fringes } = droppingOf(key)
+    const { module, groups } = of(finish)[input]
+    const [entryPoint, targets] = ENTRY_POINTS[entry]
+    const name = `${module.label} ${entry}${upscales ? '' : ' at size'}${fringes ? '' : ' fringeless'}`
+    const constants = composeConstants(finish, upscales, fringes)
+    return preparedPipeline(
+      device,
+      fullscreenDescriptor(device, module, groups, entryPoint, targets, name, constants),
+    )
+  })
+  /** The pipeline of `entry` that keeps the source's test where `upscales` and the fringe's where
+   *  `fringes`, once compiled; its compile started at the call where `start`. */
+  return (
+    entry: ComposeEntry,
+    finish: boolean,
+    input: ComposeInput,
+    upscales: boolean,
+    fringes: boolean,
+    start: boolean,
+  ) => {
+    const made = dropping.of(droppingKey(entry, finish, input, upscales, fringes))
+    return (start ? made.start() : made).ready ? made.get() : undefined
+  }
+}
+
+/**
+ * What a frame binds, chosen among the pipelines of an input keeping every test (`every`, which
+ * throws while the finishing ones are not compiled) and those that drop some (`dropped`).
+ */
+function choosing(
+  every: (input: ComposeInput, finish: boolean) => InputPipelines,
+  dropped: ReturnType<typeof droppingPipelines>,
+) {
+  return {
+    /**
+     * The pipeline `entry` of `input` (`every`) for a frame whose source is drawn below the
+     * display's size (`upscales`) and whose finishing draws the colour fringe (`fringes`), as its
+     * uniforms say: the one that drops the tests the frame answers false once it is compiled — a
+     * frame starts its compile unless `start` is false —, else the one that keeps them all. A plain
+     * program has no fringe: its test is kept, as it does not exist.
+     */
+    pipeline(
+      input: ComposeInput,
+      finish: boolean,
+      entry: Exclude<ComposeEntry, 'canvas'>,
+      upscales = true,
+      fringes = true,
+      start = true,
+    ): GPURenderPipeline {
+      const pipelines = every(input, finish),
+        kept = fringes || !finish
+      if (upscales && kept) return pipelines[entry]
+      return dropped(entry, finish, input, upscales, kept, start) ?? pipelines[entry]
+    },
+    /** The canvas alone's pipeline of `input`, as `pipeline` answers, its compile started: none
+     *  until it has landed. */
+    canvas(input: ComposeInput, finish: boolean, upscales = true, fringes = true) {
+      every(input, finish)
+      return dropped('canvas', finish, input, upscales, fringes || !finish, true)
     },
   }
 }
@@ -103,6 +212,14 @@ export async function createCompositions(
   }
   const plain = await compileAll()
   let finished: Record<ComposeInput, Pipelines> | undefined, finishing: Promise<void> | undefined
+  const dropped = droppingPipelines(device, (finish) => (finish ? finished! : plain))
+  /** The pipelines of `input` keeping every test, finishing the image once `composesFinish` said
+   *  they exist. */
+  const every = (input: ComposeInput, finish: boolean) => {
+    const pipelines = finish ? finished?.[input] : plain[input]
+    if (!pipelines) throw new Error('the finishing compositions are not compiled')
+    return pipelines
+  }
   return {
     /** Each input's layout: the group a frame composes with is made on it. */
     layouts,
@@ -118,11 +235,6 @@ export async function createCompositions(
       )
       return !!finished
     },
-    /** The pipelines of `input`, finishing the image once `composesFinish` said they exist. */
-    pipelines(input: ComposeInput, finish: boolean): Pipelines {
-      if (!finish) return plain[input]
-      if (!finished) throw new Error('the finishing compositions are not compiled')
-      return finished[input]
-    },
+    ...choosing(every, dropped),
   }
 }

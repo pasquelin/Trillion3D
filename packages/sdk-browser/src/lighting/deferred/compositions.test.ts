@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCompositions } from './compositions.ts'
+import { pipelinesSettled } from './compileLedger.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from './shaders.ts'
 import { lobelessLighting } from './recorder.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -18,7 +19,7 @@ test('the finishing compositions compile off the frame at the first that asks, f
   const compositions = await createCompositions(device, CONTRACT_COMPOSITIONS, 'LIT')
   const compiled = renderPipelines.length,
     failures: unknown[] = []
-  assert.throws(() => compositions.pipelines('asIs', true), /not compiled/)
+  assert.throws(() => compositions.pipeline('asIs', true, 'draw'), /not compiled/)
   assert.equal(
     compositions.composesFinish((...failure) => failures.push(failure)),
     false,
@@ -33,11 +34,16 @@ test('the finishing compositions compile off the frame at the first that asks, f
     true,
   )
   for (const input of ['asIs', 'flagless'] as const) {
-    const { draw, present } = compositions.pipelines(input, true)
+    const draw = compositions.pipeline(input, true, 'draw'),
+      present = compositions.pipeline(input, true, 'present')
     // The fake device's pipeline is the descriptor it was made from.
     const made = draw as unknown as GPURenderPipelineDescriptor
     assert.match(made.fragment!.module.label!, /^LIT_COMPOSE_FINISH_/)
-    assert.equal(compositions.pipelines(input, false).draw === draw, false, 'a pipeline of its own')
+    assert.equal(
+      compositions.pipeline(input, false, 'draw') === draw,
+      false,
+      'a pipeline of its own',
+    )
     assert.ok(present)
     // The finishing's group is group 1 of both, the image's group 0.
     const groups = (pipeline: unknown) => [
@@ -50,6 +56,58 @@ test('the finishing compositions compile off the frame at the first that asks, f
   assert.deepEqual(failures, [])
 })
 
+test('a frame whose tests answer false composes, once they are compiled, with pipelines that drop them; meanwhile with those of every test', async () => {
+  const { device } = fakeDevice()
+  const compositions = await createCompositions(device, CONTRACT_COMPOSITIONS, 'LIT')
+  compositions.composesFinish(() => assert.fail('compiles'))
+  await new Promise((resolve) => setTimeout(resolve))
+  const every = compositions.pipeline('flagless', true, 'draw')
+  // The first frame that could drop them composes with every test, and starts the compile.
+  assert.equal(compositions.pipeline('flagless', true, 'draw', false, false), every)
+  await pipelinesSettled(device)
+  const dropping = compositions.pipeline('flagless', true, 'draw', false, false)
+  assert.notEqual(dropping, every)
+  const fragment = (made: unknown) => (made as GPURenderPipelineDescriptor).fragment!
+  assert.deepEqual(fragment(dropping).constants, { UPSCALES: 0, FRINGES: 0 })
+  assert.equal(fragment(dropping).module, fragment(every).module, 'the module of every test')
+  assert.equal(fragment(every).constants, undefined)
+  // A frame that keeps every test, or a plain one drawn below the display, is composed by its own.
+  assert.equal(compositions.pipeline('flagless', true, 'draw', true, true), every)
+  const plainEvery = compositions.pipeline('flagless', false, 'draw')
+  assert.equal(compositions.pipeline('flagless', false, 'draw', true, false), plainEvery)
+  // A plain program drops the source's test alone: it declares no fringe.
+  compositions.pipeline('flagless', false, 'draw', false, false)
+  await pipelinesSettled(device)
+  const plain = compositions.pipeline('flagless', false, 'draw', false, false)
+  assert.deepEqual(fragment(plain).constants, { UPSCALES: 0 })
+})
+
+test('the canvas alone has none until a pipeline lands, then the one that drops the tests the frame answers false', async () => {
+  const { device } = fakeDevice()
+  const compositions = await createCompositions(device, CONTRACT_COMPOSITIONS, 'LIT')
+  compositions.composesFinish(() => assert.fail('compiles'))
+  await new Promise((resolve) => setTimeout(resolve))
+  assert.equal(compositions.canvas('asIs', true, false, false), undefined)
+  await pipelinesSettled(device)
+  const canvas = compositions.canvas('asIs', true, false, false)
+  const fragment = (canvas as unknown as GPURenderPipelineDescriptor).fragment!
+  assert.deepEqual(fragment.constants, { UPSCALES: 0, FRINGES: 0 })
+  assert.deepEqual(fragment.targets.length, 1, 'the canvas alone')
+})
+
+// The frame tells the pipeline the answers of its uniforms' tests in JavaScript: the words those
+// read and the tests the shader makes of them must stay one test (`writeSource`, `fringeOn`).
+test('the tests a pipeline drops are the shader’s own: the source at the display’s size, the fringe’s word', () => {
+  const finishing = CONTRACT_COMPOSITIONS.finish.flagless
+  assert.match(finishing, /fn fringeActive\(\)->bool\{return finish\.fringe\.w!=0\.0;\}/)
+  assert.match(finishing, /if\(!FRINGES\|\|!fringeActive\(\)\)\{return sourceValue\(at\);\}/)
+  for (const code of [finishing, CONTRACT_COMPOSITIONS.plain.flagless])
+    assert.match(
+      code,
+      /if\(!UPSCALES\|\|all\(view\.source\.xy==vec2f\(1\.0\)\)\)\{return textureLoad\(hdr,vec2i\(at\),0\);\}/,
+    )
+})
+
 test('a program that finishes nothing never composes it, whatever it is asked', async () => {
   const { device, renderPipelines } = fakeDevice()
   const compositions = await createCompositions(device, UNLIT_COMPOSITIONS, 'UNLIT')
@@ -60,7 +118,7 @@ test('a program that finishes nothing never composes it, whatever it is asked', 
   )
   await new Promise((resolve) => setTimeout(resolve))
   assert.equal(renderPipelines.length, compiled)
-  assert.throws(() => compositions.pipelines('flagless', true), /not compiled/)
+  assert.throws(() => compositions.pipeline('flagless', true, 'draw'), /not compiled/)
 })
 
 test('a composition handed the finishing’s group binds it as group 1, one handed none binds one group', async () => {

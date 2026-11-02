@@ -17,9 +17,9 @@ test('the source words are its ratio to the display and its last pixel, written 
   const gpu = fakeDevice()
   const view = createDeferredView(gpu.device)
   const written = () => gpu.writes.filter((write) => write.offset === VIEW_LAYOUT.at.source * 4)
-  view.writeSource([1, 1], [1, 1])
+  assert.equal(view.writeSource([1, 1], [1, 1]), false, 'at the display size: no upscale')
   assert.equal(written().length, 0, 'at the display size, as made: nothing to write')
-  view.writeSource([496, 448], [990, 888])
+  assert.equal(view.writeSource([496, 448], [990, 888]), true, 'drawn below it: upscaled')
   assert.deepEqual(
     [...new Float32Array(written()[0].data as ArrayLike<number>)],
     [Math.fround(496 / 990), Math.fround(448 / 888), 495, 447],
