@@ -189,13 +189,20 @@ export function recordFrame(
   for (let b = 0; b < BUDGETS; b++) h.sizes[b] = Math.min(h.sizes[b] + 1, capacity)
 }
 
+/** The most the render scale may be within `bounds`: their maximum, or the throttling's
+ *  (`dynamicResolutionThrottlingMaxPercent`) where it names one, held within them; a still camera's
+ *  image too (`scaleOfImage`). */
+export const scaleTop = (rules: DynamicResolutionValues, bounds: { min: number; max: number }) => {
+  const throttle = rules.dynamicResolutionThrottlingMaxPercent / 100
+  return throttle > 0 ? clamp(throttle, bounds.min, bounds.max) : bounds.max
+}
+
 /** Budget `b`'s record for this refresh, written in place: the render scale's from the host's
  *  settings and its bounds, the linear budgets' from theirs (`linearModel`). */
 function modelOf(h: DynamicResolution, f: Fraction, b: number) {
   const m = h.models[b],
     { rules } = f
   if (b === RENDER_SCALE) {
-    const throttle = rules.dynamicResolutionThrottlingMaxPercent / 100
     m.quadratic = true
     m.budgetMs = h.budgetMs
     m.headroom = rules.dynamicResolutionHeadroomPercent / 100
@@ -204,7 +211,7 @@ function modelOf(h: DynamicResolution, f: Fraction, b: number) {
     m.current = f.s
     m.min = f.bounds.min
     m.max = f.bounds.max
-    m.top = throttle > 0 ? clamp(throttle, m.min, m.max) : m.max
+    m.top = scaleTop(rules, f.bounds)
   } else if (b === EDGE_SCALE) linearModel(m, f.edgeBudgetMs, f.edge, f.edgeMin)
   else linearModel(m, f.vsmBudgetMs, f.vsm, 0)
   return m

@@ -5,7 +5,7 @@ import { renderGpuCut } from './gpuCut.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
 import { beginNoiseImage } from './noiseFrame.ts'
-import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
+import { countMainImage, followStanding, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
 import { frameTargetsAwaited, requestFrameTargets } from '../prepare/targetGrant.ts'
@@ -67,6 +67,8 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
     const cpuStart = cpuNow()
     resetFrameCounters(rt)
     renderGpuCut(rt, cam, pixelError, cpuStart)
+    // Drawn: the images the camera stood count this one (`followStanding`).
+    followStanding(rt)
   } finally {
     advanceImageNumber(run, held)
   }

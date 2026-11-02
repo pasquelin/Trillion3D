@@ -13,10 +13,24 @@ import { vsmRenderMs } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
 
 /** Trace samples every image; the per-stage profile needs enough samples for an honest p95;
  *  without either, the original cadence is kept as-is. The render-scale controller reads every
- *  image it can (`../scale/scaleControl.ts`), its bounds read at each frame: a page may ask
- *  `'auto'` after the session opened. */
-const sampleEvery = (rt: WebgpuPagesRuntime) => () =>
-  rt.diag.traceEnabled || rt.views.main.scale.bounds.auto ? 1 : rt.timing.profiler.stages ? 3 : 12
+ *  image it measures (`../scale/scaleControl.ts`), its bounds read at each frame: a page may ask
+ *  `'auto'` after the session opened. A main image it does not measure — its `steered`, which
+ *  `drawFrameAt` wrote before the image's first timed encoder opens: one of a texture convergence —
+ *  is sampled at `UNMEASURED_EVERY`; the views drawn beside it, before it, every image, their time
+ *  read by the next measured one (`besideMs`). */
+const sampleEvery = (rt: WebgpuPagesRuntime) => () => {
+  if (rt.diag.traceEnabled) return 1
+  const { main, active } = rt.views,
+    { auto } = main.scale.bounds
+  if (auto && (active !== main || main.scale.steered)) return 1
+  if (rt.timing.profiler.stages) return 3
+  return auto ? UNMEASURED_EVERY : 12
+}
+
+/** The cadence of an image the controller does not measure: a third of them, the image after
+ *  each sampled one sampled too (`openImage`), so a lost sample never leaves the timer silent for
+ *  `HISTORY` images (`tickScale`). */
+const UNMEASURED_EVERY = 6
 
 /** What a sample says of its image, written into the timing group of the view that drew it: the
  *  public metric carries the contract's fields only; the diagnostic keeps the full context. */

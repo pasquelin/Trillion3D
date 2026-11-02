@@ -7,6 +7,7 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   encodeVirtualShadowProjection,
+  projectsLocals,
   writeVsmProjectionFrame,
 } from '../projection/projectionPass.ts'
 import {
@@ -684,7 +685,9 @@ function encodeVsmProjection(
       suns: mask.suns,
       sunsView: mask.sunsView,
       sunCount: suns,
-      locals: onePass ? mask.locals : undefined,
+      // The locals' mask only where the projection wrote it (`projectsLocals`): a frame of suns
+      // alone writes none, and its tiles, marks and filters would read 19 MB for nothing.
+      locals: projectsLocals(context.lights, source, target) ? mask.locals : undefined,
       localsView: mask.localsView,
       localFormat: mask.localFormat,
     })

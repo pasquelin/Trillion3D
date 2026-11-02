@@ -5,7 +5,7 @@ export const HZ120 = 1000 / 120
 export const HZ60 = 1000 / 60
 
 /** A controller of `bounds` fitted to the display's refresh: its frame time budget 0, the page's
- *  frame cap interval, in place of the reference's 33.3 ms default. */
+ *  frame cap interval, the default, said here whatever the default becomes. */
 export function refreshControl(bounds: Parameters<typeof createScaleControl>[0] = 'auto') {
   const control = createScaleControl(bounds)
   control.rules.dynamicResolutionFrameTimeBudgetMs = 0

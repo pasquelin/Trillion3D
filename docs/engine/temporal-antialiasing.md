@@ -192,7 +192,7 @@ upscaler (spatial upscale in the composition where off); frame cadence in `frame
 
 ## Dynamic resolution
 
-Where the render scale is `'auto'`, one heuristic fits it, and the cut's edge scale
+Where the render scale is `'auto'` — the default —, one heuristic fits it, and the cut's edge scale
 (`cutEdgeScaleBudgetMs`), to a GPU time budget. From the last `dynamicResolutionHistorySize` GPU times,
 newest first, each suggests `fraction · target / time` (square root of the ratio for the render
 scale); they are weighed by `dynamicResolutionFrameWeightExponent` per frame back, cut after
@@ -202,12 +202,23 @@ Target: the budget less `dynamicResolutionHeadroomPercent`.
 A history all over the budget is forgotten and moves the render scale at once; else a change waits
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
 percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmortization` of the way.
-Bounds: the page's `renderScale` (minimum 50 % by default); `dynamicResolutionThrottlingMaxPercent`
-lowers the upper bound.
+Bounds: the page's `renderScale`, by default from the controller's floor to the display's default
+fraction (`displayResolutionFraction`); the floor is the lesser of 50 % and half the default's
+pixels (`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160 on, whose default is 50 %);
+`dynamicResolutionThrottlingMaxPercent` lowers the upper bound.
+
+With no budget named (0, the default; the reference fixes 33.3 ms), the budget is the page's frame
+cap interval: the display's refresh unless the page caps its frames.
+
+A view whose camera stands — no move counted by its frame entry for three images, or since it opened
+(`followStanding`) — is drawn at the most its targets hold within the throttle, whatever its scene
+does, and measured there (`scaleOfImage`, `frame/backend/state/renderScale.ts`): a still camera's
+images are the ones the display's default draws, never one drawn below it; only a camera that moves
+is fitted to the budget, which the still images kept the controller fitted to.
 
 | Field | Meaning | Default |
 | - | - | - |
-| `dynamicResolutionFrameTimeBudgetMs` | GPU time budget, ms; 0 is the page's frame cap interval | `33.3` |
+| `dynamicResolutionFrameTimeBudgetMs` | GPU time budget, ms; 0 is the page's frame cap interval | `0` (the reference: 33.3) |
 | `dynamicResolutionThrottlingMaxPercent` | Greatest render scale, percent of display, 0 to 100; 0, none | `0` |
 | `dynamicResolutionHeadroomPercent` | Budget share left free, 0 to 99 | `10` |
 | `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99 | `0` |

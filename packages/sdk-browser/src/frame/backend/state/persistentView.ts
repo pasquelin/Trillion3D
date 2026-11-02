@@ -55,7 +55,7 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
     : wholeRect(options.rect ?? { x: 0, y: 0, width: 1, height: 1 })
   const width = at?.width ?? Math.max(1, options.canvas!.width),
     height = at?.height ?? Math.max(1, options.canvas!.height)
-  const scale = createViewScale(options.renderScale ?? 'auto', rt.views.main.scale)
+  const scale = createViewScale(options.renderScale, rt.views.main.scale)
   const view = createWebgpuView(width, height, scale, true)
   view.rect = at
   view.gpu.temporalLevel = temporalAntialiasingLevel(options.temporalAntialiasing)

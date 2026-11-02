@@ -117,7 +117,8 @@ function keepAnalysis(state: TaaFrameState, work: AnalysisWork, restart: boolean
  * Image entry of the pass, called once per image drawn, where the image's motion is known. A view
  * with no pass — a surface capture, a capture image drawn with it off — and a diagnostic view do
  * not accumulate: they render at the centre of the pixel, as their contract says; so does an image
- * with the pass off, drawn at the controller's scale, which the composition upscales. A colour
+ * with the pass off, drawn at the controller's scale or, where the camera stands, at the most
+ * (`scaleOfImage`), which the composition upscales. A colour
  * capture holds a pass of its own and accumulates its images (`startCaptureAccumulation`). Otherwise the current
  * rank's jitter is set on the render view-projection, selection always reads the engine camera's
  * own planes. The pass runs on every image drawn, so a still view keeps converging; its history
@@ -151,7 +152,8 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
     dropTaaHistory(state)
     state.viewSeen = revision
   }
-  // Drawn at the controller's scale, which a texture convergence image does not steer.
+  // At the controller's scale, or the most where the camera stands (`scaleOfImage`); neither a
+  // texture convergence nor a standing image is steered.
   const { scale, steered } = scaleOfImage(rt, false)
   drawFrameAt(rt, scale, steered)
   // The jitter is in the pixels the frame is drawn in; its phases follow the ratio to the display.
@@ -183,7 +185,7 @@ function followedJitter(rt: WebgpuPagesRuntime) {
 export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Float64Array) {
   const temporal = rt.gpu.temporal
   const runs = !!temporal && taaRuns(rt)
-  renderedSize(rt, scaleOfImage(rt, !runs).scale, size)
+  renderedSize(rt, scaleOfImage(rt, !runs, true).scale, size)
   if (!runs) return false
   taaJitter(temporal.frame.sample, jitter, upscalePhases(size[0]!, rt.gpu.displaySize[0]))
   return true

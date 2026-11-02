@@ -122,8 +122,8 @@ fn spTileCount()->u32{return ((sp.size.x+${SIDE - 1}u)/${SIDE}u)*((sp.size.y+${S
  * (`INTEGRATE_TILE_MODE`) to (0, 1, 1) and their counts to zero (`args`). `tileClassify`, a workgroup a tile of `INTEGRATE_TILE_SIDE` cells on a side, marks each lit pixel of the tile's block of pixels (the cells' pixels,
  * all of them where the integration is downsampled, not only the ones it lights) with the bit of the mode it needs (`spTileBitOf`: the complete mode for hair; the sampled one for a pixel that samples its
  * BRDF or has a rough specular to sample, `spRoughLerp`; the simple one else), and lists the tile in the most complete mode its pixels need (`tiles`, a list of the tile count's size for each mode, the entry the tile's coordinates in
- * `x | y << 16`), counting the mode's tiles as it lists, which the integration reads to go no further than the tiles listed; a tile with no lit pixel is listed nowhere and its texels' light, rough specular and
- * back are cleared, the integration not reaching them. `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
+ * `x | y << 16`), counting the mode's tiles as it lists, which the integration reads to go no further than the tiles listed; a tile with no lit pixel is listed nowhere, the integration not reaching it, and its texels' light,
+ * rough specular and back are cleared only where a reader reaches them (the fast update's clamp, a downsampled integration). `tileFinish` turns each count into the workgroups of its dispatch, in rows of `INTEGRATE_TILE_ROW`
  * where a mode holds more tiles than a dispatch's axis.
  */
 const tileClassification = (overflow: boolean) =>
@@ -173,7 +173,10 @@ ${
  workgroupBarrier();
  let modes=atomicLoad(&tileModes);
  if(modes==0u){
-  if(inside){
+  // The temporal pass reads a lit pixel's own cell alone, never one of a tile with no lit pixel,
+  // but where the fast update's clamp reads the cells around it or the integration is downsampled:
+  // only there are the cells of an empty tile read, and cleared.
+  if(inside&&(spFlag(SP_FLAG_FAST_UPDATE_CLAMP)||SP_INTEGRATE_DOWNSAMPLE>1u)){
    textureStore(lightOut,vec2i(cell),vec4f(0.0));
    textureStore(roughOut,vec2i(cell),vec4u(0u));
    textureStore(backOut,vec2i(cell),vec4u(0u));

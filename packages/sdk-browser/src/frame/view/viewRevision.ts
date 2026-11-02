@@ -42,7 +42,9 @@ function createViewRevision() {
 }
 
 /** One view's hold, which the frame gate holds while that view is drawn (`../gate/gateCore.ts`): its view
- *  fingerprint, its view revision and the frame it last kept. */
+ *  fingerprint, its view revision and the frame it last kept; `moves`, the images its view moved at,
+ *  counted by the frame entry (`enterFrame`): the camera's pose and projection, the viewport and the
+ *  quality threshold, never a view the engine replaced (a mirror, the sky meshes, a shadow setting). */
 export type ViewHold = ReturnType<typeof createViewHold>
 export const createViewHold = (values: number, view: number) => ({
   fingerprint: createViewRevision(),
@@ -51,4 +53,5 @@ export const createViewHold = (values: number, view: number) => ({
   camera: undefined as ViewCamera | undefined,
   cameraRevision: 0,
   temporalRevision: 0,
+  moves: 0,
 })
