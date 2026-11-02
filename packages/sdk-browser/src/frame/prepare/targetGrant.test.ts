@@ -48,8 +48,10 @@ async function resized(
   )
   const viewport: [number, number] = [32, 32]
   const events: EngineDiagnostic[] = []
+  // A fixed scale, the display's own: the targets refused are the ones its frames draw in.
   const mounted = quadBackend(gpu.device, {
     viewport,
+    renderScale: 1,
     onDiagnostic: (event: EngineDiagnostic) => events.push(event),
   })
   const { fixture } = mounted,
@@ -124,7 +126,7 @@ test('an impossible target is refused by name, the frame held, never a lost devi
 test('frame targets refused at prepare are refused by name', async () => {
   installGpuGlobals()
   const { device } = refusing('createTexture', COLOR)
-  const { fixture, backend } = quadBackend(device)
+  const { fixture, backend } = quadBackend(device, { renderScale: 1 })
   try {
     await assert.rejects(backend.prepare(), /WEBGPU_FRAME_TARGETS_REFUSED/)
   } finally {

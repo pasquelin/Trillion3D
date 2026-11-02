@@ -6,6 +6,7 @@ import {
 } from '../../scale/renderScaleOption.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 import { frameStart } from '../../scheduling.ts'
+import { scaleTop } from '../../scale/dynamicResolution.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import { taaWanted } from './gpu.ts'
 
@@ -147,12 +148,21 @@ export function drawFrameAt(rt: WebgpuPagesRuntime, scale: number, steered = fal
 }
 
 /** The scale and steering the drawn view's next image takes (`drawFrameAt`): `bypass` where its temporal pass does not run (no pass, or
- *  switched off), which the composition upscales spatially where the targets are scaled, else the bounds' maximum. */
-export function scaleOfImage(rt: WebgpuPagesRuntime, bypass: boolean) {
+ *  switched off), which the composition upscales spatially where the targets are scaled, else the bounds' maximum. A dynamic scale's
+ *  view that stands (`followStanding`) is drawn at the most its targets hold within the throttle, measured there. `ahead`: the custom
+ *  depth's call, before the image's entry reads the camera (`aheadTaaImage`). */
+export function scaleOfImage(rt: WebgpuPagesRuntime, bypass: boolean, ahead = false) {
   const { scale } = rt.views.active
   if (bypass && !scalesTargets(rt)) {
     chosen.scale = scale.bounds.max
     chosen.steered = scale.bounds.max === scale.wanted()
+  } else if (scale.bounds.auto && stands(rt, ahead)) {
+    chosen.scale = Math.min(
+      scale.allocated(viewKey(rt)),
+      scaleTop(rt.views.main.scale.rules, scale.bounds),
+    )
+    // Measured at its own scale, so the controller is fitted when the camera moves again.
+    chosen.steered = !rt.run.textureConverging
   } else {
     chosen.scale = scale.wanted()
     chosen.steered = !rt.run.textureConverging
@@ -160,6 +170,45 @@ export function scaleOfImage(rt: WebgpuPagesRuntime, bypass: boolean) {
   return chosen
 }
 const chosen = { scale: 1, steered: false }
+
+/** What a view's camera did, kept beside its scale (`followStanding`): the moves its frame entry had
+ *  counted at the end of its last image (`ViewHold.moves`), the images it stood since, and the main
+ *  image the custom depth sized standing ahead of the entry (`views.mainImages`, `countMainImage`). */
+const stills = new WeakMap<object, { moves: number; images: number; told: number }>()
+
+/** The images a view's camera stands, before it is drawn at the most again (`followStanding`): past
+ *  one or two, so a drag slower than the display stays at the controller's scale. */
+const STANDING_IMAGES = 3
+
+/** Whether the drawn view's image stands: its camera stood `STANDING_IMAGES` images up to the last,
+ *  and has not moved at this image's entry — unless the custom depth already sized the image
+ *  standing ahead of that entry, which it then keeps. */
+function stands(rt: WebgpuPagesRuntime, ahead: boolean) {
+  const still = stills.get(rt.views.active.scale)
+  if (!still || still.images < STANDING_IMAGES) return false
+  // A move counted since, on an image the hold kept, ends it ahead as well.
+  const unmoved = still.moves === rt.run.gate.moves
+  if (ahead && unmoved) still.told = rt.views.mainImages
+  return unmoved || still.told === rt.views.mainImages
+}
+
+/**
+ * Counts at the end of an image the images the drawn view's camera stood: those since its frame
+ * entry last counted a move (`ViewHold.moves`: the camera's pose and projection, the viewport, the
+ * quality threshold, never a view the engine replaced, a mirror or the sky meshes), whatever its scene does
+ * meanwhile (streaming, moving objects, animated materials); a camera that never moved stands from
+ * the view's first image. A dynamic scale's view that stands is drawn at the most its targets hold
+ * (`scaleOfImage`), each image as the display's default draws it: a still camera's image is never
+ * one drawn below it; only one whose camera moves is.
+ */
+export function followStanding(rt: WebgpuPagesRuntime) {
+  const { scale } = rt.views.active
+  const { moves } = rt.run.gate
+  let still = stills.get(scale)
+  if (!still) stills.set(scale, (still = { moves, images: STANDING_IMAGES - 1, told: -1 }))
+  still.images = still.moves === moves ? still.images + 1 : 1
+  still.moves = moves
+}
 
 /** The frame each runtime's main view was counted ahead for (`countMainImage`). */
 const countedAhead = new WeakMap<WebgpuPagesRuntime, number>()
