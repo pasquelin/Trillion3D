@@ -76,7 +76,7 @@ function banc() {
   /** One loop frame: the gate decides to hold, then stores what it just produced. */
   const frame = () => {
     const held = gate.enterFrame({}, camera, undefined, source, drawn)
-    gate.hold.keep(gate.revisions)
+    gate.keep()
     return held
   }
   return { rt, node, rows, frame, worlds }

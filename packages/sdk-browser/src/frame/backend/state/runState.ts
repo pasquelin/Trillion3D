@@ -1,6 +1,7 @@
 import { createSelectionUniforms } from '../../../gpu/core/selection.ts'
 import { createRankList } from '../../../geometry/cut/adoption/copyRanks.ts'
 import { createFrameGateCore } from '../../gate/gateCore.ts'
+import type { WhyRecord } from '../../../diagnostic/why/record.ts'
 import { HOLD_SIGNATURE_VALUES } from '../../loop/signature.ts'
 import { createWebgpuBudgetState } from '../../../geometry/residency/budgetState.ts'
 import { RASTER_BACKGROUND } from '../../../geometry/pages/raster.ts'
@@ -134,7 +135,9 @@ function runCut(): Pick<
 }
 
 /** The frame gate, the first image's hold, the GPU frames in flight and the world upload. */
-function runLoop(): Pick<
+function runLoop(
+  why: WhyRecord | undefined,
+): Pick<
   WebgpuRunState,
   | 'ranksHeld'
   | 'gate'
@@ -143,7 +146,9 @@ function runLoop(): Pick<
   | 'frameHeld'
   | 'heldEmpty'
   | 'stillImage'
-  | 'hold'
+  | 'heldOn'
+  | 'frameVerdict'
+  | 'drawnBecause'
   | 'imageWithheld'
   | 'initialLoad'
   | 'streamingBlocks'
@@ -158,13 +163,16 @@ function runLoop(): Pick<
 > {
   return {
     ranksHeld: { epoch: -1, cut: -1, limited: false },
-    gate: createFrameGateCore(HOLD_SIGNATURE_VALUES),
+    gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, why),
     graphClocks: newGraphClocks(),
     shading: new Float64Array(SHADING.length),
     frameHeld: false,
     heldEmpty: false,
     stillImage: false,
-    hold: { heldOn: undefined, entries: 0, last: undefined },
+    heldOn: -1,
+    // No image yet: the first one is drawn, for no reason recorded.
+    frameVerdict: 'drawn',
+    drawnBecause: null,
     // No image is shown before the view has loaded (`../../loop/firstImage.ts`).
     imageWithheld: true,
     initialLoad: true,
@@ -186,13 +194,16 @@ function runLoop(): Pick<
   }
 }
 
-export function createWebgpuRunState(clearColor = RASTER_BACKGROUND): WebgpuRunState {
+export function createWebgpuRunState(
+  clearColor = RASTER_BACKGROUND,
+  why?: WhyRecord,
+): WebgpuRunState {
   return {
     ...runCounters(clearColor),
     ...createWebgpuBudgetState(),
     ...runDraws(),
     ...runPages(),
     ...runCut(),
-    ...runLoop(),
+    ...runLoop(why),
   }
 }

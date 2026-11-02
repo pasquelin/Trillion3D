@@ -169,8 +169,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // too), RayTracingTree, RectAtlasSlot, SceneFogScreenSpaceScattering, the material closures'
   // ClosureNode and Operand, and the water body's WaterBodyOptions, SavedWaterBody,
   // WaterExclusionMode and WaterExclusionVolume (browser only, as Object3D is).
+  // Why each image was drawn or held is public: its verdicts (FRAME_VERDICTS, FrameVerdict, in
+  // the common entry) and its reader's records (WhyHandle, WhyWindow, WhyImage, WhyCountsByName,
+  // WhyProgress, WhyViewRole, browser only).
   // The LLM kit is counted under its own entry (`trillion3d/llm`).
-  assert.equal(inventory.exports.length, 913)
+  assert.equal(inventory.exports.length, 921)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

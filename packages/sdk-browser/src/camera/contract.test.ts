@@ -98,7 +98,7 @@ test('boundary: the held-frame gate sees a rig move that the host has not walked
     gate.viewChanged(engineCamera(rig.camera), viewport, 1)
     gate.readScene(source, [])
     const held = gate.held()
-    gate.hold.keep(gate.revisions)
+    gate.keep()
     return held
   }
   poseRig(rig, POSES_PARENT[0] as Pose, false)

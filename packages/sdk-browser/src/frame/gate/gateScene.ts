@@ -1,8 +1,9 @@
-import { bumpScene } from '../revisions.ts'
 import type { WatchedSources } from '../../scene/host/scan/watch.ts'
 import type { HostWorldPlacements } from '../../scene/host/world/placements.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { GateState } from './gateState.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { stampCause } from '../../diagnostic/why/record.ts'
 
 /** WHAT THE FRAME GATE READS OF THE SOURCE GRAPH (`gateCore.ts`): its watch rebuilt on a change of
  *  shape, a scene change or a move in place announced, the host's writes read once a revision. */
@@ -21,11 +22,19 @@ export type HostWrite = { reshaped: boolean; flipped: readonly Object3D[] }
 const observe = (core: GateState, source: Object3D, drawn: FrameGateSources) =>
   core.sceneWatch.observe(source, typeof drawn === 'function' ? drawn() : drawn)
 
-/** The scene moved: matrices, materials, instances, lights, diagnostic view. What the engine
- *  wrote into the source graph on the way is announced by this revision: the watch does not
- *  announce it a second time, and the next `readScene` reads the list anew under it. */
-export function sceneChanged(core: GateState) {
-  bumpScene(core.revisions)
+/** The scene revision moves for `cause` (`CAUSE`), stamped on the world's record: every move of
+ *  the scene goes through here. */
+function moveScene(core: GateState, cause: number) {
+  core.revisions.scene++
+  stampCause(core.why, cause)
+}
+
+/** The scene moved: matrices, materials, instances, lights, diagnostic view, for `cause`
+ *  (`CAUSE`). What the engine wrote into the source graph on the way is announced by this
+ *  revision: the watch does not announce it a second time, and the next `readScene` reads the list
+ *  anew under it. */
+export function sceneChanged(core: GateState, cause: number) {
+  moveScene(core, cause)
   core.sceneWatch.settle()
   core.reshaped = true
 }
@@ -37,13 +46,13 @@ export function sceneChanged(core: GateState) {
  * full walk of the source graph, and would be paid on every image while a node moves or a sun
  * turns —, nor every root walked.
  */
-export function movedInPlace(core: GateState) {
+export function movedInPlace(core: GateState, cause: number) {
   // Only a watched set UP TO DATE with the current scene is carried over. Before the first
   // image it does not exist yet; after a reshape already announced it no longer names the
   // right nodes. Keeping either would drop the rebuild `readScene` still owes: the node the
   // reshape brought in would never be hooked, and every host write on it lost for good.
   const current = core.watchRevision === core.revisions.scene
-  bumpScene(core.revisions)
+  moveScene(core, cause)
   core.sceneWatch.settle()
   if (current) core.watchRevision = core.revisions.scene
 }
@@ -64,7 +73,7 @@ export function readScene(core: GateState, source: Object3D, drawn: FrameGateSou
   if (core.watchRevision !== revisions.scene) observe(core, source, drawn)
   const verdict = core.sceneWatch.take()
   if (verdict) {
-    bumpScene(revisions)
+    moveScene(core, verdict === 'reshaped' ? CAUSE.sceneReshaped : CAUSE.sceneWritten)
     core.hostPosesOwed = true
     // The list is rebuilt in this very frame: a node the reshape brought in is hooked before
     // the host can write it again, so no write falls between the reshape and the rebuild.

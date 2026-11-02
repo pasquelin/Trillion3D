@@ -143,7 +143,7 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   // A page's slot is read on the cache, the truth, never mirrored (`../../geometry/clusters/pageState.ts`).
   const layout = createWebgpuPagesLayout(setup, (address) => gpu.cache?.slotWords(address) ?? -1)
   const vis = createWebgpuVisState()
-  const run = createWebgpuRunState(context.clearColor)
+  const run = createWebgpuRunState(context.clearColor, context.why)
   const blendState = createWebgpuBlendState(context)
   const lights = createWebgpuLightState(context.sceneLights)
   const capabilities = initialCapabilities()

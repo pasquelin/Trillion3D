@@ -28,12 +28,12 @@ await world.scene.load('assets/city/manifest.json') // a compiled model, added l
 
 **Progress.** `scene.load(url, { onProgress })` reports `createJob`'s `JobProgress`:
 
-| Phase | When |
-| - | - |
-| `{ phase: 'bytes', completed, total }` | from the manifest's read: `total` every declared file; each chunk read adds to `completed`; never goes down; last event `completed === total` (no declared file: one event, at the end) |
-| `{ phase: 'manifest' }` | manifest read |
-| `{ phase: 'tables' }` | scene tables read |
-| `{ phase: 'resources', completed, total }` | as each file the scene reads lands |
+| Phase                                      | When                                                                                                                                                                                    |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ phase: 'bytes', completed, total }`     | from the manifest's read: `total` every declared file; each chunk read adds to `completed`; never goes down; last event `completed === total` (no declared file: one event, at the end) |
+| `{ phase: 'manifest' }`                    | manifest read                                                                                                                                                                           |
+| `{ phase: 'tables' }`                      | scene tables read                                                                                                                                                                       |
+| `{ phase: 'resources', completed, total }` | as each file the scene reads lands                                                                                                                                                      |
 
 `await world.awaitPages({ onProgress })` settles once the pages the view reads are resident:
 `{ phase: 'session' }` while the session opens, then `{ phase: 'pages', completed, total }`, last
@@ -82,6 +82,36 @@ since it opened (or its last read) and opens it again, `close()` stops it. It fi
 mode while open, and does not move `world.cpuSteps()`. The stats module
 (`startStats(world, { parts, parent?, corner?, words?, worlds? })`, handle `read`, `stop`, `ready`)
 reads one for its CPU section, open only while full reports are asked for.
+
+**Why each image.** `const why = await world.diagnostic.why.open()` loads its reader with the
+diagnostics family, then records every image of every view, across the sessions the world opens,
+until `why.close()` (a reader dropped unclosed stops only once collected: close it); with no reader
+open the frames record nothing and a cause costs one test. `why.read()` returns the images since the
+last read (`WhyWindow`, `null` once closed): `frames` spans them all, `{ from, to }` by the record's
+own numbers, which run on across the sessions the world opens (`to - from + 1` images); `images`
+details the last 512 — its session's image number `frame` (a session the world reopens numbers its
+images from 0 again), the view's `role` (`main`, `pageView`, `planarReflection`, `customDepth`,
+`skyFace`, `aside`) and its index `view`, `verdict` and `because` as `metrics.frameVerdict` and
+`drawnBecause` (an image a measurement forces is `forced`, its verdict the hold's rule), the
+unsettled `reasons`, the `term` that drew a quiet view (its `because` then), the `answer` a held
+image waited for (`null` drawn, a capture's included; `targets refused` for targets the device
+refused, waiting to be asked again, `retryInMs` then the whole milliseconds left, `null` on any
+other image), and its `causes`, by origin, none from before a new view's first image — a page's
+write (`sceneWritten`, `sceneReshaped`, `materialChanged`, …), a resource (`pageLanded`,
+`tilesServed`, `cutAdopted`, `taaRigged`, …) or the world's (`animation`, `physics`, `invalidate`),
+each named once by each view, on its first image after it arose (a page's `invalidate()` on a still
+world: one image), and the view's own (`viewMoved`, `cameraCut`, `viewQuality`, …), on each of its
+images till it keeps one, a move of another view never among them. `counts` are by role, then by
+name, over them all; `progress` is the main view's temporal convergence at its last image whose hold
+compared it (a quiet view its temporal pass runs on): `sinceChange` against the `forgetting` its
+temporal pass waits for, its history's `images` against the `needed` it fills with (`sinceChange`
+`null` for a view that never changed; `progress` itself `null` with no such image — a view moving
+or unsettled, no temporal pass, `drawConverged`, the noise's final image).
+
+```js
+const why = await world.diagnostic.why.open()
+setTimeout(() => console.log(why.read().counts.main), 2000) // a still view: { verdicts: { still: … } }
+```
 
 **Frame inspection.** `await world.diagnostic.inspect()` reads what the main view's next image
 computed, in world metres (`FrameInspection`, `null` when the session closed first):

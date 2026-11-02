@@ -1,0 +1,212 @@
+// Why each image was drawn or held (`world.diagnostic.why`): the hold records each image's verdict,
+// the reason it decided by, its unsettled work, the term that drew a quiet view and its causes
+// (`whyCauses.test.ts`) into the world's record, and only while a reader is open (`record.ts`,
+// `image.ts`, `window.ts`). The real bricks: `holdWebgpuFrame` on a settled runtime, the gate's
+// origins, the sky's clouds.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import {
+  deferredLightingHarness,
+  drawFinalImage,
+  establishedRt,
+  keptImage,
+  temporalRt,
+} from '../../frame/loop/hold.fixture.ts'
+import { holdWebgpuFrame } from '../../frame/loop/hold.ts'
+import { createWhyRecord, stampCause } from './record.ts'
+import { openWhy } from './window.ts'
+import { CAUSE, DRAWN_BECAUSE, WHY_CAUSES } from './names.ts'
+import { worldDiagnostic } from '../../session/world/handles.ts'
+import { applySkyToRuntime, skyStateOf } from '../../frame/render/encodeCloudsSky.ts'
+import { SCENE, word } from '../../frame/render/skyFollow.fixture.ts'
+import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
+import { taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
+import { stochasticPhase } from '../../post/taa/frameState.ts'
+
+installGpuGlobals()
+
+/** A role's counts with none of any name. */
+const NONE = { verdicts: {}, reasons: {}, terms: {}, causes: {} }
+
+test('the cause and reason tables name each origin once', () => {
+  assert.equal(new Set(WHY_CAUSES).size, WHY_CAUSES.length)
+  assert.equal(new Set(DRAWN_BECAUSE).size, DRAWN_BECAUSE.length)
+})
+
+test('closed, the frame path records nothing: no ring, no count, no stamp; the verdict is still published', () => {
+  const { rt, device, why } = establishedRt()
+  stampCause(why, CAUSE.invalidate)
+  assert.equal(holdWebgpuFrame(rt, device), true, 'still: held')
+  rt.run.gate.movedInPlace(CAUSE.posesMoved)
+  assert.equal(holdWebgpuFrame(rt, device), false, 'the scene moved: drawn')
+  assert.deepEqual([why.ring.rows, why.ring.filed, why.bumps, why.progressAt], [null, 0, 0, -1])
+  assert.ok(why.counts.every((count) => count === 0) && why.stamps.every((at) => at === 0))
+  assert.deepEqual([rt.run.frameVerdict, rt.run.drawnBecause], ['drawn', 'scene'])
+  // A reader opened then closed: the frames record nothing more, and a cause is not stamped.
+  openWhy(why).close()
+  keptImage(rt)
+  holdWebgpuFrame(rt, device)
+  rt.run.gate.resourcesChanged(CAUSE.pageLanded)
+  assert.deepEqual([why.ring.filed, why.bumps, why.ring.starts.length], [0, 0, 0])
+})
+
+test('a still view records the image held as still, drawn for nothing, moved by nothing', () => {
+  const { rt, device, why } = establishedRt()
+  const reader = openWhy(why)
+  assert.equal(holdWebgpuFrame(rt, device), true)
+  const window = reader.read()!
+  assert.deepEqual(window.images, [
+    {
+      ...{ frame: rt.run.frame, view: 0, role: 'main', verdict: 'still', because: null },
+      ...{ reasons: [], term: null, causes: [], answer: null, retryInMs: null },
+    },
+  ])
+  assert.deepEqual([window.frames, window.progress], [{ from: 0, to: 0 }, null], 'no temporal pass')
+  assert.deepEqual(window.counts, { main: { ...NONE, verdicts: { still: 1 } } })
+  // Read again: the window opens on the images since, none.
+  assert.deepEqual(Object.values(reader.read()!), [null, [], {}, null])
+})
+test('the frames a window spans are all it counts, the images past its details included', () => {
+  const { rt, device, why } = establishedRt()
+  const reader = openWhy(why)
+  for (let i = 0; i < 600; i++) {
+    rt.run.frame++
+    holdWebgpuFrame(rt, device)
+  }
+  const { frames, images, counts } = reader.read()!
+  assert.deepEqual([frames, images.length], [{ from: 0, to: 599 }, 512])
+  assert.deepEqual([images.at(-1)!.frame, counts.main?.verdicts], [rt.run.frame, { still: 600 }])
+})
+
+test('only the establishment’s final image is `noiseFinal`: an image drawn at a phase of the noise before it is `drawn`', () => {
+  const { rt, frame } = temporalRt()
+  const { device } = deferredLightingHarness()
+  // A whole history: the establishment ends once the history has forgotten the view before it.
+  Object.assign(frame, { hasHistory: true, accumulated: 22, sample: 0 })
+  const reader = openWhy(rt.run.gate.why!)
+  drawFinalImage(rt, device)
+  const images = reader.read()!.images
+  assert.deepEqual(
+    [
+      images.at(-1)!.verdict,
+      images.at(-1)!.because,
+      images.slice(0, -1).map(({ verdict }) => verdict),
+    ],
+    ['noiseFinal', 'noisePhase', images.slice(0, -1).map(() => 'drawn')],
+  )
+  // The clock within a cycle of its phases again, its final image not drawn yet: drawn for its
+  // phase, no final image.
+  Object.assign(rt.run.gate.hold.noise, { final: false, sampleAt: stochasticPhase(frame) })
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.deepEqual([rt.run.frameVerdict, rt.run.drawnBecause], ['drawn', 'noisePhase'])
+  Object.assign(rt.run, { imageWithheld: true })
+  rt.run.gate.movedInPlace(CAUSE.posesMoved)
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.deepEqual([rt.run.frameVerdict, rt.run.drawnBecause], ['withheld', 'scene'])
+})
+
+test('the clouds a wind drifts record the term `clouds` on every image of a quiet view', () => {
+  const { rt, device, why } = establishedRt((rt) => {
+    applySkyToRuntime(rt, word({ clouds: true }), SCENE)
+    skyStateOf(rt)!.sky = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY)
+    // The last image drawn at the world's time 5, long since settled: the clouds have not moved.
+    Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99, time: 5 } } })
+    Object.assign(rt.run, { graphClocks: { time: 5, realTime: 0 } })
+  })
+  assert.equal(holdWebgpuFrame(rt, device), true, 'a paused world: held')
+  const reader = openWhy(why)
+  ;(rt.run.graphClocks as { time: number }).time = 5.5
+  assert.equal(holdWebgpuFrame(rt, device), false, 'the clock moved: the wind drifts them')
+  const window = reader.read()!
+  assert.deepEqual(
+    window.images.map(({ verdict, term }) => [verdict, term]),
+    [['drawn', 'clouds']],
+  )
+  assert.deepEqual(window.counts.main?.terms, { clouds: 1 })
+  assert.equal(rt.run.drawnBecause, 'clouds')
+})
+
+test('the frame-difference view records the term `frameDifference`: it draws every image', () => {
+  const { rt, device, why } = establishedRt()
+  const reader = openWhy(why)
+  Object.assign(rt.run, { diagnostic: 'frame-difference' })
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.deepEqual(
+    reader.read()!.images.map(({ verdict, term, causes }) => [verdict, term, causes]),
+    [['drawn', 'frameDifference', []]],
+  )
+  assert.equal(rt.run.drawnBecause, 'frameDifference')
+})
+
+test('the progress is what the hold compared, read before the image drawn moves the clock', () => {
+  const { rt, frame } = temporalRt()
+  const { device } = deferredLightingHarness()
+  Object.assign(frame, { hasHistory: true, accumulated: 5, sample: 5 % frame.phases })
+  const reader = openWhy(rt.run.gate.why!)
+  assert.equal(imagesSinceChange(rt.run), Infinity, 'a view that never changed: read `null`')
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'taaConverging')
+  assert.deepEqual(reader.read()!.progress, {
+    sinceChange: null,
+    forgetting: taaForgettingImages(frame, 64, 64),
+    images: 5,
+    needed: taaHistoryImages(frame, 64, 64),
+  })
+})
+
+test('the progress is what the temporal pass compared: an image of a view that moved, which asks no term, has none', () => {
+  const { rt, frame } = temporalRt()
+  const { device } = deferredLightingHarness()
+  Object.assign(frame, { hasHistory: true, accumulated: 5, sample: 5 % frame.phases })
+  const reader = openWhy(rt.run.gate.why!)
+  rt.run.gate.movedInPlace(CAUSE.posesMoved)
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'scene')
+  assert.equal(reader.read()!.progress, null, 'the hold compared no convergence')
+})
+
+test('two readers keep windows of their own; the record stops with the last one closed', () => {
+  const { rt, device, why } = establishedRt()
+  const first = openWhy(why)
+  holdWebgpuFrame(rt, device)
+  const second = openWhy(why)
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual([first.read()!.images.length, second.read()!.images.length], [2, 1])
+  first.close()
+  holdWebgpuFrame(rt, device)
+  assert.equal(first.read(), null, 'closed: nothing to read')
+  assert.deepEqual(second.read()!.counts.main?.verdicts, { still: 1 })
+  second.close()
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual([why.ring.starts.length, why.ring.filed], [0, 3])
+})
+
+test('a reader dropped unclosed is closed once collected: the frames stop recording', async () => {
+  setFlagsFromString('--expose-gc')
+  const gc = runInNewContext('gc') as () => void
+  const why = createWhyRecord()
+  ;(() => void openWhy(why))()
+  assert.equal(why.ring.starts.length, 1)
+  for (let turn = 0; turn < 20 && why.ring.starts.length; turn++) {
+    gc()
+    await new Promise(setImmediate)
+  }
+  assert.equal(why.ring.starts.length, 0)
+})
+
+test('the world’s reader arrives with the diagnostics family, over the world’s record', async () => {
+  const diagnostic = worldDiagnostic(() => null)
+  const { why } = diagnostic
+  const reader = await diagnostic.handle.why.open()
+  assert.equal(why.ring.starts.length, 1, 'open: the frames record')
+  stampCause(why, CAUSE.invalidate)
+  assert.equal(why.stamps[CAUSE.invalidate], why.bumps, 'the page’s ask, stamped')
+  reader.close()
+  diagnostic.close()
+  assert.equal(why.ring.starts.length, 0)
+})

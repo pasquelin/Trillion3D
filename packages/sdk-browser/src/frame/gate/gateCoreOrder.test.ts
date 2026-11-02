@@ -22,7 +22,7 @@ test('enterFrame copies the pose before the view fingerprint: a rig moved alone,
     // prepared scene. If `enterFrame` read the local pose, or resolved it AFTER the view
     // fingerprint, this move would change nothing there and the frame would stay held wrongly.
     const held = gate.enterFrame({}, rig.camera, VIEWPORT, source, [])
-    gate.hold.keep(gate.revisions)
+    gate.keep()
     return held
   }
   poseRig(rig, POSES_PARENT[0] as Pose, false)

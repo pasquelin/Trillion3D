@@ -6,6 +6,8 @@ import { worldTelemetry } from './telemetry.ts'
 import { worldMaterialMethods } from './materials/materialMethods.ts'
 import type { WorldParts } from './worldParts.ts'
 import { createParticleSet } from '../../particles/emitterSet.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { stampCause } from '../../diagnostic/why/record.ts'
 
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
@@ -37,8 +39,8 @@ export function worldMethods(parts: WorldParts) {
      * very frame, never one late. A hook calling `invalidate()` keeps frames coming. */
     beforeFrame: frames.before,
     /** Asks the world's own loop for a new frame after a change it could not see; a world its
-     *  page leads draws at its next `render()`. */
-    invalidate,
+     *  page leads draws at its next `render()`. A cause of the next image (`world.diagnostic.why`). */
+    invalidate: () => (stampCause(diagnostic.why, CAUSE.invalidate), invalidate()),
     /** Draws one frame, whoever leads the loop: clips and physics step with it. One the world
      *  cannot draw yet — its session opening, a part of the engine on its way — is drawn once it
      *  can, once however many were asked meanwhile. */

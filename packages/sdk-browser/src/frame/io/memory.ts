@@ -24,6 +24,7 @@ import type { AtlasLanes, PoolLane } from '../../materials/texture/blockFormats.
 import { stopped } from './lost.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import { roundUpToSignificantBits } from '../../../../math/src/scalar/integers.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * Changes memory pools mid-session without emptying what they hold: pages and tiles that fit in
@@ -55,7 +56,7 @@ export async function setWebgpuMemoryBudgets(
       ? { evictedPages: 0, transientBytes: 0 }
       : await setGeometryBudget(rt, device, budgets.geometryPoolBytes, origin)
   // Origin of the resource change: what the image holds has changed place or size.
-  run.gate.resourcesChanged()
+  run.gate.resourcesChanged(CAUSE.memoryBudget)
   // Set while prepare runs, a budget is only recorded: the report waits for prepare, and names the
   // pools the device grants. A prepare that fails reports its own failure.
   if (origin === 'host') await setup.preparing
@@ -189,7 +190,7 @@ async function growTexturePool(rt: WebgpuPagesRuntime, pressed: Pressed) {
   }
   pools.refusal = undefined
   pools.pool = granted
-  run.gate.resourcesChanged()
+  run.gate.resourcesChanged(CAUSE.texturePoolGrown)
   diag.engineDiagnostic('texture-pool-grown', 'A texture pool grew where it ran out of places', {
     layers: granted.layers,
     allocatedBytes: granted.allocatedBytes,

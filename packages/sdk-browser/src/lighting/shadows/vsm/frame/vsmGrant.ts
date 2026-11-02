@@ -27,6 +27,7 @@ import { vsmLayout, type VsmResourceOptions } from '../layout.ts'
 import { vsmResourceBytes } from '../layoutBytes.ts'
 import { vsmPoolDraw, vsmPoolFloor, vsmPoolWithin } from '../poolDraw.ts'
 import { bytesBeside, heldListBytes } from './vsmBeside.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
 /** What every reason this module gives the lights for reading no shadow starts with. */
 const UNAVAILABLE = 'virtual shadow maps'
@@ -228,7 +229,7 @@ export function madeSet(
       destroyEngineVsm(vsm)
       lights.vsm = undefined
       // Origin of the resource change: the shadows' set left; the next frame asks another.
-      rt.run.gate.resourcesChanged()
+      rt.run.gate.resourcesChanged(CAUSE.shadowSetLost)
       const { fullMapCapacity } = options
       if (pages / 2 >= vsmPoolFloor({ ...options, poolPages: asked }))
         return refuseSet(rt, list, fullMapCapacity, pages / 2, budgetRefusal(0, refusalNow()))

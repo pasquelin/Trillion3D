@@ -6,7 +6,7 @@ import type { GuideSet } from '../../guides/guideSet.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createFrameGateCore } from '../gate/gateCore.ts'
 import { HOLD_SIGNATURE_VALUES, sampleWebgpuFrame } from './signature.ts'
-import { STOCHASTIC_SLOTS } from '../../post/taa/frameState.ts'
+import { createTaaFrameState, STOCHASTIC_SLOTS } from '../../post/taa/frameState.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { createImageScratch } from '../backend/state/gpu.ts'
 import { createWebgpuTimingState } from '../backend/state/timing.ts'
@@ -20,6 +20,8 @@ import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import { createRootOffsets } from '../render/rootOffsets.ts'
 import { taaForgettingImages } from '../../post/taa/landing.ts'
+import { createWhyRecord } from '../../diagnostic/why/record.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
  * An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
@@ -28,7 +30,9 @@ import { taaForgettingImages } from '../../post/taa/landing.ts'
  */
 export function settledRt() {
   const run = {
-    gate: createFrameGateCore(HOLD_SIGNATURE_VALUES),
+    // The world's record of why each image was drawn, no reader open (`world.diagnostic.why`): the
+    // gate stamps the causes on it, the hold records the images.
+    gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, createWhyRecord()),
     lost: false,
     gpuMetricsReady: true,
     cutHeld: true,
@@ -40,7 +44,7 @@ export function settledRt() {
     frame: 0,
     frameHeld: false,
     heldEmpty: false,
-    hold: { heldOn: undefined, entries: 0, last: undefined },
+    heldOn: -1,
     imageRevision: 0,
     // Fields read by `sampleWebgpuFrame`: constant from frame to frame so `keep()` judges two
     // consecutive frames identical.
@@ -61,7 +65,7 @@ export function settledRt() {
   const clusters = { infoEpoch: 1, touchRevision: () => 0 }
   // The main view alone, drawn, its scale the world's controller.
   const scale = createScaleControl(undefined),
-    main = { scale, overrides: NO_OVERRIDES }
+    main = { scale, overrides: NO_OVERRIDES, role: VIEW_ROLE.main, index: 0 }
   const rt = {
     run,
     // The project switch of the local fog volumes, on (the programs the session makes hold their code).
@@ -147,6 +151,46 @@ export function settledRt() {
   return rt as unknown as WebgpuPagesRuntime & typeof rt
 }
 
+/** The image the frame entry ends on: its number moves on, the frame is kept. */
+export function keptImage(rt: WebgpuPagesRuntime) {
+  rt.run.frame++
+  keepWebgpuFrame(rt)
+}
+
+/** Two identical frames kept, each the end of a frame entry (`keptImage`): what arms the hold. */
+export function armHold(rt: WebgpuPagesRuntime) {
+  for (let i = 0; i < 2; i++) keptImage(rt)
+}
+
+/** A settled runtime whose view is established: the hold armed (`armHold`), then its
+ *  establishment's images drawn to the final one, so the next frame that moves nothing is held.
+ *  `before` sets it up ahead of the establishment. */
+export function establishedRt(before: (rt: ReturnType<typeof settledRt>) => void = () => {}) {
+  const { device } = deferredLightingHarness()
+  const rt = settledRt()
+  before(rt)
+  armHold(rt)
+  drawFinalImage(rt, device)
+  return { rt, device, why: rt.run.gate.why! }
+}
+
+/** A settled runtime with temporal accumulation on, the hold armed by two identical frames. */
+export function temporalRt() {
+  const rt = settledRt()
+  const frame = createTaaFrameState()
+  frame.viewSeen = rt.run.gate.temporalRevision
+  Object.assign(rt.gpu, {
+    temporalLevel: 'max',
+    targetSize: [64, 32],
+    allocatedSize: [64, 32],
+    displaySize: [64, 32],
+    temporal: { frame },
+  })
+  Object.assign(rt.run, { diagnostic: 'beauty', textureConverging: false })
+  armHold(rt)
+  return { rt, frame }
+}
+
 /** The images a view is given to hold: those of its establishment, a cycle of the noise after its last change, and the final image. */
 export const HOLD_WITHIN = 8 + STOCHASTIC_SLOTS + 1
 
@@ -204,8 +248,7 @@ export function drawFinalImage(
     for (const counter of COUNTERS) rt.run[counter] = sample[SIGNATURE_SLOT[counter]]
     final = isFinalImage(rt.run)
     draw(final)
-    rt.run.frame++
-    keepWebgpuFrame(rt)
+    keptImage(rt)
     drawn++
   }
   return drawn

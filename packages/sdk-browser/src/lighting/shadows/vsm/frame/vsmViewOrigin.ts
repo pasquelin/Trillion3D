@@ -12,6 +12,7 @@ import { sameRange } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { isZeroVector3 } from '../../../../../../math/src/vector/vector.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
 import { vsmShadowed } from '../seenLights.ts'
+import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
 /** What a view knows of its cast. */
 interface OriginCast {
@@ -62,7 +63,7 @@ function createCast(rt: WebgpuPagesRuntime, view: WebgpuView) {
       if (cast.dropped) {
         cast.dropped = false
         // It casts again by now: the frame plans again, and asks for its own ray.
-        if (cast.casting) breakHeldFrame(rt, view)
+        if (cast.casting) breakHeldFrame(rt, view, CAUSE.shadowOrigin)
         return
       }
       // Nothing met: the eye.
@@ -73,7 +74,7 @@ function createCast(rt: WebgpuPagesRuntime, view: WebgpuView) {
         moved ||= next !== cast.offset[k]
         cast.offset[k] = next
       }
-      if (moved) breakHeldFrame(rt, view)
+      if (moved) breakHeldFrame(rt, view, CAUSE.shadowOrigin)
     },
   }
   return cast
@@ -164,6 +165,6 @@ export function setViewOriginCast(rt: WebgpuPagesRuntime, cast: ViewOriginCast |
     if (!slot) continue
     slot.inFlight = slot.dropped = false
     slot.revision = NaN
-    if (slot.casting) breakHeldFrame(rt, view)
+    if (slot.casting) breakHeldFrame(rt, view, CAUSE.shadowOrigin)
   }
 }

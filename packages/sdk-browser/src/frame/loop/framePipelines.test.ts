@@ -58,7 +58,7 @@ test('a stable scene whose pipelines are compiled stays held across the frame en
   }
   assert.equal(rt.run.frame, frame + 5, 'every entry is a held frame')
   assert.equal(compiled.async, made, 'no compile was started by the entries')
-  assert.equal(drawsEveryImage(rt), false, 'nothing draws the quiet view again')
+  assert.equal(drawsEveryImage(rt), -1, 'nothing draws the quiet view again')
 })
 
 test('the bounce is asked only once its inputs exist, and a missing one records no refusal', () => {

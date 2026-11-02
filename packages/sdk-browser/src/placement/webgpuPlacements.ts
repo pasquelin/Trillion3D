@@ -8,6 +8,7 @@ import { rootMark } from '../deformation/halfFloat.ts'
 import type { DrawDistance, RootParent } from '../geometry/selection/types.ts'
 import { askNodeRoom } from './growth/growthOf.ts'
 import { shadowsFollowDrawDistance } from '../lighting/shadows/casters/followChanges.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 
 /** Hands a root that was parked or taken, or began or stopped casting, or is drawn at other
  *  distances, or has another group above its root, to the GPU cut. */
@@ -101,5 +102,5 @@ export function updateWebgpuPlacements(
   if (!moved && !linked && !rows.blended) return
   // Poses moved and rows were parked or taken: no node entered or left the source graph, so
   // the watched set stands (`frame/gate/gateCore.ts`), and the host index already holds its worlds.
-  run.gate.engineMovedInPlace()
+  run.gate.engineMovedInPlace(CAUSE.placementsMoved)
 }

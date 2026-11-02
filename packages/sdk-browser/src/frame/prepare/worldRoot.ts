@@ -26,6 +26,7 @@ import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 type Collected = {
   roots: ClusterRoot<PageRec>[]
@@ -197,7 +198,7 @@ export function coverHeldRoots(
     const pages = root.pagesOf(bundle)
     if (!pages.length) return
     sets.holdCover(pages, held)
-    rt.run.gate.resourcesChanged()
+    rt.run.gate.resourcesChanged(CAUSE.worldCover)
   }
   const unwatch = world.watch(cover)
   const end = () => {

@@ -46,7 +46,11 @@ function world() {
   }
   // The camera the view is drawn from, apart from the runtime the planner reads it through.
   const run = {
-    gate: { viewReplaced: () => state.replays++ },
+    // A view aside's own break moves its own hold, the drawn view's replaying nothing.
+    gate: {
+      breakView: (_cause: number, hold?: { view: number }) =>
+        hold ? hold.view++ : state.replays++,
+    },
     lastCamera: undefined as { drawnFrom?: Object3D } | undefined,
   }
   const rt = {

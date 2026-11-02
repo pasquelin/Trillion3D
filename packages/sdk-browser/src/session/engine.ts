@@ -106,6 +106,7 @@ function optionContext(session: ExplorerSession) {
     pixelError: options.pixelError,
     pixelRatio: () => pixelRatioOf(options),
     worldClock: options.worldClock,
+    why: options.why,
     maxTextureTransferBytesPerFrame: options.maxTextureTransferBytesPerFrame,
     maxTextureUploadMsPerFrame: options.maxTextureUploadMsPerFrame,
     temporalAntialiasing: options.temporalAntialiasing,

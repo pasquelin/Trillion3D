@@ -10,7 +10,7 @@ import type { WebgpuBudgetState } from '../../../geometry/residency/budgetState.
 import type { MovedWorlds } from '../../render/movedWorlds.ts'
 import type { DeviceGrant } from '../../../gpu/core/errorScope.ts'
 import type { GraphClocks } from '../../../materials/graph/clocks.ts'
-import type { HoldLog } from '../../loop/deviceAnswer.ts'
+import type { FrameVerdict } from '../../../../../sdk-core/src/contracts/metrics.ts'
 
 /** What the current image decided and counted: the cut, the coverage budget, the metrics the host
  *  reads, and the occlusion history the next image inherits. */
@@ -130,8 +130,15 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** True when the current image was held and nothing more will be drawn unasked: no CPU step
    *  was executed, and no device answer in flight asks another — targets refused included. */
   frameHeld: boolean
-  /** What the frames that entered did, for a trace of why frames were drawn or held (`noteHold`, `../../loop/deviceAnswer.ts`). */
-  hold: HoldLog
+  /** The answer the last frame asked was held on, its index in `DEVICE_ANSWERS`, -1 none
+   *  (`deviceAnswering`, `../../loop/deviceAnswer.ts`); a frame held on targets not granted, the
+   *  grant it waits for (`targetsAwaitedOn`). */
+  heldOn: number
+  /** What became of the drawn view's last image, and why it was drawn, `null` held: two constant
+   *  names (`recordDrawn`, `../../../diagnostic/why/image.ts`), each view's own
+   *  (`VIEW_RUN_KEYS`); `FrameMetrics.frameVerdict` and `drawnBecause` are the main view's. */
+  frameVerdict: FrameVerdict
+  drawnBecause: string | null
   /** True when the image being drawn is drawn only for what settles over images — the view stands and nothing is unsettled
    *  (`holdWebgpuFrame`), a term of `drawsEveryImage` alone drawing it: the lighting runs more of its updates in it. */
   stillImage: boolean

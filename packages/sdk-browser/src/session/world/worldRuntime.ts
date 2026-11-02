@@ -109,6 +109,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
         beforeFrame: () => runtime.beforeFrame(parts.step),
         worldClock: frames.clock,
+        // Why each image was drawn or held: every session the world opens records into it.
+        why: parts.diagnostic.why,
         drawViews: views.draw,
         onFrame: (metrics) => runtime.afterDraw(metrics),
       }),

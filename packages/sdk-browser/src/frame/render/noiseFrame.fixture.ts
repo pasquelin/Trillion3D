@@ -13,7 +13,7 @@ export const session = (
   during: (frame: number) => boolean = () => false,
 ) => {
   const revisions = { scene: 0, view: 0, resources: 0 }
-  const hold = createFrameHold(1)
+  const hold = createFrameHold(1, 0)
   const run = { frame: 0, gate: { revisions, hold } }
   const taa = createTaaFrameState(),
     mode = { accumulating: true }
@@ -36,7 +36,7 @@ export const session = (
       if (drawn) {
         taa.stochasticSample++
         if (during(frame)) revisions.resources++
-        hold.keep(revisions)
+        hold.keep(revisions, 0)
       }
       return { final, phase }
     },

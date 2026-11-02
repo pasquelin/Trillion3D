@@ -29,6 +29,7 @@ import { armHairEnvironment } from './environment.ts'
 import { encodeHairVisibility } from './visibility.ts'
 import { armHairCullTrace } from './debugCull.ts'
 import { disposeHairDebug } from './debugView.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 
 /**
  * THE HAIR STRANDS IN THE FRAME. While the strands are on (`hairStrands`) and the cache carries
@@ -62,7 +63,7 @@ function startReading(rt: WebgpuPagesRuntime, state: HairFrameState, device: GPU
       if (rt.hair !== state || !strands.groups.length) return
       state.scene = createHairScene(device, strands)
       // A held image is drawn again to carry the strands.
-      rt.run.gate.resourcesChanged()
+      rt.run.gate.resourcesChanged(CAUSE.hairStrands)
     })
     .catch((error: unknown) => {
       state.failed = true

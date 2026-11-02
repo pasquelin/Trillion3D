@@ -1,30 +1,33 @@
 import { summaryOf } from '../../../../../math/src/scalar/quantile.ts'
 import { createWorst } from './stageRings.ts'
 import type { CpuStepSummary, CpuStepWindow } from './profiler.ts'
+import {
+  createRowRing,
+  fileRow,
+  openRowWindow,
+  rowAt,
+  type RowRing,
+  type RowSpan,
+} from '../../rowRing.ts'
 
-/** A ring of filed rows and how many were filed since the start. */
-interface RowRing {
-  rows: Float64Array
-  filed: number
-}
+type StepRows = RowRing<Float64Array>
 
-/** The shape of the filed rows: the bound names, the ring's depth and the scratch column. */
+/** The shape of the filed rows: the bound names and the scratch column. */
 interface RowShape {
   names: readonly string[]
-  stepCapacity: number
   column: Float64Array
 }
 
-/** Percentiles of each bound over the `frames` rows of `source` from `first`. A bound an image did
- *  not file (`NaN`) is left out of its quantiles; a bound no image filed reads `NaN`, never zero. */
-function stepQuantiles(source: RowRing, first: number, frames: number, shape: RowShape) {
-  const { names, stepCapacity, column } = shape
-  const width = names.length
+/** Percentiles of each bound over the rows of `span` still in `source`. A bound an image did not
+ *  file (`NaN`) is left out of its quantiles; a bound no image filed reads `NaN`, never zero. */
+function stepQuantiles(source: StepRows, { first, count }: RowSpan, shape: RowShape) {
+  const { names, column } = shape
+  const rows = source.rows!
   const steps: CpuStepSummary['steps'] = {}
-  for (let c = 0; c < width; c++) {
+  for (let c = 0; c < names.length; c++) {
     let length = 0
-    for (let i = 0; i < frames; i++) {
-      const ms = source.rows[((first + i) % stepCapacity) * width + c]
+    for (let i = 0; i < count; i++) {
+      const ms = rows[rowAt(source, first + i) + c]
       if (Number.isFinite(ms)) column[length++] = ms
     }
     // One sort for the quantiles and the maximum (`summaryOf`).
@@ -36,58 +39,57 @@ function stepQuantiles(source: RowRing, first: number, frames: number, shape: Ro
   return steps
 }
 
-/** What the windows share: the two rings, the reader count and every open window's slowest images. */
+/** One open window's slowest images, ranked as rows are filed (`record`). */
+type WorstTable = { worst: ReturnType<typeof createWorst>; reader: boolean }
+
+/** What the windows share: the two rings — every row, filed while a reader's window is open, and
+ *  the rows filed while profiled — and every open window's slowest images. */
 interface WindowStore {
-  profiledRows: RowRing
-  allRows: RowRing | null
-  readers: number
-  worstTables: Array<{ worst: ReturnType<typeof createWorst>; reader: boolean }>
+  profiledRows: StepRows
+  allRows: StepRows
+  worstTables: WorstTable[]
 }
+
+/** What drops `table` from `tables` once its window closes (`openRowWindow`'s `onClose`): made
+ *  here, apart from the window, so it holds neither the window nor its holder. */
+const dropTable = (tables: WorstTable[], table: WorstTable) => () =>
+  void tables.splice(tables.indexOf(table), 1)
 
 /** Opens a window over the images filed from now on, with slowest images of its own. */
 function openStepWindow(
   store: WindowStore,
   shape: RowShape,
-  ring: () => RowRing,
   worstCount: number,
   reader: boolean,
 ): CpuStepWindow {
-  const { names, stepCapacity } = shape
+  const { names } = shape
   const worst = createWorst(names.length, worstCount)
   const table = { worst, reader }
   store.worstTables.push(table)
-  if (reader && store.readers++ === 0) store.allRows ??= ring()
-  // A reader's window reads every filed row, any other the rows filed while profiled.
-  const source = reader ? store.allRows! : store.profiledRows
-  let opened = source.filed,
-    closed = false
+  // A reader's window reads every filed row, any other the rows filed while profiled. A closed
+  // window's slowest images are no longer kept, closed by its holder or once collected: nothing of
+  // it runs per image.
+  const source = reader ? store.allRows : store.profiledRows
+  const window = openRowWindow(source, dropTable(store.worstTables, table))
   const reset = () => {
-    opened = source.filed
+    window.take()
     worst.clear()
   }
   return {
     // `null` when the window filed no image it reads, or is closed.
     read() {
-      if (closed) return null
-      const frames = Math.min(stepCapacity, source.filed - opened)
-      if (!frames) {
-        reset()
+      const span = window.take()
+      if (!span?.count) {
+        worst.clear()
         return null
       }
-      const steps = stepQuantiles(source, source.filed - frames, frames, shape)
-      const summary = { frames, steps, worst: worst.read(names) }
-      reset()
+      const steps = stepQuantiles(source, span, shape)
+      const summary = { frames: span.count, steps, worst: worst.read(names) }
+      worst.clear()
       return summary
     },
     reset,
-    // A closed window's slowest images are no longer kept: nothing of it runs per image.
-    close() {
-      if (closed) return
-      closed = true
-      if (reader && --store.readers === 0 && store.allRows) store.allRows.filed = 0
-      const at = store.worstTables.indexOf(table)
-      if (at >= 0) store.worstTables.splice(at, 1)
-    },
+    close: () => window.close(),
   }
 }
 
@@ -102,26 +104,28 @@ export function createStepWindows(
   options: { names: readonly string[]; stepCapacity: number; worstCount: number },
 ) {
   const { names, stepCapacity, worstCount } = options
-  const shape: RowShape = { names, stepCapacity, column: new Float64Array(stepCapacity) }
-  const ring = (): RowRing => ({ rows: new Float64Array(stepCapacity * names.length), filed: 0 })
-  // The first ring is made by the first reader and kept: with no reader open nothing is copied into
-  // it, and the last reader's close only resets its fill counter.
-  const store: WindowStore = { profiledRows: ring(), allRows: null, readers: 0, worstTables: [] }
-  const file = (filing: RowRing) =>
-    filing.rows.set(row, (filing.filed++ % stepCapacity) * names.length)
+  const shape: RowShape = { names, column: new Float64Array(stepCapacity) }
+  const ring = () => createRowRing((length) => new Float64Array(length), names.length, stepCapacity)
+  // The ring of every row is made by the first reader and kept: with no reader open nothing is
+  // copied into it.
+  const store: WindowStore = { profiledRows: ring(), allRows: ring(), worstTables: [] }
+  const file = (filing: StepRows) => {
+    const at = fileRow(filing)
+    filing.rows!.set(row, at)
+  }
   return {
-    /** Files the filled row under `frame`, ranked by `total` in each window's slowest images. With
+    /** Files the filled row, ranked under `frame` by `total` in each window's slowest images. With
      *  `readersOnly` only the reader windows' tables rank it and only reader windows read it. */
     record(frame: number, total: number, readersOnly: boolean) {
-      if (store.readers > 0 && store.allRows) file(store.allRows)
+      if (store.allRows.starts.length > 0) file(store.allRows)
       if (!readersOnly) file(store.profiledRows)
       for (const table of store.worstTables)
         if (table.reader || !readersOnly) table.worst.file(row, frame, total)
     },
     /** The windows opened for a reader of their own and not closed. */
-    readers: () => store.readers,
+    readers: () => store.allRows.starts.length,
     /** Opens a window: one per reader, opened once. A `reader`'s window asks for the rows to be
      *  filed until it closes. */
-    openWindow: (reader: boolean) => openStepWindow(store, shape, ring, worstCount, reader),
+    openWindow: (reader: boolean) => openStepWindow(store, shape, worstCount, reader),
   }
 }

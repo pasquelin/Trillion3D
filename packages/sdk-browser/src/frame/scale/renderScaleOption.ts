@@ -31,7 +31,7 @@ const clampScale = (value: number | undefined, fallback: number, least = MIN_REN
  *  of `MIN_RENDER_SCALE` and half the default's pixels (`√½` of it per axis) — 0.5 on a 720-tall
  *  drawing buffer, about 0.43 on 2560×1440 and 0.39 on 2880×1800, 0.35 from 3840×2160 on, whose
  *  default is already 0.5. */
-export const autoFloor = (fallback: number) => Math.min(MIN_RENDER_SCALE, fallback * Math.SQRT1_2)
+const autoFloor = (fallback: number) => Math.min(MIN_RENDER_SCALE, fallback * Math.SQRT1_2)
 
 /** Whether `option` leaves the scale to the controller within its own bounds: absent, `'auto'`, or
  *  a number that is none (NaN). */

@@ -6,6 +6,7 @@ import { withLobes } from '../../materials/surface/surfaceAllocation.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { swapSurfaces } from '../backend/state/gpu.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 const lobedRows = someRowSurface(hasLightingLobes)
 
@@ -48,5 +49,6 @@ export function followLobes(rt: WebgpuPagesRuntime) {
 export function followModelSwitches(rt: WebgpuPagesRuntime) {
   const { shading, shadingDrawn } = rt.run
   readShading(rt, shading)
-  if (shadingDrawn !== undefined && shadingMoved(shadingDrawn, shading)) rt.run.gate.movedInPlace()
+  if (shadingDrawn !== undefined && shadingMoved(shadingDrawn, shading))
+    rt.run.gate.movedInPlace(CAUSE.shadingModels)
 }

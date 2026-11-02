@@ -3,6 +3,7 @@ import { appendRootsUnder } from './movedNode.ts'
 import { chainShown } from '../../scene/host/world/rooted.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * What the nodes of one move call leave to do, done once for the call: the moved roots' worlds
@@ -85,7 +86,7 @@ function passMoves(rt: WebgpuPagesRuntime, announce: boolean) {
   // instead of being rebuilt from a walk of the source graph on the next image; the hierarchy
   // already carries this revision's matrices: the next image does not climb it.
   if (announce) {
-    run.gate.movedInPlace()
+    run.gate.movedInPlace(CAUSE.posesMoved)
     run.gate.noteWorldsUpdated()
   }
 }

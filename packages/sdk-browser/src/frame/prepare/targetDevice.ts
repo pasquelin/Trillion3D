@@ -8,6 +8,7 @@ import { makeTargets } from './targets.ts'
 import { stopped } from '../io/lost.ts'
 import { fundFrameTargets, poolFundingPending } from './targetFunding.ts'
 import type { AskedTargets, HeldTargets } from './targetsSet.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /* What the device is asked for one view's frame targets the held way (`targetGrant.ts`): made under
  * its out-of-memory check, or refused by name. */
@@ -63,7 +64,7 @@ export async function grantTargets(
     () => allocation,
   )
   diag.engineDiagnostic('frame-allocation', 'GPU targets allocated', allocation)
-  onView(rt, view, () => drawnViewChanged(rt))
+  onView(rt, view, () => drawnViewChanged(rt, CAUSE.targetsMade))
   return true
 }
 
@@ -81,6 +82,6 @@ export async function grantHiz(
   const size = () => ledgerTentative(device, () => hiz.resize(device, width, height)) || undefined
   const fits = await validated(device, size, 'out-of-memory').catch(() => undefined)
   if (!fits && !stopped(rt)) refuseTargets(rt, asked, 'gpu-out-of-memory')
-  onView(rt, view, () => drawnViewChanged(rt))
+  onView(rt, view, () => drawnViewChanged(rt, CAUSE.targetsMade))
   return !!fits
 }

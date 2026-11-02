@@ -31,3 +31,11 @@ export {
 } from '../../sdk-browser/src/diagnostic/time/stage/mapping.ts'
 export { presentationColorDiagnostic } from '../../sdk-browser/src/diagnostic/events/presentationDiagnostic.ts'
 export type { TelemetryReport } from '../../sdk-browser/src/diagnostic/time/telemetryTypes.ts'
+export type {
+  WhyCountsByName,
+  WhyHandle,
+  WhyImage,
+  WhyProgress,
+  WhyViewRole,
+  WhyWindow,
+} from '../../sdk-browser/src/diagnostic/why/types.ts'

@@ -36,7 +36,7 @@ export const families = {
   effects: family('effects', () => import('../../post/effects/effectCode.ts')),
   /** The guide passes. */
   guides: family('guides', () => import('../../guides/guideCode.ts')),
-  /** The WebGPU feedback A/B measurements and the frame inspection. */
+  /** The WebGPU feedback A/B measurements, the frame inspection and the reader of why each image was drawn. */
   diagnostics: family('diagnostics', () => import('../../diagnostic/see/viewCode.ts')),
   /** The measurement's build provenance table and frame report. */
   measurement: family('measurement', () => import('../../measurement/measurementCode.ts')),

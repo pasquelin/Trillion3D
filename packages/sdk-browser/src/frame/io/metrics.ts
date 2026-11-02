@@ -66,7 +66,11 @@ export function vertexBytesOf(
 }
 
 export function metricsOf(rt: WebgpuPagesRuntime) {
-  return Object.assign(frameMetricsOf(rt), vsmFrameMetrics(rt, rt.timing.lastGpuPassMs))
+  return Object.assign(
+    frameMetricsOf(rt),
+    vsmFrameMetrics(rt, rt.timing.lastGpuPassMs),
+    transparentMetricsOf(rt),
+  )
 }
 
 /** The geometry pool's size, slots and pressure, and the texture pool's clamp. */
@@ -105,12 +109,23 @@ function imagePassMetricsOf(gpu: WebgpuPagesRuntime['gpu']) {
 
 const isDeformation = (pass: { name: string }) => pass.name === DEFORMATION_PASS
 
+/** The see-through items of the image: meshes shown, outside the view, draw calls, triangles
+ *  sent. */
+function transparentMetricsOf(rt: WebgpuPagesRuntime) {
+  const blend = transparentCounts(rt)
+  return {
+    transparentMeshes: blend.visibleMeshes,
+    transparentFrustumRejected: blend.frustumRejected,
+    transparentDrawCalls: blend.drawCalls,
+    transparentSubmittedTriangles: blend.submittedTriangles,
+  }
+}
+
 function frameMetricsOf(rt: WebgpuPagesRuntime) {
   const { run, gpu, vis, timing, services, lights } = rt
   const stats = gpu.cache?.stats()
   const vertexBytes = vertexBytesOf(vis)
   const pending = !run.gpuMetricsReady
-  const blend = transparentCounts(rt)
   const deformation = timing.lastGpuPassMs?.passes.find(isDeformation)
   // The voxel trace's steps: the GPU's last sampled counts; `null` when it counted nothing, never
   // an unmeasured 0.
@@ -119,6 +134,9 @@ function frameMetricsOf(rt: WebgpuPagesRuntime) {
     coverageReady: services.bootstrapState.ready,
     coverageBudgetLimited: run.coverageBudgetLimited,
     frameHeld: run.frameHeld,
+    // What became of the main view's image and why it was drawn (`recordDrawn`, `../../diagnostic/why/image.ts`).
+    frameVerdict: run.frameVerdict,
+    drawnBecause: run.drawnBecause,
     // The display's cadence, from the clock the render-scale budget reads (`frame/scale/scaleControl.ts`).
     rafIntervalMs: rt.views.main.scale.frameIntervalMs,
     displayRefreshMs: rt.views.main.scale.refreshMs,
@@ -139,10 +157,6 @@ function frameMetricsOf(rt: WebgpuPagesRuntime) {
     lodLevel: run.lodLevel,
     submittedTriangles: pending ? null : run.submittedTriangles,
     totalSubmittedTriangles: pending ? null : run.submittedTriangles,
-    transparentMeshes: blend.visibleMeshes,
-    transparentFrustumRejected: blend.frustumRejected,
-    transparentDrawCalls: blend.drawCalls,
-    transparentSubmittedTriangles: blend.submittedTriangles,
     ...(vis.textures?.metrics() ?? {}),
     cpuSubmitMs: timing.lastSubmitMs,
     gpuPassMs: timing.lastGpuPassMs,

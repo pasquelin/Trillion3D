@@ -8,6 +8,7 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createFrameGateCore } from './gateCore.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A source graph and the entry list that names the node the engine draws. */
 function scene() {
@@ -39,7 +40,7 @@ test('a pose the engine moved does not have the source graph read anew on the ne
   gate.readScene(source, list.list)
   const built = list.calls
   assert.ok(built > 0, 'the first image builds the watched set')
-  gate.movedInPlace()
+  gate.movedInPlace(CAUSE.posesMoved)
   gate.readScene(source, list.list)
   assert.equal(list.calls, built, 'a move rebuilds nothing')
 })
@@ -50,7 +51,7 @@ test('a change of shape still has it read anew: that is what a new instance or l
   const list = counted(drawn)
   gate.readScene(source, list.list)
   const built = list.calls
-  gate.sceneChanged()
+  gate.sceneChanged(CAUSE.sceneReshaped)
   gate.readScene(source, list.list)
   assert.ok(list.calls > built, 'a reshape reads the graph again')
 })
@@ -60,7 +61,7 @@ test('both announce the scene: a held frame is refused after either of them', ()
   for (const announce of ['movedInPlace', 'sceneChanged'] as const) {
     const gate = createFrameGateCore(1)
     const before = gate.revisions.scene
-    gate[announce]()
+    gate[announce](CAUSE.posesMoved)
     assert.notEqual(gate.revisions.scene, before, `${announce} moves the scene revision`)
     gate.readScene(source, drawn)
   }
@@ -71,7 +72,7 @@ test('a host write of its own is still taken after a move: the watch keeps liste
   const mesh = (drawn[0] as { drawSource: { node: PageMesh } }).drawSource.node
   const gate = createFrameGateCore(1)
   gate.readScene(source, drawn)
-  gate.movedInPlace()
+  gate.movedInPlace(CAUSE.posesMoved)
   const revision = gate.revisions.scene
   gate.readScene(source, drawn)
   assert.equal(gate.revisions.scene, revision, 'a still scene announces nothing')
@@ -84,7 +85,7 @@ test('a move announced before the first image still has the watched set built', 
   const { source, drawn } = scene()
   const mesh = (drawn[0] as { drawSource: { node: PageMesh } }).drawSource.node
   const gate = createFrameGateCore(1)
-  gate.movedInPlace()
+  gate.movedInPlace(CAUSE.posesMoved)
   gate.readScene(source, drawn)
   const revision = gate.revisions.scene
   mesh.visible = false
@@ -99,8 +100,8 @@ test('a reshape then a move before the same image: the node the reshape brought 
   const list = [...drawn, { drawSource: { node: entrant } }]
   gate.readScene(source, drawn)
   source.add(entrant)
-  gate.sceneChanged() // the reshape: the watched set owes a rebuild
-  gate.movedInPlace() // a pose the engine moved, same interval, before the image
+  gate.sceneChanged(CAUSE.sceneReshaped) // the reshape: the watched set owes a rebuild
+  gate.movedInPlace(CAUSE.posesMoved) // a pose the engine moved, same interval, before the image
   gate.readScene(source, list)
   const revision = gate.revisions.scene
   entrant.visible = false

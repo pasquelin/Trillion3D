@@ -5,6 +5,7 @@ import {
 } from '../../camera/engineCamera.ts'
 import type { CullStep } from '../../gpu/core/heldCopy.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE MAIN VIEW'S CULL VIEW (`world.diagnostic.freeze`), apart from the camera it draws from: the
@@ -32,7 +33,7 @@ export function freezeWebgpuCut(rt: WebgpuPagesRuntime, frozen: boolean) {
   run.cullView = frozen
     ? { camera: holdCameraWorld(createEngineCamera(), run.gate.cam) }
     : undefined
-  run.gate.resourcesChanged()
+  run.gate.resourcesChanged(CAUSE.cutFrozen)
 }
 
 /** A freeze asked before the first image, put on the main view's first, once its uniforms were

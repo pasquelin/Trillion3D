@@ -31,6 +31,8 @@ export const ENGINE_METRIC_KEYS = [
   'voxelStepsMax',
   'lodLevel',
   'frameHeld',
+  'frameVerdict',
+  'drawnBecause',
   'submittedTriangles',
   'transparentMeshes',
   'transparentFrustumRejected',

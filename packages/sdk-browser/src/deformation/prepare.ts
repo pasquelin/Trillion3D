@@ -7,6 +7,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { families } from '../session/host/families.ts'
 import { assignDeformationOutputs, followPooledBlocks } from './outputs.ts'
 import { followBlendScene } from '../blend/resources.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 
 /**
  * A growth of the float pool (`prepareWebgpuGeometry`'s `grown`): its wider buffers and the
@@ -18,7 +19,7 @@ function followPoolGrowth(rt: WebgpuPagesRuntime, device: GPUDevice, growth: Ver
   Object.assign(rt.vis, growth)
   followPooledBlocks(rt)
   followBlendScene(rt, device)
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.vertexPoolGrown)
 }
 
 /** The stage's code, awaited by a session that deforms (`deformationCode.ts`), kept once loaded. */

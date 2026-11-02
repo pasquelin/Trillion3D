@@ -3,6 +3,7 @@ import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * The roots a growth `added` behind rank `first`, announced to the next image: placed by rows —
@@ -15,7 +16,7 @@ export function announceGrowth(
   first: number,
 ) {
   for (let k = 0; k < added.length; k++) noteWorldMoved(rt.run, first + k)
-  rt.run.gate.engineMovedInPlace()
+  rt.run.gate.engineMovedInPlace(CAUSE.placementsGrown)
 }
 
 /** A cut is packed beside the running one from now on: every pose named — or a host walk — is

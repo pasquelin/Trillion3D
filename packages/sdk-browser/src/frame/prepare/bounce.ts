@@ -5,6 +5,7 @@ import { restartIrradianceField } from '../../lighting/bounce/irradianceField/ca
 import { restartTranslucencyCache } from '../../lighting/translucencyGi/cache.ts'
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** What the capability declares while bouncing light is not rigged on this device. */
 export const BOUNCE_CAPABILITY = 'global illumination and surface cache'
@@ -35,7 +36,7 @@ export function setWebgpuBounce(rt: WebgpuPagesRuntime, on: boolean) {
   if (bounce.wanted === on) return
   bounce.wanted = on
   if (on && bounce.reason === BOUNCE_OFF) bounce.reason = null
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.bounceSwitched)
 }
 
 /** Why the bounce cannot be rigged yet, or null: the host switched it off, the lamps are not in their buffer, the deferred lighting is not made. */
@@ -80,7 +81,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
       }
       bounce.probes = probes
       grantCapability(rt.capabilities, BOUNCE_CAPABILITY)
-      rt.run.gate.resourcesChanged()
+      rt.run.gate.resourcesChanged(CAUSE.screenProbes)
       publish(rt)
     })
     .catch((error: unknown) => {

@@ -28,6 +28,7 @@ import { adoptPendingFreeze, cullStep } from './cutFreeze.ts'
 import { recordGpuCutTiming, traceGpuCutFrame, traceGpuCutWaiting } from './gpuCutTrace.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** Logs the configuration of the first image once. */
 function logFirstRenderPath(rt: WebgpuPagesRuntime) {
@@ -58,7 +59,7 @@ export function renderGpuCut(
     marks = rt.timing.marks
   if (!gpuDevice || !gpu.cache) {
     // Origin of the resource change: the device or the cache has gone.
-    run.gate.resourcesChanged()
+    run.gate.resourcesChanged(CAUSE.deviceGone)
     return
   }
   marks.cpuStart = cpuStart
@@ -68,7 +69,7 @@ export function renderGpuCut(
     // is drawn by a resident representation (`../../geometry/cut/rule.ts`), and no frame waits again.
     // The wait keeps asking for missing pages, syncing residency and sending selection — that is
     // the only send that can produce the sample of the resume.
-    run.gate.resourcesChanged()
+    run.gate.resourcesChanged(CAUSE.coverPending)
     run.gpuMetricsReady = false
     streamCutResidency(rt, gpuDevice)
     // No image follows, nor a post pass: the cut runs in one.

@@ -17,6 +17,7 @@ import { mainViewGpu, viewGpu, type WebgpuView } from '../../frame/backend/state
 import { taaWanted } from '../../frame/backend/state/gpu.ts'
 import { TAA_CAPABILITIES } from './capability.ts'
 import { velocityOf } from './velocityFrame.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * Rig temporal antialiasing after deferred lighting, at the level the host asks
@@ -77,7 +78,7 @@ export function setWebgpuTemporalAntialiasing(
   if (isTaaLevelOn(was) && on) {
     // Another level may ask another history: made now, the programs it needs asked before the next image.
     joinTargets(rt, gpu)
-    return void rt.run.gate.resourcesChanged()
+    return void rt.run.gate.resourcesChanged(CAUSE.taaLevel)
   }
   dropTaaHistory(temporal?.frame)
   if (temporal) {
@@ -100,7 +101,7 @@ export function setWebgpuTemporalAntialiasing(
     for (const item of TAA_CAPABILITIES)
       if (!capabilities.unsupported.includes(item)) capabilities.unsupported.push(item)
   }
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.taaLevel)
 }
 
 /**
@@ -178,7 +179,7 @@ export async function rigViewTemporal(
   gpu.temporal = temporal
   joinTargets(rt, gpu)
   // A capture's pass changes nothing the other views draw.
-  if (!aside) rt.run.gate.resourcesChanged()
+  if (!aside) rt.run.gate.resourcesChanged(CAUSE.taaRigged)
   return true
 }
 

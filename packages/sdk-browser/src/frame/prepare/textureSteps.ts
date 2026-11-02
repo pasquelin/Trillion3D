@@ -29,6 +29,7 @@ import {
 } from '../../../../sdk-core/src/contracts/textureFilteringOptions.ts'
 import { stackTextures } from './textureStack.ts'
 import { type Census } from './textureStack.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The textures the render needs, said once. */
 export function reportTextureNeeds(rt: WebgpuPagesRuntime, { maps, dataMaps }: Census) {
@@ -116,7 +117,7 @@ export function tileStreamerFor(
       onFailure: rt.diag.diagnosticFailure,
       // Origin of the resource change: colour tiles have just reached the pool, a texture's
       // sampling moved, or the pool was resized — once per pump.
-      onColorChanged: () => rt.run.gate.resourcesChanged(),
+      onColorChanged: () => rt.run.gate.resourcesChanged(CAUSE.textureColor),
       // How the streamed textures are read, each image: a change writes the headers again.
       filtering: streamedFiltering(rt),
     })

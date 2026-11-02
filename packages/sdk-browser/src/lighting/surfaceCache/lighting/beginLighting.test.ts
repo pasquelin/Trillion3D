@@ -80,7 +80,7 @@ test('the cache’s output dither turns on the noise’s clock, never on the upd
 
 test('a light that begins while the cut encodes, then the final image anchored after it: the image the light began on counts zero, the held image too', () => {
   const revisions = { scene: 0, view: 0, resources: 0 },
-    hold = createFrameHold(1)
+    hold = createFrameHold(1, 0)
   const rt = world(1, 0) as WebgpuPagesRuntime & { run: { frame: number; gate: unknown } }
   rt.run.gate = { revisions, hold } as unknown as typeof rt.run.gate
   Object.assign(rt.lights, { buffer: {} })
@@ -95,7 +95,7 @@ test('a light that begins while the cut encodes, then the final image anchored a
     const after = noiseFrame(rt)
     const at = rt.run.frame++
     rt.gpu.temporal!.frame.stochasticSample++
-    hold.keep(revisions)
+    hold.keep(revisions, 0)
     return { wanted, before, after, at }
   }
   const first = image()

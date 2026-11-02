@@ -12,6 +12,7 @@ import { deviceAnswer } from '../loop/deviceAnswer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
 import { sendCoverageBudget } from '../../diagnostic/events/engineDiagnostic.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 function reportProgress(rt: WebgpuPagesRuntime) {
   const { run, gpu, diag, services, context } = rt
@@ -162,7 +163,7 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
       await run.gpuSelection.flush()
       await run.asideCut?.flush()
       // Origin of the resource change: adoption of a readback rewrote the cut lists.
-      if (services.adoptViewCut()) run.gate.resourcesChanged()
+      if (services.adoptViewCut()) run.gate.resourcesChanged(CAUSE.cutAdopted)
     } catch (error) {
       // Said, never a lost device: only `device.lost` says that (#1483).
       diag.diagnosticFailure('gpu-selection-flush-failed', error)

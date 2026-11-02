@@ -12,6 +12,7 @@ import { createSkyMeshes, type SkyMeshes } from '../../modules/sky/skyLight/skyM
 import { SKY_MESH_NEAR } from '../../modules/sky/skyLight/skyMeshWgsl.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 import { skyNodes, skyOpen, sceneHasSkyMaterial } from './skyRoots.ts'
+import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE SKY MESHES IN THE REAL-TIME SKY CAPTURE: while the sky light captures in real time and the scene has a
@@ -44,10 +45,21 @@ interface Face {
   nodes?: readonly unknown[] | null
 }
 
+/** Where the faces of an image look from and what they show (`renderSkyMeshes`): the light's
+ *  place and its key, the sky nodes (none for every object) and the cube's width; rewritten each
+ *  image, never made again. */
+type FaceAim = {
+  place: readonly [number, number, number]
+  placed: string
+  nodes: ReturnType<typeof skyNodes> | null
+  width: number
+}
+
 /** What a runtime holds of the sky meshes' capture. */
 interface Held {
   readonly meshes: SkyMeshes
   readonly faces: Face[]
+  readonly aim: FaceAim
   /** The face the next image starts at. */
   next: number
   /** The list of the plan's sky surfaces (`BlendState.skyItems`) the faces threw on: they are not tried again until it is made again. */
@@ -69,12 +81,11 @@ function createFace(
   eye: readonly [number, number, number],
 ): Face {
   const camera = faceViewCamera(face, eye, SKY_MESH_NEAR) as Camera
-  const view = createWebgpuView(
-    meshes.width,
-    meshes.width,
-    createViewScale(1, rt.views.main.scale),
-    true,
-    {
+  const view = createWebgpuView(meshes.width, meshes.width, {
+    role: VIEW_ROLE.skyFace,
+    scale: createViewScale(1, rt.views.main.scale),
+    own: true,
+    overrides: {
       ...NO_OVERRIDES,
       // No exposure: the layer holds the radiance, which the capture multiplies by its pre-exposure (`SkyMeshes.drawFace`).
       post: false,
@@ -82,7 +93,7 @@ function createFace(
       readLit: (encoder, lit, drawn, allocated, depth) =>
         meshes.copyIn(encoder, face, lit, drawn, allocated, depth),
     },
-  )
+  })
   view.timing.gpuTiming = createViewGpuTiming(rt, device, view)
   rt.views.persistent.push(view)
   return { camera, view }
@@ -95,11 +106,39 @@ function release(rt: WebgpuPagesRuntime, held: Held, views: PersistentViews) {
   held.meshes.dispose()
 }
 
-/** Draws the sky meshes' faces of this image, before the main view's; a failure is said once and the faces are not drawn again until the scene's sky meshes change. */
-export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views: PersistentViews) {
+/** Draws face `face` of `at` as its aim says, its view counted held alone; whether it changed
+ *  what the main view reads of the cube once it is whole (an image handed in, a face given up). */
+function drawFace(rt: WebgpuPagesRuntime, views: PersistentViews, at: Held, face: number) {
+  const held = at.faces[face],
+    { meshes, aim } = at
+  const { camera, view } = held
+  if (held.placed !== aim.placed) {
+    camera.matrix.elements.set(faceViewCamera(face, aim.place, SKY_MESH_NEAR).matrix.elements)
+    held.placed = aim.placed
+  }
+  if (held.nodes !== aim.nodes) {
+    camera.showOnly = aim.nodes
+    held.nodes = aim.nodes
+  }
+  views.resize(view, aim.width, aim.width)
+  rt.run.frameHeld = true
+  const wasReady = meshes.ready,
+    revision = meshes.revision
+  views.render(rt, view, camera, face)
+  return (wasReady || meshes.ready) && meshes.revision !== revision
+}
+
+/** The width of the cube this image draws, 0 none: the sky light `source` captures in real time
+ *  and the main view draws a sky material, at the width and with the depth its quality asks. A
+ *  cube of another width or depth, or one no longer wanted, is given up with its views. */
+function wantedCube(
+  rt: WebgpuPagesRuntime,
+  main: ViewCamera,
+  views: PersistentViews,
+  source: ReturnType<typeof skyLightStateOf>['source'],
+  device: GPUDevice | undefined,
+) {
   const held = states.get(rt)
-  const { source } = skyLightStateOf(rt)
-  const { device } = rt.gpu
   const wanted =
     !!source &&
     !!device &&
@@ -111,53 +150,48 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
     release(rt, held, views)
     states.delete(rt)
   }
+  return width
+}
+
+/** Draws the sky meshes' faces of this image, before the main view's; a failure is said once and the faces are not drawn again until the scene's sky meshes change. */
+export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views: PersistentViews) {
+  const { source } = skyLightStateOf(rt)
+  const { device } = rt.gpu
+  const width = wantedCube(rt, main, views, source, device)
   // An image in the middle of a capture, on a lost device or without the cache draws no face: the views and the cube stay as they are.
-  if (!wanted || rt.capture.capturing || rt.run.lost || !rt.gpu.cache) return
+  if (!width || !source || !device || rt.capture.capturing || rt.run.lost || !rt.gpu.cache) return
   const { quality } = source.part
   const items = rt.blendState.skyItems
   // The views are cut to the sky nodes while each sky surface has one; a sky surface an HLOD actor wears has none, and nothing is cut.
   const nodes = skyOpen(rt) ? null : skyNodes(rt)
   let at = states.get(rt)
   if (!at) {
-    const meshes = createSkyMeshes(device, width, depthBuffer)
-    at = { meshes, faces: [], next: 0 }
+    const meshes = createSkyMeshes(device, width, quality.skyLightDepthBuffer)
+    at = { meshes, faces: [], aim: { place: source.position, placed: '', nodes, width }, next: 0 }
     states.set(rt, at)
   }
   if (at.failedFor === items) return
   // The plan's sky surfaces were made again since the faces failed: they are given another chance.
   at.failedFor = undefined
-  const place = source.position
-  const placed = place.join()
+  const { aim } = at
+  aim.place = source.position
+  aim.placed = aim.place.join()
+  aim.nodes = nodes
+  aim.width = width
   if (at.faces.length === 0)
     for (let face = 0; face < CUBE_FACES; face++)
-      at.faces.push(createFace(rt, device, at.meshes, face, place))
+      at.faces.push(createFace(rt, device, at.meshes, face, aim.place))
   const count =
     at.meshes.ready && quality.skyLightTimeSlicing ? quality.skyLightFacesPerFrame : CUBE_FACES
   // The frame counts as held when every view's is; a view's own answer is read alone, then joined back.
   const { run } = rt
   const outer = run.frameHeld
-  const { meshes } = at
   let broke = false
   try {
     for (let k = 0; k < count; k++) {
-      const face = (at.next + k) % CUBE_FACES
-      const held = at.faces[face]
-      const { camera, view } = held
-      if (held.placed !== placed) {
-        camera.matrix.elements.set(faceViewCamera(face, place, SKY_MESH_NEAR).matrix.elements)
-        held.placed = placed
-      }
-      if (held.nodes !== nodes) {
-        camera.showOnly = nodes
-        held.nodes = nodes
-      }
-      views.resize(view, width, width)
-      run.frameHeld = true
-      const wasReady = meshes.ready,
-        revision = meshes.revision
-      views.render(rt, view, camera, face)
-      // The main view reads the cube once it is whole: it is drawn again only when a face changed what it reads (an image handed in, a face given up).
-      broke ||= breakMainHeld(rt, (wasReady || meshes.ready) && meshes.revision !== revision)
+      // The main view reads the cube once it is whole: it is drawn again only when a face changed what it reads.
+      const changed = drawFace(rt, views, at, (at.next + k) % CUBE_FACES)
+      broke ||= breakMainHeld(rt, CAUSE.skyMeshesDrawn, changed)
     }
   } catch (error) {
     rt.diag.diagnosticFailure('sky-meshes-failed', error)

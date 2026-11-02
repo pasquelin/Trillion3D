@@ -35,6 +35,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The pipelines of a program, by the slot they fill. */
 type PipelineSlot = 'cache' | 'march' | 'beer' | 'ao' | 'existence' | 'dilate' | 'bake' | 'avsm'
@@ -338,25 +339,38 @@ export function programOf(
     label: 'Trillion3D heterogeneous volume',
     code: liveShadingProgram(compiled, beer, holdout, variant),
   })
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
+  program.module = module
+  askKernels(rt, device, program, module)
+  return program
+}
+
+/** The kernels of a program and their entry points: the program that builds the adaptive map has
+ *  that one kernel to run; the others, all but that one. */
+const kernelsOf = (variant: HvVariant): readonly (readonly [PipelineSlot, string])[] =>
+  variant === 'avsm'
+    ? [['avsm', 'hvAvsmShadowMain']]
+    : [
+        ['cache', 'hvLightingCacheMain'],
+        ['march', 'hvLiveShadingMain'],
+        ['ao', 'hvAmbientOcclusionMain'],
+        ['beer', 'hvBeerShadowMain'],
+        ['existence', 'hvExistenceMain'],
+        ['dilate', 'hvDilateMain'],
+        ['bake', 'hvBakeMain'],
+      ]
+
+/** Asks the compute pipelines of `made`'s kernels, of `module`, off the frame: each that lands
+ *  draws the image again, a held one included. */
+function askKernels(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  made: Program,
+  module: GPUShaderModule,
+) {
+  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [made.layout] })
   const failed = (error: unknown) =>
     rt.diag.diagnosticFailure('heterogeneous-volume-program-failed', error)
-  const made = program
-  made.module = module
-  // The program that builds the adaptive map has that one kernel to run; the others, all but that one.
-  const entries: readonly (readonly [PipelineSlot, string])[] =
-    variant === 'avsm'
-      ? [['avsm', 'hvAvsmShadowMain']]
-      : [
-          ['cache', 'hvLightingCacheMain'],
-          ['march', 'hvLiveShadingMain'],
-          ['ao', 'hvAmbientOcclusionMain'],
-          ['beer', 'hvBeerShadowMain'],
-          ['existence', 'hvExistenceMain'],
-          ['dilate', 'hvDilateMain'],
-          ['bake', 'hvBakeMain'],
-        ]
-  for (const [slot, entryPoint] of entries)
+  for (const [slot, entryPoint] of kernelsOf(made.variant))
     device
       .createComputePipelineAsync({
         label: `Trillion3D heterogeneous volume ${slot}`,
@@ -365,9 +379,8 @@ export function programOf(
       })
       .then((pipeline) => {
         made[slot] = pipeline
-        rt.run.gate.resourcesChanged()
+        rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
       }, failed)
-  return program
 }
 
 /** The volumes laid over the image: their radiance added, the image times their transmittance. */
@@ -450,7 +463,7 @@ export function composeOf(
       })
       .then((pipeline) => {
         compose[slot] = pipeline
-        rt.run.gate.resourcesChanged()
+        rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
       }, failed)
   return compose
 }

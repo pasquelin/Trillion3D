@@ -1,3 +1,4 @@
+import type { WhyRecord } from '../../diagnostic/why/record.ts'
 import type { SettingOptions } from '../settingOptions.ts'
 import type { AdmitGpuMemory } from '../memory/activeMemory.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
@@ -277,6 +278,9 @@ export interface EngineContext extends SettingOptions {
    *  automatic exposure adapts on, the difference between two images, and what the `time` of a
    *  material graph reads (`materials/graph/clocks.ts`). Absent, the image clock. */
   worldClock?: () => number
+  /** The world's record of why each image was drawn or held (`MeasuredWorldOptions.why`), written
+   *  by the hold only while a reader is open (`../../diagnostic/why/image.ts`). */
+  why?: WhyRecord
   gpuDevice?: GPUDevice
   gpuCanvas?: HTMLCanvasElement // a host canvas dedicated to the engine
   /** Texture-tile bytes and tile-copy CPU milliseconds admitted per frame; the rest waits. */

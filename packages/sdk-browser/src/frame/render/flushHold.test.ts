@@ -12,11 +12,11 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 /** A minimal flush state: no GPU, no texture, no in-flight residency. */
 function flushState(adopts?: () => boolean, armed = true) {
   const gate = createFrameGateCore(HOLD_SIGNATURE_VALUES)
-  const { hold: frameHold, revisions } = gate
+  const { revisions } = gate
   // Two identical consecutive images: the witness is armed and stable, as after two renders.
   if (armed) {
-    frameHold.keep(revisions)
-    frameHold.keep(revisions)
+    gate.keep()
+    gate.keep()
   }
   const run = {
     gate,
@@ -69,7 +69,7 @@ function flushState(adopts?: () => boolean, armed = true) {
     // One view, the main one: the primed pyramid is off by default (`askPrimeHiz`).
     views: { active: main, main },
   } as unknown as WebgpuPagesRuntime
-  return { rt, gate, frameHold, revisions }
+  return { rt, gate, revisions }
 }
 
 test('a flush that drains nothing leaves the held-image witness standing', async () => {
@@ -97,12 +97,12 @@ test('three images and three flushes with no write: the third is held', async ()
   // What a host that flushes per image does — the harness: render, flush, repeat. The GPU
   // returns one sample per image, identical at a still pose, so adoption rewrites nothing.
   let adoptions = 0
-  const { rt, gate, frameHold, revisions } = flushState(() => (adoptions++, false), false)
+  const { rt, gate } = flushState(() => (adoptions++, false), false)
   let tenues = 0
   for (let image = 0; image < 3; image++) {
     // A complete image: it is stored with the signature of what it produced.
     if (gate.held()) tenues++
-    else frameHold.keep(revisions)
+    else gate.keep()
     await flushWebgpuPages(rt)
   }
   assert.equal(adoptions, 3, 'the flush does replay one adoption per image')

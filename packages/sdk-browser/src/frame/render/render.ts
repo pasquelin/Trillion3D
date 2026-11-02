@@ -3,7 +3,9 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { uploadWorlds } from './worldUpload.ts'
-import { holdWebgpuFrame } from '../loop/hold.ts'
+import { drawnVerdict, holdWebgpuFrame } from '../loop/hold.ts'
+import { recordDrawn } from '../../diagnostic/why/image.ts'
+import { BECAUSE } from '../../diagnostic/why/names.ts'
 import { beginNoiseImage } from './noiseFrame.ts'
 import { countMainImage, followStanding, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
@@ -57,6 +59,8 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
     beginTaaFrame(rt, run.gate.cam)
     run.frameHeld = false
     run.stillImage = false
+    // Its verdict is the hold's rule: withheld while the image is, the noise's final image, drawn.
+    recordDrawn(rt, drawnVerdict(rt, false), BECAUSE.forced)
   } else held = holdWebgpuFrame(rt, gpuDevice)
   // The frame's number moves once, whatever happens, after the passes have encoded: every pass of an image reads the number its hold's decision took.
   try {

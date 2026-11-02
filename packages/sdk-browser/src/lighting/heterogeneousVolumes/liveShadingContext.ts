@@ -39,6 +39,7 @@ import {
 import { type SparseVolumes } from './sparseVolumeLoad.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A setting of the heterogeneous volumes, as a number. */
 type Settings = (field: HeterogeneousVolumeField) => number
@@ -137,7 +138,7 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
       .then((sparse) => {
         if (scene.closed) return
         scene.sparse = sparse
-        rt.run.gate.resourcesChanged()
+        rt.run.gate.resourcesChanged(CAUSE.volumeGrid)
       })
       .catch((error: unknown) => {
         if (scene.closed) return

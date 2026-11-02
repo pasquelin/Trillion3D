@@ -30,11 +30,14 @@ test('drawing another view every frame never resets the main view’s hold, nor 
   // A view whose temporal pass runs draws every frame (`taaRuns`): the hold is the plain view's.
   const { backend, textures } = await flushedGpuScene(scene, { temporalAntialiasing: false })
   const side = await (backend as Engine).addView({ rect: RECT })
-  /** One host frame: the main view, then the side one; whether the main view was held. */
+  /** One host frame: the main view, then the side one; whether the main view was held. The
+   *  frame's verdict stays the main view's image's, whatever the side one's was. */
   const frame = async () => {
     backend.render(camera())
-    const held = backend.metrics().frameHeld
+    const { frameHeld: held, frameVerdict, drawnBecause } = backend.metrics()
     side.render(awayCamera(), 0)
+    const after = backend.metrics()
+    assert.deepEqual([after.frameVerdict, after.drawnBecause], [frameVerdict, drawnBecause])
     await backend.flush()
     return held
   }
@@ -58,8 +61,14 @@ test('drawing another view every frame never resets the main view’s hold, nor 
 test('a target grant lands on the view that asked for it, whichever is drawn', async () => {
   const { rt } = await drawnQuad()
   const { view: side } = await addWebgpuView(rt, { rect: RECT })
-  renderWebgpuView(rt, side, awayCamera(), 0)
+  const mainVerdict = rt.run.frameVerdict
+  const metrics = renderWebgpuView(rt, side, awayCamera(), 0)
   assert.equal(rt.views.active, rt.views.main, 'the main view is drawn again at once')
+  assert.deepEqual(
+    [metrics.frameVerdict, metrics.drawnBecause, rt.run.frameVerdict],
+    ['heldOnAnswer', null, mainVerdict],
+    'the side view held on the targets it asked, its own verdict; the main view keeps its own',
+  )
   const asked = side.gpu.targetGrant
   assert.ok(asked && rt.gpu.targetGrant === undefined, 'the side view asked, not the main one')
   await asked.done

@@ -18,6 +18,7 @@ import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from '../../../frame/loop/hold.ts'
 import { drawFinalImage, settledRt } from '../../../frame/loop/hold.fixture.ts'
 import * as G from '../../../scene/host/graph/graph.fixture.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 installGpuGlobals()
 
@@ -150,7 +151,9 @@ test('the map of a transparent surface alone follows its host, no surface reread
 test('a filter changed on a held image releases it, and the image draws it', async () => {
   const colour = host()
   const rt = settledRt()
-  const { textures } = streamer([colour], host(), () => rt.run.gate.resourcesChanged())
+  const { textures } = streamer([colour], host(), () =>
+    rt.run.gate.resourcesChanged(CAUSE.textureColor),
+  )
   const { device } = fakeDevice(BACKEND)
   for (let i = 0; i < 2; i++) {
     rt.run.frame++

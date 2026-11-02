@@ -27,6 +27,7 @@ import { growCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { addRootUrls, coverPagesOf, rootRegionOf } from './rootCover.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** What a collection of a source brings the catalogue (`createCollector`). */
 export type Brought = { allPages: PageRec[]; roots: ClusterRoot<PageRec>[] }
@@ -118,5 +119,5 @@ function growCover(setup: WebgpuPagesRuntime['setup'], roots: readonly ClusterRo
 export function holdCatalogueCover(rt: WebgpuPagesRuntime, cover: readonly PageRec[]) {
   if (!cover.length) return
   rt.services.residencySets.holdCover(cover, true)
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.catalogueCover)
 }

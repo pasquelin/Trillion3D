@@ -6,6 +6,7 @@ import { shippedBytes, sourceBytes, type ByteSource } from '../../geometry/clust
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { wantsPixelModels } from '../../materials/surface/subsurface.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE PREINTEGRATED SKIN TABLE, as the file it ships in (`skinTable.ts`): read
@@ -48,7 +49,7 @@ export function followSkinTable(rt: WebgpuPagesRuntime, device: GPUDevice, buffe
     asked = true
     skinTableLoaded()
       // The table is there: the image is drawn again, a still one included.
-      .then(() => rt.run.gate.resourcesChanged())
+      .then(() => rt.run.gate.resourcesChanged(CAUSE.skinTable))
       .catch((error: unknown) => {
         failed = true
         rt.diag.engineDiagnostic('skin-table-unreadable', 'The skin table could not be read', {

@@ -14,6 +14,7 @@ import { flushWebgpuPages } from '../frame/render/flush.ts'
 import { directLightResources } from '../frame/prepare/contractLight.ts'
 import { createWebgpuView } from '../frame/backend/state/view.ts'
 import { releaseWebgpuView, useWebgpuView } from '../frame/backend/state/viewSwitch.ts'
+import { VIEW_ROLE } from '../diagnostic/why/names.ts'
 import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOT } from './fog/viewSlots.ts'
 import {
@@ -109,7 +110,7 @@ test('each view holds its own volume and history: a released view lets its own g
   const volume = () => rt.gpu.fogVolume
   const main = volume()
   assert.ok(main?.gpu)
-  const side = createWebgpuView(16, 16)
+  const side = createWebgpuView(16, 16, { role: VIEW_ROLE.aside })
   useWebgpuView(rt, side)
   assert.equal(volume(), undefined, 'the side view has none yet')
   for (let i = 0; i < 6; i++) {

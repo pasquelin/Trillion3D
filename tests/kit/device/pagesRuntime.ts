@@ -9,11 +9,8 @@ import {
   type WebgpuPagesRuntime,
 } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { webgpuPagesEngine } from '../../../packages/sdk-browser/src/frame/backend/pages.ts'
-import {
-  unsettledMask,
-  unsettledReasons,
-} from '../../../packages/sdk-browser/src/frame/loop/unsettled.ts'
-import { everyImageTerms } from '../../../packages/sdk-browser/src/frame/loop/everyImage.ts'
+import { createWhyRecord } from '../../../packages/sdk-browser/src/diagnostic/why/record.ts'
+import { openWhy } from '../../../packages/sdk-browser/src/diagnostic/why/window.ts'
 
 /** The page raster as an engine factory, and the runtime of the engine it built last. */
 export function runtimeKeepingEngine() {
@@ -23,24 +20,23 @@ export function runtimeKeepingEngine() {
   return { factory, runtime: () => kept }
 }
 
-/** What keeps a view of `rt` drawing, named: the unsettled terms, the terms drawn every image,
- *  whether the view stands, and where its temporal pass stands against its history (`taaConverged`)
- *  — for a proof whose view never held. */
-export function whyNotHeld(rt: WebgpuPagesRuntime | undefined) {
-  if (!rt) return undefined
-  const taa = rt.gpu.temporal?.frame
-  return {
-    unsettled: unsettledReasons(unsettledMask(rt, rt.run.frame)),
-    everyImage: everyImageTerms(rt),
-    standing: rt.run.gate.held(),
-    taa: taa && {
-      accumulated: taa.accumulated,
-      phases: taa.phases,
-      sample: taa.sample,
-      hasHistory: taa.hasHistory,
-      historyScale: taa.historyScale,
-      render: rt.gpu.targetSize[0],
-      display: rt.gpu.displaySize[0],
-    },
+/** A record of why each image was drawn or held, for the world a proof opens with it
+ *  (`MeasuredWorldOptions.why`), read from now on (`world.diagnostic.why`): `whyNotHeld` names
+ *  what kept a view that never held drawing — the last image since the last ask (its verdict, the
+ *  reason it was drawn by, the work unsettled, the term, the causes), the main view's convergence
+ *  and its counts —, for a proof whose view never held. */
+export function whyRecorder() {
+  const why = createWhyRecord()
+  const reader = openWhy(why)
+  const whyNotHeld = () => {
+    const window = reader.read()
+    return (
+      window && {
+        last: window.images.at(-1),
+        progress: window.progress,
+        counts: window.counts.main,
+      }
+    )
   }
+  return { why, whyNotHeld }
 }

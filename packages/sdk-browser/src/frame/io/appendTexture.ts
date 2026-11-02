@@ -19,6 +19,7 @@ import {
   PREVIEW_ATLAS_COLOR,
   PREVIEW_ATLAS_DATA,
 } from '../../../../sdk-core/src/texture/previewFormat.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * A texture taken by a live session's atlas after open, by the path the open ran: its catalogue
@@ -147,7 +148,7 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
     slot = streamer.append(kind, entry)
   } finally {
     // Rollback also replaces page-table buffers: readers must stop binding the old ones.
-    run.gate.resourcesChanged()
+    run.gate.resourcesChanged(CAUSE.textureAppended)
   }
   pools.tails[kind] = a.tails
   pools.demand[kind] = a.demand
@@ -183,5 +184,5 @@ export function releaseWebgpuTexture(
   rt.vis.materialTable.forget()
   pools.tails[kind] = laneTails(streamer[kind].textures)
   pools.demand[kind] = laneDemand(streamer[kind].textures)
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.textureReleased)
 }

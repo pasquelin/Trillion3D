@@ -14,6 +14,7 @@ import type { ViewFrameMetrics } from '../../../../../sdk-core/src/contracts/met
 import { createViewScale, type ViewScale } from '../../view/viewScale.ts'
 import type { ScaleControl } from '../../scale/scaleControl.ts'
 import { NO_OVERRIDES, type ViewOverrides } from './viewOverrides.ts'
+import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 
 /**
  * What one camera owns in the runtime groups: the cut it draws and what its image made of it, its
@@ -48,6 +49,10 @@ export const VIEW_RUN_KEYS = [
   'postHidden',
   'selectionUniforms',
   'asideCut',
+  // What became of the view's last image and why it was drawn (`recordDrawn`): the main view's
+  // stays the frame's whatever a view beside it drew.
+  'frameVerdict',
+  'drawnBecause',
 ] as const satisfies readonly (keyof WebgpuRunState)[]
 /** The frame targets' members of the GPU group: what a view holds and what a target set made
  *  beside the runtime's (`../../prepare/targetsSet.ts`) trades whole. */
@@ -152,6 +157,11 @@ export interface WebgpuView {
    *  (`../../../lighting/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
    *  draws from the main view's, share `''`. */
   readonly id: string
+  /** What the view is to the engine (`VIEW_ROLE`), set where it is made, and its place among the
+   *  views of its role, the index the world draws it at (`ViewFrameMetrics.index`; 0 the main
+   *  view, -1 a view drawn aside): what `world.diagnostic.why` records it by. */
+  readonly role: number
+  index: number
   run: Pick<WebgpuRunState, RunKey>
   gpu: Pick<WebgpuGpuState, GpuKey>
   vis: Pick<WebgpuVisState, VisKey>
@@ -209,22 +219,37 @@ function pick<T, K extends keyof T>(from: T, keys: readonly K[]) {
 /** The views made with an identity of their own so far. */
 let ownViews = 0
 
+/** How a view is made (`createWebgpuView`): `role`, what it is to the engine (`VIEW_ROLE`);
+ *  `scale`, the display's by default; `own`, it keeps its per-view caches under an identity of its
+ *  own (`WebgpuView.id`), else the main view's; `overrides`, what its passes turn off or force,
+ *  none by default. */
+interface WebgpuViewMaking {
+  role: number
+  scale?: ViewScale
+  own?: boolean
+  overrides?: ViewOverrides
+}
+
 /** A view of `width × height` that has drawn nothing yet: no targets, no history, no temporal
- *  pass, no timer, no canvas of its own, at the display's scale — a view drawn without
- *  accumulation, as a capture is. `own`, it keeps its per-view caches under an identity of its
- *  own (`WebgpuView.id`); else the main view's. `overrides`, what its passes turn off or force. */
+ *  pass, no timer, no canvas of its own — a view drawn without accumulation, as a capture is —,
+ *  made as `making` says. */
 export function createWebgpuView(
   width: number,
   height: number,
-  scale: ViewScale = createViewScale(1, { wanted: () => 1 }),
-  own = false,
-  overrides: ViewOverrides = NO_OVERRIDES,
+  {
+    role,
+    scale = createViewScale(1, { wanted: () => 1 }),
+    own = false,
+    overrides = NO_OVERRIDES,
+  }: WebgpuViewMaking,
 ): WebgpuView {
   const viewport: [number, number] = [width, height]
   const gpu = pick(createWebgpuGpuState(viewport), VIEW_GPU_KEYS)
   gpu.temporalLevel = 'off'
   return {
     id: own ? `view${++ownViews}` : '',
+    role,
+    index: -1,
     viewport,
     cam: createEngineCamera(),
     run: pick(createWebgpuRunState(), VIEW_RUN_KEYS),
@@ -243,6 +268,8 @@ export function createWebgpuViews(
 ) {
   const main: WebgpuViews['main'] = {
     id: '',
+    role: VIEW_ROLE.main,
+    index: 0,
     viewport: rt.setup.viewport,
     cam: rt.run.gate.cam,
     run: pick(rt.run, VIEW_RUN_KEYS),
@@ -277,25 +304,35 @@ export const viewGpu = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>, view: Web
 export const mainViewGpu = (rt: Pick<WebgpuPagesRuntime, 'gpu' | 'views'>) =>
   viewGpu(rt, rt.views.main)
 
-/** Breaks the held frame of `view`, the drawn view or one drawn aside: its next draw is not held. The
- *  drawn view's goes through the gate's view revision; a view aside holds its own (`useViewHold`),
- *  which a move breaks. The scene's boxes and culls and the view's image history stand. */
-export function breakHeldFrame(rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>, view: WebgpuView) {
-  if (view === rt.views.active) rt.run.gate.viewReplaced()
-  else if (view.hold) view.hold.view++
+/** Breaks the held frame of `view`, the drawn view or one drawn aside, for `cause` (`CAUSE`): its
+ *  next draw is not held. The drawn view's goes through the gate's view revision; a view aside
+ *  holds its own (`useViewHold`), which the gate moves all the same (`breakView`). The scene's
+ *  boxes and culls and the view's image history stand. */
+export function breakHeldFrame(
+  rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>,
+  view: WebgpuView,
+  cause: number,
+) {
+  if (view === rt.views.active) rt.run.gate.breakView(cause)
+  else if (view.hold) rt.run.gate.breakView(cause, view.hold)
 }
 
-/** After a view drawn aside rendered: breaks the main view's hold when that view drew an image (not one held, nor one it waited for) and
- *  `composited` — the main view composites what it drew (a mirror, the cube of the sky meshes once it is read). Whether it did. */
-export function breakMainHeld(rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>, composited = true) {
+/** After a view drawn aside rendered: breaks the main view's hold for `cause` when that view drew an image (not one held, nor one it waited for)
+ *  and `composited` — the main view composites what it drew (a mirror, the cube of the sky meshes once it is read). Whether it did. */
+export function breakMainHeld(
+  rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>,
+  cause: number,
+  composited = true,
+) {
   if (!composited || rt.run.frameHeld || rt.run.heldEmpty) return false
-  breakHeldFrame(rt, rt.views.main)
+  breakHeldFrame(rt, rt.views.main, cause)
   return true
 }
 
-/** The drawn view's image is out of date: the main view's by the shared resource revision, as
- *  before any other view existed; another view's by its own hold alone, the main one kept. */
-export function drawnViewChanged(rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>) {
-  if (rt.views.active === rt.views.main) rt.run.gate.resourcesChanged()
-  else rt.run.gate.viewReplaced()
+/** The drawn view's image is out of date for `cause`: the main view's by the shared resource
+ *  revision, as before any other view existed; another view's by its own hold alone, the main one
+ *  kept. */
+export function drawnViewChanged(rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>, cause: number) {
+  if (rt.views.active === rt.views.main) rt.run.gate.resourcesChanged(cause)
+  else rt.run.gate.breakView(cause)
 }

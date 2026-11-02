@@ -16,6 +16,7 @@ import {
 import { decodeShadowMap, shadowTableRows, snapshotShadowMaps } from './shadows.ts'
 import type { FrameInspection } from './types.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
+import { CAUSE } from '../why/names.ts'
 
 /** The inspection each runtime awaits, until its image is read. */
 const asked = new WeakMap<WebgpuPagesRuntime, Promise<FrameInspection | null>>()
@@ -48,7 +49,7 @@ export function inspectFrame(rt: WebgpuPagesRuntime): Promise<FrameInspection | 
   })
   asked.set(rt, promise)
   // Origin of the resource change: an image is owed to the inspection, held view or not.
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.inspection)
   return promise
 }
 

@@ -3,19 +3,20 @@ import assert from 'node:assert/strict'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import { acceptPage, dropPage } from './pageApi.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
-/** The slice of the runtime an arrival or a drop touches, with the gate counting its resource
- *  revisions; `instances` are the packed ranks of the page's placements. */
+/** The slice of the runtime an arrival or a drop touches, with the gate keeping the cause of each
+ *  resource revision; `instances` are the packed ranks of the page's placements. */
 function runtime(instances = [7]) {
   const rec = { url: 'p', triangles: 1, indexBytes: 0 } as unknown as PageRec
   const touched: number[] = []
-  let resources = 0
+  const causes: number[] = []
   const rt = {
     run: {
       frame: 0,
       pageArrayEpoch: 0,
       deferredDrops: new Set<string>(),
-      gate: { resourcesChanged: () => resources++ },
+      gate: { resourcesChanged: (cause: number) => causes.push(cause) },
     },
     gpu: {},
     diag: { traceDiagnostic: () => {} },
@@ -42,7 +43,7 @@ function runtime(instances = [7]) {
       bootstrapKey: new Uint8Array(64),
     },
   } as unknown as WebgpuPagesCore
-  return { rt, rec, touched, resources: () => resources }
+  return { rt, rec, touched, causes, resources: () => causes.length }
 }
 
 test('an arrival the image does not read keeps the bytes but moves neither epoch nor revision', () => {
@@ -72,4 +73,9 @@ test("a page arriving or leaving names every placement's instance to the rank jo
   t.touched.length = 0
   dropPage(t.rt, 'p')
   assert.deepEqual(t.touched, [7, 9], 'the drop')
+  assert.deepEqual(
+    t.causes,
+    [CAUSE.pageLanded, CAUSE.pageDropped],
+    'each revision names its origin (`world.diagnostic.why`)',
+  )
 })
