@@ -1,6 +1,6 @@
 import { beginTranslucencyScale } from '../../blend/reducedView.ts'
 import { drawsFrontBeforeSampledMarking } from '../../lighting/manyLightsSampled/frame.ts'
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { countBlendDraws, drawBlendPass, encodeHoldout } from '../../blend/draw.ts'
 import { writeBlendView } from '../../blend/uniforms.ts'
 import { cutSkyItems } from '../../blend/expand/expansionViews.ts'

@@ -1,10 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAX_COMPLEXITY, MAX_FUNCTION_LINES, overBound } from './check-cohesion.ts'
+import { MAX_COMPLEXITY, MAX_FUNCTION_LINES, describeOver, overBound } from './check-cohesion.ts'
 import { functionsOf } from './check-cohesion-measure.ts'
 import { isTestModule, unitOf } from '../git/repository-files.ts'
 
-const bound = { lines: MAX_FUNCTION_LINES, complexity: MAX_COMPLEXITY }
 const inPackage = (name: string, text: string) => new Map([[`packages/sdk-core/src/${name}`, text]])
 
 /** A function of `lines` physical lines, one statement each so the count is the only variable. */
@@ -16,25 +15,28 @@ const branched = (branches: number) =>
   `export function deep(a: number) {\n${Array.from({ length: branches }, (_, i) => `  if (a === ${i}) return ${i};`).join('\n')}\n  return 0;\n}\n`
 
 test('a function over the line bound is red, and names the file, the line and the function', () => {
-  const over = overBound(inPackage('wide.ts', long(MAX_FUNCTION_LINES + 1)), bound)
+  const over = overBound(inPackage('wide.ts', long(MAX_FUNCTION_LINES + 1)))
   assert.equal(over.length, 1)
-  assert.match(over[0], /^packages\/sdk-core\/src\/wide\.ts:1 wide is \d+ lines$/)
+  assert.match(
+    describeOver(over[0]!),
+    /^packages\/sdk-core\/src\/wide\.ts:1 wide is \d+ lines with a complexity of \d+$/,
+  )
 })
 
 test('a function over the complexity bound is red, and says what it measures', () => {
-  const over = overBound(inPackage('deep.ts', branched(MAX_COMPLEXITY + 3)), bound)
+  const over = overBound(inPackage('deep.ts', branched(MAX_COMPLEXITY + 3)))
   assert.equal(over.length, 1)
-  assert.match(over[0], /deep\.ts:1 deep has a complexity of \d+$/)
+  assert.match(describeOver(over[0]!), /deep\.ts:1 deep is \d+ lines with a complexity of \d+$/)
 })
 
 test('a function at the bound is green — the bound is inclusive', () => {
-  assert.deepEqual(overBound(inPackage('at.ts', long(MAX_FUNCTION_LINES)), bound), [])
-  assert.deepEqual(overBound(inPackage('at.ts', branched(MAX_COMPLEXITY - 1)), bound), [])
+  assert.deepEqual(overBound(inPackage('at.ts', long(MAX_FUNCTION_LINES))), [])
+  assert.deepEqual(overBound(inPackage('at.ts', branched(MAX_COMPLEXITY - 1))), [])
 })
 
 test('a short function of many paths is red, and a long one of few is too', () => {
-  assert.equal(overBound(inPackage('a.ts', branched(MAX_COMPLEXITY + 1)), bound).length, 1)
-  assert.equal(overBound(inPackage('b.ts', long(MAX_FUNCTION_LINES + 1)), bound).length, 1)
+  assert.equal(overBound(inPackage('a.ts', branched(MAX_COMPLEXITY + 1))).length, 1)
+  assert.equal(overBound(inPackage('b.ts', long(MAX_FUNCTION_LINES + 1))).length, 1)
 })
 
 test('`&&`, `||` and `??` are branches: a guard written as a boolean operator is counted', () => {
@@ -94,5 +96,19 @@ test('a test, a fixture and a browser probe are never reported', () => {
   assert.ok(isTestModule('packages/sdk-core/src/a.perf.ts'))
   assert.ok(isTestModule('packages/sdk-core/src/a.gpu.ts'))
   assert.equal(isTestModule('packages/sdk-core/src/a.ts'), false)
-  assert.deepEqual(overBound(inPackage('wide.test.ts', long(MAX_FUNCTION_LINES + 5)), bound), [])
+  assert.deepEqual(overBound(inPackage('wide.test.ts', long(MAX_FUNCTION_LINES + 5))), [])
+})
+
+test('only a function a changed line meets is touched, and a name the file repeats is keyed by its rank', () => {
+  const body = Array.from({ length: MAX_FUNCTION_LINES }, (_, i) => `  s${i}();`).join('\n')
+  const source = `export const o = { run: () => 0 }\nconst run = () => {\n${body}\n}\nexport const p = { run() {\n${body}\n} }\n`
+  const second = MAX_FUNCTION_LINES + 4
+  const over = overBound(
+    inPackage('r.ts', source),
+    (_, first, last) => first <= second && second <= last,
+  )
+  assert.deepEqual(over.map((fn) => [fn.key.split('::')[1], fn.touched]).sort(), [
+    ['run~2', false],
+    ['run~3', true],
+  ])
 })

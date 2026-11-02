@@ -8,7 +8,7 @@ import { prepareWebgpuBackend } from '../prepare/prepare.ts'
 import { renderWebgpuPages } from '../render/render.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 

@@ -44,7 +44,7 @@ import {
   tileRectOf,
   OVERVIEW_TILE_MARGIN,
 } from '../visualizeModes.ts'
-import { TEXT_LINE } from '../../../diagnostic/textOverlay.ts'
+import { TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import { encodeDedicatedRays } from './hardware/dedicatedRays.ts'
 import { createSceneHardware } from './hardware/hardware.ts'
 import { HARDWARE_PARAMS } from './hardware/layout.ts'

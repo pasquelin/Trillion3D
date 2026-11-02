@@ -84,7 +84,7 @@ test('a reserved word is found as a local, a parameter or a member, never in a c
 const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
   'post/materials/postMaterials.ts',
-  'diagnostic/screenPass.ts',
+  'diagnostic/see/screenPass.ts',
   'lighting/bounce/reservoirGather/kernels.ts',
   'gpu/sort/sortKit.ts',
   'gpu/core/computeStages.ts',

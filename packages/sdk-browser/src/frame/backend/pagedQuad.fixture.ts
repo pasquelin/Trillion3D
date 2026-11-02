@@ -5,7 +5,7 @@ import { dagRoots, exactPrimitive } from '../../session/engine/pagesEngine.fixtu
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { QUAD_MANIFEST, quadMesh } from '../../session/engine/pagesEngineScenes.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 

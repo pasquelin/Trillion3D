@@ -1,6 +1,6 @@
 import type { PageRec } from '../selection/types.ts'
 import type { GpuPageCache } from '../pages/pool/pages.ts'
-import type { WebgpuDiagnosticChannel } from '../../frame/io/diagnostics.ts'
+import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
 import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
 import type { WebgpuResidencySets } from './sets.ts'

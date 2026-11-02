@@ -39,7 +39,7 @@ import type {
 import { sunCount } from './projectionView.ts'
 import { pipelinesFor, tablesGroup } from './projectionPipelines.ts'
 import { vsmPerLightState, vsmProjectionReserve } from './projectionStore.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 
 const PASS = `${VSM_PASS_PREFIX}projection.perLight`
 const CLEAR_LAYER: GPURenderPassColorAttachment = {

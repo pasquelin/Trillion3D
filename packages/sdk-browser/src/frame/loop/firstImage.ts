@@ -1,4 +1,4 @@
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { FALLBACK_REFRESH_MS } from '../scale/scaleTargets.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { viewLoading } from './unsettled.ts'

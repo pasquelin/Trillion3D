@@ -1,6 +1,6 @@
 import type { CullView } from '../../render/cutFreeze.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
-import type { DiagnosticMode } from '../../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import type { RankList } from '../../../geometry/cut/adoption/copyRanks.ts'
 import type { GpuSelection, SelectionUniforms } from '../../../gpu/core/selection.ts'

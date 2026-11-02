@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { PROFILE_COLUMNS } from '../../../../sdk-core/src/lighting/subsurfaceProfile/table.ts'
 import { glyphBits } from '../../hair/debugFont.ts'
-import { SCREEN_PASS_VERTEX } from '../../diagnostic/screenPass.ts'
+import { SCREEN_PASS_VERTEX } from '../../diagnostic/see/screenPass.ts'
 import { SSS_COMMON_WGSL } from './commonWgsl.ts'
 import { SSS_RADIUS_SCALE_WORD } from './shape.ts'
 

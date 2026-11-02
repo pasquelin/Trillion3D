@@ -6,7 +6,7 @@ import {
   TAA_DILATE_VELOCITY_PASS,
   TAA_REJECT_SHADING_PASS,
   TAA_SPATIAL_ANTI_ALIASING_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { buildComputeStage, preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import type { AnalysisLayouts } from './analysisLayouts.ts'
 import { TEXEL_TILE } from './velocityWgsl.ts'

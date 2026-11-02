@@ -17,7 +17,7 @@ export const FAMILY_MODULES = {
   deformation: ['sdk-browser/src/deformation/deformationCode.js'],
   effects: ['sdk-browser/src/post/effects/effectCode.js'],
   guides: ['sdk-browser/src/guides/guideCode.js'],
-  diagnostics: ['sdk-browser/src/diagnostic/viewCode.js'],
+  diagnostics: ['sdk-browser/src/diagnostic/see/viewCode.js'],
   measurement: ['sdk-browser/src/measurement/measurementCode.js'],
   benchmark: ['sdk-browser/src/session/world/hardwareBenchmark.js'],
   worldStream: ['sdk-browser/src/geometry/hlod/worldRootPages.js'],

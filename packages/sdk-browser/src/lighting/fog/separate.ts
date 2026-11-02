@@ -13,7 +13,7 @@ import {
   FOG_BLUR_PASS,
   FOG_SEPARATE_PASS,
   FOG_UPSAMPLE_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlending.ts'
 import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'

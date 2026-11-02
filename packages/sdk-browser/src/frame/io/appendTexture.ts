@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { poolLayerBytes, poolLayerLimit } from '../../materials/texture/tiles.ts'

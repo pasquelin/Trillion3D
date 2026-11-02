@@ -31,7 +31,7 @@ import { createSceneHeterogeneousVolumeStore } from '../../../sdk-core/src/scene
 import { sparseVolumesReader } from '../lighting/heterogeneousVolumes/sparseVolumeLoad.ts'
 import { dagWarningsDiagnostic } from '../../../sdk-core/src/contracts/dagWarnings.ts'
 import { createTextureCaches, type TextureCache } from '../materials/texture/textureCaches.ts'
-import { resolveDiagnosticGpuVariant } from '../diagnostic/gpuVariant.ts'
+import { resolveDiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import { declareImportedLights, loadImportedLights } from '../lighting/importedLights.ts'
 import { lightProfileReader } from '../lighting/lightProfile/profileFile.ts'
 import type { EngineContext, Engine } from './engine/types.ts'

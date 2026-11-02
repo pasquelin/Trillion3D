@@ -5,7 +5,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { BLOOM_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { filterPrograms, type FilterPairs } from '../../filters/filterPrograms.ts'
 import { finishLayout } from '../../finish/finishLayout.ts'

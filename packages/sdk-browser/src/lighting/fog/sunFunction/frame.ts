@@ -3,7 +3,7 @@ import { readLightFunctionSetting as read } from '../../../../../sdk-core/src/co
 import { volumetricFogKnobs } from '../../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { ResolvedVolumetricFog } from '../../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import { FOG_SUN_LIGHT_FUNCTION_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { FOG_SUN_LIGHT_FUNCTION_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { computeUniformEntry } from '../../../gpu/core/computeBindings.ts'

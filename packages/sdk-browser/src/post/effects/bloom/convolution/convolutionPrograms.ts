@@ -11,7 +11,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import { BLOOM_PASS } from '../../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../../../scene/targetFormats.ts'
 import { finishLayout } from '../../../finish/finishLayout.ts'
 import { FFT_BINDINGS, FFT_BYTES, FFT_LANES, fftShader } from './fftWgsl.ts'

@@ -1,6 +1,6 @@
 import { ensureSet, type HeldSet } from '../../../gpu/core/heldTextures.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
-import { SURFACE_CACHE_ATLAS_LABEL } from '../../../diagnostic/stage/passLabels.ts'
+import { SURFACE_CACHE_ATLAS_LABEL } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
 import {
   LIGHTING_PARAMS,

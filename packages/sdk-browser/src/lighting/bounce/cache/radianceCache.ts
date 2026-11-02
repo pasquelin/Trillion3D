@@ -18,7 +18,7 @@ import {
   type LitListResources,
   type LitListRun,
 } from '../../reflections/hitLighting/listPasses.ts'
-import { BOUNCE_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { BOUNCE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { atlasLimitFailure } from '../limits.ts'
 import {
   cacheFilterBinder,

@@ -62,7 +62,7 @@ its output ([The display finishing](the-display-finishing.md#the-display-finishi
 ## The passes
 
 Compute dispatches (`analysis.ts`, `historyUpdate.ts`), timed under `TAA_*_PASS`
-(`diagnostic/stage/passLabels.ts`).
+(`diagnostic/time/stage/passLabels.ts`).
 
 Before the sky, fog, clouds and translucency (`measureBeforeTranslucency`, `post/taa/frame.ts`, at the
 head of `encodeSkyAndClouds`) it measures the flicker luma (gamma space, eight bits) and, for the thin

@@ -7,7 +7,7 @@ import { SSS_COMMON_WGSL } from './commonWgsl.ts'
 import { subsurfacePrograms } from './pipelines.ts'
 import { SSS_RECONSTRUCT_WGSL } from './setupWgsl.ts'
 import { sssShapeHeader, subsurfaceShapeKey, type SubsurfaceShape } from './shape.ts'
-import { SUBSURFACE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { trackPixelReading } from './pixelReading.ts'
 
 /** The floats of the debug buffer: the pixel asked (two, in the image's pixels), then what the kernel found of it (`PIXEL_FIELDS`). */

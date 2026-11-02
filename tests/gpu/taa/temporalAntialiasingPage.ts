@@ -4,7 +4,7 @@
 // internal is read: `setTransform` on one side, read-back pixels and `frameHeld` on the other.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import {
   VIEWPORT,
   batisseur,

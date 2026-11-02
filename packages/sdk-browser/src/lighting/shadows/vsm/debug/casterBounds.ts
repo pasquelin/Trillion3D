@@ -1,6 +1,6 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/textOverlay.ts'
+import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import { debugColor } from '../../../../hair/debugLines.ts'
 import { rootWorldBox } from '../../../../geometry/selection/rootWorld.ts'
 import { encodeShadowCasterColor } from './casterColor.ts'

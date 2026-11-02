@@ -25,7 +25,7 @@ import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
   VSM_DENOISE_PASS,
   VSM_DENOISE_TILES_PASS,
-} from '../../../../diagnostic/stage/passLabels.ts'
+} from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { chainReady, preparedComputePipeline } from '../../../deferred/fullscreen.ts'
 import type { PreparedPipeline } from '../../../deferred/fullscreen.ts'

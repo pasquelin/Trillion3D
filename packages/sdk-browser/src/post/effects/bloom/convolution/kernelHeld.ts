@@ -1,6 +1,6 @@
 import type { BloomKernelImage } from '../../../../../../sdk-core/src/contracts/bloomConvolutionOptions.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
-import { BLOOM_PASS } from '../../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import type { KernelStats } from './kernelStats.ts'
 import type { ConvolutionPlan } from './plan.ts'
 

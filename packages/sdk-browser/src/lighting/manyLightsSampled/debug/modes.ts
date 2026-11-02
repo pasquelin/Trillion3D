@@ -1,7 +1,7 @@
 /**
  * THE NUMBERED DEBUG VIEWS OF THE SAMPLED LIGHTING and how a view picks one: a setting (`sampledLightsVisualize`) or a diagnostic mode. Pure choices, no GPU.
  */
-import type { DiagnosticMode } from '../../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import type { SampledLightsSettings } from '../parameters.ts'
 
 /** The numbered views, as the shader reads them. */

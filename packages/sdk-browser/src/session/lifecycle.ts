@@ -9,7 +9,7 @@ import type { ExplorerSession } from './session.ts'
 import type { createExplorerStreaming } from '../scene/drive/streaming.ts'
 import type { PageStreaming } from '../geometry/streaming/pageStreamer.ts'
 import { retainHeldUrls } from '../geometry/streaming/hostRanks.ts'
-import type { EngineProfiler } from '../diagnostic/telemetry.ts'
+import type { EngineProfiler } from '../diagnostic/time/telemetry.ts'
 import type { JobProgress } from '../../../sdk-core/src/runtime/jobs/jobs.ts'
 
 /** How `awaitPages` waits: with or without a picture, and who hears the pages land. */

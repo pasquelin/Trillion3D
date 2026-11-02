@@ -10,7 +10,7 @@ import { fixtures } from './materialFixtures.ts'
 import { SUN, type Fixture } from './materialFixtureShape.ts'
 import { truthOf, type TruthReading } from './materialTruth.ts'
 import { sceneOf, rgbAt, engineImage, CLEAR_COLOR } from './materialPixelsRender.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { backgroundRgb } from '../../../bench/oracles/browser/cpu-image/math.ts'
 import {
   createSceneLightStore,

@@ -16,7 +16,7 @@ import {
 import { coarseQuadScene } from './coarseQuads.fixture.ts'
 import { settledImage } from './settledImage.fixture.ts'
 import { deepQuadScene } from './deepQuad.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 
 test('detail replaces the complete GPU fallback only after every replacement is uploaded', async () => {
   installGpuGlobals()

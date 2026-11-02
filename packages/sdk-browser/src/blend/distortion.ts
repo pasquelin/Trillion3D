@@ -2,7 +2,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { chainReady } from '../lighting/deferred/fullscreen.ts'
 import { drawBlendRuns } from './draw.ts'
-import { DISTORTION_APPLY_PASS, DISTORTION_PASS } from '../diagnostic/stage/passLabels.ts'
+import { DISTORTION_APPLY_PASS, DISTORTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { DISTORTION_GROUP, type TransmitPipelines } from './stagePipelines.ts'
 import { drawsDistortion } from './distortionDrawn.ts'
 

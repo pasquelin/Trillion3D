@@ -1,5 +1,5 @@
 import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
-import { log } from '../../diagnostic/log.ts'
+import { log } from '../../diagnostic/events/log.ts'
 
 /** `TilePool` (`./compactWgsl.ts`): start, capacity, entries asked, entries the lists hold. */
 const STATE_BYTES = 16

@@ -4,7 +4,7 @@
 // primary button, and its wheel says no delta mode; these press any button and wheel in pixels, as
 // a mouse does. And the camera probe: one manual world whose controller is swapped, the image of
 // the pose a gesture starts from kept, what differs once the gesture is undone counted.
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { MeasuredWorld } from '../../../packages/sdk-browser/src/session/explorer.ts'
 import {
   worldControls,

@@ -8,7 +8,7 @@ import {
 import { buildComputeStage } from '../../../gpu/core/computeStages.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
-import { MOTION_BLUR_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { HALF_IMAGE_FORMAT } from '../../filters/levelSizes.ts'
 import { CLASSIFY_BINDINGS, CLASSIFY_TWO_BINDINGS, classifyShader } from './classifyWgsl.ts'
 import { GATHER_BINDINGS, GATHER_TWO_BINDINGS, gatherShader } from './dilateWgsl.ts'

@@ -16,7 +16,7 @@ import { TILE_CLASS } from './tileClass.ts'
 import { litSteps } from './litProgram.ts'
 import { perLightPassWgsl } from './perLightPassWgsl.ts'
 import { pipelinesSettled } from './compileLedger.ts'
-import { SURFACE_COLOUR_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SURFACE_COLOUR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 const KEY = { ...FULL_CONTRACT, lobeless: true, contactless: true }
 const CLASS = TILE_CLASS.simple

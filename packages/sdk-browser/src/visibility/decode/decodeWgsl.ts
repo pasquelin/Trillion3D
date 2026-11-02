@@ -20,7 +20,7 @@ import {
   PLACEMENT_PAGE_MARKS,
   PLACEMENT_VELOCITY,
 } from '../../geometry/dag/info/placementInfoLayout.ts'
-import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/colors.ts'
+import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/see/colors.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../shader/pageWgsl.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
 import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'

@@ -3,7 +3,7 @@
  * sum of the weights (four decimals, in eight columns), whether it was seen (two decimals, six columns), its kind (seven columns) and its name.
  */
 import { textSegments } from '../../../../hair/debugFont.ts'
-import { TEXT_LINE } from '../../../../diagnostic/textOverlay.ts'
+import { TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import {
   COMPLEXITY_KIND,
   COMPLEXITY_KIND_NAMES,

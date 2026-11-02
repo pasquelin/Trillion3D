@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { MATERIAL_SURFACES_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { MATERIAL_SURFACES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND, dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

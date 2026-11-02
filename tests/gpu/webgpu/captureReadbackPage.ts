@@ -4,7 +4,7 @@
 import { readGpuImage } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
 import { redCount, untilHeld } from '../../kit/device/sceneImageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { flipRows, gaps, writePattern } from '../../kit/device/patternImage.ts'

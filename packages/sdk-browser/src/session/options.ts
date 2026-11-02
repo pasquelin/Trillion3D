@@ -5,9 +5,9 @@ import type {
   CameraPose,
   PreparationProgress,
 } from '../../../sdk-core/src/contracts/base.ts'
-import type { EngineDiagnostic, DiagnosticDetail } from '../diagnostic/types.ts'
+import type { EngineDiagnostic, DiagnosticDetail } from '../diagnostic/events/types.ts'
 import type { EngineFactory } from './engine/factory.ts'
-import type { DiagnosticGpuVariant } from '../diagnostic/gpuVariant.ts'
+import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 
 /** A named view of a scene a page can jump to. */
 export type PointOfInterest = {
@@ -143,7 +143,7 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** Keep drawing a still view whose temporal history is whole instead of holding its converged
    *  image: every frame then costs a full draw, what a cost measurement reads. Off by default. */
   drawConverged?: boolean
-  /** A GPU DIAGNOSTIC variant (`../diagnostic/gpuVariant.ts`): it neutralises a factor of the
+  /** A GPU DIAGNOSTIC variant (`../diagnostic/experiments/gpuVariant.ts`): it neutralises a factor of the
    *  frame to split its duration, and therefore renders an image different from production.
    *  Absent by default; refused outside `diagnosticDetail: 'trace'`. */
   diagnosticGpuVariant?: DiagnosticGpuVariant

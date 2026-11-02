@@ -26,7 +26,7 @@ import {
   RASTER_TESTED_DEPTH_PASS,
   VISIBILITY_PRIMARY_PASS,
   VISIBILITY_SECONDARY_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { backendOf, camera, quadScene } from '../backend/testScenes.fixture.ts'

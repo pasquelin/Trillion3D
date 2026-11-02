@@ -1,6 +1,6 @@
 import { cullOf, transmitsRank, variantOf, waterRank } from './plan/planCull.ts'
 import { modePipelines, type BlendModePipelines } from './stagePipelines.ts'
-import type { blendVariantPipeline } from '../diagnostic/gpuVariant.ts'
+import type { blendVariantPipeline } from '../diagnostic/experiments/gpuVariant.ts'
 
 /**
  * THE BLEND STAGE OF THE SKY MESHES' CAPTURE (`../frame/render/encodeSkyMeshFace.ts`): the blend modes' own fragment stage, drawn with

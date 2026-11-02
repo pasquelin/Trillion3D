@@ -8,7 +8,7 @@
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { liveBuffer, resourceEntry } from '../../gpu/bind/liveEntries.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { ROOT_BOXES_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { ROOT_BOXES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { OpenPass } from '../../gpu/core/lazyComputePass.ts'
 import { takeMoved } from './rootMoves.ts'
 import { ROOT_BOXES_ENTRY, ROOT_BOXES_FRAMES_BINDING, ROOT_BOXES_WGSL } from './rootBoxesWgsl.ts'

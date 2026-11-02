@@ -12,7 +12,7 @@ import { leafKernels } from '../../geometry/dag/tree/treeKernels.ts'
 import type { TreeLeaves } from '../../geometry/dag/tree/treeFollow.ts'
 import { liveBuffer, resourceEntry } from '../../gpu/bind/liveEntries.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { TREE_LEAVES_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TREE_LEAVES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   TREE_LEAVES_FRAMES_BINDING,
   TREE_LEAVES_NODES_BINDING,

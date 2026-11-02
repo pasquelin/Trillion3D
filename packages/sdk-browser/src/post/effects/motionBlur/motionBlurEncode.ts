@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { MOTION_BLUR_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { heldColour } from '../../../gpu/core/heldAttachment.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'
 import { SCATTER_QUADS, SCATTER_VERTICES } from './dilateWgsl.ts'

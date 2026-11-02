@@ -7,9 +7,9 @@
 //   quick      the sources alone — it answers in well under a minute, which is when a formatting
 //              or a lint mistake should be reported, not after the Rust suite; a
 //              documentation-only pull request, whose code jobs are skipped, still runs it;
-//              `check:cohesion` is deliberately NOT one of them: it reads the modules a branch
-//              touches and is a step of `check:changed`. Run against the whole tree it reports the
-//              417 functions that predate it — that is the queue it works through, not a failure,
+//              `check:cohesion` is deliberately NOT one of them: it reads the functions a branch
+//              changes and is a step of `check:changed`. Run against the whole tree it reports the
+//              functions that predate it — that is the queue it works through, not a failure,
 //              and a gate that cannot go green is not a gate;
 //   typescript the `tsc` build and the gates that read its products, the CDN core's gzip budget among them. `check:types:browser` belongs here:
 //              `check:structure` reads `tsconfig.core.json`, which covers `sdk-core` alone, so the

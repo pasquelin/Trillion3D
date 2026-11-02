@@ -1,7 +1,7 @@
 import { loadClusterManifest } from '../scene/manifestRead.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { AssetScope } from '../../../sdk-core/src/contracts/base.ts'
-import type { createDiagnosticChannel } from '../diagnostic/channel.ts'
+import type { createDiagnosticChannel } from '../diagnostic/events/channel.ts'
 
 type Diagnose = (phase: string, message: string, context?: Record<string, unknown>) => void
 

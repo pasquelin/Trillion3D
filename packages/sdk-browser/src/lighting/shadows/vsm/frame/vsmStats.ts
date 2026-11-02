@@ -1,12 +1,12 @@
 // The shadow maps' counters, stage times and memory, as the stats panel lists them, and the
 // diagnostics a set keeps of its last frame.
 import type { GpuPassTimings } from '../../../../../../sdk-core/src/contracts/metrics.ts'
-import type { GpuTimingSample } from '../../../../gpu/timing/types.ts'
+import type { GpuTimingSample } from '../../../../diagnostic/time/gpu/types.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { VSM_STAGES } from '../../../../diagnostic/metricKeys.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
-import { gpuTotalsBy } from '../../../../diagnostic/stage/mapping.ts'
-import { passWindowMs } from '../../../../gpu/timing/spans.ts'
+import { VSM_STAGES } from '../../../../diagnostic/world/metricKeys.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { gpuTotalsBy } from '../../../../diagnostic/time/stage/mapping.ts'
+import { passWindowMs } from '../../../../diagnostic/time/gpu/spans.ts'
 import { RENDER_LABEL } from '../render/renderPipes.ts'
 import { BUILD_PASS } from '../occlusion/occlusionPass.ts'
 import type { EngineVsm } from './engineVsm.ts'

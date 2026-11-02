@@ -1,6 +1,6 @@
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { PRIORITY_HISTOGRAM_SIZE } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
-import type { DiagnosticMode } from '../../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
 
 /**

@@ -14,7 +14,7 @@ import { hasTextureFormatsTier1 } from '../../gpu/core/textureFormatsTier.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
-import { SUBSURFACE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { preparedPipeline } from '../deferred/fullscreen.ts'
 import {
   SSS_ARGUMENTS,

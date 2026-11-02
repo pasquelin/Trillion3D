@@ -8,7 +8,7 @@ import {
   HEIGHT_FOG_PASS,
   SURFACE_COLOUR_PASS,
   TILE_CLASSIFICATION_PASS,
-} from '../../../packages/sdk-browser/src/diagnostic/stage/passLabels.ts'
+} from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { passKey } from '../report/summary.ts'
 import * as K from './passConstants.ts'
 

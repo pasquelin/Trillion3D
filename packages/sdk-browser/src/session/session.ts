@@ -1,10 +1,10 @@
-import { cpuNow } from '../diagnostic/stopwatch.ts'
+import { cpuNow } from '../diagnostic/time/stopwatch.ts'
 import { DEFAULT_SCOPE } from '../../../sdk-core/src/contracts/base.ts'
 import type { AssetScope } from '../../../sdk-core/src/contracts/base.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { RuntimeEvent } from '../../../sdk-core/src/runtime/events.ts'
 import type { MeasuredWorldOptions } from './options.ts'
-import { createDiagnosticChannel } from '../diagnostic/channel.ts'
+import { createDiagnosticChannel } from '../diagnostic/events/channel.ts'
 import { watchOpening } from './openWatch.ts'
 
 /** The two observer outlets every explorer module reports through. */

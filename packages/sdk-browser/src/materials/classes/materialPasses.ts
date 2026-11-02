@@ -5,13 +5,13 @@ import { encodeClosureTiles } from '../../visibility/closureTiles/closureTiles.t
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { readsTime } from '../graph/surfaceClasses.ts'
-import { isTimedApart } from '../../gpu/core/timedEncoder.ts'
+import { isTimedApart } from '../../diagnostic/time/gpu/timedEncoder.ts'
 import {
   MATERIAL_BINS_PASS,
   MATERIAL_COMPUTE_PASS,
   MATERIAL_SHADING_PASS_PREFIX,
   MATERIAL_SURFACES_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { readShadingSetting } from '../../../../sdk-core/src/contracts/shadingOptions.ts'
 import { shadeBinningQuads } from './shadeBins.ts'

@@ -20,7 +20,7 @@ import { askFogVolume } from '../render/encodeFogVolume.ts'
 import { askTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { askTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { askScreenProbes } from '../../lighting/bounce/screen/frame.ts'
-import { log } from '../../diagnostic/log.ts'
+import { log } from '../../diagnostic/events/log.ts'
 import { takeRefusals, track } from '../../lighting/deferred/compileLedger.ts'
 import {
   blueNoiseNow,

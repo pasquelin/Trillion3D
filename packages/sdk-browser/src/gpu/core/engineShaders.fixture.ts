@@ -82,9 +82,12 @@ import {
 } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
 import { POOL_FINISH_SHADER, POOL_SHADER } from '../../lighting/bounce/pool/poolWgsl.ts'
 import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER } from '../../lighting/bounce/pool/poolMarkWgsl.ts'
-import { DIAGNOSTIC_SHADE_WGSL, diagnosticVisWgsl } from '../../diagnostic/gpuGeometry.ts'
+import {
+  DIAGNOSTIC_SHADE_WGSL,
+  diagnosticVisWgsl,
+} from '../../diagnostic/experiments/gpuGeometry.ts'
 import { OUTLINE_WGSL } from '../../post/effects/outline/outlineWgsl.ts'
-import { FRAME_DIFFERENCE_WGSL } from '../../frame/render/frameDifferenceWgsl.ts'
+import { FRAME_DIFFERENCE_WGSL } from '../../diagnostic/see/frameDifferenceWgsl.ts'
 import { GUIDE_WGSL } from '../../guides/guideShaders.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { lightTilesShader } from '../../lighting/tiles/shader.ts'

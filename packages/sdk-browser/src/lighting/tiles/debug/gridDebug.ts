@@ -3,7 +3,7 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
-} from '../../../diagnostic/screenPass.ts'
+} from '../../../diagnostic/see/screenPass.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { chainReady } from '../../deferred/fullscreen.ts'
 import { LIGHT_GRID_DEBUG_WGSL } from './gridDebugWgsl.ts'

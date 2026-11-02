@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
-import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/textOverlay.ts'
+import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import { debugColor } from '../../../../hair/debugLines.ts'
 import { VSM_MIPS } from '../constants.ts'
 

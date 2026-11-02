@@ -12,7 +12,10 @@
 import { cutSteps, type CutProgress, type CutSteps } from '../cut/cutSteps.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import type { PackedDag } from '../types.ts'
-import { selectionRepeat, type DiagnosticGpuVariant } from '../../../diagnostic/gpuVariant.ts'
+import {
+  selectionRepeat,
+  type DiagnosticGpuVariant,
+} from '../../../diagnostic/experiments/gpuVariant.ts'
 import { createDagResources } from '../resources.ts'
 import { createDagRuntime } from '../runtime/runtime.ts'
 import type { RootsOnGpu } from '../runtime/runtimeOps.ts'

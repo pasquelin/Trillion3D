@@ -21,7 +21,7 @@ import {
   RASTER_OCCLUDER_DEPTH_PASS,
   RASTER_TESTED_DEPTH_PASS,
   RASTER_DEPTH_EXPORT_PASS,
-} from '../diagnostic/stage/passLabels.ts'
+} from '../diagnostic/time/stage/passLabels.ts'
 import { FOG_PASS, LIGHTING_PASS, litFrames } from './fogFrames.fixture.ts'
 
 test('a frame with the volumetric fog on builds the volume between the light lists and the lighting, its three passes in order', async () => {

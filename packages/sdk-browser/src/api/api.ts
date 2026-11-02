@@ -1,4 +1,4 @@
-import { DIAGNOSTICS } from '../../../sdk-core/src/runtime/diagnostics.ts'
+import { DIAGNOSTICS } from '../../../sdk-core/src/diagnostic/views.ts'
 import { releaseAll } from '../../../sdk-core/src/runtime/releasable.ts'
 import type { ExplorerProbe } from '../session/capabilityProbe.ts'
 import type { ExplorerSource } from '../session/prepare.ts'

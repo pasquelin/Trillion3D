@@ -9,7 +9,7 @@
  * `VSM_META_FORCE_CACHED`, a layer written this image (cleared or drawn) `VSM_META_DYNAMIC_DRAWN` / `VSM_META_STATIC_DRAWN`, and a layer the casters invalidated
  * `VSM_META_DYNAMIC_STALE` / `VSM_META_STATIC_STALE`.
  */
-import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/runtime/diagnostics.ts'
+import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
 import { greenToRedTurbo } from '../../../../../../math/src/wgsl/turbo.ts'
@@ -32,10 +32,7 @@ import {
   VSM_PROJECTION_PIXEL_OF_WGSL,
 } from './projectionEntryWgsl.ts'
 import { VSM_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
-import {
-  VSM_PROJECTION_OPAQUE_WGSL,
-  VSM_PROJECTION_PIXEL_WGSL,
-} from './projectionPixelWgsl.ts'
+import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
 import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from './projectionRegionWgsl.ts'
 import {
   BINDINGS_WGSL,

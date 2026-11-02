@@ -58,8 +58,8 @@ async function main(): Promise<void> {
       case 'check:lines':
         run('node', ['scripts/check/check-file-lines.ts', '--changed'])
         break
-      // The two bounds a runtime module answers to instead of the line count, read on the modules
-      // this branch touches.
+      // The two bounds a runtime module answers to instead of the line count, read on the functions
+      // this branch changes.
       case 'check:cohesion':
         run('node', ['scripts/check/check-cohesion.ts', '--changed'])
         break

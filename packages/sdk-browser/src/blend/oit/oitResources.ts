@@ -18,7 +18,7 @@ import { wordViews } from '../../gpu/core/wordViews.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
-import { OIT_COMBINE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from './oitWgsl.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {

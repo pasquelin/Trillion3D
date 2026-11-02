@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { rayTracingTreeOf, soupIndices } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {

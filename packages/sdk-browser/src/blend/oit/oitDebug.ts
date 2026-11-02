@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
-import { createTextOverlay, TEXT_LINE } from '../../diagnostic/textOverlay.ts'
+import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../hair/debugLines.ts'
 import {
   OIT_PASS_REGULAR,
