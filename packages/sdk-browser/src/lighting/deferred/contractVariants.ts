@@ -2,9 +2,9 @@ import { createLitProgram, type LitProgram } from './litProgram.ts'
 import type { DeferredBindings } from './program.ts'
 import {
   CUT_COUNT,
-  SERVING,
   cutsIn,
   keyOf,
+  servingOf,
   twinOf,
   variantLabel,
   type ContractKey,
@@ -166,7 +166,7 @@ class LitVariantTable<P> {
    *  first, else without —: each step serves more scenes than the one before, the last the one
    *  with every code path. */
   lending(bounce: boolean, narrow: boolean, set: number) {
-    for (const own of SERVING[set]) {
+    for (const own of servingOf(set)) {
       const slot = this.variants[slotOf(narrow, own)]
       const program = slot[+bounce].program ?? slot[0].program
       if (program) return program
