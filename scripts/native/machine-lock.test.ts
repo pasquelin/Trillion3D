@@ -39,3 +39,16 @@ test("a dead holder's lock is taken, and released by its new holder alone", (t) 
   rmSync(path)
   assert.equal(existsSync(path), false)
 })
+
+test('a takeover a process died in is forgotten, and one under way is left to its holder', (t) => {
+  const path = lockPath(t)
+  writeFileSync(path, JSON.stringify({ pid: 2 ** 22 + 17, step: 'crashed' }))
+  writeFileSync(`${path}.takeover`, JSON.stringify({ pid: process.ppid }))
+  const holder = { pid: process.pid, step: 'test' }
+  assert.equal(tryLock(path, holder, processAlive), null, 'under way: not taken yet')
+  writeFileSync(`${path}.takeover`, JSON.stringify({ pid: 2 ** 22 + 17 }))
+  const taken = tryLock(path, holder, processAlive)
+  assert.ok(taken && 'release' in taken, 'its holder is gone: the lock is taken over')
+  assert.equal(existsSync(`${path}.takeover`), false)
+  taken.release()
+})
