@@ -153,7 +153,7 @@ const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef
 // Retaken when a verifying image's speaking pixels came to name what is missing (`feedbackMissing`, `feedbackSwap`): the rows swap each time they speak.
 // Retaken when the shadow trace lost its block vote and its subgroup plumbing, and a translucent fragment's own trace
 // took at least `VSM_UNFILTERED_RAYS` rays, as it is never denoised.
-const BLEND = 'a575663f5f899e2081f6292b592a470618983dff51d14b3217e232c2c2cae1a5'
+const BLEND = '9aa4d4b73c3011c409285dd10ddd2308e0336c4d724bb9c3d06d0835d7d32585'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */
