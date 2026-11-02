@@ -12,22 +12,29 @@ const PART_ALIGN = 32
 export const READBACKS = 2
 
 /** What an image's readback says of it, filled when the image closes (`closeImage.ts`): its frame,
- *  its passes, the bytes its timestamps take, and its metadata. */
+ *  the round it opened in (`TimingState.round`), whether it was sampled for the readers alone
+ *  (`readerOnly`: no sample the engine consumes), its passes, the bytes its timestamps take, and
+ *  its metadata. */
 export type TimedRead = {
   frame: number
+  round: number
+  readerOnly: boolean
   entries: TimingEntry[]
   used: number
   metadata: Record<string, unknown>
 }
 
 /** The timestamps' sets, the buffer they resolve through, and the ring an image's timestamps come
- *  back through, a buffer per image in flight (`closeImage.ts`, `timingReadbacks`). The timer holds `capacity`
- *  timestamps, `sets` of `QUERY_SET_SIZE` each; it grows between images (`requestGrowth`). */
+ *  back through, a buffer per image in flight (`closeImage.ts`, `timingReadbacks`): the images
+ *  sampled at the engine's own cadence through `readbacks`, those sampled for the readers alone
+ *  through `readerReadbacks`, made at the first. The timer holds `capacity` timestamps, `sets` of
+ *  `QUERY_SET_SIZE` each; it grows between images (`requestGrowth`). */
 export type TimingResources = {
   sets: GPUQuerySet[]
   capacity: number
   resolve: GPUBuffer
   readbacks: ReadbackRing<TimedRead>
+  readerReadbacks?: ReadbackRing<TimedRead>
   /** A growth is being validated (`requestGrowth`); false once the timer is given up. */
   growing: boolean
   alive: boolean
@@ -76,6 +83,9 @@ export type TimingImage = {
   finished: number
   /** Set when the queue took one of the image's parts: the image is then closed with it, never cancelled (`markSubmitted`). */
   taken?: boolean
+  /** Set once the image closed or was dropped: a part finished later resolves nothing into its
+   *  buffer, which may be mapped or another image's by then. */
+  closed?: boolean
   read: GPUBuffer
   limit: number
   tag: TimedRead
@@ -193,6 +203,7 @@ function resolveParts(
   image: TimingImage,
   resources: TimingResources,
 ) {
+  if (image.closed) return
   const { at } = part
   for (let first = 0; first < at.length;) {
     let last = first
@@ -202,6 +213,24 @@ function resolveParts(
   }
   if (at.length) part.resolved = true
   part.order = image.finished++
+}
+
+/** `target` behind a wrapper that answers `own`'s own keys first (never what `own` inherits:
+ *  `constructor`, `toString` are `target`'s): every other method is `target`'s, bound to it once
+ *  at its first read and kept, so a read makes nothing. */
+export function wrapEncoder(target: GPUCommandEncoder, own: Record<PropertyKey, unknown>) {
+  const bound = new Map<PropertyKey, unknown>()
+  return new Proxy(target, {
+    get(_, key) {
+      if (Object.hasOwn(own, key)) return own[key]
+      let value = bound.get(key)
+      if (value !== undefined) return value
+      value = Reflect.get(target, key, target)
+      if (typeof value !== 'function') return value
+      bound.set(key, (value = value.bind(target)))
+      return value
+    },
+  })
 }
 
 /**
@@ -220,23 +249,20 @@ export function instrumentTimingEncoder(
   resources: TimingResources,
   device: GPUDevice,
 ): GPUCommandEncoder {
-  return new Proxy(encoder, {
-    get(target, key) {
-      if (key === TIMED_ENCODER) return true
-      if (key === TIMED_APART) return image.apart
-      if (key === 'beginRenderPass')
-        return (descriptor = {} as GPURenderPassDescriptor) =>
-          target.beginRenderPass(timedDescriptor(descriptor, key, part, image, resources, device))
-      if (key === 'beginComputePass')
-        return (descriptor: GPUComputePassDescriptor = {}) =>
-          target.beginComputePass(timedDescriptor(descriptor, key, part, image, resources, device))
-      if (key === 'finish')
-        return (descriptor?: GPUCommandBufferDescriptor) => {
-          resolveParts(target, part, image, resources)
-          return target.finish(descriptor)
-        }
-      const value = Reflect.get(target, key, target)
-      return typeof value === 'function' ? value.bind(target) : value
+  return wrapEncoder(encoder, {
+    [TIMED_ENCODER]: true,
+    [TIMED_APART]: image.apart,
+    beginRenderPass: (descriptor = {} as GPURenderPassDescriptor) =>
+      encoder.beginRenderPass(
+        timedDescriptor(descriptor, 'beginRenderPass', part, image, resources, device),
+      ),
+    beginComputePass: (descriptor: GPUComputePassDescriptor = {}) =>
+      encoder.beginComputePass(
+        timedDescriptor(descriptor, 'beginComputePass', part, image, resources, device),
+      ),
+    finish(descriptor?: GPUCommandBufferDescriptor) {
+      resolveParts(encoder, part, image, resources)
+      return encoder.finish(descriptor)
     },
   })
 }

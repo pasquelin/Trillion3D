@@ -1,34 +1,37 @@
 import { createReadbackRing, ReadbackRefused } from '../../../gpu/core/readbackRing.ts'
 import { failedSample, summarizeTimestamps, timingEntries } from './sample.ts'
 import { READBACKS, type TimedRead } from './encoder.ts'
-import type { TimingState } from './timingState.ts'
+import { readbacksOf, setLast, settle, type TimingState } from './timingState.ts'
 
-/** Closes the image: `encoder` is its last submission, and every part resolved so far is read. */
+/** Closes the image: `encoder` is its last submission, and every part resolved so far is read,
+ *  whichever submitted last; the image is given up unread when it timed nothing or outgrew the
+ *  timer. */
 export function closeTimedImage(
   state: TimingState,
   encoder: GPUCommandEncoder,
   metadata: Record<string, unknown>,
 ) {
   const image = state.active
-  if (!image || !image.parts.has(encoder)) return
+  if (!image?.parts.has(encoder)) return
   state.active = undefined
+  image.closed = true
   const entries = timingEntries(image.parts.values())
-  const readbacks = state.resources?.readbacks
-  const ring = image.read
-  // An image that outgrew the timer is not timed whole: none of it is read (`requestGrowth`, `MAX_QUERIES`).
-  if (image.overflowed) {
-    state.skippedFrames.overflow++
-    state.tally.droppedSamples++
-    state.lastFrame = -Infinity
-    return void readbacks?.dropped(ring)
-  }
-  // An image that timed nothing costs no cadence: the next image is asked for its time, so a frame time is never lost to the interval.
-  if (!entries.length) {
-    state.lastFrame = -Infinity
-    return void readbacks?.dropped(ring)
+  const readbacks = readbacksOf(state, image.tag.readerOnly)
+  // An image that outgrew the timer is not timed whole: none of it is read (`requestGrowth`,
+  // `MAX_QUERIES`). One that timed nothing costs no cadence: the next image is asked for its time,
+  // so a frame time is never lost to the interval.
+  if (image.overflowed || !entries.length) {
+    if (image.overflowed) {
+      state.skippedFrames.overflow++
+      state.tally.droppedSamples++
+    }
+    setLast(state, image.tag.readerOnly, -Infinity)
+    settle(state, image.tag.round)
+    readbacks?.dropped(image.read)
+    return
   }
   Object.assign(image.tag, { entries, used: image.cursor * 8, metadata })
-  readbacks?.submitted(ring)
+  readbacks?.submitted(image.read)
 }
 
 /**
@@ -59,24 +62,43 @@ export function timingReadbacks(state: TimingState, bytes: number) {
 
 /** One image's timestamps, mapped, summarised and emitted. */
 function emitImage(state: TimingState, mapped: ArrayBuffer, image: TimedRead) {
-  const { frame, used, entries } = image
+  const { frame, round, readerOnly, used, entries } = image
   // Only the timestamps the image wrote are read: the range mapped.
   const values = new BigUint64Array(mapped, 0, used / 8)
   state.slots.ensure(values.length)
-  const { sample, span } = summarizeTimestamps(entries, values, state.slots.read(frame))
-  const idleBetweenMs = state.timeline.read(frame, span)
+  const { sample, span, spans } = summarizeTimestamps(
+    entries,
+    values,
+    state.slots.read(frame),
+    state.grid(),
+  )
+  // The work between the images is told to the session's timeline, its gaps no image's.
+  let idleBetweenMs: number | null = null,
+    idleSpans = 0
+  if (state.between) state.timeline.between(spans)
+  else {
+    idleBetweenMs = state.timeline.read(frame, span, round)
+    idleSpans = state.timeline.spans
+  }
   state.tally.invalidSamples += sample.pairs.invalid
   state.tally.unwrittenPairs += sample.pairs.unwritten
-  state.emit({ ...image.metadata, frame, ...sample, idleBetweenMs })
+  state.emit({ ...image.metadata, frame, round, readerOnly, ...sample, idleBetweenMs, idleSpans })
   state.tally.completedSamples++
+  settle(state, round)
 }
 
-/** A read that failed: the failed sample emitted, by the device's own words when it refused the mapping — which also disables the timing —, unless disposed. */
+/** A read that failed: the failed sample emitted, by the device's own words when it refused the
+ *  mapping — which also disables the timing —, unless disposed. */
 function failed(state: TimingState, image: TimedRead, error: unknown) {
   if (state.disposed) return
   // Only a device that refuses to map the buffer loses the timer: an image whose summary failed is a failed sample, and the next is timed as any.
   if (error instanceof ReadbackRefused) state.enabled = false
   const why = String(error instanceof ReadbackRefused ? error.cause : error)
-  state.emit({ ...image.metadata, ...failedSample(image.frame, why) })
+  state.emit({
+    ...image.metadata,
+    ...failedSample(image.frame, why, image.round),
+    readerOnly: image.readerOnly,
+  })
   state.tally.completedSamples++
+  settle(state, image.round)
 }

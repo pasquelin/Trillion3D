@@ -1,4 +1,4 @@
-import { FRAME_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { FRAME_VERDICTS, HELD_FRAME_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { ranksOf } from '../../../../math/src/sequence/ranks.ts'
 import { hasBit } from '../../../../math/src/scalar/bits.ts'
 
@@ -12,6 +12,10 @@ import { hasBit } from '../../../../math/src/scalar/bits.ts'
 export { FRAME_VERDICTS }
 /** Each verdict's index in `FRAME_VERDICTS`: what the frame path records. */
 export const VERDICT = ranksOf(FRAME_VERDICTS)
+/** The indices of the verdicts of a frame that drew no image (`HELD_FRAME_VERDICTS`). */
+export const HELD_VERDICTS: ReadonlySet<number> = new Set(
+  [...HELD_FRAME_VERDICTS].map((verdict) => VERDICT[verdict]),
+)
 
 /** What can still change the frame, one bit each of the unsettled mask (`unsettledMask`). */
 export const UNSETTLED_REASONS = [
@@ -212,6 +216,10 @@ export const VIEW_ROLES = [
 ] as const
 /** Each role's index in `VIEW_ROLES`: what a view keeps (`WebgpuView.role`). */
 export const VIEW_ROLE = ranksOf(VIEW_ROLES)
+
+/** A view's name among the views drawn beside the main one (`TimeWindow.gpu.views`): its role and
+ *  its index among the views of that role, `pageView 0`. */
+export const viewName = (role: number, index: number) => `${VIEW_ROLES[role]} ${index}`
 
 /** The name at `at` of `names`, `null` past them (-1 none). */
 export const nameAt = <N extends string>(names: readonly N[], at: number) =>

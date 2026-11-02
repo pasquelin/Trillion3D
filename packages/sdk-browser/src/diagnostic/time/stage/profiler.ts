@@ -4,12 +4,11 @@ import {
   type StageProfile,
 } from '../../../../../sdk-core/src/runtime/stageProfile.ts'
 import { createStageDeposits } from './stageDeposits.ts'
-import { createStepWindows } from './stepWindows.ts'
+import { createStepWindows, type StepRows } from './stepWindows.ts'
+import type { TimeStat } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 
 /** Default sliding window of the stage profile: two seconds at 60 images per second. */
 const DEFAULT_WINDOW = 120
-/** Images the CPU bound windows read back, at most. */
-const DEFAULT_STEP_CAPACITY = 256
 /** Slowest images each CPU bound window keeps, by total. */
 const DEFAULT_WORST = 10
 
@@ -50,8 +49,9 @@ export function cpuStepTable<Table extends ReadonlyArray<readonly [string, strin
 export type CpuStepSummary = {
   /** Frames measured. */
   frames: number
-  /** Time of each step: median, 95th and worst. */
-  steps: Record<string, { p50: number; p95: number; max: number }>
+  /** Time of each step (`TimeStat`: its count, mean, median, 95th, worst and clock bound);
+   *  `null` for a step no frame ran. */
+  steps: Record<string, TimeStat | null>
   /** The slowest frames, step by step. */
   worst: Array<Record<string, number>>
 }
@@ -70,12 +70,13 @@ export type CpuStepWindow = {
 /**
  * The profile of an engine's images, one row of CPU bounds per image and the GPU readbacks that
  * describe images already past. The engine fills `row` as each bound ends (`steps` names them, in
- * order) and files it once with `record`; a bound an image did not run reads `NaN`. Each window a
- * reader opens (`openWindow`) reads the filed rows back, a percentile per bound and the slowest
- * images whole, and forgets on its own read, never for another window. When the host mounts the
- * per-stage profile (`stages`), `stages` is its deposits, which every filed row feeds; absent, the
- * profile publishes itself disabled. Nothing is allocated per image: the row, the ring and the
- * worst tables are typed arrays made once.
+ * order), ranks it with `record`, and its frame files it into the rows the windows read (the world's
+ * record of the frame's time); a bound an image did not run reads `NaN`. Each window a reader
+ * opens (`openWindow`) reads the filed rows back, a percentile per bound and the slowest images
+ * whole, and forgets on its own read, never for another window. When the host mounts the
+ * per-stage profile (`stages`), `stages` is its deposits, which every ranked row feeds; absent,
+ * the profile publishes itself disabled. Nothing is allocated per image: the row and the worst
+ * tables are typed arrays made once.
  */
 export function createStageProfiler(options: {
   backend: string
@@ -86,14 +87,12 @@ export function createStageProfiler(options: {
   gpuMethod: GpuTimingMethod | null
   gpuReason?: string | null
   window?: number
-  stepCapacity?: number
   worst?: number
 }) {
   const { names } = options.steps
   const width = names.length
   if (!width) throw new Error('STAGE_PROFILER_NO_STEPS')
   const capacity = Math.max(8, Math.floor(options.window ?? DEFAULT_WINDOW)),
-    stepCapacity = Math.max(1, Math.floor(options.stepCapacity ?? DEFAULT_STEP_CAPACITY)),
     worstCount = Math.max(1, Math.floor(options.worst ?? DEFAULT_WORST))
   const stageNames = options.stages
   const stages =
@@ -110,29 +109,25 @@ export function createStageProfiler(options: {
     })
 
   const row = new Float64Array(width)
-  const windows = createStepWindows(row, { names, stepCapacity, worstCount })
+  const windows = createStepWindows(row, { names, worstCount })
 
   return {
     /** The current image's CPU bounds, in `steps.names` order, filled before `record`. */
     row,
     /** The per-stage deposits, present only when the host mounted the stage profile. */
     stages,
-    /** Files the filled row under `frame`, ranked by `total` in each window's slowest images, and
-     *  deposits its bounds onto their stages when the stage profile is mounted. With `readersOnly`
-     *  (the row is filed for the readers alone) only the reader windows' tables rank it and only
-     *  reader windows read it back. */
-    record(frame: number, total: number, readersOnly = false) {
-      windows.record(frame, total, readersOnly)
+    /** Ranks the filled row under `frame` by `total` in the slowest images of each window that
+     *  reads it — a window of the profile's rows (`StepRows.profiled`) only a `profiled` one —,
+     *  and deposits its bounds onto their stages when the stage profile is mounted. The row itself
+     *  is filed by its frame, into the rows the windows read (`StepRows`). */
+    record(frame: number, total: number, profiled = true) {
+      windows.record(frame, total, profiled)
       stages?.fileRow(row)
     },
-    /** The windows opened for a reader of their own (`openWindow(true)`) and not closed: while any
-     *  is, the engine files every image's row, debug mode or not. */
-    get readers() {
-      return windows.readers()
-    },
-    /** Opens a window over the images filed from now on, with slowest images of its own: one per
-     *  reader, opened once. A `reader`'s window asks for the rows to be filed until it closes. */
-    openWindow: (reader = false): CpuStepWindow => windows.openWindow(reader),
+    /** Opens a window over the images `rows` files from now on, with slowest images of its own:
+     *  one per reader, opened once; `passive`, one that holds the rows open for no one. */
+    openWindow: (rows: StepRows, passive?: boolean): CpuStepWindow =>
+      windows.openWindow(rows, passive),
     /** The per-stage profile, or a disabled one when the host did not mount it. */
     profile: (): StageProfile => stages?.profile() ?? disabledStageProfile(options.backend),
   }

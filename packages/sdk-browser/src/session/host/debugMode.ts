@@ -1,5 +1,6 @@
 import { addressFlag } from './addressFlag.ts'
 import { families } from './families.ts'
+import { createCadence, READER_EVERY } from '../../diagnostic/time/gpu/cadence.ts'
 
 /** Whether a world or the page turned the debug mode on (`setDebugMode`). */
 let asked = false
@@ -18,8 +19,20 @@ export function debugMode() {
   return asked || profileAsked()
 }
 
-/** Turns the page's debug mode on or off, from the next frame; on, fetches the debug code. */
+/** What debug mode asks of the GPU timers while a world or the page turned it on: one image in
+ *  `READER_EVERY` (`../../diagnostic/time/gpu/cadence.ts`); every session follows it. */
+export const debugCadence = createCadence()
+let releaseDebug: (() => void) | undefined
+
+/** Turns the page's debug mode on or off, from the next frame; on, fetches the debug code, and
+ *  asks the GPU timers their readers' cadence (`debugCadence`). */
 export function setDebugMode(on: boolean) {
   asked = on
-  if (on) families.measurement.get()
+  if (on) {
+    families.measurement.get()
+    releaseDebug ??= debugCadence.ask(READER_EVERY)
+  } else {
+    releaseDebug?.()
+    releaseDebug = undefined
+  }
 }

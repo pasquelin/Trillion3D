@@ -50,7 +50,9 @@ export interface GpuTimerStats {
   /** Whether the device times at all. */ supported: boolean
   /** Why it does not (`timestamp-query-unavailable`, `disposed`), null while it does. */
   reason: string | null
-  /** Images between two measures (1 measures every image; a neighbour of a measured image is read beside it). */
+  /** Images between two measures (1 measures every image; a neighbour of a measured image is read
+   *  beside it); `Infinity` while nothing reads the GPU's time and the render scale is fixed: the
+   *  timer is closed, and no image is measured. */
   sampleEveryFrames: number
   /** Images opened for a measure; those whose readback came back; those given up unread. */
   sampledFrames: number
@@ -93,6 +95,12 @@ export const FRAME_VERDICTS = [
 ] as const
 /** One of `FRAME_VERDICTS`. */
 export type FrameVerdict = (typeof FRAME_VERDICTS)[number]
+/** The verdicts of a frame that drew no image: its view held the one before. */
+export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
+  'still',
+  'heldOnAnswer',
+  'targetsAwaited',
+])
 /** What one frame cost and held: times, triangles, pages, memory. */ export interface FrameMetrics
   extends ShadowFrameMetrics, TextureFrameMetrics, GpuMemoryFrameMetrics {
   /** Time between two frames, ms: from the rAF timestamp of the frame drawn before this one to its
@@ -191,6 +199,11 @@ export type FrameVerdict = (typeof FRAME_VERDICTS)[number]
   /** What became of the main view's image (`FrameVerdict`). Absent from an engine that does not
    *  hold its frames. */
   frameVerdict?: FrameVerdict | null
+  /** The main image's number in its session at the frame's entry: the number `gpuPassMs.frame`
+   *  and `world.diagnostic.time` name its image by. An image drawn or held still moves it on; a
+   *  frame held on an answer (`heldOnAnswer`, `targetsAwaited`) does not, and bears the number of
+   *  the image to come. Absent from an engine that does not number its images. */
+  frame?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,
@@ -203,22 +216,29 @@ export type FrameVerdict = (typeof FRAME_VERDICTS)[number]
   drawnBecause?: string | null
   /** Sticky loading error; failed URLs require an explorer reload after three attempts. */
   streamingError?: string | null
-  /** Latest GPU pass sample of this backend; null when the device exposes no timestamp queries. */
+  /** Latest GPU pass sample of this backend. The device times an image only for a reader — the
+   *  automatic render scale, `world.diagnostic.time`, the stage profile, a listened channel, a
+   *  trace, debug mode —: with none at a fixed render scale, every `gpu*` field here stays null.
+   *  Null too when the device exposes no timestamp queries. */
   gpuPassMs?: GpuPassTimings | null
   /** Deformation compute duration for the frame named by gpuPassMs; null until timed or unsupported. */
   gpuDeformationMs?: number | null
   /** GPU duration of the image `gpuPassMs.frame` describes, never added to a `cpu*` field. Sampled
-   *  every few images, so a number may be a few images old. Null before the first sample, from a
-   *  held image until the next device sample, and without `timestamp-query`. */
+   *  every few images while a reader asks (`gpuPassMs`), so a number may be a few images old. Null
+   *  before the first sample, with no reader, from a held image until the next device sample, and
+   *  without `timestamp-query`. */
   gpuFrameMs?: GpuFrameMs
   /** CPU time the same image spent between two of its own submissions, and zero when it submits once.
    *  It is host time, not GPU time, which is why `gpuFrameMs` excludes it. Null when unmeasured. */
   gpuHostGapMs?: number | null
-  /** Device idle before the last sampled image, ms: from the last timestamp of the image before it
-   *  to its own first, the gap `gpuHostGapMs` cannot hold (an image that submits once carries none
-   *  of it). Null when the image before it, or this one, was not timed whole (a pass left untimed,
-   *  or one whose timestamps could not be read; a pass the driver skipped does not count), past a
-   *  pause, and without `timestamp-query`. */
+  /** Device idle before the last sampled image, ms, at most: from the last timestamp of the image
+   *  before it to its own first, the gap `gpuHostGapMs` cannot hold (an image that submits once
+   *  carries none of it), less the work the session timed in it — the views drawn beside the main
+   *  one, and, while the frame's time is read, the work it submits outside its images. Work nobody
+   *  timed counts in it (another session on the device, the queue's writes and copies, a round not
+   *  sampled): an upper bound. Null when the image before it, or this one, was not timed whole (a
+   *  pass left untimed, or one whose timestamps could not be read; a pass the driver skipped does
+   *  not count), past a pause, and without `timestamp-query`. */
   gpuIdleMs?: number | null
   /** What the GPU timer counted of the images it measured, and of those it left out, by cause; null without `timestamp-query`. */
   gpuTimer?: GpuTimerStats | null

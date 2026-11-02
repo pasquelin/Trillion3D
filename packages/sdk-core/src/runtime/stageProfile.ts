@@ -86,6 +86,8 @@ export const STAGE_LABELS: Readonly<Record<string, string>> = /* @__PURE__ */ Ob
   antialiasing: 'Temporal antialiasing',
   effects: 'Image effects (bloom, outline)',
   present: 'Present',
+  outside: 'Work outside the images',
+  diagnostic: 'Instruments',
 })
 
 /** The name a person reads for a frame step. */

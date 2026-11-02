@@ -8,36 +8,45 @@ import {
   STUTTER_OVER_MEDIAN,
 } from '../../../../sdk-core/src/diagnostic/frameStatistics.ts'
 import { FALLBACK_REFRESH_MS, SECOND_MS } from '../../frame/scale/scaleTargets.ts'
+import { explainFrame, type FrameBound } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 import { DEFAULT_PAGE_WORKERS } from '../../session/engine/common.ts'
 
-/** The first limit the frame hits: stutters (`stutters` is their count, from `frameStatistics` of
- *  the frame intervals), the GPU (past the refresh budget and not under the main thread), main
- *  thread, submit, pages past the fetch workers. `gpuFrameMs` is the device time of the image, null when unmeasured; `budgetMs` is the
- *  display's refresh: the submit limit is half of it and the healthy message states its rate. */
+/** What the bottleneck verdict reads: the window's stutters, what bound its frame (`FrameBound`,
+ *  `explainWindow`/`explainFrame`), the CPU and GPU times it was bound by, the submit's time, the
+ *  pages in flight and the display's refresh. */
+export interface BottleneckInput {
+  readonly stutters: number
+  readonly bound: FrameBound | null
+  readonly cpuMs: number | null
+  readonly gpuMs: number | null
+  readonly cpuSubmitMs: number | null
+  readonly pagesLoading: number
+  readonly refreshMs: number
+}
+
+/** The first limit the frame hits: stutters, then the processor that bound its interval (the
+ *  frame's time's own decision, `FrameBound`, so this verdict and the saving it states never
+ *  disagree), the submit past half the refresh, the pages past the fetch workers. */
 export function diagnoseBottleneck(
-  stutters: number,
-  cpuFrameMs: number,
-  cpuSubmitMs: number | null,
-  pagesLoading: number,
-  gpuFrameMs: number | null,
-  budgetMs: number,
+  input: BottleneckInput,
 ): Pick<TelemetryReport, 'bottleneck' | 'bottleneckMessage'> {
+  const { stutters, bound, cpuSubmitMs, pagesLoading, refreshMs } = input
   if (stutters > 0)
     return {
       bottleneck: 'memory_pressure',
       bottleneckMessage: `⚠️ Stutters detected (${stutters} frame(s) > ${STUTTER_MS}ms and over ${STUTTER_OVER_MEDIAN}x the median)`,
     }
-  if (gpuFrameMs != null && gpuFrameMs > budgetMs && gpuFrameMs >= cpuFrameMs)
+  if (bound === 'gpu')
     return {
       bottleneck: 'gpu_bound',
-      bottleneckMessage: `⚠️ GPU choke (${gpuFrameMs.toFixed(1)} ms)`,
+      bottleneckMessage: `⚠️ GPU choke (${(input.gpuMs ?? 0).toFixed(1)} ms)`,
     }
-  if (cpuFrameMs > budgetMs)
+  if (bound === 'cpu')
     return {
       bottleneck: 'cpu_bound',
-      bottleneckMessage: `⚠️ Main CPU thread choke (${cpuFrameMs.toFixed(1)} ms)`,
+      bottleneckMessage: `⚠️ Main CPU thread choke (${(input.cpuMs ?? 0).toFixed(1)} ms)`,
     }
-  if (cpuSubmitMs != null && cpuSubmitMs > budgetMs / 2)
+  if (cpuSubmitMs != null && cpuSubmitMs > refreshMs / 2)
     return {
       bottleneck: 'gpu_submit_bound',
       bottleneckMessage: `⚠️ WebGPU submit choke (${cpuSubmitMs.toFixed(1)} ms)`,
@@ -49,7 +58,7 @@ export function diagnoseBottleneck(
     }
   return {
     bottleneck: 'healthy',
-    bottleneckMessage: `✅ Smooth pipeline (${Math.round(SECOND_MS / budgetMs)}+ FPS)`,
+    bottleneckMessage: `✅ Smooth pipeline (${Math.round(SECOND_MS / refreshMs)}+ FPS)`,
   }
 }
 
@@ -96,17 +105,26 @@ export function frameReport(
   const stats = frameStatistics(intervals)
   const cpuFrameMs = m?.cpuFrameMs ?? 0
   const cpuSubmitMs = m?.cpuSubmitMs ?? null
-  const pagesLoading = m?.pagesLoading ?? 0
-  // The verdict reads the frame as the stats panel does: the GPU time of its own image (none for a
-  // held image, whose time is an earlier one's) and the display's refresh (60 Hz when unknown).
-  const { bottleneck, bottleneckMessage } = diagnoseBottleneck(
-    stats.stutters ?? 0,
-    cpuFrameMs,
+  const refreshMs = m?.displayRefreshMs ?? FALLBACK_REFRESH_MS
+  // The verdict reads the frame as the stats panel does: the bound of its median interval, the GPU
+  // time of its own image (none for a held image, whose time is an earlier one's).
+  const gpuMs = m?.frameHeld ? null : (m?.gpuFrameMs ?? null)
+  const { bound } = explainFrame({
+    intervalMs: stats.p50Ms,
+    refreshMs,
+    cpuMs: cpuFrameMs,
+    gpuMs,
+    held: false,
+  })
+  const { bottleneck, bottleneckMessage } = diagnoseBottleneck({
+    stutters: stats.stutters ?? 0,
+    bound,
+    cpuMs: cpuFrameMs,
+    gpuMs,
     cpuSubmitMs,
-    pagesLoading,
-    m?.frameHeld ? null : (m?.gpuFrameMs ?? null),
-    m?.displayRefreshMs ?? FALLBACK_REFRESH_MS,
-  )
+    pagesLoading: m?.pagesLoading ?? 0,
+    refreshMs,
+  })
 
   return {
     timestamp: Date.now(),

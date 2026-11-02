@@ -45,7 +45,7 @@ function compositionLayouts(
 
 /** The pipelines a frame binds: into the capture target (`draw`), into it and the canvas at once
  *  (`present`), or into the canvas alone (`canvas`), for a frame whose display colour nothing reads. */
-export type ComposeEntry = 'draw' | 'present' | 'canvas'
+type ComposeEntry = 'draw' | 'present' | 'canvas'
 /** The entries in the order of their keys (`droppingKey`). */
 const ENTRIES: readonly ComposeEntry[] = ['draw', 'present', 'canvas']
 const DISPLAY_TARGET = { format: DISPLAY_FORMAT },

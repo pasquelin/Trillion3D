@@ -37,6 +37,7 @@ import type { FeedbackAbState } from '../../diagnostic/experiments/feedback/feed
 import type { VisPage } from '../../visibility/types.ts'
 import type { PageLocations } from '../../geometry/selection/placements.ts'
 import { createFrameBudget, type FrameClock } from '../../geometry/integration/frameBudget.ts'
+import { createTimeRecord } from '../../diagnostic/time/record.ts'
 
 export type RasterView = {
   pages: VisPage[]
@@ -147,9 +148,12 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   const blendState = createWebgpuBlendState(context)
   const lights = createWebgpuLightState(context.sceneLights)
   const capabilities = initialCapabilities()
+  // The world's record of the frame's time, the session's own without a world: every CPU bound
+  // window reads its rows.
   const timing = createWebgpuTimingState(
       explorerSwitch(context, 'stageProfile') ? WEBGPU_STAGES : undefined,
       () => layout.selectionRoots.length,
+      (context.time ??= createTimeRecord()),
     ),
     scale = createScaleControl(context.renderScale, context.maxFrameRate)
   const core: WebgpuPagesCore = {

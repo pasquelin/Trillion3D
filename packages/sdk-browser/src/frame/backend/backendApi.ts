@@ -19,7 +19,13 @@ import { freezeWebgpuCut } from '../render/cutFreeze.ts'
 import { pendingUrls, retainedRanks } from '../io/hostLists.ts'
 import { acceptPage, dropPage } from '../io/pageApi.ts'
 import { createArrivalSpecs } from '../../geometry/integration/arrivalSpecs.ts'
-import { endCpuFrame, hostCpuStep } from '../render/cpuSteps.ts'
+import { endCpuFrame, fileFrameTimeOf, hostCpuStep } from '../render/cpuSteps.ts'
+import {
+  BOUNDS_AT,
+  createTimeRecord,
+  FRAME_WORD,
+  releaseRows,
+} from '../../diagnostic/time/record.ts'
 import { setWebgpuTransform, setWebgpuTransforms } from '../render/transform.ts'
 import { webgpuPlacementApi } from '../../placement/growth/webgpuGrowth.ts'
 import { composeWebgpuPlacements } from '../../placement/compose/gpuCompose.ts'
@@ -249,8 +255,16 @@ export function backendTiming(rt: WebgpuPagesRuntime) {
     cpuSteps() {
       return rt.timing.hostSteps.read()
     },
+    // A reader's window reads this session's bound rows in the world's record of the frame's
+    // time, its rows given back once no window reads them.
     openCpuSteps() {
-      return rt.timing.profiler.openWindow(true)
+      const time = (rt.context.time ??= createTimeRecord())
+      return rt.timing.profiler.openWindow({
+        ring: time.frames,
+        at: BOUNDS_AT,
+        release: () => releaseRows(time),
+        keeps: (rows, row) => rows[row + FRAME_WORD.session] === rt.timing.timeSession,
+      })
     },
     cpuStep(step, ms) {
       hostCpuStep(rt, step, ms)
@@ -258,6 +272,7 @@ export function backendTiming(rt: WebgpuPagesRuntime) {
     frameCpuMs(ms) {
       rt.views.main.scale.noteCpu(ms)
       rt.timing.logFrame?.(ms, rt.views.main.scale.frameIntervalMs)
+      fileFrameTimeOf(rt, ms)
     },
     cpuFrameEnd() {
       endCpuFrame(rt)

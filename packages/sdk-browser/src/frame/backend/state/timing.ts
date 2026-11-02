@@ -1,5 +1,8 @@
 import type { GpuPassTimings } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { createGpuTiming } from '../../../diagnostic/time/gpu/timing.ts'
+import type { OutsideTimer } from '../../../diagnostic/time/gpu/outside.ts'
+import type { Cadence } from '../../../diagnostic/time/gpu/cadence.ts'
+import type { Timeline } from '../../../diagnostic/time/gpu/timeline.ts'
 import type { SelectionSubmission } from '../../../gpu/core/selection.ts'
 import { CPU_STEP_NAMES, CPU_STEP_STAGES } from '../../../diagnostic/time/stage/cpuStepTable.ts'
 import {
@@ -9,6 +12,12 @@ import {
 } from '../../../diagnostic/time/stage/profiler.ts'
 import type { WEBGPU_STAGES } from '../../../diagnostic/time/stage/passDeclaration.ts'
 import { WEBGPU_ENGINE_ID } from '../../../session/engine/factory.ts'
+import {
+  BOUNDS_AT,
+  createTimeRecord,
+  FRAME_WORD,
+  type TimeRecord,
+} from '../../../diagnostic/time/record.ts'
 
 /** GPU pass timing, the CPU step profile of the image, and the one command buffer an image owns. */
 /** The timestamps of one GPU-cut image, written in place as each step ends. */
@@ -31,6 +40,31 @@ type GpuCutMarks = Record<
 
 export interface WebgpuTimingState {
   gpuTiming: ReturnType<typeof createGpuTiming> | undefined
+  /** What the readers of the GPU's time ask of the session's timers (`../../prepare/timing.ts`
+   *  `sessionCadence`): one integer read by the frame path; absent until the timer is prepared. */
+  cadence: Cadence | undefined
+  /** The timer of the work submitted outside the images (`../../../diagnostic/time/gpu/outside.ts`)
+   *  while a reader of the frame's time is open: made at the first, dormant and unset between two. */
+  outside: OutsideTimer | undefined
+  /** The session's timeline, which every timer of it shares (`../../prepare/timing.ts`); absent
+   *  until the timer is prepared. */
+  timeline: Timeline | undefined
+  /** Stops following the readers of the frame's time; set while the session follows them. */
+  unfollowTime: (() => void) | undefined
+  /** The session's number in the world's record of the frame's time (`TimeRecord.sessions`), 0
+   *  with no record. */
+  timeSession: number
+  /** The main image's number at its frame's entry (`beginTimingFrame`): the frame's row's, the
+   *  one its GPU sample carries, whatever the views beside it number after. */
+  mainFrame: number
+  /** The session's frame counter, moved on at each main frame's entry, held or drawn
+   *  (`beginTimingFrame`): the round of the frame's row, of its work outside the images, and of
+   *  every image opened for a sample until the next (`TimingState.round`). */
+  round: number
+  /** The round the frame under way ran (`beginTimingFrame`), taken by its row and NaN after
+   *  (`fileFrameTimeOf`): a frame with no main view's entry — a capture's — files NaN, which no
+   *  sample joins, never the round before. */
+  frameRound: number
   lastGpuPassMs: GpuPassTimings | null
   lastGpuFrameMs: number | null
   lastGpuHostGapMs: number | null
@@ -45,9 +79,12 @@ export interface WebgpuTimingState {
   /** The image's CPU bounds, and the per-stage profile published by `stageProfile()` when the host
    *  has asked for it (`profiler.stages`). */
   profiler: StageProfiler
-  /** The bounds' window the engine's CPU diagnostic reads on its cadence. */
+  /** The bounds' window the engine's CPU diagnostic reads on its cadence, and the one the host
+   *  opens again (`resetStageProfile`) and reads (`cpuSteps`): both over the world's record of the
+   *  frame's time, passive — the frames file their bound rows there while profiled or read
+   *  (`../../render/cpuSteps.ts`), no window of theirs makes them file —, each reading the rows
+   *  of this session filed for a profile alone (`FRAME_WORD.profiled`). */
   publishedSteps: CpuStepWindow
-  /** The bounds' window the host opens again (`resetStageProfile`) and reads (`cpuSteps`). */
   hostSteps: CpuStepWindow
   /** What the world step walks: counts, never durations. `roots` is the layout's roots;
    *  `rootsUploaded` how many root worlds this image sent — those a call named, every one after a
@@ -65,6 +102,10 @@ export interface WebgpuTimingState {
   }
   /** True when the image has filled its bound row and waits to be filed by the host. */
   rowFilled: boolean
+  /** What the frame files into the world's record of the frame's time (`FILE_ROWS`), decided where
+   *  its bounds are (`endCpuFrame`) and taken by its row (`fileFrameTimeOf`): 0, nothing — the one
+   *  test of the closed frame path. */
+  fileRows: number
   marks: GpuCutMarks
   lastCpuLogMs: number
   lastCpuLogFrame: number
@@ -99,13 +140,51 @@ function createWebgpuProfiler(stages: typeof WEBGPU_STAGES | undefined): StagePr
   return profiler
 }
 
+/** An image's timestamps, none taken yet. */
+const noMarks = (): GpuCutMarks => ({
+  preStart: 0,
+  gateEnd: 0,
+  tilesEnd: 0,
+  blendStart: 0,
+  cpuStart: 0,
+  adoptEnd: 0,
+  admissionEnd: 0,
+  queueEnd: 0,
+  clustersEnd: 0,
+  residencyUploadEnd: 0,
+  selectionEnd: 0,
+  encodeStart: 0,
+  cpuEnd: 0,
+})
+
+/** The rows the profile's windows read in `time`: the session numbered `session`'s, filed for a
+ *  profile, never a reader's alone (`FRAME_WORD.profiled`). */
+const profileRows = (time: TimeRecord, session: () => number) => ({
+  ring: time.frames,
+  at: BOUNDS_AT,
+  profiled: true,
+  keeps: (rows: Float64Array, row: number) =>
+    rows[row + FRAME_WORD.session] === session() && rows[row + FRAME_WORD.profiled] === 1,
+})
+
+/** The timing of a session whose world keeps `time`, its own record by default (a view's). */
 export function createWebgpuTimingState(
   stages?: typeof WEBGPU_STAGES,
   roots: () => number = () => 0,
+  time: TimeRecord = createTimeRecord(),
 ): WebgpuTimingState {
-  const profiler = createWebgpuProfiler(stages)
-  return {
+  const profiler = createWebgpuProfiler(stages),
+    bounds = profileRows(time, () => state.timeSession)
+  const state: WebgpuTimingState = {
     gpuTiming: undefined,
+    cadence: undefined,
+    outside: undefined,
+    timeline: undefined,
+    unfollowTime: undefined,
+    timeSession: 0,
+    mainFrame: -1,
+    round: 0,
+    frameRound: Number.NaN,
     lastGpuPassMs: null,
     lastGpuFrameMs: null,
     lastGpuHostGapMs: null,
@@ -114,8 +193,8 @@ export function createWebgpuTimingState(
     logFrame: undefined,
     lastQueueSubmitMs: 0,
     profiler,
-    publishedSteps: profiler.openWindow(),
-    hostSteps: profiler.openWindow(),
+    publishedSteps: profiler.openWindow(bounds, true),
+    hostSteps: profiler.openWindow(bounds, true),
     // Read live, never a count kept beside the roots.
     worldCounts: {
       get roots() {
@@ -131,21 +210,8 @@ export function createWebgpuTimingState(
       computeDispatches: 0,
     },
     rowFilled: false,
-    marks: {
-      preStart: 0,
-      gateEnd: 0,
-      tilesEnd: 0,
-      blendStart: 0,
-      cpuStart: 0,
-      adoptEnd: 0,
-      admissionEnd: 0,
-      queueEnd: 0,
-      clustersEnd: 0,
-      residencyUploadEnd: 0,
-      selectionEnd: 0,
-      encodeStart: 0,
-      cpuEnd: 0,
-    },
+    fileRows: 0,
+    marks: noMarks(),
     lastCpuLogMs: 0,
     lastCpuLogFrame: -1,
     cpuSample: undefined,
@@ -156,4 +222,5 @@ export function createWebgpuTimingState(
     frameEncoder: undefined,
     frameSelection: undefined,
   }
+  return state
 }

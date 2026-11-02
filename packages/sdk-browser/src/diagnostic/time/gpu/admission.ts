@@ -7,18 +7,30 @@ import {
 } from './encoder.ts'
 import { timingReadbacks } from './closeImage.ts'
 import { failedSample } from './sample.ts'
-import { destroyTimingResources, type TimingState } from './timingState.ts'
+import {
+  destroyTimingResources,
+  NEVER,
+  readbacksOf,
+  setLast,
+  settle,
+  type TimingState,
+} from './timingState.ts'
 import { QUERY_SET_SIZE } from './querySetSize.ts'
+import { rawEncoder } from '../../../gpu/core/sessionHandle.ts'
 
 /** The encoder of one submission of image `frame`: the device's own when the image is not sampled
- *  (disposed, unsupported, off the cadence, readbacks busy), the instrumented one when it is: every
- *  submission of a sampled image is a part, however many the image has. Opens the image on its first submission. */
+ *  (closed, disposed, unsupported, off the cadence, readbacks busy), the instrumented one when it
+ *  is: every submission of a sampled image is a part, however many the image has. Opens the image
+ *  on its first submission. The encoder is made through the session's raw door (`rawEncoder`): the
+ *  hook that times the work outside the images never sees it. */
 export function createTimedEncoder(
   state: TimingState,
   frame: number,
   label?: string,
 ): GPUCommandEncoder {
-  const encoder = state.device.createCommandEncoder({ label })
+  const encoder = rawEncoder(state.device, { label })
+  // Closed: no reader asks and the engine needs none; nothing is counted.
+  if (state.every() === NEVER) return encoder
   if (state.disposed) {
     state.skippedFrames.disposed++
     return encoder
@@ -37,41 +49,84 @@ export function createTimedEncoder(
   return wrapper
 }
 
-/** Starts sampling image `frame` when the cadence and the readbacks allow it. */
+/** What a cadence says of an image (`verdictOf`). */
+const CADENCE = 0,
+  SECOND = 1,
+  INTERVAL = 2,
+  BUSY = 3
+
+/** What the cadence of `every` images says of image `frame`, the readers' (`readerOnly`) or the
+ *  engine's: sampled `every` past its last image, or right after it (`SECOND`, its neighbour: the
+ *  device idle between two images is only read between neighbours; a timer of the work between
+ *  the main images has none), while its own readbacks allow — a cadence of every image, or a
+ *  neighbour, as many at once as there are, else one. The readers' last image is the last either
+ *  cadence sampled: the engine's samples are theirs too. */
+function verdictOf(state: TimingState, readerOnly: boolean, frame: number, every: number) {
+  if (every === NEVER) return INTERVAL
+  const last = readerOnly ? Math.max(state.lastFrame, state.readerFrame) : state.lastFrame
+  const second = !state.between && frame === last + 1
+  if (!second && frame - last < every) return INTERVAL
+  const held = readbacksOf(state, readerOnly)?.held() ?? 0
+  if (held >= (second || every <= 1 ? READBACKS : 1)) return BUSY
+  return second ? SECOND : CADENCE
+}
+
+/** Starts sampling image `frame` when a cadence and its readbacks allow it: the engine's own first
+ *  (`TimingState.own`), exactly as with no reader — its last image, its readbacks —; else, where
+ *  the readers ask fewer images between two samples (`asked`), theirs, on readbacks of their own,
+ *  the sample theirs alone (`readerOnly`): a reader never takes a sample, nor a readback, the
+ *  engine's next image would have had. */
 function openImage(state: TimingState, frame: number) {
-  // The image right after one sampled at the cadence is sampled too, into the second
-  // readback: the device idle between two images is only read between neighbours.
-  const second = frame === state.lastFrame + 1
-  if (!second && frame - state.lastFrame < state.every()) {
+  const own = state.own(),
+    asked = state.asked()
+  let readerOnly = false,
+    verdict = verdictOf(state, false, frame, own)
+  if (verdict >= INTERVAL && asked < own) {
+    readerOnly = true
+    verdict = verdictOf(state, true, frame, asked)
+  }
+  if (verdict === INTERVAL) {
     state.skippedFrames.interval++
     return false
   }
-  // A cadence of every image reads as many at once as the neighbours' do.
-  if (readsInFlight(state) >= (second || state.every() <= 1 ? READBACKS : 1)) {
+  if (verdict === BUSY) {
     state.tally.droppedSamples++
     state.skippedFrames.busy++
     return false
   }
-  const tag: TimedRead = { frame, entries: [], used: 0, metadata: {} }
+  return startImage(state, frame, readerOnly, verdict === SECOND)
+}
+
+/** Image `frame` opened for a sample, on the readbacks of its cadence (`readbacksOf`). A buffer
+ *  free that the device does not make, or cannot map, for the engine's cadence: no image is ever
+ *  read back; for the readers' alone, that image is not sampled. */
+function startImage(state: TimingState, frame: number, readerOnly: boolean, second: boolean) {
+  const round = state.round(frame)
+  const tag: TimedRead = { frame, round, readerOnly, entries: [], used: 0, metadata: {} }
   let read: GPUBuffer | undefined
   try {
-    state.resources ??= {
+    const resources = (state.resources ??= {
       ...createTimingQueries(state.device, QUERY_SET_SIZE),
       readbacks: timingReadbacks(state, QUERY_SET_SIZE * 8),
-    }
-    read = state.resources.readbacks.take(tag, state.resources.capacity * 8)
-    // A buffer free that the device does not make, or cannot map: no image is ever read back.
-    if (!read) throw new Error('GPU_TIMING_READBACK_REFUSED')
+    })
+    if (readerOnly) resources.readerReadbacks ??= timingReadbacks(state, QUERY_SET_SIZE * 8)
+    read = readbacksOf(state, readerOnly)!.take(tag, resources.capacity * 8)
+    if (!read && !readerOnly) throw new Error('GPU_TIMING_READBACK_REFUSED')
   } catch (error) {
     state.enabled = false
     destroyTimingResources(state)
-    state.emit(failedSample(frame, String(error)))
+    state.emit(failedSample(frame, String(error), round))
+    return false
+  }
+  if (!read) {
+    state.tally.droppedSamples++
+    state.skippedFrames.busy++
     return false
   }
   state.active = {
     apart: state.apart(),
     frame,
-    before: state.lastFrame,
+    before: readerOnly ? state.readerFrame : state.lastFrame,
     parts: new Map(),
     cursor: 0,
     finished: 0,
@@ -79,28 +134,31 @@ function openImage(state: TimingState, frame: number) {
     limit: read.size / 8,
     tag,
   }
-  if (!second) state.lastFrame = frame
+  if (!second) setLast(state, readerOnly, frame)
   state.tally.sampledFrames++
+  state.pending.push(round)
   return true
 }
 
-/** Readbacks submitted and not yet read: what the ring holds, less the open image's. */
+/** The engine's readbacks submitted and not yet read: what its ring holds, less the open image's. */
 export const readsInFlight = (state: TimingState) =>
-  (state.resources?.readbacks.held() ?? 0) - (state.active ? 1 : 0)
+  (state.resources?.readbacks.held() ?? 0) - (state.active && !state.active.tag.readerOnly ? 1 : 0)
 
 /** The open image is dropped, its readback given back unread, the buffers it grew given up. With `unused`, the image was opened for nothing
- *  (it had nothing to submit): it leaves no trace, the cadence and the dropped samples as they were. */
+ *  (it had nothing to submit): it leaves no trace, its cadence and the dropped samples as they were. */
 export function dropActive(state: TimingState, unused = false) {
   if (!state.active) return
-  const { before } = state.active
-  state.resources?.readbacks.dropped(state.active.read)
+  const { before, tag } = state.active
+  state.active.closed = true
+  readbacksOf(state, tag.readerOnly)?.dropped(state.active.read)
   state.active = undefined
+  settle(state, tag.round)
   if (unused) {
     state.tally.sampledFrames--
-    state.lastFrame = before
+    setLast(state, tag.readerOnly, before)
     return
   }
   // The image gave no time: the next one is asked for it, not the cadence's next.
-  state.lastFrame = -Infinity
+  setLast(state, tag.readerOnly, -Infinity)
   state.tally.droppedSamples++
 }

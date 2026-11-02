@@ -1,9 +1,19 @@
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createGpuTiming } from './timing.ts'
 import type { GpuTimingSample } from './types.ts'
+import { createTimeRecord, type TimeRecord } from '../record.ts'
+import { sessionHandle } from '../../../gpu/core/sessionHandle.ts'
+import { createWebgpuTimingState } from '../../../frame/backend/state/timing.ts'
+import { beginTimingFrame, prepareGpuTiming } from '../../../frame/prepare/timing.ts'
+import { endCpuFrame, fileFrameTimeOf } from '../../../frame/render/cpuSteps.ts'
+import { HZ120 } from '../../../frame/scale/scaleFit.fixture.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** A millisecond, in the nanoseconds the device's timestamps count. */
 export const MS = 1_000_000n
+/** `ms` as the device's timestamps, ns. */
+export const ns = (...ms: number[]) =>
+  ms.map((one) => BigInt(Math.round(one * 1000)) * (MS / 1000n))
 /** The first query of a part: its resolve lands at a 256-byte offset, 32 timestamps (a contract of the timer's layout). */
 export const PART_ALIGN = 32
 
@@ -37,3 +47,124 @@ export function timer(sampleEveryFrames = 1) {
   }
   return { f, timing, samples, image }
 }
+
+/** A session on a timed device, its world's record of the frame's time in its context (`time`, a
+ *  record of its own by default), its timer prepared through the session's handle
+ *  (`prepareGpuTiming`; the device itself, no handle, with `bare`): no trace, no stage profile, no
+ *  listened channel; a fixed render scale unless `auto`. `rt.run.frame` is the image the next
+ *  frame enters with. */
+export function timedSession({
+  auto = false,
+  time = createTimeRecord(),
+  bare = false,
+}: { auto?: boolean; time?: TimeRecord; bare?: boolean } = {}) {
+  const f = timedDevice(),
+    session = bare ? { device: f.device } : sessionHandle(f.device, '@t3d:1')
+  const main = {
+    scale: {
+      bounds: { auto },
+      rules: {},
+      steered: false,
+      observe() {},
+      noteCpu() {},
+      frameIntervalMs: 2 * HZ120,
+      refreshMs: HZ120,
+    },
+  }
+  const rt = {
+    timing: createWebgpuTimingState(undefined, undefined, time),
+    views: { main, active: main, persistent: [] },
+    diag: { traceEnabled: false, listened: false, engineDiagnostic() {} },
+    bounce: {},
+    run: { frame: 1, frameVerdict: 'drawn' },
+    context: { time },
+  } as unknown as WebgpuPagesRuntime
+  prepareGpuTiming(rt, session.device)
+  return { f, rt, time, device: session.device }
+}
+
+/** Finishes `encoder` with `passes` compute passes begun on it (one per pair of `timestamps` by
+ *  default), then writes the timestamps (ns) where its resolve copied them, as the device would
+ *  have; its command buffer, and whether it was timed. */
+export function finishTimed(
+  f: ReturnType<typeof timedDevice>,
+  encoder: GPUCommandEncoder,
+  timestamps: bigint[] = [],
+  passes = timestamps.length / 2,
+) {
+  const copies = f.copies.length
+  for (let pass = 0; pass < passes; pass++)
+    encoder.beginComputePass({ label: 'Trillion3D sky light scene' }).end()
+  const buffer = encoder.finish()
+  const copy = f.copies.length > copies ? f.copies.at(-1)! : undefined
+  if (copy) {
+    const { data } = copy.to as unknown as { data: Uint8Array }
+    new BigUint64Array(data.buffer, copy.toOffset, timestamps.length).set(timestamps)
+  }
+  return { buffer, timed: !!copy }
+}
+
+type Session = ReturnType<typeof timedSession>
+
+/** An encoder of the work outside the images made now through the session's door, its two
+ *  timestamps at `[begin, end]` ms where its pair resolves from when it was timed, as the device
+ *  would write them; `submit` finishes it and submits it. */
+export function openOutside(
+  { f, rt, device }: Session,
+  begin: number,
+  end: number,
+  label = 'Trillion3D texture tiles',
+) {
+  const pass = f.passDescriptors.length
+  const encoder = device.createCommandEncoder({ label })
+  const at = f.passDescriptors[pass]?.timestampWrites?.beginningOfPassWriteIndex
+  if (at !== undefined) {
+    const { resolve } = rt.timing.outside!.state.resources!
+    const { data } = resolve as unknown as { data: Uint8Array }
+    new BigUint64Array(data.buffer, at * 8, 2).set(ns(begin, end))
+  }
+  return { encoder, timed: at !== undefined, submit: () => device.queue.submit([encoder.finish()]) }
+}
+
+/** `openOutside` submitted at once: whether it was timed. */
+export function outside(session: Session, begin: number, end: number) {
+  const work = openOutside(session, begin, end)
+  work.submit()
+  return work.timed
+}
+
+/** The main image under way, its one pass at `[begin, end]` ms when sampled, submitted. */
+export function sampledImage({ f, rt }: Session, begin: number, end: number) {
+  const timer = rt.timing.gpuTiming!
+  const encoder = timer.createEncoder(rt.run.frame)
+  finishTimed(f, encoder, ns(begin, end))
+  timer.submitted(encoder, {})
+}
+
+/** One frame of `rt`: its entry (`beginTimingFrame`), `draw` encoding its work, then its close as
+ *  the host's (`endCpuFrame`) and its row (`fileFrameTimeOf`, `cpuMs` its main-thread time), the
+ *  image's number moved on when drawn or held still (`advanceImageNumber`). */
+export function frameOf(rt: WebgpuPagesRuntime, draw: () => void = () => {}, cpuMs = 2.45) {
+  beginTimingFrame(rt)
+  draw()
+  endCpuFrame(rt)
+  fileFrameTimeOf(rt, cpuMs)
+  const { frameVerdict } = rt.run
+  if (frameVerdict !== 'heldOnAnswer' && frameVerdict !== 'targetsAwaited') rt.run.frame++
+}
+
+/** A main image's sample as its timer emits it: its GPU time, ms, one pass on a 100 µs grid, its
+ *  round the frame's own (every frame drawn, the session's counter and the image's number agree). */
+export const mainSample = (frame: number, submittedMs: number): GpuTimingSample => ({
+  frame,
+  round: frame,
+  totalMs: null,
+  frameMs: submittedMs,
+  frameMsReason: null,
+  pairs: { valid: 1, unwritten: 0, invalid: 0 },
+  submittedMs,
+  hostGapMs: 0,
+  idleBetweenMs: 0.4,
+  passes: [{ name: 'Trillion3D visibility primary', gpuMs: submittedMs, ownMs: submittedMs }],
+  gridNs: 100_000,
+})

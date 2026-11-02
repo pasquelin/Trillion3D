@@ -2,16 +2,30 @@ import type { StatsWorldFigures } from '../../../../sdk-core/src/modules/stats/r
 import type { StatsSource } from './collect.ts'
 import { frameSeries } from './frameSeries.ts'
 import { unprofiledOnFrame } from './profile.ts'
+import { timeReader } from './timeReader.ts'
 
-/** One other world watched lightly: the frames it drew over the last second (`frameSeries`). */
+/** One other world watched lightly: its frame time instrument (`timeReader`) and the views its
+ *  frames drew (`frameSeries`). */
 function watchWorld(world: StatsSource) {
-  const series = frameSeries()
+  const series = frameSeries(),
+    time = timeReader(world)
   const unhook = unprofiledOnFrame(world)(({ metrics }) => series.push(metrics, performance.now()))
   return {
-    stop: unhook,
+    stop() {
+      unhook()
+      time.stop()
+    },
     figures(now: number): StatsWorldFigures {
       series.trim(now)
-      return series.figures()
+      time.keepOpen(now)
+      time.read(now)
+      const window = time.time()
+      return {
+        fps: window?.frame.rate ?? null,
+        gpuMs: time.gpu()?.frame?.mean ?? null,
+        viewsGpuMs: series.viewsGpuMs(time.gpu()?.views),
+        cpuMs: window?.frame.cpuMs?.mean ?? null,
+      }
     },
   }
 }

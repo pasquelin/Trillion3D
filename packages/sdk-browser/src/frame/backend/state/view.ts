@@ -9,7 +9,7 @@ import { createWebgpuGpuState, type WebgpuGpuState } from './gpu.ts'
 import { createWebgpuRunState } from './runState.ts'
 import type { WebgpuRunState } from './run.ts'
 import { createWebgpuVisState, type WebgpuVisState } from './vis.ts'
-import { createWebgpuTimingState, type WebgpuTimingState } from './timing.ts'
+import type { WebgpuTimingState } from './timing.ts'
 import type { ViewFrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { createViewScale, type ViewScale } from '../../view/viewScale.ts'
 import type { ScaleControl } from '../../scale/scaleControl.ts'
@@ -230,6 +230,16 @@ interface WebgpuViewMaking {
   overrides?: ViewOverrides
 }
 
+/** A view's share of the timing group (`VIEW_TIMING_KEYS`), no timer and nothing sampled yet: the
+ *  record of the frame's time, its windows and the cadence are the session's, never a view's. */
+const viewTiming = (): WebgpuView['timing'] => ({
+  gpuTiming: undefined,
+  lastGpuPassMs: null,
+  lastGpuFrameMs: null,
+  lastGpuHostGapMs: null,
+  lastGpuIdleMs: null,
+})
+
 /** A view of `width × height` that has drawn nothing yet: no targets, no history, no temporal
  *  pass, no timer, no canvas of its own — a view drawn without accumulation, as a capture is —,
  *  made as `making` says. */
@@ -255,7 +265,7 @@ export function createWebgpuView(
     run: pick(createWebgpuRunState(), VIEW_RUN_KEYS),
     gpu,
     vis: pick(createWebgpuVisState(), VIEW_VIS_KEYS),
-    timing: pick(createWebgpuTimingState(), VIEW_TIMING_KEYS),
+    timing: viewTiming(),
     scale,
     overrides,
   }

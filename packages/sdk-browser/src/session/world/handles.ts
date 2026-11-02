@@ -9,6 +9,8 @@ import { debugMode, setDebugMode } from '../host/debugMode.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createWhyRecord, type WhyRecord } from '../../diagnostic/why/record.ts'
 import type { WhyHandle } from '../../diagnostic/why/types.ts'
+import { createTimeRecord, type TimeRecord } from '../../diagnostic/time/record.ts'
+import type { TimeHandle, TimeOptions } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 
 /** The modes a page may name: every diagnostic the engine offers. */
 const WORLD_MODES = Object.entries(DIAGNOSTICS).flatMap(([name, { available }]) =>
@@ -43,6 +45,9 @@ export function worldDiagnostic(
     /** Why each image was drawn or held, the world's one record: every session the world opens
      *  and the world's own steps write it (`../../diagnostic/why/record.ts`). */
     why: state.why,
+    /** The frame's time, the world's one record: every session the world opens files into it
+     *  while a reader is open (`../../diagnostic/time/record.ts`). */
+    time: state.time,
     /** The world stopped: its notices close, and it hears no family refusal more. */
     close() {
       familyRefusals.unsubscribe(refused)
@@ -94,6 +99,8 @@ type DiagnosticState = {
   said: Set<string>
   /** Why each image was drawn or held, the world's one record (`../../diagnostic/why/record.ts`). */
   why: WhyRecord
+  /** The frame's time, the world's one record (`../../diagnostic/time/record.ts`). */
+  time: TimeRecord
 }
 
 const newDiagnosticState = (
@@ -103,6 +110,7 @@ const newDiagnosticState = (
   explorer,
   invalidate,
   why: createWhyRecord(),
+  time: createTimeRecord(),
   mode: 'beauty',
   freeze: false,
   awaiting: [],
@@ -183,10 +191,22 @@ function diagnosticHandle(state: DiagnosticState) {
         return read
       },
       why: whyHandle(state.why),
+      time: timeHandle(state.time),
     },
     diagnosticReads(state),
   )
 }
+
+/** The code the diagnostics family loads (`../host/families.ts`). */
+type DiagnosticCode = Awaited<ReturnType<typeof families.diagnostics.load>>
+
+/** A world's reader of one instrument: `open` loads the diagnostics family, then opens the reader
+ *  over the world's record (`open` of the family's code), so the reading code reaches no page
+ *  that never reads. */
+const familyReader =
+  <Options, Handle>(open: (code: DiagnosticCode, options?: Options) => Handle) =>
+  async (options?: Options): Promise<Handle> =>
+    open(await families.diagnostics.load(), options)
 
 /** `world.diagnostic.why`: why each image was drawn or held. */
 const whyHandle = (why: WhyRecord) => ({
@@ -195,9 +215,20 @@ const whyHandle = (why: WhyRecord) => ({
    *  quiet view and the causes since its view's kept image (`WhyWindow`). The images are recorded
    *  from the moment it resolves — its reading code arrives first, with the diagnostics family —
    *  until it closes (`close()`); with no reader open, the frames record nothing. */
-  async open(): Promise<WhyHandle> {
-    return (await families.diagnostics.load()).openWhy(why)
-  },
+  open: familyReader<void, WhyHandle>((code) => code.openWhy(why)),
+})
+
+/** `world.diagnostic.time`: what each frame cost, and why its interval is what it is. */
+const timeHandle = (time: TimeRecord) => ({
+  /** Opens a reader of the frame's time across the sessions the world opens (`TimeWindow`): each
+   *  frame's interval explained on the display's refreshes, the CPU's stages, the GPU's image,
+   *  stages and passes, the work submitted outside the images and the device's idle, each number
+   *  with its count and its error bound. The GPU timer samples one image in `every` (1 by default)
+   *  while it is open, the work outside the images is timed, and the frames record from the moment
+   *  it resolves — its reading code arrives first, with the diagnostics family — until it closes
+   *  (`close()`). With no reader open, nothing is recorded, and the timer samples only what the
+   *  engine itself reads (an automatic render scale). */
+  open: familyReader<TimeOptions, TimeHandle>((code, options) => code.openTime(time, options)),
 })
 
 /** What `world.diagnostic` shows of the sessions, read only. */

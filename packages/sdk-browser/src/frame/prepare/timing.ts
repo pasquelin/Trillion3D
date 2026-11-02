@@ -6,26 +6,62 @@ import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dyn
 import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { NO_TIMING } from '../scale/dynamicResolution.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { createGpuLog } from '../../diagnostic/time/gpuLog.ts'
+import { createGpuLog, gpuLogAsked } from '../../diagnostic/time/gpuLog.ts'
 import type { GpuTimingSample } from '../../diagnostic/time/gpu/types.ts'
 import { viewGroup, type WebgpuView } from '../backend/state/view.ts'
 import { vsmRenderMs } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
+import { debugCadence, profileAsked } from '../../session/host/debugMode.ts'
+import { cpuProfiled } from '../render/cpuSteps.ts'
+import {
+  besideView,
+  fileGpuSample,
+  joinIdle,
+  OUTSIDE_VIEW,
+  samplesRead,
+} from '../../diagnostic/time/record.ts'
+import {
+  createOutsideTimer,
+  disposeOutside,
+  nextOutsideRound,
+  releaseOutside,
+  timeOutside,
+  type OutsideTimer,
+} from '../../diagnostic/time/gpu/outside.ts'
+import { createCadence, READER_EVERY } from '../../diagnostic/time/gpu/cadence.ts'
+import { NEVER, oldestPending } from '../../diagnostic/time/gpu/timingState.ts'
+import { createTimeline, type Timeline } from '../../diagnostic/time/gpu/timeline.ts'
+import type { GpuTiming } from '../../diagnostic/time/gpu/timing.ts'
 
-/** Trace samples every image; the per-stage profile needs enough samples for an honest p95;
- *  without either, the original cadence is kept as-is. The render-scale controller reads every
- *  image it measures (`../scale/scaleControl.ts`), its bounds read at each frame: a page may ask
- *  `'auto'` after the session opened. A main image it does not measure — its `steered`, which
- *  `drawFrameAt` wrote before the image's first timed encoder opens: one of a texture convergence —
- *  is sampled at `UNMEASURED_EVERY`; the views drawn beside it, before it, every image, their time
- *  read by the next measured one (`besideMs`). */
-const sampleEvery = (rt: WebgpuPagesRuntime) => () => {
-  if (rt.diag.traceEnabled) return 1
-  const { main, active } = rt.views,
-    { auto } = main.scale.bounds
-  if (auto && (active !== main || main.scale.steered)) return 1
-  if (rt.timing.profiler.stages) return 3
-  return auto ? UNMEASURED_EVERY : 12
+/** The session's cadence (`../../diagnostic/time/gpu/cadence.ts`): it follows its world's readers
+ *  of the frame's time and the page's debug mode, and asks, for the session's life, every image
+ *  for a trace, three for the stage profile (enough samples for an honest p95), `READER_EVERY`
+ *  for a listened channel, `?profile` and the GPU log — the address read here, once. */
+function sessionCadence(rt: WebgpuPagesRuntime) {
+  const { time } = rt.context
+  const cadence = createCadence(time ? [time.readers, debugCadence] : [debugCadence])
+  if (rt.diag.traceEnabled) cadence.ask(1)
+  if (rt.timing.profiler.stages) cadence.ask(3)
+  if (rt.diag.listened || profileAsked() || gpuLogAsked()) cadence.ask(READER_EVERY)
+  return cadence
 }
+
+/**
+ * The cadence the render-scale controller samples the session's images at, exactly as with no
+ * reader: read at an image's first timed submission, its bounds at each (a page may ask `'auto'`
+ * after the session opened). Every main image it measures — its `steered`, which `drawFrameAt` wrote
+ * before that submission —, `UNMEASURED_EVERY` one it does not (a texture convergence's); every
+ * image of a view drawn beside the main one (`beside`), its time read by the next measured one
+ * (`besideMs`); none at a fixed render scale (`NEVER`). It alone consumes these samples
+ * (`feedScale`); the readers' cadence (`readersEvery`) only adds samples of their own.
+ */
+const controllerEvery = (rt: WebgpuPagesRuntime, beside: boolean) => () => {
+  const { scale } = rt.views.main
+  if (!scale.bounds.auto) return NEVER
+  return beside || scale.steered ? 1 : UNMEASURED_EVERY
+}
+
+/** What the readers ask of the session's timers (`WebgpuTimingState.cadence`): `NEVER` with none. */
+const readersEvery = (rt: WebgpuPagesRuntime) => () => rt.timing.cadence?.every ?? NEVER
 
 /** The cadence of an image the controller does not measure: a third of them, the image after
  *  each sampled one sampled too (`openImage`), so a lost sample never leaves the timer silent for
@@ -89,41 +125,84 @@ function feedScale(rt: WebgpuPagesRuntime, sample: GpuTimingSample) {
 /** Whether a sampled image times each step apart (`gpuTimingDetail`). */
 const detailApart = (rt: WebgpuPagesRuntime) => () => readShadingSetting(rt, 'gpuTimingDetail')
 
-/** Starts the per-pass GPU timer and reports whether the device can measure at all. */
-export function prepareGpuTiming(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
+/** What a main image's sample does: the dynamic resolution's when of its cadence (never one
+ *  sampled for the readers alone), the record's row, the GPU log, the bounce stage, the stage
+ *  profile, and the channel. */
+function onMainSample(rt: WebgpuPagesRuntime, sample: GpuTimingSample, gpuLog?: GpuLog) {
   const { timing, diag } = rt
-  const gpuLog = createGpuLog(gpuDevice)
-  timing.logFrame = gpuLog.frame
+  const main = viewGroup(rt, rt.views.main, 'timing')
+  noteSample(main, sample)
+  const { time } = rt.context
+  if (samplesRead(time)) fileGpuSample(time, timing.timeSession, 0, sample)
+  gpuLog?.(rt, sample)
+  if (!sample.readerOnly) feedScale(rt, sample)
+  // The bounce stage's duration, the per-pass profile's: a measure the metrics publish, never a control.
+  const bounceMs = bounceGpuMs(main.lastGpuPassMs)
+  if (bounceMs !== null && bounceMs > 0) rt.bounce.passMs = bounceMs
+  // The sample describes an image already past: it is filed by stage without ever blocking this one.
+  // The image envelope is published separately: on a device that overlaps passes, the sum of stages
+  // exceeds the image, and it is the envelope that tells the truth about its duration.
+  const { stages } = timing.profiler
+  if (stages) {
+    stages.frameGpu((add) => addGpuPasses(main.lastGpuPassMs, add))
+    if (sample.submittedMs !== null) stages.pushImageGpu(sample.submittedMs)
+  }
+  const phase = sample.error ? 'gpu-timing-unavailable' : 'gpu-timing',
+    message = sample.error ? 'GPU timing unavailable' : 'GPU timings measured per pass'
+  diag.engineDiagnostic(phase, message, sample)
+  if (diag.traceEnabled)
+    diag.traceDiagnostic(phase, message, () => ({
+      submission: sample.submission ?? null,
+      ...sample,
+    }))
+}
+
+type GpuLog = ReturnType<typeof createGpuLog>
+
+/** The main image `frame`'s idle, of round `round`, corrected by the work between the images told
+ *  after it was read (`Timeline.between`), `spans` of it taken off: the metrics' and the record's,
+ *  where the image is still theirs. */
+function correctIdle(
+  rt: WebgpuPagesRuntime,
+  frame: number,
+  round: number,
+  idleMs: number,
+  spans: number,
+) {
+  const main = viewGroup(rt, rt.views.main, 'timing')
+  if (main.lastGpuPassMs?.frame === frame) main.lastGpuIdleMs = idleMs
+  const { time } = rt.context
+  if (time) joinIdle(time, rt.timing.timeSession, round, idleMs, spans)
+}
+
+/** Starts the per-pass GPU timer and reports whether the device can measure at all. The session
+ *  takes its number in its world's record of the frame's time and its cadence (`sessionCadence`),
+ *  its timeline every timer of it shares (`WebgpuTimingState.timeline`), and follows the readers of
+ *  that time to time its work outside the images (`followTime`). */
+export function prepareGpuTiming(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
+  const { timing, diag } = rt,
+    { time } = rt.context
+  if (time) timing.timeSession = ++time.sessions
+  timing.cadence = sessionCadence(rt)
+  // The address is read once: the log is made only where it asks.
+  const gpuLog = gpuLogAsked() ? createGpuLog(gpuDevice) : undefined
+  timing.logFrame = gpuLog?.frame
+  const timeline = createTimeline((frame, round, idleMs, spans) =>
+    correctIdle(rt, frame, round, idleMs, spans),
+  )
+  timing.timeline = timeline
   const gpuTiming = createGpuTiming(gpuDevice, {
-    sampleEveryFrames: sampleEvery(rt),
+    sampleEveryFrames: controllerEvery(rt, false),
+    readers: readersEvery(rt),
     apart: detailApart(rt),
-    onSample: (sample) => {
-      const main = viewGroup(rt, rt.views.main, 'timing')
-      noteSample(main, sample)
-      gpuLog(rt, sample)
-      feedScale(rt, sample)
-      // The bounce stage's duration, the per-pass profile's: a measure the metrics publish, never a control.
-      const bounceMs = bounceGpuMs(main.lastGpuPassMs)
-      if (bounceMs !== null && bounceMs > 0) rt.bounce.passMs = bounceMs
-      // The sample describes an image already past: it is filed by stage without ever blocking this one.
-      // The image envelope is published separately: on a device that overlaps passes, the sum of stages
-      // exceeds the image, and it is the envelope that tells the truth about its duration.
-      const { stages } = timing.profiler
-      if (stages) {
-        stages.frameGpu((add) => addGpuPasses(main.lastGpuPassMs, add))
-        if (sample.submittedMs !== null) stages.pushImageGpu(sample.submittedMs)
-      }
-      const phase = sample.error ? 'gpu-timing-unavailable' : 'gpu-timing',
-        message = sample.error ? 'GPU timing unavailable' : 'GPU timings measured per pass'
-      diag.engineDiagnostic(phase, message, sample)
-      if (diag.traceEnabled)
-        diag.traceDiagnostic(phase, message, () => ({
-          submission: sample.submission ?? null,
-          ...sample,
-        }))
-    },
+    timeline,
+    round: roundOf(rt),
+    grid: () => samplesRead(rt.context.time),
+    onSample: (sample) => onMainSample(rt, sample, gpuLog),
   })
   timing.gpuTiming = gpuTiming
+  if (time) time.timers.set(timing.timeSession, timersOf(rt, gpuTiming))
+  if (gpuTiming.supported) followTime(rt, gpuDevice, timeline)
   const timingStats = gpuTiming.stats()
   diag.engineDiagnostic('gpu-timing-status', 'Availability of per-pass GPU timings', {
     version: 1,
@@ -134,19 +213,133 @@ export function prepareGpuTiming(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     maxPending: timingStats.maxPending,
     queryCount: timingStats.queryCount,
     scope: 'selection-and-render-passes',
-    excludes: ['uploads and copies', 'CPU work', 'presentation latency'],
+    excludes: [
+      'uploads and copies',
+      'the work submitted outside the images, timed only while the frame time is read',
+      'CPU work',
+      'presentation latency',
+    ],
     stats: timingStats,
   })
 }
 
+/** The round an image of the session opens in: the session's frame counter, whichever view
+ *  draws it (`WebgpuTimingState.round`). */
+const roundOf = (rt: WebgpuPagesRuntime) => () => rt.timing.round
+
+/** The image timers of the session: the main image's, and the views' drawn beside it. */
+function imageTimers(rt: WebgpuPagesRuntime, images: GpuTiming) {
+  const views = rt.views.persistent.map((view) => viewGroup(rt, view, 'timing').gpuTiming)
+  return [images, ...views].filter((timer) => timer !== undefined)
+}
+
+/** What the record asks of the session's timers while it lives (`TimeRecord.timers`), the image
+ *  timers' and the work outside the images' while timed: the oldest round with a sample in flight
+ *  in any of them — the round under way when admitted, its work still to come —, a promise held
+ *  once every one has landed, and whether the session's frames file bound rows for a profile
+ *  (`cpuProfiled`). */
+function timersOf(rt: WebgpuPagesRuntime, images: GpuTiming) {
+  return {
+    pending() {
+      const timer = rt.timing.outside
+      let oldest = timer ? oldestPending(timer.state) : Infinity
+      if (timer?.admitted) oldest = Math.min(oldest, timer.round)
+      for (const image of imageTimers(rt, images)) oldest = Math.min(oldest, image.oldestPending())
+      return oldest
+    },
+    flush: async () =>
+      void (await Promise.all([
+        rt.timing.outside?.state.reading,
+        ...imageTimers(rt, images).map((timer) => timer.flush()),
+      ])),
+    profiled: () => !!cpuProfiled(rt),
+  }
+}
+
+/**
+ * The session follows its world's readers of the frame's time: while one is open, its handle's
+ * hook times the work it submits outside its images (`../../diagnostic/time/gpu/outside.ts`), a
+ * round each main frame, admitted alone at the session's cadence (`beginTimingFrame`), on the
+ * session's timeline; the round under way as a reader opens is no sample, its work so far unseen.
+ * The timer is made at the first reader, and kept dormant once the last closes: its round dropped
+ * unread and its ring let go (`releaseOutside`), the hook off, `WebgpuTimingState.outside` unset —
+ * no round runs, nothing is made. A device that is no session's handle takes no hook: no round
+ * runs, the work outside the images unmeasured, never a measured 0.
+ */
+function followTime(rt: WebgpuPagesRuntime, device: GPUDevice, timeline: Timeline) {
+  const { timing } = rt,
+    { time } = rt.context
+  if (!time) return
+  let timer: OutsideTimer | undefined
+  const follow = () => {
+    const open = time.readers.every !== NEVER
+    if (open === !!timing.outside) return
+    if (!open) {
+      releaseOutside(timing.outside!)
+      timing.outside = undefined
+      return void timeOutside(device, null)
+    }
+    timer ??= createOutsideTimer(device, {
+      timeline,
+      grid: () => samplesRead(time),
+      onSample: (sample) => {
+        if (samplesRead(time)) fileGpuSample(time, timing.timeSession, OUTSIDE_VIEW, sample)
+      },
+    })
+    if (!timeOutside(device, timer)) return
+    nextOutsideRound(timer, timing.round, NEVER)
+    timing.outside = timer
+  }
+  const unfollow = time.readers.follow(follow)
+  timing.unfollowTime = () => {
+    unfollow()
+    timing.outside = undefined
+    timeOutside(device, null)
+    if (timer) disposeOutside(timer)
+  }
+  follow()
+}
+
+/** The session's timers let go: the hook off, the readers and the page no more followed. */
+export function disposeTiming(rt: WebgpuPagesRuntime) {
+  const { timing } = rt
+  timing.gpuTiming?.dispose()
+  timing.unfollowTime?.()
+  timing.cadence?.detach()
+  rt.context.time?.timers.delete(timing.timeSession)
+}
+
+/** The main view's frame begins, held or drawn: its image's number is kept for the frame's row
+ *  (`mainFrame`), its round moves on (`round`, the frame's own: `frameRound`), and, while the work
+ *  outside the images is timed, the round under way closes and this one is admitted or refused
+ *  alone, at the session's cadence (`nextOutsideRound`). The images are sampled at their own first
+ *  submission, by nothing of this round (`../../diagnostic/time/gpu/admission.ts`). */
+export function beginTimingFrame(rt: WebgpuPagesRuntime) {
+  const { timing } = rt
+  timing.mainFrame = rt.run.frame
+  timing.frameRound = ++timing.round
+  if (timing.outside) nextOutsideRound(timing.outside, timing.round, timing.cadence!.every)
+}
+
 /** The GPU timer of a view drawn beside the main one, sampled at the main one's cadence: what its
- *  images cost, its own metrics (`../io/metrics.ts`), and its share of the frame's budget
- *  (`besideMs`). None where the device times nothing. */
+ *  images cost, its own metrics (`../io/metrics.ts`), its share of the frame's budget
+ *  (`besideMs`), and, while a reader of the frame's time is open, its samples in the world's
+ *  record under its role and index (`besideView`). None where the device times nothing. */
 export function createViewGpuTiming(rt: WebgpuPagesRuntime, device: GPUDevice, view: WebgpuView) {
   if (!rt.timing.gpuTiming?.supported) return undefined
   return createGpuTiming(device, {
-    sampleEveryFrames: sampleEvery(rt),
+    sampleEveryFrames: controllerEvery(rt, true),
+    readers: readersEvery(rt),
     apart: detailApart(rt),
-    onSample: (sample) => noteSample(viewGroup(rt, view, 'timing'), sample),
+    // Its images run between the main ones: on the session's timeline, their spans no idle.
+    timeline: rt.timing.timeline,
+    between: true,
+    round: roundOf(rt),
+    onSample: (sample) => {
+      noteSample(viewGroup(rt, view, 'timing'), sample)
+      const { time } = rt.context
+      if (samplesRead(time))
+        fileGpuSample(time, rt.timing.timeSession, besideView(view.role, view.index), sample)
+    },
   })
 }

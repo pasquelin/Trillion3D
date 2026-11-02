@@ -5,11 +5,14 @@
 import { performance as loop, type EventLoopUtilization } from 'node:perf_hooks'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { GpuPassTimings } from '../../../packages/sdk-core/src/contracts/metrics.ts'
+import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
+import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
 import type { BenchGpu, Counts } from '../machine/device.ts'
 import type { BenchBrowser } from '../page/dom.ts'
 import type { FrameGpu } from '../passes/passSpans.ts'
 import { watchedOf } from '../page/watched.ts'
 import { settleWorkers } from '../../kit/worker.ts'
+import { engineNumbers, imageNumber } from './imageNumbers.ts'
 
 /** The display interval the bench's clock advances by, ms: a 120 Hz display. */
 export const REFRESH_MS = 1000 / 120
@@ -18,11 +21,15 @@ export const REFRESH_MS = 1000 / 120
  * One frame as the bench saw it. `drawn`: the world drew an image in it. `gpu`: its passes timed on
  * the GPU and their union (`../passes/passTimer.ts`). `cpuMs`: the main thread's busy time over the window —
  * the image, and any long task after it. `wallMs`: the window's length. `loopMs`: from the frame's
- * start to its image. `engine…`: the engine's own numbers, the GPU ones those of the last image its
- * timer sampled.
+ * start to its image. `frame`: the engine's number of the image it drew (`FrameMetrics.frame`),
+ * `null` for a frame held or with none. `engine…`: the engine's own numbers of that image, read from
+ * its frame time instrument (`world.diagnostic.time`) by its number: its GPU time `null` where its
+ * sample had not landed by the read. `sample`: the last image the engine's timer sampled, its
+ * passes.
  */
 export type FrameRecord = {
   drawn: boolean
+  frame: number | null
   gpu: FrameGpu | null
   cpuMs: number
   wallMs: number
@@ -34,6 +41,10 @@ export type FrameRecord = {
   /** The watched engine counters at the frame's image (`../page/watched.ts`). */
   counters: Record<string, number>
 }
+
+/** The frames of a `runFrames` call, and the engine's frame time window over them: `null` when
+ *  the caller read its own reader. */
+type FrameRun = FrameRecord[] & { time: TimeWindow | null }
 
 /** The parts of a bench run the frames use. */
 export type FrameRig = { browser: BenchBrowser; gpu: BenchGpu; world: World }
@@ -109,7 +120,7 @@ const LOADING_TEXTURES_MS = 30_000
 /**
  * Draws frames at a frozen clock until the loading is over (`createLoadingTracker`; past `LOADING_TEXTURES_MS` the texture tiles no longer count, said with their
  * rate), `timeoutMs` at most, then thaws the clock: the world's time starts at zero for the play, the same after every loading. Throws when the geometry pages keep
- * arriving past the time.
+ * arriving past the time. One reader of the engine's frame time stays open across the frames, never one a frame.
  */
 export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs: number) {
   const tracker = createLoadingTracker(LOADING_QUIET_IMAGES)
@@ -119,6 +130,7 @@ export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs:
     texturesIgnored = false,
     tilesAtGrace = 0,
     imageAtGrace = 0
+  const time = await rig.world.diagnostic.time.open({ every: READER_EVERY })
   const off = rig.world.onFrame(({ metrics }) => {
     over = tracker.push(metrics as unknown as Record<string, unknown>, texturesIgnored)
   })
@@ -133,7 +145,7 @@ export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs:
         tilesAtGrace = tracker.tiles
         imageAtGrace = images
       }
-      await runFrames(rig, clock, 1)
+      await runFrames(rig, clock, 1, undefined, time)
       if (++images % LOADING_REPORT_IMAGES === 0)
         console.error(`[bench] loading, image ${images}: ${tracker.last}`)
     }
@@ -145,6 +157,7 @@ export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs:
     }
   } finally {
     off()
+    time.close()
     clock.frozen = false
   }
 }
@@ -157,29 +170,33 @@ const IN_FLIGHT_FRAMES = 2
 const turn = () => new Promise((done) => setImmediate(done))
 
 /** Draws `count` frames, `before(i)` playing the scenario's input ahead of the `i`-th. Yields to the
- *  event loop between frames, so the engine's readbacks and workers answer as in a page. */
+ *  event loop between frames, so the engine's readbacks and workers answer as in a page. The
+ *  engine's frame time is read by the caller's reader `time` when given, kept open across its
+ *  calls; else by one of the call's own, a segment's, read at its end once its samples landed. */
 export async function runFrames(
   rig: FrameRig,
   clock: BenchClock,
   count: number,
   before: (i: number) => void = () => {},
+  time?: TimeHandle,
 ) {
-  const records: FrameRecord[] = []
-  /** Whether the world drew in the frame under way, when, and the engine's own numbers of its last
-   *  image: its `onFrame` writes them. */
+  const records = [] as unknown as FrameRun
+  /** Whether the world drew in the frame under way, when, and the engine's timing sample of its
+   *  last image: its `onFrame` writes them. */
   const image = {
     drew: false,
     at: 0,
-    cpu: null as number | null,
-    gpu: null as number | null,
+    frame: null as number | null,
     sample: null as GpuPassTimings | null,
     counters: {} as Record<string, number>,
   }
+  // The engine's frame time, read at the end: the GPU is timed for a reader alone.
+  const own = time ? null : await rig.world.diagnostic.time.open({ every: READER_EVERY })
+  records.time = null
   const off = rig.world.onFrame(({ metrics }) => {
     image.drew = true
     image.at = performance.now()
-    image.cpu = metrics.cpuFrameMs ?? null
-    image.gpu = metrics.gpuFrameMs ?? null
+    image.frame = imageNumber(metrics)
     image.sample = metrics.gpuPassMs ?? null
     image.counters = watchedOf(metrics as unknown as Record<string, unknown>)
   })
@@ -222,6 +239,7 @@ export async function runFrames(
       await settleWorkers()
       const record: FrameRecord = {
         drawn: false,
+        frame: null,
         gpu: null,
         cpuMs: Number.NaN,
         wallMs: Number.NaN,
@@ -242,9 +260,8 @@ export async function runFrames(
       // frame has none to draw.
       for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
       record.drawn = image.drew
+      record.frame = image.drew ? image.frame : null
       record.loopMs = (image.drew ? image.at : performance.now()) - start
-      record.engineCpuMs = image.drew ? image.cpu : null
-      record.engineGpuMs = image.gpu
       record.sample = image.sample
       record.counters = image.drew ? image.counters : {}
       records.push(record)
@@ -254,45 +271,15 @@ export async function runFrames(
     }
     await close()
     await Promise.all(flying)
+    if (own) {
+      // Every sample landed: the read holds every frame but the last, whose interval is to come.
+      await own.flush()
+      records.time = own.read()
+    }
   } finally {
     off()
+    own?.close()
   }
+  engineNumbers(records, records.time)
   return records
-}
-
-/** Draws frames until `settle` of them are images the GPU timer measured, `timeoutMs` at most:
- *  the pipelines compiled and the pages resident. Returns the frames it took, or throws. */
-/** Why the world's session failed, once no session has opened for `SESSION_FAILED_MS` with an error held; else null. An
- *  optional family's refusal leaves an error on a world whose session opens: it ends nothing. */
-export function sessionFailure(world: World, held: { since?: number }) {
-  const { error, sessions } = world.diagnostic as unknown as {
-    error?: { code?: string; message?: string } | null
-    sessions: number
-  }
-  if (!error || sessions > 0) return ((held.since = undefined), null)
-  held.since ??= performance.now()
-  return performance.now() - held.since > SESSION_FAILED_MS
-    ? `${error.code ?? ''} ${error.message ?? ''}`
-    : null
-}
-const SESSION_FAILED_MS = 15000
-
-export async function warmUp(rig: FrameRig, clock: BenchClock, timeoutMs: number, settle: number) {
-  const start = performance.now()
-  const held = {}
-  let frames = 0,
-    timed = 0
-  while (timed < settle) {
-    if (performance.now() - start > timeoutMs)
-      throw new Error(
-        `BENCH_WARMUP: no timed image after ${(timeoutMs / 1000).toFixed(0)} s (${frames} frames)`,
-      )
-    const failed = sessionFailure(rig.world, held)
-    if (failed) throw new Error(`BENCH_WARMUP: the session failed to open: ${failed}`)
-    const [record] = await runFrames(rig, clock, 1)
-    frames++
-    timed = record.drawn && record.engineGpuMs !== null ? timed + 1 : timed
-    if (!record.drawn) await new Promise((done) => setTimeout(done, 4)) // a compile on its way
-  }
-  return frames
 }
