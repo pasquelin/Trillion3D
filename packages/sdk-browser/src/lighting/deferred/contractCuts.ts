@@ -132,7 +132,7 @@ export function keyOf(narrow: boolean, set: number) {
  *  scene whose surfaces carry a lobe, or whose lights cast a ray, compiles (`createLitVariants`). The twin keeps the
  *  test of the lighting channels, as it keeps the shadow and rectangle code: the wide program a scene with none of
  *  them compiles beside its own, which lights a light or an object put in a channel at once (a program that holds
- *  the test serves the frame meanwhile, `SERVING`); and the light profile code, which a scene with no profiled
+ *  the test serves the frame meanwhile, `servingOf`); and the light profile code, which a scene with no profiled
  *  light leaves out of its own, bound to the stand-in atlas where the frame has none; and the ambient cubemap's code, bound
  *  to the stand-in cube and a black colour where the image sets none. */
 export const twinOf = (set: number) => set & (LOBELESS | CONTACTLESS | SAMPLED | CLOSURES)
@@ -147,9 +147,9 @@ export const isTwin = (key: Partial<ContractKey>) =>
  *  key leaves out a kind beside `unshadowed`, nor both kinds (`ContractKey`): no such set is a
  *  program. */
 const serving = (set: number) => {
-  const served = set & UNSHADOWED ? set | KINDS : set
+  const widest = set & UNSHADOWED ? set | KINDS : set
   const sets: number[] = []
-  for (let own = served; ; own = (own - 1) & served) {
+  for (let own = widest; ; own = (own - 1) & widest) {
     // A program lights the sampled lights, and a pixel's several closures, in a way no other does: only the frames of the very same sampled and closure cuts are served by it.
     if (
       !(own & UNSHADOWED && own & KINDS) &&
@@ -162,5 +162,12 @@ const serving = (set: number) => {
   const size = (n: number) => n.toString(2).replace(/0/g, '').length
   return sets.sort((x, y) => size(y) - size(x) || x - y)
 }
-/** `SERVING[set]`: the sets that serve a frame of cuts `set`, closest first. */
-export const SERVING = Array.from({ length: 1 << CUTS.length }, (_, set) => serving(set))
+/** The answers given, each made once: a session asks a handful of the tens of thousands of sets, and
+ *  answering them all takes seconds. */
+const served = new Map<number, readonly number[]>()
+/** The sets that serve a frame of cuts `set`, closest first. */
+export function servingOf(set: number) {
+  let sets = served.get(set)
+  if (!sets) served.set(set, (sets = serving(set)))
+  return sets
+}
