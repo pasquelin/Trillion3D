@@ -4,7 +4,7 @@ import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import type { CardView } from '../../../../../sdk-core/src/lighting/surfaceCache/cardViews.ts'
 
 /**
- * THE VIEWS OF A CAPTURE, as the GPU reads them: one record for each page an image draws, in a table
+ * THE VIEWS OF A CAPTURE, as the GPU reads them: one record for each primitive of each page an image draws, in a table
  * the descent, the cull and the rasters of the cards share (`cardDescentWgsl.ts`, `cardRasterWgsl.ts`)
  * and the surfaces' shading reads again from the rows of the capture atlas's identifier texture past
  * the image (`../../../visibility/shader/pixelTriangleWgsl.ts`).
@@ -15,7 +15,7 @@ import type { CardView } from '../../../../../sdk-core/src/lighting/surfaceCache
  * `viewProj` takes a point of the world to the clip space of the page's own picture, `rect` is
  * where that picture lies in the capture atlas (`x, y, width, height`),
  * `lod.x` its pixels to a metre — what an error of the mesh is projected by — and `place.x` the rank
- * of the placement whose mesh it draws, in the cut's tables. The records are laid in the order of
+ * of the primitive it draws: a page of a mesh of several has a record for each, of one picture. The records are laid in the order of
  * their placements, so that the clusters of one placement find their views as a run.
  */
 export const CARD_VIEW = fieldLayout('CardView', [
@@ -49,7 +49,7 @@ fn cardRect(v:u32)->vec4u{return vec4u(cardWord(v,${CARD_VIEW.at.rect}u),cardWor
 `,
 )
 
-/** A view to draw and the rank of the placement it draws. */
+/** A view to draw and the rank of the primitive it draws. */
 export interface CardViewSource {
   readonly view: CardView
   readonly place: number

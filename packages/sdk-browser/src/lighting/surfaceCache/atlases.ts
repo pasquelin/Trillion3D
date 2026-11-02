@@ -152,7 +152,7 @@ export interface SurfaceAtlases {
   /** Their sides, in texels. */
   readonly side: number
   readonly captureSide: number
-  /** The rows of views the capture's identifier texture holds past its image: the pages an image draws at most. */
+  /** The rows of views the capture's identifier texture holds past its image: the views an image draws at most, one for each primitive of each page. */
   readonly viewRows: number
   /** Whether the albedo, normal and emission are kept in blocks (BC7, BC5, BC6H): the emission is then a
    *  float texture, not a layer of words of light. */

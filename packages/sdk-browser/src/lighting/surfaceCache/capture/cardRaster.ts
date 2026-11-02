@@ -42,7 +42,7 @@ type Targets = Parameters<CardRaster['draw']>[1]
  * from their views in one go, as the reference draws up to its captures a frame in one mesh pass, and
  * the engine's raster of clusters (`../../../visibility/raster/`) writes what each sees.
  *
- *  1. the views of the pages whose placement the cut holds (`rankOf`), laid in a table
+ *  1. the views of the pages whose placement the cut holds (`ranksOf`), one for each primitive, laid in a table
  *     (`cardViewTable.ts`) in the order of their placements;
  *  2. the descent of the cut's hierarchy over those views and the cull of the clusters of the pages it
  *     lists, one record in the list of visible clusters for each cluster and view that draws it
@@ -65,7 +65,7 @@ type Targets = Parameters<CardRaster['draw']>[1]
 const ROWS_PER_VIEW = 128
 const MOST_ROWS = 1 << 16
 const LEAST_ROWS = 1024
-/** The views an image holds records of at most, the rows of the capture atlas past its image; and the
+/** The views an image holds records of at most, one for each primitive of each page, the rows of the capture atlas past its image; and the
  *  pages and nodes a view may list at most, for the descent's mask of pages and its budgets. */
 export const MOST_VIEWS = 2048
 
@@ -537,20 +537,23 @@ interface RasterHeld {
   descent?: Descent
 }
 
-/** The views of `pages` that have a rank in the cut, at most `most`, in `sources`, and which pages they are, in `drawn`: how many. */
+/** A view of `pages` for each rank in the cut of their primitives, in `sources`, and which pages they are, in `drawn`: how many. A
+ *  page whose views would pass `most` waits for a later image, whole, a mesh's primitives being one surface to its cards; a page
+ *  that alone passes it draws what fits, or it would hold every page behind it for ever. */
 function collectViews(
   sources: CardViewSource[],
   drawn: number[],
   pages: Parameters<CardRaster['draw']>[2],
   views: Parameters<CardRaster['draw']>[3],
   most: number,
-  rankOf: (placement: number) => number,
+  ranksOf: (placement: number) => readonly number[],
 ) {
   sources.length = drawn.length = 0
-  for (let at = 0; at < pages.length && sources.length < most; at++) {
-    const place = rankOf(pages[at]!.placement)
-    if (place < 0) continue
-    sources.push({ view: views[at]!, place })
+  for (let at = 0; at < pages.length; at++) {
+    const ranks = ranksOf(pages[at]!.placement)
+    if (!ranks.length) continue
+    if (sources.length > 0 && sources.length + ranks.length > most) break
+    for (const place of ranks.slice(0, most)) sources.push({ view: views[at]!, place })
     drawn.push(at)
   }
   return sources.length
@@ -607,13 +610,13 @@ function disposeHeld(held: RasterHeld) {
 }
 
 /**
- * The raster of the cards' views of the session `rt` on `device`. `rankOf` is the rank, in the cut's
- * tables, of the root a placement of the cache follows, -1 where the cut holds none.
+ * The raster of the cards' views of the session `rt` on `device`. `ranksOf` is the ranks, in the cut's
+ * tables, of the roots a placement of the cache stands for, one for each primitive of its mesh, none where the cut holds none.
  */
 export function createCardRaster(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  rankOf: (placement: number) => number,
+  ranksOf: (placement: number) => readonly number[],
 ): CardRaster {
   let failure: unknown
   let asked = false
@@ -636,7 +639,7 @@ export function createCardRaster(
   compiled()
 
   return {
-    ready: (placement) => rankOf(placement) >= 0 && compiled() && !!sessionOf(rt, session),
+    ready: (placement) => ranksOf(placement).length > 0 && compiled() && !!sessionOf(rt, session),
     get failure() {
       return failure
     },
@@ -644,7 +647,7 @@ export function createCardRaster(
       const s = sessionOf(rt, session)
       const tables = s?.cut.cutTables()
       if (!s || !tables || !compiled()) return undefined
-      if (!collectViews(sources, drawn, pages, views, targets.viewRows, rankOf)) return undefined
+      if (!collectViews(sources, drawn, pages, views, targets.viewRows, ranksOf)) return undefined
       const b = encodeViews(
         rt,
         device,
