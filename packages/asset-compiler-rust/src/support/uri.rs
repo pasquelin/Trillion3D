@@ -75,9 +75,7 @@ pub(crate) fn relative_path(uri: &str) -> Result<String, &'static str> {
 /// The file a glTF image URI designates under a resolution root (`relative_path`).
 pub(crate) fn resolve_under(root: &Path, uri: &str) -> Result<PathBuf, &'static str> {
     let relative = relative_path(uri)?;
-    Ok(relative
-        .split('/')
-        .fold(root.to_path_buf(), |path, part| path.join(part)))
+    Ok(root.join(relative))
 }
 
 #[cfg(test)]
