@@ -77,6 +77,7 @@ import {
   type CardPlacements,
   type CardRoot,
 } from './placements.ts'
+import { createTileFollow } from './tileFollow.ts'
 import type { SurfaceHitReads } from './hitWgsl.ts'
 import { createSurfaceTables, type SurfaceTables } from './tables.ts'
 
@@ -119,8 +120,8 @@ export interface SurfaceCacheFrameState {
   readonly feedback: SurfaceFeedback
   /** The GPU's update of the scene, made when `surfaceCacheGpuDrivenUpdate` first asks for it (`gpuDriven.ts`). */
   gpuDriven?: GpuDrivenUpdate
-  /** The texture tiles served up to the last update: one more is a change of what the cards hold. */
-  tilesServed: number
+  /** Whether the cards follow the texture tiles this image. */
+  readonly tiles: ReturnType<typeof createTileFollow>
   /** What the rays that read the cache bind of it: its tables, layers, the field's object grid and the table of instances (`surfaceHitReads`). */
   readonly hit: ReturnType<typeof createHitCards>
   atlases?: SurfaceAtlases
@@ -179,14 +180,14 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
     raster: createCardRaster(
       rt,
       device,
-      (placement) => rt.surfaceCache?.placements.rankOf(placement, cacheRootsOf(rt)) ?? -1,
+      (placement) => rt.surfaceCache?.placements.ranksOf(placement, cacheRootsOf(rt)) ?? [],
     ),
     cache: createSurfaceCache(settings),
     placements: createCardPlacements(rt.context.meshCards ?? []),
     source: { meshCards: rt.context.meshCards },
     settings,
     tables: createSurfaceTables(device),
-    tilesServed: 0,
+    tiles: createTileFollow(),
     feedback: createSurfaceFeedback(device),
     hit: createHitCards(device),
     demanded: false,
@@ -299,6 +300,7 @@ export function surfaceCacheWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'r
     lockedCardsToUpdate,
     hiResPagesToAdd,
     waiting: state.metrics?.waiting ?? null,
+    tilesWaiting: state.tiles.waiting,
     // The lighting's own hold (`lighting/frame.ts`: `busy` while the light reaches the pages): the images it still settles for, restarted by
     // every image that captured or copied a page and by a new transport epoch, and what the last image captured and copied.
     lightingSettle: state.lighting?.settle ?? null,
@@ -354,9 +356,14 @@ function askAgain(
   return waiting
 }
 
-/** The views at most an image draws: the captures it is budgeted. */
+/** The views a capture has room for, a page taking one for each primitive of its mesh, and the fewest an image holds: a low budget
+ *  of captures still draws a mesh of many primitives whole. */
+const VIEWS_A_CAPTURE = 4
+const LEAST_VIEWS = 256
+
+/** The views at most an image draws. */
 const viewCapacity = (settings: SurfaceCacheSettings) =>
-  clamp(maxCapturesPerFrame(settings), 1, MOST_VIEWS)
+  clamp(maxCapturesPerFrame(settings) * VIEWS_A_CAPTURE, LEAST_VIEWS, MOST_VIEWS)
 
 /** What the capture's kernels run with in this image. */
 const captureSettingsOf = (
@@ -682,9 +689,8 @@ function updateImage(
   const orthographic = cam.perspective === 0
   const clipmapExtent = reachOf(rt, state)
   const gpuDriven = gpuDrivenOf(device, state)
-  const served = rt.vis.textures?.counters.served ?? 0
-  const surfacesChanged = rt.vis.graphsAnimated || served !== state.tilesServed
-  state.tilesServed = served
+  const tilesSettled = state.tiles.settled(rt.vis.textures?.counters.served ?? 0)
+  const surfacesChanged = rt.vis.graphsAnimated || tilesSettled
   const work = updateSurfaceCache(cache, state.settings, {
     surfacesChanged,
     origins: eyes,
@@ -724,8 +730,15 @@ function captureGate(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   return {
     ready: (placement: Parameters<CardRaster['ready']>[0]) => {
       if (!state.raster.ready(placement)) return false
-      const surface = state.placements.rootOf(placement)?.worn?.surface
-      if (!counters || !texturesPending(counters, rt.vis, surface)) return true
+      const waits = state.placements
+        .shownRootsOf(placement)
+        .some(
+          (root) =>
+            counters &&
+            !root.worn?.surface.transparent &&
+            texturesPending(counters, rt.vis, root.worn?.surface),
+        )
+      if (!waits) return true
       held.add(placement)
       return false
     },

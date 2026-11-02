@@ -41,14 +41,15 @@ export interface CardRoot extends TrackedRoot {
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`): it has no compiled cards, and its box, `localBox`, makes them. */
   readonly runtime?: boolean
   readonly localBox?: Float64Array
-  readonly worn?: {
-    readonly surface: {
-      readonly version: number
-      readonly transparent: boolean
-      readonly emissive: readonly number[]
-      readonly emissiveMap?: unknown
-    }
-  }
+  readonly worn?: { readonly surface: Worn }
+}
+
+/** What a placement reads of a surface a root wears. */
+interface Worn {
+  readonly version: number
+  readonly transparent: boolean
+  readonly emissive: readonly number[]
+  readonly emissiveMap?: unknown
 }
 
 /** A placement held: its number, the root it follows, every root of the list that stands as it does (the roots of
@@ -56,7 +57,7 @@ export interface CardRoot extends TrackedRoot {
 interface Held {
   readonly id: number
   root: CardRoot
-  roots: readonly TrackedRoot[]
+  roots: readonly CardRoot[]
   readonly cards: MeshCards
   /** The world it was last told at, and what it is held under there (`keyAt`), spelled when asked:
    *  only a whole read of the roots asks, and a placement that moves is told each frame. */
@@ -67,6 +68,7 @@ interface Held {
   version: number
   live: boolean
   surfaceVersion: number
+  shown: number
   channels: number
 }
 
@@ -74,7 +76,7 @@ interface Held {
 const worldOf = (root: CardRoot) => root.world.elements
 
 /** Whether `surface` emits light: its colour factor or a map of it. */
-const emits = (surface: NonNullable<CardRoot['worn']>['surface']) =>
+const emits = (surface: Worn) =>
   surface.emissiveMap !== undefined || Math.max(...surface.emissive) > 0
 
 /** What the placements of a scene keep between two syncs. */
@@ -125,11 +127,30 @@ function boundsCardsOf(state: PlacementState, root: CardRoot) {
   return cards
 }
 
-/** The number the placements of one mesh wearing one surface share: theirs may copy one another. */
-function shareOf(state: PlacementState, cardsOfMesh: MeshCards, root: CardRoot) {
-  const surface = root.worn?.surface
-  if (!surface || cardsOfMesh.hlodCell) return -1
-  const key = `${cardsOfMesh.mesh}:${surfaceId(state, surface)}`
+/** The ones of `roots` a capture draws. */
+const shownRoots = (roots: readonly CardRoot[]) =>
+  roots.filter((root) => cardRootVisible(root, hardwareRayTracing()))
+
+/** A number that names which of `roots` are shown, 0 for none of them. */
+function shownOf(roots: readonly CardRoot[], hardware: boolean) {
+  let shown = 0
+  roots.forEach((root, at) => {
+    if (cardRootVisible(root, hardware)) shown ^= Math.imul(at + 1, 0x9e3779b1)
+  })
+  return shown
+}
+
+/** A sum that moves when a surface `roots` wear is written. */
+function surfacesVersion(roots: readonly CardRoot[]) {
+  let version = 0
+  for (const root of roots) version += root.worn?.surface.version ?? 0
+  return version
+}
+
+/** The number the placements of one mesh whose primitives `roots` wear the same surfaces share: theirs may copy one another. */
+function shareOf(state: PlacementState, cardsOfMesh: MeshCards, roots: readonly CardRoot[]) {
+  if (cardsOfMesh.hlodCell || roots.some((root) => !root.worn)) return -1
+  const key = `${cardsOfMesh.mesh}:${roots.map((root) => surfaceId(state, root.worn!.surface)).join()}`
   const known = state.shares.get(key)
   if (known !== undefined) return known
   state.shares.set(key, state.shares.size)
@@ -139,14 +160,14 @@ function shareOf(state: PlacementState, cardsOfMesh: MeshCards, root: CardRoot) 
 /** Tells the cache the placement `entry` stands as its root has it now. */
 function tell(state: PlacementState, cache: SurfaceCache, entry: Held, channels: number) {
   if (!entry.live) state.version++
-  const surface = entry.root.worn?.surface
+  const shown = shownRoots(entry.roots)
   const world = worldOf(entry.root)
   setPlacement(cache, entry.id, {
     world,
     cards: entry.cards,
-    shareId: shareOf(state, entry.cards, entry.root),
-    emissive: surface ? emits(surface) : false,
-    opaqueOrMasked: surface ? !surface.transparent : true,
+    shareId: shareOf(state, entry.cards, shown),
+    emissive: shown.some((root) => root.worn && emits(root.worn.surface)),
+    opaqueOrMasked: shown.some((root) => !root.worn?.surface.transparent),
     lightingChannels: channels,
   })
   entry.channels = channels
@@ -165,7 +186,7 @@ function release(state: PlacementState, cache: SurfaceCache, entry: Held) {
 /** Reads the roots again as a whole: the placements gone forgotten, the new ones told. */
 function resync(state: PlacementState, cache: SurfaceCache, roots: readonly CardRoot[]) {
   state.version++
-  const wanted = new Map<string, { root: CardRoot; cards: MeshCards; roots: TrackedRoot[] }>()
+  const wanted = new Map<string, { root: CardRoot; cards: MeshCards; roots: CardRoot[] }>()
   for (const root of roots) {
     const own = cardsOf(state, root)
     if (!own) continue
@@ -181,6 +202,8 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
     else {
       entry.root = same.root
       entry.roots = same.roots
+      // What it is told comes of all its roots: told again.
+      entry.version = NaN
       wanted.delete(key)
     }
   }
@@ -198,7 +221,8 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
       rank: -1,
       version: NaN,
       live: false,
-      surfaceVersion: root.worn?.surface.version ?? 0,
+      surfaceVersion: surfacesVersion(sharing),
+      shown: shownOf(sharing, hardwareRayTracing()),
       channels: DEFAULT_LIGHTING_CHANNELS_MASK,
     }
     state.held.add(entry)
@@ -209,9 +233,10 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
 /** Brings each placement held to the state of its root: moved, shown or hidden, its object's lighting channels
  *  changed (`channelsOf`, by the placement), its material written. */
 function poll(state: PlacementState, cache: SurfaceCache, channelsOf: (rank: number) => number) {
+  const hardware = hardwareRayTracing()
   for (const entry of state.held) {
-    const visible = cardRootVisible(entry.root, hardwareRayTracing())
-    if (!visible) {
+    const shown = shownOf(entry.roots, hardware)
+    if (!shown) {
       if (entry.live) {
         removePlacement(cache, entry.id)
         entry.live = false
@@ -221,11 +246,17 @@ function poll(state: PlacementState, cache: SurfaceCache, channelsOf: (rank: num
     }
     const version = entry.root.worldAt ?? 0
     const channels = channelsOf(entry.rank)
-    if (!entry.live || version !== entry.version || channels !== entry.channels)
+    if (
+      !entry.live ||
+      version !== entry.version ||
+      channels !== entry.channels ||
+      shown !== entry.shown
+    )
       tell(state, cache, entry, channels)
-    const surfaceVersion = entry.root.worn?.surface.version ?? 0
-    if (surfaceVersion !== entry.surfaceVersion) {
+    const surfaceVersion = surfacesVersion(entry.roots)
+    if (surfaceVersion !== entry.surfaceVersion || shown !== entry.shown) {
       entry.surfaceVersion = surfaceVersion
+      entry.shown = shown
       invalidatePlacement(cache, entry.id)
     }
   }
@@ -275,6 +306,7 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
   let lastCount = -1
   let lastEpoch = NaN
   const rankOfRoot = createRanker()
+  const rootsOf = (id: number): readonly CardRoot[] => state.ids.get(id)?.roots ?? []
 
   return {
     /** How many placements are held. */
@@ -288,22 +320,28 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
     },
     /** The roots the placement `id` stands for, as the list was last read: the roots of its mesh at its world, one for
      *  each primitive the mesh has, so that a ray that met any primitive finds the cards. None for a number that names none. */
-    rootsOf: (id: number): readonly TrackedRoot[] => state.ids.get(id)?.roots ?? [],
+    rootsOf,
+    /** Those of them a capture draws. */
+    shownRootsOf: (id: number) => shownRoots(rootsOf(id)),
     /**
-     * The rank, in the cut's tables, of the placement the root of placement `id` stands as, in `roots`
-     * — the list the placements follow (`cacheRootsOf`): a root of the cut is its place in the list, a
-     * stand-in for an actor of the world DAG (`TrackedRoot.standsFor`) the world DAG's. -1 for a number
-     * that names none.
+     * The ranks, in the cut's tables, the roots of placement `id` stand as, in `roots` — the list the
+     * placements follow (`cacheRootsOf`): a root of the cut is its place in the list, a stand-in for an
+     * actor of the world DAG (`TrackedRoot.standsFor`) the world DAG's. One for each primitive of its mesh
+     * that is shown, so that a capture draws them all; none for a number that names none.
      */
-    rankOf: (id: number, roots: readonly TrackedRoot[]) =>
-      rankOfRoot(state.ids.get(id)?.root, roots),
-    /** The root placement `id` follows, none for a number that names none. */
-    rootOf: (id: number): CardRoot | undefined => state.ids.get(id)?.root,
+    ranksOf(id: number, roots: readonly TrackedRoot[]) {
+      const ranks: number[] = []
+      for (const root of shownRoots(rootsOf(id))) {
+        const rank = rankOfRoot(root, roots)
+        if (rank >= 0 && !ranks.includes(rank)) ranks.push(rank)
+      }
+      return ranks
+    },
     /**
      * Brings the cache's placements level with `roots` — the cut's, the HLOD cells' stand-ins joined to
      * them while the cut draws the cells' actors (`MeshFieldScene.roots`) —; `epoch` changes when the
      * scene changed shape; `channelsOfRank` gives the mask of the lighting channels of the object of the cut's root of a
-     * rank (`rankOf`); `runtimeCards` says whether the run-time primitives get cards made from their boxes (`runtimeMeshCards`).
+     * rank (`ranksOf`); `runtimeCards` says whether the run-time primitives get cards made from their boxes (`runtimeMeshCards`).
      */
     sync(
       cache: SurfaceCache,

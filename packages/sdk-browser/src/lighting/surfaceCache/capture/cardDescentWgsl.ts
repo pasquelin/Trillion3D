@@ -46,10 +46,10 @@ import {
 
 /**
  * THE DESCENT AND THE CULL OF THE CARDS' VIEWS. An image of the surface cache draws the pages of
- * many cards, each from a view of its own (`cardViewTable.ts`): one level-by-level descent of the cut's
+ * many cards, from a view for each primitive of their mesh (`cardViewTable.ts`): one level-by-level descent of the cut's
  * hierarchy (`../../../geometry/dag/shader/levelWgsl.ts`, the camera's and the shadow views' own
- * kernels) runs over the list of those views, each view opening the root of the one placement whose
- * mesh its card belongs to — a card is captured from its own mesh alone — and testing a node against
+ * kernels) runs over the list of those views, each view opening the root of its one primitive
+ * — a card is captured from its own mesh alone — and testing a node against
  * the view's box: the placement's box in the page's clip space, which an orthographic view keeps
  * as a box (`cardBoxOutside`), the card's volume. A node whose subtree replaces an error that spans
  * no more than the threshold in the view's pixels is not opened (`cardNeeded`), as a map's view of

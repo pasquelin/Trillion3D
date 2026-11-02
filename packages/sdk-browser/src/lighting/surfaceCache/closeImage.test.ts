@@ -15,6 +15,7 @@ function quietState() {
     raster: { failure: undefined },
     placements: { count: 0 },
     tables: { bytes: 0 },
+    tiles: { waiting: false },
     busy: true,
     updated: false,
     metrics: null,
@@ -59,4 +60,7 @@ test('each term that keeps the cache busy does so while it holds, and no longer'
   assert.equal(state.busy, true, 'objects held back for their textures')
   closeImage(state, { ...NOTHING, captured: 3, copied: 1, refreshed: 2 }, 0)
   assert.equal(state.busy, false, 'a capture alone, and a refresh, keep nothing')
+  ;(state as { tiles: { waiting: boolean } }).tiles = { waiting: true }
+  closeImage(state, NOTHING, 0)
+  assert.equal(state.busy, true, 'tiles the cards have not followed')
 })
