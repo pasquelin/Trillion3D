@@ -29,8 +29,8 @@ type TreeWalk = {
   /** Where the ray starts, an expression: what lies before it is not walked (`rayBoxFrom`). None, from its origin. */
   from?: string
   /** Where the ray enters placement `w`'s world box, an expression of `w` past `best.distance` where it
-   *  meets none: a group's members are then entered nearest first, as a cell's children are. A host
-   *  that reads no member's box leaves it out: a group's members are entered in turn. */
+   *  meets none: a member it misses is passed by before anything of it is read. A host that reads
+   *  no member's box leaves it out, and enters each to test its own. */
   entry?: string
   /** A statement before each step, which may end the walk (`done=true;break;`); and one per child read. */
   stop: string
@@ -60,20 +60,12 @@ export const PLACEMENT_TREE_WALK_WGSL = wgslBlock(
   }),
 )
 
-/** The entry `e` of the child the walk's scan reads at `k`: a cell's node by its box, a group's member
- *  by the host's (`entry`), past the nearest hit where the slot holds no placement. */
+/** The entry `e` of the cell's child the walk's scan reads at `k`, by its box. */
 const childEntry = (t: TreeWalk) => {
   const [low, high] = [`${t.table}Low(first+k)`, `${t.table}High(first+k)`].map((corner, side) =>
     t.grow ? `${corner}${side ? '+' : '-'}vec3f(${t.grow})` : corner,
   )
-  const cell = `rayBoxFrom(${low},${high},origin,inverse,${t.from ?? '0.0'},best.distance)`
-  if (!t.entry) return `let e=${cell};`
-  return `var e=best.distance+1.0;
-    if(!group){e=${cell};}
-    else{
-     let w=${t.table}Member(first+k);
-     if(w!=NO_INDEX){e=${t.entry};}
-    }`
+  return `let e=rayBoxFrom(${low},${high},origin,inverse,${t.from ?? '0.0'},best.distance);`
 }
 
 /** The walk's levels declared, its first level, and the head of each step. */
@@ -102,28 +94,23 @@ const walkHeadWgsl = (t: TreeWalk) => `
    let group=${t.table}Word(node,WALK_NODE_KIND)==WALK_GROUP;
    `
 
-/** A group's next member, entered in turn, for a host that reads no member's box. */
-const walkGroupWgsl = (t: TreeWalk) => `${
-  t.entry
-    ? ''
-    : `if(group){
-    // The group's next member, from its first: \`last\` its cursor.
-    let k=last[level]+1u;
-    if(k>=count){
-     if(level==0u){done=true;break;}
-     level--;
-     continue;
+/** A group's next member, entered in turn, where the ray meets it. */
+const walkGroupWgsl = (t: TreeWalk) => `if(group){
+    // In one loop: the node's words are read once, a dense group's members being most of a ray's boxes.
+    for(var k=0u;k<count&&step<${t.steps};k++){
+     ${t.stop}
+     step++;
+     ${t.visit}
+     let w=${t.table}Member(first+k);
+     if(w!=NO_INDEX${t.entry ? `&&${t.entry}<=best.distance` : ''}){
+      ${t.enter}
+     }
     }
-    last[level]=k;
-    step++;
-    ${t.visit}
-    let w=${t.table}Member(first+k);
-    if(w!=NO_INDEX){
-     ${t.enter}
-    }
+    if(done||step>=${t.steps}){break;}
+    if(level==0u){done=true;break;}
+    level--;
     continue;
-   }`
-}
+   }
 `
 
 /** The scan of a node: its nearest children met before the best hit, held in order. */
@@ -171,10 +158,7 @@ const walkEnterWgsl = (t: TreeWalk) => `   let slot=level*WALK_LIST+taken[level]
    // Past the best hit: so is every child after it, kept or not.
    if(!(heldEntry[slot]<=best.distance)){taken[level]=size[level];more[level]=false;continue;}
    let k=held[slot];
-   if(group){
-    let w=${t.table}Member(first+k);
-    ${t.enter}
-   }else if(level+1u<WALK_DEPTH){
+   if(level+1u<WALK_DEPTH){
     level++;
     at[level]=first+k;
     size[level]=0u;
@@ -188,13 +172,13 @@ const walkEnterWgsl = (t: TreeWalk) => `   let slot=level*WALK_LIST+taken[level]
 
 /**
  * THE ONE WALK OF THE PLACEMENT TREE BY A RAY (`../placement/placementTree.ts`): FRONT TO BACK, from its top. One scan of a
- * node reads its children's boxes — a cell's nodes, a group's members by theirs (`entry`) — and keeps the
- * `WALK_LIST` nearest the ray meets before the best hit (`best`), by entry then index; the walk enters them
+ * cell reads its nodes' boxes and keeps the `WALK_LIST` nearest the ray meets before the best hit (`best`), by entry then
+ * index; the walk enters them
  * in that order, and a kept child past the best hit ends the node: every later one is farther. A node with
  * more children met than its list holds is scanned again from after the last one kept. So a ray's budget
  * goes to the surfaces nearest it: in index order, a long ray across a dense field spent it on the far
- * patches it met first. A host that reads no member's box (the ray query, bounded by its steps alone)
- * enters a group's members in turn, each testing its own.
+ * patches it met first. A group's members are entered in turn, once each, the ones a host's box test (`entry`) misses
+ * passed by: a ray that crosses the many boxes of a dense group would scan it again for each list of them.
  *
  * A level holds its node, its list (`WALK_LIST` indices and entries), how many it holds and has entered,
  * the last kept and whether the scan left any out: `2 · WALK_LIST + 6` words, `WALK_DEPTH` levels. Cost: a
@@ -223,6 +207,10 @@ type TreeCast = TreeWalk & {
   placements: string
 }
 
+/** The eye, `eyeXY` the words of its x and y doubles and `eyeZ` those of its z, as the tree's boxes and a ray's origin round it. */
+export const eyeAsSingle = (eyeXY: string, eyeZ: string) =>
+  `vec3f(doubleAsSingle(${eyeXY}.xy),doubleAsSingle(${eyeXY}.zw),doubleAsSingle(${eyeZ}))`
+
 /**
  * THE ONE CAST OF A RAY THROUGH THE PLACEMENT TREE, in a function's body: the ray's origin rounded
  * to single precision from the eye — the tree's boxes are world boxes in single precision, grown past
@@ -232,11 +220,11 @@ type TreeCast = TreeWalk & {
  * with the walk's.
  */
 export const placementTreeCast = (t: TreeCast) => {
-  const eye = `vec3f(doubleAsSingle(${t.eyeXY}.xy),doubleAsSingle(${t.eyeXY}.zw),doubleAsSingle(${t.eyeZ}))`
+  const eye = eyeAsSingle(t.eyeXY, t.eyeZ)
   return ` let origin=${t.offset ? `${eye}+${t.offset}` : eye};
  let inverse=rayInverseDirection(${t.direction});
  if(${t.root}==NO_INDEX){
-  for(var w=0u;w<${t.placements};w++){${t.enter}}
+  for(var w=0u;w<${t.placements};w++){${t.entry ? `if(${t.entry}<=best.distance){${t.enter}}` : t.enter}}
  }else{
 ${placementTreeWalk(t)}
  }`

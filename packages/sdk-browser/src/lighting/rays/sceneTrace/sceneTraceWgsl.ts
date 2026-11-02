@@ -7,7 +7,6 @@ import {
   rayInverseDirection,
   rayTriangleBarycentric,
   rayTriangleDistance,
-  transformHalfExtent,
 } from '../../../../../math/src/wgsl/geometry.ts'
 import { pow2FromExponent } from '../../../../../math/src/wgsl/integer.ts'
 import { inverseTranspose3, unitOrZero } from '../../../../../math/src/wgsl/inverseTranspose.ts'
@@ -31,7 +30,6 @@ import {
 import { RAY_TRACING_RECORD_WORDS } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
-import { reachUnboundedWgsl } from '../../../deformation/halfFloat.ts'
 import { CASTS_NO_SHADOW } from '../../../visibility/shader/spriteWgsl.ts'
 import { WORLD_SPACE_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { DAG_READ_TABLES_WGSL } from '../../../geometry/dag/shader/bindings.ts'
@@ -111,6 +109,8 @@ export const SCENE_TRACE_PARAMS = fieldLayout('StParams', [
   ['cornerWord', 'u32'],
   ['maskWord', 'u32'],
   ['actorWord', 'u32'],
+  ['worldWord', 'u32'],
+  ['worlds', 'u32'],
 ] as const)
 
 /** The parameters' uniform `stParams` at binding `binding` of group `group`: what the trace and the culling pass share. */
@@ -159,6 +159,11 @@ export const sceneTraceBindEntries = (
     binding: first + at,
     resource: { buffer },
   }))
+
+/** The words the image's culling keeps for a placement at `stParams.cullWord` (`sceneCullWgsl.ts`): its word, then its world box's low and high corners from these two. */
+export const SCENE_CULL_LOW = 1,
+  SCENE_CULL_HIGH = 4,
+  SCENE_CULL_WORDS = 7
 
 /** The word of the culling's table (`sceneCullWgsl.ts`) for a placement outside its draw distances, which no ray meets; any other word but zero is a placement culled by size or distance. */
 export const SCENE_CULL_UNDRAWN = 2
@@ -236,6 +241,9 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_MEET_CULLED: SCENE_TRACE_FLAGS.meetCulled,
   ST_SHORT_WALK: SCENE_TRACE_FLAGS.shortWalk,
   ST_UNDRAWN: SCENE_CULL_UNDRAWN,
+  ST_CULL_WORDS: SCENE_CULL_WORDS,
+  ST_CULL_LOW: SCENE_CULL_LOW,
+  ST_CULL_HIGH: SCENE_CULL_HIGH,
   ST_MATERIAL_WORDS: TRACED_MATERIAL_WORDS,
   ST_MATERIAL_FLAGS_AT: TRACED_MATERIAL_AT.flags,
   ST_MATERIAL_TRANSLUCENT: TRACED_MATERIAL_FLAGS.translucent,
@@ -457,14 +465,23 @@ fn stActor(dir:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->StHit
 const stDirectoryWgsl = (visit: string) =>
   stInstanceWalk('stDirectory', 'best=stActor(inst,origin,direction,index,best);', visit)
 
-/** One placement entered unless this image's culling left it out, then taken into its primitive's space. */
-const ST_ENTER = `/** The nearer of best and what the ray meets of placement w, inverse the inverse of the ray's direction:
- *  none of a placement the image's culling left out (sceneCullWgsl.ts), else entered and taken into its primitive's
- *  space. A placement of the world DAG is entered as the world's directory, which enters the actors the cut draws (stActor). */
-fn stEnter(w:u32,best:StHit,inverse:vec3f)->StHit{
- if(stDone||w>=stParams.placements){return best;}
- let leftOut=stTable[stParams.cullWord+w];
- if(leftOut==ST_UNDRAWN||(leftOut!=0u&&(stRay.flags&ST_MEET_CULLED)==0u)){return best;}
+/** Where a ray meets a placement, read before anything of it is, and the placement entered and taken into its primitive's space. */
+const ST_ENTER = `/** Where the ray from origin, inverse the inverse of its direction, enters the world box of placement w, past limit where it meets
+ *  none or the image's culling left it out (sceneCullWgsl.ts): one word and two corners of the table, where the world's matrix alone
+ *  would be sixteen doubles and an inverse. A placement the culling wrote no box of, unbounded or not culled yet, is met from the ray's start. */
+fn stPlacementEntry(w:u32,origin:vec3f,inverse:vec3f,limit:f32)->f32{
+ if(w>=stParams.placements){return 2.0*limit+1.0;}
+ let at=stParams.cullWord+w*ST_CULL_WORDS;
+ let leftOut=stTable[at];
+ if(leftOut==ST_UNDRAWN||(leftOut!=0u&&(stRay.flags&ST_MEET_CULLED)==0u)){return 2.0*limit+1.0;}
+ let low=stVec3(at+ST_CULL_LOW);
+ let high=stVec3(at+ST_CULL_HIGH);
+ if(all(low==high)){return stRay.tMin;}
+ return rayBoxFrom(low,high,origin,inverse,stRay.tMin,limit);
+}
+/** The nearer of best and what the ray meets of placement w, its box met (stPlacementEntry): entered and taken into its primitive's space. A placement of the world DAG is entered as the world's directory, which enters the actors the cut draws (stActor). */
+fn stEnter(w:u32,best:StHit)->StHit{
+ if(stDone){return best;}
  let slot=stTable[stParams.placementWord+w];
  if(slot==NO_INDEX){return best;}
  let world=(slot&ST_WORLD_BIT)!=0u;
@@ -479,15 +496,6 @@ fn stEnter(w:u32,best:StHit,inverse:vec3f)->StHit{
  if((stRay.flags&ST_ONLY_TRANSLUCENT)!=0u&&(stTable[stParams.materialWord+w*ST_MATERIAL_WORDS+ST_MATERIAL_FLAGS_AT]&ST_MATERIAL_TRANSLUCENT)==0u){return best;}
  let entry=placementEnter(w,stParams.eyeXY,stParams.eyeZ,stRay.origin,stRay.direction);
  if(!entry.found||((stRay.flags&ST_SHADOW)!=0u&&(entry.mark&ST_CASTS_NO_SHADOW)!=0u)||((stRay.flags&ST_MEET_WORLD_SPACE)==0u&&(entry.mark&ST_WORLD_SPACE_ROOT)!=0u)){return best;}
- // The world box of the root, grown by the deformation's reach as the tree's leaf is: none past every finite one.
- if(!reachUnbounded(entry.mark)){
-  let reach=vec3f(entry.reach);
-  let low=nodesLow(entry.root)-reach;
-  let high=nodesHigh(entry.root)+reach;
-  let centre=(entry.world*vec4f((low+high)*0.5,1.0)).xyz;
-  let extent=transformHalfExtent(entry.world,(high-low)*0.5);
-  if(rayBoxFrom(centre-extent,centre+extent,stRay.origin,inverse,stRay.tMin,best.distance)>best.distance){return best;}
- }
  if(rayBoxFrom(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX),entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
  let cells=select(NO_INDEX,stParams.cellsWord+(slot&~ST_WORLD_BIT)*stParams.cells,world);
  let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags));
@@ -524,13 +532,21 @@ ${placementTreeCast({
   placements: 'stParams.placements',
   root: 'stParams.treeRoot',
   table: 'tree',
-  enter: 'best=stEnter(w,best,inverse);',
+  enter: 'best=stEnter(w,best);',
+  entry: 'stPlacementEntry(w,origin,inverse,best.distance)',
   from: 'stRay.tMin',
   stop: 'if(stDone){done=true;break;}',
   visit,
   steps: `${TREE_STEPS}u`,
   cut: 'stComplete=false;',
 })}
+ // The tree holds no placement of the world DAG: a ray tries them past it, what the tree met already bounding them.
+ if(stParams.treeRoot!=NO_INDEX){
+  for(var i=0u;i<stParams.worlds&&!stDone;i++){
+   let w=stTable[stParams.worldWord+i];
+   if(stPlacementEntry(w,origin,inverse,best.distance)<=best.distance){best=stEnter(w,best);}
+  }
+ }
  if(best.hit&&(ray.flags&ST_ANY_HIT)==0u){
   // The triangle's normal in the world, the inverse transpose of the placement's linear part turning it,
   // facing the ray whichever side was met: the side the winding faced is frontFace.
@@ -567,10 +583,12 @@ ${placementTreeCast({
  * alone: its normal is not turned into the world. `ST_BARYCENTRIC` adds to a hit the weights of its triangle's second and third corners (`StHit.bary`), the point's coordinates in the triangle.
  *
  * Level 1 is the cast of the ray through the placement tree (`placementTreeCast`, as the ray query
- * casts its own), front to back; a packing too small for a tree enters its placements in turn.
- * Each placement is entered as the ray query enters its own (`placementEnter`), unless the image's culling pass
- * left it out (`sceneCullWgsl.ts`: a word of the table, written once for the image, not tested by each ray); one
- * the ray's line misses, or without a record, costs nothing more.
+ * casts its own), front to back; a packing too small for a tree tries its placements in turn, and the tree, which holds
+ * every placement but the world DAG's, is followed by those (`stParams.worldWord`).
+ * The members of a group are told apart by what the image's culling pass wrote of them once for the image
+ * (`sceneCullWgsl.ts`: its word and its world box in the table, `stPlacementEntry`), in turn; a member the ray meets is
+ * entered as the ray query enters its own (`placementEnter`). One the ray's line misses, one left out, or one without a record,
+ * costs nothing more.
  *
  * A placement of the world DAG is entered as the file's directory of the world's HLOD actors, a tree over their boxes: each
  * actor is a mesh of its own, as an instance of a scene is, with a structure of its own (its record), and is entered only
@@ -608,13 +626,11 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false, shor
       WIDE_TRAVERSAL_WGSL,
       inverseTranspose3,
       unitOrZero,
-      transformHalfExtent,
       faceNormal,
       rayBoxFrom,
       rayInverseDirection,
       rayTriangleDistance,
       rayTriangleBarycentric,
-      reachUnboundedWgsl,
       pow2FromExponent,
       NO_INDEX,
       ST_MASK_KEEPS_DEFAULT,

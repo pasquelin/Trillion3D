@@ -8,7 +8,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { sceneTraceWords, type TracedWorld } from './sceneTraceResources.ts'
-import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import { TRACED_MATERIAL_WORDS } from '../../reflections/translucency/materialWords.ts'
 import {
   CULLING,
@@ -23,7 +23,7 @@ import {
 } from './sceneTraceTable.fixture.ts'
 
 /** The words the table holds for each placement it has room for: its record, its culling word and its material. */
-const PLACEMENT_WORDS = 2 + TRACED_MATERIAL_WORDS
+const PLACEMENT_WORDS = 1 + SCENE_CULL_WORDS + TRACED_MATERIAL_WORDS
 
 test('the table has room for a word for each cell of each instance of the world DAG, when the file has its directory', (t) => {
   const hold = testHold(t)
@@ -31,7 +31,7 @@ test('the table has room for a word for each cell of each instance of the world 
   // Two instances of forty words each, after the four words of records and the placements' room.
   assert.deepEqual(sceneTraceWords(worldFileOf(), 3, world), {
     geometry: 8 + 12,
-    table: 4 + 4 * PLACEMENT_WORDS + 80,
+    table: 4 + 4 * PLACEMENT_WORDS + 80 + 2,
   })
   assert.deepEqual(
     sceneTraceWords(fileOf(), 3, world),
@@ -45,7 +45,7 @@ test('the table has room for a word for each cell of each instance of the world 
   )
   // A third instance rounds to four.
   const three = worldOf(40, 3, () => false)
-  assert.equal(sceneTraceWords(worldFileOf(), 3, three).table, 4 + 4 * PLACEMENT_WORDS + 160)
+  assert.equal(sceneTraceWords(worldFileOf(), 3, three).table, 4 + 4 * PLACEMENT_WORDS + 160 + 4)
   const { device } = fakeDevice()
   const file = worldFileOf()
   const kept = ensureTrace(hold, undefined, device, file, 3, world).sceneTrace!
@@ -82,13 +82,14 @@ test('a placement of the world DAG is the directory at its instance; a cell’s 
   const roots = [{ mesh: 3, primitive: 5 }, { hlod: {} }, {}, { hlod: {} }]
   trace.syncPlacements(roots, world)
   // The records, the four placements, then two instances' three cells: the drawn ones, with no object told yet;
-  // last the four words of the culling, none left out before the culling pass.
+  // last the culling's words and boxes of the four placements, none left out before the culling pass.
   assert.deepEqual(tableOf(trace), [
     ...[7, 8, 9, 10],
     ...[2, WORLD, NO_INDEX, (WORLD | 1) >>> 0],
     ...[0, drawn(), 0],
     ...[0, 0, drawn()],
-    ...[0, 0, 0, 0],
+    ...new Array<number>(4 * SCENE_CULL_WORDS).fill(0),
+    ...[1, 3],
   ])
   // The stand-ins the surface cache follows after the cut's roots tell the objects: a rank among its roots, the cell's
   // stand-in in the instance; one for a cell the cut does not draw, or a root that stands for nothing, tells none.
@@ -123,6 +124,11 @@ test('a placement of the world DAG is the directory at its instance; a cell’s 
   )
   // The words of the culling follow the cells' words: two instances of three cells.
   assert.equal(written[P.cullWord], 4 + 4 + 6)
+  // The ranks of the world DAG's placements follow them: a tree holds none of them, so a ray tries them from this list.
+  assert.deepEqual(
+    [written[P.worldWord], written[P.worlds]],
+    [4 + 4 + 6 + 4 * SCENE_CULL_WORDS, 2],
+  )
 })
 
 test('a world root the table has no room for in its cells’ words, or a file with no directory, is not traced', (t) => {

@@ -123,13 +123,33 @@ test('the parameters end with the culling: the table word of its flags, its mode
   assert.match(P.wgsl, /cullWord:u32,cullMode:u32,cullFlags:u32,viewDirection:vec3f,/)
 })
 
-test('a placement the image’s culling left out is passed by before anything of it is read, and no ray culls by distance or angle', () => {
+test('a placement the image’s culling left out, or whose box the ray misses, is passed by before anything of it is read, and no ray culls by distance or angle', () => {
   assert.match(
     SCENE_TRACE_PROBE,
-    /fn stEnter\(w:u32,best:StHit,inverse:vec3f\)->StHit\{\n if\(stDone\|\|w>=stParams\.placements\)\{return best;\}\n let leftOut=stTable\[stParams\.cullWord\+w\];\n if\(leftOut==ST_UNDRAWN\|\|\(leftOut!=0u&&\(stRay\.flags&ST_MEET_CULLED\)==0u\)\)\{return best;\}\n let slot=/,
+    /fn stPlacementEntry\(w:u32,origin:vec3f,inverse:vec3f,limit:f32\)->f32\{\n if\(w>=stParams\.placements\)\{return 2\.0\*limit\+1\.0;\}\n let at=stParams\.cullWord\+w\*ST_CULL_WORDS;\n let leftOut=stTable\[at\];\n if\(leftOut==ST_UNDRAWN\|\|\(leftOut!=0u&&\(stRay\.flags&ST_MEET_CULLED\)==0u\)\)\{return 2\.0\*limit\+1\.0;\}/,
+  )
+  // A box the culling has not written, the table's zeros, says nothing: the ray goes on.
+  assert.match(SCENE_TRACE_PROBE, /if\(all\(low==high\)\)\{return stRay\.tMin;\}/)
+  // Past any limit: a unit is lost in a path ray's reach of 1e30.
+  assert.equal(SCENE_TRACE_PROBE.match(/return 2\.0\*limit\+1\.0;/g)?.length, 2)
+  // A tree's member and a small packing's placement alike: nothing of a placement is read before its box is met.
+  assert.match(
+    SCENE_TRACE_PROBE,
+    /if\(w!=NO_INDEX&&stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{\s*best=stEnter\(w,best\);/,
+  )
+  assert.match(
+    SCENE_TRACE_PROBE,
+    /for\(var w=0u;w<stParams\.placements;w\+\+\)\{if\(stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{best=stEnter\(w,best\);\}\}/,
   )
   const enter = SCENE_TRACE_PROBE.slice(SCENE_TRACE_PROBE.indexOf('fn stEnter'))
   assert.doesNotMatch(enter, /stParams\.cullRadius|culledTanAngleSq/)
+})
+
+test('a tree holds no placement of the world DAG: a ray tries them past it, what the tree met bounding them', () => {
+  assert.match(
+    SCENE_TRACE_PROBE,
+    /if\(stParams\.treeRoot!=NO_INDEX\)\{\n {2}for\(var i=0u;i<stParams\.worlds&&!stDone;i\+\+\)\{\n {3}let w=stTable\[stParams\.worldWord\+i\];\n {3}if\(stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{best=stEnter\(w,best\);\}/,
+  )
 })
 
 test('the trace holds no accumulation of its own: it asks the program’s stAccumulates (default never) after the masks’ any-hit test and before the first hit of an any-hit ray ends it', () => {

@@ -1,4 +1,5 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
+import { markReachWgsl } from '../../deformation/halfFloat.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { placementRay } from '../../geometry/dag/placement/placementRayWgsl.ts'
 import { matrixWindingCw, worldMatrix3 } from '../../../../math/src/wgsl/matrix.ts'
@@ -18,7 +19,6 @@ import {
   RECORD_SHIFT_WORD,
   ROOT_WORD,
 } from '../../geometry/dag/frameTable.ts'
-import { markReachWgsl } from '../../deformation/halfFloat.ts'
 import { RAY_PAGE_WGSL } from './rayPageWgsl.ts'
 import { FILTER_INCLUDE } from './rayRecord.ts'
 import { rayQueryBindingsWgsl } from './deformIndexWgsl.ts'
@@ -73,8 +73,7 @@ fn rqChild(n:u32,slot:u32,reach:f32,pageBase:u32)->WideChild{
  * placement `w`'s root and mark words, its world at the eye `eyeXY`, `eyeZ` (three doubles, as a
  * ray holds its origin), and the ray taken into its space by the inverse of that world
  * (`placementRay`) — `offset` the ray's origin from the eye, `direction` its direction. The entry
- * says the world it took, the ray there, the root, the mark word and the deformation reach it
- * carries (`markReach`), whether the world mirrors (`matrixWindingCw`), and whether there is
+ * says the ray there, the root, the mark word, whether the world mirrors (`matrixWindingCw`), and whether there is
  * anything to enter (`found`): a placement parked or hidden (its root none) or a singular world
  * holds nothing a ray meets, and the first is turned back before its world is read.
  */
@@ -86,22 +85,20 @@ export const PLACEMENT_ENTER_WGSL = wgslBlock(
     placementRay,
     worldMatrix3,
     matrixWindingCw,
-    markReachWgsl,
     NO_INDEX,
   ],
   `${wgslConsts({
     PE_ROOT_WORD: ROOT_WORD,
     PE_MARK_WORD: MARK_WORD,
   })}
-struct PlacementEntry{world:mat4x4f,origin:vec3f,direction:vec3f,root:u32,mark:u32,reach:f32,mirrored:bool,found:bool,}
+struct PlacementEntry{origin:vec3f,direction:vec3f,root:u32,mark:u32,mirrored:bool,found:bool,}
 fn placementEnter(w:u32,eyeXY:vec4u,eyeZ:vec2u,offset:vec3f,direction:vec3f)->PlacementEntry{
  let root=framesWord(w,PE_ROOT_WORD);
  let mark=framesWord(w,PE_MARK_WORD);
- var entry=PlacementEntry(mat4x4f(),vec3f(0.0),vec3f(0.0),root,mark,markReach(mark),false,false);
+ var entry=PlacementEntry(vec3f(0.0),vec3f(0.0),root,mark,false,false);
  if(root==NO_INDEX){return entry;}
  let m=worldsWorldAtEye(w,eyeXY,vec4u(eyeZ,0u,0u));
  let placed=placementRay(worldMatrix3(m),offset-m[3].xyz,direction);
- entry.world=m;
  entry.origin=placed.origin;
  entry.direction=placed.direction;
  entry.mirrored=matrixWindingCw(m);
@@ -122,7 +119,7 @@ fn placementEnter(w:u32,eyeXY:vec4u,eyeZ:vec2u,offset:vec3f,direction:vec3f)->Pl
  */
 export const RAY_PLACEMENT_WGSL = wgslBlock(
   'RAY_PLACEMENT_WGSL',
-  [RAY_TABLES_WGSL, worldAtEyeWgsl('worlds'), RAY_NODES_WGSL, RAY_PAGE_WGSL, PLACEMENT_ENTER_WGSL],
+  [markReachWgsl, RAY_TABLES_WGSL, worldAtEyeWgsl('worlds'), RAY_NODES_WGSL, RAY_PAGE_WGSL, PLACEMENT_ENTER_WGSL],
   `${wgslConsts({
     RQ_SHIFT_WORD: RECORD_SHIFT_WORD,
     RQ_WORLD_ROOT: WORLD_ROOT_MARK,
@@ -178,7 +175,7 @@ fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  let pageBase=framesWord(w,RQ_PAGE_BASE_WORD);
  let shift=framesWord(w,RQ_SHIFT_WORD);
  var hit=RqHit(best.distance,0u,0u,0u,vec3f(0.0),false);
- if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,entry.reach,lineReach,w);}
+ if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,markReach(entry.mark),lineReach,w);}
  else{
   let first=pageBase+nodesWord(entry.root,RQ_FIRST_PAGE);
   for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(entry.origin,entry.direction,lineReach,first+k,first+k+shift,w,hit);}
