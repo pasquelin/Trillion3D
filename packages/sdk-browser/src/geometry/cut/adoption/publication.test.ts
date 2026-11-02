@@ -34,8 +34,9 @@ const readback = (asked: number[], drawn: number[]) =>
     worldRevision: 0,
   }) as GpuCut
 
-/** A view beside the main one is drawn, its readback `cut.now`; `capturing`: it is a capture. */
-function banc(capturing = false) {
+/** A view beside the main one is drawn, its readback `cut.now`; `capturing`: it is a capture;
+ *  `cover`: the main view's bootstrap cover is known to the cache, and published at once. */
+function banc(capturing = false, cover = false) {
   const packedPages = fixturePages(4)
   for (let i = 0; i < packedPages.length; i++) {
     packedPages[i].min = [0, 0, 0]
@@ -88,7 +89,10 @@ function banc(capturing = false) {
         baseOfRoot: Int32Array.from([0]),
         packedCount: packedPages.length,
       },
-      clusters: { watchTouched: () => {}, pageIndexOf: () => undefined },
+      clusters: {
+        watchTouched: () => {},
+        pageIndexOf: (rec: PageRec) => (cover ? packedPages.indexOf(rec) : undefined),
+      },
     },
   } as unknown as WebgpuPagesCore
   const publication = createWebgpuCutPublication(
@@ -126,6 +130,14 @@ test('a view ages its lists once per readback, and publishes its cut', () => {
     ['p0', 'p1', 'p2'],
   )
   assert.deepEqual(ranksOf(run.shownPacked), [0, 1], 'its drawn pages, rank by rank')
+})
+
+test('the bootstrap cover holds its packed ranks beside its records', () => {
+  // A first readback asking the same cover is held and copies nothing: the ranks must already be
+  // there, or a reader of the records beside them reads ranks of no placement.
+  const { run } = banc(false, true)
+  assert.equal(run.desired.length, 1)
+  assert.deepEqual(ranksOf(run.desiredPacked), [0])
 })
 
 test('the camera cut moving stales no shadow page: the maps draw what the light cuts select', () => {

@@ -8,8 +8,9 @@ export function copyRanks<T>(target: T[], source: ArrayLike<T>, count = source.l
   target.length = count
 }
 
-/** The packed ranks of a record list, parallel to it: `ids` is grown and never shrunk, `count`
- *  names the live ranks. */
+/** The packed ranks of a record list, parallel to it: `count` names the live ranks of `ids`. A
+ *  copy's `ids` is grown and never shrunk; a difference's (`createCutDelta`'s `ranks`) names the
+ *  difference's held buffer, another at each difference: read in the image, never kept or written. */
 export type RankList = { ids: Int32Array; count: number }
 
 export const createRankList = (): RankList => ({ ids: new Int32Array(8), count: 0 })
