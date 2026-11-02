@@ -29,7 +29,22 @@ test('an image address outside the web and the document scheme is no image, neve
   const logged = t.mock.method(console, 'error', () => {})
   assert.equal(await images('file:///etc/passwd')(0), null)
   assert.equal(asked.length, 0)
-  assert.match(String(logged.mock.calls[0].arguments[2]), /scheme file: is not read/)
+  assert.match(
+    String(logged.mock.calls[0].arguments[2]),
+    /scheme file: outside its document's folder is not read/,
+  )
+})
+
+test('a document read from the disk reads no image outside its own folder', async (t) => {
+  const asked = answering(t, 'id_rsa', [200])
+  const logged = t.mock.method(console, 'error', () => {})
+  assert.equal(
+    await images('file:///etc/ssh/ssh_host_key', 'file:///scenes/model/source.gltf')(0),
+    null,
+  )
+  assert.equal(await images('../other/a.png', 'file:///scenes/model/source.gltf')(0), null)
+  assert.equal(asked.length, 0)
+  assert.equal(logged.mock.calls.length, 2)
 })
 
 test('a document read from the disk reads its images beside it, on the disk', async (t) => {

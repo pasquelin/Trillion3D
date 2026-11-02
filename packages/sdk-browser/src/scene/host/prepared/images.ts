@@ -37,15 +37,17 @@ const IMAGE_SCHEMES = new Set(['http:', 'https:', 'data:'])
 
 /**
  * The address of an image the document cites, resolved against the document. Any other scheme — a
- * local `file:` cited by a served scene, a custom one — is read only where the document itself
- * lives: the compiler writes none (`asset-compiler-rust/src/compiler/materials.rs`), so one met
+ * local `file:`, a custom one — is read only under the folder the document itself lies in: the
+ * compiler writes none that leaves it (`asset-compiler-rust/src/compiler/materials.rs`), so one met
  * here comes from a forged table, and it is no image rather than a read outside the scene.
  */
 function imageUrl(uri: string, documentUrl: string) {
   const base = new URL(documentUrl),
     url = new URL(uri, base)
-  if (!IMAGE_SCHEMES.has(url.protocol) && url.protocol !== base.protocol)
-    throw new Error(`an image address of scheme ${url.protocol} is not read`)
+  if (!IMAGE_SCHEMES.has(url.protocol) && !url.href.startsWith(new URL('.', base).href))
+    throw new Error(
+      `an image address of scheme ${url.protocol} outside its document's folder is not read`,
+    )
   return url.href
 }
 

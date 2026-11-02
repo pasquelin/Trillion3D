@@ -57,19 +57,18 @@ pub(crate) fn decode(uri: &str) -> Option<String> {
 }
 
 /// The path, decoded, a glTF image URI designates under its resolution root,
-/// without ever leaving it: each component must be an ordinary filename, neither
-/// `.`, nor `..`, nor a root, nor a platform separator. The refusal is named — a
-/// report line for the caller that keeps one, a missing fingerprint for the one
-/// that computes an identity, no address for the published scene.
+/// without ever leaving it (`safe_relative`): a `.` or empty segment names nothing and
+/// is skipped, as exporters write `./textures/a.png`; every other component must be
+/// an ordinary filename, neither `..`, nor a root, nor a platform separator. The
+/// refusal is named — a report line for the caller that keeps one, a missing
+/// fingerprint for the one that computes an identity, no address for the published
+/// scene.
 pub(crate) fn relative_path(uri: &str) -> Result<String, &'static str> {
     if !crate::relative_image_uri(uri) {
         return Err("image-uri-not-relative");
     }
     let relative = decode(uri).ok_or("image-uri-undecodable")?;
-    match relative.split('/').all(crate::is_safe_source_name) {
-        true => Ok(relative),
-        false => Err("image-uri-outside-source"),
-    }
+    crate::safe_relative(&relative, &['/']).ok_or("image-uri-outside-source")
 }
 
 /// The file a glTF image URI designates under a resolution root (`relative_path`).
@@ -111,6 +110,19 @@ mod tests {
             encode_relative(Path::new("textures/checker.png")),
             "textures/checker.png"
         );
+    }
+
+    // Behaviour: a `.` or empty segment, as exporters write them, names the same file; a climb, a
+    // root or a separator of another platform names none.
+    #[test]
+    fn an_image_path_skips_its_dots_and_never_leaves_its_root() {
+        assert_eq!(
+            relative_path("./textures/a.png").as_deref(),
+            Ok("textures/a.png")
+        );
+        assert_eq!(relative_path("a//b.png").as_deref(), Ok("a/b.png"));
+        assert_eq!(relative_path("../a.png"), Err("image-uri-outside-source"));
+        assert_eq!(relative_path("a%5Cb.png"), Err("image-uri-outside-source"));
     }
 
     // Behaviour: a truncated or invalid escape is not guessed.
