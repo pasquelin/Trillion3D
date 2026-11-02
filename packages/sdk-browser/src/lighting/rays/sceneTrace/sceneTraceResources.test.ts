@@ -10,7 +10,7 @@ import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { createMaskHold, isReady } from './sceneMaskHold.ts'
 import { ensureSceneTrace, sceneTraceWords } from './sceneTraceResources.ts'
-import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import {
   TRACED_MATERIAL_AT,
   TRACED_MATERIAL_WORDS,
@@ -41,7 +41,7 @@ const redSurface = () => ({
 })
 
 /** The words the table holds for each placement it has room for: its record, its culling word and its material. */
-const PLACEMENT_WORDS = 2 + TRACED_MATERIAL_WORDS
+const PLACEMENT_WORDS = 1 + SCENE_CULL_WORDS + TRACED_MATERIAL_WORDS
 
 test('the buffers are sized by the file and the placements, the table with room for a power of two of them', () => {
   const file = fileOf()
@@ -174,7 +174,7 @@ test('the table ends with the material of each placement, where the parameters s
   const table = words((trace.table as unknown as { data: Uint8Array }).data)
   const floats = new Float32Array(table.buffer, table.byteOffset, table.length)
   // The records (4), then the placements' records and culling words (capacity 4 each).
-  const first = 4 + 2 * trace.capacity
+  const first = 4 + (1 + SCENE_CULL_WORDS) * trace.capacity
   assert.equal(floats[first + 3], 0.25, 'the first placement’s opacity')
   assert.equal(floats[first + TRACED_MATERIAL_WORDS + 3], 1, 'the second wears none: opaque')
   assert.equal(floats[first + TRACED_MATERIAL_WORDS], 0.5, 'and grey')
@@ -239,7 +239,7 @@ test('the material words are not made again while the surfaces stand at their ve
   const opacityOf = () => {
     const table = words((trace.table as unknown as { data: Uint8Array }).data)
     return new Float32Array(table.buffer, table.byteOffset, table.length)[
-      4 + 2 * trace.capacity + 3
+      4 + (1 + SCENE_CULL_WORDS) * trace.capacity + 3
     ]
   }
   const mask = Object.assign(() => undefined, { stamp: [1] as readonly unknown[] })

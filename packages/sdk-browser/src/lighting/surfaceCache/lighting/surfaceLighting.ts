@@ -818,6 +818,9 @@ function lightStep(step: LightingStep) {
     format,
   )
   state.rays = rays
+  // The placements the rays of this image can meet, and their boxes, are chosen once, before any ray is cast, even in an image that waits below.
+  const placed = traced || scene || rays
+  if (placed) placed.sceneTrace.cullPlacements(encoder, placed.views)
   const field = fieldShadowsOf(
     state,
     rt,
@@ -840,9 +843,6 @@ function lightStep(step: LightingStep) {
     stochastic: !!stochastic,
     stochasticHistory: state.stochasticHistory,
   })
-  // The placements the rays of this image can meet are chosen once, before any ray is cast.
-  const placed = traced || scene || rays
-  if (placed) placed.sceneTrace.cullPlacements(encoder, placed.views)
   // The direct light off, every texel of its layer holds none, the listed tiles' and the others' alike: cleared once, as it turns off.
   if (directLayerStale(state, settings)) atlases.clearLayer(encoder, 'direct')
   const encoding = encodingOf(step, {

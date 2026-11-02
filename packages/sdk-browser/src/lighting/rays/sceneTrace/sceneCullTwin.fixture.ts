@@ -17,8 +17,9 @@ import {
   poseOf,
   referenceSphereRadius,
 } from '../../../geometry/dag/shader/drawDistance.fixture.ts'
-import { DEG2RAD } from '../../../../../math/src/constants.ts'
-import { SCENE_CULL_FLAGS, SCENE_CULL_MODE, SCENE_CULL_WGSL } from './sceneCullWgsl.ts'
+import { DEG2RAD, NO_INDEX } from '../../../../../math/src/constants.ts'
+import { SCENE_CULL_ENTRY, SCENE_CULL_FLAGS, SCENE_CULL_MODE, SCENE_CULL_WGSL } from './sceneCullWgsl.ts'
+import { SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
 
 /** What a culling is asked: the mode, the radius in metres, the angle in degrees, the switches, the view's direction, the
  *  scale of the instances' draw distances and whether they are tested. */
@@ -111,8 +112,8 @@ export function twin(p: Placed, c: Culling) {
   return false
 }
 
-/** The program run in JavaScript for the placement `p` as placement 0 of the cut, under the culling `c`. */
-export function shipped(p: Placed, c: Culling) {
+/** What the program reads of the placement `p` as placement 0 of the cut, under the culling `c`: its bindings, the root of a parked one none. */
+const scopeOf = (p: Placed, c: Culling, parked = false) => {
   const mark = p.near === undefined ? 0 : DRAW_DISTANCE_MARK | (p.instance ? DRAW_INSTANCE_MARK : 0)
   const params = {
     eyeXY: [0, 0, 0, 0],
@@ -129,11 +130,13 @@ export function shipped(p: Placed, c: Culling) {
     viewDirection: c.direction,
     viewDistanceScale: c.scale,
   }
-  const kernel = shaderRun<{ scCulled(w: number): number }>(SCENE_CULL_WGSL, ['scCulled'], {
+  return {
     stParams: params,
     framesWord: (_w: number, k: number) =>
       k === ROOT_WORD
-        ? 0
+        ? parked
+          ? NO_INDEX
+          : 0
         : k === MARK_WORD
           ? mark
           : k === DRAW_NEAR_WORD
@@ -144,8 +147,30 @@ export function shipped(p: Placed, c: Culling) {
     worldsWorldAtEye: () => new Mat(p.m),
     nodesLow: () => p.low,
     nodesHigh: () => p.high,
-  })
-  return kernel.scCulled(0) !== 0
+  }
+}
+
+/** The program run in JavaScript for the placement `p` as placement 0 of the cut, under the culling `c`. */
+export function shipped(p: Placed, c: Culling) {
+  const kernel = shaderRun<{ scCulled(w: number): { word: number } }>(
+    SCENE_CULL_WGSL,
+    ['scCulled'],
+    scopeOf(p, c),
+  )
+  return kernel.scCulled(0).word !== 0
+}
+
+/** The words the kernel writes of the placement `p`: its word, then its box's corners as the floats they are. */
+export function kept(p: Placed, c: Culling, parked = false) {
+  const stCulled = new Array<number>(SCENE_CULL_WORDS).fill(0)
+  const kernel = shaderRun<{ cullPlacements(g: number[], n: number[]): void }>(
+    SCENE_CULL_WGSL,
+    [SCENE_CULL_ENTRY],
+    { ...scopeOf(p, c, parked), stCulled },
+  )
+  kernel.cullPlacements([0, 0, 0], [1, 1, 1])
+  const floats = new Float32Array(new Uint32Array(stCulled).buffer)
+  return { word: stCulled[0], low: [...floats.subarray(1, 4)], high: [...floats.subarray(4, 7)] }
 }
 
 /** The placement at `distance` metres along `direction`, its box a cube of half side `half`. */

@@ -19,7 +19,17 @@ import {
 } from '../../../geometry/dag/frameTable.ts'
 import { DAG_READ_TABLES_WGSL } from '../../../geometry/dag/shader/bindings.ts'
 import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
-import { SCENE_CULL_UNDRAWN, sceneTraceParamsWgsl } from './sceneTraceWgsl.ts'
+import { MARGIN } from '../../../geometry/dag/placement/placementTree.ts'
+import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
+import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
+import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
+import {
+  SCENE_CULL_HIGH,
+  SCENE_CULL_LOW,
+  SCENE_CULL_UNDRAWN,
+  SCENE_CULL_WORDS,
+  sceneTraceParamsWgsl,
+} from './sceneTraceWgsl.ts'
 
 /** The culling modes (`rayTracingCulling`): none, the objects behind the camera by distance and solid angle, all objects
  *  by distance and solid angle, all objects by distance or solid angle. */
@@ -55,8 +65,9 @@ export const SCENE_CULL_ENTRY = 'cullPlacements'
 
 /**
  * THE SCENE TRACE'S CULLING OF THE PLACEMENTS, one thread a placement, once an image: the placements the rays can meet
- * are chosen on the GPU for the image, as the instances of a ray tracing scene are, so that no ray tests it. A placement
- * is left out (a nonzero word at `stParams.cullWord` + its rank in the table, which `stEnter` reads: `SCENE_CULL_UNDRAWN` for one outside its draw distances, which no
+ * are chosen on the GPU for the image, as the instances of a ray tracing scene are, so that no ray tests it, and each one's
+ * world box is kept beside its word (`SCENE_CULL_WORDS`, `scWorldBox`), which a ray's walk tells the members of a group apart by. A placement
+ * is left out (a nonzero word at `stParams.cullWord` + `SCENE_CULL_WORDS` times its rank in the table, which `stPlacementEntry` reads: `SCENE_CULL_UNDRAWN` for one outside its draw distances, which no
  * ray meets, 1 for any other, which a ray that sets `ST_MEET_CULLED` meets all the same) when it is culled, in this order:
  *  - as a primitive (`scCullBounds`, the test of a primitive's bounds): its bounds are the box of its root, grown by the
  *    deformation's reach, carried to the world — the box's centre and half extents, its sphere the box's half diagonal at
@@ -89,6 +100,9 @@ export const SCENE_CULL_WGSL = wgslProgram(
     SC_MODE_DISTANCE_AND_ANGLE: SCENE_CULL_MODE.distanceAndSolidAngle,
     SC_MODE_DISTANCE_OR_ANGLE: SCENE_CULL_MODE.distanceOrSolidAngle,
     SC_UNDRAWN_WORD: SCENE_CULL_UNDRAWN,
+    SC_WORDS: SCENE_CULL_WORDS,
+    SC_LOW: SCENE_CULL_LOW,
+    SC_HIGH: SCENE_CULL_HIGH,
   })}
 @group(${SCENE_CULL_GROUP}) @binding(${SCENE_CULL_BINDING.culled}) var<storage,read_write> stCulled:array<u32>;
 /** The squared distance from the eye, the origin, to the box of centre \`centre\` and half extents \`extent\`. */
@@ -135,12 +149,24 @@ fn scCullInstance(world:mat4x4f,centre:vec3f,half:vec3f,extent:vec3f,drawDistanc
  let visible=select(visibleDistance||visibleAngle,visibleDistance&&visibleAngle,mode==SC_MODE_DISTANCE_OR_ANGLE);
  return !visible||outsideDrawDistances(distance,0.0,drawDistances.x,drawDistances.y,stParams.viewDistanceScale);
 }
-/** The word of placement \`w\` in the image: 0 kept; left out, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where it stands outside its draw distances, else 1. */
-fn scCulled(w:u32)->u32{
+/** What the image keeps of a placement: its word and its world box's corners, both zero where its bounds are not known. */
+struct ScPlaced{word:u32,low:vec3f,high:vec3f,}
+/** The placement kept of box of centre \`centre\` and half extents \`extent\`, both from the eye, as the placement tree holds a box: in the world in single precision, grown
+ *  past its rounding by a margin of the farthest coordinate, the eye's among them. A ray's walk meets it from its origin rounded so. */
+fn scWorldBox(centre:vec3f,extent:vec3f)->ScPlaced{
+ let eye=${eyeAsSingle('stParams.eyeXY', 'stParams.eyeZ')};
+ let placed=eye+centre;
+ let far=max(abs(eye),abs(placed)+extent);
+ let grown=extent+vec3f(max(max(far.x,far.y),far.z)*${wgslF32(MARGIN)});
+ return ScPlaced(0u,placed-grown,placed+grown);
+}
+/** What the image keeps of placement \`w\`: its box, and its word: 0 kept; left out, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where it stands outside its draw distances, else 1. */
+fn scCulled(w:u32)->ScPlaced{
+ var placed=ScPlaced(0u,vec3f(0.0),vec3f(0.0));
  let root=framesWord(w,SC_ROOT_WORD);
- if(root==NO_INDEX){return 0u;}
+ if(root==NO_INDEX){return placed;}
  let mark=framesWord(w,SC_MARK_WORD);
- if(reachUnbounded(mark)){return 0u;}
+ if(reachUnbounded(mark)){return placed;}
  let world=worldsWorldAtEye(w,stParams.eyeXY,stEyeZ());
  let reach=vec3f(markReach(mark));
  let low=nodesLow(root)-reach;
@@ -148,6 +174,7 @@ fn scCulled(w:u32)->u32{
  let half=(high-low)*0.5;
  let centre=(world*vec4f((low+high)*0.5,1.0)).xyz;
  let extent=transformHalfExtent(world,half);
+ placed=scWorldBox(centre,extent);
  // The draw distances a placement names: the least of a primitive's, both of an instance of an instanced mesh's.
  // A placement that names none reads no word of them.
  let instance=(mark&SC_DRAW_INSTANCE)!=0u;
@@ -157,14 +184,23 @@ fn scCulled(w:u32)->u32{
   if(!instance){near=bitcast<f32>(framesWord(w,SC_NEAR_WORD));}
   else if((stParams.cullFlags&SC_INSTANCE_DRAW)!=0u){drawDistances=vec2f(bitcast<f32>(framesWord(w,SC_NEAR_WORD)),bitcast<f32>(framesWord(w,SC_FAR_WORD)));}
  }
- if(!scCullBounds(centre,extent,drawSphereRadius(world,half),near)&&!scCullInstance(world,centre,half,extent,drawDistances)){return 0u;}
+ if(!scCullBounds(centre,extent,drawSphereRadius(world,half),near)&&!scCullInstance(world,centre,half,extent,drawDistances)){return placed;}
  let undrawn=scNearerThanDrawn(dot(centre,centre),near)||outsideDrawDistances(length(centre),0.0,drawDistances.x,drawDistances.y,stParams.viewDistanceScale);
- return select(1u,SC_UNDRAWN_WORD,undrawn);
+ placed.word=select(1u,SC_UNDRAWN_WORD,undrawn);
+ return placed;
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_CULL_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
  let w=flatIndex(g,n,WORKGROUP_THREADS);
  if(w>=stParams.placements){return;}
- stCulled[stParams.cullWord+w]=scCulled(w);
+ let at=stParams.cullWord+w*SC_WORDS;
+ let placed=scCulled(w);
+ stCulled[at]=placed.word;
+ stCulled[at+SC_LOW]=bitcast<u32>(placed.low.x);
+ stCulled[at+SC_LOW+1u]=bitcast<u32>(placed.low.y);
+ stCulled[at+SC_LOW+2u]=bitcast<u32>(placed.low.z);
+ stCulled[at+SC_HIGH]=bitcast<u32>(placed.high.x);
+ stCulled[at+SC_HIGH+1u]=bitcast<u32>(placed.high.y);
+ stCulled[at+SC_HIGH+2u]=bitcast<u32>(placed.high.z);
 }`,
   [
     sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params),
@@ -172,6 +208,7 @@ fn scCulled(w:u32)->u32{
     worldAtEyeWgsl('worlds'),
     FLAT_INDEX_WGSL,
     WORKGROUP_THREADS_WGSL,
+    doubleAsSingle,
     transformHalfExtent,
     markReachWgsl,
     reachUnboundedWgsl,

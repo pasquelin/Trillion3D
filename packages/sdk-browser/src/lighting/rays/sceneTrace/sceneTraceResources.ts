@@ -20,6 +20,7 @@ import { sceneMaskNone } from './sceneMaskNone.ts'
 import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import {
+  SCENE_CULL_WORDS,
   SCENE_TRACE_CELL_DRAWN,
   SCENE_TRACE_PARAMS,
   SCENE_TRACE_WORLD_BIT,
@@ -95,8 +96,8 @@ interface TableShape {
 
 /** The words of the scene trace's two storage buffers, each of which must fit one binding (`maxStorageBufferBindingSize`, which `tracedRaysFit` checks before the trace is made: a scene whose buffers do not fit leaves its rays to the distance field): the geometry — the file's nodes, then its triangles, each part on a `vec4u`, in one buffer so that a pass binds the trace in few storage buffers (a stage holds eight) — and the table — the file's records, then what the file alone sizes: the attributes of the triangles' corners and the cutout coordinates of the corners of the masked primitives, which a hit
  *  reads word by word, and `TRACED_MATERIAL_WORDS` for each material the HLOD actors wear (`RayTracing.actorRanks`); then what the cut's growth resizes, so that it moves
- *  none of the former: a word for each placement the table has room for, the cells' words, a word for each placement again (whether the image's culling left it out,
- *  `SceneTrace.cullPlacements`), and last `TRACED_MATERIAL_WORDS` for each placement: its material. The corners weigh as much as the triangles do (48 bytes a triangle, 16 a corner), so the two buffers
+ *  none of the former: a word for each placement the table has room for, the cells' words, `SCENE_CULL_WORDS` for each placement (whether the image's culling left it out and its world box,
+ *  `SceneTrace.cullPlacements`), a word for each instance of the world DAG (its placement's rank), and last `TRACED_MATERIAL_WORDS` for each placement: its material. The corners weigh as much as the triangles do (48 bytes a triangle, 16 a corner), so the two buffers
  *  are about as large as each other, the nodes' share in the geometry. */
 export interface SceneTraceWords {
   readonly geometry: number
@@ -156,7 +157,8 @@ function tableAt(file: RayTracing, shape: TableShape) {
     placementWord = actorWord + TRACED_MATERIAL_WORDS * file.actorRanks,
     cellsWord = placementWord + shape.placements,
     cullWord = cellsWord + shape.instances * shape.cells,
-    materialWord = cullWord + shape.placements
+    worldWord = cullWord + SCENE_CULL_WORDS * shape.placements,
+    materialWord = worldWord + shape.instances
   return {
     cornerWord,
     maskWord,
@@ -164,6 +166,7 @@ function tableAt(file: RayTracing, shape: TableShape) {
     placementWord,
     cellsWord,
     cullWord,
+    worldWord,
     materialWord,
     end: Math.max(materialWord + TRACED_MATERIAL_WORDS * shape.placements, 1),
   }
@@ -372,7 +375,7 @@ function materialsWriter(
  *  it was last written for. The material words of the placements and of the HLOD actors (`file.actorRanks`) are written with it. */
 function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, shape: TableShape) {
   const { byPrimitive } = file,
-    { placementWord, cellsWord, cullWord, materialWord, actorWord } = tableAt(file, shape)
+    { placementWord, cellsWord, cullWord, worldWord, materialWord, actorWord } = tableAt(file, shape)
   const writeCells = cellWordsWriter(device, table, cellsWord, shape)
   let revision = ++cutoutEpoch
   const bump = () => {
@@ -381,12 +384,14 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
   const placementMaterials = materialsWriter(device, table, materialWord, bump),
     actorMaterials = materialsWriter(device, table, actorWord, bump)
   let synced = 0,
+    worlds = 0,
     scratch = new Uint32Array(0),
     lastRoots: readonly TracedRoot[] | undefined
   return {
     placementWord,
     cellsWord,
     cullWord,
+    worldWord,
     materialWord,
     /** The revision of the cutouts of the placements' and of the actors' materials: a number no other table has had, taken again when they change. */
     get revision() {
@@ -394,6 +399,10 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     },
     get placements() {
       return synced
+    },
+    /** The placements of the world DAG the table lists at `worldWord`, which a placement tree does not hold. */
+    get worlds() {
+      return worlds
     },
     sync<Root extends TracedRoot, Actor extends TracedRoot = Root>(
       roots: readonly Root[],
@@ -418,10 +427,13 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       // A placement of the world DAG is the world's record by its bit, its instance — the world DAG's placements in the
       // cut's order — under it; one the table has no room for in its cells' words is left out.
       let instance = 0
+      const worldRanks: number[] = []
       roots.forEach((root, rank) => {
         if (isWorldRoot(root)) {
-          if (file.world !== undefined && instance < shape.instances)
+          if (file.world !== undefined && instance < shape.instances) {
             record[rank] = (SCENE_TRACE_WORLD_BIT | instance) >>> 0
+            worldRanks.push(rank)
+          }
           instance++
           return
         }
@@ -432,6 +444,8 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
         if (held !== undefined) record[rank] = held
       })
       device.queue.writeBuffer(table, placementWord * 4, record)
+      worlds = worldRanks.length
+      if (worlds > 0) device.queue.writeBuffer(table, worldWord * 4, new Uint32Array(worldRanks))
     },
   }
 }
@@ -447,6 +461,7 @@ function paramsWriter(
     readonly placementWord: number
     readonly cellsWord: number
     readonly cullWord: number
+    readonly worldWord: number
     readonly materialWord: number
     readonly cornerWord: number
     readonly maskWord: number
@@ -459,7 +474,7 @@ function paramsWriter(
     floats = new Float32Array(paramBytes)
   const bases = geometryBases(file)
   let written: Uint32Array | undefined
-  return (view: SceneTraceView, placements: number) => {
+  return (view: SceneTraceView, placements: number, worlds: number) => {
     const P = SCENE_TRACE_PARAMS.at,
       { culling } = view
     packDoubles(words, P.eyeXY, view.eye)
@@ -490,6 +505,8 @@ function paramsWriter(
     words[P.cornerWord] = where.cornerWord
     words[P.maskWord] = where.maskWord
     words[P.actorWord] = where.actorWord
+    words[P.worldWord] = where.worldWord
+    words[P.worlds] = worlds
     if (written?.every((word, at) => word === words[at])) return
     written ??= new Uint32Array(words.length)
     written.set(words)
@@ -501,7 +518,7 @@ function paramsWriter(
  * THE SCENE TRACE'S RESOURCES ON ONE DEVICE (`sceneTraceWgsl.ts` reads them), asked of the device's budget as the
  * lighting's are (`ensureSceneTrace`): the file's nodes, triangles and corners' attributes, uploaded once, and a table buffer — the file's
  * records, then the table from a placement to its record, then a word for each HLOD cell: whether the cut draws its actor, and the object a hit on it is told by,
- * then a word for each placement that the image's culling writes (`cullPlacements`) —
+ * then `SCENE_CULL_WORDS` for each placement that the image's culling writes (`cullPlacements`) —
  * which `syncPlacements` rewrites when the placements or the cut's draws change. Two storage buffers (the geometry, the table) and one uniform,
  * whatever the scene's size. Past the upload the resources keep the table of the file's primitives and the file by
  * identity, not its words.
@@ -535,6 +552,7 @@ function makeSceneTrace(
       placementWord: placed.placementWord,
       cellsWord: placed.cellsWord,
       cullWord: placed.cullWord,
+      worldWord: placed.worldWord,
       materialWord: placed.materialWord,
       cornerWord: at.cornerWord,
       maskWord: at.maskWord,
@@ -542,7 +560,6 @@ function makeSceneTrace(
       cells: shape.cells,
     }),
     cullGroups = createCullGroups()
-  let cullMode: number = SCENE_CULL_MODE.disabled
   return {
     /** The placements the table has room for. */
     capacity: shape.placements,
@@ -565,14 +582,12 @@ function makeSceneTrace(
     /** Writes the parameters of a trace from `view` (`SceneTraceView`), over the placements last
      *  synced: not again where they are the words last written. */
     writeParams(view: SceneTraceView) {
-      cullMode = view.culling.mode
-      write(view, placed.placements)
+      write(view, placed.placements, placed.worlds)
     },
     /**
      * Chooses on `encoder` the placements the rays of the image can meet (`sceneCullWgsl.ts`), over the cut's tables `views`
-     * and the parameters last written (`writeParams`): the words of the table the trace reads are written, once an image,
-     * before any ray is cast. Until the kernel is compiled none is left out. With no culling the words an earlier mode wrote are
-     * cleared once. Whether the words were written.
+     * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
+     * image, before any ray is cast. Until the kernel is compiled none is left out. Whether the words were written.
      */
     cullPlacements(encoder: GPUCommandEncoder, views: DagReadTables) {
       return encodeSceneCull(
@@ -581,8 +596,6 @@ function makeSceneTrace(
         cullGroups,
         { params, table, views },
         placed.placements,
-        cullMode,
-        placed.cullWord,
       )
     },
   }

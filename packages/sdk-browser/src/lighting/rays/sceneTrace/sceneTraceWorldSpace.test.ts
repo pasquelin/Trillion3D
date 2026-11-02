@@ -6,7 +6,6 @@ import { RAY_TRACING_RECORD_AT } from '../../../../../sdk-core/src/contracts/ray
 import { RAY_TRACING_RECORD_WORDS } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { SHADOWLESS_ROOT, WORLD_SPACE_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { MISS, type Hit } from './sceneTraceHit.fixture.ts'
 import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
 
@@ -21,7 +20,7 @@ function enter(flags: number, mark: number, best: Hit) {
   table[1] = 1
   table[RAY_TRACING_RECORD_WORDS + RAY_TRACING_RECORD_AT.nodeCount] = 1
   const met: Hit = { ...MISS, distance: 5, placement: 0, hit: true }
-  const run = shaderRun<{ stEnter: (w: number, best: Hit, inverse: Vec3) => Hit }>(
+  const run = shaderRun<{ stEnter: (w: number, best: Hit) => Hit }>(
     SCENE_TRACE_PROBE,
     ['stEnter'],
     {
@@ -56,7 +55,7 @@ function enter(flags: number, mark: number, best: Hit) {
       stBlas: () => met,
     },
   )
-  return run.stEnter(0, best, [1, 1, 1])
+  return run.stEnter(0, best)
 }
 
 const far: Hit = { ...MISS, distance: 1e4 }
