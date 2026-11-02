@@ -11,6 +11,7 @@
  * written (`denoiseProjected`); each per-light layer, once its light's projection and the shadows added to it are
  * (`denoiseLayer`).
  */
+import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import {
   computeStorageEntry,
   computeStorageTextureEntry,
@@ -243,6 +244,32 @@ interface DenoiseState {
   slot: number
   scratch: Map<DenoiseKind, Scratch>
   tiles?: TileBuffers
+  groups: WeakMap<GPUTextureView, DenoiseGroups>
+}
+
+/** The groups of one mask's passes, each made again only where what it names moved
+ *  (`createCachedGroup`): the tile statistics', the marks', and the filter passes', which take turns
+ *  between the mask and the two scratch images — never one a frame. */
+type DenoiseGroups = Record<'tiles' | 'mark' | 'filter', ReturnType<typeof createCachedGroup>>
+
+/** The filter groups a kind keeps: its passes read and write at most this many arrangements of the
+ *  mask and the scratch images (the first pass, the turns between the scratch images, the copy). */
+const FILTER_GROUPS = 4
+
+/** The groups of the passes over the mask `view` — the suns' layers, or one local light's —, made at
+ *  its first run and dropped with it. */
+function groupsOf(state: DenoiseState, view: GPUTextureView) {
+  let groups = state.groups.get(view)
+  if (!groups)
+    state.groups.set(
+      view,
+      (groups = {
+        tiles: createCachedGroup(),
+        mark: createCachedGroup(),
+        filter: createCachedGroup(FILTER_GROUPS),
+      }),
+    )
+  return groups
 }
 
 const states = new WeakMap<GPUDevice, DenoiseState>()
@@ -262,6 +289,7 @@ function stateOf(device: GPUDevice) {
       stride,
       slot: 0,
       scratch: new Map(),
+      groups: new WeakMap(),
     }
     states.set(device, state)
   }
@@ -378,6 +406,67 @@ const denoiseReady = (device: GPUDevice, kind: DenoiseKind) => {
 /** Opens the compute pass a part of the denoise is encoded in (the part's descriptor), and ends it if the opener ends them. */
 type OpenPass = (descriptor: GPUComputePassDescriptor) => GPUComputePassEncoder
 
+/** A buffer's whole range at `binding`. */
+const bufferOf = (binding: number, buffer: GPUBuffer) => ({ binding, resource: { buffer } })
+
+/** The tile pass of `target`'s denoise on `pass`, its parameters' slot at `offset`: each tile's
+ *  statistics over the mask, the tiles marked and listed, the filter's indirect arguments. */
+function encodeTilePass(
+  device: GPUDevice,
+  pass: GPUComputePassEncoder,
+  groups: DenoiseGroups,
+  target: DenoiseTarget,
+  tiles: TileBuffers,
+  params: GPUBindGroupEntry,
+  offset: number,
+  [tilesX, tilesY]: readonly [number, number],
+) {
+  const { statsLayout, stats } = pipesOf(device, target.kind)
+  const marks = markPipesOf(device)
+  pass.setPipeline(stats.get()!)
+  const statsEntries = [
+    params,
+    { binding: TILE_BINDING.source, resource: target.view },
+    bufferOf(TILE_BINDING.stats, tiles.stats),
+  ]
+  const label = `${VSM_DENOISE_TILES_PASS}.${target.kind}`
+  pass.setBindGroup(0, groups.tiles.over(device, statsLayout, statsEntries, label), [offset])
+  pass.dispatchWorkgroups(tilesX, tilesY)
+  const markEntries = [
+    params,
+    bufferOf(TILE_BINDING.stats, tiles.stats),
+    bufferOf(TILE_BINDING.flags, tiles.flags),
+    bufferOf(TILE_BINDING.list, tiles.list),
+    bufferOf(TILE_BINDING.args, tiles.args),
+    bufferOf(TILE_BINDING.counter, tiles.counter),
+  ]
+  const mark = groups.mark.over(device, marks.layout, markEntries, `${VSM_DENOISE_TILES_PASS}.mark`)
+  pass.setPipeline(marks.mark.get()!)
+  pass.setBindGroup(0, mark, [offset])
+  pass.dispatchWorkgroups(ceilDiv(tilesX, DENOISE_GROUP), ceilDiv(tilesY, DENOISE_GROUP))
+  pass.setPipeline(marks.args.get()!)
+  pass.dispatchWorkgroups(1)
+}
+
+/** The parameters of `count` passes written into the ring's next slots, the slots taken: returns the first. */
+function writeSlots(
+  device: GPUDevice,
+  state: DenoiseState,
+  view: DenoiseView,
+  rect: readonly [number, number, number, number],
+  iterations: number,
+  count: number,
+  layers: number,
+) {
+  const first = state.slot
+  for (let k = 0; k < count; k++) {
+    writeDenoiseParams(words, view, rect, iterations, k, layers)
+    device.queue.writeBuffer(state.ring, (first + k) * state.stride, words)
+  }
+  state.slot += count
+  return first
+}
+
 /**
  * Encodes the denoise of `iterations` passes over `rect` of `target`, reading `view`'s depth and normals: the tile
  * pass (the tiles with a penumbra within the filter's reach, listed) in a pass of its own, then the filter passes,
@@ -396,8 +485,7 @@ function dispatchPasses(
   const state = stateOf(device)
   if (!count || state.slot + count > RING_SLOTS) return false
   if (!denoiseReady(device, target.kind)) return false
-  const { layout, pipeline, statsLayout, stats } = pipesOf(device, target.kind)
-  const marks = markPipesOf(device)
+  const { layout, pipeline } = pipesOf(device, target.kind)
   const tilesX = ceilDiv(rect[2] - rect[0], DENOISE_GROUP),
     tilesY = ceilDiv(rect[3] - rect[1], DENOISE_GROUP)
   const tiles = tilesOf(device, state, tilesX * tilesY)
@@ -405,12 +493,12 @@ function dispatchPasses(
   const layers = target.kind === 'sun' ? target.layers : 1
   const label = `${VSM_DENOISE_PASS}.${target.kind}`
   const params = { binding: 0, resource: { buffer: state.ring, size: DENOISE_PARAM_WORDS * 4 } }
-  const bufferOf = (binding: number, buffer: GPUBuffer) => ({ binding, resource: { buffer } })
+  const groups = groupsOf(state, target.view)
   const group = (from: GPUTextureView, orig: GPUTextureView, into: GPUTextureView) =>
-    device.createBindGroup({
-      label,
+    groups.filter.over(
+      device,
       layout,
-      entries: [
+      [
         params,
         { binding: DENOISE_BINDING.depth, resource: view.depth },
         { binding: DENOISE_BINDING.normals, resource: view.normals },
@@ -420,49 +508,16 @@ function dispatchPasses(
         bufferOf(DENOISE_BINDING.flags, tiles.flags),
         bufferOf(DENOISE_BINDING.list, tiles.list),
       ],
-    })
+      label,
+    )
   // The slots: pass k of the filter reads its own, the tile pass the first one's (it reads the rect, the layers and the reach).
-  const first = state.slot
+  const first = writeSlots(device, state, view, rect, iterations, count, layers)
   const offset = (k: number) => (first + k) * state.stride
-  for (let k = 0; k < count; k++) {
-    writeDenoiseParams(words, view, rect, iterations, k, layers)
-    device.queue.writeBuffer(state.ring, offset(k), words)
-  }
-  state.slot += count
 
-  const tilePass = open(TILES_STEP)
-  tilePass.setPipeline(stats.get()!)
-  tilePass.setBindGroup(
-    0,
-    device.createBindGroup({
-      label: `${VSM_DENOISE_TILES_PASS}.${target.kind}`,
-      layout: statsLayout,
-      entries: [
-        params,
-        { binding: TILE_BINDING.source, resource: target.view },
-        bufferOf(TILE_BINDING.stats, tiles.stats),
-      ],
-    }),
-    [offset(0)],
-  )
-  tilePass.dispatchWorkgroups(tilesX, tilesY)
-  const markGroup = device.createBindGroup({
-    label: `${VSM_DENOISE_TILES_PASS}.mark`,
-    layout: marks.layout,
-    entries: [
-      params,
-      bufferOf(TILE_BINDING.stats, tiles.stats),
-      bufferOf(TILE_BINDING.flags, tiles.flags),
-      bufferOf(TILE_BINDING.list, tiles.list),
-      bufferOf(TILE_BINDING.args, tiles.args),
-      bufferOf(TILE_BINDING.counter, tiles.counter),
-    ],
-  })
-  tilePass.setPipeline(marks.mark.get()!)
-  tilePass.setBindGroup(0, markGroup, [offset(0)])
-  tilePass.dispatchWorkgroups(ceilDiv(tilesX, DENOISE_GROUP), ceilDiv(tilesY, DENOISE_GROUP))
-  tilePass.setPipeline(marks.args.get()!)
-  tilePass.dispatchWorkgroups(1)
+  encodeTilePass(device, open(TILES_STEP), groups, target, tiles, params, offset(0), [
+    tilesX,
+    tilesY,
+  ])
 
   const filterPass = open(STEP)
   filterPass.setPipeline(pipeline.get()!)
