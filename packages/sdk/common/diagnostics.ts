@@ -24,9 +24,11 @@ export type {
   StageProfileEntry,
   StageQuantiles,
 } from '../../sdk-core/src/runtime/stageProfile.ts'
+export { FRAME_VERDICTS } from '../../sdk-core/src/contracts/metrics.ts'
 export type {
   EngineCapabilities,
   FrameMetrics,
+  FrameVerdict,
   GpuFrameMs,
   GpuPassTiming,
   GpuPassTimings,

@@ -9,7 +9,7 @@ test('a change of a shadow setting breaks the held frame once; an unchanged read
   const rt = {
     context: {} as Record<string, unknown>,
     views: { active: view },
-    run: { gate: { viewReplaced: () => void replaced++ } },
+    run: { gate: { breakView: () => void replaced++ } },
   }
   followShadowSettings(rt as never)
   assert.equal(replaced, 1, 'the first reading moves the view once')

@@ -5,6 +5,8 @@ import { frameStart } from '../../../frame/scheduling.ts'
 import { createLoopPace } from '../../../frame/loopPace.ts'
 import { createFrameGrid } from './frameGrid.ts'
 import { UNMEASURED } from '../../../diagnostic/world/metrics.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { stampCause, type WhyRecord } from '../../../diagnostic/why/record.ts'
 
 /** What the loop steps ahead of a frame: `world.controls`. */
 type Stepped = { autoUpdate: boolean; update(delta: number): void }
@@ -47,8 +49,9 @@ function member<T>(hooks: Set<(info: T) => void>, hook: (info: T) => void) {
 }
 
 /** The per-frame hooks of a world, in the order they were added: `before` ones ahead of each
- *  drawn frame, the others after it. */
-export function createWorldFrames() {
+ *  drawn frame, the others after it. A clip or a body its steps moved is a cause of the image
+ *  told to `why` (`world.diagnostic.why`). */
+export function createWorldFrames(why?: WhyRecord) {
   // The world's time is its frames' (`frameStart`), on the display's grid while it holds one.
   const state: FramesState = {
     hooks: new Set(),
@@ -62,6 +65,7 @@ export function createWorldFrames() {
     info: { delta: 0, time: 0, frame: 0, metrics: NOT_DRAWN },
     ahead: { delta: 0, time: 0 },
     steps: { first: true, taken: false, since: 0 },
+    why,
   }
   const { hooks, early } = state
   return {
@@ -115,6 +119,8 @@ type FramesState = {
   /** Whether no step was taken yet, whether one was since the last frame drawn, and the seconds
    *  integrated since then: what that frame's hooks are told, whatever the steps were. */
   steps: { first: boolean; taken: boolean; since: number }
+  /** The record a clip advanced or a body moved is told to as a cause (`stampCause`). */
+  why: WhyRecord | undefined
 }
 
 /** The controllers integrate from one step to the next, so each frame's render time is lived. */
@@ -144,7 +150,8 @@ function prepare({ ahead, grid, start, early }: FramesState, seconds: number) {
  * frame's, the controller steps the camera unless the page took the step or leads the frame
  * (`null`) — a character it moves is drawn at that time —, the scene's clips advance, the
  * physics draws its bodies and is owed the same seconds, the early hooks run. What they move
- * is written to the engine after them, so it is drawn in this frame.
+ * is written to the engine after them, so it is drawn in this frame. A clip that advanced or a
+ * body that moved is noted as a cause of the image (`stampCause`).
  * @returns Whether a clip still plays or a body still moves, and asks for the next frame.
  */
 function step(
@@ -158,6 +165,8 @@ function step(
   if (controls?.autoUpdate) controls.update(seconds)
   const playing = advanceMixers(scene, seconds)
   const moving = physics?.frame() ?? false
+  if (playing) stampCause(state.why, CAUSE.animation)
+  if (moving) stampCause(state.why, CAUSE.physics)
   prepare(state, seconds)
   return playing || moving
 }

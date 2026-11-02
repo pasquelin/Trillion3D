@@ -37,6 +37,26 @@ world.onFrame(({ metrics }) => {
 })
 ```
 
+`metrics.frameVerdict` says what became of the image: `drawn`; `still` (held, the previous image
+to the bit); `heldOnAnswer` (a compile or a buffer the device owes); `targetsAwaited` (targets not
+granted); `swapped` (drawn into targets swapped in); `noiseFinal` (the last image before a still
+view holds); `withheld` (drawn, not shown before the view loaded). `metrics.drawnBecause` names the
+one reason the hold drew it by (`null` held): a term that draws a quiet view every image (`clouds`,
+`taaConverging`, `frameDifference`, …), else the first unsettled work (`texturesPending`,
+`noisePhase`, …), else the view's `firstImage`, the revision that moved (`scene`, `view`,
+`resources`), `confirming` (the image after a change, which proves it settled) or `unstable` (the
+last two images differed in their work with no revision moved), else `noiseClock`; `swapped` for a
+quiet image drawn into targets swapped in, `forced` for one a measurement forces (its verdict
+`drawn`, `withheld` or `noiseFinal` as the hold's would be). Each of `metrics.views` says its own. A still view that never holds says why
+here; `world.diagnostic.why` has every reason and every cause by origin
+([Create a world](create-a-world.md)).
+
+```js
+world.onFrame(({ metrics }) => {
+  if (metrics.frameVerdict !== 'still') console.log(metrics.frameVerdict, metrics.drawnBecause)
+})
+```
+
 `metrics.tessellationLoss` counts what displaced-surface tessellation had no room for since the
 device opened (sampled one image in fifteen); zero is healthy, growth is a hole in a displaced
 surface or its shadow; `null` before a sample and without a displaced surface:

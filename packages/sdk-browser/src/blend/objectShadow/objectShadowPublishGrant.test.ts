@@ -139,9 +139,8 @@ test('the frames wait for the table the records need (a device answer), until th
 test('the frame loop holds the next frames on the table the discovering frame asked, until it is granted', async () => {
   let grant: (error: unknown) => void = () => {}
   const s = setup('texture', 1, { pop: () => new Promise((resolve) => (grant = resolve)) })
-  const rt = s.rt as unknown as { gpu: { device: GPUDevice }; run: { hold: { heldOn?: string } } }
+  const rt = s.rt as unknown as { gpu: { device: GPUDevice } }
   rt.gpu.device = s.device
-  rt.run.hold = {}
   try {
     assert.equal(deviceAnswering(s.rt), false, 'nothing asked, nothing held')
     assert.equal(

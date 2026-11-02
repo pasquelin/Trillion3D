@@ -9,7 +9,7 @@ export const hasBit = (words: ArrayLike<number>, i: number, base = 0) =>
 /** Sets bit `i` (a non-negative int32) of the bit set at word `base` of `words`:
  *  `words[base + (i >>> 5)] |= 1 << (i & 31)`, the host twin of the shaders' `bitWord` and
  *  `bitMask` (`../wgsl/integer.ts`). */
-export const setBit = (words: Uint32Array, i: number, base = 0) => {
+export const setBit = (words: Int32Array | Uint32Array, i: number, base = 0) => {
   words[base + (i >>> 5)] |= 1 << (i & 31)
 }
 

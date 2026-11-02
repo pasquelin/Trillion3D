@@ -4,9 +4,11 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameInspection } from '../../diagnostic/inspection/types.ts'
 import { engineErrorOf } from '../../../../sdk-core/src/contracts/errorCodes.ts'
-import { familyRefusals } from '../host/families.ts'
+import { families, familyRefusals } from '../host/families.ts'
 import { debugMode, setDebugMode } from '../host/debugMode.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { createWhyRecord, type WhyRecord } from '../../diagnostic/why/record.ts'
+import type { WhyHandle } from '../../diagnostic/why/types.ts'
 
 /** The modes a page may name: every diagnostic the engine offers. */
 const WORLD_MODES = Object.entries(DIAGNOSTICS).flatMap(([name, { available }]) =>
@@ -38,6 +40,9 @@ export function worldDiagnostic(
      *  last one failed, read only. */
     handle: diagnosticHandle(state),
     notices,
+    /** Why each image was drawn or held, the world's one record: every session the world opens
+     *  and the world's own steps write it (`../../diagnostic/why/record.ts`). */
+    why: state.why,
     /** The world stopped: its notices close, and it hears no family refusal more. */
     close() {
       familyRefusals.unsubscribe(refused)
@@ -87,6 +92,8 @@ type DiagnosticState = {
   sessions: number
   error: EngineError | null
   said: Set<string>
+  /** Why each image was drawn or held, the world's one record (`../../diagnostic/why/record.ts`). */
+  why: WhyRecord
 }
 
 const newDiagnosticState = (
@@ -95,6 +102,7 @@ const newDiagnosticState = (
 ): DiagnosticState => ({
   explorer,
   invalidate,
+  why: createWhyRecord(),
   mode: 'beauty',
   freeze: false,
   awaiting: [],
@@ -174,10 +182,23 @@ function diagnosticHandle(state: DiagnosticState) {
         state.invalidate()
         return read
       },
+      why: whyHandle(state.why),
     },
     diagnosticReads(state),
   )
 }
+
+/** `world.diagnostic.why`: why each image was drawn or held. */
+const whyHandle = (why: WhyRecord) => ({
+  /** Opens a reader of why each image of every view was drawn or held, across the sessions the
+   *  world opens: its verdict, the reason it was drawn by, the work unsettled, the term that drew a
+   *  quiet view and the causes since its view's kept image (`WhyWindow`). The images are recorded
+   *  from the moment it resolves — its reading code arrives first, with the diagnostics family —
+   *  until it closes (`close()`); with no reader open, the frames record nothing. */
+  async open(): Promise<WhyHandle> {
+    return (await families.diagnostics.load()).openWhy(why)
+  },
+})
 
 /** What `world.diagnostic` shows of the sessions, read only. */
 const diagnosticReads = (state: DiagnosticState) => ({

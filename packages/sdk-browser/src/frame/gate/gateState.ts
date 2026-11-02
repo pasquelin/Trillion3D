@@ -1,4 +1,4 @@
-import { createFrameRevisions, bumpView, type FrameRevisions } from '../revisions.ts'
+import { createFrameRevisions, type FrameRevisions } from '../revisions.ts'
 import { trackViewCamera } from '../view/viewCamera.ts'
 import { createViewHold, type ViewHold } from '../view/viewRevision.ts'
 import { createHostSceneWatch } from '../../scene/host/scan/watch.ts'
@@ -8,6 +8,8 @@ import type { CutOptions } from '../../../../sdk-core/src/contracts/cutOptions.t
 import { DEFAULT_PIXEL_ERROR } from '../../../../sdk-core/src/lod/policy.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { readScene, type FrameGateSources, type HostWrite } from './gateScene.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { stampViewCause, type WhyRecord } from '../../diagnostic/why/record.ts'
 
 /** THE FRAME GATE'S STATE AND ITS VIEW STEPS (`gateCore.ts`): the revisions, the drawn view's hold
  *  and frame entry; what it reads of the source graph is `gateScene.ts`. */
@@ -31,15 +33,18 @@ export type GateState = {
   reshaped: boolean
   /** What the last world pass read, rewritten by the next. */
   write: HostWrite
+  /** The world's record of why each image was drawn, which every revision's origin stamps with
+   *  its cause (`stampCause`, the view's own `stampViewCause`); absent, nothing is stamped. */
+  why: WhyRecord | undefined
 }
 
 /** The gate's state before its first frame. */
-export function gateState(holdValues: number): GateState {
+export function gateState(holdValues: number, why?: WhyRecord): GateState {
   const revisions = createFrameRevisions()
   return {
     holdValues,
     revisions,
-    own: createViewHold(holdValues, revisions.view),
+    own: createViewHold(holdValues, revisions.view, why?.bumps ?? 0),
     sceneWatch: createHostSceneWatch(),
     worldsRevision: 0,
     watchRevision: -1,
@@ -47,6 +52,7 @@ export function gateState(holdValues: number): GateState {
     hostPosesOwed: false,
     reshaped: true,
     write: { reshaped: true, flipped: [] },
+    why,
   }
 }
 
@@ -55,26 +61,39 @@ export function useViewHold(core: GateState, next: ViewHold | undefined) {
   const { revisions } = core
   const from = core.own
   from.view = revisions.view
-  core.own = next ?? createViewHold(core.holdValues, revisions.view)
+  core.own = next ?? createViewHold(core.holdValues, revisions.view, core.why?.bumps ?? 0)
   revisions.view = core.own.view
   return from
 }
 
+/** Breaks the held image of `hold`, the drawn view's or one drawn aside, for `cause` (`CAUSE`):
+ *  its view revision moves — the gate's while it is drawn, its own else — and its next image alone
+ *  names `cause`. */
+export function breakView(core: GateState, cause: number, hold: ViewHold = core.own) {
+  if (hold === core.own) core.revisions.view++
+  else hold.view++
+  stampViewCause(core.why, hold.hold, cause)
+}
+
 /** Rereads this frame's view: the engine camera, the viewport when known, the quality threshold;
- *  returns true if any of its numbers moved. */
+ *  returns true if any of its numbers moved, counted among its moves (`ViewHold.moves`) and
+ *  breaking its hold with what moved (`viewMoved`, `viewQuality`). */
 export function viewChanged(
   core: GateState,
   view: EngineCamera,
   viewport: readonly [number, number] | undefined,
   error: number,
 ) {
-  return core.own.fingerprint.read(
-    core.revisions,
+  const cause = core.own.fingerprint.read(
     view,
     viewport ? viewport[0] : -1,
     viewport ? viewport[1] : -1,
     error,
   )
+  if (cause < 0) return false
+  breakView(core, cause)
+  core.own.moves++
+  return true
 }
 
 export const held = ({ own, revisions }: GateState) => own.hold.stable && own.hold.same(revisions)
@@ -105,9 +124,10 @@ export function enterFrame(
 ) {
   readCameraWorld(cam, camera, aspect, context, viewport)
   const cut = trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1)
-  if (cut) bumpView(core.revisions)
+  if (cut) breakView(core, CAUSE.cameraCut)
   core.pixelError = context.pixelError ?? DEFAULT_PIXEL_ERROR
-  if (viewChanged(core, cam, viewport, core.pixelError) || cut) core.own.moves++
+  // A cut is a move of the view too, counted once with whatever else of it moved.
+  if (!viewChanged(core, cam, viewport, core.pixelError) && cut) core.own.moves++
   readScene(core, source, drawn)
   return held(core)
 }

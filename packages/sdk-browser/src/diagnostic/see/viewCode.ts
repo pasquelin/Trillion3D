@@ -1,5 +1,6 @@
 // The diagnostic code, a family on demand (`../../session/host/families.ts`, #1353): the WebGPU feedback A/B
-// measurements and the frame inspection, one module so that the CDN bundle makes one chunk of it.
+// measurements, the frame inspection and the reader of why each image was drawn, one module so that
+// the CDN bundle makes one chunk of it.
 export {
   captureFeedbackAb,
   feedbackAbResidency,
@@ -8,3 +9,4 @@ export {
 } from '../experiments/feedback/feedbackAb.ts'
 export { feedbackAbSpatial } from '../experiments/feedback/feedbackSpatial.ts'
 export { inspectFrame } from '../inspection/read.ts'
+export { openWhy } from '../why/window.ts'

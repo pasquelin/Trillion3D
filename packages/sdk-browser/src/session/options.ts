@@ -1,3 +1,4 @@
+import type { WhyRecord } from '../diagnostic/why/record.ts'
 import type { SettingOptions } from './settingOptions.ts'
 import type { AdmitGpuMemory } from './memory/activeMemory.ts'
 import type {
@@ -45,6 +46,9 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  live, a frame the loop slept through, they do not either. Set by the world that draws the
    *  session; absent, the engine runs on its own image clock (a bench or a test with no world). */
   worldClock?: () => number
+  /** The world's record of why each image was drawn or held (`world.diagnostic.why`), the same one
+   *  across the sessions the world opens; absent, nothing is recorded. */
+  why?: WhyRecord
   replicaCount?: 1 | 4 | 9 | 12
   detail?: 'source' | 'maximum'
   onEvent?: (event: import('../../../sdk-core/src/runtime/events.ts').RuntimeEvent) => void

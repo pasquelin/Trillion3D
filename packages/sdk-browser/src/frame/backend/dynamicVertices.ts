@@ -2,6 +2,7 @@ import type { VertexRange } from '../../placement/engineSceneUpdates.ts'
 import { noteRewritten } from '../render/movedGeometry.ts'
 import type { WebgpuPagesRuntime } from './runtime.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * A dynamic geometry's rewrites on WebGPU. `updateVertices` writes its rewritten lists in place —
@@ -30,7 +31,7 @@ export const webgpuVertexApi = (rt: WebgpuPagesRuntime) => ({
     // A rewrite moves vertices, never a pose: the hierarchy keeps its matrices, so the next image
     // walks no world — the placements' tables are kept. A host pose
     // write still unread stays owed (`engineWriting`) and is walked.
-    run.gate.engineMovedInPlace()
+    run.gate.engineMovedInPlace(CAUSE.verticesRewritten)
     return true
   },
   vertexBytes: (attributes: Geometry['attributes'], ranges: readonly VertexRange[]) =>

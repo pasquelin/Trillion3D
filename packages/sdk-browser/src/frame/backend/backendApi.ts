@@ -46,6 +46,7 @@ import {
   pendingWebgpuFrame,
   skipsWebgpuFrame,
 } from '../loop/interactiveFrame.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 const views = () => families.diagnostics.load()
 
@@ -97,13 +98,15 @@ function wakingWorld(world: WorldCells, wake: () => void) {
  *  materials, budgets, clear colour. */
 export function backendSetters(rt: WebgpuPagesRuntime) {
   const { run } = rt
+  // What a world's cells waking moves (`wakingWorld`): made once, never per call.
+  const cellsWoke = () => run.gate.resourcesChanged(CAUSE.worldCells)
   return {
     setTransform: (nodeName, matrix) => setWebgpuTransform(rt, nodeName, matrix),
     setTransforms: (nodes, matrices) => setWebgpuTransforms(rt, nodes, matrices),
     setBounce: (on) => setWebgpuBounce(rt, on),
     setTemporalAntialiasing: (level) => setWebgpuTemporalAntialiasing(rt, level),
     setRenderScale: (scale) =>
-      void (rt.views.main.scale.set(scale), rt.run.gate.resourcesChanged()),
+      void (rt.views.main.scale.set(scale), rt.run.gate.resourcesChanged(CAUSE.renderScale)),
     renderScale: () => rt.views.main.scale.drawn,
     setMaxFrameRate: (rate) => void (rt.views.main.scale.maxFrameRate = rate),
     ...webgpuPlacementApi(rt),
@@ -111,7 +114,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
       composeWebgpuPlacements(rt, parent, world, links, whole),
     worldCells(roots) {
       const world = roots && rt.context.worldRoots === roots ? run.gpuSelection?.world : undefined
-      return world && wakingWorld(world, run.gate.resourcesChanged)
+      return world && wakingWorld(world, cellsWoke)
     },
     ...webgpuVertexApi(rt),
     refreshMaterials: (values, alpha) => materials.refreshWebgpuMaterials(rt, values, alpha),

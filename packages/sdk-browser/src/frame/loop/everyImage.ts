@@ -16,47 +16,53 @@ import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
 import { blendGraphsAnimated } from '../../blend/graphWgsl.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
-import { taaConverged, taaForgettingImages } from '../../post/taa/landing.ts'
+import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
+import { noteProgress } from '../../diagnostic/why/image.ts'
 import { imagesSinceChange } from '../render/noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
+import { EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/names.ts'
 
 /**
- * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by the name a trace says: guides and effects that
+ * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides and effects that
  * may still require drawing this quiet source; a surface cache that has captures left (`surfaceCacheBusy`); a path-traced view with samples left to gather
  * or a denoiser to run (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
  * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still being written (`skyCubemapsPending`);
  * an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that drift or have not settled (`cloudsMoved`); and a view
  * whose film grain is drawn: its pattern follows the image's number (`finishAnimated`); a post-process material whose graph reads the time. The temporal pass running
- * (`taaConverging`) and the frame-difference view are terms of the list too: `drawsEveryImage` and a trace name the same ones.
+ * (`taaConverging`) and the frame-difference view are terms of the list too: `drawsEveryImage` names each by its index
+ * among `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
-const TERMS: readonly (readonly [string, (rt: WebgpuPagesRuntime) => boolean | undefined])[] = [
-  ['taaConverging', (rt) => taaConverging(rt)],
-  ['frameDifference', (rt) => rt.run.diagnostic === 'frame-difference'],
-  ['surfaceCache', surfaceCacheBusy],
-  ['pathTracing', pathTracingAccumulating],
-  ['guides', guidesMoved],
-  ['hairDebug', hairDebugShown],
-  ['effects', effectsMoved],
-  ['postProcessMaterialsAnimated', blendablesAnimated],
-  ['particles', particlesMoved],
-  ['lightFunctions', lightFunctionsWaiting],
-  ['fogSunLightFunction', sunFogWaiting],
-  ['lightProfiles', lightProfilesWaiting],
-  ['ambientCubemap', ambientCubemapPending],
-  ['lightShapes', lightShapesAnimating],
-  ['graphsAnimated', (rt) => rt.vis.graphsAnimated],
-  ['blendGraphsAnimated', (rt) => blendGraphsAnimated(rt.vis.blendPipelines?.graphs)],
-  ['fogVolumeAnimated', (rt) => rt.gpu.fogVolume?.gpu?.animated],
-  ['clouds', cloudsMoved],
-  ['skyCubemaps', skyCubemapsPending],
-  ['finishAnimated', finishAnimated],
-]
+const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefined> = {
+  taaConverging: (rt) => taaConverging(rt),
+  frameDifference: (rt) => rt.run.diagnostic === 'frame-difference',
+  surfaceCache: surfaceCacheBusy,
+  pathTracing: pathTracingAccumulating,
+  guides: guidesMoved,
+  hairDebug: hairDebugShown,
+  effects: effectsMoved,
+  postProcessMaterialsAnimated: blendablesAnimated,
+  particles: particlesMoved,
+  lightFunctions: lightFunctionsWaiting,
+  fogSunLightFunction: sunFogWaiting,
+  lightProfiles: lightProfilesWaiting,
+  ambientCubemap: ambientCubemapPending,
+  lightShapes: lightShapesAnimating,
+  graphsAnimated: (rt) => rt.vis.graphsAnimated,
+  blendGraphsAnimated: (rt) => blendGraphsAnimated(rt.vis.blendPipelines?.graphs),
+  fogVolumeAnimated: (rt) => rt.gpu.fogVolume?.gpu?.animated,
+  clouds: cloudsMoved,
+  skyCubemaps: skyCubemapsPending,
+  finishAnimated,
+}
+/** The terms in the order they are asked (`EVERY_IMAGE_TERMS`). */
+const TERMS = EVERY_IMAGE_TERMS.map((name) => TESTS[name])
 
 /** Whether the view's temporal pass still converges (`taaRuns`, `taaConverged`): its history not
  *  yet whole, so a quiet view is drawn again. Once whole, the image last drawn is the converged one
  *  the hold redisplays to the bit; a revision or a motion breaks the hold (`quiet`), and the pass
  *  resumes on the history it holds. A session opened with `drawConverged` keeps drawing it: the
- *  frame a cost measurement reads. */
+ *  frame a cost measurement reads. What it compares is kept for a reader of `world.diagnostic.why`
+ *  while one is open (`noteProgress`). */
 function taaConverging(rt: WebgpuPagesRuntime) {
   const frame = rt.gpu.temporal?.frame
   if (!taaRuns(rt) || !frame) return false
@@ -67,21 +73,30 @@ function taaConverging(rt: WebgpuPagesRuntime) {
   const render = rt.gpu.targetSize[0],
     display = rt.gpu.displaySize[0],
     most = readTemporalSetting(rt, 'temporalHistorySampleCount')
+  const since = imagesSinceChange(rt.run),
+    forgetting = taaForgettingImages(frame, render, display, most),
+    why = rt.run.gate?.why
+  if (why?.ring.starts.length) {
+    const needed = taaHistoryImages(frame, render, display, most)
+    noteProgress(rt, why, since, forgetting, frame.accumulated, needed)
+  }
   // A history that followed a change forgets the view before it first, as the other histories do.
-  if (imagesSinceChange(rt.run) < taaForgettingImages(frame, render, display, most)) return true
+  if (since < forgetting) return true
   return !taaConverged(frame, render, display, most)
 }
 
 /**
- * Whether a quiet view is drawn again all the same: one of the terms above (a temporal pass that runs until its history is whole,
- * the frame-difference view, which compares each image with the one before, and the rest). The hold reads it every frame, so it
+ * The index in `EVERY_IMAGE_TERMS` of the first term that draws a quiet view again all the same (a
+ * temporal pass that runs until its history is whole, the frame-difference view, which compares
+ * each image with the one before, and the rest), -1 none. The hold reads it every frame, so it
  * allocates nothing.
  */
 export function drawsEveryImage(rt: WebgpuPagesRuntime) {
-  for (let at = 0; at < TERMS.length; at++) if (TERMS[at][1](rt)) return true
-  return false
+  for (let at = 0; at < TERMS.length; at++) if (TERMS[at](rt)) return at
+  return -1
 }
 
-/** The names of the terms that draw the view again: a trace's, read only when one is asked. */
+/** The names of every term that draws the view again, not the first alone (`drawsEveryImage`): a
+ *  trace's, built only when one is asked (`traceDrawnFrame`). */
 export const everyImageTerms = (rt: WebgpuPagesRuntime) =>
-  TERMS.filter(([, term]) => term(rt)).map(([name]) => name)
+  EVERY_IMAGE_TERMS.filter((_, at) => TERMS[at](rt))

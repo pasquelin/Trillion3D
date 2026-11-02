@@ -8,7 +8,7 @@ const rows = [...analyzeEntries(), ...DOCUMENTED_GAPS]
 const CATEGORY_RULES: [string, RegExp][] = [
   [
     'diagnostics',
-    /\/runtime\/(?:diagnostics|stats|stageProfile|compareImages|paths)\.ts$|\/contracts\/metrics\.ts$/,
+    /\/sdk-core\/src\/diagnostic\/|\/runtime\/stageProfile\.ts$|\/contracts\/metrics\.ts$/,
   ],
   [
     'math',

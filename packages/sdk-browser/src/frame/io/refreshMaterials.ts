@@ -10,6 +10,7 @@ import { recordsOfMeshes, wearDeclaration, type PageSurface } from '../../geomet
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { PageMaterials } from '../../geometry/pages/pageMesh.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * Opaque and masked clusters are drawn by the same visibility passes, told apart by the flag and
@@ -54,7 +55,7 @@ export function refreshWebgpuMaterials(rt: WebgpuPagesRuntime, values = true, al
     rt.vis.shadeCensus?.moved()
   }
   // The scene revision moved: the next image follows the rewritten surfaces' records.
-  if (values) rt.run.gate.movedInPlace()
+  if (values) rt.run.gate.movedInPlace(CAUSE.materialChanged)
   const textures = rt.vis.textures
   if (!textures) return true
   return [textures.color, textures.data].every((atlas) =>

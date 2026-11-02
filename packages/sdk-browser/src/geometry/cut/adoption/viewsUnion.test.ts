@@ -13,6 +13,7 @@ import {
   type WebgpuView,
 } from '../../../frame/backend/state/view.ts'
 import { useWebgpuView } from '../../../frame/backend/state/viewSwitch.ts'
+import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { GpuCut } from '../../../gpu/core/selection.ts'
 import { copySelectionUniforms, sameSelectionUniforms } from '../../../gpu/core/selectionCopy.ts'
@@ -62,7 +63,7 @@ function bench() {
   } as unknown as typeof run.gpuSelection
   const publication = createWebgpuCutPublication(rt, scene.sets, scene.closure)
   const { main } = rt.views,
-    side = createWebgpuView(1, 1)
+    side = createWebgpuView(1, 1, { role: VIEW_ROLE.aside })
   // A view the page draws beside the main one: its readbacks join the union (`viewReadbacks`).
   rt.views.persistent.push(side)
   /** `view` draws the pages `ids` name: its readback lands and is adopted. */

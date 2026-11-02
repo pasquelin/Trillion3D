@@ -17,27 +17,34 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
 }
 
 /**
- * Whether a still view's history is whole and may be held (`holdWebgpuFrame`): images drawn
- * `render` pixels wide reach each pixel of a history `display · historyScale` wide `phases ·
- * (render / history)²` times a cycle of the jitter's phases, so it holds its most samples
- * (`historySamples` of the history's scale, `maxSamples` a display pixel's: `temporalHistorySampleCount`)
- * after `⌈samples / that⌉` whole cycles; held at
- * the end of one (`sample` back to zero), the history averages every phase alike. Its validity is
- * then full on every pixel the image keeps, and a further image of the same view only cycles the
- * jitter over the same samples.
+ * Whether a still view's history is whole and may be held (`holdWebgpuFrame`): it accumulated the
+ * images it fills with (`taaHistoryImages`, counted only then), held at the end of a cycle of the
+ * jitter's phases (`sample` back to zero), so the history averages every phase alike. Its validity
+ * is then full on every pixel the image keeps, and a further image of the same view only cycles
+ * the jitter over the same samples.
  */
-export function taaConverged(
+export const taaConverged = (
   frame: TaaFrameState,
   render: number,
   display: number,
   maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
-) {
-  if (!frame.hasHistory || frame.sample !== 0) return false
-  return (
-    frame.accumulated >=
-    historyImages(frame, render, display, historySamples(frame.historyScale, maxSamples))
-  )
-}
+) =>
+  frame.hasHistory &&
+  frame.sample === 0 &&
+  frame.accumulated >= taaHistoryImages(frame, render, display, maxSamples)
+
+/** The images a history accumulates before it holds its most samples (`taaConverged`): what a
+ *  still view's `accumulated` climbs to. Images drawn `render` pixels wide reach each pixel of a
+ *  history `display · historyScale` wide `phases · (render / history)²` times a cycle of the
+ *  jitter's phases, so it holds its most samples (`historySamples` of the history's scale,
+ *  `maxSamples` a display pixel's: `temporalHistorySampleCount`) after `⌈samples / that⌉` whole
+ *  cycles. */
+export const taaHistoryImages = (
+  frame: TaaFrameState,
+  render: number,
+  display: number,
+  maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
+) => historyImages(frame, render, display, historySamples(frame.historyScale, maxSamples))
 
 /** The images a history that followed a change takes to forget the view before it, under one display
  *  step, as the other histories do (`imagesToForget`). A view held sooner keeps a residue of the view

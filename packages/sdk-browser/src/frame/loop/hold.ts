@@ -6,12 +6,16 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
 import { freshDisplay } from '../io/displayRead.ts'
-import { deviceAnswering, noteHold } from './deviceAnswer.ts'
+import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
 import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
 import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTrace.ts'
 import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
+import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
+import { BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
+import { isFinalImage } from '../render/finalImage.ts'
+import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 /**
  * What a held frame actually did, published as such.
  *
@@ -72,24 +76,54 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
   return presented
 }
 
+/** Why a drawn view is drawn again although nothing in it is unsettled (`BECAUSE`): its hold never
+ *  kept an image (`firstImage`), else a revision moved since the kept image, the first of them
+ *  (asked only now), else what its last keep left unarmed (`confirming` after a change, `unstable`
+ *  when its last two images' work differed). */
+function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
+  const { hold } = gate
+  if (hold.unarmed === BECAUSE.firstImage) return BECAUSE.firstImage
+  const moved = hold.firstMoved(gate.revisions)
+  return moved >= 0 ? BECAUSE.scene + moved : hold.unarmed
+}
+
 /**
- * Whether this image is held: the view stands (`gate.held`), nothing is unsettled, nothing draws it every image (read only then), and it is not the final image of its
- * establishment (`beginNoiseImage`), which is drawn once more, at the canonical phase of the noise, before the view is held on it.
+ * Whether this image is held, and why not: the view stands (`gate.held`), nothing is unsettled, nothing draws it every image (read only then), and it is not the final
+ * image of its establishment (`beginNoiseImage`), which is drawn once more, at the canonical phase of the noise, before the view is held on it. `because` is the reason
+ * it is drawn by (`DRAWN_BECAUSE`), -1 when it is held: the term (its index), the first work unsettled, why the view does not stand (`movedBecause`), the noise's clock
+ * changed.
  */
 function holdDecision(rt: WebgpuPagesRuntime) {
   const { run } = rt
   let unsettled = unsettledMask(rt, run.frame)
-  const established = run.gate.held() && unsettled === 0
-  const every = established && drawsEveryImage(rt)
-  const final = beginNoiseImage(rt, established && !every, taaRuns(rt))
-  if (final) unsettled |= NOISE_PHASE
+  const held = run.gate.held(),
+    established = held && unsettled === 0
+  const term = established ? drawsEveryImage(rt) : -1
+  if (beginNoiseImage(rt, established && term < 0, taaRuns(rt))) unsettled |= NOISE_PHASE
   // A change of the clock itself (the light began, the temporal pass turned on) draws an image although the gate stands.
-  return {
-    unsettled,
-    established,
-    quiet: established && !every && !final && !run.gate.hold.noise.changed,
-  }
+  const because =
+    term >= 0
+      ? term
+      : unsettled
+        ? BECAUSE.lost + lowestBit(unsettled)
+        : !held
+          ? movedBecause(run)
+          : run.gate.hold.noise.changed
+            ? BECAUSE.noiseClock
+            : -1
+  return { unsettled, established, because }
 }
+
+/** The verdict of a drawn image (`VERDICT`), the hold's or one a measurement forces (`render.ts`): withheld from the screen, drawn into targets swapped in, the noise's
+ *  final image (`isFinalImage`), or drawn. */
+export const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
+  run.imageWithheld
+    ? VERDICT.withheld
+    : swapped
+      ? VERDICT.swapped
+      : isFinalImage(run)
+        ? VERDICT.noiseFinal
+        : VERDICT.drawn
 
 /**
  * A frame whose targets the device has not granted (`targetGrant.ts`) would be drawn without
@@ -112,18 +146,20 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
     answered = !deviceAnswering(rt)
   run.stillImage = false
   if ((answered && !awaited) || rt.capture.capturing) {
-    const { unsettled, established, quiet } = holdDecision(rt)
+    const { unsettled, established, because } = holdDecision(rt)
     // Targets the device granted aside enter here, before anything is drawn: this frame is drawn
     // into them, never held on a display colour they never had. Its stillness is the scene's.
     const swapped = !awaited && answered && swapAsideTargets(rt, device)
-    if (swapped || !quiet) {
-      if (rt.diag.traceEnabled) traceDrawnFrame(rt, unsettled, swapped)
+    if (swapped || because >= 0) {
+      const verdict = drawnVerdict(rt, swapped),
+        drawnBy = because >= 0 ? because : BECAUSE.swapped
+      if (rt.diag.traceEnabled) traceDrawnFrame(rt, verdict, drawnBy, unsettled)
       // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26).
       beginTaaFrame(rt, run.gate.cam)
       run.frameHeld = false
       run.heldEmpty = false
       run.stillImage = established && !swapped
-      noteHold(rt, true, answered, awaited)
+      recordDrawn(rt, verdict, drawnBy, unsettled)
       return false
     }
   }
@@ -131,14 +167,21 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // that answer asks the next frame, and nothing it holds is this frame. Nor is one held while
   // targets are made aside: the frame that swaps them in is drawn.
   run.frameHeld = answered && !asidePending(rt)
+  const verdict = !answered
+    ? VERDICT.heldOnAnswer
+    : awaited
+      ? VERDICT.targetsAwaited
+      : VERDICT.still
   // Held on an answer, or on targets the device has not granted, a frame drew nothing: no image of the view's number, whatever `frameHeld` says.
-  run.heldEmpty = !answered || awaited
+  run.heldEmpty = verdict !== VERDICT.still
+  // Held on targets, the frame names the grant it waits for: in flight, or refused and waiting to ask again.
+  if (verdict === VERDICT.targetsAwaited) run.heldOn = targetsAwaitedOn(rt)
   // A frame held on an answer, or on targets not granted, drew no image, so none was there to time: said among the frames the GPU timer left out.
-  if (!answered || awaited) {
+  if (run.heldEmpty) {
     rt.timing.gpuTiming?.skippedAnswering()
-    if (rt.diag.traceEnabled) traceHeldOnAnswer(rt, awaited)
+    if (rt.diag.traceEnabled) traceHeldOnAnswer(rt, verdict)
   }
-  noteHold(rt, false, answered, awaited)
+  recordHeld(rt, verdict)
   // Whether this held frame is an image of the view's number is `advanceImageNumber`'s rule (`imageNumber.ts`), applied by the frame entry.
   const start = cpuNow()
   const presented = presentHeld(rt, device, awaited)
@@ -153,5 +196,6 @@ export function keepWebgpuFrame(rt: WebgpuPagesRuntime) {
   const { gate, textureConverging } = rt.run
   if (textureConverging || rt.feedbackAB?.force) return
   sampleWebgpuFrame(rt, gate.hold.sample)
-  gate.hold.keep(gate.revisions)
+  // The causes since are the next image's (`world.diagnostic.why`).
+  gate.keep()
 }

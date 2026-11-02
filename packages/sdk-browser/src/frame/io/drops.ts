@@ -2,6 +2,7 @@ import { disposeWaterTargets } from '../../blend/water/waterTargets.ts'
 import type { WebgpuRunState } from '../backend/state/run.ts'
 import { disposeEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The previous image's occluders no longer describe this one. */
 export function invalidateOccluderHistory(run: WebgpuRunState) {
@@ -24,7 +25,7 @@ export function grantCapability(capabilities: WebgpuPagesRuntime['capabilities']
 /** Releases the GPU cut, at dispose. */
 export function dropGpuSelection(rt: WebgpuPagesRuntime) {
   // Origin of the resource change: the cut's tables leave.
-  rt.run.gate.resourcesChanged()
+  rt.run.gate.resourcesChanged(CAUSE.cutReleased)
   rt.run.gpuSelection?.dispose()
   rt.run.gpuSelection = undefined
 }

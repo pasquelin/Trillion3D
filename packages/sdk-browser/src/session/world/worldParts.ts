@@ -38,7 +38,10 @@ const startingState = (): WorldState => ({
  *  controls, built around one state. */
 export function worldParts(target: WorldTarget, options: WorldOptions): WorldParts {
   const { canvas, release: releaseCanvas } = resolveWorldTarget(target)
-  const frames = createWorldFrames()
+  const invalidate = () => runtime.invalidate()
+  const diagnostic = worldDiagnostic(() => runtime.explorer, options.debug, invalidate)
+  // A clip or a body the world's steps move is a cause of the image (`world.diagnostic.why`).
+  const frames = createWorldFrames(diagnostic.why)
   const pools = worldPools()
   const state = startingState()
   const device = holdWorldDevice((lostAt) => runtime.renew('device-lost', lostAt))
@@ -55,9 +58,7 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     },
   )
   const scene = new Scene(loader)
-  const invalidate = () => runtime.invalidate()
   const views = createWorldViews({ canvas, pixelRatio: options.pixelRatio, invalidate })
-  const diagnostic = worldDiagnostic(() => runtime.explorer, options.debug, invalidate)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmarkOf(device))
   const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
   const runtime = worldRuntimeOf({

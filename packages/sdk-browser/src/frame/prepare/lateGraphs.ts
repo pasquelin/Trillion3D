@@ -9,6 +9,7 @@ import { visibilityWpo } from '../../visibility/shader/wpoSets.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareRasterPipelines } from './visibilitySteps.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE GRAPH OUTPUTS OF A SESSION THAT GREW. The cutouts and offsets the rasters evaluate are those of
@@ -69,7 +70,7 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice, made: G
       }
       made = held
     }
-    rt.run.gate.resourcesChanged()
+    rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
   } catch (error) {
     if (!isCancelled(rt.signal)) rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
   }

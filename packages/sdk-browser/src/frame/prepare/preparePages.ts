@@ -16,6 +16,7 @@ import {
   prepareMaterials,
   type PrepareStep,
 } from './preparePhases.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -53,7 +54,11 @@ async function preparePrograms(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, ste
   // new resource, or a held image would stay as it was. Both are awaited, each kept as built.
   const programs = await step('lighting and antialiasing programs', () =>
     Promise.allSettled([
-      createDeferredLighting(gpuDevice, () => run.gate.resourcesChanged(), litPrograms(rt)),
+      createDeferredLighting(
+        gpuDevice,
+        () => run.gate.resourcesChanged(CAUSE.litProgram),
+        litPrograms(rt),
+      ),
       prepareTemporalAntialiasing(rt, gpuDevice),
     ]),
   )

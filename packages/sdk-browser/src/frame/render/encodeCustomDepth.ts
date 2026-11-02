@@ -14,6 +14,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createCustomDepthTargets } from '../../visibility/customDepth/customDepthTargets.ts'
 import { encodeCustomDepthEmit } from '../../visibility/customDepth/customDepthEmit.ts'
 import type { PersistentViews } from './encodeSkyMeshes.ts'
+import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE CUSTOM DEPTH IN THE FRAME (`customDepth` of the settings, `Object3D.renderCustomDepth`): while an object asks for it, the main view's image
@@ -78,30 +79,35 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
     grid: new Float64Array(2),
     matrix: new Float64Array(16),
   }
-  const view = createWebgpuView(1, 1, createViewScale(1, rt.views.main.scale), true, {
-    ...NO_OVERRIDES,
-    skyLighting: false,
-    lighting: false,
-    reflections: false,
-    particles: false,
-    lightShafts: false,
-    lightFunctions: false,
-    post: false,
-    customDepthCapture: {
-      jitter,
-      hidden: (viewed) => hiddenRoots(rt, held, viewed),
-      emit: (encoder, drawn) => {
-        const { vis, gpu } = rt
-        const inputs =
-          drawn && vis.visView && vis.pageTable && vis.placementGpu && gpu.depthView
-            ? {
-                ids: vis.visView,
-                drawn: gpu.depthView,
-                pages: vis.pageTable,
-                placements: vis.placementGpu.buffer,
-              }
-            : undefined
-        encodeCustomDepthEmit(device, encoder, targets, inputs)
+  const view = createWebgpuView(1, 1, {
+    role: VIEW_ROLE.customDepth,
+    scale: createViewScale(1, rt.views.main.scale),
+    own: true,
+    overrides: {
+      ...NO_OVERRIDES,
+      skyLighting: false,
+      lighting: false,
+      reflections: false,
+      particles: false,
+      lightShafts: false,
+      lightFunctions: false,
+      post: false,
+      customDepthCapture: {
+        jitter,
+        hidden: (viewed) => hiddenRoots(rt, held, viewed),
+        emit: (encoder, drawn) => {
+          const { vis, gpu } = rt
+          const inputs =
+            drawn && vis.visView && vis.pageTable && vis.placementGpu && gpu.depthView
+              ? {
+                  ids: vis.visView,
+                  drawn: gpu.depthView,
+                  pages: vis.pageTable,
+                  placements: vis.placementGpu.buffer,
+                }
+              : undefined
+          encodeCustomDepthEmit(device, encoder, targets, inputs)
+        },
       },
     },
   })
@@ -145,7 +151,8 @@ function followMainImage(rt: WebgpuPagesRuntime, held: Held, viewport: readonly 
   grid[1] = follows ? ahead[1]! : 0
   const x = follows ? offset[0]! : 0,
     y = follows ? offset[1]! : 0
-  if (seen[0] !== x || seen[1] !== y || seen[2] !== grid[0]) breakHeldFrame(rt, held.view)
+  if (seen[0] !== x || seen[1] !== y || seen[2] !== grid[0])
+    breakHeldFrame(rt, held.view, CAUSE.customDepthMoved)
   seen[0] = x
   seen[1] = y
   seen[2] = grid[0]!

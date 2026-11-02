@@ -8,6 +8,7 @@ import { variantKey, type BlendVariant } from '../../blend/variant.ts'
 import { makeFeedbackTarget } from './targets.ts'
 import { keepsEveryOutput } from './emissiveAoLayer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The pipelines of one feedback variant: those a frame binds, swapped as one. */
 export type FeedbackPipelines = Pick<WebgpuPagesRuntime['vis'], 'shadeClasses' | 'blendPipelines'>
@@ -113,7 +114,7 @@ function buildAside(rt: WebgpuPagesRuntime, device: GPUDevice, feedback: boolean
       if (rt.vis.feedbackAside !== aside) return
       aside.set = set
       // A held image is drawn again, so the variant is installed and its requests posted.
-      rt.run.gate.resourcesChanged()
+      rt.run.gate.resourcesChanged(CAUSE.feedbackVariant)
     },
     (error: unknown) => rt.diag.diagnosticFailure('feedback-variant-refused', error),
   )

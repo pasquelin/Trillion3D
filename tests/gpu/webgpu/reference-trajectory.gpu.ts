@@ -10,7 +10,7 @@ import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnos
 import { MEASURE_HEIGHT, MEASURE_WIDTH } from './measureResolution.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
-import { runtimeKeepingEngine, whyNotHeld } from '../../kit/device/pagesRuntime.ts'
+import { whyRecorder } from '../../kit/device/pagesRuntime.ts'
 import { benchManifest, settle } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
 import { FIXED_EXPOSURE } from '../frame/facingWorld.ts'
@@ -21,8 +21,8 @@ const POINTS = ceilDiv(PATH_POSES, FRAMES_PER_SEGMENT)
 
 async function walkTheTrajectory() {
   const events: EngineDiagnostic[] = []
-  const { openMeasuredWorld } = await measurementSdk()
-  const { factory, runtime } = runtimeKeepingEngine()
+  const { openMeasuredWorld, webgpuPagesEngine } = await measurementSdk()
+  const { why, whyNotHeld } = whyRecorder()
   const world = await openMeasuredWorld(proofCanvas('trajectory'), {
     manifestUrl: benchManifest(DEFAULT_SCENE),
     scope: 'full',
@@ -36,7 +36,8 @@ async function walkTheTrajectory() {
     // An automatic exposure moves toward each pose's light for longer than a pose is given to be held.
     ...FIXED_EXPOSURE,
     onDiagnostic: (event) => void events.push(event),
-    engine: factory,
+    engine: webgpuPagesEngine,
+    why,
   })
   world.setClearColor(0x2a303c)
   try {
@@ -52,7 +53,7 @@ async function walkTheTrajectory() {
         held: held !== null,
         drawn: drawnPixels(pixels) / (pixels.length / 4),
         // What kept a point that never held drawing, named.
-        ...(held === null && { why: whyNotHeld(runtime()) }),
+        ...(held === null && { why: whyNotHeld() }),
       })
     }
     return { readings, events }

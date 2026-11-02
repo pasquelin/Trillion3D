@@ -5,7 +5,6 @@ import assert from 'node:assert/strict'
 import { bufferHolding } from '../../kit/device/computeReadback.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settle } from '../world/proofWorld.ts'
-import { whyNotHeld } from '../../kit/device/pagesRuntime.ts'
 import {
   ensureSceneTrace,
   type SceneTrace,
@@ -55,7 +54,7 @@ function drawsAnActor(selection: GpuSelection | undefined) {
  *  casts and compares the batches on the held view. */
 export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) => Promise<T>) {
   const pose = scene === 'hlod' ? HLOD_POSE : POSE
-  const { world, canvas, runtime } = await openTraceWorld({}, scene)
+  const { world, canvas, runtime, whyNotHeld } = await openTraceWorld({}, scene)
   let trace: SceneTrace | undefined
   // The masks' hold the trace is made over: the page keeps it for its one trace and drops it with it.
   const maskHold = createMaskHold()
@@ -64,7 +63,7 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
     world.setPose(pose)
     await world.awaitPages()
     if ((await settle(world, pose)) === null) {
-      throw new Error(`the view never settled: ${JSON.stringify(whyNotHeld(runtime()))}`)
+      throw new Error(`the view never settled: ${JSON.stringify(whyNotHeld())}`)
     }
     const rt = runtime()
     if (!rt) throw new Error('the engine built no runtime')

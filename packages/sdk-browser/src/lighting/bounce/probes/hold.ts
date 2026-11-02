@@ -9,6 +9,7 @@ import type { SurfaceHitReads } from '../../surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { MarkSurface } from '../pool/pool.ts'
 import { createGpuBounceProbes, type GpuBounceProbes, type ProbeOptions } from './probes.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 /** The images a cache of probes, or a volume, that is no longer wanted keeps what it made before it gives it back (a camera that is
  *  not a perspective for a moment, a setting turned off and on). */
@@ -66,7 +67,7 @@ export function startHeldProbes(
     .then((probes) => {
       if (hold.key !== key || rt.gpu.device !== device) return (probes.dispose(), given())
       made(probes)
-      rt.run.gate.resourcesChanged()
+      rt.run.gate.resourcesChanged(CAUSE.bounceProbes)
     })
     .catch((error: unknown) => {
       given()
