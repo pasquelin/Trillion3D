@@ -50,7 +50,7 @@ import {
   type HairVisibilityView,
 } from './viewGpu.ts'
 import type { HairInstance } from './scene.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 /** The programs of the image's passes, with what picks them. */
 interface HairProgramsCommon {

@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { CapturePage } from '../../../../sdk-core/src/lighting/surfaceCache/captures.ts'
-import { SURFACE_CACHE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SURFACE_CACHE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { BLOCK_FEATURES } from '../../materials/texture/blockFormats.ts'
 import type { SurfaceAtlases } from './atlases.ts'

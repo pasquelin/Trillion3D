@@ -11,7 +11,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { limitOf } from '../../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { dispatchedEntries } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { VSM_PASS_PREFIX } from '../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import { vsmFilterableKernels } from './filterableWgsl.ts'
 import { vsmPageManagementKernels } from './pageManagementWgsl.ts'

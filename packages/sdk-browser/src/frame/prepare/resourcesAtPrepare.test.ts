@@ -5,7 +5,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera, quadBackend } from '../backend/testScenes.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
 

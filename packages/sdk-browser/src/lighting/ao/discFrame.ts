@@ -1,5 +1,5 @@
 import type { AmbientOcclusionSettings } from '../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
-import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { AO_BINDINGS, AO_PARAMS, AO_PARAMS_BYTES } from './layout.ts'
 import {

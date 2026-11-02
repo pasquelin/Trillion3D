@@ -1,4 +1,4 @@
-import { coverageBudgetEvent } from '../../diagnostic/engineDiagnostic.ts'
+import { coverageBudgetEvent } from '../../diagnostic/events/engineDiagnostic.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**

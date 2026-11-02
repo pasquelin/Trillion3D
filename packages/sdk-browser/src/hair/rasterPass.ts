@@ -18,7 +18,7 @@ import {
 import type { HairRasterList, HairRasterPlan } from './rasterModes.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DISPATCH, type HairSampleCount } from './visibilityMath.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 /** The entries of the raster's module: the segments drawn by a thread, the large ribbons drawn by a group of them, and the arguments of that
  *  group's dispatch. */

@@ -9,7 +9,7 @@ import {
   DIAGNOSTIC_SHADE_WGSL,
   shadeVariantEntry,
   variesShade,
-} from '../../diagnostic/gpuGeometry.ts'
+} from '../../diagnostic/experiments/gpuGeometry.ts'
 import { CLASS_FEATURE } from '../shader/classWords.ts'
 import { shadeShader } from '../shader/shadeWgsl.ts'
 import { shadeWpo } from '../shader/wpoSets.ts'
@@ -20,7 +20,7 @@ import {
   graphClassOf,
   type GraphClass,
 } from '../../materials/graph/surfaceClasses.ts'
-import type { DiagnosticGpuVariant } from '../../diagnostic/gpuVariant.ts'
+import type { DiagnosticGpuVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 import { feedbackConstants } from '../../materials/virtual/requestWgsl.ts'
 import { displacedShadeLayout } from '../tessellation/prismFrame.ts'
 

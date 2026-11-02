@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { hueToRgb } from '../../../../../math/src/wgsl/color.ts'
-import { SCREEN_PASS_VERTEX } from '../../../diagnostic/screenPass.ts'
+import { SCREEN_PASS_VERTEX } from '../../../diagnostic/see/screenPass.ts'
 import { DIGIT_GLYPH_BITS, FONT_CELLS } from '../../../hair/debugFont.ts'
 import { LIGHT_GRID_WGSL } from '../../direct/lightWgsl.ts'
 

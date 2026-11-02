@@ -1,7 +1,7 @@
 import { ledgerAdmitted } from '../../gpu/core/deviceLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { countingAllocator, gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
-import { SURFACE_CACHE_ATLAS_LABEL } from '../../diagnostic/stage/passLabels.ts'
+import { SURFACE_CACHE_ATLAS_LABEL } from '../../diagnostic/time/stage/passLabels.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { lightWordsOf } from '../../gpu/core/lightWords.ts'
 import { shadowFactorWords } from './lighting/layout.ts'

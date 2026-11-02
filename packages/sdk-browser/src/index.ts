@@ -66,12 +66,12 @@ export * from './api/poseFamily.ts'
 export * from './api/batchFamily.ts'
 export type { CreatedMaterial } from './api/createdMaterials.ts'
 export type { SceneMaterial, SceneMaterialPatch } from './api/materialValues.ts'
-export { EngineProfiler } from './diagnostic/telemetry.ts'
-export type { TelemetryReport } from './diagnostic/telemetryTypes.ts'
+export { EngineProfiler } from './diagnostic/time/telemetry.ts'
+export type { TelemetryReport } from './diagnostic/time/telemetryTypes.ts'
 export type { AssetScope, StablePreview } from '../../sdk-core/src/contracts/base.ts'
 export type { FrameMetrics, ViewFrameMetrics } from '../../sdk-core/src/contracts/metrics.ts'
 export type { ClusterManifest } from '../../sdk-core/src/contracts/geometry.ts'
-export type { EngineDiagnostic, DiagnosticDetail } from './diagnostic/types.ts'
+export type { EngineDiagnostic, DiagnosticDetail } from './diagnostic/events/types.ts'
 export type { PointOfInterest } from './session/options.ts'
 /** Placement rows, a cell's decoded rows and how a frame grows them in place, from the scene. */
 export type { PlacementRows } from './placement/rows/rows.ts'
@@ -93,16 +93,16 @@ export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export { declareSurface } from './geometry/pages/surfaceRecord.ts'
 export type { SurfaceColour, SurfaceDeclaration } from './geometry/pages/surfaceDeclaration.ts'
 export type { MatrixElements } from './session/host/matrixElements.ts'
-export { gpuPassBlockOf, gpuPassStageOf } from './diagnostic/stage/mapping.ts'
+export { gpuPassBlockOf, gpuPassStageOf } from './diagnostic/time/stage/mapping.ts'
 export { gpuPassBlockTotals } from './gpu/core/passBlocks.ts'
 export type { GpuPassBlockTotals } from './gpu/core/passBlocks.ts'
-export type { GpuPassBlock } from './diagnostic/stage/passDeclaration.ts'
-export { createDiagnosticChannel } from './diagnostic/channel.ts'
+export type { GpuPassBlock } from './diagnostic/time/stage/passDeclaration.ts'
+export { createDiagnosticChannel } from './diagnostic/events/channel.ts'
 export type {
   DiagnosticChannel,
   DiagnosticChannelOptions,
   DiagnosticObserver,
-} from './diagnostic/channel.ts'
+} from './diagnostic/events/channel.ts'
 export type { SurfaceBuffer, SurfaceCapture } from './materials/surface/surfaceBuffer.ts'
 export type {
   GeometryPool,
@@ -122,7 +122,7 @@ export type {
 } from './diagnostic/inspection/types.ts'
 export { CLUSTER_STATE } from './diagnostic/inspection/types.ts'
 export type { TransparentOcclusionAudit } from './blend/transparent/occlusionAudit.ts'
-export type { CpuStepSummary } from './diagnostic/stage/profiler.ts'
+export type { CpuStepSummary } from './diagnostic/time/stage/profiler.ts'
 export type { ArrivalPlan } from './geometry/integration/host.ts'
 export type { DecodedGeometryPage } from './geometry/codec/geometryPage.ts'
 export type {
@@ -148,7 +148,7 @@ export type {
 export type { BatchRead } from './geometry/streaming/types.ts'
 export type { BoxTransformLot, MultiplyLot } from './geometry/decode/batchRuntime.ts'
 export { framingFromBounds } from './camera/framing.ts'
-export { presentationColorDiagnostic } from './diagnostic/presentationDiagnostic.ts'
+export { presentationColorDiagnostic } from './diagnostic/events/presentationDiagnostic.ts'
 export { createGpuPageCache, type GpuPageCacheOptions } from './geometry/pages/pool/pages.ts'
 export type { ResidentPage } from './geometry/pages/pool/types.ts'
 export type { EvictionOrder } from './geometry/pages/pool/eviction.ts'
@@ -215,7 +215,7 @@ export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts
 
 /** Named by signatures of the public API (the profiler, the world's settings, the proxies a scene lends,
  *  a surface's displacement): exported so a caller can name what it is handed. */
-export type { CpuStepReader } from './diagnostic/stage/profiler.ts'
+export type { CpuStepReader } from './diagnostic/time/stage/profiler.ts'
 export type { ModuleName } from './session/world/worldModules.ts'
 export type { SurfaceDisplacement } from './visibility/materialType.ts'
 export type { WorldImageSettings } from './session/world/worldImageTypes.ts'

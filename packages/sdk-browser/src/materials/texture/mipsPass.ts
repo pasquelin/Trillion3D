@@ -1,4 +1,4 @@
-import { definePass } from '../../diagnostic/stage/passDeclaration.ts'
+import { definePass } from '../../diagnostic/time/stage/passDeclaration.ts'
 
 /** Label of the compute pass that builds a batch of material chains, counts and reductions. */
 export const TEXTURE_MIPS_PASS = 'Trillion3D texture mips'

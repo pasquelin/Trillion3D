@@ -17,7 +17,7 @@ import {
  */
 
 /** One atlas: its side, the first layer of its pair in the array texture, and the 2D views of its two layers (the depth pass's render targets). */
-export interface TranslucentShadowAtlas {
+interface TranslucentShadowAtlas {
   readonly side: number
   readonly layer: number
   readonly views: readonly GPUTextureView[]

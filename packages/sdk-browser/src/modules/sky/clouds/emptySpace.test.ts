@@ -21,7 +21,7 @@ import {
 } from './traceExtraLayout.ts'
 import { cloudTraceProgram } from './traceWgsl.ts'
 import { cloudSteps, encodeTrace } from './viewFrame.ts'
-import { TIMED_APART, TIMED_ENCODER } from '../../../gpu/core/timedEncoder.ts'
+import { TIMED_APART, TIMED_ENCODER } from '../../../diagnostic/time/gpu/timedEncoder.ts'
 import { createCloudViewGpu } from './viewTargets.ts'
 import { cloudProgramsReady } from './viewResolve.ts'
 import type { CloudViewFrame } from './viewGroups.ts'

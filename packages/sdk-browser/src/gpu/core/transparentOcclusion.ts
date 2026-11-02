@@ -15,7 +15,7 @@ import { createHeldCopy, type CullStep, type HeldCopy } from './heldCopy.ts'
 import { computeBufferEntry, computeTextureEntry, sequentialEntries } from './computeBindings.ts'
 import { bitWords, workgroupCount } from '../../../../math/src/scalar/integers.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../dispatch/grid.ts'
-import { TRANSPARENT_OCCLUSION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TRANSPARENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../bind/bindIdentity.ts'
 
 const PASS: GPUComputePassDescriptor = { label: TRANSPARENT_OCCLUSION_PASS }

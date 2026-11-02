@@ -9,7 +9,7 @@ import {
   HAIR_DRAW_ARGS_WORDS,
   HAIR_TILE_LISTS,
 } from './visibilityMath.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 /** The subgroup sizes the tiles are classified on subgroups at, the first the device holds. */
 const SUBGROUP_LANES = [64, 32] as const

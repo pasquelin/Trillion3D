@@ -8,7 +8,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { tileBytes } from '../../materials/texture/tiles.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { backendOf, camera, quadScene } from '../backend/testScenes.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 
 /** Record the source and flags of the real scratch upload, without pretending to rasterize pixels. */
 function open(map?: ImageBitmap) {

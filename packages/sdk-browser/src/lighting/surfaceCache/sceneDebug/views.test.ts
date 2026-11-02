@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { SURFACE_CACHE_RULES } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import { DIAGNOSTICS } from '../../../../../sdk-core/src/runtime/diagnostics.ts'
+import { DIAGNOSTICS } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
 import {
   CONTEXT_HEADER_READ_WORDS,

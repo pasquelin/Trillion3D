@@ -37,7 +37,7 @@ export const families = {
   /** The guide passes. */
   guides: family('guides', () => import('../../guides/guideCode.ts')),
   /** The WebGPU feedback A/B measurements and the frame inspection. */
-  diagnostics: family('diagnostics', () => import('../../diagnostic/viewCode.ts')),
+  diagnostics: family('diagnostics', () => import('../../diagnostic/see/viewCode.ts')),
   /** The measurement's build provenance table and frame report. */
   measurement: family('measurement', () => import('../../measurement/measurementCode.ts')),
   /** The hardware benchmark's run, which a page asks (`world.quality.benchmark()`). */

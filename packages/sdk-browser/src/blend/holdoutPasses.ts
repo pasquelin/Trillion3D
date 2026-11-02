@@ -8,7 +8,7 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
-import { HOLDOUT_APPLY_PASS, HOLDOUT_START_PASS } from '../diagnostic/stage/passLabels.ts'
+import { HOLDOUT_APPLY_PASS, HOLDOUT_START_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { ALPHA_ONLY } from '../materials/surface/materialBlending.ts'
 import { HOLDOUT_FORMAT } from './holdout.ts'

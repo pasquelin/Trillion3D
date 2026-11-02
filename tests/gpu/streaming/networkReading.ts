@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ASSETS } from '../../../bench/runner/assets/scene.ts'
 import { poseAt } from '../../../bench/runner/trajectory/poses.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { listen, staticServer } from '../../../scripts/check/static-server.ts'
 import { openEngineWorld, proofCanvas } from '../../kit/device/renderHarness.ts'
 

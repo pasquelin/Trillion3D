@@ -76,7 +76,9 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 - `pnpm run check:changed` is the one local gate (changed-file format, lint, types, lines,
   duplicates, and the unit tests the change can affect); the CI runs all of `validate`.
 - Everything in English. Tests, scripts, bench and Rust: 300 lines a file at most; runtime
-  modules: no function over 60 lines or a complexity of 20. No duplicated block, no copied helper.
+  modules: no function over 60 lines or a complexity of 20, unless
+  `scripts/check/check-cohesion-baseline.json` names it with the reason it cannot be split: it may
+  not grow, and its entry falls as it shrinks. The bound reads the functions a branch changes. No duplicated block, no copied helper.
 - Generic engine: no scene names, no constant tuned on a measurement scene (every value derives
   from what the object carries, or is declared); the engine never reads another project.
 - Platform APIs (DOM, filesystem, React, Vite) stay out of the core contracts. `formatVersion`

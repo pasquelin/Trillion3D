@@ -1,13 +1,13 @@
 import type { GpuPassTimings } from '../../../../../sdk-core/src/contracts/metrics.ts'
-import type { createGpuTiming } from '../../../gpu/timing/timing.ts'
+import type { createGpuTiming } from '../../../diagnostic/time/gpu/timing.ts'
 import type { SelectionSubmission } from '../../../gpu/core/selection.ts'
-import { CPU_STEP_NAMES, CPU_STEP_STAGES } from '../../../diagnostic/stage/cpuStepTable.ts'
+import { CPU_STEP_NAMES, CPU_STEP_STAGES } from '../../../diagnostic/time/stage/cpuStepTable.ts'
 import {
   createStageProfiler,
   type CpuStepWindow,
   type StageProfiler,
-} from '../../../diagnostic/stage/profiler.ts'
-import type { WEBGPU_STAGES } from '../../../diagnostic/stage/passDeclaration.ts'
+} from '../../../diagnostic/time/stage/profiler.ts'
+import type { WEBGPU_STAGES } from '../../../diagnostic/time/stage/passDeclaration.ts'
 import { WEBGPU_ENGINE_ID } from '../../../session/engine/factory.ts'
 
 /** GPU pass timing, the CPU step profile of the image, and the one command buffer an image owns. */
@@ -38,7 +38,7 @@ export interface WebgpuTimingState {
    *  when that sample had no neighbour to measure from. */
   lastGpuIdleMs: number | null
   lastSubmitMs: number | null
-  /** The GPU log's per-image feed (`prepare/gpuLog.ts`); absent until the timer is prepared. */
+  /** The GPU log's per-image feed (`../../../diagnostic/time/gpuLog.ts`); absent until the timer is prepared. */
   logFrame: ((cpuMs: number, rafMs: number | null) => void) | undefined
   /** Duration of the image's only `queue.submit`: encode does not carry it. */
   lastQueueSubmitMs: number

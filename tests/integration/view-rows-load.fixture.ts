@@ -17,7 +17,7 @@ import { BACKEND, writtenBytes } from '../kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../kit/fakeDevice/fakeDevice.ts'
 import { byteRange } from '../../scripts/check/static-server.ts'
 import { openMeasuredWorld } from '../../packages/sdk-browser/src/session/explorer.ts'
-import type { EngineDiagnostic } from '../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { MIB } from '../../packages/math/src/constants.ts'
 
 /** The exit code of a process that ran out of memory, as a killed renderer's. */

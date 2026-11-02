@@ -9,7 +9,7 @@ import {
   readSurfaceCacheSetting,
   type SurfaceCacheSettings,
 } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import type { DiagnosticMode } from '../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import { resolveSurfaceCacheSettings } from '../../../../sdk-core/src/lighting/surfaceCache/levelSettings.ts'
 import type { SurfaceCacheFrameMetrics } from '../../../../sdk-core/src/contracts/surfaceCacheMetrics.ts'
 import {
@@ -43,7 +43,7 @@ import {
   type SurfaceCache,
 } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { SURFACE_CACHE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SURFACE_CACHE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { budgetRefused } from '../../gpu/core/deviceLedger.ts'

@@ -1,5 +1,5 @@
 import { blueNoiseMade } from '../../gpu/noise/blueNoiseTextures.ts'
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { uploadWorlds } from './worldUpload.ts'

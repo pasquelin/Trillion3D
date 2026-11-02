@@ -21,7 +21,7 @@ import {
 import { createReflectionViewWriter, type ReflectionFrame } from './viewWrite.ts'
 import { createReflectionSettingsReader } from './settings.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
-import { REFLECTION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { REFLECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { REFLECTION_VIEW_BYTES } from './viewLayout.ts'
 import { REFLECTION_TARGET, REFLECTION_TARGET_LAYERS } from './weight.ts'

@@ -2,9 +2,9 @@
 // it is an image like any other for the GPU timer, which measures it, as it measures every image drawn.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGpuTiming } from '../../gpu/timing/timing.ts'
-import { timedDevice } from '../../gpu/timing/imageTimer.fixture.ts'
-import type { GpuTimingSample } from '../../gpu/timing/types.ts'
+import { createGpuTiming } from '../../diagnostic/time/gpu/timing.ts'
+import { timedDevice } from '../../diagnostic/time/gpu/imageTimer.fixture.ts'
+import type { GpuTimingSample } from '../../diagnostic/time/gpu/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { commitOnSubmit, destroyRetired, onSettled, retire } from '../../gpu/core/frameRetire.ts'
 import { dispatchWaitingSelection } from './gpuCutStream.ts'

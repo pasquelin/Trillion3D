@@ -1,4 +1,4 @@
-import type { DiagnosticMode } from '../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../sdk-core/src/diagnostic/views.ts'
 import { pageDiagnosticWord } from '../geometry/selection/diagnostic.ts'
 import { clusterHash } from '../visibility/math.ts'
 import { diagnosticReads } from '../visibility/shader/shadeMode.ts'

@@ -40,7 +40,7 @@ const EMPTY_MS = 0.0005
 
 /** The passes `stamps` (ns, two per pass, in encoding order) time. Pure: the same stamps give the
  *  same passes. A pass's own share is its span less what the passes before it in that order already
- *  covered — the engine's own rule (`packages/sdk-browser/src/gpu/timing/sample.ts`), so the bench's
+ *  covered — the engine's own rule (`packages/sdk-browser/src/diagnostic/time/gpu/sample.ts`), so the bench's
  *  shares and the engine's agree: an overlapped GPU runs passes together, and the earlier one keeps
  *  the time. */
 export function readPasses(

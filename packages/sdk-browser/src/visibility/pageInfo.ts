@@ -27,7 +27,7 @@ export const PAGE_INFO = fieldLayout('PageInfo', [
   ['clusterHash', 'u32'],
   // The packed page the cluster is, and its placement: the page's index in the cut's tables.
   ['selectionIndex', 'u32'],
-  // The cluster's diagnostic word (`DIAGNOSTIC_WORD`, `../diagnostic/colors.ts`): its level, HLOD
+  // The cluster's diagnostic word (`DIAGNOSTIC_WORD`, `../diagnostic/see/colors.ts`): its level, HLOD
   // index and error, which every diagnostic view reads in the shader.
   ['diagnosticWord', 'u32'],
   ['depthBias', 'u32'],

@@ -18,7 +18,7 @@ import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
 import { composeGroup, heldGroup, type HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { bufferEntry } from '../../../../gpu/bind/liveEntries.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { CAST_BOX_WORDS, type VsmCastBoxes } from './castBoxes.ts'
 import {
   CAST_ARGS_ENTRY,

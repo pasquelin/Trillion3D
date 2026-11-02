@@ -7,7 +7,7 @@ import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../gpu/dispatch/grid.ts'
 import { GROUP_BOUNDS_WGSL, MACRO_BOUNDS_WGSL } from './boundsWgsl.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 /** The smallest voxel a macro group is given, in metres: a hundredth of a centimetre. */
 export const HAIR_MIN_VOXEL_SIZE = 0.0001

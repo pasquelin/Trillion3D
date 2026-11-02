@@ -6,7 +6,7 @@ import {
   type FakeBuffer,
 } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
-import { DEPTH_OF_FIELD_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { DEPTH_OF_FIELD_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   drawn,
   frameOf,

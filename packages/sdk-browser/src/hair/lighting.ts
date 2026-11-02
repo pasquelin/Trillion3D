@@ -13,7 +13,7 @@ import { chainReady } from '../lighting/deferred/fullscreen.ts'
 import { frameLights } from '../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { vsmHairMasks } from '../lighting/shadows/vsm/projection/hairProjectionPass.ts'
 import { lightingPhase } from '../lighting/surfaceCache/lighting/phase.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import { HAIR_NODE_GROUP_SIZE } from './visibilityMath.ts'
 import { deepShadowIndexOf, strandLightOf, type HairDeepShadowLight } from './deepShadowMath.ts'
 import {

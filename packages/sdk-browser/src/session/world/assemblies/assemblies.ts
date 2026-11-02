@@ -17,7 +17,7 @@ import type { Batch } from '../batches.ts'
 import { assemblyGroup } from './cells.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
-import { cpuNow } from '../../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../../diagnostic/time/stopwatch.ts'
 import {
   changed,
   goLive,

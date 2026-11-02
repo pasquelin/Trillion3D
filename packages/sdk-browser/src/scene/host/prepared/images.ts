@@ -16,11 +16,11 @@ import type { TableDocument } from '../../../../../sdk-core/src/scene/core/table
 import { BAKED_IMAGE } from '../../../../../sdk-core/src/contracts/compilerAbi.ts'
 import { decodeRaw, fetchDecoded } from '../../../materials/texture/decode.ts'
 import type { ByteMeter } from '../../../geometry/cluster/byteMeter.ts'
-import { log } from '../../../diagnostic/log.ts'
+import { log } from '../../../diagnostic/events/log.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { retriableError } from '../../../geometry/cluster/checked.ts'
 import { RETRY_AFTER_CAP_MS } from '../../../geometry/cluster/retryCap.ts'
-import { cpuNow, msSince } from '../../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../../diagnostic/time/stopwatch.ts'
 
 /** A failed read of the document's binary, told apart from an image that cannot be decoded. */
 class UnreadBinary extends Error {

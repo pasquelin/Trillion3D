@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { families } from '../../session/host/families.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
 import type {

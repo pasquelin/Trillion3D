@@ -3,7 +3,7 @@ import {
   buildProfileTable,
 } from '../../../../sdk-core/src/lighting/subsurfaceProfile/table.ts'
 import type { SubsurfaceProfile } from '../../../../sdk-core/src/lighting/subsurfaceProfile/profile.ts'
-import { SUBSURFACE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { SSS_COLOUR_FORMAT } from './layout.ts'
 
 /** The profile table on the GPU: a row a profile, the default skin's first, each value a half float of its sixteen-bit code over 65535

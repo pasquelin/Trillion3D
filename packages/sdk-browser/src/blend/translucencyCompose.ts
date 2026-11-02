@@ -8,7 +8,7 @@ import {
   fullscreenDescriptor,
   preparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
-import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/stage/passLabels.ts'
+import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
   COMPOSE_DUAL_WGSL,
   COMPOSE_WGSL,

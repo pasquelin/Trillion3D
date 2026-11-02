@@ -33,7 +33,7 @@ import {
   RASTER_IDENTIFIERS_PASS,
   RASTER_OCCLUDER_DEPTH_PASS,
   RASTER_TESTED_DEPTH_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,

@@ -11,7 +11,10 @@ import type { TranslucencyPass } from '../../../../sdk-core/src/world/constants/
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createTranslucency } from '../../blend/translucency.ts'
-import { TRANSLUCENCY_COMPOSE_PASS, TRANSPARENTS_PASS } from '../../diagnostic/stage/passLabels.ts'
+import {
+  TRANSLUCENCY_COMPOSE_PASS,
+  TRANSPARENTS_PASS,
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { drawing } from './encodeEffects.fixture.ts'
 import { assertCalledInOrder } from './callOrder.fixture.ts'
 import { encodeBlend } from './encodeBlend.ts'

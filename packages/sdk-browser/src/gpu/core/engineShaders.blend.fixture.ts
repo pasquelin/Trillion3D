@@ -3,7 +3,7 @@
 
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
-import { DIAGNOSTIC_BLEND_WGSL } from '../../diagnostic/gpuVariant.ts'
+import { DIAGNOSTIC_BLEND_WGSL } from '../../diagnostic/experiments/gpuVariant.ts'
 import { transmitWgsl } from '../../blend/transmission/transmitWgsl.ts'
 import { waterWgsl } from '../../blend/water/waterStageWgsl.ts'
 import { blendShader, DEFAULT_TRANSLUCENT_SCENE } from '../../blend/shader.ts'

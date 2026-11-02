@@ -2,7 +2,7 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { HTTP_ATTEMPTS, pause } from '../../geometry/cluster/checked.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 
 /**
  * The engine's one on-demand loader: a module imported on its first use, which the
@@ -13,7 +13,7 @@ import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
  * family, told to `refused` once per round.
  * A refusal is not kept for the session: the next ask starts a new round, once the longest wait
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
- * (`../../diagnostic/stopwatch.ts`). `get` starts the import and
+ * (`../../diagnostic/time/stopwatch.ts`). `get` starts the import and
  * answers the module once it has arrived, `undefined` until then; `arrived` says it has;
  * `settled` waits for the round in flight and `load` for the module itself, refused as the round
  * was. A frame never reads a module that has not arrived: what uses it waits for it first

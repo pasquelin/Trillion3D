@@ -4,7 +4,7 @@ Paths are under `packages/sdk-browser/src/`; `sdk-core/` is `packages/sdk-core/s
 and `tests/` start at the repo root. See [SDK.md](SDK.md), [RESIDENCY.md](RESIDENCY.md),
 [SHADOWS.md](SHADOWS.md), [FORMAT.md](FORMAT.md), [PHYSICS.md](PHYSICS.md), [MATHS.md](MATHS.md).
 Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
-(`diagnostic/channel.ts`); others via `measurement/measurement.ts`
+(`diagnostic/events/channel.ts`); others via `measurement/measurement.ts`
 ([SDK.md](sdk/entry-points.md#entry-points)). Files: [`engine/`](engine).
 
 ## The internal session

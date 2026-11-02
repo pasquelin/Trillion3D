@@ -14,7 +14,7 @@ import {
 } from '../../../sdk-core/src/fluids/particles.ts'
 import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { webgpuModel } from './stepModels.fixture.ts'
-import { PARTICLES_PASS } from '../diagnostic/stage/passLabels.ts'
+import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { GRAVITY_PRESETS } from '../../../sdk-core/src/physics/options.ts'
 import { nearly } from '../../../math/src/float/near.fixture.ts'
 

@@ -6,7 +6,7 @@ import {
 } from '../../gpu/core/resourceAllocator.ts'
 import { shapeView } from '../../gpu/core/shapeView.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** A texture a method's passes draw into and read: its name, its size in texels and its format, and whether a compute pass
  *  writes it as a storage texture (`storage`) rather than a render pass drawing into it. */

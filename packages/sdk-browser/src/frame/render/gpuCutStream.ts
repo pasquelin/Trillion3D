@@ -1,4 +1,4 @@
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { pumpResidentTiles } from '../prepare/lightResources.ts'
 import { warmWorldActors } from '../prepare/hlodWarm.ts'
 import { followTexturePressure, growWebgpuRootRegion } from '../io/memory.ts'

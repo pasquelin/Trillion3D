@@ -38,7 +38,12 @@ const NOT_IN_CORE = {
     'sdk-browser/src/frame/io/',
     'sdk-browser/src/frame/prepare/',
     'sdk-browser/src/frame/render/',
-    'sdk-browser/src/diagnostic/feedback/',
+    'sdk-browser/src/diagnostic/experiments/feedback/',
+    // The renderer's own diagnostics, grouped with the engine's instruments.
+    'sdk-browser/src/diagnostic/events/frameEvents.js',
+    'sdk-browser/src/diagnostic/time/gpuLog.js',
+    'sdk-browser/src/diagnostic/see/frameDifference.js',
+    'sdk-browser/src/diagnostic/see/frameDifferenceWgsl.js',
   ],
   'the WebGPU shadows': ['sdk-browser/src/lighting/shadows/'],
 }

@@ -26,7 +26,7 @@ import {
   EMPTY_SURFACES_PASS,
   VISIBILITY_PRIMARY_PASS,
   VISIBILITY_SECONDARY_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 
 const emptyDepth: GPURenderPassDepthStencilAttachment = {
   view: undefined as never,

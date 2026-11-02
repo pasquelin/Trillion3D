@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWebgpuTimingState } from '../backend/state/timing.ts'
-import { CPU_STEP, CPU_STEP_STAGES } from '../../diagnostic/stage/cpuStepTable.ts'
+import { CPU_STEP, CPU_STEP_STAGES } from '../../diagnostic/time/stage/cpuStepTable.ts'
 import { recordGpuCutTiming } from './gpuCutTrace.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 

@@ -115,5 +115,6 @@ Campaigns: [harness](../bench/runner/README.md),
 Gates: `VALIDATE_GROUPS` in `scripts/check/validate-steps.ts`; rules in each script's header. A JS,
 TS or Rust file holds at most 300 lines (`check:lines`), except `sdk-core`, `sdk-browser`,
 `sdk-node` runtime modules, which answer to `check:cohesion` (functions at most 60 lines, complexity
-at most 20, on touched modules). `check:webgpu-only` fails on any trace of the GL family of APIs in
+at most 20, on the functions a branch changes; one that cannot be split is argued in
+`scripts/check/check-cohesion-baseline.json`). `check:webgpu-only` fails on any trace of the GL family of APIs in
 a tracked file or file name, no allowlist.

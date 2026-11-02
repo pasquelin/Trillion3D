@@ -1,6 +1,6 @@
 import type { GpuPassTimings } from '../../../../sdk-core/src/contracts/metrics.ts'
-import type { GpuPassBlock } from '../../diagnostic/stage/passDeclaration.ts'
-import { gpuPassBlockOf, gpuTotalsBy } from '../../diagnostic/stage/mapping.ts'
+import type { GpuPassBlock } from '../../diagnostic/time/stage/passDeclaration.ts'
+import { gpuPassBlockOf, gpuTotalsBy } from '../../diagnostic/time/stage/mapping.ts'
 
 /** GPU time of a frame in three blocks: visibility, materials, the rest. */
 export type GpuPassBlockTotals = {
@@ -14,7 +14,7 @@ export type GpuPassBlockTotals = {
 
 /**
  * GPU duration of one `block` in a sample: its passes' own shares added, by the rule every group of
- * passes is added by (`gpuTotalsBy`, `../../diagnostic/stage/mapping.ts`, which also says which pass
+ * passes is added by (`gpuTotalsBy`, `../../diagnostic/time/stage/mapping.ts`, which also says which pass
  * is in which block). `null` for a missing sample, for a block whose pass has no usable
  * duration — a partial sum would pass for a measurement — and for a block the frame never ran — a
  * zero would read as "measured at zero".

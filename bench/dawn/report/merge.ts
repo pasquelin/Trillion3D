@@ -3,7 +3,7 @@
 // for frame, gives the same pixels, so a difference between two versions is theirs.
 import { readFileSync } from 'node:fs'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { spread, STABLE_SPREAD } from './summary.ts'
 

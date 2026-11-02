@@ -4,7 +4,7 @@
 // auto-layout kernel a pass makes once a device (`autoKernel`). Every stage is one descriptor
 // (`computeStage`), every prepared one made by `preparedComputeStage`.
 
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import {
   buildComputePipeline,
   preparedComputePipeline,

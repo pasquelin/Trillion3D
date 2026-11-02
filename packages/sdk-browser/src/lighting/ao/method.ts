@@ -1,5 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { fullscreenDraw } from '../../post/filters/fullscreenDraw.ts'
 import { hizDepthBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'

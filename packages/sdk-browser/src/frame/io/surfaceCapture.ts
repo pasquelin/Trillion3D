@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { wantsSubsurface, SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import {
@@ -20,7 +20,7 @@ import {
   renderForCapture,
 } from './captureAside.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { CAPTURE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { CAPTURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 type CaptureOptions = { width: number; height: number; signal?: AbortSignal }
 

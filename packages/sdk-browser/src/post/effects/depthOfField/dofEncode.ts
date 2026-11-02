@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
-import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { BOKEH_LUT_SIZE, DRAW_ARGUMENT_WORDS, GROUP } from './dofLayout.ts'
 import { gathersLayer, scattersOver } from './dofConvolutions.ts'

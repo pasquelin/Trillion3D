@@ -16,7 +16,7 @@ import {
   viewDistanceFactor,
 } from '../../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { SurfaceCache } from '../../../../../sdk-core/src/lighting/surfaceCache/state.ts'
-import { SURFACE_CACHE_LIGHTING_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { SURFACE_CACHE_LIGHTING_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { CutTables } from '../../../geometry/dag/cut/cutReaders.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'

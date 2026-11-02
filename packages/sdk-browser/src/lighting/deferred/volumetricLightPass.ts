@@ -6,7 +6,7 @@ import {
   computeTextureEntry,
   namedEntries,
 } from '../../gpu/core/computeBindings.ts'
-import { VOLUMETRIC_LIGHT_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { VOLUMETRIC_LIGHT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { volumetricLightmapLayoutEntries } from '../volumetricLightmap/textures.ts'
 import type { VolumetricLightmapGpu } from '../volumetricLightmap/gpu.ts'

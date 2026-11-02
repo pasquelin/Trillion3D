@@ -1,4 +1,4 @@
-import { msSince } from '../../../diagnostic/stopwatch.ts'
+import { msSince } from '../../../diagnostic/time/stopwatch.ts'
 import type { GpuPageContext, ResidentPage } from './types.ts'
 import type { Place } from './placement.ts'
 import { alignDown, alignUp } from '../../../../../math/src/scalar/integers.ts'

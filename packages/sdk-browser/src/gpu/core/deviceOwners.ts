@@ -1,5 +1,5 @@
 import { sessionHandle, sessionTag, tagsIn } from './sessionHandle.ts'
-import { log } from '../../diagnostic/log.ts'
+import { log } from '../../diagnostic/events/log.ts'
 
 /**
  * Who owns an error on a device that outlives its sessions.

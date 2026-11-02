@@ -13,8 +13,8 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
-} from '../../../diagnostic/screenPass.ts'
-import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/textOverlay.ts'
+} from '../../../diagnostic/see/screenPass.ts'
+import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../../hair/debugLines.ts'
 import { followSampledLights } from '../frame.ts'
 import { SAMPLED_TILE_MODES } from '../parameters.ts'

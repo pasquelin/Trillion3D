@@ -14,7 +14,7 @@ import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { families } from '../../session/host/families.ts'
-import { PARTICLE_DRAW_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 /** The device the pools' step states are made on. */

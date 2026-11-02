@@ -2,12 +2,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ComputeRun } from './lazyComputePass.ts'
-import { TIMED_APART, TIMED_ENCODER } from './timedEncoder.ts'
+import { TIMED_APART, TIMED_ENCODER } from '../../diagnostic/time/gpu/timedEncoder.ts'
 import {
   HIZ_PASS,
   RASTER_DEPTH_EXPORT_PASS,
   RASTER_OCCLUDER_DEPTH_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 
 /** An encoder that counts the compute passes begun on it, timed (`timed`) with each step apart (`apart`) or not. */
 function encoderOf(timed: boolean, apart: boolean) {

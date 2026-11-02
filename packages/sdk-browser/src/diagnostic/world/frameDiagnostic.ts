@@ -3,7 +3,7 @@ import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts
 import type { Engine } from '../../session/engine/types.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
 import { retainHeldUrls } from '../../geometry/streaming/hostRanks.ts'
-import type { createDiagnosticChannel } from '../channel.ts'
+import type { createDiagnosticChannel } from '../events/channel.ts'
 import type { ExplorerEmitters } from '../../session/session.ts'
 
 type Inputs = Pick<ExplorerEmitters, 'diagnose'> & {

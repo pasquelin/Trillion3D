@@ -4,7 +4,7 @@ import { blendEntries, blendGroupsOf } from './identity.ts'
 import { waterRank } from './plan/planCull.ts'
 import { markDrawn } from './translucency.ts'
 import { createBlendOverdraw } from './overdraw.ts'
-import { countsBlendOverdraw } from '../diagnostic/gpuVariant.ts'
+import { countsBlendOverdraw } from '../diagnostic/experiments/gpuVariant.ts'
 import { onTarget, type BlendModePipelines, type RankedPipelines } from './stagePipelines.ts'
 import type { DualPasses } from './pipelines.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
@@ -47,7 +47,7 @@ import {
   BLEND_RESPONSIVE_PASS,
   TRANSLUCENCY_MODULATION_PASS,
   TRANSPARENTS_PASS,
-} from '../diagnostic/stage/passLabels.ts'
+} from '../diagnostic/time/stage/passLabels.ts'
 
 /**
  * Bind group of a blend pass: vertex buffers, item records, atlases and lighting. An item reads its

@@ -17,7 +17,7 @@ import {
   RASTER_DEPTH_EXPORT_PASS,
   RASTER_OCCLUDER_HIZ_PASS,
   RASTER_RESOLVE_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import {
   computeBufferEntry,

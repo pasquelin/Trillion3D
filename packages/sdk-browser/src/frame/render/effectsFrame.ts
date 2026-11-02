@@ -6,7 +6,7 @@ import type { Velocity } from '../../post/taa/velocity.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { layersApart } from '../../blend/translucency.ts'
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 
 /** The world's effect chain on the GPU, made at the first image that needs it once its code

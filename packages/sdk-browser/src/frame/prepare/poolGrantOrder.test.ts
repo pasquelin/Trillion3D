@@ -6,7 +6,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { deepQuadScene } from '../backend/deepQuad.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { MemoryBudgetsReport } from '../../session/memory/pools.ts'
 import { refusing } from './refusing.fixture.ts'
 

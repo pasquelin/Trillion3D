@@ -8,7 +8,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { TOON_PROFILE_BAKE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TOON_PROFILE_BAKE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { textureRgba } from '../../visibility/types.ts'
 import { sourceSize } from '../../materials/texture/pictureSize.ts'
 import { writeTexels } from '../../materials/virtual/write.ts'

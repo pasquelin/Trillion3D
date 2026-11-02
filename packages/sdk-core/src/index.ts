@@ -50,11 +50,11 @@ export type {
   SlimPrimitive,
   SlimPrimitiveBinary,
 } from './manifest/binaryTypes.ts'
-export * from './runtime/diagnostics.ts'
+export * from './diagnostic/views.ts'
 export { dagWarningsDiagnostic } from './contracts/dagWarnings.ts'
 export { LOD_QUALITY, lodQuality } from './lod/policy.ts'
 export type { LodQualityId } from './lod/policy.ts'
-export { frameStatistics, summarize } from './runtime/stats.ts'
+export { frameStatistics, summarize } from './diagnostic/frameStatistics.ts'
 export * from './runtime/stageProfile.ts'
 export type { RenderSettingSource } from './runtime/renderSettings.ts'
 export {
@@ -128,7 +128,7 @@ export type { Texture, TextureFilter, WrapMode } from './texture/contract.ts'
 export type { ColorSpace, Filter, Wrap } from './world/constants/index.ts'
 export * from './scene/core/tableSurfaces.ts'
 export type { TablePage, TableSlot } from './scene/core/tablePages.ts'
-export { compareImages } from './runtime/compareImages.ts'
+export { compareImages } from './diagnostic/compareImages.ts'
 
 /** The pending operation must support abort through its owner (RAF, readback, etc.). */
 export { createJob } from './runtime/jobs/jobs.ts'

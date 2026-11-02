@@ -10,8 +10,8 @@ import {
   screenPassGroup,
   screenPassPipeline,
   drawScreenPass,
-} from '../../../../diagnostic/screenPass.ts'
-import { TEXT_LINE } from '../../../../diagnostic/textOverlay.ts'
+} from '../../../../diagnostic/see/screenPass.ts'
+import { TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { releaseSized, sizedTexture, type SizedTexture } from '../../../../gpu/core/sizedTexture.ts'

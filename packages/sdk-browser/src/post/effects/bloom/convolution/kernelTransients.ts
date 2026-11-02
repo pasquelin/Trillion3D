@@ -1,7 +1,7 @@
 import type { BloomKernelImage } from '../../../../../../sdk-core/src/contracts/bloomConvolutionOptions.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { madeBytesOf } from '../../../../gpu/core/textureBytes.ts'
-import { BLOOM_PASS } from '../../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { RESIZED_FORMAT } from './kernelWgsl.ts'
 
 /** The textures a rebuild of the kernel's spectrum draws through (`createTransients`). */

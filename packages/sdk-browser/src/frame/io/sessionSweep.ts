@@ -1,5 +1,5 @@
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
-import { log } from '../../diagnostic/log.ts'
+import { log } from '../../diagnostic/events/log.ts'
 import { countBy } from '../../../../math/src/sequence/counts.ts'
 import type { PagesSession } from '../backend/backendApi.ts'
 

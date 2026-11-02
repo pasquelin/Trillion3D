@@ -1,6 +1,6 @@
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { log } from '../../diagnostic/log.ts'
+import { log } from '../../diagnostic/events/log.ts'
 
 /**
  * The one place that declares the device lost, whatever reported it — the device's own `lost`

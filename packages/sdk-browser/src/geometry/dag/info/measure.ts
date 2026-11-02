@@ -4,7 +4,7 @@ import { heldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { dispatchRows } from '../../../gpu/dispatch/grid.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
-import { CLUSTER_MEASURE_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { CLUSTER_MEASURE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { measureSource } from './measureWgsl.ts'
 
 /** The measure kernel, once a device, compiled off the thread. */

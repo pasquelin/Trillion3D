@@ -11,7 +11,7 @@ import {
   REFLECTION_TEMPORAL_PASS,
   REFLECTION_BILATERAL_PASS,
   REFLECTION_KEEP_DEPTH_PASS,
-} from '../../../packages/sdk-browser/src/diagnostic/stage/passLabels.ts'
+} from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { passKey } from '../report/summary.ts'
 import * as K from './passConstants.ts'
 

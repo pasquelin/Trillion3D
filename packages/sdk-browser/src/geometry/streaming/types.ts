@@ -1,7 +1,7 @@
 import type { ReadRange } from '../cluster/ranged.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { PageCache } from './pageCache.ts'
-import type { LazyDiagnostic } from '../../diagnostic/engineDiagnostic.ts'
+import type { LazyDiagnostic } from '../../diagnostic/events/engineDiagnostic.ts'
 import type { TransferQueue } from './queueRanges.ts'
 import type { ReadFailures } from './failures.ts'
 

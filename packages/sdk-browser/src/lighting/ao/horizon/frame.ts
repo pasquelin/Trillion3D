@@ -2,7 +2,7 @@ import { NEVER_SEEN } from '../../../frame/backend/state/previousCamera.ts'
 import type { AmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clipToPreviousClip } from '../../../../../math/src/matrix/matrix4Motion.ts'
-import { AMBIENT_OCCLUSION_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { AMBIENT_OCCLUSION_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
 import {
   aoCommonEntries,

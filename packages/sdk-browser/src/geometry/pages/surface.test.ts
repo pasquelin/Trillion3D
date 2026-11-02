@@ -136,12 +136,15 @@ test('glass takes the sun through the trace, a blended surface by one sample, an
   const sun = (d: Parameters<typeof declareSurface>[0]) =>
     declareSurface(d).translucentDirectionalLightShadowQuality
   assert.equal(sun({ family: 'physical', transmission: 0.85 }), 1)
-  assert.equal(sun({ transparent: true }), 0)
+  assert.equal(sun({ family: 'standard', transparent: true }), 0)
   assert.equal(
     sun({ family: 'physical', transmission: 0.85, translucentDirectionalLightShadowQuality: 0 }),
     0,
   )
   // What the record holds decides: a family that transmits nothing asks nothing.
   assert.equal(sun({ family: 'standard', transmission: 0.85 }), 0)
-  assert.equal(sun({ transparent: true, translucentDirectionalLightShadowQuality: 1 }), 1)
+  assert.equal(
+    sun({ family: 'standard', transparent: true, translucentDirectionalLightShadowQuality: 1 }),
+    1,
+  )
 })

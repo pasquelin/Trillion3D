@@ -9,7 +9,7 @@ import {
   FIRST,
   SECOND,
 } from './pagedQuad.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { describePageSlots, pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { GEOMETRY_PAGE_FORMAT_VERSION } from '../../../../sdk-core/src/page/format.ts'

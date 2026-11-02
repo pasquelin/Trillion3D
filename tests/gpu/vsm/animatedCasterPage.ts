@@ -20,7 +20,7 @@ import { lamp, hopClip, paint, poseOf, writePose, type Pose } from './animatedCa
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240

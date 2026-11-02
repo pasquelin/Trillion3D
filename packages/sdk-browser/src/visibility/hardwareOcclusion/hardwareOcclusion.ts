@@ -5,7 +5,7 @@ import {
   HARDWARE_OCCLUSION_BOX_PASS,
   HARDWARE_OCCLUSION_SMALL_DEPTH_PASS,
   HARDWARE_OCCLUSION_VERDICT_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { composeGroup, heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { liveBuffer } from '../../gpu/bind/liveEntries.ts'

@@ -6,7 +6,7 @@ import { bitWords } from '../../../../../math/src/scalar/integers.ts'
 import { setBit } from '../../../../../math/src/scalar/bits.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
-import { OUTLINE_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { OUTLINE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { appendRootsUnder } from '../../../frame/render/movedNode.ts'
 import {
   createWebgpuBindIdentity,

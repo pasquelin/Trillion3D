@@ -3,7 +3,7 @@
 import type { PageRec } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import type { GpuPageCache } from '../pages/pool/pages.ts'
-import type { WebgpuDiagnosticChannel } from '../../frame/io/diagnostics.ts'
+import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
 import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import type { GroupClosure } from '../cut/groupClosure.ts'
 import type { PageList } from '../selection/catalogue.ts'

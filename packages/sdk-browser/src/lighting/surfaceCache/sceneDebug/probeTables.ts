@@ -1,5 +1,5 @@
 import type { ScreenProbeValues } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import type { DiagnosticMode } from '../../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import { VISUALIZE_MODE, VISUALIZE_SCENE_ALIASES } from '../visualizeModes.ts'
 import type { PoolStats } from '../../bounce/pool/pool.ts'
 import {

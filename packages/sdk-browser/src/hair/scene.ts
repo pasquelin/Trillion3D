@@ -19,7 +19,7 @@ import type { HairFrameInputs } from './inputs.ts'
 import { createMacroGroups, type MacroGroup, type MacroMember } from './macroGroups.ts'
 import { hairReachedByLight, hairShadowPlan, type HairShadowPlan } from './shadowCasters.ts'
 import { encodeHairTangents } from './tangentPass.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 /** One group of strands placed in the world. */
 export interface HairInstance extends MacroMember {

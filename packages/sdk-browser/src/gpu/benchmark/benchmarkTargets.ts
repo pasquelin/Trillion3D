@@ -4,7 +4,7 @@ import {
   GPU_BENCHMARK_VERTICES,
   GPU_METHODS,
 } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
-import { createTimingQueries } from '../timing/encoder.ts'
+import { createTimingQueries } from '../../diagnostic/time/gpu/encoder.ts'
 import { BENCHMARK_FORMAT, VERTEX_BYTES } from './benchmarkPipelines.ts'
 
 /** The long pass's target. */

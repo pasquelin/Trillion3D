@@ -1,9 +1,9 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import type { GpuPageCache } from '../../geometry/pages/pool/pages.ts'
-import type { WebgpuDiagnosticChannel } from '../io/diagnostics.ts'
+import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
 import type { WebgpuPageTracking } from '../../geometry/rows/page/pageTracking.ts'
 
 type BootstrapOptions = {

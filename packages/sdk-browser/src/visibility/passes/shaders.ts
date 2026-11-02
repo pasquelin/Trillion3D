@@ -17,9 +17,9 @@ import {
   diagnosticVisWgsl,
   variesShade,
   variesVisibility,
-} from '../../diagnostic/gpuGeometry.ts'
+} from '../../diagnostic/experiments/gpuGeometry.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
-import type { DiagnosticGpuVariant } from '../../diagnostic/gpuVariant.ts'
+import type { DiagnosticGpuVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,

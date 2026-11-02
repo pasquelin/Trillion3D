@@ -10,7 +10,7 @@ import type {
   EngineContext,
   Engine,
 } from '../../../packages/sdk-browser/src/session/engine/types.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { DAG } from '../../../packages/sdk-browser/src/session/engine/pagesEngine.fixture.ts'
 import { webgpuPagesEngine } from '../../../packages/sdk-browser/src/frame/backend/pages.ts'

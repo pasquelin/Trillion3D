@@ -1,4 +1,4 @@
-import { summarize } from './stats.ts'
+import { summarize } from '../diagnostic/frameStatistics.ts'
 
 /**
  * Per-stage profile of a frame: where time goes, on the CPU and on the GPU.

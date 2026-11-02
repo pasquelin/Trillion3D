@@ -11,7 +11,7 @@ import {
   oitSampleCount,
   readOrderIndependentTranslucencySetting as read,
 } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
-import { OIT_COLLECT_PASS, OIT_COMBINE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { OIT_COLLECT_PASS, OIT_COMBINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { blendDepth, layersFeedback } from '../drawColour.ts'
 import type { RankedPipelines } from '../stagePipelines.ts'
 import type { OitPipelines } from './oitPipelines.ts'

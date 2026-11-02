@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../diagnostic/time/stopwatch.ts'
 import { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import type { WaterSpec } from '../../../sdk-core/src/fluids/buoyancy.ts'
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'

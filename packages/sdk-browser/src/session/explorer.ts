@@ -1,5 +1,5 @@
 import { signalWith } from '../../../sdk-core/src/runtime/followSignal.ts'
-import { msSince } from '../diagnostic/stopwatch.ts'
+import { msSince } from '../diagnostic/time/stopwatch.ts'
 import { explorerSwitch } from '../../../sdk-core/src/runtime/explorerSwitches.ts'
 import { resolveExplorerTarget, type MeasuredWorldTarget } from './target.ts'
 import { interactiveOptions } from './interactiveOptions.ts'
@@ -19,7 +19,7 @@ import { createSessionRuntime, type SessionRuntime } from '../frame/schedule/ses
 import { createExplorerApi } from '../api/api.ts'
 import { referenceOptions } from '../frame/reference/referenceMode.ts'
 import { referenceTilesCapture } from '../frame/reference/referenceTiles.ts'
-import type { EngineProfiler } from '../diagnostic/telemetry.ts'
+import type { EngineProfiler } from '../diagnostic/time/telemetry.ts'
 
 type Opened = Awaited<ReturnType<typeof createExplorerSession>>
 type Reference = ReturnType<typeof referenceOptions>['reference']

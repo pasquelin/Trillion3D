@@ -19,7 +19,7 @@ import { vsmLightMaps, vsmLightMips, type VsmViewLight } from '../mapViews.ts'
 
 /** @internal The most passes a frame takes on any device: every map id a frame holds (`VSM_RECORD_MAP_COUNT`)
  *  in passes of the dispatch limit every device guarantees (`groupWidth` without limits). The
- *  timed passes are sized for it (`gpu/timing/vsmPasses.ts`). */
+ *  timed passes are sized for it (`diagnostic/time/gpu/vsmPasses.ts`). */
 export const VSM_MAX_VIEW_PASSES = ceilDiv(VSM_RECORD_MAP_COUNT, groupWidth())
 
 /** The maps a view pass takes at most on a device of `limits`: the rows of its dispatch — its

@@ -14,7 +14,7 @@ import { REFLECTION_GROUP } from '../lighting/reflections/viewLayout.ts'
 import { volumetricLightmapOf } from '../lighting/volumetricLightmap/frame.ts'
 import { volumetricLightmapLayoutEntries } from '../lighting/volumetricLightmap/textures.ts'
 import { lightingPhase } from '../lighting/surfaceCache/lighting/phase.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import {
   HAIR_ENV_ENTRY,
   HAIR_ENV_GROUP,

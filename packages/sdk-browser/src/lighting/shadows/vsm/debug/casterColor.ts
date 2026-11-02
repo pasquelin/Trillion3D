@@ -8,7 +8,7 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
-} from '../../../../diagnostic/screenPass.ts'
+} from '../../../../diagnostic/see/screenPass.ts'
 import { chainReady } from '../../../deferred/fullscreen.ts'
 import { ROOT_WORDS_WGSL } from '../../casters/rootWordsWgsl.ts'
 import {

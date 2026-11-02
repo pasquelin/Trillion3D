@@ -9,7 +9,7 @@ import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { TILE_STRIDE_WORDS } from '../direct/lightWgsl.ts'
 import { createTileLightPool } from './pool.ts'
 import { buildComputeStage } from '../../gpu/core/computeStages.ts'
-import { LIGHT_TILES_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { LIGHT_TILES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** The pass's uniform: the inverse matrix, the viewport and columns, the origin, two depth rows,
  *  the word the grid's records start at, the cull (`TileView.cull`) and the fog's slice map

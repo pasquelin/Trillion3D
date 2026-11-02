@@ -1,8 +1,8 @@
 import type { StatsWindow } from '../../../../sdk-core/src/modules/stats/report.ts'
-import { WEBGPU_STAGES } from '../../diagnostic/stage/passDeclaration.ts'
-import type { CpuStepReader, CpuStepSummary } from '../../diagnostic/stage/profiler.ts'
-import { stepsByStage } from '../../diagnostic/stage/stageDeposits.ts'
-import { CPU_STEP_NAMES, CPU_STEP_STAGES } from '../../diagnostic/stage/cpuStepTable.ts'
+import { WEBGPU_STAGES } from '../../diagnostic/time/stage/passDeclaration.ts'
+import type { CpuStepReader, CpuStepSummary } from '../../diagnostic/time/stage/profiler.ts'
+import { stepsByStage } from '../../diagnostic/time/stage/stageDeposits.ts'
+import { CPU_STEP_NAMES, CPU_STEP_STAGES } from '../../diagnostic/time/stage/cpuStepTable.ts'
 import { WINDOW_MS } from './frameSeries.ts'
 
 /**

@@ -7,7 +7,7 @@
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import { cameraFace, release, engine } from '../../kit/device/sharedSceneProof.ts'
 import { image, redCount } from '../../kit/device/sceneImageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { runPasses } from '../../kit/device/deviceProof.ts'
 import { TILE, transformScene } from '../placement/transformScene.ts'
 

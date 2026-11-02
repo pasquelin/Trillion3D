@@ -5,7 +5,7 @@ import { poseAt, VIEWS } from '../../../bench/runner/trajectory/poses.ts'
 import { countBundles, withDirectBundles } from '../../kit/device/directBundles.ts'
 import { settle } from '../world/proofWorld.ts'
 import { openBenchWorld, SHADOW_PAGES_LIGHT } from './shadowScene.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 /** A bundle replays the very commands the pass would encode, at any size: every pass the view runs
  *  — raster, surfaces, shadow pages — runs at this one, and its 57 600 pixels still span the facade

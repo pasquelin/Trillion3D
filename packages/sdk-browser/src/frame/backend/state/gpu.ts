@@ -25,7 +25,7 @@ import type { WebgpuEffects } from '../../../post/effects/webgpuEffects.ts'
 import type { WebgpuGuidePass } from '../../../guides/guidePass.ts'
 import type { WebgpuParticles } from '../../../particles/gpu/webgpuParticles.ts'
 import type { TargetGrant } from '../../prepare/targetsSet.ts'
-import type { FrameDifference } from '../../render/frameDifference.ts'
+import type { FrameDifference } from '../../../diagnostic/see/frameDifference.ts'
 import type { AtmosphereGpu } from '../../../lighting/atmosphere/gpu.ts'
 import type { FogVolumeState } from '../../render/encodeFogVolume.ts'
 import type { FogSeparateState } from '../../render/encodeFogSeparate.ts'
@@ -161,7 +161,7 @@ export interface WebgpuGpuState {
   /** The particle step, made by the first image with a pool (`../../../particles/gpu/`). */
   particles: WebgpuParticles | undefined
   /** The frame-difference view's previous image and pass, made while that view is chosen alone
-   *  (`../../render/frameDifference.ts`). */
+   *  (`../../../diagnostic/see/frameDifference.ts`). */
   frameDifference?: FrameDifference
   /** The scene's atmosphere: its tables, passes and the sky's capture, made once a scene declares
    *  one (`../../render/encodeAtmosphere.ts`). */

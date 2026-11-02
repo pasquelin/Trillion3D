@@ -1,5 +1,5 @@
 import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
-import { HETEROGENEOUS_VOLUME_GRID_VIEWS } from '../../../../sdk-core/src/runtime/diagnostics.ts'
+import { HETEROGENEOUS_VOLUME_GRID_VIEWS } from '../../../../sdk-core/src/diagnostic/views.ts'
 import type { FrustumGridSettings } from './voxelGrid/frustumGridBuild.ts'
 import type { GridBuildOptions } from './voxelGrid/gridPlan.ts'
 import type { OrthoGridSettings } from './voxelGrid/orthoGridBuild.ts'

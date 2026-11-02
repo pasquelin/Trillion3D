@@ -1,4 +1,4 @@
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { collectWebgpuMaterialTextures } from '../../materials/classes/materialTextures.ts'
 import { prepareHostReductions } from '../../materials/texture/mips.ts'
 import { texturePoolFor } from '../../geometry/residency/memoryBudgets.ts'

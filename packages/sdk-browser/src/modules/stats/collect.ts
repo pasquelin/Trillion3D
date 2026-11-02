@@ -12,9 +12,9 @@ import { startProfile, unprofiledOnFrame, type ProfiledWorld } from './profile.t
 import { sceneCounter, type StatsSceneNode } from './sceneTriangles.ts'
 import { watchWorlds } from './watchWorlds.ts'
 import { profileAsked } from '../../session/host/debugMode.ts'
-import { diagnoseBottleneck } from '../../diagnostic/frameProfile.ts'
+import { diagnoseBottleneck } from '../../diagnostic/time/frameProfile.ts'
 import { FALLBACK_REFRESH_MS } from '../../frame/scale/scaleTargets.ts'
-import type { CpuStepReader } from '../../diagnostic/stage/profiler.ts'
+import type { CpuStepReader } from '../../diagnostic/time/stage/profiler.ts'
 
 /** How often a report is built at most, ms: the collector's cache period, and the panel's refresh. */
 export const STATS_PERIOD_MS = 250

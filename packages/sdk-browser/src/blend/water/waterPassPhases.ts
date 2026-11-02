@@ -13,7 +13,7 @@ import {
   WATER_COMPOSITE_PASS,
   WATER_TILES_PASS,
   WATER_VELOCITY_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeWaterSun } from '../../lighting/shadows/vsm/frame/vsmWaterSun.ts'
 import { encodeFieldWaterSun } from '../../lighting/shadows/classic/fieldShadow/fieldShadowWater.ts'
 import { drawBlendRuns, sharedBlendGroup } from '../draw.ts'

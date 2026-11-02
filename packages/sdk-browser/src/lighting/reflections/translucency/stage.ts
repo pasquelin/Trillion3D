@@ -19,7 +19,7 @@ import {
   TRACED_TRANSLUCENCY_COMPOSE_PASS,
   TRACED_TRANSLUCENCY_DENOISE_PASS,
   TRACED_TRANSLUCENCY_TRACE_PASS,
-} from '../../../diagnostic/stage/passLabels.ts'
+} from '../../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { wantsContractLighting } from '../../../frame/prepare/lit.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'

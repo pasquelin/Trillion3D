@@ -16,7 +16,7 @@ import type { Engine } from '../../../packages/sdk-browser/src/session/engine/ty
 import { batisseur, cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
 import { drawnPixels, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 /** Half-width of the tile, and the three places its rows put it. */
 const HALF = 0.3,

@@ -17,7 +17,7 @@ import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import { GATHER_WGSL, REDUCE_WGSL, REDUCE_WORKGROUP } from './reduceWgsl.ts'
 import { chainReady, started } from '../../lighting/deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { TEXTURE_FEEDBACK_REDUCE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TEXTURE_FEEDBACK_REDUCE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import {
   computeBufferEntry,

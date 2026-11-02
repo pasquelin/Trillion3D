@@ -8,7 +8,7 @@ import {
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { LOCAL_EXPOSURE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { LOCAL_EXPOSURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { createGaussianStage, createGaussianTargets } from '../filters/gaussianStage.ts'

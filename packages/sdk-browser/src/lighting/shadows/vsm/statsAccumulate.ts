@@ -9,7 +9,7 @@
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { createReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
-import { VSM_PASS_PREFIX } from '../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import {
   VSM_COUNT_CLEARED,
   VSM_COUNT_DYNAMIC_KEPT,

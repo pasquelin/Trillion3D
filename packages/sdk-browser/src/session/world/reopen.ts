@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { keepCanvasImage, releaseCanvasImage } from '../../gpu/core/canvasHandover.ts'
 import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'

@@ -1,7 +1,7 @@
 import type { DagResources } from './resources.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { DAG_ARGS } from './shader/armWgsl.ts'
-import { DAG_SELECTION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { DAG_SELECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OCCLUSION_GROUP } from './shader/occlusionWgsl.ts'
 import type { CutPyramid } from './occlusion.ts'
 import { workgroupCount } from '../../../../math/src/scalar/integers.ts'

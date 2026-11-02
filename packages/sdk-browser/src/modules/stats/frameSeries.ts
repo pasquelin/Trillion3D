@@ -1,6 +1,6 @@
 import { quantileOf, sum } from '../../../../math/src/scalar/quantile.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
-import { frameStatistics } from '../../../../sdk-core/src/runtime/stats.ts'
+import { frameStatistics } from '../../../../sdk-core/src/diagnostic/frameStatistics.ts'
 
 /** The window the stats module keeps and reports, ms: its means, maxima and rates are over the last second. */
 export const WINDOW_MS = 1000

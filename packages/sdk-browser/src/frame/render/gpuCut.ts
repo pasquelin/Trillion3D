@@ -1,4 +1,4 @@
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { cameraSelectionUniforms } from '../../gpu/core/selection.ts'
 import {

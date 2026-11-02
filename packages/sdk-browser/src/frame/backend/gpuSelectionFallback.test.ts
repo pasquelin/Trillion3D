@@ -4,7 +4,7 @@ import { triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { compareImages } from '../../../../sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../../sdk-core/src/diagnostic/compareImages.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'

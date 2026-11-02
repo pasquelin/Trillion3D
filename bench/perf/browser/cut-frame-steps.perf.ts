@@ -17,7 +17,7 @@ import { prepareWebgpuBackend } from '../../../packages/sdk-browser/src/frame/pr
 import { renderWebgpuPages } from '../../../packages/sdk-browser/src/frame/render/render.ts'
 import { flushWebgpuPages } from '../../../packages/sdk-browser/src/frame/render/flush.ts'
 import { disposeWebgpuPages } from '../../../packages/sdk-browser/src/frame/io/metrics.ts'
-import { CPU_STEP } from '../../../packages/sdk-browser/src/diagnostic/stage/cpuStepTable.ts'
+import { CPU_STEP } from '../../../packages/sdk-browser/src/diagnostic/time/stage/cpuStepTable.ts'
 import { BACKEND } from '../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../tests/kit/fakeDevice/globals.ts'

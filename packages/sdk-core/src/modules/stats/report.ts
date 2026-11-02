@@ -2,7 +2,7 @@ import { MIB } from '../../../../math/src/constants.ts'
 import { mean, quantileOf, sum } from '../../../../math/src/scalar/quantile.ts'
 import { clamp, saturate } from '../../../../math/src/scalar/reals.ts'
 import type { FrameMetrics } from '../../contracts/metrics.ts'
-import { frameStatistics } from '../../runtime/stats.ts'
+import { frameStatistics } from '../../diagnostic/frameStatistics.ts'
 import {
   MEMORY_KINDS,
   SCENE_ROWS,

@@ -2,7 +2,7 @@ import type { GuideSet } from './guideSet.ts'
 import { GUIDE_INSTANCE_FLOATS } from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
-import { GUIDE_PASS } from '../diagnostic/stage/passLabels.ts'
+import { GUIDE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
   computeBufferEntry,
   computeTextureEntry,

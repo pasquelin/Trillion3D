@@ -6,7 +6,7 @@ import type {
   EngineContext,
   Engine,
 } from '../../../packages/sdk-browser/src/session/engine/types.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import {
   batisseur,

@@ -1,5 +1,5 @@
 import { namedGroup, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
-import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { DOF_PARAMS_BINDING, DOF_STEP_BINDING } from './dofCommonWgsl.ts'
 import type {
   DofImages,

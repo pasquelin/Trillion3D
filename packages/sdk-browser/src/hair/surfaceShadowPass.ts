@@ -12,7 +12,7 @@ import { frameLights } from '../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { lightingPhase } from '../lighting/surfaceCache/lighting/phase.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 import { deepShadowIndexOf, deepShadowLayerDepths, strandLightOf } from './deepShadowMath.ts'
 import {

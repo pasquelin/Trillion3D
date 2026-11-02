@@ -4,7 +4,7 @@ import { namedGroup } from '../../../../gpu/core/computeBindings.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { dispatchOn } from '../../../../gpu/core/computeStages.ts'
 import { uniformBlock, type UniformBlock } from '../../../../gpu/core/uniformBlock.ts'
-import { BLOOM_PASS } from '../../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { FFT_BINDINGS, FFT_BYTES } from './fftWgsl.ts'
 import {
   KERNEL_BINDINGS,

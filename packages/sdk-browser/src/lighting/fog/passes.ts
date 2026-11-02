@@ -1,6 +1,6 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
-import { FOG_VOLUME_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { FOG_VOLUME_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
 import type { CloudShadowSet } from '../atmosphere/cloudShadowRead.ts'
 import { hizDepthBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'

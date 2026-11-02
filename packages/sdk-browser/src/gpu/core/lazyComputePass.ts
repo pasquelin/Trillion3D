@@ -1,5 +1,5 @@
-import { isTimed, TIMED_APART } from './timedEncoder.ts'
-import { gpuPassBlockOf, gpuPassStageOf } from '../../diagnostic/stage/mapping.ts'
+import { isTimed, TIMED_APART } from '../../diagnostic/time/gpu/timedEncoder.ts'
+import { gpuPassBlockOf, gpuPassStageOf } from '../../diagnostic/time/stage/mapping.ts'
 
 /** Whether two pass labels are in the same stage and block of the profile. */
 const sameRow = (a: string | undefined, b: string | undefined) => {

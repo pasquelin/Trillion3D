@@ -8,7 +8,7 @@ import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { DISPLAY_FILTER_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { DISPLAY_FILTER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 

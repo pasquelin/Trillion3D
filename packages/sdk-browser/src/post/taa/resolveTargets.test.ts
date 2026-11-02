@@ -1,5 +1,5 @@
 // Every history update is a compute dispatch into storage targets, after the analysis's dispatches,
-// each in a compute pass of its own label (`../../diagnostic/stage/passTable.ts`), so each is timed:
+// each in a compute pass of its own label (`../../diagnostic/time/stage/passTable.ts`), so each is timed:
 // the pass draws nothing.
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import test from 'node:test'
@@ -20,7 +20,7 @@ import {
   TAA_RESOLVE_LAYERS_PASS,
   TAA_SPATIAL_ANTI_ALIASING_PASS,
   TAA_UPDATE_HISTORY_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 
 /** The passes two frames begin — the second updating display layers, once its twin has compiled —,
  *  the updates compiled at preparation, and whether each target stores. */

@@ -4,7 +4,7 @@
 // visibility passes and of the shadow raster's, whether or not a budget asks for them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MS, timedDevice } from '../../gpu/timing/imageTimer.fixture.ts'
+import { MS, timedDevice } from '../../diagnostic/time/gpu/imageTimer.fixture.ts'
 import { prepareGpuTiming } from './timing.ts'
 import { createWebgpuTimingState } from '../backend/state/timing.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -12,7 +12,7 @@ import {
   SURFACE_COLOUR_PASS,
   RASTER_IDENTIFIERS_PASS,
   VSM_PASS_PREFIX,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { NO_TIMING } from '../scale/dynamicResolution.ts'
 
 /** What the controller was handed by an image whose passes the device timed at `pairs` (ms), each

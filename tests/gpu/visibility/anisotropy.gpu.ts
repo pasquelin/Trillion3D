@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { lobeReadings, lobeSpread } from '../../kit/device/enginePageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 test('the anisotropic highlight stretches along its direction, and its map turns or zeroes it', async () => {
   const { none, along, turned, strengthMapZero, directionMap } = await lobeReadings(

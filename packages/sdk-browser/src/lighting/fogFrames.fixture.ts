@@ -6,7 +6,7 @@ import { drawnQuad } from '../frame/backend/drawnQuad.fixture.ts'
 import { camera as quadCamera } from '../frame/backend/testScenes.fixture.ts'
 import { renderWebgpuPages } from '../frame/render/render.ts'
 import { flushWebgpuPages } from '../frame/render/flush.ts'
-import { HEIGHT_FOG_PASS } from '../diagnostic/stage/passLabels.ts'
+import { HEIGHT_FOG_PASS } from '../diagnostic/time/stage/passLabels.ts'
 
 /** A lit scene drawn by the engine's own frame on the kit's device: a sun, the fog `fog`, and the
  *  frames its pipelines compile in (a frame is held while one does). */

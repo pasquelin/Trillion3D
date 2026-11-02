@@ -1,10 +1,10 @@
-import type { DiagnosticMode } from '../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 
 /**
  * THE ONE TABLE OF THE DIAGNOSTIC VIEWS: each view's code — the resolve's `uni.mode`
  * (`./shadeWgsl.ts`), the transparent
  * pass's code bits (`DIAGNOSTIC_CODE_SHIFT`, `../../blend/uniforms.ts`), all painted by
- * `diagnosticColor` (`../../diagnostic/colors.ts`) — and the cluster word a transparent instance
+ * `diagnosticColor` (`../../diagnostic/see/colors.ts`) — and the cluster word a transparent instance
  * reads for it (`../../blend/diagnostic.ts`): the cluster's hash, or its diagnostic word
  * (`pageDiagnosticWord`). Beauty is zero.
  */

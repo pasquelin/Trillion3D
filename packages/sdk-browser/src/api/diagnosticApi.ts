@@ -1,4 +1,4 @@
-import { DIAGNOSTICS, type DiagnosticMode } from '../../../sdk-core/src/runtime/diagnostics.ts'
+import { DIAGNOSTICS, type DiagnosticMode } from '../../../sdk-core/src/diagnostic/views.ts'
 import type { Engine } from '../session/engine/types.ts'
 
 type Inputs = {

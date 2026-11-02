@@ -13,7 +13,7 @@ import {
 } from '../../kit/device/sharedSceneProof.ts'
 import { untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { SIZE, type Fixture } from './materialFixtureShape.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import type { SceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 
 /** Background the engine clears to, so an uncovered pixel is one colour. */

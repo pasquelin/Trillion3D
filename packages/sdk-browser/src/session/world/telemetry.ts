@@ -1,4 +1,4 @@
-import type { CpuStepReader, CpuStepWindow } from '../../diagnostic/stage/profiler.ts'
+import type { CpuStepReader, CpuStepWindow } from '../../diagnostic/time/stage/profiler.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 
 /** A CPU step window that follows `live`'s session: opened at once on the live session, closed and

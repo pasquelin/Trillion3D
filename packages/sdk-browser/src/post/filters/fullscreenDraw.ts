@@ -5,7 +5,7 @@ import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
  * descriptor every pass begins with, rewritten in place — a pass reads it when it begins, so a
  * frame allocates none —, the target cleared, the triangle drawn with `groups` bound at 0 and 1,
  * over the whole target or, with `corner`, over its first `corner[0] × corner[1]` pixels.
- * `label` names the passes in the profile (`../../diagnostic/stage/passLabels.ts`).
+ * `label` names the passes in the profile (`../../diagnostic/time/stage/passLabels.ts`).
  */
 export function fullscreenDraw(label: string) {
   const attachment = { loadOp: 'clear', storeOp: 'store' } as GPURenderPassColorAttachment

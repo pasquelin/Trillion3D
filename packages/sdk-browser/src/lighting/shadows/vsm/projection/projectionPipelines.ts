@@ -29,7 +29,7 @@ import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../r
 import type { VsmLayout } from '../layout.ts'
 import type { VsmInputType } from '../inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 
 /** The projection's pass, and its pipelines. */
 export const VSM_PROJECTION_PASS = `${VSM_PASS_PREFIX}projection`
@@ -255,13 +255,7 @@ export function localsPipeline(
     const label = `${inputLabel(`vsm.projection.locals.${key.replaceAll(':', '.')}`, input)}`
     const module = p.device.createShaderModule({
       label,
-      code: vsmLocalsProjectionWgsl(
-        p.layout,
-        format,
-        input,
-        capsule,
-        hair,
-      ),
+      code: vsmLocalsProjectionWgsl(p.layout, format, input, capsule, hair),
     })
     pass = {
       groupLayout,

@@ -28,7 +28,7 @@ import {
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { cornerBarycentric, wireframeEdge } from '../../../../math/src/wgsl/barycentric.ts'
-import { DIAGNOSTIC_WIRE_WGSL } from '../../diagnostic/colors.ts'
+import { DIAGNOSTIC_WIRE_WGSL } from '../../diagnostic/see/colors.ts'
 import { FLAG_DEPTH_OFFSET, FLAG_DYNAMIC, FLAG_MASK } from '../types.ts'
 import { visTriangle } from '../visWords.ts'
 import { planeDistance } from '../../../../math/src/wgsl/geometry.ts'

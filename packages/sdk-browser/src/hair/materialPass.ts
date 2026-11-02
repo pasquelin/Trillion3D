@@ -1,6 +1,6 @@
 import { autoKernel } from '../gpu/core/computeStages.ts'
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import { MATERIAL_WGSL, SAMPLE_COVERAGE_WGSL } from './materialWgsl.ts'
 import { boundGroups, type DrawnInstance } from './ribbonBinds.ts'
 import type { HairNodes } from './compactionPass.ts'

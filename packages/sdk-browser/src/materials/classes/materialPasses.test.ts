@@ -8,7 +8,10 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, camera, quadScene } from '../../frame/backend/testScenes.fixture.ts'
 import { drawsOf, pipelinesOf, resolveFixture } from './materialPasses.fixture.ts'
 import type { FakePass } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
-import { MATERIAL_COMPUTE_PASS, MATERIAL_SURFACES_PASS } from '../../diagnostic/stage/passLabels.ts'
+import {
+  MATERIAL_COMPUTE_PASS,
+  MATERIAL_SURFACES_PASS,
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { noteClass } from '../../gpu/core/presentClasses.ts'

@@ -9,7 +9,7 @@ import { cacheStats, createStreamingCache } from './cache.ts'
 import { asIndices } from './indexView.ts'
 import { manifestEntryBytes, manifestTableBytes } from './manifestTables.ts'
 import { createReadWatch } from './readWatch.ts'
-import { lazyDiagnostic } from '../../diagnostic/engineDiagnostic.ts'
+import { lazyDiagnostic } from '../../diagnostic/events/engineDiagnostic.ts'
 /** A ranged page of no bytes is no page: no read would bring it, and the queue's merge of ranges
  *  end to end would stand still on it (`queueRanges.ts`). */
 const listed = (page: StreamPage) => !(page.range && page.bytes === 0)

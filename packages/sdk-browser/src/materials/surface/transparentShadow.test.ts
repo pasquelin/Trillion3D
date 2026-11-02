@@ -30,7 +30,11 @@ test('only a normal-blended surface that asks, transmits nothing and is neither 
   // A graph's or a displaced surface casts as the blended pass draws it (the object shadow's depth pass draws it so).
   assert.equal(asksTransparentShadow({ ...s, graph: {} } as typeof s), true)
   assert.equal(asksTransparentShadow({ ...s, displacement: {} } as typeof s), true)
-  assert.equal(asksTransparentShadow({ ...s, opacity: 0 }), true, 'at 0 its shadow is nothing')
+  assert.equal(
+    asksTransparentShadow({ ...s, opacity: 0 } as typeof s),
+    true,
+    'at 0 its shadow is nothing',
+  )
 })
 
 test('the row of such a surface is no cutout row: the maps never cut it', () => {

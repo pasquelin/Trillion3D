@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../diagnostic/time/stopwatch.ts'
 import {
   assertCacheIdentity,
   assertCachePointer,

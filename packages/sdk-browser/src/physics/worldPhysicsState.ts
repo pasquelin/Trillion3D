@@ -24,7 +24,7 @@ import {
   type GravityInput,
   type WorldPhysicsOptions,
 } from './worldPhysicsOptions.ts'
-import { log } from '../diagnostic/log.ts'
+import { log } from '../diagnostic/events/log.ts'
 
 /** What the world's physics holds: its scene and envelopes, its gravity, joints and carried
  *  meshes, the session running — if any — and what the handle set. */

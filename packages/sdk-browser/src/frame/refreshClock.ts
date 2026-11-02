@@ -5,7 +5,7 @@ import { SECOND_MS } from './scale/scaleTargets.ts'
 const REFRESH_WINDOW = 120
 /** An interval longer than this says nothing of the vsync grid (under 10 fps): any period divides
  *  it within the tolerance by chance, so the clock reads no period from it, and the GPU timeline
- *  publishes no idle across it (`../gpu/timing/timeline.ts`). Not the loop's pause
+ *  publishes no idle across it (`../diagnostic/time/gpu/timeline.ts`). Not the loop's pause
  *  (`loopPace.ts`). */
 export const PAUSE_MS = 100
 /** Share of the period an interval may stray from a whole number of periods (timer jitter), and

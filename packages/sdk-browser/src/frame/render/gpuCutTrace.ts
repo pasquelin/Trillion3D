@@ -1,5 +1,5 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { CPU_STEP } from '../../diagnostic/stage/cpuStepTable.ts'
+import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
 import { cpuProfiled } from './cpuSteps.ts'
 import { frameTraceSnapshot } from './trace.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'

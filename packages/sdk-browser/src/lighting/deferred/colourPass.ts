@@ -3,7 +3,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
-import { SURFACE_COLOUR_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SURFACE_COLOUR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import {

@@ -4,7 +4,7 @@ import { preparedPipelines } from '../gpu/core/preparedPipelines.ts'
 import { autoKernel } from '../gpu/core/computeStages.ts'
 import { sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import {
   HAIR_DEPTH_OVERRIDE_WGSL,
   HAIR_GBUFFER_WRITE,

@@ -22,7 +22,7 @@ import { BRICK_VOXELS } from './layout.ts'
 /** The mips read by parts at once. Each is a request of its own, and a scene of thousands of meshes
  *  asks for them in a few images: past some thousands the browser refuses them all
  *  (`ERR_INSUFFICIENT_RESOURCES`). The others stay asked for, and start as these end. */
-export const MOST_MIPS_READING = 32
+const MOST_MIPS_READING = 32
 
 /** What the streaming is allowed (the `meshDistanceField` settings). */
 export interface AtlasBudget {

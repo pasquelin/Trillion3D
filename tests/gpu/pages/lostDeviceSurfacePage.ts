@@ -6,7 +6,7 @@
 // the next render must raise `WEBGPU_LOST`, and the loss must have been announced under that name.
 import { wideCamera } from '../../../packages/sdk-browser/src/geometry/selection/dag.fixture.ts'
 import { dagFixtureEngine } from '../../kit/device/dagFixtureEngine.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
 /** Colour channels that are not black, alpha aside. */

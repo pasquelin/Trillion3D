@@ -2,7 +2,7 @@
 // and leave the projection's own programs as they were.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/runtime/diagnostics.ts'
+import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import { functionsOf } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { assertProgramAssembles } from '../../../../gpu/core/wgslNames.fixture.ts'
 import { vsmLayout } from '../layout.ts'

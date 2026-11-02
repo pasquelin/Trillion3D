@@ -78,7 +78,7 @@ test('the gate lists the core by source folder, and fails on measurement, diagno
       [BUNDLE_SOURCES]: JSON.stringify({
         'trillion3d.module.js': {
           'sdk-browser/src/session/world/world.js': 900,
-          'sdk-browser/src/gpu/timing/queries.js': 200,
+          'sdk-browser/src/diagnostic/time/gpu/queries.js': 200,
           'sdk-browser/src/lighting/shadows/vsm/layout.js': 100,
           ...sources,
         },
@@ -93,7 +93,7 @@ test('the gate lists the core by source folder, and fails on measurement, diagno
     assert.deepEqual(folders.slice(1), [
       '      0.9 kB  sdk-browser/src/session',
       '      0.4 kB  sdk-core/src/math',
-      '      0.2 kB  sdk-browser/src/gpu',
+      '      0.2 kB  sdk-browser/src/diagnostic',
       '      0.1 kB  sdk-browser/src/lighting',
     ])
     assert.deepEqual(forbidden, [], "the shadows' size modules are the core's")

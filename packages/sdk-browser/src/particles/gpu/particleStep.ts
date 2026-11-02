@@ -5,7 +5,7 @@ import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { buildComputeStage } from '../../gpu/core/computeStages.ts'
 import { computeBufferEntries } from '../../gpu/core/computeBindings.ts'
 import { particlesWgsl } from './particlesWgsl.ts'
-import { PARTICLES_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** The pipelines of the step's three entries (`particlesWgsl`). */
 export type StepPipelines = {

@@ -6,7 +6,7 @@ import { cameraFace } from '../../kit/device/sharedSceneProof.ts'
 import { backdropScene, type Backdrop } from '../../kit/device/backdropScene.ts'
 import { colorAt, sunlitEngine, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 /** An exposure of one: the glass changes what the image's mean asks of the automatic exposure, so
  *  the tile behind or beside it would be shown at another exposure; the proof reads light, not that. */

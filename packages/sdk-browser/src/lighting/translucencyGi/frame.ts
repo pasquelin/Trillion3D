@@ -1,6 +1,6 @@
 import type { TranslucencyGiValues } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { TRANSLUCENCY_GI_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TRANSLUCENCY_GI_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { blueNoiseNow } from '../../gpu/noise/blueNoiseTextures.ts'
@@ -18,7 +18,7 @@ import {
 } from './gpu.ts'
 import { imageOf, lawOf, reflectionGroupOf, sameLaw } from './image.ts'
 import { takeTranslucencyGiRefusal, translucencyGiKernels } from './kernels.ts'
-import { log } from '../../diagnostic/log.ts'
+import { log } from '../../diagnostic/events/log.ts'
 import {
   translucencyGiConeFormat,
   translucencyGiGrid,

@@ -1,5 +1,5 @@
 import { RESPONSIVE_BYTES, createResponsive } from '../../blend/responsive.ts'
-import { RESPONSIVE_CLEAR_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { RESPONSIVE_CLEAR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
 

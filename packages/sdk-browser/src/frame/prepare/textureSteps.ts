@@ -1,4 +1,4 @@
-import { msSince } from '../../diagnostic/stopwatch.ts'
+import { msSince } from '../../diagnostic/time/stopwatch.ts'
 import { materialsAndTangentsCount } from '../io/catalogue.ts'
 import { tileCatalogue } from '../../materials/virtual/catalogue.ts'
 import { createWebgpuTileStreamer } from '../../materials/virtual/streamer/streamer.ts'

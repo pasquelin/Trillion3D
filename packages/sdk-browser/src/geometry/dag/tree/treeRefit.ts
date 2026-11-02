@@ -14,7 +14,7 @@
  * want of a binding.
  */
 import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
-import { TREE_REFIT_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { TREE_REFIT_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { leafStride, treeNodeCount, type PlacementTree } from '../placement/placementTree.ts'
 import { leafKernels } from './treeKernels.ts'
 import { refitLevels } from '../refitSchedule.ts'

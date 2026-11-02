@@ -3,13 +3,16 @@ import assert from 'node:assert/strict'
 import { createDeferredView } from './view.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeAmbientOcclusion } from '../ao/frame.ts'
 import { occlusionRuntime } from '../ao/occlusion.fixture.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
 import { FULL_CONTRACT } from './contractCuts.ts'
-import { SURFACE_COLOUR_PASS, TILE_CLASSIFICATION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import {
+  SURFACE_COLOUR_PASS,
+  TILE_CLASSIFICATION_PASS,
+} from '../../diagnostic/time/stage/passLabels.ts'
 
 // A frame drawn below the display without the temporal resolve was composed pixel for pixel: the
 // composition reads where each display pixel falls in the image drawn (`composeSource`).

@@ -7,7 +7,7 @@
  * (`StreamPage.kept`). One request, never retried here: what fails is asked again by the failure
  * policy (`failures.ts`), at once or after the wait its server asked.
  */
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { checked, ONE_REQUEST } from '../cluster/checked.ts'
 import { corruptObject } from '../cluster/verified.ts'

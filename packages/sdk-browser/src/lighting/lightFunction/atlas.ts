@@ -1,4 +1,4 @@
-import { LIGHT_FUNCTION_ATLAS_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { LIGHT_FUNCTION_ATLAS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'

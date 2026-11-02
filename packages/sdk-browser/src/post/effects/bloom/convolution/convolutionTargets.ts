@@ -1,5 +1,5 @@
 import { retire } from '../../../../gpu/core/frameRetire.ts'
-import { BLOOM_PASS } from '../../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../../../scene/targetFormats.ts'
 import { sizedImage } from '../../../filters/sizedImage.ts'
 

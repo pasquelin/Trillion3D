@@ -4,15 +4,15 @@
  */
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { drawScreenPass, screenPassPipeline } from '../../diagnostic/screenPass.ts'
-import { createTextOverlay, TEXT_LINE } from '../../diagnostic/textOverlay.ts'
+import { drawScreenPass, screenPassPipeline } from '../../diagnostic/see/screenPass.ts'
+import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../hair/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import {
   defaultSkinProfile,
   type SubsurfaceProfile,
 } from '../../../../sdk-core/src/lighting/subsurfaceProfile/profile.ts'
-import { SUBSURFACE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { PIXEL_FIELDS } from './debugPixel.ts'
 import { subsurfaceDebugSource } from './frame.ts'
 import { subsurfacePrograms } from './pipelines.ts'

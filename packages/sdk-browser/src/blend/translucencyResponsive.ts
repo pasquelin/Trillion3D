@@ -2,7 +2,7 @@ import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { chainReady } from '../lighting/deferred/fullscreen.ts'
 import { RESPONSIVE_FORMAT, RESPONSIVE_TARGET } from './responsive.ts'
 import { FEEDBACK_FORMAT } from '../scene/targetFormats.ts'
-import { TRANSPARENTS_PASS } from '../diagnostic/stage/passLabels.ts'
+import { TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { ReducedLayers, TranslucencyTargets } from './translucency.ts'
 import {
   pointGroup,

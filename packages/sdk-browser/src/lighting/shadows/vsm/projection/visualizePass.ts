@@ -3,8 +3,8 @@
  * dispatch into the colour targets the screen pass (`../debug/visualizeView.ts`) draws. Run after the projection of the frame, over the same pixels, lights and tables, and only while a view
  * is on: the projection, its pipelines and its masks are the same with the view off.
  */
-import type { DiagnosticMode } from '../../../../../../sdk-core/src/runtime/diagnostics.ts'
-import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../../../sdk-core/src/diagnostic/views.ts'
+import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import {
   COMPUTE,
   computeBufferEntry,
@@ -17,7 +17,7 @@ import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
   chainReady,
   preparedComputePipeline,

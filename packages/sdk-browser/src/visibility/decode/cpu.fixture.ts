@@ -7,7 +7,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { WORKGROUP_THREADS, dispatchGrid } from '../../gpu/dispatch/grid.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/colors.ts'
+import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/see/colors.ts'
 import { VISIBLE_RECORD_WORDS } from '../../geometry/dag/visible/layout.ts'
 import {
   NO_SPLIT,

@@ -1,7 +1,7 @@
 import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { probeQueueShapeOf } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { BOUNCE_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { BOUNCE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { SurfaceHitReads } from '../../surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
