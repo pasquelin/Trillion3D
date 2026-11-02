@@ -6,7 +6,6 @@ import {
   type VisMaterial,
 } from '../../visibility/materialType.ts'
 import { channelsOf } from '../../materials/table/materialRecord.ts'
-import { asksTransparentShadow } from '../../materials/surface/transparentShadow.ts'
 import { hasPhysicalLobes } from '../../materials/surface/physicalLobes.ts'
 import { graphClassKey } from '../../materials/graph/surfaceClasses.ts'
 import { altSetOf } from '../../materials/graph/state.ts'
@@ -185,16 +184,7 @@ function rasterBits(mat: VisMaterial, dataLayer: MaterialLayers['dataLayer'], in
   // A graph that wires a `pixelDepthOffset` has the rasters read its coordinate where they read a
   // cutout's, and write the depth it gives (`pdoProgram.ts`); the row asks both.
   const depth = into.graph && depthOffsetOf(into.graph)
-  // A blended surface that casts by stochastic opacity (`asksTransparentShadow`) is cut by the
-  // shadow rasters; its image is not (`alphaTest` stays zero for a blended surface).
-  if (
-    mat.alphaTest > 0 ||
-    mat.dashSize !== undefined ||
-    mask ||
-    depth ||
-    asksTransparentShadow(mat)
-  )
-    bits |= FLAG_MASK
+  if (mat.alphaTest > 0 || mat.dashSize !== undefined || mask || depth) bits |= FLAG_MASK
   if (depth) bits |= FLAG_DEPTH_OFFSET
   bits |= mapUvSetFlags(rasterSetOf(mat, mask, depth, into.graph && wpoOf(into.graph)))
   // The tessellation draws a displaced surface whose height map the atlas holds

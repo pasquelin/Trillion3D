@@ -16,7 +16,7 @@ import {
  * encoders still open may bind them) when the frame has none. A frame with no pair holds nothing.
  */
 
-/** One atlas: its side, the first layer of its pair in the array texture, and the 2D views of its two layers (the render targets and the projection's reads). */
+/** One atlas: its side, the first layer of its pair in the array texture, and the 2D views of its two layers (the depth pass's render targets). */
 export interface TranslucentShadowAtlas {
   readonly side: number
   readonly layer: number

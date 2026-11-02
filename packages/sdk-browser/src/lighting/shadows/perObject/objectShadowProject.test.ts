@@ -22,12 +22,13 @@ const subject = {
     invFadeLength: 2,
   },
 } as unknown as Parameters<typeof writeSubject>[2]
-const slot = { atlas: 0, x: 8, y: 16 }
+const slot = { atlas: 2, x: 8, y: 16 }
 
-test('a subject record holds the clip matrix, the offset, the rectangle in the atlas and its fade', () => {
+test('a subject record holds the clip matrix, the offset and its atlas, the rectangle in the atlas and its fade', () => {
   const out = new Float32Array(OBJECT_SHADOW_SUBJECT_FLOATS)
   writeSubject(out, 0, subject, slot, [100, 0, -100], 256)
-  assert.deepEqual([...out.slice(16, 19)], [110, 20, -70])
+  // The offset, then the layer of the atlas's cosines the light's one draw reads the subject from (two layers an atlas).
+  assert.deepEqual([...out.slice(16, 20)], [110, 20, -70, 4])
   // The rectangle's half size over the atlas, then its offset past the border.
   assert.equal(out[20], 32 / 256)
   assert.equal(out[21], 16 / 256)
@@ -64,5 +65,8 @@ test('the programs name their entries and hold no word of the reference', () => 
   assert.match(local, /fn objectShadowFragment/)
   assert.match(local, /fn objectShadowVertex/)
   assert.match(sun, /fn objectShadowSun/)
+  // The suns' pass reads, in each tile, only the subjects its box meets.
+  assert.match(sun, /fn objectShadowMeets/)
+  assert.match(sun, /var<workgroup> tileSubjects:array<u32,TILE_SUBJECTS>/)
   for (const text of [local, sun]) assert.doesNotMatch(text, /unreal|epic|`/i)
 })

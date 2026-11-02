@@ -13,7 +13,6 @@ import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { alphaModeOf } from '../../../../sdk-core/src/contracts/material.ts'
 import { alphaMoves, type AlphaChange } from '../../placement/engineSceneUpdates.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
-import { shadowOpacityOf } from '../../materials/surface/transparentShadow.ts'
 import { RANK_READINGS, repaintHostSurface } from './materials/surface.ts'
 import type {
   MaterialEntry,
@@ -25,7 +24,7 @@ import type {
 /** The parameters a session lays out when it opens, and so the only ones never written in place:
  *  `kind` its family, `transparent`, `blending` and `transmission` its pass, `side`, `depthTest`
  *  and `depthWrite` its pipeline, `vertexColors` which surface its wearers take,
- *  `transparentShadow` the shadow cutout of its clusters (`materials/surface/transparentShadow.ts`),
+ *  `transparentShadow` the translucent object shadows' casters (`materials/surface/transparentShadow.ts`),
  *  `allowNegativeEmissive` the program of its graph (`compileGraph`), `cloudFog`
  *  the programs of the blended pass (`blend/cloudFogText.ts`), `contactShadows` those of the blended pass too
  *  (`materials/surface/blendLightSource.ts`: `contactShadowsOf`), `translucencyLighting` those of the
@@ -143,21 +142,15 @@ export function repaint(
   if (entries.has(key)) return false
   const pictures = materialKey(material, true, false) === materialKey(entry.material, true, false)
   const { alphaTest } = entry.material,
-    from = alphaModeOf(entry.material),
-    shadowOpacity = shadowOpacityOf(entry.material)
+    from = alphaModeOf(entry.material)
   if (!pictures && !repaintValues(state, material, entry)) return false
   entries.delete(entry.key)
   entries.set((entry.key = key), entry)
   const before = repainted.get(entry),
     done: Repaint = { values: !pictures || !!before?.values }
   const to = alphaModeOf(entry.material)
-  // Between opaque and masked, a cutout's cutoff, or the opacity of a surface that casts by it:
-  // what its shadow reads (`AlphaChange`).
-  if (
-    before?.alpha ||
-    alphaMoves(from, to, entry.material.alphaTest !== alphaTest) ||
-    shadowOpacity !== shadowOpacityOf(entry.material)
-  )
+  // Between opaque and masked, or a cutout's cutoff: what its shadow reads (`AlphaChange`).
+  if (before?.alpha || alphaMoves(from, to, entry.material.alphaTest !== alphaTest))
     done.alpha = { from: before?.alpha?.from ?? from, to }
   repainted.set(entry, done)
   return true

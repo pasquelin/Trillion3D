@@ -23,7 +23,7 @@ import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
 /**
  * THE TRANSLUCENT OBJECT SHADOWS OF AN IMAGE: for the lights the shadow plan projects, the subjects the scene gives (`objectShadowSubjectsOf`), their
  * atlases (`objectShadowAtlasesOf`), and the projection that reads them back into the lights' masks (`createObjectShadowProjector`). The image's frame
- * replaces the last one's, whose buffers are retired. With the project switch off, or no subject, nothing is made and nothing is held. The frame record,
+ * replaces the last one's, whose buffers are retired. With no caster (the volumetric shadows' switch off and no surface that asks its shadow), or no subject, nothing is made and nothing is held. The frame record,
  * the suns' entries and the projector belong to the view and are refilled each image.
  */
 
@@ -79,7 +79,7 @@ export interface ProjectedLight {
 
 /**
  * The frame of this image, or none: made from the lights the plan projects. `depth` is the image's depth pyramid (the projection reads its level 0).
- * `on` is whether the project switch is on, read once for the image by the caller (`objectShadowsOn`).
+ * `on` is whether the object shadows are made, read once for the image by the caller (`objectShadowsOn`).
  */
 export function objectShadowFrameOf(
   rt: WebgpuPagesRuntime,
@@ -90,7 +90,7 @@ export function objectShadowFrameOf(
   on: boolean,
 ): ObjectShadowFrame | undefined {
   const key = viewKey(rt.gpu)
-  // The project switch off lets go of the view's atlases and buffers and of the depth pass's; the table of the light profiles stays while the programs in place read them from it.
+  // The object shadows off let go of the view's atlases and buffers and of the depth pass's; the table of the light profiles stays while the programs in place read them from it.
   if (!on) {
     releaseObjectShadows(rt.gpu)
     releaseObjectShadowDraw(rt, foldsProfiles(rt.vis.blendPipelines?.objectShadowRead))
@@ -103,9 +103,8 @@ export function objectShadowFrameOf(
   const side = device.limits.maxTextureDimension2D
   const found = objectShadowSubjectsOf(rt, cam, lights, side)
   const settings = objectShadowSettingsOf(rt, side)
-  const atlases = found
-    ? objectShadowAtlasesOf(rt, device, found.subjects, translucentAtlasSide(settings))
-    : undefined
+  const atlasSide = translucentAtlasSide(settings)
+  const atlases = found ? objectShadowAtlasesOf(rt, device, found.subjects, atlasSide) : undefined
   if (!found || !atlases) {
     releaseObjectShadowAtlases(rt.gpu)
     return undefined
@@ -138,12 +137,12 @@ export function objectShadowFrameOf(
       far: cam.far,
     },
     depth,
-    atlases: atlases.atlases,
+    array: atlases.array,
     subjects: found.subjects,
     slots: atlases.slots,
     suns,
     eye: found.view.origin,
-    atlasSide: atlases.atlases[0]!.side,
+    atlasSide,
   })
   const frame = (keep.frame ??= {
     projector,
