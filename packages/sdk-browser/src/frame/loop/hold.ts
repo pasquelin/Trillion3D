@@ -69,7 +69,8 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
     return false
   // The canvas lost the image: the display colour is composed again where it was not written.
   freshDisplay(rt)
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D held frame' })
+  // No image's: work outside the images, timed under its own label while the frame's time is read.
+  const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
   const presented = presenter.present(encoder, displayTexture, width, height, at)
   device.queue.submit([encoder.finish()])
   run.imageRevision++

@@ -8,7 +8,8 @@
  * timestamp pair read in (valid, unwritten, invalid) and, when the image has no GPU time, why
  * (`frameMsReason`); and once, first, the device's subgroup sizes and the
  * native or polyfill branch of each mechanism.
- * Nothing is timed for it: without the flag it reads nothing and writes nothing.
+ * Without the flag it reads nothing and writes nothing; with it, the timer samples one image in
+ * twelve for it (`frame/prepare/timing.ts`).
  */
 import { branchTags, gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -20,7 +21,8 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { passTotals } from './stage/mapping.ts'
 
 const EVERY_FRAMES = 60
-const asked = addressFlag((params) => params.get('trillion3dGpuLog') === '1')
+/** Whether the page's address asks for the log: a reader of the samples, the timer samples for it. */
+export const gpuLogAsked = addressFlag((params) => params.get('trillion3dGpuLog') === '1')
 const ms = (value: number | null | undefined) => (value == null ? '-' : value.toFixed(2))
 /** Each pass its own group: its name. */
 const byName = (name: string) => name
@@ -34,7 +36,8 @@ function deviceLine(device: GPUDevice) {
   return `[T3D-GPU] subgroup sizes ${minLanes || '?'}-${maxLanes || '?'} | ${branchTags(caps)}`
 }
 
-/** What the timing sample of `device` hands the log (`prepareGpuTiming`). */
+/** What the timing sample of `device` hands the log (`prepareGpuTiming`), made only where the
+ *  page's address asks for it (`gpuLogAsked`, read once). */
 export function createGpuLog(device: GPUDevice) {
   let next = -1
   // The images since the last line: the corner's CPU time (`FrameMetrics.cpuFrameMs`, fed by
@@ -45,7 +48,7 @@ export function createGpuLog(device: GPUDevice) {
     rafSum = 0,
     rafMax = 0
   const log = (rt: WebgpuPagesRuntime, sample: GpuTimingSample) => {
-    if (!asked() || sample.frame < next) return
+    if (sample.frame < next) return
     if (next < 0) console.log(deviceLine(device))
     next = sample.frame + EVERY_FRAMES
     // Each pass's own share, its instances summed; '-' where one went untimed.
@@ -79,7 +82,6 @@ export function createGpuLog(device: GPUDevice) {
   }
   /** One drawn image: its CPU time and the display's interval, `null` when not yet measured. */
   const frame = (cpuMs: number, rafMs: number | null) => {
-    if (!asked()) return
     images++
     cpuSum += cpuMs
     if (rafMs !== null) {

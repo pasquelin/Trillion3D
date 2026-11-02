@@ -32,10 +32,11 @@ async function observed(
     edge: number[] = [],
     vsm: number[] = [],
     rules: Record<string, unknown> = {}
-  // The main view drawn, alone: its scale the world's controller.
+  // The main view drawn, alone: its scale the world's controller, automatic — the timer samples
+  // for it, and the controller consumes the samples of its own cadence alone (`controllerEvery`).
   const main = {
     scale: {
-      bounds: { auto: false },
+      bounds: { auto: true },
       edge: { budgetMs: edgeBudgetMs },
       vsm: { budgetMs: vsmBudgetMs },
       rules,

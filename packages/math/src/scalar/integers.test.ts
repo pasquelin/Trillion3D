@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   alignUp,
   floorLog2,
+  gcd,
   isImageSize,
   mipSize,
   nextPow2,
@@ -146,4 +147,11 @@ test('slotsWithin is the largest power of two of slots the bytes hold, as the do
 
 test('floorLog2 is the bits an unsigned 32-bit integer spans less one, as the WGSL bitLength: -1 for 0', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 255, 256, 0xffffffff].map(floorLog2), [-1, 0, 1, 1, 2, 7, 8, 31])
+})
+
+test('gcd: the greatest divisor, 0 the start of a running one', () => {
+  assert.equal(gcd(300_000, 500_000), 100_000)
+  assert.equal(gcd(0, 16_900_000), 16_900_000)
+  assert.equal(gcd(7, 0), 7)
+  assert.equal(gcd(1_000_003, 100_000), 1)
 })

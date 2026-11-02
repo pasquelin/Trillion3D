@@ -7,6 +7,7 @@ import { writeWebgpuVisibilityUniforms } from '../../visibility/passes/uniforms.
 import { HIZ_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { viewProj } from '../backend/helpers.ts'
 import { prepared } from '../backend/state/prepared.ts'
+import { rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { writeBinOptions } from '../../visibility/passes/binning.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { visibilityRasterStages } from './encodeVisSetup.ts'
@@ -32,6 +33,9 @@ const primeSteps = new ComputeRun()
 /** Bytes of a levels uniform. */
 const LEVELS_BYTES = HIZ_LEVELS.words * 4
 
+/** The label of the primed draw's command buffer. */
+const PRIMED = 'Trillion3D primed pyramid'
+
 /**
  * THE PRIMED DRAW, with the primed view drawn (`onView`): the cut of the view's frustum at the
  * main view's matrix, its pixel error scaled, over the placements `filter` keeps, then the depth of
@@ -40,7 +44,10 @@ const LEVELS_BYTES = HIZ_LEVELS.words * 4
  * before the image's: the cut's tables and the raster's buffers are written by the queue, and an
  * image encoded behind this one would read the last of those writes. No identifier is resolved, no
  * post pass runs, nothing is read back. Returns whether the pyramid stands: not when the cut's
- * tables are made again, or the primed kernel is not compiled yet.
+ * tables are made again, or the primed kernel is not compiled yet. The buffer is made through the
+ * raw door (`rawEncoder`): a part of the image path, never work outside the images, and untimed as
+ * on develop, so the render-scale controller is fed the image's time alone, as with every
+ * instrument closed.
  */
 export function drawPrime(rt: WebgpuPagesRuntime, draw: PrimeDraw) {
   const { device, prime } = draw,
@@ -50,7 +57,7 @@ export function drawPrime(rt: WebgpuPagesRuntime, draw: PrimeDraw) {
     return false
   viewProj.set(prime.matrix)
   const uniforms = primeUniforms(rt, draw)
-  const encoder = device.createCommandEncoder({ label: 'Trillion3D primed pyramid' })
+  const encoder = rawEncoder(device, { label: PRIMED })
   // The running cut replaced since (`adoptGrownCut`): the cut on its tables is made anew.
   if (prime.selection !== run.gpuSelection) {
     prime.cut?.dispose()

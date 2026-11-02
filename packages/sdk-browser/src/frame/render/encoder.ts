@@ -20,13 +20,15 @@ import { viewProj } from '../backend/helpers.ts'
 import { enginePose } from '../../camera/world.ts'
 import { composesOffscreen } from '../../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
-import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
+import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 
 /** A command buffer of the image, timed with its other parts when the image is sampled
  *  (`../../diagnostic/time/gpu/encoder.ts`), never a capture's; `timed` false makes a plain one (a cut no image follows). It is open until its maker submits (`submitPart`, `submitColorCopy`) or drops it (`abandonPart`):
- *  a resource retired meanwhile outlives it (`frameRetire.ts`). */
+ *  a resource retired meanwhile outlives it (`frameRetire.ts`). Sampled or not, capturing or not,
+ *  it is the image's work: made through the session's raw door (`rawEncoder`), never timed as work
+ *  outside the images (a capture's images go untimed). */
 export function createImagePart(
   rt: WebgpuPagesCore,
   device: GPUDevice,
@@ -36,7 +38,7 @@ export function createImagePart(
   return openEncoder(device, () =>
     timed && rt.timing.gpuTiming && !rt.capture.capturing
       ? rt.timing.gpuTiming.createEncoder(rt.run.frame, label)
-      : device.createCommandEncoder({ label }),
+      : rawEncoder(device, { label }),
   )
 }
 

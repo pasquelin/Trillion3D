@@ -171,9 +171,12 @@ test('generated inventory and explicit facade files are current', async () => {
   // WaterExclusionMode and WaterExclusionVolume (browser only, as Object3D is).
   // Why each image was drawn or held is public: its verdicts (FRAME_VERDICTS, FrameVerdict, in
   // the common entry) and its reader's records (WhyHandle, WhyWindow, WhyImage, WhyCountsByName,
-  // WhyProgress, WhyViewRole, browser only).
+  // WhyProgress, WhyViewRole, browser only). So is the frame's time its reader reads, in the
+  // common entry (TimeHandle, TimeOptions, TimeWindow, TimeStat, TimeImage, FrameWindow,
+  // FrameExplained, FrameBound, GpuTimeWindow, GpuStageTime), and the verdicts that drew no
+  // image (HELD_FRAME_VERDICTS).
   // The LLM kit is counted under its own entry (`trillion3d/llm`).
-  assert.equal(inventory.exports.length, 921)
+  assert.equal(inventory.exports.length, 932)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

@@ -9,18 +9,15 @@ import {
 import type { StageAdd } from './profiler.ts'
 import { createRings } from '../../../../../math/src/sequence/rings.ts'
 
-/** The steps of each stage, in table order, from the engine's step table: a step with no stage
- *  (`null`, a sum) belongs to none. */
-export function stepsByStage(names: readonly string[], stages: ReadonlyArray<string | null>) {
-  const steps = new Map<string, string[]>()
-  names.forEach((name, index) => {
-    const stage = stages[index]
-    if (stage === null) return
-    const list = steps.get(stage)
-    if (list) list.push(name)
-    else steps.set(stage, [name])
-  })
-  return steps
+/** Each bound of `row` from `from` added onto its stage (`stepStages`: a stage's index, -1 for a
+ *  sum, which adds nothing): what the stage profile deposits and the frame's time sums. */
+export function sumByStage(
+  row: ArrayLike<number>,
+  stepStages: ArrayLike<number>,
+  add: StageAdd,
+  from = 0,
+) {
+  for (let c = 0; c < stepStages.length; c++) add(stepStages[c], row[from + c])
 }
 
 /** What explains the stages: structural reasons for a missing duration, and counters. */
@@ -176,7 +173,7 @@ export function createStageDeposits(options: StageDepositOptions) {
     /** Deposits each bound of a filed row onto its stage. */
     fileRow(row: Float64Array) {
       const started = open()
-      for (let c = 0; c < row.length; c++) add(stepStages[c], row[c])
+      sumByStage(row, stepStages, add)
       close(rings.cpu, started)
       run.cpuFrames++
     },

@@ -1,4 +1,4 @@
-import { openRowWindow, rowAt, type RowSpan } from '../rowRing.ts'
+import { openRowWindow, rowAt, spanFrames, type RowSpan } from '../rowRing.ts'
 import {
   bitNames,
   DEVICE_ANSWERS,
@@ -98,9 +98,8 @@ export function openWhy(why: WhyRecord): WhyHandle {
     read() {
       const span = window.take()
       if (!span) return null
-      const to = why.ring.filed - 1
       return {
-        frames: span.from <= to ? { from: span.from, to } : null,
+        frames: spanFrames(span),
         images: imagesOf(why, span),
         counts: countsSince(why.counts, seen),
         progress: why.progressAt >= span.from ? progressOf(why.progress) : null,

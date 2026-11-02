@@ -58,10 +58,38 @@ function renderScreen(
   setTitle(line, [word(key, 'hint'), shares.join(' · ')].filter(Boolean).join(' '))
 }
 
-/** The summary block, line by line. */
+/** The time of each time line but the saving's, by line. */
+type LineTimes = Readonly<
+  Record<Exclude<SummaryLine, 'screen' | 'bottleneck' | 'toNext'>, number | null>
+>
+
+/** A time line's value: its milliseconds (`times`); the saving that lands an image one refresh
+ *  sooner with the rate it buys. */
+function timeText(
+  id: Exclude<SummaryLine, 'screen' | 'bottleneck'>,
+  s: Summary,
+  times: LineTimes,
+  { labelOf }: PanelWords,
+) {
+  if (id !== 'toNext') return `${format(times[id], 'ms')} ms`
+  const rate = s.rateAtNextRefresh === null ? '—' : String(Math.round(s.rateAtNextRefresh))
+  return `${format(s.toNextRefreshMs, 'ms')} ms → ${rate} ${labelOf('unit.fps')}`
+}
+
+/** A line's hint: the frame's says its median and 95th percentile, the mean being its value. */
+function hintOf({ word }: PanelWords, id: SummaryLine, s: Summary) {
+  const hint = word(`summary.${id}`, 'hint')
+  return id === 'frame' && s.frameP50Ms !== null
+    ? `${hint} p50 ${format(s.frameP50Ms, 'ms')} ms · p95 ${format(s.frameP95Ms, 'ms')} ms`
+    : hint
+}
+
+/** The summary block, line by line; a time not measured hides its line where it says nothing
+ *  (the GPU's idle, the saving). */
 function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetMs: number) {
   const { word, labelOf } = words
-  const values = {
+  // The times of the lines, once a render.
+  const times: LineTimes = {
     frame: s.frameMs,
     gpu: s.gpuMs,
     cpu: s.cpuMs,
@@ -84,10 +112,11 @@ function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetM
       put(value, s.bottleneck ? labelOf(`bottleneck.${s.bottleneck}`) : '—')
       setTitle(line, s.bottleneck ? word(`bottleneck.${s.bottleneck}`, 'hint') : '')
     } else {
-      // The GPU's idle is shown only when measured.
-      line.hidden = id === 'gpuIdle' && values.gpuIdle == null
-      put(value, `${format(values[id], 'ms')} ms`)
-      setTitle(line, word(key, 'hint'))
+      line.hidden =
+        (id === 'gpuIdle' && s.gpuIdleMs === null) ||
+        (id === 'toNext' && s.toNextRefreshMs === null)
+      put(value, timeText(id, s, times, words))
+      setTitle(line, hintOf(words, id, s))
     }
   }
 }

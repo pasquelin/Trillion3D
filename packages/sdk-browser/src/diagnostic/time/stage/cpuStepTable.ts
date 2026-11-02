@@ -1,6 +1,7 @@
 // The table of an image's CPU bounds, alone: the timing state reads its names without the
 // frame code that fills them.
 import { cpuStepTable } from './profiler.ts'
+import { WEBGPU_STAGES, type WebgpuStage } from './passDeclaration.ts'
 
 /**
  * CPU bounds of an image, in order: for each, its public name and the profile stage it deposits
@@ -41,3 +42,11 @@ export const CPU_STEP_NAMES = CPU.names
 export const CPU_STEP = CPU.at
 /** Stage of each bound, in profile-row order; `null` for a sum. */
 export const CPU_STEP_STAGES = CPU.stages
+
+/** Each bound's stage, by its index in `WEBGPU_STAGES`; -1 for a sum: what `sumByStage` adds a
+ *  bound row by. */
+export const CPU_STEP_STAGE = Int32Array.from(CPU.stages, (stage) =>
+  stage === null ? -1 : WEBGPU_STAGES.indexOf(stage as WebgpuStage),
+)
+/** The stages of `WEBGPU_STAGES` a bound deposits into, in the profile's order. */
+export const CPU_STAGE_NAMES = WEBGPU_STAGES.filter((stage) => CPU.stages.includes(stage))

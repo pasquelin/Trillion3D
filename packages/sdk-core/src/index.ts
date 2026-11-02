@@ -55,6 +55,18 @@ export { dagWarningsDiagnostic } from './contracts/dagWarnings.ts'
 export { LOD_QUALITY, lodQuality } from './lod/policy.ts'
 export type { LodQualityId } from './lod/policy.ts'
 export { frameStatistics, summarize } from './diagnostic/frameStatistics.ts'
+export type {
+  FrameBound,
+  FrameExplained,
+  FrameWindow,
+  GpuStageTime,
+  GpuTimeWindow,
+  TimeHandle,
+  TimeImage,
+  TimeOptions,
+  TimeStat,
+  TimeWindow,
+} from './diagnostic/frameTime.ts'
 export * from './runtime/stageProfile.ts'
 export type { RenderSettingSource } from './runtime/renderSettings.ts'
 export {

@@ -11,6 +11,7 @@ export const SUMMARY_LINES = [
   'gpu',
   'cpu',
   'wait',
+  'toNext',
   'gpuIdle',
   'bottleneck',
   'screen',

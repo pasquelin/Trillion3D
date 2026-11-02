@@ -278,3 +278,9 @@ test('the project switch picks every program’s text once, when the session ope
   assert.equal(clippingFor({ cutClipPlane: false, gpuDevice: granted }), undefined)
   assert.equal(clippingFor({ cutClipPlane: true }), undefined, 'no device, no programs')
 })
+
+test("a view made opens no window over the frame's time: its timing is its share alone", (t) => {
+  const register = t.mock.method(FinalizationRegistry.prototype, 'register')
+  createWebgpuView(16, 16, { role: VIEW_ROLE.aside })
+  assert.equal(register.mock.callCount(), 0, 'no record, no row window')
+})

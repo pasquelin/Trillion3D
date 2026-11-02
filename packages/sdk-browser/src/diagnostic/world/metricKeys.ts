@@ -32,6 +32,7 @@ export const ENGINE_METRIC_KEYS = [
   'lodLevel',
   'frameHeld',
   'frameVerdict',
+  'frame',
   'drawnBecause',
   'submittedTriangles',
   'transparentMeshes',

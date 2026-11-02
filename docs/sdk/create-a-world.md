@@ -78,10 +78,14 @@ mapping (`gpuPassStageOf`, `gpuPassBlockOf`, `gpuPassBlockTotals`) is there from
 page reading the frame report from its first frame turns debug mode on before it.
 
 `world.openCpuSteps()` opens a caller's own CPU step window: `read()` summarises the images filed
-since it opened (or its last read) and opens it again, `close()` stops it. It fills outside debug
-mode while open, and does not move `world.cpuSteps()`. The stats module
-(`startStats(world, { parts, parent?, corner?, words?, worlds? })`, handle `read`, `stop`, `ready`)
-reads one for its CPU section, open only while full reports are asked for.
+since it opened (or its last read) and opens it again, each step a `TimeStat` (`null` for a step no
+image ran), `close()` stops it. It reads the bound rows the world's record of the frame's time files
+(the time instrument's own), outside debug mode while open, and does not move `world.cpuSteps()`,
+which reads the same rows: outside debug mode it holds the frames filed while a reader is open.
+The stats module (`startStats(world, { parts, parent?, corner?, words?, worlds? })`, handle `read`,
+`stop`, `ready`) reads `world.diagnostic.time` (one image in twelve) once a second for all its
+times, each other world's too, and a step window for its `?profile` rows alone; each reader is open
+only while reports ask for it, closed three seconds after the last (a hidden panel).
 
 **Why each image.** `const why = await world.diagnostic.why.open()` loads its reader with the
 diagnostics family, then records every image of every view, across the sessions the world opens,
@@ -111,6 +115,45 @@ or unsettled, no temporal pass, `drawConverged`, the noise's final image).
 ```js
 const why = await world.diagnostic.why.open()
 setTimeout(() => console.log(why.read().counts.main), 2000) // a still view: { verdicts: { still: … } }
+```
+
+**The frame's time.** `const time = await world.diagnostic.time.open({ every })` loads its reader
+with the diagnostics family; from then on the GPU timers of every session the world opens sample one
+frame in `every`, held frames counted (1 by default; the smallest any reader asks), the work each session submits outside
+its images is timed too, and every frame is recorded, until `time.close()` (close it: one dropped
+stops only once collected). With no reader open nothing is recorded, and at a fixed render scale the
+GPU is not timed at all ([Diagnostics and timing](../engine/diagnostics-and-timing.md)).
+`time.read()` returns the frames since the last read whose GPU samples have all landed (`TimeWindow`,
+`null` once closed; the others wait for a later read, so each frame is read once, its times whole;
+`await time.flush()` waits for every sample in flight), each time a
+`TimeStat` `{ n, mean, p50, p95, max, boundMs }`, ms, `null` unmeasured, its bound the clock's: `frames`
+(the record's numbers), `quantumNs` (the GPU timer's grid, 100000 where the browser rounds to 100 µs),
+`cpuClockMs`, `refreshMs`; `frame`: the drawn images' `intervalMs`, the `rate` (1000 over the mean),
+`cpuMs` (the main thread), `held` (frames whose verdict drew no image), `waitMs` (the mean interval
+less the busier processor's mean), the median interval explained (`refreshes`, `bound` `gpu`, `cpu`
+or `pacing`, `toNextRefreshMs` and the `rateAtNextRefresh` it buys), the `shares` of images at each
+refresh count and the `stutters`; `images`, the last 512, each explained the same way with its
+`frame` (`FrameMetrics.frame`), `verdict` (`FrameMetrics.frameVerdict`), `intervalMs` (to the next frame of its session: a read leaves
+each session's frame last filed for the next read), `cpuMs`, `gpuMs` and `outsideMs` (`null` for an image or a round
+of work outside the images not sampled, each at its own cadence; `outsideMs` is 0 for a sampled round with none); `cpu` by
+stage, and `diagnostic`, the instrument's own main-thread time; `gpu`: the main image's `frame`, the
+`outside` work, the device's idle before an image at most (`idleAtMost`: the work timed between the
+images left out, work nobody timed — another session, the queue's writes — counted in), `stages`, each with its
+`passes` by label (the work outside the images under `stages.outside`), the `views` drawn beside the
+main one by role and index (`pageView 0`), and the timer's `sampledFrames` and `droppedSamples` over the window.
+
+```js
+const time = await world.diagnostic.time.open()
+setTimeout(() => {
+  const { frame } = time.read() // 45 i/s, 3 refreshes, gpu: 0.26 ms less for 60 i/s
+  console.log(
+    frame.rate,
+    frame.refreshes,
+    frame.bound,
+    frame.toNextRefreshMs,
+    frame.rateAtNextRefresh,
+  )
+}, 2000)
 ```
 
 **Frame inspection.** `await world.diagnostic.inspect()` reads what the main view's next image

@@ -46,7 +46,8 @@ export function worldTelemetry(live: () => MeasuredWorld | null, disposed: () =>
     /** Per-step profile of the session's frames. */
     stageProfile: () => live()?.stageProfile() ?? null,
     /** CPU bounds of the frames since `resetCpuSteps()` (p50, p95, max per step); `null` unmeasured.
-     *  Outside debug mode it stays empty: only a reader window (`openCpuSteps`) files the rows it reads. */
+     *  It reads the rows the world's record of the frame's time files: outside debug mode, only
+     *  while a reader of that time is open (`openCpuSteps`, `diagnostic.time`). */
     cpuSteps: () => live()?.cpuSteps() ?? null,
     /** Opens a new `cpuSteps()` window. */ resetCpuSteps: () => live()?.resetStageProfile(),
     /** A CPU step window of the caller's own over the session's frames, which neither

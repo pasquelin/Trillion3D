@@ -21,11 +21,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'tab.gpu': word('GPU', 'Where the graphics processor spends the image, stage by stage.'),
   'tab.cpu': word(
     'CPU',
-    "Where the engine spends the CPU time of an image, as medians over the last second; the header's CPU figure is the main thread's whole frame. More work per frame raises it.",
+    "Where the engine spends the CPU time of an image, as means over the last second; the header's CPU figure is the main thread's whole frame. More work per frame raises it.",
   ),
   'tab.shadows': word(
     'Shadows',
-    'The shadow passes and their page counters; their time is part of the GPU time.',
+    "The shadow passes and their page counters, the last frame's; their time is part of the GPU time.",
   ),
   'tab.memory': word('Memory', 'The GPU memory the engine holds, by kind.'),
   'tab.scene': word('Scene', 'What the cut selected and drew, and the geometry pool.'),
@@ -64,7 +64,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
 
   'summary.frame': word(
     'Frame',
-    'Time between two displayed images; rises when either processor takes longer than a refresh.',
+    'Mean time between two displayed images over the last second, the inverse of the rate; rises when either processor takes longer than a refresh.',
   ),
   'summary.gpu': word(
     'GPU',
@@ -72,11 +72,15 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.cpu': word(
     'CPU',
-    'Median main-thread time of a frame over the last second; rises with the work sent to the GPU.',
+    'Mean main-thread time of a frame over the last second; rises with the work sent to the GPU.',
   ),
   'summary.wait': word(
     'Wait',
-    'Time the frame waits for the display after the slower processor finished.',
+    'The mean frame less the busier processor: time spent waiting for the next refresh, the two processors running side by side.',
+  ),
+  'summary.toNext': word(
+    'One refresh sooner',
+    'The time the processor that holds the frame must give up for its images to land one refresh sooner, and the rate they would then reach.',
   ),
   'summary.bottleneck': word(
     'Limited by',
@@ -100,7 +104,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.gpuIdle': word(
     'GPU idle',
-    'Time the GPU sat idle before its last measured image; rises when the CPU feeds it late.',
+    'Mean time the GPU sat idle before an image over the last second, at most: the work timed between the images left out, work nobody timed counted in; rises when the CPU feeds it late.',
   ),
   'summary.mainView': word('main view', "The first world the page made, the page's main view."),
   'summary.world': word('world', 'A world of the page other than the main view.'),
@@ -237,6 +241,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Present',
     'Resampling and handing the image to the display; rises with the display resolution.',
   ),
+  'gpu.outside': word(
+    'Outside the image',
+    'Work the engine submits beside the images (texture tiles, pages installed, sky captures), timed while the time is read.',
+  ),
+  'gpu.diagnostic': word(
+    'Instruments',
+    "Passes a view or an inspection adds to show how the engine works; not the engine's own cost.",
+  ),
   'gpu.unclassified': word(
     'Unclassified',
     'Timed passes that no stage names; they are listed so the stages still add up.',
@@ -286,6 +298,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cpu.hostPages': word(
     'Host pages',
     'Integrating geometry pages the CPU streamed; rises while new pages arrive.',
+  ),
+  'cpu.diagnostic': word(
+    'Instruments',
+    "The frame time instrument's own main-thread work per frame while it is read (its rows, its samples, its reads); not the engine's cost.",
   ),
   'cpu.rest': word(
     'Rest of the frame',

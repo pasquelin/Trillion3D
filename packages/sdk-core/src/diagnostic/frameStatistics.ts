@@ -8,6 +8,14 @@ export const STUTTER_MS = 50
  *  slowness is not a hitch; only frames far above the usual one are. */
 export const STUTTER_OVER_MEDIAN = 2
 
+/** Images a second over a mean interval of `meanMs`: 1000 over the mean, never over a median. */
+export const rateOf = (meanMs: number) => 1000 / meanMs
+
+/** The stutters among `values`, intervals ms: those past `STUTTER_MS` and `STUTTER_OVER_MEDIAN`
+ *  times their median `p50`. */
+export const stuttersOf = (values: readonly number[], p50: number) =>
+  values.filter((v) => v > STUTTER_MS && v > STUTTER_OVER_MEDIAN * p50).length
+
 /** The mean, median, 95th, 99th and worst of a list of times. */
 export function summarize(values: readonly number[]) {
   if (values.some((v) => !Number.isFinite(v) || v < 0)) return null
@@ -33,11 +41,11 @@ export function frameStatistics(intervals: readonly number[]) {
     }
   const worst = finite.slice(-Math.max(1, Math.ceil(finite.length * 0.01)))
   return {
-    fps: 1000 / found.mean,
+    fps: rateOf(found.mean),
     p50Ms: found.p50,
     p95Ms: found.p95,
     p99Ms: found.p99,
     onePercentLowFps: 1000 / mean(worst),
-    stutters: finite.filter((v) => v > STUTTER_MS && v > STUTTER_OVER_MEDIAN * found.p50).length,
+    stutters: stuttersOf(finite, found.p50),
   }
 }

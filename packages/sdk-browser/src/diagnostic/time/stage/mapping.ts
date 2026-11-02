@@ -13,23 +13,27 @@ export const gpuPassStageOf = (name: string): WebgpuStage | undefined => passRow
  *  (`undefined`). */
 export const gpuPassBlockOf = (name: string): GpuPassBlock | undefined => passRowOf(name)?.block
 
+/** Why a pass the driver skipped has no time: it wrote no timestamp, and ran nothing. */
+const UNWRITTEN = 'unwritten-timestamps'
+
 /**
  * A pass's own share of the image, ms, or `null` unmeasured: its span less what a pass the queue
  * ran before it already covered (`ownMs`, `../gpu/sample.ts`). A device that overlaps passes
  * — a tiled GPU starts a render pass's vertex stage ahead of the work submitted before it —
  * reports each one's whole span, so spans added up count an overlap once per pass and a stage
  * could pass the image itself; shares add up to the time the passes cover. A pass with no share
- * measured counts its span.
+ * measured counts its span. A pass the driver skipped (`unwritten-timestamps`) ran nothing: 0, so it
+ * never voids its stage; one whose pair cannot be read (`invalid-timestamps`) is unmeasured.
  */
 export const passOwnMs = (pass: GpuPassTiming) =>
-  pass.gpuMs === null ? null : (pass.ownMs ?? pass.gpuMs)
+  pass.gpuMs !== null ? (pass.ownMs ?? pass.gpuMs) : pass.reason === UNWRITTEN ? 0 : null
 
 /**
  * GPU duration of a sample by pass group, in one walk, `classify` naming each pass's group or none
  * (the pass is left out): the passes' own shares (`passOwnMs`), so the groups together never pass
- * the time the timed passes cover. `null` for a group whose one pass has no usable duration: a
- * partial sum would pass for a measurement. A missing sample yields no group, for the
- * same reason.
+ * the time the timed passes cover. `null` for a group whose one pass has no usable duration (an
+ * unreadable pair: a pass the driver skipped counts 0): a partial sum would pass for a
+ * measurement. A missing sample yields no group, for the same reason.
  */
 export function gpuTotalsBy<Group extends string | number>(
   sample: GpuPassTimings | null | undefined,

@@ -20,11 +20,15 @@ function tick() {
 tick()
 ```
 
-`metrics.gpuFrameMs` is the GPU time of the last image the device timed. `metrics.gpuTimer` (`null`
-without `timestamp-query`):
+`metrics.gpuFrameMs` is the GPU time of the last image the device timed: the device times an image
+only for a reader (the automatic render scale, `world.diagnostic.time`, the stage profile, a
+listened channel, a trace, debug mode; [Diagnostics and timing](../engine/diagnostics-and-timing.md)),
+so at a fixed render scale with none it stays `null`, as every `gpu*` field. `metrics.gpuTimer`
+(`null` before the timer is prepared):
 
-- `supported`; `sampleEveryFrames`; `sampledFrames`, `completedSamples` (read back);
-  `droppedSamples`; `pending` readbacks; `queryCount` timestamps held;
+- `supported`; `sampleEveryFrames` (`Infinity` while nothing asks); `sampledFrames`,
+  `completedSamples` (read back); `droppedSamples`; `pending` readbacks; `queryCount` timestamps
+  held;
 - `skippedFrames` by cause: `unsupported`, `interval`, `busy`, `disposed`, `answering` (pipeline
   compiling or target not granted; drew nothing), `overflow`.
 
@@ -49,7 +53,9 @@ last two images differed in their work with no revision moved), else `noiseClock
 quiet image drawn into targets swapped in, `forced` for one a measurement forces (its verdict
 `drawn`, `withheld` or `noiseFinal` as the hold's would be). Each of `metrics.views` says its own. A still view that never holds says why
 here; `world.diagnostic.why` has every reason and every cause by origin
-([Create a world](create-a-world.md)).
+([Create a world](create-a-world.md)). `metrics.frame` is the image's number, the one
+`metrics.gpuPassMs.frame` and `world.diagnostic.time` name it by: an image drawn or held still moves it
+on, a frame held on an answer bears the number of the image to come.
 
 ```js
 world.onFrame(({ metrics }) => {

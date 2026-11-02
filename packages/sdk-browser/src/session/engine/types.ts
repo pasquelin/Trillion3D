@@ -1,4 +1,5 @@
 import type { WhyRecord } from '../../diagnostic/why/record.ts'
+import type { TimeRecord } from '../../diagnostic/time/record.ts'
 import type { SettingOptions } from '../settingOptions.ts'
 import type { AdmitGpuMemory } from '../memory/activeMemory.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
@@ -281,6 +282,10 @@ export interface EngineContext extends SettingOptions {
   /** The world's record of why each image was drawn or held (`MeasuredWorldOptions.why`), written
    *  by the hold only while a reader is open (`../../diagnostic/why/image.ts`). */
   why?: WhyRecord
+  /** The world's record of the frame's time (`MeasuredWorldOptions.time`), written only while a
+   *  reader is open or the CPU bounds are profiled (`../../diagnostic/time/record.ts`); a session
+   *  opened without one makes its own. */
+  time?: TimeRecord
   gpuDevice?: GPUDevice
   gpuCanvas?: HTMLCanvasElement // a host canvas dedicated to the engine
   /** Texture-tile bytes and tile-copy CPU milliseconds admitted per frame; the rest waits. */

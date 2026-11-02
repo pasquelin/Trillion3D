@@ -92,7 +92,7 @@ test('the canvas alone has none until a pipeline lands, then the one that drops 
   const canvas = compositions.canvas('asIs', true, false, false)
   const fragment = (canvas as unknown as GPURenderPipelineDescriptor).fragment!
   assert.deepEqual(fragment.constants, { UPSCALES: 0, FRINGES: 0 })
-  assert.deepEqual(fragment.targets.length, 1, 'the canvas alone')
+  assert.equal([...fragment.targets].length, 1, 'the canvas alone')
 })
 
 // The frame tells the pipeline the answers of its uniforms' tests in JavaScript: the words those

@@ -8,6 +8,11 @@
  * `create*` throws an `AbortError`, so the work still running stops there, and the queue writes and
  * submits nothing. Nothing is allocated per call: each tagged label is made once, and set on the
  * caller's descriptor for the call only.
+ *
+ * One hook slot per handle (`hookSession`), `null` while nothing times the session's work outside
+ * its images: set, every encoder the handle makes is the hook's and every buffer the queue takes is
+ * told it (`../../diagnostic/time/gpu/outside.ts`); the image path and the timers make theirs
+ * through the raw door (`rawEncoder`), which the hook never sees.
  */
 const TAG = /@t3d:(\d+)/g
 const TAGGED = /@t3d:\d+$/
@@ -58,8 +63,40 @@ const devices = new WeakMap<object, GPUDevice>()
  *  canvas takes it; `device` itself when it is no handle. */
 export const sharedGpuDevice = (device: GPUDevice) => devices.get(device) ?? device
 
-/** The device's queue as a session sees it: its writes and submits go no more once it is released. */
-function sessionQueue(device: GPUDevice, isReleased: () => boolean): Queue {
+/** What a session's hook is told (`hookSession`): it makes the encoders the session asks for, and
+ *  hears the buffers the session's queue takes. */
+export type SessionHook = {
+  encoder(descriptor: GPUCommandEncoderDescriptor | undefined): GPUCommandEncoder
+  submitted(buffers: Iterable<GPUCommandBuffer>): void
+}
+
+/** A handle's door to its encoders: the hook while one is set, and the raw maker it skips. */
+type Door = {
+  hook: SessionHook | null
+  raw: (descriptor?: GPUCommandEncoderDescriptor) => GPUCommandEncoder
+}
+
+/** Each handle → its door. */
+const doors = new WeakMap<object, Door>()
+
+/** Sets the hook of the session whose handle is `device`, or takes it off (`null`): from now on its
+ *  encoders and submits go through `hook`. False for a device that is no session's handle. */
+export function hookSession(device: GPUDevice, hook: SessionHook | null) {
+  const door = doors.get(device)
+  if (door) door.hook = hook
+  return door !== undefined
+}
+
+/** An encoder of `device` that its session's hook never sees, labelled as any of the handle's:
+ *  what the image path and the timers make theirs with. */
+export function rawEncoder(device: GPUDevice, descriptor?: GPUCommandEncoderDescriptor) {
+  const door = doors.get(device)
+  return door ? door.raw(descriptor) : device.createCommandEncoder(descriptor)
+}
+
+/** The device's queue as a session sees it: its writes and submits go no more once it is released;
+ *  a submit is told to the door's hook while one is set. */
+function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door): Queue {
   let submits = 0
   return {
     get submits() {
@@ -77,10 +114,26 @@ function sessionQueue(device: GPUDevice, isReleased: () => boolean): Queue {
     submit(buffers) {
       if (isReleased()) return
       submits++
+      if (door.hook !== null) door.hook.submitted(buffers)
       device.queue.submit(buffers)
     },
     onSubmittedWorkDone: () => device.queue.onSubmittedWorkDone(),
   }
+}
+
+/** `handle`'s door (`Door`): its encoders go through it, the hook's while one is set, one test
+ *  otherwise. */
+function openDoor(handle: Record<string, unknown>, device: GPUDevice) {
+  const raw = handle.createCommandEncoder as Door['raw'] | undefined
+  const door: Door = {
+    hook: null,
+    raw: raw ?? ((descriptor) => device.createCommandEncoder(descriptor)),
+  }
+  if (raw)
+    handle.createCommandEncoder = (descriptor?: GPUCommandEncoderDescriptor) =>
+      door.hook === null ? raw(descriptor) : door.hook.encoder(descriptor)
+  doors.set(handle, door)
+  return door
 }
 
 /** `device` as the session tagged `tag` sees it, and `release`, which makes it inert. */
@@ -131,7 +184,7 @@ export function sessionHandle(device: GPUDevice, tag: string) {
       scopes--
       return device.popErrorScope()
     }
-  handle.queue = sessionQueue(device, () => released)
+  handle.queue = sessionQueue(device, () => released, openDoor(handle, device))
   devices.set(handle, device)
   return {
     device: handle as unknown as GPUDevice,

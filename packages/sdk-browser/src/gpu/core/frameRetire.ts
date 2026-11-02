@@ -60,7 +60,7 @@ export function openEncoder(device: GPUDevice, make: () => GPUCommandEncoder) {
 /** Whether `encoder` was made by `openEncoder` (open or settled since). */
 export const isMadeEncoder = (encoder: GPUCommandEncoder) => made.has(encoder)
 
-/** @internal Whether `encoder` was submitted or dropped. */
+/** Whether `encoder` was submitted or dropped. */
 export const isSettledEncoder = (encoder: GPUCommandEncoder) => settledEncoders.has(encoder)
 
 /**

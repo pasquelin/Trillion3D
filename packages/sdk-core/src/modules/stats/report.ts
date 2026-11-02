@@ -1,8 +1,13 @@
 import { MIB } from '../../../../math/src/constants.ts'
-import { mean, quantileOf, sum } from '../../../../math/src/scalar/quantile.ts'
-import { clamp, saturate } from '../../../../math/src/scalar/reals.ts'
+import { sum } from '../../../../math/src/scalar/quantile.ts'
+import { saturate } from '../../../../math/src/scalar/reals.ts'
 import type { FrameMetrics } from '../../contracts/metrics.ts'
-import { frameStatistics } from '../../diagnostic/frameStatistics.ts'
+import type {
+  FrameBound,
+  GpuStageTime,
+  GpuTimeWindow,
+  TimeWindow,
+} from '../../diagnostic/frameTime.ts'
 import {
   MEMORY_KINDS,
   SCENE_ROWS,
@@ -16,17 +21,18 @@ import {
 
 /**
  * The stats report: the last second of the world turned into the numbers the profiler panel shows.
- * Pure: it reads a window of samples and returns rows, with no clock, no DOM and no GPU. Every
- * section adds up to its total through a remainder row that is always present, rows keep a fixed
- * order and are never sorted or dropped, and every value is a mean over the window
- * (GPU and shadows) or a median (CPU).
+ * Pure: it reads the frame's time as the engine's instrument read it (`world.diagnostic.time`,
+ * `TimeWindow`) and returns rows, with no clock, no DOM and no GPU. Every section adds up to its
+ * total through a remainder row that is always present, rows keep a fixed order and are never
+ * sorted or dropped, and every time is the instrument's mean over the window, the medians said as
+ * such: the one statistic of every reader (`../../diagnostic/frameTime.ts`).
  */
 
 export interface StatsRow {
   /** Stable id: a `words.ts` key, or a GPU pass's own name when `raw`. */
   readonly key: string
   readonly raw?: boolean
-  /** Mean over the last second (median for the CPU rows); null = not measured (shown `—`). */
+  /** Mean over the last second; null = not measured (shown `—`). */
   readonly value: number | null
   /** Max over the last second (times only), null otherwise. */
   readonly max: number | null
@@ -59,20 +65,28 @@ export interface StatsSection {
 
 /** The always-visible summary. */
 interface StatsSummary {
+  /** Images a second: 1000 over the mean interval. */
   readonly fps: number | null
-  /** The median frame time of the window. */
+  /** The mean interval of the window, the rate's inverse; its median and 95th percentile beside. */
   readonly frameMs: number | null
+  readonly frameP50Ms: number | null
+  readonly frameP95Ms: number | null
   /** The GPU time, the last one measured when `gpuLast` or `held`. */
   readonly gpuMs: number | null
   /** `gpuMs` of this frame's own image: null when `held` or `gpuLast`. */
   readonly gpuNowMs: number | null
-  /** The median main-thread time of a frame over the window: the engine's CPU total is its own
-   *  (`cpu` section). */
+  /** The mean main-thread time of a frame over the window. */
   readonly cpuMs: number | null
-  /** frameMs − max(gpuMs, cpuMs), ≥ 0: time waiting for the display. */
+  /** The mean interval less the busier processor's mean: time waiting for the next refresh, so
+   *  `frameMs` = max(`cpuMs`, `gpuMs`) + `waitMs` (`FrameWindow.waitMs`). */
   readonly waitMs: number | null
+  /** What the processor that holds the frame must give up for one refresh fewer, and the rate
+   *  that buys (`FrameWindow.toNextRefreshMs`); null at one refresh or when no processor holds it. */
+  readonly toNextRefreshMs: number | null
+  readonly rateAtNextRefresh: number | null
   readonly refreshMs: number | null
-  /** The GPU's idle before its last measured image (`gpuIdleMs`), ms; null unmeasured. */
+  /** The GPU's mean idle before an image, at most (`GpuTimeWindow.idleAtMost`), ms; null
+   *  unmeasured. */
   readonly gpuIdleMs: number | null
   /** The watched world's place among the page's worlds, from 0 (the first made is the main
    *  view), and how many worlds the page has; the panel names them when there are several. */
@@ -85,7 +99,8 @@ interface StatsSummary {
   /** The GPU time is an earlier image's (held image / no timestamp sample yet). */
   readonly gpuLast: boolean
   /** The refreshes an image typically stayed on screen over the window: the median interval over
-   *  the refresh, rounded, at least 1; null without a measured interval or a refresh. */
+   *  the refresh, rounded, at least 1; null without a measured interval or a refresh
+   *  (`FrameWindow.refreshes`). */
   readonly refreshesPerImage: number | null
   /** Share of frames per refreshes held: 1, 2, 3, 4, 5+ → fps = (1000 / refreshMs) / n (5+ shown "≤ fps"). */
   readonly cadence: readonly {
@@ -100,41 +115,32 @@ export interface StatsReport {
   readonly sections: readonly StatsSection[] // in STATS_TABS order, only the parts switched on
 }
 
-/** One GPU device sample (sampled every few images): the image's time and each pass's own share, classified. */
-export interface StatsGpuSample {
-  readonly frameMs: number
-  /** The shadow `…Ms` counters of the image the sample was taken on, by frame metric field. */
-  readonly shadowMs: Readonly<Record<string, number>>
-  /** Each timed pass: its label, its stage (null when no declaration names it), its own share (`passOwnMs`). */
-  readonly passes: readonly {
-    readonly name: string
-    readonly stage: string | null
-    readonly ms: number
-  }[]
-}
-
-/** What the page section reads of a world beside the watched one: the last second. */
+/** What the page section reads of a world beside the watched one: its frame time instrument's
+ *  last window (`world.diagnostic.time`), as the watched world's. */
 export interface StatsWorldFigures {
-  /** Frames a second drawn in the last second; null with fewer than two frames (held). */
+  /** Images a second: 1000 over the window's mean interval; null before a read. */
   readonly fps: number | null
-  /** Its last GPU frame time, ms. */
+  /** The mean GPU time of its main images over the last window that timed one, ms. */
   readonly gpuMs: number | null
-  /** The GPU time its other views' images took over the last second, ms; null with no view. */
+  /** The GPU time its views beside the main one took over the last second, ms: each view image
+   *  drawn at its view's mean GPU time; null with no timed view image. */
   readonly viewsGpuMs: number | null
-  /** The median main-thread frame time, ms. */
+  /** The mean main-thread frame time over the window, ms. */
   readonly cpuMs: number | null
 }
 
 /** The page's figures behind the `page` section: the other worlds and the watched one's views. */
 interface StatsPageWindow {
-  /** The watched world's frames a second over the last second, counted as the other worlds' are;
-   *  null with fewer than two frames. */
+  /** The watched world's images a second over its time window, counted as the other worlds'
+   *  are; null before a read. */
   readonly fps: number | null
-  /** The watched world's last GPU frame time, ms. */
+  /** The watched world's mean GPU frame time over its time window, ms. */
   readonly gpuMs: number | null
-  /** The GPU time of its views beside the main one over the last second, ms; null with none. */
+  /** The GPU time of its views beside the main one over the last second, ms, counted as the
+   *  other worlds' are; null with none. */
   readonly viewsGpuMs: number | null
-  /** Each view beside the main one's last GPU frame time, by the view's index (a hole is null). */
+  /** Each view beside the main one's mean GPU time over the watched world's time window, by the
+   *  view's index (a hole is null). */
   readonly views: readonly (number | null)[]
   /** The page's other worlds. */
   readonly others: readonly StatsWorldFigures[]
@@ -151,29 +157,23 @@ export interface StatsProfileLine {
 
 /** What the collector hands the report: the last second of the world. */
 export interface StatsWindow {
-  /** Each drawn frame's rafIntervalMs, NaN unmeasured. */
-  readonly intervalsMs: readonly number[]
-  readonly refreshMs: number | null
-  /** The median main-thread frame time over the window's frames, ms; null before a frame. */
-  readonly cpuMs: number | null
-  /** The median of the engine's whole-image CPU time over the step window the stages come from,
-   *  ms; null when the window was not read. */
-  readonly cpuTotalMs: number | null
-  /** Every CPU stage of the engine, in its order, by `words.ts` key (`cpu.<stage>`), ms: the sum of
-   *  its steps' medians over the engine's step window, 0 when none ran, null when the window was
-   *  not read. */
-  readonly cpuStages: readonly (readonly [key: string, ms: number | null])[]
-  /** GPU samples of the last second, oldest first; the last sample alone when none fell in it. */
-  readonly gpu: readonly StatsGpuSample[]
+  /** The frame's time over the instrument's last window (`world.diagnostic.time`); null before its
+   *  first read, or for a world that has no such instrument. */
+  readonly time: TimeWindow | null
+  /** The GPU part of the last window that had a GPU sample: `time`'s, or an earlier one's when
+   *  `gpuLast`. */
+  readonly gpu: GpuTimeWindow | null
+  /** Every CPU stage of the engine, in its order, the instrument's own time last: its row's
+   *  `words.ts` key (`cpu.<stage>`) and its stage in `time.cpu`. */
+  readonly cpuStages: readonly (readonly [key: string, stage: string])[]
   /** GPU stages to show, in pipeline order: every stage seen since the start (sticky). Unclassified
-   *  passes go to stage key 'unclassified', last before the remainder. */
+   *  passes go to stage key 'unclassified', the work outside the images to 'outside', last before
+   *  the remainder. */
   readonly gpuStages: readonly string[]
   /** Pass names seen since the start, per stage, first-seen order (sticky). */
   readonly gpuPassesSeen: Readonly<Record<string, readonly string[]>>
   /** The last frame's counters (shadow counters, memory, scene). */
   readonly last: FrameMetrics
-  /** The GPU's idle before the last measured image, ms; null unmeasured. */
-  readonly gpuIdleMs: number | null
   /** The watched world's place among the page's worlds and their number. */
   readonly world: { readonly index: number; readonly count: number }
   /** The page's other worlds and the watched one's views; null when the section is not read. */
@@ -191,9 +191,12 @@ export interface StatsWindow {
 interface StatsDiagnosis {
   /** The stutters among the window's frame intervals. */
   readonly stutters: number
+  /** The processor that bound the window's frame (`FrameWindow.bound`): the verdict's and the
+   *  saving's one decision. */
+  readonly bound: FrameBound | null
   readonly cpuMs: number | null
-  /** The GPU time deciding the verdict: null for a held or earlier image. */
-  readonly gpuNowMs: number | null
+  /** The GPU time the verdict states: null for a held or earlier image. */
+  readonly gpuMs: number | null
   readonly cpuSubmitMs: number | null
   readonly pagesLoading: number
   readonly refreshMs: number | null
@@ -203,9 +206,6 @@ export type StatsParts = { readonly [T in StatsTab]: boolean } & { readonly pane
 
 /** Refreshes a frame held that the cadence counts apart: this many and more are one bucket. */
 export const CADENCE_BUCKETS = 5
-
-/** The GPU stage key of a pass no declaration names. */
-export const UNCLASSIFIED = 'unclassified'
 
 const share = (value: number | null, total: number | null) =>
   value === null || total === null || !(total > 0) ? null : saturate(value / total)
@@ -237,91 +237,76 @@ function remainderRow(
   return measured(key, value, null, unit, total, { remainder: true })
 }
 
-/** The sum and the highest of a figure over the window's samples. */
-interface Tally {
-  sum: number
-  max: number
-}
-
-/** A row of a tally over `count` samples: the mean (a sample lacking the figure counts 0) and the
- *  highest, null when no sample was taken. */
-function tallyRow(
+/** A row of a time of the instrument (`TimeStat`): its mean and highest, its share of `total`;
+ *  null when the window did not measure it. */
+const statRow = (
   key: string,
-  tally: Tally | undefined,
-  count: number,
+  stat: { mean: number; max: number } | undefined,
   total: number | null,
   extra?: Partial<StatsRow>,
-): StatsRow {
-  const { sum: all, max } = tally ?? { sum: 0, max: 0 }
-  return measured(key, count ? all / count : null, count ? max : null, 'ms', total, extra)
-}
+) => measured(key, stat?.mean ?? null, stat?.max ?? null, 'ms', total, extra)
+
+/** Each pass label's group, found once (`passGroup`). */
+const groupOf = new Map<string, string>()
 
 /** A pass's group: its label without the number of the chunk, light or set it works on
  *  (`vsm.render.cull 12` → `vsm.render.cull`), so the passes of one family read as one row. */
-const passGroup = (name: string) => name.replace(/\s+\d+$/, '')
+function passGroup(name: string) {
+  let group = groupOf.get(name)
+  if (group === undefined) groupOf.set(name, (group = name.replace(/\s+\d+$/, '')))
+  return group
+}
 
-/** The GPU section: each stage of the pipeline by the mean over the window's samples of its passes'
- *  own shares (a pass or stage a sample lacks counts 0, in the mean and the max), the passes inside
- *  it, then what the image holds beyond the timed passes. The stages and passes are the window's
- *  sticky lists. */
+/** A group of a stage's passes: the means and the highest of its passes summed, how many passes
+ *  it holds, whether one was measured. */
+type PassGroup = { mean: number; max: number; count: number; seen: boolean }
+
+/** A stage's passes by group (`passGroup`): each pass's mean over the images it ran in, and its
+ *  highest, summed into its group. */
+function passGroups(stage: GpuStageTime | undefined, names: readonly string[]) {
+  const groups = new Map<string, PassGroup>()
+  for (const name of names) {
+    const key = passGroup(name),
+      stat = stage?.passes[name]
+    let group = groups.get(key)
+    if (!group) groups.set(key, (group = { mean: 0, max: 0, count: 0, seen: false }))
+    group.mean += stat?.mean ?? 0
+    group.max += stat?.max ?? 0
+    group.count++
+    group.seen ||= !!stat
+  }
+  return groups
+}
+
+/** The GPU section: what the device did per frame, the image and the work outside it
+ *  (`TimeWindow.gpu`): each stage of the pipeline by the mean of its passes' own shares over the
+ *  images that ran it, the passes inside it, then what the frame holds beyond the timed passes.
+ *  The stages and passes are the window's sticky lists. */
 function gpuSection(span: StatsWindow, total: number | null): StatsSection {
   const { gpu } = span
-  const stages = new Map<string, Tally & { passes: Map<string, Tally> }>()
-  const add = (tally: Tally, ms: number) => {
-    tally.sum += ms
-    if (ms > tally.max) tally.max = ms
-  }
-  for (const sample of gpu) {
-    const own = new Map<string, Map<string, number>>()
-    for (const { name, stage, ms } of sample.passes) {
-      const key = stage ?? UNCLASSIFIED
-      let passes = own.get(key)
-      if (!passes) own.set(key, (passes = new Map()))
-      const group = passGroup(name)
-      passes.set(group, (passes.get(group) ?? 0) + ms)
-    }
-    for (const [key, passes] of own) {
-      let stat = stages.get(key)
-      if (!stat) stages.set(key, (stat = { sum: 0, max: 0, passes: new Map() }))
-      let stageMs = 0
-      for (const [name, ms] of passes) {
-        let pass = stat.passes.get(name)
-        if (!pass) stat.passes.set(name, (pass = { sum: 0, max: 0 }))
-        add(pass, ms)
-        stageMs += ms
-      }
-      add(stat, stageMs)
-    }
-  }
   const rows = span.gpuStages.map((stage) => {
-    const stat = stages.get(stage)
-    const groups = new Map<string, number>()
-    for (const name of span.gpuPassesSeen[stage] ?? []) {
-      const group = passGroup(name)
-      groups.set(group, (groups.get(group) ?? 0) + 1)
-    }
-    const children = [...groups].map(([group, count]) =>
-      tallyRow(group, stat?.passes.get(group), gpu.length, total, { raw: true, count }),
+    const children = [...passGroups(gpu?.stages[stage], span.gpuPassesSeen[stage] ?? [])].map(
+      ([group, { mean, max, count, seen }]) =>
+        statRow(group, seen ? { mean, max } : undefined, total, { raw: true, count }),
     )
-    return tallyRow(`gpu.${stage}`, stat, gpu.length, total, { children })
+    return statRow(`gpu.${stage}`, gpu?.stages[stage], total, { children })
   })
   rows.push(remainderRow('gpu.untimed', total, rows, 'ms'))
   return { id: 'gpu', total, unit: 'ms', rows }
 }
 
-/** The CPU section: the stages the collector hands over, in its order, then the rest of the frame,
- *  then the `?profile` rows when the page asked for them. The stages and the total are medians over
- *  the same step span. The total is the engine's whole-image time (`totalMs`), which stops before
- *  the host's own steps (arrivals, pending, retain, submit) are sampled, so the stages can exceed
- *  it: the total is then their sum, and the rest row is never negative. Both are null when the
- *  span was not read. The profile rows are measures of their own, outside the sum. */
+/** The CPU section: the stages the collector hands over, in its order (the instrument's own time
+ *  last), then the rest of the frame, then the `?profile` rows when the page asked for them. The
+ *  stages are the instrument's means and highest of each stage's bounds per image; the total is
+ *  the frame's whole main-thread time (`cpuFrameMs`), or the stages' sum when they pass it, so the
+ *  rest row is never negative. Null when the window was not read. The profile rows are measures of
+ *  their own, outside the sum. */
 function cpuSection(span: StatsWindow): StatsSection {
-  const read = span.cpuStages.filter(([, ms]) => ms !== null)
-  // A read without the whole-image time still has its stages: the total is then their sum.
-  const total = read.length
-    ? Math.max(span.cpuTotalMs ?? 0, sum(read.map(([, ms]) => ms!)))
-    : span.cpuTotalMs
-  const rows = span.cpuStages.map(([key, ms]) => measured(key, ms, null, 'ms', total))
+  const cpu = span.time?.cpu
+  const read = span.cpuStages.flatMap(([, stage]) => cpu?.[stage]?.mean ?? [])
+  const frameMs = span.time?.frame.cpuMs?.mean ?? null
+  const total = read.length ? Math.max(frameMs ?? 0, sum(read)) : frameMs
+  const rows = span.cpuStages.map(([key, stage]) => statRow(key, cpu?.[stage], total))
   rows.push(remainderRow('cpu.rest', total, rows, 'ms'))
   // The profile rows are measures of their own: after the remainder, outside the sum and shares.
   for (const { key, raw, p50, p95 } of span.profile)
@@ -341,18 +326,14 @@ function counterRow(
   return measured(key, unit === 'MiB' ? mib(value) : (value ?? null), null, unit, total)
 }
 
-/** The shadows section: the passes' times in the table's order, as means over the window, then the
+/** The shadows section: the passes' times in the table's order, the last frame's, then the
  *  counters (the light count is the scene's, the pool's bytes the memory's). */
 function shadowsSection(span: StatsWindow): StatsSection {
   const { last } = span
-  const times = SHADOW_TIME_COUNTERS.map(({ field, key }) => {
-    const samples = span.gpu.flatMap((sample) => sample.shadowMs[field] ?? [])
-    const value = samples.length ? mean(samples) : (last[field] ?? null)
-    return { key, value, max: samples.length ? Math.max(...samples) : value }
-  })
+  const times = SHADOW_TIME_COUNTERS.map(({ field, key }) => ({ key, value: last[field] ?? null }))
   const measuredTimes = times.filter((time) => time.value !== null)
   const total = measuredTimes.length ? sum(measuredTimes.map((time) => time.value!)) : null
-  const rows = times.map((time) => measured(time.key, time.value, time.max, 'ms', total))
+  const rows = times.map((time) => measured(time.key, time.value, null, 'ms', total))
   return {
     id: 'shadows',
     total,
@@ -388,8 +369,8 @@ function sceneSection(span: StatsWindow): StatsSection {
 }
 
 /** The page section: how busy all the page's worlds keep the GPU and the main thread, as a share
- *  of each second (Σ msᵢ·fpsᵢ / 1000 ms: each world's last GPU frame time and median CPU frame
- *  time times the frames it drew in the last second, so a held world costs nothing; the CPU's adds
+ *  of each second (Σ msᵢ·fpsᵢ / 1000 ms: each world's mean GPU and CPU frame times times the
+ *  frames it drew in the last second, so a held world costs nothing; the CPU's adds
  *  up, the worlds sharing one main thread; past 100 % the GPU times overlap). The GPU time of a
  *  world's views beside its main one over the second is added, and each of the watched world's
  *  views shows its last GPU frame time and its share of the world's frame, `view 2` the first
@@ -431,91 +412,82 @@ function pageSection(page: StatsPageWindow, summary: StatsSummary): StatsSection
   return rows.length ? { id: 'page', total: null, unit: '%', rows } : null
 }
 
-/** The refreshes an image typically stayed on screen: the median of the measured intervals over
- *  the refresh, rounded, at least 1; null without a measured interval or a refresh. */
-function refreshesPerImageOf(intervals: readonly number[], refreshMs: number | null) {
-  if (!refreshMs || !(refreshMs > 0)) return null
-  const median = quantileOf(
-    intervals.filter((interval) => Number.isFinite(interval) && interval > 0),
-    0.5,
-  )
-  return median === null || median === undefined
-    ? null
-    : Math.max(1, Math.round(median / refreshMs))
+/** The share of the window's images per refreshes held, 1 to `CADENCE_BUCKETS` (the last one and
+ *  more), from the instrument's shares; none without a measured interval or a refresh. */
+function cadenceOf(time: TimeWindow | null): StatsSummary['cadence'] {
+  const refreshMs = time?.refreshMs
+  if (!time || !refreshMs || !time.frame.shares.length) return []
+  const held = new Array<number>(CADENCE_BUCKETS).fill(0)
+  for (const { refreshes, share } of time.frame.shares)
+    held[Math.min(refreshes, CADENCE_BUCKETS) - 1] += share
+  return held.map((share, i) => ({ refreshes: i + 1, fps: 1000 / refreshMs / (i + 1), share }))
 }
 
-/** The share of the window's frames per refreshes held, 1 to `CADENCE_BUCKETS` (the last one and
- *  more); none without a measured interval or a refresh. */
-function cadenceOf(
-  intervals: readonly number[],
-  refreshMs: number | null,
-): StatsSummary['cadence'] {
-  if (!refreshMs || !(refreshMs > 0)) return []
-  const held = new Array<number>(CADENCE_BUCKETS).fill(0)
-  let counted = 0
-  for (const interval of intervals) {
-    if (Number.isNaN(interval)) continue
-    held[clamp(Math.round(interval / refreshMs), 1, CADENCE_BUCKETS) - 1]++
-    counted++
+/** The summary's figures from the instrument's window: the rate and its mean interval, the
+ *  median and 95th percentile said apart, the processors' means, and the interval explained. */
+function timeFigures(span: StatsWindow) {
+  const { time, gpu } = span
+  const frame = time?.frame
+  const gpuMs = gpu?.frame?.mean ?? null
+  return {
+    fps: frame?.rate ?? null,
+    frameMs: frame?.intervalMs?.mean ?? null,
+    frameP50Ms: frame?.intervalMs?.p50 ?? null,
+    frameP95Ms: frame?.intervalMs?.p95 ?? null,
+    gpuMs,
+    // A held or earlier image's GPU time is shown as the last one measured but decides nothing.
+    gpuNowMs: span.held || span.gpuLast ? null : gpuMs,
+    cpuMs: frame?.cpuMs?.mean ?? null,
+    waitMs: frame?.waitMs ?? null,
+    toNextRefreshMs: frame?.toNextRefreshMs ?? null,
+    rateAtNextRefresh: frame?.rateAtNextRefresh ?? null,
+    refreshMs: time?.refreshMs ?? null,
+    gpuIdleMs: gpu?.idleAtMost?.mean ?? null,
+    refreshesPerImage: frame?.refreshes ?? null,
+    cadence: cadenceOf(time),
   }
-  return counted
-    ? held.map((n, i) => ({
-        refreshes: i + 1,
-        fps: 1000 / refreshMs / (i + 1),
-        share: n / counted,
-      }))
-    : []
 }
 
 /**
  * The report of `window` for the parts switched on: the summary, then one section per tab present,
- * in `STATS_TABS` order. GPU and shadows values are means over the window, CPU values medians; each section's rows and remainder
- * add up to its total. The bottleneck verdict (its id) is `diagnose` over the figures the summary
- * already holds, so no number is computed twice; it is null when neither the CPU nor the current
- * GPU time is known.
+ * in `STATS_TABS` order. Every time is the instrument's (`world.diagnostic.time`): means over its
+ * window, the medians said as such; each section's rows and remainder add up to its total. The
+ * bottleneck verdict (its id) is `diagnose` over the figures the summary already holds, so no
+ * number is computed twice; it is null when neither the CPU nor the current GPU time is known.
  */
 export function statsReport(
   span: StatsWindow,
   parts: StatsParts,
   diagnose: (input: StatsDiagnosis) => string,
 ): StatsReport {
-  const { last, refreshMs } = span
-  const { fps, p50Ms: frameMs, stutters } = frameStatistics(span.intervalsMs)
-  const gpuMs = span.gpu.length ? mean(span.gpu.map((s) => s.frameMs)) : (last.gpuFrameMs ?? null)
-  const cpuMs = span.cpuMs
-  // A held or earlier image's GPU time is shown as the last one measured but decides nothing.
-  const gpuNow = span.held || span.gpuLast ? null : gpuMs
-  const busy = gpuNow === null && cpuMs === null ? null : Math.max(gpuNow ?? 0, cpuMs ?? 0)
+  const { last } = span
+  const figures = timeFigures(span)
+  const { cpuMs, gpuNowMs } = figures
   const summary: StatsSummary = {
-    fps,
-    frameMs,
-    gpuMs,
-    gpuNowMs: gpuNow,
-    cpuMs,
-    waitMs: frameMs === null || busy === null ? null : Math.max(0, frameMs - busy),
-    refreshMs,
-    gpuIdleMs: span.gpuIdleMs,
+    ...figures,
     worldIndex: span.world.index,
     worldCount: span.world.count,
     bottleneck:
-      cpuMs === null && gpuNow === null
+      cpuMs === null && gpuNowMs === null
         ? null
         : diagnose({
-            stutters: stutters ?? 0,
+            stutters: span.time?.frame.stutters ?? 0,
+            bound: span.time?.frame.bound ?? null,
             cpuMs,
-            gpuNowMs: gpuNow,
+            gpuMs: gpuNowMs,
             cpuSubmitMs: last.cpuSubmitMs ?? null,
             pagesLoading: last.pagesLoading ?? 0,
-            refreshMs,
+            refreshMs: figures.refreshMs,
           }),
     held: span.held,
     gpuLast: span.gpuLast,
-    refreshesPerImage: refreshesPerImageOf(span.intervalsMs, refreshMs),
-    cadence: cadenceOf(span.intervalsMs, refreshMs),
   }
+  // What the device did per frame: the image and the work outside it, per round sampled (a round
+  // with none counts 0); with that work unmeasured, the image's alone, which the rows then fill.
+  const deviceMs = figures.gpuMs === null ? null : figures.gpuMs + (span.gpu?.outside?.mean ?? 0)
   const builders: { readonly [T in StatsTab]: () => StatsSection | null } = {
     page: () => (span.page ? pageSection(span.page, summary) : null),
-    gpu: () => gpuSection(span, gpuMs),
+    gpu: () => gpuSection(span, deviceMs),
     cpu: () => cpuSection(span),
     shadows: () => shadowsSection(span),
     memory: () => memorySection(last),

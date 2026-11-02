@@ -24,7 +24,7 @@ export type {
   StageProfileEntry,
   StageQuantiles,
 } from '../../sdk-core/src/runtime/stageProfile.ts'
-export { FRAME_VERDICTS } from '../../sdk-core/src/contracts/metrics.ts'
+export { FRAME_VERDICTS, HELD_FRAME_VERDICTS } from '../../sdk-core/src/contracts/metrics.ts'
 export type {
   EngineCapabilities,
   FrameMetrics,
@@ -36,4 +36,16 @@ export type {
   TessellationLoss,
   ViewFrameMetrics,
 } from '../../sdk-core/src/contracts/metrics.ts'
+export type {
+  FrameBound,
+  FrameExplained,
+  FrameWindow,
+  GpuStageTime,
+  GpuTimeWindow,
+  TimeHandle,
+  TimeImage,
+  TimeOptions,
+  TimeStat,
+  TimeWindow,
+} from '../../sdk-core/src/diagnostic/frameTime.ts'
 export { frameStatistics, summarize } from '../../sdk-core/src/diagnostic/frameStatistics.ts'

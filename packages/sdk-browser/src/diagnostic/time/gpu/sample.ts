@@ -8,8 +8,7 @@ import {
 import type { TimingPart } from './encoder.ts'
 import type { ImageSpan } from './timeline.ts'
 import type { Stale } from './slotMemory.ts'
-import { envelope, placePasses, setOwnShares, type TimedPass } from './spans.ts'
-import { coveredLength } from '../../../../../math/src/sequence/span.ts'
+import { coveredMs, envelope, placePasses, setOwnShares, type TimedPass } from './spans.ts'
 
 export function createSampleEmitter(onSample: (sample: GpuTimingSample) => void) {
   return (sample: GpuTimingSample) => {
@@ -22,9 +21,11 @@ export function createSampleEmitter(onSample: (sample: GpuTimingSample) => void)
 }
 
 /** The sample of an image whose timing failed: every duration null, the reason named. One shape
- *  for the two ways it fails, so a field added to the sample cannot reach one and miss the other. */
-export const failedSample = (frame: number, error: string): GpuTimingSample => ({
+ *  for the two ways it fails, so a field added to the sample cannot reach one and miss the other.
+ *  `round` is the one the image opened in (`TimingState.round`). */
+export const failedSample = (frame: number, error: string, round = frame): GpuTimingSample => ({
   frame,
+  round,
   totalMs: null,
   frameMs: null,
   frameMsReason: 'failed',
@@ -34,6 +35,22 @@ export const failedSample = (frame: number, error: string): GpuTimingSample => (
   idleBetweenMs: null,
   passes: [],
   error,
+})
+
+/** The sample of a round of the work outside the images admitted that submitted no encoder
+ *  (`./outside.ts`): 0 ms, no pass, no readback — that work's time is per round sampled, never per
+ *  round that had some. */
+export const emptySample = (round: number): GpuTimingSample => ({
+  frame: round,
+  round,
+  totalMs: 0,
+  frameMs: 0,
+  frameMsReason: null,
+  pairs: { valid: 0, unwritten: 0, invalid: 0 },
+  submittedMs: 0,
+  hostGapMs: null,
+  idleBetweenMs: null,
+  passes: [],
 })
 
 export function timingEntries(parts: Iterable<TimingPart>) {
@@ -59,19 +76,6 @@ const submissionsOf = (submissionSpans: SubmissionSpans) =>
       spanMs: nanosecondsToMs(Number(span.endNs - span.beginNs)),
     }))
 
-/** The milliseconds the submission `spans` cover, an overlap once. */
-const coveredMs = (spans: ImageSpan[]) =>
-  nanosecondsToMs(
-    Number(
-      coveredLength(
-        spans,
-        (span) => span.beginNs,
-        (span) => span.endNs,
-        0n,
-      ),
-    ),
-  )
-
 /**
  * Reconstruct one image from device timestamp pairs without counting host gaps as GPU work. A
  * pass's pair is `unwritten` when neither timestamp is this image's (zero, or the value its slot
@@ -79,9 +83,16 @@ const coveredMs = (spans: ImageSpan[]) =>
  * precedes the beginning, and valid otherwise. The span is the earliest beginning to the latest end
  * of the valid pairs alone: passes without one add nothing to it and never void it, and it is null
  * only for an image with no valid pair at all. A pass whose pair is invalid may lie outside it, so the span is then a lower
- * bound, and the `span` returned for the idle to the next image (whole or none) is null.
+ * bound, and the `span` returned for the idle to the next image (whole or none) is null. `spans`
+ * are its submissions' on the device's clock. With `grid`, the sample's `gridNs` is the grid its
+ * timestamps lie on (`placePasses`), 0 otherwise.
  */
-export function summarizeTimestamps(entries: TimingEntry[], values: BigUint64Array, stale: Stale) {
+export function summarizeTimestamps(
+  entries: TimingEntry[],
+  values: BigUint64Array,
+  stale: Stale,
+  grid = false,
+) {
   const pairs: TimingPairs = { valid: 0, unwritten: 0, invalid: 0 }
   // The enclosing span of the image, and of each submission inside it, come from these same
   // timestamps: the earliest beginning to the latest end. Passes the device overlaps are covered
@@ -97,7 +108,7 @@ export function summarizeTimestamps(entries: TimingEntry[], values: BigUint64Arr
     image = envelope(spans),
     frameMsReason: FrameMsReason | null = image ? null : 'no-valid-pair',
     frameMs = image && nanosecondsToMs(Number(image.endNs - image.beginNs))
-  if (image) placePasses(timed, image.beginNs)
+  const gridNs = image ? placePasses(timed, image.beginNs, grid) : 0
   const submissions = submissionsOf(submissionSpans)
   // A submission is one contiguous GPU execution, so the image's GPU time is what the submission
   // spans cover — not `frameMs`, which also holds the host time between two submissions. Two
@@ -119,8 +130,10 @@ export function summarizeTimestamps(entries: TimingEntry[], values: BigUint64Arr
       hostGapMs,
       submissions,
       passes,
+      gridNs,
     },
     span,
+    spans,
   }
 }
 

@@ -11,6 +11,7 @@ const counts = (submits: number) =>
 
 const frame = (gpuMs: number, sample: FrameRecord['sample'] = null): FrameRecord => ({
   drawn: true,
+  frame: null,
   gpu: {
     passes: [
       {
