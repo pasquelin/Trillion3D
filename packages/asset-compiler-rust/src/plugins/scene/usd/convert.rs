@@ -10,7 +10,7 @@ pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> R
     let started = Instant::now();
     let file = single_input(request.inputs, NAME, ".usd, .usda or .usdc")?;
     let images = crate::plugins::scene::image_root(request.source);
-    let root = fs::canonicalize(&images).unwrap_or_else(|_| images.clone());
+    let root = layer_root(&images, file);
     let stage = open(file, &root)?;
     (request.progress)(
         json!({"phase":"import-source","step":"scan","plugin":NAME,"layers":stage.layer_count()}),
@@ -19,7 +19,7 @@ pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> R
     // Size and fingerprint from the one read pass, not a stat beside it.
     let (sha256, size) = crate::hash_file_sized(file)?;
     scene.read_source(file, usize::try_from(size).unwrap_or(usize::MAX), &sha256);
-    traverse(&mut scene, &stage, (&images, root), request);
+    traverse(&mut scene, &stage, &images, root, request);
     super::finish(
         scene,
         request,
@@ -28,6 +28,17 @@ pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> R
         started,
         "usd: no visible mesh or curves in this layer",
     )
+}
+
+/// The folder the layers are read under (`resolver.rs`): the source folder's, followed through its
+/// links; that of the file the source links to when it lies elsewhere, so a source that is a link
+/// opens with the layers beside the file it names.
+fn layer_root(images: &Path, file: &Path) -> PathBuf {
+    let root = fs::canonicalize(images).unwrap_or_else(|_| images.to_path_buf());
+    match fs::canonicalize(file) {
+        Ok(real) if !real.starts_with(&root) => real.parent().map_or(root, Path::to_path_buf),
+        _ => root,
+    }
 }
 
 /// Opens the composed layer, every layer it names read under `root` alone (`resolver.rs`). An
@@ -46,7 +57,8 @@ fn open(file: &Path, root: &Path) -> Result<usd::Stage> {
 fn traverse(
     scene: &mut SceneTables,
     stage: &usd::Stage,
-    (images, root): (&Path, PathBuf),
+    images: &Path,
+    root: PathBuf,
     request: &SceneRequest<'_>,
 ) {
     let mut world = World {
