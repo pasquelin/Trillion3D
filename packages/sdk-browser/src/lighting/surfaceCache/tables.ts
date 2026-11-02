@@ -18,7 +18,7 @@ import type {
   SurfaceCache,
 } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { isSettledEncoder, retire } from '../../gpu/core/frameRetire.ts'
 import { NO_MESH_CARDS, TABLE_AT, TABLE_HEADER_WORDS } from './layout.ts'
 
 /**
@@ -301,12 +301,42 @@ interface TableState {
   buffer: GPUBuffer | undefined
   capacity: Capacity | undefined
   generation: number
+  /** Where an update's words wait for their copy (`sendUpload`), kept from image to image: the
+   *  range of the next update of the encoder `stagedFor` starts at `stagedAt`. */
+  staging: GPUBuffer | undefined
+  stagedFor: GPUCommandEncoder | undefined
+  stagedAt: number
 }
 
-/** Sends what `upload` holds into the tables: the words in an upload buffer of their own, each run copied
- *  from it on `encoder`; the upload buffer is retired, freed once the image is submitted. */
-function sendUpload(state: TableState, encoder: GPUCommandEncoder) {
-  const { upload, device } = state
+/** The kept upload staging's size, in bytes: an update of more than half of it has its own. */
+const STAGING_BYTES = 16384
+
+/** The kept staging's range of an update of `bytes` on `encoder`: the next one after the updates
+ *  of encoders not yet submitted — a write on the queue lands before their commands run, so each
+ *  takes its own range —, from the start once the encoder before was submitted. A staging with too
+ *  little room left is replaced, the one it replaces retired once the image is submitted: a copy
+ *  already encoded from it still reads it. */
+function stagingFor(state: TableState, encoder: GPUCommandEncoder, bytes: number) {
+  const before = state.stagedFor
+  if (before !== encoder && before && isSettledEncoder(before)) state.stagedAt = 0
+  state.stagedFor = encoder
+  if (!state.staging || state.staging.size < state.stagedAt + bytes) {
+    if (state.staging) retire(state.device, state.staging)
+    state.staging = state.device.createBuffer({
+      label: 'Trillion3D surface cache tables upload',
+      size: STAGING_BYTES,
+      usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    })
+    state.stagedAt = 0
+  }
+  const at = state.stagedAt
+  state.stagedAt = at + bytes
+  return at
+}
+
+/** An upload buffer of the words of an update too large for the kept staging — the tables made or
+ *  grown —, its own, retired once the image is submitted. */
+function ownStaging(device: GPUDevice, upload: Upload) {
   const staging = device.createBuffer({
     label: 'Trillion3D surface cache tables upload',
     size: upload.used * 4,
@@ -315,12 +345,39 @@ function sendUpload(state: TableState, encoder: GPUCommandEncoder) {
   })
   new Uint32Array(staging.getMappedRange()).set(upload.words.subarray(0, upload.used))
   staging.unmap()
+  retire(device, staging)
+  return staging
+}
+
+/** Sends what `upload` holds into the tables, each run copied on `encoder` where the update stands,
+ *  from the kept staging (`stagingFor`) the words written on the queue — an image's own small
+ *  update, made no buffer of —, or from an upload buffer of their own where they are more than half
+ *  of it (`ownStaging`). */
+function sendUpload(state: TableState, encoder: GPUCommandEncoder) {
+  const { upload, device } = state
+  const bytes = upload.used * 4
+  let staging: GPUBuffer, base: number
+  if (bytes > STAGING_BYTES / 2) {
+    staging = ownStaging(device, upload)
+    base = 0
+  } else {
+    base = stagingFor(state, encoder, bytes)
+    staging = state.staging!
+    // The words are a plain buffer's (`createUpload` makes them), never a shared one's.
+    const words = upload.words as Uint32Array<ArrayBuffer>
+    device.queue.writeBuffer(staging, base, words, 0, upload.used)
+  }
   const { runs } = upload
   for (let k = 0, from = 0; k < runs.length; k += 2) {
-    encoder.copyBufferToBuffer(staging, from * 4, state.buffer!, runs[k]! * 4, runs[k + 1]! * 4)
+    encoder.copyBufferToBuffer(
+      staging,
+      base + from * 4,
+      state.buffer!,
+      runs[k]! * 4,
+      runs[k + 1]! * 4,
+    )
     from += runs[k + 1]!
   }
-  retire(device, staging)
   upload.clear()
 }
 
@@ -387,6 +444,9 @@ export function createSurfaceTables(device: GPUDevice) {
     buffer: undefined,
     capacity: undefined,
     generation: 0,
+    staging: undefined,
+    stagedFor: undefined,
+    stagedAt: 0,
   }
 
   return {
@@ -398,9 +458,9 @@ export function createSurfaceTables(device: GPUDevice) {
     get generation() {
       return state.generation
     },
-    /** The bytes held. */
+    /** The bytes held: the tables and their upload staging. */
     get bytes() {
-      return state.buffer?.size ?? 0
+      return (state.buffer?.size ?? 0) + (state.staging?.size ?? 0)
     },
     /**
      * Brings the buffer level with `cache`, as a step of `encoder`: the records its passes changed are
@@ -419,6 +479,8 @@ export function createSurfaceTables(device: GPUDevice) {
     dispose() {
       state.buffer?.destroy()
       state.buffer = undefined
+      state.staging?.destroy()
+      state.staging = state.stagedFor = undefined
       source.cache = undefined as unknown as SurfaceCache
     },
   }
