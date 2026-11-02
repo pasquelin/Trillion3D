@@ -203,8 +203,8 @@ A history all over the budget is forgotten and moves the render scale at once; e
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
 percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmortization` of the way.
 Bounds: the page's `renderScale`, by default from the controller's floor to the display's default
-fraction (`displayResolutionFraction`); the floor is half the default per axis, a quarter of its
-pixels (`autoFloor`: 28 % on 2880×1800, 25 % from 3840×2160 on, whose default is 50 %);
+fraction (`displayResolutionFraction`); the floor is the lesser of 50 % and half the default's
+pixels (`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160 on, whose default is 50 %);
 `dynamicResolutionThrottlingMaxPercent` lowers the upper bound.
 
 With no budget named (0, the default; the reference fixes 33.3 ms), the budget is the page's frame
