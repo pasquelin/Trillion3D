@@ -2,7 +2,6 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import {
   COMPUTE,
-  computeSamplerEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
   computeUniformEntry,
@@ -25,16 +24,17 @@ import {
   OBJECT_SHADOW_PARAM_FLOATS,
   OBJECT_SHADOW_PROJECT_BINDINGS as B,
   OBJECT_SHADOW_SUBJECT_FLOATS,
+  TILE_SIDE,
   objectShadowLocalShader,
   objectShadowSunShader,
 } from './objectShadowProjectWgsl.ts'
 import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
-import type { TranslucentShadowAtlas } from './objectShadowAtlas.ts'
+import { TRANSLUCENT_SHADOW_TARGETS } from './translucentShadowRules.ts'
 import { writeShadowTile, type TranslucentShadowSlot } from './transmissionAtlas.ts'
 
 /**
- * THE PROJECTION PASSES OF THE TRANSLUCENT OBJECT SHADOWS (`objectShadowProjectWgsl.ts`): the subjects of a frame are grouped once by light and atlas and written into a storage
- * buffer in that order; a light's draw for an atlas names its range in the buffer. The projector, its records and its ranges belong to the view's kit and are refilled each image. A local light's draw is a triangle over its
+ * THE PROJECTION PASSES OF THE TRANSLUCENT OBJECT SHADOWS (`objectShadowProjectWgsl.ts`): the subjects of a frame are grouped once by light and written into a storage
+ * buffer in that order, each record naming its atlas; a light's one draw names its range in the buffer and reads every atlas, as layers of one array. The projector, its records and its ranges belong to the view's kit and are refilled each image. A local light's draw is a triangle over its
  * rectangle of the per-light mask, blended by the minimum; a sun's is a compute pass over its layer of the suns' mask. A draw takes its own slot of
  * the uniform buffer (one dynamic offset a draw), so the draws of one encoder do not overwrite each other.
  */
@@ -50,9 +50,7 @@ const programs = oncePerDevice((device) => {
   const entries = (stage: number, sun: boolean): GPUBindGroupLayoutEntry[] => [
     computeUniformEntry(B.params, { hasDynamicOffset: true }, stage),
     computeBufferEntry(B.subjects, 'read-only-storage', stage),
-    computeTextureEntry(B.coefficients0, 'float', '2d', stage),
-    computeTextureEntry(B.coefficients1, 'float', '2d', stage),
-    computeSamplerEntry(B.sampler, 'filtering', stage),
+    computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
     ...hizLevelZeroEntries(B.depth, stage),
     ...(sun
       ? [computeStorageTextureEntry(B.sunMask, VSM_SUN_MASK_FORMAT, 'read-write', '2d-array')]
@@ -101,19 +99,7 @@ const programs = oncePerDevice((device) => {
     undefined,
     'Trillion3D translucent object shadow sun',
   )
-  return {
-    local,
-    sun,
-    localLayout,
-    sunLayout,
-    sampler: device.createSampler({
-      label: 'Trillion3D translucent object shadow',
-      magFilter: 'linear',
-      minFilter: 'linear',
-      addressModeU: 'clamp-to-edge',
-      addressModeV: 'clamp-to-edge',
-    }),
-  }
+  return { local, sun, localLayout, sunLayout }
 })
 
 /** The image the projection reads: the camera and the size drawn. */
@@ -126,11 +112,10 @@ interface ProjectionImage {
   readonly far: number
 }
 
-/** The range of a light's subjects in one atlas, in the subjects buffer, and the slot of the uniform buffer its draw reads. */
+/** The range of a light's subjects in the subjects buffer, and the slot of the uniform buffer its draw reads. */
 interface ProjectionRange {
   /** The id of the light the range belongs to (`VsmProjectionLight.mapId`). */
   light: number
-  atlas: number
   first: number
   count: number
   /** The slot of the draw's uniform: its place among the frame's ranges. */
@@ -139,7 +124,7 @@ interface ProjectionRange {
 
 /** What a view holds of its projection: the buffers, and the bind groups of its draws. */
 export interface ObjectShadowProjector {
-  readonly lights: ReadonlyMap<number, readonly ProjectionRange[]>
+  readonly lights: ReadonlyMap<number, ProjectionRange>
   /** A local light's subjects into `layer`, of the given `format`, over `rect` (the first column and row, one past the last). False where nothing was drawn. */
   local(
     encoder: GPUCommandEncoder,
@@ -159,7 +144,8 @@ interface ProjectorInputs {
   readonly device: GPUDevice
   readonly image: ProjectionImage
   readonly depth: HizDepth
-  readonly atlases: readonly TranslucentShadowAtlas[]
+  /** Every atlas's coefficient layers, as one array (`ObjectShadowAtlases.array`). */
+  readonly array: GPUTextureView
   /** The subjects of the frame and the slot each was given (`slots[k]` for `subjects[k]`, none where it fits no atlas). */
   readonly subjects: readonly ObjectShadowSubject[]
   readonly slots: readonly (TranslucentShadowSlot | null)[]
@@ -188,6 +174,7 @@ export function writeSubject(
   out[at + 16] = eye[0]! + p.preShadowTranslation[0]
   out[at + 17] = eye[1]! + p.preShadowTranslation[1]
   out[at + 18] = eye[2]! + p.preShadowTranslation[2]
+  out[at + 19] = slot.atlas * TRANSLUCENT_SHADOW_TARGETS
   writeShadowTile(out, at + 20, at + 28, p, slot, side)
   out[at + 24] = p.invMaxSubjectDepth
   out[at + 25] = subject.fade
@@ -233,11 +220,9 @@ interface ProjectorKit {
   paramFloats: Float32Array<ArrayBuffer>
   readonly clipToView: Float64Array
   readonly groups: Map<string, { resources: readonly unknown[]; group: GPUBindGroup }>
-  /** The subjects that were given a slot, ordered by light then atlas; the rank each light has among them; the ranges by light and the arrays and records they are made of. */
+  /** The subjects that were given a slot, ordered by light; the ranges by light and the records they are. */
   readonly order: number[]
-  readonly lightRanks: Map<number, number>
-  readonly lights: Map<number, ProjectionRange[]>
-  readonly lists: ProjectionRange[][]
+  readonly lights: Map<number, ProjectionRange>
   readonly ranges: ProjectionRange[]
   /** The inputs of the image being drawn. */
   inputs: ProjectorInputs | undefined
@@ -254,18 +239,16 @@ export function releaseObjectShadowProjector(key: object) {
   kits.delete(key)
 }
 
-/** The bind group of a draw kind for an atlas, kept while every resource it names stands. */
+/** The bind group of a draw kind, kept while every resource it names stands. */
 function groupOf(
   kit: ProjectorKit,
   kind: string,
   layout: GPUBindGroupLayout,
-  index: number,
   extra: GPUBindGroupEntry[],
 ) {
-  const { device, atlases, depth } = kit.inputs!
-  const atlas = atlases[index]!
-  const resources = [kit.subjects, kit.params, atlas, depth, ...extra.map((e) => e.resource)]
-  const held = kit.groups.get(`${kind}:${index}`)
+  const { device, array, depth } = kit.inputs!
+  const resources = [kit.subjects, kit.params, array, depth, ...extra.map((e) => e.resource)]
+  const held = kit.groups.get(kind)
   if (held && held.resources.every((r, i) => r === resources[i])) return held.group
   const made = device.createBindGroup({
     label: 'Trillion3D translucent object shadow',
@@ -276,14 +259,12 @@ function groupOf(
         resource: { buffer: kit.params!, size: OBJECT_SHADOW_PARAM_FLOATS * 4 },
       },
       { binding: B.subjects, resource: { buffer: kit.subjects! } },
-      { binding: B.coefficients0, resource: atlas.views[0]! },
-      { binding: B.coefficients1, resource: atlas.views[1]! },
-      { binding: B.sampler, resource: programs(device).sampler },
+      { binding: B.coefficients, resource: array },
       ...hizLevelZeroBindEntries(B.depth, depth),
       ...extra,
     ],
   })
-  kit.groups.set(`${kind}:${index}`, { resources, group: made })
+  kit.groups.set(kind, { resources, group: made })
   return made
 }
 
@@ -294,49 +275,37 @@ function projectorOf(kit: ProjectorKit): ObjectShadowProjector {
     local(encoder, mapId, layer, rect, format) {
       const { image, device } = kit.inputs!
       const p = programs(device)
-      const ranges = kit.lights.get(mapId)
+      const range = kit.lights.get(mapId)
       const pipeline = p.local(format).get()
-      if (!ranges?.length || !pipeline) return false
-      let drawn = false
-      for (const range of ranges) {
-        const pass = encoder.beginRenderPass({
-          label: 'Trillion3D translucent object shadow local',
-          colorAttachments: [{ view: layer, loadOp: 'load', storeOp: 'store' }],
-        })
-        pass.setViewport(0, 0, image.view[0], image.view[1], 0, 1)
-        pass.setScissorRect(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1])
-        pass.setPipeline(pipeline)
-        pass.setBindGroup(0, groupOf(kit, 'local', p.localLayout, range.atlas, []), [
-          range.slot * SLOT_BYTES,
-        ])
-        pass.draw(3)
-        pass.end()
-        drawn = true
-      }
-      return drawn
+      if (!range || !pipeline) return false
+      const pass = encoder.beginRenderPass({
+        label: 'Trillion3D translucent object shadow local',
+        colorAttachments: [{ view: layer, loadOp: 'load', storeOp: 'store' }],
+      })
+      pass.setViewport(0, 0, image.view[0], image.view[1], 0, 1)
+      pass.setScissorRect(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1])
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, groupOf(kit, 'local', p.localLayout, []), [range.slot * SLOT_BYTES])
+      pass.draw(3)
+      pass.end()
+      return true
     },
     sun(encoder, mapId, sunMask) {
       const { image, device } = kit.inputs!
       const p = programs(device)
-      const ranges = kit.lights.get(mapId)
+      const range = kit.lights.get(mapId)
       const pipeline = p.sun.get()
-      if (!ranges?.length || !pipeline) return false
-      let drawn = false
-      for (const range of ranges) {
-        const pass = encoder.beginComputePass({ label: 'Trillion3D translucent object shadow sun' })
-        pass.setPipeline(pipeline)
-        pass.setBindGroup(
-          0,
-          groupOf(kit, 'sun', p.sunLayout, range.atlas, [
-            { binding: B.sunMask, resource: sunMask },
-          ]),
-          [range.slot * SLOT_BYTES],
-        )
-        pass.dispatchWorkgroups(ceilDiv(image.view[0], 8), ceilDiv(image.view[1], 8))
-        pass.end()
-        drawn = true
-      }
-      return drawn
+      if (!range || !pipeline) return false
+      const pass = encoder.beginComputePass({ label: 'Trillion3D translucent object shadow sun' })
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(
+        0,
+        groupOf(kit, 'sun', p.sunLayout, [{ binding: B.sunMask, resource: sunMask }]),
+        [range.slot * SLOT_BYTES],
+      )
+      pass.dispatchWorkgroups(ceilDiv(image.view[0], TILE_SIDE), ceilDiv(image.view[1], TILE_SIDE))
+      pass.end()
+      return true
     },
   }
 }
@@ -354,9 +323,7 @@ function kitOf(key: object, device: GPUDevice): ProjectorKit {
       clipToView: new Float64Array(16),
       groups: new Map(),
       order: [],
-      lightRanks: new Map(),
       lights: new Map(),
-      lists: [],
       ranges: [],
       inputs: undefined,
       projector: undefined as never,
@@ -367,59 +334,37 @@ function kitOf(key: object, device: GPUDevice): ProjectorKit {
   return kit
 }
 
-/** The rank of a subject's light among the placed ones and its atlas, as one number: the order the records are written in. */
-const orderKey = (kit: ProjectorKit, inputs: ProjectorInputs, k: number) =>
-  kit.lightRanks.get(inputs.subjects[k]!.lightId)! * inputs.atlases.length + inputs.slots[k]!.atlas
-
 /**
- * The projector of a frame: the subjects that were given a slot grouped once by light and atlas, their records uploaded into the view's held buffer, the
- * draws' uniforms (one a light and atlas) uploaded in one write, ready to draw.
+ * The projector of a frame: the subjects that were given a slot grouped once by light, their records uploaded into the view's held buffer, the
+ * draws' uniforms (one a light) uploaded in one write, ready to draw.
  */
 export function createObjectShadowProjector(inputs: ProjectorInputs): ObjectShadowProjector {
   const { key, device, image, subjects, slots, atlasSide, eye, suns } = inputs
   const kit = kitOf(key, device)
   kit.inputs = inputs
-  const { order, lightRanks, lights, lists, ranges } = kit
+  const { order, lights, ranges } = kit
   order.length = 0
-  lightRanks.clear()
   lights.clear()
-  for (let k = 0; k < subjects.length; k++) {
-    if (!slots[k]) continue
-    if (!lightRanks.has(subjects[k]!.lightId)) lightRanks.set(subjects[k]!.lightId, lightRanks.size)
-    order.push(k)
-  }
-  order.sort((a, b) => orderKey(kit, inputs, a) - orderKey(kit, inputs, b) || a - b)
+  for (let k = 0; k < subjects.length; k++) if (slots[k]) order.push(k)
+  // A light's subjects side by side: its draw reads them as one range.
+  order.sort((a, b) => subjects[a]!.lightId - subjects[b]!.lightId || a - b)
   kit.words = resized(kit.words, Math.max(1, order.length) * OBJECT_SHADOW_SUBJECT_FLOATS)
   invertMatrix4(kit.clipToView, image.projection)
   let rangesUsed = 0
-  let listsUsed = 0
-  let list: ProjectionRange[] | undefined
   let range: ProjectionRange | undefined
-  let lightId = -1
   order.forEach((k, at) => {
     const subject = subjects[k]!
-    const slot = slots[k]!
-    writeSubject(kit.words, at * OBJECT_SHADOW_SUBJECT_FLOATS, subject, slot, eye, atlasSide)
-    if (!list || subject.lightId !== lightId) {
-      lightId = subject.lightId
-      if (listsUsed === lists.length) lists.push([])
-      list = lists[listsUsed++]!
-      list.length = 0
-      lights.set(lightId, list)
-      range = undefined
-    }
-    if (range?.atlas !== slot.atlas) {
-      if (rangesUsed === ranges.length)
-        ranges.push({ light: 0, atlas: 0, first: 0, count: 0, slot: -1 })
+    writeSubject(kit.words, at * OBJECT_SHADOW_SUBJECT_FLOATS, subject, slots[k]!, eye, atlasSide)
+    if (range?.light !== subject.lightId) {
+      if (rangesUsed === ranges.length) ranges.push({ light: 0, first: 0, count: 0, slot: -1 })
       range = ranges[rangesUsed++]!
-      range.light = lightId
-      range.atlas = slot.atlas
+      range.light = subject.lightId
       range.first = at
       range.count = 0
       range.slot = rangesUsed - 1
-      list.push(range)
+      lights.set(subject.lightId, range)
     }
-    range!.count++
+    range.count++
   })
   kit.subjects = sizedBuffer(
     device,
@@ -435,7 +380,7 @@ export function createObjectShadowProjector(inputs: ProjectorInputs): ObjectShad
     0,
     order.length * OBJECT_SHADOW_SUBJECT_FLOATS,
   )
-  // One uniform a light and atlas, all uploaded at once.
+  // One uniform a light, all uploaded at once.
   const slotFloats = SLOT_BYTES / 4
   const used = rangesUsed
   kit.paramFloats = resized(kit.paramFloats, Math.max(1, used) * slotFloats)

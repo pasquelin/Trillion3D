@@ -11,6 +11,7 @@ import { objectShadowInitializer, setupObjectProjection } from './objectShadowSe
 import { packTranslucentShadows, sortByArea, writeShadowTile } from './transmissionAtlas.ts'
 import { objectShadowHeldDrawn, objectShadowHoldKey } from './objectShadowHold.ts'
 import type { ObjectShadowFrame } from './objectShadowFrame.ts'
+import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
 
 const S = OBJECT_SHADOW_DEFAULTS
 const bounds = {
@@ -55,6 +56,17 @@ test('a subject too small on screen makes no shadow, a large one a half-power re
   assert.equal(big.fade, 1)
 })
 
+test('a subject kept by its ask never fades: small on screen, it takes the smallest rectangle', () => {
+  const view = { origin: [0, 0, 0], screenScale: 1000, projectionScale: [1, 1] as [number, number] }
+  const far = { center: [1000, 0, 0], radius: 5 }
+  // 5 px on screen: a volumetric subject is gone, a pane's keeps its shadow whole.
+  assert.equal(objectShadowSize(S, far, view, 1), null)
+  const kept = objectShadowSize(S, far, view, 1, true)!
+  assert.equal(kept.fade, 1)
+  assert.equal(kept.sizeX, S.minResolution / 2)
+  assert.ok(kept.translucentX >= 1)
+})
+
 test('a directional shadow looks along the light and fits the object in a rectangle', () => {
   const init = objectShadowInitializer({ kind: 'directional', direction: [0, 0, -1] }, bounds, S)!
   assert.deepEqual(init.preShadowTranslation, [-100, -50, -200])
@@ -75,6 +87,82 @@ test('a directional shadow looks along the light and fits the object in a rectan
     }
   // The long side of a 100 x 40 box fills the x axis: the aspect is 2.5.
   assert.equal(p.resolutionY, Math.trunc(128 / 2.5))
+})
+
+/** The inner clip x and y of a point of the translated space (the matrix row-major, for row vectors). */
+const clipXY = (m: ArrayLike<number>, v: readonly number[]) => [
+  transformPointRow(m, 0, v[0]!, v[1]!, v[2]!),
+  transformPointRow(m, 1, v[0]!, v[1]!, v[2]!),
+]
+
+/** A sun that sees a pane standing in the xy plane slanted, and the projection of a subject of its frame. */
+const SLANTED = { kind: 'directional', direction: [0.45, -0.6, -0.66] } as const
+const slantedFrame = (subject: Parameters<typeof objectShadowInitializer>[1]) =>
+  setupObjectProjection(objectShadowInitializer(SLANTED, subject, S)!, 128, 1000, 0.1, true)!
+
+/** Whether each edge of the pane's face keeps one clip coordinate (an edge along the texels), and the two sides keep different ones. */
+function edgesAlongTexels(m: ArrayLike<number>, corner: (s: number, t: number) => number[]) {
+  const along = (a: number[], b: number[]) => {
+    const [ax, ay] = clipXY(m, a)
+    const [bx, by] = clipXY(m, b)
+    return Math.abs(ax! - bx!) < 1e-9 ? 'x' : Math.abs(ay! - by!) < 1e-9 ? 'y' : 'neither'
+  }
+  const top = along(corner(-1, 1), corner(1, 1))
+  const side = along(corner(1, -1), corner(1, 1))
+  return { top, side, bottom: along(corner(-1, -1), corner(1, -1)) }
+}
+
+test('a pane the sun sees slanted gets an oblique frame along its edges: they run along the texels, without steps', () => {
+  // A 160 x 240 pane, 4 thick, under a sun that sees it slanted: its face is a parallelogram to the light.
+  const pane = {
+    origin: [0, 0, 0] as [number, number, number],
+    extent: [80, 120, 2] as [number, number, number],
+    radius: 144,
+  }
+  const p = slantedFrame(pane)
+  const edges = edgesAlongTexels(p.translatedWorldToClipInner, (s, t) => [80 * s, 120 * t, 2])
+  assert.notEqual(edges.top, 'neither', 'the top edge lies along a row or a column')
+  assert.notEqual(edges.side, 'neither', 'the side edge too')
+  assert.notEqual(edges.top, edges.side)
+  assert.equal(edges.bottom, edges.top)
+  // The face fills the rectangle: its corners reach its edges.
+  for (const [s, t] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
+    const [x, y] = clipXY(p.translatedWorldToClipInner, [80 * s, 120 * t, 2])
+    assert.ok(Math.abs(x!) <= 1 + 1e-9 && Math.abs(y!) <= 1 + 1e-9)
+  }
+})
+
+test('a turned pane gets its frame from its own box, not from the world box round it', () => {
+  // The same pane turned 30 degrees about y: the world box's edges are not the pane's.
+  const c = Math.cos(Math.PI / 6)
+  const s = Math.sin(Math.PI / 6)
+  const axes: [[number, number, number], [number, number, number], [number, number, number]] = [
+    [80 * c, 0, -80 * s],
+    [0, 120, 0],
+    [2 * s, 0, 2 * c],
+  ]
+  const turned = {
+    origin: [0, 0, 0] as [number, number, number],
+    extent: [80 * c + 2 * s, 120, 80 * s + 2 * c] as [number, number, number],
+    radius: 144,
+    axes,
+  }
+  const p = slantedFrame(turned)
+  const corner = (u: number, v: number) =>
+    [0, 1, 2].map((k) => u * axes[0][k]! + v * axes[1][k]! + axes[2][k]!)
+  const edges = edgesAlongTexels(p.translatedWorldToClipInner, corner)
+  assert.notEqual(edges.top, 'neither')
+  assert.notEqual(edges.side, 'neither')
+  assert.notEqual(edges.top, edges.side)
+  // Without its own box, the world box's frame lays the pane's edges across the texels.
+  const q = slantedFrame({ ...turned, axes: undefined })
+  const across = edgesAlongTexels(q.translatedWorldToClipInner, corner)
+  assert.ok(across.top === 'neither' || across.side === 'neither')
 })
 
 test('a local light behind the object gives a perspective frame; one inside is drawn back', () => {

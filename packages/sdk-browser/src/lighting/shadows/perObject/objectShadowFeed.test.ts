@@ -38,6 +38,30 @@ test('a caster is bounded in centimetres by its local box under its world', () =
   assert.ok(Math.abs(bounds.radius - 100 * Math.sqrt(3)) < 1e-9)
 })
 
+test('a turned caster keeps its own box: its half sides carried by its world', () => {
+  // A 2 x 4 x 0.1 pane turned a quarter about y, then moved: its sides follow the turn, not the world's axes.
+  const world = identity()
+  world[0] = 0
+  world[2] = -1
+  world[8] = 1
+  world[10] = 0
+  world[13] = 3
+  const caster = {
+    rank: 0,
+    node: { matrixWorld: { elements: world } },
+    localBox: [-1, -2, -0.05, 1, 2, 0.05],
+  } as unknown as TranslucentCaster
+  const bounds = casterBounds(caster, { origin: [0, 0, 0], extent: [0, 0, 0], radius: 0 })
+  assert.deepEqual([...bounds.origin], [0, 300, 0])
+  const close = (a: ArrayLike<number>, b: number[]) =>
+    b.forEach((v, i) => assert.ok(Math.abs(a[i]! - v) < 1e-9, `${[...(a as number[])]} ${b}`))
+  close(bounds.axes![0], [0, 0, -100])
+  close(bounds.axes![1], [0, 200, 0])
+  close(bounds.axes![2], [5, 0, 0])
+  // The world box holds the turned one.
+  close(bounds.extent, [5, 200, 100])
+})
+
 test('the view is sized from the projection and the viewport, in centimetres', () => {
   const view = objectShadowViewOf(camera(3), [800, 600])
   assert.deepEqual(Array.from(view.origin), [300, 0, 0])
@@ -71,22 +95,22 @@ test('the casters follow the nodes’ shadow flags and the blend items’ list',
   const roots = [{ localBox: [-1, -1, -1, 1, 1, 1], pages: [{ drawSource: { node } }] }]
   const blendState = { blendGpu: [] as unknown[] }
   const rt = { layout: { selectionRoots: roots }, blendState } as never
-  const first = translucentCastersOf(rt)
+  const first = translucentCastersOf(rt, true)
   assert.equal(first.length, 1)
-  assert.equal(translucentCastersOf(rt), first, 'the same list while nothing moved')
+  assert.equal(translucentCastersOf(rt, true), first, 'the same list while nothing moved')
   node.castsShadowMaps = false
-  assert.equal(translucentCastersOf(rt).length, 0, 'a node out of the shadow maps casts none')
+  assert.equal(translucentCastersOf(rt, true).length, 0, 'a node out of the shadow maps casts none')
   node.castsShadowMaps = true
-  const again = translucentCastersOf(rt)
+  const again = translucentCastersOf(rt, true)
   assert.equal(again.length, 1)
-  assert.equal(translucentCastersOf(rt), again)
+  assert.equal(translucentCastersOf(rt, true), again)
   node.castShadow = false
-  assert.equal(translucentCastersOf(rt).length, 0)
+  assert.equal(translucentCastersOf(rt, true).length, 0)
   node.castShadow = true
-  assert.equal(translucentCastersOf(rt).length, 1)
+  assert.equal(translucentCastersOf(rt, true).length, 1)
   // A list of blend items made again (the scene's blends were mounted again) is read again, at an equal count.
-  const held = translucentCastersOf(rt)
+  const held = translucentCastersOf(rt, true)
   blendState.blendGpu = []
-  assert.notEqual(translucentCastersOf(rt), held)
-  assert.equal(translucentCastersOf(rt).length, 1)
+  assert.notEqual(translucentCastersOf(rt, true), held)
+  assert.equal(translucentCastersOf(rt, true).length, 1)
 })

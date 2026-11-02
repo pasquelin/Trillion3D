@@ -10,9 +10,8 @@ import { createResidentSurfaces } from './surfaces.ts'
 /** What the cluster residency keeps of a session's packed pages (`createClusterState`). */
 export type ClusterState = ReturnType<typeof createClusterState>
 
-/** The pages that may cast a shadow: the opaque ones and the blended ones that cast. */
-export const shadowCasterCount = (clusters: ClusterState) =>
-  clusters.candidateCount + clusters.castingBlendedCount
+/** The pages that may cast a shadow: the opaque ones, a blended surface's shadow being its object's (`../../materials/surface/transparentShadow.ts`). */
+export const shadowCasterCount = (clusters: ClusterState) => clusters.candidateCount
 
 /**
  * The residency of the clusters the cut draws: which packed page is in its pool slot and has its
@@ -49,9 +48,6 @@ export function createClusterState(
     infoEpoch: 1,
     /** The opaque pages the cut may draw: resident, and their records written. */
     candidateCount: 0,
-    /** The blended pages that cast a shadow by stochastic opacity (`asksTransparentShadow`): resident, and
-     *  their records written. The shadow casters count them beside `candidateCount`, the cut does not. */
-    castingBlendedCount: 0,
     /** The surfaces the clusters whose records are written wear (`./surfaces.ts`). */
     surfaces: createResidentSurfaces(),
     /** The placements' records, which a cluster is decoded with (`./placementInfo.ts`). */

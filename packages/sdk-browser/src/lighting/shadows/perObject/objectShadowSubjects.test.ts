@@ -38,3 +38,14 @@ test('a pair is selected only when every condition of the reference holds', () =
   const [first] = objectShadowSubjects(frame, [light], [prim({ hasTranslucent: false }), prim()])
   assert.equal(first!.place, 1)
 })
+
+test('a local light makes subjects of the objects within its range alone; a sun of all', () => {
+  const lamp = (x: number): ObjectShadowLightRecord => ({
+    ...light,
+    light: { kind: 'local', position: [x, 0, 1500], radius: 1000 },
+  })
+  // The object's sphere (radius 520 about x 1000) meets a range of 1000 from 1500 cm above it, not from 3000 cm aside too.
+  assert.equal(objectShadowSubjects(frame, [lamp(1000)], [prim()]).length, 1)
+  assert.equal(objectShadowSubjects(frame, [lamp(4000)], [prim()]).length, 0)
+  assert.equal(objectShadowSubjects(frame, [light], [prim()]).length, 1)
+})

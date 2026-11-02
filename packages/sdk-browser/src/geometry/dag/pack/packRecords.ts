@@ -1,6 +1,5 @@
 import type { DagRoot } from '../types.ts'
 import { parentErrorOf } from '../../selection/helpers.ts'
-import { asksTransparentShadow } from '../../../materials/surface/transparentShadow.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import {
   CLUSTER_WORDS,
@@ -60,7 +59,6 @@ function writeRecords(
       owner[i] === NO_INDEX,
       rec.level ?? 0,
       !!rec.transparent,
-      asksTransparentShadow(rec.material),
     )
     const base = i * COLD_WORDS,
       hasBox = rec.min && rec.max ? 1 : 0

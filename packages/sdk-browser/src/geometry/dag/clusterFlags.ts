@@ -3,10 +3,8 @@
 
 /** The cluster is owned by no culling leaf: never selected. */
 export const CLUSTER_NEVER = 2,
-  /** The cluster is blended: its triangle share is counted apart, as on the CPU. */
-  CLUSTER_TRANSPARENT = 4,
-  /** The cluster is blended and casts a shadow by stochastic opacity (`asksTransparentShadow`): the
-   *  shadow casters' selection keeps it, the shadow rasters cut it by a noise against its alpha. */
-  CLUSTER_SHADOW_CUTOUT = 8
+  /** The cluster is blended: its triangle share is counted apart, as on the CPU, and it casts nothing
+   *  into the shadow maps (`../../materials/surface/transparentShadow.ts`). */
+  CLUSTER_TRANSPARENT = 4
 /** Detail level travels in the flags' high bits: a single pass reads it, at emit. */
 export const CLUSTER_LEVEL_SHIFT = 8

@@ -42,13 +42,15 @@ export interface ObjectShadowSize {
  * The size of the translucent rectangle a light x object pair is given, or `null` where the pair fades away in the view (or
  * per-object shadows are off). The resolution the view asks (the subject's radius on screen times the texels for a
  * pixel, held to the maximum by the light's scale) is rounded to half of the power of two over it, held to the maximum, then
- * shrunk by the translucent factor into the translucent atlas's limits.
+ * shrunk by the translucent factor into the translucent atlas's limits. A subject that is `kept` (a surface that asks its shadow: its
+ * shadow is the scene's, as the maps' shadow is) never fades: small on screen, it takes the smallest rectangle.
  */
 export function objectShadowSize(
   s: ObjectShadowSettings,
   subject: ObjectShadowSphere,
   view: ObjectShadowView,
   resolutionScale: number,
+  kept = false,
 ): ObjectShadowSize | null {
   const bufferSide = clamp(s.maxResolution, 1, s.maxBufferSide)
   const maxRes = Math.min(s.maxResolution, bufferSide) - OBJECT_SHADOW_BORDER * 2
@@ -62,7 +64,9 @@ export function objectShadowSize(
   const unclamped = screenRadius * s.texelsPerPixel
   const clamped = clampShadowResolution(unclamped, resolutionScale, maxRes)
   const fadeFrom = s.fadeUsesResolutionScale ? clamped : unclamped
-  const fade = shadowFadeAlpha(fadeFrom, s.fadeResolution, s.minResolution, s.fadeExponent)
+  const fade = kept
+    ? 1
+    : shadowFadeAlpha(fadeFrom, s.fadeResolution, s.minResolution, s.fadeExponent)
   const desired = Math.max(Math.trunc(clamped), smallest)
   if (!s.perObject || !(fade > OBJECT_SHADOW_MIN_FADE)) return null
   // Half the power of two over the desired side, so that a change of size doubles or halves it.

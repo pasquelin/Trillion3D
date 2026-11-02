@@ -10,7 +10,12 @@ import { BLEND_ITEM_WORDS, ITEM_MATERIAL_WORD, itemNode } from '../items.ts'
 import { FACING_MATERIAL_MASK } from '../facing.ts'
 import { blendEntries } from '../identity.ts'
 import { readByRadianceMark, radianceMarkBlendLayout } from '../radianceMarkStage.ts'
-import { translucentCastersOf } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
+import {
+  objectShadowCastersOf,
+  translucentCastersOf,
+  volumetricShadowsOn,
+} from '../../lighting/shadows/perObject/objectShadowFeed.ts'
+import { asksTransparentShadow } from '../../materials/surface/transparentShadow.ts'
 import {
   objectShadowHeldDrawn,
   objectShadowHoldKey,
@@ -35,6 +40,7 @@ import {
   TRANSLUCENT_MULTIPLE_SCATTERING_EXTINCTION_DEFAULT as EXTINCTION_DEFAULT,
 } from '../../../../sdk-core/src/contracts/translucentObjectShadowOptions.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 
 /**
  * THE DEPTH PASS OF THE TRANSLUCENT OBJECT SHADOWS: for each subject of the frame (a light x object pair, `ObjectShadowFrame`), the translucent
@@ -77,6 +83,7 @@ interface Kept {
   materialWords: Float32Array<ArrayBuffer>
   /** What the ranges were written from. */
   casters: unknown
+  volumetric: boolean
   blend: unknown
   items: number
   epoch: number
@@ -86,9 +93,10 @@ interface Kept {
   materialCasting: number
   materialScene: number
   group: GPUBindGroup | undefined
-  /** What the atlases were last drawn from (the frame's hold key, the scene's revision, the casting, the atlases' texture, the draw pipeline and the water exclusion volumes' revision): the same again draws and copies nothing. A graph that reads time redraws every image. */
+  /** What the atlases were last drawn from (the frame's hold key, the scene's and the resources' revisions, the casting, the atlases' texture, the draw pipeline and the water exclusion volumes' revision): the same again draws and copies nothing. A graph that reads time redraws every image. */
   drawnEpoch: number
   drawnScene: number
+  drawnResources: number
   drawnCasting: number
   drawnAtlas: unknown
   drawnPipeline: unknown
@@ -120,6 +128,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice): Kept {
         materials: undefined,
         materialWords: new Float32Array(0),
         casters: undefined,
+        volumetric: false,
         blend: undefined,
         items: -1,
         epoch: -1,
@@ -130,6 +139,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice): Kept {
         group: undefined,
         drawnEpoch: -1,
         drawnScene: -1,
+        drawnResources: -1,
         drawnCasting: -1,
         drawnAtlas: undefined,
         drawnPipeline: undefined,
@@ -165,11 +175,14 @@ export function releaseObjectShadowDraw(rt: WebgpuPagesRuntime, keepProfiles = f
 function writeObjects(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
   const { blendState } = rt
   const { blendGpu, verdictEpoch, table } = blendState
-  const casters = translucentCastersOf(rt)
+  // The switch read once: the casters' list is chosen under it, and the surfaces cast by it.
+  const volumetric = volumetricShadowsOn(rt)
+  const casters = translucentCastersOf(rt, volumetric)
   const count = blendGpu.length
   if (!table) return false
   if (
     state.casters === casters &&
+    state.volumetric === volumetric &&
     state.items === count &&
     state.blend === blendGpu &&
     state.epoch === verdictEpoch &&
@@ -194,9 +207,12 @@ function writeObjects(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
   for (let i = 0; i < count; i++) {
     const item = blendGpu[i]!
     const place = placeOf.get(itemNode(item) as Object3D)
-    casting[i] = place === undefined ? 0 : place + 1
-    if (place !== undefined)
-      finest(item, () => (ranges[place * 2 + 1] = ranges[place * 2 + 1]! + 1))
+    // A surface casts by its own ask, or by its node's volumetric switch while those cast: on a node that holds a pane, the pane alone casts by its ask.
+    const casts =
+      place !== undefined &&
+      (asksTransparentShadow(item.surface) || (casters[place]!.switched && volumetric))
+    casting[i] = casts ? place + 1 : 0
+    if (casts) finest(item, () => (ranges[place * 2 + 1] = ranges[place * 2 + 1]! + 1))
   }
   let total = 0
   for (let c = 0; c < casters.length; c++) {
@@ -228,12 +244,41 @@ function writeObjects(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) {
   }
   state.clusterCount = total
   state.casters = casters
+  state.volumetric = volumetric
   state.blend = blendGpu
   state.items = count
   state.epoch = verdictEpoch
   state.table = table
   state.castingEpoch++
   return total > 0
+}
+
+/**
+ * The law of the shadow a surface casts, into its row of the per-material table at `at`: the density scale, the start offset (centimetres)
+ * and the self shadow's density scale, second density scale and second weight. A surface that asks its shadow (`transparentShadow`), a pane,
+ * casts one as dark as it is opaque (its density its opacity, unscaled) from the pane itself (no offset), and does not shadow itself (a thin
+ * layer has no depth to shadow, and the series that rebuilds the density on the layer itself rings there, in bands across the pane). Any
+ * other casts by the volumetric shadow's settings (`castVolumetricTranslucentShadow`), their defaults where unset.
+ */
+function writeShadowLaw(words: Float32Array, at: number, m: PageSurface) {
+  const rules = MATERIAL_TRANSLUCENT_SHADOW_RULES
+  const pane = asksTransparentShadow(m)
+  words[at] = pane
+    ? 1
+    : (m.translucentShadowDensityScale ?? rules.translucentShadowDensityScale.default)
+  words[at + 1] = pane
+    ? 0
+    : (m.translucentShadowStartOffset ?? rules.translucentShadowStartOffset.default)
+  words[at + 2] = pane
+    ? 0
+    : (m.translucentSelfShadowDensityScale ?? rules.translucentSelfShadowDensityScale.default)
+  words[at + 3] = pane
+    ? 0
+    : (m.translucentSelfShadowSecondDensityScale ??
+      rules.translucentSelfShadowSecondDensityScale.default)
+  words[at + 4] = pane
+    ? 0
+    : (m.translucentSelfShadowSecondOpacity ?? rules.translucentSelfShadowSecondOpacity.default)
 }
 
 /**
@@ -270,15 +315,7 @@ function writeMaterials(rt: WebgpuPagesRuntime, device: GPUDevice, state: Kept) 
     const m = blendGpu[i]!.surface
     const at = (itemInts[i * BLEND_ITEM_WORDS + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK) * rows
     const extinction = m.translucentMultipleScatteringExtinction ?? EXTINCTION_DEFAULT
-    words[at] = m.translucentShadowDensityScale ?? rules.translucentShadowDensityScale.default
-    words[at + 1] = m.translucentShadowStartOffset ?? rules.translucentShadowStartOffset.default
-    words[at + 2] =
-      m.translucentSelfShadowDensityScale ?? rules.translucentSelfShadowDensityScale.default
-    words[at + 3] =
-      m.translucentSelfShadowSecondDensityScale ??
-      rules.translucentSelfShadowSecondDensityScale.default
-    words[at + 4] =
-      m.translucentSelfShadowSecondOpacity ?? rules.translucentSelfShadowSecondOpacity.default
+    writeShadowLaw(words, at, m)
     words[at + 5] =
       m.translucentBackscatteringExponent ?? rules.translucentBackscatteringExponent.default
     words[at + 8] = extinction[0]
@@ -329,17 +366,20 @@ export interface DrawnKey {
   readonly epoch: number
   readonly heldDrawn: boolean
   readonly scene: number
+  /** The resources' revision: a texture that lands moves an opacity the atlases were drawn with. */
+  readonly resources: number
   readonly atlas: unknown
   readonly pipeline: unknown
   readonly water: number
 }
 
-/** @internal Whether the atlases are as the last image drew them, so that nothing is drawn or copied again: no graph reads time, and the hold's epoch, the scene, the casting, the atlas texture, the draw pipeline and the water volumes' revision are the same. */
+/** @internal Whether the atlases are as the last image drew them, so that nothing is drawn or copied again: no graph reads time, and the hold's epoch, the scene, the resources, the casting, the atlas texture, the draw pipeline and the water volumes' revision are the same. */
 export const atlasesAsDrawn = (
   state: Pick<
     Kept,
     | 'drawnEpoch'
     | 'drawnScene'
+    | 'drawnResources'
     | 'drawnCasting'
     | 'castingEpoch'
     | 'drawnAtlas'
@@ -352,6 +392,7 @@ export const atlasesAsDrawn = (
   now.heldDrawn &&
   state.drawnEpoch === now.epoch &&
   state.drawnScene === now.scene &&
+  state.drawnResources === now.resources &&
   state.drawnCasting === state.castingEpoch &&
   state.drawnAtlas === now.atlas &&
   state.drawnPipeline === now.pipeline &&
@@ -385,8 +426,9 @@ export function encodeObjectShadowDepths(
   if (!pipeline) return 0
   const { subjects, atlases } = frame
   const scene = run.gate.revisions.scene
+  const resources = run.gate.revisions.resources
   const water = blendPipelines.objectShadowCut ? waterExclusionRevision(rt, device) : 0
-  // The atlases as the last image drew them (the same subjects, light frames, slots, casting, scene, atlas texture, pipeline and water volumes, no graph reading time): nothing is
+  // The atlases as the last image drew them (the same subjects, light frames, slots, casting, scene, resources, atlas texture, pipeline and water volumes, no graph reading time): nothing is
   // drawn or copied again, the records are made as ever. The hold's tuple is taken once, after the decision.
   if (
     atlasesAsDrawn(state, {
@@ -394,6 +436,7 @@ export function encodeObjectShadowDepths(
       epoch: frame.hold.epoch,
       heldDrawn: objectShadowHeldDrawn(frame),
       scene,
+      resources,
       atlas: atlases.texture,
       pipeline,
       water,
@@ -428,7 +471,7 @@ export function encodeObjectShadowDepths(
     ],
   }))
   const items = itemsGroupOf(rt, device, state)
-  const casters = translucentCastersOf(rt)
+  const casters = objectShadowCastersOf(rt)
   const { vertexShift, maxVertexWords } = blendState
   const { drawFloats } = state
   let encoded = 0
@@ -481,6 +524,7 @@ export function encodeObjectShadowDepths(
     if (frame.drawn) {
       state.drawnEpoch = objectShadowHoldKey(frame)
       state.drawnScene = scene
+      state.drawnResources = resources
       state.drawnCasting = state.castingEpoch
       state.drawnAtlas = atlases.texture
       state.drawnPipeline = pipeline
