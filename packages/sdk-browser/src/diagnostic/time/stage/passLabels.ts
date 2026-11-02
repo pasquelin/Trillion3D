@@ -335,7 +335,7 @@ export const OTHER_PASS_FAMILIES = [
   // The surface cache's card captures, feedback, clears and debug views (its update and lighting
   // keep their own rows below).
   ...family('surfaceCache', 'Trillion3D card capture', 'Trillion3D surface cache '),
-  ...family('reflections', 'Trillion3D inspection reflection'),
+  ...family('diagnostic', 'Trillion3D inspection reflection'),
 ]
 /** The material pass's per-class detail passes, filed with the material pass (`geometry`,
  *  `materials`); its bins pass is declared below. */
@@ -473,8 +473,9 @@ export const ENGINE_PASSES = [
   definePass({ label: DIRECT_PRESENT_PASS, stage: 'present', block: 'other' }),
   definePass({ label: VIEW_PRESENT_PASS, stage: 'present', block: 'other' }),
   definePass({ label: GUIDE_PASS, stage: 'present', block: 'other' }),
-  definePass({ label: XRAY_PASS, stage: 'present', block: 'other' }),
-  definePass({ label: FRAME_DIFFERENCE_PASS, stage: 'present', block: 'other' }),
+  // The views that show how the engine works, and the inspection's rays: an instrument's work.
+  definePass({ label: XRAY_PASS, stage: 'diagnostic', block: 'other' }),
+  definePass({ label: FRAME_DIFFERENCE_PASS, stage: 'diagnostic', block: 'other' }),
   definePass({ label: SEE_THROUGH_BACKGROUND_PASS, stage: 'present', block: 'other' }),
   definePass({ label: CAPTURE_PASS, stage: 'present', block: 'other' }),
 ]

@@ -31,6 +31,7 @@ import { startGrownCut } from '../../placement/growth/grownCutStart.ts'
 import { takeGraphClocks } from '../../materials/graph/clocks.ts'
 import { followShadowSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
 import { followOffsets } from './offsetReach.ts'
+import { beginTimingFrame } from '../prepare/timing.ts'
 
 /** Renders one image: refreshes the scene inputs a row depends on, then hands the frame to the GPU
  *  cut, the engine's one cut (#1483), whichever view is drawn. */
@@ -95,7 +96,12 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   startGrownCut(rt)
   // The display's cadence, read on the main view's frames at the frame's rAF timestamp: the
   // render-scale budget, and its cost where the device cannot timestamp.
-  if (rt.views.active === rt.views.main && !capture.capturing) countMainImage(rt)
+  if (rt.views.active === rt.views.main && !capture.capturing) {
+    countMainImage(rt)
+    // The main image's number kept for its frame's time, and the work outside the images since
+    // the last frame closed with it (`world.diagnostic.time`).
+    beginTimingFrame(rt)
+  }
   run.lastCamera = camera
   // Image entry: order and its guarantees live in `../gate/gateCore.ts`, which also copies the host
   // camera into the engine's — everything that follows only reads the latter. The list of nodes

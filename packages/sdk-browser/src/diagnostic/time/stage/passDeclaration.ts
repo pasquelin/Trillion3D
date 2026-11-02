@@ -2,7 +2,12 @@
 // label module the pass reads its label from. The pass table gathers those declarations
 // (`passTable.ts`); this module imports nothing, so a label module stays as light as its words.
 
-/** Stages the WebGPU engine can name, in the order they occur. */
+/** Stages the WebGPU engine can name, in the order they occur. The last two are no work of the
+ *  image: `outside`, the work the engine submits outside the images (a texture tile served, a
+ *  page installed, a sky captured), timed while a reader of the frame's time is open
+ *  (`world.diagnostic.time`), each encoder between two empty compute passes that carry its
+ *  timestamps, inside the span they measure (`../gpu/outside.ts`); `diagnostic`, what an
+ *  instrument adds, so the profile separates its cost from the engine's. */
 export const WEBGPU_STAGES = [
   'physics',
   'animations',
@@ -28,6 +33,8 @@ export const WEBGPU_STAGES = [
   'antialiasing',
   'effects',
   'present',
+  'outside',
+  'diagnostic',
 ] as const
 
 /** A stage of the WebGPU engine's profile. */

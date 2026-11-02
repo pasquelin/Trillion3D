@@ -58,6 +58,17 @@ test('an unmeasured pass invalidates the whole stage, never a partial sum', () =
   assert.deepEqual(alreadyInvalid, [])
 })
 
+test('a pass the driver skipped counts 0 on its stage, never voiding it', () => {
+  // A tiled GPU skips an empty pass (`unwritten-timestamps`): it ran nothing.
+  const skipped = collect(
+    sample([
+      { name: 'Trillion3D visibility primary', gpuMs: 1 },
+      { name: 'Trillion3D visibility secondary', gpuMs: null, reason: 'unwritten-timestamps' },
+    ]),
+  )
+  assert.deepEqual(skipped, [['geometry', 1]])
+})
+
 test('a missing sample deposits no stage', () => {
   assert.deepEqual(collect(null), [])
   assert.deepEqual(collect(undefined), [])

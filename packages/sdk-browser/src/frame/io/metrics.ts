@@ -1,4 +1,5 @@
 import { disposePlanarReflections } from '../render/encodePlanarReflection.ts'
+import { disposeTiming } from '../prepare/timing.ts'
 import { disposeSkyMeshes } from '../render/encodeSkyMeshes.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
 import { disposeSampledLights } from '../../lighting/manyLightsSampled/frame.ts'
@@ -121,6 +122,18 @@ function transparentMetricsOf(rt: WebgpuPagesRuntime) {
   }
 }
 
+/** Whether the main view's image was held, what became of it and why it was drawn (`recordDrawn`,
+ *  `../../diagnostic/why/image.ts`), and its number, the one the frame's time names it by
+ *  (`beginTimingFrame`). */
+function imageVerdictOf({ run, timing }: WebgpuPagesRuntime) {
+  return {
+    frameHeld: run.frameHeld,
+    frameVerdict: run.frameVerdict,
+    frame: timing.mainFrame,
+    drawnBecause: run.drawnBecause,
+  }
+}
+
 function frameMetricsOf(rt: WebgpuPagesRuntime) {
   const { run, gpu, vis, timing, services, lights } = rt
   const stats = gpu.cache?.stats()
@@ -133,10 +146,7 @@ function frameMetricsOf(rt: WebgpuPagesRuntime) {
   return {
     coverageReady: services.bootstrapState.ready,
     coverageBudgetLimited: run.coverageBudgetLimited,
-    frameHeld: run.frameHeld,
-    // What became of the main view's image and why it was drawn (`recordDrawn`, `../../diagnostic/why/image.ts`).
-    frameVerdict: run.frameVerdict,
-    drawnBecause: run.drawnBecause,
+    ...imageVerdictOf(rt),
     // The display's cadence, from the clock the render-scale budget reads (`frame/scale/scaleControl.ts`).
     rafIntervalMs: rt.views.main.scale.frameIntervalMs,
     displayRefreshMs: rt.views.main.scale.refreshMs,
@@ -205,7 +215,6 @@ function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
 
 /** The cut's resources: rays, fields, deformation, the GPU selection, the visibility and the targets. */
 function disposeCut(rt: WebgpuPagesRuntime) {
-  const { timing } = rt
   rt.rays?.dispose()
   rt.rays = undefined
   disposeDistanceFields(rt)
@@ -213,7 +222,7 @@ function disposeCut(rt: WebgpuPagesRuntime) {
   disposeSurfaceCache(rt)
   disposeVolumetricLightmapVisualize(rt)
   disposeVolumetricLightmap(rt)
-  timing.gpuTiming?.dispose()
+  disposeTiming(rt)
   rt.vis.pooledDeformation?.table.destroy()
   rt.vis.pooledDeformation = undefined
   rt.vis.deformedEntries?.table?.destroy()

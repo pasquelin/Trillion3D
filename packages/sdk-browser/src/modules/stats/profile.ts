@@ -222,7 +222,7 @@ function profileLines(
   if (summary) {
     add('profile.engineCpu', summary.steps.totalMs ?? null)
     Object.entries(summary.steps)
-      .filter(([name, { p95 }]) => !SUMS.has(name) && Number.isFinite(p95))
+      .flatMap(([name, stat]) => (stat && !SUMS.has(name) ? [[name, stat] as const] : []))
       .sort((a, b) => b[1].p95 - a[1].p95)
       .slice(0, COSTLIEST)
       .forEach(([name, figures]) => add(name.replace(/Ms$/, ''), figures, true))

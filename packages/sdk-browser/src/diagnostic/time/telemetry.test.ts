@@ -84,14 +84,14 @@ test('the frame report diagnoses CPU bound state when cpuFrameMs exceeds budget'
   assert.ok(report.bottleneckMessage.includes('CPU thread choke'))
 })
 
-test('the main thread chokes past a frame of a 60 Hz display, the engine one 60 Hz frame', () => {
-  const bottleneck = (cpuFrameMs: number) => {
+test('the main thread chokes once it holds the frame past a refresh of a 60 Hz display, the engine one', () => {
+  const bottleneck = (cpuFrameMs: number, refreshes: number) => {
     const profiler = new EngineProfiler()
-    profiler.record({ cpuFrameMs } as FrameMetrics)
+    profiler.record({ cpuFrameMs, rafIntervalMs: refreshes * FALLBACK_REFRESH_MS } as FrameMetrics)
     return profiler.getReport().bottleneck
   }
-  assert.equal(bottleneck(16.65), 'healthy', 'within 1000 / 60 ms: no hand-rounded 16.6')
-  assert.equal(bottleneck(FALLBACK_REFRESH_MS + 0.01), 'cpu_bound')
+  assert.equal(bottleneck(16.65, 1), 'healthy', 'within 1000 / 60 ms: no hand-rounded 16.6')
+  assert.equal(bottleneck(FALLBACK_REFRESH_MS + 0.01, 2), 'cpu_bound', 'one refresh more: its own')
 })
 
 // `record()` writes into a circular buffer instead of `push` then `shift()` of the whole
@@ -125,4 +125,15 @@ test('the profiler reports from its first frame, no code to wait for', () => {
   for (let i = 0; i < 10; i++) profiler.record(frame)
   assert.equal(profiler.getReport().fps, 100)
   assert.deepEqual(profiler.orderedIntervals(), Array(10).fill(10))
+})
+
+test('with no interval measured yet, a processor past one refresh bounds the frame all the same', () => {
+  const bottleneck = (cpuFrameMs: number, gpuFrameMs: number) => {
+    const profiler = new EngineProfiler()
+    profiler.record({ cpuFrameMs, gpuFrameMs, rafIntervalMs: null } as unknown as FrameMetrics)
+    return profiler.getReport().bottleneck
+  }
+  assert.equal(bottleneck(2, 60), 'gpu_bound', 'a 60 ms GPU never reads healthy')
+  assert.equal(bottleneck(60, 2), 'cpu_bound')
+  assert.equal(bottleneck(2, 3), 'healthy', 'both inside the refresh')
 })

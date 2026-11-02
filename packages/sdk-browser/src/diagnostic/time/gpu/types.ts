@@ -41,8 +41,9 @@ export type TimingPairs = { valid: number; unwritten: number; invalid: number }
  * previous SAMPLED image is not `frame − 1` (a stride, a busy readback, a held frame between them)
  * it is `null`, never the gap to the older one, whose span holds the untimed images' work. Also
  * `null` when either image is not whole (an invalid timestamp), when the timeline went
- * backwards, and past a pause (`PAUSE_MS`, `../../../frame/refreshClock.ts`). Untimed GPU work between the two
- * images — uploads and copies outside a timed pass — counts in it.
+ * backwards, and past a pause (`PAUSE_MS`, `../../../frame/refreshClock.ts`). It is an upper bound:
+ * the work between the two images the session timed is left out (`./timeline.ts`), what nobody
+ * timed — uploads and copies outside a timed pass, another session's work — counts in it.
  */
 export type GpuTimingSample = GpuPassTimings & {
   passes: PlacedPassTiming[]
@@ -54,6 +55,19 @@ export type GpuTimingSample = GpuPassTimings & {
   pairs: TimingPairs
   hostGapMs: number | null
   idleBetweenMs: number | null
+  /** The round its image opened in (`TimingState.round`): what the record files it under. */
+  round?: number
+  /** Sampled for the readers alone (`TimingState.asked`): no sample the engine consumes — the
+   *  render-scale controller reads only those of its own cadence. */
+  readerOnly?: boolean
+  /** The spans of the work outside the images `idleBetweenMs` had taken off (`Timeline`): each
+   *  widens its bound by one quantum. */
+  idleSpans?: number
+  /** Each submission's passes and span, ms, in the order submitted. */
+  submissions?: { part: number; passes: number; spanMs: number }[]
+  /** The grid this image's timestamps lie on, ns (`placePasses`): found only while a reader of
+   *  the frame's time is open, 0 otherwise or with no valid pair. */
+  gridNs?: number
   [key: string]: unknown
 }
 

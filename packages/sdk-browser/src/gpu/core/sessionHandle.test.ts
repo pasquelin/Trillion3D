@@ -1,7 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { claimGpuDevice } from './deviceOwners.ts'
-import { namesNoSession, sharedGpuDevice, tagsIn } from './sessionHandle.ts'
+import {
+  hookSession,
+  namesNoSession,
+  rawEncoder,
+  sharedGpuDevice,
+  tagsIn,
+} from './sessionHandle.ts'
 import { installGpuDeviceLedger } from './deviceLedger.ts'
 import { validated } from './errorScope.ts'
 import { generateMaterialMips } from '../../materials/texture/mipBatch.ts'
@@ -114,4 +120,29 @@ test('the ledger, on the handle, counts by the label as the engine wrote it, the
   )
   // The reduction keeps nothing but its uniforms: no coverage bins.
   assert.deepEqual(Object.keys(caches.snapshot().byLabel), ['Trillion3D texture mips uniforms'])
+})
+
+test("a session's door: no hook, the device's own encoder and a submit told no one; a hook makes them, the raw door skips it", () => {
+  const gpu = fakeDevice(BACKEND)
+  const { device: handle } = claimGpuDevice(gpu.device, deviceOwner())
+  const made: (string | undefined)[] = [],
+    told: GPUCommandBuffer[] = []
+  const closed = handle.createCommandEncoder({ label: 'tiles' })
+  handle.queue.submit([closed.finish()])
+  assert.deepEqual([made, told], [[], []], 'closed: nothing made beside the encoder')
+  assert.ok(
+    hookSession(handle, {
+      encoder: (descriptor) => (made.push(descriptor?.label), rawEncoder(handle, descriptor)),
+      submitted: (buffers) => void told.push(...buffers),
+    }),
+  )
+  const buffer = handle.createCommandEncoder({ label: 'tiles' }).finish()
+  handle.queue.submit([buffer])
+  rawEncoder(handle, { label: 'image' })
+  assert.deepEqual(made, ['tiles'], "the raw door's encoder is not the hook's")
+  assert.deepEqual(told, [buffer])
+  hookSession(handle, null)
+  handle.createCommandEncoder({ label: 'tiles' })
+  assert.equal(made.length, 1, 'the hook taken off')
+  assert.equal(hookSession(gpu.device, null), false, 'a device that is no handle has no door')
 })

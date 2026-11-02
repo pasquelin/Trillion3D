@@ -73,6 +73,17 @@ export const isPow2 = (v: number) => v > 0 && (v & (v - 1)) === 0
  *  from untrusted data never wraps as `(n + 31) >>> 5` would from 2^32 - 31; no count (NaN) holds none. */
 export const bitWords = (n: number) => Math.ceil(n / 32) || 0
 
+/** The greatest common divisor of two non-negative integers, Euclid's: `gcd(0, b)` is `b`, so a
+ *  running divisor starts at 0. Exact up to 2^53. */
+export function gcd(a: number, b: number) {
+  while (b) {
+    const rest = a % b
+    a = b
+    b = rest
+  }
+  return a
+}
+
 /** Sorts `values` ascending in place and moves each distinct value once to the front, returning
  *  their count; a `number[]` is cut to them, a typed array keeps its tail. A `number[]` sorts by
  *  `a - b`, a typed array by its own numeric order. */

@@ -111,6 +111,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         worldClock: frames.clock,
         // Why each image was drawn or held: every session the world opens records into it.
         why: parts.diagnostic.why,
+        // The frame's time: every session the world opens files into it while it is read.
+        time: parts.diagnostic.time,
         drawViews: views.draw,
         onFrame: (metrics) => runtime.afterDraw(metrics),
       }),

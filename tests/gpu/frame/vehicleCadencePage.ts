@@ -19,6 +19,7 @@ import { catchDevice, playDisplay, REFRESH } from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
+import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
 import {
   createWebgpuPagesRuntime,
   type WebgpuPagesRuntime,
@@ -159,10 +160,13 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         causes: {} as Record<string, number>,
       }
       const why = await world.diagnostic.why.open()
+      // The engine's timer samples for a reader alone at a fixed scale: this one, at a reader's
+      // cadence, its samples read as they land (a frame reads one at most).
+      const time = await world.diagnostic.time.open({ every: READER_EVERY })
       let k = 0
       const forward = sdk.math.vector3()
       world.onFrame(({ delta, metrics }) => {
-        timer = metrics.gpuFrameMs ?? timer
+        timer = time.read()?.gpu.frame?.mean ?? timer
         timerStats = metrics.gpuTimer
         timerError = metrics.gpuPassMs?.error ?? timerError
         const engine = engineDevice()
@@ -253,6 +257,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         if (world.physics.error) throw new Error(String(world.physics.error))
       }
       why.close()
+      time.close()
       result.frames = frames
       result.refreshes = refreshes
       result.speed = car.speed

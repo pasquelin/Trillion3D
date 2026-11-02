@@ -42,11 +42,14 @@ test('each timed pass is placed on its image’s timeline, from the image’s ea
   )
 })
 
-test('the window of the passes a predicate picks: first beginning to last end, gaps in; 0 for none that ran, null where one has no pair', () => {
-  const names = ['a', 'other', 'b', 'unmeasured']
+test('the window of the passes a predicate picks: first beginning to last end, gaps in; 0 for none that ran, null where one has an unreadable pair', () => {
+  const names = ['a', 'other', 'b', 'unmeasured', 'skipped']
   const entries = names.map((name, i) => ({ slot: i * 2, name, part: 0 }))
-  // a 1 → 3, other 4 → 5, b 6 → 9 ms; the last pair is unwritten.
-  const values = new BigUint64Array([ms(1), ms(3), ms(4), ms(5), ms(6), ms(9), 0n, 0n])
+  // a 1 → 3, other 4 → 5, b 6 → 9 ms; then a pair that ends before it begins, and one unwritten.
+  const values = new BigUint64Array([
+    ...[ms(1), ms(3), ms(4), ms(5), ms(6), ms(9)],
+    ...[ms(7), ms(2), 0n, 0n],
+  ])
   const { sample } = summarizeTimestamps(entries, values, () => false)
   assert.equal(
     passWindowMs(sample, (name) => name === 'a' || name === 'b'),
@@ -65,7 +68,12 @@ test('the window of the passes a predicate picks: first beginning to last end, g
   assert.equal(
     passWindowMs(sample, (name) => name !== 'other'),
     null,
-    'a picked pass without a usable pair',
+    'a picked pass with an unreadable pair',
+  )
+  assert.equal(
+    passWindowMs(sample, (name) => name === 'a' || name === 'skipped'),
+    2,
+    'a pass the driver skipped ran nothing, and widens nothing',
   )
   assert.equal(
     passWindowMs(null, () => true),

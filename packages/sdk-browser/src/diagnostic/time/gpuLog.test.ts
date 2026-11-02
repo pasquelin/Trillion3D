@@ -3,7 +3,7 @@
 // own share, the sizes drawn and displayed, the projection's dispatch.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGpuLog } from './gpuLog.ts'
+import { createGpuLog, gpuLogAsked } from './gpuLog.ts'
 import type { GpuTimingSample } from './gpu/types.ts'
 import { VSM_PROJECTION_PASS } from '../../lighting/shadows/vsm/projection/projectionPipelines.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -37,8 +37,9 @@ function logged(search: string | undefined, frames: number[], extra: object = {}
   ;(globalThis as { location?: unknown }).location = search === undefined ? undefined : { search }
   console.log = (line: string) => void lines.push(line)
   try {
-    const gpuLog = createGpuLog(device as unknown as GPUDevice)
-    for (const frame of frames) gpuLog(rt, sample(frame, extra))
+    // The log is made only where the address asks for it (`prepareGpuTiming`).
+    const gpuLog = gpuLogAsked() ? createGpuLog(device as unknown as GPUDevice) : undefined
+    for (const frame of frames) gpuLog?.(rt, sample(frame, extra))
   } finally {
     console.log = log
     if (had) (globalThis as { location?: unknown }).location = before

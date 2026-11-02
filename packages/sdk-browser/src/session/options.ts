@@ -1,4 +1,5 @@
 import type { WhyRecord } from '../diagnostic/why/record.ts'
+import type { TimeRecord } from '../diagnostic/time/record.ts'
 import type { SettingOptions } from './settingOptions.ts'
 import type { AdmitGpuMemory } from './memory/activeMemory.ts'
 import type {
@@ -49,6 +50,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** The world's record of why each image was drawn or held (`world.diagnostic.why`), the same one
    *  across the sessions the world opens; absent, nothing is recorded. */
   why?: WhyRecord
+  /** The world's record of the frame's time (`world.diagnostic.time`), the same one across the
+   *  sessions the world opens; absent, nothing is recorded, and the GPU timer samples only for
+   *  the stage profile, a listened channel, a trace, debug mode or an automatic render scale. */
+  time?: TimeRecord
   replicaCount?: 1 | 4 | 9 | 12
   detail?: 'source' | 'maximum'
   onEvent?: (event: import('../../../sdk-core/src/runtime/events.ts').RuntimeEvent) => void

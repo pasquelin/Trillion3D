@@ -7,16 +7,10 @@ import { installGpu } from '../machine/device.ts'
 import { dissectModules, dissectSpec } from '../passes/dissectHooks.ts'
 import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
-import {
-  FED,
-  REFRESH_MS,
-  createClock,
-  runFrames,
-  sessionFailure,
-  settleLoading,
-  warmUp,
-} from '../capture/frames.ts'
+import { FED, REFRESH_MS, createClock, runFrames, settleLoading } from '../capture/frames.ts'
+import { warmUp } from '../capture/warmUp.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
+import { sessionFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { createPlayer } from './scenario.ts'
