@@ -62,7 +62,9 @@ export const GLOWED_PIXEL_WGSL = wgslFn(
  * the glow, the vignette and the grain, applied to the radiance after its exposure is known and
  * before the curve, the colour fringe on the way in and the dither on the way out. Every effect
  * the settings leave off is skipped by a test of one uniform word — the same for every pixel of
- * the draw —, so a pixel does none of its work and reads none of its textures.
+ * the draw —, so a pixel does none of its work and reads none of its textures; the program still
+ * holds the registers of the branches it skips, so the composition drops the fringe's, the one
+ * that weighs, at its pipeline (`composeOverrides`, `../../lighting/deferred/shaders.ts`).
  * - `lightLog` is the log2 of a colour's luminance, read as the exposure reads it: the colour times the reciprocal of the pre-exposure.
  * - `baseLog` the base layer's log luminance at `uv`, exposure applied: the bilateral grid's
  *   cell — the grid's trilinear read at the pixel's own luminance, the mean of the log luminance

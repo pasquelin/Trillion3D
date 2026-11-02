@@ -133,6 +133,18 @@ function lazyLitComposer(device: GPUDevice, bindings: Parameters<typeof createCo
   }
 }
 
+/** The program the first frame asks for, and its wide twin, compiled where `lit` asks it: prepare
+ *  waits for the one without bounce, which lights any first frame — the returned promise —; the
+ *  bounce pair lands meanwhile. */
+function precompileFirst(
+  variants: ReturnType<typeof createContractVariants>,
+  lit: LitPrograms | undefined,
+) {
+  if (!lit?.precompile) return Promise.resolve()
+  if (lit.bounce) void variants.precompile(true, lit.key, lit.toon)
+  return variants.precompile(false, lit.key, lit.toon)
+}
+
 /** Deferred and frozen-source lighting programs: the lit ones from the start when `lit` says so,
  *  else compiled lazily for the active lighting mode. */
 export async function createDeferredLighting(
@@ -149,12 +161,7 @@ export async function createDeferredLighting(
   const litComposer = lazyLitComposer(device, bindings)
   // Programs, never a branch: the unlit view, and the contract ones (`contractVariants.ts`).
   const variants = createContractVariants(device, bindings, onReady, lit, litComposer.ready)
-  // The program the first frame asks for, and its wide twin. Prepare waits for the one without
-  // bounce, which lights any first frame; the bounce pair lands meanwhile.
-  const litReady = lit?.precompile
-    ? variants.precompile(false, lit.key, lit.toon)
-    : Promise.resolve()
-  if (lit?.precompile && lit.bounce) void variants.precompile(true, lit.key, lit.toon)
+  const litReady = precompileFirst(variants, lit)
   const classification = createTileClassification(device, failed)
   const toonData = createToonDataTargets(device)
   const lazy = lazyPasses(device, view.buffer, lit, failed)
@@ -592,30 +599,36 @@ export type ComposeSource = {
 /** A source at the display's size: read pixel for pixel. */
 const AT_DISPLAY: ComposeSource = { drawn: [1, 1], shown: [1, 1] }
 
-/** The lighting's `compose`: composes the lit image, or `composed`: the temporal output, or the
- *  effect chain's, finished by its group when it has one, a debug view's as-is pixels drawn over it
- *  from the surfaces; reading none when `asIs` says none is in the frame. `source` is the size of the image composed and the display's, which it upscales to
- *  where it was drawn below it (`writeSource`); none, an image at the display's size. With a
- *  `presentation`, the display colour `view` is written as well unless `writesDisplay` is false. */
-function composePass(composerOf: () => Composer, uniform: DeferredView) {
+/** The composition's passes, their views set at each frame: into the display colour (`target`) alone
+ *  (`plain`), into it and the canvas (`shown`) at once (`presented`), or into the canvas alone
+ *  (`canvasOnly`). */
+function composeDescriptors() {
   const target: GPURenderPassColorAttachment = {
     view: undefined as unknown as GPUTextureView,
     loadOp: 'clear',
     storeOp: 'store',
   }
   const shown: GPURenderPassColorAttachment = { ...target }
-  const plain: GPURenderPassDescriptor = {
-    label: HDR_COMPOSITION_PASS,
-    colorAttachments: [target],
+  const descriptor = (label: string, colorAttachments: GPURenderPassColorAttachment[]) => ({
+    label,
+    colorAttachments,
+  })
+  return {
+    target,
+    shown,
+    plain: descriptor(HDR_COMPOSITION_PASS, [target]),
+    presented: descriptor(HDR_PRESENT_PASS, [target, shown]),
+    canvasOnly: descriptor(HDR_PRESENT_PASS, [shown]),
   }
-  const presented: GPURenderPassDescriptor = {
-    label: HDR_PRESENT_PASS,
-    colorAttachments: [target, shown],
-  }
-  const canvasOnly: GPURenderPassDescriptor = {
-    label: HDR_PRESENT_PASS,
-    colorAttachments: [shown],
-  }
+}
+
+/** The lighting's `compose`: composes the lit image, or `composed`: the temporal output, or the
+ *  effect chain's, finished by its group when it has one, a debug view's as-is pixels drawn over it
+ *  from the surfaces; reading none when `asIs` says none is in the frame. `source` is the size of the image composed and the display's, which it upscales to
+ *  where it was drawn below it (`writeSource`); none, an image at the display's size. With a
+ *  `presentation`, the display colour `view` is written as well unless `writesDisplay` is false. */
+function composePass(composerOf: () => Composer, uniform: DeferredView) {
+  const { target, shown, plain, presented, canvasOnly } = composeDescriptors()
   const groups: GPUBindGroup[] = []
   return (
     encoder: GPUCommandEncoder,
@@ -629,7 +642,7 @@ function composePass(composerOf: () => Composer, uniform: DeferredView) {
   ) => {
     const composer = composerOf()
     const composition = composer.composition(composed, asIs)
-    uniform.writeSource(source.drawn, source.shown, source.surface)
+    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
     if (!composition) throw new Error('SURFACE_NOT_BOUND')
     target.view = view
     target.clearValue = clear
@@ -638,16 +651,23 @@ function composePass(composerOf: () => Composer, uniform: DeferredView) {
       shown.clearValue = clear
     }
     const finish = composed?.finish,
-      pipelines = composer.compositions.pipelines(composition.input, !!finish)
-    // The canvas alone where nothing reads the display colour this frame (`writesDisplay` false).
-    const canvas = presentation && !writesDisplay ? pipelines.canvas : undefined
+      fringes = composed?.fringes ?? true,
+      { compositions } = composer,
+      { input } = composition
+    // The canvas alone where nothing reads the display colour this frame (`writesDisplay` false);
+    // until its pipeline lands, both, through what is compiled already.
+    const alone = !!presentation && !writesDisplay
+    const canvas = alone ? compositions.canvas(input, !!finish, upscales, fringes) : undefined
+    const kind = presentation ? 'present' : 'draw'
+    const pipeline =
+      canvas ?? compositions.pipeline(input, !!finish, kind, upscales, fringes, !alone)
     groups.length = 0
     groups.push(composition.group)
     if (finish) groups.push(finish)
     drawFullscreenTriangle(
       encoder,
       canvas ? canvasOnly : presentation ? presented : plain,
-      canvas ?? (presentation ? pipelines.present : pipelines.draw),
+      pipeline,
       groups,
     )
   }

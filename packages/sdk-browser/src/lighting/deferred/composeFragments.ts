@@ -58,14 +58,15 @@ fn ditherAt(at:vec2f)->f32{return 0.0;}`
  * The four functions of a finishing composition (`../../post/finish/finishWgsl.ts`). With a colour
  * fringe the scene colour is the red and the alpha read where `fringeTaps` puts the red, the green
  * where it puts the green and the blue at the pixel, each bilinearly (`sourceBilinear`); with none,
- * the source pixel. The gain is the local exposure's, read from that colour (`localGainOf`); the
+ * the source pixel — none read at all in a pipeline told the frame draws none (`FRINGES`). The gain is the local exposure's, read from that colour (`localGainOf`); the
  * pixel shown is `finished` and the dither `ditherOf`, both at the pixel's place in the image
  * (`sourceUv`).
  */
 export const FINISH_HOOKS_WGSL = `
+override FRINGES:bool=true;
 fn sourceUv(at:vec2f)->vec2f{return at/(view.source.zw+vec2f(1.0));}
 fn sceneColor(at:vec2f)->vec4f{
- if(!fringeActive()){return sourceValue(at);}
+ if(!FRINGES||!fringeActive()){return sourceValue(at);}
  let size=view.source.zw+vec2f(1.0);
  let taps=fringeTaps(at/size);
  let red=sourceBilinear(taps.xy*size);

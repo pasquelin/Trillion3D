@@ -144,12 +144,14 @@ function viewWrites({ device, buffer, packed }: ViewBuffer) {
     /** The composition's source of this image: an image of `drawn` pixels shown at `shown`, the
      *  display's — the lit image drawn below it, or the temporal resolve's at its size —, and the
      *  `surface` pixels the surfaces were drawn at, the as-is pixels' (`surface`). Their words alone
-     *  are written, when they change. */
+     *  are written, when they change. Returns whether the source is drawn below the display's
+     *  size: the composition's test of it (`sourceValue`, `shaders.ts`), on the very words it reads. */
     writeSource(drawn: readonly number[], shown: readonly number[], surface = drawn) {
       if (setSource(packed, drawn, shown))
         device.queue.writeBuffer(buffer, AT.source * 4, packed, AT.source, 4)
       if (setSource(packed, surface, shown, AT.surface))
         device.queue.writeBuffer(buffer, AT.surface * 4, packed, AT.surface, 4)
+      return packed[AT.source] !== 1 || packed[AT.source + 1] !== 1
     },
   }
 }

@@ -74,6 +74,10 @@ function fringeShifts(intensity: number, start: number) {
   return [shift(FRINGE_PRIMARIES.red), shift(FRINGE_PRIMARIES.green), reach ? start : 0] as const
 }
 
+/** Whether the colour fringe is drawn: its intensity past the least that draws (`fringeIntensity`).
+ *  The one test of it: its word in the uniform is this, which the composition's shader reads. */
+export const fringeOn = (film: FilmValues) => fringeIntensity(film) > FRINGE_LEAST
+
 /** Whether the grain is drawn: its strength, nil under the quality that has none, and the strength
  *  of at least one of its three zones, are not 0. */
 export function grainOn(film: FilmValues) {
@@ -164,7 +168,7 @@ export function writeFilmParams(words: Float32Array, input: FilmInput) {
   putVec4(words, AT.tint, r, g, b, tintOn(film) ? 1 : 0)
   const intensity = fringeIntensity(film)
   const [shiftRed, shiftGreen, start] = fringeShifts(intensity, film.chromaticAberrationStartOffset)
-  putVec4(words, AT.fringe, shiftRed, shiftGreen, start, intensity > FRINGE_LEAST ? 1 : 0)
+  putVec4(words, AT.fringe, shiftRed, shiftGreen, start, fringeOn(film) ? 1 : 0)
   putVec4(words, AT.dither, ditherStep(film), halton(frame & 7, 2), halton(frame & 7, 3))
   if (input.grain) writeGrain(words, input)
 }

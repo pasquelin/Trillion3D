@@ -14,13 +14,14 @@ import { markFused, settle } from '../../blend/translucency.ts'
 import { composeLateImage } from '../../blend/translucencyCompose.ts'
 import { applyPendingHoldout } from '../../blend/draw.ts'
 import { COMPILING, encodeBlendablesOver, encodeDisplayBlendables } from './encodeBlendables.ts'
+import { fringeOn } from '../../post/finish/filmParams.ts'
 
 /** The passes of a stage that draw, rewritten by each image: an image allocates none. */
 const drawing: EffectPass[] = []
 
 /** The image composition reads, kept in the view's scratch from frame to frame: an image allocates none. */
 export function composedImage(
-  gpu: Pick<WebgpuGpuState, 'images'>,
+  gpu: Pick<WebgpuGpuState, 'images' | 'finish'>,
   color: GPUTextureView,
   glow?: ComposedImage['glow'],
   finish?: ComposedImage['finish'],
@@ -29,6 +30,9 @@ export function composedImage(
   composed.color = color
   composed.glow = glow
   composed.finish = finish
+  // The fringe's test is dropped only where the finishing's film draws none (`fringeOn`), the film
+  // its uniform was just written from (`finishedGroup`).
+  composed.fringes = !finish || !gpu.finish || fringeOn(gpu.finish.usedFilm)
   return composed
 }
 
