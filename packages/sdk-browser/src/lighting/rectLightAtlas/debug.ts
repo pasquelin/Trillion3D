@@ -1,6 +1,9 @@
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { RECT_ATLAS_BLIT_PASS, RECT_ATLAS_DEBUG_PASS } from '../../diagnostic/stage/passLabels.ts'
+import {
+  RECT_ATLAS_BLIT_PASS,
+  RECT_ATLAS_DEBUG_PASS,
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { DEBUG_COLORS } from '../../hair/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'

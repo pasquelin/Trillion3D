@@ -14,7 +14,7 @@ import { guardLayouts } from './layoutGuard.ts'
 import {
   TIMED_APART,
   TIMED_ENCODER,
-} from '../../../packages/sdk-browser/src/gpu/core/timedEncoder.ts'
+} from '../../../packages/sdk-browser/src/diagnostic/time/gpu/timedEncoder.ts'
 
 /** What one frame asked of the GPU: passes (timed or not), copies, bytes written, objects made
  *  (render bundles recorded included). */

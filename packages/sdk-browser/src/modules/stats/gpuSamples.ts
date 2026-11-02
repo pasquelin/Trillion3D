@@ -1,8 +1,8 @@
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { SHADOW_TIME_COUNTERS } from '../../../../sdk-core/src/modules/stats/counters.ts'
 import { UNCLASSIFIED, type StatsGpuSample } from '../../../../sdk-core/src/modules/stats/report.ts'
-import { WEBGPU_STAGES } from '../../diagnostic/stage/passDeclaration.ts'
-import { gpuPassStageOf, passOwnMs } from '../../diagnostic/stage/mapping.ts'
+import { WEBGPU_STAGES } from '../../diagnostic/time/stage/passDeclaration.ts'
+import { gpuPassStageOf, passOwnMs } from '../../diagnostic/time/stage/mapping.ts'
 import { trim, WINDOW_MS, type Cursor } from './frameSeries.ts'
 
 /** The stage of each pass name, looked up once. */

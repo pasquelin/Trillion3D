@@ -1,8 +1,8 @@
-import { cpuNow } from '../../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../../diagnostic/time/stopwatch.ts'
 import type { PageSource } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { refusedStatus } from '../../cluster/checked.ts'
-import type { EngineDiagnostic } from '../../../diagnostic/types.ts'
-import { lazyDiagnostic } from '../../../diagnostic/engineDiagnostic.ts'
+import type { EngineDiagnostic } from '../../../diagnostic/events/types.ts'
+import { lazyDiagnostic } from '../../../diagnostic/events/engineDiagnostic.ts'
 
 /** `key`'s bytes from `source`, a source that throws as it is asked included. */
 function asked(source: PageSource, key: string, signal: AbortSignal, priority?: number) {

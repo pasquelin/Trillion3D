@@ -68,7 +68,7 @@ test("encoding-submit: drawnTriangles is the metrics' count, never null once the
      *  cut's first readback lands (#1483), its count after —, never null. An image that waits for
      *  its root cover submits no draw and traces none. Returns the submits it traced. The count is
      *  read as the image leaves; the trace channel hands its events over one microtask later
-     *  (`../io/diagnostics.ts`), so they are read once it has. */
+     *  (`../../diagnostic/events/frameEvents.ts`), so they are read once it has. */
     const image = async () => {
       const before = submissions().length
       backend.render(cam)

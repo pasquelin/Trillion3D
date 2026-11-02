@@ -9,7 +9,7 @@ import {
   layersApart,
   markDrawn,
 } from './translucency.ts'
-import { TRANSPARENTS_PASS } from '../diagnostic/stage/passLabels.ts'
+import { TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { layFeedback } from './translucencyResponsive.ts'
 import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
 

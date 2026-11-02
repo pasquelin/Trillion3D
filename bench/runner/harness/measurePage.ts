@@ -4,7 +4,7 @@
 import type { MeasuredWorld } from '../../../packages/sdk-browser/src/session/explorer.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import type { MemoryBudgets } from '../../../packages/sdk-browser/src/session/memory/pools.ts'
 import type { LiveTuning, NetworkBytes } from '../report/types.ts'
 import type { LivePools } from './benchSettings.ts'

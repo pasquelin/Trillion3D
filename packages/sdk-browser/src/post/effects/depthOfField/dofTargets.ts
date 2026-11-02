@@ -1,5 +1,5 @@
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { sizedImage } from '../../filters/sizedImage.ts'
 import { sameBokeh, type BokehModel } from './bokehModel.ts'
 import {

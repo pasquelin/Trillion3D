@@ -1,5 +1,5 @@
 import { readHairStrandsSetting } from '../../../sdk-core/src/contracts/hairStrandsOptions.ts'
-import type { DiagnosticMode } from '../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../sdk-core/src/diagnostic/views.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { drawHairCull } from './debugCull.ts'

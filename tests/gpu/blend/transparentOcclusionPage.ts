@@ -3,7 +3,7 @@
 // occlusion test removed, with their world corners in double precision, the matrices the test
 // projected them with and the depth it rejected against; the reference refutes each on those same
 // inputs (`transparentOcclusionReference.ts`).
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { readBounds } from '../../../bench/runner/harness/page.ts'
 import { poseAt } from '../../../bench/runner/trajectory/poses.ts'
 import { SDK_URL } from '../world/proofWorld.ts'

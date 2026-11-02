@@ -5,7 +5,7 @@ import type { PageSurface } from '../geometry/pages/surface.ts'
 import type { MatrixElements } from '../session/host/matrixElements.ts'
 import type { PlacementOf } from '../placement/rows/rows.ts'
 import { FRUSTUM_PLANE_VALUES } from '../../../math/src/geometry/frustum/frustum.ts'
-import type { DiagnosticMode } from '../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../sdk-core/src/diagnostic/views.ts'
 import { readSetting } from '../../../sdk-core/src/contracts/settingRules.ts'
 import {
   SKY_QUALITY_RULES,

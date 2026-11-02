@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { VSM_DENOISE_PASS } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { denoiseTileReach, vsmDenoiseMarkWgsl, vsmDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
 import { denoisePasses, denoiseProjected, writeDenoiseParams } from './denoisePass.ts'
 import { vsmDenoiseWgsl, DENOISE_PARAM_WORDS, type DenoiseKind } from './denoiseWgsl.ts'
@@ -38,7 +38,13 @@ test('with the denoise off nothing is opened or encoded', () => {
     sunCount: 1,
     localFormat: 'r32uint' as const,
   }
-  denoiseProjected({} as GPUDevice, steps, SHADOW_MAP_DEFAULTS_FOR_TEST.view, { suns: 0, locals: 0 }, masks)
+  denoiseProjected(
+    {} as GPUDevice,
+    steps,
+    SHADOW_MAP_DEFAULTS_FOR_TEST.view,
+    { suns: 0, locals: 0 },
+    masks,
+  )
 })
 
 test('the pass parameters carry the projection, the rect, the step and the copy flag', () => {

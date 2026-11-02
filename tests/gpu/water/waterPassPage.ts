@@ -13,7 +13,7 @@ import {
 } from '../../kit/device/sharedSceneProof.ts'
 import { image } from '../../kit/device/sceneImageProof.ts'
 import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { recordPassLabels, runOnDevice } from '../../kit/device/deviceProof.ts'
 import {
   BACKGROUND,
@@ -23,8 +23,8 @@ import {
   waterSurface,
   type WaterCase,
 } from './waterPassCases.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
-import { DISTORTION_PASS } from '../../../packages/sdk-browser/src/diagnostic/stage/passLabels.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
+import { DISTORTION_PASS } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 
 function scene(kase: WaterCase): ScenePreparee {
   const builder = batisseur()

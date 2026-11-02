@@ -1,7 +1,7 @@
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { RasterView } from '../../frame/backend/runtime.ts'
-import type { ResidencyIdentity } from '../../diagnostic/feedback/feedbackAb.ts'
-import type { SpatialFeedback } from '../../diagnostic/feedback/spatialCounts.ts'
+import type { ResidencyIdentity } from '../../diagnostic/experiments/feedback/feedbackAb.ts'
+import type { SpatialFeedback } from '../../diagnostic/experiments/feedback/spatialCounts.ts'
 import type { FrameInspection } from '../../diagnostic/inspection/types.ts'
 
 /** What the bench and the proofs read of the engine beside what a session drives: the last cut,

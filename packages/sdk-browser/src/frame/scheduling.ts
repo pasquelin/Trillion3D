@@ -1,4 +1,4 @@
-import { cpuNow } from '../diagnostic/stopwatch.ts'
+import { cpuNow } from '../diagnostic/time/stopwatch.ts'
 
 /** The next display frame's timestamp (`requestAnimationFrame`), ms: the one frame wait of the
  *  engine. `signal` aborting first rejects with its reason and cancels the request. */

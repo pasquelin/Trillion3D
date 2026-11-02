@@ -4,7 +4,7 @@ import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { SUBSURFACE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   SSS_ARGS,
   SSS_COLOUR_FORMAT,

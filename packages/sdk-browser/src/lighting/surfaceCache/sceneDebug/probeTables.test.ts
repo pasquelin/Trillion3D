@@ -8,7 +8,7 @@ import {
   screenProbeCounterLines,
   tileStatsLines,
 } from './probeTables.ts'
-import { DIAGNOSTICS } from '../../../../../sdk-core/src/runtime/diagnostics.ts'
+import { DIAGNOSTICS } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import { INTEGRATE_TILE_COUNTS_AT } from '../../bounce/screen/screenProbeLayout.ts'
 
 const values = (changes: Partial<Parameters<typeof probeDebugOf>[0]> = {}) => ({

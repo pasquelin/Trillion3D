@@ -1,6 +1,6 @@
 import { namedGroup, wholeBuffer as whole } from '../../../gpu/core/computeBindings.ts'
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
-import { MOTION_BLUR_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { CLASSIFY_BINDINGS, CLASSIFY_TWO_BINDINGS } from './classifyWgsl.ts'
 import { GATHER_BINDINGS, GATHER_TWO_BINDINGS, SCATTER_BINDINGS } from './dilateWgsl.ts'
 import { FILTER_BINDINGS } from './filterWgsl.ts'

@@ -12,7 +12,7 @@ import { dispatchOn, layoutStagesOf } from '../../gpu/core/computeStages.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { FOG_TEMPORAL_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { FOG_TEMPORAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { historyFormatsOf } from '../../post/taa/historyShape.ts'
 import {

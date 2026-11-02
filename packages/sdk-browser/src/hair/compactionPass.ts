@@ -14,7 +14,7 @@ import {
   HAIR_SAMPLE_BYTES,
   type HairSampleCount,
 } from './visibilityMath.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 const compactKernels = preparedPipelines(
   ({ samples, wide }: { samples: HairSampleCount; wide: boolean }) =>

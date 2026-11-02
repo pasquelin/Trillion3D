@@ -4,7 +4,7 @@ import { ensureSet, type HeldSet } from '../gpu/core/heldTextures.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { storageBufferCap } from '../session/memory/pools.ts'
 import { uniformBlock, type UniformBlock } from '../gpu/core/uniformBlock.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import { createHairBounds, type HairBoundsGpu } from './boundsPass.ts'
 import {
   allocateHairNodes,

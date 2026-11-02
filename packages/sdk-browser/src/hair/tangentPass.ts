@@ -4,7 +4,7 @@ import { bufferEntries } from '../gpu/core/computeBindings.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../gpu/dispatch/grid.ts'
 import type { HairGroupGpu } from './groupResources.ts'
 import { TANGENT_WGSL } from './tangentWgsl.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 const tangentKernel = autoKernel(
   `${HAIR_STRANDS_PASS_PREFIX}tangents`,

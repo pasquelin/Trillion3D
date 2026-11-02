@@ -1,7 +1,7 @@
 // The overdraw view's slice of the pool: made only with a layout that asks it, counted into by the hardware fragment and the software raster, read by the views' kernels, cleared with the frame.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../sdk-core/src/runtime/diagnostics.ts'
+import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { device } from './prefilteredBuffers.fixture.ts'

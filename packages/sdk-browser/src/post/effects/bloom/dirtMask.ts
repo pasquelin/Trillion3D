@@ -5,7 +5,7 @@ import type {
 import { mipSize } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { BLOOM_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { mipLevelCountFor } from '../../../materials/texture/tiles.ts'
 import { downsampleGroup, downsampleUniform } from '../../filters/downsampleChain.ts'
 import { filterPrograms } from '../../filters/filterPrograms.ts'

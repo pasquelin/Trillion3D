@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { debugMode, setDebugMode } from './debugMode.ts'
 import { worldDiagnostic } from '../world/handles.ts'
-import { EngineProfiler } from '../../diagnostic/telemetry.ts'
+import { EngineProfiler } from '../../diagnostic/time/telemetry.ts'
 import { families } from './families.ts'
 
 test('debug mode is off unless the page asks: a world option, its setter, or ?profile', (t) => {

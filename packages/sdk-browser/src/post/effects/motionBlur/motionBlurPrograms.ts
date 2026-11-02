@@ -3,7 +3,7 @@ import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
 import { buildRenderPipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { MOTION_BLUR_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { scatterShader, SCATTER_BINDINGS } from './dilateWgsl.ts'
 import {
   BASE_VARIANT,

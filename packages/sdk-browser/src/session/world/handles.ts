@@ -1,5 +1,5 @@
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { DIAGNOSTICS, type DiagnosticMode } from '../../../../sdk-core/src/runtime/diagnostics.ts'
+import { DIAGNOSTICS, type DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameInspection } from '../../diagnostic/inspection/types.ts'

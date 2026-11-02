@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, type PathLike } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { gitPaths, gitPathsSync } from './git-paths.ts'
+import { git, gitPaths, gitPathsSync } from './git-paths.ts'
 import { localPaths } from './local-files.ts'
 
 /** The repository's root folder, the one place every script, bench and test reads it from. */
@@ -49,6 +49,56 @@ export async function changedFiles(directory = REPOSITORY_ROOT): Promise<Set<str
     gitPaths(['ls-files', '--others', '--exclude-standard', '-z'], directory),
   ])
   return new Set([...diff, ...untracked])
+}
+
+/** Lines of a file, first and last, both counted from 1. */
+export type LineRange = readonly [number, number]
+
+/** The lines each file of a `git diff -U0 --src-prefix=a/ --dst-prefix=b/` adds or changes, as
+ *  ranges of the file as it now stands. A hunk that only removes lines touches the line before the
+ *  gap and the one after it. A file moved with its text unchanged has no hunk, so it changes nothing.
+ *  A file's header is read between its `diff --git` line and its first hunk only: an added line whose
+ *  text begins with `++ ` is a line, never a header. */
+export function addedLines(diff: string): Map<string, LineRange[]> {
+  const ranges = new Map<string, LineRange[]>()
+  let file: LineRange[] | null = null
+  let header = false
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('diff --git ')) {
+      header = true
+      file = null
+    } else if (header && line.startsWith('+++ ')) {
+      const path = line.slice(4)
+      file = path === '/dev/null' ? null : (ranges.get(path.slice(2)) ?? [])
+      if (file) ranges.set(path.slice(2), file)
+    } else {
+      const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line)
+      if (!hunk) continue
+      header = false
+      if (!file) continue
+      const first = Number(hunk[1])
+      const count = hunk[2] === undefined ? 1 : Number(hunk[2])
+      file.push(count ? [first, first + count - 1] : [Math.max(first, 1), first + 1])
+    }
+  }
+  return ranges
+}
+
+/** The lines a branch adds or changes since it left its base (their merge base, so what the base
+ *  gained since is not the branch's), working tree included, per file (`addedLines`). A file read
+ *  as moved adds nothing by moving: this answers which lines changed, where `changedFiles` answers
+ *  which files did. A file the branch adds, untracked ones included, is changed whole: `'all'`. */
+export function changedLines(directory = REPOSITORY_ROOT): Map<string, LineRange[] | 'all'> {
+  const since = git(directory, 'merge-base', BASE_REF, 'HEAD')
+  const diff = git(
+    directory,
+    ...['-c', 'core.quotePath=false', 'diff', '-U0', '-M', '--no-color', '--no-ext-diff'],
+    ...['--src-prefix=a/', '--dst-prefix=b/', since, '--'],
+  )
+  const changed: Map<string, LineRange[] | 'all'> = addedLines(diff)
+  for (const file of gitPathsSync(['ls-files', '--others', '--exclude-standard', '-z'], directory))
+    changed.set(file, 'all')
+  return changed
 }
 
 /** The `.gitignore` local paths as globs: a bare name at any depth, a path from the root. */

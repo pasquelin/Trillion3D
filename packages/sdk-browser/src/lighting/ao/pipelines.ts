@@ -8,7 +8,7 @@ import { AO_BINDINGS, AO_OCCLUSION_FORMAT, AO_PARAMS_BYTES, AO_SETUP_FORMAT } fr
 import { aoOcclusionShader, aoShapeKey, type AoShape } from './occlusionWgsl.ts'
 import { AO_SETUP_WGSL } from './setupWgsl.ts'
 import { AO_SMOOTH_WGSL } from './smoothWgsl.ts'
-import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 /** The layout of every occlusion pass's group: its uniform, the depth pyramid, the surfaces' normals, the setup
  *  texture and the coarser occlusion, all read by the fragment stage. The ones a pass does not read are bound to a

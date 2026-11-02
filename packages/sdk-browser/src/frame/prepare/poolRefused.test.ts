@@ -9,7 +9,7 @@ import { setWebgpuMemoryBudgets } from '../io/memory.ts'
 import { texturePoolFor } from '../../geometry/residency/memoryBudgets.ts'
 import { laneCounts, poolEncoding } from '../../materials/texture/blockFormats.ts'
 import { noTails } from '../../materials/texture/noTails.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { refusing } from './refusing.fixture.ts'
 
 test('a texture pool refused even at its floor at prepare is refused by name, never allocated in full', async () => {

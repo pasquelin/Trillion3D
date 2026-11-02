@@ -9,7 +9,7 @@ import { camera, disposeQuadRun, quadBackend, quadScene } from '../backend/testS
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { refusing } from './refusing.fixture.ts'
-import type { EngineDiagnostic } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { RETRY_MS } from '../../gpu/core/backoff.ts'
 

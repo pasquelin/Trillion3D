@@ -41,7 +41,7 @@ import { createCastChanges } from '../../casters/castChanges.ts'
 import { encodeCastDiff } from '../../casters/castDiff.ts'
 import { denseOf } from './vsmDense.ts'
 import { lightIdsBuffer, type EngineVsm } from './engineVsm.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { encodeVsmRaster, type VsmFrame } from './vsmProject.ts'
 import { askVsmThrottleStrength, encodeVsmThrottle, vsmThrottleState } from '../throttle.ts'
 import {

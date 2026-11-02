@@ -13,7 +13,7 @@ import { DISC_TOPOLOGY, PARTICLE_DRAW_WGSL, particleDrawShader } from './particl
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { DIRECT_AT } from '../../lighting/deferred/view.ts'
 import { particleTargets } from '../particleTargets.ts'
-import { PARTICLE_DRAW_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   sequentialEntries,
   computeBufferEntry,

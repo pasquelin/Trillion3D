@@ -2,7 +2,7 @@ import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFo
 import { createPoolSortKit, poolSortBytes } from '../../gpu/sort/sortKit.ts'
 import { writeChangedSlots } from '../../gpu/core/writeChanged.ts'
 import { uniformSlots } from '../../session/memory/pools.ts'
-import { TEXTURE_EVICTION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TEXTURE_EVICTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { POOL_MAX_LAYERS, TILES_PER_LAYER } from '../texture/tiles.ts'
 import { TILE_BURST, TILE_PROTECTED, TILE_SORT_WGSL } from './evictSortWgsl.ts'
 import {

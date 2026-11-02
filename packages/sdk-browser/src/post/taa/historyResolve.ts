@@ -1,7 +1,7 @@
 import {
   TAA_RESOLVE_HISTORY_PASS,
   TAA_RESOLVE_LAYERS_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { FILTER_FORMAT } from '../../blend/display/displayFilter.ts'
 import {
   computeStorageTextureEntry,

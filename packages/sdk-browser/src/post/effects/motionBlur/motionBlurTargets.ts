@@ -1,7 +1,7 @@
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
-import { MOTION_BLUR_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { MOTION_BLUR_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { createList } from '../../../gpu/dispatch/list.ts'
 import { HALF_IMAGE_FORMAT, halfSize } from '../../filters/levelSizes.ts'
 import { imageOf as madeImage } from '../../filters/sizedImage.ts'

@@ -5,7 +5,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { DEPTH_OF_FIELD_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { DOF_PARAMS_BINDING, DOF_STEP_BINDING } from './dofCommonWgsl.ts'
 import { COC_FORMAT, COLOR_FORMAT, LUT_FORMAT, TILE_FORMAT } from './dofLayout.ts'
 import { DILATE_BINDINGS, FLATTEN_BINDINGS } from './dofTilesWgsl.ts'

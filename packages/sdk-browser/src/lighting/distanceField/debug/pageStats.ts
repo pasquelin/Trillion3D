@@ -1,5 +1,5 @@
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/textOverlay.ts'
+import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DEBUG_COLORS } from '../../../hair/debugLines.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'

@@ -1,4 +1,4 @@
-import { countsBlendOverdraw } from '../diagnostic/gpuVariant.ts'
+import { countsBlendOverdraw } from '../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { effectsShown, stagePlan } from '../post/effects/stagePlan.ts'
 import { poolPasses, translucencyPassBit } from './translucencyPasses.ts'

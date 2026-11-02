@@ -20,7 +20,7 @@
  * failure. A failure stays, its tries counting on while its key is asked again, till the key
  * passes (`passed`), its owner lets it go (`leaves`) or the registry is cleared.
  */
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { retryAfterOf } from '../cluster/checked.ts'
 import { createHeap } from '../../../../math/src/sequence/heap.ts'
 import { DEFAULT_STREAMING_NUM_RETRIES } from '../../../../sdk-core/src/contracts/streamingOptions.ts'

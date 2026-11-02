@@ -1,7 +1,7 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { askedComputeStage, dispatchOn } from '../../gpu/core/computeStages.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
-import { TILE_CLASSIFICATION_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TILE_CLASSIFICATION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createPassGroup } from './passGroup.ts'
 import { TILE_ARGS_BYTES, tileListBytes, tilesAcross } from './tileClass.ts'
 import { CLASSIFY_WGSL } from './classifyWgsl.ts'

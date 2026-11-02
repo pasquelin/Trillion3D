@@ -4,7 +4,7 @@ import {
   FOG_BLUR_PASS,
   FOG_SEPARATE_PASS,
   FOG_UPSAMPLE_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { PreparedPipeline } from '../deferred/fullscreen.ts'
 import { blurSteps, type BlurStep } from './separatePlan.ts'

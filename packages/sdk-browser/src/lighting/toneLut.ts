@@ -5,7 +5,7 @@ import {
   type ColorGradingValues,
 } from '../../../sdk-core/src/contracts/colorGradingOptions.ts'
 import { settingsDiffer } from '../../../sdk-core/src/contracts/settingRules.ts'
-import { TONE_TABLE_PASS } from '../diagnostic/stage/passLabels.ts'
+import { TONE_TABLE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
   COMPUTE,
   computeStorageTextureEntry,

@@ -8,7 +8,7 @@
 // touched: a stray triangle on the background or a crack inside a tile falls outside it, and
 // counts.
 import type { EngineContext } from '../../../packages/sdk-browser/src/session/engine/types.ts'
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { VIEWPORT, cameraFace, release, engine } from '../../kit/device/sharedSceneProof.ts'
 import { image } from '../../kit/device/sceneImageProof.ts'

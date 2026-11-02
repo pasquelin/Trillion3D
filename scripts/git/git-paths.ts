@@ -9,6 +9,8 @@ export function git(root: string, ...args: string[]): string {
   return execFileSync('git', ['-C', root, ...args], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    // A branch's whole diff passes the default megabyte.
+    maxBuffer: 1 << 28,
   }).trim()
 }
 

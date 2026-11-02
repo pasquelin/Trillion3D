@@ -5,7 +5,7 @@ import { createPageStreamer, type PageStreaming } from '../geometry/streaming/pa
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import { asIndices } from '../geometry/streaming/indexView.ts'
 import type { PageQueue } from '../geometry/streaming/types.ts'
-import { createDiagnosticChannel } from '../diagnostic/channel.ts'
+import { createDiagnosticChannel } from '../diagnostic/events/channel.ts'
 import type { Engine } from './engine/types.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import {

@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { SUBSURFACE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SUBSURFACE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { subsurfaceGroups } from './groups.ts'
 import { SSS_ARGS, SSS_TILE, SSS_TILE_TYPE as T } from './layout.ts'
 import type { SubsurfaceImage } from './params.ts'

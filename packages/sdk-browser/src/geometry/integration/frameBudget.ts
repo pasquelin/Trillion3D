@@ -1,4 +1,4 @@
-import { cpuNow } from '../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
 /**
  * The main thread's budget, one definition for every stage that spends it (CONTRIBUTING.md

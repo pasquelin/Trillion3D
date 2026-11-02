@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import type { CameraPose } from '../../../../sdk-core/src/contracts/base.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { emitExplorerFrameDiagnostic } from '../../diagnostic/world/frameDiagnostic.ts'
@@ -9,7 +9,7 @@ import type { ExplorerSession } from '../../session/session.ts'
 import type { createExplorerStreaming } from '../../scene/drive/streaming.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
-import type { EngineProfiler } from '../../diagnostic/telemetry.ts'
+import type { EngineProfiler } from '../../diagnostic/time/telemetry.ts'
 
 type Inputs = {
   check: () => void

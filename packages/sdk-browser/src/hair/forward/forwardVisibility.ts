@@ -1,6 +1,6 @@
 import { ensureSet } from '../../gpu/core/heldTextures.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeHairNodeArgs } from '../compactionPass.ts'
 import { encodeHairMaterial } from '../materialPass.ts'
 import { HAIR_RASTER_DEFAULTS } from '../rasterModes.ts'

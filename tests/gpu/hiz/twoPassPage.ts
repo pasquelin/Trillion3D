@@ -5,12 +5,12 @@
 // then does: the next image's main pass holds it for the post pass (`occluded`), the post pass hides
 // it again (`postHidden`), and it stays hidden. Temporal antialiasing is on: its jitter must not
 // keep the image from being held. Each held image is compared to a fresh engine's.
-import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/types.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
 import { cameraFace } from '../../kit/device/sharedSceneProof.ts'
 import { HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { occluderEngine, onOccluderScene, slabPixels } from './occluderScene.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
 type Camera = ReturnType<typeof cameraFace>
 

@@ -1,5 +1,5 @@
 import { noteFileSlots, writeKeyRecords, writeMovedKeyRecords } from '../keyRecords.ts'
-import { BLEND_ORDER_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { BLEND_ORDER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { BlendExpand } from './expand.ts'
 import type { ViewVerdict } from '../verdict/verdictRead.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'

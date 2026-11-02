@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
-import { EXPOSURE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { EXPOSURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { LOG_LUMA_LEVEL } from '../filters/sceneChain.ts'
 import { sizedImage } from '../filters/sizedImage.ts'

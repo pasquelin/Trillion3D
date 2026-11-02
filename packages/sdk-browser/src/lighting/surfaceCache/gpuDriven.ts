@@ -9,7 +9,7 @@ import {
   type SceneOps,
 } from '../../../../sdk-core/src/lighting/surfaceCache/gpuDriven.ts'
 import type { SurfaceCache } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
-import { SURFACE_CACHE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SURFACE_CACHE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'

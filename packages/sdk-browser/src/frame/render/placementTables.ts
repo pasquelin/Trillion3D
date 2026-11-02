@@ -1,4 +1,4 @@
-import { HLOD_INDEX } from '../../diagnostic/colors.ts'
+import { HLOD_INDEX } from '../../diagnostic/see/colors.ts'
 import type { PlacementInfoSource } from '../../geometry/clusters/placementInfo.ts'
 import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { rowWrittenAs } from '../prepare/worldRoot.ts'

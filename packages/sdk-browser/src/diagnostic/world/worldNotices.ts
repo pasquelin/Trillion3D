@@ -1,6 +1,6 @@
-import { createDiagnosticChannel } from '../channel.ts'
+import { createDiagnosticChannel } from '../events/channel.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
-import type { EngineDiagnostic } from '../types.ts'
+import type { EngineDiagnostic } from '../events/types.ts'
 import { effectTargetExcess, type BudgetCanvas } from '../../session/memory/memoryBudget.ts'
 
 /** The page channels open now (`diagnostic.createChannel`): every world notice reaches each,

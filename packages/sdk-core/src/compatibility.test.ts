@@ -7,7 +7,7 @@ import {
   FORMAT_VERSION,
 } from './contracts/base.ts'
 import { TEXTURE_PREVIEW_VERSION } from './contracts/writtenFormats.ts'
-import { compareImages } from './runtime/compareImages.ts'
+import { compareImages } from './diagnostic/compareImages.ts'
 
 /** One exact root page over the unit box, named by its id. */
 const page = (id: number) => ({

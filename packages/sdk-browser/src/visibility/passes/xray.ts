@@ -1,6 +1,6 @@
 import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { SEE_THROUGH_BACKGROUND_PASS, XRAY_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SEE_THROUGH_BACKGROUND_PASS, XRAY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { VIS_XRAY_FRAGMENT, VIS_XRAY_VERTEX, visXrayShader } from '../shader/visWgsl.ts'
 import { ADD_ONE } from '../../blend/equations.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'

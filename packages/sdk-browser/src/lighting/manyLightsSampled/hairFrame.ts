@@ -5,7 +5,7 @@
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { askedComputeProgram } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from '../../hair/compactionPass.ts'
 import type { HairVoxelSettings } from '../../hair/inputs.ts'
 import { voxelSetResources, type HairVoxelSet } from '../../hair/voxelPass.ts'

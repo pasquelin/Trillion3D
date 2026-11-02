@@ -19,7 +19,7 @@ import { copyTexels } from './fakeResources.ts'
 import {
   TIMED_APART,
   TIMED_ENCODER,
-} from '../../../packages/sdk-browser/src/gpu/core/timedEncoder.ts'
+} from '../../../packages/sdk-browser/src/diagnostic/time/gpu/timedEncoder.ts'
 
 /** What the encoders of one device record, in the order they were encoded. */
 export type EncoderRecords = {

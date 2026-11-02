@@ -14,7 +14,7 @@ import {
   PARTICLE_STATE_HEAD,
 } from './particlesWgsl.ts'
 import { createStepWords } from './stepWords.ts'
-import { PARTICLES_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 

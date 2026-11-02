@@ -1,6 +1,6 @@
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { CUSTOM_DEPTH_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { CUSTOM_DEPTH_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { CUSTOM_STENCIL_FORMAT } from './customDepthWgsl.ts'
 
 /** A target and its view. */

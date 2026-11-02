@@ -2,7 +2,7 @@
 // draws the same image, and the job and abort paths of a session that really opens on the device —
 // overridden sizes, an abort that disposes it, a cancelled job. A target that is no canvas, or a
 // named raster with no device, fails before any GPU work (`src/session/target.test.ts`).
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { MeasuredWorldOptions } from '../../../packages/sdk-browser/src/session/options.ts'
 import type { MeasuredWorldTarget } from '../../../packages/sdk-browser/src/session/target.ts'
 import { MIB } from '../../../packages/math/src/constants.ts'

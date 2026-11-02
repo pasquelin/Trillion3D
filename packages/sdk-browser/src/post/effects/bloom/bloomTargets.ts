@@ -1,5 +1,5 @@
 import { BLOOM_LEVEL_COUNT } from '../../../../../sdk-core/src/contracts/bloomOptions.ts'
-import { BLOOM_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { BLOOM_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { createDownsampleChain } from '../../filters/downsampleChain.ts'
 import { createGaussianTargets } from '../../filters/gaussianStage.ts'

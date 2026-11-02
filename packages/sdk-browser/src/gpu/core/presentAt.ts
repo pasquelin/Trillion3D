@@ -1,7 +1,7 @@
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
 import { heldColour } from './heldAttachment.ts'
 import { preparedPipeline, started } from '../../lighting/deferred/fullscreen.ts'
-import { DIRECT_PRESENT_PASS, VIEW_PRESENT_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { DIRECT_PRESENT_PASS, VIEW_PRESENT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { computeTextureEntry, sequentialEntries } from './computeBindings.ts'
 
 /** A rectangle of the canvas, in canvas pixels from the top left. */

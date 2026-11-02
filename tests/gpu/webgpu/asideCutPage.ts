@@ -3,7 +3,7 @@
 // after it, cuts again and holds the image it held before.
 import { cameraFace, engine, release, VIEWPORT } from '../../kit/device/sharedSceneProof.ts'
 import { redCount, untilHeld } from '../../kit/device/sceneImageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { transformScene } from '../placement/transformScene.ts'
 

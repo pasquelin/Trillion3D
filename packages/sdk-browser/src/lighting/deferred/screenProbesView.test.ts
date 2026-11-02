@@ -2,7 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SCREEN_PROBE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { SCREEN_PROBE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { blueNoiseTextures } from '../../gpu/noise/blueNoiseTextures.ts'

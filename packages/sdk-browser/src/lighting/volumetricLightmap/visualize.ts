@@ -3,7 +3,7 @@ import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrig
 import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { VOLUMETRIC_LIGHTMAP_RULES } from '../../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'

@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { SCREEN_PROBE_PASS } from '../../../diagnostic/stage/passLabels.ts'
+import { SCREEN_PROBE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { RadianceCache } from '../cache/radianceCache.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { REFLECTION_GROUP } from '../../reflections/viewLayout.ts'

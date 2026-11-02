@@ -8,7 +8,7 @@ import type {
   ViewFrameMetrics,
 } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
-import type { DiagnosticMode } from '../../../../sdk-core/src/runtime/diagnostics.ts'
+import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import type { HairStrandsReader } from '../../hair/strandsLoad.ts'
@@ -25,11 +25,11 @@ import type { ScenePlanarReflectionStore } from '../../../../sdk-core/src/scene/
 import type { SceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
 import type { SparseVolumesReader } from '../../lighting/heterogeneousVolumes/sparseVolumeLoad.ts'
 import type { StageProfile } from '../../../../sdk-core/src/runtime/stageProfile.ts'
-import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/metricKeys.ts'
+import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
 import type { MemoryBudgets, MemoryBudgetsReport } from '../memory/pools.ts'
-import type { CpuStepSummary, CpuStepWindow } from '../../diagnostic/stage/profiler.ts'
+import type { CpuStepSummary, CpuStepWindow } from '../../diagnostic/time/stage/profiler.ts'
 import type { HostCpuStep } from '../host/cpuProfile.ts'
-import type { EngineDiagnostic, DiagnosticDetail } from '../../diagnostic/types.ts'
+import type { EngineDiagnostic, DiagnosticDetail } from '../../diagnostic/events/types.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { StreamPage } from '../../geometry/streaming/types.ts'
 import type { EngineSceneUpdates } from '../../placement/engineSceneUpdates.ts'
@@ -345,8 +345,8 @@ export interface EngineContext extends SettingOptions {
   /** A still view's temporal pass drawn every frame once its history is whole, never held on the
    *  converged image (`taaConverging`): off by default; the bench's cost series set it. */
   drawConverged?: boolean
-  /** DIAGNOSTIC variant kept by the host, checked (`../../diagnostic/gpuVariant.ts`); absent in production. */
-  diagnosticGpuVariant?: import('../../diagnostic/gpuVariant.ts').DiagnosticGpuVariant
+  /** DIAGNOSTIC variant kept by the host, checked (`../../diagnostic/experiments/gpuVariant.ts`); absent in production. */
+  diagnosticGpuVariant?: import('../../diagnostic/experiments/gpuVariant.ts').DiagnosticGpuVariant
   readPage?: (url: string) => Promise<Uint32Array> // Validated reader of a page not yet in memory.
   /** Catalogues the pages of a primitive added to the manifest after the open, before they are
    *  read (`PageQueue.admit`). */

@@ -9,7 +9,7 @@ import type { Cut } from '../cuts.ts'
 import type { Batch, createWorldBatches } from '../batches.ts'
 import type { Cell, Group, Joined } from './cells.ts'
 import { writeParents, type Merged } from './merged.ts'
-import { cpuNow } from '../../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../../diagnostic/time/stopwatch.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 

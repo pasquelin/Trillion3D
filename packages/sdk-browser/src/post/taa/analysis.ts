@@ -19,7 +19,7 @@ import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import {
   TAA_MEASURE_FLICKERING_LUMA_PASS,
   TAA_MEASURE_THIN_COVERAGE_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import type { AnalysisLayouts } from './analysisLayouts.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 

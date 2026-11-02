@@ -6,7 +6,7 @@ import { DEFAULT_CLASSIC_CASCADES, DEFAULT_TEMPERATURE_KELVIN } from '../scene/l
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
 import { COMPILER_OPTIONS_SCHEMA } from './compilerOptionsSchema.ts'
 import { LEAST_POOL_BUDGET } from '../contracts/poolBudgets.ts'
-import { DIAGNOSTICS, type DiagnosticMode } from '../runtime/diagnostics.ts'
+import { DIAGNOSTICS, type DiagnosticMode } from '../diagnostic/views.ts'
 import { RASTER_RULES } from '../contracts/rasterOptions.ts'
 import { STREAMING_RULES } from '../contracts/streamingOptions.ts'
 import { WORLD_STREAMING_RULES } from '../contracts/worldStreamingOptions.ts'

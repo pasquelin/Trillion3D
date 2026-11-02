@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { COMPLEXITY_KIND, type ComplexityLight, type ComplexityList } from './entries.ts'
 import { dumpText, headerRows, listOrigin, rowPrefix, selectedLight } from './list.ts'
-import { TEXT_LINE } from '../../../../diagnostic/textOverlay.ts'
+import { TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 
 const light = (
   rank: number,

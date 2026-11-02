@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { TAA_UPDATE_HISTORY_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TAA_UPDATE_HISTORY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'

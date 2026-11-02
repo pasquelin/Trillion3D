@@ -1,5 +1,5 @@
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 /** The strand counts and the normalized widths the table holds an entry for. */
 export const HAIR_COVERAGE_LUT_SIZE = 64

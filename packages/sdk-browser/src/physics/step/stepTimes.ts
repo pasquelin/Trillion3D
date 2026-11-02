@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 
 /**
  * The physics worker's step times since its results last went (`../physicsWorker.ts`), on the

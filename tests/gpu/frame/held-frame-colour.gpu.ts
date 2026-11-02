@@ -12,7 +12,7 @@ import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { settle } from '../world/proofWorld.ts'
 import { FACING, FIXED_EXPOSURE, openFacingWorld } from './facingWorld.ts'
 

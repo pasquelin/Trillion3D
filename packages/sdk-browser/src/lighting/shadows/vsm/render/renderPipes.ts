@@ -75,7 +75,7 @@ import type { AtlasRaster } from '../../classic/atlas/atlasRaster.ts'
 import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
 import type { RasterTables, RenderListGroups } from './renderEncode.ts'
 import type { VsmListName } from './renderLists.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 
 /** What the raster's passes, pipes and lists are labelled under. */
 export const RENDER_LABEL = `${VSM_PASS_PREFIX}render`

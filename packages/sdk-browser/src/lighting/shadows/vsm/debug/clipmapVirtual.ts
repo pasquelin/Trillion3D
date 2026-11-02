@@ -7,7 +7,7 @@ import {
   SCREEN_PASS_VERTEX,
   drawScreenPass,
   screenPassPipeline,
-} from '../../../../diagnostic/screenPass.ts'
+} from '../../../../diagnostic/see/screenPass.ts'
 import { VSM_CONSTANTS_WGSL } from '../constants.ts'
 import type { VsmLayout } from '../layout.ts'
 import { VSM_PAGE_LOOKUP_WGSL } from '../pageTableWgsl.ts'

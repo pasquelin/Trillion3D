@@ -1,5 +1,5 @@
 import type { PageRec } from './types.ts'
-import { drawnAsHlod, HLOD_INDEX, packDiagnosticWord } from '../../diagnostic/colors.ts'
+import { drawnAsHlod, HLOD_INDEX, packDiagnosticWord } from '../../diagnostic/see/colors.ts'
 import { levelDiagnostic } from '../../visibility/pageInfo.ts'
 
 /**

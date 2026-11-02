@@ -1,6 +1,6 @@
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { DOWNSAMPLE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { DOWNSAMPLE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   createDownsampleChain,
   downsampleGroup,

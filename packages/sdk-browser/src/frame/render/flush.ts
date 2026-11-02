@@ -1,8 +1,8 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { readGpuImage } from '../../gpu/core/readback.ts'
 import { collectPendingUrls } from '../../geometry/selection/requests.ts'
 import { awaitedPages } from '../../geometry/rows/page/pageSlots.ts'
-import { outputColorDiagnostic } from '../../diagnostic/presentationDiagnostic.ts'
+import { outputColorDiagnostic } from '../../diagnostic/events/presentationDiagnostic.ts'
 import { directLightingState } from './encodeLights.ts'
 import { bounceState } from '../backend/state/bounce.ts'
 import { renderWebgpuPages } from './render.ts'
@@ -11,7 +11,7 @@ import { settlePose } from '../../materials/virtual/converge.ts'
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
-import { sendCoverageBudget } from '../../diagnostic/engineDiagnostic.ts'
+import { sendCoverageBudget } from '../../diagnostic/events/engineDiagnostic.ts'
 
 function reportProgress(rt: WebgpuPagesRuntime) {
   const { run, gpu, diag, services, context } = rt

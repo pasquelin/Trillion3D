@@ -7,7 +7,7 @@ import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fix
 import { batisseur, cameraFace } from '../../kit/device/sharedSceneProof.ts'
 import { countsStep, sunlitEngine, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/runtime/compareImages.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { surfaceWritten } from '../../../packages/sdk-browser/src/geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../../packages/sdk-browser/src/geometry/pages/surface.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'

@@ -13,7 +13,7 @@ import type { SessionDeformation } from '../deformation/session.ts'
 import { fieldLayout } from '../gpu/core/fieldLayout.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { rowCell, rowDrawnAs } from '../geometry/partition/rowCells.ts'
-import { drawnAsHlod, HLOD_INDEX } from '../diagnostic/colors.ts'
+import { drawnAsHlod, HLOD_INDEX } from '../diagnostic/see/colors.ts'
 import { objectOffsetRow, writeOffsetWords } from '../geometry/rows/page/offsetRow.ts'
 import {
   PLACEMENT_HOLDOUT,

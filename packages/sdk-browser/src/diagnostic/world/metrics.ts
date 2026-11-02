@@ -1,11 +1,11 @@
 import { pageIntegrationStats } from '../../geometry/integration/host.ts'
 import { pageWorkStats } from '../../geometry/work/host.ts'
-import { EngineProfiler } from '../telemetry.ts'
+import { EngineProfiler } from '../time/telemetry.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import type { Engine } from '../../session/engine/types.ts'
-import { ENGINE_METRIC_KEYS, type EngineMetrics } from '../metricKeys.ts'
+import { ENGINE_METRIC_KEYS, type EngineMetrics } from './metricKeys.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
 
 type State = () => {

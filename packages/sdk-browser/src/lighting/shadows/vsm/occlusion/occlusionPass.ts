@@ -17,7 +17,7 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { arrayLevelView } from '../../../../gpu/core/textureViews.ts'
-import { VSM_PASS_PREFIX } from '../../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { VSM_GROUP_WIDTH } from '../constants.ts'

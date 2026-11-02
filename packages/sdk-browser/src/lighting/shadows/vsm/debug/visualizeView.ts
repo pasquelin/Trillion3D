@@ -1,17 +1,17 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
-import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/runtime/diagnostics.ts'
+import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { colorMapInferno } from '../../../../../../math/src/wgsl/inferno.ts'
 import { debugColor } from '../../../../hair/debugLines.ts'
-import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/textOverlay.ts'
+import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import {
   SCREEN_PASS_VERTEX,
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
-} from '../../../../diagnostic/screenPass.ts'
+} from '../../../../diagnostic/see/screenPass.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
 import { chainReady } from '../../../deferred/fullscreen.ts'
 import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visualizeWgsl.ts'

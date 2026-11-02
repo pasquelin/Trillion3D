@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../lighting/deferred/gatedDevice.fixture.ts'
-import { blendVariantPipeline } from '../diagnostic/gpuVariant.ts'
+import { blendVariantPipeline } from '../diagnostic/experiments/gpuVariant.ts'
 import { createSkyFacePipelines } from './skyFace.ts'
 import { pipelineBase, transmitBase, WATER_BASE } from './plan/planCull.ts'
 import { blendShader } from './shader.ts'

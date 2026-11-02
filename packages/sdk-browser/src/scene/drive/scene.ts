@@ -1,4 +1,4 @@
-import { cpuNow, msSince } from '../../diagnostic/stopwatch.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { sum } from '../../../../math/src/scalar/quantile.ts'
 import { meshes } from '../meshes.ts'
 import { assertFiniteTransform } from '../host/world/matrices.ts'

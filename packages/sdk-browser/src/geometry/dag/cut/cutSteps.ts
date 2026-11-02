@@ -1,4 +1,4 @@
-import { cpuNow } from '../../../diagnostic/stopwatch.ts'
+import { cpuNow } from '../../../diagnostic/time/stopwatch.ts'
 /** What the cut's making tells as it reaches each of its sub-steps: a line naming it. */
 export type CutProgress = (note: string) => void
 

@@ -42,7 +42,7 @@ import { type VsmResources, vsmBindGroupEntries, vsmFrameParity } from './resour
 import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { writeChangedSlots } from '../../../gpu/core/writeChanged.ts'
-import { VSM_PASS_PREFIX } from '../../../diagnostic/stage/passLabels.ts'
+import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import { keepOcclusionFrame } from './occlusion/occlusionPass.ts'
 import { keepVsmThrottle } from './throttle.ts'
 import {

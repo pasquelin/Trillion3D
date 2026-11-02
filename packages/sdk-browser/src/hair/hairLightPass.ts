@@ -3,7 +3,7 @@ import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
 import { hairLightPassWgsl, hairSkyPassWgsl, HAIR_LIGHT_GROUP } from './hairLightWgsl.ts'
 

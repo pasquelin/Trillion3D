@@ -22,7 +22,7 @@ import {
   HAIR_TILE_SIZE,
   HAIR_TRANSMITTANCE_FORMAT,
 } from './visibilityMath.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 
 /** The target of an image the pass writes nothing to but clears: the depth of the nearest strand. */
 const CLEARED_TARGET: GPUColorTargetState = { format: HAIR_ONLY_DEPTH_FORMAT, writeMask: 0 }

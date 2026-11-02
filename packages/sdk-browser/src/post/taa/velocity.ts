@@ -4,7 +4,7 @@ import { computeStorageTextureEntry, namedEntries } from '../../gpu/core/compute
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { NO_WPO, wpoKey, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
-import { VELOCITY_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createLayer } from '../filters/sizedImage.ts'
 import { TAA_VIEW_BYTES } from './bindingsWgsl.ts'
 import { createTaaFrameState } from './frameState.ts'

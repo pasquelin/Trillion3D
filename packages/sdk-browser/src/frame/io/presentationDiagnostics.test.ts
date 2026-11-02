@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   presentationColorDiagnostic,
   outputColorDiagnostic,
-} from '../../diagnostic/presentationDiagnostic.ts'
+} from '../../diagnostic/events/presentationDiagnostic.ts'
 
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'

@@ -3,7 +3,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import {
   LIGHT_PROFILE_BLIT_PASS,
   LIGHT_PROFILE_DEBUG_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { DEBUG_COLORS, debugColor } from '../../hair/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'

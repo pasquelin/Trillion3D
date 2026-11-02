@@ -1,6 +1,6 @@
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/textOverlay.ts'
+import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import { DEBUG_COLORS } from '../../../hair/debugLines.ts'

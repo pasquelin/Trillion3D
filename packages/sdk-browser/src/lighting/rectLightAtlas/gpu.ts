@@ -10,7 +10,7 @@ import {
   RECT_ATLAS_CLEAR_PASS,
   RECT_ATLAS_COPY_PASS,
   RECT_ATLAS_FILTER_PASS,
-} from '../../diagnostic/stage/passLabels.ts'
+} from '../../diagnostic/time/stage/passLabels.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,

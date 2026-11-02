@@ -22,7 +22,7 @@ import {
 import { shadingUnlitOfModel } from '../materials/surface/shadingModelCode.ts'
 import { NORMAL_TRANSFORM_WGSL } from '../lighting/standardLighting.ts'
 import { DIAGNOSTIC_VIEWS } from '../visibility/shader/shadeMode.ts'
-import { DIAGNOSTIC_PALETTE_WGSL } from '../diagnostic/colors.ts'
+import { DIAGNOSTIC_PALETTE_WGSL } from '../diagnostic/see/colors.ts'
 import { PAGE_GEOMETRY_WGSL } from '../visibility/shader/pageGeometryWgsl.ts'
 import { PAGE_UV_SET_WGSL } from '../visibility/shader/pageUvSetWgsl.ts'
 import { CHANNEL_SLOTS, MAP_CHANNEL_WGSL } from '../visibility/shader/physicalWgsl.ts'

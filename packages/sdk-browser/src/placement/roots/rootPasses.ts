@@ -12,7 +12,7 @@
 import type { RootsOnGpu } from '../../geometry/dag/runtime/runtimeOps.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
-import { COMPOSE_ROOTS_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { COMPOSE_ROOTS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeComposedRoots } from '../compose/gpuComposeEncode.ts'
 import { composedRoot } from '../compose/gpuComposeState.ts'
 import { encodeRootBoxes, rootBoxesKernel } from './rootBoxes.ts'

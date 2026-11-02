@@ -47,7 +47,7 @@ import {
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { HIZ_LEVEL0_FORMAT } from '../../visibility/hiz/gpu/level0.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { TRANSPARENT_FRONT_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { TRANSPARENT_FRONT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   REFLECTION_GRID_FORMAT,
   createKernelTexture,

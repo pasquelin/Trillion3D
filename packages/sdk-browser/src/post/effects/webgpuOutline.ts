@@ -1,7 +1,7 @@
 import type { Outline } from '../../../../sdk-core/src/world/effect/outline.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { OUTLINE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OUTLINE_FORMAT, outlineBytes } from './outline/outlineTarget.ts'
 import {
   boundRect,

@@ -40,7 +40,7 @@ import {
   blendVariantPipeline,
   DIAGNOSTIC_BLEND_WGSL,
   type DiagnosticGpuVariant,
-} from '../diagnostic/gpuVariant.ts'
+} from '../diagnostic/experiments/gpuVariant.ts'
 import { feedbackConstants } from '../materials/virtual/requestWgsl.ts'
 import { blendTargets } from './blendTargets.ts'
 import { RESPONSIVE_TARGET } from './responsive.ts'

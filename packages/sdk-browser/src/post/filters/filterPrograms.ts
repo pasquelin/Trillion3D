@@ -10,7 +10,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { DOWNSAMPLE_WGSL } from './downsampleWgsl.ts'
 import { GAUSSIAN_WGSL } from './gaussianWgsl.ts'
-import { DOWNSAMPLE_PASS } from '../../diagnostic/stage/passLabels.ts'
+import { DOWNSAMPLE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 
 /** The shader entry of each filter. */

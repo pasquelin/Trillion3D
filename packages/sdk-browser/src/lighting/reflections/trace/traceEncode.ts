@@ -9,7 +9,7 @@ import {
   REFLECTION_SCENE_PASS,
   REFLECTION_TEMPORAL_PASS,
   REFLECTION_TRACE_PASS,
-} from '../../../diagnostic/stage/passLabels.ts'
+} from '../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { REFLECTION_SIDE } from '../constants.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'

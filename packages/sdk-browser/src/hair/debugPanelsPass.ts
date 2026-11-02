@@ -1,7 +1,11 @@
 import { preparedPipelines } from '../gpu/core/preparedPipelines.ts'
-import { drawScreenPass, screenPassGroup, screenPassPipeline } from '../diagnostic/screenPass.ts'
+import {
+  drawScreenPass,
+  screenPassGroup,
+  screenPassPipeline,
+} from '../diagnostic/see/screenPass.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/stage/passLabels.ts'
+import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import {
   DEBUG_ATLAS_WGSL,
   DEBUG_ATLAS_WORDS,
