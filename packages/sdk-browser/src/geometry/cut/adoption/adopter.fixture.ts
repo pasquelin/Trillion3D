@@ -56,11 +56,10 @@ export function mountCutAdopter(options: {
     shownPacked = createRankList()
   const drawnPages: PageRec[] = []
   const drawnDelta = createCutDelta(packedPages, drawnPages),
-    delta = createCutDelta(packedPages, desired)
+    delta = createCutDelta(packedPages, desired, desiredPacked)
   const adopter = createWebgpuCutAdopter({
     selection: options.selection,
     desired,
-    desiredPacked,
     shown,
     shownPacked,
     uniforms: options.uniforms,

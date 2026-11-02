@@ -5,6 +5,7 @@ import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
 import { createPageCatalogue, type PageList } from '../../selection/catalogue.ts'
 import type { HeldList } from './heldList.ts'
 import { applyHashed } from './hashedDifference.ts'
+import type { RankList } from './copyRanks.ts'
 
 /**
  * Published difference, and what can be asked of it.
@@ -73,8 +74,16 @@ export type IdDelta = Pick<CutDelta, 'entered' | 'exited' | 'enteredCount' | 'ex
  * one contract, and readers do not know which one decides. A list of ids that names no record — a
  * plan's pins — passes no `packedPages`: every id it names is listed, and its marks follow what it
  * holds as the cut's do.
+ *
+ * `ranks`, when given, is pointed at the held ids at each difference, `pages`' packed ranks rank by
+ * rank: both are written by this one writer, so no path can leave one behind the other, and nothing
+ * is copied. It names the delta's own buffer: a reader reads it, never writes into it.
  */
-export function createCutDelta(packedPages?: PageList, pages?: PageRec[]): CutDelta {
+export function createCutDelta(
+  packedPages?: PageList,
+  pages?: PageRec[],
+  ranks?: RankList,
+): CutDelta {
   /** Page ranks of a record list. Emptied then filled by push, never grown by its length: an array
    *  grown that way stays holed for life, and the engine's hottest loop pays for it. Measured:
    *  1.611 ms against 1.737 ms for an equivalent typed buffer. */
@@ -83,6 +92,7 @@ export function createCutDelta(packedPages?: PageList, pages?: PageRec[]): CutDe
     recordOf: packedPages && createPageCatalogue(packedPages).recordOf,
     mark: createSparseInts(),
     pages,
+    ranks,
     // Epochs start at 1: an id without a mark reads 0, never a current or previous epoch.
     epoch: 1,
     ids: new Int32Array(8),
@@ -114,7 +124,7 @@ export function createCutDelta(packedPages?: PageList, pages?: PageRec[]): CutDe
   return delta
 }
 
-type HeldDelta = HeldList & CutDelta
+type HeldDelta = HeldList & CutDelta & { readonly ranks: RankList | undefined }
 
 function heldBytes(delta: HeldDelta) {
   return (
@@ -157,4 +167,8 @@ function applyDelta(delta: HeldDelta, ids: ArrayLike<number>, count: number) {
   delta.next = swap
   delta.count = next
   delta.changed = true
+  if (delta.ranks) {
+    delta.ranks.ids = delta.ids
+    delta.ranks.count = next
+  }
 }

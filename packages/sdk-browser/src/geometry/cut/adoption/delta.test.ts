@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../../selection/types.ts'
 import { createCutDelta } from './delta.ts'
+import { createRankList } from './copyRanks.ts'
 
 const pageOf = (id: number, url = `p${id}`) => ({ id, url, level: 0 }) as unknown as PageRec
 const listOf = (delta: { entered: Int32Array; enteredCount: number }) => [
@@ -24,6 +25,28 @@ test('a cut delta enters every page of the first cut it is given', () => {
     [2, 0, 1],
   )
   assert.equal(delta.count, 3)
+})
+
+test('the packed ranks stand beside the records, rank by rank, whichever writer and whatever is held', () => {
+  const packed = [0, 1, 2, 3].map((id) => pageOf(id))
+  const pages: PageRec[] = [],
+    ranks = createRankList()
+  const delta = createCutDelta(packed, pages, ranks)
+  const ranksOf = () => [...ranks.ids.subarray(0, ranks.count)]
+  // The bootstrap cover by its records, then a first readback asking the same cover: held, and the
+  // ranks are still the cover's.
+  delta.adoptRecords([packed[2], packed[0]], (rec) => packed.indexOf(rec))
+  delta.apply([2, 0])
+  assert.equal(delta.changed, false)
+  assert.deepEqual(ranksOf(), [2, 0])
+  assert.equal(pages.length, ranks.count)
+  delta.apply([3, 1, 0])
+  delta.apply([1])
+  assert.deepEqual(ranksOf(), [1], 'no stale tail of the longer cut')
+  assert.deepEqual(
+    pages.map((page) => page.id),
+    [1],
+  )
 })
 
 test('two identical images process no page at all', () => {

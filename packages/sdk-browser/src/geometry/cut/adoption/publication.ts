@@ -40,13 +40,13 @@ export function createWebgpuCutPublication(
   publishCut(p, p.cutDelta)
   const adoptMain = () => adoptGpuCut(rt, cutAdopter)
   /** The drawn view's differences; another view's are made at its first cut, on its `desired`
-   *  and its `shown`. */
+   *  and its `shown` and their packed ranks. */
   const adoptAside = () =>
     adoptAsideCut(
       p,
       (views.active.cut ??= {
-        asked: createCutDelta(rt.layout.packedPages, run.desired),
-        drawn: createCutDelta(rt.layout.packedPages, run.shown),
+        asked: createCutDelta(rt.layout.packedPages, run.desired, run.desiredPacked),
+        drawn: createCutDelta(rt.layout.packedPages, run.shown, run.shownPacked),
       }),
     )
   return {
@@ -77,7 +77,7 @@ function publicationOf(
 ): Publication {
   const { run, views } = rt,
     { clusters, packedPages } = rt.layout
-  const cutDelta = createCutDelta(packedPages, run.desired)
+  const cutDelta = createCutDelta(packedPages, run.desired, run.desiredPacked)
   // The drawable cut writes its records itself; `run.shown` is only a copy of it, when adopted.
   const drawnPages: PageRec[] = []
   const drawnDelta = createCutDelta(packedPages, drawnPages)
@@ -108,7 +108,6 @@ function cutAdopterOf(p: Publication) {
   return createWebgpuCutAdopter({
     selection: () => run.gpuSelection,
     desired: run.desired,
-    desiredPacked: run.desiredPacked,
     shown: run.shown,
     shownPacked: run.shownPacked,
     uniforms: run.selectionUniforms,

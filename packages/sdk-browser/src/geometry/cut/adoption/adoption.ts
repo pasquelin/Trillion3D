@@ -113,10 +113,8 @@ function adoptCut(a: Adopter) {
   // held past it (`./headUnion.ts`): the cut's list draws the whole cut, so nothing exits.
   if (!cut?.result.drawablePageIds) return false
   const { desired, delta, drawnDelta } = options
+  // The difference writes the desired cut's records and their packed ranks together (`ranks`).
   applyDeltas(a, cut, cut.result.drawablePageIds)
-  // The packed ranks of the desired cut, rank by rank beside its records, remade only when the
-  // difference moved: a held or unchanged one leaves them as they stand.
-  if (delta.changed) copyRankList(options.desiredPacked, delta.ids, delta.count)
   if (drawnDelta.changed) a.drawnSeq++
   // A difference is applied where it is computed, and only when it moved. An image that adopts
   // nothing — no readback has landed — must not replay the previous one, which would count every
@@ -142,8 +140,6 @@ function adoptCut(a: Adopter) {
 type AdopterOptions = {
   selection: () => GpuSelection | undefined
   desired: PageRec[]
-  /** The packed rank of each desired page, rank by rank, parallel to `desired`. */
-  desiredPacked: RankList
   /** What the frame draws and reports as drawn: one list, the copy of the drawable cut. */
   shown: PageRec[]
   /** The packed rank of each shown page, rank by rank. */
