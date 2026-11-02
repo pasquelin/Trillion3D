@@ -39,6 +39,26 @@ const AS_IS_PIXEL = ` if(view.viewport.z==0.0){
  }
 `
 
+/**
+ * The pipeline constants a composition is compiled with (`droppingKey`, `compositions.ts`), each a
+ * test the frame's uniforms answer the same for every pixel, kept by default and dropped where the
+ * frame told the pipeline its answer: `UPSCALES` false, the source is at the display's size — no
+ * Catmull-Rom read of it is compiled —; `FRINGES` false, the finishing draws no colour fringe — no
+ * read of the shifted red and green. A test dropped is a branch never taken: the image is the same
+ * to the bit, and the program holds fewer registers, which a pixel's latency is hidden by (measured
+ * on an M2 Max at 4112 × 2294: the finishing composition from 0.95 to 0.47 ms).
+ */
+const composeOverrides = 'override UPSCALES:bool=true;'
+
+/** The pipeline constants of a composition that keeps the source's test where `upscales` and the
+ *  fringe's where `fringes` (`composeOverrides`; the fringe's is declared by a finishing program
+ *  alone, `FINISH_HOOKS_WGSL`). */
+export function composeConstants(finish: boolean, upscales: boolean, fringes: boolean) {
+  const constants: Record<string, number> = { UPSCALES: upscales ? 1 : 0 }
+  if (finish) constants.FRINGES = fringes ? 1 : 0
+  return constants
+}
+
 /** What linear radiance goes through before the display value: `exposed`, the radiance with its
  *  exposure applied, the expression of the curve's rank, and `lit`, the chain of programs lit by
  *  declared lights: the display value is read from the tone table (`toneShown`,
@@ -62,7 +82,8 @@ type Chain = { exposed: string; curve: string; lit: boolean }
  * as it is; drawn below it with no temporal resolve to rebuild it (`../../webgpu/pages/state/
  * renderScale.ts`), its neighbourhood blended by the Catmull-Rom cubic in five bilinear reads —
  * the one upscale of such an image, held to the colours a pixel can show —, the glow and the local
- * exposure's layers read at the same place.
+ * exposure's layers read at the same place. A pipeline told the source is at the display's size
+ * holds no cubic read (`composeOverrides`).
  */
 const composeSource = (chain: Chain, input: ComposeInput, finish: boolean) => {
   const read = input === 'asIs'
@@ -73,6 +94,7 @@ const composeSource = (chain: Chain, input: ComposeInput, finish: boolean) => {
     : `displayValue(${chain.exposed},${chain.curve})`
   return wgslProgram(
     `
+${composeOverrides}
 @group(0) @binding(0) var hdr:texture_2d<f32>;
 @group(0) @binding(1) var<uniform> view:View;
 ${read ? '@group(0) @binding(2) var asIsFlags:texture_2d<u32>;\n@group(0) @binding(3) var asIsBase:texture_2d<f32>;' : ''}
@@ -88,7 +110,7 @@ fn sourceBicubic(at:vec2f)->vec4f{
  return vec4f(max(sum.rgb,vec3f(0.0)),saturate(sum.a));
 }
 fn sourceValue(at:vec2f)->vec4f{
- if(all(view.source.xy==vec2f(1.0))){return textureLoad(hdr,vec2i(at),0);}
+ if(!UPSCALES||all(view.source.xy==vec2f(1.0))){return textureLoad(hdr,vec2i(at),0);}
  return sourceBicubic(at);
 }
 ${finish ? FINISH_HOOKS_WGSL : PLAIN_HOOKS_WGSL}

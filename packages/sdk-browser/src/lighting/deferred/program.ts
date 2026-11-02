@@ -125,11 +125,14 @@ export type ComposedImage = {
   color: GPUTextureView
   glow?: FusedBlend
   finish?: GPUBindGroup
+  /** Whether the finishing `finish` may draw the colour fringe (`fringeOn`): true unless it is
+   *  known to draw none, so a composition told nothing keeps the fringe's test. */
+  fringes?: boolean
 }
 /** What the temporal pass resolves: the colour, the filtering layers, and,
  *  where it brought a larger history down to the display's size, the half-size image it wrote beside
  *  the colour. */
-export type AccumulatedImage = Required<Omit<ComposedImage, 'glow' | 'finish'>> & {
+export type AccumulatedImage = Pick<ComposedImage, 'color'> & {
   filter?: readonly [GPUTextureView, GPUTextureView]
   half?: GPUTextureView
 }

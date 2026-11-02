@@ -131,7 +131,11 @@ test('a flagless frame composes with its own pipelines and binds no flag, compil
     lighting.compose(encoder, view(), [0, 0, 0, 1], undefined, undefined, asIs)
     lighting.compose(encoder, view(), [0, 0, 0, 1], undefined, image, asIs)
   }
-  assert.equal(renderPipelines.length, compiled, 'every variant was compiled with its program')
+  // A frame at the display's size starts, off the frame, the pipelines that drop the source's
+  // cubic read (`composeOverrides`): every other was compiled with its program.
+  const made = renderPipelines.slice(compiled).map((pipeline) => pipeline.fragment!.constants)
+  // One for each input, the image's draw: every other variant was compiled with its program.
+  assert.deepEqual(made, [{ UPSCALES: 0 }, { UPSCALES: 0 }])
   const labels = taken('setPipeline').map(
     ([pipeline]) => (pipeline as GPURenderPipelineDescriptor).fragment!.module.label,
   )
