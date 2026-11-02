@@ -12,6 +12,7 @@ import { prepareWebgpuTextures, takeMaterialTextures } from './textures.ts'
 import { wantsFeedback } from './feedbackVariant.ts'
 import { wantsEmissiveAo } from './emissiveAoLayer.ts'
 import { prepareWebgpuVisibility } from './visibility.ts'
+import { sideBySide } from './sideBySide.ts'
 import { prepareDirectLights, prepareShadowPipelines } from './lights.ts'
 import { grantWebgpuPagesCache } from './cache.ts'
 import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -117,12 +118,16 @@ export async function finishPreparation(
   // beside the steps below, awaited at the end.
   askFramePipelines(rt)
   await step('direct lights', () => prepareDirectLights(rt, gpuDevice))
-  await step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice))
-  await step('global passes', () => askGlobalPasses(rt, gpuDevice))
-  await prepareGpuCut(rt, gpuDevice, step)
-  // The passes beside the cut, asked once it is adopted: compiled behind it, awaited at the end.
-  askFramePipelines(rt)
-  await step('coverage bootstrap', () => services.bootstrapState.ensure())
+  await sideBySide([
+    () => step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice)),
+    () => step('global passes', () => askGlobalPasses(rt, gpuDevice)),
+    async () => {
+      await prepareGpuCut(rt, gpuDevice, step)
+      // The passes beside the cut, asked once it is adopted: compiled behind it, awaited at the end.
+      askFramePipelines(rt)
+      await step('coverage bootstrap', () => services.bootstrapState.ensure())
+    },
+  ])
   // Last, the lit program of the first step; one that failed is said, and lets the unlit view by.
   await gpu.deferred?.litReady
   // And every compile the steps above started or asked: no first frame compiles one, nor is held.
