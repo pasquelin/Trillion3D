@@ -10,8 +10,10 @@
 //! folder either: an archive is extracted before it is read (`usdz.rs`), never inside a layer.
 use openusd::ar::{self, Resolver};
 use std::{
+    borrow::Cow,
     fs, io,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 /// The default resolver, held to `root`, the canonical source folder.
@@ -60,5 +62,27 @@ impl Resolver for Confined {
     }
     fn identity(&self) -> String {
         format!("{:?}", self.root)
+    }
+    // What the wrapped resolver answers of a path or an asset, forwarded as the trait asks of a
+    // resolver that wraps another: its context-dependent paths, its one spelling of an in-memory
+    // layer, its cache, its asset facts.
+    fn is_context_dependent_path(&self, asset_path: &str) -> bool {
+        self.inner.is_context_dependent_path(asset_path)
+    }
+    fn in_memory_identifier<'a>(&self, asset_path: &'a str) -> Cow<'a, str> {
+        self.inner.in_memory_identifier(asset_path)
+    }
+    fn cache_id(&self) -> Option<u64> {
+        self.inner.cache_id()
+    }
+    fn get_asset_info(&self, asset_path: &str, resolved: &ar::ResolvedPath) -> ar::AssetInfo {
+        self.inner.get_asset_info(asset_path, resolved)
+    }
+    fn get_modification_timestamp(
+        &self,
+        asset_path: &str,
+        resolved: &ar::ResolvedPath,
+    ) -> Option<SystemTime> {
+        self.inner.get_modification_timestamp(asset_path, resolved)
     }
 }

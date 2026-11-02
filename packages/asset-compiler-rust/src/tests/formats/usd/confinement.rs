@@ -67,3 +67,37 @@ fn a_reference_outside_the_source_folder_is_counted_and_not_composed() {
         "only the source's own square"
     );
 }
+
+// Behaviour: a source that is a link to a scene kept elsewhere opens, with the layers beside the
+// file it names; a layer above that folder is still left out.
+#[cfg(unix)]
+#[test]
+fn a_source_that_links_elsewhere_opens_with_its_own_layers() {
+    let dir = scratch("usd", "linked-source");
+    for folder in ["kept/layers", "page"] {
+        fs::create_dir_all(dir.join(folder)).expect("folder");
+    }
+    fs::write(dir.join("kept/layers/piece.usda"), piece("Inside")).expect("inside");
+    fs::write(dir.join("piece.usda"), piece("Outside")).expect("outside");
+    let header = "    subLayers = [@./layers/piece.usda@, @../piece.usda@]\n";
+    fs::write(dir.join("kept/scene.usda"), wrap(header, QUAD)).expect("scene");
+    std::os::unix::fs::symlink(dir.join("kept/scene.usda"), dir.join("page/scene.usda"))
+        .expect("link");
+    let run = compile_golden_source(&dir.join("page/scene.usda"), "linked-source");
+    fs::remove_dir_all(&dir).ok();
+    let (_, gltf) = run.prepared("usd");
+    let names: Vec<&str> = gltf["nodes"]
+        .as_array()
+        .expect("nodes")
+        .iter()
+        .filter_map(|node| node["name"].as_str())
+        .collect();
+    assert!(
+        names.contains(&"Inside"),
+        "the linked scene's own layer composes: {names:?}"
+    );
+    assert!(
+        !names.contains(&"Outside"),
+        "the one above it does not: {names:?}"
+    );
+}
