@@ -12,7 +12,6 @@ import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispat
 import {
   SCENE_CULL_BINDING,
   SCENE_CULL_ENTRY,
-  SCENE_CULL_MODE,
   SCENE_CULL_WGSL,
   sceneCullLayoutEntries,
 } from './sceneCullWgsl.ts'
@@ -45,8 +44,7 @@ export interface SceneCullBound {
 }
 
 /** The pass's two groups, held over what `bound` names, read live (`liveEntries.ts`): made again only when the
- *  pipeline or a resource moved; and `stale`, the first words of the table that may hold a nonzero word (a table begins at
- *  zero). */
+ *  pipeline or a resource moved. */
 export function createCullGroups() {
   const bound = {} as SceneCullBound
   const tables = heldGroup(),
@@ -56,15 +54,14 @@ export function createCullGroups() {
     bufferEntry(SCENE_CULL_BINDING.params, () => bound.params),
     bufferEntry(SCENE_CULL_BINDING.culled, () => bound.table),
   ]
-  return { bound, tables, own, stale: 0 }
+  return { bound, tables, own }
 }
 
 /**
  * Chooses, on `encoder`, the `placements` the image's rays can meet (`sceneCullWgsl.ts`): the words of the scene trace's
- * table at `cullWord` (`stParams.cullWord`) written, nonzero for a placement left out. While the kernel is not compiled nothing
- * is written, and every placement stays in (a table's words begin at zero); the compile starts at the first call. A `mode`
- * that culls nothing (`SCENE_CULL_MODE.disabled`) leaves every word zero: the words an earlier mode wrote (`groups.stale`)
- * are cleared once, whatever the placements now. Returns whether the words were written.
+ * table at `stParams.cullWord` written: each placement's, nonzero where it is left out, and its world box, under every culling mode, for a
+ * ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
+ * table's words begin at zero); the compile starts at the first call. Returns whether the words were written.
  */
 export function encodeSceneCull(
   device: GPUDevice,
@@ -72,15 +69,7 @@ export function encodeSceneCull(
   groups: ReturnType<typeof createCullGroups>,
   bound: SceneCullBound,
   placements: number,
-  mode: number,
-  cullWord: number,
 ) {
-  if (mode === SCENE_CULL_MODE.disabled) {
-    if (groups.stale === 0) return false
-    encoder.clearBuffer(bound.table, cullWord * 4, groups.stale * 4)
-    groups.stale = 0
-    return true
-  }
   const kernel = cullKernel(device)
   if (!kernel.ready || placements === 0) return false
   const pipeline = kernel.pipelineOf(SCENE_CULL_ENTRY)
@@ -93,6 +82,5 @@ export function encodeSceneCull(
   pass.setBindGroup(1, groups.own.group!)
   dispatchRows(pass, ceilDiv(placements, WORKGROUP_THREADS), 1, groupWidth(device.limits))
   pass.end()
-  groups.stale = Math.max(groups.stale, placements)
   return true
 }

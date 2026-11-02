@@ -19,6 +19,7 @@ import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import {
   DEFAULTS,
   cube,
+  kept,
   shipped,
   twin,
   type Culling,
@@ -188,4 +189,16 @@ test('the shipped program culls as the twin does on placements drawn at random, 
     else kept++
   }
   assert.ok(culled > 200 && kept > 200, `${culled} culled, ${kept} kept`)
+})
+
+test('a placement’s world box is kept beside its word, whatever the mode, grown just past the rounding; a parked one’s bounds are not known', () => {
+  const p = cube(100, 2)
+  for (const mode of [0, 1, 2, 3]) {
+    const { low, high } = kept(p, { ...DEFAULTS, mode })
+    for (const [axis, centre] of [0, 0, -100].entries()) {
+      assert.ok(low[axis] <= centre - 2 && low[axis] > centre - 2.01, `low ${axis}: ${low[axis]}`)
+      assert.ok(high[axis] >= centre + 2 && high[axis] < centre + 2.01, `high ${axis}: ${high[axis]}`)
+    }
+  }
+  assert.deepEqual(kept(p, DEFAULTS, true), { word: 0, low: [0, 0, 0], high: [0, 0, 0] })
 })

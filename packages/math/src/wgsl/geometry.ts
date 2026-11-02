@@ -153,7 +153,7 @@ export const rayBoxFrom = wgslFn(
  let far=max(first,second);
  let entry=max(max(near.x,near.y),max(near.z,start));
  let exit=min(min(far.x,far.y),min(far.z,limit));
- return select(limit+1.0,entry,entry<=exit);
+ return select(2.0*limit+1.0,entry,entry<=exit);
 }`,
 )
 
