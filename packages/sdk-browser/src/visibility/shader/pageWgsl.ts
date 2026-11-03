@@ -9,7 +9,13 @@ import { LINE_DASH_WGSL } from './lineWgsl.ts'
 import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
 import { NO_MASKS, masksKey, type MaskSet } from '../../materials/graph/maskProgram.ts'
 import { graphHeightWgsl } from '../tessellation/heightWgsl.ts'
-import { maskDitherWgsl, maskGraphWgsl } from './maskGraphWgsl.ts'
+import {
+  NO_MASK_NOISE_WGSL,
+  maskDitherWgsl,
+  maskGraphWgsl,
+  maskNoiseWgsl,
+} from './maskGraphWgsl.ts'
+import type { MaskAlphaDecl } from '../../materials/virtual/wgsl.ts'
 
 /**
  * Geometry of a page as the GPU reads it: the description of a cluster, the uniform of its draw
@@ -112,6 +118,11 @@ export const normalAtlasWgsl = (binding: number) =>
  * The test is the hard threshold in every raster and every image, accumulating or not: under
  * temporal antialiasing the jitter already moves each pixel's sample across its footprint, so the
  * hard cut accumulates into the pixel's coverage of the alpha as read (`cutoutConverges.test.ts`).
+ * The jitter moves every pixel's sample together, though: where the base map's texels are finer
+ * than half the render pixel, a pattern finer than the pixels would alias into bands it shifts
+ * whole, so a raster that knows the pixel reads the alpha at a point of the pixel's own, the blue
+ * noise's of the image (`maskNoise`), across it (`maskAlphaWgsl`) — noise the accumulation
+ * averages, the threshold still hard. A shadow texel is cut at its centre.
  *
  * `vertexAlpha` is the interpolated alpha of the vertex colours (`pageMaskAlpha`), one on a row
  * that reads none: the diffuse alpha is multiplied by it before the alpha test, and by
@@ -123,7 +134,11 @@ export const normalAtlasWgsl = (binding: number) =>
  * it, so two variants never share a name. The host shader declares `uvs`, the colour pool and its
  * page table.
  */
-export const maskKeepWgsl = (maskAlpha: WgslDecl, masks: MaskSet = NO_MASKS, dices = false) => {
+export const maskKeepWgsl = (
+  maskAlpha: MaskAlphaDecl,
+  masks: MaskSet = NO_MASKS,
+  dices = false,
+) => {
   const graphs = masks.programs.length > 0,
     dither = masks.noise !== undefined
   const key = masksKey(masks)
@@ -134,7 +149,8 @@ export const maskKeepWgsl = (maskAlpha: WgslDecl, masks: MaskSet = NO_MASKS, dic
   // rasters that only cut by the mask holding no displacement record to read it by.
   if (dices && masks.programs.some((program) => program.displaces)) deps.push(graphHeightWgsl)
   if (dither) deps.push(maskDitherWgsl(masks))
-  return wgslBlock(name, deps, maskKeepText(graphs, dither))
+  if (maskAlpha.readsPixel) deps.push(dither ? maskNoiseWgsl(masks) : NO_MASK_NOISE_WGSL)
+  return wgslBlock(name, deps, maskKeepText(graphs, dither, maskAlpha.readsPixel))
 }
 
 /** The test of `maskKeepWgsl`: a surface that wears a graph is cut by the graph's mask
@@ -142,7 +158,9 @@ export const maskKeepWgsl = (maskAlpha: WgslDecl, masks: MaskSet = NO_MASKS, dic
  *  dither (`dither`) is cut at its value plus the blue noise (`maskDithered`). In a module that does
  *  either, `maskKeepAt` is the test given the pixel the dither needs (a raster that knows it) and
  *  `maskKeep` the one without. */
-const maskKeepText = (graphs: boolean, dither: boolean) => {
+const maskKeepText = (graphs: boolean, dither: boolean, readsPixel: boolean) => {
+  // The pixel the camera's read strays across, none where the raster does not know it.
+  const pixel = readsPixel ? (graphs || dither ? ',pixel' : ',vec2f(-1.0)') : ''
   // The test of an alpha against the surface's threshold, and of a graph's value (its mask less the clip).
   const alphaTest = (value: string) =>
     dither ? `maskDithered(m,${value}-m.cut,pixel)>=0.0` : `${value}>=m.cut`
@@ -168,7 +186,7 @@ ${graphs ? ` if(m.graph!=0u){return ${graphTest('maskGraphValue(m,uv,ddx,ddy)')}
  // threshold when half of what it covers passed it, so threshold coverage crosses the levels and
  // the cutout stays right at every level. A mean, itself, made the silhouette grow level after
  // level and made the quad opaque during loading.
- var alpha=maskAlpha(m.mapIndex,uv,ddx,ddy,(page.flags&${FLAG_SAMPLED}u)!=0u)*coverage;
+ var alpha=maskAlpha(m.mapIndex,uv,ddx,ddy,(page.flags&${FLAG_SAMPLED}u)!=0u${pixel})*coverage;
  if(coloured){alpha*=vertexAlpha;}
  return ${alphaTest('alpha')};
 }${

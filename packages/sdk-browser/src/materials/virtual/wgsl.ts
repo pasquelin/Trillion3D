@@ -8,6 +8,7 @@ import { PAGE_HEADER_WORDS, PAGE_SLOT_WORDS, PAGE_TRANSFORM_WORD } from './page/
 import { SAMPLING_WGSL } from './sampling/samplingWgsl.ts'
 import { POOL_PLACE_WGSL } from './pool/poolPlaceWgsl.ts'
 import { atlasReadWgsl, type Footprint } from './atlas/atlasReadWgsl.ts'
+import { SAMPLE_TRANSFORMED } from '../texture/sampling.ts'
 import {
   TILE_SLOT_WGSL,
   atlasLodWgsl,
@@ -144,23 +145,45 @@ export const colorSampleWgsl = (pool: WgslDecl) =>
 export const COLOR_SAMPLE_WGSL = colorSampleWgsl(TILE_POOL_WGSL)
 
 /**
- * Cutout of a masked material: `maskAlpha(slot, uv, ddx, ddy, sampled)`, the base-map alpha at the
- * derivatives of the pass that reads. The camera raster (`shadow` false) reads it with the colour's
- * taps but at the render pixel's own footprint: `exp2(-uni.mipBias)` on the derivatives cancels the
- * pool's upscale offset, which sharpens a colour the accumulation averages but, under a hard
- * threshold, turns sub-pixel detail into a 0/1 that flips with every jitter. The shadow pass (`shadow` true) gives the one
- * sampling its own footprint (`atlasSampleWgsl`): one tap at the isotropic level, which a shadow texel's footprint asks. On the textures of
- * `pool`, the camera's unless given.
+ * Cutout of a masked material: `maskAlpha(slot, uv, ddx, ddy, sampled, pixel)`, the base-map alpha
+ * at the derivatives of the pass that reads. The camera raster (`shadow` false) reads it with the
+ * colour's taps but at the render pixel's own footprint: `exp2(-uni.mipBias)` on the derivatives
+ * cancels the pool's upscale offset, which sharpens a colour the accumulation averages but, under a
+ * hard threshold, turns sub-pixel detail into a 0/1 that flips with every jitter. Where the render
+ * pixel spans more than two of the map's texels a side (through its transform, the pool's residency
+ * bias left out), its point strays across the pixel by `maskNoise(pixel)`, the whole pixel from
+ * four texels a side on (`maskKeepWgsl`, `../../visibility/shader/pageWgsl.ts`); the module that
+ * holds it declares `maskNoise` (`maskDitherWgsl`, `NO_MASK_NOISE_WGSL`,
+ * `../../visibility/shader/maskGraphWgsl.ts`). The slot is read once. The shadow pass (`shadow`
+ * true) gives the one sampling its own footprint (`atlasSampleWgsl`): one tap at the isotropic
+ * level, which a shadow texel's footprint asks, cut at its centre. On the textures of `pool`, the
+ * camera's unless given.
  */
-export const maskAlphaWgsl = (shadow: boolean, pool: WgslDecl = TILE_POOL_WGSL) => {
+export const maskAlphaWgsl = (shadow: boolean, pool: WgslDecl = TILE_POOL_WGSL): MaskAlphaDecl => {
   const read = atlasSampleWgsl('color', pool, shadow)
-  const scale = shadow ? '' : '*exp2(-uni.mipBias)'
-  return wgslBlock(
+  const head = 'fn maskAlpha(slot:u32,uv:vec2f,ddx:vec2f,ddy:vec2f,sampled:bool'
+  const decl = wgslBlock(
     `maskAlphaWgsl(${shadow})`,
     [read.decl],
-    `fn maskAlpha(slot:u32,uv:vec2f,ddx:vec2f,ddy:vec2f,sampled:bool)->f32{return ${read.name}(slot,uv,ddx${scale},ddy${scale},sampled).w;}`,
+    shadow
+      ? `${head})->f32{return ${read.name}(slot,uv,ddx,ddy,sampled).w;}`
+      : `${head},pixel:vec2f)->f32{
+ let s=colorSlot(slot);let gx=ddx*exp2(-uni.mipBias);let gy=ddy*exp2(-uni.mipBias);
+ var px=gx;var py=gy;
+ if(sampled&&(s.sampling&${SAMPLE_TRANSFORMED}u)!=0u){let x=colorUvTransform(slot);px=x[0]*gx.x+x[1]*gx.y;py=x[0]*gy.x+x[1]*gy.y;}
+ let spread=saturate(atlasLod(px*s.size,py*s.size)-1.0);
+ var at=uv;
+ if(spread>0.0){let n=maskNoise(pixel);at=uv+(n.x*ddx+n.y*ddy)*spread;}
+ // \`${read.name}\` itself, on the slot read once.
+ if(sampled){return ${read.name}Sampled(slot,s,at,gx,gy).w;}
+ return ${read.name}At(s,at,slotLod(s,gx,gy),false).w;
+}`,
   )
+  return Object.freeze({ ...decl, readsPixel: !shadow })
 }
+
+/** A cutout read (\`maskAlphaWgsl\`): whether its \`maskAlpha\` takes the pixel it cuts, the camera's. */
+export type MaskAlphaDecl = WgslDecl & { readonly readsPixel: boolean }
 
 /** Data-atlas sample on the textures of `pool`: `dataSample(slot, uv, ddx, ddy, sampled)`. */
 export const dataSampleWgsl = (pool: WgslDecl) =>

@@ -73,10 +73,12 @@ test('maskKeepWgsl declares fn maskKeep only once in the rasters, camera and sha
   const shadow = maskKeepWgsl(shadowAlpha)
   assert.match(wgslSource(camera), /fn maskKeep\(/)
   const { VSM_RENDER_RASTER } = ENGINE_SHADERS
-  eachOnce(camera.text, { SMALL_SHADER, VIS_SHADER, VSM_RENDER_RASTER })
-  // One text, its read of the map provided: each variant lists its own and is named after it, so
-  // two variants never share a name.
-  assert.equal(shadow.text, camera.text)
+  eachOnce(camera.text, { SMALL_SHADER, VIS_SHADER })
+  eachOnce(shadow.text, { VSM_RENDER_RASTER })
+  // One text, its read of the map provided, the camera's handed the pixel it strays across (none
+  // here, a raster that knows none): each variant lists its own and is named after it, so two
+  // variants never share a name.
+  assert.equal(camera.text.replace(',vec2f(-1.0))*coverage', ')*coverage'), shadow.text)
   assert.ok(camera.deps.includes(cameraAlpha) && shadow.deps.includes(shadowAlpha))
   assert.equal(camera.name, 'maskKeepWgsl(maskAlphaWgsl(false))')
   assert.equal(shadow.name, 'maskKeepWgsl(maskAlphaWgsl(true))')
