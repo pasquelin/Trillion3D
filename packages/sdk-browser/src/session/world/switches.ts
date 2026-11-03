@@ -167,16 +167,18 @@ function writeRenderScale(
 }
 
 /** The render scale as the world's quality writes it (`createWorldQuality`): the page asks through
- *  `ask`. */
+ *  `ask`, `undefined` giving the scale back to the engine's own (`STANDARD_RESOLUTION`). */
 function qualityScale(
-  options: WorldOptions,
   held: Held,
   runtime: () => SwitchedRuntime,
   invalidate: () => void,
   frames: { readonly last: FrameMetrics | null },
-  ask: (next: RenderScale) => void,
 ) {
-  return { asked: () => held.renderScale, ask, drawn: () => frames.last }
+  return {
+    asked: () => held.renderScale,
+    ask: (next: RenderScale | undefined) => writeRenderScale(held, runtime, invalidate, next),
+    drawn: () => frames.last,
+  }
 }
 
 /** The switches the open session answers: the render scale and the frame cap. */
@@ -244,8 +246,7 @@ export function worldSwitches(
   const families = worldFamilies(settings)
   for (const family of Object.values(families)) family.page(options)
   const held = heldSwitches(options, settings, invalidate)
-  const ask = (next: RenderScale) => void (switches.renderScale = next)
-  const scale = qualityScale(options, held, runtime, invalidate, frames, ask)
+  const scale = qualityScale(held, runtime, invalidate, frames)
   const stop = new AbortController()
   const made = benchmark?.(stop.signal)
   const { quality, decided } = createWorldQuality(
@@ -273,14 +274,13 @@ export function worldSwitches(
     guides: held.guides,
     dispose: () => stop.abort(),
   }
-  const switches = composed(
+  return composed(
     base,
     pageAccessors(held, settings),
     rasterAccessors(families),
     ruledAccessors(families),
     sessionAccessors(held, runtime, invalidate),
   )
-  return switches
 }
 /** What `worldSwitches` builds, named part by part, so the types that hold it refer to its parts
  *  rather than spell them out. */

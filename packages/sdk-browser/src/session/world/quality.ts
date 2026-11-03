@@ -14,6 +14,7 @@ import {
 import {
   AUTO_RESOLUTION,
   RESOLUTION_MODE_NAMES,
+  STANDARD_RESOLUTION,
   asksAutoResolution,
 } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
@@ -34,6 +35,11 @@ export interface QualityResolution {
   scale?: number
   /** Whether the frame budget lowers the scale while the image moves. @defaultValue false */
   dynamic?: boolean
+  /** The engine's own resolution, `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`): the
+   *  display's default fraction, fixed, the render scale a page leaves unset; `mode`, `scale` and
+   *  `dynamic` are then not read. Read where the page asked no scale, and not enumerable there, so a
+   *  copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks that field. */
+  standard?: true
 }
 
 /** The quality a page asks when it creates a world (`WorldOptions.quality`). */
@@ -46,14 +52,15 @@ export interface WorldQualityOptions {
   preset?: QualityPreset | 'auto'
   /** Groups the page sets to a level of their own, over the preset. */
   groups?: Partial<Record<QualityGroup, QualityLevel>>
-  /** The resolution; `WorldOptions.renderScale`, when given, wins. @defaultValue the native mode,
-   *  the render scale's default: the display's default fraction, fixed (`renderScaleBounds`) */
+  /** The resolution; `WorldOptions.renderScale`, when given, wins. @defaultValue the engine's own,
+   *  `{ mode: 'native', standard: true }`: the display's default fraction, fixed (`renderScaleBounds`) */
   resolution?: QualityResolution
 }
 
-/** The render scale `resolution` asks, through the one render-scale path: the native mode,
- *  dynamic, is the engine's own `'auto'` (`asksAutoResolution`). */
-export function renderScaleOf(resolution: QualityResolution): RenderScale {
+/** The render scale `resolution` asks, through the one render-scale path: none for the engine's own
+ *  (`standard`), the frame budget's `'auto'` for the native mode, dynamic (`asksAutoResolution`). */
+export function renderScaleOf(resolution: QualityResolution): RenderScale | undefined {
+  if (resolution.standard) return undefined
   const { mode, scale, dynamic = false } = resolution
   if (!RESOLUTION_MODE_NAMES.includes(mode))
     throw new Error(`QUALITY_RESOLUTION: no mode ${String(mode)}`)
@@ -62,9 +69,11 @@ export function renderScaleOf(resolution: QualityResolution): RenderScale {
   return dynamic ? { min: max / 2, max } : max
 }
 
-/** The resolution a render scale asks: its maximum, named by its mode when one has it. */
+/** The resolution a render scale asks: the engine's own where the page asked none, else its maximum,
+ *  named by its mode when one has it. */
 function resolutionOf(asked: RenderScale | undefined): QualityResolution {
-  if (asked === undefined || Number.isNaN(asked)) return { mode: 'native', dynamic: false }
+  if (asked === undefined || Number.isNaN(asked))
+    return Object.defineProperty({ mode: STANDARD_RESOLUTION.mode }, 'standard', { value: true })
   if (asked === 'auto') return { ...AUTO_RESOLUTION }
   const dynamic = typeof asked === 'object',
     max = dynamic ? (asked.max ?? 1) : asked,
@@ -75,7 +84,7 @@ function resolutionOf(asked: RenderScale | undefined): QualityResolution {
 /** What `world.quality` writes through: the render scale the page asks and the last frame's size. */
 type QualityScale = {
   asked(): RenderScale | undefined
-  ask(next: RenderScale): void
+  ask(next: RenderScale | undefined): void
   drawn(): Pick<FrameMetrics, 'renderWidth' | 'renderHeight'> | null
 }
 

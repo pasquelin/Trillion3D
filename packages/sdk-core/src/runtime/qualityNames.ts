@@ -1,7 +1,7 @@
 /**
  * The names of the quality a page asks, with no import: the presets, the resolution modes, the
- * least scale the engine draws a fixed resolution at, and the resolution that leaves the scale to
- * the frame budget. The quality table (`qualityLevels.ts`), the render scale
+ * least scale the engine draws a fixed resolution at, the resolution that leaves the scale to the
+ * frame budget, and the engine's own, which the panel's Auto writes. The quality table (`qualityLevels.ts`), the render scale
  * (`renderScaleOption.ts`), `world.quality` and the profiler panel's resolution and quality rows
  * read them here: a page that never opens the panel loads nothing more for them.
  */
@@ -41,6 +41,12 @@ export const drawsResolutionMode = (mode: ResolutionMode) =>
 /** The resolution that leaves the scale to the frame budget: the native mode, dynamic — the render
  *  scale `'auto'`. */
 export const AUTO_RESOLUTION = { mode: 'native', dynamic: true } as const
+
+/** The engine's own resolution, the one a page that asks no render scale draws at: the display's
+ *  default fraction (`displayResolutionFraction`), fixed, as the reference's screen percentage
+ *  follows the display's resolution. Read where the page asked none; written, it clears the
+ *  page's scale. */
+export const STANDARD_RESOLUTION = { mode: 'native', standard: true } as const
 
 /** Whether `resolution` (`QualityResolution`) asks the frame budget's own scale, the render scale
  *  `'auto'`: dynamic, at most the display's own. */

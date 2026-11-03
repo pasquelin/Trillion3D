@@ -1994,15 +1994,16 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
 
   'control.resolution': word(
     'Resolution',
-    'The share of the display, per axis, the image is drawn at (`world.quality.resolution`); temporal antialiasing rebuilds it to the display. Auto lets the frame budget pick the scale.',
+    "The share of the display, per axis, the image is drawn at (`world.quality.resolution`); temporal antialiasing rebuilds it to the display. Auto is the engine's own: the share the display's size calls for, fixed.",
   ),
   'control.quality': word(
     'Quality',
     'The level of every quality group at once (`world.quality.preset`); Auto takes the levels the benchmark kept for this machine.',
   ),
+  // The engine's own resolution, `STANDARD_RESOLUTION` (`runtime/qualityNames.ts`).
   'control.resolutionAuto': word(
     'Auto',
-    "The engine's own resolution: the frame budget picks the scale while the image moves, the display's default at most (the native mode, dynamic).",
+    "The engine's own resolution: the share of the display its size calls for, fixed, the one a page that asks no scale draws at.",
   ),
   'control.qualityAuto': word(
     'Auto',

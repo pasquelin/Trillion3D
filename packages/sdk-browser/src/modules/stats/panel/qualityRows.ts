@@ -1,11 +1,10 @@
 import type { QualityResolution } from '../../../session/world/quality.ts'
 import {
-  AUTO_RESOLUTION,
   MIN_RENDER_SCALE,
   QUALITY_PRESETS,
   RESOLUTION_MODE_NAMES,
   RESOLUTION_MODES,
-  asksAutoResolution,
+  STANDARD_RESOLUTION,
   drawsResolutionMode,
   type QualityPreset,
   type ResolutionMode,
@@ -125,10 +124,11 @@ export function buildQualityRows(words: PanelWords): QualityRows {
   }
 }
 
-/** The resolution's choice: `AUTO` for the frame budget's own scale (`asksAutoResolution`), its
- *  mode for a fixed one, `CUSTOM` for a scale of the page's own or a dynamic mode below native. */
+/** The resolution's choice: `AUTO` for the engine's own (`STANDARD_RESOLUTION`, no scale of the
+ *  page's), its mode for a fixed one, `CUSTOM` for a scale of the page's own or a dynamic one, the
+ *  frame budget's `'auto'` among them. */
 const resolutionValue = (resolution: QualityResolution) =>
-  asksAutoResolution(resolution)
+  resolution.standard
     ? AUTO
     : resolution.scale === undefined && !resolution.dynamic
       ? resolution.mode
@@ -152,8 +152,8 @@ export function renderQualityRows(rows: QualityRows, world: QualityWorld) {
 
 /** The resolution's and the quality's choices bound to the world read (`watched`, `worldWriter`):
  *  a choice writes the page's own mechanism (`world.quality.resolution`, `world.quality.preset`),
- *  as the quality page does — `AUTO` the frame budget's scale (`AUTO_RESOLUTION`), the
- *  benchmark's levels. */
+ *  as the quality page does — `AUTO` the engine's own resolution (`STANDARD_RESOLUTION`, the page's
+ *  scale cleared), the benchmark's levels. */
 export function bindQualityRows(
   rows: QualityRows,
   watched: () => QualityWorld,
@@ -163,7 +163,7 @@ export function bindQualityRows(
   const quality = (world: QualityWorld) => world.quality
   write(rows.resolution, 'change', quality, (own) => {
     const value = rows.resolution.value
-    own.resolution = value === AUTO ? AUTO_RESOLUTION : { mode: value as ResolutionMode }
+    own.resolution = value === AUTO ? STANDARD_RESOLUTION : { mode: value as ResolutionMode }
   })
   write(rows.quality, 'change', quality, (own) => {
     const preset = rows.quality.value as QualityPreset | 'auto'
