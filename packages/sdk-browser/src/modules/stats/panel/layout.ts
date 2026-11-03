@@ -1,14 +1,15 @@
-import { STATS_TABS, type StatsTab } from '../../../../../sdk-core/src/modules/stats/descriptor.ts'
+import { DETAILS_TABS, type DetailsTab } from './details/tabs.ts'
 
 /** The corners of the view a panel can sit in. */
 const CORNERS = ['bottom-left', 'top-left', 'bottom-right', 'top-right'] as const
 export type StatsCorner = (typeof CORNERS)[number]
 
-/** What the viewer chose: folded to the header, the corner, the open tab, and each unfolded GPU stage. */
+/** What the viewer chose: folded to the header, the corner, the details window's tab, and each
+ *  unfolded GPU stage. */
 export interface Layout {
   compact: boolean
   corner: StatsCorner
-  tab: StatsTab
+  tab: DetailsTab
   /** The row keys (`<section>/<stage>`) whose passes are shown. */
   unfolded: Record<string, boolean>
 }
@@ -28,7 +29,7 @@ const STORE = 't3d.stats.panel.'
 
 /** The layout kept for this viewer and size class, or the default of the class: compact on a phone. */
 export function loadLayout(size: SizeClass, corner: StatsCorner): Layout {
-  const fallback: Layout = { compact: size === 's', corner, tab: STATS_TABS[0], unfolded: {} }
+  const fallback: Layout = { compact: size === 's', corner, tab: DETAILS_TABS[0], unfolded: {} }
   try {
     const saved = JSON.parse(globalThis.localStorage?.getItem(STORE + size) ?? 'null') as Record<
       string,
@@ -46,7 +47,9 @@ export function loadLayout(size: SizeClass, corner: StatsCorner): Layout {
       corner: CORNERS.includes(saved.corner as StatsCorner)
         ? (saved.corner as StatsCorner)
         : corner,
-      tab: STATS_TABS.includes(saved.tab as StatsTab) ? (saved.tab as StatsTab) : fallback.tab,
+      tab: DETAILS_TABS.includes(saved.tab as DetailsTab)
+        ? (saved.tab as DetailsTab)
+        : fallback.tab,
       unfolded: plain ? { ...(unfolded as Record<string, boolean>) } : {},
     }
   } catch {
@@ -54,10 +57,11 @@ export function loadLayout(size: SizeClass, corner: StatsCorner): Layout {
   }
 }
 
-/** Keeps `layout` for this viewer and size class. */
-export function saveLayout(size: SizeClass, layout: Layout) {
+/** Keeps `layout` for this viewer and size class, `tab` the open tab it keeps: the viewer's own
+ *  choice, never one the page asked for a mount (`StatsOptions.tab`). */
+export function saveLayout(size: SizeClass, layout: Layout, tab: DetailsTab = layout.tab) {
   try {
-    globalThis.localStorage?.setItem(STORE + size, JSON.stringify(layout))
+    globalThis.localStorage?.setItem(STORE + size, JSON.stringify({ ...layout, tab }))
   } catch {
     // A private window or blocked storage: the layout lasts the page.
   }

@@ -282,18 +282,18 @@ export const blendFragmentWgsl = (
 }
 
 /** A diagnostic view's colour (`FLAG_DIAGNOSTIC_VIEW`), the view's code beside it
- *  (`blendDiagnosticCode`), in place of the lit surface: the wireframe's edges, every other view's
+ *  (`blendDiagnosticCode`), in place of the lit surface: the x-ray view's edges, every other view's
  *  colour the opaque resolve's (`diagnosticColor`), of the cluster word and triangle the vertex
  *  stage passed. Every fragment stage of the runs that colours a
  *  diagnostic view reads it. */
 const BLEND_DIAGNOSTIC = `fn blendDiagnosticOut(in:VSOut,s:BlendSurface,deltas:vec3f)->BlendOut{
   if(s.alpha<=0.01){discard;}
   let mode=blendDiagnosticCode(uni.viewFlags);
-  // The wireframe and the x-ray view: the wire colour at the coverage of the barycentrics' edges,
+  // The x-ray view: the wire colour at the coverage of the barycentrics' edges,
   // nothing where it is 0; a transparent item carries no mobility here, so it wears the still
   // colour, premultiplied by its coverage as the pass blends it. The opaque edges are drawn over the
   // image after this pass (\`../visibility/xray.ts\`).
-  if(mode==${DIAGNOSTIC_VIEWS.wireframe.code}u||mode==${DIAGNOSTIC_VIEWS.xray.code}u){
+  if(mode==${DIAGNOSTIC_VIEWS.xray.code}u){
    let coverage=wireframeEdge(in.bary,deltas);
    if(coverage==0.0){discard;}
    return BlendOut(vec4f(diagnosticWireColor(false)*coverage,coverage),s.request,vec4f(1.0),vec4f(0.0));

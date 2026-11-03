@@ -40,7 +40,7 @@ test('the image splits its layers by pass only with the depth of field drawn', (
   const lens = effect.depthOfField({ focusDistance: 3 })
   chain.add(lens)
   assert.equal(splitsTranslucency(rt), true)
-  Object.assign(rt.run, { diagnostic: 'wireframe' })
+  Object.assign(rt.run, { diagnostic: 'xray' })
   assert.equal(splitsTranslucency(rt), false, 'a view that shows no effects has none')
 })
 

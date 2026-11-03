@@ -1,7 +1,8 @@
 import { BUDGET_COLOUR, CPU_COLOUR, GPU_COLOUR } from './style.ts'
 
-/** Values the sparkline holds: a report a quarter of a second, half a minute. */
-const SPARK = 120
+/** Values the sparkline holds: a report a quarter of a second, half a minute; the image strip
+ *  under it holds as many slots (`./strip.ts`). */
+export const SPARK = 120
 
 /** The canvas's pixel box and its scale. */
 interface SparkBox {

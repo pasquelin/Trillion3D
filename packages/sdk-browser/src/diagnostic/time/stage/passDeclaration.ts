@@ -2,43 +2,54 @@
 // label module the pass reads its label from. The pass table gathers those declarations
 // (`passTable.ts`); this module imports nothing, so a label module stays as light as its words.
 
-/** Stages the WebGPU engine can name, in the order they occur. The last two are no work of the
+/** The groups the instruments read the stages in: what moves the world, what the engine chooses
+ *  and brings to the GPU, the commands, the surfaces drawn, their light, the image finished, and
+ *  what stands apart from the image. */
+export type StageGroup = 'scene' | 'cut' | 'commands' | 'surfaces' | 'light' | 'image' | 'apart'
+
+/** Each stage the WebGPU engine can name, in the order they occur, with its group (`StageGroup`):
+ *  a stage declares both at once, so none is left ungrouped. The last two are no work of the
  *  image: `outside`, the work the engine submits outside the images (a texture tile served, a
  *  page installed, a sky captured), timed while a reader of the frame's time is open
  *  (`world.diagnostic.time`), each encoder between two empty compute passes that carry its
  *  timestamps, inside the span they measure (`../gpu/outside.ts`); `diagnostic`, what an
  *  instrument adds, so the profile separates its cost from the engine's. */
-export const WEBGPU_STAGES = [
-  'physics',
-  'animations',
-  'lights',
-  'cutAdoption',
-  'selection',
-  'transparents',
-  'residency',
-  'hostPages',
-  'uploads',
-  'textures',
-  'encode',
-  'submit',
-  'hiZ',
-  'geometry',
-  'coplanar',
-  'surfaceCache',
-  'shadows',
-  'lightLists',
-  'bounce',
-  'reflections',
-  'lighting',
-  'antialiasing',
-  'effects',
-  'present',
-  'outside',
-  'diagnostic',
-] as const
+export const WEBGPU_STAGE_GROUPS = {
+  physics: 'scene',
+  animations: 'scene',
+  lights: 'scene',
+  cutAdoption: 'cut',
+  selection: 'cut',
+  transparents: 'surfaces',
+  residency: 'cut',
+  hostPages: 'cut',
+  uploads: 'cut',
+  textures: 'cut',
+  encode: 'commands',
+  submit: 'commands',
+  hiZ: 'surfaces',
+  geometry: 'surfaces',
+  coplanar: 'surfaces',
+  surfaceCache: 'light',
+  shadows: 'light',
+  lightLists: 'light',
+  bounce: 'light',
+  reflections: 'light',
+  lighting: 'light',
+  antialiasing: 'image',
+  effects: 'image',
+  present: 'image',
+  outside: 'apart',
+  diagnostic: 'apart',
+} as const satisfies Readonly<Record<string, StageGroup>>
 
 /** A stage of the WebGPU engine's profile. */
-export type WebgpuStage = (typeof WEBGPU_STAGES)[number]
+export type WebgpuStage = keyof typeof WEBGPU_STAGE_GROUPS
+
+/** The stages the WebGPU engine can name, in the order they occur (`WEBGPU_STAGE_GROUPS`). */
+export const WEBGPU_STAGES = /* @__PURE__ */ Object.keys(
+  WEBGPU_STAGE_GROUPS,
+) as readonly WebgpuStage[]
 
 /**
  * The two blocks of a frame that can be set against a published profile, and nothing else.

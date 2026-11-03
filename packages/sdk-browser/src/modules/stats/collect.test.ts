@@ -1,8 +1,9 @@
 // The stats module reads the engine's frame time (`world.diagnostic.time`), never a collector of
 // its own: its rate, frame, CPU, GPU, wait and saving are the instrument's window, one statistic.
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectStats, type StatsSource } from './collect.ts'
+import { collectorOver, instrumentedWorld, opening, whyImage, whyWindow } from './stats.fixture.ts'
 import { fileStats } from './filed.ts'
 import { timeReader } from './timeReader.ts'
 import { HZ120 } from '../../frame/scale/scaleFit.fixture.ts'
@@ -96,7 +97,7 @@ test('the stats report reads the frame time of the engine, its rate beside its m
   assert.equal(summary.rateAtNextRefresh, 60)
   assert.equal(summary.refreshesPerImage, 3)
   assert.equal(summary.gpuIdleMs, 0.4)
-  assert.equal(summary.bottleneck, 'gpu_bound', "the frame's own bound: the saving's processor")
+  assert.equal(summary.details.bound, 'gpu', "the frame's own bound: the saving's processor")
   const gpu = sections.find((section) => section.id === 'gpu')!
   assert.equal(gpu.rows[0].key, 'gpu.geometry')
   assert.equal(gpu.rows[0].value, 16.93)
@@ -133,4 +134,67 @@ test('a panel no report asks for closes its reader of the engine, the next repor
   await new Promise(setImmediate)
   reader.stop()
   assert.deepEqual(closed, [1, 2], 'opened again by the next report, and closed by the stop')
+})
+
+/** The windows of the minute and the history's points `collector` holds: time, why, points. */
+const keptOf = (collector: ReturnType<typeof collectorOver>['collector']) => [
+  collector.kept().time.length,
+  collector.kept().why.length,
+  collector.history().points().length,
+]
+
+/** A collector over a world whose why window holds one image, read once a second ago and once now:
+ *  one window of each kind kept, one point; `clock.now` moves the mocked time. */
+async function readSecond(t: TestContext) {
+  const clock = { now: 0 }
+  t.mock.method(performance, 'now', () => clock.now)
+  const instrumented = instrumentedWorld()
+  instrumented.windows.why = whyWindow([whyImage(4)])
+  const { collector, stop } = collectorOver(instrumented.world, instrumented.frame)
+  collector.report(true, 'why')
+  await opening()
+  clock.now += 1000
+  collector.report(true, 'why')
+  assert.deepEqual(keptOf(collector), [1, 1, 1])
+  return { clock, collector, stop, ...instrumented }
+}
+
+test('a pause is never kept as one second: the windows read across it are left out of the minute and the history', async (t) => {
+  const { clock, collector, stop, counted } = await readSecond(t)
+  collector.ask.paused = true
+  clock.now += 30_000
+  collector.report(true, 'why')
+  collector.ask.paused = false
+  collector.refresh()
+  clock.now += 250
+  collector.report(true, 'why')
+  assert.deepEqual([counted.timeReads, counted.whyReads], [2, 2], 'read across the pause')
+  assert.deepEqual(keptOf(collector), [1, 1, 1], 'neither window kept, no point of 30 s')
+  clock.now += 1000
+  collector.report(true, 'why')
+  assert.deepEqual(keptOf(collector), [2, 2, 2], 'the next second is one')
+  stop()
+})
+
+test("a why window read across a session's opening is left out of the minute and the history, as of the tab's tally", async (t) => {
+  const { clock, collector, stop, windows, view } = await readSecond(t)
+  view.sessions = 2
+  windows.why = {
+    ...whyWindow([whyImage(0)]),
+    counts: { main: { ...windows.why!.counts.main!, causes: { lightMoved: 1 } } },
+  }
+  clock.now += 250
+  collector.report(true, 'why')
+  windows.why = null
+  assert.deepEqual(keptOf(collector), [1, 1, 1], 'the window across the opening kept nowhere')
+  assert.deepEqual(collector.report(true, 'why')?.strip, [], "nor in the strip: the tab's tally")
+  clock.now += 750
+  collector.report(true, 'why')
+  assert.deepEqual(keptOf(collector), [2, 1, 2])
+  assert.deepEqual(
+    collector.history().points().at(-1)?.causes,
+    [],
+    'its causes marked on no second',
+  )
+  stop()
 })

@@ -2,10 +2,11 @@ import { defineModule, type ModuleState } from '../descriptor.ts'
 import type { StatsParts } from './report.ts'
 
 /** The tabs of the panel, in their fixed order; `page` (all the page's worlds and views) comes
- *  first and exists only on a page of several worlds or views. Here, beside the module's parts it
- *  names, so the descriptor a world reads at its creation draws in none of the report's counters
+ *  first and exists only on a page of several worlds or views; `why` (why each image was drawn
+ *  or held) comes last, read only while it is shown. Here, beside the module's parts it names, so
+ *  the descriptor a world reads at its creation draws in none of the report's counters
  *  (`counters.ts`), which load with the panel. */
-export const STATS_TABS = ['page', 'gpu', 'cpu', 'shadows', 'memory', 'scene'] as const
+export const STATS_TABS = ['page', 'gpu', 'cpu', 'shadows', 'memory', 'scene', 'why'] as const
 export type StatsTab = (typeof STATS_TABS)[number]
 
 /** The parts of the stats module: each tab's numbers, then the panel. */

@@ -70,7 +70,7 @@ test('a quiet view whose history is whole is held on the image it last drew, unt
 test('a view that does not accumulate holds its quiet frame', () => {
   const { rt } = temporalRt()
   const { device } = fakeDevice()
-  rt.run.diagnostic = 'wireframe'
+  rt.run.diagnostic = 'xray'
   drawFinalImage(rt, device)
   assert.equal(holdWebgpuFrame(rt, device), true)
 })

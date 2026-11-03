@@ -5,12 +5,15 @@ import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameInspection } from '../../diagnostic/inspection/types.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
+import { DIAGNOSTICS, type DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
+import { createExplorerDiagnosticApi, diagnosticRefusal } from '../../api/diagnosticApi.ts'
+import type { Engine } from '../engine/types.ts'
 
 /** A session that records the modes put on it and refuses the ones in `refused`. */
 function session(refused: string[] = []) {
   const put: string[] = []
   const opened = {
-    diagnostics: { beauty: {}, wireframe: {}, clusters: {} },
+    diagnostics: { beauty: {}, xray: {}, clusters: {} },
     setDiagnostic(mode: string) {
       if (refused.includes(mode)) throw new Error(`${mode} unavailable`)
       put.push(mode)
@@ -30,6 +33,40 @@ test('an unknown mode is said once on the console, naming the modes, and ignored
   assert.equal(warned.mock.callCount(), 2)
   assert.match(String(warned.mock.calls[0].arguments[0]), /unknown mode undefined; one of beauty,/)
   assert.match(String(warned.mock.calls[1].arguments[0]), /"finished".*triangles/)
+})
+
+test("a mode removed, unknown or not offered here is refused alike by the session's setDiagnostic and world.diagnostic.mode, each keeping its mode", (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const shown: string[] = [],
+    set: string[] = []
+  const engine = { setDiagnostic: (mode: string) => shown.push(mode) } as unknown as Engine
+  const api = createExplorerDiagnosticApi({ check() {}, engine, setMode: (mode) => set.push(mode) })
+  const { handle } = worldDiagnostic(() => null)
+  handle.mode = 'triangles'
+  const offered = Object.keys(DIAGNOSTICS) as DiagnosticMode[]
+  const unavailable = offered.find((mode) => !DIAGNOSTICS[mode].available)!
+  // `wireframe` and `pages` were view modes once; `toString` is no mode, though every object has it.
+  for (const mode of ['wireframe', 'pages', 'toString', unavailable]) {
+    const refusal = diagnosticRefusal(mode)!
+    assert.match(
+      refusal,
+      mode === unavailable ? /unavailable: \w/ : /^unknown mode ".+"; one of beauty,/,
+    )
+    assert.throws(
+      () => api.setDiagnostic(mode as DiagnosticMode),
+      (error: Error) => error.constructor === Error && error.message === refusal,
+      `${mode}: the session refuses it in words, no TypeError`,
+    )
+    handle.mode = mode
+    assert.equal(
+      warned.mock.calls.at(-1)?.arguments[0],
+      `[trillion3d] world.diagnostic.mode: ${refusal}`,
+      `${mode}: the world says the same words`,
+    )
+  }
+  assert.deepEqual([shown, set], [[], []], 'the session keeps its mode: the engine is told nothing')
+  assert.equal(handle.mode, 'triangles', 'the world keeps its mode')
+  assert.equal(diagnosticRefusal('triangles'), null)
 })
 
 test('a mode written before the session opens is put on it; one it refuses leaves beauty', (t) => {

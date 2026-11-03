@@ -49,12 +49,7 @@ import {
 import { VSM_RENDER_FIRST_SLOT, VSM_RENDER_PARAMS_BYTES } from './renderParams.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../../../visibility/raster/contract.ts'
 import type { VsmListName } from './renderLists.ts'
-import {
-  RENDER_LABEL,
-  renderCulls,
-  type VsmRenderContext,
-  type VsmRenderCullPipes,
-} from './renderPipes.ts'
+import { renderCulls, type VsmRenderContext, type VsmRenderCullPipes } from './renderPipes.ts'
 import type { VsmThrottleState } from '../throttle.ts'
 import type { VsmRenderScene } from './renderPass.ts'
 import {
@@ -72,6 +67,7 @@ import {
   drawAtlas,
   poolTiers,
   type AtlasFrame,
+  type AtlasCall,
   type AtlasRaster,
 } from '../../classic/atlas/atlasRaster.ts'
 import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
@@ -651,7 +647,7 @@ interface ViewPassWork {
   readonly pageCompute: GPUBindGroup | undefined
   readonly lay: number
   readonly twoPass: boolean
-  readonly raster: (label: string) => void
+  readonly raster: (label: string, call: AtlasCall) => void
 }
 
 /** The view pass `p`: its cull and bin in one compute pass, its raster, the software half and, with the occlusion's two culls, the second half. */
@@ -692,7 +688,7 @@ function encodeOneViewPass(encoder: GPUCommandEncoder, work: ViewPassWork, p: nu
     mainSight(ctx, groups.tables, twoPass),
   )
   pass.end()
-  raster(each.raster)
+  raster(each.raster, 'first')
   // The software half after the hardware raster, over the same sorted records.
   if (pageCompute)
     encodeSoftwarePass(
@@ -711,6 +707,48 @@ function encodeOneViewPass(encoder: GPUCommandEncoder, work: ViewPassWork, p: nu
       ...{ pageCompute, tessellation, raster, culls },
       ...{ world, decode: scene.decode, descent },
     })
+}
+
+/**
+ * The raster calls of a frame's view passes (`ViewPassWork.raster`, a view pass's first or second:
+ * `AtlasCall`), each over the records its cull kept: into the pool; or, on a classic frame (`atlas`), into the atlas (`beginAtlas`), its voxel rows
+ * and every row while the atlas pipelines compile into the pool, its depth biased by the atlas
+ * buffer's words — the patches' windows read the same. The atlas's tiles join the pool after each
+ * call the occlusion pyramid is built over (`twoPass`), else once, at the frame's end (`finish`).
+ */
+function rasterCalls(
+  encoder: GPUCommandEncoder,
+  ctx: VsmRenderContext,
+  groups: ReturnType<typeof renderGroups>,
+  scene: Pick<VsmRenderScene, 'pageGroup' | 'tiers' | 'tessellation'>,
+  args: GPUBuffer,
+  atlas: { raster: AtlasRaster; res: VsmResources; frame: AtlasFrame } | undefined,
+  twoPass: boolean,
+) {
+  const tiers = [ctx.raster.tiers, vsmRenderTiersDrawn(scene.tiers)] as const
+  const biasBuffer = atlas ? atlas.frame.buffer : ctx.noBias
+  const poolBias = atlas ? poolRasterGroup(ctx, atlas.res, biasBuffer) : groups.tables.raster1
+  scene.tessellation?.bias(biasBuffer)
+  const poolRaster = (label: string, drawn: readonly number[]) => {
+    const { pageGroup } = scene
+    encodeRaster(encoder, label, [tiers[0], drawn], ctx.target, pageGroup, poolBias, args)
+  }
+  const atlasPasses =
+    atlas && beginAtlas(encoder, atlas.raster, atlas.res, atlas.frame, ctx.buffers.sorted!)
+  const raster = (label: string, call: AtlasCall) => {
+    if (!atlasPasses) {
+      poolRaster(label, tiers[1])
+      return
+    }
+    drawAtlas(encoder, atlasPasses, call, atlasTiers(tiers[1]), scene.pageGroup, args)
+    if (twoPass) copyOutAtlas(encoder, atlasPasses, call)
+    const voxels = poolTiers(tiers[1])
+    if (voxels.length) poolRaster(label, voxels)
+  }
+  const finish = () => {
+    if (atlasPasses && !twoPass) copyOutAtlas(encoder, atlasPasses, 'first')
+  }
+  return { raster, finish }
 }
 
 /**
@@ -755,7 +793,6 @@ export function vsmEncodeRaster(
     return
   }
   const culls = renderCulls(ctx, !!throttle)
-  const tiers = [ctx.raster.tiers, vsmRenderTiersDrawn(scene.tiers)] as const
   const tessellation = scene.tessellation
   // The patches are judged by the pyramid the cull judges the casters by, where the frame keeps one.
   if (twoPass) tessellation?.sight()
@@ -763,29 +800,7 @@ export function vsmEncodeRaster(
   // The views the software raster reads, laid where it draws a record and binds no projection data.
   const lay =
     pageCompute && (scene.hardwareEdge ?? 0) > 0 && vsmViewsLaid(ctx.device) ? mostMaps : 0
-  // A classic frame's pool raster (the voxel rows, and every row while the atlas pipelines compile) biases its depth by the atlas buffer's words.
-  const biasBuffer = atlas ? atlas.frame.buffer : ctx.noBias
-  const poolBias = atlas ? poolRasterGroup(ctx, atlas.res, biasBuffer) : groups.tables.raster1
-  // The patches' windows read the same words.
-  tessellation?.bias(biasBuffer)
-  const poolRaster = (label: string, drawn: readonly number[]) => {
-    const { pageGroup } = scene
-    encodeRaster(encoder, label, [tiers[0], drawn], ctx.target, pageGroup, poolBias, args)
-  }
-  // A classic frame draws into the atlas, the voxel rows apart in the pool (`beginAtlas`).
-  const atlasPasses =
-    atlas && beginAtlas(encoder, atlas.raster, atlas.res, atlas.frame, ctx.buffers.sorted!)
-  const raster = (label: string) => {
-    if (!atlasPasses) {
-      poolRaster(label, tiers[1])
-      return
-    }
-    drawAtlas(encoder, atlasPasses, label, atlasTiers(tiers[1]), scene.pageGroup, args)
-    // The pyramid of the occlusion is built over the pool after each raster call; else the tiles join it once, after the last.
-    if (twoPass) copyOutAtlas(encoder, atlasPasses, label)
-    const voxels = poolTiers(tiers[1])
-    if (voxels.length) poolRaster(label, voxels)
-  }
+  const { raster, finish } = rasterCalls(encoder, ctx, groups, scene, args, atlas, twoPass)
   const work: ViewPassWork = {
     ctx,
     groups,
@@ -803,7 +818,7 @@ export function vsmEncodeRaster(
     raster,
   }
   for (let p = 0; p < passes; p++) encodeOneViewPass(encoder, work, p)
-  if (atlasPasses && !twoPass) copyOutAtlas(encoder, atlasPasses, RENDER_LABEL)
+  finish()
 }
 
 const secondRun = new ComputeRun()
@@ -816,7 +831,7 @@ interface SecondHalfWork {
   culls: VsmRenderCullPipes
   pageCompute: GPUBindGroup | undefined
   tessellation: VsmShadowTessellation | undefined
-  raster: (label: string) => void
+  raster: (label: string, call: AtlasCall) => void
   world: GPUBindGroup
   decode: VsmRenderScene['decode']
   descent: VsmRasterDescent
@@ -845,7 +860,7 @@ function encodeSecondHalf(
   encodeSecondCull(second, ctx, groups, args, each.offset, work.culls)
   work.tessellation?.compute(second, true, groups.lists, each.offset, groups.tables.occlusion![1])
   steps.end()
-  work.raster(each.rasterSecond)
+  work.raster(each.rasterSecond, 'second')
   if (work.pageCompute) {
     const { tables } = groups
     encodeSoftwarePass(

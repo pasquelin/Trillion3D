@@ -14,7 +14,7 @@ import { DEFAULT_PAGE_WORKERS } from '../../session/engine/common.ts'
 /** What the bottleneck verdict reads: the window's stutters, what bound its frame (`FrameBound`,
  *  `explainWindow`/`explainFrame`), the CPU and GPU times it was bound by, the submit's time, the
  *  pages in flight and the display's refresh. */
-export interface BottleneckInput {
+interface BottleneckInput {
   readonly stutters: number
   readonly bound: FrameBound | null
   readonly cpuMs: number | null
@@ -27,7 +27,7 @@ export interface BottleneckInput {
 /** The first limit the frame hits: stutters, then the processor that bound its interval (the
  *  frame's time's own decision, `FrameBound`, so this verdict and the saving it states never
  *  disagree), the submit past half the refresh, the pages past the fetch workers. */
-export function diagnoseBottleneck(
+function diagnoseBottleneck(
   input: BottleneckInput,
 ): Pick<TelemetryReport, 'bottleneck' | 'bottleneckMessage'> {
   const { stutters, bound, cpuSubmitMs, pagesLoading, refreshMs } = input

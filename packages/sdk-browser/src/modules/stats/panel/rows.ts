@@ -1,14 +1,46 @@
 import type { StatsRow, StatsSection } from '../../../../../sdk-core/src/modules/stats/report.ts'
-import { fillRow, makeRow } from './dom.ts'
+import { detailText, fillRow, makeRow } from './dom.ts'
 import type { Layout } from './layout.ts'
 import type { PanelWords } from './panelWords.ts'
+import { whyNameKey, type WhyNameKind } from './whyWords.ts'
+
+/** The rows whose value is an engine name, or a list of them, the panel's words say: an image's
+ *  verdict, the processor or pacing that bound it, the reason, the term, the answer, the unsettled
+ *  reasons and the causes of an image (`whyNameKey`). */
+const NAMED_VALUES: Readonly<Record<string, WhyNameKind | 'bound'>> = {
+  'image.verdict': 'verdict',
+  'image.bound': 'bound',
+  'image.because': 'because',
+  'image.term': 'term',
+  'image.answer': 'answer',
+  'image.reasons': 'reason',
+  'image.causes': 'cause',
+}
+
+/** The engine's name `name` of `kind` in the panel's words. */
+export const nameWord = (words: PanelWords, kind: WhyNameKind | 'bound', name: string) =>
+  words.labelOf(kind === 'bound' ? `bound.${name}` : whyNameKey(kind, name))
+
+/** `row` with its value in words when it is an engine name, or a list of them, the words say
+ *  (`NAMED_VALUES`). */
+function named(row: StatsRow, words: PanelWords): StatsRow {
+  const kind = NAMED_VALUES[row.key]
+  if (!kind || !row.text) return row
+  const text = row.text
+    .split(', ')
+    .map((name) => nameWord(words, kind, name))
+    .join(', ')
+  return { ...row, text }
+}
 
 /** A stage of one pass is that pass: it folds nothing. */
-const folds = (row: StatsRow) => (row.children?.length ?? 0) > 1
+export const folds = (row: StatsRow) => (row.children?.length ?? 0) > 1
 
 /** The words of a row: its label, and its hint (a pass names its engine label; a stage of one pass
- *  shows that pass's name beside its own hint). `×n` when a pass sums n numbered passes of one family. */
-function rowWords(row: StatsRow, depth: number, words: PanelWords) {
+ *  shows that pass's name beside its own hint), then a time's precision (`StatsRow.detail`) and a
+ *  value in words whole (`StatsRow.text`, which its cell may cut). `×n` when a pass sums n
+ *  numbered passes of one family. */
+export function rowWords(row: StatsRow, depth: number, words: PanelWords) {
   const pass = depth > 0 && row.raw ? words.passWord(row.key) : null
   const only = row.children?.length === 1 ? words.passWord(row.children[0].key) : null
   const hint = pass ? pass.hint : words.word(words.rowKey(row), 'hint')
@@ -17,15 +49,22 @@ function rowWords(row: StatsRow, depth: number, words: PanelWords) {
       ? `${pass.label} ×${row.count}`
       : pass.label
     : words.rowLabel(row)
-  return { label, hint: only?.hint ? `${hint} ${only.label}: ${only.hint}` : hint }
+  const said = only?.hint ? `${hint} ${only.label}: ${only.hint}` : hint
+  const extra = [row.detail && detailText(row.detail), row.text].filter(Boolean)
+  return { label, hint: extra.length ? [said, ...extra].join(' ') : said }
 }
 
 /**
- * The rows of the open tab in `rowsBox`: each an element made once, keyed by its section and key
- * (`<section>/<row>[/<pass>]`), and rewritten in place at each tick, never rebuilt. A stage of
- * several passes folds and unfolds them with a click (`layout.unfolded`).
+ * The rows of a section in `rowsBox`: each an element made once, keyed by its section and key
+ * (`<section>/<row>[/<pass>]`), and rewritten in place at each tick, never rebuilt. A row of
+ * several children folds and unfolds them with a click (`layout.unfolded`, then `onFold`).
  */
-export function createRowList(rowsBox: HTMLElement, layout: Layout, words: PanelWords) {
+export function createRowList(
+  rowsBox: HTMLElement,
+  layout: Layout,
+  words: PanelWords,
+  onFold: () => void,
+) {
   const elements = new Map<string, HTMLElement>()
   const maxWord = () => words.labelOf('row.max')
 
@@ -41,15 +80,21 @@ export function createRowList(rowsBox: HTMLElement, layout: Layout, words: Panel
     const folded = folds(row) ? (layout.unfolded[key] ? 'open' : 'closed') : null
     let element = elements.get(key)
     if (!element) {
-      element = makeRow(section.id, key)
+      const made = (element = makeRow(section.id, key))
+      made.addEventListener('click', () => {
+        if (made.dataset.fold === undefined) return
+        layout.unfolded[key] = !layout.unfolded[key]
+        onFold()
+      })
       elements.set(key, element)
     }
     order.seen.add(key)
     if (rowsBox.children[order.index] !== element)
       rowsBox.insertBefore(element, rowsBox.children[order.index] ?? null)
     order.index++
-    const { label, hint } = rowWords(row, depth, words)
-    fillRow(element, row, label, hint, folded, depth, maxWord(), locale)
+    const shown = named(row, words)
+    const { label, hint } = rowWords(shown, depth, words)
+    fillRow(element, shown, label, hint, folded, depth, maxWord(), locale)
     if (folded === 'open')
       for (const child of row.children!)
         putRow(section, child, `${key}/${child.key}`, depth + 1, order, locale)
@@ -64,16 +109,5 @@ export function createRowList(rowsBox: HTMLElement, layout: Layout, words: Panel
       while (rowsBox.children.length > order.index) rowsBox.lastElementChild!.remove()
       for (const key of elements.keys()) if (!order.seen.has(key)) elements.delete(key)
     },
-    /** The rows a section shows: its rows and the passes of its unfolded stages. */
-    count: (section: StatsSection) =>
-      section.rows.reduce(
-        (count, row) =>
-          count +
-          1 +
-          (folds(row) && layout.unfolded[`${section.id}/${row.key}`] ? row.children!.length : 0),
-        0,
-      ),
   }
 }
-
-export type RowList = ReturnType<typeof createRowList>
