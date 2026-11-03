@@ -174,3 +174,25 @@ export function showChoices(select: HTMLSelectElement, listed: readonly Listed[]
   }
   if (select.value !== value) select.value = value
 }
+
+/** A face of an action's button: its icon and its word, its hint its title. */
+export interface Face {
+  text: string
+  title: string
+}
+
+/** The face of the action `id`: `icon` and its word (`control.<id>`), its hint its title. */
+export const faceOf = ({ word, labelOf }: PanelWords, id: string, icon: string): Face => ({
+  text: `${icon} ${labelOf(`control.${id}`)}`,
+  title: word(`control.${id}`, 'hint'),
+})
+
+/** An action of the controls: a button wearing its `face` (`faceOf`), named by its word whatever
+ *  face it wears. */
+export function makeAction(words: PanelWords, id: string, face: Face) {
+  const button = make('button', 't3s-ctl', face.text)
+  button.type = 'button'
+  button.title = face.title
+  button.setAttribute('aria-label', words.labelOf(`control.${id}`))
+  return button
+}

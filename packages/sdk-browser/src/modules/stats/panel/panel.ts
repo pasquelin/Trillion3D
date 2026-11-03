@@ -10,7 +10,7 @@ import {
 } from '../collect.ts'
 import type { StatsFiled } from '../filed.ts'
 import { buildPanel, type PanelParts, type PanelState } from './build.ts'
-import { costMeter, startClock, type ClockContext, type Timed } from './clock.ts'
+import { costMeter, startClock, type ClockContext } from './clock.ts'
 import { bindControls } from './controls.ts'
 import { createDetails, type Details, type DetailsHost } from './details/details.ts'
 import { download } from './dom.ts'
@@ -23,7 +23,15 @@ import { sparkline } from './spark.ts'
 import { bindStripPointer, imageStrip } from './strip.ts'
 import { bindTools } from './tools.ts'
 import { bindCapture } from './captureRow.ts'
-import { snap, type Definition } from './snap.ts'
+import { snap } from './snap.ts'
+import { series, type SeriesOptions } from './series.ts'
+import { record } from './record.ts'
+import {
+  DEFAULT_DEFINITION,
+  type CaptureOptions,
+  type CaptureRun,
+  type Definition,
+} from './capture.ts'
 
 /**
  * The profiler overlay of the stats module, in three levels. Folded (level 1), one header line: the
@@ -151,6 +159,14 @@ export interface MountedStats {
 export interface StatsInstruments {
   read(): StatsWindows
   readonly report: StatsInstrumentsReport
+  /** A snap of the next image (`snap.ts`): its zip, and its record to read at once. */
+  snap(definition?: Definition): ReturnType<typeof snap>
+  /** A series of snaps (`series.ts`; every image, `everyMs` 0: a record), run as `run` says
+   *  (`CaptureRun`: stopped early, told, ended): its zip, and its index. */
+  series(options: SeriesOptions, run?: CaptureRun): ReturnType<typeof series>
+  /** A record of every image as a video (`record.ts`), run as `run` says: its zip, and its
+   *  index. */
+  record(options: CaptureOptions, run?: CaptureRun): ReturnType<typeof record>
 }
 
 /** The instruments' report of `collector` as it stands, the panel's `fault` beside. */
@@ -179,35 +195,51 @@ const stateOver = (area: HTMLElement): PanelState => ({
   frameHeight: area.clientHeight,
   latest: null,
   fault: null,
+  notice: null,
   tab: { kept: 'overview', asked: null },
 })
 
-/** The instruments' controls bound to `collector`: each clears the panel's fault (the next tick
- *  says it again if it stands) and draws again with a report read at once (`reread`); the download
- *  saves the instruments' report, its time the panel's own (`timed`). */
+/** The instruments' controls bound to `collector`: each clears the panel's fault and notice (the
+ *  next tick says a fault again if it stands) and draws again with a report read at once
+ *  (`reread`); the download saves the instruments' report, its time the panel's own (`timed`); a
+ *  capture saves its zip, a failure the panel's fault, a capture cut short its notice. Returns
+ *  what stops a series running as the panel goes. */
 function bindInstruments(
   parts: PanelParts,
-  state: PanelState,
-  collector: StatsCollector,
-  reread: () => void,
-  timed: Timed,
+  { state, collector, words, reread, timed }: DetailsHost,
+  door: StatsInstruments,
 ) {
   const save = timed(() =>
     download('trillion3d-stats.json', JSON.stringify(reportOf(collector, state.fault), null, 2)),
   )
   bindControls(parts.controls, collector, save, () => {
-    state.fault = null
+    state.fault = state.notice = null
     reread()
   })
-  // A snap of the next image: its picture and its record, beside the report shown.
-  const take = async (definition: Definition) => {
-    const taken = await snap(collector.watched(), definition, () => state.latest)
-    download(taken.name, taken.zip)
-  }
-  bindCapture(parts.controls.capture, take, (error) => {
-    state.fault = error instanceof Error ? error.message : String(error)
-    reread()
-  })
+  const saved = ({ name, zip }: { name: string; zip: Blob }) => download(name, zip)
+  return bindCapture(
+    parts.controls.capture,
+    words,
+    {
+      snap: (definition) => door.snap(definition).then(saved),
+      series: (options, run) =>
+        door.series(options, run).then((made) => (saved(made), made.index.cut)),
+    },
+    {
+      started() {
+        state.fault = state.notice = null
+        reread()
+      },
+      failed(error) {
+        state.fault = error instanceof Error ? error.message : String(error)
+        reread()
+      },
+      cut(cut) {
+        state.notice = cut
+        reread()
+      },
+    },
+  )
 }
 
 /** Where the panel starts, the details tab the page opens for this mount (never kept: the
@@ -227,12 +259,18 @@ function layoutOf(state: PanelState, { corner }: PanelOptions) {
 
 /** The instruments as a script reads them (`StatsInstruments`): the last windows, and the report
  *  of the minute with the panel's fault. */
-const instrumentsOf = (collector: StatsCollector, state: PanelState): StatsInstruments => ({
-  read: collector.windows,
-  get report() {
-    return reportOf(collector, state.fault)
-  },
-})
+const instrumentsOf = (collector: StatsCollector, state: PanelState): StatsInstruments => {
+  const shown = () => state.latest
+  return {
+    read: collector.windows,
+    get report() {
+      return reportOf(collector, state.fault)
+    },
+    snap: (definition = DEFAULT_DEFINITION) => snap(collector.watched(), definition, shown),
+    series: (options, run) => series(collector.watched(), options, shown, run),
+    record: (options, run) => record(collector.watched(), options, shown, run),
+  }
+}
 
 /** The panel's strip under the pointer: the image pointed at is read in the Why tab's rows, at
  *  once while the details window shows that tab. */
@@ -274,11 +312,11 @@ function panelClock(context: ClockContext) {
  *  (from `corner`, `place` placing the panel); what unbinds the last two pushed to `undo`. */
 function bindPanel(
   parts: PanelParts,
-  [host, details]: readonly [DetailsHost, Details],
+  [host, details, door]: readonly [DetailsHost, Details, StatsInstruments],
   [corner, place, undo]: readonly [StatsCorner, () => void, Undo],
 ) {
-  const { state, layout, collector, strip, words, redraw, reread, timed } = host
-  bindInstruments(parts, state, collector, reread, timed)
+  const { state, layout, collector, strip, words, redraw, reread } = host
+  undo.push(bindInstruments(parts, host, door))
   bindStrip(parts, [strip, collector, details], words, reread)
   bindTools(parts.tools, collector.watched, redraw)
   undo.push(bindHeader(parts, { state, layout }, reread, place))
@@ -325,8 +363,7 @@ function mountPanel(
   const details = createDetails(host)
   undo.push(details.stop)
   const render = createRenderer({ parts, words, layout, spark, strip, collector, state, details })
-  // Folded with the window closed, the header needs only the summary: the CPU step window is
-  // left alone.
+  // Folded with the window closed, the header needs only the summary: no CPU step window.
   const read = (): StatsReport | null =>
     collector.report(!layout.compact || details.isOpen(), details.asked())
   const { clock, ...draws } = panelClock({
@@ -341,11 +378,12 @@ function mountPanel(
     meter,
   })
   undo.push(clock.stop)
-  bindPanel(parts, [host, details], [options.corner, place, undo])
+  const instruments = instrumentsOf(collector, state)
+  bindPanel(parts, [host, details, instruments], [options.corner, place, undo])
   if (options.tab) details.show(options.tab)
   clock.sync()
   return {
-    instruments: instrumentsOf(collector, state),
+    instruments,
     /** Opens the details window on `tab` for this mount, as the page asks it
      *  (`PanelOptions.tab`): never kept. */
     show: meter.timed((tab: StatsTab) => details.show(tab)),

@@ -29,7 +29,7 @@ test('the controls are one form under the summary: each a row as a summary line 
   assert.deepEqual(labels, [
     ['View', 'Freeze culling', 'Resolution', 'Quality'],
     ['GPU timed', 'Measure the still pose', 'World'],
-    ['Actions', 'Capture', 'Instruments'],
+    ['Actions', 'Capture', 'Series', 'Instruments'],
   ])
   const [open] = panel.byClass('t3s-open')
   assert.equal(fixed.lastElementChild, open, 'the Details button last of the form')

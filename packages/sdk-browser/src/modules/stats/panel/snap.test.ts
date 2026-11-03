@@ -7,7 +7,9 @@ import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics
 import type { TimeImage } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { StatsSource } from '../collect.ts'
 import { whyImage } from '../stats.fixture.ts'
-import { pictureSize, snap } from './snap.ts'
+import { pictureSize } from './capture.ts'
+import { pictureStandIns } from './capture.fixture.ts'
+import { snap } from './snap.ts'
 
 test('a picture keeps the view’s aspect at its height, never past the canvas', () => {
   assert.deepEqual(pictureSize(720, 3531, 2338), { width: 1087, height: 720 })
@@ -62,20 +64,7 @@ function snappedWorld(
 
 test('a snap takes the next image drawn at its definition, with its record, in one zip named by it', async (t) => {
   const sizes: unknown[] = []
-  // The page's picture makers, stood in for: Node has neither.
-  const page = globalThis as { createImageBitmap?: unknown; OffscreenCanvas?: unknown }
-  const saved = { bitmap: page.createImageBitmap, canvas: page.OffscreenCanvas }
-  page.createImageBitmap = async (_: unknown, options: unknown) => {
-    sizes.push(options)
-    return { close() {} }
-  }
-  page.OffscreenCanvas = class {
-    getContext = () => ({ drawImage() {} })
-    convertToBlob = async () => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])])
-  }
-  t.after(() =>
-    Object.assign(page, { createImageBitmap: saved.bitmap, OffscreenCanvas: saved.canvas }),
-  )
+  pictureStandIns(t, (options) => void sizes.push(options))
   const drawn = { image: 42, imageAtMs: 61_234, frame: 7, frameVerdict: 'drawn' as const }
   const time = { image: 42, frame: 7, verdict: 'drawn', atMs: 61_234 } as unknown as TimeImage
   const heldOnAnswer = { ...time, verdict: 'heldOnAnswer' } as unknown as TimeImage
@@ -88,7 +77,7 @@ test('a snap takes the next image drawn at its definition, with its record, in o
     { time: [heldOnAnswer, time], why: [why, whyImage(8)] },
   )
   const taken = await snap(world, 720, () => ({ summary: 'shown' }))
-  assert.equal(asked(), 1, 'a frame asked, so a still view snaps too')
+  assert.equal(asked(), 2, 'a frame asked, so a still view snaps too; then the next, ending it')
   assert.deepEqual(opened, [{ every: 1, drawStill: true }], 'its own reader: the image drawn')
   assert.deepEqual(closed, ['time', 'why'], 'its readers closed once taken')
   assert.equal(hooks.size, 0, 'the frame hook removed once it took the image')
