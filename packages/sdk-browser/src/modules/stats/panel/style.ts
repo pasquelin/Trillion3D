@@ -81,6 +81,7 @@ export const STYLE = `
 .t3s-tag:not(:empty)~.t3s-tag:not(:empty){margin-inline-start:.55em}
 .t3s-cg{margin-inline-start:auto;opacity:.75;font-size:.9em}
 .t3s-cg b{font-weight:600}
+.t3s-clock{opacity:.75;font-size:.85em;white-space:nowrap}
 @container (max-width:600px){.t3s[data-compact] .t3s-cg{display:none}}
 .t3s-ok{color:var(--ok)}.t3s-warn{color:var(--warn)}.t3s-bad{color:var(--bad)}
 .t3s-body{padding:0 .7em .5em;border-top:1px solid rgba(255,255,255,.08);min-height:0;overflow-y:auto}

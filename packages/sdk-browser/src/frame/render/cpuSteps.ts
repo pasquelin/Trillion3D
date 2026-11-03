@@ -122,6 +122,8 @@ export function fileFrameTimeOf(rt: WebgpuPagesRuntime, cpuMs: number) {
   rows.fill(Number.NaN, at, at + time.frames.width)
   rows[at + FRAME_WORD.session] = timing.timeSession
   rows[at + FRAME_WORD.frame] = timing.mainFrame
+  rows[at + FRAME_WORD.image] = timing.mainImage
+  rows[at + FRAME_WORD.atMs] = timing.mainAtMs
   rows[at + FRAME_WORD.round] = round
   rows[at + FRAME_WORD.verdict] = VERDICT[rt.run.frameVerdict]
   rows[at + FRAME_WORD.profiled] = files === FILE_ROWS.profiled ? 1 : 0

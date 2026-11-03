@@ -22,6 +22,8 @@ import { createRenderer } from './render.ts'
 import { sparkline } from './spark.ts'
 import { bindStripPointer, imageStrip } from './strip.ts'
 import { bindTools } from './tools.ts'
+import { bindCapture } from './captureRow.ts'
+import { snap, type Definition } from './snap.ts'
 
 /**
  * The profiler overlay of the stats module, in three levels. Folded (level 1), one header line: the
@@ -195,6 +197,15 @@ function bindInstruments(
   )
   bindControls(parts.controls, collector, save, () => {
     state.fault = null
+    reread()
+  })
+  // A snap of the next image: its picture and its record, beside the report shown.
+  const take = async (definition: Definition) => {
+    const taken = await snap(collector.watched(), definition, () => state.latest)
+    download(taken.name, taken.zip)
+  }
+  bindCapture(parts.controls.capture, take, (error) => {
+    state.fault = error instanceof Error ? error.message : String(error)
     reread()
   })
 }

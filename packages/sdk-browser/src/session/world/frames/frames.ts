@@ -21,7 +21,8 @@ export interface FrameInfo {
   delta: number
   /** Seconds since the world began, at the frame's time (`frameGrid.ts`). */
   time: number
-  /** How many frames the world has drawn. */
+  /** How many frames the world has drawn, held ones too: its hooks' count, not an image's number
+   *  (`FrameMetrics.image` is the world's number of the image this frame shows). */
   frame: number
   /** What the last frame cost: triangles, pages, timings, as the host copied them from the engine;
    *  `null` where the path does not count. */
@@ -51,13 +52,13 @@ function member<T>(hooks: Set<(info: T) => void>, hook: (info: T) => void) {
 /** The per-frame hooks of a world, in the order they were added: `before` ones ahead of each
  *  drawn frame, the others after it. A clip or a body its steps moved is a cause of the image
  *  told to `why` (`world.diagnostic.why`). */
-export function createWorldFrames(why?: WhyRecord) {
+export function createWorldFrames(why?: WhyRecord, start = frameStart()) {
   // The world's time is its frames' (`frameStart`), on the display's grid while it holds one.
   const state: FramesState = {
     hooks: new Set(),
     early: new Set(),
     grid: createFrameGrid(),
-    start: frameStart(),
+    start,
     seconds: 0,
     frame: 0,
     last: null,

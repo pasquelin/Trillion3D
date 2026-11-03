@@ -20,6 +20,7 @@ import {
   type PagesSession,
 } from './backendApi.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { stampMainImage } from '../prepare/timing.ts'
 /** What the sky meshes' capture draws and gives up its faces' views with. */
 const persistentViews: PersistentViews = {
   render: renderWebgpuView,
@@ -70,6 +71,8 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     ...backendSetters(rt),
     prepare: () => prepareSession(rt, context, session),
     render(camera) {
+      // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
+      stampMainImage(rt)
       // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
       renderPlanarReflections(rt, camera)
       // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise.

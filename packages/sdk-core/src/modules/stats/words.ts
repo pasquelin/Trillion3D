@@ -121,6 +121,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'unit.fps': word('fps', 'Frames drawn a second.'),
   'summary.cpuShort': word('CPU', 'The main thread time of a frame.'),
   'summary.gpuShort': word('GPU', 'The graphics processor time of an image.'),
+  'summary.clock': word(
+    'Image and time',
+    "The image shown: its number in the world, and its time since the world started (minutes:seconds.milliseconds). A screenshot of the page carries it: the image's record in the data is found by it.",
+  ),
   'row.max': word('max', 'The highest value in the last second.'),
   'row.reached': word(
     '{n} ≥ {target} ✓',
@@ -318,6 +322,19 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Pause',
     'Freezes the figures shown; the instruments read on, and the strip still answers the pointer.',
   ),
+  'control.capture': word(
+    'Capture',
+    "A snap of the next image: its picture and its record, in one zip named by the image's number and time.",
+  ),
+  'control.snap': word(
+    'Snap',
+    'Takes the next image the view shows, at the definition chosen beside, and its record — its number and time, its metrics, why it was drawn, its time on each processor, the report shown — in one zip: a PNG and a JSON of the same name.',
+  ),
+  'control.definition': word(
+    'Definition',
+    "The height of the snap's picture, the view's aspect kept (720p by default: to see, not to read a pixel); native, the canvas's own.",
+  ),
+  'definition.native': word('native', "The canvas's own size, every pixel drawn."),
   'control.resume': word('Resume', 'The figures shown follow the instruments again.'),
   'control.reset': word(
     'Reset',

@@ -32,6 +32,7 @@ import { beginTimingFrame } from '../prepare/timing.ts'
  *  cut, the engine's one cut (#1483), whichever view is drawn. */
 export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect?: number) {
   const { run } = rt
+  const main = isMainImage(rt)
   const gpuDevice = enterImage(rt, camera, aspect)
   // The poses the last drawn frame drew are kept as the main view's image opens the frame, held or
   // drawn, before it sends one: every view's main pass of the frame tests against them, and every
@@ -61,9 +62,14 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
     // Drawn: the images the camera stood count this one (`followStanding`).
     followStanding(rt)
   } finally {
-    advanceImageNumber(run, held)
+    advanceImageNumber(run, held, main ? rt.timing.clock : null)
   }
 }
+
+/** Whether the image under way is the main view's own, not a capture: the one the display's
+ *  cadence and the frame's time read, and the world numbers (`ImageClock`). */
+const isMainImage = ({ views, capture }: WebgpuPagesRuntime) =>
+  views.active === views.main && !capture.capturing
 
 /** The image's entry: the session checked, the grown placements joined, the scale paced and the
  *  gate entered. Returns the device the image draws on. */
@@ -82,7 +88,7 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   startGrownCut(rt)
   // The display's cadence, read on the main view's frames at the frame's rAF timestamp: the
   // render-scale budget, and its cost where the device cannot timestamp.
-  if (rt.views.active === rt.views.main && !capture.capturing) {
+  if (isMainImage(rt)) {
     countMainImage(rt)
     // The main image's number kept for its frame's time, and the work outside the images since
     // the last frame closed with it (`world.diagnostic.time`).

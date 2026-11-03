@@ -40,8 +40,8 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
   const { canvas, release: releaseCanvas } = resolveWorldTarget(target)
   const invalidate = () => runtime.invalidate()
   const diagnostic = worldDiagnostic(() => runtime.explorer, options.debug, invalidate)
-  // A clip or a body the world's steps move is a cause of the image (`world.diagnostic.why`).
-  const frames = createWorldFrames(diagnostic.why)
+  // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
+  const frames = createWorldFrames(diagnostic.why, diagnostic.time.clock.startMs)
   const pools = worldPools()
   const state = startingState()
   const device = holdWorldDevice((lostAt) => runtime.renew('device-lost', lostAt))

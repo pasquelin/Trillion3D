@@ -77,6 +77,8 @@ function framesOf(ring: Rows, span: RowSpan) {
     const explained = explainFrame({ intervalMs, refreshMs, cpuMs, gpuMs, held })
     images.push({
       frame: rows[at + FRAME_WORD.frame],
+      image: rows[at + FRAME_WORD.image],
+      atMs: rows[at + FRAME_WORD.atMs],
       verdict: FRAME_VERDICTS[verdict],
       intervalMs,
       cpuMs,

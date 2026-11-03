@@ -204,6 +204,14 @@ export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
    *  frame held on an answer (`heldOnAnswer`, `targetsAwaited`) does not, and bears the number of
    *  the image to come. Absent from an engine that does not number its images. */
   frame?: number | null
+  /** The same image's number in its world, which no session restarts: images drawn or held still
+   *  since the world was made (`ImageClock`; a session drawn for no world counts its own). Absent
+   *  from an engine that does not number its images. */
+  image?: number | null
+  /** That image's time since its world started, whole ms, at the display frame it belongs to:
+   *  with `image`, the stamp every record of the image carries (its row of the frame's time, its
+   *  why), which the instruments' panel shows (`#image · mm:ss.mmm`). Absent with `image`. */
+  imageAtMs?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,

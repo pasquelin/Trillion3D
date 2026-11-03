@@ -123,13 +123,15 @@ function transparentMetricsOf(rt: WebgpuPagesRuntime) {
 }
 
 /** Whether the main view's image was held, what became of it and why it was drawn (`recordDrawn`,
- *  `../../diagnostic/why/image.ts`), and its number, the one the frame's time names it by
- *  (`beginTimingFrame`). */
+ *  `../../diagnostic/why/image.ts`), and its number, the one the frame's time names it by, with its
+ *  number and time in the world (`beginTimingFrame`). */
 function imageVerdictOf({ run, timing }: WebgpuPagesRuntime) {
   return {
     frameHeld: run.frameHeld,
     frameVerdict: run.frameVerdict,
     frame: timing.mainFrame,
+    image: timing.mainImage,
+    imageAtMs: timing.mainAtMs,
     drawnBecause: run.drawnBecause,
   }
 }
