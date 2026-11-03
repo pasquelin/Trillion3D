@@ -90,6 +90,24 @@ interval and GPU times whole, whatever the reads' cadence, and a read's GPU numb
 the frames it takes, never another read's. A beside view's samples are filed by role and index (`besideView`),
 never as the main image's: `gpu.views` names them `pageView 0`, `planarReflection 0`.
 
+- **The cost of a still view** (`world.diagnostic.time.open({ drawStill: true })`): a measurement mode. A
+  held image has no GPU time, so a reader that asks `drawStill` has every image a view of the world's sessions
+  would hold still drawn again instead, as when the view settles, and times it: each image a new TAA sample,
+  the noise turned, never the held image to the bit. The hold decides first, as ever (`holdWebgpuFrame` in
+  `frame/loop/hold.ts`, the one forced path the feedback A/B uses): an image it draws keeps its own reason (a
+  camera moved draws for `view`) and is kept, targets made aside are swapped in, the noise's clock runs; only
+  where it would hold still is the image drawn for `forced` (`world.diagnostic.why`), its verdict the hold's
+  rule for a drawn image, and kept by none. A frame the device still answers for (targets awaited, a program
+  compiling) stays held, and a capture is never forced: it draws as with no reader. The switch is one
+  cadence per session (`WebgpuTimingState.forced`: 1 forced, `NEVER` not), which follows the world's readers
+  that draw a still view (`TimeRecord.drawStill`), so every session of the world is forced, one opened while
+  such a reader is open too, and a closed session follows it no more; the feedback A/B asks it once, for its
+  session's life. The frame path tests that one integer where the hold would hold still; the keep tests the
+  image's reason (`forced`), one comparison. The last such reader closed, the view settles by the hold's own
+  rule, back to the noise's final image drawn at its canonical phase, and is held on it: the image a session
+  never measured holds. A reader dropped without `close()` forces until it is collected: close it. With no
+  such reader, every frame decision is the one made with no reader at all (`drawStill.test.ts`, against a
+  twin session, and the hold's own tests unchanged).
 - **One statistic** (`timeStat`, `sdk-core/src/diagnostic/frameWindow.ts`; the type in `frameTime.ts`): every
   time is a `TimeStat`, `{ n, mean, p50, p95, max, boundMs }` (`summarize`), the CPU step windows' too; the
   rate is 1000 over the mean interval (`rateOf`), the median and 95th percentile said as such. The stats

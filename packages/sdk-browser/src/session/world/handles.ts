@@ -227,7 +227,8 @@ const timeHandle = (time: TimeRecord) => ({
    *  while it is open, the work outside the images is timed, and the frames record from the moment
    *  it resolves — its reading code arrives first, with the diagnostics family — until it closes
    *  (`close()`). With no reader open, nothing is recorded, and the timer samples only what the
-   *  engine itself reads (an automatic render scale). */
+   *  engine itself reads (an automatic render scale). One that asks `drawStill` draws every still
+   *  image again while open (`TimeOptions.drawStill`). */
   open: familyReader<TimeOptions, TimeHandle>((code, options) => code.openTime(time, options)),
 })
 

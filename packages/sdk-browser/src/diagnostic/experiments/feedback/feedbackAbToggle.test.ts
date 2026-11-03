@@ -8,6 +8,7 @@ import { setFeedbackTargetAb } from './feedbackAb.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
+import { createCadence } from '../../time/gpu/cadence.ts'
 
 test('same-device toggle changes only feedback allocation and selected pipelines', async () => {
   installGpuGlobals()
@@ -25,9 +26,11 @@ test('same-device toggle changes only feedback allocation and selected pipelines
       return { createView: () => ({ name: 'feedback' }), destroy }
     },
   }
-  const main = {}
+  const main = {},
+    forced = createCadence()
   const rt = {
     context: { feedbackTargetAB: true },
+    timing: { forced },
     feedbackAB: { target: true, force: false, on, off },
     gpu: {
       device,
@@ -65,7 +68,7 @@ test('same-device toggle changes only feedback allocation and selected pipelines
   assert.equal(rt.gpu.targetBytes, 20_000 - 20 * 10 * 4)
   assert.equal(rt.vis.shadeClasses, off.shadeClasses)
   assert.equal(rt.vis.blendPipelines, off.blendPipelines)
-  assert.equal(rt.feedbackAB?.force, true)
+  assert.equal(forced.every, 1, 'the session’s draws forced')
   await setFeedbackTargetAb(rt, true)
   assert.equal(created, 1)
   assert.deepEqual(made, [{ width: 20, height: 10 }], 'at the size of the targets beside it')
@@ -78,8 +81,10 @@ test('forced full renders run the temporal pass and never replace the held frame
   let kept = 0
   const frame = createTaaFrameState()
   const scale = createScaleControl(undefined)
+  const forced = createCadence()
+  forced.ask(1)
   const rt = {
-    feedbackAB: { force: true },
+    timing: { forced },
     gpu: {
       temporalLevel: 'max',
       targetSize: [20, 10],
@@ -93,6 +98,8 @@ test('forced full renders run the temporal pass and never replace the held frame
     run: {
       diagnostic: 'beauty',
       textureConverging: false,
+      // The image the hold drew for the measurement (`holdWebgpuFrame`).
+      drawnBecause: 'forced',
       gate: {
         hold: { keep: () => void kept++ },
         revisions: { scene: 0, view: 0, resources: 0 },

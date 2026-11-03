@@ -1,6 +1,6 @@
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { BACKEND, type FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { quadScene, camera } from './testScenes.fixture.ts'
 import { createWebgpuPagesRuntime } from './runtime.ts'
@@ -13,10 +13,15 @@ import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
 /** The red quad on a prepared runtime, its main view drawn twice from the front; `options` add
- *  to its context; `fixture` is the scene when a test has set something on it first. */
-export async function drawnQuad(options: Partial<EngineContext> = {}, fixture = quadScene()) {
+ *  to its context; `fixture` is the scene when a test has set something on it first; `device` the
+ *  kit device's options (its features). */
+export async function drawnQuad(
+  options: Partial<EngineContext> = {},
+  fixture = quadScene(),
+  device: FakeDeviceOptions = BACKEND,
+) {
   installGpuGlobals()
-  const gpu = fakeDevice(BACKEND)
+  const gpu = fakeDevice(device)
   const events: EngineDiagnostic[] = []
   const rt = createWebgpuPagesRuntime({
     textureCaches: createTextureCaches(createPageCache()),

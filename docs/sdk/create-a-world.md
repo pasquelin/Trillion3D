@@ -126,6 +126,12 @@ frame in `every`, held frames counted (1 by default; the smallest any reader ask
 its images is timed too, and every frame is recorded, until `time.close()` (close it: one dropped
 stops only once collected). With no reader open nothing is recorded, and at a fixed render scale the
 GPU is not timed at all ([Diagnostics and timing](../engine/diagnostics-and-timing.md)).
+`open({ drawStill: true })` is a measurement mode for the cost of the pose on screen: while it is
+open, every image the world would hold still is drawn again instead (verdict the hold's,
+`drawnBecause` `forced`) and timed, each a new TAA sample, so never the held image to the bit; an
+image drawn for its own reason (the camera moved) keeps that reason, and a capture is never forced.
+Once it closes the view settles back to the image it holds with no reader, and is held on it; close it
+(one dropped without `close()` forces until it is collected).
 `time.read()` returns the frames since the last read whose GPU samples have all landed (`TimeWindow`,
 `null` once closed; the others wait for a later read, so each frame is read once, its times whole;
 `await time.flush()` waits for every sample in flight), each time a
