@@ -5,6 +5,7 @@ import {
   type HardwareBenchmarkResult,
 } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
 import type { HardwareBenchmarkOptions, QualityBenchmark } from './benchmarkSource.ts'
+import { pageShown } from './pageLeave.ts'
 
 /** What the benchmark found on this machine (`world.quality.hardware`): the indices, each test's
  *  own index, the work, and what they give — each group's level, `null` without a graphics
@@ -52,7 +53,9 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
         .saved()
         .then(async (kept) => {
           if (result) return
-          if (!kept) kept = await benchmark.run()
+          // A run is seconds of the GPU's work: never on a hidden page, whose throttled frames
+          // would skew what is kept for the adapter.
+          if (!kept) kept = await pageShown().then(() => benchmark.run())
           result = kept
           found()
         })
