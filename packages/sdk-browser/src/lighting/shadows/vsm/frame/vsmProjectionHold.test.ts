@@ -122,7 +122,7 @@ test('a frame that switches between integrating and not keys on the rays the vie
     vsmTraceKey(unfiltered, true),
     'the key is the written count',
   )
-  assert.equal(vsmEffectiveRays(0, false), 0, 'no ray stays one tap')
+  assert.equal(vsmEffectiveRays(0, false), 0, 'no ray stays the filtered read')
   assert.equal(
     vsmEffectiveRays(SHADOW_RAY_COUNT_MAX, false),
     SHADOW_RAY_COUNT_MAX,

@@ -27,7 +27,7 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowOcclusionFullUpdate:
     "Whether the shadow maps' depth pyramid is built again over every page each frame (false, the default: only over the pages drawn this frame). Read where shadowOcclusionCulling is on; true costs more, and the image it gives is the acceptance bench's to prove.",
   shadowClipmapFirstLevel:
-    "The finest level of a directional light's clipmap, a power of two of centimetres: level L covers a radius of 2^(L+1) cm (6, the default: 1.28 m). Lower sharpens the shadows nearest the eye for more pages; the levels run from here to shadowClipmapLastLevel, and a change redraws the light's pages.",
+    "The finest level of a directional light's clipmap, a power of two of centimetres: level L covers a radius of 2^(L+1) cm (3, the default: 16 cm; 6 is 1.28 m). Lower sharpens the shadows nearest the eye for more pages; the levels run from here to shadowClipmapLastLevel, and a change redraws the light's pages.",
   shadowClipmapLastLevel:
     "The coarsest level of a directional light's clipmap, which fixes how far its shadows reach (22, the default: about 84 km); each level more doubles the reach at one map more. Never below the first level.",
   shadowClipmapFirstCoarseLevel:
@@ -211,11 +211,11 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowLightActiveFrameCount:
     'The frames a light that was just made or moved counts as moving (10, the default): its moving bias falls back to its resting one in equal steps over them, and every light counts as able to move.',
   shadowRayCountDirectional:
-    "Rays a pixel's shadow trace takes across a directional light's disk, from 0 to 16 (1, the default: one jittered ray a pixel a frame, which the spatial denoise and the temporal antialiasing integrate; a still capture, a view without temporal antialiasing or a translucent fragment's own trace takes at least 8, nothing averaging them): more smooth the penumbra, in proportion to the cost; 0 reads the shadow map once along the light's axis, a hard edge. The quality levels write 0, 1 and 1 below the top one and 4 at 'cinematic'.",
+    "Rays a pixel's shadow trace takes across a directional light's disk, from 0 to 16 (0, the default: no ray, the shadow map read through a soft filter over its 4 by 4 texels around the pixel, sharp and steady, the same every image; 1 or more trace jittered rays a pixel a frame, which the spatial denoise and the temporal antialiasing integrate, and which a still capture, a view without temporal antialiasing or a translucent fragment's own trace raises to at least 8): rays widen the penumbra with the light's size, in proportion to the cost. Every quality level writes 0.",
   shadowSamplesPerRayDirectional:
     "Steps each ray of a directional light's trace takes, from 0 to 64 (4, the default): more catch thinner occluders, in proportion to the cost; 0, one sample. The quality levels write 2, 2 and 4 below the top one and 8 at 'cinematic'.",
   shadowRayCountLocal:
-    "Rays a pixel's shadow trace takes across a point, spot or rectangle light's source, from 0 to 16 (1, the default: one jittered ray a pixel a frame, which the spatial denoise and the temporal antialiasing integrate; a still capture, a view without temporal antialiasing or a translucent fragment's own trace takes at least 8, nothing averaging them): more smooth the penumbra, in proportion to the cost; 0 reads the shadow map once along the light's axis, a hard edge. The quality levels write 0, 1 and 1 below the top one and 4 at 'cinematic'.",
+    "Rays a pixel's shadow trace takes across a point, spot or rectangle light's source, from 0 to 16 (0, the default: no ray, the shadow map read through a soft filter over its 4 by 4 texels around the pixel, sharp and steady, the same every image; 1 or more trace jittered rays a pixel a frame, which the spatial denoise and the temporal antialiasing integrate, and which a still capture, a view without temporal antialiasing or a translucent fragment's own trace raises to at least 8): rays widen the penumbra with the light's size, in proportion to the cost. Every quality level writes 0.",
   shadowSamplesPerRayLocal:
     "Steps each ray of a point, spot or rectangle light's trace takes, from 0 to 64 (4, the default): more catch thinner occluders, in proportion to the cost; 0, one sample. The quality levels write 2, 2 and 4 below the top one and 8 at 'cinematic'.",
   shadowMaxPhysicalPages:

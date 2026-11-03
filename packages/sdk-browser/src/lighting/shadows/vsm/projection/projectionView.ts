@@ -20,7 +20,7 @@ export type VsmTraceCounts = Pick<
   | 'shadowSamplesPerRayLocal'
 >
 
-/** The rays a trace casts of a light set to `rays`: a frame that does not integrate over time (`VsmProjectionFrame.integrates`) takes at least `VSM_UNFILTERED_RAYS`, a light of no ray keeping its one tap.
+/** The rays a trace casts of a light set to `rays`: a frame that does not integrate over time (`VsmProjectionFrame.integrates`) takes at least `VSM_UNFILTERED_RAYS`, a light of no ray keeping its filtered read.
  *  The counts the view writes (`traceRays`) and the hold keys on (`vsmTraceKey`). */
 export const vsmEffectiveRays = (rays: number, integrates: boolean) =>
   rays > 0 && !integrates ? Math.max(rays, VSM_UNFILTERED_RAYS) : rays

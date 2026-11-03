@@ -8,8 +8,8 @@ import { VSM_MAP_COARSE, VSM_MAP_COARSE_KEEPS_DYNAMIC, VSM_SUN_DEPTH_KEEP } from
 import { createVsmClipmap, type VsmClipmap, type VsmViewport } from './clipmap.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'
-import { VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
-import { SUN, PROJECTION, VIEW, frame, mapsOf } from './clipmap.fixture.ts'
+import { VSM_DEFAULT_MAPS, VSM_DEFAULT_SHADOWS } from './mapSettings.ts'
+import { SUN, PROJECTION, VIEW, frame, lightSpace, mapsOf } from './clipmap.fixture.ts'
 
 test('the levels: 6 to 22, a radius of 2^(L+1) cm, a depth range of 1000 radii', () => {
   const clipmap = frame(new VsmCacheManager(), [0, 0, 0])
@@ -17,6 +17,24 @@ test('the levels: 6 to 22, a radius of 2^(L+1) cm, a depth range of 1000 radii',
   const depthRadius = ({ clipmap }: { clipmap: { depthRadius: number } }) => clipmap.depthRadius
   assert.deepEqual(clipmap.cacheEntry.mapCaches.slice(0, 2).map(depthRadius), [128e3, 256e3])
   assert.equal(VSM_SUN_DEPTH_KEEP, 0.9)
+})
+
+test('the shipped levels: 3 to 22, the first a radius of 16 cm, every level snapped to its own radius', () => {
+  // A millimetre part's shadow near the eye stays sharp: texels of 32 cm / 16384 at the first level.
+  const eye = [0.037, 0.012, -0.084]
+  const clipmap = frame(new VsmCacheManager(), eye, 1024, VSM_DEFAULT_MAPS)
+  assert.deepEqual([clipmap.firstLevel, clipmap.levels.length], [3, 20])
+  const depthRadius = ({ clipmap }: { clipmap: { depthRadius: number } }) => clipmap.depthRadius
+  assert.deepEqual(clipmap.cacheEntry.mapCaches.slice(0, 2).map(depthRadius), [16e3, 32e3])
+  clipmap.levels.forEach((level, index) => {
+    const centre = lightSpace(clipmap, level.worldCentre),
+      snap = 2 ** (4 + index)
+    for (const axis of [0, 1])
+      assert.ok(
+        Math.abs(centre[axis] / snap - Math.round(centre[axis] / snap)) < 1e-6,
+        `level ${3 + index}`,
+      )
+  })
 })
 
 test("the sun's bias at rest and moving is -1.5, a local light's -1 and 1", () => {

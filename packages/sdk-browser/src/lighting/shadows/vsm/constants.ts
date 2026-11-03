@@ -267,10 +267,11 @@ const VSM_NORMAL_OFFSET_FLOOR = 0.02 * VSM_UNIT_PER_CM
  *  being what it is) that a sun ray's start dither follows: past it a grazing receiver would lift
  *  its rays off the surface. */
 const VSM_TRACE_PLANE_SLOPE_SUN = 0.05
-/** The largest receiver-plane bias of a one-tap read (a light with no rays), in the depth of that
- *  many centimetres of a sun level (an orthographic depth is linear in the distance), and that
- *  many times a local map's depth scale (`lightViewToClip[2][2]`). */
-const VSM_TRACE_ONE_TAP_BIAS_CAP = 100
+/** The steepest a receiver's plane climbs towards its light, per unit across the light, that a
+ *  filtered read (`traceFilteredWgsl.ts`) carries over its window: the tangent of 87°, whatever the
+ *  texel. A plane closer to the light's direction, carried further, would rise over its occluders;
+ *  one so close is all but unlit. */
+const VSM_PCF_STEEPEST = 20
 
 // Clipmap (levels are log2 centimetres): the levels, their depth range, the coarse pages and the
 // resolution biases are the view's shadow settings (`shadowMapOptions.ts`, `mapSettings.ts`).
@@ -354,7 +355,7 @@ ${wgslConsts({
 const VSM_CM_PER_UNIT:f32=${wgslF32(VSM_CM_PER_UNIT)};
 const VSM_NORMAL_OFFSET_FLOOR:f32=${wgslF32(VSM_NORMAL_OFFSET_FLOOR)};
 const VSM_TRACE_PLANE_SLOPE_SUN:f32=${wgslF32(VSM_TRACE_PLANE_SLOPE_SUN)};
-const VSM_TRACE_ONE_TAP_BIAS_CAP:f32=${wgslF32(VSM_TRACE_ONE_TAP_BIAS_CAP)};
+const VSM_PCF_STEEPEST:f32=${wgslF32(VSM_PCF_STEEPEST)};
 /** The normal bias length of a receiver \`distance\` from the eye (along the view axis under an
  *  orthographic camera): \`normalBias\` times the distance over the inverse tangent of the half
  *  field of view (1 under an orthographic camera), held to the floor (0.02 cm). The one rule of the
