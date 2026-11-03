@@ -29,6 +29,10 @@ import type { ViewWorld } from './panel/tools.ts'
 
 /** How often a report is built at most, ms: the collector's cache period, and the panel's refresh. */
 export const STATS_PERIOD_MS = 250
+/** How old a report may be and still serve, ms: a little less than the period, so a poller on the
+ *  period never gets a stale report from timer jitter; the why reader reads at this pace too, so
+ *  every report a tick builds holds the images drawn since the last. */
+const STATS_FRESH_MS = STATS_PERIOD_MS * 0.8
 
 /** The panel's own main-thread time over the last second: `ms`, and `n` the spans timed in it,
  *  each ± one CPU clock step (its ticks, and the reads and draws a viewer's pointer or clicks ask
@@ -273,7 +277,7 @@ function collected(
     worlds,
     ask,
     time: timeReader(world, () => timeOptions(ask)),
-    why: whyReader(world, STATS_PERIOD_MS),
+    why: whyReader(world, STATS_FRESH_MS),
     // The step window serves the `?profile` rows alone; the other worlds' watches close with it.
     cpu: lazyReader(
       parts.cpu && profileAsked() ? world.openCpuSteps?.bind(world) : undefined,
@@ -307,10 +311,9 @@ function cachedReports(c: Collected, parts: StatsParts) {
     // summary-only report (the panel folded) closes it.
     if (read) c.why.keepOpen(now)
     else c.why.release()
-    // A cache a little younger than the period still serves, so a poller on the period never gets
-    // a stale report from timer jitter; a summary-only cache does not serve a full read, nor one
-    // of the `why` tab another's.
-    const fresh = now - builtAt < STATS_PERIOD_MS * 0.8
+    // A cache younger than `STATS_FRESH_MS` serves; a summary-only cache does not serve a full
+    // read, nor one of the `why` tab another's.
+    const fresh = now - builtAt < STATS_FRESH_MS
     if (cached && (cachedFull || !full) && cachedWhy === why.tab && fresh) return cached
     // Frames of a held image do not come: the window is trimmed here as well.
     series.trim(now)

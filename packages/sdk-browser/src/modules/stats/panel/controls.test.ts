@@ -1,12 +1,13 @@
 // The panel's controls drawn on a document in Node: one form under the summary, every row a
-// summary line's (label left, control right) always laid out, one that does not apply greyed with a
-// dash, the switches on by aria-pressed, the actions three icons, the readers' state a dash while
-// it has nothing to say, the Details button last; the role choice in the details window's Why tab;
-// each changes what the instruments are asked.
+// summary line's (label left, control right) always laid out, its label column as wide as the
+// longest label, one that does not apply greyed with a dash, the switches on by aria-pressed, the
+// actions three buttons of an icon and a word, the instruments' state `ok` while it has nothing to
+// say, the Details button last; the role choice in the details window's Why tab; each changes
+// what the instruments are asked.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { opening, whyImage, whyWindow } from '../stats.fixture.ts'
-import { choose, greyed, mounted, optionsOf } from './mounted.fixture.ts'
+import { choose, greyed, mounted, optionElements, optionsOf } from './mounted.fixture.ts'
 
 test('the controls are one form under the summary: each a row as a summary line reads, its label left, its control right; a thin line between the groups', (t) => {
   const panel = mounted(t, false)
@@ -26,9 +27,9 @@ test('the controls are one form under the summary: each a row as a summary line 
       .map((line) => line.children[0].textContent),
   )
   assert.deepEqual(labels, [
-    ['View', 'Freeze culling'],
+    ['View', 'Freeze culling', 'Resolution', 'Quality'],
     ['GPU timed', 'Measure the still pose', 'World'],
-    ['Actions'],
+    ['Actions', 'Instruments'],
   ])
   const [open] = panel.byClass('t3s-open')
   assert.equal(fixed.lastElementChild, open, 'the Details button last of the form')
@@ -43,16 +44,28 @@ test('the controls are one form under the summary: each a row as a summary line 
   panel.stop()
 })
 
+test('every row reads one label column, as wide as the longest label: none wraps', (t) => {
+  const panel = mounted(t, false)
+  panel.tick(1000)
+  const [frame] = panel.byClass('t3s-frame')
+  const width = Number(/^(\d+)ch$/.exec(String(frame.style['--label-w']))?.[1])
+  const labels = panel.byClass('t3s-line').map((line) => line.children[0].textContent)
+  assert.ok(labels.includes('Measure the still pose'))
+  assert.equal(width, Math.max(...labels.map((label) => label.length)))
+  panel.stop()
+})
+
 test('the GPU sampling says its choices short beside its label, and the header says it whole', async (t) => {
   const panel = mounted(t, false)
   const [every] = panel.field('GPU timed').controls
   assert.deepEqual(optionsOf(every), [
-    ['auto', 'auto · 1 in 12', false],
+    ['auto', 'Auto', false],
     ['1', 'every image', false],
     ['3', '1 in 3', false],
     ['12', '1 in 12', false],
   ])
   assert.equal(every.value, 'auto', "none chosen: the panel's own")
+  assert.match(optionElements(every)[0].title, /^Now 1 in 12: the panel's own sampling/)
   assert.match(every.title, /1 in 12 by default/)
   choose(every, '3')
   await opening()
@@ -67,9 +80,11 @@ test("the sampling shows the cadence in force: the panel's own times every image
   const [every] = panel.field('GPU timed').controls
   panel.openDetails()
   await opening()
-  assert.deepEqual(
-    [every.value, optionsOf(every)[0]],
-    ['auto', ['auto', 'auto · every image', false]],
+  assert.deepEqual([every.value, optionsOf(every)[0]], ['auto', ['auto', 'Auto', false]])
+  assert.match(
+    optionElements(every)[0].title,
+    /^Now every image:/,
+    'its title the cadence in force',
   )
   assert.deepEqual(panel.opened.time.at(-1), { every: 1 })
   choose(every, '12')
@@ -120,35 +135,38 @@ test('a switch says it is on by aria-pressed alone, named by its row, its hint i
   panel.stop()
 })
 
-test('the actions are one row of three icons, each named and hinted, the pause a play while paused', (t) => {
+test('the actions are one row of three buttons, each an icon and its word, hinted; the pause offers to resume while paused', (t) => {
   const panel = mounted(t, false)
   const actions = panel.field('Actions').controls
   assert.deepEqual(
     actions.map((one) => [one.textContent, one.getAttribute('aria-label')]),
     [
-      ['\u23F8\uFE0E', 'Pause display'],
-      ['\u21BA', 'Reset window'],
-      ['\u2913', 'Download JSON'],
+      ['\u23F8\uFE0E Pause', 'Pause'],
+      ['\u21BA Reset', 'Reset'],
+      ['\u2913 JSON', 'JSON'],
     ],
   )
-  assert.match(actions[1].title, /^Reset window — Forgets the images and counts read so far/)
+  assert.match(actions[1].title, /^Forgets the images and counts read so far/)
   actions[0].dispatch('click')
   assert.deepEqual(
     [actions[0].textContent, actions[0].getAttribute('aria-pressed')],
-    ['\u25B6\uFE0E', 'true'],
+    ['\u25B6\uFE0E Resume', 'true'],
   )
+  assert.match(actions[0].title, /^The figures shown follow the instruments again/)
+  actions[0].dispatch('click')
+  assert.equal(actions[0].textContent, '\u23F8\uFE0E Pause')
   panel.stop()
 })
 
-test("the readers' state line stays laid out while both read: a dim dash, nothing to say", async (t) => {
+test("the instruments' state stays laid out in its row while both read: ok, nothing else to say", async (t) => {
   const panel = mounted(t, false)
   await opening()
   panel.tick(1000)
-  const [state] = panel.byClass('t3s-state')
+  const [state] = panel.field('Instruments').controls
   assert.deepEqual(panel.instruments!.report.readers, { why: 'reading', time: 'reading' })
   assert.equal(state.hidden, false, 'never hidden')
-  assert.deepEqual([state.textContent, state.className], ['—', 't3s-state t3s-none'])
-  assert.equal(state.getAttribute('title'), null, 'no hint to give')
+  assert.deepEqual([state.textContent, state.className], ['ok', 't3s-state'])
+  assert.equal(state.getAttribute('title'), 'Both instruments read the world.')
   panel.stop()
 })
 
@@ -219,7 +237,10 @@ test("a tick that throws says its message on the controls' line, and the clock t
   panel.windows.why = whyWindow([whyImage(4)])
   panel.tick(250)
   const [state] = panel.byClass('t3s-state')
-  assert.equal(state.textContent, 'faulted: broken window')
+  assert.deepEqual(
+    [state.textContent, state.className],
+    ['faulted: broken window', 't3s-state t3s-warn'],
+  )
   assert.equal(state.hidden, false)
   panel.stop()
 })

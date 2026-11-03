@@ -3,18 +3,27 @@ import { diagnosticOf } from '../../../api/diagnosticApi.ts'
 import { make, setTitle } from './dom.ts'
 import type { PanelWords } from './panelWords.ts'
 import {
+  controlField,
   fieldApplies,
-  makeField,
   makeSelect,
   makeSwitch,
   showChoices,
+  worldWriter,
   type Choice,
   type Listed,
 } from './pick.ts'
+import {
+  bindQualityRows,
+  buildQualityRows,
+  renderQualityRows,
+  type QualityRows,
+  type QualityWorld,
+} from './qualityRows.ts'
 
-/** What the panel's view control needs of a world (`world.diagnostic`): its view mode, read and
- *  written, the modes it offers, its cut's freeze; and a frame asked once one changed. */
-export interface ViewWorld {
+/** What the panel's own controls need of a world (`world.diagnostic`): its view mode, read and
+ *  written, the modes it offers, its cut's freeze; its quality (`QualityWorld`); and a frame asked
+ *  once one changed. */
+export interface ViewWorld extends QualityWorld {
   diagnostic?: { mode?: string; readonly modes?: readonly string[]; freeze?: boolean }
   invalidate?(): void
 }
@@ -31,29 +40,31 @@ interface ViewSeen {
 }
 
 /** The panel's own controls, the first group of its controls whatever tab is open: the view mode
- *  of the world read, what the mode shows its title, and the cut's freeze; each a row (`line`)
- *  always laid out, greyed while the world lacks it (`fieldApplies`). */
+ *  of the world read, what the mode shows its title, the cut's freeze, the resolution and the
+ *  quality (`QualityRows`); each a row (`line`) always laid out, greyed while the world lacks it
+ *  (`fieldApplies`). */
 export interface ToolsBlock {
   box: HTMLElement
   viewLine: HTMLElement
   view: HTMLSelectElement
   freezeLine: HTMLElement
   freeze: HTMLButtonElement
+  quality: QualityRows
   seen: ViewSeen
 }
 
-/** Makes the panel's own controls: the view's choice and the freeze's switch, each a row. */
-export function buildTools({ word, labelOf }: PanelWords): ToolsBlock {
-  const [viewName, viewHint] = [labelOf('control.view'), word('control.view', 'hint')]
-  const [freezeName, freezeHint] = [labelOf('control.freeze'), word('control.freeze', 'hint')]
-  const view = makeSelect(viewHint)
-  const freeze = makeSwitch(freezeName, freezeHint)
-  const viewLine = makeField(viewName, viewHint, view)
-  const freezeLine = makeField(freezeName, freezeHint, freeze)
+/** Makes the panel's own controls, each a row: the view's choice, the freeze's switch, the
+ *  resolution's and the quality's choices. */
+export function buildTools(words: PanelWords): ToolsBlock {
+  const view = makeSelect(words.word('control.view', 'hint'))
+  const freeze = makeSwitch(words.labelOf('control.freeze'), words.word('control.freeze', 'hint'))
+  const viewLine = controlField(words, 'view', view)
+  const freezeLine = controlField(words, 'freeze', freeze)
+  const quality = buildQualityRows(words)
   const box = make('div', 't3s-group')
-  box.append(viewLine, freezeLine)
+  box.append(viewLine, freezeLine, quality.resolutionLine, quality.qualityLine)
   const seen: ViewSeen = { world: null, modes: [], refused: new Set(), listed: null }
-  return { box, viewLine, view, freezeLine, freeze, seen }
+  return { box, viewLine, view, freezeLine, freeze, quality, seen }
 }
 
 /** Reads the modes `world` offers, the normal image (`beauty`) first; another world forgets the
@@ -155,8 +166,9 @@ function viewChoices(words: PanelWords, seen: ViewSeen): Listed[] {
 }
 
 /** The panel's own controls as `world` stands: its mode chosen, what the mode shows the choice's
- *  title, its freeze on or off; a row the world lacks greyed (`fieldApplies`), never removed. The
- *  list is made once for the modes read (`ViewSeen.listed`): a tick writes the choice alone. */
+ *  title, its freeze on or off, its resolution and quality (`renderQualityRows`); a row the world
+ *  lacks greyed (`fieldApplies`), never removed. The list is made once for the modes read
+ *  (`ViewSeen.listed`): a tick writes the choice alone. */
 export function renderTools(block: ToolsBlock, words: PanelWords, world: ViewWorld) {
   const { seen } = block
   if (seen.world !== world || seen.modes.length < 2) readModes(seen, world)
@@ -168,13 +180,15 @@ export function renderTools(block: ToolsBlock, words: PanelWords, world: ViewWor
   setTitle(block.view, modeHint(words, mode) || words.word('control.view', 'hint'))
   fieldApplies(block.freezeLine, typeof diagnostic?.freeze === 'boolean')
   block.freeze.setAttribute('aria-pressed', String(Boolean(diagnostic?.freeze)))
+  renderQualityRows(block.quality, world)
 }
 
 /**
- * The panel's own controls bound to the world read (`watched`): the view's list read again as the
- * viewer opens it, with the pointer or the keyboard (its focus); a mode chosen is written to the
- * world (`world.diagnostic.mode`, the page's own mechanism), and greyed when the world kept the one
- * it had; the freeze toggled. Each has the panel draw again (`changed`).
+ * The panel's own controls bound to the world read (`watched`, `worldWriter`): the view's list read
+ * again as the viewer opens it, with the pointer or the keyboard (its focus); a mode chosen is
+ * written to the world (`world.diagnostic.mode`, the page's own mechanism), and greyed when the
+ * world kept the one it had; the freeze toggled; the resolution and the quality chosen
+ * (`bindQualityRows`). Each has the world and the panel draw again.
  */
 export function bindTools(block: ToolsBlock, watched: () => ViewWorld, changed: () => void) {
   const { view, freeze, seen } = block
@@ -184,23 +198,15 @@ export function bindTools(block: ToolsBlock, watched: () => ViewWorld, changed: 
   }
   view.addEventListener('pointerdown', reread)
   view.addEventListener('focus', reread)
-  view.addEventListener('change', () => {
-    const world = watched(),
-      asked = view.value
-    if (!world.diagnostic) return
-    world.diagnostic.mode = asked
-    if (world.diagnostic.mode !== asked && !seen.refused.has(asked)) {
-      seen.refused.add(asked)
-      seen.listed = null
-    }
-    world.invalidate?.()
-    changed()
+  const write = worldWriter(watched, changed)
+  const diagnostic = (world: ViewWorld) => world.diagnostic
+  write(view, 'change', diagnostic, (own) => {
+    const asked = view.value
+    own.mode = asked
+    if (own.mode === asked || seen.refused.has(asked)) return
+    seen.refused.add(asked)
+    seen.listed = null
   })
-  freeze.addEventListener('click', () => {
-    const world = watched()
-    if (!world.diagnostic) return
-    world.diagnostic.freeze = !world.diagnostic.freeze
-    world.invalidate?.()
-    changed()
-  })
+  write(freeze, 'click', diagnostic, (own) => void (own.freeze = !own.freeze))
+  bindQualityRows(block.quality, watched, changed)
 }

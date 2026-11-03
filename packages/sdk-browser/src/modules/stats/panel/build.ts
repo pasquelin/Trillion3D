@@ -126,6 +126,27 @@ function buildSummary() {
   return { summary, lines }
 }
 
+/** East Asian wide characters: two columns each in a monospace font. */
+const WIDE =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/u
+
+/** How many columns of a monospace font `text` takes: a wide character two. */
+const columnsOf = (text: string) => [...text].reduce((n, char) => n + (WIDE.test(char) ? 2 : 1), 0)
+
+/** The label column's width in `ch` of the instruments' monospace font: their longest label — a
+ *  summary line's (the GPU's with its last-image mark), a control row's of the panel (`rows`) or of
+ *  the details window (`control.role`) —, so no label ever wraps. Set once on the frame
+ *  (`--label-w`), every row of both reads it. */
+function labelColumn({ labelOf }: PanelWords, rows: readonly Element[]) {
+  const labels = [
+    ...SUMMARY_LINES.map((id) => labelOf(`summary.${id}`)),
+    `${labelOf('summary.gpu')} · ${labelOf('summary.last')}`,
+    labelOf('control.role'),
+    ...rows.map((row) => row.firstElementChild?.textContent ?? ''),
+  ]
+  return `${Math.max(...labels.map(columnsOf))}ch`
+}
+
 /** The button that opens the details window: the form's last row, the whole width. */
 function buildOpen({ word, labelOf }: PanelWords) {
   const open = make('button', 't3s-ctl t3s-open', `${labelOf('control.details')} \u2197`)
@@ -140,8 +161,10 @@ function buildOpen({ word, labelOf }: PanelWords) {
  * on, and holds the details window as well (`buildDetails`, hidden till it opens). The panel's
  * header line, then its body, one column: the sparkline and its legend, the image strip on the
  * sparkline's time axis and its legend, the summary, then the controls, each a row as a summary
- * line reads, in groups — the panel's own (the view mode, the cut's freeze), what is measured, the
- * actions — and the button that opens the details window.
+ * line reads, in groups — the panel's own (the view mode, the cut's freeze, the resolution, the
+ * quality), what is measured (the GPU's sampling, the still pose, the world read), the actions and
+ * the instruments' state — and the button that opens the details window. Every row's label column
+ * is as wide as the longest label (`labelColumn`).
  */
 export function buildPanel(parent: HTMLElement, words: PanelWords): PanelParts {
   const area = make('div', 't3s-frame')
@@ -163,6 +186,10 @@ export function buildPanel(parent: HTMLElement, words: PanelWords): PanelParts {
   const controls = buildControls(words)
   const tools = buildTools(words)
   const open = buildOpen(words)
+  const rows = [tools.box, controls.measure, controls.actions].flatMap((group) =>
+    Array.from(group.children),
+  )
+  area.style.setProperty('--label-w', labelColumn(words, rows))
   const fixedBlock = make('div', 't3s-fixed')
   fixedBlock.append(
     ...[sparkCanvas, legend, strip, keys, summary],

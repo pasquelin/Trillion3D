@@ -1,5 +1,6 @@
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { MIN_RENDER_SCALE } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import { displayResolutionFraction } from './displayResolutionFraction.ts'
 /**
  * The render scale a page asks: the fraction of the display, per axis, the image is drawn at before
@@ -11,10 +12,6 @@ import { displayResolutionFraction } from './displayResolutionFraction.ts'
  */
 export type RenderScale = number | 'auto' | { min?: number; max?: number }
 
-/** Smallest fixed render scale, and the controller's floor where the display's default is √½ or
- *  more (`autoFloor`): half the display per axis. */
-export const MIN_RENDER_SCALE = 0.5
-
 /** What a page's `RenderScale` asks, in `[autoFloor, 1]`: the controller's bounds, or one
  *  scale (`min` = `max`) when it is fixed. */
 export interface RenderScaleBounds {
@@ -23,7 +20,9 @@ export interface RenderScaleBounds {
   max: number
 }
 
-/** A fraction in `[least, 1]`; `fallback` when absent or not a number. */
+/** A fraction in `[least, 1]`; `fallback` when absent or not a number. A fixed scale's least is
+ *  `MIN_RENDER_SCALE` (`qualityNames.ts`, which says the resolution modes it draws as asked:
+ *  `drawsResolutionMode`). */
 const clampScale = (value: number | undefined, fallback: number, least = MIN_RENDER_SCALE) =>
   value === undefined || Number.isNaN(value) ? fallback : clamp(value, least, 1)
 

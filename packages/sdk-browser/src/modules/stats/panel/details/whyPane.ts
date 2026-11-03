@@ -2,7 +2,7 @@ import type { StatsReport } from '../../../../../../sdk-core/src/modules/stats/r
 import { VIEW_ROLES } from '../../../../diagnostic/why/names.ts'
 import type { WhyViewRole } from '../../../../diagnostic/why/types.ts'
 import { make } from '../dom.ts'
-import { fieldApplies, makeField, makeSelect, showChoices } from '../pick.ts'
+import { controlField, fieldApplies, makeSelect, showChoices } from '../pick.ts'
 import { createRowList } from '../rows.ts'
 import { bindStripPointer, makeStrip } from '../strip.ts'
 import { localeNow, sectionHead } from './sectionHead.ts'
@@ -27,7 +27,7 @@ function rolesRead(report: StatsReport, asked: string): WhyViewRole[] {
 export function whyPane(pane: HTMLElement, context: PaneContext): PaneView {
   const { words, layout, keep, collector, strip, redraw, reread } = context
   const select = makeSelect(words.word('control.role', 'hint'))
-  const role = makeField(words.labelOf('control.role'), words.word('control.role', 'hint'), select)
+  const role = controlField(words, 'role', select)
   const form = make('div', 't3x-form')
   form.append(role)
   const long = makeStrip(words, 't3x-long')

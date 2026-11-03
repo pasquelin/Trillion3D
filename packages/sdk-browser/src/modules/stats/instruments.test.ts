@@ -157,7 +157,11 @@ test('the why tab counts by view role, the counted names first, the others greye
   collector.select(report.strip![0])
   const pointed = collector.report(true, 'why')!.sections.find((one) => one.id === 'why')!.rows
   assert.equal(pointed.find((one) => one.key === 'image.gpuMs')!.value, 8, 'the image pointed at')
-  assert.equal(row('why.sinceChange').text, '3 / 12')
+  assert.deepEqual(
+    [row('why.sinceChange').value, row('why.sinceChange').target, row('why.sinceChange').text],
+    [3, 12, undefined],
+    'a count against what it must reach: both numbers, no text',
+  )
   stop()
 })
 

@@ -9,6 +9,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DIAGNOSTICS } from '../../../../../sdk-core/src/diagnostic/views.ts'
+import {
+  QUALITY_PRESETS,
+  RESOLUTION_MODES,
+} from '../../../../../sdk-core/src/runtime/qualityNames.ts'
 import { STATS_COUNTERS } from '../../../../../sdk-core/src/modules/stats/counters.ts'
 import {
   passWordKey,
@@ -21,6 +25,7 @@ import { passRowOf } from '../../../diagnostic/time/stage/passTable.ts'
 import { CPU_STAGE_NAMES } from '../../../diagnostic/time/stage/cpuStepTable.ts'
 import { DECLARED_PASSES, FAMILIES } from '../../../diagnostic/time/stage/passFamilies.fixture.ts'
 import { SUMMARY_LINES } from './build.ts'
+import { ACTIONS } from './controls.ts'
 import { STAGE_GROUP_IDS, stageGroupOf } from './details/stageGroups.ts'
 import { SAID_KEYS } from './details/overview.ts'
 import { COLUMNS } from './details/table.ts'
@@ -107,4 +112,23 @@ test("every tab of the details window, column of its tables and line of the pane
     (one) => `history.${one}`,
   )
   assert.deepEqual(wordless([...ui, ...history, 'overview.unread']), [])
+})
+
+test('every control of the panel and the details window has its words: each row, action, choice and state it says', () => {
+  // The controls' own words: each row's (`controlField`), each choice's beyond a mode or a preset,
+  // each face of an action.
+  const controls = [
+    ...['view', 'freeze', 'resolution', 'quality', 'every', 'still', 'world', 'actions', 'state'],
+    ...['role', 'details', 'resume', 'custom', 'resolutionChoice', 'resolutionBelow'],
+    ...['everyAuto', 'resolutionAuto', 'qualityAuto', 'everyImage', 'everyN'],
+    ...['viewUnavailable', 'viewRefused'],
+    ...ACTIONS,
+  ]
+  assert.deepEqual(wordless(controls.map((id) => `control.${id}`)), [])
+  assert.deepEqual(wordless(Object.keys(RESOLUTION_MODES).map((mode) => `resolution.${mode}`)), [])
+  assert.deepEqual(wordless(QUALITY_PRESETS.map((preset) => `quality.${preset}`)), [])
+  const states = ['ok', 'opening', 'waiting', 'missing', 'failed', 'faulted'].map(
+    (one) => `reader.${one}`,
+  )
+  assert.deepEqual(wordless([...states, 'row.max', 'row.reached', 'strip.none', 'why.strip']), [])
 })
