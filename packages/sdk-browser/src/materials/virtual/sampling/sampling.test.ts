@@ -115,15 +115,17 @@ test('the shadow cutout takes one tap, the camera cutout the colour read and its
   assert.doesNotMatch(shadow, /taps/i)
   assert.match(shadow, /colorBlend\(s,uv,lod,nearest\)/)
   // The camera cutout at the render pixel's own footprint: the pool's upscale offset cancelled
-  // (`exp2(-uni.mipBias)`), so a hard threshold does not flip with the jitter; the shadow's as is.
-  for (const [shadowPass, read, scale] of [
-    [false, 'colorSample', '*exp2(-uni.mipBias)'],
-    [true, 'colorSampleShadow', ''],
-  ] as const)
-    assert.equal(
-      maskAlphaWgsl(shadowPass).text,
-      `fn maskAlpha(slot:u32,uv:vec2f,ddx:vec2f,ddy:vec2f,sampled:bool)->f32{return ${read}(slot,uv,ddx${scale},ddy${scale},sampled).w;}`,
-    )
+  // (`exp2(-uni.mipBias)`), so a hard threshold does not flip with the jitter, its point moved by the
+  // noise past two texels a side; the shadow's as is, cut at the texel's centre.
+  assert.equal(
+    maskAlphaWgsl(true).text,
+    'fn maskAlpha(slot:u32,uv:vec2f,ddx:vec2f,ddy:vec2f,sampled:bool)->f32{return colorSampleShadow(slot,uv,ddx,ddy,sampled).w;}',
+  )
+  const camera = maskAlphaWgsl(false).text
+  assert.match(camera, /let gx=ddx\*exp2\(-uni\.mipBias\);let gy=ddy\*exp2\(-uni\.mipBias\);/)
+  assert.match(camera, /if\(sampled\)\{return colorSampleSampled\(slot,s,at,gx,gy\)\.w;\}/)
+  assert.match(camera, /return colorSampleAt\(s,at,slotLod\(s,gx,gy\),false\)\.w;/)
+  assert.equal(camera.match(/colorSlot\(/g)?.length, 1, 'the slot read once')
 })
 
 // A shadow read is history-free: the table word of the level it asks, the finest resident ancestor the pool names, else the tail at that level. It never reaches for a finer tile

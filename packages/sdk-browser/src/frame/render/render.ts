@@ -4,7 +4,7 @@ import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
-import { countMainImage } from '../backend/state/renderScale.ts'
+import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
 import { requestFrameTargets } from '../prepare/targetGrant.ts'
@@ -193,6 +193,8 @@ function resetFrameCounters(rt: WebgpuPagesRuntime) {
     run.gate.cam.eye,
     !!device && !!blueNoiseMade(device),
     lightingPhase(rt),
+    // The noise walks the image only where a temporal pass averages it and the sequences run.
+    taaRuns(rt) && context.freezeTemporalSequences !== true,
   )
   run.feedbackWritten = false
   run.hizPyramidFresh = false
