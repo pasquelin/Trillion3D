@@ -78,6 +78,10 @@ export type PageRec = {
    *  lighting (`lighting/distanceField/representationWgsl.ts`): its row carries `FLAG_DISTANCE_FIELD`. */
   distanceField?: boolean
   transparent?: boolean
+  /** A blended page whose surface scatters the light it transmits (`castsFrosted`), decided at open as
+   *  `transparent` is: it casts into the shadow maps as an opaque page does, from a cluster record of its
+   *  own (`../clusters/clusterResidency.ts`), where clear glass lets the light through. */
+  frosted?: boolean
   /** What the page is drawn from: its attributes, declaration and node (`./drawSource.ts`). */
   drawSource?: DrawSource
   sourceOrder?: number

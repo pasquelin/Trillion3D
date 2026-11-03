@@ -33,7 +33,7 @@ import { doubleAsSingle, fromF32 } from '../../../../../../math/src/wgsl/f32.ts'
 import { recordTextureWgsl } from '../../../../gpu/core/recordTextureWgsl.ts'
 import { COLD_TABLE, CLUSTER_TABLE, FLAG_TABLE } from '../../../../geometry/dag/cut/cutTables.ts'
 import { CLUSTER_LAYOUT } from '../../../../geometry/dag/layout.ts'
-import { CLUSTER_NEVER, CLUSTER_TRANSPARENT } from '../../../../geometry/dag/clusterFlags.ts'
+import { CLUSTER_MAPLESS, CLUSTER_NEVER } from '../../../../geometry/dag/clusterFlags.ts'
 import { CLUSTER_INFO } from '../../../../geometry/dag/info/clusterInfoLayout.ts'
 import {
   DRAW_DISTANCE_MARK,
@@ -317,7 +317,7 @@ ${CLUSTER_LAYOUT.wgsl}
 ${wgslConsts({
   ROOT_BOX_DOUBLES,
   CLUSTER_NEVER,
-  CLUSTER_TRANSPARENT,
+  CLUSTER_MAPLESS,
   WPO_ROW_ALWAYS,
 })}
 /** The hot record \`r\`: the cluster's sphere and its parent's, both errors and the flags. */
@@ -400,8 +400,9 @@ fn vsmRenderCaster(i:u32,w:u32){
  if((roots.word&${MOBILITY_SHADOWLESS}u)!=0u){return;}
  let r=recordOf(i,w);
  let cluster=casterHot(r);
- // A blended cluster casts nothing into the maps: its shadow, when it asks one, is its object's (\`transparentShadow.ts\`).
- if((cluster.flags&(CLUSTER_NEVER|CLUSTER_TRANSPARENT))!=0u){return;}
+ // A blended cluster casts nothing into the maps — its shadow, when it asks one, is its object's (\`transparentShadow.ts\`) —
+ // but a frosted one, which scatters the beam it transmits, casts as an opaque one does (\`castsIntoMaps\`).
+ if((cluster.flags&(CLUSTER_NEVER|CLUSTER_MAPLESS))!=0u){return;}
  let n=infoOf(i,w);
  if(n>=arrayLength(&info)){return;}
  let record=info[n];
