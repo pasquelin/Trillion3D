@@ -109,8 +109,8 @@ test('the scene’s water asks for the front layer at every level that traces, w
   const plain = read(context)
   assert.deepEqual(
     [plain.frontBlock, plain.frontReconstruction, plain.frontTemporal, plain.frontSceneTraces],
-    [[2, 2], true, true, true],
-    'without water a ray stands for two pixels a side of the opaque trace’s block',
+    [[1, 1], true, true, true],
+    'without water the front layer is traced at the opaque trace’s block (ultra’s, 1), as the reference does',
   )
 })
 

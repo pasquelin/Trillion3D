@@ -147,7 +147,8 @@ import {
  * (its own rays, history and filter) only where the level allows it and either the level asks for it or the
  * project does (`reflectionFrontLayer`, true by default, where the reference's project setting of its high quality translucency
  * reflections is off: a march of twelve steps across the screen gives a thin pane a grain of chance hits). One ray stands for
- * `reflectionFrontLayerDownsample` pixels a side over the opaque trace's block (2, four times fewer rays, the filter keeping the pane clean).
+ * `reflectionFrontLayerDownsample` pixels a side over the opaque trace's block (1, the reference's; 2 casts four times fewer rays and frays a
+ * pane's reflection of a far facade).
  * Without it a transparent surface reads the screen and the screen probes alone, never a ray.
  *
  * THE TRANSLUCENT SURFACES' REFLECTION OF THE SCENE (`reflectionTranslucencyRadianceCache`, true; `reflectionTranslucencyScreenQuality`, 0: twelve steps across the screen leave a thin pane a grain of chance hits): a blended, water or
@@ -225,7 +226,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     number('reflectionContrast', 1, [0.001, 1]),
     nonNegative('reflectionSpecularScale', 1),
     flag('reflectionFrontLayer', true),
-    integer('reflectionFrontLayerDownsample', 2, [1, 4]),
+    integer('reflectionFrontLayerDownsample', 1, [1, 4]),
     flag('reflectionTranslucencyRadianceCache', true),
     integer('reflectionTranslucencyScreenQuality', 0, [0, 4]),
     number('reflectionSkylightLeaking', 0, [0, 1]),
