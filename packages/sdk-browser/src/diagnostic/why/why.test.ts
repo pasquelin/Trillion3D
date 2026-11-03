@@ -55,6 +55,32 @@ test('closed, the frame path records nothing: no ring, no count, no stamp; the v
   assert.deepEqual([why.ring.filed, why.bumps, why.ring.starts.length], [0, 0, 0])
 })
 
+test('an image a measurement forces is the one the view would hold still, drawn for `forced`, its verdict the hold’s; a capture never', () => {
+  const { rt, device, why } = establishedRt()
+  const reader = openWhy(why),
+    release = rt.timing.forced.ask(1)
+  assert.equal(holdWebgpuFrame(rt, device), false, 'drawn')
+  // A partition's load blocks on slow streaming: the images are withheld (`followFirstImage`).
+  rt.run.imageWithheld = true
+  holdWebgpuFrame(rt, device)
+  rt.run.imageWithheld = false
+  release()
+  assert.equal(holdWebgpuFrame(rt, device), true, 'released: held')
+  rt.timing.forced.ask(1)
+  rt.capture.capturing = true
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(
+    reader.read()!.images.map(({ verdict, because }) => [verdict, because]),
+    [
+      ['drawn', 'forced'],
+      ['withheld', 'forced'],
+      ['still', null],
+      // A capture is drawn for its term, as with no measurement.
+      ['drawn', 'capturing'],
+    ],
+  )
+})
+
 test('a still view records the image held as still, drawn for nothing, moved by nothing', () => {
   const { rt, device, why } = establishedRt()
   const reader = openWhy(why)

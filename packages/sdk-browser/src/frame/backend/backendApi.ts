@@ -160,7 +160,8 @@ export async function prepareSession(
 }
 
 /** Inert and read as lost at once; torn down once, after the preparation stopped, then swept
- *  (`sweepSession`). */
+ *  (`sweepSession`). A preparation that failed tears nothing down, but the session's forced draws
+ *  stop following its world (`WebgpuTimingState.forced`), which outlives it. */
 export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
   const { setup } = rt
   rt.closer.abort()
@@ -168,7 +169,15 @@ export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
   session.claim?.release()
   markWebgpuLost(rt)
   return (session.closing ??= (
-    setup.preparing ? setup.preparing.then(() => disposeWebgpuPages(rt)) : disposeWebgpuPages(rt)
+    setup.preparing
+      ? setup.preparing.then(
+          () => disposeWebgpuPages(rt),
+          (error: unknown) => {
+            rt.timing.forced.detach()
+            throw error
+          },
+        )
+      : disposeWebgpuPages(rt)
   ).finally(() => sweepSession(session)))
 }
 

@@ -1,7 +1,7 @@
 import type { GpuPassTimings } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { createGpuTiming } from '../../../diagnostic/time/gpu/timing.ts'
 import type { OutsideTimer } from '../../../diagnostic/time/gpu/outside.ts'
-import type { Cadence } from '../../../diagnostic/time/gpu/cadence.ts'
+import { createCadence, type Cadence } from '../../../diagnostic/time/gpu/cadence.ts'
 import type { Timeline } from '../../../diagnostic/time/gpu/timeline.ts'
 import type { SelectionSubmission } from '../../../gpu/core/selection.ts'
 import { CPU_STEP_NAMES, CPU_STEP_STAGES } from '../../../diagnostic/time/stage/cpuStepTable.ts'
@@ -43,6 +43,12 @@ export interface WebgpuTimingState {
   /** What the readers of the GPU's time ask of the session's timers (`../../prepare/timing.ts`
    *  `sessionCadence`): one integer read by the frame path; absent until the timer is prepared. */
   cadence: Cadence | undefined
+  /** The session's forced draws: 1 while one is asked, `NEVER` with none — then every image a
+   *  view of the session would hold still is drawn instead, in the hold, after its decision
+   *  (`../../loop/hold.ts` `holdWebgpuFrame`), drawn for `forced` and kept by none. It
+   *  follows its world's readers that draw a still view (`TimeRecord.drawStill`); the feedback A/B
+   *  asks it for the session's life (`setFeedbackTargetAb`). One integer read by the frame path. */
+  forced: Cadence
   /** The timer of the work submitted outside the images (`../../../diagnostic/time/gpu/outside.ts`)
    *  while a reader of the frame's time is open: made at the first, dormant and unset between two. */
   outside: OutsideTimer | undefined
@@ -178,6 +184,7 @@ export function createWebgpuTimingState(
   const state: WebgpuTimingState = {
     gpuTiming: undefined,
     cadence: undefined,
+    forced: createCadence([time.drawStill]),
     outside: undefined,
     timeline: undefined,
     unfollowTime: undefined,

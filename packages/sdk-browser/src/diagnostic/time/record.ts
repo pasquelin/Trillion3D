@@ -121,6 +121,9 @@ export type TimeRecord = {
   timers: Map<number, SessionTimers>
   /** What the readers of the frame's time ask of the timers (`../gpu/cadence.ts`). */
   readers: Cadence
+  /** The readers that draw a still view (`TimeOptions.drawStill`): 1 while one is open, `NEVER`
+   *  with none; each session's forced draws follow it (`WebgpuTimingState.forced`). */
+  drawStill: Cadence
   /** The grid every timestamp read so far lies on, ns; 0 before any. */
   quantumNs: number
   /** The instrument's own main-thread time not filed in a frame's row yet, ms, and the clock
@@ -142,6 +145,7 @@ export const createTimeRecord = (): TimeRecord => ({
   sessions: 0,
   timers: new Map(),
   readers: createCadence(),
+  drawStill: createCadence(),
   quantumNs: 0,
   selfMs: 0,
   selfSteps: 0,
