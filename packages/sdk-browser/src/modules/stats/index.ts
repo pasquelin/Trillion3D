@@ -1,7 +1,10 @@
 import type { StatsParts } from '../../../../sdk-core/src/modules/stats/report.ts'
+import type { StatsTab } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { StatsWords } from '../../../../sdk-core/src/modules/stats/words.ts'
 import type { StatsCorner } from './panel/layout.ts'
+import type { MountedStats, StatsInstruments } from './panel/panel.ts'
 export type { StatsCorner } from './panel/layout.ts'
+export type { StatsInstruments, StatsInstrumentsReport } from './panel/panel.ts'
 import { families } from '../../session/host/families.ts'
 import type { StatsSource } from './collect.ts'
 import { fileStats } from './filed.ts'
@@ -16,6 +19,12 @@ export interface StatsHandle {
   /** Settles once the panel is mounted, at once without a panel; rejects when the panel failed to
    *  load, after the module has stopped. */
   ready: Promise<void>
+  /** The panel's instruments as a script reads them (`read()`, `report`: what its download
+   *  saves); `null` until the panel is mounted, and without a panel. */
+  readonly instruments: StatsInstruments | null
+  /** Opens the panel on `tab` for this mount, as `StatsOptions.tab` does: never kept as the
+   *  viewer's choice. A panel still loading opens on it. */
+  show(tab: StatsTab): void
 }
 
 /** Where the stats module starts and what it shows. */
@@ -26,6 +35,9 @@ export interface StatsOptions {
   parts: StatsParts
   /** The corner the panel starts in. */
   corner?: StatsCorner
+  /** The tab the panel opens on, for this mount only: the viewer's own choice, kept per view
+   *  size, stays theirs and is shown again on the next mount without it. */
+  tab?: StatsTab
   /** The page's translations of the panel's labels and hints. */
   words?: StatsWords
   /** The page's live worlds, the watched one among them (the first made is the main view): with
@@ -35,7 +47,12 @@ export interface StatsOptions {
 }
 
 /** A stats module that files nothing: it shows nothing and has nothing to stop. */
-const IDLE_STATS: StatsHandle = { stop() {}, ready: Promise.resolve() }
+const IDLE_STATS: StatsHandle = {
+  stop() {},
+  ready: Promise.resolve(),
+  instruments: null,
+  show() {},
+}
 
 /**
  * Starts the stats module on `world`: files its frames at once (`fileStats`), and mounts the panel
@@ -51,8 +68,9 @@ export function startStats(world: StatsSource | undefined, options: StatsOptions
   const { parts, parent } = options
   if (!(world && parts.panel && parent)) return IDLE_STATS
   const filed = fileStats(world, parts)
-  let panel: { stop(): void } | null = null,
-    stopped = false
+  let panel: MountedStats | null = null,
+    stopped = false,
+    tab = options.tab
   const stop = () => {
     stopped = true
     panel?.stop()
@@ -64,6 +82,7 @@ export function startStats(world: StatsSource | undefined, options: StatsOptions
       if (stopped) return
       panel = mountStats(parent, filed, parts, options.worlds, {
         corner: options.corner ?? 'bottom-left',
+        tab,
         words: options.words,
       })
     })
@@ -71,5 +90,15 @@ export function startStats(world: StatsSource | undefined, options: StatsOptions
       stop()
       throw error
     })
-  return { stop, ready }
+  return {
+    stop,
+    ready,
+    get instruments() {
+      return panel?.instruments ?? null
+    },
+    show(asked) {
+      tab = asked
+      panel?.show?.(asked)
+    },
+  }
 }

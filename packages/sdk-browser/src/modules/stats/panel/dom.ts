@@ -1,5 +1,5 @@
 import type { StatsUnitKind } from '../../../../../sdk-core/src/modules/stats/counters.ts'
-import type { StatsRow } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import type { StatsDetail, StatsRow } from '../../../../../sdk-core/src/modules/stats/report.ts'
 import { BUDGET_COLOUR, CPU_COLOUR, GPU_COLOUR } from './style.ts'
 
 /** An element of `tag` with `className`, its text `text`. */
@@ -69,22 +69,57 @@ export function format(value: number | null, unit: StatsUnitKind, locale?: strin
   return formatOf(locale).format(Math.round(value))
 }
 
-/** The sparkline's legend: its two lines (named `gpu` and `cpu`) and the budget's, whose text the
- *  panel rewrites. */
-export function makeLegend(gpu: string, cpu: string) {
-  const legend = make('div', 't3s-legend')
-  const entry = (colour: string, text: string | Text) => {
+/** `template` with each `{name}` it holds replaced by `values[name]`; a name `values` lacks is
+ *  left as written. */
+export const fill = (template: string, values: Readonly<Record<string, string | number>>) =>
+  template.replace(/\{(\w+)\}/g, (all, name: string) =>
+    name in values ? String(values[name]) : all,
+  )
+
+/** A legend: one swatch of colour and its text per entry, of `className` beside `t3s-legend`. */
+export function makeKeys(entries: readonly (readonly [string, string | Text])[], className = '') {
+  const legend = make('div', `t3s-legend ${className}`.trim())
+  for (const [colour, text] of entries) {
     const key = make('span')
     const swatch = make('i')
     swatch.style.background = colour
     key.append(swatch, text)
     legend.append(key)
   }
-  entry(GPU_COLOUR, gpu)
-  entry(CPU_COLOUR, cpu)
+  return legend
+}
+
+/** The sparkline's legend: its two lines (named `gpu` and `cpu`) and the budget's, whose text the
+ *  panel rewrites. */
+export function makeLegend(gpu: string, cpu: string) {
   const budget = document.createTextNode('')
-  entry(BUDGET_COLOUR, budget)
+  const legend = makeKeys([
+    [GPU_COLOUR, gpu],
+    [CPU_COLOUR, cpu],
+    [BUDGET_COLOUR, budget],
+  ])
   return { legend, budget }
+}
+
+/** A time's precision as a hint says it (`StatsDetail`): `n 12 · p50 1.20 ms · p95 1.50 ms ·
+ *  ±0.10 ms`, each part it holds. */
+export function detailText({ n, p50, p95, boundMs }: StatsDetail) {
+  const parts = n === undefined ? [] : [`n ${n}`]
+  if (p50 !== undefined) parts.push(`p50 ${format(p50, 'ms')} ms`)
+  if (p95 !== undefined) parts.push(`p95 ${format(p95, 'ms')} ms`)
+  parts.push(`±${format(boundMs, 'ms')} ms`)
+  return parts.join(' · ')
+}
+
+/** Saves `text` as the file `name` (a JSON document) through the browser's download. */
+export function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const link = make('a')
+  link.href = url
+  link.download = name
+  link.click()
+  // Freed once the click's download has taken the file.
+  setTimeout(() => URL.revokeObjectURL(url))
 }
 
 /** A row of a tab: its label, value, max of the second, unit and bar. */
@@ -96,7 +131,8 @@ export function makeRow(section: string, foldKey: string) {
   return row
 }
 
-/** What a row shows of `row`: its text, its max, its bar; `fold` is `open`, `closed` or none. */
+/** What a row shows of `row`: its text, its max, its bar; `fold` is `open`, `closed` or none. A
+ *  value in words (`StatsRow.text`) stands for its number; a faint row is greyed. */
 export function fillRow(
   element: HTMLElement,
   row: StatsRow,
@@ -108,7 +144,10 @@ export function fillRow(
   locale?: string,
 ) {
   const [name, value, max, unit, bar] = Array.from(element.children) as HTMLElement[]
-  setClass(element, `t3s-row${row.remainder ? ' t3s-rem' : ''}${depth ? ' t3s-child' : ''}`)
+  setClass(
+    element,
+    `t3s-row${row.remainder ? ' t3s-rem' : ''}${depth ? ' t3s-child' : ''}${row.faint ? ' t3s-faint' : ''}${row.text === undefined ? '' : ' t3s-txt'}`,
+  )
   if (fold) {
     if (element.dataset.fold !== fold) element.dataset.fold = fold
   } else if (element.dataset.fold !== undefined) delete element.dataset.fold
@@ -117,12 +156,13 @@ export function fillRow(
   // A profile row shows its median and its 95th percentile.
   put(
     value,
-    row.p95 === undefined
-      ? format(row.value, row.unit, locale)
-      : `${format(row.value, row.unit, locale)} / ${format(row.p95, row.unit, locale)}`,
+    row.text ??
+      (row.p95 === undefined
+        ? format(row.value, row.unit, locale)
+        : `${format(row.value, row.unit, locale)} / ${format(row.p95, row.unit, locale)}`),
   )
   put(max, row.max == null ? '' : `${maxWord} ${format(row.max, row.unit, locale)}`)
-  put(unit, UNIT_TEXT[row.unit])
+  put(unit, row.text === undefined ? UNIT_TEXT[row.unit] : '')
   const scale = `scaleX(${row.share == null ? 0 : row.share.toFixed(3)})`
   if (bar.style.transform !== scale) bar.style.transform = scale
 }

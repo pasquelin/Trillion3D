@@ -17,7 +17,10 @@ handle's hook slot and the handles that open the readers (`session/world/handles
 family at the first `open()`; the filing of the GPU samples and the record's tests (`time/filing.ts`), the
 GPU timers and the CPU step profiler come with the renderer. The stats module with a panel files its world's
 frames from its start (`modules/stats/filed.ts`, its `?profile` clock with it); its report (`collect.ts`,
-`report.ts`) loads with the panel family, so a page with no panel downloads none of it, and files nothing.
+`report.ts`) loads with the panel family, so a page with no panel downloads none of it, and files nothing;
+so do its `Why` tab's reader and rows (`whyReader.ts`, `whySection.ts`), its strip and controls
+(`panel/strip.ts`, `panel/controls.ts`), its history (`history.ts`) and its details window
+(`panel/details/`).
 `check:bundle-size` proves it: a source under the instruments' folders (`diagnostic/`, `modules/stats/`, in
 both packages) that the core holds fails the gate by name, but for those it holds on purpose, each listed with
 its reason (`scripts/build/core-sources.ts`, `NOT_IN_CORE`).
@@ -129,7 +132,8 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   third of the images at 2 refreshes and two thirds at 3; GPU 16.93 ms is 0.26 ms from 2 refreshes, 60 i/s.
   The window's `waitMs` is the mean interval less the busier processor's mean, so the frame, the CPU and the
   GPU shown by one statistic add up; its `refreshes`, `bound` and `toNextRefreshMs` are the median interval's.
-  The stats panel's "Limited by" takes the same `bound` (`diagnoseBottleneck`).
+  The stats panel's "Limited by" and its details window's Overview both say that `bound` (the report's
+  `summary.details.bound`), one answer; `diagnoseBottleneck` feeds the frame profile alone.
 - **Work outside the images** (`diagnostic/time/gpu/outside.ts`): every encoder a session makes goes through its
   handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). While a
   reader of its world's time is open, one hook on that handle times every encoder whole under its label,
@@ -174,6 +178,48 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   another session on the device, `queue.writeBuffer`/`writeTexture`/`copyExternalImageToTexture`, a view's
   image or a round not sampled, spans past the timeline's 64 —, and counts in it: the idle is an upper bound,
   said so, its ± one quantum on the part measured.
+- **The stats panel, the one box** (`modules/stats/`): it reads the time instrument at one image in
+  `READER_EVERY` unless its viewer asks 1 image in 3 or every image, and with `drawStill` only while "Measure the
+  still pose" is on (the reader is opened again only when the options it reads with change, its last
+  window standing till the new one reads; each window it reads keeps them, `StatsHandle.instruments`,
+  whose report says what was asked and the options in force); with no sampling chosen (`auto`,
+  `StatsAsk.every` `null`) its details window, while open, reads every image, and closed costs
+  nothing more (`StatsAsk.details`); a sampling chosen holds whatever the window. The panel opens
+  `world.diagnostic.why` only while it is open (its image strip, under the sparkline on its time
+  axis; the details window's `Why` tab's section is built while that tab is shown), closed by a
+  fold's report (`collect.ts`,
+  `lazyReader.release`), so a page whose panel stays folded records no why image; the strip draws
+  the why images (the time
+  images carry no `because` nor `causes`, so the `forced` and causes marks need them), and an image's
+  time is joined by its frame among the time images read meanwhile, the images held on an answer
+  that share one number each taking its own by verdict, the newest first (`timeOf`). The tally spans
+  one opening of the why reader: emptied as it opens again (after a fold, a reset, or the idle close
+  of a hidden page), so no count or image spans a time it did not read. Both number
+  their images within a session: when the world opens one (`diagnostic.sessions`), the tab's tally
+  is emptied and the next why window and time images are left out of it; paused, no window is read
+  (the readers stay open), and the next time and why windows, which span the pause, are left out
+  too. A window left out is left out of everything: the minute's windows kept, the report, the
+  history (the why reader decides for its windows, `whyReader`; the collector follows), so none
+  presents a pause or two sessions as one second. Its reads stay off the
+  frame: the time once a second, the why four times a second while the panel is open; its own time
+  (each tick's, and the reads and draws a viewer's pointer or clicks ask between ticks, `timed`) is
+  kept and shown beside `cpu.diagnostic` and the `diagnostic` stage, ± one CPU clock step per span
+  timed. On a page of several worlds its world control reads another (`watchAt`): that world's
+  frames are filed from then on, every reader opened anew on it.
+- **Every pass in words** (`diagnostic/time/stage/passLabels.ts`): a pass declared one by one has
+  its own words (`pass.<short name>`) and its row; a pass of a family (the virtual shadow maps, the
+  hair strands, the sky, the clouds, the distance fields, the path tracer, the surface cache…) is
+  filed by the prefix its label opens with, the number of its chunk, light or set after it at most,
+  which the report groups away (`passGroup`). No list of a family's labels is kept: the engine's
+  sources are read where each pass takes its label (`passSites.fixture.ts`: TypeScript's parser,
+  helpers followed to their calls), and one test file reads them, once a test run
+  (`passFamilies.test.ts`). It fails on a pass site the scan cannot read, so a pass added tomorrow
+  cannot reach the panel unworded; on a label the scan cannot spell whole; on a label its family
+  does not file on its stage (with and without a chunk's number); on a virtual shadow map label
+  the direct light's shadows do not count; on a family's label with no words of its own in
+  `words.ts`; and on words left under a family's prefix for a label the sources no longer begin.
+  The other tests read the declarations alone (`passFamilies.fixture.ts`): `words.test.ts` fails on
+  a declared pass, a family, a stage, a counter, a view mode or a why name with no words.
 - **Instrument cost** (law 2): the passes an instrument adds (the x-ray and frame-difference views, the
   inspection's rays) file under the `diagnostic` stage; the instrument's own main-thread time (filing rows and
   samples, the reads) is the window's `cpu.diagnostic`, and `gpu.sampledFrames` / `gpu.droppedSamples` count

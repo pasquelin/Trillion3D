@@ -9,9 +9,7 @@ import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.t
  * (`pageDiagnosticWord`). Beauty is zero.
  */
 export const DIAGNOSTIC_VIEWS = {
-  wireframe: { code: 1 },
   clusters: { code: 2, reads: 'hash' },
-  pages: { code: 3 },
   lod: { code: 4, reads: 'word' },
   visibility: { code: 5 },
   'screen-error': { code: 6, reads: 'word' },

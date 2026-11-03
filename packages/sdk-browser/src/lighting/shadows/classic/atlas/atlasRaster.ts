@@ -57,6 +57,11 @@ import {
 } from './atlasBinWgsl.ts'
 
 const LABEL = `${RENDER_LABEL}.atlas`
+/** The labels of the atlas's draws, sort and copy out in a view pass's first raster call and in its
+ *  second (after the occlusion's second cull), apart for a reader of the passes' times. */
+const CALLS = { first: `${LABEL}.raster`, second: `${LABEL}.rasterSecond` }
+/** Which raster call of a view pass draws into the atlas (`CALLS`). */
+export type AtlasCall = keyof typeof CALLS
 /** The stages of the vertex and the fragment, read where a layout is made (the GPU globals do not exist at load). */
 const vertexFragment = () => GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT
 
@@ -343,6 +348,40 @@ function placedTiles({ words }: Pick<AtlasPlan, 'words'>, mapCount: number) {
   return tiles
 }
 
+/** Each of the atlas's layers (`views`, `copyIns.length` a page) cleared to zero in a render pass of
+ *  its own, and a triangle drawn over each of its page's `tiles` by its copy pipeline (the cached
+ *  depths copied in, `copyIn` bound). */
+function clearAtlas(
+  encoder: GPUCommandEncoder,
+  views: readonly GPUTextureView[],
+  tiles: ReturnType<typeof placedTiles>,
+  [copyIns, copyIn]: readonly [readonly (GPURenderPipeline | undefined)[], GPUBindGroup],
+) {
+  const layers = copyIns.length
+  views.forEach((view, at) => {
+    const page = Math.floor(at / layers)
+    const pass = encoder.beginRenderPass({
+      label: `${LABEL}.clear ${at}`,
+      colorAttachments: [],
+      depthStencilAttachment: {
+        view,
+        depthClearValue: 0,
+        depthLoadOp: 'clear',
+        depthStoreOp: 'store',
+      },
+    })
+    pass.setPipeline(copyIns[at % layers]!)
+    pass.setBindGroup(0, copyIn)
+    for (const t of tiles) {
+      if (t.page !== page) continue
+      pass.setViewport(t.x, t.y, t.side, t.side, 0, 1)
+      pass.setScissorRect(t.x, t.y, t.side, t.side)
+      pass.draw(3, 1, 0, t.map)
+    }
+    pass.end()
+  })
+}
+
 /**
  * The atlas cleared and filled from the pool, before the frame's view passes: each layer a render pass that clears its layer to zero and draws a triangle over each tile (the cached
  * depths copied in). Returns the passes' state for the draws and the copy out, none while a pipeline is still compiling (the frame draws the pool raster's way then, for no tile).
@@ -371,30 +410,7 @@ export function beginAtlas(
     `${LABEL}.copyIn`,
     [atlasEntry],
   )
-  const tiles = placedTiles(frame.plan, frame.mapCount)
-  for (let at = 0; at < total; at++) {
-    const layer = at % layers
-    const page = Math.floor(at / layers)
-    const pass = encoder.beginRenderPass({
-      label: `${LABEL}.clear${page}.${layer}`,
-      colorAttachments: [],
-      depthStencilAttachment: {
-        view: texture.layers[at]!,
-        depthClearValue: 0,
-        depthLoadOp: 'clear',
-        depthStoreOp: 'store',
-      },
-    })
-    pass.setPipeline(copyIns[layer]!)
-    pass.setBindGroup(0, copyIn)
-    for (const t of tiles) {
-      if (t.page !== page) continue
-      pass.setViewport(t.x, t.y, t.side, t.side, 0, 1)
-      pass.setScissorRect(t.x, t.y, t.side, t.side)
-      pass.draw(3, 1, 0, t.map)
-    }
-    pass.end()
-  }
+  clearAtlas(encoder, texture.layers, placedTiles(frame.plan, frame.mapCount), [copyIns, copyIn])
   return {
     atlas,
     frame,
@@ -437,7 +453,7 @@ export function beginAtlas(
 export function drawAtlas(
   encoder: GPUCommandEncoder,
   passes: AtlasPasses,
-  label: string,
+  call: AtlasCall,
   drawn: readonly number[],
   pageGroup: GPUBindGroup,
   args: GPUBuffer,
@@ -445,10 +461,10 @@ export function drawAtlas(
   const { atlas, frame, texture, sort } = passes
   const layers = frame.cached ? 2 : 1
   const buckets = texture.layers.length
-  sortRecords(encoder, passes, label, args, layers)
+  sortRecords(encoder, passes, call, args, layers)
   for (let at = 0; at < buckets; at++) {
     const pass = encoder.beginRenderPass({
-      label: `${label}.atlas${Math.floor(at / layers)}.${at % layers}`,
+      label: `${CALLS[call]} ${at}`,
       colorAttachments: [],
       depthStencilAttachment: {
         view: texture.layers[at]!,
@@ -474,7 +490,7 @@ export function drawAtlas(
 function sortRecords(
   encoder: GPUCommandEncoder,
   { atlas, sort, sorted, frame }: AtlasPasses,
-  label: string,
+  call: AtlasCall,
   args: GPUBuffer,
   layers: number,
 ) {
@@ -489,7 +505,7 @@ function sortRecords(
     sort.sorted,
     sort.draws,
   ])
-  const pass = encoder.beginComputePass({ label: `${label}.atlasSort` })
+  const pass = encoder.beginComputePass({ label: `${CALLS[call]}.sort` })
   pass.setBindGroup(0, group)
   pass.setPipeline(count!.pipeline)
   pass.dispatchWorkgroupsIndirect(args, VSM_RENDER_ARGS_BIN * 4)
@@ -501,8 +517,8 @@ function sortRecords(
 }
 
 /** The tiles joined to the pool, in a compute pass: once an image after the last draw, or after each raster call that the occlusion pyramid is built over (it reads the pool). */
-export function copyOutAtlas(encoder: GPUCommandEncoder, passes: AtlasPasses, label: string) {
-  const out = encoder.beginComputePass({ label: `${label}.atlasOut` })
+export function copyOutAtlas(encoder: GPUCommandEncoder, passes: AtlasPasses, call: AtlasCall) {
+  const out = encoder.beginComputePass({ label: `${CALLS[call]}.out` })
   out.setPipeline(passes.out.pipeline)
   out.setBindGroup(0, passes.out.group0)
   out.setBindGroup(1, passes.out.group1)

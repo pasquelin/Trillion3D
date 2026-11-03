@@ -37,7 +37,8 @@ test('the explorer shows each available view and refuses the others with their r
     const { available, reason } = DIAGNOSTICS[mode]
     assert.notEqual(reason.trim(), '', `${mode} says why in words`)
     if (available) api.setDiagnostic(mode)
-    else assert.throws(() => api.setDiagnostic(mode), { message: reason })
+    else
+      assert.throws(() => api.setDiagnostic(mode), { message: `'${mode}' unavailable: ${reason}` })
   }
   assert.deepEqual(
     shown,

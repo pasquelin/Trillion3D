@@ -69,8 +69,8 @@ export function encodeSeeThroughBackground(
 const HALVES = [false, true] as const
 
 /**
- * THE X-RAY PASS of the `wireframe` and `xray` views (`../shader/visWgsl.ts`), over
- * their background (`encodeSeeThroughBackground`) and their transparents: what the GPU cut
+ * THE X-RAY PASS of the `xray` view (`../shader/visWgsl.ts`), over
+ * its background (`encodeSeeThroughBackground`) and its transparents: what the GPU cut
  * submitted this image — the visibility's indirect slots, both halves, as the hardware raster
  * drew them, and the software raster's rows from their own slots (`walkSlots`) — drawn again as
  * edges, seen through every surface, with no depth target: the

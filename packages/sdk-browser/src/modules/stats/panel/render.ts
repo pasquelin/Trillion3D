@@ -1,20 +1,41 @@
 import {
   CADENCE_BUCKETS,
   type StatsReport,
-  type StatsSection,
 } from '../../../../../sdk-core/src/modules/stats/report.ts'
 import { FALLBACK_REFRESH_MS } from '../../../frame/scale/scaleTargets.ts'
-import { SUMMARY_LINES, type PanelParts, type SummaryLine } from './build.ts'
-import { format, put, setClass, setTitle, tone, UNIT_TEXT } from './dom.ts'
+import type { StatsCollector } from '../collect.ts'
+import { SUMMARY_LINES, type PanelParts, type PanelState, type SummaryLine } from './build.ts'
+import { everyText, renderControls } from './controls.ts'
+import type { Details } from './details/details.ts'
+import { detailText, fill, format, put, setClass, setTitle, tone } from './dom.ts'
 import type { Layout } from './layout.ts'
 import type { PanelWords } from './panelWords.ts'
-import type { RowList } from './rows.ts'
 import type { sparkline } from './spark.ts'
+import type { ImageStrip } from './strip.ts'
+import { renderTools } from './tools.ts'
 
 type Summary = StatsReport['summary']
 
+/** What the viewer asked beyond the panel's own reading, as the header's tag says it: the still
+ *  pose measured, the GPU's sampling chosen, the display paused. */
+function askedTag(words: PanelWords, ask: StatsCollector['ask']) {
+  const { labelOf } = words
+  const tags = []
+  if (ask.drawStill) tags.push(labelOf('summary.stillMeasured'))
+  if (ask.every !== null) tags.push(`${labelOf('control.every')} ${everyText(words, ask.every)}`)
+  if (ask.paused) tags.push(labelOf('summary.paused'))
+  return tags.join(' · ')
+}
+
 /** The header line: frames a second, the frame's time, the tags and the CPU and GPU times. */
-function renderHeader(parts: PanelParts, { labelOf }: PanelWords, s: Summary, budgetMs: number) {
+function renderHeader(
+  parts: PanelParts,
+  words: PanelWords,
+  s: Summary,
+  budgetMs: number,
+  ask: StatsCollector['ask'],
+) {
+  const { labelOf } = words
   const colour = tone(s.frameMs, budgetMs)
   setClass(parts.dot, `t3s-dot ${colour}`)
   put(parts.fps, s.fps == null ? '—' : String(Math.round(s.fps)))
@@ -22,6 +43,7 @@ function renderHeader(parts: PanelParts, { labelOf }: PanelWords, s: Summary, bu
   setClass(parts.frame, colour)
   put(parts.held, s.held ? labelOf('summary.held') : '')
   put(parts.last, s.gpuLast ? labelOf('summary.last') : '')
+  put(parts.asked, askedTag(words, ask))
   // On a page of several worlds: the first made is the main view, the others are worlds.
   put(
     parts.worldTag,
@@ -29,9 +51,22 @@ function renderHeader(parts: PanelParts, { labelOf }: PanelWords, s: Summary, bu
       ? `${labelOf(s.worldIndex === 0 ? 'summary.mainView' : 'summary.world')} · ${s.worldIndex + 1}/${s.worldCount}`
       : '',
   )
+  setTitle(
+    parts.tags,
+    [parts.held, parts.last, parts.asked, parts.worldTag]
+      .map((tag) => tag.textContent)
+      .filter(Boolean)
+      .join(' · '),
+  )
   put(parts.cpuHead, format(s.cpuMs, 'ms'))
   put(parts.gpuHead, format(s.gpuNowMs, 'ms'))
   setClass(parts.gpuHead, tone(s.gpuNowMs, budgetMs))
+}
+
+/** Writes a summary line's value: `text`, or a dim dash where it has none. */
+function putValue(value: HTMLElement, text: string | null) {
+  put(value, text ?? '—')
+  setClass(value, text === null ? 't3s-none' : '')
 }
 
 /** The screen line, like the others: the display's rate, and the refreshes a typical image stays;
@@ -44,48 +79,103 @@ function renderScreen(
 ) {
   const key = 'summary.screen'
   const n = s.refreshesPerImage
-  put(label, labelOf(key).replace('{hz}', String(Math.round(1000 / budgetMs))))
-  put(value, n === null ? '—' : labelOf('summary.screenValue').replace('{n}', String(n)))
+  put(label, fill(labelOf(key), { hz: Math.round(1000 / budgetMs) }))
+  putValue(value, n === null ? null : fill(labelOf('summary.screenValue'), { n }))
   const shares = s.cadence
     .filter((bucket) => bucket.share >= 0.005)
     .map((bucket) =>
-      labelOf(
-        bucket.refreshes >= CADENCE_BUCKETS ? 'summary.screenShareOrMore' : 'summary.screenShare',
-      )
-        .replace('{share}', String(Math.round(bucket.share * 100)))
-        .replace('{n}', String(bucket.refreshes)),
+      fill(
+        labelOf(
+          bucket.refreshes >= CADENCE_BUCKETS ? 'summary.screenShareOrMore' : 'summary.screenShare',
+        ),
+        { share: Math.round(bucket.share * 100), n: bucket.refreshes },
+      ),
     )
   setTitle(line, [word(key, 'hint'), shares.join(' · ')].filter(Boolean).join(' '))
 }
 
 /** The time of each time line but the saving's, by line. */
 type LineTimes = Readonly<
-  Record<Exclude<SummaryLine, 'screen' | 'bottleneck' | 'toNext'>, number | null>
+  Record<Exclude<SummaryLine, 'screen' | 'bound' | 'toNext' | 'still'>, number | null>
 >
 
 /** A time line's value: its milliseconds (`times`); the saving that lands an image one refresh
- *  sooner with the rate it buys. */
+ *  sooner with the rate it buys; none where it was not measured. */
 function timeText(
-  id: Exclude<SummaryLine, 'screen' | 'bottleneck'>,
+  id: Exclude<SummaryLine, 'screen' | 'bound' | 'still'>,
   s: Summary,
   times: LineTimes,
   { labelOf }: PanelWords,
 ) {
-  if (id !== 'toNext') return `${format(times[id], 'ms')} ms`
+  if (id !== 'toNext') return times[id] === null ? null : `${format(times[id], 'ms')} ms`
+  if (s.toNextRefreshMs === null) return null
   const rate = s.rateAtNextRefresh === null ? '—' : String(Math.round(s.rateAtNextRefresh))
   return `${format(s.toNextRefreshMs, 'ms')} ms → ${rate} ${labelOf('unit.fps')}`
 }
 
-/** A line's hint: the frame's says its median and 95th percentile, the mean being its value. */
-function hintOf({ word }: PanelWords, id: SummaryLine, s: Summary) {
-  const hint = word(`summary.${id}`, 'hint')
-  return id === 'frame' && s.frameP50Ms !== null
-    ? `${hint} p50 ${format(s.frameP50Ms, 'ms')} ms · p95 ${format(s.frameP95Ms, 'ms')} ms`
-    : hint
+/** A clock's step in microseconds, to a tenth. */
+const microseconds = (ms: number) => (1000 * ms).toFixed(1)
+
+/** The frame line's precision: its median on the display's grid, its 95th percentile, how many
+ *  intervals, the frames held and the stutters. */
+function frameDetails({ labelOf }: PanelWords, s: Summary) {
+  const { frame, heldFrames, stutters } = s.details
+  if (!frame) return []
+  const median =
+    s.refreshesPerImage !== null && s.refreshMs !== null
+      ? fill(labelOf('detail.median'), {
+          p50: format(frame.p50, 'ms'),
+          n: s.refreshesPerImage,
+          refresh: format(s.refreshMs, 'ms'),
+        })
+      : `p50 ${format(frame.p50, 'ms')} ms`
+  const parts = [median, `p95 ${format(frame.p95, 'ms')} ms`, `n ${frame.n}`]
+  if (heldFrames !== null) parts.push(fill(labelOf('detail.held'), { n: heldFrames }))
+  if (stutters !== null) parts.push(fill(labelOf('detail.stutters'), { n: stutters }))
+  return parts
 }
 
-/** The summary block, line by line; a time not measured hides its line where it says nothing
- *  (the GPU's idle, the saving). */
+/** The GPU line's precision: its bound and count, the samples taken and given up, the timer's step. */
+function gpuDetails({ labelOf }: PanelWords, s: Summary) {
+  const { gpu, sampledFrames, droppedSamples, quantumNs } = s.details
+  const parts = gpu ? [detailText({ n: gpu.n, boundMs: gpu.boundMs })] : []
+  if (sampledFrames !== null)
+    parts.push(fill(labelOf('detail.samples'), { n: sampledFrames, d: droppedSamples ?? '—' }))
+  if (quantumNs !== null)
+    parts.push(fill(labelOf('detail.gpuClock'), { us: microseconds(quantumNs / 1e6) }))
+  return parts
+}
+
+/** What a summary line's hint adds to its words: each figure's precision, the clocks' steps, what
+ *  the frame's own bound means (`StatsSummaryDetails`). */
+function detailsOf(words: PanelWords, id: SummaryLine, s: Summary): string[] {
+  const { cpu, idle, cpuClockMs, bound } = s.details
+  if (id === 'frame') return frameDetails(words, s)
+  if (id === 'gpu') return gpuDetails(words, s)
+  if (id === 'cpu') {
+    const parts = cpu ? [detailText({ n: cpu.n, boundMs: cpu.boundMs })] : []
+    if (cpuClockMs !== null)
+      parts.push(fill(words.labelOf('detail.cpuClock'), { us: microseconds(cpuClockMs) }))
+    return parts
+  }
+  if (id === 'gpuIdle' && idle) return [detailText({ n: idle.n, boundMs: idle.boundMs })]
+  if (id === 'bound' && bound) return [words.word(`bound.${bound}`, 'hint')]
+  return []
+}
+
+/** A line's hint: its words, then what `detailsOf` adds. */
+function hintOf(
+  words: PanelWords,
+  id: SummaryLine,
+  s: Summary,
+  said = words.word(`summary.${id}`, 'hint'),
+) {
+  return [said, ...detailsOf(words, id, s)].filter(Boolean).join(' · ')
+}
+
+/** The summary block, line by line, every line always laid out so the block keeps its height: a
+ *  line without a value a dim dash — the still line's while an image is drawn, a time not
+ *  measured —, a still view saying so on its own line (`nothing drawn`). */
 function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetMs: number) {
   const { word, labelOf } = words
   // The times of the lines, once a render.
@@ -108,48 +198,22 @@ function renderSummary(parts: PanelParts, words: PanelWords, s: Summary, budgetM
       label,
       id === 'gpu' && s.gpuLast ? `${labelOf(key)} · ${labelOf('summary.last')}` : labelOf(key),
     )
-    if (id === 'bottleneck') {
-      put(value, s.bottleneck ? labelOf(`bottleneck.${s.bottleneck}`) : '—')
-      setTitle(line, s.bottleneck ? word(`bottleneck.${s.bottleneck}`, 'hint') : '')
+    if (id === 'still') {
+      putValue(value, s.held ? labelOf('summary.stillValue') : null)
+      setTitle(
+        line,
+        s.held ? `${word(key, 'hint')} ${word('summary.stillValue', 'hint')}` : word(key, 'hint'),
+      )
+    } else if (id === 'bound') {
+      // What held the frame: the instrument's own answer (`details.bound`), the Overview's too.
+      const { bound } = s.details
+      putValue(value, bound ? labelOf(`bound.${bound}`) : null)
+      setTitle(line, hintOf(words, id, s))
     } else {
-      line.hidden =
-        (id === 'gpuIdle' && s.gpuIdleMs === null) ||
-        (id === 'toNext' && s.toNextRefreshMs === null)
-      put(value, timeText(id, s, times, words))
+      putValue(value, timeText(id, s, times, words))
       setTitle(line, hintOf(words, id, s))
     }
   }
-}
-
-/** The tabs of the sections the report holds; returns the open section (the viewer's tab, else the
- *  first). */
-function renderTabs(
-  parts: PanelParts,
-  { word, labelOf }: PanelWords,
-  sections: readonly StatsSection[],
-  layout: Layout,
-) {
-  const section = sections.find((one) => one.id === layout.tab) ?? sections[0]
-  for (const [id, button] of parts.tabButtons) {
-    button.hidden = !sections.some((one) => one.id === id)
-    button.setAttribute('aria-selected', String(id === section?.id))
-    put(button, labelOf(`tab.${id}`))
-    setTitle(button, word(`tab.${id}`, 'hint'))
-  }
-  return section
-}
-
-/** The line over the rows: the open section's name, total, unit and note. */
-function renderSectionHead(
-  parts: PanelParts,
-  { labelOf }: PanelWords,
-  section: StatsSection,
-  locale: string | undefined,
-) {
-  put(parts.sectionName, labelOf(`tab.${section.id}`))
-  put(parts.sectionTotal, format(section.total, section.unit, locale))
-  put(parts.sectionUnit, UNIT_TEXT[section.unit])
-  put(parts.sectionNote, section.includedIn === 'gpu' ? labelOf('shadows.included') : '')
 }
 
 /** What `createRenderer` draws with. */
@@ -157,35 +221,35 @@ interface RenderContext {
   parts: PanelParts
   words: PanelWords
   layout: Layout
-  rows: RowList
   spark: ReturnType<typeof sparkline>
-  /** Fits the open tab's columns once its rows are shown. */
-  fit: () => void
+  strip: ImageStrip
+  /** What the viewer asked, the readers' state, and a tick's fault. */
+  collector: StatsCollector
+  state: PanelState
+  /** The details window, drawn while it is open. */
+  details: Details
 }
 
-/** The language numbers are written in: the page's. */
-const localeNow = () => globalThis.document?.documentElement.lang || undefined
-
 /**
- * The panel's drawing of one report: the header always; folded, nothing more. Open: the sparkline
- * and its budget, the summary, the tabs, the open section's line and its rows.
+ * The panel's drawing of one report: the header always; folded, nothing more of the panel. Open:
+ * the panel's own controls, the sparkline and its budget, the image strip, the summary, the
+ * instruments' controls. The details window, while open, draws the report as well, whatever the
+ * panel's fold.
  */
-export function createRenderer({ parts, words, layout, rows, spark, fit }: RenderContext) {
+export function createRenderer(context: RenderContext) {
+  const { parts, words, layout, spark, strip, collector, state, details } = context
   return (report: StatsReport) => {
-    const { summary: s, sections } = report
-    const locale = localeNow()
+    const { summary: s } = report
     const budgetMs = s.refreshMs ?? FALLBACK_REFRESH_MS
-    renderHeader(parts, words, s, budgetMs)
+    renderHeader(parts, words, s, budgetMs, collector.ask)
     parts.panel.removeAttribute('data-empty')
+    details.render(report, budgetMs)
     if (layout.compact) return
+    renderTools(parts.tools, words, collector.watched())
     spark.draw(budgetMs)
+    strip.draw()
     put(parts.budget, ` ${words.labelOf('summary.budget')} ${format(budgetMs, 'ms')}`)
     renderSummary(parts, words, s, budgetMs)
-    const section = renderTabs(parts, words, sections, layout)
-    parts.sectionHead.hidden = parts.rowsBox.hidden = !section
-    if (!section) return
-    renderSectionHead(parts, words, section, locale)
-    rows.show(section, locale)
-    fit()
+    renderControls(parts.controls, words, collector, state.fault)
   }
 }
