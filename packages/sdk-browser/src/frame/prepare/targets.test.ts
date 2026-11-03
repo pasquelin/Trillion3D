@@ -14,7 +14,7 @@ import { frameTargetBytes } from '../../materials/surface/surfaceBuffer.ts'
 import { reflectionBytes } from '../../lighting/reflections/gpu.ts'
 import { level0LayerBytes } from '../../visibility/hiz/gpu/pyramid.ts'
 import { taaTargetBytes } from '../../post/taa/historyTargets.ts'
-import { wantedShapeOf } from '../../post/taa/historyShape.ts'
+import { HISTORY_MOST_PIXELS, wantedShapeOf } from '../../post/taa/historyShape.ts'
 import { MEASURE_HEIGHT, MEASURE_WIDTH } from '../../../../../tests/gpu/webgpu/measureResolution.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
@@ -51,9 +51,10 @@ test('targets follow resolution, history included: 4K is admitted and costed', (
         reflectionBytes(width, height, false) +
         level0LayerBytes(width, height),
     )
-    // The history at the level's size, twice the display's where the device makes it.
+    // The history at the level's size: twice the display's where the device makes it and it holds
+    // no more than `HISTORY_MOST_PIXELS` (2496 × 1404), the display's own at 4K.
     const shape = wantedShapeOf(rt, temporal, 'max', width, height)
-    assert.equal(shape.width, 2 * width)
+    assert.equal(shape.width, 4 * width * height <= HISTORY_MOST_PIXELS ? 2 * width : width)
     assert.equal(
       ensureTaaTargets(rt, native(width, height)),
       taaTargetBytes(native(width, height), shape),

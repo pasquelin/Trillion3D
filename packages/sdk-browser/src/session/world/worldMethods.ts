@@ -8,12 +8,14 @@ import type { WorldParts } from './worldParts.ts'
 import { createParticleSet } from '../../particles/emitterSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampCause } from '../../diagnostic/why/record.ts'
+import { pageHidden, watchPageLeave } from './pageLeave.ts'
 
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
 export function worldMethods(parts: WorldParts) {
   const { canvas, frames, pools, state, invalidate, diagnostic, switches } = parts
-  const { runtime, physics, controls, ahead, live } = parts
+  const { runtime, physics, ahead, live } = parts
+  const dispose = worldDisposal(parts)
   return {
     /** Bodies, gravity and time of the physics (Jolt, in a worker). */ physics: physics.handle,
     /** The world's memory pools, read and set in bytes, and the physics envelopes. */
@@ -59,15 +61,33 @@ export function worldMethods(parts: WorldParts) {
      *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
     awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
       awaitViewPages(runtime, live, options?.onProgress),
-    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose() {
-      if (state.disposed) return
-      state.disposed = true
-      for (const part of [parts.views, controls, physics, runtime, parts.switches]) part.dispose()
-      pools.pageCache.clear()
-      diagnostic.close()
-      frames.clear()
-      parts.device.dispose()
-      parts.releaseCanvas()
-    },
+    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
   }
+}
+
+/** The world's disposal, which stops the watch of its page (`pageLeave.ts`): hidden a while, the
+ *  world closes its session — its GPU memory given back — and opens it again once the page is
+ *  shown (`openSession`); unloaded, the world is disposed. */
+function worldDisposal(parts: WorldParts) {
+  const { frames, pools, state, diagnostic, runtime, physics, controls } = parts
+  function dispose() {
+    if (state.disposed) return
+    state.disposed = true
+    stopLeave()
+    for (const part of [parts.views, controls, physics, runtime, parts.switches]) part.dispose()
+    pools.pageCache.clear()
+    diagnostic.close()
+    frames.clear()
+    parts.device.dispose()
+    parts.releaseCanvas()
+  }
+  const release = () => {
+    if (state.disposed || !pageHidden()) return
+    if (runtime.explorer) return runtime.renew('hidden')
+    // An opening that passed the page's gate before it was hidden is closed once it opened; one
+    // that waits on the gate opens once the page is shown, and is kept.
+    if (runtime.holdsSession) void runtime.settled().then(release)
+  }
+  const stopLeave = watchPageLeave({ release, dispose })
+  return dispose
 }

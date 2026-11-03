@@ -137,13 +137,22 @@ export interface HistorySettings {
   readonly packed: boolean
 }
 
-/** The factor per axis a history is made at of the display's size, 1 to 2: the level's percent,
- *  held to the device's widest side — a history that would pass it is the display's size. Each
- *  frame's colour and validity are textures of their own, so the side is the one limit of the size. */
-function historyFactor(percent: number, width: number, height: number, side: number) {
+/** @internal The most pixels a history frame holds: the 200 % history of a 2560 × 1440 display. A
+ *  display with more draws its history at its own size: a Retina screen holds no frames of 33
+ *  million pixels (four of them with the resurrection, 630 MiB), its own pixels already finer than
+ *  the supersampled history of a common screen. */
+export const HISTORY_MOST_PIXELS = 5120 * 2880
+
+/** @internal The factor per axis a history is made at of the display's size: the level's percent
+ *  (100 or 200: the history's resolve reads an enlarged one at twice the display, `historyResolveWgsl.ts`),
+ *  the display's own size where that history would hold more than `HISTORY_MOST_PIXELS` or pass the
+ *  device's widest side. Each frame's colour and validity are textures of their own, so the side is
+ *  the one limit of the size. */
+export function historyFactor(percent: number, width: number, height: number, side: number) {
   const wanted = clamp(percent / 100, 1, 2)
+  const pixels = width * wanted * height * wanted
   const widest = Math.max(1, side / Math.max(width, height))
-  return wanted > widest ? 1 : wanted
+  return pixels > HISTORY_MOST_PIXELS || wanted > widest ? 1 : wanted
 }
 
 /**

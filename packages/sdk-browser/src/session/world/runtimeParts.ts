@@ -14,6 +14,7 @@ import type { MeasuredWorldOptions } from '../options.ts'
 import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
 import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
+import { pageHidden, pageShown } from './pageLeave.ts'
 
 /** What a world runtime holds between frames: its session, the mirror it was opened on, and what
  *  the next frame or opening owes the scene. */
@@ -84,6 +85,13 @@ async function openSession(
   const { canvas } = inputs
   try {
     const scope = built.source.metadata.scope // its first model's scope, or the default
+    // A hidden page opens no session (its scene still resolves): a tab opened in the background, or
+    // hidden a while (`pageLeave.ts`), holds no GPU memory until it is shown; the reopen is measured
+    // from then. The device is read after, so one lost meanwhile is waited for.
+    if (pageHidden()) {
+      await pageShown()
+      parts.track.shown()
+    }
     await inputs.ready() // a lost device is asked again: it opens on what is granted, or fails
     // The session's code is the `session` family, fetched here, at the open the world already awaits.
     const open = inputs.open ?? (await families.session.load()).openMeasuredWorld
