@@ -72,8 +72,8 @@ fn downsampleMajorantVoxelGrid(
  @builtin(workgroup_id) block:vec3u){
  let slot=mortonEncode3(inBlock);
  groupMajorant[slot]=0.0;
- if(all(vec3i(id)<params.input)){
-  groupMajorant[slot]=vgMajorantOf(inputGrid[vgLinearIndex(id,params.input)]);
+ if(all(vec3i(id)<params.inputSize)){
+  groupMajorant[slot]=vgMajorantOf(inputGrid[vgLinearIndex(id,params.inputSize)]);
  }
  workgroupBarrier();
  // The greatest of the 64 by a tree: each step folds the upper half onto the lower, a barrier between the reads and the writes.
@@ -85,7 +85,7 @@ fn downsampleMajorantVoxelGrid(
   workgroupBarrier();
  }
  if(slot==0u){
-  let outputRes=(params.input+vec3i(3))/4;
+  let outputRes=(params.inputSize+vec3i(3))/4;
   outputGrid[vgLinearIndex(block,outputRes)]=vgSetMajorant(groupMajorant[0]);
  }
 }

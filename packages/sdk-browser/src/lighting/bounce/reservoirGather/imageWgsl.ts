@@ -68,8 +68,9 @@ fn rsGive(r:RsReservoir,N:vec3f,V:vec3f,rough:f32)->RsGive{
  let light=r.s.radiance*r.w;
  let H=normalize(V+r.s.dir);
  let noh=saturate(dot(N,H));
- let r=max(rough,0.01);
- let a2=r*r*r*r;
+ let held=max(rough,0.01);
+ let alpha=held*held;
+ let a2=alpha*alpha;
  let d=noh*noh*(a2-1.0)+1.0;
  let ggx=a2/(3.14159265*d*d);
  return RsGive(light,light*max(dot(N,r.s.dir),0.0),rsTonemap(light*(ggx*0.25)));

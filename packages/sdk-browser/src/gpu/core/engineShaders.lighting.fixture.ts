@@ -25,6 +25,7 @@ import {
   radiosityProbesDrawWgsl,
   radiosityProbesListWgsl,
 } from '../../lighting/surfaceCache/sceneDebug/radiosityProbesWgsl.ts'
+import { reflectionTraceWgsl } from '../../lighting/surfaceCache/sceneDebug/reflectionTraces.ts'
 import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import {
   CAPTURE_COPY_CODE,
@@ -215,6 +216,8 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   BOUNCE_MARK_HAIR: MARK_HAIR_SHADER,
   BOUNCE_MARK_EYE: EYE_MARK_SHADER,
   SCREEN_PROBE_HISTORY_VISUALIZE: HISTORY_VISUALIZE_WGSL,
+  // The reflection ray under the cursor (`autoKernel`, which the list's sweep of the module calls does not read).
+  REFLECTION_TRACES_DEBUG: reflectionTraceWgsl,
   RADIANCE_PROBE_LIST: radianceProbeListWgsl,
   RADIOSITY_PROBES_LIST: radiosityProbesListWgsl,
   RADIOSITY_PROBES_DRAW: radiosityProbesDrawWgsl,

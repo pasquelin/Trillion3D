@@ -42,7 +42,7 @@ struct DebugFigures{atlas:vec2u,shown:vec2u,sliceCount:u32,}
    if(index<figures.sliceCount){
     let valid=usedSlices[index]>0u;
     if(valid){colour=textureSampleLevel(atlasTexture,atlasSampler,slotUv,index,0.0);}
-    if(onBorder(slotUv*vec2f(slotSize),vec2f(0.0),vec2f(slotSize.x),width)){
+    if(onBorder(slotUv*vec2f(slotSize),vec2f(0.0),vec2f(slotSize),width)){
      colour=select(vec4f(0.5,0.5,0.5,1.0),vec4f(0.0,1.0,0.0,1.0),valid);
     }
    }
