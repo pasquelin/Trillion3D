@@ -49,6 +49,8 @@ type DagCluster = {
    *  (`layout.ts`, snapshot header). */
   triangles?: number
   transparent?: boolean
+  /** A blended cluster that casts into the shadow maps (`PageRec.frosted`). */
+  frosted?: boolean
 }
 export type DagRoot = {
   world: MatrixElements

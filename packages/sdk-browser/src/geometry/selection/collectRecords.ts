@@ -3,6 +3,7 @@ import type { Template } from './template.ts'
 import type { PageRec } from './types.ts'
 import type { DrawSource } from './drawSource.ts'
 import type { PageSurface } from '../pages/surface.ts'
+import { castsFrosted } from '../../materials/surface/transparentShadow.ts'
 
 /**
  * ONE record per primitive page, shared by every placement of the primitive — its rows, its
@@ -52,6 +53,7 @@ export function createPageRecords(
       material: surface,
       distanceField,
       transparent,
+      frosted: castsFrosted(surface),
       drawSource,
       // A flat cut has no tree: transparent pages recover their draw order from the source rank,
       // recorded for every class, since a page may turn blended in the session.

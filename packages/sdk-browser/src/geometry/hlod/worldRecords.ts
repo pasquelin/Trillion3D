@@ -20,6 +20,7 @@ import type { WorldDagRoot } from './worldHlod.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { placementsOf } from '../../placement/roots/roots.ts'
 import { surfaceBlends } from '../selection/collectBlend.ts'
+import { castsFrosted } from '../../materials/surface/transparentShadow.ts'
 
 /** A paged record reads its vertices from its page: it holds no host attribute. */
 const PAGED: PageRec['attributes'] = {}
@@ -71,6 +72,7 @@ function worldRecord(page: WorldPage, rank: number, surface: PageSurface, order:
     // translucent section (`ClusterRoot.mixed`); a flattened material is opaque. A cutout is tested
     // as any opaque page's (`geometry/rows/surfaceRow.ts`, `FLAG_MASK`).
     transparent: surfaceBlends(surface),
+    frosted: castsFrosted(surface),
     renderOrder: order,
   }
 }

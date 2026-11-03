@@ -7,7 +7,7 @@
  * `PageInfo` from its cluster's record, its placement's record and world, and the raster reads them
  * as the visibility raster does. A cluster is decoded once per frame, here or there: the list and the
  * decoded clusters are the casters' own, sized for the clusters that may cast
- * (`ClusterState.candidateCount`).
+ * (`shadowCasterCount`).
  */
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'

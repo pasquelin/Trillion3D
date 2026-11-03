@@ -15,6 +15,7 @@ import { rootOfPacked } from '../../../geometry/selection/placements.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { rootWorldBox, worldStretch } from '../../../geometry/selection/rootWorld.ts'
 import { growClusterBox } from './spheres.ts'
+import { castsIntoMaps } from '../../../materials/surface/transparentShadow.ts'
 
 /** What the followers read of the runtime: the lights' changes and mobility, and the layout's
  *  clusters. */
@@ -45,7 +46,7 @@ function declareResident(rt: FollowRuntime, wants: (rec: PageRec) => boolean) {
   for (let i = 0; i < count; i++) {
     const page = pages[i],
       rec = layout.recordOf(page)
-    if (!rec || rec.transparent || !wants(rec)) continue
+    if (!rec || !castsIntoMaps(rec) || !wants(rec)) continue
     const rank = rootOfPacked(layout.placement, page)
     if (rank < 0) continue
     let box = perRoot.get(rank)

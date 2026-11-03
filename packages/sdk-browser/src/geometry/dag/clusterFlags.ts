@@ -3,8 +3,10 @@
 
 /** The cluster is owned by no culling leaf: never selected. */
 export const CLUSTER_NEVER = 2,
-  /** The cluster is blended: its triangle share is counted apart, as on the CPU, and it casts nothing
-   *  into the shadow maps (`../../materials/surface/transparentShadow.ts`). */
-  CLUSTER_TRANSPARENT = 4
+  /** The cluster is blended: its triangle share is counted apart, as on the CPU. */
+  CLUSTER_TRANSPARENT = 4,
+  /** The blended cluster casts nothing into the shadow maps (`castsIntoMaps`,
+   *  `../../materials/surface/transparentShadow.ts`): every one but a frosted one. */
+  CLUSTER_MAPLESS = 16
 /** Detail level travels in the flags' high bits: a single pass reads it, at emit. */
 export const CLUSTER_LEVEL_SHIFT = 8

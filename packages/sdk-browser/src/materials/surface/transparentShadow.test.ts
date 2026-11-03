@@ -1,16 +1,26 @@
 // `transparentShadow`: a blended surface of normal blending casts a shadow as dark as it is opaque, as
 // a translucent object shadow — its opacity filtered into the light's mask, the same at every image —
 // under any shadow maps. The surface itself casts nothing into the maps: no record flag, no cutout
-// row, no cluster bit, and the casters kernel passes every blended cluster by.
+// row, and the casters kernel passes every blended cluster by (`CLUSTER_MAPLESS`). A frosted
+// transmissive surface is the exception: it casts into the maps as an opaque one does (`castsFrosted`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { asksTransparentShadow } from './transparentShadow.ts'
+import {
+  asksTransparentShadow,
+  castsFrosted,
+  castsIntoMaps,
+  FROSTED_ROUGHNESS,
+} from './transparentShadow.ts'
 import { layers, lit } from '../table/materialTable.fixture.ts'
 import { surfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { FLAG_MASK } from '../../visibility/types.ts'
 import { packClusterFlags } from '../../geometry/dag/layout.ts'
-import { CLUSTER_NEVER, CLUSTER_TRANSPARENT } from '../../geometry/dag/clusterFlags.ts'
+import {
+  CLUSTER_MAPLESS,
+  CLUSTER_NEVER,
+  CLUSTER_TRANSPARENT,
+} from '../../geometry/dag/clusterFlags.ts'
 import { vsmRenderCandidatesWgsl } from '../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
 import { translucentCastersOf } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
 
@@ -44,14 +54,15 @@ test('the row of such a surface is no cutout row: the maps never cut it', () => 
   assert.equal(row({ ...blended, transparentShadow: false }), 0)
 })
 
-test('a blended cluster carries its bit alone, and the casters kernel passes it by', () => {
+test('a blended cluster carries its bit alone, and the casters kernel passes it by, but a frosted one', () => {
   const flags = packClusterFlags(false, 3, true)
   assert.equal(flags & CLUSTER_TRANSPARENT, CLUSTER_TRANSPARENT)
+  assert.equal(flags & CLUSTER_MAPLESS, CLUSTER_MAPLESS, 'left out of the maps')
   assert.equal(flags >>> 8, 3, 'the level is untouched')
   assert.equal(packClusterFlags(true, 0, true) & CLUSTER_NEVER, CLUSTER_NEVER)
   assert.match(
     vsmRenderCandidatesWgsl(),
-    /if\(\(cluster\.flags&\(CLUSTER_NEVER\|CLUSTER_TRANSPARENT\)\)!=0u\)\{return;\}/,
+    /if\(\(cluster\.flags&\(CLUSTER_NEVER\|CLUSTER_MAPLESS\)\)!=0u\)\{return;\}/,
   )
 })
 
@@ -69,4 +80,24 @@ test('a node drawing a blended surface that asks casts a translucent object shad
   // A surface that no longer asks makes no caster, the list read again with the blend items.
   blendState.blendGpu = [{ ...asking, surface: { ...asking.surface, transparentShadow: false } }]
   assert.equal(translucentCastersOf(rt, false).length, 0)
+})
+
+test('a frosted transmissive surface casts into the shadow maps, a clear one lets the light through', () => {
+  const glass = { transparent: true, transmission: 0.5 }
+  assert.equal(castsFrosted({ ...glass, roughness: 0.6 }), true, 'a frosted globe')
+  assert.equal(castsFrosted({ ...glass, roughness: FROSTED_ROUGHNESS }), true, 'at the threshold')
+  assert.equal(castsFrosted({ ...glass, roughness: 0.05 }), false, 'a window')
+  assert.equal(
+    castsFrosted({ transparent: true, roughness: 0.6 }),
+    false,
+    'blended, transmitting nothing',
+  )
+  for (const kind of [{ water: true }, { sky: true }, { family: 'shadow' }])
+    assert.equal(castsFrosted({ ...glass, roughness: 0.6, ...kind }), false, JSON.stringify(kind))
+  // A frosted blended cluster stays in the maps, as an opaque one does.
+  assert.equal(packClusterFlags(false, 0, true, false) & CLUSTER_MAPLESS, 0)
+  assert.equal(packClusterFlags(false, 0, false) & CLUSTER_MAPLESS, 0)
+  assert.equal(castsIntoMaps({ transparent: true, frosted: true }), true)
+  assert.equal(castsIntoMaps({ transparent: true }), false, 'clear glass')
+  assert.equal(castsIntoMaps({}), true, 'opaque')
 })

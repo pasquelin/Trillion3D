@@ -12,12 +12,13 @@ import {
 import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { castsFrosted } from '../../../materials/surface/transparentShadow.ts'
 
 /**
  * THE SCENE THE RAYS ARE CAST THROUGH, with the meshes a world cut at run time in it: the structure the compiler wrote
  * (`WebgpuPagesRuntime.context.rayTracing`, none for a scene made in place, and none until an image asks for it: `askRayTracing`) and, after it, the tree of each run-time primitive the cut
  * places (`ClusterRoot.rayTracing`, built where the mesh is cut), each flagged as the material of the first root that places it
- * (`RAY_TRACING_FLAG_*`: double-sided, masked, translucent). The same object while the primitives are the same, so that a scene trace made
+ * (`RAY_TRACING_FLAG_*`: double-sided, masked, translucent — a frosted surface not, `castsFrosted`). The same object while the primitives are the same, so that a scene trace made
  * for it is kept (`ensureSceneTrace`).
  */
 
@@ -32,6 +33,8 @@ interface TracedRoot {
       readonly alphaTest: number
       readonly transparent: boolean
       readonly sky?: boolean
+      readonly transmission?: number
+      readonly roughness?: number
     }
   }
 }
@@ -41,7 +44,10 @@ function flagsOf(wearing: readonly TracedRoot[]) {
   const surfaces = wearing.map((root) => root.worn?.surface)
   const any = (has: (surface: NonNullable<(typeof surfaces)[number]>) => boolean) =>
     surfaces.some((surface) => !!surface && has(surface))
-  const translucent = surfaces.length > 0 && surfaces.every((surface) => surface?.transparent)
+  // A frosted surface stops a shadow ray as it casts into the maps (`castsFrosted`).
+  const translucent =
+    surfaces.length > 0 &&
+    surfaces.every((surface) => surface?.transparent && !castsFrosted(surface))
   const sky = surfaces.length > 0 && surfaces.every((surface) => surface?.sky === true)
   return (
     (sky ? RAY_TRACING_FLAG_SKY : 0) |

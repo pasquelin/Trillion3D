@@ -2,6 +2,7 @@ import type { PageRec } from '../selection/types.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { awaitsPageBytes } from '../rows/page/pageSlots.ts'
 import { rowHasGeometry } from '../rows/page/pageRow.ts'
+import { castsIntoMaps } from '../../materials/surface/transparentShadow.ts'
 import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
 import { noteClass, type PresentClasses } from '../../gpu/core/presentClasses.ts'
@@ -65,8 +66,14 @@ const noteDisplaced = (r: Records, n: number, key: number) => {
   r.displacedOf.set(n, key + 1)
 }
 
+/** Whether page record `rec` draws from a cluster record of its own: one the shadow maps draw
+ *  (`castsIntoMaps`) — an opaque one, and a frosted blended one —; another blended one draws from its
+ *  slot itself (`../../blend/transparent/spans.ts`). */
+const drawsFromRecord = (rec: PageRec) => castsIntoMaps(rec) && rowHasGeometry(rec)
+
 /** Cluster record `n` made current for page `page` in its slot `offset`: written when it is
- *  absent, at another slot or at another epoch of the surfaces. */
+ *  absent, at another slot or at another epoch of the surfaces. Only an opaque one is shaded from the
+ *  visibility buffer: its class and surface alone are counted. */
 const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: number) => {
   const { clusters } = r
   const held = r.slotOf.get(n) - 1
@@ -82,8 +89,8 @@ const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: numbe
     }
     const flags = written.words[CLUSTER_INFO.at.flags]
     noteDisplaced(r, n, flags & FLAG_DISPLACED && !(flags & UNTESSELLATED) ? written.classKey : -1)
+    clusters.surfaces.set(n, rec.material)
   }
-  clusters.surfaces.set(n, rec.material)
   if (held < 0) r.stage!.measure(n)
   r.pageOf.set(n, page + 1)
   r.slotOf.set(n, offset + 1)
@@ -100,8 +107,8 @@ const release = (r: Records, n: number) => {
   for (const map of [r.pageOf, r.slotOf, r.epochOf, r.classOf]) map.set(n, 0)
 }
 
-/** Residency flag of a page, and the candidate count: a blended cluster draws in the blend pass
- *  and is not counted. Idempotent. */
+/** Residency flag of a page, and the counts: the cut's candidates, the opaque pages — a blended
+ *  cluster draws in the blend pass —, and the shadow maps' casters (`castsIntoMaps`). Idempotent. */
 const setResident = (r: Records, page: number, rec: PageRec, resident: boolean) => {
   const { clusters } = r
   const value = resident ? 1 : 0
@@ -110,6 +117,7 @@ const setResident = (r: Records, page: number, rec: PageRec, resident: boolean) 
   clusters.noteResidencyChange(page)
   r.onResidenceChange(rec, page)
   if (!rec.transparent) clusters.candidateCount += resident ? 1 : -1
+  if (castsIntoMaps(rec)) clusters.casterCount += resident ? 1 : -1
 }
 
 /** The cut was made anew: its packing may rank the records otherwise, and its buffer holds none.
@@ -129,7 +137,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
   for (let i = 0; i < count; i++) {
     const page = pages[i],
       rec = r.recordOf(page)
-    if (!rec || rec.transparent || !rowHasGeometry(rec)) continue
+    if (!rec || !drawsFromRecord(rec)) continue
     const offset = clusters.offsetOf(page)
     if (offset >= 0 && !awaitsPageBytes(rec)) ensure(r, infoOf(target, page), page, rec, offset)
   }
@@ -157,9 +165,7 @@ const followTouched = (r: Records, target: InfoTarget) => {
     if (!rec) continue
     const offset = clusters.offsetOf(page),
       inSlot = offset >= 0 && !awaitsPageBytes(rec)
-    // An opaque cluster draws from its record; a blended one from its slot itself
-    // (`../../blend/transparent/spans.ts`).
-    if (!rec.transparent && rowHasGeometry(rec)) {
+    if (drawsFromRecord(rec)) {
       const n = infoOf(target, page)
       if (inSlot) ensure(r, n, page, rec, offset)
       else release(r, n)
@@ -208,8 +214,9 @@ const recordBytes = (r: Records) =>
 
 /**
  * THE RESIDENCY OF THE CLUSTERS THE CUT DRAWS. A packed page is resident for the cut once its bytes
- * are in their pool slot (`offsetOf`, `awaitsPageBytes`) and, for an opaque cluster, its cluster
- * record — the words every placement of it shares: its slot, its geometry, its surface — is written
+ * are in their pool slot (`offsetOf`, `awaitsPageBytes`) and, for an opaque cluster or a frosted
+ * blended one (`drawsFromRecord`), its cluster record — the words every placement of it shares: its
+ * slot, its geometry, its surface — is written
  * where the GPU reads it (`../dag/info/clusterInfoLayout.ts`). The record is written in the pass
  * that flags the page, so the cut that reads the flag reads the record: no cluster waits for a
  * row, none is claimed from a table, none is a late page.
