@@ -58,6 +58,9 @@ export type SurfaceDisplacement = {
   readonly uvDensities?: readonly number[]
 }
 
+/** The shaded fields of the surface a mesh wears (`PageSurface`), what its material record is
+ *  written from: its parameters, maps and graph, and how a blended one takes the fog, the clouds,
+ *  the lighting and the shadows. */
 export type VisMaterial = {
   baseColor: [number, number, number]
   metalness: number

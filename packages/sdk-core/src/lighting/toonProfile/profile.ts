@@ -1,12 +1,6 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { Texture } from '../../world/texture/texture.ts'
 
-/**
- * A toon profile: what the toon shading of a material reads beside the material's own values — the ramps that turn the light into
- * bands, the patterns that offset the ramps, the shadow's hatching and how much of the diffuse indirect light the surface keeps. Colours are
- * linear RGB.
- */
-
 /** A key of a ramp: the position along it, in [0, 1], and the value there — a number for a grey, three numbers for a colour. */
 export type ToonColourKey = readonly [
   time: number,
@@ -15,6 +9,11 @@ export type ToonColourKey = readonly [
 /** A key of a curve: the position along it, in [0, 1], and its value there. */
 export type ToonCurveKey = readonly [time: number, value: number]
 
+/**
+ * A toon profile: what the toon shading of a material reads beside the material's own values — the ramps that turn the light into
+ * bands, the patterns that offset the ramps, the shadow's hatching and depth, and how much of the indirect light, diffuse and specular, the surface keeps. Colours are
+ * linear RGB.
+ */
 export interface ToonProfile {
   /** The diffuse ramp over the cosine of the normal with the light, remapped from [-1, 1] to [0, 1]; between its keys it is linear, before the first and after the last the key's value. */
   diffuseRamp: readonly ToonColourKey[]
