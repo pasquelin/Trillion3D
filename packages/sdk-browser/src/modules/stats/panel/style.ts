@@ -56,7 +56,7 @@ export const STYLE = `
   --accent:#3b82f6;--accent-soft:rgba(59,130,246,.3);--row-h:1.85em;--ctl-h:1.5em;--ctl-r:.42em;
   --ctl-line:rgba(255,255,255,.2);--ctl-hover:rgba(255,255,255,.42);--ctl-fill:rgba(255,255,255,.04)}
 .t3s{position:absolute;z-index:5;pointer-events:auto;box-sizing:border-box;
-  --w1:clamp(18rem,34cqw,31rem);width:var(--w1);max-width:calc(100% - 1.5rem);max-height:calc(100% - 1.5rem);
+  --w1:clamp(15rem,26cqw,24rem);width:var(--w1);max-width:calc(100% - 1.5rem);max-height:calc(100% - 1.5rem);
   min-width:min-content;display:flex;flex-direction:column;
   font:500 clamp(9px,calc(0.38cqw + 6.6px),12px)/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   color:#e5e7eb;${SURFACE};border-radius:.6em;font-variant-numeric:tabular-nums;user-select:none;
