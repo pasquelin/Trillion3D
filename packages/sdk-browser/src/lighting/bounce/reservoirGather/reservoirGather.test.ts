@@ -66,7 +66,7 @@ test('the occlusion trace is a fraction of half the screen’s height with a tol
   assert.match(resample, /let halfHeight=reflectionView\.slab\.x\*0\.5\*view\.viewport\.y;/)
   assert.match(resample, /reflectionView\.slab\.z\/reflectionView\.slab\.x\*len/)
   const image = imageProgram()
-  assert.match(image, /let r=max\(rough,0\.01\);/)
+  assert.match(image, /let held=max\(rough,0\.01\);\s*let alpha=held\*held;\s*let a2=alpha\*alpha;/)
   assert.match(image, /c\/max\(1\.0-rsLuma\(c\),0\.000001\)/)
 })
 
