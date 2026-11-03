@@ -54,7 +54,7 @@ export const STATS_COUNTERS = [
   { field: 'shadowResolutionBias', key: 'shadows.resolutionBias', tab: 'shadows', unit: 'count' },
   { field: 'gpuFrameTargetBytes', key: 'memory.screen', tab: 'memory', unit: 'MiB' },
   { field: 'shadowPoolBytes', key: 'memory.shadows', tab: 'memory', unit: 'MiB' },
-  { field: 'geometryPoolBytes', key: 'memory.geometry', tab: 'memory', unit: 'MiB' },
+  { field: 'geometryPoolAllocatedBytes', key: 'memory.geometry', tab: 'memory', unit: 'MiB' },
   { field: 'texturePoolBytes', key: 'memory.textures', tab: 'memory', unit: 'MiB' },
   { field: 'textureLiveBytes', key: 'memory.liveTextures', tab: 'memory', unit: 'MiB' },
   { field: 'selectedTriangles', key: 'scene.trianglesSelected', tab: 'scene', unit: 'count' },

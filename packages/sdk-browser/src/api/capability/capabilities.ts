@@ -22,6 +22,17 @@ export const webgpuUnavailable = (reason: string) =>
       'Open the page in a browser with WebGPU enabled.',
   )
 
+/** The refusal of a world whose device the GPU lost `losses` times in a row, each soon after its
+ *  grant, the last for `message`: it asks for no other (`final` in its details, beside the losses
+ *  every reopen recovers from, `markWebgpuLost`). */
+export const webgpuLost = (losses: number, message: string) =>
+  new EngineError(
+    'WEBGPU_LOST',
+    `The GPU lost Trillion3D's device ${losses} times in a row (${message}): it has no room for ` +
+      'this page now. Close other pages that draw with the GPU, then reload.',
+    { final: true, losses, message },
+  )
+
 /** The capabilities of a machine that grants nothing, and why. */
 const unavailable = (reason: string): GpuCapabilities => ({
   tier: 'unavailable',

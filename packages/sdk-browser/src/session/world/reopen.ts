@@ -3,10 +3,10 @@ import { keepCanvasImage, releaseCanvasImage } from '../../gpu/core/canvasHandov
 import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
-/** Why a world's session opens again: a lost device, or an option the engine cannot take in place
- *  (a budget split, a scope). Content never does: every mesh, material, model and partition joins
+/** Why a world's session opens again: a lost device, an option the engine cannot take in place
+ *  (a budget split, a scope), or its page shown again after it was hidden a while (`pageLeave.ts`). Content never does: every mesh, material, model and partition joins
  *  the session running, and what it cannot take is refused by name (`noticeRefused`). */
-export type ReopenCause = 'device-lost' | 'option'
+export type ReopenCause = 'device-lost' | 'option' | 'hidden'
 
 /** The measure of a reopen in flight: its causes, its start, the display frames it lasted. */
 type Reopening = { causes: Set<ReopenCause>; start: number; frames: number; tick(): void }
@@ -119,6 +119,11 @@ export function worldReopens(
     },
     /** A session drew: the reopen that led to it is said. */
     drew: () => settle(true),
+    /** The page was shown after the reopen in flight waited on it (`pageShown`): its measure starts
+     *  now, so it says what the reopen cost, not how long the page was hidden. */
+    shown() {
+      if (state.reopening) Object.assign(state.reopening, { start: cpuNow(), frames: 0 })
+    },
     /** No session follows for now — nothing to draw, or one failed to open: the kept image goes. */
     none() {
       releaseCanvasImage(canvas)

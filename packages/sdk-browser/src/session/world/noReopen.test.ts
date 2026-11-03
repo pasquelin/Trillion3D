@@ -15,14 +15,14 @@ import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
 
 /** Every cause of a reopen: adding one to the type breaks this table, and the proof with it. */
-const CAUSES: Record<ReopenCause, true> = { 'device-lost': true, option: true }
+const CAUSES: Record<ReopenCause, true> = { 'device-lost': true, option: true, hidden: true }
 
 /** A model of `count` meshes, `cells` partitions it places meshes by (`loadedModel`). */
 const model = (count: number, cells: object[] = []) =>
   loadedModel(meshLinks(count), { partitions: cells }).loaded
 
-test('the causes of a reopen are a lost device and an option, and no content change', () => {
-  assert.deepEqual(Object.keys(CAUSES).sort(), ['device-lost', 'option'])
+test('the causes of a reopen are a lost device, an option and a page shown again, and no content change', () => {
+  assert.deepEqual(Object.keys(CAUSES).sort(), ['device-lost', 'hidden', 'option'])
 })
 
 test('meshes, materials, rows, models and partitions join and leave one session, never a second', async () => {

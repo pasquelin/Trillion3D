@@ -117,6 +117,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         onFrame: (metrics) => runtime.afterDraw(metrics),
       }),
     opened: (explorer, given) => {
+      device.opened()
       switches.apply(explorer, given)
       diagnostic.apply(explorer)
       views.attach(explorer)

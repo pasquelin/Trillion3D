@@ -966,7 +966,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'memory.geometry': word(
     'Geometry',
-    'The geometry page pool reserved on the GPU, used or not; its use is in Scene.',
+    "The geometry page pool's buffer on the GPU: a slot for each page the scene can hold at once, within its budget (Scene).",
   ),
   'memory.textures': word(
     'Texture pool',
@@ -1002,12 +1002,12 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Geometry pages resident in memory; rises with the detail loaded.',
   ),
   'scene.poolUsed': word(
-    'Geometry pool used',
-    'Bytes of the geometry pool that hold pages; rises as pages load.',
+    'Geometry pool held',
+    "Bytes the geometry pool's buffer holds on the GPU: its slots, as many as the scene's pages need within the budget and the device's limits.",
   ),
   'scene.poolCapacity': word(
-    'Geometry pool capacity',
-    'Bytes reserved for the geometry pool; set by the scene and the device limits.',
+    'Geometry pool budget',
+    'Bytes the geometry pool may hold at most (`geometryPoolBytes`); a scene with fewer pages holds less.',
   ),
   'scene.lights': word('Lights', 'Scene lights that lit the frame.'),
 
