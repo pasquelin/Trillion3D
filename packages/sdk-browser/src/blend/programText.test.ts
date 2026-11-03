@@ -154,7 +154,8 @@ const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef
 // Retaken when the shadow trace lost its block vote and its subgroup plumbing, and a translucent fragment's own trace
 // took at least `VSM_UNFILTERED_RAYS` rays, as it is never denoised.
 // Retaken when the `wireframe` view, the x-ray's image under a second name, went: the edges are the x-ray's alone.
-const BLEND = '78732cd9e7ded529476b85499f892c8b23825f2d71e996dd3822d4ce34554eb3'
+// Retaken when a light of no ray, the default, took the filtered read of its map (`traceFilteredWgsl.ts`) in place of one tap.
+const BLEND = '678826ed82cd5c1bf8636e26bfd72a8bc8686f2a556f9185b5815f212377a598'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

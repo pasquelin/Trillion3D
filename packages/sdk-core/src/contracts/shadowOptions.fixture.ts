@@ -11,7 +11,7 @@ export const presetShadows = (level: 'smooth' | 'balanced' | 'fine' | 'max') =>
 
 /** The shadow maps' own settings at their defaults, the reference's fourth row. */
 export const SHADOW_MAP_DEFAULTS = {
-  ...{ shadowClipmapFirstLevel: 6, shadowClipmapLastLevel: 22 },
+  ...{ shadowClipmapFirstLevel: 3, shadowClipmapLastLevel: 22 },
   ...{ shadowClipmapFirstCoarseLevel: 15, shadowClipmapLastCoarseLevel: 18 },
   ...{ shadowClipmapZRangeScale: 1000, shadowMarkCoarsePagesDirectional: 2 },
   shadowClipmapMinCameraViewportWidth: 0,
@@ -24,8 +24,8 @@ export const SHADOW_MAP_DEFAULTS = {
   ...{ shadowMarkCoarsePagesLocal: 1, shadowResolutionLodBiasDirectional: -1.5 },
   ...{ shadowResolutionLodBiasDirectionalMoving: -1.5, shadowResolutionLodBiasLocal: -1 },
   ...{ shadowResolutionLodBiasLocalMoving: 1, shadowLightActiveFrameCount: 10 },
-  ...{ shadowRayCountDirectional: 1, shadowSamplesPerRayDirectional: 4 },
-  ...{ shadowRayCountLocal: 1, shadowSamplesPerRayLocal: 4, shadowMaxPhysicalPages: 4096 },
+  ...{ shadowRayCountDirectional: 0, shadowSamplesPerRayDirectional: 4 },
+  ...{ shadowRayCountLocal: 0, shadowSamplesPerRayLocal: 4, shadowMaxPhysicalPages: 4096 },
   ...{ shadowDistantLightMode: 1, shadowMaxDistantUpdatePerFrame: 1 },
   ...{ shadowVirtualEnable: true },
   ...{ shadowCsmMaxCascades: 10 },

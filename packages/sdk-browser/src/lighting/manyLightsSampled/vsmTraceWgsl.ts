@@ -67,7 +67,8 @@ fn ${VSM_TRACE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  let P=worldAt(vec2f(screen)+vec2f(0.5),hizOpaqueDepth(vec2i(screen)));
  let N=normalize(textureLoad(colours,vec2i(screen),${closures ? 'pickedNormalLayer(vec2i(screen))' : SURFACE_COLOUR_LAYERS.normal},0).xyz);
  vsmTraceAt(vec2f(screen)+vec2f(0.5));
- completeSample(c,vsmTraceFactor(shadowSliceRecord(slice),P,N)<0.5);
+ // Occluded with the chance the share leaves dark: a soft share stays soft over the samples it is averaged in.
+ completeSample(c,vsmTraceFactor(shadowSliceRecord(slice),P,N)<blueNoiseScalar(screen,vsmView.frameIndex));
 }`,
     [
       ...(closures ? [CLOSURE_PICK_WGSL] : []),

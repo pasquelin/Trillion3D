@@ -1,6 +1,6 @@
 // The trace's per-light rules, read from the shipped WGSL: a hair pixel's receiver plane faces the
 // light, and only a local light of no width drops its steps (a sun's rays march theirs, its disk
-// of no width or not; a single tap takes none), and a ray's point on the light's disk: a sun's by the
+// of no width or not; a light of no ray takes its filtered read and marches nothing), and a ray's point on the light's disk: a sun's by the
 // exact map, a local light's by the approximate equal-area one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -40,7 +40,7 @@ test('the surface info of an opaque pixel carries the hair model of its flags', 
 })
 
 test("only a local light's point source drops its steps; a sun's disk of no width keeps them", () => {
-  assert.match(trace, /if\(single\|\|\(s==0\.0&&!directional\)\)\{stepCount=0;\}/)
+  assert.match(trace, /if\(s==0\.0&&!directional\)\{stepCount=0;\}/)
   assert.doesNotMatch(trace, /if\(s==0\.0\)\{stepCount=0;\}/)
 })
 
@@ -97,9 +97,9 @@ test("a ray's cosine is its cone's own: finite where the sine reaches 1, and the
   assert.ok(rim.dir.every(Number.isFinite))
 })
 
-test('every lane traces exactly its ray count: no vote stops the loop, the result holds the cap', () => {
-  assert.match(trace, /for\(var i=0u;i<rayCap;i\+\+\)\{\n {2}if\(traced\)\{/)
-  assert.match(trace, /let rayCount=rayCap;/)
+test('every lane traces exactly its ray count: no vote stops the loop, the result holds the count', () => {
+  assert.match(trace, /for\(var i=0u;i<rays;i\+\+\)\{\n {2}if\(traced\)\{/)
+  assert.match(trace, /result\.rayCount=rays;/)
   assert.doesNotMatch(trace, /stopIndex|\bstopped=|vsmVote|subgroupAll/)
 })
 
@@ -176,6 +176,7 @@ test('only a fragment’s own trace takes a floor of unfiltered rays: a projecti
   assert.ok(
     lone.includes('let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);'),
   )
-  // The tap tests read the effective count, so no ray stays no ray.
-  for (const text of [trace, lone]) assert.match(text, /let single=directional&&rays==0u;/)
+  // The filtered read tests the effective count, so no ray stays no ray.
+  for (const text of [trace, lone])
+    assert.match(text, /if\(rays==0u\)\{\n\s*if\(directional\)\{result=vsmSunFiltered\(/)
 })

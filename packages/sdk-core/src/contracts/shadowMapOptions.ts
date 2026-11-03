@@ -14,14 +14,15 @@ import {
 export const SHADOW_RAY_COUNT_MAX = 16
 
 /** The rays a trace that nothing averages takes (`vsmEffectiveRays`): a frame with no temporal accumulation (a still capture, antialiasing that is not temporal) or a
- *  translucent fragment's own trace, which no mask denoise filters, where the one-ray default (`shadowRayCountDirectional`, `shadowRayCountLocal`) would leave binary noise or a frozen
- *  pattern. The count the soft shadows were drawn with before that default; a light of no ray (0) keeps its one tap. */
+ *  translucent fragment's own trace, which no mask denoise filters, where one ray (`shadowRayCountDirectional`, `shadowRayCountLocal`) would leave binary noise or a frozen
+ *  pattern. A light of no ray (0, the default) keeps its filtered read, which holds no noise. */
 export const VSM_UNFILTERED_RAYS = 8
 
 /** The clipmaps, the coarse pages, the marking of pages and the first person clipmap. */
 const CLIPMAP_AND_MARKING_RULES = /* @__PURE__ */ (() =>
   [
-    integer('shadowClipmapFirstLevel', 6, [0, 30]),
+    // 3, finer than the reference's 6: its 1.28 m level steps a millimetre part's shadow over a pixel's width near the eye (declared).
+    integer('shadowClipmapFirstLevel', 3, [0, 30]),
     integer('shadowClipmapLastLevel', 22, [0, 30]),
     flag('shadowFirstPersonClipmap', true),
     integer('shadowFirstPersonClipmapFirstLevel', 8, [0, 30]),
@@ -128,9 +129,9 @@ const FILTERING_AND_LOD_RULES = /* @__PURE__ */ (() =>
 /** The rays of the soft shadows, the page pool, the distant lights, the resolutions and the translucent surfaces. */
 const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   [
-    integer('shadowRayCountDirectional', 1, [0, SHADOW_RAY_COUNT_MAX]),
+    integer('shadowRayCountDirectional', 0, [0, SHADOW_RAY_COUNT_MAX]),
     integer('shadowSamplesPerRayDirectional', 4, [0, 64]),
-    integer('shadowRayCountLocal', 1, [0, SHADOW_RAY_COUNT_MAX]),
+    integer('shadowRayCountLocal', 0, [0, SHADOW_RAY_COUNT_MAX]),
     integer('shadowSamplesPerRayLocal', 4, [0, 64]),
     count('shadowMaxPhysicalPages', 4096, 1),
     integer('shadowDistantLightMode', 1, [0, 2]),
@@ -194,7 +195,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  *
  * | setting | default | smooth balanced fine cinematic |
  * |---|---|---|
- * | `shadowClipmapFirstLevel` | 6 | |
+ * | `shadowClipmapFirstLevel` | 3 | |
  * | `shadowClipmapLastLevel` | 22 | |
  * | `shadowClipmapFirstCoarseLevel` | 15 | |
  * | `shadowClipmapLastCoarseLevel` | 18 | |
@@ -286,9 +287,9 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowResolutionLodBiasLocal` | -1 | 1 -1 -1 -1 |
  * | `shadowResolutionLodBiasLocalMoving` | 1 | 2 2 1 0 |
  * | `shadowLightActiveFrameCount` | 10 | |
- * | `shadowRayCountDirectional` | 1 | 0 1 1 4 |
+ * | `shadowRayCountDirectional` | 0 | 0 0 0 0 |
  * | `shadowSamplesPerRayDirectional` | 4 | 2 2 4 8 |
- * | `shadowRayCountLocal` | 1 | 0 1 1 4 |
+ * | `shadowRayCountLocal` | 0 | 0 0 0 0 |
  * | `shadowSamplesPerRayLocal` | 4 | 2 2 4 8 |
  * | `shadowMaxPhysicalPages` | 4096 | 512 512 2048 8192 |
  * | `shadowDistantLightMode` | 1 | |
@@ -592,9 +593,9 @@ const BALANCED_SHADOWS = {
   // -1 from this level up, finer than the reference's rows (1, 0, 0): their spot shadows step in texels (declared, 2026-10-30).
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 2,
-  shadowRayCountDirectional: 1,
+  shadowRayCountDirectional: 0,
   shadowSamplesPerRayDirectional: 2,
-  shadowRayCountLocal: 1,
+  shadowRayCountLocal: 0,
   shadowSamplesPerRayLocal: 2,
   shadowMaxPhysicalPages: 512,
   shadowMaxResolution: 1024,
@@ -609,9 +610,9 @@ const FINE_SHADOWS = {
   shadowResolutionLodBiasDirectionalMoving: 0,
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 1,
-  shadowRayCountDirectional: 1,
+  shadowRayCountDirectional: 0,
   shadowSamplesPerRayDirectional: 4,
-  shadowRayCountLocal: 1,
+  shadowRayCountLocal: 0,
   shadowSamplesPerRayLocal: 4,
   shadowMaxPhysicalPages: 2048,
   shadowMaxResolution: 1024,
@@ -625,9 +626,9 @@ const CINEMATIC_SHADOWS = {
   shadowResolutionLodBiasDirectionalMoving: -1.5,
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 0,
-  shadowRayCountDirectional: 4,
+  shadowRayCountDirectional: 0,
   shadowSamplesPerRayDirectional: 8,
-  shadowRayCountLocal: 4,
+  shadowRayCountLocal: 0,
   shadowSamplesPerRayLocal: 8,
   shadowMaxPhysicalPages: 8192,
   shadowMaxResolution: 4096,

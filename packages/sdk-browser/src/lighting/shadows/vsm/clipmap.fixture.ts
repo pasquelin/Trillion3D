@@ -1,6 +1,11 @@
 // The sun's clipmap tests' camera and light-space helpers.
 import { createVsmClipmap, type VsmClipmap } from './clipmap.ts'
-import { VSM_DEFAULT_SHADOWS, vsmSunLevels, type VsmMapSettings } from './mapSettings.ts'
+import {
+  VSM_DEFAULT_MAPS,
+  VSM_DEFAULT_SHADOWS,
+  vsmSunLevels,
+  type VsmMapSettings,
+} from './mapSettings.ts'
 import { transformAffinePoint } from '../../../../../math/src/vector/vector.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 
@@ -8,13 +13,21 @@ export const SUN = { id: 'sun', direction: [0.3, -0.9, 0.2] }
 /** A 90° perspective camera (x_clip = x_view); its kind is the camera's `perspective`. */
 export const PROJECTION = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.1, 0]
 export const VIEW = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-export const LEVELS = vsmSunLevels(VSM_DEFAULT_SHADOWS)
+/** The tests' clipmap starts at level 6, the reference's, whatever the default (`shadowClipmapFirstLevel`): the numbers
+ *  of its mechanics — snaps, page shifts, depth ranges — are written for it. */
+const SHADOWS = { ...VSM_DEFAULT_SHADOWS, shadowClipmapFirstLevel: 6 }
+export const LEVELS = vsmSunLevels(SHADOWS)
 
 /** The settings `changes` write over the defaults, at scene frame `frame`. */
 export const mapsOf = (changes: Partial<typeof VSM_DEFAULT_SHADOWS>, frame = 0) =>
-  ({ shadows: { ...VSM_DEFAULT_SHADOWS, ...changes }, frame }) as VsmMapSettings
+  ({ ...VSM_DEFAULT_MAPS, shadows: { ...SHADOWS, ...changes }, frame }) as VsmMapSettings
 
-export function frame(cache: VsmCacheManager, eye: number[], width = 1024, maps?: VsmMapSettings) {
+export function frame(
+  cache: VsmCacheManager,
+  eye: number[],
+  width = 1024,
+  maps: VsmMapSettings = mapsOf({}),
+) {
   return createVsmClipmap(
     cache,
     SUN,
@@ -69,7 +82,7 @@ export const clipDepth = (level: VsmClipmap['levels'][number], z: number) =>
 export function firstPersonFrames(
   cache: VsmCacheManager,
   frames: number,
-  maps?: ReturnType<typeof mapsOf>,
+  maps: ReturnType<typeof mapsOf> = mapsOf({}),
 ) {
   let own!: VsmClipmap
   for (let n = 0; n < frames; n++) {

@@ -1,15 +1,13 @@
 // The receiver-plane biases of the rays, run from the shipped WGSL: the plane's lift is twice the
 // depth it climbs toward the light over a step, never below 0; a sun ray's bias is that lift over
-// its start dither, the slope held, less what its start offset gained (it reads no page); a sun's
-// one tap and a local ray take the lift from their receiver to the centre of the texel their start
-// falls in, held to a cap.
+// its start dither, the slope held, less what its start offset gained (it reads no page); a local
+// ray takes the lift from its receiver to the centre of the texel its start falls in, held to a cap.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
-import { VSM_UNIT_PER_CM } from '../constants.ts'
 import { vsmLayout } from '../layout.ts'
 
 const CODE = vsmSunsProjectionWgsl(
@@ -40,9 +38,8 @@ const biasOver = (rec: object, word: number) =>
       startOffset: number,
       slope: number[],
     ) => number
-    vsmSunTapBias: (m: object, slope: number[]) => number
     vsmLocalPlaneBias: (m: object, start: number[], slope: number[], cap: number) => number
-  }>(CODE, ['vsmPlaneLift', 'vsmSunDitherBias', 'vsmSunTapBias', 'vsmLocalPlaneBias'], {
+  }>(CODE, ['vsmPlaneLift', 'vsmSunDitherBias', 'vsmLocalPlaneBias'], {
     ...K,
     vsmProjectionData: [rec],
     vsmTableEntryOf: () => 0,
@@ -105,18 +102,4 @@ test('a local ray’s bias is the lift to the centre of its texel, held to the c
     0,
     'a start on the centre needs none',
   )
-})
-
-test('a sun’s one tap lifts to the centre of its texel, held to 100 cm of the level’s depth', () => {
-  const tap = (levelPoint: number[]) => ({
-    handle: { id: 0 },
-    level: { id: 0 },
-    page: { entry: MAPPED },
-    levelPoint: [...levelPoint, 0.5, 1],
-  })
-  const lifted = bias.vsmSunTapBias(tap(UV), [100, 0])
-  assert.ok(Math.abs(lifted - 2 * 100 * CENTRE[0]) < 1e-7, `${lifted}`)
-  const cap = 100 * VSM_UNIT_PER_CM * Math.abs(DEPTH_PER_UNIT)
-  assert.ok(Math.abs(bias.vsmSunTapBias(tap(UV), [1e9, 0]) - cap) < 1e-7)
-  assert.equal(bias.vsmSunTapBias({ ...tap(UV), page: { entry: 0 } }, [100, 0]), 0, 'unmapped')
 })

@@ -311,7 +311,7 @@ const retireTiles = (device: GPUDevice, held: TileBuffers) => {
 export function releaseDenoise(device: GPUDevice) {
   const state = states.get(device)
   if (!state) return
-  if (state.tiles) {
+  if (state.tiles?.capacity) {
     retireTiles(device, state.tiles)
     // The counter is 0 and stays: a new set of buffers keeps it.
     state.tiles = { ...state.tiles, capacity: 0 }
