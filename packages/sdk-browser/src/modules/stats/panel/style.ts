@@ -48,7 +48,10 @@ export const SURFACE = `background:${SURFACE_COLOUR};border:1px solid rgba(255,2
  * series'), one row height, one control height, edge, radius and fill, and the label column's
  * width (`--label-w`, set at build: `labelColumn`). A row's value keeps the width its buttons and
  * words need, the label gives way; a select fills what the value column has and asks none of its
- * own (`width:0`), so its longest choice never pushes its label out.
+ * own (`width:0`), so its longest choice never pushes its label out. The header is one line:
+ * folded, the images a second and the image's time, the CPU and GPU times, then the clock, each
+ * group set apart by a thin rule; open, the CPU and GPU times are the rows under it, and the clock
+ * takes their place at its end.
  */
 export const STYLE = `
 .t3s-frame{position:absolute;inset:0;container-type:size;pointer-events:none;
@@ -68,11 +71,10 @@ export const STYLE = `
 .t3s[data-corner=top-right]{right:.75rem;top:.75rem}
 .t3s[data-compact]{width:auto}
 .t3s[data-compact] .t3s-body,.t3s[data-compact] .t3s-tags{display:none}
-.t3s[data-compact] .t3s-head{flex-wrap:nowrap;max-width:none}
+.t3s[data-compact] .t3s-head{max-width:none}
 .t3s[data-dragging]{opacity:.85;cursor:grabbing}
 .t3s-head{display:flex;align-items:baseline;gap:.55em;padding:.45em .7em;cursor:pointer;
-  flex-wrap:wrap;row-gap:.1em;white-space:nowrap;touch-action:none;outline:none;
-  max-width:var(--w1);box-sizing:border-box}
+  white-space:nowrap;touch-action:none;outline:none;max-width:var(--w1);box-sizing:border-box}
 .t3s-head:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);border-radius:.6em}
 .t3s-dot{width:.55em;height:.55em;border-radius:50%;background:currentColor;align-self:center;flex:none}
 .t3s-big{font-size:1.25em;font-weight:700;min-width:2.2ch;text-align:end}
@@ -80,9 +82,12 @@ export const STYLE = `
 .t3s-tags{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .t3s-tag{font-size:.8em;opacity:.7;font-style:italic}
 .t3s-tag:not(:empty)~.t3s-tag:not(:empty){margin-inline-start:.55em}
-.t3s-cg{margin-inline-start:auto;opacity:.75;font-size:.9em}
+.t3s-cg{opacity:.75;font-size:.9em}
 .t3s-cg b{font-weight:600}
-.t3s-clock{opacity:.75;font-size:.85em;white-space:nowrap}
+.t3s-clock{opacity:.75;font-size:.85em;margin-inline-start:auto}
+.t3s:not([data-compact]) .t3s-cg{display:none}
+.t3s[data-compact] .t3s-cg,.t3s[data-compact] .t3s-clock{margin-inline-start:.3em;
+  padding-inline-start:.85em;border-inline-start:1px solid rgba(255,255,255,.16)}
 @container (max-width:600px){.t3s[data-compact] .t3s-cg{display:none}}
 .t3s-ok{color:var(--ok)}.t3s-warn{color:var(--warn)}.t3s-bad{color:var(--bad)}
 .t3s-body{padding:0 .7em .5em;border-top:1px solid rgba(255,255,255,.08);min-height:0;overflow-y:auto}
