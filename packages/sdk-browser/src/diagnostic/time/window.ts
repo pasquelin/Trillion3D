@@ -332,12 +332,15 @@ function settledOf(time: TimeRecord) {
  * first not settled (`settledOf`: a frame whose interval, the next of its session's, or whose
  * samples are still to come), left for the next read; each frame once, dropped by `close`; `flush`
  * waits for every sample in flight. The stats and the names are built here, on read, never on the frame path, and the
- * read's own time is the instrument's (`TimeRecord.selfMs`).
+ * read's own time is the instrument's (`TimeRecord.selfMs`). One that asks `drawStill` asks
+ * every session's forced draws too (`TimeRecord.drawStill`), released with it.
  */
 export function openTime(time: TimeRecord, options: TimeOptions = {}): TimeHandle {
-  const release = time.readers.ask(options.every ?? 1)
+  const release = time.readers.ask(options.every ?? 1),
+    still = options.drawStill ? time.drawStill.ask(1) : undefined
   const frames = openRowWindow(time.frames, () => {
     release()
+    still?.()
     releaseRows(time)
   })
   return {

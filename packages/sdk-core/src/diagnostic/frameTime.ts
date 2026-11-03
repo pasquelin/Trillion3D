@@ -216,9 +216,22 @@ export interface TimeWindow {
 }
 
 /** What a reader of `world.diagnostic.time` asks: `every`, the images between two GPU samples
- *  (1, the default, times every image; the timer samples at the smallest asked). */
+ *  (1, the default, times every image; the timer samples at the smallest asked), and `drawStill`. */
 export interface TimeOptions {
   readonly every?: number
+  /**
+   * A measurement mode: while this reader is open, every image a view of the world's sessions
+   * would hold still is drawn again instead, as when the view settles, so the reader times what
+   * drawing the pose costs. Each image drawn so is a new TAA sample, the noise turned: never the
+   * held image to the bit. Its verdict is the hold's rule for a drawn image, its reason `forced`
+   * (`FrameMetrics.drawnBecause`, `world.diagnostic.why`); an image the hold draws for its own
+   * reason (the camera moved) keeps it, a frame the device still answers for stays held, and a
+   * capture is never forced. The last such reader closed, the view settles by the hold's own rule
+   * to the noise's final image, as a view never measured, and is held on it. Close it: one dropped
+   * without `close()` forces until it is collected. `false` by default: the frames are drawn and
+   * held as with no reader.
+   */
+  readonly drawStill?: boolean
 }
 
 /** A reader of the frame's time (`world.diagnostic.time.open()`): `read` the frames since it

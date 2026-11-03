@@ -19,6 +19,8 @@ const pipelinesOf = ({ shadeClasses, blendPipelines }: FeedbackPipelines): Feedb
 
 export type FeedbackAbState = {
   target: boolean
+  /** Whether the A/B asked the session's forced draws (`WebgpuTimingState.forced`): once, at its
+   *  first switch, never released. */
   force: boolean
   on: FeedbackPipelines
   off: FeedbackPipelines
@@ -129,5 +131,7 @@ export async function setFeedbackTargetAb(rt: WebgpuPagesRuntime, target: boolea
     rt.vis.writesFeedback = state.target = target
     syncFeedbackTarget(rt, device)
   }
+  if (state.force) return
+  rt.timing.forced.ask(1)
   state.force = true
 }

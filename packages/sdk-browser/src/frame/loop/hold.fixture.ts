@@ -10,6 +10,7 @@ import { createTaaFrameState, STOCHASTIC_SLOTS } from '../../post/taa/frameState
 import { isFinalImage } from '../render/finalImage.ts'
 import { createImageScratch } from '../backend/state/gpu.ts'
 import { createWebgpuTimingState } from '../backend/state/timing.ts'
+import { createCadence } from '../../diagnostic/time/gpu/cadence.ts'
 import type { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WebgpuEffects } from '../../post/effects/webgpuEffects.ts'
@@ -115,6 +116,8 @@ export function settledRt() {
       // `recordHeldFrameWork` writes the row of a held frame in the real profile, as in production: a
       // hand-built object would not have the exact width of `CPU_STEP`.
       profiler: createWebgpuTimingState().profiler,
+      // No draw forced (`drawsForced`).
+      forced: createCadence(),
       rowFilled: false,
       cpuSample: undefined as Record<string, unknown> | undefined,
       lastGpuPassMs: null as number | null,

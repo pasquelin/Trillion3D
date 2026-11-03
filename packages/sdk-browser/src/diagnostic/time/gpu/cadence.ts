@@ -8,7 +8,8 @@ export const NEVER = Infinity
  * (`ask`) until it lets go, and the timer samples at the smallest asked, by it or by a cadence it
  * follows (a session follows its world's readers of the frame's time and the page's debug mode);
  * `NEVER` with none. The cadence is computed on an ask or a release only: the frame path reads one
- * integer (`every`).
+ * integer (`every`). A switch counts its asks the same way, on while `every !== NEVER`: the
+ * session's forced draws (`WebgpuTimingState.forced`), which no timer samples by.
  */
 export type Cadence = {
   /** The smallest cadence asked here or by a cadence followed, `NEVER` with none. */

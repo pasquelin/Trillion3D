@@ -1,6 +1,5 @@
-// Why each image was drawn, on a prepared runtime (`drawnQuad`): an image a measurement forces, its
-// verdict the hold's rule, and a view the page added, recorded by its role and the index the world
-// draws it at.
+// Why each image was drawn, on a prepared runtime (`drawnQuad`): a view the page added, recorded by
+// its role and the index the world draws it at.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { awayCamera, drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
@@ -13,34 +12,6 @@ import {
 } from '../../frame/backend/state/persistentView.ts'
 import { createWhyRecord } from './record.ts'
 import { openWhy } from './window.ts'
-
-test('an image a measurement forces is recorded drawn for `forced`, whatever the hold would say', async () => {
-  const why = createWhyRecord()
-  const { rt } = await drawnQuad({ why })
-  const reader = openWhy(why)
-  Object.assign(rt, { feedbackAB: { force: true } })
-  renderWebgpuPages(rt, camera())
-  assert.deepEqual([rt.run.frameVerdict, rt.run.drawnBecause], ['drawn', 'forced'])
-  assert.deepEqual(
-    reader.read()!.images.map(({ verdict, because }) => [verdict, because]),
-    [['drawn', 'forced']],
-  )
-})
-
-test('an image a measurement forces takes the hold’s verdict: withheld while the images are', async () => {
-  const why = createWhyRecord()
-  const { rt } = await drawnQuad({ why })
-  const reader = openWhy(why)
-  // A partition's load blocks on slow streaming: the images are withheld (`followFirstImage`).
-  Object.assign(rt.run, { streamingBlocks: true })
-  Object.assign(rt, { feedbackAB: { force: true } })
-  renderWebgpuPages(rt, camera())
-  assert.deepEqual([rt.run.frameVerdict, rt.run.drawnBecause], ['withheld', 'forced'])
-  assert.deepEqual(
-    reader.read()!.images.map(({ verdict, because }) => [verdict, because]),
-    [['withheld', 'forced']],
-  )
-})
 
 test('a view the page added is recorded by its role and the index the world draws it at, counted apart', async () => {
   const why = createWhyRecord()

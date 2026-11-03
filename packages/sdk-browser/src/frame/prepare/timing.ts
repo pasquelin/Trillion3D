@@ -295,12 +295,14 @@ function followTime(rt: WebgpuPagesRuntime, device: GPUDevice, timeline: Timelin
   follow()
 }
 
-/** The session's timers let go: the hook off, the readers and the page no more followed. */
+/** The session's timers let go: the hook off, the readers and the page no more followed, nor the
+ *  readers that draw a still view (`WebgpuTimingState.forced`). */
 export function disposeTiming(rt: WebgpuPagesRuntime) {
   const { timing } = rt
   timing.gpuTiming?.dispose()
   timing.unfollowTime?.()
   timing.cadence?.detach()
+  timing.forced.detach()
   rt.context.time?.timers.delete(timing.timeSession)
 }
 

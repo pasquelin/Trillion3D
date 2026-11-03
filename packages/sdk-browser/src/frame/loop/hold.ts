@@ -13,9 +13,10 @@ import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
 import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
-import { BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
+import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
+import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 /**
  * What a held frame actually did, published as such.
  *
@@ -115,9 +116,9 @@ function holdDecision(rt: WebgpuPagesRuntime) {
   return { unsettled, established, because }
 }
 
-/** The verdict of a drawn image (`VERDICT`), the hold's or one a measurement forces (`render.ts`): withheld from the screen, drawn into targets swapped in, the noise's
+/** The verdict of a drawn image (`VERDICT`), the hold's or one a measurement forces (`drawsForced`): withheld from the screen, drawn into targets swapped in, the noise's
  *  final image (`isFinalImage`), or drawn. */
-export const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
+const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
   run.imageWithheld
     ? VERDICT.withheld
     : swapped
@@ -140,6 +141,11 @@ export const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
  * Redisplaying the intact target yields it exactly, and that is the only command encoded — none
  * when the canvas still holds it whole (`holds`): a canvas keeps the image last presented into it.
  * A view placed at a rectangle presents as before: the canvas around it is the main view's.
+ *
+ * While a measurement forces the session's draws (`drawsForced`), a frame the hold would hold
+ * still is drawn instead, for `forced`, after the hold's own decision: an image it draws keeps its
+ * reason, the noise's clock runs as ever (each forced image a new sample), and targets made aside
+ * are swapped in.
  */
 export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { run } = rt,
@@ -152,18 +158,19 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
     // into them, never held on a display colour they never had. Its stillness is the scene's.
     const swapped = !awaited && answered && swapAsideTargets(rt, device)
     if (swapped || because >= 0) {
-      const verdict = drawnVerdict(rt, swapped),
-        drawnBy = because >= 0 ? because : BECAUSE.swapped
-      if (rt.diag.traceEnabled) traceDrawnFrame(rt, verdict, drawnBy, unsettled)
-      // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26).
-      beginTaaFrame(rt, run.gate.cam)
-      run.frameHeld = false
-      run.heldEmpty = false
       run.stillImage = established && !swapped
-      recordDrawn(rt, verdict, drawnBy, unsettled)
-      return false
+      return drawImage(
+        rt,
+        drawnVerdict(rt, swapped),
+        because >= 0 ? because : BECAUSE.swapped,
+        unsettled,
+      )
     }
   }
+  // A measurement draws again the image the view would hold still (`drawsForced`). A capture is
+  // never forced: the hold draws it for its term (`capturing`), as with no measurement.
+  if (drawsForced(rt) && answered && !awaited)
+    return drawImage(rt, drawnVerdict(rt, false), BECAUSE.forced, 0)
   // Held on an answer still in flight is not the still frame the page waits for (`frameHeld`):
   // that answer asks the next frame, and nothing it holds is this frame. Nor is one held while
   // targets are made aside: the frame that swaps them in is drawn.
@@ -190,12 +197,34 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return true
 }
 
+/** A drawn image, `because` the reason it is drawn by (`BECAUSE`): it enters the accumulation and
+ *  is recorded (`recordDrawn`). */
+function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, unsettled: number) {
+  const { run } = rt
+  if (rt.diag.traceEnabled) traceDrawnFrame(rt, verdict, because, unsettled)
+  // Only an image that is drawn enters the accumulation: a held one leaves it as is (#26).
+  beginTaaFrame(rt, run.gate.cam)
+  run.frameHeld = false
+  run.heldEmpty = false
+  recordDrawn(rt, verdict, because, unsettled)
+  return false
+}
+
+/** Whether the session's draws are forced (`WebgpuTimingState.forced`): the one integer test of
+ *  the hold where it would hold still (`holdWebgpuFrame`). */
+const drawsForced = (rt: WebgpuPagesRuntime) => rt.timing.forced.every !== NEVER
+
+/** The reason of an image a measurement forces (`run.drawnBecause`). */
+const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
+
 /** Stores the frame that has just been fully encoded and submitted: it alone allows a hold. The
  *  witness does not see a settle frame: two identical ordinary frames remain two consecutive frames
- *  in its eyes. */
+ *  in its eyes. An image a measurement forces (`drawsForced`, this frame's `drawnBecause`) is kept
+ *  by none: the hold stands on the frame kept before; one the hold draws for its own reason
+ *  meanwhile is kept as ever. */
 export function keepWebgpuFrame(rt: WebgpuPagesRuntime) {
-  const { gate, textureConverging } = rt.run
-  if (textureConverging || rt.feedbackAB?.force) return
+  const { gate, textureConverging, drawnBecause } = rt.run
+  if (textureConverging || drawnBecause === FORCED) return
   sampleWebgpuFrame(rt, gate.hold.sample)
   // The causes since are the next image's (`world.diagnostic.why`).
   gate.keep()
