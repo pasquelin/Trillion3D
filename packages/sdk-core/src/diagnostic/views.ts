@@ -11,6 +11,8 @@ export const HETEROGENEOUS_VOLUME_GRID_VIEWS = {
   'heterogeneous-volumes-spectral-ratio-tracking': 8,
   'heterogeneous-volumes-tracking-majorant-dda': 9,
 } as const
+/** The name of a view of the heterogeneous volumes' voxel grids (`HETEROGENEOUS_VOLUME_GRID_VIEWS`),
+ *  as `world.diagnostic.mode` takes it. */
 export type HeterogeneousVolumeGridView = keyof typeof HETEROGENEOUS_VOLUME_GRID_VIEWS
 /** The virtual shadow map views drawn from the last ray of each pixel, each by the mode id (a bit) the projection writes it with. */
 export const VIRTUAL_SHADOW_MAP_VIEWS = {
@@ -25,6 +27,7 @@ export const VIRTUAL_SHADOW_MAP_VIEWS = {
   'virtual-shadow-map-merged-page': 512,
   'virtual-shadow-map-overdraw': 1024,
 } as const
+/** The name of a view the shadow projection draws (`VIRTUAL_SHADOW_MAP_VIEWS`), as `world.diagnostic.mode` takes it. */
 export type VirtualShadowMapView = keyof typeof VIRTUAL_SHADOW_MAP_VIEWS
 /** Availability describes real pipeline outputs, never synthetic overlays. */
 export type DiagnosticMode =
