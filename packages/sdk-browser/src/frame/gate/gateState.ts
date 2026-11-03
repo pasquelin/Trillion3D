@@ -76,8 +76,8 @@ export function breakView(core: GateState, cause: number, hold: ViewHold = core.
 }
 
 /** Rereads this frame's view: the engine camera, the viewport when known, the quality threshold;
- *  returns true if any of its numbers moved, counted among its moves (`ViewHold.moves`) and
- *  breaking its hold with what moved (`viewMoved`, `viewQuality`). */
+ *  returns true if any of its numbers moved, breaking its hold with what moved (`viewMoved`,
+ *  `viewQuality`). */
 export function viewChanged(
   core: GateState,
   view: EngineCamera,
@@ -92,7 +92,6 @@ export function viewChanged(
   )
   if (cause < 0) return false
   breakView(core, cause)
-  core.own.moves++
   return true
 }
 
@@ -123,11 +122,10 @@ export function enterFrame(
   aspect?: number,
 ) {
   readCameraWorld(cam, camera, aspect, context, viewport)
-  const cut = trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1)
-  if (cut) breakView(core, CAUSE.cameraCut)
+  if (trackViewCamera(core.own, camera, cam, viewport?.[0] ?? -1, viewport?.[1] ?? -1))
+    breakView(core, CAUSE.cameraCut)
   core.pixelError = context.pixelError ?? DEFAULT_PIXEL_ERROR
-  // A cut is a move of the view too, counted once with whatever else of it moved.
-  if (!viewChanged(core, cam, viewport, core.pixelError) && cut) core.own.moves++
+  viewChanged(core, cam, viewport, core.pixelError)
   readScene(core, source, drawn)
   return held(core)
 }

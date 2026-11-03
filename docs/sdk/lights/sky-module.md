@@ -128,7 +128,7 @@ three thresholds; `min` groups read the lower of the two (no processor index: gr
 | `textures` | graphics | 18, 42, 115 |
 
 Levels 0 to 3 are `smooth` to `max`: the benchmark never chooses `cinematic`. Resolution stays the
-page's `renderScale` or `quality.resolution`, else `'auto'`, up to the display-based default. No GPU timestamps, or
+page's `renderScale` or `quality.resolution`, else the display-based default. No GPU timestamps, or
 a test left unmeasured: no graphics index, every group stays `max`.
 
 `world.quality.hardware` reads the result (`null` before one): `cpuIndex`, `gpuIndex`, `cpuSteps`,

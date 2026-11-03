@@ -145,9 +145,9 @@ test('the frame targets hold the responsiveness only while the temporal pass rea
 })
 
 test('targets that fit ask nothing of the device: the steady frame is free', () => {
-  // The default scale, dynamic: a frame may be drawn below the display, so its display colour is a
+  // A dynamic scale ('auto'): a frame may be drawn below the display, so its display colour is a
   // target apart, made beside the render targets, even where the bounds' maximum is the display.
-  const scale = createScaleControl(undefined)
+  const scale = createScaleControl('auto')
   const rt = {
     setup: { viewport: [32, 32] },
     run: {

@@ -23,7 +23,7 @@ export interface WebgpuViewOptions {
   canvas?: HTMLCanvasElement
   /** Without `canvas`, a rectangle of the main view's canvas, in canvas pixels. */
   rect?: PresentRect
-  /** Its render scale (`createViewScale`); `'auto'` by default. */
+  /** Its render scale (`createViewScale`); the display's default fraction, fixed, by default. */
   renderScale?: RenderScale
   /** Its own temporal antialiasing's level, `false` or `'off'` none; the default level by
    *  default. */

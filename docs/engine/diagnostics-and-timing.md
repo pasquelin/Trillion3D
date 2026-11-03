@@ -36,7 +36,7 @@ computed on an ask or a release; the frame path reads one integer. Closed, no pa
 | Reader                                                                              | Images between two samples                                      |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | a trace (`detail: 'trace'`), for the session's life                                 | 1                                                               |
-| `renderScale: 'auto'` (the default), its own predicate                              | 1 for each image the controller measures, 6 for one it does not |
+| `renderScale: 'auto'`, its own predicate                                            | 1 for each image the controller measures, 6 for one it does not |
 | `world.diagnostic.time.open({ every })`, while open, every session it opens         | `every` (1 by default)                                          |
 | the stage profile (`stageProfile: true`)                                            | 3                                                               |
 | a listened channel, `?profile`, `?trillion3dGpuLog=1` (read once), the stats module | `READER_EVERY`, 12                                              |

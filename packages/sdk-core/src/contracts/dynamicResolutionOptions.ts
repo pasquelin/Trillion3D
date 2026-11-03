@@ -13,8 +13,8 @@ import {
  * The run-time settings of the dynamic resolution, the heuristic that fits the render scale — and,
  * beside it, the cut's edge scale (`cutEdgeScaleBudgetMs`, `./cutOptions.ts`) — to a GPU time
  * budget (`packages/sdk-browser/src/frame/scale/dynamicResolution.ts`). The render scale's own
- * bounds are the page's `renderScale` (by default from the controller's floor, `autoFloor`, to the
- * display's default fraction). Run-time settings, as
+ * bounds are the page's `renderScale` (`'auto'`: from the controller's floor, `autoFloor`, to the
+ * display's default fraction; absent, that default fixed, which no budget moves). Run-time settings, as
  * `./settingRules.ts` says, read again at each GPU time the frame hands the heuristic.
  */
 

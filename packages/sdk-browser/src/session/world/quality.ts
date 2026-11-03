@@ -16,7 +16,7 @@ import {
   RESOLUTION_MODE_NAMES,
   asksAutoResolution,
 } from '../../../../sdk-core/src/runtime/qualityNames.ts'
-import { asksTheController, type RenderScale } from '../../frame/scale/renderScaleOption.ts'
+import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { RULE_FIELDS, type WorldSettings } from './settings.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -47,7 +47,7 @@ export interface WorldQualityOptions {
   /** Groups the page sets to a level of their own, over the preset. */
   groups?: Partial<Record<QualityGroup, QualityLevel>>
   /** The resolution; `WorldOptions.renderScale`, when given, wins. @defaultValue the native mode,
-   *  dynamic: the render scale `'auto'` (`renderScaleBounds`) */
+   *  the render scale's default: the display's default fraction, fixed (`renderScaleBounds`) */
   resolution?: QualityResolution
 }
 
@@ -64,9 +64,10 @@ export function renderScaleOf(resolution: QualityResolution): RenderScale {
 
 /** The resolution a render scale asks: its maximum, named by its mode when one has it. */
 function resolutionOf(asked: RenderScale | undefined): QualityResolution {
-  if (asksTheController(asked)) return { ...AUTO_RESOLUTION }
+  if (asked === undefined || Number.isNaN(asked)) return { mode: 'native', dynamic: false }
+  if (asked === 'auto') return { ...AUTO_RESOLUTION }
   const dynamic = typeof asked === 'object',
-    max = typeof asked === 'number' ? asked : typeof asked === 'object' ? (asked.max ?? 1) : 1,
+    max = dynamic ? (asked.max ?? 1) : asked,
     mode = RESOLUTION_MODE_NAMES.find((name) => RESOLUTION_MODES[name] === max)
   return mode ? { mode, dynamic } : { mode: 'native', scale: max, dynamic }
 }

@@ -30,11 +30,11 @@ const LEVELS: QualityLevels = {
   },
 }
 
-/** The quality over fresh settings, its render scale `asked`, the benchmark `benchmark` (none by
- *  default). */
+/** The quality over fresh settings, its render scale `asked` (the page's none by default), the
+ *  benchmark `benchmark` (none by default). */
 export function quality(
   options?: WorldQualityOptions,
-  asked: RenderScale = 'auto',
+  asked: RenderScale | undefined = undefined,
   benchmark?: QualityBenchmark,
 ) {
   const settings = createWorldSettings()

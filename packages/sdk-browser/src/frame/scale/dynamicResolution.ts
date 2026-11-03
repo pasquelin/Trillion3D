@@ -190,9 +190,8 @@ export function recordFrame(
 }
 
 /** The most the render scale may be within `bounds`: their maximum, or the throttling's
- *  (`dynamicResolutionThrottlingMaxPercent`) where it names one, held within them; a still camera's
- *  image too (`scaleOfImage`). */
-export const scaleTop = (rules: DynamicResolutionValues, bounds: { min: number; max: number }) => {
+ *  (`dynamicResolutionThrottlingMaxPercent`) where it names one, held within them. */
+const scaleTop = (rules: DynamicResolutionValues, bounds: { min: number; max: number }) => {
   const throttle = rules.dynamicResolutionThrottlingMaxPercent / 100
   return throttle > 0 ? clamp(throttle, bounds.min, bounds.max) : bounds.max
 }

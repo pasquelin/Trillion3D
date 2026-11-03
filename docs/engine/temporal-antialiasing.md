@@ -202,19 +202,20 @@ Target: the budget less `dynamicResolutionHeadroomPercent`.
 A history all over the budget is forgotten and moves the render scale at once; else a change waits
 `dynamicResolutionChangePeriod` GPU times, is none under `dynamicResolutionChangePercentThreshold`
 percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmortization` of the way.
-Bounds: the page's `renderScale`, by default from the controller's floor to the display's default
-fraction (`displayResolutionFraction`); the floor is the lesser of 50 % and half the default's
-pixels (`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160 on, whose default is 50 %);
+Bounds: the page's `renderScale`. Absent, the scale is the display's default fraction
+(`displayResolutionFraction`), fixed, as the reference's screen percentage, whose dynamic resolution
+is off by default: the controller runs only where the page asks `'auto'` (from the controller's floor
+to that default) or `{ min, max }`; the floor is the lesser of 50 % and half the default's pixels
+(`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160 on, whose default is 50 %);
 `dynamicResolutionThrottlingMaxPercent` lowers the upper bound.
 
 With no budget named (0, the default; the reference fixes 33.3 ms), the budget is the page's frame
 cap interval: the display's refresh unless the page caps its frames.
 
-A view whose camera stands — no move counted by its frame entry for three images, or since it opened
-(`followStanding`) — is drawn at the most its targets hold within the throttle, whatever its scene
-does, and measured there (`scaleOfImage`, `frame/backend/state/renderScale.ts`): a still camera's
-images are the ones the display's default draws, never one drawn below it; only a camera that moves
-is fitted to the budget, which the still images kept the controller fitted to.
+The scale never follows the camera: a view whose camera stands is drawn at the scale the controller
+holds, as one that moves (`scaleOfImage`, `frame/backend/state/renderScale.ts`). A switch at the stop
+would draw the screen-space lighting at another density, and the image would jump as the camera
+stops.
 
 | Field | Meaning | Default |
 | - | - | - |

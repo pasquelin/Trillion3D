@@ -38,12 +38,13 @@ export interface WorldOptions extends SettingOptions {
    *  scene's, else `'max'` */
   temporalAntialiasing?: import('../../../../sdk-core/src/contracts/materialOptions.ts').TemporalAntialiasingOption
   /** The fraction of the display per axis the image is drawn at, before temporal antialiasing
-   *  rebuilds it to the display: absent or `'auto'`, the frame budget chooses it between `min`
-   *  and `max` (`{ min, max }`; by default the controller's floor, `autoFloor`, and the display's
-   *  default — 0.5 on a 3840×2160 drawing buffer, 1 on a 720-tall one, `displayResolutionFraction`),
-   *  a number fixes it, 1 the display's own size. A view whose camera stands is drawn at
-   *  the most, whatever its scene does (`followStanding`): only a moving camera is fitted below it.
-   *  Changed later by `world.renderScale`. @defaultValue `'auto'` */
+   *  rebuilds it to the display: absent, the display's default — 0.5 on a 3840×2160 drawing
+   *  buffer, 1 on a 720-tall one, `displayResolutionFraction` —, fixed, as the reference's screen
+   *  percentage: the image is drawn at the same scale whether the camera moves or stands, so
+   *  stopping it changes nothing. `'auto'` lets the frame budget choose it between `min` and `max`
+   *  (`{ min, max }`; by default the controller's floor, `autoFloor`, and that default), a number
+   *  fixes it, 1 the display's own size. Changed later by `world.renderScale`. @defaultValue the
+   *  display's default fraction */
   renderScale?: RenderScale
   /** The most frames a second the world draws, even while its scene moves: a frame is drawn on a
    *  whole number of display refreshes, the fastest such rate at or under it (12 on a 60 Hz
