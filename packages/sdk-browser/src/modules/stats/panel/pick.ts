@@ -1,4 +1,5 @@
-import { make, setClass } from './dom.ts'
+import { fill, make, setClass } from './dom.ts'
+import type { PanelWords } from './panelWords.ts'
 
 /** One choice of a select: its value, its text, whether it is greyed, its hint. */
 export type Choice = readonly [value: string, text: string, greyed?: boolean, hint?: string]
@@ -35,6 +36,33 @@ const sameList = (a: readonly Listed[], b: readonly Listed[]): boolean =>
     )
   })
 
+/** The value of a select's first choice, none chosen: the engine's own, or the panel's
+ *  (`autoChoice`). */
+export const AUTO = 'auto'
+
+/** The first choice of the control `id`, none chosen (`AUTO`): its words (`control.<id>Auto`),
+ *  filled with `values`. */
+export const autoChoice = (
+  { word, labelOf }: PanelWords,
+  id: string,
+  values: Readonly<Record<string, string | number>> = {},
+): Choice => [
+  AUTO,
+  fill(labelOf(`control.${id}Auto`), values),
+  false,
+  fill(word(`control.${id}Auto`, 'hint'), values),
+]
+
+/** The list `make` gives for `key`, kept till another key is asked: a tick that asks the same key
+ *  gets the same list, which `showChoices` shows without comparing it. */
+export function keptList<K>(make: (key: K) => readonly Listed[]) {
+  let kept: { key: K; list: readonly Listed[] } | null = null
+  return (key: K) => {
+    if (!kept || kept.key !== key) kept = { key, list: make(key) }
+    return kept.list
+  }
+}
+
 /** A select of the panel's controls, `hint` its title. */
 export function makeSelect(hint: string) {
   const select = make('select', 't3s-ctl t3s-sel')
@@ -53,11 +81,14 @@ export function makeSwitch(label: string, hint: string) {
   return button
 }
 
+/** A control row's class: a summary line's pattern. */
+const FIELD = 't3s-line t3s-field'
+
 /** A row of the panel's controls, as a summary line reads: `label` left, its `controls` right as
  *  its value, `hint` its title; last in its value a dash (`t3s-none`), shown in the controls' place
  *  while the row does not apply here (`fieldApplies`). */
-export function makeField(label: string, hint: string, ...controls: HTMLElement[]) {
-  const line = make('div', 't3s-line t3s-field')
+function makeField(label: string, hint: string, ...controls: HTMLElement[]) {
+  const line = make('div', FIELD)
   line.title = hint
   const value = make('span')
   const dash = make('span', 't3s-none', '—')
@@ -67,18 +98,50 @@ export function makeField(label: string, hint: string, ...controls: HTMLElement[
   return line
 }
 
+/** The row of the control `id` (`makeField`), named and hinted by its words (`control.<id>`). */
+export const controlField = (
+  { word, labelOf }: PanelWords,
+  id: string,
+  ...controls: HTMLElement[]
+) => makeField(labelOf(`control.${id}`), word(`control.${id}`, 'hint'), ...controls)
+
 /** Whether the row `line` (`makeField`) applies here: one that does not stays laid out, greyed,
- *  its controls disabled and put aside for its dash, so the form keeps its height. */
+ *  its controls disabled and put aside for its dash, so the form keeps its height. The dash says
+ *  how the row stands: one already as asked is not written. */
 export function fieldApplies(line: HTMLElement, applies: boolean) {
-  setClass(line, applies ? 't3s-line t3s-field' : 't3s-line t3s-field t3s-faint')
-  const items = Array.from(line.children[1].children) as HTMLElement[]
-  const dash = items.pop()!
+  const items = line.lastElementChild!.children,
+    dash = items[items.length - 1] as HTMLElement
+  if (dash.hidden === applies) return
+  setClass(line, applies ? FIELD : `${FIELD} t3s-faint`)
   dash.hidden = applies
-  for (const control of items as (HTMLButtonElement | HTMLSelectElement)[]) {
+  for (let i = 0; i < items.length - 1; i++) {
+    const control = items[i] as HTMLButtonElement
     control.hidden = !applies
     control.disabled = !applies
   }
 }
+
+/**
+ * What binds the panel's controls to the world read (`watched`): `control`'s `event` writes the
+ * world's `part` (`write`), none written while the world lacks it; the world then draws again
+ * (`invalidate`), and so does the panel (`changed`).
+ */
+export const worldWriter =
+  <W extends { invalidate?(): void }>(watched: () => W, changed: () => void) =>
+  <T>(
+    control: HTMLElement,
+    event: string,
+    part: (world: W) => T | undefined,
+    write: (part: T) => void,
+  ) =>
+    control.addEventListener(event, () => {
+      const world = watched(),
+        own = part(world)
+      if (own === undefined) return
+      write(own)
+      world.invalidate?.()
+      changed()
+    })
 
 /** An option of `choice`. */
 function makeOption([choice, text, greyed = false, hint = '']: Choice) {

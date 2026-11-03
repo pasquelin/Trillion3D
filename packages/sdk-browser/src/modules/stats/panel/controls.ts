@@ -4,23 +4,23 @@ import type { ReaderState } from '../lazyReader.ts'
 import { fill, make, put, setClass, setTitle } from './dom.ts'
 import type { PanelWords } from './panelWords.ts'
 import {
+  AUTO,
+  autoChoice,
+  controlField,
   fieldApplies,
-  makeField,
+  keptList,
   makeSelect,
   makeSwitch,
   showChoices,
   type Choice,
+  type Listed,
 } from './pick.ts'
 
-/** The instruments' choices: the GPU's sampling, the world read (on a page of several). */
-const SELECTS = ['every', 'world'] as const
-type SelectId = (typeof SELECTS)[number]
-
-/** What is measured beside the sampling, a switch (`SWITCHES`): the still pose's measurement; then
- *  the display's actions, each an icon (`ACTIONS`): the display's pause, the window's reset, the
- *  download. */
+/** What is measured beside the sampling, a switch (`SWITCHES`): the still pose's measurement. */
 const SWITCHES = ['still'] as const
-const ACTIONS = ['pause', 'reset', 'export'] as const
+/** @internal The display's actions, in their row's order, each a button with its icon and its word
+ *  (`control.<id>`): the display's pause, the window's reset, the download. */
+export const ACTIONS = ['pause', 'reset', 'export'] as const
 type ButtonId = (typeof SWITCHES)[number] | (typeof ACTIONS)[number]
 
 /** Each action's icon, drawn as text (`\uFE0E`: never as an emoji); the pause's while paused is
@@ -35,124 +35,182 @@ const PLAY = '\u25B6\uFE0E'
 /** The images between two GPU samples a viewer may choose: every image, 1 in 3, 1 in
  *  `READER_EVERY`; before them `AUTO`, none chosen: the panel's own cadence (`timedEvery`). */
 const EVERY_CHOICES = [1, 3, READER_EVERY]
-const AUTO = 'auto'
 
 /** The sampling `every` as its choice says it: every image, else one image in `every`. */
 export const everyText = ({ labelOf }: PanelWords, every: number) =>
   every === 1 ? labelOf('control.everyImage') : fill(labelOf('control.everyN'), { n: every })
 
+/** A face of an action's button: its icon and its word, its hint its title. */
+interface Face {
+  text: string
+  title: string
+}
+
 /** The instruments' controls in the panel's fixed block, each a row as a summary line reads, always
  *  laid out: what is measured (the GPU's sampling, the still pose, the world read, greyed on a
- *  page of one), then the display's actions in one row with the readers' state under them (a dash
+ *  page of one), then the display's actions in one row and the instruments' state in its own row (ok
  *  while it has nothing to say). */
 export interface ControlsBlock {
   measure: HTMLElement
-  actions: HTMLElement
+  /** The GPU's sampling: a select (four choices), the panel's own cadence first. */
+  every: HTMLSelectElement
+  /** The page's world read: a select of the page's worlds, its row greyed on a page of one. */
+  world: HTMLSelectElement
   worldLine: HTMLElement
-  selects: Map<SelectId, HTMLSelectElement>
+  actions: HTMLElement
   buttons: Map<ButtonId, HTMLButtonElement>
   state: HTMLElement
+  /** The pause's two faces, made once: paused, it offers to resume. */
+  faces: { pause: Face; resume: Face }
+  /** The sampling's choices for the cadence in force, the worlds' for their count, each made
+   *  again only when that changes (`keptList`). */
+  everyList: (cadence: number) => readonly Listed[]
+  worldList: (count: number) => readonly Listed[]
 }
 
-/** An action of the controls: its icon alone, named `label`, its title the label and its `hint`. */
-function makeAction(label: string, hint: string, icon: string) {
-  const button = make('button', 't3s-ctl t3s-act', icon)
+/** The controls' words: their hints say the time reader's own cadence (`{every}`). */
+const withCadence = (words: PanelWords): PanelWords => ({
+  ...words,
+  word: (key, field) => fill(words.word(key, field), { every: READER_EVERY }),
+})
+
+/** The face of the action `id`: `icon` and its word (`control.<id>`), its hint its title. */
+const faceOf = ({ word, labelOf }: PanelWords, id: string, icon: string): Face => ({
+  text: `${icon} ${labelOf(`control.${id}`)}`,
+  title: word(`control.${id}`, 'hint'),
+})
+
+/** An action of the controls: a button wearing its `face` (`faceOf`), named by its word. */
+function makeAction(words: PanelWords, id: (typeof ACTIONS)[number], face: Face) {
+  const button = make('button', 't3s-ctl', face.text)
   button.type = 'button'
-  button.title = `${label} — ${hint}`
-  button.setAttribute('aria-label', label)
+  button.title = face.title
+  button.setAttribute('aria-label', words.labelOf(`control.${id}`))
   return button
 }
 
+/** The sampling's choices: the panel's own (`AUTO`, its title the `cadence` in force, `timedEvery`:
+ *  every image while the details window is open), then each the viewer may choose. */
+const everyChoices = (words: PanelWords, cadence: number): Choice[] => [
+  autoChoice(words, 'every', { cadence: everyText(words, cadence), every: READER_EVERY }),
+  ...EVERY_CHOICES.map((n): Choice => [String(n), everyText(words, n)]),
+]
+
+/** The page's worlds as the world's choice lists them: each by its place, `1/2`. */
+const worldChoices = (count: number) =>
+  Array.from({ length: count }, (_, i): Choice => [String(i), `${i + 1}/${count}`])
+
 /** Makes the instruments' controls; each says in its hint what it does and what it costs. */
-export function buildControls({ word, labelOf }: PanelWords): ControlsBlock {
-  const name = (id: string) => labelOf(`control.${id}`)
-  const hint = (id: string) => fill(word(`control.${id}`, 'hint'), { every: READER_EVERY })
-  const selects = new Map(SELECTS.map((id) => [id, makeSelect(hint(id))]))
+export function buildControls(panelWords: PanelWords): ControlsBlock {
+  const words = withCadence(panelWords)
+  const hint = (id: string) => words.word(`control.${id}`, 'hint')
+  const every = makeSelect(hint('every')),
+    world = makeSelect(hint('world'))
+  const faces = {
+    pause: faceOf(words, 'pause', ICONS.pause),
+    resume: faceOf(words, 'resume', PLAY),
+  }
   const buttons = new Map<ButtonId, HTMLButtonElement>([
-    ...SWITCHES.map((id) => [id, makeSwitch(name(id), hint(id))] as const),
-    ...ACTIONS.map((id) => [id, makeAction(name(id), hint(id), ICONS[id])] as const),
+    ...SWITCHES.map((id) => [id, makeSwitch(words.labelOf(`control.${id}`), hint(id))] as const),
+    ...ACTIONS.map(
+      (id) =>
+        [
+          id,
+          makeAction(words, id, id === 'pause' ? faces.pause : faceOf(words, id, ICONS[id])),
+        ] as const,
+    ),
   ])
-  const field = (id: string, ...controls: HTMLElement[]) =>
-    makeField(name(id), hint(id), ...controls)
-  const worldLine = field('world', selects.get('world')!)
+  const worldLine = controlField(words, 'world', world)
   const measure = make('div', 't3s-group')
   measure.append(
-    field('every', selects.get('every')!),
-    ...SWITCHES.map((id) => field(id, buttons.get(id)!)),
+    controlField(words, 'every', every),
+    ...SWITCHES.map((id) => controlField(words, id, buttons.get(id)!)),
     worldLine,
   )
-  const state = make('div', 't3s-state')
+  const state = make('span', 't3s-state')
   const actions = make('div', 't3s-group')
-  actions.append(field('actions', ...ACTIONS.map((id) => buttons.get(id)!)), state)
-  return { measure, actions, worldLine, selects, buttons, state }
+  actions.append(
+    controlField(words, 'actions', ...ACTIONS.map((id) => buttons.get(id)!)),
+    controlField(words, 'state', state),
+  )
+  return {
+    measure,
+    every,
+    world,
+    worldLine,
+    actions,
+    buttons,
+    state,
+    faces,
+    everyList: keptList((cadence: number) => everyChoices(words, cadence)),
+    worldList: keptList(worldChoices),
+  }
 }
 
-/** What the readers' state line says: a fault first, then a world chosen that drew no frame yet,
- *  then the worst of the two readers, the instruments a build lacks named; empty while both read
- *  (or none is open). */
-function stateText(
-  { labelOf }: PanelWords,
+/** What the readers' state row says, its hint and whether it warns: a fault first, then a world
+ *  chosen that drew no frame yet, then the worst of the two readers, the instruments a build lacks
+ *  named, then one not reading now (`closed`: it opens as the panel reads it, no warning); `ok`
+ *  while both read. */
+function stateOf(
+  { word, labelOf }: PanelWords,
   readers: Record<'why' | 'time', ReaderState>,
   world: ReturnType<StatsCollector['world']>,
   fault: string | null,
 ) {
-  if (fault) return fill(labelOf('reader.faulted'), { message: fault })
-  if (world.waiting) return fill(labelOf('reader.waiting'), { n: world.index + 1 })
-  const states = Object.values(readers)
-  const worst = (['failed', 'missing', 'opening'] as const).find((s) => states.includes(s))
-  if (worst !== 'missing') return worst ? labelOf(`reader.${worst}`) : ''
-  const names = Object.entries(readers).filter(([, s]) => s === 'missing')
-  return fill(labelOf('reader.missing'), {
-    names: names.map(([name]) => `diagnostic.${name}`).join(', '),
+  const said = (
+    key: string,
+    values: Readonly<Record<string, string | number>> = {},
+    warn = true,
+  ) => ({
+    text: fill(labelOf(key), values),
+    hint: fill(word(key, 'hint'), values),
+    warn,
   })
+  if (fault) return said('reader.faulted', { message: fault })
+  if (world.waiting) return said('reader.waiting', { n: world.index + 1 })
+  const states = Object.values(readers)
+  const worst = (['failed', 'missing', 'opening', 'closed'] as const).find((s) =>
+    states.includes(s),
+  )
+  if (worst === 'missing') {
+    const names = Object.entries(readers).filter(([, s]) => s === 'missing')
+    return said('reader.missing', { names: names.map(([name]) => `diagnostic.${name}`).join(', ') })
+  }
+  return worst ? said(`reader.${worst}`, {}, worst !== 'closed') : said('reader.ok', {}, false)
 }
-
-/** The sampling's choices: the panel's own, saying the cadence in force (`timedEvery`: every
- *  image while the details window is open), then each the viewer may choose. */
-const everyChoices = (words: PanelWords, ask: StatsAsk): Choice[] => [
-  [
-    AUTO,
-    fill(words.labelOf('control.everyAuto'), { cadence: everyText(words, timedEvery(ask)) }),
-    false,
-    fill(words.word('control.everyAuto', 'hint'), { every: READER_EVERY }),
-  ],
-  ...EVERY_CHOICES.map((n): Choice => [String(n), everyText(words, n)]),
-]
 
 /** The choices as `collector` stands: the sampling and the page's worlds (greyed on a page of
  *  one); the one asked chosen. */
-function renderSelects(block: ControlsBlock, words: PanelWords, collector: StatsCollector) {
+function renderSelects(block: ControlsBlock, collector: StatsCollector) {
   const { ask } = collector,
     world = collector.world()
-  const choices: Record<SelectId, [Choice[], string]> = {
-    every: [everyChoices(words, ask), ask.every === null ? AUTO : String(ask.every)],
-    world: [
-      Array.from({ length: world.count }, (_, i) => [String(i), `${i + 1}/${world.count}`]),
-      String(world.index),
-    ],
-  }
-  for (const [id, select] of block.selects) showChoices(select, ...choices[id])
+  const every = ask.every === null ? AUTO : String(ask.every)
+  showChoices(block.every, block.everyList(timedEvery(ask)), every)
+  showChoices(block.world, block.worldList(world.count), String(world.index))
   fieldApplies(block.worldLine, world.count > 1)
 }
 
 /** The controls as `collector` stands: each choice (`renderSelects`), the switch on or off, the
- *  pause's icon, the readers' state (a dash while it has nothing to say). */
+ *  pause's face, the instruments' state (`ok` while it has nothing to say, else what is wrong). */
 export function renderControls(
   block: ControlsBlock,
   words: PanelWords,
   collector: StatsCollector,
   fault: string | null,
 ) {
-  renderSelects(block, words, collector)
+  renderSelects(block, collector)
   const { ask } = collector
   const pressed: Partial<Record<ButtonId, boolean>> = { still: ask.drawStill, pause: ask.paused }
   for (const [id, button] of block.buttons)
     if (id in pressed) button.setAttribute('aria-pressed', String(pressed[id]))
-  put(block.buttons.get('pause')!, ask.paused ? PLAY : ICONS.pause)
-  const said = stateText(words, collector.readers(), collector.world(), fault)
-  put(block.state, said || '—')
-  setTitle(block.state, said)
-  setClass(block.state, said ? 't3s-state' : 't3s-state t3s-none')
+  const pause = block.buttons.get('pause')!,
+    face = ask.paused ? block.faces.resume : block.faces.pause
+  put(pause, face.text)
+  setTitle(pause, face.title)
+  const state = stateOf(words, collector.readers(), collector.world(), fault)
+  put(block.state, state.text)
+  setTitle(block.state, state.hint)
+  setClass(block.state, state.warn ? 't3s-state t3s-warn' : 't3s-state')
 }
 
 /** What a toggle's click does to what is asked. */
@@ -174,14 +232,15 @@ export function bindControls(
   changed: () => void,
 ) {
   const { ask } = collector
-  for (const [id, select] of block.selects)
-    select.addEventListener('change', () => {
-      if (id === 'every') {
-        ask.every = select.value === AUTO ? null : Number(select.value)
-        collector.refresh()
-      } else collector.watchAt(Number(select.value))
-      changed()
-    })
+  block.every.addEventListener('change', () => {
+    ask.every = block.every.value === AUTO ? null : Number(block.every.value)
+    collector.refresh()
+    changed()
+  })
+  block.world.addEventListener('change', () => {
+    collector.watchAt(Number(block.world.value))
+    changed()
+  })
   for (const [id, button] of block.buttons)
     button.addEventListener('click', () => {
       if (id === 'export') return save()

@@ -122,6 +122,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'summary.cpuShort': word('CPU', 'The main thread time of a frame.'),
   'summary.gpuShort': word('GPU', 'The graphics processor time of an image.'),
   'row.max': word('max', 'The highest value in the last second.'),
+  'row.reached': word(
+    '{n} ≥ {target} ✓',
+    'The count has reached what it must; it goes on counting past it.',
+  ),
   'summary.held': word(
     'held',
     'No new frame in the last second: nothing moved, the image is redisplayed.',
@@ -164,7 +168,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
 
   'why.strip': word(
     'Images',
-    "One cell per image of the main view on the graph's time axis, each under the point of its quarter second, coloured by its verdict; a top mark on an image the still pose's measurement forced, a foot mark on one that names a cause. Point at a cell to name that image, and to read a recent one in the Why tab.",
+    "One cell per image of the main view on the graph's time axis, each under the point of its quarter second, coloured by its verdict, a quarter second no new image reached hatched; a top mark on an image the still pose's measurement forced, a foot mark on one that names a cause. Point at a cell to name that image, and to read a recent one in the Why tab.",
+  ),
+  'strip.none': word(
+    'no image',
+    "A quarter second in which no new image of the main view reached the panel's read: the display showed the previous one. The next read may carry two slots' images: the strip places images by the read that brought them, not yet by their own time.",
   ),
   'why.forced': word('forced', "An image drawn again by the still pose's measurement."),
   'why.caused': word('causes', 'An image that names what moved since the view kept one.'),
@@ -295,8 +303,8 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.everyN': word('1 in {n}', 'One image in {n} is timed on the GPU.'),
   'control.everyAuto': word(
-    'auto · {cadence}',
-    "The panel's own sampling, none chosen: 1 in {every} while the details window is closed, every image while it is open, so its tables time each pass.",
+    'Auto',
+    "Now {cadence}: the panel's own sampling, none chosen — 1 in {every} while the details window is closed, every image while it is open, so its tables time each pass.",
   ),
   'control.still': word(
     'Measure the still pose',
@@ -307,16 +315,17 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'What the display does with what is read: pause it, start the window again, download it.',
   ),
   'control.pause': word(
-    'Pause display',
+    'Pause',
     'Freezes the figures shown; the instruments read on, and the strip still answers the pointer.',
   ),
+  'control.resume': word('Resume', 'The figures shown follow the instruments again.'),
   'control.reset': word(
-    'Reset window',
+    'Reset',
     'Forgets the images and counts read so far: the window starts again now.',
   ),
   'control.export': word(
-    'Download JSON',
-    "The why and time instruments' windows of the last minute, as the engine gave them, each time window with the options its reader was opened with; the page's address, the world read, the readers' state and what was asked.",
+    'JSON',
+    "Downloads the why and time instruments' windows of the last minute, as the engine gave them, each time window with the options its reader was opened with; the page's address, the world read, the readers' state and what was asked.",
   ),
   'control.role': word(
     'View counted',
@@ -691,7 +700,16 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "The heterogeneous volumes' voxel grids, by each way of finding the transmittance through them.",
   ),
   'viewGroup.other': word('Other', 'Views no group of the panel names yet.'),
+  'control.state': word(
+    'Instruments',
+    "The instruments' own state: ok while both read, else what keeps them from reading (loading, a world not drawn yet, a reader missing or failed, a fault).",
+  ),
+  'reader.ok': word('ok', 'Both instruments read the world.'),
   'reader.opening': word('opening', "The instruments' readers are loading."),
+  'reader.closed': word(
+    'closed',
+    'An instrument is not reading now: it opens as the panel reads it, unfolded on a visible page.',
+  ),
   'reader.waiting': word(
     'waiting for world {n}',
     'The world chosen has drawn no frame since: the figures shown are the world before until it draws one.',
@@ -1917,6 +1935,63 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Traces the reflection rays the inspection draws; only while it is shown.',
   ),
 
+  'control.resolution': word(
+    'Resolution',
+    'The share of the display, per axis, the image is drawn at (`world.quality.resolution`); temporal antialiasing rebuilds it to the display. Auto lets the frame budget pick the scale.',
+  ),
+  'control.quality': word(
+    'Quality',
+    'The level of every quality group at once (`world.quality.preset`); Auto takes the levels the benchmark kept for this machine.',
+  ),
+  'control.resolutionAuto': word(
+    'Auto',
+    "The engine's own resolution: the frame budget picks the scale while the image moves, the display's default at most (the native mode, dynamic).",
+  ),
+  'control.qualityAuto': word(
+    'Auto',
+    'Each group at the level the hardware benchmark kept for this machine; with none kept, the benchmark runs once (a few seconds of the GPU) and max draws until it answers.',
+  ),
+  'control.custom': word(
+    'Custom',
+    'The page asks beyond these choices: a resolution scale or a dynamic mode of its own, which a choice here replaces; or groups at levels of their own (`world.quality.set`), which a preset chosen here leaves at their level.',
+  ),
+  'control.customOver': word(
+    'Custom · {preset}',
+    'The preset {preset} chosen here, and groups the page set to levels of their own (`world.quality.set`), which a preset leaves at their level.',
+  ),
+  'control.resolutionChoice': word(
+    '{name} {pct} %',
+    'A resolution mode, then the share of the display it asks per axis.',
+  ),
+  'control.resolutionBelow': word(
+    'unavailable',
+    'A fixed resolution is drawn at {least} % of the display per axis at least: this mode would be drawn at {least} %, not at its {pct} %.',
+  ),
+  'resolution.native': word(
+    'Native',
+    "The display's own resolution: one drawn pixel per displayed pixel.",
+  ),
+  'resolution.sharp': word(
+    'Sharp',
+    '{pct} % of the display per axis, one drawn pixel per {ratio} displayed, rebuilt by the temporal upscale: close to the native image.',
+  ),
+  'resolution.mixed': word(
+    'Mixed',
+    '{pct} % of the display per axis, one drawn pixel per {ratio} displayed, rebuilt by the temporal upscale: sharpness and speed balanced.',
+  ),
+  'resolution.fast': word(
+    'Fast',
+    '{pct} % of the display per axis, one drawn pixel per {ratio} displayed, rebuilt by the temporal upscale: a quarter of the pixels.',
+  ),
+  'resolution.turbo': word(
+    'Turbo',
+    '{pct} % of the display per axis, one drawn pixel per {ratio} displayed, rebuilt by the temporal upscale: the fastest.',
+  ),
+  'quality.smooth': word('Smooth', 'The lightest levels: the frame rate first.'),
+  'quality.balanced': word('Balanced', 'Levels between the frame rate and the detail.'),
+  'quality.fine': word('Fine', 'Fine levels: more detail for more time.'),
+  'quality.max': word('Max', 'The highest real-time levels.'),
+  'quality.cinematic': word('Cinematic', 'Levels beyond real time, for stills and captures.'),
   'control.details': word(
     'Details',
     'Opens the details window over the view: the frame as a diagram, every stage and pass, why each image was drawn, the last minutes, memory and scene. While it is open the GPU is timed on every image unless you chose another sampling; closed, it costs nothing.',

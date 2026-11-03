@@ -1,6 +1,7 @@
 /**
  * The quality table, pure data: for each group, what each level writes over the render settings'
- * defaults (`renderSettings.ts`), and the resolution modes. A preset is one level per group, the
+ * defaults (`renderSettings.ts`); the presets and the resolution modes it names are
+ * `qualityNames.ts`'s. A preset is one level per group, the
  * level of its own name. `max` writes nothing: it is the registry's defaults, today's constants,
  * whatever they become. The other levels write only the settings their group has wired; a level
  * whose settings are not wired yet writes nothing, and reads as `max` would. `cinematic` is the
@@ -25,11 +26,17 @@ import { TRANSLUCENCY_GI_PRESET_LEVELS } from '../contracts/translucencyGiOption
 import { TRANSLUCENCY_VOLUME_PRESET_LEVELS } from '../contracts/translucencyVolumeOptions.ts'
 import { VOLUMETRIC_FOG_PRESET_LEVELS } from '../contracts/volumetricFogOptions.ts'
 import { QUALITY_GROUPS, type QualityGroup, type RenderSettingValue } from './renderSettings.ts'
+import type { QualityPreset } from './qualityNames.ts'
 
-/** The presets, coarsest first: each sets every group to the level of its own name. */
-export const QUALITY_PRESETS = ['smooth', 'balanced', 'fine', 'max', 'cinematic'] as const
-/** A preset: every group at the level of its name. */
-export type QualityPreset = (typeof QUALITY_PRESETS)[number]
+// The presets and the resolution modes are declared with no import (`qualityNames.ts`), so the
+// profiler panel names them without loading this table.
+export {
+  QUALITY_PRESETS,
+  RESOLUTION_MODES,
+  type QualityPreset,
+  type ResolutionMode,
+} from './qualityNames.ts'
+
 /** A group's level: the levels share the presets' names. */
 export type QualityLevel = QualityPreset
 /** What one level writes: setting name to value, over the defaults. */
@@ -210,17 +217,3 @@ export const QUALITY_LEVELS: QualityLevels = {
     cinematic: TEXTURE_FILTERING_PRESET_LEVELS.cinematic,
   },
 }
-
-/**
- * The resolution modes: the fraction of the display, per axis, each draws at — the public ratios
- * of the upscalers, 1.5×, 1.7×, 2× and 3× (the D3 names: Native, Sharp, Mixed, Fast, Turbo).
- */
-export const RESOLUTION_MODES = {
-  native: 1,
-  sharp: 1 / 1.5,
-  mixed: 1 / 1.7,
-  fast: 1 / 2,
-  turbo: 1 / 3,
-} as const
-/** A resolution mode. */
-export type ResolutionMode = keyof typeof RESOLUTION_MODES

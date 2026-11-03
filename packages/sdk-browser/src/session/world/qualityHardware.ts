@@ -32,7 +32,8 @@ const BENCHMARK_LIMIT_MS = 60_000
  */
 export function qualityHardware(benchmark: QualityBenchmark, found: () => void) {
   let result: HardwareBenchmarkResult | null = null,
-    looked: Promise<void> | undefined
+    looked: Promise<void> | undefined,
+    looking = false
   const view = (): QualityHardware | null => {
     if (!result) return null
     const given = resultLevels(result)
@@ -41,9 +42,12 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   return {
     /** The levels the known result gives, `null` without one. */
     levels: () => (result ? resultLevels(result) : null),
-    /** Reads, once, the result kept for the world's adapter; where none is kept, runs the
-     *  benchmark once, never in a frame, and keeps it for the adapter. */
+    /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
+     *  never in a frame, and keeps it for the adapter. One attempt at a time, none once a result is
+     *  known: `'auto'` asked again while one runs waits for it. */
     look() {
+      if (result || looking) return
+      looking = true
       const attempt = benchmark
         .saved()
         .then(async (kept) => {
@@ -53,6 +57,7 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
           found()
         })
         .catch(() => {})
+        .finally(() => void (looking = false))
       // A benchmark that never answers leaves the world at its default level after `BENCHMARK_LIMIT_MS`: the first session is not held for it longer.
       looked ??= Promise.race([
         attempt,

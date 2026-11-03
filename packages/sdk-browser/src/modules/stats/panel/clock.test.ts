@@ -40,8 +40,16 @@ test('a tick pushes one point whatever a reread read between two ticks: none los
   built = report(2)
   state.latest = built
   t.mock.timers.tick(250)
+  // An early tick after a late one is handed the report the last tick pushed: no point, so no
+  // slot reads as a quarter second with no image.
   t.mock.timers.tick(250)
-  assert.deepEqual(pushed, [1, 2, 2], 'a point each tick, the reread report pushed at its tick')
-  assert.equal(slots, 3, 'a strip slot each tick')
+  built = report(3)
+  t.mock.timers.tick(250)
+  assert.deepEqual(
+    pushed,
+    [1, 2, 3],
+    'a point each report a tick reads, the reread one at its tick',
+  )
+  assert.equal(slots, 3, 'a strip slot each point')
   clock.stop()
 })
