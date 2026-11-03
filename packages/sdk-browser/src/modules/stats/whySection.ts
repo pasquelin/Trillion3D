@@ -89,14 +89,15 @@ function rolesRow(tally: WhyTally) {
   })
 }
 
-/** The main view's convergence as two rows, a count against what it must reach (`WhyProgress`),
- *  the bar its share; greyed when the last window compared none. */
+/** The main view's convergence as two rows, a count against what it must reach (`WhyProgress`,
+ *  `StatsRow.target`), the bar its share; greyed when the last window compared none. The history
+ *  keeps counting once full: the panel says a count past its target reached. */
 function progressRows({ progress, progressOld }: WhyTally): StatsRow[] {
   const bar = (key: string, value: number | null, of: number) =>
     value === null
       ? said(key, null)
-      : count(key, null, {
-          text: `${value} / ${of}`,
+      : count(key, value, {
+          target: of,
           share: saturate(value / Math.max(of, 1)),
           faint: progressOld,
         })

@@ -54,6 +54,9 @@ export interface StatsRow {
   readonly count?: number
   /** The row's value in words (an image's verdict, its causes), shown in place of `value`. */
   readonly text?: string
+  /** What a count must reach (the main view's convergence): shown `value / target`, said reached
+   *  once `value` is at least it — the count goes on past it. */
+  readonly target?: number
   /** What a time row's mean is read with (its hint): its count, median and 95th percentile, and
    *  how far it may stand from the truth (`TimeStat`); a pass row that sums several passes, that
    *  bound alone. */

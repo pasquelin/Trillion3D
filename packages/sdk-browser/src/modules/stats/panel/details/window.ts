@@ -13,8 +13,9 @@ export interface DetailsParts {
   panes: Map<DetailsTab, HTMLElement>
 }
 
-/** The tabs down the left side, each a button named by its words (`tab.<id>`), its hint its title;
- *  one pane each in the body, hidden but the open one's. */
+/** The tabs down the left side, each a control of the panel's (`t3s-ctl`: its height, its edge,
+ *  its accent once selected) named by its words (`tab.<id>`), its hint its title; one pane each in
+ *  the body, hidden but the open one's. */
 function buildTabs({ word, labelOf }: PanelWords) {
   const nav = make('nav', 't3x-tabs')
   nav.setAttribute('role', 'tablist')
@@ -24,7 +25,7 @@ function buildTabs({ word, labelOf }: PanelWords) {
   const buttons = new Map<DetailsTab, HTMLButtonElement>()
   const panes = new Map<DetailsTab, HTMLElement>()
   for (const id of DETAILS_TABS) {
-    const button = make('button', 't3x-tab', labelOf(`tab.${id}`))
+    const button = make('button', 't3s-ctl t3x-tab', labelOf(`tab.${id}`))
     button.type = 'button'
     button.title = word(`tab.${id}`, 'hint')
     button.setAttribute('role', 'tab')
@@ -52,7 +53,7 @@ export function buildDetails(words: PanelWords): DetailsParts {
   const head = make('div', 't3x-head')
   const title = make('b', '', words.labelOf('details.label'))
   title.title = words.word('details.label', 'hint')
-  const close = make('button', 't3x-close', '×')
+  const close = make('button', 't3s-ctl t3x-close', '×')
   close.type = 'button'
   close.title = words.word('details.close', 'hint')
   close.setAttribute('aria-label', words.labelOf('details.close'))

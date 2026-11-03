@@ -76,11 +76,16 @@ export const fill = (template: string, values: Readonly<Record<string, string | 
     name in values ? String(values[name]) : all,
   )
 
-/** A legend: one swatch of colour and its text per entry, of `className` beside `t3s-legend`. */
-export function makeKeys(entries: readonly (readonly [string, string | Text])[], className = '') {
+/** A legend: one swatch of colour (a CSS background) and its text per entry, its hint, when it has
+ *  one, its title; of `className` beside `t3s-legend`. */
+export function makeKeys(
+  entries: readonly (readonly [colour: string, text: string | Text, hint?: string])[],
+  className = '',
+) {
   const legend = make('div', `t3s-legend ${className}`.trim())
-  for (const [colour, text] of entries) {
+  for (const [colour, text, hint] of entries) {
     const key = make('span')
+    if (hint) key.title = hint
     const swatch = make('i')
     swatch.style.background = colour
     key.append(swatch, text)
@@ -122,6 +127,10 @@ export function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url))
 }
 
+/** Whether `row`, a count against what it must reach (`StatsRow.target`), has reached it. */
+export const reached = (row: StatsRow) =>
+  row.target !== undefined && row.value !== null && row.value >= row.target
+
 /** A row of a tab: its label, value, max of the second, unit and bar. */
 export function makeRow(section: string, foldKey: string) {
   const row = make('div', 't3s-row')
@@ -132,7 +141,8 @@ export function makeRow(section: string, foldKey: string) {
 }
 
 /** What a row shows of `row`: its text, its max, its bar; `fold` is `open`, `closed` or none. A
- *  value in words (`StatsRow.text`) stands for its number; a faint row is greyed. */
+ *  value in words (`StatsRow.text`) stands for its number, a count that reached its target is
+ *  green; a faint row is greyed. */
 export function fillRow(
   element: HTMLElement,
   row: StatsRow,
@@ -161,6 +171,7 @@ export function fillRow(
         ? format(row.value, row.unit, locale)
         : `${format(row.value, row.unit, locale)} / ${format(row.p95, row.unit, locale)}`),
   )
+  setClass(value, reached(row) ? 't3s-ok' : '')
   put(max, row.max == null ? '' : `${maxWord} ${format(row.max, row.unit, locale)}`)
   put(unit, row.text === undefined ? UNIT_TEXT[row.unit] : '')
   const scale = `scaleX(${row.share == null ? 0 : row.share.toFixed(3)})`

@@ -1,13 +1,13 @@
-import { CPU_COLOUR, GPU_COLOUR, SURFACE, SURFACE_COLOUR } from '../style.ts'
+import { SURFACE, SURFACE_COLOUR } from '../style.ts'
 
 /** The details window's stylesheet, beside the panel's (`../style.ts`): a window beside the panel
  *  (its edges set by `../place.ts`), its tabs down its left side, its body scrolling on its own;
  *  tables of one row height that fill its width, zebra rows, a tree's guides, the frame's diagram
  *  and the history's chart, which fills its pane's height. A label or a value is never cut: a long
- *  one wraps within its cell; a column's header stays on one line, its column as wide as it. */
+ *  one wraps within its cell; a column's header stays on one line, its column as wide as it. Its
+ *  close and its tabs are the panel's controls (`t3s-ctl`), its tokens the frame's. */
 export const DETAILS_STYLE = `
-.t3x{--ok:#4ade80;--warn:#fb923c;--bad:#f87171;--gpu:${GPU_COLOUR};--cpu:${CPU_COLOUR};
-  position:absolute;inset:.75rem;z-index:6;pointer-events:auto;box-sizing:border-box;display:flex;
+.t3x{position:absolute;inset:.75rem;z-index:6;pointer-events:auto;box-sizing:border-box;display:flex;
   flex-direction:column;min-width:0;min-height:0;
   font:500 clamp(10px,calc(0.42cqw + 6.8px),13px)/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   color:#e5e7eb;${SURFACE};border-radius:.7em;font-variant-numeric:tabular-nums;user-select:none}
@@ -15,18 +15,13 @@ export const DETAILS_STYLE = `
 .t3x-head{display:flex;align-items:center;gap:.6em;padding:.45em .5em .45em .9em;
   border-bottom:1px solid rgba(255,255,255,.08)}
 .t3x-head>b{flex:1;font-weight:700;letter-spacing:.02em}
-.t3x-close{all:unset;cursor:pointer;width:1.6em;height:1.6em;line-height:1.6em;text-align:center;
-  border-radius:.35em;font-size:1.15em;color:#cbd5e1}
-.t3x-close:hover{background:rgba(255,255,255,.1)}
-.t3x-close:focus-visible,.t3x-tab:focus-visible,.t3x button:focus-visible{outline:1px solid var(--gpu)}
+.t3x-close{width:var(--ctl-h);padding:0;color:#cbd5e1}
 .t3x-main{display:flex;flex:1;min-height:0}
 .t3x-tabs{display:flex;flex-direction:column;gap:.1em;padding:.5em .35em;min-width:8.5em;
   border-inline-end:1px solid rgba(255,255,255,.08);overflow-y:auto}
-.t3x-tab{all:unset;box-sizing:border-box;cursor:pointer;padding:.3em .7em;border-radius:.35em;
-  color:#94a3b8;font-weight:600;border-inline-start:2px solid transparent}
+.t3x-tab{justify-content:flex-start;color:#94a3b8;font-weight:600;background:none;border-color:transparent}
 .t3x-tab[hidden]{display:none}
-.t3x-tab:hover{color:#e5e7eb;background:rgba(255,255,255,.05)}
-.t3x-tab[aria-selected=true]{color:#e5e7eb;background:rgba(96,165,250,.14);border-inline-start-color:var(--gpu)}
+.t3x-tab:hover{color:#e5e7eb}
 .t3x-body{flex:1;min-width:0;overflow:auto;padding:.6em 1em 1em}
 .t3x-pane[hidden]{display:none}
 .t3x-fill:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:20em}
@@ -56,8 +51,7 @@ export const DETAILS_STYLE = `
 .t3x-table{display:grid;grid-template-columns:minmax(14em,1fr) repeat(4,minmax(5.2em,max-content)) minmax(6.5em,max-content)}
 .t3x-th{display:contents}
 .t3x-th>*{all:unset;box-sizing:border-box;cursor:pointer;padding:.25em .5em;font-weight:700;color:#94a3b8;white-space:nowrap;
-  border-bottom:1px solid rgba(255,255,255,.12);position:sticky;top:-.6em;background:${SURFACE_COLOUR};
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:1}
+  border-bottom:1px solid rgba(255,255,255,.12);position:sticky;top:-.6em;background:${SURFACE_COLOUR};z-index:1}
 .t3x-th>:not(:first-child){text-align:end}
 .t3x-th>span{cursor:default}
 .t3x-th>[aria-sort=ascending]::after{content:' \\25B4'}
@@ -76,7 +70,7 @@ export const DETAILS_STYLE = `
 .t3x-open>.t3x-name::after{content:'\\25BE'}
 .t3x-rem>.t3x-name{font-style:italic}
 .t3x-row.t3x-dim>*{opacity:.4}
-.t3x-picked>*{background:rgba(96,165,250,.22)!important}
+.t3x-picked>*{background:var(--accent-soft)!important}
 .t3x-trend{display:block;width:6em;height:1.1em;margin-inline-start:auto}
 .t3x-chart{display:block;width:100%;flex:1 1 0;min-height:12em;margin:.3em 0;cursor:crosshair;
   background:rgba(255,255,255,.03);border-radius:.3em}

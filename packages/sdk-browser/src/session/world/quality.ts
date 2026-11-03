@@ -11,6 +11,11 @@ import {
   type QualityPreset,
   type ResolutionMode,
 } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
+import {
+  AUTO_RESOLUTION,
+  RESOLUTION_MODE_NAMES,
+  asksAutoResolution,
+} from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import { asksTheController, type RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { RULE_FIELDS, type WorldSettings } from './settings.ts'
@@ -46,23 +51,23 @@ export interface WorldQualityOptions {
   resolution?: QualityResolution
 }
 
-const MODES = Object.keys(RESOLUTION_MODES) as ResolutionMode[]
-
 /** The render scale `resolution` asks, through the one render-scale path: the native mode,
- *  dynamic, is the engine's own `'auto'`. */
-export function renderScaleOf({ mode, scale, dynamic = false }: QualityResolution): RenderScale {
-  if (!MODES.includes(mode)) throw new Error(`QUALITY_RESOLUTION: no mode ${String(mode)}`)
+ *  dynamic, is the engine's own `'auto'` (`asksAutoResolution`). */
+export function renderScaleOf(resolution: QualityResolution): RenderScale {
+  const { mode, scale, dynamic = false } = resolution
+  if (!RESOLUTION_MODE_NAMES.includes(mode))
+    throw new Error(`QUALITY_RESOLUTION: no mode ${String(mode)}`)
+  if (asksAutoResolution(resolution)) return 'auto'
   const max = scale ?? RESOLUTION_MODES[mode]
-  if (!dynamic) return max
-  return max === 1 ? 'auto' : { min: max / 2, max }
+  return dynamic ? { min: max / 2, max } : max
 }
 
 /** The resolution a render scale asks: its maximum, named by its mode when one has it. */
 function resolutionOf(asked: RenderScale | undefined): QualityResolution {
-  if (asksTheController(asked)) return { mode: 'native', dynamic: true }
+  if (asksTheController(asked)) return { ...AUTO_RESOLUTION }
   const dynamic = typeof asked === 'object',
     max = typeof asked === 'number' ? asked : typeof asked === 'object' ? (asked.max ?? 1) : 1,
-    mode = MODES.find((name) => RESOLUTION_MODES[name] === max)
+    mode = RESOLUTION_MODE_NAMES.find((name) => RESOLUTION_MODES[name] === max)
   return mode ? { mode, dynamic } : { mode: 'native', scale: max, dynamic }
 }
 

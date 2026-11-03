@@ -1,5 +1,5 @@
 import type { StatsRow, StatsSection } from '../../../../../sdk-core/src/modules/stats/report.ts'
-import { detailText, fillRow, makeRow } from './dom.ts'
+import { detailText, fill, fillRow, format, makeRow, reached } from './dom.ts'
 import type { Layout } from './layout.ts'
 import type { PanelWords } from './panelWords.ts'
 import { whyNameKey, type WhyNameKind } from './whyWords.ts'
@@ -21,9 +21,17 @@ const NAMED_VALUES: Readonly<Record<string, WhyNameKind | 'bound'>> = {
 export const nameWord = (words: PanelWords, kind: WhyNameKind | 'bound', name: string) =>
   words.labelOf(kind === 'bound' ? `bound.${name}` : whyNameKey(kind, name))
 
-/** `row` with its value in words when it is an engine name, or a list of them, the words say
- *  (`NAMED_VALUES`). */
-function named(row: StatsRow, words: PanelWords): StatsRow {
+/** `row` with its value in words: a count against its target `n / target`, or reached
+ *  (`row.reached`); an engine name, or a list of them, as the words say (`NAMED_VALUES`). */
+function named(row: StatsRow, words: PanelWords, locale: string | undefined): StatsRow {
+  if (row.target !== undefined && row.value !== null) {
+    const n = format(row.value, 'count', locale),
+      target = format(row.target, 'count', locale)
+    const text = reached(row)
+      ? fill(words.labelOf('row.reached'), { n, target })
+      : `${n} / ${target}`
+    return { ...row, text }
+  }
   const kind = NAMED_VALUES[row.key]
   if (!kind || !row.text) return row
   const text = row.text
@@ -92,7 +100,7 @@ export function createRowList(
     if (rowsBox.children[order.index] !== element)
       rowsBox.insertBefore(element, rowsBox.children[order.index] ?? null)
     order.index++
-    const shown = named(row, words)
+    const shown = named(row, words, locale)
     const { label, hint } = rowWords(shown, depth, words)
     fillRow(element, shown, label, hint, folded, depth, maxWord(), locale)
     if (folded === 'open')

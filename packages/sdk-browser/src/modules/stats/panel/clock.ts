@@ -111,14 +111,20 @@ export function startClock(context: ClockContext) {
   const { parts, state, read, render, spark, strip, place, ask, meter } = context
   const { area, panel } = parts
   const guarded = faultKeeper(state)
+  let pushed: StatsReport | null = null
   const draw = guarded(() => {
     const report = read()
     if (!report || ask.paused) return
     // A point a tick, on the clock's time, whatever was read between two ticks: a report a reread
-    // built since the last tick (the collector hands it again until its period ends) is pushed now,
-    // once. A held or earlier image's GPU time is not this report's: the sparkline gets a gap.
-    spark.push(report.summary.cpuMs, report.summary.gpuNowMs)
-    strip.push(report.strip)
+    // built since the last tick (the collector hands it again while it is fresh) is pushed now,
+    // once; a tick that comes early after a late one, and gets the report the last pushed, pushes
+    // none (its images would read as none drawn). A held or earlier image's GPU time is not this
+    // report's: the sparkline gets a gap.
+    if (report !== pushed) {
+      spark.push(report.summary.cpuMs, report.summary.gpuNowMs)
+      strip.push(report.strip)
+      pushed = report
+    }
     state.latest = report
     const first = panel.hasAttribute('data-empty')
     render(report)
