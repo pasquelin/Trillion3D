@@ -4,10 +4,14 @@ import { QUALITY_LEVELS, QUALITY_PRESETS } from '../../../../sdk-core/src/runtim
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { renderScaleBounds } from '../../frame/scale/renderScaleOption.ts'
 import { renderScaleOf } from './quality.ts'
+import { STANDARD_RESOLUTION } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import { createWorldSettings } from './settings.ts'
 import { quality, WORLD_SETTINGS } from './quality.fixture.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
 import type { QualityBenchmark } from './benchmarkSource.ts'
+
+/** A resolution as read, its `standard` (not enumerable) written out. */
+const asRead = (r: { standard?: true }) => ({ ...r, standard: r.standard })
 
 test('by default the preset is auto and, with no benchmark kept, every setting resolves to its default', () => {
   const { settings, quality: q } = quality()
@@ -15,7 +19,11 @@ test('by default the preset is auto and, with no benchmark kept, every setting r
   assert.equal(q.hardware, null)
   for (const name of Object.keys(WORLD_SETTINGS) as (keyof typeof WORLD_SETTINGS)[])
     assert.equal(settings.get(name), WORLD_SETTINGS[name].default, name)
-  assert.deepEqual(q.resolution, { mode: 'native', dynamic: false }, "the display's default, fixed")
+  assert.deepEqual(
+    asRead(q.resolution),
+    { mode: 'native', standard: true },
+    "the engine's own: the display's default, fixed",
+  )
 })
 
 test('a group the page set holds through every preset change', () => {
@@ -66,6 +74,24 @@ test('the resolution goes through the render scale: a mode fixed, or dynamic bel
   q.resolution = { mode: 'native', scale: 0.8 }
   assert.deepEqual(q.resolution, { mode: 'native', scale: 0.8, dynamic: false })
   assert.throws(() => (q.resolution = { mode: 'ultra' as never }), /QUALITY_RESOLUTION/)
+  q.resolution = { mode: 'native' }
+  assert.deepEqual(q.resolution, { mode: 'native', dynamic: false }, 'the native mode, the page’s')
+  q.resolution = { mode: 'fast', standard: true }
+  assert.equal(renderScaleOf(q.resolution), undefined, 'the engine’s own clears the page’s scale')
+  assert.deepEqual(asRead(q.resolution), { mode: 'native', standard: true })
+  q.resolution = { ...q.resolution, mode: 'fast' }
+  assert.deepEqual(
+    q.resolution,
+    { mode: 'fast', dynamic: false },
+    'a copy that changes a field asks it',
+  )
+  q.resolution = STANDARD_RESOLUTION
+  q.resolution = { ...q.resolution, dynamic: true }
+  assert.equal(
+    renderScaleOf(q.resolution),
+    'auto',
+    'the engine’s own made dynamic: the frame budget’s',
+  )
 })
 
 test('levels() lists every group and level with the values they resolve to', () => {
@@ -173,8 +199,8 @@ test('auto, named, draws the levels kept for this adapter, the resolution left t
   assert.equal(q.get('edgeSmoothing'), 'balanced')
   assert.equal(settings.get('pixelError'), 4, 'the view distance’s balanced level')
   assert.deepEqual(
-    q.resolution,
-    { mode: 'native', dynamic: false },
+    asRead(q.resolution),
+    { mode: 'native', standard: true },
     'the display-based default stays',
   )
   assert.equal(q.hardware && 'resolution' in q.hardware, false)
@@ -191,7 +217,11 @@ test('benchmark() runs once, keeps and draws: the preset becomes auto; a later p
   assert.equal(source.runs, 1)
   assert.equal(found.groups?.textures, 'fine')
   assert.equal(q.preset, 'auto')
-  assert.deepEqual(q.resolution, { mode: 'native', dynamic: false }, 'no resolution written')
+  assert.deepEqual(
+    asRead(q.resolution),
+    { mode: 'native', standard: true },
+    'no resolution written',
+  )
   q.preset = 'max'
   assert.equal(q.get('textures'), 'max')
 })
