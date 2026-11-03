@@ -29,6 +29,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'tab.memory': word('Memory', 'The GPU memory the engine holds, by kind.'),
   'tab.scene': word('Scene', 'What the cut selected and drew, and the geometry pool.'),
+  'tab.why': word(
+    'Why',
+    'Why each image was drawn or held, what moved, how far the main view has settled, and what the instruments cost; the engine records it while the panel is open.',
+  ),
   'page.gpuBusy': word(
     'GPU busy',
     "Share of each second the page's worlds and views keep the GPU busy; past 100 % their GPU times overlap and the GPU holds the frame.",
@@ -82,9 +86,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'One refresh sooner',
     'The time the processor that holds the frame must give up for its images to land one refresh sooner, and the rate they would then reach.',
   ),
-  'summary.bottleneck': word(
+  'summary.bound': word(
     'Limited by',
-    "The engine's verdict on what holds the frame: the first limit the window hits.",
+    "What held the frame over the last second: the processor whose time set how many refreshes a typical image stayed on screen, or the display's pacing when neither did.",
   ),
   'summary.screen': word(
     'Screen {hz} Hz',
@@ -112,30 +116,6 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'budget',
     'The time one display refresh allows a frame; the dashed line of the graph.',
   ),
-  'bottleneck.healthy': word(
-    'Display',
-    "The frame fits in a refresh: the frame rate is the display's.",
-  ),
-  'bottleneck.memory_pressure': word(
-    'Stutters',
-    'Frames took longer than the stutter limit: free memory or lower the streaming load.',
-  ),
-  'bottleneck.gpu_bound': word(
-    'GPU',
-    'The GPU takes longer than a refresh and holds the frame: lower the resolution or the lighting.',
-  ),
-  'bottleneck.cpu_bound': word(
-    'CPU',
-    'The main thread takes longer than a refresh and holds the frame: lower the work per frame.',
-  ),
-  'bottleneck.gpu_submit_bound': word(
-    'GPU submit',
-    'Sending the commands to the GPU takes over half a refresh: lower the draw calls and passes.',
-  ),
-  'bottleneck.streaming_bound': word(
-    'Streaming',
-    'More pages are in flight than the fetch workers can serve: the network or the disk holds the scene.',
-  ),
   'panel.label': word('Statistics', 'The profiler overlay.'),
   'panel.hint': word('Click: compact · drag: move · key ` / ²', 'The header line gestures.'),
   'unit.fps': word('fps', 'Frames drawn a second.'),
@@ -150,6 +130,578 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'last',
     "The GPU time shown is an earlier image's: the device has not sampled a newer one yet.",
   ),
+  'summary.still': word(
+    'Still view',
+    'Every frame of the last second held its image: nothing was drawn, so nothing was timed.',
+  ),
+  'summary.stillValue': word(
+    'nothing drawn',
+    "'Measure the still pose' draws every still image again while on, so its cost is timed.",
+  ),
+  'summary.stillMeasured': word(
+    'still measured',
+    'The still pose is measured: every image the view would hold is drawn again (reason forced).',
+  ),
+  'summary.paused': word(
+    'paused',
+    'The display is paused: the figures stay as they stood, the instruments read on.',
+  ),
+  'detail.median': word(
+    'p50 {p50} ms = {n} × {refresh} ms',
+    "The median interval on the display's grid: whole refreshes times the refresh.",
+  ),
+  'detail.held': word('held {n}', 'Frames of the window that drew no image.'),
+  'detail.stutters': word('stutters {n}', 'Intervals past 50 ms and twice the median.'),
+  'detail.samples': word(
+    'sampled {n} · dropped {d}',
+    'The images the GPU timer sampled over the window, and the samples given up unread.',
+  ),
+  'detail.gpuClock': word('GPU timer {us} µs', "The GPU timer's step, found from its timestamps."),
+  'detail.cpuClock': word(
+    'CPU clock {us} µs',
+    "The CPU clock's step: 5 µs cross-origin isolated, else 100 µs.",
+  ),
+
+  'why.strip': word(
+    'Images',
+    "One cell per image of the main view on the graph's time axis, each under the point of its quarter second, coloured by its verdict; a top mark on an image the still pose's measurement forced, a foot mark on one that names a cause. Point at a cell to name that image, and to read a recent one in the Why tab.",
+  ),
+  'why.forced': word('forced', "An image drawn again by the still pose's measurement."),
+  'why.caused': word('causes', 'An image that names what moved since the view kept one.'),
+  'why.roles': word(
+    'Images by view',
+    "The images read since the window was reset, by the view's role: the main view, the page's views, the engine's own (a mirror, the custom depth, a sky face), a capture.",
+  ),
+  'why.frames': word(
+    'Frames read',
+    "The first and last image the reader recorded since the window was reset, by the record's own numbers.",
+  ),
+  'why.verdicts': word(
+    'Verdicts',
+    "What became of the chosen view's images: drawn, or held and why; a verdict no image had is greyed.",
+  ),
+  'why.reasons': word(
+    'Unsettled',
+    'The work still unsettled when the hold decided, over the images (an image may name several); a name no image had is greyed.',
+  ),
+  'why.terms': word(
+    'Every-image terms',
+    'The term that drew a quiet view again, over the images it drew; a term no image had is greyed.',
+  ),
+  'why.causes': word(
+    'Causes',
+    'What moved a revision or asked an image, over the images (an image may name several); a cause no image had is greyed.',
+  ),
+  'why.sinceChange': word(
+    'Since the change',
+    'Images since the main view last changed, against the images its temporal history takes to forget the view before; greyed when the last window compared none (a view moving or held).',
+  ),
+  'why.history': word(
+    'History',
+    "Images the temporal history accumulated, against the images it fills with at the end of the jitter's cycle; greyed when the last window compared none.",
+  ),
+  'why.panelCost': word(
+    'Panel, ms a second',
+    "The panel's own main-thread time reading and drawing over the last second, ms per second.",
+  ),
+  'why.instrumentCpu': word(
+    'Instruments, CPU',
+    "The time instrument's own main-thread time per frame (its rows, its samples, its reads): the CPU tab's Instruments row.",
+  ),
+  'why.instrumentGpu': word(
+    'Instruments, GPU',
+    "The GPU passes the instruments add per frame (the diagnostic stage): the GPU tab's Instruments row.",
+  ),
+  'verdict.drawn': word('drawn', 'A new image was drawn and shown.'),
+  'verdict.still': word('still', 'Held: the image before, shown again to the bit.'),
+  'verdict.heldOnAnswer': word(
+    'heldOnAnswer',
+    'Held on an answer the device still owes: a program compiling, a buffer.',
+  ),
+  'verdict.targetsAwaited': word(
+    'targetsAwaited',
+    'Held on targets the device has not granted yet.',
+  ),
+  'verdict.swapped': word('swapped', 'Drawn into targets made aside and swapped in.'),
+  'verdict.noiseFinal': word(
+    'noiseFinal',
+    "The last image of a view's establishment, drawn at the noise's canonical phase before the view holds.",
+  ),
+  'verdict.withheld': word(
+    'withheld',
+    'Drawn and not shown: before the view has loaded, or while a load waits on slow streaming.',
+  ),
+  'role.main': word('main view', "The world's main view."),
+  'role.pageView': word('page view', 'A view the page added (`world.addView`).'),
+  'role.planarReflection': word(
+    'planar reflection',
+    "A planar mirror's view, drawn beside the main one.",
+  ),
+  'role.customDepth': word('custom depth', 'The custom depth view, drawn beside the main one.'),
+  'role.skyFace': word('sky face', "A face of the sky meshes' cube, drawn beside the main one."),
+  'role.aside': word('capture', 'A view drawn aside: a capture.'),
+  'image.frame': word(
+    'Image',
+    "The image the rows below read: the one under the pointer on the strip, else the last; its session's image number.",
+  ),
+  'image.view': word('View', "The view's role and its place among the views of that role."),
+  'image.verdict': word('Verdict', 'What became of the image.'),
+  'image.because': word(
+    'Drawn because',
+    'The one reason the hold drew it by; none for a held image.',
+  ),
+  'image.reasons': word('Unsettled', 'The work still unsettled when the hold decided.'),
+  'image.term': word('Term', 'The term that draws a quiet view every image and drew this one.'),
+  'image.causes': word('Causes', 'What moved since the view kept an image, by origin.'),
+  'image.answer': word('Held on', 'The answer the image was held on; none for a drawn image.'),
+  'image.retryInMs': word(
+    'Retry in',
+    'Held on targets refused: the milliseconds before the refused size is asked again.',
+  ),
+  'image.intervalMs': word('Interval', 'The time the image stayed on screen.'),
+  'image.refreshes': word('Refreshes', 'The whole display refreshes the image stayed on screen.'),
+  'image.bound': word(
+    'Bound by',
+    "What set its refreshes: the GPU, the CPU or the display's pacing.",
+  ),
+  'bound.gpu': word('GPU', "The graphics processor's time set it."),
+  'bound.cpu': word('CPU', "The main thread's time set it."),
+  'bound.pacing': word(
+    'display pacing',
+    "Neither processor: the display's refresh, the page or a frame cap set it.",
+  ),
+  'image.cpuMs': word('CPU', "The frame's main-thread time."),
+  'image.gpuMs': word('GPU', "The image's GPU time; none when the timer did not sample it."),
+  'image.outsideMs': word(
+    'Outside the image',
+    'The GPU work submitted beside the image in its frame.',
+  ),
+  'image.waitMs': word(
+    'Wait',
+    'The interval less the busier processor: time waiting for a refresh.',
+  ),
+  'image.toNextRefreshMs': word(
+    'One refresh sooner',
+    'The time the bound processor must give up for the image to land one refresh sooner.',
+  ),
+
+  'control.every': word(
+    'GPU timed',
+    'How often the GPU timer reads an image: 1 in {every} by default, the lightest; 1 in 3 or every image times more of them, each at a timer query and a readback.',
+  ),
+  'control.everyImage': word(
+    'every image',
+    'Every image is timed on the GPU: the most samples, at a timer query and a readback each image.',
+  ),
+  'control.everyN': word('1 in {n}', 'One image in {n} is timed on the GPU.'),
+  'control.everyAuto': word(
+    'auto · {cadence}',
+    "The panel's own sampling, none chosen: 1 in {every} while the details window is closed, every image while it is open, so its tables time each pass.",
+  ),
+  'control.still': word(
+    'Measure the still pose',
+    'While on, every image the view would hold is drawn again, so the still pose is timed; each such image is a new TAA sample (reason forced). It costs a whole image each frame.',
+  ),
+  'control.actions': word(
+    'Actions',
+    'What the display does with what is read: pause it, start the window again, download it.',
+  ),
+  'control.pause': word(
+    'Pause display',
+    'Freezes the figures shown; the instruments read on, and the strip still answers the pointer.',
+  ),
+  'control.reset': word(
+    'Reset window',
+    'Forgets the images and counts read so far: the window starts again now.',
+  ),
+  'control.export': word(
+    'Download JSON',
+    "The why and time instruments' windows of the last minute, as the engine gave them, each time window with the options its reader was opened with; the page's address, the world read, the readers' state and what was asked.",
+  ),
+  'control.role': word(
+    'View counted',
+    "Which view's images this tab counts: the main view, the page's views, the engine's own (a mirror, a sky face), a capture; among the roles read.",
+  ),
+  'control.world': word(
+    'World',
+    "The page's world the panel reads, by its place among the page's worlds (the first made is the main view); every window starts again on the one chosen.",
+  ),
+  'control.view': word(
+    'View',
+    'What the world draws: the render, or a view of how the engine works (`world.diagnostic.mode`); a greyed one is not offered here, or the world refused it.',
+  ),
+  'control.viewUnavailable': word(
+    'not drawn here',
+    'This engine build does not draw this view yet.',
+  ),
+  'control.viewRefused': word(
+    'refused by this world',
+    'The world kept the view it had when this one was asked; the console says why.',
+  ),
+  'control.freeze': word(
+    'Freeze culling',
+    'Holds the cut (its levels, HLOD, frustum and occlusion) at the camera of now while the camera moves on (`world.diagnostic.freeze`): stepping aside in the X-ray view shows what it submitted and what it dropped.',
+  ),
+  'view.beauty': word('Render', 'The normal image.'),
+  'view.xray': word(
+    'x-ray',
+    'The edges of every triangle the engine submitted, seen through walls: what culling dropped is gone. Freeze culling, then step aside to check.',
+  ),
+  'view.triangles': word('coloured triangles', 'One solid colour per triangle drawn.'),
+  'view.clusters': word(
+    'clusters',
+    'One colour per cluster, the group of triangles the cut swaps for a coarser one.',
+  ),
+  'view.lod': word(
+    'detail levels',
+    'Detail level drawn — blue: full detail, then cyan, green, yellow, red as it gets coarser (red: 8 levels and more).',
+  ),
+  'view.hlod': word(
+    'HLOD',
+    "White: the object itself, near. Blue: HLOD 0, the cell's objects batched. Yellow, purple, cyan: HLOD 1, 2, 3, one simple shell per cell, coarser at each level.",
+  ),
+  'view.voxels': word(
+    'voxels',
+    'What is drawn as voxels, one colour per level; the triangles in grey.',
+  ),
+  'view.screen-error': word(
+    'screen error',
+    'Green: exact. Yellow: near the allowed pixel error. Red: at it.',
+  ),
+  'view.materials': word('materials', 'One colour per kind of material.'),
+  'view.visibility': word('pages seen', 'Green: every page drawn this frame.'),
+  'view.texture-mip': word('texture size', 'The texture size each surface reads.'),
+  'view.overdraw': word('overdraw', 'How many times each pixel is drawn.'),
+  'view.frame-difference': word(
+    'frame difference',
+    'Black: the pixel did not change since the last frame. Grey to white: it changed, eight times amplified — whatever flickers lights up.',
+  ),
+  'view.reflections': word(
+    'reflections',
+    'Only the light the surfaces reflect, from the screen trace and the probes; black where nothing is reflected.',
+  ),
+  'view.shadows': word(
+    'shadows',
+    'How much sunlight reaches each surface — white: lit, black: in shadow. No material colour.',
+  ),
+  'view.lighting': word(
+    'lighting',
+    'All the light on a white surface: direct, reflected, bounced and ambient. No material colour.',
+  ),
+  'view.indirect-diffuse': word(
+    'indirect light',
+    'Only the indirect light (bounces, environment, sky) on a mid-grey surface.',
+  ),
+  'view.no-temporal-aa': word(
+    'no temporal AA',
+    'The normal image without temporal accumulation: the raw image of this frame, its aliasing and noise included.',
+  ),
+  'view.taa-input': word(
+    'TAA input',
+    'The image the temporal AA receives, jitter on, nothing accumulated: each pixel shows the rendered pixel it falls in — it shimmers from frame to frame.',
+  ),
+  'view.taa-rejection': word(
+    'TAA rejection',
+    'How much history each pixel keeps — white: history kept, black: rejected (a change of shading, off screen).',
+  ),
+  'view.taa-validity': word(
+    'TAA history',
+    'How much history each pixel holds after the update — white: a full history, black: it starts again. Grey: still converging.',
+  ),
+  'view.taa-flicker': word(
+    'TAA flicker',
+    "The flicker measure — red: its error, green: how many flickers it counted, blue: the transparents' coverage that cancels it.",
+  ),
+  'view.taa-shading': word(
+    'TAA shading',
+    'The shading rejection, white: history kept — red: without the flicker widening, green: with it, blue: spread to the neighbours, what the update applies.',
+  ),
+  'view.taa-reprojection': word(
+    'TAA reprojection',
+    "Why the history restarts — red: disoccluded, green: disoccluded and filled with the occluder's motion, blue: off the last screen.",
+  ),
+  'view.taa-motion': word(
+    'TAA motion',
+    'The motion the accumulation sees — red: moving for the flicker measure, green: a pixel animation, blue: the reprojection edge (white: flat motion).',
+  ),
+  'view.taa-thin': word(
+    'TAA thin geometry',
+    'Thin geometry — red: how far the history clamp relaxes, green: a cluster hole region, blue: the coverage history.',
+  ),
+  'view.taa-material-history': word(
+    'TAA history by material',
+    "Each material's share of history as grey — white: 1, the full smoothing; black: 0, the current image alone.",
+  ),
+  'view.surface-cache-albedo': word(
+    'surface cache: albedo',
+    'The atlas of the surface cards: the colour they captured.',
+  ),
+  'view.surface-cache-normal': word(
+    'surface cache: normals',
+    'The atlas: the normals the cards captured.',
+  ),
+  'view.surface-cache-depth': word(
+    'surface cache: depth',
+    "The atlas: each texel's depth in its card, as grey.",
+  ),
+  'view.surface-cache-cards': word('surface cache: cards', 'The atlas: one colour per card.'),
+  'view.surface-cache-fill': word(
+    'surface cache: fill',
+    'The atlas: green the coarsest level always kept, blue finer pages, black free.',
+  ),
+  'view.surface-cache-age': word(
+    'surface cache: age',
+    'The atlas: images since each page was captured, white new, blue old.',
+  ),
+  'view.hair-light-bounds': word(
+    'hair: bounds',
+    "The hair strands' boxes and shadow frusta over the image.",
+  ),
+  'view.hair-deep-opacity-maps': word(
+    'hair: deep shadows',
+    "A hair deep shadow map's depth and layers over the image.",
+  ),
+  'view.hair-macro-group-screen-rect': word(
+    'hair: screen frames',
+    'A green frame around the pixels each group of strands covers.',
+  ),
+  'view.hair-voxels-density': word(
+    'hair: voxel density',
+    "How many strands each pixel's ray crosses, green to red.",
+  ),
+  'view.heterogeneous-volumes-dda-marching': word(
+    'volumes: DDA marching',
+    "The light through the volume's voxel grid, found by DDA marching; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-sample-marching': word(
+    'volumes: sample marching',
+    "The light through the volume's voxel grid, found by sample marching; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-sample-majorant': word(
+    'volumes: majorant samples',
+    "The light through the volume's voxel grid, found by majorant samples; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-sample-max-majorant': word(
+    'volumes: max majorant samples',
+    "The light through the volume's voxel grid, found by max majorant samples; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-sample-majorant-dda': word(
+    'volumes: majorant DDA samples',
+    "The light through the volume's voxel grid, found by majorant DDA samples; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-delta-tracking': word(
+    'volumes: delta tracking',
+    "The light through the volume's voxel grid, found by delta tracking; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-ratio-tracking': word(
+    'volumes: ratio tracking',
+    "The light through the volume's voxel grid, found by ratio tracking; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-spectral-ratio-tracking': word(
+    'volumes: spectral ratio tracking',
+    "The light through the volume's voxel grid, found by spectral ratio tracking; needs a heterogeneous volume.",
+  ),
+  'view.heterogeneous-volumes-tracking-majorant-dda': word(
+    'volumes: majorant DDA tracking',
+    "The light through the volume's voxel grid, found by majorant DDA tracking; needs a heterogeneous volume.",
+  ),
+  'view.sampled-lights-overview': word(
+    'many lights: overview',
+    'The shadow casters view and the caster quality view side by side.',
+  ),
+  'view.sampled-lights-shadow-casters': word(
+    'many lights: shadow casters',
+    'What the shadow rays hit at each pixel, one colour per object.',
+  ),
+  'view.sampled-lights-shadow-caster-quality': word(
+    'many lights: caster quality',
+    'Red: a shadow caster missing; blue: one in front of the surface.',
+  ),
+  'view.sampled-lights-complexity-opaque': word(
+    'many lights: cost on surfaces',
+    'The lights of the cell under the cursor, and a heat map of their sampling cost.',
+  ),
+  'view.sampled-lights-complexity-hair-strands': word(
+    'many lights: cost on hair',
+    "The lights' sampling cost on hair strands.",
+  ),
+  'view.sampled-lights-complexity-front-layer': word(
+    'many lights: cost on front layer',
+    'The lights on the nearest transparent layer, and a heat map of their cost.',
+  ),
+  'view.sampled-lights-complexity-volume': word(
+    'many lights: cost in fog',
+    "The lights' sampling cost in the fog volume.",
+  ),
+  'view.sampled-lights-complexity-translucency-volume': word(
+    'many lights: cost in translucency',
+    "The lights' sampling cost in the translucency lighting volume.",
+  ),
+  'view.subsurface-profiles': word(
+    'subsurface profiles',
+    "Each pixel's subsurface profile, one colour per profile.",
+  ),
+  'view.virtual-shadow-map-shadow-casters': word(
+    'shadow maps: casters',
+    'The box of every object whose movement redraws shadow pages.',
+  ),
+  'view.virtual-shadow-map-clipmap-virtual-space': word(
+    'shadow maps: sun clipmap',
+    "The sun's shadow clipmap in its virtual space.",
+  ),
+  'view.virtual-shadow-map-shadow-factor': word(
+    'shadow maps: light reaching',
+    'Yellow: lit; dark blue: in shadow.',
+  ),
+  'view.virtual-shadow-map-clipmap-or-mip': word(
+    'shadow maps: level read',
+    'The shadow level each pixel reads, one colour per level.',
+  ),
+  'view.virtual-shadow-map-virtual-page': word(
+    'shadow maps: page read',
+    'The shadow page each pixel reads, one colour per page.',
+  ),
+  'view.virtual-shadow-map-cached-page': word(
+    'shadow maps: cached pages',
+    'Whether the shadow page each pixel reads was kept or redrawn.',
+  ),
+  'view.virtual-shadow-map-ray-count': word(
+    'shadow maps: ray count',
+    'The shadow rays traced per pixel, green to red.',
+  ),
+  'view.virtual-shadow-map-general-debug': word(
+    'shadow maps: occluder distance',
+    "The distance to each pixel's shadow occluder, as grey.",
+  ),
+  'view.virtual-shadow-map-dirty-page': word(
+    'shadow maps: pages drawn',
+    'The shadow pages drawn this image.',
+  ),
+  'view.virtual-shadow-map-gpu-invalidated-page': word(
+    'shadow maps: pages invalidated',
+    'The shadow pages moving objects invalidated.',
+  ),
+  'view.virtual-shadow-map-merged-page': word(
+    'shadow maps: pages merged',
+    'The shadow pages whose static layer was merged.',
+  ),
+  'view.virtual-shadow-map-overdraw': word(
+    'shadow maps: overdraw',
+    'How many times the shadow raster drew each texel.',
+  ),
+  'view.rect-light-atlas': word(
+    'rectangle light atlas',
+    "The atlas of the rectangle lights' pictures.",
+  ),
+  'view.light-profile-atlas': word('light profile atlas', "The atlas of the lights' IES profiles."),
+  'view.surface-cache-direct-stats': word(
+    'surface cache: direct update',
+    "Figures of the surface cache's direct light update.",
+  ),
+  'view.surface-cache-indirect-stats': word(
+    'surface cache: indirect update',
+    "Figures of the surface cache's indirect light update.",
+  ),
+  'view.surface-cache-direct-lighting-stats': word(
+    'surface cache: lights gathered',
+    "The lights the surface cache's direct update gathers, and its sizes.",
+  ),
+  'view.surface-cache-scene-stats': word(
+    'surface cache: counts',
+    'Counts of the objects and cards in the surface cache.',
+  ),
+  'view.surface-cache-primitive-groups': word(
+    'surface cache: object boxes',
+    'The box of every object that has surface cards.',
+  ),
+  'view.radiance-cache-stats': word(
+    'radiance cache: figures',
+    "Update figures of the world's light probes.",
+  ),
+  'view.screen-probe-gather-debug': word(
+    'screen probes: count',
+    'How many screen probes, uniform and adaptive.',
+  ),
+  'view.screen-probe-placement': word(
+    'screen probes: placement',
+    'Where the screen probes stand, one quad each.',
+  ),
+  'view.screen-probe-traces': word(
+    'screen probes: rays',
+    'The rays of the probe nearest the cursor, coloured by their light.',
+  ),
+  'view.reflection-traces': word(
+    'reflection ray',
+    'The reflection ray of the pixel under the cursor, with its distance and light.',
+  ),
+  'view.radiance-cache-probes': word(
+    'radiance cache: probes',
+    'A sphere at each light probe, coloured by the light it holds.',
+  ),
+  'view.scene-visualization': word(
+    'traced scene',
+    'The scene traced from the camera, lit by the surface cache.',
+  ),
+  'view.material-properties': word(
+    'material under the cursor',
+    'The material of the pixel under the cursor, as a table.',
+  ),
+  'view.screen-probe-tile-stats': word(
+    'screen probes: tiles',
+    'The tiles of each integration mode of the screen probes.',
+  ),
+  'viewGroup.geometry': word(
+    'Geometry',
+    'What the cut drew: its triangles, clusters, detail levels, HLOD, voxels, screen error and pages, seen through or counted.',
+  ),
+  'viewGroup.materials': word(
+    'Materials',
+    "The surfaces' materials: their classes, the properties under the cursor, the texture size read, the subsurface profiles.",
+  ),
+  'viewGroup.lighting': word(
+    'Lighting',
+    "The light the surfaces receive, whole or term by term, and the atlases of the lights' pictures and profiles.",
+  ),
+  'viewGroup.temporal': word(
+    'Temporal antialiasing',
+    'The temporal accumulation: the image it receives, its history and what rejects it, and what changed from one image to the next.',
+  ),
+  'viewGroup.shadowMaps': word(
+    'Shadow maps',
+    'The virtual shadow maps: the levels and pages each pixel reads, their cache, their casters and their cost.',
+  ),
+  'viewGroup.surfaceCache': word(
+    'Surface cache',
+    "The atlas of the meshes' cards, its light updates, and the scene seen through its light.",
+  ),
+  'viewGroup.probes': word(
+    'Probes',
+    "The screen probes, the world's probes and the reflection rays: where they stand, what they trace, what they hold.",
+  ),
+  'viewGroup.sampledLights': word(
+    'Sampled lights',
+    'The sampled lighting of many lights: the surfaces its shadow rays meet, and what each pixel costs.',
+  ),
+  'viewGroup.hair': word(
+    'Hair',
+    'The hair strands: their bounds, deep shadows, screen frames and voxels.',
+  ),
+  'viewGroup.volumes': word(
+    'Volumes',
+    "The heterogeneous volumes' voxel grids, by each way of finding the transmittance through them.",
+  ),
+  'viewGroup.other': word('Other', 'Views no group of the panel names yet.'),
+  'reader.opening': word('opening', "The instruments' readers are loading."),
+  'reader.waiting': word(
+    'waiting for world {n}',
+    'The world chosen has drawn no frame since: the figures shown are the world before until it draws one.',
+  ),
+  'reader.missing': word(
+    'not in this build: {names}',
+    'This engine build has no such instrument; nothing of it is shown.',
+  ),
+  'reader.failed': word('failed', "An instrument's reader did not open (its family did not load)."),
+  'reader.faulted': word('faulted: {message}', 'A read or a draw of the panel threw; it reads on.'),
 
   'gpu.physics': word(
     'Physics',
@@ -252,6 +804,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'gpu.unclassified': word(
     'Unclassified',
     'Timed passes that no stage names; they are listed so the stages still add up.',
+  ),
+  'gpu.views': word(
+    'Views beside the main one',
+    'Each view drawn beside the main image (a page view, a mirror, the custom depth, a sky face): its mean GPU time over its own images, summed; not part of the frame above.',
   ),
   'gpu.untimed': word(
     'Outside timed passes',
@@ -759,7 +1315,1242 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'vsm',
     'Any pass of the virtual shadow maps: render, clear, projection and merge of the shadow pages; rises with the shadowed lights and the pages they need.',
   ),
+  // The members of the families of passes (`passLabels.ts`), each its own words.
+  'pass.vsm castDiff': word(
+    'VSM caster changes',
+    'Finds the shadow casters that moved, appeared or left since the last image, so only their pages are drawn again; rises with the casters.',
+  ),
+  'pass.vsm marking': word(
+    'VSM page marking',
+    'Marks the shadow pages the visible pixels need, light by light; rises with the render size and the shadowed lights.',
+  ),
+  'pass.vsm pageMapping': word(
+    'VSM page mapping',
+    'Gives each marked shadow page a place in the page pool, keeping the cached ones; rises with the pages marked.',
+  ),
+  'pass.vsm afterRaster': word(
+    'VSM after raster',
+    'Updates the page tables once the pages are drawn: what is cached, what is drawn; rises with the pages.',
+  ),
+  'pass.vsm filterable': word(
+    'VSM filterable pages',
+    'Prepares the drawn pages for filtered reads by the soft shadows; rises with the pages drawn.',
+  ),
+  'pass.vsm invalidateCastPages': word(
+    'VSM page invalidation',
+    'Marks the cached pages that the moved casters touch as stale, so they are drawn again; rises with the moving casters.',
+  ),
+  'pass.vsm occlusion build': word(
+    'VSM occlusion pyramid',
+    'Builds the depth pyramid of the drawn pages that the second cull tests the casters against; rises with the pages.',
+  ),
+  'pass.vsm projection': word(
+    'VSM projection',
+    'Projects the shadow pages onto the image: the shadow mask of each light; rises with the render size and the shadowed lights.',
+  ),
+  'pass.vsm projection hair': word(
+    'VSM hair projection',
+    'Projects the shadow pages onto the hair strands; rises with the strands on screen.',
+  ),
+  'pass.vsm projection perLight clear': word(
+    'VSM per-light mask clear',
+    'Clears the per-light shadow masks before they are projected; rises with the render size and the lights.',
+  ),
+  'pass.vsm projection perLight project': word(
+    'VSM per-light projection',
+    "Projects each light's shadow pages into its own mask; rises with the render size and the shadowed lights.",
+  ),
+  'pass.vsm accumulateStats': word(
+    'VSM page statistics',
+    'Adds up the shadow pages requested, allocated and cached for the instruments; a small fixed cost.',
+  ),
+  'pass.vsm visualize': word(
+    'VSM page view',
+    "Draws the virtual shadow maps' debug view of the pages; only while that view is shown.",
+  ),
+  'pass.vsm render cull': word(
+    'VSM cull',
+    'Culls the casters against the marked pages before they are drawn into them; rises with the casters and the pages.',
+  ),
+  'pass.vsm render raster': word(
+    'VSM raster',
+    'Draws the casters into the marked shadow pages with the hardware raster; rises with the triangles drawn.',
+  ),
+  'pass.vsm render software': word(
+    'VSM software raster',
+    'Draws the small triangles of the casters into the pages with the compute raster; rises with the small triangles.',
+  ),
+  'pass.vsm render cullSecond': word(
+    'VSM second cull',
+    'Culls again the casters the first pass left out, tested against the occlusion pyramid; rises with the casters.',
+  ),
+  'pass.vsm render rasterSecond': word(
+    'VSM second raster',
+    'Draws the casters the second cull kept, with the hardware raster; rises with their triangles.',
+  ),
+  'pass.vsm render softwareSecond': word(
+    'VSM second software raster',
+    'Draws the small triangles the second cull kept, with the compute raster; rises with them.',
+  ),
+  'pass.vsm render atlas clear': word(
+    'shadow atlas clear',
+    "Clears the classic shadow atlas's layers before the casters are drawn into them; rises with the atlas size.",
+  ),
+  'pass.vsm render atlas raster': word(
+    'shadow atlas raster',
+    'Draws the casters into the classic shadow atlas, a layer at a time; rises with the triangles drawn.',
+  ),
+  'pass.vsm render atlas raster sort': word(
+    'shadow atlas sort',
+    "Sorts the casters' draws by atlas tile before the atlas is drawn; rises with the draws.",
+  ),
+  'pass.vsm render atlas raster out': word(
+    'shadow atlas copy',
+    "Copies the classic shadow atlas's tiles into the page pool, after the raster or once after the last; rises with the tiles.",
+  ),
+  'pass.vsm render atlas rasterSecond': word(
+    'shadow atlas second raster',
+    "Draws into the classic shadow atlas the casters the occlusion's second cull kept; rises with their triangles.",
+  ),
+  'pass.vsm render atlas rasterSecond sort': word(
+    'shadow atlas second sort',
+    "Sorts the second cull's draws by atlas tile before they are drawn; rises with the draws.",
+  ),
+  'pass.vsm render atlas rasterSecond out': word(
+    'shadow atlas second copy',
+    "Copies the classic shadow atlas's tiles into the page pool after the second raster; rises with the tiles.",
+  ),
+  'pass.vsm denoise': word(
+    'VSM denoise',
+    "Filters the shadow masks' noise, guided by the depth and the normals; rises with the render size and the soft shadows.",
+  ),
+  'pass.vsm denoise tiles': word(
+    'VSM denoise tiles',
+    'Finds the tiles of the image where the shadows are soft, the only ones the denoise filters; rises with the penumbras on screen.',
+  ),
+  'pass.vsm firstPersonSelfShadow': word(
+    'first-person self shadow',
+    "Traces the first-person body's shadow on itself; only with a first-person view.",
+  ),
+  'pass.vsm firstPersonSelfShadow merge': word(
+    'first-person shadow merge',
+    "Merges the first-person self shadow into the local lights' masks; only with a first-person view.",
+  ),
+  'pass.vsm rayTracedShadow': word(
+    'ray-traced shadows',
+    'Traces the shadows of the lights asked to be ray traced against the distance fields; rises with the render size and those lights.',
+  ),
+  'pass.vsm rayTracedShadow merge': word(
+    'ray-traced shadow merge',
+    "Merges the ray-traced shadows into the local lights' masks; rises with the render size.",
+  ),
+  'pass.vsm descent flags growth': word(
+    'VSM descent flags growth',
+    "Copies the shadow descent's flag table into a larger one when the casters outgrow it; once a growth.",
+  ),
+  'pass.vsm growTables': word(
+    'VSM tables growth',
+    "Copies the previous frame's shadow tables into larger ones when the lights or the pages outgrow them; once a growth.",
+  ),
+  'pass.vsm throttle carry': word(
+    'VSM throttle carry',
+    "Copies the shadow throttle's feedback and history into its grown buffers, so the pages keep their history; once a growth.",
+  ),
+  'pass.hair strands bounds and tangents': word(
+    'hair bounds and tangents',
+    "Computes the strands' tangents and the bounds of their groups; rises with the strands.",
+  ),
+  'pass.hair strands voxelization': word(
+    'hair voxelization',
+    "Writes the strands' density into the voxel volume the lighting and the shadows read; rises with the strands and the volume.",
+  ),
+  'pass.hair strands scattering table': word(
+    'hair scattering table',
+    "Builds the table of how light scatters in a hair fibre; once, when the hair's settings change.",
+  ),
+  'pass.hair strands visibility': word(
+    'hair visibility',
+    "Rasters the strands' visibility samples and compacts them per pixel; rises with the strands on screen.",
+  ),
+  'pass.hair strands visibility draw': word(
+    'hair visibility draw',
+    'Draws the strands into the multisampled visibility target; rises with the strands on screen.',
+  ),
+  'pass.hair strands visibility resolve': word(
+    'hair visibility resolve',
+    "Resolves the multisampled visibility into the strands' samples per pixel; rises with the render size.",
+  ),
+  'pass.hair strands depth under full coverage': word(
+    'hair full-coverage depth',
+    'Writes the depth of the pixels the strands cover wholly, so the surfaces behind are not shaded; rises with the strands on screen.',
+  ),
+  'pass.hair strands coverage count': word(
+    'hair coverage count',
+    'Counts the strands covering each pixel; rises with the strands on screen.',
+  ),
+  'pass.hair strands coverage mapping': word(
+    'hair coverage mapping',
+    'Turns the counts into the coverage the composition blends with; rises with the render size.',
+  ),
+  'pass.hair strands forward visibility': word(
+    'hair forward visibility',
+    'Bins and rasters the strands of the forward path into its depth grid; rises with the strands on screen.',
+  ),
+  'pass.hair strands forward colour raster': word(
+    'hair forward colour',
+    "Rasters the forward path's strands with their lit colours; rises with the strands on screen.",
+  ),
+  'pass.hair strands curve raster clear output': word(
+    'hair curve raster clear',
+    "Clears the curve raster's output before the strands are drawn; rises with the render size.",
+  ),
+  'pass.hair strands curve raster pipeline': word(
+    'hair curve raster',
+    'Rasters the strands as curves in tiles; rises with the strands on screen.',
+  ),
+  'pass.hair strands curve raster compose': word(
+    'hair curve compose',
+    "Lays the curve raster's output onto the image; rises with the render size.",
+  ),
+  'pass.hair strands transmittance': word(
+    'hair transmittance',
+    'Draws how much light passes through the strands towards each light; rises with the strands and the lights.',
+  ),
+  'pass.hair strands transmittance resolve': word(
+    'hair transmittance resolve',
+    'Resolves the multisampled transmittance per pixel; rises with the render size.',
+  ),
+  'pass.hair strands deep shadow allocate': word(
+    'hair deep shadow allocate',
+    "Gives each light's deep shadow map its place in the atlas; rises with the shadowed lights.",
+  ),
+  'pass.hair strands deep shadow front depth': word(
+    'hair deep shadow front',
+    "Draws the nearest strand depth of each light's deep shadow map; rises with the strands and the lights.",
+  ),
+  'pass.hair strands deep shadow layers': word(
+    'hair deep shadow layers',
+    "Draws the strands' density in layers behind that front; rises with the strands and the lights.",
+  ),
+  'pass.hair strands light': word(
+    'hair lighting',
+    "Lights the strands' samples with the scene's lights; rises with the strands on screen and the lights.",
+  ),
+  'pass.hair strands light transmittance': word(
+    'hair light transmittance',
+    "Reads each light's transmittance through the strands into their lighting; rises with the strands and the lights.",
+  ),
+  'pass.hair strands sampled lights': word(
+    'hair sampled lights',
+    'Lights the strands with the lights the many-light sampling picks; rises with the strands on screen.',
+  ),
+  'pass.hair strands static light': word(
+    'hair static light',
+    'Gathers the static lighting of the strands from the light maps and volumes; rises with the strands.',
+  ),
+  'pass.hair strands environment sh sky': word(
+    'hair sky (harmonics)',
+    'Lights the strands with the sky through its spherical harmonics; rises with the strands.',
+  ),
+  'pass.hair strands environment adhoc sky': word(
+    'hair sky (approximate)',
+    'Lights the strands with the sky through the approximate integration; rises with the strands.',
+  ),
+  'pass.hair strands environment uniform sky': word(
+    'hair sky (sampled)',
+    'Lights the strands with the sky by sampling it uniformly through the voxels; rises with the strands.',
+  ),
+  'pass.hair strands sky occlusion': word(
+    'hair sky occlusion',
+    'Darkens the sky light of the surfaces under the strands; rises with the render size.',
+  ),
+  'pass.hair strands shadow on the surfaces': word(
+    'hair shadow on surfaces',
+    "Casts the strands' shadow onto the surfaces; rises with the render size and the shadowed lights.",
+  ),
+  'pass.hair strands g buffer override': word(
+    'hair surface override',
+    "Writes the strands into the surfaces' buffers so the lighting treats them as surfaces; rises with the strands on screen.",
+  ),
+  'pass.hair strands g buffer override depth': word(
+    'hair surface override depth',
+    "Writes the depth of the strands written into the surfaces' buffers; rises with the strands on screen.",
+  ),
+  'pass.hair strands composition': word(
+    'hair composition',
+    'Lays the lit strands onto the image with their coverage; rises with the render size.',
+  ),
+  'pass.hair strands custom depth': word(
+    'hair custom depth',
+    'Writes the strands into the custom depth the outline and the post materials read; only where asked.',
+  ),
+  'pass.hair strands debug lines': word(
+    'hair debug lines',
+    "Draws the lines of the hair's debug view; only while it is shown.",
+  ),
+  'pass.hair strands debug lines frusta': word(
+    'hair debug frusta',
+    "Writes the lines of the light frusta of the hair's debug view; only while it is shown.",
+  ),
+  'pass.hair strands debug lines macro': word(
+    'hair debug groups',
+    "Writes the lines of the strands' group boxes of the hair's debug view; only while it is shown.",
+  ),
+  'pass.hair strands debug lines nodes': word(
+    'hair debug nodes',
+    "Writes the lines of the strands' tree nodes of the hair's debug view; only while it is shown.",
+  ),
+  'pass.hair strands debug panels atlas': word(
+    'hair debug atlas',
+    "Draws the hair's debug panel of the deep shadow atlas; only while it is shown.",
+  ),
+  'pass.hair strands debug panels voxels': word(
+    'hair debug voxels',
+    "Draws the hair's debug panel of the voxel volume; only while it is shown.",
+  ),
+  'pass.sun distance field shadow cull': word(
+    'sun field shadow cull',
+    "Culls the meshes' distance fields against the sun's shadow tiles; rises with the meshes.",
+  ),
+  'pass.sun distance field shadow offsets': word(
+    'sun field shadow offsets',
+    "Lays out each tile's list of the meshes that shadow it; rises with the tiles.",
+  ),
+  'pass.sun distance field shadow count tiles': word(
+    'sun field shadow tile count',
+    'Counts the meshes each shadow tile holds; rises with the meshes.',
+  ),
+  'pass.sun distance field shadow write tiles': word(
+    'sun field shadow tile write',
+    "Writes the meshes into each shadow tile's list; rises with the meshes.",
+  ),
+  'pass.distance field occlusion grid': word(
+    'field occlusion grid',
+    'Builds the grid of the meshes the distance-field occlusion traces; rises with the meshes.',
+  ),
+  'pass.distance field occlusion cull': word(
+    'field occlusion cull',
+    "Culls the meshes' distance fields against the screen tiles; rises with the meshes.",
+  ),
+  'pass.distance field occlusion offsets': word(
+    'field occlusion offsets',
+    "Lays out each screen tile's list of meshes; rises with the tiles.",
+  ),
+  'pass.distance field occlusion count tiles': word(
+    'field occlusion tile count',
+    'Counts the meshes each screen tile holds; rises with the meshes.',
+  ),
+  'pass.distance field occlusion write tiles': word(
+    'field occlusion tile write',
+    "Writes the meshes into each screen tile's list; rises with the meshes.",
+  ),
+  'pass.distance field occlusion cones': word(
+    'field occlusion cones',
+    'Traces the occlusion cones through the distance fields; rises with the render size.',
+  ),
+  'pass.distance field occlusion history': word(
+    'field occlusion history',
+    "Blends the occlusion with the last images'; rises with the render size.",
+  ),
+  'pass.distance field occlusion pack': word(
+    'field occlusion pack',
+    'Packs the occlusion for the lighting to read; rises with the render size.',
+  ),
+  'pass.global distance field reset': word(
+    'global field reset',
+    "Clears the global distance field's pages before it is rebuilt; when the field is reset.",
+  ),
+  'pass.global distance field update, static': word(
+    'global field update (static)',
+    "Rebuilds the global distance field's pages the still meshes changed; rises with the pages updated.",
+  ),
+  'pass.global distance field update, movable': word(
+    'global field update (movable)',
+    "Rebuilds the global distance field's pages the moving meshes touch; rises with them.",
+  ),
+  'pass.global distance field page statistics': word(
+    'global field statistics',
+    "Counts the global distance field's pages for its debug view; only while it is shown.",
+  ),
+  'pass.mesh distance field streaming': word(
+    'mesh field streaming',
+    "Brings the meshes' distance fields in and out of the atlas; rises with the fields streamed.",
+  ),
+  'pass.mesh distance field atlas growth': word(
+    'mesh field atlas growth',
+    "Copies the meshes' distance field bricks into a larger atlas when they outgrow it; once a growth.",
+  ),
+  'pass.sky light face': word(
+    'sky light capture face',
+    "Draws one face of the sky light's cube capture; rises with the capture's size.",
+  ),
+  'pass.sky light clouds': word(
+    'sky light clouds',
+    "Traces the clouds into the sky light's capture; rises with the capture's size.",
+  ),
+  'pass.sky light sky table': word(
+    'sky light sky table',
+    "Builds the sky table the sky light's capture reads; rises with the table's size.",
+  ),
+  'pass.sky light copy': word(
+    'sky light copy',
+    "Copies the captured cube for its filtering; rises with the capture's size.",
+  ),
+  'pass.sky light mips': word(
+    'sky light mips',
+    'Builds the smaller levels of the captured cube; rises with its size.',
+  ),
+  'pass.sky light filter': word(
+    'sky light filter',
+    'Filters the captured cube for the rough reflections; rises with its size.',
+  ),
+  'pass.sky light harmonics': word(
+    'sky light harmonics',
+    'Sums the captured cube into spherical harmonics for the diffuse sky light; a small fixed cost.',
+  ),
+  'pass.sky light table': word(
+    'traced sky light table',
+    "Builds the sky table the traced sky light reads; rises with the table's size.",
+  ),
+  'pass.sky light directions': word(
+    'traced sky light directions',
+    'Chooses the directions the traced sky light samples; rises with the render size.',
+  ),
+  'pass.sky light trace': word(
+    'traced sky light',
+    "Traces the sky light's occlusion through the scene; rises with the render size.",
+  ),
+  'pass.sky light composite': word(
+    'traced sky light composite',
+    'Lays the traced sky light onto the image; rises with the render size.',
+  ),
+  'pass.sky light scene': word(
+    'sky light scene capture',
+    "Filters the captured sky light: its mips, its harmonics and its filter, in one submit; rises with the capture's size.",
+  ),
+  'pass.sky meshes face': word(
+    'sky meshes face',
+    "Draws the sky meshes into a face of the sky's capture; rises with the sky meshes.",
+  ),
+  'pass.sky meshes copy': word(
+    'sky meshes copy',
+    "Copies the sky meshes' capture for the sky to read; rises with its size.",
+  ),
+  'pass.cloud global mask': word(
+    'cloud global mask',
+    "Generates the clouds' coverage mask and its mips, once; costs only the image that makes it.",
+  ),
+  'pass.cloud height profile': word(
+    'cloud height profile',
+    "Generates the clouds' height profile and its mips, once; costs only the image that makes it.",
+  ),
+  'pass.cloud depth range': word(
+    'cloud depth range',
+    'Finds the depth range the clouds are traced over; rises with the render size.',
+  ),
+  'pass.cloud empty space': word(
+    'cloud empty space',
+    'Finds the empty space the cloud trace can skip; rises with the render size.',
+  ),
+  'pass.cloud trace': word(
+    'cloud trace',
+    "Marches the rays through the cloud layer; rises with the render size and the clouds' quality.",
+  ),
+  'pass.cloud haze': word(
+    'cloud haze',
+    'Traces the haze in and under the clouds; rises with the render size.',
+  ),
+  'pass.cloud reconstruction': word(
+    'cloud reconstruction',
+    'Rebuilds the full clouds from the traced pixels and the last images; rises with the render size.',
+  ),
+  'pass.cloud composition': word(
+    'cloud composition',
+    'Lays the clouds onto the image; rises with the render size.',
+  ),
+  'pass.cloud composition behind water': word(
+    'clouds behind water',
+    'Lays the clouds onto the image seen through the water; rises with the water on screen.',
+  ),
+  'pass.cloud holdout': word(
+    'cloud holdout',
+    "Cuts the clouds out where the image's alpha is held out; rises with the render size.",
+  ),
+  'pass.cloud shadow': word(
+    'cloud shadow',
+    "Traces the clouds' shadow map for the sun; rises with the map's size.",
+  ),
+  'pass.cloud sky occlusion': word(
+    'cloud sky occlusion',
+    "Traces how much of the sky the clouds hide, for the sky light; rises with the map's size.",
+  ),
+  'pass.cloud lightning volume': word(
+    'cloud lightning volume',
+    'Builds the volume the lightning lights the clouds with; when the clouds change.',
+  ),
+  'pass.cloud layout pattern': word(
+    'cloud layout pattern',
+    "Builds the pattern the clouds' layout reads; when the clouds change.",
+  ),
+  'pass.fog local volumes cull': word(
+    'fog volumes cull',
+    'Culls the local fog volumes against the froxel tiles; rises with the volumes.',
+  ),
+  'pass.fog local volumes sky': word(
+    'fog volumes sky',
+    'Lights the local fog volumes with the sky; rises with the volumes.',
+  ),
+  'pass.path tracer light grid': word(
+    'path tracer light grid',
+    'Builds the grid of the lights the path tracer samples; when the lights change.',
+  ),
+  'pass.path tracer air optical depth': word(
+    'path tracer air depth',
+    "Builds the air's optical depth table the path tracer reads; when the atmosphere changes.",
+  ),
+  'pass.path tracer cloud acceleration map': word(
+    'path tracer cloud map',
+    'Builds the map the path tracer skips the empty clouds with; when the clouds change.',
+  ),
+  'pass.path tracer sky table': word(
+    'path tracer sky table',
+    'Builds the sky table the path tracer samples; when the sky changes.',
+  ),
+  'pass.path tracer sample': word(
+    'path tracer sample',
+    "Traces the path tracer's samples for the image; rises with the render size and the bounces.",
+  ),
+  'pass.path tracer error mips': word(
+    'path tracer error mips',
+    "Builds the levels of the samples' error the adaptive sampling reads; rises with the render size.",
+  ),
+  'pass.path tracer normal space': word(
+    'path tracer normal space',
+    'Writes the normals and depth the denoiser is guided by; rises with the render size.',
+  ),
+  'pass.path tracer denoiser': word(
+    'path tracer denoiser',
+    'Denoises the path-traced image; rises with the render size.',
+  ),
+  'pass.path tracer denoiser motion view': word(
+    'path tracer motion view',
+    "Draws the denoiser's motion debug view; only while it is shown.",
+  ),
+  'pass.path tracer denoiser warp view': word(
+    'path tracer warp view',
+    "Draws the denoiser's warp debug view; only while it is shown.",
+  ),
+  'pass.path tracer display': word(
+    'path tracer display',
+    'Shows the path-traced image on the screen; rises with the render size.',
+  ),
+  'pass.card capture clear': word(
+    'card capture clear',
+    'Clears the surface cache cards about to be captured; rises with the cards captured.',
+  ),
+  'pass.card capture cull': word(
+    'card capture cull',
+    'Culls the meshes against the cards about to be captured; rises with the cards and the meshes.',
+  ),
+  'pass.card capture raster': word(
+    'card capture raster',
+    "Draws the meshes into the cards' captures; rises with the triangles captured.",
+  ),
+  'pass.card capture export': word(
+    'card capture export',
+    "Writes the captured cards into the surface cache's atlas; rises with the cards captured.",
+  ),
+  'pass.card capture flags growth': word(
+    'card capture flags growth',
+    "Copies the card captures' flag table into a larger one when the captures outgrow it; once a growth.",
+  ),
+  'pass.surface cache atlas clear depth': word(
+    'surface cache clear depth',
+    "Clears the surface cache atlas's depth layer to a texel with no surface; when the atlas is made or reset.",
+  ),
+  'pass.surface cache atlas clear albedo': word(
+    'surface cache clear albedo',
+    "Clears the surface cache atlas's albedo layer; when the atlas is made or reset.",
+  ),
+  'pass.surface cache atlas clear normal': word(
+    'surface cache clear normal',
+    "Clears the surface cache atlas's normal layer; when the atlas is made or reset.",
+  ),
+  'pass.surface cache atlas clear emissive': word(
+    'surface cache clear emission',
+    "Clears the surface cache atlas's emission layer; when the atlas is made or reset.",
+  ),
+  'pass.surface cache atlas clear direct': word(
+    'surface cache clear direct light',
+    "Clears the surface cache atlas's direct lighting layer; when the atlas is made or reset, or its direct light goes stale.",
+  ),
+  'pass.surface cache atlas clear indirect': word(
+    'surface cache clear indirect light',
+    "Clears the surface cache atlas's indirect lighting layer; when the atlas is made or reset.",
+  ),
+  'pass.surface cache atlas clear final': word(
+    'surface cache clear final light',
+    "Clears the surface cache atlas's final lighting layer; when the atlas is made or reset.",
+  ),
+  'pass.surface cache atlas clear frames': word(
+    'surface cache clear radiosity frames',
+    "Clears the surface cache atlas's radiosity frames layer; when the atlas is made or reset.",
+  ),
+  'pass.surface cache feedback table arguments': word(
+    'surface cache feedback arguments',
+    "Prepares the dispatch of the surface cache's feedback table; a small fixed cost.",
+  ),
+  'pass.surface cache feedback table': word(
+    'surface cache feedback table',
+    'Builds the table of the cards the image asked for; rises with the cards seen.',
+  ),
+  'pass.surface cache feedback compaction': word(
+    'surface cache feedback compaction',
+    'Compacts the cards the image asked for into a list; rises with the cards seen.',
+  ),
+  'pass.surface cache atlas view': word(
+    'surface cache atlas view',
+    "Draws the surface cache's atlas debug view; only while it is shown.",
+  ),
+  'pass.inspection reflections': word(
+    'inspection reflections',
+    'Traces the reflection rays the inspection draws; only while it is shown.',
+  ),
+
+  'control.details': word(
+    'Details',
+    'Opens the details window over the view: the frame as a diagram, every stage and pass, why each image was drawn, the last minutes, memory and scene. While it is open the GPU is timed on every image unless you chose another sampling; closed, it costs nothing.',
+  ),
+  'details.label': word(
+    'Engine details',
+    'Everything the instruments read of the engine, tab by tab; Esc or × closes it.',
+  ),
+  'details.close': word('Close', 'Closes the details window (Esc).'),
+  'tab.overview': word(
+    'Overview',
+    'The frame as a diagram: each GPU stage a bar as long as its time, the CPU under it, the refresh budget a line; what holds the frame said in words. Click a stage to open its rows.',
+  ),
+  'tab.history': word(
+    'History',
+    "The last five minutes, one point a second: the image's, the GPU's and the CPU's time, the seconds that stuttered and the ones whose images named a cause.",
+  ),
+  'stageGroup.scene': word('World', 'What moves the world: physics, animations, lights.'),
+  'stageGroup.cut': word(
+    'Cut and streaming',
+    'What the engine chooses to draw and brings to the GPU: the cut, the pages, the uploads, the textures.',
+  ),
+  'stageGroup.commands': word('Commands', 'Recording and sending the GPU commands.'),
+  'stageGroup.surfaces': word(
+    'Surfaces',
+    'Drawing the surfaces: the depth pyramid, the geometry, the decals and the transparents.',
+  ),
+  'stageGroup.light': word(
+    'Light',
+    'Lighting the surfaces: the surface cache, the shadows, the light lists, the bounce, the reflections and the lighting.',
+  ),
+  'stageGroup.image': word('Image', 'Finishing the image: antialiasing, effects and the present.'),
+  'stageGroup.apart': word(
+    'Apart',
+    'GPU work outside the image, the instruments’ own, and passes no stage declares.',
+  ),
+  'overview.said': word(
+    'The image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
+    "The frame in one sentence while nothing tells what holds it yet: the processors' times and the wait for the display.",
+  ),
+  'overview.said.gpu': word(
+    'Limited by the GPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
+    "The frame in one sentence: the GPU's time set how many refreshes an image stays on screen; then the processors' times and the wait for the display.",
+  ),
+  'overview.said.cpu': word(
+    'Limited by the CPU — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.',
+    "The frame in one sentence: the main thread's time set how many refreshes an image stays on screen; then the processors' times and the wait for the display.",
+  ),
+  'overview.said.pacing': word(
+    "Limited by the display's pacing — the image takes {frame} ms, the GPU {gpu} ms, the CPU {cpu} ms; it waits {wait} ms on a {budget} ms refresh.",
+    "The frame in one sentence: neither processor set how many refreshes an image stays on screen, the display's refresh, the page or a frame cap did; then the processors' times and the wait for the display.",
+  ),
+  'overview.unread': word(
+    'No time read yet',
+    'The GPU and CPU stages appear once the frame time reader has read a second.',
+  ),
+  'overview.stage': word(
+    '{name}: {ms} ms · {share} % of the image',
+    "A stage of the frame, its mean time over the last second and its share of the GPU's image; click to open its rows.",
+  ),
+  'table.name': word(
+    'Name',
+    'The stage, and its passes under it; click to sort in the pipeline order.',
+  ),
+  'table.avg': word(
+    'Avg',
+    'Mean over the last second; coloured against the refresh budget: orange past a quarter, red past a half. Click to sort.',
+  ),
+  'table.p95': word(
+    'p95',
+    'The 95th percentile over the last second: 1 image in 20 takes longer. Click to sort.',
+  ),
+  'table.max': word('Max', 'The longest over the last second. Click to sort.'),
+  'table.share': word(
+    '% of image',
+    "Share of the GPU's image (or the CPU's frame). Click to sort.",
+  ),
+  'table.trend': word('Last minute', 'The mean of each second over the last minute.'),
+  'history.stutter': word(
+    'stutter',
+    'A second with at least one image the display had to wait for longer than its usual cadence: a red mark at the top.',
+  ),
+  'history.cause': word(
+    'cause',
+    'A second whose images named what moved them: a yellow mark at the foot; point at it to read the causes.',
+  ),
+  'history.point': word(
+    '{ago} s ago · image {frame} ms (max {max}) · GPU {gpu} ms · CPU {cpu} ms',
+    'The second under the pointer: its mean times and its longest image.',
+  ),
+  'history.unread': word(
+    'Nothing read yet',
+    'One point a second from what the frame time reader reads, whatever the panel shows: the first comes after a second.',
+  ),
+  'history.zoom': word(
+    'from {from} s to {to} s ago · double-click: the last five minutes',
+    'Drag across the chart to zoom on a span; double-click to see the last five minutes again.',
+  ),
+  'history.clipped': word(
+    '▲ past the scale',
+    "A small triangle at the chart's top edge, in a line's colour: that second's time passed the scale's top, a spike the scale leaves out; point at it to read it whole.",
+  ),
+
+  'pass.material bins': word(
+    'material bins',
+    'Sorts the pixels into one bin per material class before each class shades its own; rises with the render size.',
+  ),
+  'pass.material shading': word(
+    'material shading',
+    "One material class shading its bin's pixels, each decoding its own triangle; rises with the pixels of that class.",
+  ),
+  'pass.blend responsiveness': word(
+    'blend responsiveness',
+    'Marks where the transparents ask the temporal filter to follow them faster; rises with the transparent pixels.',
+  ),
+  'pass.alpha holdout start': word(
+    'alpha holdout start',
+    "Starts the holdout target from the lit image's alpha; rises with the render size.",
+  ),
+  'pass.blend alpha holdout': word(
+    'blend alpha holdout',
+    'Draws the holdout layers into their target; rises with their pixels.',
+  ),
+  'pass.alpha holdout apply': word(
+    'alpha holdout apply',
+    "Lays the holdout's visibility back over the lit image's alpha; rises with the render size.",
+  ),
+  'pass.translucent radiance mark': word(
+    'translucent radiance mark',
+    'Marks the radiance cache cells the translucent surfaces read; rises with the translucent pixels.',
+  ),
+  'pass.sorted translucency collect': word(
+    'sorted translucency collect',
+    'Collects the translucent layers of each pixel for their sort; rises with the layers per pixel.',
+  ),
+  'pass.sorted translucency combine': word(
+    'sorted translucency combine',
+    'Composes the sorted layers front to back onto the translucency target; rises with the layers per pixel.',
+  ),
+  'pass.water': word(
+    'water',
+    'Shades the single-layer water; rises with the water pixels on screen.',
+  ),
+  'pass.water scene copy': word(
+    'water scene copy',
+    'Copies the scene without the water for its refraction; rises with the render size.',
+  ),
+  'pass.water depth': word('water depth', "Draws the water's depth; rises with its pixels."),
+  'pass.water refraction mask': word(
+    'water refraction mask',
+    'Masks what the water may refract; rises with its pixels.',
+  ),
+  'pass.water tiles': word(
+    'water tiles',
+    'Lists the screen tiles that hold water; rises with the render size.',
+  ),
+  'pass.water velocity': word(
+    'water velocity',
+    "Writes the water surface's motion for the temporal filter; rises with its pixels.",
+  ),
+  'pass.water sun shadow': word(
+    'water sun shadow',
+    'Shadows the water from the sun; rises with its pixels.',
+  ),
+  'pass.water composite': word(
+    'water composite',
+    "Composes the water's reflection and refraction over the image; rises with its pixels.",
+  ),
+  'pass.hzb occlusion roots': word(
+    'hzb occlusion roots',
+    "Derives the root boxes' corners for their test against the depth pyramid; rises with the roots.",
+  ),
+  'pass.hardware occlusion boxes': word(
+    'hardware occlusion boxes',
+    'Draws the root boxes against the depth, one occlusion query a group; rises with the boxes tested.',
+  ),
+  'pass.hardware occlusion small depth': word(
+    'hardware occlusion small depth',
+    'Builds the small depth the occlusion boxes are drawn against; rises with the render size.',
+  ),
+  'pass.hardware occlusion verdicts': word(
+    'hardware occlusion verdicts',
+    "Turns the queries' counts into visible or hidden verdicts; rises with the boxes tested.",
+  ),
+  'pass.surface cache': word(
+    'surface cache',
+    'Updates the surface cache: its cards captured, cleared, fed back and shown; rises with the cards to update.',
+  ),
+  'pass.surface cache lighting': word(
+    'surface cache lighting',
+    "Lights the surface cache's cards the bounce reads; rises with the cards and the lights.",
+  ),
+  'pass.card capture': word(
+    'card capture',
+    'Captures the cards of the surface cache from the meshes; rises with the cards captured this image.',
+  ),
+  'pass.screen probes': word(
+    'screen probes',
+    'Places probes on the image, traces, filters and blends them for the bounced light; rises with the render size and the rays.',
+  ),
+  'pass.reflection hit lighting': word(
+    'reflection hit lighting',
+    "Lights again the reflection rays' hits, sorted by material; rises with the rays that hit.",
+  ),
+  'pass.sky surfaces': word(
+    'sky surfaces',
+    'Draws the sky surfaces into the lit image ahead of the atmosphere, the fog and the clouds; rises with the sky pixels.',
+  ),
+  'pass.fog separate composition': word(
+    'fog separate composition',
+    'Lays the fog drawn in its own textures over the lit image; rises with the render size.',
+  ),
+  'pass.fog blur': word('fog blur', "Blurs the fog's own textures; rises with their size."),
+  'pass.fog upsample': word(
+    'fog upsample',
+    "Brings the fog's textures back up to the image; rises with the render size.",
+  ),
+  'pass.fog temporal': word(
+    'fog temporal',
+    "Filters the fog's second level over time; rises with its size.",
+  ),
+  'pass.fog volume': word(
+    'fog volume',
+    "Builds the fog's volume: the depth of its cells, the light each scatters, the sum along each column; rises with the cells and the lights.",
+  ),
+  'pass.fog local volumes': word(
+    'fog local volumes',
+    'Draws the local fog volumes; rises with the volumes on screen.',
+  ),
+  'pass.fog sun light function': word(
+    'fog sun light function',
+    "Draws the sun's light function for the volumetric fog; rises with its size.",
+  ),
+  'pass.light function atlas': word(
+    'light function atlas',
+    "Draws the lights' light functions into their atlas; rises with the lights that have one.",
+  ),
+  'pass.toon profile bake': word(
+    'toon profile bake',
+    "Bakes a toon profile's images into the patterns the lights read; runs when a profile changes.",
+  ),
+  'pass.rect light atlas add': word(
+    'rect light atlas add',
+    "Draws a rectangle light's source picture into its atlas; runs when one is added.",
+  ),
+  'pass.rect light atlas copy': word(
+    'rect light atlas copy',
+    "Moves a rectangle light's slot to a new atlas; runs when the atlas grows.",
+  ),
+  'pass.rect light atlas filter': word(
+    'rect light atlas filter',
+    "Filters a level of the rectangle lights' atlas; runs when a picture changes.",
+  ),
+  'pass.rect light atlas clear': word(
+    'rect light atlas clear',
+    "Clears the rectangle lights' atlas; runs when it is made again.",
+  ),
+  'pass.rect light atlas debug': word(
+    'rect light atlas debug',
+    "Draws the rectangle lights' atlas for its debug view; only while that view is shown.",
+  ),
+  'pass.rect light atlas blit': word(
+    'rect light atlas blit',
+    "Lays the rectangle lights' atlas over the image for its debug view; only while that view is shown.",
+  ),
+  'pass.light profile atlas debug': word(
+    'light profile atlas debug',
+    "Draws the light profiles' atlas for its debug view; only while that view is shown.",
+  ),
+  'pass.light profile atlas blit': word(
+    'light profile atlas blit',
+    "Lays the light profiles' atlas over the image for its debug view; only while that view is shown.",
+  ),
+  'pass.light shapes': word(
+    'light shapes',
+    "Draws the lights' shapes as wireframes over the lit image; only while they are shown.",
+  ),
+  'pass.volumetric lightmap light': word(
+    'volumetric lightmap light',
+    "Gathers the volumetric lightmap's light on the pixels before the indirect light reads it; rises with the render size.",
+  ),
+  'pass.volumetric lightmap visualize': word(
+    'volumetric lightmap visualize',
+    'Draws a sphere for each sample of the volumetric lightmap; only while that view is shown.',
+  ),
+  'pass.translucency volume': word(
+    'translucency volume',
+    'Injects every light into the cells around the camera that the see-through surfaces are lit from; rises with the lights.',
+  ),
+  'pass.translucency volume spheres': word(
+    'translucency volume spheres',
+    'Draws a sphere for each cell of the translucency volume; only while that view is shown.',
+  ),
+  'pass.translucency global illumination': word(
+    'translucency global illumination',
+    'Traces and filters the indirect light of the see-through surfaces into a grid fitted to the view; rises with its cells.',
+  ),
+  'pass.traced translucency trace': word(
+    'traced translucency trace',
+    'Traces rays through the see-through surfaces; rises with their pixels.',
+  ),
+  'pass.traced translucency denoise': word(
+    'traced translucency denoise',
+    "Denoises the see-through surfaces' traced rays; rises with their pixels.",
+  ),
+  'pass.traced translucency compose': word(
+    'traced translucency compose',
+    'Composes the traced see-through surfaces onto the lit image; rises with their pixels.',
+  ),
+  'pass.ambient occlusion': word(
+    'ambient occlusion',
+    'Finds how hidden each pixel is from its surroundings, at several resolutions; rises with the render size.',
+  ),
+  'pass.subsurface scattering': word(
+    'subsurface scattering',
+    'Spreads the light under the skin-like surfaces; rises with their pixels.',
+  ),
+  'pass.responsiveness clear': word(
+    'responsiveness clear',
+    'Clears the responsiveness the blends write and the temporal filter reads; rises with the render size.',
+  ),
+  'pass.velocity': word(
+    'velocity',
+    'Writes the motion of every pixel for the passes that read it; rises with the render size.',
+  ),
+  'pass.temporal measure flickering luma': word(
+    'temporal measure flickering luma',
+    'Measures where the brightness flickers from image to image; rises with the render size.',
+  ),
+  'pass.temporal measure thin geometry coverage': word(
+    'temporal measure thin geometry coverage',
+    'Measures how much of each pixel thin geometry covers; rises with the render size.',
+  ),
+  'pass.temporal thin geometry weight relaxation': word(
+    'temporal thin geometry weight relaxation',
+    "Relaxes the history's weight where thin geometry stands; rises with the render size.",
+  ),
+  'pass.tone table': word(
+    'tone table',
+    'Bakes the colour the display shows for every light into a small cube the composition reads; runs when the tone settings change.',
+  ),
+  'pass.motion blur': word(
+    'motion blur',
+    'Blurs along the motion of the pixels: its tiles, their spread and the filter; rises with the render size and the motion.',
+  ),
+  'pass.depth of field': word(
+    'depth of field',
+    'Blurs what is out of focus: its circles, tiles, gathers and sprites; rises with the render size and the blur.',
+  ),
+  'pass.post process material': word(
+    'post process material',
+    "Runs a post-process material over the whole image; rises with the render size and the material's work.",
+  ),
+  'pass.custom depth': word(
+    'custom depth',
+    'Writes the custom depth and stencil of the objects that ask for them; rises with those objects.',
+  ),
+  'pass.page install': word(
+    'page install',
+    'Installs geometry pages just loaded on the device; rises with the pages arriving.',
+  ),
+  'pass.ray query': word(
+    'ray query',
+    "Answers the page's picking rays on the GPU; rises with the rays asked.",
+  ),
+  'pass.hair strands': word(
+    'hair strands',
+    'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
+  ),
+  'pass.sun distance field shadow': word(
+    'sun distance field shadow',
+    "Traces the sun's far shadows through the distance fields; rises with the render size.",
+  ),
+  'pass.distance field occlusion': word(
+    'distance field occlusion',
+    'Traces the ambient occlusion through the distance fields; rises with the render size.',
+  ),
+  'pass.global distance field': word(
+    'global distance field',
+    'Builds the global distance field the traces read; rises with the meshes that move.',
+  ),
+  'pass.mesh distance field': word(
+    'mesh distance field',
+    "Builds a mesh's own distance field; runs when a mesh needs one.",
+  ),
+  'pass.path tracer': word(
+    'path tracer',
+    'Any pass of the path tracer: its samples, tables and display; rises with the samples a pixel.',
+  ),
+  'pass.air': word('air', "Builds the atmosphere's lookup tables; rises with the sun's moves."),
+  'pass.sky': word(
+    'sky',
+    'Draws the sky over the image, captures the sky light and filters it; rises with the sky pixels and its captures.',
+  ),
+  'pass.opaque haze': word(
+    'opaque haze',
+    "Lays the atmosphere's haze over the opaque surfaces; rises with the render size.",
+  ),
+  'pass.cloud': word(
+    'cloud',
+    'Any pass of the volumetric clouds; rises with the cloud pixels and their steps.',
+  ),
+  'pass.light shafts': word(
+    'light shafts',
+    'Draws the light shafts of the sun; rises with the render size.',
+  ),
+  'pass.surface rewrite': word(
+    'surface rewrite',
+    'Rewrites the surfaces the sky and the fog change; rises with the render size.',
+  ),
+  'pass.debug lines appended': word(
+    'debug lines appended',
+    'Appends the lines of a debug view; only while that view is shown.',
+  ),
+  'pass.inspection reflection': word(
+    'inspection reflection',
+    "The inspection's reflection kernels; only while an inspection is open.",
+  ),
+
+  'reason.lost': word(
+    'device lost',
+    'The GPU device was lost: the image is drawn again once it is back.',
+  ),
+  'reason.capturing': word('capturing', 'A capture is under way: its images are drawn.'),
+  'reason.capturePending': word('capture asked', 'A capture was asked and waits for its image.'),
+  'reason.frameEncoder': word(
+    'frame encoder',
+    "The frame's commands are still being recorded: the image cannot be kept yet.",
+  ),
+  'reason.metricsPending': word(
+    'metrics pending',
+    "The last image's counts have not come back from the GPU yet.",
+  ),
+  'reason.cutMoving': word('cut moving', 'The cut of the geometry is still changing.'),
+  'reason.overBudget': word(
+    'over budget',
+    'The cut wants more than its budget allows: it keeps refining.',
+  ),
+  'reason.noOccluderHistory': word(
+    'no occluder history',
+    'The occlusion test has no last image to test against yet.',
+  ),
+  'reason.deferredDrops': word(
+    'drops deferred',
+    'Geometry the cut let go is still waiting to be dropped.',
+  ),
+  'reason.bootstrap': word('starting', 'The view is in its first images.'),
+  'reason.residencyBusy': word('pages loading', 'Geometry pages are still loading or installing.'),
+  'reason.clustersOwed': word(
+    'clusters owed',
+    'Clusters the cut asked for have not been drawn yet.',
+  ),
+  'reason.texturesPending': word(
+    'textures pending',
+    'Texture tiles the view asked for are still loading.',
+  ),
+  'reason.shadowsPending': word(
+    'shadows pending',
+    'Shadow pages the view needs are not all drawn yet.',
+  ),
+  'reason.cutPending': word('cut pending', 'A new cut is asked and not yet adopted.'),
+  'reason.bounceProbes': word('bounce probes', "The bounced light's probes are still converging."),
+  'reason.deforming': word('deforming', 'Geometry is being deformed this image.'),
+  'reason.reflections': word('reflections', 'The reflections are still converging.'),
+  'reason.hlodWarming': word('HLOD warming', 'HLOD levels are still being prepared.'),
+  'reason.exposure': word('exposure', 'The automatic exposure is still adapting.'),
+  'reason.fogVolume': word('fog volume', "The fog's volume is still converging."),
+  'reason.translucencyVolume': word(
+    'translucency volume',
+    'The translucency lighting volume is still converging.',
+  ),
+  'reason.translucencyGi': word(
+    'translucency GI',
+    "The see-through surfaces' indirect light is still converging.",
+  ),
+  'reason.screenProbes': word('screen probes', 'The screen probes are still converging.'),
+  'reason.occlusion': word('occlusion', 'The occlusion verdicts are still settling.'),
+  'reason.casterSettling': word(
+    'shadow casters settling',
+    'Shadow casters moved recently: their shadows are still settling.',
+  ),
+  'reason.noisePhase': word(
+    'noise phase',
+    'The image is one of the noise phases the temporal history needs to settle.',
+  ),
+
+  'term.taaConverging': word(
+    'TAA converging',
+    'The temporal antialiasing has not gathered its history yet: each image is drawn till it has.',
+  ),
+  'term.frameDifference': word(
+    'frame difference',
+    'The frame difference view draws every image to compare it with the one before.',
+  ),
+  'term.surfaceCache': word('surface cache', 'The surface cache is updating its cards.'),
+  'term.pathTracing': word('path tracing', 'The path tracer adds samples every image.'),
+  'term.guides': word('guides', 'Animated guides are drawn over the image.'),
+  'term.hairDebug': word('hair debug', 'A hair debug view is shown.'),
+  'term.effects': word('effects', 'An effect changes over time.'),
+  'term.postProcessMaterialsAnimated': word(
+    'animated post-process',
+    'A post-process material animates.',
+  ),
+  'term.particles': word('particles', 'Particles are alive.'),
+  'term.lightFunctions': word('light functions', 'A light function animates.'),
+  'term.fogSunLightFunction': word(
+    "fog's sun light function",
+    "The sun's light function in the fog animates.",
+  ),
+  'term.lightProfiles': word('light profiles', 'A light profile changes.'),
+  'term.ambientCubemap': word('ambient cubemap', 'The ambient cubemap blends.'),
+  'term.lightShapes': word('light shapes', "The lights' shapes are shown."),
+  'term.graphsAnimated': word('animated materials', "A material's graph animates."),
+  'term.blendGraphsAnimated': word(
+    'animated transparents',
+    "A transparent material's graph animates.",
+  ),
+  'term.fogVolumeAnimated': word('animated fog', 'A fog volume animates.'),
+  'term.clouds': word('clouds', 'The clouds move.'),
+  'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
+  'term.finishAnimated': word('animated finish', 'The image finish (grain, vignette…) animates.'),
+
+  'answer.device refusal': word(
+    'device refusal',
+    'The device refused the work: the image waits until it is asked again.',
+  ),
+  'answer.targets in flight': word(
+    'targets in flight',
+    'The targets of the last image are still in use by the GPU.',
+  ),
+  'answer.lit program': word('lit program', "The lit image's program is still compiling."),
+  'answer.sorted translucency buffers': word(
+    'sorted translucency buffers',
+    "The sorted translucency's buffers are still being made.",
+  ),
+  'answer.translucent object shadow table': word(
+    'translucent shadow table',
+    "The translucent objects' shadow table is still being made.",
+  ),
+  'answer.pipelines': word('pipelines', 'GPU pipelines are still compiling.'),
+  'answer.targets refused': word(
+    'targets refused',
+    "The device refused the targets' size; it is asked again after a delay.",
+  ),
+
+  'because.firstImage': word('first image', "The view's first image."),
+  'because.scene': word('scene changed', 'Something of the scene moved since the image kept.'),
+  'because.view': word('view changed', 'The view moved since the image kept.'),
+  'because.resources': word(
+    'resources changed',
+    'A resource the image reads changed since the image kept.',
+  ),
+  'because.confirming': word(
+    'confirming',
+    'The image after a change, drawn once more to confirm it.',
+  ),
+  'because.unstable': word('unstable', "The last two images' work differed."),
+  'because.noiseClock': word('noise clock', "The noise's clock changed."),
+  'because.swapped': word('swapped', 'A quiet image drawn into targets swapped in.'),
+  'because.forced': word('forced', "The still pose's measurement asked it."),
+
+  'cause.sceneWritten': word(
+    'scene written',
+    'The page wrote a pose, a visibility or a light of the scene.',
+  ),
+  'cause.sceneReshaped': word('scene reshaped', 'The page added, removed or moved a node.'),
+  'cause.diagnosticView': word('view mode', 'The diagnostic view mode changed.'),
+  'cause.materialChanged': word('material changed', 'The page changed a material.'),
+  'cause.shadingModels': word('shading models', 'The shading models changed.'),
+  'cause.sceneLights': word('lights set', 'The page set the lights.'),
+  'cause.fogVolumes': word('fog volumes', 'The page set the fog volumes.'),
+  'cause.posesMoved': word('poses moved', 'The engine moved poses.'),
+  'cause.verticesRewritten': word('vertices rewritten', 'The engine rewrote vertices.'),
+  'cause.placementsMoved': word('placements moved', 'The engine moved placements.'),
+  'cause.placementsGrown': word('placements grown', 'The placement table grew.'),
+  'cause.placementsComposed': word('placements composed', 'The placements were composed again.'),
+  'cause.cameraCut': word('camera cut', 'Another camera, or a cut of the view history.'),
+  'cause.viewMoved': word('view moved', "The view's pose, projection or viewport changed."),
+  'cause.viewQuality': word('view quality', "The view's depth range or quality changed."),
+  'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
+  'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
+  'cause.skyMeshesDrawn': word('sky meshes drawn', 'The sky meshes were drawn.'),
+  'cause.reflectionDrawn': word('mirror drawn', 'A planar reflection was drawn.'),
+  'cause.reflectionChanged': word('mirror changed', "A planar reflection's settings changed."),
+  'cause.customDepthMoved': word('custom depth jitter', "The custom depth's jitter moved."),
+  'cause.shadowSettings': word('shadow settings', 'The shadow settings changed.'),
+  'cause.shadowOrigin': word('shadow origin', "The shadows' origin moved."),
+  'cause.captureAccumulation': word('capture accumulation', 'A capture accumulates its images.'),
+  'cause.targetsMade': word('targets made', 'The image targets were made again.'),
+  'cause.taaLevel': word('TAA level', "The temporal antialiasing's level changed."),
+  'cause.taaRigged': word('TAA rigged', 'The temporal antialiasing was set up again.'),
+  'cause.vertexPoolGrown': word('vertex pool grown', 'The vertex pool grew.'),
+  'cause.inspection': word('inspection', 'An inspection changed.'),
+  'cause.litProgram': word('lit program', "The lit image's program changed."),
+  'cause.feedbackVariant': word('feedback variant', 'The texture feedback changed its variant.'),
+  'cause.catalogueCover': word('catalogue cover', "The catalogue's cover changed."),
+  'cause.worldCover': word('world cover', "The world's cover changed."),
+  'cause.materialGraphs': word('material graphs', 'Material graphs changed.'),
+  'cause.targetsResized': word('targets resized', 'The image targets were resized.'),
+  'cause.textureColor': word('texture colour', "A texture's colour changed."),
+  'cause.tilesServed': word('tiles served', 'Texture tiles arrived.'),
+  'cause.layersGrown': word('layers grown', 'The texture layers grew.'),
+  'cause.bounceSwitched': word('bounce switched', 'The bounced light was switched.'),
+  'cause.screenProbes': word('screen probes', 'The screen probes changed.'),
+  'cause.bounceProbes': word('bounce probes', "The bounce's probes changed."),
+  'cause.memoryBudget': word('memory budget', 'The memory budget changed.'),
+  'cause.texturePoolGrown': word('texture pool grown', 'The texture pool grew.'),
+  'cause.cutReleased': word('cut released', 'Geometry of the cut was released.'),
+  'cause.residentSynced': word('resident synced', 'The resident geometry was synced.'),
+  'cause.clearColor': word('clear colour', 'The clear colour changed.'),
+  'cause.textureAppended': word('texture added', 'A texture was added.'),
+  'cause.textureReleased': word('texture released', 'A texture was released.'),
+  'cause.pageLanded': word('page landed', 'A geometry page arrived.'),
+  'cause.pageDropped': word('page dropped', 'A geometry page was dropped.'),
+  'cause.pageResidence': word('page residence', "A page's residence changed."),
+  'cause.cutAdopted': word('cut adopted', 'A new cut of the geometry was adopted.'),
+  'cause.cutFrozen': word('cut frozen', 'The cut was frozen or let go.'),
+  'cause.deviceGone': word('device gone', 'The GPU device was lost.'),
+  'cause.coverPending': word('cover pending', 'A cover waits to be drawn.'),
+  'cause.renderScale': word('render scale', 'The render scale changed.'),
+  'cause.worldCells': word('world cells', "The world's cells changed."),
+  'cause.blendPipelines': word('blend pipelines', 'Blend pipelines were made.'),
+  'cause.shadowSetLost': word('shadow set lost', 'A set of shadow pages was lost.'),
+  'cause.skinTable': word('skin table', 'The skinning table changed.'),
+  'cause.volumePrograms': word('volume programs', 'Volume programs changed.'),
+  'cause.volumeGrid': word('volume grid', 'A volume grid changed.'),
+  'cause.hairStrands': word('hair strands', 'Hair strands changed.'),
+  'cause.animation': word('animation', 'A clip advanced.'),
+  'cause.physics': word('physics', 'A body stepped.'),
+  'cause.invalidate': word('invalidate', 'The page asked an image: world.invalidate().'),
 }
+
+/** @internal The keys the English words name: what the tests hold to the engine's names. */
+export const statsWordKeys = (): readonly string[] => Object.keys(STATS_WORDS)
 
 /** The label and hint of `key`: the page's `words` over the English ones, and for a key neither
  *  names (a GPU pass's own name, a counter the engine added) the key's last part spelled out. */
@@ -776,18 +2567,29 @@ export function statsWord(key: string, words?: StatsWords): { label: string; hin
 const withoutAffixes = (label: string) =>
   label.replace(/^Trillion3D\s+/i, '').replace(/\s+v\d+$/i, '')
 
-/** The label and hint of a GPU pass named `label`: the words of `pass.<short name>` (the page's over
- *  the English), the short name itself when none names it. A pass of a family (`vsm.…`) with no
- *  words of its own takes the hint of its family, `pass.<first part of the label>`. */
-export function statsPassWord(label: string, words?: StatsWords): { label: string; hint: string } {
-  const short = withoutAffixes(label)
-    .replace(/[._-]+/g, ' ')
-    .trim()
-  const family = withoutAffixes(label).split('.')[0]
-  const field = (key: string, which: 'label' | 'hint') =>
-    words?.[key]?.[which] ?? STATS_WORDS[key]?.[which]
-  return {
-    label: field(`pass.${short}`, 'label') ?? short,
-    hint: field(`pass.${short}`, 'hint') ?? field(`pass.${family}`, 'hint') ?? '',
+/** The hint of `pass.<name>`, else of each shorter run of its first words, the longest first: a
+ *  pass of a family (`vsm render cull`, `material shading 12`, `page install copy`) with no words
+ *  of its own takes its family's (`vsm`, `material shading`, `page install`). */
+function passHint(short: string, words?: StatsWords) {
+  for (let name = short; name; name = name.slice(0, Math.max(0, name.lastIndexOf(' ')))) {
+    const said = words?.[`pass.${name}`]?.hint ?? STATS_WORDS[`pass.${name}`]?.hint
+    if (said !== undefined) return said
   }
+  return undefined
+}
+
+/** @internal The words key of a GPU pass named `label`: `pass.<short name>`, the label's
+ *  `Trillion3D ` prefix and version dropped, `._-` as spaces. */
+export const passWordKey = (label: string) =>
+  `pass.${withoutAffixes(label)
+    .replace(/[._-]+/g, ' ')
+    .trim()}`
+
+/** The label and hint of a GPU pass named `label`: the words of `pass.<short name>` (the page's over
+ *  the English), the short name itself when none names it; with no hint of its own, its family's
+ *  (`passHint`). */
+export function statsPassWord(label: string, words?: StatsWords): { label: string; hint: string } {
+  const short = passWordKey(label).slice('pass.'.length)
+  const own = words?.[`pass.${short}`]?.label ?? STATS_WORDS[`pass.${short}`]?.label
+  return { label: own ?? short, hint: passHint(short, words) ?? '' }
 }

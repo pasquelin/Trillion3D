@@ -89,7 +89,7 @@ test('the image reads its as-is flags once a row shows one, or under a diagnosti
     readsAsIs({ vis: { asIsShown }, run: { diagnostic } } as unknown as WebgpuPagesRuntime)
   assert.equal(at(false, 'beauty'), false, 'no as-is surface: flagless')
   assert.equal(at(true, 'beauty'), true, 'a normal or depth surface took a row')
-  assert.equal(at(false, 'wireframe'), true, 'a diagnostic view writes the flag')
+  assert.equal(at(false, 'xray'), true, 'a diagnostic view writes the flag')
 })
 
 test('the resolve with no shadow code is asked by the declared lights, never a slot', () => {

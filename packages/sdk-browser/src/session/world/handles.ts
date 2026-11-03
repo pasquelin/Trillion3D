@@ -1,5 +1,6 @@
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { DIAGNOSTICS, type DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
+import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
+import { diagnosticRefusal } from '../../api/diagnosticApi.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameInspection } from '../../diagnostic/inspection/types.ts'
@@ -12,16 +13,12 @@ import type { WhyHandle } from '../../diagnostic/why/types.ts'
 import { createTimeRecord, type TimeRecord } from '../../diagnostic/time/record.ts'
 import type { TimeHandle, TimeOptions } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 
-/** The modes a page may name: every diagnostic the engine offers. */
-const WORLD_MODES = Object.entries(DIAGNOSTICS).flatMap(([name, { available }]) =>
-  available ? [name] : [],
-)
-
 /**
  * `world.diagnostic`: the view mode, applied to every session the world opens, and the world's
  * own channel, whose notices reach every page channel (`worldNotices.ts`). A mode the engine
- * does not know, or one the session in place refuses, is said once on the console and ignored:
- * the view keeps the mode it had, and a session opening later never inherits it.
+ * does not know or does not offer here (`diagnosticRefusal`, the check the session's
+ * `setDiagnostic` makes), or one the session in place refuses, is said once on the console and
+ * ignored: the view keeps the mode it had, and a session opening later never inherits it.
  */
 export function worldDiagnostic(
   explorer: () => MeasuredWorld | null,
@@ -145,8 +142,9 @@ function diagnosticHandle(state: DiagnosticState) {
         return state.mode
       },
       set mode(next: string) {
-        if (!WORLD_MODES.includes(next)) {
-          warn(state, `unknown mode ${JSON.stringify(next)}; one of ${WORLD_MODES.join(', ')}`)
+        const refusal = diagnosticRefusal(next)
+        if (refusal) {
+          warn(state, refusal)
           return
         }
         const session = state.explorer()

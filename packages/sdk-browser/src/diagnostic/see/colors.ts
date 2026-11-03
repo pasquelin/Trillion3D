@@ -73,11 +73,11 @@ export const DIAGNOSTIC_DRAWN_AS_WGSL = wgslFn(
  return (word&~at)|(min(drawn,${DIAGNOSTIC_WORD.hlodMask}u)<<${DIAGNOSTIC_WORD.hlodShift}u);
 }`,
 )
-/** The wireframe's colour of a primitive, by its mobility: cyan when still, magenta when it
+/** The x-ray view's wire colour of a primitive, by its mobility: cyan when still, magenta when it
  *  moves, so what the scene moves reads apart from what stands. */
 const WIRE_COLORS = { still: [0, 1, 1], movable: [1, 0, 1] } as const
-/** A primitive's wire colour by its mobility (`WIRE_COLORS`): the wireframe's, the blended one's
- *  and the x-ray view's (`../../visibility/shader/visWgsl.ts`). */
+/** A primitive's wire colour by its mobility (`WIRE_COLORS`): the x-ray view's, opaque
+ *  (`../../visibility/shader/visWgsl.ts`) and blended. */
 export const DIAGNOSTIC_WIRE_WGSL = wgslBlock(
   'DIAGNOSTIC_WIRE_WGSL',
   [],

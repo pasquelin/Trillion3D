@@ -32,7 +32,6 @@ export type VirtualShadowMapView = keyof typeof VIRTUAL_SHADOW_MAP_VIEWS
 /** Availability describes real pipeline outputs, never synthetic overlays. */
 export type DiagnosticMode =
   | 'beauty'
-  | 'wireframe'
   | 'xray'
   | 'triangles'
   | 'clusters'
@@ -42,7 +41,6 @@ export type DiagnosticMode =
   | 'screen-error'
   | 'materials'
   | 'visibility'
-  | 'pages'
   | 'texture-mip'
   | 'overdraw'
   | 'frame-difference'
@@ -108,21 +106,39 @@ export type DiagnosticMode =
   | 'scene-visualization'
   | 'material-properties'
   | HeterogeneousVolumeGridView
-/** Whether a view mode is available here, and why not. */
+/** The group a view list shows a view mode in: the normal image, then what the cut drew, the
+ *  materials, the light, the temporal antialiasing, the shadow maps, the surface cache, the probes,
+ *  the sampled lights, the hair strands and the heterogeneous volumes. */
+export type DiagnosticGroup =
+  | 'render'
+  | 'geometry'
+  | 'materials'
+  | 'lighting'
+  | 'temporal'
+  | 'shadowMaps'
+  | 'surfaceCache'
+  | 'probes'
+  | 'sampledLights'
+  | 'hair'
+  | 'volumes'
+/** Whether a view mode is available here, and why not, and the group it is listed in. */
 export interface DiagnosticCapability {
   /** Whether it can be shown. */
   available: boolean
   /** Why not. */
   reason: string
+  /** The group a view list shows it in: every mode declares one, so a new mode is never left
+   *  ungrouped. */
+  group: DiagnosticGroup
 }
 /** Every view mode, each with whether it is available.
- *  @property beauty - The normal image. @property wireframe - The triangles' edges, lines only.
+ *  @property beauty - The normal image.
  *  @property xray - The edges of every triangle submitted, hidden ones too.
  *  @property triangles - One colour per triangle. @property clusters - One colour per cluster. @property lod - The detail level drawn.
  *  @property hlod - The HLOD coloration: no proxy, or the proxy level drawn.
  *  @property voxels - What is drawn as voxels, by level, the triangles in grey.
  *  @property screen-error - The error on screen. @property materials - One colour per material.
- *  @property visibility - The pages seen. @property pages - The pages held.
+ *  @property visibility - The pages seen.
  *  @property texture-mip - The texture size read. @property overdraw - Pixels drawn again.
  *  @property frame-difference - What changed since the last image. @property reflections - The
  *  reflected light alone. @property shadows - The shadows' light. @property lighting - The light
@@ -194,7 +210,6 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
 /**
  * The view modes a world can show instead of the normal image, each with whether it is available.
  * @property beauty - The normal image.
- * @property wireframe - The edges of every triangle submitted, lines only, seen through the surfaces.
  * @property xray - The edges of every triangle the GPU cut submitted, seen through the surfaces: what the frustum, the detail levels, the HLOD and the occlusion test dropped is absent, what they kept shows even hidden.
  * @property triangles - One colour per triangle.
  * @property clusters - One colour per cluster.
@@ -205,7 +220,6 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property screen-error - How far each cluster is from the full detail, on screen.
  * @property materials - One colour per kind of material.
  * @property visibility - The pages seen this frame.
- * @property pages - The pages held in memory.
  * @property texture-mip - Which texture size each pixel read.
  * @property overdraw - How many times each pixel was drawn.
  * @property frame-difference - How much each displayed pixel changed since the image before, as
@@ -305,400 +319,478 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property scene-visualization - Over the image, the scene traced from the camera through the global distance field and lit by what the surface cache holds at the hit, the sky where the ray leaves the scene; `visualizeSceneTraceRadianceCache` ends the trace at the world’s probes’ coverage and reads their light past it, `visualizeToneMap` picks the colour curve, `visualizeMinTraceDistance` and `visualizeMaxTraceDistance` bound the trace (centimetres).
  */
 export const DIAGNOSTICS: DiagnosticCapabilities = {
-  beauty: { available: true, reason: 'glTF materials' },
-  wireframe: {
-    available: true,
-    reason: 'The edges of every submitted triangle, lines only, seen through the surfaces',
-  },
+  beauty: { group: 'render', available: true, reason: 'glTF materials' },
   xray: {
+    group: 'geometry',
     available: true,
     reason:
       'The edges of every triangle the cut submitted, opaque and transparent, drawn with no depth test and added: what the culling dropped is absent, what it kept shows even behind a wall',
   },
-  triangles: { available: true, reason: 'A filled unique colour per submitted triangle' },
-  clusters: { available: true, reason: 'Stable primitive/page ID' },
+  triangles: {
+    group: 'geometry',
+    available: true,
+    reason: 'A filled unique colour per submitted triangle',
+  },
+  clusters: { group: 'geometry', available: true, reason: 'Stable primitive/page ID' },
   lod: {
+    group: 'geometry',
     available: true,
     reason:
       'The DAG level each drawn cluster was selected at this frame, level 0 the full detail, voxels by their level',
   },
   hlod: {
+    group: 'geometry',
     available: true,
     reason:
       "HLOD coloration: white for an object within the main loading range, blue for HLOD level 0 (the object's own instanced meshes, out to HLOD 0's range), yellow onwards for the world DAG's merged levels",
   },
   voxels: {
+    group: 'geometry',
     available: true,
     reason:
       "The pixels drawn as voxels in their level's colour — an object's far levels, a voxel HLOD cell's —, the triangles in grey by their brightness",
   },
   'screen-error': {
+    group: 'geometry',
     available: true,
     reason: "Per-cluster screen error projected at each pixel's depth, against the cut's threshold",
   },
   materials: {
+    group: 'materials',
     available: true,
     reason: 'One colour per material class, the class pass that resolved the pixel',
   },
   visibility: {
+    group: 'geometry',
     available: true,
     reason: 'Selected visible pages; rejected hierarchy nodes are counted, not drawn',
   },
-  pages: {
-    available: true,
-    reason: 'Attached index pages; missing pages are not drawn; not physical VRAM',
+  'texture-mip': {
+    group: 'materials',
+    available: false,
+    reason: 'Texture mip residency not instrumented',
   },
-  'texture-mip': { available: false, reason: 'Texture mip residency not instrumented' },
-  overdraw: { available: false, reason: 'No fragment counter' },
+  overdraw: { group: 'geometry', available: false, reason: 'No fragment counter' },
   'frame-difference': {
+    group: 'temporal',
     available: true,
     reason:
       'The final displayed image against the one before, the luminance of their difference amplified eight times: still pixels black, any change from one image to the next lit',
   },
   reflections: {
+    group: 'lighting',
     available: true,
     reason:
       'The reflection term the lighting adds — the screen trace and the probes behind it — alone, black where nothing is reflected',
   },
   shadows: {
+    group: 'lighting',
     available: true,
     reason:
       'The visibility of the shadowed lights at each surface, weighed by their energy, raw grey: white in full light, black in full shadow, no material colour',
   },
   lighting: {
+    group: 'lighting',
     available: true,
     reason:
       'The whole lighting — declared lights, reflection, bounce and environment — on a white surface, no material colour and no emission',
   },
   'indirect-diffuse': {
+    group: 'lighting',
     available: true,
     reason:
       'Only the indirect light — the probes’ bounce, the environment, the sky light, the ambient cubemap — on a surface whose diffuse colour is a grey of 0.18, black elsewhere; needs the indirect light',
   },
   'no-temporal-aa': {
+    group: 'temporal',
     available: true,
     reason: 'The beauty image with the temporal accumulation bypassed: the raw image of the frame',
   },
   'taa-input': {
+    group: 'temporal',
     available: true,
     reason:
       'The image the temporal resolve receives, jitter on and nothing accumulated: each display pixel shows the render pixel it falls in',
   },
   'taa-rejection': {
+    group: 'temporal',
     available: true,
     reason:
       'The shading rejection the history update applies at each pixel, raw grey: white the history kept, black rejected, off screen black',
   },
   'taa-validity': {
+    group: 'temporal',
     available: true,
     reason:
       'The history validity each pixel holds after the update, raw grey: white a full history, black one that restarts',
   },
   'taa-flicker': {
+    group: 'temporal',
     available: true,
     reason:
       "The flicker measure at each pixel, raw: red its error amplified eight times, green its flicker count against its most, blue the transparents' coverage that discounts it",
   },
   'taa-shading': {
+    group: 'temporal',
     available: true,
     reason:
       "The shading rejection at each pixel, raw, white the history kept: red without the flicker error's widening, green with it, blue spread over the 3×3 — the factor the update applies",
   },
   'taa-reprojection': {
+    group: 'temporal',
     available: true,
     reason:
       "The reprojection's restarts at each pixel, raw: red disoccluded by parallax, green hole-filled with the occluder's motion, blue off the last screen",
   },
   'taa-motion': {
+    group: 'temporal',
     available: true,
     reason:
       'The motion the temporal analysis sees at each pixel, raw: red how far it moves to the flicker measure, green a pixel animation, blue the reprojection edge, white where the motion is flat',
   },
   'taa-thin': {
+    group: 'temporal',
     available: true,
     reason:
       'The thin geometry detection at each pixel, raw: red the relaxation weight of its history clamp, green a cluster hole region, blue the coverage history',
   },
   'taa-material-history': {
+    group: 'temporal',
     available: true,
     reason:
       'The responsiveness each pixel carries into the temporal analysis, by its material, opaque or transparent, raw: black none, a third grey a pixel animation, white a pixel animation whose history restarts',
   },
   'surface-cache-albedo': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The whole atlas of the cards of the meshes, its albedo layer as stored, black where no surface was captured; needs a raster of the cards plugged in to show a capture',
   },
   'surface-cache-normal': {
+    group: 'surfaceCache',
     available: true,
     reason:
       "The whole atlas, each texel's normal in its card's frame (x and y, z recovered), black where no surface was captured",
   },
   'surface-cache-depth': {
+    group: 'surfaceCache',
     available: true,
     reason:
       "The whole atlas, each texel's depth in its card's box as grey (white the inner face), magenta where no surface was captured",
   },
   'surface-cache-cards': {
+    group: 'surfaceCache',
     available: true,
     reason: 'The whole atlas, one colour for each card, black where no page of the atlas is held',
   },
   'surface-cache-fill': {
+    group: 'surfaceCache',
     available: true,
     reason:
       "The whole atlas, green where a texel is of a card's coarsest level (always kept), blue of a finer page, black free",
   },
   'surface-cache-age': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The whole atlas, the images since each page was captured: white under one, red to blue as it ages, black where no page is held',
   },
   'hair-light-bounds': {
+    group: 'hair',
     available: true,
     reason:
       "The strands' components, voxelization and deep shadow atlas listed over the image, with the macro groups' boxes and the deep shadows' frusta the settings ask for; needs hairStrands and a scene that carries strands",
   },
   'hair-deep-opacity-maps': {
+    group: 'hair',
     available: true,
     reason:
       'The depth and the layers of the deep shadow hairDeepShadowDebugIndex side by side over the image, the layers divided by hairDeepShadowDebugScale; needs a light that casts hair deep shadows',
   },
   'hair-macro-group-screen-rect': {
+    group: 'hair',
     available: true,
     reason:
       'A green frame around the pixels each macro group of strands covers, and one around all of them; needs hairStrands and a scene that carries strands',
   },
   'hair-voxels-density': {
+    group: 'hair',
     available: true,
     reason:
       "The strands' count along each pixel's ray through the voxels, green to red, or the first page that holds voxels; needs hairVoxelization",
   },
   'heterogeneous-volumes-dda-marching': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho and frustum voxel grids, walked cell by cell (DDA) from the camera to the opaque surface; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-sample-marching': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by samples, steps of a voxel along the ray of each pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-sample-majorant': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by samples of the majorant of the cell under each step; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-sample-max-majorant': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by samples of the greatest majorant of the grid; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-sample-majorant-dda': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by samples, the cells of the majorant grid walked in turn; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-delta-tracking': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by spectral weighted delta tracking, one random walk a pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-ratio-tracking': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by ratio tracking, one random walk a pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-spectral-ratio-tracking': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by spectral ratio tracking, one random walk a pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'heterogeneous-volumes-tracking-majorant-dda': {
+    group: 'volumes',
     available: true,
     reason:
       'The transmittance through the ortho grid by delta tracking, the cells of the majorant grid walked in turn; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
   },
   'sampled-lights-overview': {
+    group: 'sampledLights',
     available: true,
     reason:
       'The shadow casters view and the quality view side by side, over the normal image; needs sampledLights',
   },
   'sampled-lights-shadow-casters': {
+    group: 'sampledLights',
     available: true,
     reason:
       'The surface the shadow rays meet at each pixel, one colour per object, lit by a fixed light, the sky where none; needs sampledLights',
   },
   'sampled-lights-shadow-caster-quality': {
+    group: 'sampledLights',
     available: true,
     reason:
       'Where the surface the rays meet lies behind the drawn one (orange to red, a caster missing) or in front of it (blue, mismatching), by the distances sampledLightsVisualizeShadowCasterMissingDistance and PoorDistance; needs sampledLights',
   },
   'sampled-lights-complexity-opaque': {
+    group: 'sampledLights',
     available: true,
     reason:
       'The lights of the cell under the cursor on the surfaces, sorted by weight with their kind and name and drawn to the pixel, and a heat map of the cost of sampling every pixel; needs sampledLights',
   },
   'sampled-lights-complexity-hair-strands': {
+    group: 'sampledLights',
     available: false,
     reason:
       'The light complexity of the hair strands is not drawn yet: only the surfaces and the nearest translucent layer are',
   },
   'sampled-lights-complexity-front-layer': {
+    group: 'sampledLights',
     available: true,
     reason:
       'The lights of the cell under the cursor on the nearest translucent layer, sorted by weight, and a heat map of the cost of sampling; needs sampledLights and sampledLightsFrontLayer',
   },
   'sampled-lights-complexity-volume': {
+    group: 'sampledLights',
     available: false,
     reason:
       'The light complexity of the fog volume is not drawn yet: only the surfaces and the nearest translucent layer are',
   },
   'sampled-lights-complexity-translucency-volume': {
+    group: 'sampledLights',
     available: false,
     reason:
       'The light complexity of the translucency lighting volume is not drawn yet: only the surfaces and the nearest translucent layer are',
   },
   'subsurface-profiles': {
+    group: 'materials',
     available: true,
     reason:
       'The profile of each subsurface pixel over the middle of the image, one colour and one character per profile, faded where the scattering is narrower than a pixel, with the title and the profile list; needs subsurfaceScattering',
   },
   'virtual-shadow-map-shadow-casters': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The box of every placement whose casters invalidate the shadow pages, in the colour of its class, with the legend; needs shadows',
   },
   'virtual-shadow-map-clipmap-virtual-space': {
+    group: 'shadowMaps',
     available: true,
     reason:
       "The first sun's shadow clipmap in the virtual space of its levels, over the image in grey; needs shadows and virtual shadow maps",
   },
   'virtual-shadow-map-shadow-factor': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The share of light that reaches the surface, yellow lit and dark blue in shadow, over the image in grey; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-clipmap-or-mip': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The clipmap or mip level each pixel reads, one colour a level, over the image in grey; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-virtual-page': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The virtual page each pixel reads, one colour a page, over the image in grey; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-cached-page': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The cached or invalidated state of the page each pixel reads, over the image in grey, with the legend; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-ray-count': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The rays traced at each pixel against the most, from green to red, over the image; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-general-debug': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The distance to the occluder of each pixel as a grey, over the image; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-dirty-page': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The pages drawn this image, over the image in grey; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-gpu-invalidated-page': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The pages the casters invalidated, over the image in grey; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-merged-page': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The pages whose static layer was merged, over the image in grey; needs shadows and virtual shadow maps',
   },
   'virtual-shadow-map-overdraw': {
+    group: 'shadowMaps',
     available: true,
     reason:
       'The times the shadow raster drew each texel, over the image in grey; needs shadows and virtual shadow maps',
   },
   'rect-light-atlas': {
+    group: 'lighting',
     available: true,
     reason:
       'The atlas of the rectangle lights’ pictures over the image, with its slots, horizon lines, free rectangles and figures; needs a rectangle that names a sourceTexture',
   },
   'light-profile-atlas': {
+    group: 'lighting',
     available: true,
     reason:
       'The atlas of the light profiles over the image, with its slices and figures; needs a light that names an iesProfile',
   },
   'surface-cache-direct-stats': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The table of the surface cache’s direct light update over the image (histogram of the tiles by priority bucket, budget, pages and tiles lit); needs a scene whose meshes carry cards',
   },
   'surface-cache-indirect-stats': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The table of the surface cache’s indirect light update over the image; needs a scene whose meshes carry cards',
   },
   'surface-cache-direct-lighting-stats': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The lights the surface cache’s direct light update gathers, its atlas and update sizes, trace method and count, and the cards and tiles it lights, over the image; needs a scene whose meshes carry cards',
   },
   'surface-cache-scene-stats': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The counts of the placements, mesh cards and cards of the surface cache over the image; needs a scene whose meshes carry cards',
   },
   'surface-cache-primitive-groups': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The box of every placement that has mesh cards, in white; needs a scene whose meshes carry cards',
   },
   'radiance-cache-stats': {
+    group: 'probes',
     available: true,
     reason:
       'The update statistics of the world’s probes over the image (probes in the atlas, unfilled, refreshing, refused, queued, cells marked); needs screen probes with the radiance cache',
   },
   'screen-probe-gather-debug': {
+    group: 'probes',
     available: true,
     reason:
       'The count of the screen probes, uniform and adaptive, over the image; needs screen probes',
   },
   'screen-probe-placement': {
+    group: 'probes',
     available: true,
     reason:
       'Where the screen probes stand, a quad at the pixel of each, over the image; needs screen probes',
   },
   'screen-probe-traces': {
+    group: 'probes',
     available: true,
     reason:
       'The rays of the screen probe nearest to the cursor, lines coloured by their radiance, over the image; needs screen probes',
   },
   'reflection-traces': {
+    group: 'probes',
     available: true,
     reason:
       'The reflection ray of the pixel under the cursor (debugCursorX, debugCursorY), a line coloured by its radiance and a cross at its end, with the distance and radiance as text, over the image; needs reflections',
   },
   'radiance-cache-probes': {
+    group: 'probes',
     available: true,
     reason:
       'A sphere at every probe of the world’s probes, coloured by the light it holds, over the image; needs the world’s probes',
   },
   'scene-visualization': {
+    group: 'surfaceCache',
     available: true,
     reason:
       'The scene traced from the camera and lit by what the surface cache holds at the hit, over the image; needs the surface cache',
   },
   'material-properties': {
+    group: 'materials',
     available: true,
     reason:
       'The material of the pixel under the cursor (debugCursorX, debugCursorY), a table of text over the image; needs the lit surfaces',
   },
   'screen-probe-tile-stats': {
+    group: 'probes',
     available: true,
     reason:
       'The tiles of each mode of the screen probes’ integration over the image, with the legend; needs screen probes with the integration’s tile classification',

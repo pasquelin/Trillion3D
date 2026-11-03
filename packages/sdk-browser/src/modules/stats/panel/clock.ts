@@ -1,41 +1,138 @@
 import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
-import { STATS_PERIOD_MS } from '../collect.ts'
+import { createRings } from '../../../../../math/src/sequence/rings.ts'
+import { STATS_PERIOD_MS, type PanelCost, type StatsAsk } from '../collect.ts'
+import { WINDOW_MS } from '../frameSeries.ts'
 import type { PanelParts, PanelState } from './build.ts'
-import type { Layout } from './layout.ts'
 import type { sparkline } from './spark.ts'
+import type { ImageStrip } from './strip.ts'
 
 /** What the panel's clock reads and drives. */
-interface ClockContext {
+export interface ClockContext {
   parts: PanelParts
   state: PanelState
-  layout: Layout
-  read: (full: boolean) => StatsReport | null
+  /** The report as the panel shows it now (full unless folded with the details window closed). */
+  read: () => StatsReport | null
   render: (report: StatsReport) => void
   spark: ReturnType<typeof sparkline>
+  /** The image strip, pushed with the sparkline: one slot a point. */
+  strip: ImageStrip
   place: () => void
+  /** What the viewer asked: the display paused, and where the panel's own time is kept. */
+  ask: StatsAsk
+  /** The panel's own time (`costMeter`): each tick's added, and the spans it timed between. */
+  meter: PanelMeter
+}
+
+/** The ticks a second holds at most, with room: four a second. */
+const TICKS_KEPT = 16
+
+/** The panel's own main-thread time over the last second: `add` a tick's, the reads and draws
+ *  `timed` between two ticks counted in the next — every handler of the panel's viewer, its details
+ *  window's too —; `perSecond` their sum, ms, and the spans timed (`PanelCost`, one object
+ *  rewritten). Three rings made once: nothing allocated a tick. */
+export function costMeter() {
+  const rings = createRings(3, TICKS_KEPT)
+  const cost: PanelCost = { ms: 0, n: 0 }
+  let betweenMs = 0,
+    between = 0
+  return {
+    add(at: number, ms: number) {
+      rings.push(0, at)
+      rings.push(1, ms + betweenMs)
+      rings.push(2, 1 + between)
+      betweenMs = between = 0
+    },
+    /** `work`, its time counted in the next tick's. */
+    timed<A extends unknown[], R>(work: (...args: A) => R) {
+      return (...args: A) => {
+        const begun = performance.now()
+        try {
+          return work(...args)
+        } finally {
+          betweenMs += performance.now() - begun
+          between++
+        }
+      }
+    },
+    perSecond(now: number) {
+      const at = rings.values(0),
+        ms = rings.values(1),
+        spans = rings.values(2)
+      cost.ms = cost.n = 0
+      for (let i = 0; i < at.length; i++) {
+        if (at[i] <= now - WINDOW_MS) continue
+        cost.ms += ms[i]
+        cost.n += spans[i]
+      }
+      return cost
+    },
+  }
+}
+
+/** The panel's own time (`costMeter`). */
+type PanelMeter = ReturnType<typeof costMeter>
+
+/** `work` with its time counted as the panel's own (`PanelMeter.timed`). */
+export type Timed = PanelMeter['timed']
+
+/** A tick, or a read or draw between ticks, that threw: its message kept for the controls' line,
+ *  the error said on the console once a message; the clock ticks on, the handler returns. */
+function noteFault(state: PanelState, said: Set<string>, error: unknown) {
+  const message = error instanceof Error ? error.message : String(error)
+  if (!said.has(message)) console.error('The stats panel did not read or draw', error)
+  said.add(message)
+  state.fault = message
+}
+
+/** What runs a read or draw of the panel's with its fault kept (`noteFault`), never thrown: each
+ *  message said once for every tick and handler it guards. */
+function faultKeeper(state: PanelState) {
+  const said = new Set<string>()
+  return <A extends unknown[]>(work: (...args: A) => void) =>
+    (...args: A) => {
+      try {
+        work(...args)
+      } catch (error) {
+        noteFault(state, said, error)
+      }
+    }
 }
 
 /**
- * The panel's timer: a tick reads the latest report and draws it, only while the panel is on a
- * visible page; folded, a tick writes the header alone. `sync` starts or stops the timer by the
- * page's visibility; `stop` clears it.
+ * The panel's timer: a tick reads the latest report, pushes one point of it to the sparkline and the
+ * strip (one a tick, never one a report: a reread between two ticks takes no point) and draws it,
+ * only while the panel is on a visible page; folded, a tick writes the header alone; paused, it
+ * reads (its readers stay open) and draws nothing. The panel's own time is kept (`StatsAsk.panel`): each tick's, and what the
+ * panel reads and draws between ticks for its viewer, each such handler wrapped by `meter.timed`;
+ * a fault of either is kept alike (`noteFault`, `guarded`), never thrown to the page. `sync` starts
+ * or stops the timer by the page's visibility; `stop` clears it.
  */
-export function startClock({ parts, state, layout, read, render, spark, place }: ClockContext) {
+export function startClock(context: ClockContext) {
+  const { parts, state, read, render, spark, strip, place, ask, meter } = context
   const { area, panel } = parts
+  const guarded = faultKeeper(state)
+  const draw = guarded(() => {
+    const report = read()
+    if (!report || ask.paused) return
+    // A point a tick, on the clock's time, whatever was read between two ticks: a report a reread
+    // built since the last tick (the collector hands it again until its period ends) is pushed now,
+    // once. A held or earlier image's GPU time is not this report's: the sparkline gets a gap.
+    spark.push(report.summary.cpuMs, report.summary.gpuNowMs)
+    strip.push(report.strip)
+    state.latest = report
+    const first = panel.hasAttribute('data-empty')
+    render(report)
+    if (first) place()
+  })
   const tick = () => {
     // The frame is out of the page or under a closed ancestor: nothing to read or draw. The panel
     // itself starts empty (not displayed), so only its frame says whether the page shows it.
     if (!area.isConnected || state.frameWidth <= 0 || state.frameHeight <= 0) return
-    // Folded, the header needs only the summary: the CPU step window is left alone.
-    const report = read(!layout.compact)
-    // The collector hands the same report until its period ends: nothing to push or draw again.
-    if (!report || report === state.latest) return
-    state.latest = report
-    const first = panel.hasAttribute('data-empty')
-    // A held or earlier image's GPU time is not this report's: the sparkline gets a gap.
-    spark.push(report.summary.cpuMs, report.summary.gpuNowMs)
-    render(report)
-    if (first) place()
+    const begun = performance.now()
+    draw()
+    const now = performance.now()
+    meter.add(begun, now - begun)
+    ask.panel = meter.perSecond(now)
   }
   let timer: ReturnType<typeof setInterval> | undefined
   const sync = () => {
@@ -51,6 +148,9 @@ export function startClock({ parts, state, layout, read, render, spark, place }:
   globalThis.document?.addEventListener('visibilitychange', sync)
   return {
     sync,
+    /** `work`, its fault kept as a tick's (`faultKeeper`): a read or draw the viewer asks between
+     *  ticks throws to no handler. */
+    guarded,
     stop() {
       if (timer !== undefined) clearInterval(timer)
       timer = undefined

@@ -262,7 +262,7 @@ test('the probes cast nothing and give the view back where the image is not lit:
     await made.encode()
     assert.ok(made.rt.gpu.screenProbes!.bytes > 0, `${label}: held while the image is lit`)
     if (unlit) Object.assign(made.rt.lights.store, { unlit: true })
-    else made.rt.run.diagnostic = 'wireframe'
+    else made.rt.run.diagnostic = 'xray'
     const before = made.h.dispatches.length
     encodeProbeImage(made.rt, made.h.encoder)
     assert.equal(made.h.dispatches.length, before, `${label}: no pass`)

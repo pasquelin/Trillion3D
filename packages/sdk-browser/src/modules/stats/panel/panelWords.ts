@@ -4,6 +4,7 @@ import {
   statsWord,
   type StatsWords,
 } from '../../../../../sdk-core/src/modules/stats/words.ts'
+import { fill } from './dom.ts'
 
 /**
  * The panel's words: one lookup per key for the panel's life, the page's `words` over the module's
@@ -28,9 +29,7 @@ export function panelWords(words: StatsWords | undefined) {
   const rowKey = (row: StatsRow) =>
     row.n === undefined ? row.key : row.key.slice(0, row.key.lastIndexOf('.'))
   const rowLabel = (row: StatsRow) =>
-    row.n === undefined
-      ? labelOf(row.key, row.raw)
-      : labelOf(rowKey(row)).replace('{n}', String(row.n))
+    row.n === undefined ? labelOf(row.key, row.raw) : fill(labelOf(rowKey(row)), { n: row.n })
   return { word, labelOf, passWord, rowKey, rowLabel }
 }
 

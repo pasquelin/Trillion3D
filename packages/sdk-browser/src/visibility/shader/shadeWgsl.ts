@@ -163,13 +163,13 @@ ${o.graph?.prologue ?? ''} let request=shadeRequest(m,pos.xy);
  if(SHADE_STAGE==6u){shadeProbe=bitcast<u32>(dot(rgb+emissive,vec3f(1.0))+ao+roughSample.y+metalSample.z+f32(request)+dot(m.emissive,vec3f(1.0)));return emptySurface();}
 `
 
-/** The wireframe's and the diagnostic views' exits, before the lighting values. */
+/** The x-ray view's and the diagnostic views' exits, before the lighting values. */
 const SURFACE_VIEWS = (
   o: ShadeOptions,
-) => ` // The wireframe's and the x-ray view's surfaces are their background: the edges of every
+) => ` // The x-ray view's surfaces are its background: the edges of every
  // triangle submitted, the hidden ones too, are drawn over the lit image by a pass of their own
  // (\`../../webgpu/visibility/xray.ts\`).
- if(uni.mode==${V.wireframe.code}u||uni.mode==${V.xray.code}u){return diagnosticEmpty(request);}
+ if(uni.mode==${V.xray.code}u){return diagnosticEmpty(request);}
  // Every other view's colour (\`diagnosticColor\`), the blended resolve's too, shaded by the
  // face's orientation so walls stand out from the ground; the LOD and HLOD colorations by the
  // luminance of the base colour and emission instead (\`diagnosticDebugColor\`) — a voxel's its own.

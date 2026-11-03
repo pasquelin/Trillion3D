@@ -8,6 +8,7 @@ export {
 export type {
   DiagnosticCapabilities,
   DiagnosticCapability,
+  DiagnosticGroup,
   DiagnosticMode,
   HeterogeneousVolumeGridView,
   VirtualShadowMapView,

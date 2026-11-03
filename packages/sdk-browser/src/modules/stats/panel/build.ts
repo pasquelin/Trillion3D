@@ -1,31 +1,44 @@
-import { STATS_TABS, type StatsTab } from '../../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import { buildControls, type ControlsBlock } from './controls.ts'
+import { buildDetails, type DetailsParts } from './details/window.ts'
+import type { DetailsTab } from './details/tabs.ts'
 import { make, makeLegend } from './dom.ts'
-import type { Layout, SizeClass } from './layout.ts'
+import type { SizeClass } from './layout.ts'
 import type { PanelWords } from './panelWords.ts'
+import { DETAILS_STYLE } from './details/style.ts'
 import { STYLE } from './style.ts'
+import { makeStrip } from './strip.ts'
+import { buildTools, type ToolsBlock } from './tools.ts'
 
-/** The lines of the summary block, in order. */
+/** The lines of the summary block, in order, each always laid out: `still` says a still view, a
+ *  dash while an image is drawn. */
 export const SUMMARY_LINES = [
+  'still',
   'frame',
   'gpu',
   'cpu',
   'wait',
   'toNext',
   'gpuIdle',
-  'bottleneck',
+  'bound',
   'screen',
 ] as const
 export type SummaryLine = (typeof SUMMARY_LINES)[number]
 
 /** What the panel keeps between ticks: its size class, the frame's size as the resize observer
- *  last reported it (a tick reads it, never the layout), and the last report (what a tab switch
- *  or a fold shows again without waiting for the next tick). */
+ *  last reported it (a tick reads it, never the layout), the last report (what a tab switch or a
+ *  fold shows again without waiting for the next tick), a tick's fault, and the details window's
+ *  tab. */
 export interface PanelState {
   size: SizeClass
   frameWidth: number
   frameHeight: number
   latest: StatsReport | null
+  /** The message of the last tick that threw, `null` while none did. */
+  fault: string | null
+  /** The details window's tab the viewer chose, the one the layout keeps; the page's asked tab
+   *  (`asked`) shows over it for this mount until the viewer chooses one, never kept. */
+  tab: { kept: DetailsTab; asked: DetailsTab | null }
 }
 
 /** The elements of the panel, made once and rewritten in place. */
@@ -38,22 +51,29 @@ export interface PanelParts {
   frame: HTMLElement
   held: HTMLElement
   last: HTMLElement
+  /** What the viewer asked of the instruments beyond the panel's own reading. */
+  asked: HTMLElement
   worldTag: HTMLElement
+  /** The four tags in one span that takes what room the line leaves and cuts what overflows it,
+   *  so a tag that comes or goes never wraps the header onto another line. */
+  tags: HTMLElement
   cpuHead: HTMLElement
   gpuHead: HTMLElement
   sparkCanvas: HTMLCanvasElement
   budget: Text
   lines: Record<SummaryLine, { label: HTMLElement; value: HTMLElement; line: HTMLElement }>
-  tabButtons: Map<StatsTab, HTMLButtonElement>
-  sectionHead: HTMLElement
-  sectionName: HTMLElement
-  sectionTotal: HTMLElement
-  sectionUnit: HTMLElement
-  sectionNote: HTMLElement
-  rowsBox: HTMLElement
+  /** The strip of the main view's images under the sparkline, on its time axis. */
+  strip: HTMLCanvasElement
+  controls: ControlsBlock
+  tools: ToolsBlock
+  /** The button that opens the details window, last of the form. */
+  open: HTMLButtonElement
+  /** The details window over the view (`./details/window.ts`), hidden till it opens. */
+  details: DetailsParts
 }
 
-/** The header line: the dot, the frames a second, the frame's time, the tags, the CPU and GPU times. */
+/** The header line: the dot, the frames a second, the frame's time, the tags (one span, `tags`),
+ *  the CPU and GPU times. */
 function buildHead({ word, labelOf }: PanelWords) {
   const head = make('div', 't3s-head')
   head.tabIndex = 0
@@ -64,7 +84,9 @@ function buildHead({ word, labelOf }: PanelWords) {
     frame = make('b'),
     held = make('span', 't3s-tag'),
     last = make('span', 't3s-tag'),
+    asked = make('span', 't3s-tag'),
     worldTag = make('span', 't3s-tag'),
+    tags = make('span', 't3s-tags'),
     cpuHead = make('b'),
     gpuHead = make('b'),
     cg = make('span', 't3s-cg')
@@ -75,18 +97,17 @@ function buildHead({ word, labelOf }: PanelWords) {
     gpuHead,
     ' ms',
   )
+  tags.append(held, last, asked, worldTag)
   head.append(
     dot,
     fps,
     make('span', 't3s-u', labelOf('unit.fps')),
     frame,
     make('span', 't3s-u', 'ms'),
-    held,
-    last,
-    worldTag,
+    tags,
     cg,
   )
-  return { head, dot, fps, frame, held, last, worldTag, cpuHead, gpuHead }
+  return { head, dot, fps, frame, held, last, asked, worldTag, tags, cpuHead, gpuHead }
 }
 
 /** The summary block: one line (label, value) per `SUMMARY_LINES`. */
@@ -105,42 +126,27 @@ function buildSummary() {
   return { summary, lines }
 }
 
-/** The bar of tabs, every button hidden until a report holds its section. */
-function buildTabs() {
-  const tabs = make('div', 't3s-tabs')
-  tabs.setAttribute('role', 'tablist')
-  const tabButtons = new Map<StatsTab, HTMLButtonElement>()
-  for (const id of STATS_TABS) {
-    const button = make('button', 't3s-tab')
-    button.type = 'button'
-    button.setAttribute('role', 'tab')
-    button.hidden = true
-    tabButtons.set(id, button)
-    tabs.append(button)
-  }
-  return { tabs, tabButtons }
-}
-
-/** The line over the rows: the open section's name, total, unit and note. */
-function buildSectionHead() {
-  const sectionHead = make('div', 't3s-sh')
-  const sectionName = make('span'),
-    sectionTotal = make('span'),
-    sectionUnit = make('span'),
-    sectionNote = make('span', 't3s-note')
-  sectionHead.append(sectionName, sectionTotal, sectionUnit, sectionNote)
-  return { sectionHead, sectionName, sectionTotal, sectionUnit, sectionNote }
+/** The button that opens the details window: the form's last row, the whole width. */
+function buildOpen({ word, labelOf }: PanelWords) {
+  const open = make('button', 't3s-ctl t3s-open', `${labelOf('control.details')} \u2197`)
+  open.type = 'button'
+  open.title = word('control.details', 'hint')
+  open.setAttribute('aria-haspopup', 'dialog')
+  return open
 }
 
 /**
  * Makes the panel's elements in a frame over `parent`: the frame covers the view the panel sits
- * on. The body is the fixed block first (sparkline, legend, summary, tabs, section line), which
- * never moves when a tab or a fold changes, then the rows.
+ * on, and holds the details window as well (`buildDetails`, hidden till it opens). The panel's
+ * header line, then its body, one column: the sparkline and its legend, the image strip on the
+ * sparkline's time axis and its legend, the summary, then the controls, each a row as a summary
+ * line reads, in groups — the panel's own (the view mode, the cut's freeze), what is measured, the
+ * actions — and the button that opens the details window.
  */
 export function buildPanel(parent: HTMLElement, words: PanelWords): PanelParts {
   const area = make('div', 't3s-frame')
   const style = make('style')
-  style.textContent = STYLE
+  style.textContent = STYLE + DETAILS_STYLE
   area.append(style)
   parent.append(area)
   const panel = make('section', 't3s')
@@ -153,20 +159,19 @@ export function buildPanel(parent: HTMLElement, words: PanelWords): PanelParts {
     words.labelOf('summary.cpuShort'),
   )
   const { summary, lines } = buildSummary()
-  const { tabs, tabButtons } = buildTabs()
-  const section = buildSectionHead()
-  const rowsBox = make('div')
+  const { strip, keys } = makeStrip(words, 't3s-strip')
+  const controls = buildControls(words)
+  const tools = buildTools(words)
+  const open = buildOpen(words)
   const fixedBlock = make('div', 't3s-fixed')
-  fixedBlock.append(sparkCanvas, legend, summary, tabs, section.sectionHead)
+  fixedBlock.append(
+    ...[sparkCanvas, legend, strip, keys, summary],
+    ...[tools.box, controls.measure, controls.actions, open],
+  )
   const body = make('div', 't3s-body')
-  body.append(fixedBlock, rowsBox)
+  body.append(fixedBlock)
   panel.append(head.head, body)
-  area.append(panel)
-  return { area, panel, ...head, sparkCanvas, budget, lines, tabButtons, ...section, rowsBox }
-}
-
-/** Puts the viewer's corner and fold on the panel. */
-export function applyLayout({ panel }: PanelParts, layout: Layout) {
-  panel.dataset.corner = layout.corner
-  panel.toggleAttribute('data-compact', layout.compact)
+  const details = buildDetails(words)
+  area.append(panel, details.root)
+  return { area, panel, ...head, sparkCanvas, budget, lines, strip, controls, tools, open, details }
 }

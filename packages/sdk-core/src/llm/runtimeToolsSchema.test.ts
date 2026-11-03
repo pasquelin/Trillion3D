@@ -78,7 +78,7 @@ test('the diagnostic tool offers exactly the view modes the engine can show', ()
   const validate = validatorOf('trillion3d_set_diagnostic')
   for (const mode of Object.keys(DIAGNOSTICS) as DiagnosticMode[])
     assert.equal(validate({ mode }), DIAGNOSTICS[mode].available, mode)
-  for (const input of [{}, { mode: 'unknown' }, { mode: 'wireframe', extra: 1 }])
+  for (const input of [{}, { mode: 'unknown' }, { mode: 'xray', extra: 1 }])
     assert.equal(validate(input), false, JSON.stringify(input))
 })
 

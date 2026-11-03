@@ -174,9 +174,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // WhyProgress, WhyViewRole, browser only). So is the frame's time its reader reads, in the
   // common entry (TimeHandle, TimeOptions, TimeWindow, TimeStat, TimeImage, FrameWindow,
   // FrameExplained, FrameBound, GpuTimeWindow, GpuStageTime), and the verdicts that drew no
-  // image (HELD_FRAME_VERDICTS).
+  // image (HELD_FRAME_VERDICTS). Each view mode names its group in the view list
+  // (DiagnosticGroup, in the common entry).
   // The LLM kit is counted under its own entry (`trillion3d/llm`).
-  assert.equal(inventory.exports.length, 932)
+  assert.equal(inventory.exports.length, 933)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

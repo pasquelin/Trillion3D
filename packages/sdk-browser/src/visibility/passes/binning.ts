@@ -47,11 +47,10 @@ const steps: BinningSteps = {
   },
 }
 
-/** Whether the image is a see-through view's (`wireframe` or `xray`), which draws every cluster by the
+/** Whether the image is the see-through view's (`xray`), which draws every cluster by the
  *  hardware raster too (`./xray.ts`): the software raster's clusters are binned to the hardware slots
  *  as well. */
-export const seeThrough = (rt: WebgpuPagesRuntime) =>
-  rt.run.diagnostic === 'wireframe' || rt.run.diagnostic === 'xray'
+export const seeThrough = (rt: WebgpuPagesRuntime) => rt.run.diagnostic === 'xray'
 
 /** Sends the image's options to the bins (`GpuBins.write`), once before its passes. */
 export function writeBinOptions(rt: WebgpuPagesRuntime) {
