@@ -50,5 +50,4 @@ export const createViewHold = (values: number, view: number, seenAt: number) => 
   camera: undefined as ViewCamera | undefined,
   cameraRevision: 0,
   temporalRevision: 0,
-  moves: 0,
 })

@@ -15,7 +15,7 @@ test('by default the preset is auto and, with no benchmark kept, every setting r
   assert.equal(q.hardware, null)
   for (const name of Object.keys(WORLD_SETTINGS) as (keyof typeof WORLD_SETTINGS)[])
     assert.equal(settings.get(name), WORLD_SETTINGS[name].default, name)
-  assert.deepEqual(q.resolution, { mode: 'native', dynamic: true }, "R0's 'auto', 50 to 100 %")
+  assert.deepEqual(q.resolution, { mode: 'native', dynamic: false }, "the display's default, fixed")
 })
 
 test('a group the page set holds through every preset change', () => {
@@ -150,7 +150,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 test('a named preset runs nothing; the default, auto, with nothing kept runs once before the first image and draws it', async () => {
   for (const options of [{ preset: 'fine' as const }, undefined, { preset: 'auto' as const }]) {
     const source = benchmark(null, result(30))
-    const { quality: q, decided } = quality(options, 'auto', source)
+    const { quality: q, decided } = quality(options, undefined, source)
     assert.equal(source.runs, 0, 'never in the creating call')
     const named = options?.preset === 'fine'
     // The world opens its first session once the quality is decided: the first image is drawn at the final level.
@@ -159,14 +159,14 @@ test('a named preset runs nothing; the default, auto, with nothing kept runs onc
     assert.equal(q.get('edgeSmoothing'), named ? 'fine' : 'balanced')
   }
   const kept = benchmark(result(30))
-  const { quality: q, decided } = quality(undefined, 'auto', kept)
+  const { quality: q, decided } = quality(undefined, undefined, kept)
   await decided()
   assert.equal(kept.runs, 0, 'a result kept for the adapter is read, not measured again')
   assert.equal(q.get('edgeSmoothing'), 'balanced', 'and drawn before the first image')
 })
 
 test('auto, named, draws the levels kept for this adapter, the resolution left to the display', async () => {
-  const { settings, quality: q } = quality({ preset: 'auto' }, 'auto', benchmark(result(30)))
+  const { settings, quality: q } = quality({ preset: 'auto' }, undefined, benchmark(result(30)))
   assert.equal(q.get('viewDistance'), 'max', 'nothing waits for the kept result')
   await settle()
   assert.equal(q.preset, 'auto')
@@ -174,7 +174,7 @@ test('auto, named, draws the levels kept for this adapter, the resolution left t
   assert.equal(settings.get('pixelError'), 4, 'the view distance’s balanced level')
   assert.deepEqual(
     q.resolution,
-    { mode: 'native', dynamic: true },
+    { mode: 'native', dynamic: false },
     'the display-based default stays',
   )
   assert.equal(q.hardware && 'resolution' in q.hardware, false)
@@ -186,18 +186,18 @@ test('auto, named, draws the levels kept for this adapter, the resolution left t
 
 test('benchmark() runs once, keeps and draws: the preset becomes auto; a later preset wins', async () => {
   const source = benchmark(null, result(60))
-  const { quality: q } = quality({ preset: 'smooth' }, 'auto', source)
+  const { quality: q } = quality({ preset: 'smooth' }, undefined, source)
   const found = await q.benchmark()
   assert.equal(source.runs, 1)
   assert.equal(found.groups?.textures, 'fine')
   assert.equal(q.preset, 'auto')
-  assert.deepEqual(q.resolution, { mode: 'native', dynamic: true }, 'no resolution written')
+  assert.deepEqual(q.resolution, { mode: 'native', dynamic: false }, 'no resolution written')
   q.preset = 'max'
   assert.equal(q.get('textures'), 'max')
 })
 
 test('a result with no graphics index keeps every group at max under auto', async () => {
-  const { quality: q } = quality({ preset: 'auto' }, 'auto', benchmark(result(null)))
+  const { quality: q } = quality({ preset: 'auto' }, undefined, benchmark(result(null)))
   await settle()
   for (const group of QUALITY_GROUPS) assert.equal(q.get(group), 'max', group)
   assert.equal(q.hardware?.groups, null)

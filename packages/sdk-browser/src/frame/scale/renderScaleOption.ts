@@ -4,11 +4,13 @@ import { MIN_RENDER_SCALE } from '../../../../sdk-core/src/runtime/qualityNames.
 import { displayResolutionFraction } from './displayResolutionFraction.ts'
 /**
  * The render scale a page asks: the fraction of the display, per axis, the image is drawn at before
- * temporal antialiasing rebuilds it to the display. Absent or `'auto'`, the frame budget chooses
- * it between the controller's floor (`autoFloor`) and the default for the display's resolution
- * (`displayResolutionFraction`); `{ min, max }` bounds that choice (`max` that default, `min` that
- * floor when absent), a number fixes it — 1, the display's own size. A fixed scale and `max` are
- * kept within 0.5 and 1, `min` within the floor and 1.
+ * temporal antialiasing rebuilds it to the display. Absent, the default for the display's
+ * resolution (`displayResolutionFraction`), fixed, as the reference's screen percentage, whose
+ * dynamic resolution is off unless a page turns it on: the image is the same moving or still.
+ * `'auto'` lets the frame budget choose it between the controller's floor (`autoFloor`) and that
+ * default; `{ min, max }` bounds that choice (`max` that default, `min` that floor when absent), a
+ * number fixes it — 1, the display's own size. A fixed scale and `max` are kept within 0.5 and 1,
+ * `min` within the floor and 1.
  */
 export type RenderScale = number | 'auto' | { min?: number; max?: number }
 
@@ -32,16 +34,11 @@ const clampScale = (value: number | undefined, fallback: number, least = MIN_REN
  *  default is already 0.5. */
 const autoFloor = (fallback: number) => Math.min(MIN_RENDER_SCALE, fallback * Math.SQRT1_2)
 
-/** Whether `option` leaves the scale to the controller within its own bounds: absent, `'auto'`, or
- *  a number that is none (NaN). */
-export const asksTheController = (option: RenderScale | undefined) =>
-  option === undefined || option === 'auto' || Number.isNaN(option)
-
-/** The bounds of `option` on a display of `displayPixels`: the controller's between its floor
- *  (`autoFloor`) and the default fraction of the display (`displayResolutionFraction`) when absent
- *  or `'auto'` — a number that is none, NaN, alike —, that default also capping its choice when the
- *  page names no maximum, the floor its least when the page names no minimum; one fixed scale for a
- *  number. */
+/** The bounds of `option` on a display of `displayPixels`: fixed at the default fraction of the
+ *  display when absent (`displayResolutionFraction`) — a number that is none, NaN, alike —; the
+ *  controller's between its floor (`autoFloor`) and that default for `'auto'`, that default also
+ *  capping its choice when the page names no maximum, the floor its least when the page names no
+ *  minimum; one fixed scale for a number. */
 export function renderScaleBounds(
   option: RenderScale | undefined,
   displayPixels: number,
@@ -52,9 +49,8 @@ export function renderScaleBounds(
     const max = clampScale(option.max, fallback)
     return { auto: true, min: Math.min(max, clampScale(option.min, floor, floor)), max }
   }
-  if (asksTheController(option) || typeof option !== 'number')
-    return { auto: true, min: floor, max: fallback }
-  const fixed = clampScale(option, fallback)
+  if (option === 'auto') return { auto: true, min: floor, max: fallback }
+  const fixed = clampScale(typeof option === 'number' ? option : undefined, fallback)
   return { auto: false, min: fixed, max: fixed }
 }
 
