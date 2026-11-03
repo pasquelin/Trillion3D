@@ -20,6 +20,11 @@ export function setClass(element: Element, className: string) {
   if (element.className !== className) element.className = className
 }
 
+/** Sets `element`'s attribute `name` to `value` only when it changed. */
+export function setAttr(element: Element, name: string, value: string) {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+}
+
 /** Sets `element`'s `title` only when it changed; an empty title removes the attribute, so a row
  *  without a hint never keeps another's. */
 export function setTitle(element: HTMLElement, title: string) {

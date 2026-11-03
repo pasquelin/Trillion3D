@@ -5,6 +5,14 @@ import type { StatsCorner } from './panel/layout.ts'
 import type { MountedStats, StatsInstruments } from './panel/panel.ts'
 export type { StatsCorner } from './panel/layout.ts'
 export type { StatsInstruments, StatsInstrumentsReport } from './panel/panel.ts'
+export type {
+  CaptureCut,
+  CaptureOptions,
+  CaptureRun,
+  Definition,
+  Progress,
+} from './panel/capture.ts'
+export type { SeriesOptions } from './panel/series.ts'
 import { families } from '../../session/host/families.ts'
 import type { StatsSource } from './collect.ts'
 import { fileStats } from './filed.ts'
@@ -19,8 +27,9 @@ export interface StatsHandle {
   /** Settles once the panel is mounted, at once without a panel; rejects when the panel failed to
    *  load, after the module has stopped. */
   ready: Promise<void>
-  /** The panel's instruments as a script reads them (`read()`, `report`: what its download
-   *  saves); `null` until the panel is mounted, and without a panel. */
+  /** The panel's instruments as a script reads and takes them (`read()`, `report`: what its
+   *  download saves; `snap`, `series`, `record`: the view's images with their records, each one
+   *  zip); `null` until the panel is mounted, and without a panel. */
   readonly instruments: StatsInstruments | null
   /** Opens the panel on `tab` for this mount, as `StatsOptions.tab` does: never kept as the
    *  viewer's choice. A panel still loading opens on it. */

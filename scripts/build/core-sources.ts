@@ -97,7 +97,9 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-browser/src/diagnostic/time/telemetry.js',
       // The cadence the readers ask of the GPU timers (`world.diagnostic.time`, debug mode).
       'sdk-browser/src/diagnostic/time/gpu/cadence.js',
-      // The time record the frame files into.
+      // The time record the frame files into, and the world's clock of its images it keeps
+      // (`TimeRecord.clock`), which stamps every image's record.
+      'sdk-browser/src/diagnostic/time/imageClock.js',
       'sdk-browser/src/diagnostic/time/record.js',
       // The engine's one CPU clock.
       'sdk-browser/src/diagnostic/time/stopwatch.js',

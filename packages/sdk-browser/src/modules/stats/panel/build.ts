@@ -1,4 +1,5 @@
 import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import type { CaptureCut } from './capture.ts'
 import { buildControls, type ControlsBlock } from './controls.ts'
 import { buildDetails, type DetailsParts } from './details/window.ts'
 import type { DetailsTab } from './details/tabs.ts'
@@ -27,8 +28,8 @@ export type SummaryLine = (typeof SUMMARY_LINES)[number]
 
 /** What the panel keeps between ticks: its size class, the frame's size as the resize observer
  *  last reported it (a tick reads it, never the layout), the last report (what a tab switch or a
- *  fold shows again without waiting for the next tick), a tick's fault, and the details window's
- *  tab. */
+ *  fold shows again without waiting for the next tick), a tick's fault, a capture's notice, and the
+ *  details window's tab. */
 export interface PanelState {
   size: SizeClass
   frameWidth: number
@@ -36,6 +37,9 @@ export interface PanelState {
   latest: StatsReport | null
   /** The message of the last tick that threw, `null` while none did. */
   fault: string | null
+  /** Where the last capture was cut short, saved all the same: said while nothing warns, until
+   *  the next capture starts or a control changes what the instruments are asked. */
+  notice: CaptureCut | null
   /** The details window's tab the viewer chose, the one the layout keeps; the page's asked tab
    *  (`asked`) shows over it for this mount until the viewer chooses one, never kept. */
   tab: { kept: DetailsTab; asked: DetailsTab | null }

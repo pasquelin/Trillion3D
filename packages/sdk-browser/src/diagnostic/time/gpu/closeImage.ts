@@ -52,7 +52,15 @@ export function timingReadbacks(state: TimingState, bytes: number) {
       // Only the range the image wrote is mapped.
       used: (image) => image.used,
       chain(read, image) {
-        const done = read().catch((error) => failed(state, image, error))
+        // A flush settles whatever one image's read did: its read never rejects, a throw of the
+        // failure's own path surfaced apart, once, as an error of the page.
+        const done = read()
+          .catch((error) => failed(state, image, error))
+          .catch((error) =>
+            queueMicrotask(() => {
+              throw error
+            }),
+          )
         state.reading = state.reading.then(() => done)
       },
     },

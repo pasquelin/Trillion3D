@@ -256,6 +256,6 @@ export function createRenderer(context: RenderContext) {
     strip.draw()
     put(parts.budget, ` ${words.labelOf('summary.budget')} ${format(budgetMs, 'ms')}`)
     renderSummary(parts, words, s, budgetMs)
-    renderControls(parts.controls, words, collector, state.fault)
+    renderControls(parts.controls, words, collector, state)
   }
 }
