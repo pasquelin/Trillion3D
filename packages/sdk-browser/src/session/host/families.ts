@@ -45,7 +45,8 @@ export const families = {
   benchmark: family('hardware benchmark', () => import('../../session/world/hardwareBenchmark.ts')),
   /** The world pages' server, under their detached source (`../../geometry/hlod/worldRoots.ts`, `stream`). */
   worldStream: family('world stream', () => import('../../geometry/hlod/worldRootPages.ts')),
-  /** The stats module's panel (its words and its drawing), shown only once a world asks for it. */
+  /** The stats module's panel (its words and its drawing) and the report it shows, built from the
+   *  frames the module filed (`collectStats`), loaded only once a world asks for a panel. */
   statsPanel: family('stats panel', () => import('../../modules/stats/panel/panel.ts')),
   /** The prepared scene's load (`../../scene/drive/scene.ts`): its tables, build, partition cells
    *  and replication, run once a scene is loaded (`../../scene/drive/loadScene.ts`). */

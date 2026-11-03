@@ -9,12 +9,12 @@ import { timingReadbacks } from './closeImage.ts'
 import { failedSample } from './sample.ts'
 import {
   destroyTimingResources,
-  NEVER,
   readbacksOf,
   setLast,
   settle,
   type TimingState,
 } from './timingState.ts'
+import { NEVER } from './cadence.ts'
 import { QUERY_SET_SIZE } from './querySetSize.ts'
 import { rawEncoder } from '../../../gpu/core/sessionHandle.ts'
 

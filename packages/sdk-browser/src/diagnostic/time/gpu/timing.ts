@@ -5,11 +5,11 @@ import { closeTimedImage } from './closeImage.ts'
 import {
   createTimingState,
   destroyTimingResources,
-  NEVER,
   oldestPending,
   type TimingOptions,
   type TimingState,
 } from './timingState.ts'
+import { NEVER } from './cadence.ts'
 
 /** What the timer counted since the device opened (`GpuTimerStats`). */
 function timingStats(state: TimingState) {

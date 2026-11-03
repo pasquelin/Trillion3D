@@ -1,4 +1,7 @@
-import { NEVER } from './timingState.ts'
+/** The cadence no reader asks: the timer samples nothing, and counts nothing it did not sample.
+ *  Here, where the readers ask, so a reader's ask draws in none of the timer it asks
+ *  (`./timingState.ts`). */
+export const NEVER = Infinity
 
 /**
  * THE CADENCE OF A GPU TIMER'S READERS: each reader asks the images between two samples it wants

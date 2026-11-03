@@ -1,15 +1,15 @@
-import { openRowWindow, rowAt, spanFrames, type RowSpan } from '../rowRing.ts'
+import { rowAt } from '../rowRing.ts'
+import { openRowWindow, spanFrames, type RowSpan } from '../rowWindow.ts'
 import {
-  bitNames,
   DEVICE_ANSWERS,
   DRAWN_BECAUSE,
   EVERY_IMAGE_TERMS,
   FRAME_VERDICTS,
-  nameAt,
   UNSETTLED_REASONS,
   VIEW_ROLES,
   WHY_CAUSES,
 } from './names.ts'
+import { bitNames, nameAt } from './naming.ts'
 import { COUNTED, ROLE_COUNTS, WHY_WORD, type WhyRecord } from './record.ts'
 import type {
   WhyCountsByName,

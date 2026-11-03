@@ -82,10 +82,13 @@ since it opened (or its last read) and opens it again, each step a `TimeStat` (`
 image ran), `close()` stops it. It reads the bound rows the world's record of the frame's time files
 (the time instrument's own), outside debug mode while open, and does not move `world.cpuSteps()`,
 which reads the same rows: outside debug mode it holds the frames filed while a reader is open.
-The stats module (`startStats(world, { parts, parent?, corner?, words?, worlds? })`, handle `read`,
-`stop`, `ready`) reads `world.diagnostic.time` (one image in twelve) once a second for all its
+The stats module (`startStats(world, { parts, parent?, corner?, words?, worlds? })`, handle `stop`,
+`ready`) reads `world.diagnostic.time` (one image in twelve) once a second for all its
 times, each other world's too, and a step window for its `?profile` rows alone; each reader is open
-only while reports ask for it, closed three seconds after the last (a hidden panel).
+only while reports ask for it, closed three seconds after the last (a hidden panel). With a panel it
+files the world's frames from its start; the report made of them arrives with the panel's code (the
+stats panel family, the diagnostics family fetched beside it), and a module with no panel downloads
+neither and files nothing.
 
 **Why each image.** `const why = await world.diagnostic.why.open()` loads its reader with the
 diagnostics family, then records every image of every view, across the sessions the world opens,

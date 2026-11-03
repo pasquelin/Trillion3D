@@ -1,8 +1,4 @@
-import { spread } from '../../../../math/src/scalar/quantile.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
-import type { StatsProfileLine } from '../../../../sdk-core/src/modules/stats/report.ts'
-import type { CpuStepSummary } from '../../diagnostic/time/stage/profiler.ts'
-import { CPU_STEP_NAMES, CPU_STEP_STAGES } from '../../diagnostic/time/stage/cpuStepTable.ts'
 import { profileAsked } from '../../session/host/debugMode.ts'
 import { trim, WINDOW_MS, type Cursor } from './frameSeries.ts'
 
@@ -11,8 +7,9 @@ import { trim, WINDOW_MS, type Cursor } from './frameSeries.ts'
  * address and the engine's CPU step window alone cannot give. The frames' clock times every
  * animation-frame callback, the page's own frame hooks are timed, and the physics worker's slowest
  * step of each tick is read; the collector turns the last second of them into rows after the CPU
- * section's remainder, and, when the engine's CPU step window is read, adds the engine's CPU total
- * and its five costliest steps. Nothing of it runs without the flag.
+ * section's remainder (`profileLines.ts`, loaded with the panel), and, when the engine's CPU step
+ * window is read, adds the engine's CPU total and its five costliest steps. Nothing of it runs
+ * without the flag.
  */
 
 /** The world as far as profiling goes: its frame hooks and, when on, the physics' clocks. */
@@ -23,6 +20,10 @@ export interface ProfiledWorld {
   /** The physics' clocks: `stats.stepMaxMs` is the slowest fixed step of the worker's last tick. */
   physics?: { enabled: boolean; stats: { stepMaxMs: number } }
 }
+
+/** The last second of a profile's clock: the animation-frame callbacks', the page hooks' and the
+ *  physics worker's slowest steps' durations, ms. */
+export type ProfileTaken = { frameMs: number[]; hooksMs: number[]; stepMs: number[] }
 
 /** The durations of one series and when each was filed, trimmed with a `Cursor` (`frameSeries.ts`). */
 interface Series extends Cursor {
@@ -38,13 +39,6 @@ const series = (): Series => {
 
 /** The most durations of a series kept: a second of frames at any rate. */
 const KEPT = 1000
-
-/** Engine steps that add up others: those with no stage in the engine's step table, shown as the
- *  total, never ranked beside their parts. */
-const SUMS = new Set(CPU_STEP_NAMES.filter((_, index) => CPU_STEP_STAGES[index] === null))
-
-/** The steps the profile ranks by their 95th percentile. */
-const COSTLIEST = 5
 
 /** Files `ms` in `list`, forgetting what is older than the window or beyond `KEPT`. */
 function keep(list: Series, ms: number) {
@@ -185,48 +179,16 @@ export function startProfile(world: ProfiledWorld) {
     if (physics?.enabled) keep(clock.stepMs, physics.stats.stepMaxMs)
   })
   return {
-    lines: (now: number, summary: CpuStepSummary | null) =>
-      profileLines(
-        {
-          frameMs: lastSecond(clock.frameMs, now),
-          hooksMs: lastSecond(clock.hooksMs, now),
-          stepMs: lastSecond(clock.stepMs, now),
-        },
-        summary,
-      ),
+    /** The durations filed in the last second before `now`: what the profile rows are made of. */
+    taken: (now: number): ProfileTaken => ({
+      frameMs: lastSecond(clock.frameMs, now),
+      hooksMs: lastSecond(clock.hooksMs, now),
+      stepMs: lastSecond(clock.stepMs, now),
+    }),
     stop() {
       unhook()
       clocks.delete(clock)
       users.delete(clock)
     },
   }
-}
-
-/**
- * The profile rows of one second: the frames' clock (animation-frame callbacks), the page's hooks,
- * the engine's CPU total, its five costliest steps by 95th percentile (sums left out) and the
- * physics worker's step, each as median and 95th percentile; none for what was not measured. The
- * clock's rows come from `taken` alone; `summary`, the engine's CPU step window last read, adds the
- * engine's rows and is null while it is not read.
- */
-function profileLines(
-  taken: { frameMs: number[]; hooksMs: number[]; stepMs: number[] },
-  summary: CpuStepSummary | null,
-): StatsProfileLine[] {
-  const lines: StatsProfileLine[] = []
-  const add = (key: string, figures: { p50: number; p95: number } | null, raw?: boolean) => {
-    if (figures && Number.isFinite(figures.p95)) lines.push({ key, raw, ...figures })
-  }
-  add('profile.cpuFrame', spread(taken.frameMs))
-  add('profile.pageHooks', spread(taken.hooksMs))
-  if (summary) {
-    add('profile.engineCpu', summary.steps.totalMs ?? null)
-    Object.entries(summary.steps)
-      .flatMap(([name, stat]) => (stat && !SUMS.has(name) ? [[name, stat] as const] : []))
-      .sort((a, b) => b[1].p95 - a[1].p95)
-      .slice(0, COSTLIEST)
-      .forEach(([name, figures]) => add(name.replace(/Ms$/, ''), figures, true))
-  }
-  add('profile.workerStep', spread(taken.stepMs))
-  return lines
 }

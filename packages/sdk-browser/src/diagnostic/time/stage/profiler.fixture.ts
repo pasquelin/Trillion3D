@@ -1,12 +1,9 @@
 // The stage profiler the profile's tests file images through (`profilerStages.test.ts`,
 // `profilerWindows.test.ts`): two bounds, each depositing onto a stage of its own.
-import { createStageProfiler, cpuStepTable } from './profiler.ts'
+import { createStageProfiler } from './profiler.ts'
 import { createRowRing, fileRow, float64Rows } from '../../rowRing.ts'
 
-const TWO = cpuStepTable([
-  ['aMs', 'lights'],
-  ['bMs', 'geometry'],
-] as const)
+const TWO = { names: ['aMs', 'bMs'], stages: ['lights', 'geometry'] }
 /** The indices of the two stages the profiles below publish. */
 export const LIGHTS = 0,
   GEOMETRY = 1

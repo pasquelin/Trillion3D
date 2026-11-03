@@ -1,7 +1,7 @@
 // The stage profile: what its deposits, rings, reasons and counts publish.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStageProfiler, cpuStepTable } from './profiler.ts'
+import { createStageProfiler } from './profiler.ts'
 import { GEOMETRY, LIGHTS, file, profilerOf } from './profiler.fixture.ts'
 
 test('a never-fed profile costs nothing: everything stays unmeasured', () => {
@@ -34,11 +34,7 @@ test('an unmounted stage profile has no deposits, still files the bounds, and pu
 test('bounds of the same stage sum before entering the ring; a sum deposits nowhere', () => {
   const profiler = createStageProfiler({
     backend: 'webgpu',
-    steps: cpuStepTable([
-      ['aMs', 'lights'],
-      ['bMs', 'lights'],
-      ['totalMs', null],
-    ] as const),
+    steps: { names: ['aMs', 'bMs', 'totalMs'], stages: ['lights', 'lights', null] },
     stages: ['lights'],
     gpuMethod: null,
   })

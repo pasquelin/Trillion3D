@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { FAMILY_MODULES } from '../build/bundle-fold.ts'
 import { ciNode, coreFiles, coreSize } from './check-bundle-size.ts'
-import { BUNDLE_SOURCES } from '../build/core-sources.ts'
+import { BUNDLE_SOURCES, coreSources } from '../build/core-sources.ts'
 
 function bundle(files: Record<string, string>) {
   const dist = mkdtempSync(join(tmpdir(), 'trillion3d-core-'))
@@ -71,14 +71,15 @@ test('each family module is a chunk of its own: one the core holds fails the gat
   }
 })
 
-test('the gate lists the core by source folder, and fails on measurement, diagnostics, a renderer or its shadow passes', () => {
+test("the gate lists the core by source folder, and fails on measurement, a renderer, its shadow passes or an instrument's source the core does not hold on purpose", () => {
   const held = (sources: Record<string, number>) =>
     bundle({
       ...files,
       [BUNDLE_SOURCES]: JSON.stringify({
         'trillion3d.module.js': {
           'sdk-browser/src/session/world/world.js': 900,
-          'sdk-browser/src/diagnostic/time/gpu/queries.js': 200,
+          'sdk-browser/src/diagnostic/time/gpu/cadence.js': 150,
+          'sdk-browser/src/diagnostic/inspection/types.js': 50,
           'sdk-browser/src/lighting/shadows/vsm/layout.js': 100,
           ...sources,
         },
@@ -96,7 +97,11 @@ test('the gate lists the core by source folder, and fails on measurement, diagno
       '      0.2 kB  sdk-browser/src/diagnostic',
       '      0.1 kB  sdk-browser/src/lighting',
     ])
-    assert.deepEqual(forbidden, [], "the shadows' size modules are the core's")
+    assert.deepEqual(
+      forbidden,
+      [],
+      "the shadows' size modules, the readers' cadence, the inspection's types are held",
+    )
   } finally {
     rmSync(clean, { recursive: true, force: true })
   }
@@ -107,6 +112,12 @@ test('the gate lists the core by source folder, and fails on measurement, diagno
     'sdk-browser/src/lighting/shadows/casters/pageRequests.js',
     'sdk-browser/src/lighting/shadows/vsm/allocWgsl.js',
     'sdk-browser/src/lighting/shadows/vsm/render/renderPass.js',
+    'sdk-browser/src/diagnostic/time/window.js',
+    'sdk-browser/src/diagnostic/time/gpu/timingState.js',
+    // A reader no entry names: under the instruments' folders, the core refuses it.
+    'sdk-browser/src/diagnostic/time/newReader.js',
+    'sdk-browser/src/modules/stats/collect.js',
+    'sdk-core/src/modules/stats/report.js',
   ]) {
     const dist = held({ [source]: 10 })
     try {
@@ -116,6 +127,66 @@ test('the gate lists the core by source folder, and fails on measurement, diagno
     } finally {
       rmSync(dist, { recursive: true, force: true })
     }
+  }
+})
+
+test("a group's held sources exempt nothing from another group's", () => {
+  const [shadow, cadence] = [
+    'sdk-browser/src/lighting/shadows/vsm/layout.js',
+    'sdk-browser/src/diagnostic/time/gpu/cadence.js',
+  ]
+  // Each source held by one group and covered by the other.
+  const groups: Parameters<typeof coreSources>[2] = [
+    { name: 'the shadows', under: ['sdk-browser/src/lighting/shadows/', cadence], held: [shadow] },
+    { name: 'the instruments', under: ['sdk-browser/src/diagnostic/', shadow], held: [cadence] },
+  ]
+  const dist = bundle({
+    ...files,
+    [BUNDLE_SOURCES]: JSON.stringify({ 'trillion3d.module.js': { [shadow]: 100, [cadence]: 150 } }),
+  })
+  try {
+    const sources = coreSources(dist, ['trillion3d.module.js'], groups)
+    assert.deepEqual(sources?.forbidden, [
+      `the shadows (${cadence})`,
+      `the instruments (${shadow})`,
+    ])
+    assert.deepEqual(sources?.stale, [], 'both held sources are in the core')
+  } finally {
+    rmSync(dist, { recursive: true, force: true })
+  }
+})
+
+test('a held entry is one whole source: never a folder, and stale once the core no longer holds it', () => {
+  const [kept, gone] = [
+    'sdk-browser/src/diagnostic/time/record.js',
+    'sdk-browser/src/diagnostic/time/records.js',
+  ]
+  const groups: Parameters<typeof coreSources>[2] = [
+    // `time/` written as if held: it exempts nothing under it.
+    {
+      name: 'the instruments',
+      under: ['sdk-browser/src/diagnostic/'],
+      held: [kept, gone, 'sdk-browser/src/diagnostic/time/'],
+    },
+  ]
+  const reader = 'sdk-browser/src/diagnostic/time/window.js'
+  const dist = bundle({
+    ...files,
+    [BUNDLE_SOURCES]: JSON.stringify({ 'trillion3d.module.js': { [kept]: 100, [reader]: 50 } }),
+  })
+  try {
+    const sources = coreSources(dist, ['trillion3d.module.js'], groups)
+    assert.deepEqual(
+      sources?.forbidden,
+      [`the instruments (${reader})`],
+      'a folder held is no prefix',
+    )
+    assert.deepEqual(sources?.stale, [
+      `the instruments (${gone})`,
+      'the instruments (sdk-browser/src/diagnostic/time/)',
+    ])
+  } finally {
+    rmSync(dist, { recursive: true, force: true })
   }
 })
 

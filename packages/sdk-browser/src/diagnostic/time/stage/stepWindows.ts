@@ -1,7 +1,8 @@
 import { createWorst } from './stageRings.ts'
 import type { CpuStepSummary, CpuStepWindow } from './profiler.ts'
-import { openRowWindow, rowAt, type RowRing, type RowSpan } from '../../rowRing.ts'
-import { timeStat } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
+import { rowAt, type RowRing } from '../../rowRing.ts'
+import { openRowWindow, type RowSpan } from '../../rowWindow.ts'
+import { timeStat } from '../../../../../sdk-core/src/diagnostic/frameWindow.ts'
 import { cpuClockResolutionMs } from '../stopwatch.ts'
 
 /** Rows a window reads its bounds from: `ring`'s rows, each one's bounds from word `at`; `release`
