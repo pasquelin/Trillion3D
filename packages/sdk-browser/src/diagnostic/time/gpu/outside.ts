@@ -12,10 +12,10 @@ import { QUERY_SET_SIZE } from './querySetSize.ts'
 import {
   createTimingState,
   destroyTimingResources,
-  NEVER,
   type TimingOptions,
   type TimingState,
 } from './timingState.ts'
+import { NEVER } from './cadence.ts'
 
 /**
  * THE WORK OUTSIDE THE IMAGES: the command buffers a session submits beside its images — a texture

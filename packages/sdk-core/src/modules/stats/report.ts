@@ -14,10 +14,9 @@ import {
   SHADOW_COUNTS,
   SHADOW_TIME_COUNTERS,
   STATS_COUNTERS,
-  STATS_TABS,
-  type StatsTab,
   type StatsUnitKind,
 } from './counters.ts'
+import { STATS_TABS, type StatsTab } from './descriptor.ts'
 
 /**
  * The stats report: the last second of the world turned into the numbers the profiler panel shows.

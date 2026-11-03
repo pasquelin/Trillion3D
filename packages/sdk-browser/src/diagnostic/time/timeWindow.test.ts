@@ -13,7 +13,8 @@ import {
   sampledImage,
   timedSession,
 } from './gpu/imageTimer.fixture.ts'
-import { besideView, createTimeRecord, fileGpuSample } from './record.ts'
+import { createTimeRecord } from './record.ts'
+import { besideView, fileGpuSample } from './filing.ts'
 import { openTime } from './window.ts'
 import { VIEW_ROLE } from '../why/names.ts'
 import { HZ120 } from '../../frame/scale/scaleFit.fixture.ts'

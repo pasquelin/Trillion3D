@@ -1,16 +1,15 @@
-import type { StatsReport, StatsParts } from '../../../../sdk-core/src/modules/stats/report.ts'
+import type { StatsParts } from '../../../../sdk-core/src/modules/stats/report.ts'
 import type { StatsWords } from '../../../../sdk-core/src/modules/stats/words.ts'
 import type { StatsCorner } from './panel/layout.ts'
 export type { StatsCorner } from './panel/layout.ts'
 import { families } from '../../session/host/families.ts'
-import { collectStats, type StatsSource } from './collect.ts'
+import type { StatsSource } from './collect.ts'
+import { fileStats } from './filed.ts'
 
 export type { StatsSource } from './collect.ts'
 
 /** A running stats module. */
 export interface StatsHandle {
-  /** The report of the last second, built at most four times a second; `null` before a frame. */
-  read(full?: boolean): StatsReport | null
   /** Takes off everything `startStats` put on: the frame hook, the panel and the CPU step window. A panel
    *  still loading is not mounted. */
   stop(): void
@@ -35,38 +34,42 @@ export interface StatsOptions {
   worlds?: () => readonly StatsSource[]
 }
 
+/** A stats module that files nothing: it shows nothing and has nothing to stop. */
+const IDLE_STATS: StatsHandle = { stop() {}, ready: Promise.resolve() }
+
 /**
- * Starts the stats module on `world`: collects its frames, and shows the panel in `parent` when the
- * `panel` part is on (loaded in the background, not before). The `cpu` part reads a CPU step window
- * of its own (`openCpuSteps`), open only while full reports are read, which has the engine file its
- * rows without the page's debug mode. The handle is returned at once; `ready` settles with the panel.
+ * Starts the stats module on `world`: files its frames at once (`fileStats`), and mounts the panel
+ * in `parent` when the `panel` part is on (loaded in the background, not before), with the
+ * collector that builds its reports from them (`mountStats`): the report's code is the panel
+ * family's, which a page with no panel never downloads. Without a world or a panel nothing could
+ * read what it files, so nothing is filed (`IDLE_STATS`). The `cpu` part
+ * reads a CPU step window of its own (`openCpuSteps`), open only while full reports are read,
+ * which has the engine file its rows without the page's debug mode. The handle is returned at
+ * once; `ready` settles with the panel.
  */
-export function startStats(world: StatsSource, options: StatsOptions): StatsHandle {
-  const { parts } = options
-  const collector = collectStats(world, parts, options.worlds)
+export function startStats(world: StatsSource | undefined, options: StatsOptions): StatsHandle {
+  const { parts, parent } = options
+  if (!(world && parts.panel && parent)) return IDLE_STATS
+  const filed = fileStats(world, parts)
   let panel: { stop(): void } | null = null,
     stopped = false
   const stop = () => {
     stopped = true
     panel?.stop()
-    collector.stop()
+    filed.stop()
   }
-  const { parent } = options
-  const ready =
-    parts.panel && parent
-      ? families.statsPanel
-          .load()
-          .then(({ statsPanel }) => {
-            if (stopped) return
-            panel = statsPanel(parent, collector.report, {
-              corner: options.corner ?? 'bottom-left',
-              words: options.words,
-            })
-          })
-          .catch((error) => {
-            stop()
-            throw error
-          })
-      : Promise.resolve()
-  return { read: collector.report, stop, ready }
+  const ready = families.statsPanel
+    .load()
+    .then(({ mountStats }) => {
+      if (stopped) return
+      panel = mountStats(parent, filed, parts, options.worlds, {
+        corner: options.corner ?? 'bottom-left',
+        words: options.words,
+      })
+    })
+    .catch((error) => {
+      stop()
+      throw error
+    })
+  return { stop, ready }
 }

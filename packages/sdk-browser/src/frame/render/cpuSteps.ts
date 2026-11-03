@@ -1,6 +1,7 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
-import { BOUNDS_AT, FILE_ROWS, FRAME_WORD, timeRead } from '../../diagnostic/time/record.ts'
+import { BOUNDS_AT, FILE_ROWS, FRAME_WORD } from '../../diagnostic/time/record.ts'
+import { timeRead } from '../../diagnostic/time/filing.ts'
 import { fileRow } from '../../diagnostic/rowRing.ts'
 import { VERDICT } from '../../diagnostic/why/names.ts'
 import { gpuFrameCostSnapshot } from '../../diagnostic/time/costAudit.ts'

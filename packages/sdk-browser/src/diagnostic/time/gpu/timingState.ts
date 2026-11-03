@@ -5,9 +5,7 @@ import { createSampleEmitter } from './sample.ts'
 import { createSlotMemory } from './slotMemory.ts'
 import { createTimeline, type Timeline } from './timeline.ts'
 import { QUERY_SET_SIZE } from './querySetSize.ts'
-
-/** The cadence no reader asks: the timer samples nothing, and counts nothing it did not sample. */
-export const NEVER = Infinity
+import { NEVER } from './cadence.ts'
 
 /** What the timing remembers from one image to the next: the three pieces of `createGpuTiming`
  *  (admission, readback, statistics) read and write it, none keeps a copy of its own. */

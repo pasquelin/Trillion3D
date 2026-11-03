@@ -12,8 +12,8 @@ import {
   DRAWN_BECAUSE,
   EVERY_IMAGE_TERMS,
   FRAME_VERDICTS,
-  nameAt,
 } from './names.ts'
+import { nameAt } from './naming.ts'
 
 /**
  * Why a frame was drawn rather than held (`holdWebgpuFrame`), said as a trace — a session whose

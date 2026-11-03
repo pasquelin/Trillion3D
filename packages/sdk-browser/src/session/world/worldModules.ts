@@ -32,9 +32,6 @@ type Run = SkyRun | StatsHandle
 /** What a start needs of the world: the world the stats module watches, and where its panel stands. */
 type Context = { world: StatsSource | undefined; panel: HTMLElement | undefined }
 
-/** A stats module for a world not yet bound: it reports nothing and has nothing to stop. */
-const IDLE_STATS: StatsHandle = { read: () => null, stop() {}, ready: Promise.resolve() }
-
 const skyRun = (parts: ModuleState['parts']): SkyRun => {
   const resolved = resolveSky(parts, DEFAULT_SKY_QUALITY)
   return { resolved, lights: skyLights(resolved) }
@@ -56,7 +53,7 @@ export function createWorldModules(host: { canvas: HTMLCanvasElement; changed: (
     },
     stats: {
       start: ({ world, panel }, parts) =>
-        world ? startStats(world, { parts: statsParts(parts), parent: panel }) : IDLE_STATS,
+        startStats(world, { parts: statsParts(parts), parent: panel }),
       stop: (run) => (run as StatsHandle).stop(),
     },
   })

@@ -1,12 +1,8 @@
 import type { FrameMetrics } from '../../contracts/metrics.ts'
+import type { StatsTab } from './descriptor.ts'
 
 /** How a figure is shown: a time, a size, a count, or a share of a second in percent. */
 export type StatsUnitKind = 'ms' | 'MiB' | 'count' | '%'
-
-/** The tabs of the panel, in their fixed order; `page` (all the page's worlds and views) comes
- *  first and exists only on a page of several worlds or views. */
-export const STATS_TABS = ['page', 'gpu', 'cpu', 'shadows', 'memory', 'scene'] as const
-export type StatsTab = (typeof STATS_TABS)[number]
 
 /**
  * The counters of the frame the stats report shows beside the GPU and CPU stages, in display order:

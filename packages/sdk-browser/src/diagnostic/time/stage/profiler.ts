@@ -16,31 +16,6 @@ const DEFAULT_WORST = 10
 export type StageAdd = (at: number, ms: number) => void
 
 /**
- * An ordered declaration of an engine's CPU bounds: for each, the public name and the
- * profile stage it deposits to — `null` for a sum, which is not deposited, or it would
- * count a second time what its parts already deposited. Names, stages and write indices
- * all come from the same table: they cannot silently misalign.
- */
-export function cpuStepTable<Table extends ReadonlyArray<readonly [string, string | null]>>(
-  table: Table,
-): {
-  names: readonly string[]
-  stages: ReadonlyArray<string | null>
-  /** Index of a bound in the profile row, read by its name and never written by hand. */
-  at: Record<Table[number][0], number>
-} {
-  return {
-    names: table.map(([name]) => name),
-    stages: table.map(([, stage]) => stage),
-    // `fromEntries` cannot yield literal keys: the declared name carries them.
-    at: Object.fromEntries(table.map(([name], index) => [name, index])) as Record<
-      Table[number][0],
-      number
-    >,
-  }
-}
-
-/**
  * CPU step profile of a render loop: a bounded ring of recent images plus the worst images by total
  * duration, summarised on demand. It exists so an engine can report where its own CPU time goes in
  * `summary` mode — turning the per-frame trace on to find that out changes the timing being measured.

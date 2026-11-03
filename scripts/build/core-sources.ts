@@ -26,37 +26,116 @@ export function bundleSources(metafile: Metafile, dist: string): BundleSources {
   )
 }
 
-/**
- * The sources the core must never hold (#1353): the measurement, fetched only in debug mode, and
- * the renderer's own code, fetched only by a page that draws. A family's own module in the core
- * already fails the gate by name (`familiesInCore`); these are the sources around them.
- */
-const NOT_IN_CORE = {
-  measurement: ['sdk-browser/src/measurement/'],
-  'the WebGPU renderer': [
-    'sdk-browser/src/frame/backend/',
-    'sdk-browser/src/frame/io/',
-    'sdk-browser/src/frame/prepare/',
-    'sdk-browser/src/frame/render/',
-    'sdk-browser/src/diagnostic/experiments/feedback/',
-    // The renderer's own diagnostics, grouped with the engine's instruments.
-    'sdk-browser/src/diagnostic/events/frameEvents.js',
-    'sdk-browser/src/diagnostic/time/gpuLog.js',
-    'sdk-browser/src/diagnostic/see/frameDifference.js',
-    'sdk-browser/src/diagnostic/see/frameDifferenceWgsl.js',
-  ],
-  'the WebGPU shadows': ['sdk-browser/src/lighting/shadows/'],
+/** A group of sources the core must never hold: the folders and files it covers (`under`, each a
+ *  prefix of a source's path under `dist`), and those of them the core holds all the same (`held`,
+ *  each one source's whole path: a held file the core no longer holds is stale, and refused). A
+ *  group's `held` exempts nothing from another group. */
+interface NotInCore {
+  readonly name: string
+  readonly under: readonly string[]
+  readonly held: readonly string[]
 }
-/** The shadows' constants and lean size modules, which import no pass, pipeline nor other shader
- *  text: the world's settings read the shadows' defaults from the constants, and the memory budget
- *  the core splits at a world's creation reads its shadow shares from the size modules
- *  (`memory/shadowBudgetBytes.ts`): only them of the shadows' folders. */
-const SHADOW_SIZES = [
-  'sdk-browser/src/lighting/shadows/vsm/constants.js',
-  'sdk-browser/src/lighting/shadows/vsm/layout.js',
-  'sdk-browser/src/lighting/shadows/vsm/layoutBytes.js',
-  'sdk-browser/src/lighting/shadows/vsm/prefilteredConstants.js',
+
+/**
+ * The sources the core must never hold (#1353): the measurement, fetched only in debug mode, the
+ * renderer's own code, fetched only by a page that draws, and the instruments, fetched only by a
+ * page that reads them (closed, an instrument costs no byte of the core either). A family's own
+ * module in the core already fails the gate by name (`familiesInCore`); these are the sources
+ * around them. A new source under a group's folders needs no entry: the core refuses it. One the
+ * core must hold is a deliberate byte decision, listed in its group's `held` with its reason.
+ */
+const NOT_IN_CORE: readonly NotInCore[] = [
+  { name: 'measurement', under: ['sdk-browser/src/measurement/'], held: [] },
+  {
+    name: 'the WebGPU renderer',
+    under: [
+      'sdk-browser/src/frame/backend/',
+      'sdk-browser/src/frame/io/',
+      'sdk-browser/src/frame/prepare/',
+      'sdk-browser/src/frame/render/',
+    ],
+    held: [],
+  },
+  {
+    name: 'the WebGPU shadows',
+    under: ['sdk-browser/src/lighting/shadows/'],
+    // The constants and lean size modules, which import no pass, pipeline nor other shader text:
+    // the world's settings read the shadows' defaults from the constants, and the memory budget
+    // the core splits at a world's creation its shadow shares from the size modules
+    // (`session/memory/shadowBudgetBytes.ts`).
+    held: [
+      'sdk-browser/src/lighting/shadows/vsm/constants.js',
+      'sdk-browser/src/lighting/shadows/vsm/layout.js',
+      'sdk-browser/src/lighting/shadows/vsm/layoutBytes.js',
+      'sdk-browser/src/lighting/shadows/vsm/prefilteredConstants.js',
+    ],
+  },
+  {
+    // The instruments' readers, the stats module's report and panel, the renderer's own
+    // diagnostics and experiments: the diagnostics family (`diagnostic/see/viewCode.js`), the
+    // stats panel family (`modules/stats/panel/panel.js`) and the renderer load them.
+    name: 'the instruments',
+    under: [
+      'sdk-browser/src/diagnostic/',
+      'sdk-core/src/diagnostic/',
+      'sdk-browser/src/modules/stats/',
+      'sdk-core/src/modules/stats/',
+    ],
+    held: [
+      // The world's diagnostic channel, its events and log (`createDiagnosticChannel`).
+      'sdk-browser/src/diagnostic/events/channel.js',
+      'sdk-browser/src/diagnostic/events/engineDiagnostic.js',
+      'sdk-browser/src/diagnostic/events/log.js',
+      // `presentationColorDiagnostic`, which every world runs.
+      'sdk-browser/src/diagnostic/events/presentationDiagnostic.js',
+      // `CLUSTER_STATE`, which the public API exports.
+      'sdk-browser/src/diagnostic/inspection/types.js',
+      // The rows the frame path files the time and why records into.
+      'sdk-browser/src/diagnostic/rowRing.js',
+      // `EngineProfiler` and its frame report (`world.telemetry`).
+      'sdk-browser/src/diagnostic/time/frameProfile.js',
+      'sdk-browser/src/diagnostic/time/telemetry.js',
+      // The cadence the readers ask of the GPU timers (`world.diagnostic.time`, debug mode).
+      'sdk-browser/src/diagnostic/time/gpu/cadence.js',
+      // The time record the frame files into.
+      'sdk-browser/src/diagnostic/time/record.js',
+      // The engine's one CPU clock.
+      'sdk-browser/src/diagnostic/time/stopwatch.js',
+      // The CPU steps the frame loop stamps.
+      'sdk-browser/src/diagnostic/time/stage/cpuStepTable.js',
+      // The pass labels and stages every encoder names (`gpuPassStageOf`, `gpuPassBlockOf`).
+      'sdk-browser/src/diagnostic/time/stage/mapping.js',
+      'sdk-browser/src/diagnostic/time/stage/passDeclaration.js',
+      'sdk-browser/src/diagnostic/time/stage/passLabels.js',
+      'sdk-browser/src/diagnostic/time/stage/passTable.js',
+      // The why record the frame gate stamps, and the names its integers index.
+      'sdk-browser/src/diagnostic/why/names.js',
+      'sdk-browser/src/diagnostic/why/record.js',
+      // `diagnostic`, the world's metrics, their keys and its notices.
+      'sdk-browser/src/diagnostic/world/index.js',
+      'sdk-browser/src/diagnostic/world/metricKeys.js',
+      'sdk-browser/src/diagnostic/world/metrics.js',
+      'sdk-browser/src/diagnostic/world/worldNotices.js',
+      // `compareImages`, `frameStatistics` and `DIAGNOSTICS`, which the public API exports.
+      'sdk-core/src/diagnostic/compareImages.js',
+      'sdk-core/src/diagnostic/frameStatistics.js',
+      'sdk-core/src/diagnostic/views.js',
+      // `explainFrame`, which the frame report reads.
+      'sdk-core/src/diagnostic/frameTime.js',
+      // The stats module the world's modules start, and the frames and the `?profile` clock it
+      // files from its start, before its panel arrives.
+      'sdk-browser/src/modules/stats/filed.js',
+      'sdk-browser/src/modules/stats/frameSeries.js',
+      'sdk-browser/src/modules/stats/index.js',
+      'sdk-browser/src/modules/stats/profile.js',
+      'sdk-core/src/modules/stats/descriptor.js',
+    ],
+  },
 ]
+
+/** Whether one of `prefixes` covers `source`. */
+const covers = (prefixes: readonly string[], source: string) =>
+  prefixes.some((prefix) => source.startsWith(prefix))
 
 /** The folder a source is listed under: its package's own `src/` and the folder below it. */
 const folderOf = (source: string) => {
@@ -67,10 +146,16 @@ const folderOf = (source: string) => {
 
 /**
  * The core's sources at `dist`, `files` being its files: the minified bytes of each source folder,
- * the largest first, and what of `NOT_IN_CORE` it holds, by name and source. `null` without the
- * sources file: a bundle built before it existed.
+ * the largest first; what of `groups` it holds, by name and source: a source a group covers and
+ * that same group does not hold (`forbidden`); and the held sources it no longer holds (`stale`),
+ * an exemption left behind by a rename or a removal. `null` without the sources file: a bundle
+ * built before it existed.
  */
-export function coreSources(dist: string, files: readonly string[]) {
+export function coreSources(
+  dist: string,
+  files: readonly string[],
+  groups: readonly NotInCore[] = NOT_IN_CORE,
+) {
   const path = join(dist, BUNDLE_SOURCES)
   if (!existsSync(path)) return null
   const sources = readJson(path) as BundleSources
@@ -81,11 +166,13 @@ export function coreSources(dist: string, files: readonly string[]) {
   const folders = new Map<string, number>()
   for (const [source, bytes] of held)
     folders.set(folderOf(source), (folders.get(folderOf(source)) ?? 0) + bytes)
-  const forbidden = Object.entries(NOT_IN_CORE).flatMap(([name, prefixes]) =>
+  const forbidden = groups.flatMap(({ name, under, held: kept }) =>
     [...held.keys()]
-      .filter((source) => prefixes.some((prefix) => source.startsWith(prefix)))
-      .filter((source) => !SHADOW_SIZES.includes(source))
+      .filter((source) => covers(under, source) && !kept.includes(source))
       .map((source) => `${name} (${source})`),
   )
-  return { folders: [...folders].sort((a, b) => b[1] - a[1]), forbidden }
+  const stale = groups.flatMap(({ name, held: kept }) =>
+    kept.filter((source) => !held.has(source)).map((source) => `${name} (${source})`),
+  )
+  return { folders: [...folders].sort((a, b) => b[1] - a[1]), forbidden, stale }
 }

@@ -1,6 +1,7 @@
 import type { StatsWorldFigures } from '../../../../sdk-core/src/modules/stats/report.ts'
 import type { StatsSource } from './collect.ts'
 import { frameSeries } from './frameSeries.ts'
+import { seriesViewsGpuMs } from './frameViews.ts'
 import { unprofiledOnFrame } from './profile.ts'
 import { timeReader } from './timeReader.ts'
 
@@ -23,7 +24,7 @@ function watchWorld(world: StatsSource) {
       return {
         fps: window?.frame.rate ?? null,
         gpuMs: time.gpu()?.frame?.mean ?? null,
-        viewsGpuMs: series.viewsGpuMs(time.gpu()?.views),
+        viewsGpuMs: seriesViewsGpuMs(series.views, time.gpu()?.views),
         cpuMs: window?.frame.cpuMs?.mean ?? null,
       }
     },

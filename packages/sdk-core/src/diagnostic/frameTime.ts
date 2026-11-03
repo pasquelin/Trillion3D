@@ -1,6 +1,4 @@
-import { HELD_FRAME_VERDICTS, type FrameVerdict } from '../contracts/metrics.ts'
-import { countBy } from '../../../math/src/sequence/counts.ts'
-import { rateOf, stuttersOf, summarize } from './frameStatistics.ts'
+import type { FrameVerdict } from '../contracts/metrics.ts'
 
 /**
  * A time over a window, ms: `n` values, their mean, median and 95th percentile (nearest rank, the
@@ -15,22 +13,6 @@ export interface TimeStat {
   readonly p95: number
   readonly max: number
   readonly boundMs: number
-}
-
-/** THE statistic of a time (`TimeStat`) of every reader of the frame's time — the time handle,
- *  the stats module, the CPU step windows —: `summarize`'s, `null` for no value. */
-export function timeStat(values: readonly number[], boundMs: number): TimeStat | null {
-  const found = summarize(values)
-  return (
-    found && {
-      n: values.length,
-      mean: found.mean,
-      p50: found.p50,
-      p95: found.p95,
-      max: found.max,
-      boundMs,
-    }
-  )
 }
 
 /** `value` when it is a finite number, `null` otherwise: unmeasured. */
@@ -137,20 +119,6 @@ export function explainFrame(times: FrameTimes): FrameExplained {
   }
 }
 
-/** The share of drawn images at each refresh count, ascending; none without a counted image. */
-function refreshShares(images: readonly WindowImage[]) {
-  const counts = new Map<number, number>()
-  let counted = 0
-  for (const { verdict, refreshes } of images) {
-    if (HELD_FRAME_VERDICTS.has(verdict) || refreshes === null) continue
-    countBy(counts, refreshes, 1)
-    counted++
-  }
-  return [...counts]
-    .sort(([a], [b]) => a - b)
-    .map(([refreshes, count]) => ({ refreshes, share: count / counted }))
-}
-
 /** The window of images, the frame's interval explained (`TimeWindow.frame`). */
 export interface FrameWindow extends FrameExplained {
   /** The drawn images' intervals, ms: their mean, median and 95th percentile, as said. */
@@ -170,51 +138,6 @@ export interface FrameWindow extends FrameExplained {
   readonly shares: readonly { readonly refreshes: number; readonly share: number }[]
   /** Intervals past 50 ms and twice the median (`stuttersOf`). */
   readonly stutters: number | null
-}
-
-/** An image of the window as `explainWindow` counts it: its verdict and its refreshes. */
-type WindowImage = Pick<TimeImage, 'verdict' | 'refreshes'>
-
-/** What `explainWindow` reads: each image of the window, the drawn ones' intervals, and the CPU
- *  and GPU times the window measured. */
-interface WindowTimes {
-  readonly images: readonly WindowImage[]
-  readonly intervals: readonly number[]
-  readonly refreshMs: number | null
-  readonly cpuMs: TimeStat | null
-  readonly gpuMs: TimeStat | null
-  /** The bound of each interval: the CPU clock's resolution (a difference of two reads on its
-   *  grid errs by less than one step). */
-  readonly intervalBoundMs: number
-}
-
-/**
- * The window's interval explained: the rate and the wait from the mean interval against the mean
- * CPU and GPU times, so the three add up; the refreshes of the median interval (a count: the mean
- * of a mix of 2 and 3 is neither), and the bound and saving of `explainFrame` there; the shares
- * from each image's own refreshes. A mean of 45 i/s beside a 25 ms median is a mix of images at 2
- * and 3 refreshes (`shares`): neither number is the other's inverse.
- */
-export function explainWindow(times: WindowTimes): FrameWindow {
-  const intervalMs = timeStat(times.intervals, times.intervalBoundMs)
-  const cpu = times.cpuMs?.mean ?? null,
-    gpu = times.gpuMs?.mean ?? null
-  const refreshes = refreshesOf(intervalMs?.p50 ?? null, times.refreshMs)
-  const { bound, toNextRefreshMs } = boundOf(refreshes, times.refreshMs, cpu, gpu)
-  return {
-    refreshes,
-    bound,
-    toNextRefreshMs,
-    waitMs: waitOf(intervalMs?.mean ?? null, cpu, gpu),
-    intervalMs,
-    rate: intervalMs && rateOf(intervalMs.mean),
-    cpuMs: times.cpuMs,
-    held: times.images.filter(({ verdict }) => HELD_FRAME_VERDICTS.has(verdict)).length,
-    rateAtNextRefresh:
-      toNextRefreshMs === null ? null : rateOf((refreshes! - 1) * times.refreshMs!),
-    shares: refreshShares(times.images),
-    stutters: intervalMs && stuttersOf(times.intervals, intervalMs.p50),
-  }
 }
 
 /** The stage of a pass no declaration names (`GpuTimeWindow.stages`). */

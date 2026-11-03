@@ -1,4 +1,4 @@
-import { STATS_TABS, type StatsTab } from '../../../../../sdk-core/src/modules/stats/counters.ts'
+import { STATS_TABS, type StatsTab } from '../../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
 import { make, makeLegend } from './dom.ts'
 import type { Layout, SizeClass } from './layout.ts'

@@ -1,5 +1,7 @@
-import type { StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
+import type { StatsParts, StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
 import type { StatsWords } from '../../../../../sdk-core/src/modules/stats/words.ts'
+import { collectStats, type StatsSource } from '../collect.ts'
+import type { StatsFiled } from '../filed.ts'
 import { applyLayout, buildPanel, type PanelParts, type PanelState } from './build.ts'
 import { startClock } from './clock.ts'
 import { bindGestures } from './gestures.ts'
@@ -122,7 +124,7 @@ function observeFrame(
  * at `corner` unless the viewer moved it, showing the report's sections, with the labels and
  * hints of `words` over the module's own. Returns what stops it, removing all it added.
  */
-export function statsPanel(
+function statsPanel(
   parent: HTMLElement,
   read: (full: boolean) => StatsReport | null,
   options: { corner: StatsCorner; words?: StatsWords },
@@ -161,5 +163,34 @@ export function statsPanel(
       unbind()
       area.remove()
     },
+  }
+}
+
+/**
+ * The stats module's panel over `parent`, mounted once this family has arrived (`../index.ts`):
+ * the collector that builds its reports from the frames `filed` since the module started
+ * (`collectStats`, of `parts` and the page's `worlds`), and the overlay that shows them
+ * (`statsPanel`, `options`). Returns what stops both; a panel that fails to mount leaves no reader
+ * open.
+ */
+export function mountStats(
+  parent: HTMLElement,
+  filed: StatsFiled,
+  parts: StatsParts,
+  worlds: (() => readonly StatsSource[]) | undefined,
+  options: { corner: StatsCorner; words?: StatsWords },
+) {
+  const collector = collectStats(filed, parts, worlds)
+  try {
+    const panel = statsPanel(parent, collector.report, options)
+    return {
+      stop() {
+        panel.stop()
+        collector.stop()
+      },
+    }
+  } catch (error) {
+    collector.stop()
+    throw error
   }
 }

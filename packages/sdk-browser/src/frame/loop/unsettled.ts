@@ -10,7 +10,8 @@ import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
 import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
 import { exposureMoving } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
-import { bitNames, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
+import { UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
+import { bitNames } from '../../diagnostic/why/naming.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(

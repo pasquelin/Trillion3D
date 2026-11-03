@@ -5,6 +5,23 @@ device asks for every optional feature its kernels can use, each with a plain fa
 (`src/session/gpuDevice.ts`). GPU passes are timed by timestamp queries (`diagnostic/time/gpu/`), the stages
 mapped in `stage/mapping.ts`; CPU and GPU times are never added.
 
+## Closed costs no byte
+
+The CDN core holds of the instruments what the public API reads synchronously (`DIAGNOSTICS`, the pass
+table of `gpuPassStageOf`, `EngineProfiler`, the channel, `compareImages`, `frameStatistics`) and what the
+frame path tests and stamps: the records (`why/record.ts`, `time/record.ts`), the names their integers
+index (`why/names.ts`), the cadence a reader asks of the GPU timers (`time/gpu/cadence.ts`), the session
+handle's hook slot and the handles that open the readers (`session/world/handles.ts`). The readers
+(`why/window.ts`, `time/window.ts`, the row windows `rowWindow.ts`, the window statistics
+`sdk-core/src/diagnostic/frameWindow.ts`, the names read back `why/naming.ts`) load with the diagnostics
+family at the first `open()`; the filing of the GPU samples and the record's tests (`time/filing.ts`), the
+GPU timers and the CPU step profiler come with the renderer. The stats module with a panel files its world's
+frames from its start (`modules/stats/filed.ts`, its `?profile` clock with it); its report (`collect.ts`,
+`report.ts`) loads with the panel family, so a page with no panel downloads none of it, and files nothing.
+`check:bundle-size` proves it: a source under the instruments' folders (`diagnostic/`, `modules/stats/`, in
+both packages) that the core holds fails the gate by name, but for those it holds on purpose, each listed with
+its reason (`scripts/build/core-sources.ts`, `NOT_IN_CORE`).
+
 ## When the GPU is timed
 
 Each session keeps one cadence of its readers (`diagnostic/time/gpu/cadence.ts`): every reader asks the images
@@ -44,39 +61,39 @@ scale. Nothing of the work outside the images (below) enters an image's decision
 ## The time instrument
 
 `world.diagnostic.time.open()` (`diagnostic/time/record.ts`, reader `time/window.ts`, loaded with the
-diagnostics family) keeps the world's record of the frame's time across its sessions, written only while a
-reader is open, or the CPU bounds are profiled: closed, the frame path tests one integer (`fileRows`,
-decided where the frame's bounds are) and makes nothing, and the rows are given back once the last reader
-closes and no session files for a profile. Each frame files one row (`frame/render/cpuSteps.ts`
-`fileFrameTimeOf`): its main image's number taken at the main view's entry, its main view's W1 verdict, the
-rAF interval, the refresh, its main-thread time, the instrument's own time, the image timer's tallies, and its
-CPU bound row (`CPU_STEP`), and its round: the session's frame counter, moved on at each main frame, held or
-drawn, which every image opened in the frame and its work outside the images carry — NaN for a frame with no
-main view's entry (a capture's), which no sample joins, never the round before. Each GPU sample files
-one row under the frame row of its round, its stages summed by the profile's rule (`passTotals`: a stage
-with a pass unmeasured is void, a pass the driver skipped counts 0) and one row per pass, and joins its time
-into that row as it lands; a sample whose frame the record no longer holds, or never held (before the
-reader opened), is filed nowhere. `world.openCpuSteps()`, `world.cpuSteps()` and the
+diagnostics family, filing `time/filing.ts`, with the renderer) keeps the world's record of the frame's time
+across its sessions, written only while a reader is open, or the CPU bounds are profiled: closed, the frame
+path tests one integer (`fileRows`, decided where the frame's bounds are) and makes nothing, and the rows are
+given back once the last reader closes and no session files for a profile. Each frame files one row
+(`frame/render/cpuSteps.ts` `fileFrameTimeOf`): its main image's number taken at the main view's entry, its
+main view's W1 verdict, the rAF interval, the refresh, its main-thread time, the instrument's own time, the
+image timer's tallies, and its CPU bound row (`CPU_STEP`), and its round: the session's frame counter, moved
+on at each main frame, held or drawn, which every image opened in the frame and its work outside the images
+carry — NaN for a frame with no main view's entry (a capture's), which no sample joins, never the round
+before. Each GPU sample files one row under the frame row of its round, its stages summed by the profile's
+rule (`passTotals`: a stage with a pass unmeasured is void, a pass the driver skipped counts 0) and one row
+per pass, and joins its time into that row as it lands; a sample whose frame the record no longer holds, or
+never held (before the reader opened), is filed nowhere. `world.openCpuSteps()`, `world.cpuSteps()` and the
 engine's `cpu-timing` diagnostic read their quantiles from the same bound rows: one ring, which a frame files
 its bound row into while a reader is open or the bounds are profiled (debug mode, the stage profile, a
 listened channel); the last two windows are passive and hold it open for no one, and the rows are given back
 only once nothing files into them any more — no reader open and no session filing for a profile — so the
-profile's windows never lose a row they have not taken. Each window reads its own
-session's rows, and the profile's (`world.cpuSteps`, `cpu-timing`) only the rows filed for a profile
-(`FRAME_WORD.profiled`): a reader's rows never enter them. A read takes the frames settled, in the record's
-order up to the first that is not: a frame whose session has filed no later row waits (its interval is the
-next frame of its session's; a session gone leaves its last without one), and so does a frame of any session
-whose round, or one before it, has a GPU sample
-in flight — its main image's, a view's beside it, its work outside the images', the round under way when
-admitted, its work still to come (`TimeRecord.timers`, the oldest round each session's timers have in
-flight) —, with every frame after it; `flush()` waits for them. Each frame lands in
-one read, its interval and GPU times whole, whatever the reads' cadence, and a read's GPU numbers are the
-samples joined to the frames it takes, never another read's. A beside view's samples are filed by role and index (`besideView`), never as the
-main image's: `gpu.views` names them `pageView 0`, `planarReflection 0`.
+profile's windows never lose a row they have not taken. Each window reads its own session's rows, and the
+profile's (`world.cpuSteps`, `cpu-timing`) only the rows filed for a profile (`FRAME_WORD.profiled`): a
+reader's rows never enter them. A read takes the frames settled, in the record's order up to the first that is
+not: a frame whose session has filed no later row waits (its interval is the next frame of its session's; a
+session gone leaves its last without one), and so does a frame of any session whose round, or one before it,
+has a GPU sample in flight — its main image's, a view's beside it, its work outside the images', the round
+under way when admitted, its work still to come (`TimeRecord.timers`, the oldest round each session's timers
+have in flight) —, with every frame after it; `flush()` waits for them. Each frame lands in one read, its
+interval and GPU times whole, whatever the reads' cadence, and a read's GPU numbers are the samples joined to
+the frames it takes, never another read's. A beside view's samples are filed by role and index (`besideView`),
+never as the main image's: `gpu.views` names them `pageView 0`, `planarReflection 0`.
 
-- **One statistic** (`sdk-core/src/diagnostic/frameTime.ts`): every time is a `TimeStat`, `{ n, mean, p50,
-p95, max, boundMs }` (`summarize`), the CPU step windows' too; the rate is 1000 over the mean interval
-  (`rateOf`), the median and 95th percentile said as such. The stats module and the bench read this window.
+- **One statistic** (`timeStat`, `sdk-core/src/diagnostic/frameWindow.ts`; the type in `frameTime.ts`): every
+  time is a `TimeStat`, `{ n, mean, p50, p95, max, boundMs }` (`summarize`), the CPU step windows' too; the
+  rate is 1000 over the mean interval (`rateOf`), the median and 95th percentile said as such. The stats
+  module and the bench read this window.
 - **Error bounds**: the GPU timer's grid is found from the timestamps themselves while a reader is open (the
   greatest divisor of their distances within each image, folded into `placePasses`: 100 000 ns where Chrome
   rounds them to 100 µs, `quantumNs`); a pass is ± one quantum per pass of its label it sums, a stage ± one per
@@ -84,17 +101,17 @@ p95, max, boundMs }` (`summarize`), the CPU step windows' too; the rate is 1000 
   span of the work timed it had taken off (`Timeline.spans`). The CPU clock is 0.005 ms cross-origin
   isolated, 0.1 ms otherwise (`cpuClockResolutionMs`), once per bound a value sums; `cpu.diagnostic` once per
   clock difference a frame summed (`instrumentSteps`), the most of the window's.
-- **The interval explained** (`explainFrame`, `explainWindow`): `refreshes` = interval over the refresh,
-  rounded; the busier processor (CPU and GPU overlap, never added) sets them when it passes the refreshes
-  before the last (`bound` `gpu` or `cpu`; `pacing` when neither does, `null` for a frame whose verdict drew
-  no image); `waitMs` = interval − max(CPU, GPU); `toNextRefreshMs` = that processor's time −
-  (refreshes − 1) × refresh, what it must give up for one refresh fewer. The interval a frame measures is the
-  frame before it's time on screen. A mean rate between two refresh counts is a mix of both (`shares`, from
-  each image's own refreshes): 45 i/s beside a 24.56 ms median on a 120 Hz display is a third of the images at
-  2 refreshes and two thirds at 3; GPU 16.93 ms is 0.26 ms from 2 refreshes, 60 i/s. The window's `waitMs` is
-  the mean interval less the busier processor's mean, so the frame, the CPU and the GPU shown by one statistic
-  add up; its `refreshes`, `bound` and `toNextRefreshMs` are the median interval's. The stats panel's
-  "Limited by" takes the same `bound` (`diagnoseBottleneck`).
+- **The interval explained** (`explainFrame` in `frameTime.ts`, `explainWindow` in `frameWindow.ts`):
+  `refreshes` = interval over the refresh, rounded; the busier processor (CPU and GPU overlap, never added)
+  sets them when it passes the refreshes before the last (`bound` `gpu` or `cpu`; `pacing` when neither does,
+  `null` for a frame whose verdict drew no image); `waitMs` = interval − max(CPU, GPU); `toNextRefreshMs` =
+  that processor's time − (refreshes − 1) × refresh, what it must give up for one refresh fewer. The interval
+  a frame measures is the frame before it's time on screen. A mean rate between two refresh counts is a mix of
+  both (`shares`, from each image's own refreshes): 45 i/s beside a 24.56 ms median on a 120 Hz display is a
+  third of the images at 2 refreshes and two thirds at 3; GPU 16.93 ms is 0.26 ms from 2 refreshes, 60 i/s.
+  The window's `waitMs` is the mean interval less the busier processor's mean, so the frame, the CPU and the
+  GPU shown by one statistic add up; its `refreshes`, `bound` and `toNextRefreshMs` are the median interval's.
+  The stats panel's "Limited by" takes the same `bound` (`diagnoseBottleneck`).
 - **Work outside the images** (`diagnostic/time/gpu/outside.ts`): every encoder a session makes goes through its
   handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). While a
   reader of its world's time is open, one hook on that handle times every encoder whole under its label,

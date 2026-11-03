@@ -6,11 +6,14 @@ import {
   type StatsWindow,
 } from '../../../../sdk-core/src/modules/stats/report.ts'
 import { lazyReader } from './lazyReader.ts'
-import { frameSeries, WINDOW_MS } from './frameSeries.ts'
 import { timeReader, type TimedWorld } from './timeReader.ts'
-import { startProfile, unprofiledOnFrame, type ProfiledWorld } from './profile.ts'
+import type { ProfiledWorld } from './profile.ts'
 import { sceneCounter, type StatsSceneNode } from './sceneTriangles.ts'
+import { WINDOW_MS } from './frameSeries.ts'
+import type { StatsFiled } from './filed.ts'
 import { watchWorlds } from './watchWorlds.ts'
+import { profileLines } from './profileLines.ts'
+import { seriesViews, seriesViewsGpuMs } from './frameViews.ts'
 import { profileAsked } from '../../session/host/debugMode.ts'
 import { diagnoseBottleneck } from '../../diagnostic/time/frameProfile.ts'
 import { FALLBACK_REFRESH_MS } from '../../frame/scale/scaleTargets.ts'
@@ -31,14 +34,15 @@ export interface StatsSource extends ProfiledWorld, TimedWorld {
   openCpuSteps?(): CpuStepReader
 }
 
-/** The collector: `report` builds the report of the last second; `stop` takes the frame hook off. */
+/** The collector: `report` builds the report of the last second; `stop` closes its readers. */
 interface StatsCollector {
   /** The report of the window, at most one per `STATS_PERIOD_MS`; `null` before a frame. Its times
    *  are the engine's frame time as of its last one-second read; with `full` false (a folded panel
    *  needs only the summary) the `?profile` step window is not touched and the page's other worlds
    *  are not watched. */
   report(full?: boolean): StatsReport | null
-  /** Takes the frame hook and the idle timer off, lets the other worlds go and closes the readers. */
+  /** Takes the idle timer off, lets the other worlds go and closes the readers; the frames filed
+   *  (`StatsFiled`) are stopped by their owner. */
   stop(): void
 }
 
@@ -53,13 +57,14 @@ function worldPlace(world: StatsSource, worlds: readonly StatsSource[]) {
  *  watched world's views, null when the page has neither. */
 function pageWindow(c: Collected, now: number): StatsWindow['page'] {
   const watched = c.others?.read(now) ?? [],
-    gpu = c.time.gpu()
-  const views = c.series.views(gpu?.views)
+    gpu = c.time.gpu(),
+    { series } = c.filed
+  const views = seriesViews(series.views, gpu?.views)
   if (!watched.length && !views.length) return null
   return {
     fps: c.time.time()?.frame.rate ?? null,
     gpuMs: gpu?.frame?.mean ?? null,
-    viewsGpuMs: views.length ? c.series.viewsGpuMs(gpu?.views) : null,
+    viewsGpuMs: views.length ? seriesViewsGpuMs(series.views, gpu?.views) : null,
     views,
     others: watched,
   }
@@ -69,18 +74,15 @@ function pageWindow(c: Collected, now: number): StatsWindow['page'] {
 const bottleneckOf = (input: Parameters<Parameters<typeof statsReport>[2]>[0]) =>
   diagnoseBottleneck({ ...input, refreshMs: input.refreshMs ?? FALLBACK_REFRESH_MS }).bottleneck
 
-/** What one collector holds: the series it files, the readers it keeps, and the latest frame's
- *  figures (the GPU idle is the last one measured: a held image times nothing). */
+/** What one collector holds: the frames filed since the module started (`StatsFiled`) and the
+ *  readers it keeps. */
 interface Collected {
-  world: StatsSource
+  filed: StatsFiled
   worlds?: () => readonly StatsSource[]
-  series: ReturnType<typeof frameSeries>
   time: ReturnType<typeof timeReader>
   cpu: ReturnType<typeof lazyReader<CpuStepSummary>>
   scene: ReturnType<typeof sceneCounter>
   others: ReturnType<typeof watchWorlds> | null
-  profile: ReturnType<typeof startProfile> | null
-  last: FrameMetrics | null
 }
 
 /** Each CPU stage's row (`words.ts` key) and stage, in the profile's order, the instrument's own
@@ -92,6 +94,7 @@ const CPU_STAGE_ROWS = [...CPU_STAGE_NAMES, 'diagnostic'].map(
 /** The window the report is made of, as of `now`; the CPU, page, profile and scene parts only for
  *  a full report. */
 function windowAt(c: Collected, last: FrameMetrics, now: number, full: boolean): StatsWindow {
+  const { world, series, profile } = c.filed
   return {
     time: c.time.time(),
     gpu: c.time.gpu(),
@@ -99,47 +102,37 @@ function windowAt(c: Collected, last: FrameMetrics, now: number, full: boolean):
     gpuStages: c.time.stages(),
     gpuPassesSeen: c.time.passesSeen(),
     last,
-    world: worldPlace(c.world, c.worlds?.() ?? [c.world]),
+    world: worldPlace(world, c.worlds?.() ?? [world]),
     page: full ? pageWindow(c, now) : null,
-    profile: full && c.profile ? c.profile.lines(now, c.cpu.last()) : [],
+    profile: full && profile ? profileLines(profile.taken(now), c.cpu.last()) : [],
     sceneTriangles: full ? c.scene.count() : null,
-    held: c.series.idle(),
+    held: series.idle(),
     gpuLast: c.time.gpuLast(),
   }
 }
 
-/** Files each frame the world draws into `c`. Registered through the unwrapped hook list: the
- *  collector's own hook is no page hook, and the profile times none of it. */
-function hookFrames(world: StatsSource, c: Collected) {
-  return unprofiledOnFrame(world)(({ metrics }) => {
-    const at = performance.now()
-    c.last = metrics
-    if (c.series.push(metrics, at)) c.scene.frame()
-    c.series.trim(at)
-  })
-}
-
 /**
- * Collects what the report is made of. Its times are the engine's own instrument's
- * (`world.diagnostic.time`, `timeReader`), read once a second: the rate, the intervals, the CPU's
- * and the GPU's times, the stages and the passes, one window and one statistic, the engine's
- * bottleneck verdict (`diagnoseBottleneck`) taken over it. Every frame it files only what that
- * instrument does not hold (which views beside the main one a frame listed, whether a frame was
- * drawn; their times are the instrument's), trimmed to the last second. The report is built on
+ * Collects what the report is made of, loaded with the panel (`./panel/panel.ts`). Its times are
+ * the engine's own instrument's (`world.diagnostic.time`, `timeReader`), read once a second: the
+ * rate, the intervals, the CPU's and the GPU's times, the stages and the passes, one window and one
+ * statistic, the engine's bottleneck verdict (`diagnoseBottleneck`) taken over it. Of the frames it
+ * reads only what that instrument does not hold, filed since the module started (`filed`: which
+ * views beside the main one a frame listed, whether a frame was drawn; their times are the
+ * instrument's), trimmed to the last second. The report is built on
  * demand (`report`), at most once per `STATS_PERIOD_MS`, and only for a reader; the readers are open only while reports ask for them (`lazyReader`): the
  * time instrument for any report, the `?profile` step window and the other worlds' watches for a
  * full one. Returns the collector.
  */
 export function collectStats(
-  world: StatsSource,
+  filed: StatsFiled,
   parts: StatsParts,
   worlds?: () => readonly StatsSource[],
 ): StatsCollector {
+  const { world } = filed
   const others = parts.page && worlds ? watchWorlds(world, worlds) : null
   const c: Collected = {
-    world,
+    filed,
     worlds,
-    series: frameSeries(),
     time: timeReader(world),
     // The step window serves the `?profile` rows alone; the other worlds' watches close with it.
     cpu: lazyReader(
@@ -148,19 +141,14 @@ export function collectStats(
     ),
     scene: sceneCounter(() => world.scene, parts.scene, WINDOW_MS),
     others,
-    // The profile rows live in the CPU section: without it nothing is started.
-    profile: profileAsked() && parts.cpu ? startProfile(world) : null,
-    last: null,
   }
   let builtAt = Number.NEGATIVE_INFINITY,
     cached: StatsReport | null = null,
     cachedFull = false
 
-  const unhook = hookFrames(world, c)
-
   const report = (full = true) => {
     const now = performance.now()
-    const { last } = c
+    const { last, series } = filed
     if (!last) return null
     c.time.keepOpen(now)
     if (full) c.cpu.keepOpen(now)
@@ -168,11 +156,11 @@ export function collectStats(
     // a stale report from timer jitter; a summary-only cache does not serve a full read.
     if (cached && (cachedFull || !full) && now - builtAt < STATS_PERIOD_MS * 0.8) return cached
     // Frames of a held image do not come: the window is trimmed here as well.
-    c.series.trim(now)
+    series.trim(now)
     c.time.read(now)
     if (full) {
       c.cpu.read(now)
-      c.scene.update(now, last.selectedTriangles)
+      c.scene.update(now, last.selectedTriangles, filed.images)
     }
     cached = statsReport(windowAt(c, last, now, full), parts, bottleneckOf)
     builtAt = now
@@ -183,8 +171,6 @@ export function collectStats(
   return {
     report,
     stop() {
-      unhook()
-      c.profile?.stop()
       c.cpu.stop()
       c.time.stop()
     },

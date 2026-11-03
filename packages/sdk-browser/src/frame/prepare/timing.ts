@@ -12,13 +12,8 @@ import { viewGroup, type WebgpuView } from '../backend/state/view.ts'
 import { vsmRenderMs } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
 import { debugCadence, profileAsked } from '../../session/host/debugMode.ts'
 import { cpuProfiled } from '../render/cpuSteps.ts'
-import {
-  besideView,
-  fileGpuSample,
-  joinIdle,
-  OUTSIDE_VIEW,
-  samplesRead,
-} from '../../diagnostic/time/record.ts'
+import { OUTSIDE_VIEW } from '../../diagnostic/time/record.ts'
+import { besideView, fileGpuSample, joinIdle, samplesRead } from '../../diagnostic/time/filing.ts'
 import {
   createOutsideTimer,
   disposeOutside,
@@ -27,8 +22,8 @@ import {
   timeOutside,
   type OutsideTimer,
 } from '../../diagnostic/time/gpu/outside.ts'
-import { createCadence, READER_EVERY } from '../../diagnostic/time/gpu/cadence.ts'
-import { NEVER, oldestPending } from '../../diagnostic/time/gpu/timingState.ts'
+import { createCadence, NEVER, READER_EVERY } from '../../diagnostic/time/gpu/cadence.ts'
+import { oldestPending } from '../../diagnostic/time/gpu/timingState.ts'
 import { createTimeline, type Timeline } from '../../diagnostic/time/gpu/timeline.ts'
 import type { GpuTiming } from '../../diagnostic/time/gpu/timing.ts'
 
@@ -272,7 +267,7 @@ function followTime(rt: WebgpuPagesRuntime, device: GPUDevice, timeline: Timelin
   if (!time) return
   let timer: OutsideTimer | undefined
   const follow = () => {
-    const open = time.readers.every !== NEVER
+    const open = samplesRead(time)
     if (open === !!timing.outside) return
     if (!open) {
       releaseOutside(timing.outside!)

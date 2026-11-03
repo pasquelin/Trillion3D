@@ -23,32 +23,30 @@ function sceneTriangles(scene: StatsSceneNode): number {
 }
 
 /** What the collector counts the scene's triangles with: at most once a second, and only when an
- *  image was drawn since the last count. */
+ *  image was drawn since the last count (`images`, the images drawn so far: `StatsFiled.images`). */
 export function sceneCounter(
   scene: () => StatsSceneNode | undefined,
   wanted: boolean,
   periodMs: number,
 ) {
-  let frames = 0,
-    countedAt = -1,
+  let countedAt = -1,
     countedTime = Number.NEGATIVE_INFINITY,
     count: number | null = null
   return {
-    /** An image was drawn. */
-    frame: () => frames++,
-    /** Counts when due: `selected` is the frame's own selected triangles (no count then). */
-    update(now: number, selected: number | null | undefined) {
+    /** Counts when due: `selected` is the frame's own selected triangles (no count then), `images`
+     *  the images drawn so far. */
+    update(now: number, selected: number | null | undefined, images: number) {
       const node = scene()
       if (
         !wanted ||
         selected != null ||
         !node ||
-        countedAt === frames ||
+        countedAt === images ||
         now - countedTime < periodMs
       )
         return
       count = sceneTriangles(node) || null
-      countedAt = frames
+      countedAt = images
       countedTime = now
     },
     count: () => count,
