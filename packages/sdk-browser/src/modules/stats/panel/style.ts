@@ -68,6 +68,7 @@ export const STYLE = `
 .t3s[data-corner=top-right]{right:.75rem;top:.75rem}
 .t3s[data-compact]{width:auto}
 .t3s[data-compact] .t3s-body,.t3s[data-compact] .t3s-tags{display:none}
+.t3s[data-compact] .t3s-head{flex-wrap:nowrap;max-width:none}
 .t3s[data-dragging]{opacity:.85;cursor:grabbing}
 .t3s-head{display:flex;align-items:baseline;gap:.55em;padding:.45em .7em;cursor:pointer;
   flex-wrap:wrap;row-gap:.1em;white-space:nowrap;touch-action:none;outline:none;
