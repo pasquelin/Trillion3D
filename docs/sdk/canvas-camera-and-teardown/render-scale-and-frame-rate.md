@@ -1,21 +1,24 @@
 # Render scale, dynamic resolution and frame rate
 
-`world.renderScale` (also `createWorld` option, `'auto'` by default): per-axis fraction of the display
-drawn before temporal antialiasing rebuilds the image.
+`world.renderScale` (also `createWorld` option): per-axis fraction of the display drawn before
+temporal antialiasing rebuilds the image.
 
-- Absent or `'auto'`: dynamic resolution, from the controller's floor to the display's default
-  fraction (`displayResolutionFraction`: 1 on a 720-tall drawing buffer, about 0.73 on 1920×1080, 0.5
-  on 3840×2160 and past it), from GPU frame time against the frame time budget
+- Absent: the display's default fraction, fixed (`displayResolutionFraction`: 1 on a 720-tall
+  drawing buffer, about 0.73 on 1920×1080, 0.5 on 3840×2160 and past it), as the reference's screen
+  percentage with its dynamic resolution off: the image is the same whether the camera moves or
+  stands.
+- `'auto'`: dynamic resolution, from the controller's floor to that default fraction, from GPU
+  frame time against the frame time budget
   (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless
   the page caps its frames). The floor is the lesser of 0.5 and half the default's pixels (about
-  0.39 on 2880×1800, 0.35 from 3840×2160 on). A view whose camera stands still (three images, or
-  since it opened) is drawn at the default, whatever its scene does: only a moving camera is drawn
-  below it. Without GPU timestamps the scale stays at the default.
+  0.39 on 2880×1800, 0.35 from 3840×2160 on). The scale follows the frame's time, never the
+  camera: a still view is drawn as a moving one. Without GPU timestamps the scale stays at the
+  default.
 - `{ min, max }` bounds it, a number fixes it. A read gives the last image's scale.
 - Without temporal antialiasing the scale is chosen the same way and the image is upscaled by
   Catmull-Rom cubic over the drawn pixels.
-- The same history also fits the cut's GPU time budget (`cutEdgeScaleBudgetMs`), when the host gives
-  one.
+- Under `'auto'`, the same history also fits the cut's GPU time budget (`cutEdgeScaleBudgetMs`),
+  when the host gives one.
 
 `world.dynamicResolution`: the eleven settings tuning that fit. Fields, ranges, defaults and how to
 set them: [Dynamic resolution](../../engine/temporal-antialiasing.md#dynamic-resolution).

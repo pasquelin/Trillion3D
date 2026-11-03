@@ -126,7 +126,7 @@ export interface MeasuredWorldOptions extends SettingOptions {
   temporalAntialiasing?:
     boolean | import('../../../sdk-core/src/contracts/compilerAbi.ts').TemporalAntialiasingLevel
   /** The frame's render scale (`../frame/scale/renderScaleOption.ts`): the fraction of the display
-   *  per axis it is drawn at, reconstructed to it by temporal antialiasing, fixed or `'auto'`, chosen by the frame budget. `'auto'` by default. */
+   *  per axis it is drawn at, reconstructed to it by temporal antialiasing, fixed or `'auto'`, chosen by the frame budget. The display's default fraction, fixed, by default. */
   renderScale?: import('../frame/scale/renderScaleOption.ts').RenderScale
   /** The loop's frame cap, frames a second (`../frame/cadence.ts`); none by default. */
   maxFrameRate?: number

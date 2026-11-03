@@ -4,7 +4,7 @@ import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
-import { countMainImage, followStanding } from '../backend/state/renderScale.ts'
+import { countMainImage } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
 import { requestFrameTargets } from '../prepare/targetGrant.ts'
@@ -59,8 +59,6 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
     const cpuStart = cpuNow()
     resetFrameCounters(rt)
     renderGpuCut(rt, cam, pixelError, cpuStart)
-    // Drawn: the images the camera stood count this one (`followStanding`).
-    followStanding(rt)
   } finally {
     advanceImageNumber(run, held, main ? rt.timing.clock : null)
   }
