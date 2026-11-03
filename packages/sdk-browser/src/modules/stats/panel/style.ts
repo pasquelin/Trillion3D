@@ -46,7 +46,9 @@ export const SURFACE = `background:${SURFACE_COLOUR};border:1px solid rgba(255,2
  * details window: the verdicts' and the series' colours, one accent for every selected, pressed,
  * expanded or focused control (the site's quality page's blue; the GPU's colour stays its
  * series'), one row height, one control height, edge, radius and fill, and the label column's
- * width (`--label-w`, set at build: `labelColumn`).
+ * width (`--label-w`, set at build: `labelColumn`). A row's value keeps the width its buttons and
+ * words need, the label gives way; a select fills what the value column has and asks none of its
+ * own (`width:0`), so its longest choice never pushes its label out.
  */
 export const STYLE = `
 .t3s-frame{position:absolute;inset:0;container-type:size;pointer-events:none;
@@ -105,7 +107,7 @@ export const STYLE = `
 .t3s-ctl:is([aria-pressed=true],[aria-expanded=true],[aria-selected=true]){color:#fff;background:var(--accent);
   border-color:var(--accent)}
 .t3s-frame :is(button,select):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.t3s-sel{flex:1 1 auto;justify-content:flex-start;min-width:0;max-width:100%;padding-inline-end:1.7em;
+.t3s-sel{flex:1 1 0;width:0;justify-content:flex-start;min-width:0;max-width:100%;padding-inline-end:1.7em;
   overflow:hidden;text-overflow:ellipsis;background:var(--ctl-fill) no-repeat right .6em center/.6em
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23cbd5e1'/%3E%3C/svg%3E")}
 .t3s-sel option,.t3s-sel optgroup{color:#e5e7eb;background:#0f1218}
