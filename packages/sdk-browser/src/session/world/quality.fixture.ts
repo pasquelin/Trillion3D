@@ -43,7 +43,7 @@ export function quality(
   }
   const scale = {
     asked: () => asked,
-    ask: (next: RenderScale) => void (asked = next),
+    ask: (next: RenderScale | undefined) => void (asked = next),
     drawn: () => frame.last,
   }
   return { settings, frame, ...createWorldQuality(settings, scale, options, LEVELS, benchmark) }

@@ -7,12 +7,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { quality } from '../../../session/world/quality.fixture.ts'
 import { choose, greyed, mounted, optionElements, optionsOf } from './mounted.fixture.ts'
+import type { RenderScale } from '../../../frame/scale/renderScaleOption.ts'
+
+/** A resolution as read, its `standard` (not enumerable) written out. */
+const asRead = (r: { standard?: true }) => ({ ...r, standard: r.standard })
 
 /** A panel over a world with a quality of its own (`quality.fixture.ts`), its render scale the
- *  engine's (`'auto'`). */
-function withQuality(t: Parameters<typeof mounted>[0]) {
+ *  engine's own (none asked, `STANDARD_RESOLUTION`), or `asked`. */
+function withQuality(t: Parameters<typeof mounted>[0], asked?: RenderScale) {
   const panel = mounted(t, false)
-  const own = quality().quality
+  const own = quality(undefined, asked).quality
   panel.world.quality = own
   panel.tick()
   const resolution = panel.field('Resolution'),
@@ -38,7 +42,7 @@ test("the resolution lists the engine's own first, then each mode with the share
     ['fast', 'Fast 50 %', false],
     ['turbo', 'Turbo 33 % — unavailable', true],
   ])
-  assert.equal(select.value, 'auto', 'the render scale left to the frame budget')
+  assert.equal(select.value, 'auto', "no render scale asked: the engine's own")
   const titles = optionElements(select).map((option) => option.title)
   assert.match(titles[2], /^67 % of the display per axis, one drawn pixel per 1.5 displayed/)
   assert.match(titles[5], /drawn at 50 % of the display per axis at least/)
@@ -67,7 +71,11 @@ test("a choice writes the world's own quality, and the world draws again", (t) =
   choose(resolution.controls[0], 'fast')
   assert.deepEqual(own.resolution, { mode: 'fast', dynamic: false })
   choose(resolution.controls[0], 'auto')
-  assert.deepEqual(own.resolution, { mode: 'native', dynamic: true }, "the engine's own again")
+  assert.deepEqual(
+    asRead(own.resolution),
+    { mode: 'native', standard: true },
+    "the engine's own again",
+  )
   choose(preset.controls[0], 'smooth')
   assert.equal(own.preset, 'smooth')
   assert.equal(panel.view.invalidated - asked, 3, 'a frame asked at each choice')
@@ -93,6 +101,15 @@ test('a state beyond the choices shows a greyed Custom, gone once the state is a
   panel.tick()
   assert.deepEqual([scale.value, level.value], ['fast', 'smooth'])
   assert.equal(optionsOf(scale).length, 6, 'Custom gone')
+  panel.stop()
+})
+
+test("a render scale the page leaves to the frame budget ('auto') shows the greyed Custom, never Auto", (t) => {
+  const { panel, resolution } = withQuality(t, 'auto')
+  const [scale] = resolution.controls
+  assert.equal(scale.value, 'custom', "Auto is the engine's own fixed resolution")
+  choose(scale, 'auto')
+  assert.equal(scale.value, 'auto', "the page's scale cleared")
   panel.stop()
 })
 
