@@ -201,8 +201,8 @@ texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium`
   ray grazing a street would walk the trees of every block along it: one that has tested 512 boxes
   of them stops (`ST_SHORT_WALK`) and leaves the field's answer.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
-  project asks (`reflectionFrontLayer`, true default, a ray for `reflectionFrontLayerDownsample` pixels
-  a side, 2: on by default from `high`, always at `cinematic`).
+  project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
+  for `reflectionFrontLayerDownsample` pixels a side over opaque block (1, as reference).
   Without it a transparent surface reflects, along mirror direction, screen probes' radiance cache
   where it covers its point (`reflectionTranslucencyRadianceCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
