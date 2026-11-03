@@ -18,6 +18,7 @@ import {
   FRAME_WORD,
   type TimeRecord,
 } from '../../../diagnostic/time/record.ts'
+import { imageAtMs, type ImageClock } from '../../../diagnostic/time/imageClock.ts'
 
 /** GPU pass timing, the CPU step profile of the image, and the one command buffer an image owns. */
 /** The timestamps of one GPU-cut image, written in place as each step ends. */
@@ -63,6 +64,11 @@ export interface WebgpuTimingState {
   /** The main image's number at its frame's entry (`beginTimingFrame`): the frame's row's, the
    *  one its GPU sample carries, whatever the views beside it number after. */
   mainFrame: number
+  /** The world's clock of its images (`TimeRecord.clock`), and the main image's number and time
+   *  on it at its frame's entry (`beginTimingFrame`). */
+  clock: ImageClock
+  mainImage: number
+  mainAtMs: number
   /** The session's frame counter, moved on at each main frame's entry, held or drawn
    *  (`beginTimingFrame`): the round of the frame's row, of its work outside the images, and of
    *  every image opened for a sample until the next (`TimingState.round`). */
@@ -190,6 +196,9 @@ export function createWebgpuTimingState(
     unfollowTime: undefined,
     timeSession: 0,
     mainFrame: -1,
+    clock: time.clock,
+    mainImage: time.clock.images,
+    mainAtMs: imageAtMs(time.clock),
     round: 0,
     frameRound: Number.NaN,
     lastGpuPassMs: null,

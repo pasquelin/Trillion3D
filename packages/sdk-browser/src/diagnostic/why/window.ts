@@ -26,6 +26,8 @@ function imageAt(ring: Int32Array, at: number): WhyImage {
     retry = ring[at + WHY_WORD.retry]
   return {
     frame: ring[at + WHY_WORD.frame],
+    image: ring[at + WHY_WORD.image],
+    atMs: ring[at + WHY_WORD.atMs],
     view: ring[at + WHY_WORD.view],
     role: VIEW_ROLES[ring[at + WHY_WORD.role]],
     verdict: FRAME_VERDICTS[ring[at + WHY_WORD.verdict]],

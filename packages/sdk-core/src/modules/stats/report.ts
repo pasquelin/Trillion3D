@@ -133,6 +133,11 @@ interface StatsSummary {
    *  view), and how many worlds the page has; the panel names them when there are several. */
   readonly worldIndex: number
   readonly worldCount: number
+  /** The image shown, its number in the world and its time since the world started, ms
+   *  (`FrameMetrics.image`, `imageAtMs`): the panel's clock, which a screenshot carries to find
+   *  the image's record; `null` before a frame, or without a world. */
+  readonly image: number | null
+  readonly imageAtMs: number | null
   /** No frame drawn in the last second (the window holds none). */
   readonly held: boolean
   /** The GPU time is an earlier image's (held image / no timestamp sample yet). */
@@ -608,6 +613,8 @@ export function statsReport(span: StatsWindow, parts: StatsParts): StatsReport {
     ...figures,
     worldIndex: span.world.index,
     worldCount: span.world.count,
+    image: span.last.image ?? null,
+    imageAtMs: span.last.imageAtMs ?? null,
     held: span.held,
     gpuLast: span.gpuLast,
   }

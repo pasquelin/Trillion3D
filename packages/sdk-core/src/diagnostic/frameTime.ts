@@ -181,6 +181,10 @@ export interface GpuTimeWindow {
 export interface TimeImage extends FrameExplained {
   /** The main image's number in its session (`frame` of `gpuPassMs`). */
   readonly frame: number
+  /** The same image's number in the world, which no session restarts (`FrameMetrics.image`). */
+  readonly image: number
+  /** Its time since the world started, whole ms (`FrameMetrics.imageAtMs`). */
+  readonly atMs: number
   /** What became of it (`FrameMetrics.frameVerdict`): a held verdict drew none. */
   readonly verdict: FrameVerdict
   /** The time it stayed on screen: to the next frame's rAF timestamp, which a read waits for. */

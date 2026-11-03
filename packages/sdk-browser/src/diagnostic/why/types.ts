@@ -11,6 +11,10 @@ export interface WhyImage {
   /** Its session's image number (an image held on an answer moves none: it shares the next one's;
    *  a session the world reopens numbers its images from 0 again). */
   frame: number
+  /** The same image's number in the world, which no session restarts, and its time since the
+   *  world started, whole ms (`FrameMetrics.image`, `imageAtMs`). */
+  image: number
+  atMs: number
   /** The view's place among those of its role: 0 the main view, a page's view its index among the
    *  world's views (`ViewFrameMetrics.index`), an engine view its own (a mirror's among those
    *  drawn, a sky face's face); -1 a view drawn aside. */

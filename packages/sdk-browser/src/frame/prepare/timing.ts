@@ -26,6 +26,7 @@ import { createCadence, NEVER, READER_EVERY } from '../../diagnostic/time/gpu/ca
 import { oldestPending } from '../../diagnostic/time/gpu/timingState.ts'
 import { createTimeline, type Timeline } from '../../diagnostic/time/gpu/timeline.ts'
 import type { GpuTiming } from '../../diagnostic/time/gpu/timing.ts'
+import { imageAtMs } from '../../diagnostic/time/imageClock.ts'
 
 /** The session's cadence (`../../diagnostic/time/gpu/cadence.ts`): it follows its world's readers
  *  of the frame's time and the page's debug mode, and asks, for the session's life, every image
@@ -304,6 +305,15 @@ export function disposeTiming(rt: WebgpuPagesRuntime) {
   timing.cadence?.detach()
   timing.forced.detach()
   rt.context.time?.timers.delete(timing.timeSession)
+}
+
+/** The world's frame begins, before any view of it is drawn (the mirrors, the sky meshes and the
+ *  custom depth drawn aside first, then the main view, then the page's views): the main image's
+ *  number and time on the world's clock (`ImageClock`), which every image of the frame is stamped
+ *  with; a capture drawn aside later keeps them. */
+export function stampMainImage({ timing }: WebgpuPagesRuntime) {
+  timing.mainImage = timing.clock.images
+  timing.mainAtMs = imageAtMs(timing.clock)
 }
 
 /** The main view's frame begins, held or drawn: its image's number is kept for the frame's row

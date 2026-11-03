@@ -83,6 +83,8 @@ const timeOptions = (ask: StatsAsk): TimeOptions => {
  *  the `?profile` rows, a step window of its own; and what the panel's own controls change of it,
  *  its view mode and its cut's freeze (`ViewWorld`). */
 export interface StatsSource extends ProfiledWorld, TimedWorld, ViewWorld {
+  /** The canvas the world draws into: a snap's picture is read from it (`snap.ts`). */
+  readonly canvas?: HTMLCanvasElement
   /** The world's scene: its visible meshes' triangles are counted for the scene section when the
    *  frame publishes no selected triangles. */
   scene?: StatsSceneNode
@@ -196,6 +198,9 @@ interface Collected {
   /** Whether the next time window read spans a pause (`StatsAsk.paused`: no window read while it
    *  lasted, the readers open): left out (`readWindows`). */
   spansPause: boolean
+  /** The frame the display froze on while it is paused (`StatsAsk.paused`): every report built
+   *  meanwhile — a tick's, a reread the viewer asks — shows it, its image and time with it. */
+  pausedLast: FrameMetrics | undefined
 }
 
 /** Each CPU stage's row (`words.ts` key) and stage, in the profile's order, the instrument's own
@@ -288,6 +293,7 @@ function collected(
     kept: { why: [], time: [] },
     history: frameHistory(),
     spansPause: false,
+    pausedLast: undefined,
   }
 }
 
@@ -319,11 +325,15 @@ function cachedReports(c: Collected, parts: StatsParts) {
     series.trim(now)
     if (ask.paused) pauseWindows(c, read)
     else readWindows(c, now, read)
+    // Paused, the frame shown stays the one the display froze on, whatever is read meanwhile.
+    // A copy: the engine writes its metrics in place every frame.
+    c.pausedLast = ask.paused ? (c.pausedLast ?? { ...last }) : undefined
+    const shown = c.pausedLast ?? last
     if (full) {
       c.cpu.read(now)
-      c.scene.update(now, last.selectedTriangles, filed.images)
+      c.scene.update(now, shown.selectedTriangles, filed.images)
     }
-    cached = statsReport(windowAt(c, last, now, full, why), parts)
+    cached = statsReport(windowAt(c, shown, now, full, why), parts)
     builtAt = now
     cachedFull = full
     cachedWhy = why.tab

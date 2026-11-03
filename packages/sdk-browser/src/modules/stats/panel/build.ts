@@ -59,6 +59,9 @@ export interface PanelParts {
   tags: HTMLElement
   cpuHead: HTMLElement
   gpuHead: HTMLElement
+  /** The image shown and its time since the world started (`#image · mm:ss.mmm`), what a
+   *  screenshot of the page carries to find its record. */
+  clock: HTMLElement
   sparkCanvas: HTMLCanvasElement
   budget: Text
   lines: Record<SummaryLine, { label: HTMLElement; value: HTMLElement; line: HTMLElement }>
@@ -73,7 +76,7 @@ export interface PanelParts {
 }
 
 /** The header line: the dot, the frames a second, the frame's time, the tags (one span, `tags`),
- *  the CPU and GPU times. */
+ *  the CPU and GPU times, then the clock of the image shown. */
 function buildHead({ word, labelOf }: PanelWords) {
   const head = make('div', 't3s-head')
   head.tabIndex = 0
@@ -89,7 +92,9 @@ function buildHead({ word, labelOf }: PanelWords) {
     tags = make('span', 't3s-tags'),
     cpuHead = make('b'),
     gpuHead = make('b'),
-    cg = make('span', 't3s-cg')
+    cg = make('span', 't3s-cg'),
+    clock = make('span', 't3s-clock')
+  clock.title = word('summary.clock', 'hint')
   cg.append(
     `${labelOf('summary.cpuShort')} `,
     cpuHead,
@@ -106,8 +111,9 @@ function buildHead({ word, labelOf }: PanelWords) {
     make('span', 't3s-u', 'ms'),
     tags,
     cg,
+    clock,
   )
-  return { head, dot, fps, frame, held, last, asked, worldTag, tags, cpuHead, gpuHead }
+  return { head, dot, fps, frame, held, last, asked, worldTag, tags, cpuHead, gpuHead, clock }
 }
 
 /** The summary block: one line (label, value) per `SUMMARY_LINES`. */

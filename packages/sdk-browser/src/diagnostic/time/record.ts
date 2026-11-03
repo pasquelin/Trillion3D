@@ -4,6 +4,7 @@ import { CPU_STEP_NAMES } from './stage/cpuStepTable.ts'
 import { WEBGPU_STAGES } from './stage/passDeclaration.ts'
 import { createCadence, type Cadence } from './gpu/cadence.ts'
 import { UNCLASSIFIED } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
+import { createImageClock, type ImageClock } from './imageClock.ts'
 
 /** Frames, GPU samples and their passes the record keeps, the most recent: a reader that reads
  *  less often loses the oldest ones' details. */
@@ -28,7 +29,8 @@ export const OUTSIDE_VIEW = -1
 
 /**
  * The words of a frame's row: its session (`TimeRecord.sessions`), its main image's number (the
- * GPU sample's `frame`), its round (`WebgpuTimingState.round`: the session's frame counter, which
+ * GPU sample's `frame`), the same image's number in the world and its time since the world started
+ * (`ImageClock`), its round (`WebgpuTimingState.round`: the session's frame counter, which
  * every GPU sample of the frame carries and joins it by), its main view's verdict (`VERDICT`),
  * whether its bound row was filed for a profile (1) or for a reader alone (0: `FILE_ROWS`), the
  * interval from the frame before (`rafIntervalMs`), the display's refresh, its main-thread time
@@ -42,6 +44,8 @@ export const OUTSIDE_VIEW = -1
 export const FRAME_WORD = ranksOf([
   'session',
   'frame',
+  'image',
+  'atMs',
   'round',
   'verdict',
   'profiled',
@@ -115,6 +119,8 @@ export type TimeRecord = {
   seen: { names: string[]; ids: number[] }
   /** The sessions that filed into it: each takes the next number, its rows' `session`. */
   sessions: number
+  /** The world's clock of its images: their numbers across its sessions, and its start. */
+  clock: ImageClock
   /** Each session alive, by its number: a frame's row is settled, and read, once its session
    *  filed a later row or is gone, and no sample of its round or of a round before it is in
    *  flight (`./window.ts`). */
@@ -143,6 +149,7 @@ export const createTimeRecord = (): TimeRecord => ({
   stages: [UNCLASSIFIED_AT],
   seen: { names: [], ids: [] },
   sessions: 0,
+  clock: createImageClock(),
   timers: new Map(),
   readers: createCadence(),
   drawStill: createCadence(),
