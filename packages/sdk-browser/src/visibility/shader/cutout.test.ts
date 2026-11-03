@@ -1,5 +1,7 @@
 // The cutout is the hard threshold in every raster and every image. A stippled threshold would turn
 // the leaves of a still, temporally antialiased image into blotches; nothing reads a stipple word.
+// Where the base map's texels are finer than half the render pixel, the camera reads the alpha at a
+// point of each pixel's own across it, the threshold as hard.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maskKeepWgsl } from './pageWgsl.ts'
@@ -14,6 +16,7 @@ import { maskClipValue, maskSetOf } from '../../materials/graph/maskProgram.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { GRAPH_HEADER } from '../../materials/table/materialLayout.ts'
 import { DITHER_MODEL_BIT } from '../../materials/surface/surfaceModelWord.ts'
+import { SAMPLE_TRANSFORMED } from '../../materials/texture/sampling.ts'
 import { VIS_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { cameraMasks } from './maskSets.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
@@ -34,7 +37,7 @@ test('the cutout is the hard threshold: the mask test, with the dash, vertex alp
  let coverage=saturate(m.opacity);
  let coloured=(page.flags&${FLAG_HAS_COLOR}u)!=0u;
  if((page.flags&8u)==0u){return select(1.0,vertexAlpha,coloured)*coverage>=m.cut;}
- var alpha=maskAlpha(m.mapIndex,uv,ddx,ddy,(page.flags&${FLAG_SAMPLED}u)!=0u)*coverage;
+ var alpha=maskAlpha(m.mapIndex,uv,ddx,ddy,(page.flags&${FLAG_SAMPLED}u)!=0u,vec2f(-1.0))*coverage;
  if(coloured){alpha*=vertexAlpha;}
  return alpha>=m.cut;
 }`,
@@ -217,6 +220,66 @@ test('a masked surface with no graph dithers its cutout as well, the switch bein
     pixels.map(([x, y]) => kept(true, x, y)),
     pixels.map(([x, y]) => noiseAt([x, y], 7) >= 0.5 / 0.83),
   )
+})
+
+// Behaviour: the camera's cutout reads at the noise's point across a pixel that spans more than two
+// texels a side (\`maskAlphaWgsl\`, \`maskKeepWgsl\`), the whole pixel from four, its own point
+// otherwise, the residency bias left out, a transformed map by its footprint's level. The noise is the
+// blue noise's of the image less a half each way, none without the pixel, the noise or a temporal pass.
+test('a pixel that spans fine texels cuts at the blue noise’s point across it, the threshold hard', () => {
+  const read: number[][] = [],
+    measured: number[][] = []
+  const camera = (lod: number, sampling = 0) =>
+    shaderRun<{ maskAlpha: (...args: unknown[]) => number }>(maskAlphaWgsl(false), ['maskAlpha'], {
+      uni: { mipBias: -1 },
+      colorSlot: () => ({ size: [64, 64], last: 6, bias: 2, sampling }),
+      colorUvTransform: () => [
+        [8, 0],
+        [0, 8],
+        [0, 0],
+      ],
+      atlasLod: (px: number[]) => (measured.push(px), lod),
+      slotLod: () => 0,
+      maskNoise: () => [0.25, -0.25],
+      colorSampleAt: (_s: unknown, uv: number[]) => (read.push(uv), [0, 0, 0, 0.75]),
+      colorSampleSampled: (_slot: number, _s: unknown, uv: number[]) => (
+        read.push(uv),
+        [0, 0, 0, 0.75]
+      ),
+    })
+  const at = (lod: number, sampled = false, sampling = 0) => {
+    read.length = 0
+    measured.length = 0
+    const alpha = camera(lod, sampling).maskAlpha(
+      3,
+      [0.5, 0.5],
+      [0.01, 0],
+      [0, 0.02],
+      sampled,
+      [10.5, 4.5],
+    )
+    assert.equal(alpha, 0.75)
+    return read[0]!.map((v) => +v.toFixed(6))
+  }
+  assert.deepEqual(at(3), [0.5025, 0.495], 'a quarter of a pixel each way, the noise’s')
+  assert.deepEqual(at(1.5), [0.50125, 0.4975], 'half as far halfway')
+  assert.deepEqual(at(0.5), [0.5, 0.5], 'a texel that covers half the pixel: its own point')
+  // The level of the derivatives alone, the residency bias (2) left out; the render pixel's own
+  // (twice the derivatives at the half-size offset), through the map's transform where it has one.
+  at(3)
+  assert.deepEqual(measured[0], [1.28, 0], 'the render pixel in texels, no bias')
+  at(3, true, SAMPLE_TRANSFORMED)
+  assert.deepEqual(measured[0], [10.24, 0], 'through the transform')
+  const keep = maskKeepWgsl(maskAlphaWgsl(false), cameraMasks(NO_RASTERS))
+  const noise = (bound: number) =>
+    shaderRun<{ maskNoise: (pixel: number[]) => number[] }>(keep, ['maskNoise'], {
+      graphFrame: { clock: [0, 0, 0, 0], eye: [0, 0, 0, bound], before: [0, 0, 0], frame: 5 },
+      blueNoiseVec2: () => [0.75, 0.25],
+    }).maskNoise
+  assert.deepEqual(noise(2)([10.5, 4.5]), [0.25, -0.25])
+  assert.deepEqual(noise(2)([-1, -1]), [0, 0], 'no pixel (the dicing): its own point')
+  assert.deepEqual(noise(1)([10.5, 4.5]), [0, 0], 'no temporal pass to average it: its own point')
+  assert.deepEqual(noise(0)([10.5, 4.5]), [0, 0], 'no blue noise bound: its own point')
 })
 
 test('every raster holds the graph masks it is made with, and none holds them otherwise', () => {

@@ -59,7 +59,10 @@ test('a masked surface is cut at its opacity times its map alpha, in both raster
   assert.equal(covered({ vertexColors: true, map: false, alpha: 1, opacity: 0.4 }), false)
   assert.equal(covered({ vertexColors: false, map: true, alpha: 1, opacity: 0.6 }), true)
   assert.equal(covered({ vertexColors: false, map: false, alpha: 1, opacity: 0.4 }), false)
-  assert.ok(MASK_KEEP.includes(`(page.flags&${FLAG_SAMPLED}u)!=0u)*coverage;`))
+  assert.match(
+    MASK_KEEP,
+    new RegExp(`\\(page\\.flags&${FLAG_SAMPLED}u\\)!=0u,(pixel|vec2f\\(-1\\.0\\))\\)\\*coverage;`),
+  )
   assert.ok(MASK_KEEP.includes('let coverage=saturate(m.opacity);'))
 })
 

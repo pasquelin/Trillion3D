@@ -55,7 +55,7 @@ for (const [nom, text] of Object.entries({ SHADE_SHADER, BLEND_SHADER }))
 test('alpha cut-out addresses the base map by its header, never by the flags', () => {
   assert.ok(
     maskKeepWgsl(maskAlphaWgsl(false)).text.includes(
-      'maskAlpha(m.mapIndex,uv,ddx,ddy,(page.flags&64u)!=0u)',
+      'maskAlpha(m.mapIndex,uv,ddx,ddy,(page.flags&64u)!=0u,vec2f(-1.0))',
     ),
   )
 })

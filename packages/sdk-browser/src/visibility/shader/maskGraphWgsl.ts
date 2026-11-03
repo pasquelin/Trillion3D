@@ -182,3 +182,24 @@ export const maskDitherWgsl = (masks: MaskSet): WgslDecl =>
  return value+0.83*blueNoiseScalar(vec2u(pixel),frame)-0.5;
 }`,
   )
+
+/** The point the camera's cutout reads at across its pixel (\`maskAlphaWgsl\`), in a module that has
+ *  the blue noise at \`masks.noise\`: the image's blue noise less a half each way; none without the
+ *  pixel, or where no temporal pass averages it (the graph frame's \`eye.w\` under two): each image
+ *  would cut at a point of its own, nothing to blend them. */
+export const maskNoiseWgsl = (masks: MaskSet): WgslDecl =>
+  wgslBlock(
+    `maskNoiseWgsl(${masks.frame}, ${masks.noise})`,
+    [graphFrameWgsl(masks.frame), blueNoiseWgsl(0, masks.noise!, true)],
+    `fn maskNoise(pixel:vec2f)->vec2f{
+ if(pixel.x<0.0||graphFrame.eye.w<1.5){return vec2f(0.0);}
+ return blueNoiseVec2(vec2u(pixel),graphFrame.frame)-0.5;
+}`,
+  )
+
+/** \`maskNoise\` of a module with no blue noise: the camera's cutout reads at its own point. */
+export const NO_MASK_NOISE_WGSL: WgslDecl = wgslBlock(
+  'NO_MASK_NOISE_WGSL',
+  [],
+  'fn maskNoise(pixel:vec2f)->vec2f{return vec2f(0.0);}',
+)
