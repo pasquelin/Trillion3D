@@ -89,7 +89,7 @@ import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
  */
 export interface VsmRenderScene {
   /** The casters the frame holds room for: the clusters that may cast
-   *  (`ClusterState.candidateCount`) within the cut's cap of candidate clusters; the candidates,
+   *  (`shadowCasterCount`) within the cut's cap of candidate clusters; the candidates,
    *  their list and the decoded clusters are sized for them. */
   rowCount: number
   /** The records a view pass holds room for. */
