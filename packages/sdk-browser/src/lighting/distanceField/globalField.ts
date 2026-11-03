@@ -1,15 +1,13 @@
 import { numClipmaps } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { CONTROL } from './clipmapBlock.ts'
 import { createGlobalGroups, type GlobalGroups } from './globalGroups.ts'
 import type { GlobalPipelines } from './globalPipelines.ts'
 import { createGlobalResources, resourceShape, type GlobalResources } from './globalResources.ts'
 import { encodeGlobalUpdate } from './globalUpdate.ts'
 import { GDF_VIEW } from './globalReadWgsl.ts'
 import type { MeshFieldState } from './meshFieldScene.ts'
-import { CACHE_FULL, CACHE_STATIC } from './objectTracker.ts'
+import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
 import {
   createRegionState,
@@ -51,7 +49,6 @@ export interface GlobalFieldFrame {
   readonly grid: boolean
 }
 
-const FLAG_BYTES = 6 * 4
 /** The atlas of a view that holds no clipmap, which nothing reads. */
 const NO_ATLAS: AtlasLayout = { textured: false, coverageBase: 0 }
 
@@ -61,13 +58,11 @@ interface FieldState {
   readonly pipelines: GlobalPipelines
   readonly viewBuffer: GPUBuffer
   readonly viewWords: Float32Array<ArrayBuffer>
-  readonly ring: ReturnType<typeof createReadbackRing>
   region: RegionState
   token: object
   res: GlobalResources | undefined
   groups: GlobalGroups | undefined
   generation: number
-  flags: Uint32Array | undefined
   forcedOnceBefore: boolean
 }
 
@@ -80,16 +75,6 @@ function release(state: FieldState) {
   state.region = createRegionState()
   state.token = {}
   state.generation++
-}
-
-/** The meshes still to be streamed in that a clipmap was composited without, read back. */
-function takeStreamingFlags(state: FieldState) {
-  const { region } = state
-  state.flags?.forEach((flag, clipmap) => {
-    if (flag && !region.deferred[CACHE_STATIC].includes(clipmap))
-      region.deferred[CACHE_STATIC].push(clipmap)
-  })
-  state.flags = undefined
 }
 
 /** The resources of the settings' shape and the groups over them; whether the resources are new. */
@@ -139,12 +124,10 @@ function planFrame(
     modified: mesh.modified,
     token: state.token,
     reallocated,
-    pendingStreaming: mesh.pendingStreaming,
   })
 }
 
-/** Encodes the update `plan` plans on `encoder`, the streaming flags copied to a staging buffer
- *  of the ring when the settings recache on streaming. */
+/** Encodes the update `plan` plans on `encoder`. */
 function encodeFrame(
   state: FieldState,
   encoder: GPUCommandEncoder,
@@ -153,11 +136,7 @@ function encodeFrame(
   settings: GlobalDistanceFieldSettings,
   plan: RegionPlan,
 ) {
-  const { ring } = state
-  const staging =
-    settings.globalDistanceFieldRecacheOnStreaming && ring.available() ? ring.take() : undefined
-  let copied = false
-  const encoded = encodeGlobalUpdate(encoder, {
+  return encodeGlobalUpdate(encoder, {
     device: state.device,
     res: state.res!,
     pipelines: state.pipelines,
@@ -167,17 +146,9 @@ function encodeFrame(
     plan,
     origin: frame.origin,
     objects: mesh.objects,
-    watch: !!staging,
     traced: frame.traced,
     grid: frame.grid,
-    afterStatic: (e) => {
-      if (!staging) return
-      e.copyBufferToBuffer(state.res!.control, CONTROL.pending * 4, staging, 0, FLAG_BYTES)
-      copied = true
-    },
   })
-  if (staging && !copied) ring.dropped(staging)
-  return encoded
 }
 
 /** Updates the field for `frame` on `encoder`: planned, encoded and its view block written. */
@@ -197,9 +168,12 @@ function updateField(
     return
   }
   if (frame.grid) pipelines.wantObjectGrid()
-  if (!pipelines.ready) return
+  // The regions this frame named are taken whatever happens: a field composited before has them all composited at its next update.
+  if (!pipelines.ready) {
+    if (state.res && mesh.modified.some((boxes) => boxes.length)) state.region.forcedOnce = true
+    return
+  }
   const reallocated = ensure(state, settings, mesh, frame.traced, frame.grid)
-  takeStreamingFlags(state)
   const plan = planFrame(state, mesh, frame, settings, clipmaps, reallocated)
   const encoded = encodeFrame(state, encoder, mesh, frame, settings, plan)
   endFrame(state.region, frame.frame, encoded)
@@ -231,19 +205,11 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     pipelines,
     viewBuffer,
     viewWords: new Float32Array(GDF_VIEW.words),
-    ring: createReadbackRing(
-      device,
-      { label: 'Trillion3D global distance field streaming flags', bytes: FLAG_BYTES, count: 4 },
-      (mapped) => {
-        state.flags = new Uint32Array(mapped.slice(0, FLAG_BYTES))
-      },
-    ),
     region: createRegionState(),
     token: {},
     res: undefined,
     groups: undefined,
     generation: 0,
-    flags: undefined,
     forcedOnceBefore: false,
   }
 
@@ -276,11 +242,8 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     /** The bind group entries of the reads from `first`, over the resources now, none while off. */
     readEntries: (first: number, none: ReadResources) =>
       globalReadGroupEntries(first, { buffer: viewBuffer }, state.res ?? none),
-    /** After `queue.submit` of the frame's encoder: the flags copied map. */
-    submitted: () => state.ring.submitted(),
     dispose() {
       release(state)
-      state.ring.destroy()
       viewBuffer.destroy()
     },
   }

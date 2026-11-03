@@ -55,16 +55,12 @@ export interface UpdateContext {
   readonly origin: Vec3
   /** The placements the scene holds. */
   readonly objects: number
-  /** Whether the clipmaps flag the meshes not all streamed in. */
-  readonly watch: boolean
   /** Whether rays are marched through the field: the pages composed have their coverage written and flagged
    *  where only two-sided meshes reach them (`coverageWgsl.ts`). */
   readonly traced: boolean
   /** Whether a pass reads the object grid: the pages composed have their object grid composited
    *  (`objectGridWgsl.ts`). */
   readonly grid: boolean
-  /** Encodes, once the static cache's pass is, the copy of the flags the pass raised. */
-  readonly afterStatic?: (encoder: GPUCommandEncoder) => void
 }
 
 const blockOffset = (cache: number, rank: number) => (cache * MAX + rank) * CLIP_BLOCK_BYTES
@@ -93,15 +89,7 @@ function writeInputs(ctx: UpdateContext, cache: number, active: readonly Clipmap
     const regions = new Float32Array(plan.updates.length * 8)
     writeUpdateBounds(regions, plan)
     device.queue.writeBuffer(res.bounds, boundsBase * 32, regions)
-    writePackedClipmap(
-      packed,
-      packedInts,
-      rank * 12,
-      settings,
-      plan,
-      ctx.origin,
-      ctx.watch && cache !== CACHE_FULL && plan.index < 2,
-    )
+    writePackedClipmap(packed, packedInts, rank * 12, settings, plan, ctx.origin)
   })
   device.queue.writeBuffer(res.packed, cache * MAX * 48, packed)
   writeCullBlock(ctx, cache, active.length)
@@ -297,7 +285,6 @@ export function encodeGlobalUpdate(encoder: GPUCommandEncoder, ctx: UpdateContex
     encodeComposition(pass, ctx, cache, active.length)
     if (cache === CACHE_FULL) encodeMips(pass, ctx, active)
     pass.end()
-    if (cache === CACHE_STATIC) ctx.afterStatic?.(encoder)
   }
   return true
 }

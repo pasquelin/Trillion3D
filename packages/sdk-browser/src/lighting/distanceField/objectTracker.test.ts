@@ -271,3 +271,36 @@ test('placements moved in one frame each keep their own box', () => {
   assert.notEqual(box, measure(roots[0], field, 1e9))
   assert.deepEqual(tracker.takeModified()[CACHE_FULL], [])
 })
+
+test('a mesh that took a mip names the regions of its shown placements, and none of another mesh', () => {
+  const other = { ...field, mesh: 1 } as MeshDistanceField
+  const assets = new Map([
+    [field, 0],
+    [other, 1],
+  ])
+  const tracker = createObjectTracker(
+    new Map([
+      [0, [field]],
+      [1, [other]],
+    ]),
+    {
+      reference: (f: MeshDistanceField) => assets.get(f)!,
+      release: () => undefined,
+    } as unknown as AtlasState,
+  )
+  // Mesh 0 placed at 1 m, 100 m and, hidden, at 300 m; mesh 1 at 500 m.
+  const at = (mesh: number, x: number, hidden = false) => ({
+    mesh,
+    hidden,
+    world: { elements: Float64Array.from(IDENTITY, (v, k) => (k === 12 ? x : v)) },
+  })
+  tracker.sync([at(0, 1), at(0, 100), at(0, 300, true), at(1, 500)], () => false, 0, 1e9)
+  tracker.takeModified()
+  tracker.noteRefined(new Set([0]))
+  const boxes = tracker.takeModified()[CACHE_STATIC]
+  // Each box's lower x, the field's -1 m to 1 m at the placement, in centimetres.
+  assert.deepEqual(
+    Array.from({ length: boxes.length / 6 }, (_, k) => boxes[6 * k] / 100 + 1),
+    [1, 100],
+  )
+})

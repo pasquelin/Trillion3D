@@ -118,6 +118,8 @@ export interface ObjectTable {
   /** The record indices to write, each once, as they came (`takeUpload`). */
   readonly upload: ReturnType<typeof createMarkedList>
   readonly modified: [number[], number[]]
+  /** The objects of each asset, whatever their index: a mesh's placements are found without a walk of the table. */
+  readonly ofAsset: Map<number, Set<TrackedObject>>
 }
 
 /** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
@@ -133,6 +135,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   atlas,
   upload: createMarkedList(),
   modified: [noBoxes(), noBoxes()],
+  ofAsset: new Map(),
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
@@ -169,6 +172,9 @@ export function removeObject(table: ObjectTable, at: number) {
   const gone = objects[at]
   note(table, cacheOf(gone.moving), gone.box)
   table.atlas.release(gone.asset)
+  const placed = table.ofAsset.get(gone.asset)!
+  placed.delete(gone)
+  if (!placed.size) table.ofAsset.delete(gone.asset)
   const last = objects.pop()!
   if (last !== gone) {
     objects[at] = last
@@ -205,6 +211,9 @@ export function addObject(
   table.upload.add(table.objects.length)
   table.objects.push(entry)
   note(table, cacheOf(moving), box)
+  const placed = table.ofAsset.get(entry.asset)
+  if (placed) placed.add(entry)
+  else table.ofAsset.set(entry.asset, new Set([entry]))
 }
 
 // The box that holds both a moved placement's places, filled and read within one `updateObject`.
@@ -275,6 +284,14 @@ function ascending(indices: number[]) {
   let at = 1
   while (at < length && indices[at] < indices[at - 1]) at++
   return at >= length ? indices.reverse() : indices.sort((a, b) => a - b)
+}
+
+/** The regions of the placements of the meshes `refined` names (`AtlasStep.refined`): the field is composited from every mip
+ *  a mesh holds, so each shown placement of a mesh that took one names its box, as a change of its shape. */
+export function noteRefined(table: ObjectTable, refined: ReadonlySet<number>) {
+  for (const asset of refined)
+    for (const entry of table.ofAsset.get(asset) ?? [])
+      if (entry.visible) note(table, cacheOf(entry.moving), entry.box)
 }
 
 /** The record indices to write, ascending; the list is emptied. A still frame takes none and makes nothing. */

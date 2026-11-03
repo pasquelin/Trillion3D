@@ -57,7 +57,6 @@ const CONSTANTS = wgslConsts({
   FLAG_VISIBLE: OBJECT_FLAGS.visible,
   FLAG_HIDDEN_LIGHTING: OBJECT_FLAGS.affectsIndirectLightingHidden,
   CONTROL_COUNTERS: CONTROL.counters,
-  CONTROL_PENDING: CONTROL.pending,
 })
 
 /** `cullObjectsToClipmap`: the scene in group 0, the pass's own bindings in group 1. */
@@ -68,13 +67,13 @@ ${CULL_BLOCK.wgsl}
 @group(1) @binding(1) var<storage,read> packedClipmaps:array<vec4u>;
 @group(1) @binding(2) var<storage,read_write> objects:array<atomic<u32>>;
 @group(1) @binding(3) var<storage,read_write> control:array<atomic<u32>>;
-struct PackedClipmap{centre:vec3f,radiusThreshold:f32,extent:vec3f,influenceSq:f32,index:u32,recache:bool}
+struct PackedClipmap{centre:vec3f,radiusThreshold:f32,extent:vec3f,influenceSq:f32,index:u32}
 fn loadPackedClipmap(rank:u32)->PackedClipmap{
  let at=(cull.packedBase+rank)*3u;
  let a=packedClipmaps[at];
  let b=packedClipmaps[at+1u];
  let c=packedClipmaps[at+2u];
- return PackedClipmap(bitcast<vec3f>(a.xyz),bitcast<f32>(a.w),bitcast<vec3f>(b.xyz),bitcast<f32>(b.w),c.x,c.y!=0u);
+ return PackedClipmap(bitcast<vec3f>(a.xyz),bitcast<f32>(a.w),bitcast<vec3f>(b.xyz),bitcast<f32>(b.w),c.x);
 }
 @compute @workgroup_size(${LANES}) fn ${CULL_ENTRIES.clipmap}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let index=flatIndex(id,n,${LANES}u);
@@ -92,9 +91,6 @@ fn loadPackedClipmap(rank:u32)->PackedClipmap{
    if(apart<clipmap.influenceSq){
     let at=atomicAdd(&objects[rank],1u);
     atomicStore(&objects[OBJECT_COUNTS+rank*cull.objectStride+at],index);
-    if(clipmap.recache&&dfAssetMip(loadDfObjectData(index).asset,0u).numMips==1u){
-     atomicStore(&control[CONTROL_PENDING+clipmap.index],1u);
-    }
    }
   }
  }

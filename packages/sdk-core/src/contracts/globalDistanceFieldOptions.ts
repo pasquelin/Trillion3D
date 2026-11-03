@@ -46,9 +46,9 @@ import {
  *   `globalDistanceFieldCameraVelocityDecay` (0.7) is the share of that offset kept after a second;
  * - `globalDistanceFieldAverageCulledObjectsPerCell` (512): the objects a cell of the culling grid
  *   is expected to hold, 1 to 8192, which sizes its list;
- * - `globalDistanceFieldRecacheOnStreaming` (true): whether a clipmap composited while a mesh it
- *   holds had only its coarsest mip is composited again when the streaming is done;
- *   `globalDistanceFieldForceRecacheOnStreaming` (false): whether each such update is always whole;
+ * - `globalDistanceFieldRecacheOnStreaming` (true): whether the regions of the placements that
+ *   wanted a mip their mesh then took are composited again;
+ *   `globalDistanceFieldForceRecacheOnStreaming` (false): whether every update is whole;
  * - `globalDistanceFieldDebugShowStats` (false): whether the image shows, over its upper right, the pages the
  *   field holds (`r.GlobalDistanceField.Debug.ShowStats`);
  * - `globalDistanceFieldStartDistance` (100): the distance along an occlusion cone from which the

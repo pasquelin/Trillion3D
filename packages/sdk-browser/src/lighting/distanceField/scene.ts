@@ -60,7 +60,6 @@ export function createDistanceFieldScene(
     /** After `queue.submit` of the frame's encoder. */
     submitted() {
       meshes.submitted()
-      field.submitted()
     },
     /** The layout entries of the reads' bindings from `first`. */
     readLayoutEntries: globalReadLayoutEntries,

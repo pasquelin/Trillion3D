@@ -126,8 +126,9 @@ export function createAtlasState() {
     blocks: createBlockAllocator(),
     /** The mips asked for and not loaded yet. */
     requests: [] as ReadRequest[],
-    /** The assets made since the last step, which take their coarsest mip. */
-    added: new Set<number>(),
+    /** The assets made since the last step, which take their coarsest mip, each with whether it was not held at a step: their
+     *  placements were then composited without it. */
+    added: new Map<number, boolean>(),
     /** The assets a placement stopped using since the last step. */
     removed: new Set<number>(),
     /** The asset of `field` — a compiled mesh's or an HLOD cell's actors' —, made at its first
@@ -138,7 +139,7 @@ export function createAtlasState() {
         id = free.pop() ?? assets.length
         assets[id] = { field, refCount: 0, wanted: 1, mips: [] }
         byField.set(field, id)
-        this.added.add(id)
+        this.added.set(id, false)
       }
       assets[id]!.refCount++
       return id

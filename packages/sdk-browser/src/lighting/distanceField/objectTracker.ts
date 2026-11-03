@@ -7,6 +7,7 @@ import {
   flagsLevel,
   keyOf,
   measure,
+  noteRefined,
   removeObject,
   takeModified,
   takeUpload,
@@ -187,6 +188,8 @@ export function createObjectTracker(
     },
     /** The regions changed since the last call, per cache. */
     takeModified: () => takeModified(table),
+    /** The regions of the placements whose mesh took a mip (`noteRefined`). */
+    noteRefined: (refined: ReadonlySet<number>) => noteRefined(table, refined),
     /** The source of object `index`'s records: the tracker's own, written over by the next call
      *  (`createObjectBuffers` reads each before it asks the next), so read and never kept. */
     sourceOf: (index: number): ObjectSource => fillSource(source, objects[index]),

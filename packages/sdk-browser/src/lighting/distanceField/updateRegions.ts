@@ -24,10 +24,10 @@ import {
  *
  * A clipmap is a cube centred on the camera, snapped to a whole page; as the camera moves it
  * scrolls — its contents are not moved, only addressed with an offset, and the slab the camera
- * uncovered is composited — and a placement that changed names the region it changed. A clipmap
- * is composited whole when it has never been, when the settings or the scene changed under it, on
- * request, when too many regions changed, and when the meshes it held were not all streamed in and
- * now are. Which clipmaps are looked at in a frame follows `updateFrequency`. With the static
+ * uncovered is composited — and a placement that changed names the region it changed, its mesh's
+ * shape among the changes (a finer mip it wanted, `noteRefined`). A clipmap is composited whole
+ * when it has never been, when the settings or the scene changed under it, on request, and when
+ * too many regions changed. Which clipmaps are looked at in a frame follows `updateFrequency`. With the static
  * meshes cached apart, the movable clipmap inherits the regions of the static one.
  */
 
@@ -36,7 +36,7 @@ const MAX_PARTIAL_REGIONS = 1024
 const MAX_UPDATE_INDEX = 128
 
 /** Why a clipmap is composited whole, for the labels of its passes. */
-type FullReason = '' | 'TooManyUpdateBounds' | 'RecacheForStreaming' | 'MeshStreaming'
+type FullReason = '' | 'TooManyUpdateBounds' | 'RecacheForStreaming'
 
 /** One clipmap of one cache in one frame. */
 export interface ClipmapPlan {
@@ -75,8 +75,6 @@ export function createRegionState() {
     updatedThisFrame: false,
     cameraOffset: [0, 0, 0] as Vec3,
     previousOrigin: undefined as Vec3 | undefined,
-    /** The clipmaps whose update waits for the meshes to be streamed in, per cache. */
-    deferred: [[], []] as [number[], number[]],
     clipmaps: Array.from({ length: GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS }, (): ClipmapMemory => ({
       fullOrigin: [0, 0, 0],
       lastOrigin: [0, 0, 0],
@@ -105,8 +103,6 @@ export interface RegionInputs {
   readonly token: unknown
   /** Whether a buffer the field shares was made anew: every clipmap is composited whole. */
   readonly reallocated: boolean
-  /** Whether a mesh's mip is still to be streamed in. */
-  readonly pendingStreaming: boolean
 }
 
 /** What a frame's planning decided: the plans of the clipmaps of each cache. */
@@ -142,7 +138,7 @@ interface CacheCase {
 }
 
 /** Fills the plan of one cache of a clipmap that updates with the regions to composite again. */
-function planCache(state: RegionState, input: RegionInputs, memory: ClipmapMemory, c: CacheCase) {
+function planCache(input: RegionInputs, memory: ClipmapMemory, c: CacheCase) {
   const { settings } = input
   const { where, plan } = c
   const partial = settings.globalDistanceFieldPartialUpdates && !memory.forced
@@ -167,11 +163,6 @@ function planCache(state: RegionState, input: RegionInputs, memory: ClipmapMemor
   )
   if (!partial || own.length >= MAX_PARTIAL_REGIONS) take('TooManyUpdateBounds')
   if (settings.globalDistanceFieldForceRecacheOnStreaming) take('RecacheForStreaming')
-  const waiting = state.deferred[c.cache].indexOf(plan.index)
-  if (!input.pendingStreaming && waiting >= 0) {
-    state.deferred[c.cache].splice(waiting, 1)
-    take('MeshStreaming')
-  }
   memory.modified[c.cache] = []
 }
 
@@ -233,7 +224,7 @@ function planClipmap(
       memory.token = input.token
     }
     for (let cache = first; cache <= CACHE_FULL; cache++)
-      planCache(state, input, memory, {
+      planCache(input, memory, {
         cache,
         where,
         plan: own[cache],
