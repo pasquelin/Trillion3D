@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createVsmClipmap, vsmClipmapCascadeMap } from './clipmap.ts'
 import { VsmCacheManager } from './cacheManager.ts'
-import { SUN, PROJECTION, VIEW, LEVELS } from './clipmap.fixture.ts'
+import { SUN, PROJECTION, VIEW, LEVELS, mapsOf } from './clipmap.fixture.ts'
 
 const clipmapWith = (cascadeMaps: number) =>
   createVsmClipmap(
@@ -11,6 +11,7 @@ const clipmapWith = (cascadeMaps: number) =>
     { ...SUN, cascadeMaps },
     { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
     { width: 1024, height: 1024 },
+    mapsOf({}),
   )
 
 test('the entry holds a map more for each cascade, past the levels', () => {

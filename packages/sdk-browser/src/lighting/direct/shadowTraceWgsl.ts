@@ -62,7 +62,7 @@ var<private> vsmTracePixel:vec2u=vec2u(0u);
 /** The fragment the lights that follow are traced at (pixel, its framebuffer position). */
 fn vsmTraceAt(pixel:vec2f){vsmTracePixel=vec2u(pixel);}
 /** Light channel's share at P, of normal N: the share of its rays that missed, dithered
- *  (vsmFilterShadow). */
+ *  (vsmFilterShadow), or its filtered read where it takes no ray, as it is. */
 fn vsmTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
  var r:VsmPixel;
  r.pos=vsmTracePixel;
@@ -72,7 +72,10 @@ fn vsmTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
  r.sceneDepth=(vsmView.shiftedToView*vec4f(r.shifted,1.0)).z;
  r.screenRayWorld=(vsmView.screenRayScale.xy*(vsm.screenRayLength*r.sceneDepth)+vsmView.screenRayScale.zw).y;
  r.noise=blueNoiseScalar(r.pos,vsmView.frameIndex);
- return vsmFilterShadow(vsmProjectLight(channel,r,true).shadowFactor,r.noise);
+ let share=vsmProjectLight(channel,r,true).shadowFactor;
+ // A light of no ray reads its map through the filter: its share holds no noise, and none is added.
+ let kindRays=select(vsmView.traceRays.y,vsmView.traceRays.x,vsmLightIsDirectional(vsmView.lights[channel]));
+ return select(share,vsmFilterShadow(share,r.noise),kindRays>0u);
 }`,
   )
 

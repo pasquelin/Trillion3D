@@ -122,11 +122,14 @@ struct VsmClipmapTexel{
  poolTexel:vec2u,
  depthLevelBias:f32,
  depthLevelInverse:f32,
+ /** The texels of the sampled level the texel read spans on a side: 1 on its own level, 2^k on one k levels coarser. */
+ span:f32,
 }
 fn vsmClipmapTexel(h:VsmHandle,page:VsmClipmapPage,mapUvAt:vec2f)->VsmClipmapTexel{
  var r:VsmClipmapTexel;
  // On the sample's own level (raw − 0)·1 is the raw depth (\`clipmapDepth.test.ts\`).
  r.depthLevelInverse=1.0;
+ r.span=1.0;
  var e=vsmUnpackTableEntry(page.entry);
  if(e.anyLevelMapped){
   let levelGap=e.coarserLevels;
@@ -137,6 +140,7 @@ fn vsmClipmapTexel(h:VsmHandle,page:VsmClipmapPage,mapUvAt:vec2f)->VsmClipmapTex
    let t=page.toLevel;
    let levelUv=mapUvAt*t.scale+t.bias.xy;
    r.depthLevelInverse=t.depthInverse;
+   r.span=t.depthInverse;
    r.depthLevelBias=t.bias.z;
    r.mapTexelPos=levelUv*f32(vsmTexelsAtLevel(0u));
    r.mapTexelXY=clamp(vec2u(r.mapTexelPos),page.levelTexelMin,page.levelTexelMin+vec2u(VSM_PAGE_TEXELS-1u));

@@ -524,11 +524,16 @@ function encodeVsmProjection(
   const maxLights = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
   // The one-pass projection, or each shadowed local light alone, lit after the others.
   const onePass = shadowsOnePass(rt)
-  // The shadow mask denoise (`shadowDenoise`, a deliberate addition beyond the reference): its filter passes, none for off.
+  // The shadow mask denoise (`shadowDenoise`, a deliberate addition beyond the reference): its filter passes, none for off,
+  // nor for a kind of light that takes no ray: its filtered read holds no grain to remove.
   const denoiseOn = readShadowSetting(rt, 'shadowDenoise')
+  const passes = (
+    rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
+    iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
+  ) => (denoiseOn && readShadowSetting(rt, rays) ? readShadowSetting(rt, iterations) : 0)
   const denoiseIterations = {
-    suns: denoiseOn ? readShadowSetting(rt, 'shadowDenoiseIterationsDirectional') : 0,
-    locals: denoiseOn ? readShadowSetting(rt, 'shadowDenoiseIterations') : 0,
+    suns: passes('shadowRayCountDirectional', 'shadowDenoiseIterationsDirectional'),
+    locals: passes('shadowRayCountLocal', 'shadowDenoiseIterations'),
   }
   beginDenoiseFrame(device)
   if (!denoiseIterations.suns && !denoiseIterations.locals) releaseDenoise(device)

@@ -12,7 +12,7 @@ import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_PAGE_LOOKUP_WGSL } from '..
 import { VSM_PROJECTION_DATA_READ_WGSL } from '../projection/projectionDataWgsl.ts'
 import { VSM_TRACE_COMMON_WGSL } from './traceCommonWgsl.ts'
 import { vsmTraceMapWgsl } from './traceMapWgsl.ts'
-import { vsmLocalTapWgsl } from './traceTapWgsl.ts'
+import { vsmLocalReceiverWgsl } from './traceTapWgsl.ts'
 import { type WgslDecl, wgslBlock, wgslFn } from '../../../../../../math/src/wgsl/decl.ts'
 import { perspectiveDivide } from '../../../../../../math/src/wgsl/projection.ts'
 import { NO_INDEX } from '../../../../../../math/src/wgsl/constants.ts'
@@ -49,7 +49,7 @@ fn vsmPageRead(h:VsmHandle,clipmap:bool,mip:u32,key:vec2u)->VsmPageCache{
   )
 
 const rayLineAndBiasText = /* wgsl */ `/** A ray's line on map \`h\`: its start (UV, its depth raised by \`bias\`, the receiver-plane bias
- *  of the ray: \`vsmSunDitherBias\`, \`vsmSunTapBias\`, \`vsmLocalPlaneBias\`) and its step to the
+ *  of the ray: \`vsmSunDitherBias\`, \`vsmLocalPlaneBias\`) and its step to the
  *  far end, and the steepest slope the march extends an occluder with — a
  *  clipmap level's \`traceSlopeCapSun\` in its centimetre arithmetic (·${CM}), a perspective
  *  map's a share of the line's own depth step. It reads the two fields it needs from the map's
@@ -78,11 +78,6 @@ fn vsmSunDitherUv(pd:VsmProjectionData,distance:f32)->f32{
 }
 /** The depth the map of \`m\` spans per unit of its light view's distance. */
 fn vsmMapDepthScale(m:VsmLightMap)->f32{return abs(vsmProjectionData[m.handle.id].lightViewToClip[2][2]);}
-/** The most a sun's receiver-plane lift reaches: \`VSM_TRACE_ONE_TAP_BIAS_CAP\` centimetres of the
- *  depth the map of \`m\` spans. */
-fn vsmSunBiasCap(m:VsmLightMap)->f32{
- return VSM_TRACE_ONE_TAP_BIAS_CAP*${CM}*vsmMapDepthScale(m);
-}
 /** The bias of a sun ray whose start is moved \`offsetUv\` (a step in the map's UV) off its receiver, the start moved
  *  \`startOffset\` along the ray: the plane's lift over that step, its slope held to
  *  \`VSM_TRACE_PLANE_SLOPE_SUN\`, less the depth the start offset gained already (never below 0). */
@@ -91,13 +86,7 @@ fn vsmSunDitherBias(m:VsmLightMap,offsetUv:vec2f,startOffset:f32,uvDepthSlope:ve
  let gained=abs(startOffset)*vsmMapDepthScale(m);
  return max(0.0,vsmPlaneLift(slope,offsetUv)-gained);
 }
-/** The bias of a sun's one tap, which takes no ray: the plane's lift from the receiver to the
- *  centre of the texel its level maps it on (\`vsmCentreLift\`), held to \`vsmSunBiasCap\`. */
-fn vsmSunTapBias(m:VsmLightMap,uvDepthSlope:vec2f)->f32{
- let t=vsmClipmapTexel(m.level,m.page,m.levelPoint.xy);
- if(!t.valid){return 0.0;}
- return vsmCentreLift(t.mapTexelXY,t.mapTexelPos,vsmTexelsAtLevel(0u),uvDepthSlope,vsmSunBiasCap(m));
-}`
+`
 
 /** The page the last sample of the last ray read (the views of the virtual shadow maps, `visualize`): its map, mip, virtual texel and pool texel, the map NO_INDEX before a valid sample. */
 const RAY_SEEN_DECL = /* wgsl */ `
@@ -177,6 +166,7 @@ fn vsmRayTexel(ray:ptr<function,VsmRay>,h:VsmHandle,uv:vec2f)->VsmClipmapTexel{
  r.valid=page.valid;
  r.poolTexel=page.poolTexel;
  r.depthLevelInverse=1.0;
+ r.span=exp2(f32(page.coarserLevels-mip));
  return r;
 }
 /** One sample of the march: whether a texel holds it, the depth stored there and the ray's own. */
@@ -283,7 +273,7 @@ export const vsmTraceRayWgsl = (pool: WgslDecl, visualize = false) =>
     [
       VSM_TRACE_COMMON_WGSL,
       vsmTraceMapWgsl(pool),
-      vsmLocalTapWgsl(pool),
+      vsmLocalReceiverWgsl(pool),
       vsmPageCacheWgsl(pool),
       VSM_HANDLE_WGSL,
       VSM_PAGE_ADDRESS_WGSL,

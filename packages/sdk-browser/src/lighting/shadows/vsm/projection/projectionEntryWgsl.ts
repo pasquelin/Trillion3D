@@ -219,7 +219,8 @@ export const LOCALS_LANE_LIGHT = `  let listed=lane<own;
 /** The local lights' kernel: each pixel traces the shadowed lights of its cell of the light grid (the
  *  one the lighting walks, `pixelCell`), in the order of the pruned grid (`lightGridWgsl.ts`) — the
  *  single-page lights last —, up to `vsm.onePassMaxLights` of them, and packs each share, dithered
- *  (`vsmFilterShadow`), in sixteenths, in four bits of its mask; the others are the lighting's to read from their own map. A light that
+ *  (`vsmFilterShadow`: by the pixel's blue noise where the lights trace rays, by its still noise where
+ *  they take the filtered read), in sixteenths, in four bits of its mask; the others are the lighting's to read from their own map. A light that
  *  does not shade the pixel packs a lit share. Each pixel's loop runs to its own list (`own`): the
  *  lanes share nothing, no vote and no barrier, so none waits for the group's longest list. */
 export const vsmLocalsEntryWgsl = (
@@ -252,7 +253,8 @@ ${LOCALS_OWN}
 ${LOCALS_LANE_LIGHT}${t.each}
   let r=vsmSubsurfaceShadow(vsmTraceLight(vsmView.lights[k],pixel,receiver,inLight),pixel.info);
   if(listed){
-   var share=select(1.0,vsmFilterShadow(r.shadowFactor,pixel.noise),r.rayCount>0u);${
+   // A light of no ray reads its map through the filter: its share is dithered by the pixel's still noise, the same every image.
+   var share=select(1.0,vsmFilterShadow(r.shadowFactor,select(vsmStillNoise(pixel.pos),pixel.noise,vsmView.traceRays.y>0u)),r.rayCount>0u);${
      capsule
        ? '\n   if(i32(k)<i32(textureNumLayers(vsmCapsule))){\n    let held=textureLoad(vsmCapsule,pixel.pos,i32(k),0).x;\n    share=min(share,held*held);\n   }'
        : ''

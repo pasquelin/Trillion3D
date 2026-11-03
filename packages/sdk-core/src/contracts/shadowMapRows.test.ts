@@ -20,9 +20,10 @@ const ROWS = {
   // Finer than the reference's 1 and 0 from the second level: its spot shadows step in texels (declared).
   shadowResolutionLodBiasLocal: [1, -1, -1],
   shadowResolutionLodBiasLocalMoving: [2, 2, 1],
-  shadowRayCountDirectional: [0, 1, 1],
+  // No ray at any level: the filtered read of the map (three.js's soft filter), where the reference's rows trace rays (declared).
+  shadowRayCountDirectional: [0, 0, 0],
   shadowSamplesPerRayDirectional: [2, 2, 4],
-  shadowRayCountLocal: [0, 1, 1],
+  shadowRayCountLocal: [0, 0, 0],
   shadowSamplesPerRayLocal: [2, 2, 4],
   shadowMaxPhysicalPages: [512, 512, 2048],
   shadowMaxResolution: [512, 1024, 1024],

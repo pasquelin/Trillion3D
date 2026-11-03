@@ -21,13 +21,10 @@ import type { VsmInputType } from '../inputType.ts'
 import { VSM_CONSTANTS_WGSL, VSM_UNIT_PER_CM } from '../constants.ts'
 import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL } from '../pageTableWgsl.ts'
 import { VSM_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
-import {
-  VSM_TRACE_COMMON_WGSL,
-  VSM_TRACE_RESULT_WGSL,
-  vsmRayNoiseWgsl,
-} from './traceCommonWgsl.ts'
+import { VSM_TRACE_COMMON_WGSL, VSM_TRACE_RESULT_WGSL, vsmRayNoiseWgsl } from './traceCommonWgsl.ts'
 import { vsmLocalMipAt, vsmTraceMapWgsl } from './traceMapWgsl.ts'
 import { vsmTraceRayWgsl } from './traceRayWgsl.ts'
+import { vsmTraceFilteredWgsl } from './traceFilteredWgsl.ts'
 import { type WgslDecl, wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { transformPoint } from '../../../../../../math/src/wgsl/projection.ts'
 import { vsmScreenSegmentWgsl } from './traceScreenWgsl.ts'
@@ -96,10 +93,11 @@ export interface VsmTraceHost {
   visualize?: boolean
 }
 
-/** The screen segment of a receiver's rays, where it casts one: a thin-subsurface receiver does not. */
+/** The screen segment of a receiver's rays, where it casts one: a thin-subsurface receiver does not. A light with no ray
+ *  starts its samples at their middle, not at the pixel's noise: its read holds no grain, and none is filtered away. */
 const SCREEN_RAY_TEXT = /* wgsl */ `
   if(!pixel.info.subsurface&&pixel.screenRayWorld>0.0){
-   startOffset=vsmScreenRayFrom(receiver.screen,P,axis,pixel.screenRayWorld,pixel.noise);
+   startOffset=vsmScreenRayFrom(receiver.screen,P,axis,pixel.screenRayWorld,select(pixel.noise,0.5,rays==0u));
   }`
 
 const traceLightSetupText = (
@@ -120,15 +118,16 @@ const traceLightSetupText = (
  var basis:Frame3;
  var s=0.0;
  // The view's rays and steps for this kind of light (\`VsmProjectionView.traceRays\`): a light with no
- // rays (0) takes one tap, with no spread of the ray, no dither and no steps.
+ // rays (0) takes the filtered read of its map (\`traceFilteredWgsl.ts\`), with no spread, no dither and no steps.
  // A projection group's pass traces one kind of light (\`VSM_TRACE_KINDS\`), so its ray count is read from the
  // kind alone, where the lane's own light (\`light\`, the one of its list) is not known to be one.
-${lone && rays === undefined ? ` let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);
- // A translucent fragment's own trace is never denoised: it takes at least \`VSM_UNFILTERED_RAYS\`, a light of no ray keeping its one tap.
- let rays=select(viewRays,max(viewRays,${VSM_UNFILTERED_RAYS}u),viewRays>0u);` : ` let rays=select(${rays === undefined ? 'vsmView.traceRays.y' : `${rays}u`},vsmView.traceRays.x,${lone ? 'directional' : `VSM_TRACE_KINDS==${VSM_TRACE_KINDS_SUN}u`});`}
- // A sun with no ray takes one tap along its axis; a local light with none one tap of its map (\`vsmLocalTap\`).
- let single=directional&&rays==0u;
- let tap=!directional&&rays==0u;
+${
+  lone && rays === undefined
+    ? ` let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);
+ // A translucent fragment's own trace is never denoised: it takes at least \`VSM_UNFILTERED_RAYS\`, a light of no ray keeping its filtered read.
+ let rays=select(viewRays,max(viewRays,${VSM_UNFILTERED_RAYS}u),viewRays>0u);`
+    : ` let rays=select(${rays === undefined ? 'vsmView.traceRays.y' : `${rays}u`},vsmView.traceRays.x,${lone ? 'directional' : `VSM_TRACE_KINDS==${VSM_TRACE_KINDS_SUN}u`});`
+}
  var stepCount=i32(select(vsmView.traceRays.w,vsmView.traceRays.z,directional));
  var frameDepthSlope=vec2f(0.0);
  var ditherWorld=0.0;
@@ -138,14 +137,15 @@ ${lone && rays === undefined ? ` let viewRays=select(vsmView.traceRays.y,vsmView
  var lightReach=0.0;
  var startOffset=pixel.screenRayWorld;`
 
-/** The rest of the light's setup for a receiver that is traced: the screen segment, the one tap of a
- *  local light, then the ray's reach, its disk, its slopes and its dither. */
+/** The rest of the light's setup for a receiver that is traced: the screen segment, the filtered read of a
+ *  light with no ray, then the ray's reach, its disk, its slopes and its dither. */
 const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
  if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
-  // The reference samples a local light with no ray once, at the ray start, with the receiver plane's optimal
-  // bias. A lane that tapped holds its result and does not march.
-  if(tap){
-   result=vsmLocalTap(lightMap,startOffset,n,true,pixel.sceneDepth);
+  // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`, where the
+  // reference takes one unfiltered tap). A lane that read holds its result and does not march.
+  if(rays==0u){
+   if(directional){result=vsmSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n);}
+   else{result=vsmLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth);}
    traced=false;
   }else{
    let pd=vsmProjectionOf(lightMap.handle);
@@ -160,19 +160,18 @@ const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
    lightReach=select(dist,vsm.traceReachSun*length(viewPosition),directional);
    // The light's disk as the receiver sees it: a sun's sine of its angular radius, a local light's
    // emitter over its distance. A local point source's rays all meet the map in one texel:
-   // no steps, as the one tap; a sun's rays march their steps, its disk of no width or not.
+   // no steps; a sun's rays march their steps, its disk of no width or not.
    s=select(min(light.sourceRadius/dist,1.0),light.sourceRadius,directional);
-   if(single){s=0.0;}
    // A sun's disk grows as its subsurface receiver's opacity falls, to emulate the light's diffusion
    // in the material (\`vsm.subsurfaceMinSourceRadius\`, a sun alone).
-   if(directional&&!single&&pixel.info.opacity>=0.0){s=max(s,(1.0-pixel.info.opacity)*vsm.subsurfaceMinSourceRadius);}
-   if(single||(s==0.0&&!directional)){stepCount=0;}
+   if(directional&&pixel.info.opacity>=0.0){s=max(s,(1.0-pixel.info.opacity)*vsm.subsurfaceMinSourceRadius);}
+   if(s==0.0&&!directional){stepCount=0;}
    basis=frameAround(axis);
    let normalInFrame=intoFrame(basis,n);
    frameDepthSlope=-normalInFrame.xy/normalInFrame.z;
    uvDepthSlope=vsmDepthGradientUv(pd,pInMap,n);
    if(directional){
-    ditherUv=select(vsmSunDitherUv(pd,length(viewPosition)),0.0,single);
+    ditherUv=vsmSunDitherUv(pd,length(viewPosition));
    }else{
     let texel=vsmReceiverPixelSize(pd,pixel.sceneDepth);
     ditherWorld=vsm.traceDitherLocal*pd.ditherTexels*texel;
@@ -192,13 +191,12 @@ const CLASSIC_TRACE_TEXT = /* wgsl */ `
 const traceLightRaysText = /* wgsl */ `
  var missed=0u;
  var occluderSum=0.0;
- let rayCap=max(rays,1u);
  // The march's step offset: the pixel's noise for every ray of a sun; a local light's rays each take
  // the next of a Sobol seed's congruential steps from it, the top 24 bits of the word.
  var stepOffset=pixel.noise;
- for(var i=0u;i<rayCap;i++){
+ for(var i=0u;i<rays;i++){
   if(traced){
-   let noise4=vsmRayNoise4(pixel.pos,vsmView.frameIndex,i,rayCap);
+   let noise4=vsmRayNoise4(pixel.pos,vsmView.frameIndex,i,rays);
    let disk=vsmLightDisk(directional,noise4.xy);
    let cone=vsmConeDirection(basis,s,disk);
    let dir=select(cone.dir,vsmSunDirection(basis,s,disk),directional);
@@ -222,7 +220,6 @@ const traceLightRaysText = /* wgsl */ `
    let rayEnd=select(start+dir*reach,rayStart+dir*reach,directional);
    var bias=0.0;
    if(!directional){bias=vsmLocalPlaneBias(lightMap,rayStart,uvDepthSlope,biasCap);}
-   else if(single){bias=vsmSunTapBias(lightMap,uvDepthSlope);}
    else{bias=vsmSunDitherBias(lightMap,uvOffset,t0,uvDepthSlope);}
    var ray=vsmRayBegin(light,lightMap,rayStart,rayEnd,bias,uvOffset);
    var hitDepth=0.0;
@@ -233,11 +230,10 @@ const traceLightRaysText = /* wgsl */ `
   }
  }
  if(traced){
-  let rayCount=rayCap;
   let missCount=countOneBits(missed);
-  result.shadowFactor=f32(missCount)/f32(rayCount);
-  result.rayCount=rayCount;
-  result.occluderDistance=occluderSum/f32(max(1u,rayCount-missCount));
+  result.shadowFactor=f32(missCount)/f32(rays);
+  result.rayCount=rays;
+  result.occluderDistance=occluderSum/f32(max(1u,rays-missCount));
  }
  return result;
 }`
@@ -278,7 +274,7 @@ export const vsmTraceWgsl = ({
       vsmTraceMapWgsl(pool),
       vsmTraceRayWgsl(pool, visualize),
       vsmRayNoiseWgsl(noise),
-      ...(classic ? [classicTraceWgsl(pool)] : []),
+      ...(classic ? [classicTraceWgsl(pool)] : [vsmTraceFilteredWgsl(pool, visualize)]),
     ],
     `/** 'participating' = the lane takes part in the trace. */
 ${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}

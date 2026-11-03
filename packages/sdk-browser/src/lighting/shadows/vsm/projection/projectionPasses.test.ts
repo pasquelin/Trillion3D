@@ -66,7 +66,10 @@ test('the local lights’ pass walks its own list, no vote and no barrier tying 
   const entry = functionsOf(LOCALS, ['vsmProjectLocals'])
   // A lane with no light stores its zero mask and leaves alone; the light loop runs to its own count.
   assert.equal(entry.match(/return;/g)?.length, 1)
-  assert.match(entry, /if\(own==0u\)\{\n\s*if\(pixel\.inRect\)\{textureStore\(vsmLocalMask,pixel\.pos,mask\);\}\n\s*return;/)
+  assert.match(
+    entry,
+    /if\(own==0u\)\{\n\s*if\(pixel\.inRect\)\{textureStore\(vsmLocalMask,pixel\.pos,mask\);\}\n\s*return;/,
+  )
   assert.match(entry, /for\(var lane=0u;lane<own;lane\+\+\)\{/)
   // A pixel past its list traces as a no-op.
   assert.match(entry, /let inLight=listed&&vsmLightParticipates\(k,pixel\.info,pixel\.shifted\);/)
@@ -167,9 +170,12 @@ test('the ray count that bounds the loop is the kind’s, a lane’s light not b
   }
 })
 
-test('a local light with no ray holds its tap and leaves the march, never the function', () => {
+test('a local light with no ray holds its filtered read and leaves the march, never the function', () => {
   const setup = functionsOf(LOCALS, ['vsmTraceLight'])
-  assert.match(setup, /if\(tap\)\{\n\s*result=vsmLocalTap\([^\n]*\n\s*traced=false;\n\s*\}else\{/)
+  assert.match(
+    setup,
+    /if\(rays==0u\)\{\n[^\n]*\n\s*else\{result=vsmLocalFiltered\([^\n]*\n\s*traced=false;\n\s*\}else\{/,
+  )
 })
 
 test('the view’s rays and steps are written into its uniform: a sun’s and a local light’s, the defaults without any', () => {
@@ -180,7 +186,7 @@ test('the view’s rays and steps are written into its uniform: a sun’s and a 
     return [...new Uint32Array(data.buffer, data.byteOffset + 4 * at, 4)]
   }
   project([sun])
-  assert.deepEqual(traced(), [1, 1, 4, 4], 'the rays and steps of the defaults')
+  assert.deepEqual(traced(), [0, 0, 4, 4], 'the rays and steps of the defaults')
   const trace = {
     ...{ shadowRayCountDirectional: 4, shadowRayCountLocal: 0 },
     ...{ shadowSamplesPerRayDirectional: 2, shadowSamplesPerRayLocal: 7 },
@@ -198,28 +204,42 @@ test('the view’s rays are the effective ones: the setting where the frame inte
     }
     project([sun], { trace, integrates })
     const data = upload()!.data
-    return [...new Uint32Array(data.buffer, data.byteOffset + 4 * VSM_PROJECTION_VIEW_WORD.traceRays, 2)]
+    return [
+      ...new Uint32Array(data.buffer, data.byteOffset + 4 * VSM_PROJECTION_VIEW_WORD.traceRays, 2),
+    ]
   }
   assert.deepEqual(rays([1, 4], true), [1, 4], 'an integrated frame: the setting')
-  assert.deepEqual(rays([1, 4], false), [VSM_UNFILTERED_RAYS, VSM_UNFILTERED_RAYS], 'a frame that does not: at least the unfiltered count')
-  assert.deepEqual(rays([0, 16], false), [0, 16], 'no ray stays none, a count over the floor its own')
+  assert.deepEqual(
+    rays([1, 4], false),
+    [VSM_UNFILTERED_RAYS, VSM_UNFILTERED_RAYS],
+    'a frame that does not: at least the unfiltered count',
+  )
+  assert.deepEqual(
+    rays([0, 16], false),
+    [0, 16],
+    'no ray stays none, a count over the floor its own',
+  )
 })
 
-test('a trace takes the view’s rays and steps for its kind of light, one tap along the axis where its rays are 0', () => {
+test('a trace takes the view’s rays and steps for its kind of light, the filtered read where its rays are 0', () => {
   // A projection pass reads its rays from the kind of light it traces (the loop they bound); a
   // fragment's lone trace from the light itself.
   const rays = (kind: string) => `let rays=select(vsmView.traceRays.y,vsmView.traceRays.x,${kind});`
   for (const pass of [SUNS, LOCALS, vsmPerLightProjectionWgsl(LAYOUT)])
     assert.ok(functionsOf(pass, ['vsmTraceLight']).includes(rays('VSM_TRACE_KINDS==1u')))
-  assert.ok(functionsOf(LONE, ['vsmTraceLight']).includes(rays('directional').replace('let rays', 'let viewRays')))
+  assert.ok(
+    functionsOf(LONE, ['vsmTraceLight']).includes(
+      rays('directional').replace('let rays', 'let viewRays'),
+    ),
+  )
   const trace = functionsOf(SUNS, ['vsmTraceLight'])
   for (const text of [
     'var stepCount=i32(select(vsmView.traceRays.w,vsmView.traceRays.z,directional));',
-    'let rayCap=max(rays,1u);',
-    'if(single){s=0.0;}',
+    'for(var i=0u;i<rays;i++){',
     'ditherWorld=vsm.traceDitherLocal*pd.ditherTexels*texel;',
-    'result=vsmLocalTap(lightMap,startOffset,n,true,pixel.sceneDepth);',
-    'ditherUv=select(vsmSunDitherUv(pd,length(viewPosition)),0.0,single);',
+    'else{result=vsmLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth);}',
+    'if(directional){result=vsmSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n);}',
+    'ditherUv=vsmSunDitherUv(pd,length(viewPosition));',
   ])
     assert.ok(trace.includes(text), text)
   assert.doesNotMatch(SUNS, /VSM_TRACE_RAYS|VSM_TRACE_STEPS/, 'no constant of the shader')
