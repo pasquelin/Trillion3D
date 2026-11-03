@@ -23,6 +23,9 @@ export interface AtlasStep {
   readonly records: AssetMip[]
   /** The mips added this frame, in the order they took room: their tables and bricks go up. */
   readonly added: AssetMip[]
+  /** The meshes whose field took a mip after their placements were composited — a finer one, or a coarsest one read late:
+   *  each placement of theirs holds another shape now. */
+  readonly refined: ReadonlySet<number>
 }
 
 /** Frees the assets no placement uses, clearing their records. */
@@ -86,18 +89,26 @@ function processAnswer(
 /**
  * The mips to add this frame: the coarsest mip of each mesh made, and the requests of the frame
  * before, until the frame's bytes are spent (a mip that starts below the limit is whole). A mip
- * whose bytes are still being read waits for a later frame.
+ * whose bytes are still being read waits for a later frame. `refined` takes each mesh a mip of
+ * changes once its placements were composited: a finer one, or a coarsest one read late.
  */
-function processReady(state: AtlasState, budget: AtlasBudget, records: AssetMip[]) {
+function processReady(
+  state: AtlasState,
+  budget: AtlasBudget,
+  records: AssetMip[],
+  refined: Set<number>,
+) {
   const adds: AssetMip[] = []
   let bytes = 0
-  for (const id of state.added) {
+  for (const [id, late] of state.added) {
     const mip = mipOf(state.assets[id]!.field, 0)
     if (!state.ready(mip)) {
       state.fetch(mip)
+      state.added.set(id, true)
       continue
     }
     state.added.delete(id)
+    if (late) refined.add(id)
     adds.push({ asset: id, reversed: 0 })
     bytes += brickBytes(mip)
   }
@@ -116,6 +127,7 @@ function processReady(state: AtlasState, budget: AtlasBudget, records: AssetMip[
       continue
     }
     bytes += brickBytes(mip)
+    refined.add(request.asset)
     adds.push({ asset: request.asset, reversed: request.reversed })
     records.push({ asset: request.asset, reversed: 0 })
   }
@@ -146,10 +158,11 @@ export function stepAtlas(
   processRemoves(state, records)
   const fresh: ReadRequest[] = []
   if (answer) processAnswer(state, budget, answer, records, fresh)
-  const adds = processReady(state, budget, records)
+  const refined = new Set<number>()
+  const adds = processReady(state, budget, records, refined)
   const order = budget.reverseOrder ? adds.slice().reverse() : adds
   for (const add of order) state.allocate(add, budget.blockBricks)
   for (const { field, reversed } of fresh) state.fetch(mipOf(field, reversed))
   state.requests.push(...fresh)
-  return { records: once(records), added: order }
+  return { records: once(records), added: order, refined }
 }

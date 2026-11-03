@@ -170,8 +170,7 @@ export function writeClipmapBlock(
 }
 
 /** Writes the culling record of `plan` for a view at `origin`: the clipmap's centre relative to the
- *  camera, the smallest mesh it holds, its half-extent, its range squared, its index and whether
- *  its meshes' streaming is watched. */
+ *  camera, the smallest mesh it holds, its half-extent, its range squared and its index. */
 export function writePackedClipmap(
   words: Float32Array,
   ints: Uint32Array,
@@ -179,7 +178,6 @@ export function writePackedClipmap(
   settings: GlobalDistanceFieldSettings,
   plan: ClipmapPlan,
   origin: Vec3,
-  watched: boolean,
 ) {
   const voxel = (2 * plan.extent) / clipmapResolution(settings)
   const influence = INFLUENCE_VOXELS * voxel
@@ -190,7 +188,6 @@ export function writePackedClipmap(
   words[at + 3] = minMeshRadius(settings, voxel)
   words.set([plan.extent, plan.extent, plan.extent, influence * influence], at + 4)
   ints[at + 8] = plan.index
-  ints[at + 9] = watched ? 1 : 0
 }
 
 /** Writes the regions of a clipmap into `words`: two `vec4` each, the centre relative to the clipmap's

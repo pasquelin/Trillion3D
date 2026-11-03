@@ -404,9 +404,9 @@ const FIELD_UPDATE_MEANINGS = /* @__PURE__ */ (() =>
     globalDistanceFieldAverageCulledObjectsPerCell:
       'The objects a cell of the culling grid is expected to hold, 1 to 8192, which sizes its list; 512 by default.',
     globalDistanceFieldRecacheOnStreaming:
-      'Whether a clipmap composited while a mesh had only its coarsest mip is composited again when the streaming is done; true by default.',
+      'Whether the regions of the placements that wanted a mip their mesh then took are composited again; true by default.',
     globalDistanceFieldForceRecacheOnStreaming:
-      'Whether each such update is always whole; false by default.',
+      'Whether every update of the global distance field is whole; false by default.',
     globalDistanceFieldDebugShowStats:
       'Whether the image shows, over its upper right, the pages of the global field: the most the atlas holds, those allocated and free, those of the clipmaps combined, the ones among them with no surface in them and the ones composited this image; false by default.',
     globalDistanceFieldStartDistance:

@@ -48,7 +48,6 @@ export interface MeshFieldState {
   readonly group: GPUBindGroup
   readonly objects: number
   readonly modified: ModifiedBoxes
-  readonly pendingStreaming: boolean
   /** Whether a buffer or the atlas was made anew: the bind group is not the one before. */
   readonly remade: boolean
 }
@@ -94,6 +93,9 @@ function updateScene(
   const budget = scene.budget(settings)
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
   const step = stepAtlas(atlas, budget, streaming.takeAnswer())
+  // A placement composited from fewer mips than its mesh now holds has another shape: its region is composited again.
+  if (step.refined.size && settings.globalDistanceFieldRecacheOnStreaming)
+    tracker.noteRefined(step.refined)
   const count = tracker.objects.length
   gpu.apply(atlas, step, budget, count)
   objects.ensure(count)
@@ -116,7 +118,6 @@ function updateScene(
     group,
     objects: count,
     modified: tracker.takeModified(),
-    pendingStreaming: atlas.requests.length > 0 || atlas.added.size > 0,
     remade,
   }
 }
