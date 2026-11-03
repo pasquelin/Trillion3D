@@ -33,6 +33,8 @@ export const ENGINE_METRIC_KEYS = [
   'frameHeld',
   'frameVerdict',
   'frame',
+  'image',
+  'imageAtMs',
   'drawnBecause',
   'submittedTriangles',
   'transparentMeshes',

@@ -54,7 +54,7 @@ test('a stable scene whose pipelines are compiled stays held across the frame en
     assert.equal(deviceAnswer(rt), undefined, 'no answer is owed')
     assert.equal(holdWebgpuFrame(rt, device), true)
     assert.equal(rt.run.frameHeld, true, 'a still frame, not an answer')
-    advanceImageNumber(rt.run, true)
+    advanceImageNumber(rt.run, true, rt.timing.clock)
   }
   assert.equal(rt.run.frame, frame + 5, 'every entry is a held frame')
   assert.equal(compiled.async, made, 'no compile was started by the entries')

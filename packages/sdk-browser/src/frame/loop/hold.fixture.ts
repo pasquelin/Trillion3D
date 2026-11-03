@@ -10,6 +10,7 @@ import { createTaaFrameState, STOCHASTIC_SLOTS } from '../../post/taa/frameState
 import { isFinalImage } from '../render/finalImage.ts'
 import { createImageScratch } from '../backend/state/gpu.ts'
 import { createWebgpuTimingState } from '../backend/state/timing.ts'
+import { createImageClock } from '../../diagnostic/time/imageClock.ts'
 import { createCadence } from '../../diagnostic/time/gpu/cadence.ts'
 import type { createDeferredLighting } from '../../lighting/deferred/deferred.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -113,6 +114,11 @@ export function settledRt() {
     },
     timing: {
       frameEncoder: undefined as unknown,
+      // The world's clock of its images, and the frame's stamp every image's records carry: a world
+      // that drew some before (`stampMainImage`).
+      clock: createImageClock(),
+      mainImage: 41,
+      mainAtMs: 61_234,
       // `recordHeldFrameWork` writes the row of a held frame in the real profile, as in production: a
       // hand-built object would not have the exact width of `CPU_STEP`.
       profiler: createWebgpuTimingState().profiler,

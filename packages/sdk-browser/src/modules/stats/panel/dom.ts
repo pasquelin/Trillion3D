@@ -116,9 +116,24 @@ export function detailText({ n, p50, p95, boundMs }: StatsDetail) {
   return parts.join(' · ')
 }
 
-/** Saves `text` as the file `name` (a JSON document) through the browser's download. */
-export function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+/** A time since the world started, ms, as a clock reads it: `mm:ss.mmm`, `h:mm:ss.mmm` past an
+ *  hour, the milliseconds whole. */
+export function clockOf(time: number) {
+  const ms = Math.floor(time),
+    pad = (n: number, width = 2) => String(n).padStart(width, '0')
+  const hours = Math.floor(ms / 3_600_000),
+    minutes = Math.floor(ms / 60_000) % 60,
+    seconds = Math.floor(ms / 1000) % 60
+  const mmss = `${pad(minutes)}:${pad(seconds)}.${pad(ms % 1000, 3)}`
+  return hours ? `${hours}:${mmss}` : mmss
+}
+
+/** Saves `content` as the file `name` through the browser's download: a JSON document's text, or
+ *  a file made (a snap's zip). */
+export function download(name: string, content: string | Blob) {
+  const blob =
+    typeof content === 'string' ? new Blob([content], { type: 'application/json' }) : content
+  const url = URL.createObjectURL(blob)
   const link = make('a')
   link.href = url
   link.download = name

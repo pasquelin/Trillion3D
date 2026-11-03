@@ -28,6 +28,8 @@ export const whyImage = (
   causes: string[] = ['viewMoved'],
 ): WhyImage => ({
   frame,
+  image: frame,
+  atMs: frame * 16,
   view: 0,
   role: 'main',
   verdict,
@@ -43,6 +45,8 @@ export const whyImage = (
 export const timeImage = (frame: number, verdict: TimeImage['verdict'], gpuMs: number) =>
   ({
     frame,
+    image: frame,
+    atMs: frame * 16,
     verdict,
     intervalMs: 16.7,
     refreshes: 2,
@@ -157,9 +161,13 @@ export function instrumentedWorld() {
       },
     },
   }
-  /** One frame drawn, or held still. */
-  const frame = (held = false) => {
-    for (const hook of hooks) hook({ metrics: { cpuFrameMs: 1, frameHeld: held } as FrameMetrics })
+  // The engine writes its metrics in one object, frame after frame: so does this world.
+  const metrics = {} as Record<string, unknown>
+  /** One frame drawn, or held still, with `more` of its metrics (its image's stamp, …). */
+  const frame = (held = false, more: Partial<FrameMetrics> = {}) => {
+    for (const key of Object.keys(metrics)) delete metrics[key]
+    Object.assign(metrics, { cpuFrameMs: 1, frameHeld: held, ...more })
+    for (const hook of hooks) hook({ metrics: metrics as unknown as FrameMetrics })
   }
   return { world, opened, counted, windows, frame, view }
 }

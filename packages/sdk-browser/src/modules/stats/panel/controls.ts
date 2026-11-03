@@ -15,6 +15,7 @@ import {
   type Choice,
   type Listed,
 } from './pick.ts'
+import { buildCapture, type CaptureRow } from './captureRow.ts'
 
 /** What is measured beside the sampling, a switch (`SWITCHES`): the still pose's measurement. */
 const SWITCHES = ['still'] as const
@@ -66,6 +67,8 @@ export interface ControlsBlock {
    *  again only when that changes (`keptList`). */
   everyList: (cadence: number) => readonly Listed[]
   worldList: (count: number) => readonly Listed[]
+  /** The snap's row: its button and its definition (`captureRow.ts`). */
+  capture: CaptureRow
 }
 
 /** The controls' words: their hints say the time reader's own cadence (`{every}`). */
@@ -128,9 +131,11 @@ export function buildControls(panelWords: PanelWords): ControlsBlock {
     worldLine,
   )
   const state = make('span', 't3s-state')
+  const capture = buildCapture(words)
   const actions = make('div', 't3s-group')
   actions.append(
     controlField(words, 'actions', ...ACTIONS.map((id) => buttons.get(id)!)),
+    capture.line,
     controlField(words, 'state', state),
   )
   return {
@@ -138,6 +143,7 @@ export function buildControls(panelWords: PanelWords): ControlsBlock {
     every,
     world,
     worldLine,
+    capture,
     actions,
     buttons,
     state,

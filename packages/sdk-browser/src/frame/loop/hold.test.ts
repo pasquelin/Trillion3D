@@ -101,7 +101,7 @@ test('a frame held on a compile in flight is no image: a world that compiles mea
   /** A frame entry that holds: the hold, then the frame entry's number (`renderWebgpuPages`). */
   const entry = (rt: typeof cold) => {
     const held = holdWebgpuFrame(rt, h.device)
-    advanceImageNumber(rt.run, held)
+    advanceImageNumber(rt.run, held, rt.timing.clock)
     return held
   }
   for (let i = 0; i < 3; i++) {
@@ -126,7 +126,7 @@ test('a frame held on targets the device has not granted draws nothing: it is no
   ;(rt.gpu as { targetGrant?: unknown }).targetGrant = { mode: 'held' }
   for (let i = 0; i < 3; i++) {
     const held = holdWebgpuFrame(rt, h.device)
-    advanceImageNumber(rt.run, held)
+    advanceImageNumber(rt.run, held, rt.timing.clock)
     assert.equal(held, true, 'held on the grant')
     assert.equal(rt.run.heldEmpty, true, 'it drew no image')
   }
