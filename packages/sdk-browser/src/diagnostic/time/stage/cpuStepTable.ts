@@ -1,7 +1,31 @@
 // The table of an image's CPU bounds, alone: the timing state reads its names without the
-// frame code that fills them.
-import { cpuStepTable } from './profiler.ts'
+// frame code that fills them, nor the profiler that sums them (`profiler.ts`).
 import { WEBGPU_STAGES, type WebgpuStage } from './passDeclaration.ts'
+
+/**
+ * An ordered declaration of an engine's CPU bounds: for each, the public name and the
+ * profile stage it deposits to — `null` for a sum, which is not deposited, or it would
+ * count a second time what its parts already deposited. Names, stages and write indices
+ * all come from the same table: they cannot silently misalign.
+ */
+function cpuStepTable<Table extends ReadonlyArray<readonly [string, string | null]>>(
+  table: Table,
+): {
+  names: readonly string[]
+  stages: ReadonlyArray<string | null>
+  /** Index of a bound in the profile row, read by its name and never written by hand. */
+  at: Record<Table[number][0], number>
+} {
+  return {
+    names: table.map(([name]) => name),
+    stages: table.map(([, stage]) => stage),
+    // `fromEntries` cannot yield literal keys: the declared name carries them.
+    at: Object.fromEntries(table.map(([name], index) => [name, index])) as Record<
+      Table[number][0],
+      number
+    >,
+  }
+}
 
 /**
  * CPU bounds of an image, in order: for each, its public name and the profile stage it deposits

@@ -20,12 +20,8 @@ import { pendingUrls, retainedRanks } from '../io/hostLists.ts'
 import { acceptPage, dropPage } from '../io/pageApi.ts'
 import { createArrivalSpecs } from '../../geometry/integration/arrivalSpecs.ts'
 import { endCpuFrame, fileFrameTimeOf, hostCpuStep } from '../render/cpuSteps.ts'
-import {
-  BOUNDS_AT,
-  createTimeRecord,
-  FRAME_WORD,
-  releaseRows,
-} from '../../diagnostic/time/record.ts'
+import { BOUNDS_AT, createTimeRecord, FRAME_WORD } from '../../diagnostic/time/record.ts'
+import { releaseRows } from '../../diagnostic/time/filing.ts'
 import { setWebgpuTransform, setWebgpuTransforms } from '../render/transform.ts'
 import { webgpuPlacementApi } from '../../placement/growth/webgpuGrowth.ts'
 import { composeWebgpuPlacements } from '../../placement/compose/gpuCompose.ts'

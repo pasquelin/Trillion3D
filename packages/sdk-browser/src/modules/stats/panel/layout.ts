@@ -1,4 +1,4 @@
-import { STATS_TABS, type StatsTab } from '../../../../../sdk-core/src/modules/stats/counters.ts'
+import { STATS_TABS, type StatsTab } from '../../../../../sdk-core/src/modules/stats/descriptor.ts'
 
 /** The corners of the view a panel can sit in. */
 const CORNERS = ['bottom-left', 'top-left', 'bottom-right', 'top-right'] as const

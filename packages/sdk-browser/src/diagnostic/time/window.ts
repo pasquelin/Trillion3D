@@ -1,16 +1,9 @@
-import {
-  openRowWindow,
-  rowAt,
-  rowStillAt,
-  spanFrames,
-  type RowRing,
-  type RowSpan,
-} from '../rowRing.ts'
+import { rowAt, type RowRing } from '../rowRing.ts'
+import { openRowWindow, rowStillAt, spanFrames, type RowSpan } from '../rowWindow.ts'
+import { explainWindow, timeStat } from '../../../../sdk-core/src/diagnostic/frameWindow.ts'
 import {
   explainFrame,
-  explainWindow,
   finiteOrNull,
-  timeStat,
   type GpuStageTime,
   type GpuTimeWindow,
   type TimeHandle,
@@ -26,18 +19,19 @@ import {
   OUTSIDE_AT,
   OUTSIDE_VIEW,
   PASS_WORD,
-  releaseRows,
   SAMPLE_WORD,
   STAGE_COLUMNS,
   STAGES_AT,
   type TimeRecord,
 } from './record.ts'
+import { releaseRows } from './filing.ts'
 import { CPU_STEP_STAGE } from './stage/cpuStepTable.ts'
 import { WEBGPU_STAGES } from './stage/passDeclaration.ts'
 import { sumByStage } from './stage/stageDeposits.ts'
 import { cpuClockResolutionMs, cpuNow, msSince } from './stopwatch.ts'
 import { nanosecondsToMs } from './gpu/types.ts'
-import { FRAME_VERDICTS, HELD_VERDICTS, VIEW_ROLES, viewName } from '../why/names.ts'
+import { FRAME_VERDICTS, HELD_VERDICTS, VIEW_ROLES } from '../why/names.ts'
+import { viewName } from '../why/naming.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
 type Rows = RowRing<Float64Array>

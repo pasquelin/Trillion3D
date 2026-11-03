@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { collectStats, type StatsSource } from './collect.ts'
+import { fileStats } from './filed.ts'
 import { timeReader } from './timeReader.ts'
 import { HZ120 } from '../../frame/scale/scaleFit.fixture.ts'
 import { statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
@@ -73,13 +74,17 @@ test('the stats report reads the frame time of the engine, its rate beside its m
       },
     },
   }
-  const collector = collectStats(world, statsParts(undefined))
+  // The frame is filed from the module's start, before the collector (the panel's code) arrives.
+  const parts = statsParts(undefined)
+  const filed = fileStats(world, parts)
   hook!({ metrics: { rafIntervalMs: 25, cpuFrameMs: 9, frameHeld: false } as FrameMetrics })
+  const collector = collectStats(filed, parts)
   collector.report()
   await new Promise(setImmediate)
   now = 1000
   const { summary, sections } = collector.report()!
   collector.stop()
+  filed.stop()
   assert.equal(asked.length, 1, 'one reader of the engine')
   assert.equal(summary.fps, 45)
   assert.equal(summary.frameMs, 22.2, 'the mean interval: the rate inverted')

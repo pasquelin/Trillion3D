@@ -73,6 +73,9 @@ export function coreSize(dist: string, budget = CORE_BUDGET_BYTES) {
       ? [`CDN core by source folder, minified:`, ...folders]
       : ['CDN core by source folder: no sources file, rebuild with `pnpm run build`'],
     forbidden: forbidden.map((source) => `CDN core holds ${source}, which it must never hold`),
+    stale: (sources?.stale ?? []).map(
+      (source) => `CDN core no longer holds ${source}: its held entry is stale, remove it`,
+    ),
   }
 }
 
@@ -90,12 +93,13 @@ if (import.meta.main) {
   )
   if (ci && process.versions.node !== ci && existsSync(ciBinary))
     process.exit(spawnSync(ciBinary, process.argv.slice(1), { stdio: 'inherit' }).status ?? 1)
-  const { fits, line, folders, forbidden } = coreSize(resolve('dist'))
-  console.log([line, ...forbidden, ...folders].join('\n'))
+  // A stale held entry fails the real core alone: a test's bundle holds a few sources, not all.
+  const { fits, line, folders, forbidden, stale } = coreSize(resolve('dist'))
+  console.log([line, ...forbidden, ...stale, ...folders].join('\n'))
   if (ci && process.versions.node !== ci)
     console.log(
       `Measured with Node ${process.versions.node}, not CI's ${ci}: its zlib compresses otherwise, ` +
         `so this size is not the one CI measures (install Node ${ci} with nvm to read CI's).`,
     )
-  if (!fits) process.exit(1)
+  if (!fits || stale.length) process.exit(1)
 }
