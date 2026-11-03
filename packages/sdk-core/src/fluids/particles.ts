@@ -22,6 +22,7 @@ const MAX_STEP = 1 / 15
 
 /** How particles blend: `additive` light in any order (fire), `premultiplied` cover (smoke). */
 export const PARTICLE_BLENDS = ['additive', 'premultiplied'] as const
+/** How a pool's particles blend (`ParticlePoolSpec.blend`), one of `PARTICLE_BLENDS`. */
 export type ParticleBlend = (typeof PARTICLE_BLENDS)[number]
 
 /** How a pool is made; the capacity is fixed for its life. */

@@ -215,5 +215,6 @@ export function createWorldPhysics(
   }
 }
 
-/** `world.physics`. */
+/** The world's physics (`world.physics`): off until enabled; its gravity, clock (`paused`,
+ *  `timeScale`), simulated range, water, joints and vehicles, stats and last error. */
 export type WorldPhysics = ReturnType<typeof createWorldPhysics>['handle']
