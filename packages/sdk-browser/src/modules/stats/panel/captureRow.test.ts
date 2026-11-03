@@ -1,0 +1,103 @@
+// The capture's rows: the series' button counts what it took while its images come, says its zip
+// is being made once they ended — a press then doing nothing —, wears its face again at the end,
+// says a cut apart from a fault; a stop of the viewer's is no fault; the panel going stops a series
+// running, and nothing more is said.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import type { SeriesOptions } from './series.ts'
+import type { CaptureCut, CaptureRun } from './capture.ts'
+import { bindCapture, buildCapture } from './captureRow.ts'
+import { installDocument, type FakeElement } from './dom.fixture.ts'
+import { panelWords } from './panelWords.ts'
+
+/** The capture's rows on a document, bound to a series the test runs by hand (`runs`: refused
+ *  with its signal's reason once stopped, as a capture is) and a snap it refuses (`refuse`), what
+ *  they say kept (`faults`, `cuts`). */
+function boundRows(t: TestContext) {
+  const page = installDocument()
+  t.after(page.restore)
+  const words = panelWords(undefined)
+  const rows = buildCapture(words)
+  const runs: { run: CaptureRun; done: (cut: CaptureCut | null) => void }[] = []
+  const faults: unknown[] = [],
+    cuts: CaptureCut[] = []
+  let refuse!: (error: Error) => void,
+    started = 0
+  const stop = bindCapture(
+    rows,
+    words,
+    {
+      snap: () => new Promise<void>((_, no) => (refuse = no)),
+      series: (_: SeriesOptions, run) =>
+        new Promise<CaptureCut | null>((done, no) => {
+          runs.push({ run, done })
+          run.signal?.addEventListener('abort', () => no(run.signal!.reason))
+        }),
+    },
+    {
+      started: () => void (started += 1),
+      failed: (error) => void faults.push(error),
+      cut: (cut) => void cuts.push(cut),
+    },
+  )
+  const press = (button: HTMLButtonElement) => (button as unknown as FakeElement).dispatch('click')
+  return {
+    rows,
+    runs,
+    faults,
+    cuts,
+    stop,
+    press,
+    refuse: (error: Error) => refuse(error),
+    started: () => started,
+  }
+}
+
+const turn = () => new Promise((done) => setTimeout(done, 0))
+
+test("a series' button counts, says its zip is made once its images ended, says a cut, and stops as the panel goes", async (t) => {
+  const { rows, runs, cuts, faults, stop, press, started } = boundRows(t)
+  const button = rows.series as unknown as FakeElement
+  const rest = button.textContent
+  press(rows.series)
+  assert.equal(started(), 1, 'what was said of the last capture no longer stands')
+  assert.equal(button.textContent, '⏹︎ 0 · 00:00.000', 'its stop face at once')
+  runs[0].run.progress!(3, 1500)
+  assert.equal(button.textContent, '⏹︎ 3 · 00:01.500')
+  assert.equal(button.getAttribute('aria-label'), 'Series: ⏹︎ 3 · 00:01.500', 'named as it says')
+  runs[0].run.ended!()
+  assert.equal(button.textContent, '⏳︎ 3 · zip')
+  assert.equal(button.getAttribute('aria-disabled'), 'true', 'a press does nothing now')
+  press(rows.series)
+  assert.equal(runs.length, 1, 'no second series while the zip is made')
+  assert.equal(runs[0].run.signal!.aborted, false, 'nothing left to stop')
+  const cut = { kept: 240, sinceMs: 120_000, by: 'most' } as const
+  runs[0].done(cut)
+  await turn()
+  assert.deepEqual(cuts, [cut], 'a cut said apart')
+  assert.equal(faults.length, 0, 'a cut is no fault')
+  assert.equal(button.textContent, rest)
+  assert.equal(button.getAttribute('aria-label'), 'Series')
+  assert.equal(button.getAttribute('aria-disabled'), 'false')
+  press(rows.series)
+  assert.equal(runs.length, 2)
+  stop()
+  assert.equal(runs[1].run.signal!.aborted, true, 'the panel gone, the series stops')
+  await turn()
+  assert.equal(faults.length, 0, String(faults))
+})
+
+test('a series the viewer stops before its first image is no fault; nothing is said once the panel is gone', async (t) => {
+  const { rows, runs, faults, stop, press, refuse } = boundRows(t)
+  press(rows.series)
+  press(rows.series)
+  assert.equal(runs[0].run.signal!.aborted, true)
+  await turn()
+  assert.equal(faults.length, 0, String(faults))
+  // A snap that fails after the panel went says nothing.
+  press(rows.snap)
+  stop()
+  refuse(new Error('CAPTURE_NO_IMAGE: no image drawn in 5 s'))
+  await turn()
+  assert.equal(faults.length, 0, String(faults))
+})

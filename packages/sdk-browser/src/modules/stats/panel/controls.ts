@@ -1,21 +1,26 @@
 import { READER_EVERY } from '../../../diagnostic/time/gpu/cadence.ts'
 import { timedEvery, type StatsAsk, type StatsCollector } from '../collect.ts'
 import type { ReaderState } from '../lazyReader.ts'
-import { fill, make, put, setClass, setTitle } from './dom.ts'
+import { clockOf, fill, make, put, setClass, setTitle } from './dom.ts'
+import type { PanelState } from './build.ts'
+import { IMAGE_WAIT_MS } from './capture.ts'
 import type { PanelWords } from './panelWords.ts'
 import {
   AUTO,
   autoChoice,
   controlField,
+  faceOf,
   fieldApplies,
   keptList,
+  makeAction,
   makeSelect,
   makeSwitch,
   showChoices,
   type Choice,
+  type Face,
   type Listed,
 } from './pick.ts'
-import { buildCapture, type CaptureRow } from './captureRow.ts'
+import { buildCapture, type CaptureRows } from './captureRow.ts'
 
 /** What is measured beside the sampling, a switch (`SWITCHES`): the still pose's measurement. */
 const SWITCHES = ['still'] as const
@@ -41,12 +46,6 @@ const EVERY_CHOICES = [1, 3, READER_EVERY]
 export const everyText = ({ labelOf }: PanelWords, every: number) =>
   every === 1 ? labelOf('control.everyImage') : fill(labelOf('control.everyN'), { n: every })
 
-/** A face of an action's button: its icon and its word, its hint its title. */
-interface Face {
-  text: string
-  title: string
-}
-
 /** The instruments' controls in the panel's fixed block, each a row as a summary line reads, always
  *  laid out: what is measured (the GPU's sampling, the still pose, the world read, greyed on a
  *  page of one), then the display's actions in one row and the instruments' state in its own row (ok
@@ -67,8 +66,9 @@ export interface ControlsBlock {
    *  again only when that changes (`keptList`). */
   everyList: (cadence: number) => readonly Listed[]
   worldList: (count: number) => readonly Listed[]
-  /** The snap's row: its button and its definition (`captureRow.ts`). */
-  capture: CaptureRow
+  /** The capture's rows: the snap, the series and their definition, the series' cadence and
+   *  length (`captureRow.ts`). */
+  capture: CaptureRows
 }
 
 /** The controls' words: their hints say the time reader's own cadence (`{every}`). */
@@ -76,21 +76,6 @@ const withCadence = (words: PanelWords): PanelWords => ({
   ...words,
   word: (key, field) => fill(words.word(key, field), { every: READER_EVERY }),
 })
-
-/** The face of the action `id`: `icon` and its word (`control.<id>`), its hint its title. */
-const faceOf = ({ word, labelOf }: PanelWords, id: string, icon: string): Face => ({
-  text: `${icon} ${labelOf(`control.${id}`)}`,
-  title: word(`control.${id}`, 'hint'),
-})
-
-/** An action of the controls: a button wearing its `face` (`faceOf`), named by its word. */
-function makeAction(words: PanelWords, id: (typeof ACTIONS)[number], face: Face) {
-  const button = make('button', 't3s-ctl', face.text)
-  button.type = 'button'
-  button.title = face.title
-  button.setAttribute('aria-label', words.labelOf(`control.${id}`))
-  return button
-}
 
 /** The sampling's choices: the panel's own (`AUTO`, its title the `cadence` in force, `timedEvery`:
  *  every image while the details window is open), then each the viewer may choose. */
@@ -136,6 +121,7 @@ export function buildControls(panelWords: PanelWords): ControlsBlock {
   actions.append(
     controlField(words, 'actions', ...ACTIONS.map((id) => buttons.get(id)!)),
     capture.line,
+    capture.seriesLine,
     controlField(words, 'state', state),
   )
   return {
@@ -155,13 +141,13 @@ export function buildControls(panelWords: PanelWords): ControlsBlock {
 
 /** What the readers' state row says, its hint and whether it warns: a fault first, then a world
  *  chosen that drew no frame yet, then the worst of the two readers, the instruments a build lacks
- *  named, then one not reading now (`closed`: it opens as the panel reads it, no warning); `ok`
- *  while both read. */
+ *  named; with nothing to warn of, a capture cut short (its notice), then one reader not reading
+ *  now (`closed`: it opens as the panel reads it); `ok` while both read. */
 function stateOf(
   { word, labelOf }: PanelWords,
   readers: Record<'why' | 'time', ReaderState>,
   world: ReturnType<StatsCollector['world']>,
-  fault: string | null,
+  { fault, notice }: Pick<PanelState, 'fault' | 'notice'>,
 ) {
   const said = (
     key: string,
@@ -182,7 +168,13 @@ function stateOf(
     const names = Object.entries(readers).filter(([, s]) => s === 'missing')
     return said('reader.missing', { names: names.map(([name]) => `diagnostic.${name}`).join(', ') })
   }
-  return worst ? said(`reader.${worst}`, {}, worst !== 'closed') : said('reader.ok', {}, false)
+  if (worst && worst !== 'closed') return said(`reader.${worst}`)
+  if (notice) {
+    const why = fill(labelOf(`capture.cut.${notice.by}`), { s: IMAGE_WAIT_MS / 1000 })
+    const values = { kept: notice.kept, time: clockOf(notice.sinceMs), why }
+    return said('capture.cut', values, false)
+  }
+  return worst ? said('reader.closed', {}, false) : said('reader.ok', {}, false)
 }
 
 /** The choices as `collector` stands: the sampling and the page's worlds (greyed on a page of
@@ -202,7 +194,7 @@ export function renderControls(
   block: ControlsBlock,
   words: PanelWords,
   collector: StatsCollector,
-  fault: string | null,
+  shown: Pick<PanelState, 'fault' | 'notice'>,
 ) {
   renderSelects(block, collector)
   const { ask } = collector
@@ -213,7 +205,7 @@ export function renderControls(
     face = ask.paused ? block.faces.resume : block.faces.pause
   put(pause, face.text)
   setTitle(pause, face.title)
-  const state = stateOf(words, collector.readers(), collector.world(), fault)
+  const state = stateOf(words, collector.readers(), collector.world(), shown)
   put(block.state, state.text)
   setTitle(block.state, state.hint)
   setClass(block.state, state.warn ? 't3s-state t3s-warn' : 't3s-state')

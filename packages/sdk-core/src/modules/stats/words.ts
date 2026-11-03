@@ -324,7 +324,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.capture': word(
     'Capture',
-    "A snap of the next image: its picture and its record, in one zip named by the image's number and time.",
+    "A snap of the next image, or a series of them over a time: each picture with its record, in one zip named by the first image's number and time.",
   ),
   'control.snap': word(
     'Snap',
@@ -332,9 +332,49 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'control.definition': word(
     'Definition',
-    "The height of the snap's picture, the view's aspect kept (720p by default: to see, not to read a pixel); native, the canvas's own.",
+    "The height of the pictures a snap or a series takes, and of a record's video, the view's aspect kept (720p by default: to see, not to read a pixel); native, the canvas's own.",
   ),
   'definition.native': word('native', "The canvas's own size, every pixel drawn."),
+  'control.series': word(
+    'Series',
+    'Takes a picture of the view at the cadence chosen below, for the time chosen, each with its record; then one zip: the PNGs and index.json, the records grouped by image in time order. At every image, it records a video instead, each image a frame. Pressed again, it stops: the zip is made of what it took. Past {most} pictures, or {frames} images of video, it stops and says so.',
+  ),
+  'control.seriesRow': word('Series', 'How often the series takes a picture, and for how long.'),
+  'control.seriesEvery': word(
+    'Every',
+    'How often the series takes a picture; every image records a video, each image a frame of it.',
+  ),
+  'control.seriesFor': word('For', 'How long the series runs, or until it is stopped.'),
+  'series.every': word('every {s} s', 'The time between two pictures of the series.'),
+  'series.for': word('for {s} s', 'How long the series runs.'),
+  'series.everyImage': word(
+    'every image (video)',
+    "Every image the view draws, each a frame of a video (record.webm, or record.mp4 where the browser encodes no WebM), its number and time shown in the frame's corner, the key to its record in index.json; the first one also as a PNG.",
+  ),
+  'series.untilStopped': word(
+    'until stopped',
+    'The series runs until its button is pressed again.',
+  ),
+  'series.running': word(
+    '⏹︎ {n} · {time}',
+    'The pictures taken and the time since the first. Press to stop: the zip is made of what it took.',
+  ),
+  'series.saving': word(
+    '⏳︎ {n} · zip',
+    'The images ended: their zip is being made, saved once made.',
+  ),
+  'capture.cut': word(
+    'Cut at {kept} images · {time}',
+    'The capture was cut short of what it was asked, its zip saved all the same: {why}.',
+  ),
+  'capture.cut.most': word(
+    'it reached the most it keeps',
+    'A series keeps so many pictures at most, a record so many images: past them it ends.',
+  ),
+  'capture.cut.stall': word(
+    'no image was drawn for {s} s (the page hidden, or the view held)',
+    'The view drew nothing for that long: the capture ended with what it had.',
+  ),
   'control.resume': word('Resume', 'The figures shown follow the instruments again.'),
   'control.reset': word(
     'Reset',

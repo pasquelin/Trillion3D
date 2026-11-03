@@ -101,7 +101,9 @@ export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'heldOnAnswer',
   'targetsAwaited',
 ])
-/** What one frame cost and held: times, triangles, pages, memory. */ export interface FrameMetrics
+/** What one frame cost and held: times, triangles, pages, memory. The world's own, rewritten in
+ *  place each frame, its views' too (`views`): a reader that keeps one copies it (`jsonCopy`). */
+export interface FrameMetrics
   extends ShadowFrameMetrics, TextureFrameMetrics, GpuMemoryFrameMetrics {
   /** Time between two frames, ms: from the rAF timestamp of the frame drawn before this one to its
    *  own, frames held for the readbacks spanned, so a whole number of `displayRefreshMs` on a
