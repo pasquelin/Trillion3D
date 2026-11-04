@@ -2,6 +2,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { PathTracingGpu } from './gpuState.ts'
 import { varianceLevels } from './framePlan.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 
 /**
  * THE ERROR CHAIN'S MIPS (`ptBuildAdaptiveError`, one dispatch a level): each level of the chain that adaptive sampling reads is made from the one above it, from the first level the accumulation
@@ -27,7 +28,7 @@ export function encodeErrorMips(
         layout: pipelines.errorLayout,
         entries: [
           { binding: 0, resource: { buffer: gpu.errorLevels[level]! } },
-          { binding: 1, resource: variance.createView({ baseMipLevel: level, mipLevelCount: 1 }) },
+          { binding: 1, resource: levelView(variance, level) },
           {
             binding: 2,
             resource: variance.createView({ baseMipLevel: level + 1, mipLevelCount: 1 }),

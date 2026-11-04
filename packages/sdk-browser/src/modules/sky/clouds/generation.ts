@@ -3,6 +3,7 @@ import { computeStorageTextureEntry, sequentialEntries } from '../../../gpu/core
 import { buildComputeStages } from '../../../gpu/core/computeStages.ts'
 import { cloudMipKernels, mipLevelsOf, mipPasses } from './mips.ts'
 import type { MipFilter } from './mipsWgsl.ts'
+import { levelView } from '../../../gpu/core/textureViews.ts'
 
 /**
  * WHAT THE CLOUD TEXTURES' GENERATORS SHARE: the way a generator compiles its kernels over one bind
@@ -86,7 +87,7 @@ export async function generateTexture<E extends string>(
   const group = device.createBindGroup({
     label,
     layout,
-    entries: sequentialEntries([texture.createView({ baseMipLevel: 0, mipLevelCount: 1 })]),
+    entries: sequentialEntries([levelView(texture, 0)]),
   })
   const [x, y] = size
   const workgroups = [x / groupTexels, y / groupTexels, 1] as const

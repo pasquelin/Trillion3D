@@ -1,6 +1,7 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { BEND_MAX_LAYERS } from './bendDispatches.ts'
 import { BEND_OUTPUT_FORMAT } from './bendWgsl.ts'
+import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
 
 /** The lanes of the ranks' uniform: `BEND_MAX_LAYERS` words, none marked by the rank no light has. */
 const NO_RANK = 0xffffffff
@@ -73,10 +74,8 @@ export function bendTargetFor(
   const target: BendTarget = {
     texture,
     ranks,
-    array: texture.createView({ dimension: '2d-array' }),
-    layers: Array.from({ length: count }, (_, layer) =>
-      texture.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 }),
-    ),
+    array: arrayView(texture),
+    layers: eachLayerView(texture, count),
     width,
     height,
   }

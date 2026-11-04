@@ -7,7 +7,6 @@ import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 import {
   computeBufferEntry,
   computeStorageTextureEntry,
-  computeTextureEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import { variantLabel, type ContractKey } from '../../../deferred/contractCuts.ts'
@@ -18,6 +17,7 @@ import { SAMPLED_GROUP } from '../../layout.ts'
 import { COMPLEXITY_ENTRY_WORDS, COMPLEXITY_MAX_LIGHTS } from './entries.ts'
 import { COST_ENTRY, costWgsl } from './costWgsl.ts'
 import { REPLAY_ENTRY, replayWgsl } from './replayWgsl.ts'
+import { geometryLayoutEntries } from '../../geometryLayout.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -59,10 +59,7 @@ export interface ComplexityRequest {
 }
 
 const costLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
-  computeTextureEntry(D.words, 'uint', '2d-array'),
-  computeTextureEntry(D.depth, 'depth', '2d'),
-  computeBufferEntry(D.view, 'uniform'),
-  computeBufferEntry(D.lights, 'read-only-storage'),
+  ...geometryLayoutEntries(),
   computeBufferEntry(D.tiles, 'read-only-storage'),
   computeBufferEntry(D.sunRanks, 'read-only-storage'),
   computeBufferEntry(B.params, 'uniform'),

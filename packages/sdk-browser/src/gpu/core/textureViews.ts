@@ -5,6 +5,10 @@ export const arrayView = (texture: GPUTexture) => texture.createView({ dimension
 export const layerView = (texture: GPUTexture, baseArrayLayer: number) =>
   texture.createView({ dimension: '2d', baseArrayLayer, arrayLayerCount: 1 })
 
+/** The `layers` layers of a layered texture `texture`, each alone as a 2D view. */
+export const eachLayerView = (texture: GPUTexture, layers: number) =>
+  Array.from({ length: layers }, (_, layer) => layerView(texture, layer))
+
 /** Mip `level` of a layered texture `texture`, alone, as a one-level array. */
 export const arrayLevelView = (texture: GPUTexture, level: number) =>
   texture.createView({ dimension: '2d-array', baseMipLevel: level, mipLevelCount: 1 })

@@ -4,6 +4,8 @@ import { preparedPipeline } from '../deferred/fullscreen.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { RECT_ATLAS_ADD_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
+import { imageTexture } from '../../gpu/core/imageTexture.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 
 /** The format a picture is held in while it is drawn into the atlas: 8 bits a channel, read as a colour in the working space (sRGB decoded). */
 const PICTURE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
@@ -41,20 +43,15 @@ const pictureMipCount = (width: number, height: number) =>
  */
 export function pictureView(device: GPUDevice, encoder: GPUCommandEncoder, image: HostImage) {
   const levels = pictureMipCount(image.width, image.height)
-  const texture = device.createTexture({
-    label: 'Trillion3D rect light picture',
-    size: [image.width, image.height],
-    format: PICTURE_FORMAT,
-    mipLevelCount: levels,
-    usage:
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.COPY_DST |
-      GPUTextureUsage.RENDER_ATTACHMENT,
-  })
-  device.queue.copyExternalImageToTexture(
-    { source: image as unknown as GPUCopyExternalImageSource },
-    { texture, premultipliedAlpha: false },
-    { width: image.width, height: image.height },
+  const texture = imageTexture(
+    device,
+    {
+      label: 'Trillion3D rect light picture',
+      size: { width: image.width, height: image.height },
+      format: PICTURE_FORMAT,
+      mipLevelCount: levels,
+    },
+    image,
   )
   const pipeline = pictureProgram(device).get()!
   const sampler = postSamplers(device).clamped
@@ -63,7 +60,7 @@ export function pictureView(device: GPUDevice, encoder: GPUCommandEncoder, image
       label: RECT_ATLAS_ADD_PASS,
       colorAttachments: [
         {
-          view: texture.createView({ baseMipLevel: level, mipLevelCount: 1 }),
+          view: levelView(texture, level),
           loadOp: 'clear',
           storeOp: 'store',
         },

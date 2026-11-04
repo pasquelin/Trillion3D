@@ -245,3 +245,13 @@ export function writeSkyLightRead(
   out.set([diffuseTraced ? 1 : 0, 0, 0, 0], 20)
   return out
 }
+
+/** Where a view reads the sky light, after the four bindings of a colour from `tone` on. */
+export const skyLightAfterTone = (tone: number) =>
+  ({
+    group: 0,
+    cube: tone + 4,
+    sampler: tone + 5,
+    harmonics: tone + 6,
+    params: tone + 7,
+  }) as const

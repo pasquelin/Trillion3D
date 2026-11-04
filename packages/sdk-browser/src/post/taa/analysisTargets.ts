@@ -17,6 +17,7 @@ import { MEASURE_LAYER_COUNT, MEASURE_LAYERS } from './flickerLumaWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { slotsOf, type FrameSequence } from './historyFrames.ts'
 import type { HistoryFormats } from './historyShape.ts'
+import { layerView } from '../../gpu/core/textureViews.ts'
 
 /** The closest occluders scattered where they stood: a word per render texel, and a second one
  *  under an orthographic projection (`velocityWgsl.ts`), made by the first orthographic image. */
@@ -177,8 +178,7 @@ function createTextureMaker(
       const made = texture(label, format, layers)
       return {
         all: made.createView({ dimension: '2d-array' }),
-        layer: (at: number) =>
-          made.createView({ dimension: '2d', baseArrayLayer: at, arrayLayerCount: 1 }),
+        layer: (at: number) => layerView(made, at),
       }
     },
     /** One target for each of `formats`, named by it. */

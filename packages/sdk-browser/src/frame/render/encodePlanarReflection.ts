@@ -43,6 +43,7 @@ import {
   type PlanarPipelines,
 } from '../../lighting/planarReflection/pipelines.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { layerView } from '../../gpu/core/textureViews.ts'
 
 /**
  * THE PLANAR REFLECTIONS IN THE FRAME (`context.scenePlanarReflection`). Before the main view is drawn, each reflection the viewer faces and whose box meets the view's
@@ -308,7 +309,7 @@ function firstLayer(state: PlanarState, target: GPUTexture) {
   if (state.layer?.target !== target)
     state.layer = {
       target,
-      view: target.createView({ dimension: '2d', baseArrayLayer: 0, arrayLayerCount: 1 }),
+      view: layerView(target, 0),
     }
   return state.layer.view
 }

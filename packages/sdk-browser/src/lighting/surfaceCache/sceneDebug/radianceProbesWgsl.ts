@@ -18,7 +18,7 @@ import {
 } from '../../bounce/irradianceField/gatherWgsl.ts'
 import { FIELD_MAP_BORDER } from '../../bounce/irradianceField/mapsWgsl.ts'
 import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
-import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightAfterTone, skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
 import { visualizeTonemapWgsl } from './visualizeTonemap.ts'
 
 /**
@@ -48,13 +48,7 @@ export const RADIANCE_PROBE_BINDINGS = {
 const B = RADIANCE_PROBE_BINDINGS
 
 /** Where the draw reads the sky light, after the colour's four bindings: the radiance cache's sky share resolved to the sky along the normal (`skyProbeRadiance`). */
-export const RADIANCE_PROBE_SKY_LIGHT = {
-  group: 0,
-  cube: B.tone + 4,
-  sampler: B.tone + 5,
-  harmonics: B.tone + 6,
-  params: B.tone + 7,
-} as const
+export const RADIANCE_PROBE_SKY_LIGHT = skyLightAfterTone(B.tone)
 
 /** Words of the view's uniform: the view-projection, then the level, what it shows, its flags and the adaptive probes a cell may hold, then the size of the sphere over the cell and the display's size. */
 export const RADIANCE_PROBE_VIEW_WORDS = 24
