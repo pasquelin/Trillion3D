@@ -27,3 +27,119 @@ test('a listener that leaves while it is told does not skip the next one', () =>
   listeners.emit()
   assert.deepEqual(heard, ['first', 'second', 'second'])
 })
+
+test('with several listeners, one added while told waits for the next emit and one that left is still told', () => {
+  const listeners = createListeners()
+  const heard: string[] = []
+  const late = () => heard.push('late')
+  const second = () => heard.push('second')
+  listeners.subscribe(() => {
+    heard.push('first')
+    listeners.subscribe(late)
+    listeners.unsubscribe(second)
+  })
+  listeners.subscribe(second)
+  listeners.emit()
+  assert.deepEqual(heard, ['first', 'second'])
+  listeners.emit()
+  assert.deepEqual(heard, ['first', 'second', 'first', 'late'])
+})
+
+test('a single listener is told in place: one it adds is told in the same emit', () => {
+  const listeners = createListeners()
+  const heard: string[] = []
+  let added = false
+  listeners.subscribe(() => {
+    heard.push('only')
+    if (!added) {
+      added = true
+      listeners.subscribe(() => heard.push('added'))
+    }
+  })
+  listeners.emit()
+  assert.deepEqual(heard, ['only', 'added'])
+})
+
+test('the list told is rebuilt when a listener comes or goes, and kept otherwise', () => {
+  const listeners = createListeners<[number]>()
+  const heard: string[] = []
+  const a = (n: number) => heard.push(`a${n}`)
+  const b = (n: number) => heard.push(`b${n}`)
+  listeners.subscribe(a)
+  const leave = listeners.subscribe(b)
+  listeners.emit(1)
+  listeners.subscribe(a)
+  listeners.emit(2)
+  leave()
+  leave()
+  listeners.emit(3)
+  listeners.subscribe(b)
+  listeners.emit(4)
+  listeners.clear()
+  listeners.emit(5)
+  assert.deepEqual(heard, ['a1', 'b1', 'a2', 'b2', 'a3', 'a4', 'b4'])
+  assert.equal(listeners.size, 0)
+})
+
+test('an error from a listener stops the emit and leaves the set intact; size and returns are plain', () => {
+  const listeners = createListeners()
+  const heard: string[] = []
+  listeners.subscribe(() => {
+    throw new Error('boom')
+  })
+  listeners.subscribe(() => heard.push('after'))
+  assert.throws(() => listeners.emit(), /boom/)
+  assert.deepEqual(heard, [])
+  assert.equal(listeners.size, 2)
+  assert.equal(
+    listeners.unsubscribe(() => undefined),
+    undefined,
+  )
+  assert.equal(listeners.clear(), undefined)
+  assert.equal(listeners.subscribe(() => undefined)(), undefined)
+})
+
+test('an empty set tells nobody, and a pair told twice is the same pair', () => {
+  const listeners = createListeners<[string]>()
+  listeners.emit('x')
+  const seen: string[] = []
+  const f = (word: string) => seen.push(word)
+  listeners.subscribe(f)
+  listeners.subscribe(f)
+  assert.equal(listeners.size, 1)
+  listeners.emit('y')
+  assert.deepEqual(seen, ['y'])
+})
+
+test('several listeners told again and again copy the set once, and again only when one comes or goes', () => {
+  const set = createListeners()
+  const first = () => {}
+  set.subscribe(first)
+  set.subscribe(() => {})
+  const walk = Set.prototype[Symbol.iterator]
+  let copies = 0
+  Set.prototype[Symbol.iterator] = function (this: Set<unknown>) {
+    copies++
+    return walk.call(this)
+  } as typeof walk
+  try {
+    for (let k = 0; k < 3; k++) set.emit()
+    assert.equal(copies, 1)
+    set.subscribe(first)
+    set.unsubscribe(() => {})
+    set.emit()
+    assert.equal(copies, 1, 'nothing came nor went')
+    set.subscribe(() => {})
+    set.emit()
+    assert.equal(copies, 2)
+  } finally {
+    Set.prototype[Symbol.iterator] = walk
+  }
+})
+
+test('a method handed on unbound does not compile', () => {
+  const set = createListeners()
+  // @ts-expect-error `this` is the set: `() => set.emit()` instead.
+  const handed: (this: void) => void = set.emit
+  assert.throws(() => handed(), TypeError)
+})

@@ -8,7 +8,7 @@ import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 export const familyRefusals = createListeners<[error: EngineError]>()
 /** One family of the table: its name, the one loader (`onDemand.ts`), its refusal told. */
 const family = <M>(name: string, load: () => Promise<M>) =>
-  onDemand(name, load, familyRefusals.emit)
+  onDemand(name, load, (error) => familyRefusals.emit(error))
 
 /**
  * The engine's optional families, each the code of one module the CDN bundle makes a chunk

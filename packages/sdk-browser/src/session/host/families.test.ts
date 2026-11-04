@@ -16,7 +16,9 @@ const turn = () => new Promise((wake) => setImmediate(wake))
  *  refusals told as the table tells them. */
 function standIn<N extends keyof typeof families>(t: TestContext, name: N, load: () => unknown) {
   const real = families[name]
-  families[name] = onDemand(name, load as never, familyRefusals.emit) as (typeof families)[N]
+  families[name] = onDemand(name, load as never, (error) =>
+    familyRefusals.emit(error),
+  ) as (typeof families)[N]
   t.after(() => void (families[name] = real))
 }
 
