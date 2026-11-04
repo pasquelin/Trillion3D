@@ -1,6 +1,7 @@
 # The frame, in order
 
-One WebGPU image is one command buffer, encoded in this order:
+One WebGPU image is one encoder, encoded in this order; on Apple's GPUs it reaches the queue as one
+command buffer a pass, all at its submit (`gpu/core/commandPieces.ts`):
 
 | Stage | Code |
 | - | - |
