@@ -30,6 +30,7 @@ import {
   PT_VIEW_FLAG,
   PT_VIEW_STRIDE,
 } from './viewWgsl.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 
 /** Everything an image of the path tracer is encoded from. */
 export interface PathTracingImageContext {
@@ -144,7 +145,7 @@ function accumulateGroup(context: PathTracingImageContext, read: number, write: 
       { binding: B.varianceIn, resource: before.variance.createView() },
       {
         binding: B.varianceOut,
-        resource: after.variance.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+        resource: levelView(after.variance, 0),
       },
       { binding: B.varianceDims, resource: { buffer: gpu.varianceDims } },
       { binding: B.depthIn, resource: before.depth.createView() },

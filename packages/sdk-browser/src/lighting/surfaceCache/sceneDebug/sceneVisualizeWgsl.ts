@@ -9,7 +9,7 @@ import {
   lightReadDeps,
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
-import { skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightAfterTone, skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
 import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
 import { CACHE_WORDS_WGSL } from '../../bounce/cache/cacheWordsWgsl.ts'
 import { bounceBindingsWgsl } from '../../bounce/gridWgsl.ts'
@@ -55,13 +55,7 @@ export const SCENE_VISUALIZE_BINDINGS = {
 const B = SCENE_VISUALIZE_BINDINGS
 
 /** Where the draw reads the sky light, after the colour's four bindings. */
-export const SCENE_VISUALIZE_SKY_LIGHT = {
-  group: 0,
-  cube: B.tone + 4,
-  sampler: B.tone + 5,
-  harmonics: B.tone + 6,
-  params: B.tone + 7,
-} as const
+export const SCENE_VISUALIZE_SKY_LIGHT = skyLightAfterTone(B.tone)
 
 /** Where the draw reads what a hit finds for the scene view's mode `mode` (a layer mode reads the layer it names, the coverage mode marks the mesh cards it met): the global field, its object grid and the surface cache. The cache's layers take eleven bindings past its tables, so the placements' table follows them. */
 export const sceneVisualizeHit = (

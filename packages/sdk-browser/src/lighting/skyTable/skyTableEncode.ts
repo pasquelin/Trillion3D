@@ -3,6 +3,7 @@ import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky
 import { PT_SKY_BINDINGS } from '../pathTracing/buildPrograms.ts'
 import { SKY_TABLE_BLOCK, type SkyTable } from './skyTable.ts'
 import { skyTableStagesOf } from './skyTableStages.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 
 /**
  * The sky's table `table` made from the sky light's cube (`set`): the radiance and the density of every cell of the equal-area map (`ptSkyPrepare`), the density's mip chain down to the one
@@ -24,8 +25,7 @@ export function encodeSkyTable(
   for (let level = 0; level <= mips; level++)
     sizes[(level * SKY_TABLE_BLOCK) / 4] = Math.max(size >> Math.min(level, mips), 1)
   device.queue.writeBuffer(table.build, 0, sizes)
-  const pdfLevel = (level: number) =>
-    table.pdf.createView({ baseMipLevel: level, mipLevelCount: 1 })
+  const pdfLevel = (level: number) => levelView(table.pdf, level)
   const sky = device.createBindGroup({
     layout: layouts[0],
     entries: skyLightReadBindEntries(PT_SKY_BINDINGS, set),

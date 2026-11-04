@@ -1,6 +1,7 @@
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 
 /** One image: its texture and the view the passes name — every mip level of it. */
 export interface Image {
@@ -29,9 +30,7 @@ export function imageOf(
     usage,
     mipLevelCount: mips,
   })
-  const levels = Array.from({ length: mips }, (_, at) =>
-    texture.createView({ baseMipLevel: at, mipLevelCount: 1 }),
-  )
+  const levels = Array.from({ length: mips }, (_, at) => levelView(texture, at))
   return { texture, view: texture.createView(), levels }
 }
 

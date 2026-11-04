@@ -2,10 +2,8 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { rand3dPcg16 } from '../../../../../math/src/wgsl/sampling.ts'
 import {
-  computeStorageEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
-  computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import {
   FRAMES_FORMAT,
@@ -14,6 +12,7 @@ import {
   RESERVOIR_PAST_WGSL,
   RESERVOIR_WGSL,
 } from './commonWgsl.ts'
+import { resampleEntries } from './resampleWgsl.ts'
 
 const B = RESERVOIR_BINDINGS
 
@@ -26,12 +25,7 @@ export const IMAGE_ENTRIES = {
 
 /** The layout of the pixel kernels' group 0: the resampling kernels' bindings, the textures of light read (the upsampling's, the last image's accumulation) and the three written. */
 export const imageEntries = () => [
-  computeUniformEntry(B.params, { hasDynamicOffset: true }),
-  computeTextureEntry(B.blue, 'float'),
-  computeStorageEntry(B.poolA, true),
-  computeStorageEntry(B.poolB, true),
-  computeTextureEntry(B.normals, 'float'),
-  computeTextureEntry(B.vectors, 'uint'),
+  ...resampleEntries(),
   computeTextureEntry(B.lightIn, 'unfilterable-float'),
   computeTextureEntry(B.restIn, 'unfilterable-float'),
   computeTextureEntry(B.historyLight, 'unfilterable-float'),

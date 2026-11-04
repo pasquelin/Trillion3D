@@ -11,6 +11,7 @@ import { downsampleGroup, downsampleUniform } from '../../filters/downsampleChai
 import { filterPrograms } from '../../filters/filterPrograms.ts'
 import { heldImageTexture } from '../../filters/heldImage.ts'
 import { fullscreenDraw } from '../../filters/fullscreenDraw.ts'
+import { levelView } from '../../../gpu/core/textureViews.ts'
 
 /** The format the dirt mask is held in: a picture of display colours, read as linear light. */
 const DIRT_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
@@ -54,7 +55,7 @@ function drawLevels(
     const uniform = downsampleUniform(device, BLOOM_PASS, sizeAt(level), sizeAt(level - 1))
     const reads = texture.createView({ baseMipLevel: level - 1, mipLevelCount: 1 })
     const group = downsampleGroup(device, filters, reads, uniform)
-    draw(encoder, texture.createView({ baseMipLevel: level, mipLevelCount: 1 }), pipeline, group)
+    draw(encoder, levelView(texture, level), pipeline, group)
     retire(device, uniform)
   }
   return true
@@ -84,7 +85,7 @@ export function createDirtMask(device: GPUDevice) {
       }
       leveled ||= drawLevels(device, encoder, texture, levels)
       if (!leveled) return undefined
-      return (views[level] ??= texture.createView({ baseMipLevel: level, mipLevelCount: 1 }))
+      return (views[level] ??= levelView(texture, level))
     },
     /** Bytes of the mask's texture. */
     get bytes() {

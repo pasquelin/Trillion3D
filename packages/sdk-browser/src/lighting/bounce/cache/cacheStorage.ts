@@ -21,6 +21,7 @@ import {
   type CacheShape,
   type CacheTemp,
 } from './cacheLayout.ts'
+import { levelView } from '../../../gpu/core/textureViews.ts'
 
 /** The atlases of the cache: the raw one, the final one with its border and levels of detail and the sky's share (a texel where it is not
  *  kept), and, for the levels of detail the final atlas does not hold, a texel each that the fixup's kernel writes to. */
@@ -69,9 +70,7 @@ function cacheAtlases(device: GPUDevice, shape: CacheShape, slots: number) {
       /** The levels of detail of the final maps, each alone, as the fixup's kernel writes them: the levels the atlas holds, then a texel each
        *  for the levels it does not. */
       levels: [
-        ...Array.from({ length: mipmaps }, (_, level) =>
-          final.createView({ baseMipLevel: level, mipLevelCount: 1 }),
-        ),
+        ...Array.from({ length: mipmaps }, (_, level) => levelView(final, level)),
         ...spare.map((texture) => texture.createView()),
       ],
     },

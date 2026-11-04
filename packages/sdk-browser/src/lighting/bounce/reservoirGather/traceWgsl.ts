@@ -2,31 +2,21 @@ import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../rays/sceneTrace/sc
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
-import {
-  computeStorageEntry,
-  computeTextureEntry,
-  computeUniformEntry,
-} from '../../../gpu/core/computeBindings.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { sceneTraceAvoidWgsl } from '../../rays/sceneTrace/avoidWgsl.ts'
 import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../../surfaceCache/hitWgsl.ts'
 import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../screen/traceTracedWgsl.ts'
 import { tracedHitLightWgsl } from '../tracedHitWgsl.ts'
-import { RESERVOIR_BINDINGS, RESERVOIR_WGSL } from './commonWgsl.ts'
-
-const B = RESERVOIR_BINDINGS
+import { RESERVOIR_WGSL } from './commonWgsl.ts'
+import { reservoirPoolEntries } from './resampleWgsl.ts'
 
 /** The entry point of the ray kernel. */
 export const RESERVOIR_TRACE_ENTRY = 'reservoirTrace'
 
 /** The layout of the ray kernel's group 0: the parameters at a dynamic offset, the blue noise, the two pools, the normals, the cut's tables and the cards a hit reads (in the format `light`). */
 export const reservoirTraceEntries = (light: LightAtlasFormat = WORD_LIGHT_FORMAT) => [
-  computeUniformEntry(B.params, { hasDynamicOffset: true }),
-  computeTextureEntry(B.blue, 'float'),
-  computeStorageEntry(B.poolA, true),
-  computeStorageEntry(B.poolB, true),
-  computeTextureEntry(B.normals, 'float'),
+  ...reservoirPoolEntries(),
   ...dagReadLayoutEntries(),
   ...surfaceHitCardsLayoutEntries(TRACE_TRACED_HIT, light),
 ]
