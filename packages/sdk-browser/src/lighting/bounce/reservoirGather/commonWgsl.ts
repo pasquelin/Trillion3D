@@ -2,6 +2,11 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel, pixelToNdc, slabPerspective } from '../../../../../math/src/wgsl/projection.ts'
 import { equalAreaDecode, equalAreaEncode } from '../../../../../math/src/wgsl/octahedral.ts'
 import { hammersley16, interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
+import {
+  computeStorageEntry,
+  computeTextureEntry,
+  computeUniformEntry,
+} from '../../../gpu/core/computeBindings.ts'
 import { VECTOR_CODEC_WGSL } from '../../../post/taa/velocityWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { SP_REFLECTION } from '../screen/commonWgsl.ts'
@@ -28,6 +33,15 @@ export const RESERVOIR_BINDINGS = {
   framesOut: 43,
 } as const
 const B = RESERVOIR_BINDINGS
+
+/** The head of the layouts of every kernel over the pools: the parameters at a dynamic offset, the blue noise, the two pools and the normals. */
+export const reservoirPoolEntries = () => [
+  computeUniformEntry(B.params, { hasDynamicOffset: true }),
+  computeTextureEntry(B.blue, 'float'),
+  computeStorageEntry(B.poolA, true),
+  computeStorageEntry(B.poolB, true),
+  computeTextureEntry(B.normals, 'float'),
+]
 
 /** The format of the pixels' light textures (the colour and, in the alpha, whether the pixel answered or the variance) and of the frames' (the share of the longest history, the pixel's linear depth). */
 export const LIGHT_FORMAT = 'rgba16float' as const

@@ -17,7 +17,7 @@ import {
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { arrayLevelView } from '../../gpu/core/textureViews.ts'
+import { arrayLevelView, arrayView } from '../../gpu/core/textureViews.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 import {
   CUBE_AVERAGE_BINDINGS,
@@ -255,7 +255,7 @@ function filterGroup(device: GPUDevice, build: CubeBuild, scratch: Scratch, leve
       },
       {
         binding: CUBE_FILTER_BINDINGS.source,
-        resource: scratch.source.createView({ dimension: '2d-array' }),
+        resource: arrayView(scratch.source),
       },
       { binding: CUBE_FILTER_BINDINGS.filtered, resource: arrayLevelView(build.texture, level) },
     ],

@@ -1,6 +1,7 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
+import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { keptTexture } from './keptTexture.ts'
 import { CLOSEST_FORMAT, MARKS_FORMAT } from './velocityWgsl.ts'
 import { REPROJECTED_FORMAT, FLICKER_FORMAT } from './reprojectWgsl.ts'
@@ -17,7 +18,6 @@ import { MEASURE_LAYER_COUNT, MEASURE_LAYERS } from './flickerLumaWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { slotsOf, type FrameSequence } from './historyFrames.ts'
 import type { HistoryFormats } from './historyShape.ts'
-import { layerView } from '../../gpu/core/textureViews.ts'
 
 /** The closest occluders scattered where they stood: a word per render texel, and a second one
  *  under an orthographic projection (`velocityWgsl.ts`), made by the first orthographic image. */
@@ -177,7 +177,7 @@ function createTextureMaker(
     layered(label: string, format: GPUTextureFormat, layers: number) {
       const made = texture(label, format, layers)
       return {
-        all: made.createView({ dimension: '2d-array' }),
+        all: arrayView(made),
         layer: (at: number) => layerView(made, at),
       }
     },

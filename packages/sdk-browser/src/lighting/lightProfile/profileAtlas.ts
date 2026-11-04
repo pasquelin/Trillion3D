@@ -1,6 +1,7 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { textureLimits } from '../../gpu/core/textureLimits.ts'
+import { arrayView } from '../../gpu/core/textureViews.ts'
 import { PROFILE_SIDE } from './profileCodec.ts'
 import { resampleProfile } from './profileResample.ts'
 import { createProfileSlots } from './profileSlots.ts'
@@ -19,7 +20,7 @@ function makeAtlasTexture(device: GPUDevice, side: number, slices: number) {
     format: PROFILE_ATLAS_FORMAT,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
   })
-  return { texture, view: texture.createView({ dimension: '2d-array' }) }
+  return { texture, view: arrayView(texture) }
 }
 
 /** The texels of each profile laid on the atlas's side, kept while the atlas is that side: an atlas made again for more profiles
