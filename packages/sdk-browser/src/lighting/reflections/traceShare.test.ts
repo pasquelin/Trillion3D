@@ -8,6 +8,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_PIXEL_TRACES_WGSL, REFLECTION_REACH_WGSL } from './reach.ts'
 import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
+import { REFLECTION_TOP_LOBE_WGSL } from './weight.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 
 /** The shipped `reflectionTraceShare` run with a roughness bar of 0.4 for a lobe, 0.2 for a foliage pixel's (`reach.z`), a band of 0.1. */
@@ -92,6 +93,42 @@ test('the lobe a pixel traces has its roughness biased toward a mirror for the r
   assert.equal(lobes(false, 0).surfaceTopAt([0, 0], flags)[3], 0.1, 'no bias, no change')
   // A pixel whose flags carry no physical lobes reads none: the coat of a stale texel is not traced.
   assert.deepEqual(coat.surfaceTopRawAt([0, 0], 0), [0, 0, 1, 0.1], 'no physical flag, no coat')
+})
+
+test('a lobe under the smooth bias keeps its shape: a round one stays round, a skewed one stretched by the material’s strength', () => {
+  const top = (state: object, rough: number) =>
+    shaderRun<{
+      reflectionTopLobe: (rough: number) => { lobe: number[]; across: number; coated: boolean }
+    }>(wgslModule(REFLECTION_TOP_LOBE_WGSL), ['reflectionTopLobe'], {
+      lobes: state,
+    }).reflectionTopLobe(rough)
+  const near = (a: number, b: number, what: string) =>
+    assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a}, not ${b}`)
+  // The pixel's lobes carry its raw width 0.0025 (roughness 0.05); the rays' roughness is biased to 0.025, whose width is 0.000625.
+  const round = top(
+    { on: true, coat: 0, skewed: false, T: [0, 0, 0], at: 0.0025, ab: 0.0025 },
+    0.025,
+  )
+  assert.deepEqual(round.lobe.slice(0, 3), [0, 0, 0])
+  near(round.lobe[3]!, 0.000625, 'round, along')
+  near(round.across, 0.000625, 'round, across')
+  assert.equal(round.coated, false)
+  // Strength 0.5, raw widths 0.0075 and 0.0025 at a width of 0.005: read at the width 0.0025, 0.00375 and 0.00125; at its own, as they were.
+  const skewed = { on: true, coat: 0, skewed: true, T: [1, 0, 0], at: 0.0075, ab: 0.0025 }
+  const narrowed = top(skewed, 0.05)
+  assert.deepEqual(narrowed.lobe.slice(0, 3), [1, 0, 0])
+  near(narrowed.lobe[3]!, 0.00375, 'skewed, along')
+  near(narrowed.across, 0.00125, 'skewed, across')
+  const own = top(skewed, Math.sqrt(0.005))
+  near(own.lobe[3]!, 0.0075, 'no bias, along')
+  near(own.across, 0.0025, 'no bias, across')
+  // The coat's lobe reads the coat's roughness, whatever it is asked at.
+  const coat = top(
+    { on: true, coat: 1, coatRough: 0.1, skewed: false, T: [0, 0, 0], at: 0.25, ab: 0.25 },
+    0.5,
+  )
+  near(coat.lobe[3]!, 0.01, 'coat')
+  assert.equal(coat.coated, true)
 })
 
 test('the tile jitter of a block turns with the frame index itself, the period of the ray directions (the turn) leaving it alone', () => {

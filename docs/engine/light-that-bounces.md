@@ -215,7 +215,9 @@ texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium`
 Screen's answer to a ray = last lit image at the texel hit lands in, one level-0 point
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
 Full-resolution traced pixel accumulates history over two images when a mirror, widening to
-`reflectionMaxFramesAccumulated` with top-layer roughness over 0.05. A pixel whose lobe casts no ray
+`reflectionMaxFramesAccumulated` with top-layer roughness over 0.05. Rays, resolve and filter read that
+roughness pulled toward a mirror under `reflectionSmoothBias` (0.1, a declared deviation: the reference has
+none; 0 turns it off), the accumulation as the material gives it. A pixel whose lobe casts no ray
 (rougher than `reflectionMaxRoughnessToTrace`) reflects surroundings through its lobe and, where
 screen probes read it, their rough specular, which opaque resolve adds (`resolvedIndirect`), and
 lobe share in the band where its ray gives way (`reflectionRoughnessFadeLength`), resolve reading

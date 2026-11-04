@@ -48,23 +48,16 @@ fn packedLobeAcross(w:vec4u,alpha:f32)->f32{
 fn packedCoat(w:vec4u)->vec2f{return vec2f(unpack2x16unorm(w.z).y,bitcast<f32>(w.w));}`,
 )
 
-/** The lobe a surface of roughness `rough` reflects through: the long axis `setLobes` left (`reflectionLobe`)
- *  — its direction and αt where the material is anisotropic —, a round lobe elsewhere, and its width
- *  across it (`reflectionAcross`, αb of the anisotropic lobe, else α); with `lobes` its host declares
+/** The width across the lobe a surface of roughness `rough` reflects through (`reflectionAcross`): αb of the anisotropic lobe, else α; with `lobes` its host declares
  *  them (`direct/lobesWgsl.ts`). */
 export const reflectionLobeWgsl = (lobes: boolean) =>
   wgslBlock(
     `reflectionLobeWgsl(${lobes})`,
     [LOBE_AXIS_WGSL],
     lobes
-      ? `fn reflectionLobe(rough:f32)->vec4f{
- if(lobes.on){return vec4f(lobes.T,lobes.at);}
- return vec4f(0.0,0.0,0.0,lobeAlpha(rough));
-}
-fn reflectionAcross(rough:f32)->f32{
+      ? `fn reflectionAcross(rough:f32)->f32{
  if(lobes.on&&lobes.skewed){return lobes.ab;}
  return lobeAlpha(rough);
 }`
-      : `fn reflectionLobe(rough:f32)->vec4f{return vec4f(0.0,0.0,0.0,lobeAlpha(rough));}
-fn reflectionAcross(rough:f32)->f32{return lobeAlpha(rough);}`,
+      : `fn reflectionAcross(rough:f32)->f32{return lobeAlpha(rough);}`,
   )

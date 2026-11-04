@@ -98,26 +98,24 @@ const REFLECTION_BASE_LOBE_WGSL = wgslBlock(
  *  material is, at the roughness `rough` of the lobe traced. */
 export const REFLECTION_TOP_LOBE_WGSL = wgslBlock(
   'REFLECTION_TOP_LOBE_WGSL',
-  [reflectionLobeWgsl(true), LOBE_AXIS_WGSL],
+  [LOBE_AXIS_WGSL],
   `struct ReflectionTopLobe{lobe:vec4f,across:f32,coated:bool,}
 fn reflectionTopLobe(rough:f32)->ReflectionTopLobe{
- if(lobes.on&&lobes.coat>0.0){
-  let alpha=lobeAlpha(lobes.coatRough);
-  // The material's anisotropy stretches the coat's lobe as it stretches the base's, along the same axis, from the coat's own width.
-  if(lobes.skewed){
-   let strength=(lobes.at-lobes.ab)/max(lobes.at+lobes.ab,0.002);
-   return ReflectionTopLobe(vec4f(lobes.T,max(alpha*(1.0+strength),0.001)),max(alpha*(1.0-strength),0.001),true);
-  }
-  return ReflectionTopLobe(vec4f(0.0,0.0,0.0,alpha),alpha,true);
+ let coated=lobes.on&&lobes.coat>0.0;
+ let alpha=lobeAlpha(select(rough,lobes.coatRough,coated));
+ // The material's anisotropy stretches the lobe traced, the coat's as the base's, along the same axis, from that lobe's own width: a width the bias narrowed stays stretched, a round lobe stays round.
+ if(lobes.on&&lobes.skewed){
+  let strength=(lobes.at-lobes.ab)/max(lobes.at+lobes.ab,0.002);
+  return ReflectionTopLobe(vec4f(lobes.T,max(alpha*(1.0+strength),0.001)),max(alpha*(1.0-strength),0.001),coated);
  }
- return ReflectionTopLobe(reflectionLobe(rough),reflectionAcross(rough),false);
+ return ReflectionTopLobe(vec4f(0.0,0.0,0.0,alpha),alpha,coated);
 }`,
 )
 
 /**
  * The ray a surface casts, sampled by `u` (`sampleWgsl.ts`): one a pixel, of the lobe it traces — its
  * top layer, the sharpest lobe it shows —: where the surface carries a clear coat (`lobes.coat`), the coat's own dielectric lobe on
- * its normal and roughness; elsewhere the base lobe, along the lobe the lights read (`reflectionLobe`): `reflectionTopLobe`
+ * its normal and roughness; elsewhere the base lobe: `reflectionTopLobe`
  * picks it, `reflectionTopRay` casts it. The lobe under a coat
  * casts no ray of its own: the coat's ray answers the coat whole and this lobe not at all, its rough light being the screen probes' or the environment's (`bilateralWgsl.ts`).
  */

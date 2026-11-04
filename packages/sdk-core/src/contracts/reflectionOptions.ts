@@ -45,7 +45,7 @@ import {
  * the scene, marched through the global distance field, then the screen again for the far distance, then the
  * environment — and how the rays are filtered. Run-time settings, as `./settingRules.ts` says: no
  * compiler job names them, so no manifest carries them; each is read again at each image by the trace
- * (`packages/sdk-browser/src/lighting/reflections/`), and each default is the reference's.
+ * (`packages/sdk-browser/src/lighting/reflections/`), and each default is the reference's, but where one is declared a DEVIATION.
  *
  * LEVELS. `reflectionQuality` names one quality level (`REFLECTION_LEVELS`, `./reflectionLevels.ts`): `'off'` traces
  * no ray, every surface reads the probes' field alone; `'medium'` traces the screen alone (no scene march, no far trace, no radiance cache); `'high'`, `'ultra'` (the default) and `'cinematic'` trace
@@ -124,7 +124,9 @@ import {
  * scale at the lowest end (`reflectionQualityScale`, at most 0.25: 2 × 2 pixels a ray) and, where the checkerboard is on
  * (`reflectionDownsampleCheckerboard`), kept one pixel high (2 × 1); the same scale, over 1, raises the neighbours' rays the
  * reconstruction reads (the level's count times the scale, at most 64). A global bias on every surface's roughness
- * (`reflectionSmoothBias`, 0: none) pulls the rougher lobes toward a mirror, a smoothstep up to the bias.
+ * (`reflectionSmoothBias`, 0.1, 0: none; DEVIATION, declared: the reference's default is none. Measured on long-district's pane of roughness 0.05: its lobe, one ray a pixel, frays every edge it mirrors and washes out a
+ * facade's bars wherever the history is short; at 0.1 the bars show, the still image's drift falls from 0.17 % to 0.02 %, the cost stays within the noise, a lacquered floor of 0.03 holds as well, and a map of gloss between 0.02 and
+ * 0.046 draws one width) pulls the smoother lobes of the rays toward a mirror, a smoothstep up to the bias. The accumulation, the lights' highlights, traced translucency and the hit lighting's later bounces read the material's roughness.
  *
  * THE LOOK of the light a surface reflects, two art-direction knobs of the final composite (`reflectionContrast`, from 0.001 to 1, 1 by default;
  * `reflectionSpecularScale`, 0 or more, 1 by default: neither is physically correct, both are best left at 1): the light a pixel reflects, the rays' answer
@@ -168,7 +170,7 @@ const CENTIMETRES_NOTE = 'a finite number of centimetres of at least 0'
 /** The least the first-person stand-ins' hand-off distance is held to, in centimetres: a zero distance would hand the ray off inside the surface it left. */
 const LEAST_FIRST_PERSON_HIT_DISTANCE = 1e-8
 
-/** The reflections' settings by field, each with the reference's default; `'ultra'` the level. */
+/** The reflections' settings by field, each with the reference's default but those declared a DEVIATION; `'ultra'` the level. */
 export const REFLECTION_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     choice('reflectionQuality', DEFAULT_REFLECTION_LEVEL, REFLECTION_LEVELS),
@@ -210,7 +212,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     nonNegative('reflectionDenoiserTonemapRange', 10),
     flag('reflectionDownsampleCheckerboard', false),
     number('reflectionQualityScale', 1, atLeast(0.25)),
-    nonNegative('reflectionSmoothBias', 0),
+    nonNegative('reflectionSmoothBias', 0.1),
     flag('reflectionReconstruction', true),
     positive('reflectionReconstructionRadius', 8, 'a finite number of pixels above 0'),
     positive('reflectionReconstructionRoughnessScale', 1),
