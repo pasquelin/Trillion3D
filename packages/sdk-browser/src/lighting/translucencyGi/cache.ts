@@ -99,10 +99,10 @@ const keyOf = (shape: BounceShape) =>
     shape.probePool,
   ].join(':')
 
-/** The probes given back, and any being made forgotten (the making ends with `hold.key` changed). */
+/** The probes given back, and any being made forgotten (the making ends with `hold.making` changed). */
 function drop(hold: TranslucencyCacheHold) {
   hold.probes?.dispose()
-  hold.probes = hold.key = undefined
+  hold.probes = hold.key = hold.making = undefined
 }
 
 /** The cache given back, now. */

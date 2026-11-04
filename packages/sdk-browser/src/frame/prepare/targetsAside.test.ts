@@ -60,10 +60,11 @@ async function session(refusals = 0) {
   }
   const live = (label: string) =>
     gpu.textures.filter((t) => !!t.label?.startsWith(label) && !gpu.destroyed.includes(t))
-  const dispose = () => {
-    disposeWebgpuPages(rt)
+  const dispose = async () => {
+    const closing = disposeWebgpuPages(rt)
     scene.geometry.dispose()
     scene.material.dispose()
+    await closing
   }
   await prepareWebgpuBackend(rt, gpu.device)
   await frames(2)
@@ -106,7 +107,7 @@ test('a scale change with targets in place is made aside: never held, old ones f
     assert.equal(s.rt.gpu.temporal, temporal)
     assert.deepEqual(s.live(HISTORY), history, 'the same history, at the same display size')
   } finally {
-    s.dispose()
+    await s.dispose()
   }
 })
 
@@ -121,7 +122,7 @@ test('targets refused aside fall back to the held grant, then drawn at the size 
     assert.equal(s.rt.gpu.allocatedSize[0], ASKED)
     assert.equal(s.live(HDR).length, 2, 'the two lit images of one set')
   } finally {
-    s.dispose()
+    await s.dispose()
   }
 })
 
@@ -143,7 +144,7 @@ test('targets that do not fit beside those in place are asked the held way, thos
     assert.equal(s.rt.gpu.allocatedSize[0], ASKED)
     assert.equal(s.ledger.refusal, undefined)
   } finally {
-    s.dispose()
+    await s.dispose()
   }
 })
 
@@ -167,6 +168,6 @@ test('targets made aside under the old feedback variant take the target of the o
     assert.equal(s.rt.gpu.allocatedSize[0], ASKED, 'the targets made aside are in place')
     assert.deepEqual(followed, [true, true, true], 'each frame drew with the target it writes')
   } finally {
-    s.dispose()
+    await s.dispose()
   }
 })

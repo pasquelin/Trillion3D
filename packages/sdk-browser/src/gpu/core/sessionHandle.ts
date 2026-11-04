@@ -59,6 +59,13 @@ export const queueSubmits = (device: GPUDevice | undefined) =>
 /** Each handle → the device behind it. */
 const devices = new WeakMap<object, GPUDevice>()
 
+/** The handles released: their queues submit nothing more. */
+const releasedHandles = new WeakSet<object>()
+
+/** Whether `device` is a session's handle that was released: nothing it encoded will ever reach
+ *  the queue (its submits are dropped), so no encoder of it binds anything any more. */
+export const sessionReleased = (device: GPUDevice) => releasedHandles.has(device)
+
 /** The device behind a session's handle — what every session shares is created on it, and the
  *  canvas takes it; `device` itself when it is no handle. */
 export const sharedGpuDevice = (device: GPUDevice) => devices.get(device) ?? device
@@ -190,6 +197,7 @@ export function sessionHandle(device: GPUDevice, tag: string) {
     device: handle as unknown as GPUDevice,
     release() {
       released = true
+      releasedHandles.add(handle)
     },
   }
 }

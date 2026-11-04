@@ -28,7 +28,7 @@ test('a live setMemoryBudgets above the old ceiling grows the pool in place', as
     await draw(4)
     assert.deepEqual(drawn().sort(), ['0', '1'], 'the finer clusters, once resident')
   } finally {
-    dispose()
+    await dispose()
   }
 })
 
@@ -55,7 +55,7 @@ test('an allocation refusal during a grow leaves the pool and every table in pla
     await draw()
     assert.deepEqual(drawn(), ['3'])
   } finally {
-    dispose()
+    await dispose()
   }
 })
 
@@ -70,6 +70,6 @@ test('a setting on a lost device is kept for the rebuild, and asks nothing of th
     // Nothing is asked of the lost device: its tables are the rebuild's to make.
     assert.deepEqual({ table: vis.pageTable, bins: vis.gpuBins }, held)
   } finally {
-    dispose()
+    await dispose()
   }
 })

@@ -1,5 +1,5 @@
 import { oncePerDevice } from './oncePerDevice.ts'
-import { queueSubmits, sharedGpuDevice } from './sessionHandle.ts'
+import { queueSubmits, sessionReleased, sharedGpuDevice } from './sessionHandle.ts'
 
 /** A resource the retire list frees: a buffer, a texture, a pool of them. */
 type Retired = { destroy(): void }
@@ -82,8 +82,22 @@ export function retire(device: GPUDevice, resource: Retired, replaced = false) {
   }
 }
 
+/** The encoders of released sessions each device let go unsettled (`liveRecord`). */
+const orphansOf = oncePerDevice(() => ({ count: 0 }))
+
+/** The record of `encoder`, open on `shared`, while it can still reach its queue. One of a session
+ *  released (`sessionReleased`) never will — its submits are dropped — so it holds nothing retired
+ *  back: met unsettled (its teardown never ran `destroyAllRetired`), it leaves the open set,
+ *  counted (`orphansOf`), its releases dropped with its session; `undefined`. */
+function liveRecord(shared: GPUDevice, encoder: GPUCommandEncoder) {
+  const record = made.get(encoder)
+  if (record && !sessionReleased(record.session)) return record
+  if (openOf(shared).delete(encoder)) orphansOf(shared).count++
+  return undefined
+}
+
 /**
- * After a `queue.submit` on `device` (`submitted`, the encoder it took, no longer binds anything), or with none (a paused tab, a view released, a dispose): every resource retired whose open encoders have all settled goes.
+ * After a `queue.submit` on `device` (`submitted`, the encoder it took, no longer binds anything), or with none (a paused tab, a view released, a dispose): every resource retired whose open encoders have all settled goes — an encoder of a released session holds none back (`liveRecord`).
  * The list is compacted in place.
  */
 export function destroyRetired(device: GPUDevice, submitted?: GPUCommandEncoder) {
@@ -96,9 +110,15 @@ export function destroyRetired(device: GPUDevice, submitted?: GPUCommandEncoder)
   }
   const retired = retiredOf(shared)
   if (!retired.length) return
-  // The open set is in sequence order: only its oldest encoder can hold back what was retired.
-  const first = open.values().next()
-  const oldest = first.done ? Infinity : (made.get(first.value)?.sequence ?? Infinity)
+  // The open set is in sequence order: only its oldest live encoder can hold back what was retired.
+  let oldest = Infinity
+  for (const encoder of open) {
+    const record = liveRecord(shared, encoder)
+    if (record) {
+      oldest = record.sequence
+      break
+    }
+  }
   let kept = 0
   for (const waiting of retired) {
     if (oldest < waiting.before) retired[kept++] = waiting
@@ -107,15 +127,32 @@ export function destroyRetired(device: GPUDevice, submitted?: GPUCommandEncoder)
   retired.length = kept
 }
 
+/** What waits on `device`'s retire list: the resources retired not yet destroyed, the encoders
+ *  open that can still hold them back (`liveRecord`) and the submits the oldest of those has stayed
+ *  open across (`null` with none), and those of released sessions no teardown settled
+ *  (`orphaned`: they held nothing back, but their releases never ran). */
+export function retireBacklog(device: GPUDevice) {
+  const shared = sharedGpuDevice(device),
+    live = [...openOf(shared)].flatMap((encoder) => liveRecord(shared, encoder) ?? [])
+  return {
+    retired: retiredOf(shared).length,
+    open: live.length,
+    oldestOpenSubmits: live.length ? submitsOf(shared).count - live[0].submits : null,
+    orphaned: orphansOf(shared).count,
+  }
+}
+
 /**
- * Whether an encoder open on `device` has stayed open across more than `STALE_AFTER_SUBMITS` submits of the device and was not reported yet: a leaked encoder of any session holds every other session's retired resources.
+ * Whether an encoder open on `device` has stayed open across more than `STALE_AFTER_SUBMITS` submits of the device and was not reported yet: a leaked encoder of a live session holds every other session's retired resources (one of a released session holds none, `liveRecord`).
  * The open set is walked oldest first, up to the first encoder young enough, skipping those already reported. Report only, the encoder is never destroyed here: its owner may still settle it. True once per encoder.
  */
 export function staleOpenEncoder(device: GPUDevice) {
   const shared = sharedGpuDevice(device),
     count = submitsOf(shared).count
   for (const encoder of openOf(shared)) {
-    if (count - (made.get(encoder)?.submits ?? Infinity) <= STALE_AFTER_SUBMITS) return false
+    const record = liveRecord(shared, encoder)
+    if (!record) continue
+    if (count - record.submits <= STALE_AFTER_SUBMITS) return false
     if (reportedStale.has(encoder)) continue
     reportedStale.add(encoder)
     return true
@@ -170,7 +207,7 @@ export function onSettled(encoder: GPUCommandEncoder, release: () => void) {
 }
 
 /** The error `run` threw, if it threw. */
-function attempt(run: () => void): { error: unknown } | undefined {
+export function attempt(run: () => void): { error: unknown } | undefined {
   try {
     run()
   } catch (error) {

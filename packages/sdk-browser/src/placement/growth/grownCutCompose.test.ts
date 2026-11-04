@@ -32,6 +32,6 @@ test('a link made while the grown cut is made opens its group in that cut once s
     assert.ok(composedRoot(rt, rank), 'the compose state its tree reads holds the link')
     assert.deepEqual(told, [], 'nothing replayed at the swap')
   } finally {
-    session.dispose()
+    await session.dispose()
   }
 })

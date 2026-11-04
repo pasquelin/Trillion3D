@@ -16,7 +16,7 @@ async function withRuntime(body: (rt: WebgpuPagesRuntime) => Promise<void> | voi
   try {
     await body(rt)
   } finally {
-    disposeWebgpuPages(rt)
+    await disposeWebgpuPages(rt)
   }
 }
 
