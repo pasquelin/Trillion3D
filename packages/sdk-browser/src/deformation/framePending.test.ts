@@ -75,3 +75,18 @@ test('a world the host moves after pending is written by the update once the ans
   assert.equal(frame.update(2), true, 'the moved world is uploaded')
   assert.equal(frame.moving[0], 1)
 })
+
+test('a placement with no record answers nothing, and one joining later is read from then on', () => {
+  const frame = createDeformationFrame([null, null])
+  assert.equal(frame.pending(0), false)
+  assert.equal(frame.update(0), true)
+  assert.equal(frame.deforming, 0)
+  const mesh = { morphTargetInfluences: [0.5] }
+  const placed = deformedOf(mesh, { deformation: { joints: [], targets: [2] } }, IDENTITY)!
+  assert.equal(frame.append([null, placed, null]), 2)
+  assert.equal(frame.deforming, 1)
+  assert.equal(frame.update(1), true)
+  assert.equal(frame.pending(2), false)
+  mesh.morphTargetInfluences[0] = 0.75
+  assert.equal(frame.pending(3), true)
+})

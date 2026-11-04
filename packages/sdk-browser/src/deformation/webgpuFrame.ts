@@ -63,9 +63,12 @@ export function updateWebgpuDeformation(rt: WebgpuPagesRuntime, cam: EngineCamer
   const roots = rt.layout.selectionRoots,
     frame = deformation.frame
   const moved = deformation.update(rt.run.frame)
-  for (let i = 0; i < roots.length; i++) {
-    const entry = deformation.entryOf(i)
-    if (!frame.bases[entry] || deformation.tracks.plays(i)) continue
+  const ranks = deformation.recordRanks
+  // A session's records may run ahead of the roots its cut has drawn yet.
+  for (let k = 0; k < ranks.length && ranks[k] < roots.length; k++) {
+    const i = ranks[k],
+      entry = deformation.entryOf(i)
+    if (deformation.tracks.plays(i)) continue
     followReach(rt, i, frame.reach[entry], frame.dirty[entry] === 1)
     // A record that moved invalidates the root's shadows as a move does: cached as dynamic, static
     // again once it has not moved for the frames a move settles in.

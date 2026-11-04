@@ -157,24 +157,31 @@ function writeRecord(r: Records, i: number, entry: Deformed) {
   return most
 }
 
+/** No answer noted. Only a placement with a record ever holds one (`staleOnce`), so few records
+ *  clear themselves, and many the whole list at once, a hundred times quicker per entry. */
+function clearKnown({ known, recorded }: Records) {
+  if (recorded.length * 16 > known.length) known.fill(0)
+  else for (let k = 0; k < recorded.length; k++) known[recorded[k]] = 0
+}
+
 /**
  * This frame's records, the last frame's kept beside them (`DeformationFrame.update`). Returns
  * whether records need uploading, including the first pose and the previous pose settling after
  * movement stops. `frame` takes the answers `pending` noted for it.
  */
 function updateRecords(r: Records, frame: number | undefined) {
-  if (frame === undefined || r.knownFor !== frame) r.known.fill(0)
+  if (frame === undefined || r.knownFor !== frame) clearKnown(r)
   let changed = r.first
-  for (let i = 0; i < r.placed.length; i++) {
-    const entry = r.placed[i]
-    if (!entry) continue
+  for (let k = 0; k < r.recorded.length; k++) {
+    const i = r.recorded[k],
+      entry = r.placed[i]!
     // Last frame's flag: a record that moved then uploads once more, its previous pose settling.
     changed ||= r.moving[i] === 1 || r.owners[i] !== entry.mesh.sourceIdentity
     r.reach[i] = writeRecord(r, i, entry)
     // This frame's flag, which `writeRecord` just set.
     changed ||= r.moving[i] === 1
   }
-  r.known.fill(0)
+  clearKnown(r)
   r.knownFor = -1
   r.first = false
   if (changed) r.revision++
@@ -195,11 +202,11 @@ function wavesAloneOf(r: Records, i: number) {
  *  a frame that cannot be held, nor count as quiet. The answers are noted for `frame`'s
  *  `update` (`staleOnce`); without one, none is. */
 function pendingRecords(r: Records, frame?: number) {
-  r.known.fill(0)
+  clearKnown(r)
   r.knownFor = frame ?? -1
-  for (let i = 0; i < r.placed.length; i++) {
-    const entry = r.placed[i]
-    if (entry && (r.moving[i] === 1 || staleOnce(r, i, entry))) return true
+  for (let k = 0; k < r.recorded.length; k++) {
+    const i = r.recorded[k]
+    if (r.moving[i] === 1 || staleOnce(r, i, r.placed[i]!)) return true
   }
   return false
 }
@@ -207,7 +214,7 @@ function pendingRecords(r: Records, frame?: number) {
 /** Drops the answers `pending` noted: an input they read moved since — the host walked the
  *  scene and rewrote the worlds a record compares (`uploadWorlds`) —, so `update` reads it again. */
 function forgetKnown(r: Records) {
-  r.known.fill(0)
+  clearKnown(r)
   r.knownFor = -1
 }
 
@@ -235,7 +242,7 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
     },
     /** Placements with a record. */
     get deforming() {
-      return r.deforming
+      return r.recorded.length
     },
     /** The floats the records span. */
     get floats() {

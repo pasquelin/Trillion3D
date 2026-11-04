@@ -23,8 +23,8 @@ export function deformationRecords() {
   const block = new Float32Array(1)
   return {
     placed: [] as (Deformed | null)[],
-    /** Placements with a record. */
-    deforming: 0,
+    /** The placements with a record, increasing: what a frame walks, not every placement. */
+    recorded: [] as number[],
     /** Floats the records span, the block holding at least as many. */
     floats: 0,
     block,
@@ -67,7 +67,6 @@ export function appendRecords(r: Records, entries: readonly (Deformed | null)[])
     r.bases[first + k] = r.floats + 1
     // Records lie end to end: the stage reads the block float by float (`deformWgsl.ts`).
     r.floats += layout.floats
-    r.deforming++
     return layout
   })
   const block = resized(r.block, r.floats)
@@ -84,6 +83,7 @@ export function appendRecords(r: Records, entries: readonly (Deformed | null)[])
     r.words.set([joints, targets, waves, soft], at + RECORD_WORD.joints)
   })
   entries.forEach((entry, k) => {
+    if (entry) r.recorded.push(r.placed.length)
     r.placed.push(entry)
     r.layouts.push(added[k])
     r.waveHeld.push(entry?.shape.waves ? createWaveHeld() : null)
