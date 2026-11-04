@@ -136,11 +136,12 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   `summary.details.bound`), one answer; `diagnoseBottleneck` feeds the frame profile alone.
 - **Work outside the images** (`diagnostic/time/gpu/outside.ts`): every encoder a session makes goes through its
   handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). While a
-  reader of its world's time is open, one hook on that handle times every encoder whole under its label,
-  under the `outside` stage: an empty compute pass carries the beginning timestamp at its opening, another the
-  end timestamp before `finish`, so copies are timed too; those two passes are the instrument's, inside the
-  span they measure, so `outside` is an upper bound of the engine's work by their cost (they hold no draw nor
-  dispatch). The image path (`createImagePart`: every part of an image, sampled or not, a capture's too; the
+  reader of its world's time is open, one hook on that handle times each pass of every encoder under the
+  encoder's label, under the `outside` stage, both timestamps on the pass itself as an image's passes carry
+  theirs (`withTimestamps` says why never one alone, nor on a pass added for it). A buffer reads from its first
+  pass's beginning to its last's end. WebGPU times passes, nothing else: a buffer of copies alone takes no pair
+  and reads no time, a round of nothing else reads `null`, as a round not sampled, and those copies stay in the
+  idle between two images; `outside` is a lower bound of the work by them. The image path (`createImagePart`: every part of an image, sampled or not, a capture's too; the
   primed pyramid, untimed as on develop so the render-scale controller is fed the image alone) and the timers
   make theirs through the raw door (`rawEncoder`) and are never timed as outside work; a capture's images go
   untimed. A round is one main frame, held or drawn (the frame's round); it is admitted at its opening
@@ -150,16 +151,18 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   device that is no session handle takes no hook and runs none: the work outside the images unmeasured
   (`null`), never a measured 0. Admitted, a round that submitted no encoder reads 0 ms with no readback
   (`emptySample`), refused, none — `gpu.outside` and an image's `outsideMs` are per round sampled. While a
-  round is admitted, each encoder takes a pair of timestamps from
+  round is admitted, each pass of its encoders takes a pair of timestamps from
   a ring of 2048 (one query set, made at the first round) and holds it till its buffer is submitted; a round
-  counts the encoders submitted in it, whichever round made them, resolves their pairs once, from the lowest
-  to the highest, into one readback, then frees them. An encoder that finds no pair free is not timed and its
+  counts the passes submitted in it, whichever round made them, resolves their pairs once, from the lowest
+  to the highest, into one readback, then frees them. A pass that finds no pair free is not timed and its
   round is given up (a failed sample, counted in `gpu.droppedSamples`), and the ring is let go: never
   destroyed (a buffer not yet submitted may still name its query set, and a submit naming a destroyed one
   would fail and drop the engine's work), the GC takes it once nothing names it, and the next round makes
-  another — at most once per 2048 pairs whose encoders never submit. A buffer of a ring let go, submitted in
+  another — at most once per 2048 pairs whose buffers never submit or are submitted in a round not sampled, or passes
+  opened in one round. A buffer of a ring let go, submitted in
   an admitted round later, gives that round up. An encoder made while its round is refused is the device's
-  own, untimed wherever it is submitted. Nothing is made per round; the query set and the resolve buffer go
+  own, untimed wherever it is submitted; a pass opened then is untimed too, and gives up the admitted round
+  its buffer is submitted in. Nothing is made per round; the query set and the resolve buffer go
   through the engine's retire list at the session's dispose. The last reader closed, the round under way is
   dropped unread (nothing resolved nor read back), the ring let go, the hook off: the timer is dormant, no
   round runs, and the next reader's first round makes a new ring. Covered: the texture tiles, scratch and
@@ -168,14 +171,16 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   cost of a still frame), the toon bake, the translucent shadow profiles, sky captures and their cube
   filters, the reflection captures and their filters, cloud generation, the ambient cube, the distance-field
   kernels, the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
-  the held readbacks, the display read and the surface capture. Not timed: the hardware benchmark's encoders
+  the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
+  (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
   (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the first reader
   opened, and work the page submits itself. The timer is made at the first reader, never before.
 - **The device's idle, at most** (`diagnostic/time/gpu/timeline.ts`, `gpu.idleAtMost`): every timer of a
   session — the main image's, the outside work's, each view's beside it — shares the session's timeline, so
   the idle before an image leaves out the work timed in its gap, whichever sample lands first: a round that
   lands after corrects `metrics.gpuIdleMs` and the record's row. Work nobody timed may have run in the gap —
-  another session on the device, `queue.writeBuffer`/`writeTexture`/`copyExternalImageToTexture`, a view's
+  another session on the device, `queue.writeBuffer`/`writeTexture`/`copyExternalImageToTexture`, a buffer of
+  copies alone, a view's
   image or a round not sampled, spans past the timeline's 64 —, and counts in it: the idle is an upper bound,
   said so, its ± one quantum on the part measured.
 - **The stats panel, the one box** (`modules/stats/`): it reads the time instrument at one image in

@@ -105,10 +105,6 @@ export interface GpuCaps {
   /** The adapter the device runs on, as its key (`adapterKey`); `undefined` where the device states none: no key stands for an
    *  adapter that is not known, for it would be every unknown adapter's. */
   readonly adapter: string | undefined
-  /** The GPU is one of Apple's, whose Metal refuses a command buffer of several passes
-   *  (`commandPieces.ts`); false where the device states no adapter, as a session's handle does:
-   *  read from the device itself (`sharedGpuDevice`). */
-  readonly apple: boolean
 }
 
 /** What a device states of its adapter: its identity and, where it states them, its subgroup sizes. */
@@ -170,7 +166,6 @@ export function gpuCapsFrom(
           description: adapterInfo.description ?? '',
         })
       : undefined,
-    apple: adapterInfo?.vendor === 'apple',
   })
 }
 

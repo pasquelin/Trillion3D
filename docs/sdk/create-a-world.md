@@ -216,10 +216,10 @@ or `pacing`, `toNextRefreshMs` and the `rateAtNextRefresh` it buys), the `shares
 refresh count and the `stutters`; `images`, the last 512, each explained the same way with its
 `frame` (`FrameMetrics.frame`), `verdict` (`FrameMetrics.frameVerdict`), `intervalMs` (to the next frame of its session: a read leaves
 each session's frame last filed for the next read), `cpuMs`, `gpuMs` and `outsideMs` (`null` for an image or a round
-of work outside the images not sampled, each at its own cadence; `outsideMs` is 0 for a sampled round with none); `cpu` by
+of work outside the images not sampled or of copies alone, each at its own cadence; `outsideMs` is 0 for a sampled round with none); `cpu` by
 stage, and `diagnostic`, the instrument's own main-thread time; `gpu`: the main image's `frame`, the
 `outside` work, the device's idle before an image at most (`idleAtMost`: the work timed between the
-images left out, work nobody timed — another session, the queue's writes — counted in), `stages`, each with its
+images left out, work nobody timed — another session, the queue's writes, a buffer of copies alone — counted in), `stages`, each with its
 `passes` by label (the work outside the images under `stages.outside`), the `views` drawn beside the
 main one by role and index (`pageView 0`), and the timer's `sampledFrames` and `droppedSamples` over the window.
 

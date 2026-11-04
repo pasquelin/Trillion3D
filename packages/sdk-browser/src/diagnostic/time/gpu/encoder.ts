@@ -144,6 +144,22 @@ function requestGrowth(device: GPUDevice, resources: TimingResources, need: numb
   )
 }
 
+/**
+ * `descriptor` with both of its pass's timestamps, `at` and the next one of `querySet`. Both, always:
+ * on Apple's GPUs a compute pass carrying one alone has Metal refuse its command buffer at random
+ * (`kIOGPUCommandBufferCallbackErrorOutOfMemory`, with 1 GB of the GPU's memory in use), which loses
+ * the device: a page opened in 7 on an M2 Max. Why it refuses is not known. And on a pass of real
+ * work: an empty pass's are not written there unless a compute pass shares its buffer.
+ */
+export const withTimestamps = <D extends GPURenderPassDescriptor | GPUComputePassDescriptor>(
+  descriptor: D,
+  querySet: GPUQuerySet,
+  at: number,
+): D => ({
+  ...descriptor,
+  timestampWrites: { querySet, beginningOfPassWriteIndex: at, endOfPassWriteIndex: at + 1 },
+})
+
 /** `descriptor` with the timestamps of the image's next free range written at its begin and end, as
  *  the part's pass `key` takes them; unchanged where the pass carries timestamps of its own. */
 function timedDescriptor<D extends GPURenderPassDescriptor | GPUComputePassDescriptor>(
@@ -167,15 +183,11 @@ function timedDescriptor<D extends GPURenderPassDescriptor | GPUComputePassDescr
   part.names.push(descriptor.label ?? String(key))
   image.cursor = index + 2
   image.latest = part
-  const local = index % QUERY_SET_SIZE
-  return {
-    ...descriptor,
-    timestampWrites: {
-      querySet: resources.sets[Math.floor(index / QUERY_SET_SIZE)],
-      beginningOfPassWriteIndex: local,
-      endOfPassWriteIndex: local + 1,
-    },
-  } as D
+  return withTimestamps(
+    descriptor,
+    resources.sets[Math.floor(index / QUERY_SET_SIZE)],
+    index % QUERY_SET_SIZE,
+  )
 }
 
 /** Timestamps `[begin, end)` resolved and copied into the image's ring buffer, from `target`. A set boundary is a multiple of the

@@ -1,5 +1,5 @@
 // The work outside the images (`outside.ts`): timed through the session's one door while a reader
-// of the frame's time is open, each encoder whole (copies too), filed under its round; a round
+// of the frame's time is open, each pass under its encoder's label, filed under its round; a round
 // admitted at its opening alone, whatever work it brings, the images at their own cadence; the device's
 // idle leaves that work and the views beside the main one out, on the session's one timeline,
 // whichever lands first; the image path never goes through the door; the last reader closed, no
@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import {
   finishTimed,
   frameOf,
+  heldPairs,
   MS,
   ns,
   openOutside,
@@ -32,17 +33,12 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 
 installGpuGlobals()
 
-test('open, the work outside the images is timed whole through the door, copies too, under its frame', async () => {
+test('open, the work outside the images is timed through the door, under its frame', async () => {
   const session = timedSession()
   const { f, rt, time, device } = session
   const reader = openTime(time)
   frameOf(rt, () => {
-    // The previous poses: copies alone, which WebGPU times through no pass of their own.
-    const poses = openOutside(session, 9, 9.2, 'Trillion3D previous poses')
-    const from = device.createBuffer({ size: 16, usage: GPUBufferUsage.COPY_SRC }),
-      to = device.createBuffer({ size: 16, usage: GPUBufferUsage.COPY_DST })
-    poses.encoder.copyBufferToBuffer(from, 0, to, 0, 16)
-    poses.submit()
+    openOutside(session, 9, 9.2, 'Trillion3D tree refit').submit()
     // The image: two passes over 16.9 ms on a 100 µs grid, through the raw door.
     const timer = rt.timing.gpuTiming!
     const image = timer.createEncoder(rt.run.frame)
@@ -55,16 +51,16 @@ test('open, the work outside the images is timed whole through the door, copies 
   reader.close()
   const [first] = read.images
   assert.ok(Math.abs(first.gpuMs! - 16.9) < 1e-9, "the image's time, joined into its row")
-  assert.ok(Math.abs(first.outsideMs! - 0.2) < 1e-9, "the copies' time, under the same frame")
+  assert.ok(Math.abs(first.outsideMs! - 0.2) < 1e-9, "the work's time, under the same frame")
   assert.equal(read.quantumNs, 100_000, "the browser's 100 µs grid, found from the timestamps")
-  assert.ok(Math.abs(read.gpu.stages.outside.passes['Trillion3D previous poses'].mean - 0.2) < 1e-9)
+  assert.ok(Math.abs(read.gpu.stages.outside.passes['Trillion3D tree refit'].mean - 0.2) < 1e-9)
   assert.equal(read.gpu.frame!.boundMs, 0.1, 'one submission: ± the quantum')
   const passes = Object.values(read.gpu.stages).filter((stage) => stage !== read.gpu.stages.outside)
   assert.equal(passes.flatMap((stage) => Object.keys(stage.passes)).length, 1, 'one label, summed')
-  // Closed, the door is shut: an encoder is the device's own, no pass added to it.
-  const before = f.passDescriptors.length
-  device.createCommandEncoder({ label: 'Trillion3D previous poses' }).finish()
-  assert.equal(f.passDescriptors.length, before, 'no bracket once closed')
+  // Closed, the door is shut: an encoder is the device's own, its passes untimed.
+  const closed = device.createCommandEncoder({ label: 'Trillion3D tree refit' })
+  closed.beginComputePass({ label: 'a pass' }).end()
+  assert.equal(f.passDescriptors.at(-1)!.timestampWrites, undefined, 'untimed once closed')
 })
 
 test('a round with no work outside the images reads 0, never untimed: the time is per round sampled', async () => {
@@ -160,14 +156,14 @@ test("a view drawn beside the main one shares the session's timeline: its work i
 
 test('the image path takes the raw door: a capture, a cut, sampled or not, are never work outside the images', () => {
   const session = timedSession()
-  const { f, rt, time, device } = session
+  const { rt, time, device } = session
   const reader = openTime(time)
   ;(rt as unknown as { capture: { capturing: boolean } }).capture = { capturing: true }
   frameOf(rt, () => {
-    const passes = f.passDescriptors.length
-    createImagePart(rt, device).finish()
-    createImagePart(rt, device, false).finish()
-    assert.equal(f.passDescriptors.length, passes, "a capture's part and a plain cut's: no bracket")
+    const held = heldPairs(rt)
+    createImagePart(rt, device).beginComputePass().end()
+    createImagePart(rt, device, false).beginComputePass().end()
+    assert.equal(heldPairs(rt), held, "a capture's part and a plain cut's: no pair of this timer")
     assert.equal(outside(session, 1, 2), true, 'the door open: the work outside the images timed')
   })
   reader.close()
@@ -175,7 +171,7 @@ test('the image path takes the raw door: a capture, a cut, sampled or not, are n
 
 test('the primed pyramid takes the raw door: untimed as on develop, never work outside the images, captured or not', () => {
   const session = timedSession()
-  const { f, rt, time, device } = session
+  const { rt, time, device } = session
   const reader = openTime(time)
   const capture = { capturing: false }
   Object.assign(rt, {
@@ -192,21 +188,23 @@ test('the primed pyramid takes the raw door: untimed as on develop, never work o
   const draw = () =>
     drawPrime(rt, { device, prime, cam: createEngineCamera(), main, error: 1 } as never)
   frameOf(rt, () => {
-    const passes = f.passDescriptors.length
+    const held = heldPairs(rt)
     draw()
     assert.equal(
       rt.timing.gpuTiming!.isSampled(primed),
       false,
       'no image part: the controller fed as on develop',
     )
-    assert.equal(f.passDescriptors.length, passes, 'no bracket: never outside work')
+    primed.beginComputePass().end()
+    assert.equal(heldPairs(rt), held, 'no pair: never outside work')
   })
   capture.capturing = true
   frameOf(rt, () => {
-    const passes = f.passDescriptors.length
+    const held = heldPairs(rt)
     draw()
     assert.equal(rt.timing.gpuTiming!.isSampled(primed), false, "a capture's: no image opened")
-    assert.equal(f.passDescriptors.length, passes, 'the raw door: no bracket either')
+    primed.beginComputePass().end()
+    assert.equal(heldPairs(rt), held, 'the raw door: no pair either')
   })
   reader.close()
 })
@@ -220,7 +218,10 @@ test('the last reader closed, no round runs: nothing made nor sampled, debug mod
   const passes = f.passDescriptors.length
   for (let k = 0; k < 30; k++) frameOf(rt, () => outside(session, 1, 2))
   assert.equal(rt.timing.outside, undefined, 'the outside timer dormant')
-  assert.equal(f.passDescriptors.length, passes, 'no bracket, no pass added')
+  assert.ok(
+    f.passDescriptors.slice(passes).every((pass) => !pass?.timestampWrites),
+    'its passes untimed',
+  )
   assert.equal(time.samples.filed + time.frames.filed, 0)
 })
 

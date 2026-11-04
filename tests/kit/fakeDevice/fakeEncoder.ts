@@ -21,6 +21,16 @@ import {
   TIMED_ENCODER,
 } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/timedEncoder.ts'
 
+/** A pass carrying one timestamp alone throws: what lost the device on Apple's GPUs, and what the
+ *  engine never writes (`withTimestamps`). */
+function refuseOneTimestamp(stamps?: GPUComputePassTimestampWrites) {
+  if (
+    stamps &&
+    (stamps.beginningOfPassWriteIndex === undefined) !== (stamps.endOfPassWriteIndex === undefined)
+  )
+    throw new Error('A pass carries one timestamp alone')
+}
+
 /** What the encoders of one device record, in the order they were encoded. */
 export type EncoderRecords = {
   draws: FakeDraw[]
@@ -77,6 +87,7 @@ export function createFakeCommandEncoderFactory(
       [TIMED_ENCODER]: timed,
       [TIMED_APART]: timedApart,
       beginRenderPass: (desc?: GPURenderPassDescriptor) => {
+        refuseOneTimestamp(desc?.timestampWrites)
         if (visPassFails && desc?.label === 'Trillion3D visibility primary') {
           visPassFails = false
           throw new Error('VIS_FAIL')
@@ -86,6 +97,7 @@ export function createFakeCommandEncoderFactory(
         return renderPass(desc, records)
       },
       beginComputePass: (desc?: GPUComputePassDescriptor) => {
+        refuseOneTimestamp(desc?.timestampWrites)
         const pass = passDescriptors.push(desc) - 1,
           taken: PassCommands = []
         records.computePasses.push({ label: desc?.label, commands: taken })

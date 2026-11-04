@@ -151,9 +151,9 @@ export type GpuStageTime = TimeStat & { readonly passes: Readonly<Record<string,
 export interface GpuTimeWindow {
   /** The time the main image's submissions cover (`FrameMetrics.gpuFrameMs`). */
   readonly frame: TimeStat | null
-  /** The time of the work submitted outside the images, per round sampled (a main frame each):
-   *  a round with none reads 0, so the mean is per frame. Its two empty compute passes that carry
-   *  each encoder's timestamps are inside it. */
+  /** The time of the passes of the work submitted outside the images, per round sampled (a main
+   *  frame each): a round with no work reads 0, one of copies alone is unread, so it is a lower bound
+   *  of that work by its copies: WebGPU times passes, nothing else. */
   readonly outside: TimeStat | null
   /** The device's idle before a main image, at most (`FrameMetrics.gpuIdleMs`): the gap from the
    *  image before, less the work the session timed in it (its work outside the images, its views
@@ -190,7 +190,8 @@ export interface TimeImage extends FrameExplained {
   /** The time it stayed on screen: to the next frame's rAF timestamp, which a read waits for. */
   readonly intervalMs: number | null
   readonly cpuMs: number | null
-  /** Its GPU time, and the work submitted outside the images during its frame; `null` untimed. */
+  /** Its GPU time, and the passes submitted outside the images during its frame; `null` untimed or
+   *  copies alone. */
   readonly gpuMs: number | null
   readonly outsideMs: number | null
 }

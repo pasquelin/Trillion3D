@@ -286,7 +286,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'image.gpuMs': word('GPU', "The image's GPU time; none when the timer did not sample it."),
   'image.outsideMs': word(
     'Outside the image',
-    'The GPU work submitted beside the image in its frame.',
+    'The GPU passes submitted beside the image in its frame; copies alone read nothing.',
   ),
   'image.waitMs': word(
     'Wait',

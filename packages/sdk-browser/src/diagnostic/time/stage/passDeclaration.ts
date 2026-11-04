@@ -9,10 +9,9 @@ export type StageGroup = 'scene' | 'cut' | 'commands' | 'surfaces' | 'light' | '
 
 /** Each stage the WebGPU engine can name, in the order they occur, with its group (`StageGroup`):
  *  a stage declares both at once, so none is left ungrouped. The last two are no work of the
- *  image: `outside`, the work the engine submits outside the images (a texture tile served, a
- *  page installed, a sky captured), timed while a reader of the frame's time is open
- *  (`world.diagnostic.time`), each encoder between two empty compute passes that carry its
- *  timestamps, inside the span they measure (`../gpu/outside.ts`); `diagnostic`, what an
+ *  image: `outside`, the work the engine submits outside the images (a page installed, a sky
+ *  captured), timed while a reader of the frame's time is open (`world.diagnostic.time`), each pass
+ *  with its two timestamps, a copy alone unread (`../gpu/outside.ts`); `diagnostic`, what an
  *  instrument adds, so the profile separates its cost from the engine's. */
 export const WEBGPU_STAGE_GROUPS = {
   physics: 'scene',
