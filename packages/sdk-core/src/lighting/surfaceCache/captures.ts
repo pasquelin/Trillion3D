@@ -4,6 +4,8 @@ import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.t
 import { MIN_RES_LEVEL, PAGE_SIZE } from './cardResolution.ts'
 import { cardIsAllocated, cardMipDesc, mipOf, type Card } from './cardTypes.ts'
 import { feedbackTileSize } from './feedback.ts'
+import { maxTileCapturesPerFrame } from './requests.ts'
+import { updateFrameFrozen } from './lightingMath.ts'
 import { captureAtlasPages, createPageAllocator, type PageAllocator } from './pageAllocator.ts'
 import {
   isLockedMip,
@@ -292,6 +294,16 @@ function refreshOldest(c: Capturing, budget: number) {
     }
     if (texelsLeft < 0 || pagesLeft < 0 || !recapturePage(c, index, true)) break
   }
+}
+
+/** Whether the refresh still owes a capture to a page captured no later than the update frame `since`: what `refreshOldest` would take
+ *  next, were the surfaces to have changed at `since`, none where it can take nothing (no share of the budget, no budget, a frozen cache). */
+export function refreshOwed(cache: SurfaceCache, since: number) {
+  const { captured, settings } = cache
+  if (captured.size === 0 || !(refreshFraction(settings) > 0)) return false
+  if (maxTileCapturesPerFrame(settings) <= 0 || updateFrameFrozen(settings)) return false
+  const index = captured.top()
+  return captured.keyOf(index) <= since && !cache.pages.at(index).pending
 }
 
 /**

@@ -209,7 +209,7 @@ function readRequests(
   ints: Uint32Array,
   head: number,
   held: number,
-  at: { priorities: number; counts: number },
+  at: { priorities: number; counts: number; requestsOnly?: boolean },
   result: SelectionResult,
 ) {
   const { pageIds, requests } = result
@@ -226,7 +226,7 @@ function readRequests(
     requests.pages[i] = first
     requests.counts[i] = named
     requests.priorities[i] = ints[at.priorities + i]
-    for (let k = 0; k < named; k++) pageIds[pages++] = first + k
+    if (!at.requestsOnly) for (let k = 0; k < named; k++) pageIds[pages++] = first + k
   }
   requests.pages.length = requests.counts.length = requests.priorities.length = count
   pageIds.length = pages
@@ -250,14 +250,15 @@ function readTotals(ints: Uint32Array, result: SelectionResult) {
 }
 
 /** `at`: where the readback's lists lie in it — the drawn list's header (`drawn`, 0 when there is
- *  none), the requests' priorities (`priorities`) and their page counts (`counts`), in words. */
+ *  none), the requests' priorities (`priorities`) and their page counts (`counts`), in words;
+ *  `requestsOnly`, for who reads nothing else: no list of their pages is made. */
 export function parseDagOutput(
   bytes: ArrayBufferLike,
   byteOffset: number,
   byteLength: number,
-  at: { drawn: number; priorities: number; counts: number },
+  at: { drawn: number; priorities: number; counts: number; requestsOnly?: boolean },
   scratch: DagOutputScratch = createDagOutputScratch(),
-): SelectionResult | null {
+): SelectionResult {
   const ints = new Uint32Array(bytes, byteOffset, Math.floor(byteLength / 4))
   const head = SELECTION_HEADER_WORDS,
     held = Math.max(0, (at.drawn || ints.length) - head)

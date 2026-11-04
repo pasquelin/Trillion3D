@@ -19,7 +19,7 @@ export function ownedReadbacks<S extends object, T = number>(
   fresh: (device: GPUDevice) => S,
   read: (own: S, mapped: ArrayBuffer, tag: T) => void,
 ) {
-  type Own = S & { readonly ring: ReadbackRing<T> }
+  type Own = S & { readonly ring: ReadbackRing<T>; readonly device: GPUDevice }
   const owned = new WeakMap<object, Own>()
   return {
     /** The owner's state, made with its ring at the first ask. */
@@ -30,9 +30,19 @@ export function ownedReadbacks<S extends object, T = number>(
         const ring = createReadbackRing<T>(device, options, (mapped, _staging, tag) =>
           read(made, mapped, tag),
         )
-        owned.set(owner, (own = Object.assign(made, { ring })))
+        owned.set(owner, (own = Object.assign(made, { ring, device })))
       }
       return own
+    },
+    /** The owner's state on `device`: one on another device, its ring dead with it, is given up. For a state that holds nothing else
+     *  to release. */
+    on(device: GPUDevice, owner: object): Own {
+      const own = owned.get(owner)
+      if (own && own.device !== device) {
+        own.ring.destroy()
+        owned.delete(owner)
+      }
+      return this.of(device, owner)
     },
     /** The owner's state, none before the first ask. */
     peek: (owner: object) => owned.get(owner),

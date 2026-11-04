@@ -174,6 +174,8 @@ function installState() {
     pending: [] as Started[],
     /** Loads handed to the pool and not settled: they never reject. */
     loads: new Set<Promise<void>>(),
+    /** The streaming pages landed so far (`arrivals`, `./queue.ts`). */
+    arrivals: 0,
     /** Started streaming pages that take a free slot, until their load settles. */
     onFree: 0,
     /** Started root pages that take a free root grain, until their load settles. */
