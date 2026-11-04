@@ -11,7 +11,7 @@
  *
  * Cost: O(1) per frame.
  */
-import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { clamp, mix } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 
 /** The distance of a step, metres, past which the view is taken to have been moved there. */
@@ -42,9 +42,9 @@ export function createSourceVelocity() {
       last[2] = eye[2]
       if (fresh || length3(mx, my, mz) > TELEPORT || dt > IDLE) return average.fill(0)
       const weight = clamp(dt * AVERAGE_RATE, 0, 1)
-      average[0] = average[0] * (1 - weight) + (mx / dt) * weight
-      average[1] = average[1] * (1 - weight) + (my / dt) * weight
-      average[2] = average[2] * (1 - weight) + (mz / dt) * weight
+      average[0] = mix(average[0], mx / dt, weight)
+      average[1] = mix(average[1], my / dt, weight)
+      average[2] = mix(average[2], mz / dt, weight)
       return average
     },
   }

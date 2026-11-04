@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { quantileOf } from '../../../../../../math/src/scalar/quantile.ts'
-import { clamp } from '../../../../../../math/src/scalar/reals.ts'
+import { clamp, lerp } from '../../../../../../math/src/scalar/reals.ts'
 import { HISTORY_SECONDS, type HistoryPoint } from '../../history.ts'
 import { fill, format, make, makeKeys, put, setTitle } from '../dom.ts'
 import type { PanelWords } from '../panelWords.ts'
@@ -278,7 +278,7 @@ function drawChart(
 
 /** The time at `offsetX` across the chart shown `width` wide over `span`. */
 const timeAt = (span: Span, offsetX: number, width: number) =>
-  span.from + (offsetX / width) * (span.to - span.from)
+  lerp(span.from, span.to, offsetX / width)
 
 /** @internal The second at `offsetX` across the chart shown `width` wide over `span`: the point
  *  read nearest that time, within a second of it; `null` where none was read. */

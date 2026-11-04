@@ -1,5 +1,5 @@
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { clamp, mix } from '../../../../math/src/scalar/reals.ts'
 
 /**
  * A profile's texels (half floats, `from` along a side) laid on a square of `to` texels a side, as the atlas takes a
@@ -20,9 +20,9 @@ export function resampleProfile(texels: Uint16Array<ArrayBuffer>, from: number, 
     const [y0, y1, ty] = at(y)
     for (let x = 0; x < to; x++) {
       const [x0, x1, tx] = at(x)
-      const top = source[y0 * from + x0] * (1 - tx) + source[y0 * from + x1] * tx
-      const bottom = source[y1 * from + x0] * (1 - tx) + source[y1 * from + x1] * tx
-      out[y * to + x] = toHalf(top * (1 - ty) + bottom * ty)
+      const top = mix(source[y0 * from + x0], source[y0 * from + x1], tx)
+      const bottom = mix(source[y1 * from + x0], source[y1 * from + x1], tx)
+      out[y * to + x] = toHalf(mix(top, bottom, ty))
     }
   }
   return out

@@ -1,4 +1,4 @@
-import { clamp } from '../../../math/src/scalar/reals.ts'
+import { clamp, lerp } from '../../../math/src/scalar/reals.ts'
 import { length3, transformPointRow } from '../../../math/src/vector/vector.ts'
 import { clipPixelX, clipPixelY } from '../../../math/src/projection/clip.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
@@ -116,8 +116,8 @@ function extendEdges(
         projection,
         width,
         height,
-        eyeCorners[a]! + t * (eyeCorners[b]! - eyeCorners[a]!),
-        eyeCorners[a + 1]! + t * (eyeCorners[b + 1]! - eyeCorners[a + 1]!),
+        lerp(eyeCorners[a]!, eyeCorners[b]!, t),
+        lerp(eyeCorners[a + 1]!, eyeCorners[b + 1]!, t),
         -plane,
       )
     }
