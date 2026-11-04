@@ -10,6 +10,7 @@ import {
   type ComplexityLight,
   type ComplexityList,
 } from './entries.ts'
+import { dotVector3, lengthSqVector3 } from '../../../../../../math/src/vector/vector.ts'
 
 /** The pixel size of a text cell, and so of a character (`textSegments`: four cells across) and of a row. */
 const CELL = 2
@@ -63,8 +64,8 @@ function raySphere(
   radius: number,
 ): readonly [number, number] | undefined {
   const o = [origin[0]! - centre[0]!, origin[1]! - centre[1]!, origin[2]! - centre[2]!]
-  const b = o[0]! * direction[0]! + o[1]! * direction[1]! + o[2]! * direction[2]!
-  const c = o[0]! * o[0]! + o[1]! * o[1]! + o[2]! * o[2]! - radius * radius
+  const b = dotVector3(o, direction)
+  const c = lengthSqVector3(o) - radius * radius
   const discriminant = b * b - c
   if (discriminant < 0) return undefined
   const root = Math.sqrt(discriminant)

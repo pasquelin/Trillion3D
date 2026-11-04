@@ -1,17 +1,15 @@
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import { atlasWordsPerTexel, paddedTexels } from './volumetricShadowEncode.ts'
 
 /** The words a block of the pack starts at a multiple of: what a storage binding's offset is aligned to (256 bytes). */
 export const AVSM_BLOCK_ALIGN = 64
-
-const alignUp = (words: number) => ceilDiv(words, AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
 
 /** The layout of the block of an adaptive volumetric shadow map of `resolution` texels a side, `faces` and at most `maxSampleCount` samples a texel:
  *  the words of the indirection entries, where the atlas starts and the words in all. */
 export function avsmBlockLayout(resolution: number, faces: number, maxSampleCount: number) {
   const texels = paddedTexels([resolution, resolution]) * faces
   // The words of a block before its indirection entries are the header of the shadow struct, padded to the alignment.
-  const atlas = alignUp(AVSM_BLOCK_ALIGN + texels * 4)
+  const atlas = alignUp(AVSM_BLOCK_ALIGN + texels * 4, AVSM_BLOCK_ALIGN)
   return {
     texels,
     indirectionBytes: texels * 16,
@@ -39,7 +37,7 @@ export function fitAvsmResolution(
   let resolution = requested
   const fits = (r: number) =>
     lightFaces.every((faces) => avsmListBytes(r, faces, maxSampleCount) <= maxBytes) &&
-    (alignUp(headerWords) +
+    (alignUp(headerWords, AVSM_BLOCK_ALIGN) +
       lightFaces.reduce((sum, faces) => sum + avsmBlockLayout(r, faces, maxSampleCount).words, 0)) *
       4 <=
       maxBytes

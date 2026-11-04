@@ -6,7 +6,7 @@
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
 import { SAMPLED_TILE, SAMPLED_TILE_MODES, SAMPLED_TILE_SIZE } from '../parameters.ts'
-import { DEBUG_COLORS, type DebugLines } from '../../../hair/debugLines.ts'
+import { DEBUG_COLORS, type DebugLines, debugColor } from '../../../hair/debugLines.ts'
 
 /** @internal The names the table writes, by tile mode. */
 export const TILE_NAMES = [
@@ -189,11 +189,7 @@ export function writeTileTable(
       `${TILE_NAMES[mode]!.padEnd(21)}: ${counts[mode] ?? 0}`,
       x,
       (y += line),
-      packColor(r, g, b),
+      debugColor(r, g, b),
     )
   }
 }
-
-const packColor = (r: number, g: number, b: number) =>
-  (Math.round(r * 255) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16) | (255 << 24)) >>>
-  0

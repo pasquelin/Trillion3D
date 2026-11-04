@@ -1,5 +1,5 @@
 import { mipCountOf, mipVolumeResolution, voxelCountOf, voxelListBytes } from './sparseVoxelPlan.ts'
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -18,8 +18,6 @@ export const boxLevelResolution = (resolution: Vec3, level: number): [number, nu
 export const boxLevelCount = (resolution: Vec3) =>
   Math.ceil(Math.log2(Math.max(...resolution, 1))) + 1
 
-const alignWords = (n: number) => ceilDiv(n, BINDING_ALIGN_WORDS) * BINDING_ALIGN_WORDS
-
 /**
  * The layout of the buffer of the boxes of a volume of `resolution` voxels whose sparse voxels start at mip `bias`: the header, the nodes of the
  * levels from `bias` up (a word each: 0 empty, 0x80000000 with a leaf below it, else a leaf holding its voxel's place in the list plus one), then, at an offset a binding can start at, six floats for each of at most `capacity`
@@ -33,7 +31,7 @@ export function boxLayout(resolution: Vec3, bias: number, capacity: number) {
     offsets.push(level < bias ? 0 : at)
     if (level >= bias) at += voxelCountOf(boxLevelResolution(resolution, level))
   }
-  const positions = alignWords(at)
+  const positions = alignUp(at, BINDING_ALIGN_WORDS)
   return { levels, offsets, nodesEnd: at, positions, words: positions + capacity * 6 }
 }
 

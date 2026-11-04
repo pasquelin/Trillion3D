@@ -1,4 +1,5 @@
 import type { Vec3 } from './distanceFieldScene.ts'
+import { lcgFractions } from '../../../math/src/sequence/random.ts'
 
 /**
  * THE DIRECTIONS OF A VOXEL'S RAYS (`asset-compiler-rust/src/distance_field/samples.rs`, which this follows step by step): 49 stratified
@@ -8,13 +9,6 @@ import type { Vec3 } from './distanceFieldScene.ts'
 const f = Math.fround
 /** The samples of one hemisphere: the sides of its stratified square, squared. */
 const SAMPLES = 49
-
-/** The next fraction of the stream `state` (`lcg32_fraction`): the new state's top 23 bits the mantissa of a number in [1, 2), less one. */
-function lcgFraction(state: { value: number }) {
-  state.value = (Math.imul(state.value, 196314165) + 907633515) >>> 0
-  const bits = new Uint32Array([0x3f800000 | (state.value >>> 9)])
-  return new Float32Array(bits.buffer)[0] - 1
-}
 
 /** The point of the unit hemisphere (+z) a square's point in [0, 1]² maps to: the concentric disk, lifted (`hemisphere_point`). */
 function hemispherePoint(u0: number, u1: number): Vec3 {
@@ -39,14 +33,14 @@ function hemispherePoint(u0: number, u1: number): Vec3 {
 
 /** The 49 stratified samples of a hemisphere and 49 of the other, drawn from the stream seeded with 0, as doubles. */
 export function distanceFieldDirections(): Vec3[] {
-  const state = { value: 0 }
+  const fraction = lcgFractions(0)
   const side = Math.trunc(f(Math.sqrt(SAMPLES)))
   const stratified = () => {
     const samples: Vec3[] = []
     for (let x = 0; x < side; x++)
       for (let y = 0; y < side; y++) {
-        const u1 = lcgFraction(state),
-          u2 = lcgFraction(state)
+        const u1 = fraction(),
+          u2 = fraction()
         samples.push(hemispherePoint(f(f(x + u1) / side), f(f(y + u2) / side)))
       }
     return samples

@@ -7,6 +7,7 @@ import {
   type SettingOptions,
   type SettingValues,
 } from './settingRules.ts'
+import { floorPow2 } from '../../../math/src/scalar/integers.ts'
 
 /**
  * THE REFLECTION CAPTURES' SETTINGS: how the captures of the scene (`../scene/reflectionCapture/contracts.ts`) are made
@@ -44,7 +45,7 @@ export type ReflectionCaptureSettings = SettingValues<typeof REFLECTION_CAPTURE_
 /** The side of a capture's cube: the setting held to the power of two at or below it. */
 export const reflectionCaptureSide = (
   settings: Pick<ReflectionCaptureSettings, 'reflectionCaptureResolution'>,
-) => 2 ** Math.floor(Math.log2(settings.reflectionCaptureResolution))
+) => floorPow2(settings.reflectionCaptureResolution)
 
 /** The reflection capture settings of a runtime's context: every field, its default where the context holds none. */
 export const readReflectionCaptureSettings = (runtime: {

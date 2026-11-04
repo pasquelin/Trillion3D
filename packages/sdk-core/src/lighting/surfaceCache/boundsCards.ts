@@ -2,6 +2,8 @@ import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import type { MeshCard, MeshCards } from '../meshCardsFile.ts'
 import type { Vec3 } from './cardTypes.ts'
 import { directionVector } from './cardTypes.ts'
+import { dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 
 /**
  * THE CARDS OF A MESH THAT NO COMPILER BUILT, made from its bounds: a mesh a world cuts at run time has no `meshCards.bin`
@@ -16,12 +18,6 @@ import { directionVector } from './cardTypes.ts'
 /** How much deeper than the bounds every card is made, and how far forward its centre is moved, in metres. */
 const CARD_Z_OFFSET = 0.05
 
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const by = (f: (axis: number) => number): Vec3 => [f(0), f(1), f(2)]
 
 /** The first and second axes of a card facing `z`. */
@@ -29,7 +25,7 @@ function cardAxes(z: Vec3): { x: Vec3; y: Vec3 } {
   const faces = Math.abs(z[2]) > Math.abs(z[0]) && Math.abs(z[2]) > Math.abs(z[1])
   // The world axis the second axis is made from, taken square to the facing axis.
   const seed: Vec3 = faces ? [1, 0, 0] : [0, 0, 1]
-  const along = dot(seed, z)
+  const along = dotVector3(seed, z)
   const flat = by((k) => seed[k] - z[k] * along)
   const length = hypot3(flat[0], flat[1], flat[2])
   const y = cross(
@@ -45,7 +41,7 @@ export function meshCardsFromBounds(mesh: number, box: ArrayLike<number>): MeshC
   const max: Vec3 = [box[3], box[4], box[5]]
   const centre = by((k) => (min[k] + max[k]) / 2)
   const half = by((k) => (max[k] - min[k]) / 2)
-  const along = (axis: Vec3) => Math.abs(dot(axis, half))
+  const along = (axis: Vec3) => Math.abs(dotVector3(axis, half))
   const cards: MeshCard[] = Array.from({ length: 6 }, (_, direction) => {
     const axisZ = directionVector(direction)
     const { x: axisX, y: axisY } = cardAxes(axisZ)
