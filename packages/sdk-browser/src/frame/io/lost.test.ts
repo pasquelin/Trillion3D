@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { claimWebgpuDevice, markWebgpuLost } from './lost.ts'
 import { asWebgpuDevice } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import { opened } from '../../gpu/core/frameRetire.fixture.ts'
 
 function runtime() {
   const announced: Array<{ phase: string; details: Record<string, unknown> }> = []
@@ -39,7 +43,7 @@ test('a lost device withdraws the surface and the held frame, then announces it 
   assert.deepEqual(announced, [
     {
       phase: 'gpu-device-lost',
-      details: { code: 'WEBGPU_LOST', reason: 'destroyed', message: 'gone' },
+      details: { code: 'WEBGPU_LOST', reason: 'destroyed', message: 'gone', memory: null },
     },
   ])
   assert.equal(markWebgpuLost(rt as never, { reason: 'residency', message: 'again' }), false)
@@ -79,4 +83,38 @@ test('the device lost after an error of its own keeps both causes, said on the c
   assert.equal(announced.length, 1, 'the loss is announced once')
   assert.equal(logged.mock.callCount(), 2)
   assert.match(String(logged.mock.calls[1].arguments[0]), /lost after the error \(unknown\)/)
+})
+
+test('a loss says what the GPU held: its bytes, its largest labels, what waits to be destroyed and the encoders open', (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
+  const { rt, announced } = runtime()
+  const { device } = fakeDevice()
+  installGpuDeviceLedger(device)
+  const lane = device.createBuffer({
+    label: 'Trillion3D lane',
+    size: 3 * 2 ** 20,
+    usage: GPUBufferUsage.STORAGE,
+  })
+  device.createBuffer({ label: 'Trillion3D table', size: 2 ** 20, usage: GPUBufferUsage.STORAGE })
+  opened(device)
+  retire(device, lane)
+  Object.assign(rt.gpu, { device })
+  markWebgpuLost(rt as never, { reason: 'out-of-memory', message: 'Insufficient Memory' })
+  const { memory } = announced[0].details as { memory: Record<string, unknown> }
+  assert.deepEqual(memory, {
+    bytes: 4 * 2 ** 20,
+    live: 2,
+    largest: [
+      ['Trillion3D lane', 3 * 2 ** 20],
+      ['Trillion3D table', 2 ** 20],
+    ],
+    retired: 1,
+    open: 1,
+    oldestOpenSubmits: 0,
+    orphaned: 0,
+  })
+  assert.match(
+    String(logged.mock.calls[1].arguments[0]),
+    /GPU memory at the loss: 4\.0 MiB in 2 resources; largest: Trillion3D lane 3\.0 MiB, Trillion3D table 1\.0 MiB; retired, not yet destroyed: 1; encoders open: 1 \(the oldest for 0 submits\); encoders of closed sessions never settled: 0/,
+  )
 })

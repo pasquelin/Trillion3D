@@ -65,7 +65,7 @@ async function steps<T>(look: (session: Session) => T) {
     seen.push(look(session))
     return seen
   } finally {
-    session.dispose()
+    await session.dispose()
   }
 }
 const noBudget = { admits: () => true, spend() {} }

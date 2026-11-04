@@ -86,12 +86,14 @@ export function checkAllocation(books: LedgerBooks, bytes: number, label: string
   }
 }
 
-/** The labels that hold the most, heaviest first: what a refusal names, so the page that reads it
- *  sees where the budget went. */
+/** The labels of `snapshot` that hold the most, heaviest first, each with its bytes: what a refusal
+ *  names, so the page that reads it sees where the budget went, and what a loss of the device names
+ *  (`../../frame/io/lost.ts`). */
 const HEAVIEST_NAMED = 8
+export const heaviestLabels = (snapshot: GpuDeviceLedgerSnapshot) =>
+  Object.entries(snapshot.byLabel).slice(0, HEAVIEST_NAMED)
 const heaviest = (books: LedgerBooks) =>
-  Object.entries(ledgerSnapshot(books).byLabel)
-    .slice(0, HEAVIEST_NAMED)
+  heaviestLabels(ledgerSnapshot(books))
     .map(([label, bytes]) => `${label}=${bytes}`)
     .join(', ')
 

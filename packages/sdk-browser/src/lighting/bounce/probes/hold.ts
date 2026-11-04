@@ -23,6 +23,9 @@ export interface ProbeHold {
   probes: GpuBounceProbes | undefined
   /** The shape the probes are made, or being made, for. */
   key: string | undefined
+  /** The making asked last, under way or done; none once the cache is given back: only its probes
+   *  are kept (`startHeldProbes`). */
+  making?: object
   /** The images since the cache was last wanted. */
   idle: number
   shape: BounceShape | undefined
@@ -43,8 +46,54 @@ export interface ProbeFrame {
 /** An image without the cache: true once it has been unwanted `KEEP_IMAGES` images, when the caller gives it back. */
 export const idleExpired = (hold: { idle: number }) => ++hold.idle >= KEEP_IMAGES
 
-/** The probes of the shape `key` made, off the frame, the levels first centred on the origin: kept where `hold` still asks that shape on
- *  that device (`made`), else given back with `given`; a failure said as `failure`. */
+/** What becomes of a making of a held cache's probes (`settleMaking`): kept, given back, failed. */
+interface MakingEnds<P> {
+  kept(probes: P): void
+  given(): void
+  failed(error: unknown): void
+}
+
+/** @internal The probes `making` makes for `hold`, which asks it last from now: kept (`kept`) while
+ *  it is still the making `hold` asked last and `current` holds, else disposed and given back
+ *  (`given`) — a making the cache dropped, or outrun by one asked after it, is never kept beside
+ *  it; a failure given back, and said (`failed`) while it is the last asked; a throw of `kept`
+ *  said, what it kept left as it is. */
+export function settleMaking<P extends { dispose(): void }>(
+  hold: { making?: object },
+  making: Promise<P>,
+  current: () => boolean,
+  ends: MakingEnds<NoInfer<P>>,
+) {
+  const token = {}
+  hold.making = token
+  void making.then(
+    (probes) => {
+      if (hold.making !== token || !current()) {
+        // Given back whatever its dispose threw (said as the page's error, never as the cache's).
+        try {
+          probes.dispose()
+        } finally {
+          ends.given()
+        }
+        return
+      }
+      // What keeping them threw is said, never taken for a failed making: what was kept stays.
+      try {
+        ends.kept(probes)
+      } catch (error) {
+        ends.failed(error)
+      }
+    },
+    (error: unknown) => {
+      ends.given()
+      if (hold.making === token) ends.failed(error)
+    },
+  )
+}
+
+/** The probes of the shape `key` made, off the frame, the levels first centred on the origin: kept
+ *  (`made`) while this making is the last `hold` asked on that device (`settleMaking`), else given
+ *  back with `given`; a failure said as `failure`. */
 export function startHeldProbes(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -56,7 +105,7 @@ export function startHeldProbes(
   given: () => void = () => undefined,
 ) {
   hold.key = key
-  void createGpuBounceProbes(
+  const making = createGpuBounceProbes(
     device,
     [0, 0, 0, 0, 0, 0],
     { boxes: () => NO_PLACEMENT_BOXES },
@@ -64,16 +113,14 @@ export function startHeldProbes(
     () => hold.settings!,
     { shape: hold.shape, ...options },
   )
-    .then((probes) => {
-      if (hold.key !== key || rt.gpu.device !== device) return (probes.dispose(), given())
+  settleMaking(hold, making, () => rt.gpu.device === device, {
+    kept(probes) {
       made(probes)
       rt.run.gate.resourcesChanged(CAUSE.bounceProbes)
-    })
-    .catch((error: unknown) => {
-      given()
-      if (hold.key !== key) return
-      rt.diag.diagnosticFailure(failure, error)
-    })
+    },
+    given,
+    failed: (error) => rt.diag.diagnosticFailure(failure, error),
+  })
 }
 
 /** The probe pass of a held cache in this image: a great change of the lighting (`bounce.historyLost`) discards what it holds, its

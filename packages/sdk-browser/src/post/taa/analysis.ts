@@ -233,6 +233,8 @@ function createMeasures(device: GPUDevice, layouts: AnalysisLayouts, pipelines: 
       held.length = 0
       written = undefined
     },
+    /** The uniform given back, with the analysis (`dispose`). */
+    destroy: () => uniform.destroy(),
   }
 }
 
@@ -395,5 +397,7 @@ export async function createTaaAnalysis(
     measure: createMeasureEncoding(targets, measures),
     encode: createAnalysisEncoding(device, programs, groups, targets),
     release: targets.release,
+    /** Gives back what the analysis holds past its targets (`release`): the measures' uniform. */
+    dispose: measures.destroy,
   }
 }

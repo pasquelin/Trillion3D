@@ -9,6 +9,7 @@ import {
   isMadeEncoder,
   onSettled,
   retire,
+  retireBacklog,
   submitCommands,
 } from './frameRetire.ts'
 import { sessionHandle } from './sessionHandle.ts'
@@ -252,4 +253,34 @@ test('a session’s dispose settles its open encoders: their releases run, their
   commitOnSubmit(open, () => ran.push('commit'))
   destroyAllRetired(device)
   assert.deepEqual(ran, ['release'])
+})
+
+test('an encoder of a released session holds nothing retired back: its queue will never take it', () => {
+  const device = { queue: { submit() {} } } as unknown as GPUDevice
+  const gone = sessionHandle(device, 'gone'),
+    live = sessionHandle(device, 'live')
+  // A session whose teardown never settled its encoder, then released.
+  opened(gone.device)
+  gone.release()
+  let destroyed = 0
+  retire(live.device, { destroy: () => void destroyed++ })
+  assert.deepEqual(retireBacklog(live.device), {
+    retired: 1,
+    open: 0,
+    oldestOpenSubmits: null,
+    orphaned: 1,
+  })
+  destroyRetired(live.device)
+  assert.equal(destroyed, 1, 'destroyed at the next walk, the dead encoder ignored')
+  // A live session's open encoder still holds back what was retired after it.
+  opened(live.device)
+  retire(live.device, { destroy: () => void destroyed++ })
+  destroyRetired(live.device)
+  assert.equal(destroyed, 1)
+  assert.deepEqual(retireBacklog(live.device), {
+    retired: 1,
+    open: 1,
+    oldestOpenSubmits: 0,
+    orphaned: 1,
+  })
 })

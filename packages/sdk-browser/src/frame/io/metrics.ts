@@ -41,7 +41,7 @@ import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { disposeViewPasses, releaseWebgpuView, useWebgpuView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
-import { destroyAllRetired, destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { attempt, destroyAllRetired, destroyRetired, runAll } from '../../gpu/core/frameRetire.ts'
 import { bounceState } from '../backend/state/bounce.ts'
 import { viewTargetBytes } from '../backend/state/gpu.ts'
 import { releaseIrradianceField } from '../../lighting/bounce/irradianceField/cache.ts'
@@ -215,28 +215,33 @@ function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
   gpu.atmosphere = undefined
 }
 
+/** Runs each of `steps` on `rt`, whatever another threw (`runAll`: the first error thrown once all
+ *  ran). */
+const runAllOn = (rt: WebgpuPagesRuntime, steps: readonly ((rt: WebgpuPagesRuntime) => void)[]) =>
+  runAll(steps.map((step) => () => step(rt)))
+
 /** The cut's resources: rays, fields, deformation, the GPU selection, the visibility and the targets. */
 function disposeCut(rt: WebgpuPagesRuntime) {
-  rt.rays?.dispose()
-  rt.rays = undefined
-  disposeDistanceFields(rt)
-  disposeHairStrands(rt)
-  disposeSurfaceCache(rt)
-  disposeVolumetricLightmapVisualize(rt)
-  disposeVolumetricLightmap(rt)
-  disposeTiming(rt)
-  rt.vis.pooledDeformation?.table.destroy()
-  rt.vis.pooledDeformation = undefined
-  rt.vis.deformedEntries?.table?.destroy()
-  rt.vis.deformedEntries = undefined
-  rt.vis.deformationCompute?.dispose()
-  rt.vis.deformationCompute = undefined
-  dropGpuSelection(rt)
-  // A cut a growth made beside the running one, never adopted, goes with it.
-  if (rt.growth?.ready && !rt.growth.ready.inPlace) rt.growth.ready.cut.dispose()
-  rt.growth = undefined
-  disposeVis(rt)
-  releaseTargets(rt)
+  runAllOn(rt, [
+    (rt) => (rt.rays?.dispose(), (rt.rays = undefined)),
+    disposeDistanceFields,
+    disposeHairStrands,
+    disposeSurfaceCache,
+    disposeVolumetricLightmapVisualize,
+    disposeVolumetricLightmap,
+    disposeTiming,
+    ({ vis }) => (vis.pooledDeformation?.table.destroy(), (vis.pooledDeformation = undefined)),
+    ({ vis }) => (vis.deformedEntries?.table?.destroy(), (vis.deformedEntries = undefined)),
+    ({ vis }) => (vis.deformationCompute?.dispose(), (vis.deformationCompute = undefined)),
+    dropGpuSelection,
+    // A cut a growth made beside the running one, never adopted, goes with it.
+    (rt) => {
+      if (rt.growth?.ready && !rt.growth.ready.inPlace) rt.growth.ready.cut.dispose()
+      rt.growth = undefined
+    },
+    disposeVis,
+    releaseTargets,
+  ])
 }
 
 /** The blend state's tables, rows and resources. */
@@ -257,46 +262,47 @@ function disposeBlend(rt: WebgpuPagesRuntime) {
   blendState.kernels = undefined
 }
 
-/** The image passes, the sky, the light tiles and shadows, the bounce, the roots and the light buffer. */
+/** The image passes, the sky, the light tiles and shadows, the bounce, the roots and the light
+ *  buffers. */
 function disposeLighting(rt: WebgpuPagesRuntime) {
-  const { gpu } = rt
-  disposeImagePasses(gpu)
-  disposeSampledDebug(rt)
-  disposeSubsurfaceDebug(rt)
-  disposeSceneDebug(rt)
-  disposeSkyModule(rt)
-  rt.lights.tiles?.dispose()
-  releaseEngineVsm(rt.lights)
-  releaseShadowCasters(rt.lights)
-  rt.bounce.probes?.dispose()
-  rt.bounce.probes = undefined
-  releaseTranslucencyCache(rt.bounce)
-  releaseIrradianceField(rt.bounce)
-  rt.bounce.screen?.dispose()
-  rt.bounce.screen = undefined
-  rt.compose?.gpu?.dispose()
-  disposeRootWorlds(rt)
-  disposeRootBoxes(rt)
-  disposeHzbOcclusion(rt)
-  disposeTreeLeaves(rt)
-  releaseUnlitLights(rt)
-  releaseLightProfiles(rt)
-  releaseRectLightAtlas(rt)
-  disposeRectLightAtlasDebug(rt)
-  disposeLightProfileDebug(rt)
-  disposeShadowCasterBounds(rt)
-  disposeClipmapVirtualSpace(rt)
-  disposeVsmVisualizeView(rt)
-  disposeClipmapStats(rt)
-  disposeOitDebug(rt)
-  disposeClusterStats(rt)
-  disposeCloudShadowDebug(rt)
-  disposeLightGridDebug(rt)
-  disposeTranslucencyVolumeDebug(rt)
-  releaseAmbientCubemap(rt)
-  releaseLightShapes(rt)
-  releaseToonTables(rt.run)
-  rt.lights.buffer?.destroy()
+  runAllOn(rt, [
+    ({ gpu }) => disposeImagePasses(gpu),
+    disposeSampledDebug,
+    disposeSubsurfaceDebug,
+    disposeSceneDebug,
+    disposeSkyModule,
+    ({ lights }) => lights.tiles?.dispose(),
+    ({ lights }) => releaseEngineVsm(lights),
+    ({ lights }) => releaseShadowCasters(lights),
+    ({ bounce }) => (bounce.probes?.dispose(), (bounce.probes = undefined)),
+    ({ bounce }) => releaseTranslucencyCache(bounce),
+    ({ bounce }) => releaseIrradianceField(bounce),
+    ({ bounce }) => (bounce.screen?.dispose(), (bounce.screen = undefined)),
+    (rt) => rt.compose?.gpu?.dispose(),
+    disposeRootWorlds,
+    disposeRootBoxes,
+    disposeHzbOcclusion,
+    disposeTreeLeaves,
+    releaseUnlitLights,
+    releaseLightProfiles,
+    releaseRectLightAtlas,
+    disposeRectLightAtlasDebug,
+    disposeLightProfileDebug,
+    disposeShadowCasterBounds,
+    disposeClipmapVirtualSpace,
+    disposeVsmVisualizeView,
+    disposeClipmapStats,
+    disposeOitDebug,
+    disposeClusterStats,
+    disposeCloudShadowDebug,
+    disposeLightGridDebug,
+    disposeTranslucencyVolumeDebug,
+    releaseAmbientCubemap,
+    releaseLightShapes,
+    ({ run }) => releaseToonTables(run),
+    ({ lights }) => (lights.buffer?.destroy(), (lights.buffer = undefined)),
+    ({ lights }) => (lights.sunRanks?.destroy(), (lights.sunRanks = undefined)),
+  ])
 }
 
 /** Releases the resources of `view` and frees at once what its passes retired (its temporal history, its screen probes): the view's
@@ -307,29 +313,51 @@ export function releaseViewNow(rt: WebgpuPagesRuntime, view: WebgpuView) {
   if (rt.gpu.device) destroyRetired(rt.gpu.device)
 }
 
-/** Releases every GPU resource; the trace queue is drained before the promise settles. */
+/**
+ * Releases every GPU resource, each step whatever another threw (`runAllOn`): the session's
+ * encoders settle and what it retired goes last whatever happened (`destroyAllRetired`) — the
+ * world's device outlives the session, and one encoder of it left open would hold every resource
+ * retired on that device from then on: nothing replaced would ever be destroyed again. Never
+ * throws: the promise settles once the cache closed and the trace queue drained, refused with the
+ * first error.
+ */
 export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
-  const { gpu, capture, services } = rt,
-    device = gpu.device
-  // Disposed, it presents nothing any more: the same withdrawal as a loss, surface included.
-  markWebgpuLost(rt)
-  // The main view's resources are released below; a capture under way releases its own view.
-  disposePlanarReflections(rt)
-  disposeSkyMeshes(rt)
-  disposeCustomDepth(rt)
-  for (const view of rt.views.persistent.splice(0)) releaseViewNow(rt, view)
-  useWebgpuView(rt, rt.views.main)
-  rt.run.gate.release()
-  services.residency.quietPending()
-  disposeCut(rt)
-  disposeBlend(rt)
-  gpu.zeroUv = undefined
-  capture.surfaceCapture?.dispose()
-  disposeLighting(rt)
-  const closing = gpu.cache?.dispose()
-  gpu.cache = undefined
-  // The session submits nothing more: what it retired goes now, as after a frame's submit, whatever encoder was left open.
-  if (device) destroyAllRetired(device)
-  rt.diag.drainTraceNow()
-  return Promise.resolve(closing).then(() => {})
+  const device = rt.gpu.device
+  let closing: unknown
+  const failure = attempt(() =>
+    runAllOn(rt, [
+      // Disposed, it presents nothing any more: the same withdrawal as a loss, surface included.
+      (rt) => markWebgpuLost(rt),
+      // The main view's resources are released below; a capture under way releases its own view.
+      disposePlanarReflections,
+      disposeSkyMeshes,
+      disposeCustomDepth,
+      // Released without a walk of the retire list each: the last step frees what they retired.
+      (rt) =>
+        runAll(rt.views.persistent.splice(0).map((view) => () => releaseWebgpuView(rt, view))),
+      (rt) => useWebgpuView(rt, rt.views.main),
+      ({ run }) => run.gate.release(),
+      ({ services }) => services.residency.quietPending(),
+      disposeCut,
+      disposeBlend,
+      ({ gpu }) => (gpu.zeroUv = undefined),
+      ({ capture }) => capture.surfaceCapture?.dispose(),
+      disposeLighting,
+      ({ gpu }) => {
+        const { cache } = gpu
+        gpu.cache = undefined
+        closing = cache?.dispose()
+      },
+      () => device && destroyAllRetired(device),
+      ({ diag }) => diag.drainTraceNow(),
+    ]),
+  )
+  return Promise.resolve(closing).then(
+    () => {
+      if (failure) throw failure.error
+    },
+    (closeError: unknown) => {
+      throw failure ? failure.error : closeError
+    },
+  )
 }

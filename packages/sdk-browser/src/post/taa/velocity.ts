@@ -180,6 +180,89 @@ function dispatchPatch(
   compute.dispatchWorkgroups(ceilDiv(last[0], TEXEL_TILE), ceilDiv(last[1], TEXEL_TILE))
 }
 
+/** The hair strands' patch of the vectors (`encodeHair`): their rule, the group of their samples
+ *  kept for what it names — made again where it moved —, given back with the stage (`destroy`). */
+function hairPatch(
+  device: GPUDevice,
+  { hair: programs, hairLayout }: ReturnType<typeof velocityProgram>,
+) {
+  const rule = uniformBlock(device, 'Trillion3D hair velocity rule', 16)
+  let samples: GPUBindGroup | undefined, over: HairVelocityInputs | undefined
+  const moved = (hair: HairVelocityInputs) =>
+    !samples ||
+    over?.depth !== hair.depth ||
+    over.coverageMap !== hair.coverageMap ||
+    over.nodeIndex !== hair.nodeIndex ||
+    over.nodes !== hair.nodes
+  return {
+    encode(
+      steps: ComputeRun,
+      hair: HairVelocityInputs,
+      group: GPUBindGroup,
+      last: readonly number[],
+    ) {
+      rule.words.f[0] = hair.coverageThreshold
+      rule.words.f[1] = hair.threshold / (2 * Math.max(last[0]!, last[1]!))
+      rule.send()
+      if (moved(hair)) {
+        samples = device.createBindGroup({
+          layout: hairLayout,
+          entries: [
+            { binding: HAIR_VELOCITY_BINDINGS.depth, resource: hair.depth },
+            { binding: HAIR_VELOCITY_BINDINGS.rule, resource: { buffer: rule.buffer } },
+            { binding: HAIR_VELOCITY_BINDINGS.coverage, resource: hair.coverageMap },
+            { binding: HAIR_VELOCITY_BINDINGS.nodeIndex, resource: hair.nodeIndex },
+            { binding: HAIR_VELOCITY_BINDINGS.nodes, resource: { buffer: hair.nodes } },
+          ],
+        })
+        over = hair
+      }
+      dispatchPatch(steps, programs[hair.type].get(), group, samples!, last)
+    },
+    forget: () => void (samples = over = undefined),
+    destroy: () => rule.buffer.destroy(),
+  }
+}
+
+/** The surfaces' own vectors over the `render` texels, by `pipeline` (none while it compiles). */
+function dispatchSurfaces(
+  encoder: GPUCommandEncoder,
+  pipeline: GPUComputePipeline | undefined,
+  group: GPUBindGroup,
+  render: readonly number[],
+) {
+  if (!pipeline) return
+  const compute = encoder.beginComputePass(PASS)
+  compute.setPipeline(pipeline)
+  compute.setBindGroup(0, group)
+  compute.dispatchWorkgroups(ceilDiv(render[0], TEXEL_TILE), ceilDiv(render[1], TEXEL_TILE))
+  compute.end()
+}
+
+/** The single-layer water's patch of the vectors (`encodeWater`): the group of its depth, kept for
+ *  the view it names — made again where the depth moved. */
+function waterPatch(device: GPUDevice, { water, waterLayout }: ReturnType<typeof velocityProgram>) {
+  let depthGroup: GPUBindGroup | undefined, depthOver: GPUTextureView | undefined
+  return {
+    encode(
+      steps: ComputeRun,
+      waterDepth: GPUTextureView,
+      group: GPUBindGroup,
+      last: readonly number[],
+    ) {
+      if (depthOver !== waterDepth || !depthGroup) {
+        depthGroup = device.createBindGroup({
+          layout: waterLayout,
+          entries: [{ binding: 0, resource: waterDepth }],
+        })
+        depthOver = waterDepth
+      }
+      dispatchPatch(steps, water.get(), group, depthGroup, last)
+    },
+    forget: () => void (depthGroup = depthOver = undefined),
+  }
+}
+
 /** The stage's pass over the vectors target `target`: its group, made again where what it names
  *  moved, and the dispatch over a `render` grid. */
 function velocityPass(
@@ -188,22 +271,12 @@ function velocityPass(
   uniform: GPUBuffer,
   wpo: WpoSet,
 ) {
-  const {
-    layout,
-    flat,
-    displaced,
-    water,
-    waterLayout,
-    hair: hairPrograms,
-    hairLayout,
-  } = velocityProgram(device, wpo)
+  const programs = velocityProgram(device, wpo),
+    { layout, flat, displaced } = programs
   const identity = createWebgpuBindIdentity()
   let group: GPUBindGroup | undefined, last: readonly number[] | undefined
-  // The water depth's group, kept for the view it names: made again where the depth moved.
-  let depthGroup: GPUBindGroup | undefined, depthOver: GPUTextureView | undefined
-  // The strands' samples group, kept the same way, and the rule it holds.
-  const hairRule = uniformBlock(device, 'Trillion3D hair velocity rule', 16)
-  let hairGroup: GPUBindGroup | undefined, hairOver: HairVelocityInputs | undefined
+  const waters = waterPatch(device, programs),
+    hairs = hairPatch(device, programs)
   return {
     encode(
       encoder: GPUCommandEncoder,
@@ -222,65 +295,30 @@ function velocityPass(
           }),
         })
       last = render
-      const pipeline = (tessellated ? displaced : flat).get()
-      if (!pipeline) return
-      const compute = encoder.beginComputePass(PASS)
-      compute.setPipeline(pipeline)
-      compute.setBindGroup(0, group)
-      compute.dispatchWorkgroups(ceilDiv(render[0], TEXEL_TILE), ceilDiv(render[1], TEXEL_TILE))
-      compute.end()
+      dispatchSurfaces(encoder, (tessellated ? displaced : flat).get(), group, render)
     },
     /** The vectors of the texels the single-layer water covers (its depth `waterDepth` nearer than the
      *  stage's own), rewritten as the camera's alone at the water's depth. None before the stage ran
      *  this image. */
     encodeWater(steps: ComputeRun, waterDepth: GPUTextureView) {
-      if (!group || !last) return
-      if (depthOver !== waterDepth || !depthGroup) {
-        depthGroup = device.createBindGroup({
-          layout: waterLayout,
-          entries: [{ binding: 0, resource: waterDepth }],
-        })
-        depthOver = waterDepth
-      }
-      dispatchPatch(steps, water.get(), group, depthGroup, last)
+      if (group && last) waters.encode(steps, waterDepth, group, last)
     },
     /** The vectors of the texels the hair strands cover (`hair`: the strands' samples), rewritten as the camera's alone at the depth
      *  of their nearest sample, the mean of them or the largest (`type`), flagged as a pixel that moves by itself, and as one resolved
      *  at once where a sample moves faster than `threshold` (`HairVelocityInputs`). None before the stage ran this image. */
     encodeHair(steps: ComputeRun, hair: HairVelocityInputs) {
-      if (!group || !last) return
-      hairRule.words.f[0] = hair.coverageThreshold
-      hairRule.words.f[1] = hair.threshold / (2 * Math.max(last[0]!, last[1]!))
-      hairRule.send()
-      if (
-        !hairGroup ||
-        hairOver?.depth !== hair.depth ||
-        hairOver.coverageMap !== hair.coverageMap ||
-        hairOver.nodeIndex !== hair.nodeIndex ||
-        hairOver.nodes !== hair.nodes
-      ) {
-        hairGroup = device.createBindGroup({
-          layout: hairLayout,
-          entries: [
-            { binding: HAIR_VELOCITY_BINDINGS.depth, resource: hair.depth },
-            { binding: HAIR_VELOCITY_BINDINGS.rule, resource: { buffer: hairRule.buffer } },
-            { binding: HAIR_VELOCITY_BINDINGS.coverage, resource: hair.coverageMap },
-            { binding: HAIR_VELOCITY_BINDINGS.nodeIndex, resource: hair.nodeIndex },
-            { binding: HAIR_VELOCITY_BINDINGS.nodes, resource: { buffer: hair.nodes } },
-          ],
-        })
-        hairOver = hair
-      }
-      dispatchPatch(steps, hairPrograms[hair.type].get(), group, hairGroup, last)
+      if (group && last) hairs.encode(steps, hair, group, last)
     },
     /** The group names the target no more. */
     forget() {
       group = undefined
       last = undefined
-      depthGroup = depthOver = undefined
-      hairGroup = hairOver = undefined
+      waters.forget()
+      hairs.forget()
       identity.clear()
     },
+    /** The strands' rule given back, with the stage. */
+    destroy: hairs.destroy,
   }
 }
 
@@ -356,6 +394,7 @@ export function createVelocity(device: GPUDevice, wpo: WpoSet = NO_WPO) {
     dispose() {
       release()
       uniform.destroy()
+      pass.destroy()
     },
   }
 }

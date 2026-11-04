@@ -1,6 +1,53 @@
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
+import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
+import { heaviestLabels } from '../../gpu/core/ledgerBooks.ts'
+import { retireBacklog } from '../../gpu/core/frameRetire.ts'
+import { MIB } from '../../../../math/src/constants.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { log } from '../../diagnostic/events/log.ts'
+
+/** Bytes as MiB, one decimal. */
+const mib = (bytes: number) => `${(bytes / MIB).toFixed(1)} MiB`
+
+/**
+ * What the GPU held when `device` was lost: the bytes the session's ledger counts (its own and the
+ * device's shared ones: a world opens one session at a time on its device) and in how many
+ * resources, its heaviest labels (`heaviestLabels`), and what waits on the device's retire list
+ * (`retireBacklog`) — one encoder held open holds it all — so a loss to the GPU's memory names
+ * what filled it; `null` without a ledger.
+ */
+function memoryAtLoss(device: GPUDevice | undefined) {
+  if (!device) return null
+  const ledger = gpuDeviceLedgerOf(device)?.snapshot()
+  if (!ledger) return null
+  return {
+    bytes: ledger.bytes,
+    live: ledger.live,
+    largest: heaviestLabels(ledger),
+    ...retireBacklog(device),
+  }
+}
+
+/** `memory` as the console says it. */
+const memoryText = (memory: NonNullable<ReturnType<typeof memoryAtLoss>>) =>
+  `GPU memory at the loss: ${mib(memory.bytes)} in ${memory.live} resources; largest: ${memory.largest
+    .map(([label, bytes]) => `${label} ${mib(bytes)}`)
+    .join(', ')}; retired, not yet destroyed: ${memory.retired}; encoders open: ${memory.open}${
+    memory.oldestOpenSubmits === null ? '' : ` (the oldest for ${memory.oldestOpenSubmits} submits)`
+  }; encoders of closed sessions never settled: ${memory.orphaned}`
+
+/** What the GPU held at the loss, said on the console; `null` where it could not be read — never in
+ *  the way of the loss's own announcement, nor lost to a failure to say it. */
+function sayMemoryAtLoss(device: GPUDevice | undefined) {
+  let memory: ReturnType<typeof memoryAtLoss> = null
+  try {
+    memory = memoryAtLoss(device)
+    if (memory) log.error(memoryText(memory))
+  } catch {
+    // Read or not, what was read is announced.
+  }
+  return memory
+}
 
 /**
  * The one place that declares the device lost, whatever reported it — the device's own `lost`
@@ -18,10 +65,11 @@ import { log } from '../../diagnostic/events/log.ts'
  * - the held frame: `frameHeld` is cleared, so nothing redisplays the target as this frame.
  *
  * Then, given a cause, the loss is announced once under `gpu-device-lost` with
- * `code: 'WEBGPU_LOST'`, and on the console, since a canvas gone blank says nothing by itself: a
- * host that reacts to it by drawing already finds nothing stale. The cause stays in every frame's
- * metrics (`gpuDeviceLost`). A dispose gives no cause: it withdraws the same things and announces
- * nothing. Returns true the first time only; the later causes change nothing.
+ * `code: 'WEBGPU_LOST'` and what the GPU held (`memoryAtLoss`), and on the console, since a canvas
+ * gone blank says nothing by itself: a host that reacts to it by drawing already finds nothing
+ * stale. The cause stays in every frame's metrics (`gpuDeviceLost`). A dispose gives no cause: it
+ * withdraws the same things and announces nothing. Returns true the first time only; the later
+ * causes change nothing.
  */
 export function markWebgpuLost(
   rt: Pick<WebgpuPagesRuntime, 'run' | 'gpu' | 'diag'>,
@@ -36,7 +84,11 @@ export function markWebgpuLost(
   if (!cause) return true
   run.lostCause = `${cause.reason}: ${cause.message}`
   log.error(`WebGPU device lost (${cause.reason}): ${cause.message}`)
-  diag.engineDiagnostic('gpu-device-lost', 'WebGPU device lost', { code: 'WEBGPU_LOST', ...cause })
+  diag.engineDiagnostic('gpu-device-lost', 'WebGPU device lost', {
+    code: 'WEBGPU_LOST',
+    ...cause,
+    memory: sayMemoryAtLoss(gpu.device),
+  })
   return true
 }
 

@@ -69,7 +69,7 @@ test('a WebGPU session grows the rows of a scaled-down partition in place, its G
         assert.ok(layout.clusters.residentFlag(baseOfRoot[rank] + at) !== 0, `root ${rank} draws`)
     })
   } finally {
-    session.dispose()
+    await session.dispose()
   }
 })
 
@@ -85,6 +85,6 @@ test('the placement tables the group closure and page parents hold follow a grow
     assert.equal(held.packedCount, layout.packedPages.length, 'every instance ranked')
     assert.equal(held.baseOfRoot.length, layout.selectionRoots.length, 'every root based')
   } finally {
-    session.dispose()
+    await session.dispose()
   }
 })
