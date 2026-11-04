@@ -40,6 +40,7 @@ import {
   selectedLight,
 } from './list.ts'
 import { cameraAxes, rectSymbol, sphereSymbol, spotSymbol } from './symbols.ts'
+import { lerp } from '../../../../../../math/src/scalar/reals.ts'
 
 /** `GPUShaderStage.FRAGMENT`, written in the clear. */
 const FRAGMENT = 2
@@ -179,16 +180,16 @@ export function complexityRequest(
 /** The colour of a light's line and symbol: orange selected, else its own colour dimmed when not seen, or green. */
 function lightColor(light: ComplexityLight, selected: boolean, own: boolean) {
   if (selected) return DEBUG_COLORS.orange
-  const mix = (low: number, high: number) => low + (high - low) * light.seen
+  const faded = (low: number, high: number) => lerp(low, high, light.seen)
   if (!own)
     return debugColor(
-      mix(NOT_SEEN[0], SEEN[0]),
-      mix(NOT_SEEN[1], SEEN[1]),
-      mix(NOT_SEEN[2], SEEN[2]),
+      faded(NOT_SEEN[0], SEEN[0]),
+      faded(NOT_SEEN[1], SEEN[1]),
+      faded(NOT_SEEN[2], SEEN[2]),
     )
   const peak = Math.max(...light.color, 1e-8)
   const [r, g, b] = light.color.map((c) => c / peak) as [number, number, number]
-  return debugColor(mix(r * 0.5, r), mix(g * 0.5, g), mix(b * 0.5, b))
+  return debugColor(faded(r * 0.5, r), faded(g * 0.5, g), faded(b * 0.5, b))
 }
 
 /** The line and symbol of one light from the point `from`. */

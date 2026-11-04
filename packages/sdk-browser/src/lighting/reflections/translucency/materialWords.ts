@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { saturate } from '../../../../../math/src/scalar/reals.ts'
+import { mix, saturate } from '../../../../../math/src/scalar/reals.ts'
 
 /** The words a placement's material takes in the scene trace's table (`sceneTraceResources.ts`): nineteen words, read by a hit through its placement. */
 export const TRACED_MATERIAL_WORDS = 19
@@ -87,7 +87,7 @@ export function writeTracedMaterial(
   for (let c = 0; c < 3; c++) {
     const base = surface.baseColor[c]!
     out[at + A.diffuse + c] = base * (1 - metal)
-    out[at + A.specular + c] = DIELECTRIC_F0 * (1 - metal) + base * metal
+    out[at + A.specular + c] = mix(DIELECTRIC_F0, base, metal)
     out[at + A.emissive + c] = surface.emissive[c]!
     out[at + A.through + c] = transmission * tint[c]!
   }
