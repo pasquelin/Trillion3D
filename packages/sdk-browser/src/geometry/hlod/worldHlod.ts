@@ -131,7 +131,7 @@ export function worldRootDag(
  * section of one cluster — given to it as an output. A root a group outputs beside clusters a
  * coarser group replaces — a group the build stalled above — keeps its group: its members are its
  * replacement, which another group's readiness would misname. The roots of one actor then stand in together
- * and refine together (`../cut/readiness.ts`, `rootsResident`): none is drawn while another is
+ * and refine together (`../cut/readiness.ts`, `rootCounts`): none is drawn while another is
  * not resident, whatever its surface. A blended section's page is resident with its bytes, an
  * opaque one's only once it also holds a row (`../rows/slotOps.ts`): apart, a curtain wall
  * would be drawn before the core it wraps. Each root and each member keeps its own error, so each

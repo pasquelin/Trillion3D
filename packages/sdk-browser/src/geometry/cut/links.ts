@@ -30,6 +30,21 @@ export function baseOpen(links: CullingLinks, structure: ClusterStructureIndex) 
   return base
 }
 
+/** Per DAG: how many roots each group outputs — outputs nothing replaces —, which stand in together
+ *  (`./readiness.ts`). A property of the DAG, derived once and shared by its placements. */
+const rootCountsOf = new WeakMap<ClusterStructureIndex, Int32Array>()
+
+export function rootCounts(s: ClusterStructureIndex) {
+  let counts = rootCountsOf.get(s)
+  if (counts) return counts
+  counts = new Int32Array(s.groupCount)
+  for (let g = 0; g < s.groupCount; g++)
+    for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++)
+      if (s.owners[s.outputs[i]] < 0) counts[g]++
+  rootCountsOf.set(s, counts)
+  return counts
+}
+
 /**
  * Upward links of the culling hierarchy: each cluster's leaf node, and the node count. The DAG's
  * shape depends on no world matrix: they are computed once per primitive and shared by all of its
