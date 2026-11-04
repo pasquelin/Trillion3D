@@ -2,8 +2,28 @@ import { FLOAT32_STEP } from '../constants.ts'
 import { boxAxisMagnitude, rowReach } from '../geometry/box.ts'
 
 /** Whether the `count` numbers `a` holds from `aAt` are those `b` holds from `bAt`, each `!==`:
- *  `-0` matches `0` and a `NaN` never matches. The one equality loop of numbers. */
+ *  `-0` matches `0` and a `NaN` never matches. The one equality loop of numbers, one copy per kind
+ *  of typed array that compares long runs, on purpose: V8 keeps its type feedback per read, shared
+ *  by every caller, and a read that saw over four kinds of array costs eight times more. Merged,
+ *  the callers' plain arrays would slow their matrices and palettes. Any other pair takes the
+ *  last. */
 export function sameRange<T>(a: ArrayLike<T>, b: ArrayLike<T>, count: number, aAt = 0, bAt = 0) {
+  if (a instanceof Float32Array && b instanceof Float32Array) {
+    for (let i = 0; i < count; i++) if (a[aAt + i] !== b[bAt + i]) return false
+    return true
+  }
+  if (a instanceof Float64Array && b instanceof Float64Array) {
+    for (let i = 0; i < count; i++) if (a[aAt + i] !== b[bAt + i]) return false
+    return true
+  }
+  if (a instanceof Uint32Array && b instanceof Uint32Array) {
+    for (let i = 0; i < count; i++) if (a[aAt + i] !== b[bAt + i]) return false
+    return true
+  }
+  if (a instanceof Int32Array) {
+    for (let i = 0; i < count; i++) if (a[aAt + i] !== b[bAt + i]) return false
+    return true
+  }
   for (let i = 0; i < count; i++) if (a[aAt + i] !== b[bAt + i]) return false
   return true
 }
