@@ -72,7 +72,7 @@ export function updateWebgpuPlacementRuns(
   // Weighed once: a pose that moved is taken as a move; one within a float32 step — a parked
   // body posed again — is none: the world sent is the one drawn.
   const posed = (rank: number, world: ArrayLike<number>) =>
-    !mobility.poseOf(rank)
+    !mobility.sized(rank)
       ? mobility.move(rank, world)
       : mobility.holds(rank, world, layout.selectionRoots[rank]?.localBox)
         ? MOVE_NONE

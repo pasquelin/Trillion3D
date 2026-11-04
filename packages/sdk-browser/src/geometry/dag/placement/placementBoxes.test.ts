@@ -52,3 +52,12 @@ test('a parked placement holds no box, and none is counted for a root with no lo
     'the extent is found again over the boxes that are left',
   )
 })
+
+test('a box that changes in its last bound alone moved', () => {
+  const { roots, boxes } = field()
+  boxes.boxes()
+  roots[4].localBox = new Float64Array([0, 0, 0, 1, 1, 2])
+  boxes.mark(4)
+  const moved = boxes.boxes()
+  assert.deepEqual(Array.from(moved.moved.pairs).slice(0, 2 * moved.moved.count), [4, 4])
+})

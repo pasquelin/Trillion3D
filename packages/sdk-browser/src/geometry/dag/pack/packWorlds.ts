@@ -1,3 +1,4 @@
+import { copyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { sameMatrixFloat32 } from '../../../../../math/src/matrix/matrixElements.ts'
 import type { DagRoot } from '../types.ts'
 
@@ -12,7 +13,12 @@ export function rootWorlds(
   const count = ranks ? ranks.length : roots.length
   for (let k = 0; k < count; k++) {
     const w = ranks ? ranks[k] : k
-    worlds.set(roots[w].world.elements, w * 16)
+    const at = w * 16,
+      elements = roots[w].world.elements
+    // Sixteen numbers that fit, the case of every root: read without `set`'s native call. Anything
+    // else keeps `set`'s own answer: a target too small throws, a short source writes what it has.
+    if (elements.length === 16 && at + 16 <= worlds.length) copyMatrix4(worlds, elements, at)
+    else worlds.set(elements, at)
   }
 }
 
