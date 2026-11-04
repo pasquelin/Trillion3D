@@ -33,6 +33,6 @@ export function readDagSlot(
     counts: read.countWordOffset,
   }
   const parsed = parseDagOutput(range, 0, read.bytes, at, read.scratch)
-  if (parsed?.peaks) lists.feedback(parsed.peaks, lists.caps)
+  if (parsed.peaks) lists.feedback(parsed.peaks, lists.caps)
   return { parsed, demand }
 }

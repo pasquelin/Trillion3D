@@ -12,7 +12,8 @@ function quietState() {
   return {
     cache: createSurfaceCache(settings),
     settings,
-    raster: { failure: undefined },
+    raster: { failure: undefined, asking: () => false },
+    cardsOwedAt: -1,
     placements: { count: 0 },
     tables: { bytes: 0 },
     tiles: { waiting: false },
@@ -63,4 +64,23 @@ test('each term that keeps the cache busy does so while it holds, and no longer'
   ;(state as { tiles: { waiting: boolean } }).tiles = { waiting: true }
   closeImage(state, NOTHING, 0)
   assert.equal(state.busy, true, 'tiles the cards have not followed')
+})
+
+test('the frame is not held while the cards ask, nor while a page is older than what they drew last changed', () => {
+  const state = quietState()
+  ;(state as { raster: { asking(): boolean } }).raster.asking = () => true
+  closeImage(state, NOTHING, 0)
+  assert.equal(state.busy, true, 'the cards ask')
+  ;(state as { raster: { asking(): boolean } }).raster.asking = () => false
+  closeImage(state, NOTHING, 0)
+  assert.equal(state.busy, false, 'they ask no more')
+  const { captured } = state.cache
+  captured.add(5, 0)
+  state.cache.pages.at = () => ({ pending: false }) as never
+  state.cardsOwedAt = 5
+  closeImage(state, NOTHING, 0)
+  assert.equal(state.busy, true, 'a page owes its capture')
+  state.cardsOwedAt = 4
+  closeImage(state, NOTHING, 0)
+  assert.equal(state.busy, false, 'one captured since owes none')
 })

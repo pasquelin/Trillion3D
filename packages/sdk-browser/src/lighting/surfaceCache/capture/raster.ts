@@ -52,6 +52,8 @@ export interface CardImage {
 
 /** A raster of the cards' views. */
 export interface CardRaster {
+  /** Whether what it drew lacked clusters it asked the streaming for: what the cards show is about to change. */
+  asking(): boolean
   /** Whether the mesh of `placement` can be drawn now: the cut holds it, the raster is compiled. A
    *  placement that cannot waits; its pages are not made. */
   ready(placement: number): boolean

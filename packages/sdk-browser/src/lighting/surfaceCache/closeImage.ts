@@ -1,4 +1,5 @@
 import type { SurfaceCacheFrameMetrics } from '../../../../sdk-core/src/contracts/surfaceCacheMetrics.ts'
+import { refreshOwed } from '../../../../sdk-core/src/lighting/surfaceCache/captures.ts'
 import { updateFrameFrozen } from '../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
 import { advanceFrame } from '../../../../sdk-core/src/lighting/surfaceCache/update.ts'
 import type { SurfaceCacheFrameState } from './frame.ts'
@@ -34,6 +35,13 @@ export function metricsOf(
   }
 }
 
+/** Whether a page was captured before what the cards draw last changed: the refresh owes it a capture, and the frame is not held
+ *  before it has, or a still view would keep what was drawn from the parents of what landed. */
+export const cardsOwed = ({
+  cache,
+  cardsOwedAt,
+}: Pick<SurfaceCacheFrameState, 'cache' | 'cardsOwedAt'>) => refreshOwed(cache, cardsOwedAt)
+
 /** What closes an image: why the capture or the raster could not be made, if they could not; whether
  *  the cache still waits for work; the clock; the image's metrics from its `account`. */
 export function closeImage(
@@ -47,7 +55,7 @@ export function closeImage(
   else if (raster.failure)
     state.why = `the cards' raster could not be made: ${String(raster.failure)}`
   // The requests the image left; the refresh of the pages captured longest ago goes on whatever the view
-  // does, and keeps nothing unheld: it leaves the light of its pages (`CapturePage.refresh`).
+  // does, and keeps nothing unheld but what the cards owe (`cardsOwed`): it leaves the light of its pages (`CapturePage.refresh`).
   const { meshCardsToAdd, lockedCardsToUpdate, hiResPagesToAdd } = cache.stats
   // Work left: cards to add or update, pages asked again, or an object held back for its textures — which land between two images and are
   // captured by the next, so the frame must not be held before it; tiles the cards have not followed yet (`tileFollow.ts`). The GPU's update of the scene (`surfaceCacheGpuDrivenUpdate`) answers a few images late: the frame is not held until its lists are quiet.
@@ -55,7 +63,9 @@ export function closeImage(
     meshCardsToAdd + lockedCardsToUpdate + hiResPagesToAdd > 0 ||
     account.waiting + heldBack > 0 ||
     state.tiles.waiting ||
-    !!state.gpuDriven?.settling
+    !!state.gpuDriven?.settling ||
+    state.raster.asking() ||
+    cardsOwed(state)
   // A frozen cache or update frame keeps the clock where it is (`surfaceCacheFreeze`, `surfaceCacheFreezeUpdateFrame`).
   if (!updateFrameFrozen(state.settings)) advanceFrame(cache)
   state.updated = true

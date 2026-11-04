@@ -100,6 +100,7 @@ import {
   DAG_OUTPUT_STRUCT,
   DAG_PRIMITIVE_READS,
 } from '../../../../geometry/dag/shader/shader.ts'
+import { ASIDE_REQUEST_CATEGORY } from '../../../../geometry/dag/request/request.ts'
 import { requestPriorityOf } from '../../../../geometry/dag/shader/error.ts'
 import { worldAtEyeWgsl } from '../../../../geometry/dag/shader/worldPoseWgsl.ts'
 import type { DescentShape } from '../../../../geometry/dag/shader/descentShape.ts'
@@ -151,7 +152,7 @@ export const VSM_DESCENT_SPECS: readonly VsmBindingSpec[] = [
 
 /** The category of the shadow views' requests, the priority word's top two bits: the reference's
  *  for a virtual shadow map's views, below the camera's (`REQUEST_CATEGORY`). */
-const VSM_REQUEST_CATEGORY = 0
+const VSM_REQUEST_CATEGORY = ASIDE_REQUEST_CATEGORY
 
 /** The bits of a view's word (\`descentViewWord\`): its mip above the map's sixteen, the light's channels
  *  above the mip's three. */

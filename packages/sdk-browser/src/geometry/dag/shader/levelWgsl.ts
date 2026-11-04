@@ -158,6 +158,10 @@ ${shape.views ? '' : ' let e=viewWorld(w);\n'} if(!${shape.subtreeNeeded}){atomi
 }
 `
 
+/** `call` under the shape's condition of asking (`DescentShape.asks`), when it names one. */
+const asked = (shape: DescentShape, call: string) =>
+  shape.asks ? `if(${shape.asks}){${call}}` : call
+
 /** What the pyramid says of a node, and what a leaf kept requests and lists. */
 const levelLeafWgsl = (shape: DescentShape) =>
   `${
@@ -195,11 +199,11 @@ fn acceptNode(dst:u32,index:u32,node:CullNode,w:u32){
 }
 /** A leaf kept and seen: ONE request for its pages — the first of them, counted from the
  *  placement's first, how many, and the leaf's priority (\`leafPriority\`) —, whatever they hold
- *  resident; its pages are candidates only when it is loaded (\`leafLoaded\`), else the cut draws
+ *  resident unless the shape says otherwise (\`asks\`); its pages are candidates only when it is loaded (\`leafLoaded\`), else the cut draws
  *  its parent, whose finer group is not resident (\`childResident\`). */
 fn depositLeaf(node:CullNode,w:u32){
  let first=pageBaseOf(w)+node.firstPage;
- ${shape.asks ? `if(${shape.asks}){requestPage(first,node.pageCount,${shape.priority});}` : `requestPage(first,node.pageCount,${shape.priority});`}
+ ${asked(shape, `requestPage(first,node.pageCount,${shape.priority});`)}
  if(leafLoaded(first,node.pageCount)){candAppend(first,node.pageCount,w);}
 }
 `

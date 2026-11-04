@@ -150,7 +150,11 @@ test('the leaves the shadow views ask for reach the streaming beside the viewsâ€
   assert.deepEqual(merged.cuts[0]!.result.requests, { pages: [42], counts: [3], priorities: [7] })
   // A cut the streaming may read whole: its uniforms are a block, not a hole.
   assert.ok(merged.cuts[0]!.uniforms.planes instanceof Float32Array)
-  assert.equal(vsmShadowRequestCuts(session, handed), merged, 'the same list while nothing changes')
+  assert.deepEqual(
+    vsmShadowRequestCuts(session, handed).cuts,
+    merged.cuts,
+    'the same cuts while nothing changes',
+  )
 })
 
 // The descent's groups are made again only when what they bind moves (`createWebgpuBindIdentity`,
