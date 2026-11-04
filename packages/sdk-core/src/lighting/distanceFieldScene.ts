@@ -1,4 +1,4 @@
-import { clamp, clampLowWins } from '../../../math/src/scalar/reals.ts'
+import { clamp, clampLowWins, lerp } from '../../../math/src/scalar/reals.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../contracts/distanceFieldAbi.ts'
 import { DISTANCE_FIELD_KERNEL_PULLBACK } from './distanceFieldKernel.ts'
 import { boxFromPoints } from '../../../math/src/geometry/box.ts'
@@ -90,9 +90,9 @@ function triangleDistanceSquared(tri: Float64Array, t: number, px: number, py: n
       ;[qx, qy, qz] = [ax + acx * w, ay + acy * w, az + acz * w]
     } else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
       const w = (d4 - d3) / (d4 - d3 + (d5 - d6))
-      qx = tri[t + 3] + (tri[t + 6] - tri[t + 3]) * w
-      qy = tri[t + 4] + (tri[t + 7] - tri[t + 4]) * w
-      qz = tri[t + 5] + (tri[t + 8] - tri[t + 5]) * w
+      qx = lerp(tri[t + 3], tri[t + 6], w)
+      qy = lerp(tri[t + 4], tri[t + 7], w)
+      qz = lerp(tri[t + 5], tri[t + 8], w)
     } else {
       const denominator = 1 / (va + vb + vc)
       const v = vb * denominator,

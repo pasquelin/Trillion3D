@@ -10,6 +10,7 @@ import { TAA_VIEW } from '../taa/bindingsWgsl.ts'
 import { putDepthTerms } from '../taa/view.ts'
 import { POST_BLEND, POST_GIVEN, POST_VIEW, type PostBlend } from './postLayout.ts'
 import type { PostProgram } from './postProgram.ts'
+import { lerp } from '../../../../math/src/scalar/reals.ts'
 
 /** The bits of the stencil test's mask, the reference's (`ManualStencilTestMask`): the pixel is kept where the reference value is equal to
  *  its stencil, below it or above it. */
@@ -151,7 +152,7 @@ function mixWithNeutral(slots: Slots, values: Float32Array, weight: number) {
       // A colour parameter of three numbers is opaque; the lanes past a scalar's are zero.
       const start = slot.initial[lane] ?? (lane === 3 && !slot.scalar ? 1 : 0)
       const now = values[at * 4 + lane]
-      values[at * 4 + lane] = start + (now - start) * weight
+      values[at * 4 + lane] = lerp(start, now, weight)
     }
   })
 }

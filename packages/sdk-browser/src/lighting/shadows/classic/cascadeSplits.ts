@@ -1,4 +1,4 @@
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { clamp, lerp } from '../../../../../math/src/scalar/reals.ts'
 import { accumulatedScale } from '../../../../../sdk-core/src/contracts/sunCascades.ts'
 import { DEFAULT_CLASSIC_CASCADES } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
@@ -53,9 +53,7 @@ export const cascadeCount = (sun: SunCascadeSettings, view: ViewCascadeSettings)
 /** Where split `index` lies: 0 is the view's near plane, `count` the end of the last cascade. */
 function splitDistance(sun: SunCascadeSettings, view: ViewCascadeSettings, index: number) {
   const far = cascadeDistance(sun, view)
-  return (
-    view.near + accumulatedScale(sun.exponent, index, cascadeCount(sun, view)) * (far - view.near)
-  )
+  return lerp(view.near, far, accumulatedScale(sun.exponent, index, cascadeCount(sun, view)))
 }
 
 /** One cascade: the depth range it covers, with the fade into the next added at its far end, and the plane that fade begins at. */

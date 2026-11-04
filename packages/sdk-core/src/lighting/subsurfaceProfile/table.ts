@@ -1,5 +1,5 @@
 import { toHalf } from '../../../../math/src/float/half.ts'
-import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { clamp, mix } from '../../../../math/src/scalar/reals.ts'
 import { diffuseMeanFreePathOf, meanFreePathOf, type Rgba } from './burleyMath.ts'
 import { mirroredKernel, transmissionProfileSamples } from './burleyTables.ts'
 import { defaultSkinProfile, upgradedProfile, type SubsurfaceProfile } from './profile.ts'
@@ -52,7 +52,7 @@ type ProfileData = ReturnType<typeof upgradedProfile>
 /** The dual specular texel: both roughnesses, the mix between the lobes and their mixed roughness,
  *  each over `MAX_DUAL_SPECULAR_ROUGHNESS`. */
 function dualSpecularTexel(data: ProfileData): Rgba {
-  const roughnessMix = data.roughness0 * (1 - data.lobeMix) + data.roughness1 * data.lobeMix
+  const roughnessMix = mix(data.roughness0, data.roughness1, data.lobeMix)
   return [
     clamp(data.roughness0 / MAX_DUAL_SPECULAR_ROUGHNESS, 0, 1),
     clamp(data.roughness1 / MAX_DUAL_SPECULAR_ROUGHNESS, 0, 1),

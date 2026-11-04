@@ -1,4 +1,5 @@
 import { widen } from './value.ts'
+import { lerp } from '../../../../math/src/scalar/reals.ts'
 
 /** A component of a constant, held to the single precision the shader computes in. */
 export const single = Math.fround
@@ -50,5 +51,5 @@ export const positivePow = (base: number, exponent: number) =>
 export function lerpOf(a: readonly number[], b: readonly number[], t: readonly number[]) {
   const width = Math.max(a.length, b.length, t.length)
   const [x, y, s] = [a, b, t].map((c) => widen(c, width))
-  return x.map((v, i) => single(v + (y[i] - v) * s[i]))
+  return x.map((v, i) => single(lerp(v, y[i], s[i])))
 }
