@@ -74,7 +74,7 @@ export function pictureView(device: GPUDevice, encoder: GPUCommandEncoder, image
         entries: [
           {
             binding: 0,
-            resource: texture.createView({ baseMipLevel: level - 1, mipLevelCount: 1 }),
+            resource: levelView(texture, level - 1),
           },
           { binding: 1, resource: sampler },
         ],

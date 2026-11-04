@@ -72,6 +72,7 @@ import {
 } from '../../classic/atlas/atlasRaster.ts'
 import { ATLAS_RASTER_BINDING } from '../../classic/atlas/atlasTileWgsl.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
+import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
   encodeVsmPyramid,
   prepareVsmPyramid,
@@ -251,7 +252,7 @@ function listGroups(
 function occlusionGroups(res: VsmResources, ctx: VsmRenderContext): RasterTables['occlusion'] {
   const { occlusion, kept } = res
   if (!occlusion || !kept) return undefined
-  const pyramid = occlusion.pyramid.createView({ dimension: '2d-array' })
+  const pyramid = arrayView(occlusion.pyramid)
   const parity = frameParity(res)
   const group = (k: number) =>
     ctx.device.createBindGroup({

@@ -4,6 +4,7 @@ import {
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
+import { arrayView } from '../../gpu/core/textureViews.ts'
 import { HIZ_FORMAT, HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 
@@ -29,7 +30,7 @@ export function createCullBinding(device: GPUDevice) {
   )
   const made = (resources: GPUBindingResource[]) =>
     device.createBindGroup({ layout, entries: sequentialEntries(resources) })
-  const none = made([texture.createView({ dimension: '2d-array' }), { buffer: levels }])
+  const none = made([arrayView(texture), { buffer: levels }])
   let held: { depth: HizDepth; group: GPUBindGroup } | undefined
   return {
     layout,

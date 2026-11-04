@@ -31,7 +31,7 @@ export function encodeErrorMips(
           { binding: 1, resource: levelView(variance, level) },
           {
             binding: 2,
-            resource: variance.createView({ baseMipLevel: level + 1, mipLevelCount: 1 }),
+            resource: levelView(variance, level + 1),
           },
         ],
       }),

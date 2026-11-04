@@ -40,6 +40,7 @@ import {
   type VsmResources,
 } from '../resources.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
+import { arrayView } from '../../../../gpu/core/textureViews.ts'
 
 /** The pass that stales the shadow changes, its two kernels in it. */
 const CAST_LABEL = `${VSM_PASS_PREFIX}invalidateCastPages`
@@ -124,7 +125,7 @@ const hzbGroup = (res: VsmResources, state: VsmCastState) => {
   return state.device.createBindGroup({
     layout: state.pipes.stale.groups[2]!,
     entries: [
-      { binding: 0, resource: res.occlusion!.pyramid.createView({ dimension: '2d-array' }) },
+      { binding: 0, resource: arrayView(res.occlusion!.pyramid) },
       { binding: 1, resource: kept.table.createView() },
       { binding: 2, resource: kept.marks.createView() },
       { binding: 3, resource: kept.rects.createView() },

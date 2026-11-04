@@ -1,11 +1,12 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import {
-  computeStorageEntry,
-  computeTextureEntry,
-  computeUniformEntry,
-} from '../../../gpu/core/computeBindings.ts'
-import { RESERVOIR_BINDINGS, RESERVOIR_PAST_WGSL, RESERVOIR_WGSL } from './commonWgsl.ts'
+  RESERVOIR_BINDINGS,
+  RESERVOIR_PAST_WGSL,
+  RESERVOIR_WGSL,
+  reservoirPoolEntries,
+} from './commonWgsl.ts'
 
 const B = RESERVOIR_BINDINGS
 
@@ -20,15 +21,6 @@ export const RESAMPLE_ENTRIES = {
 export const resampleEntries = () => [
   ...reservoirPoolEntries(),
   computeTextureEntry(B.vectors, 'uint'),
-]
-
-/** The head of the layouts of every kernel over the pools: the parameters at a dynamic offset, the blue noise, the two pools and the normals. */
-export const reservoirPoolEntries = () => [
-  computeUniformEntry(B.params, { hasDynamicOffset: true }),
-  computeTextureEntry(B.blue, 'float'),
-  computeStorageEntry(B.poolA, true),
-  computeStorageEntry(B.poolB, true),
-  computeTextureEntry(B.normals, 'float'),
 ]
 
 /**

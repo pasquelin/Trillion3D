@@ -3,6 +3,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { reflectionLayout } from '../../../reflections/reflectionPipelines.ts'
 import { encodeTrace } from './fieldShadow.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
   FIELD_SHADOW_LABEL as LABEL,
   kitOf,
@@ -89,7 +90,7 @@ function waterMaskOf(held: FieldView, device: GPUDevice, size: [number, number],
     format: 'r32float',
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
-  const view = texture.createView({ dimension: '2d-array' })
+  const view = arrayView(texture)
   held.waterMask = { device, texture, view }
   return view
 }

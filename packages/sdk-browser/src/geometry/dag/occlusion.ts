@@ -1,5 +1,6 @@
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
+import { arrayView } from '../../gpu/core/textureViews.ts'
 import { HIZ_FORMAT, HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { OCCLUSION_BINDING } from './shader/occlusionWgsl.ts'
 
@@ -31,7 +32,7 @@ export function createCutOcclusion(device: GPUDevice) {
     size: HIZ_LEVELS.words * 4,
     usage: GPUBufferUsage.UNIFORM,
   })
-  const blank: CutPyramid = { view: none.createView({ dimension: '2d-array' }), levels: noLevels }
+  const blank: CutPyramid = { view: arrayView(none), levels: noLevels }
   const groups = new WeakMap<GPUBuffer, { view: GPUTextureView; group: GPUBindGroup }>()
   return {
     /** The group-1 layout of the stages that read the pyramid (`../stages.ts`). */

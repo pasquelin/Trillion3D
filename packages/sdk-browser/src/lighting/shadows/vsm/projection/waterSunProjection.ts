@@ -23,6 +23,7 @@ import { VSM_SUN_MASK_FORMAT } from './maskFormat.ts'
 import { sunCount } from './projectionView.ts'
 import type { VsmProjectionFrame } from './projectionPass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { arrayView } from '../../../../gpu/core/textureViews.ts'
 
 /** What the water's sun projection reads: the water's depth and the normals its shading wrote (zero where
  *  there is no water), the list of the tiles that hold water, their count (a uniform) and the indirect
@@ -61,7 +62,7 @@ function ensureMask(
     format: VSM_SUN_MASK_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
-  return (held.view = held.mask.createView({ dimension: '2d-array' }))
+  return (held.view = arrayView(held.mask))
 }
 
 /**

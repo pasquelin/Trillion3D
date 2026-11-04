@@ -9,6 +9,7 @@ import { packAdaptiveMaps, packShadowMaps } from './liveShadingShadows.ts'
 import { encodeVolume } from './liveShadingVolume.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
 import { encodeVoxelGridPhase } from './voxelGridFrame.ts'
+import { arrayView } from '../../gpu/core/textureViews.ts'
 
 /**
  * THE HETEROGENEOUS VOLUMES IN THE FRAME (`HeterogeneousVolumes.cpp:403-410`). The `shadows` phase builds the maps of the volumes' cast
@@ -54,7 +55,7 @@ function publishCameraMap(c: FrameContext, maps: [GPUTexture, GPUTexture]) {
       format: HV_FORMAT,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     })
-    held.camera = { texture, view: texture.createView({ dimension: '2d-array' }), size: scaled }
+    held.camera = { texture, view: arrayView(texture), size: scaled }
   }
   const extent = [scaled[0], scaled[1], 1] as const
   encoder.copyTextureToTexture({ texture: maps[c.ping] }, { texture: held.camera.texture }, extent)

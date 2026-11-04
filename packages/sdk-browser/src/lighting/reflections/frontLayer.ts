@@ -56,9 +56,9 @@ import {
   resolvedBytes,
 } from './grids.ts'
 import { storageTextureLayout } from '../../gpu/core/computeBindings.ts'
+import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import { createFrontTiles, frontTileBytes, type FrontTiles } from './frontTiles.ts'
 import { clearedAttachment } from '../deferred/fullscreen.ts'
-import { layerView } from '../../gpu/core/textureViews.ts'
 
 /** The format of the front's traced radiance: the base's and the coat's words, then the bits of the front pass's depth at the pixel (`z`, written by
  *  the last pass, which the forward programs match a fragment's depth against: the front depth needs no texture of its own in their group), a word spare. */
@@ -204,8 +204,8 @@ function createFrontSurface(device: GPUDevice, width: number, height: number): F
   return {
     colours,
     words,
-    coloursView: colours.createView({ dimension: '2d-array' }),
-    wordsView: words.createView({ dimension: '2d-array' }),
+    coloursView: arrayView(colours),
+    wordsView: arrayView(words),
     baseView: layerView(colours, 0),
   }
 }

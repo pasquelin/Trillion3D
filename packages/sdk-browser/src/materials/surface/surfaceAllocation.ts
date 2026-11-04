@@ -5,7 +5,7 @@ import { EMISSIVE_AO_BYTES } from './surfaceEmission.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
-import { layerView } from '../../gpu/core/textureViews.ts'
+import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
 import {
   SURFACE_CLOSURES,
   SURFACE_COLOURS_FORMAT,
@@ -234,10 +234,7 @@ function assemble(parts: SurfaceParts, coloured: ColouredParts): SurfaceBuffer {
     emission ? layerView(colours, emission) : standIns.emission!.createView(),
     layerView(words, SURFACE_WORDS.flags),
   ]
-  const stores = [
-    colours.createView({ dimension: '2d-array' }),
-    words.createView({ dimension: '2d-array' }),
-  ] as const
+  const stores = [arrayView(colours), arrayView(words)] as const
   let disposed = false
   /** `value`, of a record not disposed. */
   const live = <T>(value: T) => {
