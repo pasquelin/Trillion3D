@@ -331,12 +331,17 @@ export function processRequests(
   refreshOldest(c, budget)
   const keep = Math.max(cache.settings.surfaceCacheNumFramesToKeepUnusedPages, 0)
   while (evictOldest(cache, keep, c.dirty)) continue
-  for (let at = 0; at < c.dirty.count; at++) {
-    const index = c.dirty.list[at]
+  tidyMips(cache, c.dirty)
+  return c.work
+}
+
+/** The cards `dirty` lists have their mips tidied, and are told changed. */
+function tidyMips(cache: SurfaceCache, dirty: IndexList) {
+  for (let at = 0; at < dirty.count; at++) {
+    const index = dirty.list[at]
     updateMipHierarchy(cache, cache.cards.at(index))
     cache.changes.cards.add(index)
   }
-  return c.work
 }
 
 /** Lets every page that is not locked leave the atlas, the cards' mips tidied after: the optional pages the feedback asked for go, the coarsest level of each card stays
@@ -344,9 +349,5 @@ export function processRequests(
 export function forceEvictEntireCache(cache: SurfaceCache) {
   const dirty = createMarkedList()
   while (evictOldest(cache, 0, dirty)) continue
-  for (let at = 0; at < dirty.count; at++) {
-    const index = dirty.list[at]
-    updateMipHierarchy(cache, cache.cards.at(index))
-    cache.changes.cards.add(index)
-  }
+  tidyMips(cache, dirty)
 }

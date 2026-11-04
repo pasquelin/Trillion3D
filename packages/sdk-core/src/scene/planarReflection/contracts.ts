@@ -3,8 +3,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
 import {
   IDENTITY_MATRIX,
-  checkMatrix,
-  columnLength,
+  checkPlaced,
   finiteNumber,
   volumeRefusal,
   type VolumeRefusal,
@@ -96,10 +95,7 @@ export function resolvePlanarReflection(
   reflection: ScenePlanarReflection,
 ): ResolvedPlanarReflection {
   const { id, matrix = IDENTITY_MATRIX, hidden = [] } = reflection
-  if (typeof id !== 'string' || !id) refuse(id, 'id expects a non-empty string')
-  checkMatrix(refuse, id, matrix)
-  if ([0, 4, 8].some((at) => columnLength(matrix, at) <= 0))
-    refuse(id, 'matrix expects columns that are not of length 0')
+  checkPlaced(refuse, id, matrix)
   if (!Array.isArray(hidden)) refuse(id, 'hidden expects a list of objects')
   const d = PLANAR_REFLECTION_DEFAULTS
   const given = <K extends keyof typeof d>(name: K): number =>

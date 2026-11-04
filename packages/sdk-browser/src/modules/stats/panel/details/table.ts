@@ -4,7 +4,7 @@ import {
   type StatsRow,
   type StatsSection,
 } from '../../../../../../sdk-core/src/modules/stats/report.ts'
-import { format, make, put, setClass, setTitle, UNIT_TEXT } from '../dom.ts'
+import { clearedPen, format, make, put, setClass, setTitle, UNIT_TEXT } from '../dom.ts'
 import type { PanelWords } from '../panelWords.ts'
 import { folds, rowWords } from '../rows.ts'
 import { CPU_COLOUR, GPU_COLOUR } from '../style.ts'
@@ -102,11 +102,8 @@ function drawTrend(
   colour: string,
   { width, height, ratio }: TrendBox,
 ) {
-  if (canvas.width !== width) canvas.width = width
-  if (canvas.height !== height) canvas.height = height
-  const pen = canvas.getContext('2d')
+  const pen = clearedPen(canvas, width, height)
   if (!pen) return
-  pen.clearRect(0, 0, width, height)
   const top = Math.max(...values.filter(Number.isFinite), 1e-6)
   const step = width / TREND_SECONDS
   pen.strokeStyle = colour

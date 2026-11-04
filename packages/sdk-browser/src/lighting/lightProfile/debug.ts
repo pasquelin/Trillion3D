@@ -5,10 +5,9 @@ import {
   LIGHT_PROFILE_DEBUG_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { DEBUG_COLORS, debugColor } from '../../hair/debugLines.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { preparedComputePipeline } from '../deferred/fullscreen.ts'
 import {
   atlasFormatName,
   createDebugOverlay,
@@ -19,19 +18,7 @@ import { PROFILE_DEBUG_WGSL, profileDebugRect } from './debugWgsl.ts'
 import { PROFILE_ATLAS_FORMAT, type LightProfileDebugFigures } from './profileAtlas.ts'
 
 /** The compute pass that draws the atlas, once a device (the blit that lays it over the image is `../overlayBlit.ts`). */
-const program = oncePerDevice((device: GPUDevice) =>
-  preparedComputePipeline(device, {
-    label: LIGHT_PROFILE_DEBUG_PASS,
-    layout: 'auto',
-    compute: {
-      module: device.createShaderModule({
-        label: LIGHT_PROFILE_DEBUG_PASS,
-        code: PROFILE_DEBUG_WGSL,
-      }),
-      entryPoint: 'mainCs',
-    },
-  }),
-)
+const program = autoKernel(LIGHT_PROFILE_DEBUG_PASS, PROFILE_DEBUG_WGSL, 'mainCs')
 
 const overlay = createDebugOverlay({
   label: LIGHT_PROFILE_DEBUG_PASS,

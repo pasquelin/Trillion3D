@@ -41,6 +41,14 @@ export function checkMatrix(refuse: VolumeRefusal, id: string, matrix: readonly 
     refuse(id, 'matrix expects sixteen finite numbers')
 }
 
+/** Refuses an `id` that is no non-empty string, and a `matrix` that is no placement: not sixteen finite numbers, or a column of no length. */
+export function checkPlaced(refuse: VolumeRefusal, id: string, matrix: readonly number[]) {
+  if (typeof id !== 'string' || !id) refuse(id, 'id expects a non-empty string')
+  checkMatrix(refuse, id, matrix)
+  if ([0, 4, 8].some((at) => columnLength(matrix, at) <= 0))
+    refuse(id, 'matrix expects columns that are not of length 0')
+}
+
 /** Whether two resolved objects are the same: their numbers, and the very graph at the version it
  *  was read (the graph is no text a comparison can read). */
 export const sameGraphedObject = <T extends { graph?: unknown }>(a: T, b: T) =>

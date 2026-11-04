@@ -32,6 +32,16 @@ const physicalFamily = (material: Material) =>
     ? 'physical'
     : 'standard'
 
+/** The shading fields every family declares. */
+export const shadingFields = (material: Material) => ({
+  subsurfaceProfile: material.subsurfaceProfile,
+  toonProfile: material.toonProfile,
+  shadingModel: material.shadingModel,
+  irisMask: material.irisMask,
+  irisDistance: material.irisDistance,
+  subsurfaceOpacity: material.subsurfaceOpacity,
+})
+
 /** What a physical kind declares: its parameters, its thin-sheet tint, and on a physical surface
  *  its physical fields. */
 export function physicalDeclaration(material: Material, vertexColors: boolean) {
@@ -40,12 +50,7 @@ export function physicalDeclaration(material: Material, vertexColors: boolean) {
     ...contractDeclaration(material.surface(), vertexColors),
     family,
     subsurfaceColor: material.subsurfaceColor,
-    subsurfaceProfile: material.subsurfaceProfile,
-    toonProfile: material.toonProfile,
-    shadingModel: material.shadingModel,
-    irisMask: material.irisMask,
-    irisDistance: material.irisDistance,
-    subsurfaceOpacity: material.subsurfaceOpacity,
+    ...shadingFields(material),
   }
   if (family !== 'physical') return declared
   if (material.clearcoatNormalScale) declared.clearcoatNormalScale = material.clearcoatNormalScale
