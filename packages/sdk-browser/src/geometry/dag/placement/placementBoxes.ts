@@ -5,7 +5,7 @@
  */
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { boxEmpty, boxTransform } from '../../../../../math/src/geometry/box.ts'
-import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
+import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
 import { createChangedRuns } from '../../residency/ranges.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 
@@ -99,7 +99,7 @@ function rebox(
     return true
   }
   boxTransform(box, 0, local!, 0, root!.world.elements)
-  if (held.has[w] && sameValues(box, boxes.subarray(at, at + 6))) return false
+  if (held.has[w] && sameRange(box, boxes, 6, 0, at)) return false
   if (!held.has[w]) {
     held.has[w] = 1
     held.count++

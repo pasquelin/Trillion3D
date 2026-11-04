@@ -15,6 +15,7 @@ import {
 } from '../../../../math/src/geometry/box.ts'
 import { determinantMatrix4, multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+import { allFinite } from '../../../../math/src/scalar/allFinite.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
 
@@ -36,7 +37,7 @@ export type Stretch = readonly [least: number, most: number]
 /** Whether `matrix` is flattened, or so nearly flat that `back`, its inverse (`invertMatrix4`),
  *  overflows. */
 const flatFrame = (matrix: ArrayLike<number>, back: Float64Array) =>
-  determinantMatrix4(matrix) === 0 || !back.every(Number.isFinite)
+  determinantMatrix4(matrix) === 0 || !allFinite(back)
 
 /** The least and the most `matrix` stretches a distance — its smallest singular value
  *  `1 / σmax(M⁻¹)`, read from `back`, its inverse (`invertMatrix4`), and its largest

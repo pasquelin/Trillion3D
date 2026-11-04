@@ -31,3 +31,10 @@ test('runs join neighbours within the gap, every mark cleared after', () => {
   changed.mark(4)
   assert.deepEqual([...changed.take()], [4])
 })
+
+test('rows marked from the last to the first come back as one increasing run', () => {
+  const marks = createChangedRuns()
+  for (const row of [5, 4, 3, 1, 0]) marks.mark(row)
+  const { count, pairs } = marks.runs()
+  assert.deepEqual(Array.from(pairs).slice(0, 2 * count), [0, 1, 3, 5])
+})

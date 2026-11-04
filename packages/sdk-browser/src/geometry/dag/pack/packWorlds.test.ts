@@ -31,6 +31,20 @@ test('the worlds sent are each root world in single precision', () => {
   )
 })
 
+test('the roots named are the only ones written, at their own offsets', () => {
+  const roots = rootsOf(randomWorlds(lcgRandom(77), 9)),
+    worlds = new Float32Array(9 * 16).fill(7)
+  rootWorlds(worlds, roots, Int32Array.of(1, 4, 8))
+  roots.forEach((root, w) =>
+    assert.deepEqual(
+      [...worlds.subarray(w * 16, w * 16 + 16)],
+      w === 1 || w === 4 || w === 8
+        ? [...Float32Array.from(root.world.elements)]
+        : Array(16).fill(7),
+    ),
+  )
+})
+
 test('a pose left alone reads unmoved, one changed past single precision moved', () => {
   const next = lcgRandom(1831)
   let visible = 0
@@ -60,4 +74,14 @@ test('a NaN pose never reads unmoved; no root never moved', () => {
   const into = new Int32Array(1)
   assert.deepEqual([...rootWorldsMoved(sent, roots, into)], [0])
   assert.deepEqual([...rootWorldsMoved(sent, [], into)], [])
+})
+
+test('a root that is not sixteen numbers, or past the end, answers as a typed set does', () => {
+  const worlds = new Float32Array(32).fill(7)
+  rootWorlds(worlds, [{ world: { elements: Float64Array.of(1, 2) } }] as never)
+  assert.deepEqual([...worlds.slice(0, 3)], [1, 2, 7])
+  assert.throws(
+    () => rootWorlds(new Float32Array(8), [{ world: { elements: new Float64Array(16) } }] as never),
+    RangeError,
+  )
 })

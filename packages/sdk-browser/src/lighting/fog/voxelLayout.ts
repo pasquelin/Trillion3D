@@ -2,6 +2,7 @@ import { fieldLayout, putVec4 as put } from '../../gpu/core/fieldLayout.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { largestAxisScale, length3 } from '../../../../math/src/vector/vector.ts'
+import { allFinite } from '../../../../math/src/scalar/allFinite.ts'
 import { wordsOf } from '../../gpu/core/wordViews.ts'
 import type { ResolvedFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
 
@@ -129,7 +130,7 @@ function writeObject(
   copyMatrix4(translated, m)
   for (let r = 0; r < 3; r++) translated[12 + r] = m[12 + r] - eye[r]
   invertMatrix4(toLocal, translated)
-  if (!toLocal.every(Number.isFinite)) return false
+  if (!allFinite(toLocal)) return false
   const at = FOG_VOXEL_OBJECT.at
   const base = slot * FOG_VOXEL_OBJECT.words
   copyMatrix4(out, translated, base + at.toWorld)

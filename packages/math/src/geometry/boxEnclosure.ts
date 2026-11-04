@@ -5,6 +5,7 @@
 import { FLOAT32_MAX, FLOAT32_STEP } from '../constants.ts'
 import { boxAxisMagnitude, boxRowReach, boxTransform } from './box.ts'
 import { FLUSH, ROUNDING_GAMMA } from '../float/guards.ts'
+import { allFinite } from '../scalar/allFinite.ts'
 
 /** Four float32 steps at 1: WGSL division's allowed error on a divided coordinate. Products and
  *  sums accumulate by `ROUNDING_GAMMA`, not a fixed world-space epsilon. */
@@ -28,7 +29,7 @@ export function encloseTransform(
   matrix: ArrayLike<number>,
   error: Float64Array,
 ) {
-  if (!box.every(Number.isFinite)) return false
+  if (!allFinite(box)) return false
   for (let axis = 0; axis < 3; axis++) if (box[axis] > box[axis + 3]) return false
   let minimumW = matrix[15],
     maximumW = matrix[15],
@@ -52,5 +53,5 @@ export function encloseTransform(
     out[axis] -= error[axis]
     out[axis + 3] += error[axis]
   }
-  return out.every(Number.isFinite)
+  return allFinite(out)
 }

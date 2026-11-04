@@ -107,3 +107,17 @@ test('a placement posed where it already stands does not move', () => {
   mobility.writeRoots(() => {}, { castFlags: none })
   assert.deepEqual([...mobility.words], [MOBILITY_MOVING, MOBILITY_MOVING], 'a new pose: moved')
 })
+
+test('sized: each placement the state is sized for, and none past them', () => {
+  const mobility = createShadowMobility()
+  assert.equal(mobility.sized(0), false, 'nothing sized yet')
+  mobility.ensure(3, () => new Float64Array(16))
+  assert.deepEqual([-1, 0, 2, 3, 4, NaN].map(mobility.sized), [
+    false,
+    true,
+    true,
+    false,
+    false,
+    false,
+  ])
+})
