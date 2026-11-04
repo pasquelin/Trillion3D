@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { claimGpuDevice } from './deviceOwners.ts'
 import {
+  armQueue,
+  disarmQueue,
+  sendHeldWork,
   hookSession,
   namesNoSession,
   rawEncoder,
@@ -145,4 +148,99 @@ test("a session's door: no hook, the device's own encoder and a submit told no o
   handle.createCommandEncoder({ label: 'tiles' })
   assert.equal(made.length, 1, 'the hook taken off')
   assert.equal(hookSession(gpu.device, null), false, 'a device that is no handle has no door')
+})
+
+/** A session on a kit device with buffers named and what its hook heard, in the queue's order. */
+function armedSession() {
+  const gpu = fakeDevice(BACKEND)
+  const claim = claimGpuDevice(gpu.device, deviceOwner()),
+    handle = claim.device
+  const told: string[] = [],
+    names = new Map<GPUCommandBuffer, string>()
+  hookSession(handle, {
+    encoder: (descriptor) => rawEncoder(handle, descriptor),
+    submitted: (buffers) => {
+      for (const buffer of buffers) told.push(names.get(buffer)!)
+    },
+  })
+  const submitted = (name: string) => {
+    const buffer = handle.createCommandEncoder().finish()
+    names.set(buffer, name)
+    handle.queue.submit([buffer])
+  }
+  return { gpu, claim, handle, told, submitted }
+}
+
+test("what is armed on a session's queue goes once ahead of its next submit or wait, in the order armed", async () => {
+  const { gpu, handle, told, submitted } = armedSession()
+  armQueue(handle, () => submitted('first'))
+  armQueue(handle, () => submitted('second'))
+  submitted('reader')
+  assert.deepEqual(told, ['first', 'second', 'reader'])
+  assert.equal(gpu.submits.length, 3)
+  armQueue(handle, () => submitted('before the wait'))
+  await handle.queue.onSubmittedWorkDone()
+  assert.equal(told.at(-1), 'before the wait')
+  handle.queue.submit([])
+  assert.equal(gpu.submits.length, 5, 'it went once')
+})
+
+test('what is disarmed, or cannot send yet and does not arm itself again, goes no more', () => {
+  const { handle } = armedSession()
+  let asked = 0
+  const send = () => void asked++
+  armQueue(handle, send)
+  disarmQueue(handle, send)
+  handle.queue.submit([])
+  assert.equal(asked, 0)
+  const again = () => {
+    asked++
+    if (asked < 2) armQueue(handle, again)
+  }
+  armQueue(handle, again)
+  handle.queue.submit([])
+  handle.queue.submit([])
+  handle.queue.submit([])
+  assert.equal(asked, 2)
+})
+
+test('a released session sends nothing ahead of a submit or a wait; a device that is no handle has no door', async () => {
+  const { gpu, claim, handle } = armedSession()
+  let asked = 0
+  armQueue(handle, () => void asked++)
+  claim.release()
+  handle.queue.submit([])
+  await handle.queue.onSubmittedWorkDone()
+  assert.equal(asked, 0)
+  assert.equal(
+    armQueue(gpu.device, () => void asked++),
+    false,
+  )
+  gpu.device.queue.submit([])
+  assert.equal(asked, 0)
+})
+
+test('work held back goes at once on asking, ahead of no submit; a released session sends none', () => {
+  const { claim, handle, told, submitted } = armedSession()
+  armQueue(handle, () => submitted('held'))
+  sendHeldWork(handle)
+  assert.deepEqual(told, ['held'])
+  let asked = 0
+  armQueue(handle, () => void asked++)
+  claim.release()
+  sendHeldWork(handle)
+  assert.equal(asked, 0)
+})
+
+test('a send that throws fails neither the submit it goes ahead of nor the sends after it', (t) => {
+  const { handle, told, submitted } = armedSession()
+  const deferred: (() => void)[] = []
+  t.mock.method(globalThis, 'queueMicrotask', (run: () => void) => void deferred.push(run))
+  armQueue(handle, () => {
+    throw new Error('the send')
+  })
+  armQueue(handle, () => submitted('second'))
+  submitted('reader')
+  assert.deepEqual(told, ['second', 'reader'])
+  assert.throws(() => deferred[0](), /the send/)
 })

@@ -47,14 +47,18 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   significant bits (`frame/io/memory.ts`, `growWebgpuRootRegion`). A budget with no streaming slot
   says so (`root-cover`).
 - A page lands INSTALLED: pool stages the on-disk bytes ([FORMAT.md](format/pages.md#pages));
-  compute passes transcode them into the resident page at the end of the microtask turn staging the
-  batch's first. Pass 1 (workgroup per page) unpacks strips, writes every vertex the page stores.
-  Pass 2 (a level of pages per dispatch) copies vertices a page names from the clusters holding them
-  (`dependencies`: one page of each streaming page of the closed list in the page's bundle,
-  installed before it). Files: `geometry/residency/queueInstalls.ts`,
-  `geometry/pages/install/installer.ts`, `transcodeWgsl.ts`, `pages/pool/commit.ts`. Space taken =
-  resident bytes (`geometry.residentBytes`); a page wider than its room is left unwritten (version
-  word zeroed); the source refuses one the manifest does not size (`frame/backend/readPage.ts`).
+  compute passes transcode them into the resident page, one write of bytes and one pass a batch. A
+  batch stays open across the microtasks of a task, the pages landing a microtask apart; it goes at
+  512 pages or the staging's 4 MiB, at the first task after its first page, and ahead of anything
+  else the session submits or waits for (`gpu/core/sessionHandle.ts`, `armQueue`), so whatever reads
+  the pool finds the page installed. Pass 1 (workgroup per page) unpacks strips, writes every vertex
+  the page stores. Pass 2 (a level of pages per dispatch) copies vertices a page names from the
+  clusters holding them (`dependencies`: one page of each streaming page of the closed list in the
+  page's bundle, installed before it). Files: `geometry/residency/queueInstalls.ts`,
+  `geometry/pages/install/installer.ts`, `installPasses.ts`, `transcodeWgsl.ts`,
+  `pages/pool/commit.ts`. Space taken = resident bytes (`geometry.residentBytes`); a page wider than
+  its room is left unwritten (version word zeroed); the source refuses one the manifest does not
+  size (`frame/backend/readPage.ts`).
   Voxel brick and index pages are written as is.
 - Past the pool the cut keeps the host's screen error: pool holds the most recently asked pages, the
   rest draws by resident parents (`coverage-budget`).

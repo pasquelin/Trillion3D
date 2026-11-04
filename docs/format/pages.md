@@ -41,7 +41,7 @@ The browser reads a bundle by one HTTP Range, checks its digest, inflates with
   naming vertices earlier ones store and, where its page is relative
   (`rust/compiler/pages/bundles/relative.rs`), those of pages it directly depends on
   (`codec/refs.rs:share`). Install passes: `browser/geometry/pages/install/transcodeWgsl.ts`
-  (`PAGE_TRANSCODE_WGSL`, `PAGE_LINK_WGSL`), run by `browser/geometry/pages/install/installer.ts` from
+  (`PAGE_TRANSCODE_WGSL`, `PAGE_LINK_WGSL`), run by `browser/geometry/pages/install/installPasses.ts` from
   `browser/geometry/pages/pool/commit.ts`; CPU twin `codec/resident.rs:expand_in`, the resident
   layout's one writer (`resident::write`), compared in tests
   (`browser/geometry/codec/geometryPage.ts:residentGeometryPage`).

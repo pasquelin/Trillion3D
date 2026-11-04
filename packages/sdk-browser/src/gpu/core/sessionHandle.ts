@@ -13,6 +13,9 @@
  * its images: set, every encoder the handle makes is the hook's and every buffer the queue takes is
  * told it (`../../diagnostic/time/gpu/outside.ts`); the image path and the timers make theirs
  * through the raw door (`rawEncoder`), which the hook never sees.
+ *
+ * What holds back work that a later submit must follow arms the handle's queue (`armQueue`): armed,
+ * it goes ahead of every submit and every wait of the session; with nothing armed, one test.
  */
 const TAG = /@t3d:(\d+)/g
 const TAGGED = /@t3d:\d+$/
@@ -77,10 +80,12 @@ export type SessionHook = {
   submitted(buffers: Iterable<GPUCommandBuffer>): void
 }
 
-/** A handle's door to its encoders: the hook while one is set, and the raw maker it skips. */
+/** A handle's door to its encoders: the hook while one is set, and the raw maker it skips; and to
+ *  its queue: what goes ahead of its submits and waits (`armQueue`). */
 type Door = {
   hook: SessionHook | null
   raw: (descriptor?: GPUCommandEncoderDescriptor) => GPUCommandEncoder
+  armed: Set<() => void>
 }
 
 /** Each handle → its door. */
@@ -101,8 +106,50 @@ export function rawEncoder(device: GPUDevice, descriptor?: GPUCommandEncoderDesc
   return door ? door.raw(descriptor) : device.createCommandEncoder(descriptor)
 }
 
+/**
+ * `send` runs once ahead of the next submit or wait (`onSubmittedWorkDone`) of the queue of the
+ * session whose handle is `device`, whoever makes it: work held back, a batch of pages staged
+ * (`../../geometry/pages/install/installer.ts`), reaches the queue before any reader of it. It leaves
+ * the queue as it runs, so its own submit does not come back to it; one that cannot send yet arms
+ * itself again. Its failure is its own, thrown off the submit it goes ahead of. False on a device
+ * that is no session's handle: it has no door, and no such guard.
+ */
+export function armQueue(device: GPUDevice, send: () => void) {
+  const door = doors.get(device)
+  door?.armed.add(send)
+  return door !== undefined
+}
+
+/** `send` runs no more ahead of the queue of the session whose handle is `device` (`armQueue`). */
+export function disarmQueue(device: GPUDevice, send: () => void) {
+  doors.get(device)?.armed.delete(send)
+}
+
+/** Each `send` armed on `door`, in the order armed (`armQueue`); with none, one test. */
+function sendArmed(door: Door) {
+  if (door.armed.size === 0) return
+  const sends = [...door.armed]
+  door.armed.clear()
+  for (const send of sends)
+    try {
+      send()
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error
+      })
+    }
+}
+
+/** What is armed on the queue of the session whose handle is `device` goes now: what closes a round
+ *  of its work (`../../diagnostic/time/gpu/outside.ts`) counts it in. */
+export function sendHeldWork(device: GPUDevice) {
+  const door = doors.get(device)
+  if (door && !releasedHandles.has(device)) sendArmed(door)
+}
+
 /** The device's queue as a session sees it: its writes and submits go no more once it is released;
- *  a submit is told to the door's hook while one is set. */
+ *  what is armed goes ahead of a submit or a wait (`armQueue`); a submit is told to the door's hook
+ *  while one is set, after what is armed: the hook hears the buffers in the queue's order. */
 function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door): Queue {
   let submits = 0
   return {
@@ -120,11 +167,15 @@ function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door):
     },
     submit(buffers) {
       if (isReleased()) return
+      sendArmed(door)
       submits++
       if (door.hook !== null) door.hook.submitted(buffers)
       device.queue.submit(buffers)
     },
-    onSubmittedWorkDone: () => device.queue.onSubmittedWorkDone(),
+    onSubmittedWorkDone() {
+      if (!isReleased()) sendArmed(door)
+      return device.queue.onSubmittedWorkDone()
+    },
   }
 }
 
@@ -132,7 +183,7 @@ function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door):
  *  otherwise. */
 function openDoor(handle: Record<string, unknown>) {
   const raw = handle.createCommandEncoder as Door['raw']
-  const door: Door = { hook: null, raw }
+  const door: Door = { hook: null, raw, armed: new Set() }
   handle.createCommandEncoder = (descriptor?: GPUCommandEncoderDescriptor) =>
     door.hook === null ? raw(descriptor) : door.hook.encoder(descriptor)
   doors.set(handle, door)

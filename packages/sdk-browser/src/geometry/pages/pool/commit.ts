@@ -10,14 +10,15 @@ const tail = new Uint8Array(4)
 /** A page leaves residency: the change log and the sample both say so, wherever the
  *  departure came from. The slot is not returned here — the caller knows what it does with it.
  *  A page of it still staged is installed first: the page that takes its slot is staged after it,
- *  and one dispatch of the install passes writes the two in no order. */
+ *  and one dispatch of the install passes writes the two in no order; and so is a page staged that
+ *  names vertices of its streaming page, while their clusters are still there. */
 export function evictResident(
   context: GpuPageContext,
   page: ResidentPage,
   reason: 'capacity' | 'explicit-unload' | 'resize',
 ) {
   const { resident, state } = context
-  context.install.flushAt(page.offset)
+  context.install.flushAt(page.offset, page.offset - context.placement.offsetIn(page.key))
   resident.delete(page.key)
   if (context.eviction.isPinned(page.key)) context.changes.unpinned(page.key)
   context.eviction.left(page.key)
@@ -43,16 +44,6 @@ function writePage(
   { offset, start }: Place,
   dependencies: readonly string[],
 ) {
-  const { device, buffer } = context
-  // A page lies in its streaming page's slot at its offset there (`placement.ts`). Writing more
-  // would charge every page a clear, a copy and a transfer of bytes nothing reads: a page-table
-  // row names its offset and triangle count, and the visibility pass does not leave that range.
-  // Only the page's bytes go, padded to the multiple of four that `writeBuffer` requires — every
-  // page of a streaming page starts on a word. Its whole words go straight from its own bytes —
-  // `writeBuffer` copies them itself, a staging copy first would only double the copy —
-  // and only its last 1-3 bytes, zero-padded to a word, through the four-byte `tail`.
-  const size = bytes.byteLength,
-    body = alignDown(size, 4)
   if (isGeometryPage(bytes)) {
     context.install.add({
       bytes,
@@ -63,6 +54,17 @@ function writePage(
     })
     return
   }
+  const { device, buffer } = context
+  // A page lies in its streaming page's slot at its offset there (`placement.ts`). Writing more
+  // would charge every page a clear, a copy and a transfer of bytes nothing reads: a page-table
+  // row names its offset and triangle count, and the visibility pass does not leave that range.
+  // Only the page's bytes go, padded to the multiple of four that `writeBuffer` requires — every
+  // page of a streaming page starts on a word.
+  const size = bytes.byteLength,
+    body = alignDown(size, 4)
+  // Its whole words go straight from its own bytes — `writeBuffer` copies them itself, a staging
+  // copy first would only double the copy — and only its last 1-3 bytes, zero-padded to a word,
+  // through the four-byte `tail`.
   if (body > 0) device.queue.writeBuffer(buffer, offset, bytes as Uint8Array<ArrayBuffer>, 0, body)
   if (alignUp(size, 4) !== body) {
     tail.fill(0)
@@ -81,7 +83,7 @@ function reportArrival(
 ) {
   const { emit, report } = context.reader
   const { key, offset, bytes } = page
-  emit?.('gpu-page-upload', 'Page written into a GPU slot', () => ({
+  emit?.('gpu-page-upload', 'Page written or staged for its GPU slot', () => ({
     version: 1,
     key,
     offset,
@@ -118,6 +120,7 @@ export function commitGpuPage(
 ): ResidentPage {
   const { state, resident, reader } = context
   state.bytesRead += bytes.byteLength
+  // A geometry page is staged here, its write and passes going with its batch (`../install/installer.ts`).
   const uploadStarted = reader.now()
   writePage(context, key, bytes, place, dependencies)
   const uploadDurationMs = reader.report ? msSince(uploadStarted) : null

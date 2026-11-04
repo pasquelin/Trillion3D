@@ -1,4 +1,9 @@
-import { hookSession, rawEncoder, type SessionHook } from '../../../gpu/core/sessionHandle.ts'
+import {
+  hookSession,
+  rawEncoder,
+  sendHeldWork,
+  type SessionHook,
+} from '../../../gpu/core/sessionHandle.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import {
   createTimingQueries,
@@ -286,8 +291,10 @@ function resolveRound(timer: OutsideTimer) {
  *  go) or no readback was left, its pairs then held as a round not sampled leaves them. */
 function endOutsideRound(timer: OutsideTimer) {
   if (!timer.admitted) return
-  timer.admitted = false
   const { state, pairs, round } = timer
+  // Work held back goes now, while this round still counts what is submitted.
+  sendHeldWork(state.device)
+  timer.admitted = false
   if (timer.whole && !pairs.count) {
     if (!timer.unread) state.emit(emptySample(round))
   } else if (timer.whole && resolveRound(timer)) {

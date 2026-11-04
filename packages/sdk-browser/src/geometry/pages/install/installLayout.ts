@@ -6,7 +6,7 @@
 export const PAGE_JOB_WORDS = 7
 
 /** The levels the passes of one submit take at most: a page installs a level after the last of the
- *  staged streaming pages it names vertices of (`installer.ts`, a longer chain goes in turns). */
+ *  staged streaming pages it names vertices of (`installPasses.ts`, a longer chain goes in turns). */
 export const PAGE_INSTALL_LEVELS = 16
 
 /** The words that open the job table: the first job of each level, and the end of the last. */

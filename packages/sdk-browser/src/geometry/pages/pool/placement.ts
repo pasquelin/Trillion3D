@@ -152,6 +152,8 @@ function placementQueries(p: Pool, homes: PageHomes | undefined) {
     /** The byte `key`'s streaming page starts at in the pool, none while it holds no place: where
      *  the clusters a page names vertices of are found (`../install/installer.ts`). */
     startOf: (key: string) => p.placed.get(unitOf(p, key).unit)?.start,
+    /** The byte `key`'s page lies at within its streaming page, whether or not that holds a place. */
+    offsetIn: (key: string) => unitOf(p, key).offset,
     /** Whether pages `a` and `b` are pages of one streaming page. */
     sameUnit: (a: string, b: string) => unitOf(p, a).unit === unitOf(p, b).unit,
     /** Whether `key`'s streaming page holds a place: its page lands there, no other needed. */
