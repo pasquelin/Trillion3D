@@ -32,3 +32,18 @@ export function later(report: () => void, delayMs: number) {
   node.unref?.()
   return timer
 }
+
+/**
+ * Yields to the event loop — not only to the microtask queue: a `MessageChannel` is a real task,
+ * without the four-millisecond ceiling a nested `setTimeout` eventually suffers, and it runs in a
+ * hidden tab, where no animation frame ever comes.
+ */
+export const yieldToEventLoop = () =>
+  new Promise<void>((done) => {
+    const channel = new MessageChannel()
+    channel.port1.onmessage = () => {
+      channel.port1.close()
+      done()
+    }
+    channel.port2.postMessage(0)
+  })
