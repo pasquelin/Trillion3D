@@ -1,4 +1,5 @@
 import { textureBytesOf } from './textureBytes.ts'
+import { arrayView, eachLayerView, levelView } from './textureViews.ts'
 
 /** What a buffer is for: written by the kernels and the host (`storage`), the uniform, the indirect arguments the kernels
  *  write (a debug table reads their counts back), a list the kernels fill and dispatches are made over, the head that empties it,
@@ -83,17 +84,13 @@ const bufferBytes = (words: number) => Math.max(16, words * 4)
 /** A view of all the levels of `texture`, and a view of each alone. */
 const mipViews = (texture: GPUTexture, levels: number) => ({
   all: texture.createView(),
-  levels: Array.from({ length: levels }, (_, level) =>
-    texture.createView({ baseMipLevel: level, mipLevelCount: 1 }),
-  ),
+  levels: Array.from({ length: levels }, (_, level) => levelView(texture, level)),
 })
 
 /** A view of all the layers of `texture`, and a 2D view of each alone. */
 const layerViews = (texture: GPUTexture, layers: number) => ({
-  all: texture.createView({ dimension: '2d-array' }),
-  layers: Array.from({ length: layers }, (_, layer) =>
-    texture.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 }),
-  ),
+  all: arrayView(texture),
+  layers: eachLayerView(texture, layers),
 })
 
 /** The allocator over `device`: textures (sampled and storage unless told otherwise) and buffers as asked, named with `label`

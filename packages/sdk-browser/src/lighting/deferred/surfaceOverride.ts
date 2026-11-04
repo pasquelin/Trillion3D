@@ -6,6 +6,7 @@ import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
 import { fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
 import { REWRITE_CODE } from './surfaceRewriteWgsl.ts'
+import { layerView } from '../../gpu/core/textureViews.ts'
 
 /**
  * THE SURFACE REWRITE of a view that overrides its surfaces (`ViewOverrides`): before any light
@@ -115,8 +116,7 @@ function heldOf(device: GPUDevice, made: Rewriter, surfaces: SurfaceBuffer) {
     format: SURFACE_COLOURS_FORMAT,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   })
-  const layer = (at: number) =>
-    surfaces.colours.createView({ dimension: '2d', baseArrayLayer: at, arrayLayerCount: 1 })
+  const layer = (at: number) => layerView(surfaces.colours, at)
   return (made.held = {
     of: surfaces,
     copy,

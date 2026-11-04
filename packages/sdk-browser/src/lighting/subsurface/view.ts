@@ -13,6 +13,7 @@ import {
   SSS_TILE_TYPES,
 } from './layout.ts'
 import type { SubsurfaceViewSpec } from './plan.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
 
 /** The textures a view holds: the setup (every mip, and one view of each), the two scattering targets, the quality history's pair, the
  *  profile ids and the recombined image. */
@@ -76,9 +77,7 @@ function texturesOf(
   const ids = spec.ids ? make('ids', sub, SSS_IDS_FORMAT(spec.tier1), loadOnlyUsage()) : undefined
   return {
     setup: setup.createView(),
-    setupMips: Array.from({ length: spec.mips }, (_, level) =>
-      setup.createView({ baseMipLevel: level, mipLevelCount: 1 }),
-    ),
+    setupMips: Array.from({ length: spec.mips }, (_, level) => levelView(setup, level)),
     pass1: stored('pass 1').createView(),
     pass2: stored('pass 2').createView(),
     history: history && [history[0].createView(), history[1].createView()],

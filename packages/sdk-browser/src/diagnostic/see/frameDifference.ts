@@ -1,5 +1,9 @@
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  clearedAttachment,
+  fullscreenDescriptor,
+  preparedPipeline,
+} from '../../lighting/deferred/fullscreen.ts'
 import { computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { FRAME_DIFFERENCE_PASS } from '../time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -97,12 +101,7 @@ export function createFrameDifference(device: GPUDevice) {
     ),
   ).ask()
   const held = createKeptDisplay(device, layout)
-  const target: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'clear',
-    storeOp: 'store',
-    clearValue: [0, 0, 0, 1],
-  }
+  const target = clearedAttachment([0, 0, 0, 1])
   const descriptor: GPURenderPassDescriptor = {
     label: FRAME_DIFFERENCE_PASS,
     colorAttachments: [target],

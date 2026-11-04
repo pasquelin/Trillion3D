@@ -270,14 +270,19 @@ export function makeFullscreenPipeline(
   )
 }
 
+/** A colour attachment cleared to `clearValue`, its view set at each draw. */
+export const clearedAttachment = (
+  clearValue: GPUColor = [0, 0, 0, 0],
+): GPURenderPassColorAttachment => ({
+  view: undefined as unknown as GPUTextureView,
+  loadOp: 'clear',
+  storeOp: 'store',
+  clearValue,
+})
+
 /** A fullscreen pass's colour target named `label`, cleared before the first draw writes every pixel of it; its view is set at each draw. */
 export function clearedColourTarget(label: string) {
-  const target: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'clear',
-    storeOp: 'store',
-    clearValue: [0, 0, 0, 0],
-  }
+  const target = clearedAttachment()
   const descriptor: GPURenderPassDescriptor = { label, colorAttachments: [target] }
   return { target, descriptor }
 }

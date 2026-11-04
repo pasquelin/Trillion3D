@@ -9,6 +9,7 @@ import { boundGroups } from './ribbonBinds.ts'
 import type { HairNodes } from './compactionPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
+import { OVER_ALPHA_KEPT } from '../materials/surface/materialBlending.ts'
 
 /** The strands' own group of the composition: the image block, the tiles, the descriptors, the coverage, the light, the
  *  count of samples and the nearest strand's depth. */
@@ -80,10 +81,7 @@ function makePipeline(
       targets: [
         {
           format: HDR_FORMAT,
-          blend: {
-            color: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
-            alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
-          },
+          blend: OVER_ALPHA_KEPT,
         },
       ],
     },

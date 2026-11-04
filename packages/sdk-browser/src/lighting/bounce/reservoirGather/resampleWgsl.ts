@@ -18,12 +18,17 @@ export const RESAMPLE_ENTRIES = {
 
 /** The layout of the resampling kernels' group 0: the parameters at a dynamic offset, the blue noise, the two pools, the normals and the vectors. */
 export const resampleEntries = () => [
+  ...reservoirPoolEntries(),
+  computeTextureEntry(B.vectors, 'uint'),
+]
+
+/** The head of the layouts of every kernel over the pools: the parameters at a dynamic offset, the blue noise, the two pools and the normals. */
+export const reservoirPoolEntries = () => [
   computeUniformEntry(B.params, { hasDynamicOffset: true }),
   computeTextureEntry(B.blue, 'float'),
   computeStorageEntry(B.poolA, true),
   computeStorageEntry(B.poolB, true),
   computeTextureEntry(B.normals, 'float'),
-  computeTextureEntry(B.vectors, 'uint'),
 ]
 
 /**

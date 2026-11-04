@@ -1,5 +1,6 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
+import { imageTexture } from '../../gpu/core/imageTexture.ts'
 
 /**
  * A PAGE PICTURE HELD AS A TEXTURE: `of(image, mips)` is the texture `image` is copied into —
@@ -31,21 +32,7 @@ export function heldImageTexture<Image extends { width: number; height: number }
       if (fresh) {
         release()
         const size = { width: image.width, height: image.height }
-        const texture = device.createTexture({
-          label,
-          size,
-          format,
-          mipLevelCount: mips,
-          usage:
-            GPUTextureUsage.TEXTURE_BINDING |
-            GPUTextureUsage.COPY_DST |
-            GPUTextureUsage.RENDER_ATTACHMENT,
-        })
-        device.queue.copyExternalImageToTexture(
-          { source: image as unknown as GPUCopyExternalImageSource },
-          { texture, premultipliedAlpha: false },
-          size,
-        )
+        const texture = imageTexture(device, { label, size, format, mipLevelCount: mips }, image)
         held = { image, texture }
       }
       return held!.texture

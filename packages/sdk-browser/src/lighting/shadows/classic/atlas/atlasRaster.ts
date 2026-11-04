@@ -55,6 +55,7 @@ import {
   atlasBinDrawOffset,
   vsmAtlasBinWgsl,
 } from './atlasBinWgsl.ts'
+import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
 
 const LABEL = `${RENDER_LABEL}.atlas`
 /** The labels of the atlas's draws, sort and copy out in a view pass's first raster call and in its
@@ -301,10 +302,8 @@ function atlasTexture(atlas: AtlasRaster, width: number, height: number, layers:
   })
   return (atlas.texture = {
     texture,
-    layers: Array.from({ length: layers }, (_, layer) =>
-      texture.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 }),
-    ),
-    array: texture.createView({ dimension: '2d-array' }),
+    layers: eachLayerView(texture, layers),
+    array: arrayView(texture),
     width: w,
     height: h,
   })

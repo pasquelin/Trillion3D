@@ -66,6 +66,15 @@ export interface Queued {
   queue: CacheTemp & { full: boolean }
 }
 
+/** What the tiles' pass and the spread read alike: the grid, the table, the queue, the parameters and the tiles. */
+const tileInputs = (wiring: CacheWiring, s: CacheStorage) => ({
+  grid: wholeBuffer(wiring.grid),
+  table: wiring.table,
+  queue: wholeBuffer(wiring.queue),
+  params: wholeBuffer(s.params),
+  tiles: wholeBuffer(s.tiles),
+})
+
 /** The groups over a storage: those that name stable resources, made with it. */
 export function cacheGroupsOf(
   device: GPUDevice,
@@ -77,11 +86,7 @@ export function cacheGroupsOf(
     tiles: device.createBindGroup({
       layout: kernels.tiles.layout,
       entries: namedEntries(CACHE_TILES_BINDINGS, {
-        grid: wholeBuffer(wiring.grid),
-        table: wiring.table,
-        queue: wholeBuffer(wiring.queue),
-        params: wholeBuffer(s.params),
-        tiles: wholeBuffer(s.tiles),
+        ...tileInputs(wiring, s),
         pdf: wholeBuffer(s.pdf),
       }),
     }),
@@ -170,11 +175,7 @@ export function cacheSplatBinder(device: GPUDevice, wiring: CacheWiring) {
     (kernels, s, atlas) => ({
       layout: kernels.splat.layout,
       entries: namedEntries(CACHE_SPLAT_BINDINGS, {
-        grid: wholeBuffer(wiring.grid),
-        table: wiring.table,
-        queue: wholeBuffer(wiring.queue),
-        params: wholeBuffer(s.params),
-        tiles: wholeBuffer(s.tiles),
+        ...tileInputs(wiring, s),
         trace: atlas.view,
         raw: s.views.raw,
       }),

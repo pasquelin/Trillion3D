@@ -3,6 +3,7 @@ import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { chainReady, preparedPipeline } from './deferred/fullscreen.ts'
 import { DISPLAY_FORMAT } from '../scene/targetFormats.ts'
 import { BLIT_WGSL } from './overlayWgsl.ts'
+import { OVER_ALPHA_KEPT } from '../materials/surface/materialBlending.ts'
 
 const OVERLAY_BLIT_LABEL = 'Trillion3D debug overlay blit'
 
@@ -19,10 +20,7 @@ const overlayBlit = oncePerDevice((device: GPUDevice) => {
       targets: [
         {
           format: DISPLAY_FORMAT,
-          blend: {
-            color: { operation: 'add', srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
-            alpha: { operation: 'add', srcFactor: 'zero', dstFactor: 'one' },
-          },
+          blend: OVER_ALPHA_KEPT,
         },
       ],
     },

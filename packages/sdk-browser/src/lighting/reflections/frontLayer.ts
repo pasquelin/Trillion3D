@@ -57,6 +57,8 @@ import {
 } from './grids.ts'
 import { storageTextureLayout } from '../../gpu/core/computeBindings.ts'
 import { createFrontTiles, frontTileBytes, type FrontTiles } from './frontTiles.ts'
+import { clearedAttachment } from '../deferred/fullscreen.ts'
+import { layerView } from '../../gpu/core/textureViews.ts'
 
 /** The format of the front's traced radiance: the base's and the coat's words, then the bits of the front pass's depth at the pixel (`z`, written by
  *  the last pass, which the forward programs match a fragment's depth against: the front depth needs no texture of its own in their group), a word spare. */
@@ -204,7 +206,7 @@ function createFrontSurface(device: GPUDevice, width: number, height: number): F
     words,
     coloursView: colours.createView({ dimension: '2d-array' }),
     wordsView: words.createView({ dimension: '2d-array' }),
-    baseView: colours.createView({ dimension: '2d', baseArrayLayer: 0, arrayLayerCount: 1 }),
+    baseView: layerView(colours, 0),
   }
 }
 
@@ -283,21 +285,14 @@ function growFrontHeld(
   }
 }
 
-const cleared = (): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  storeOp: 'store',
-  clearValue: [0, 0, 0, 0],
-})
-
 /** The front pass's attachments: one per output (`FRONT_OUTPUT`), the pass descriptor over the depth copy, and each `FrontOutputs`' attachments in its outputs' order. */
 function frontPassTargets(views: FrontHeld['views']) {
   const out = {
-    front: cleared(),
-    flags: cleared(),
-    normal: cleared(),
-    lobes: cleared(),
-    base: cleared(),
+    front: clearedAttachment(),
+    flags: clearedAttachment(),
+    normal: clearedAttachment(),
+    lobes: clearedAttachment(),
+    base: clearedAttachment(),
   }
   out.flags.view = views.flags
   const colours = FRONT_OUTPUTS.map((list) => list.map(({ name }) => out[name]))

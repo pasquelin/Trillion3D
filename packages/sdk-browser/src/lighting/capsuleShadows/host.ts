@@ -47,6 +47,7 @@ import {
   minVisibilityOf,
   writeLightDirection,
 } from './shapes.ts'
+import { arrayView, eachLayerView } from '../../gpu/core/textureViews.ts'
 
 /**
  * THE CAPSULE SHADOWS OF A SESSION'S FRAME: the objects whose nodes cast them (`capsuleObjectsOf`, read from the cut's roots once for as long as
@@ -439,10 +440,8 @@ function layersFor(h: Held, device: GPUDevice, extent: readonly [number, number]
   return (h.layers = {
     texture,
     size,
-    array: texture.createView({ dimension: '2d-array' }),
-    each: Array.from({ length: count }, (_, layer) =>
-      texture.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 }),
-    ),
+    array: arrayView(texture),
+    each: eachLayerView(texture, count),
   })
 }
 

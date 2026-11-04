@@ -117,6 +117,7 @@ import {
   frontTileListWgsl,
 } from './frontTilesWgsl.ts'
 import type { FrontTiles } from '../reflections/frontTiles.ts'
+import { geometryLayoutEntries } from './geometryLayout.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -234,13 +235,21 @@ export interface SampledSamples {
   }
 }
 
-const resolvedTexture = (device: GPUDevice, label: string, size: readonly [number, number]) =>
+const texture = (
+  device: GPUDevice,
+  label: string,
+  size: readonly [number, number],
+  format: GPUTextureFormat = 'r32uint',
+) =>
   device.createTexture({
     label,
     size: [Math.max(1, size[0]), Math.max(1, size[1])],
-    format: 'rgba16float',
+    format,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
+
+const resolvedTexture = (device: GPUDevice, label: string, size: readonly [number, number]) =>
+  texture(device, label, size, 'rgba16float')
 
 /** The temporal filter's history: the diffuse and specular light (the confidence in the alpha), the moments, and the frames with the depth; two sets, taking turns. */
 const historySet = (device: GPUDevice, size: readonly [number, number], at: number) => {
@@ -281,14 +290,6 @@ const storageBuffer = (device: GPUDevice, label: string, bytes: number, extra = 
     label,
     size: Math.max(16, bytes),
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | extra,
-  })
-
-const texture = (device: GPUDevice, label: string, size: readonly [number, number]) =>
-  device.createTexture({
-    label,
-    size: [Math.max(1, size[0]), Math.max(1, size[1])],
-    format: 'r32uint',
-    usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
 
 /** The resources of one size of image: the tiles' bits, the lists by mode of the view's tiles and of the downsampled view's, the samples. */
@@ -398,14 +399,6 @@ function makeResources(device: GPUDevice, g: SampledGeometry, lights: number) {
   return resources
 }
 type Resources = ReturnType<typeof makeResources>
-
-/** The layout entries every kernel over the pixels' layers starts from: the words, the depth, the view and the lights. */
-const geometryLayoutEntries = () => [
-  computeTextureEntry(D.words, 'uint', '2d-array'),
-  computeTextureEntry(D.depth, 'depth', '2d'),
-  computeBufferEntry(D.view, 'uniform'),
-  computeBufferEntry(D.lights, 'read-only-storage'),
-]
 
 /** The layout entries of the colours and the emissive and occlusion layer, then the geometry's. */
 const shadedLayoutEntries = () => [

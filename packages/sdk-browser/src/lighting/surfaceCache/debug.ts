@@ -5,7 +5,11 @@ import {
 } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
+import {
+  clearedAttachment,
+  fullscreenDescriptor,
+  preparedPipeline,
+} from '../deferred/fullscreen.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
 import type { SurfaceAtlases } from './atlases.ts'
@@ -143,12 +147,7 @@ export function createAtlasViewer(device: GPUDevice) {
   const words = new Uint32Array(ATLAS_VIEW_UNIFORM.words)
   const floats = new Float32Array(words.buffer)
   const info: TileInfo = { buffer: undefined, words: new Uint32Array(0) }
-  const target: GPURenderPassColorAttachment = {
-    view: undefined as unknown as GPUTextureView,
-    loadOp: 'clear',
-    storeOp: 'store',
-    clearValue: [0, 0, 0, 1],
-  }
+  const target = clearedAttachment([0, 0, 0, 1])
   return {
     /** Whether the viewer's pipeline is compiled. */
     get ready() {

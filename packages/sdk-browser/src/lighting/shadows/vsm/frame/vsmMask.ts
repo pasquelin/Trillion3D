@@ -2,7 +2,7 @@
 // by the path the local lights take (`shadowOnePassProjection`), their texture, a texel a pixel, or the
 // per-light path's array, a layer a light (`perLightPass.ts`): made whole or not at all at the targets'
 // size, and the bytes they take.
-import { arrayView } from '../../../../gpu/core/textureViews.ts'
+import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { madeTextureBytes, textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
@@ -222,9 +222,7 @@ export function ensureMask(
 const perLightMask = (texture: GPUTexture, layers: number): VsmPerLightMask => ({
   texture,
   view: arrayView(texture),
-  layers: Array.from({ length: layers }, (_, layer) =>
-    texture.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 }),
-  ),
+  layers: eachLayerView(texture, layers),
 })
 
 /** Retires the textures of `mask` each flag names: they may be named by this image's commands, so
