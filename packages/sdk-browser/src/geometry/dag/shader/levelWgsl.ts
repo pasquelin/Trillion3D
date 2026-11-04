@@ -199,7 +199,7 @@ fn acceptNode(dst:u32,index:u32,node:CullNode,w:u32){
  *  its parent, whose finer group is not resident (\`childResident\`). */
 fn depositLeaf(node:CullNode,w:u32){
  let first=pageBaseOf(w)+node.firstPage;
- requestPage(first,node.pageCount,${shape.priority});
+ ${shape.asks ? `if(${shape.asks}){requestPage(first,node.pageCount,${shape.priority});}` : `requestPage(first,node.pageCount,${shape.priority});`}
  if(leafLoaded(first,node.pageCount)){candAppend(first,node.pageCount,w);}
 }
 `

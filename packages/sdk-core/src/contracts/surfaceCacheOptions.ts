@@ -218,8 +218,9 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * `surfaceCacheCardCaptureFactor` (64). A share `surfaceCacheCardCaptureRefreshFraction` (0.125) of
  * that budget captures pages again, the oldest first, to follow changes of the materials, and
  * `surfaceCacheCardCaptureEnableInvalidation` (on) lets a change of a mesh ask for the same at once.
- * The pages are drawn at the detail the view's pixel error asks, divided by
- * `surfaceCacheCaptureLodScaleFactor` (1): above 1, finer clusters; under 1, coarser.
+ * The pages are drawn at an error of one of their own pixels, or the view's pixel error where it is under one, divided by
+ * `surfaceCacheCaptureLodScaleFactor` (1): above 1, finer clusters; under 1, coarser. A view's pixel error above one, a budget of
+ * the screen's pixels, does not coarsen them.
  * `surfaceCacheResampleLighting` (on) carries the light a card held into its pages when they are captured
  * again or made anew, which the radiosity's accumulation over images needs, and `surfaceCacheDilationMode` (0) widens the captured data of a page by a texel: 0 never, 1 for
  * the cards made from the bounds of a skinned mesh a quarter of whose triangles at least are two-sided (the scene has none, so 1 widens no page), 2 for all. `surfaceCacheFastCameraMode` (off), for a camera that moves
