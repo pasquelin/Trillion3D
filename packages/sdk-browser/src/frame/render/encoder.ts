@@ -5,6 +5,7 @@ import { sceneDebugSubmitted } from '../../lighting/surfaceCache/sceneDebug/fram
 import { subsurfaceDebugSubmitted } from '../../lighting/subsurface/frame.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
 import { oitSubmitted } from '../../blend/oit/oitResources.ts'
+import { cardRequestsSubmitted } from '../../lighting/surfaceCache/capture/cardRequests.ts'
 import { vsmSubmitted } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import {
@@ -166,6 +167,7 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.bounce.translucency?.probes?.submitted()
   rt.gpu.reflection?.census.submitted()
   rt.gpu.exposure?.submitted()
+  cardRequestsSubmitted(rt.run)
   sampledDebugSubmitted(rt)
   translucencyVolumeDebugSubmitted(rt)
   subsurfaceDebugSubmitted(rt)

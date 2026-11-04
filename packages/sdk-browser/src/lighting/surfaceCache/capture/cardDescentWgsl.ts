@@ -7,6 +7,7 @@ import { worldWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
 import { DAG_AXIS_SCALES_WGSL } from '../../../geometry/dag/shader/primitiveWgsl.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { CLUSTER_NEVER, CLUSTER_TRANSPARENT } from '../../../geometry/dag/clusterFlags.ts'
 import { CLUSTER_LAYOUT } from '../../../geometry/dag/layout.ts'
 import { CLUSTER_INFO } from '../../../geometry/dag/info/clusterInfoLayout.ts'
@@ -54,7 +55,7 @@ import {
  * as a box (`cardBoxOutside`), the card's volume. A node whose subtree replaces an error that spans
  * no more than the threshold in the view's pixels is not opened (`cardNeeded`), as a map's view of
  * the shadows judges it. A leaf kept asks the streaming for its pages and lists the pages that are
- * resident, each once (`candAppend`).
+ * resident, each once (`candAppend`); the requests go back at the descent's end (`cardRequests.ts`).
  *
  * The cull then takes the listed pages (`cardEmit`), a thread a page: every cluster of the page is
  * judged against each view of its placement — the run of the table's records its placement ranks
@@ -79,6 +80,16 @@ export const CARD_PARAMS = fieldLayout('CardParams', [
   ['pad', 'u32'],
 ] as const)
 
+/** How far, in a page's own pixels, a coarser cluster may stray from a finer one: a pixel of the page over the capture's detail
+ *  factor, as the reference draws its cards, finer where the view asks finer. A view's pixel error above one is a budget of the
+ *  screen's pixels and no measure of a page's, which a reflection reads from any distance: at 4, a card of a facade took the
+ *  corners off its windows and dropped the bars of its glass. What the pool cannot hold is drawn from its parents. */
+export const cardPixelError = ({
+  run,
+  surfaceCache,
+}: Pick<WebgpuPagesRuntime, 'run' | 'surfaceCache'>) =>
+  Math.min(run.gate.pixelError, 1) / (surfaceCache?.settings.surfaceCacheCaptureLodScaleFactor ?? 1)
+
 /** The counters (`counts`): the pages the descent listed, the clusters the cull emitted, and from `args`
  *  the dispatch of the rasters over them, a workgroup a cluster. A node, a page or a record past its
  *  budget is dropped, and nothing counts it. */
@@ -96,6 +107,7 @@ export const CARD_DESCENT_SHAPE: DescentShape = {
   floor: 'none',
   cellOutside: 'cardCellOutside',
   priority: 'cardPriority(node,w)',
+  asks: '!cardLeafWhole(first,node.pageCount)',
   resets: '',
 }
 
@@ -177,10 +189,16 @@ fn cardNeeded(node:CullNode,w:u32)->bool{
  if(node.maxParentError<0.0){return true;}
  return cardPixels(w,node.maxParentError)>params.threshold;
 }
-/** A kept leaf's request priority: the reach of the error its pages replace over the threshold. */
+/** Whether every page of a leaf is resident: a page drawn whole asks the streaming for nothing. */
+fn cardLeafWhole(first:u32,count:u32)->bool{
+ for(var k=0u;k<count;k++){if(!isResident(first+k)){return false;}}
+ return true;
+}
+/** A kept leaf's request priority: under one, below every leaf a shadow view needs (its reach of one or more, of the same
+ *  category), the higher the further the error its pages replace reaches over the threshold. */
 fn cardPriority(node:CullNode,w:u32)->u32{
  let reach=select(FLOAT32_MAX,cardPixels(w,node.maxParentError)/max(params.threshold,1e-30),node.maxParentError>=0.0);
- return ${requestPriorityOf(0, 'reach')};
+ return ${requestPriorityOf(0, 'min(1.0-1.0/(1.0+reach),0.999)')};
 }
 /** The tree is never descended (the table says no top level): no cell is out of a view. */
 fn cardCellOutside(lo:vec3f,hi:vec3f)->bool{return false;}
