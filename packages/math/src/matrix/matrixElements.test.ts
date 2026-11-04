@@ -7,6 +7,7 @@ import {
   sameElements,
   sameMatrixBits,
   sameMatrixFloat32,
+  sameRange,
   sameValues,
 } from './matrixElements.ts'
 
@@ -46,4 +47,40 @@ test('copyInto makes a list another’s values, its length too: what sameValues 
   assert.equal(sameValues(held, new Float64Array([7, 8])), true)
   copyInto(held, [1, 2, 3])
   assert.deepEqual(held, [1, 2, 3], 'longer')
+})
+
+const SAME_RANGE_KINDS: readonly [string, (values: number[]) => ArrayLike<number>][] = [
+  ['Float32Array', (values) => Float32Array.from(values)],
+  ['Float64Array', (values) => Float64Array.from(values)],
+  ['Uint32Array', (values) => Uint32Array.from(values)],
+  ['Int32Array', (values) => Int32Array.from(values)],
+  ['a plain array', (values) => [...values]],
+]
+
+for (const [kind, kindOf] of SAME_RANGE_KINDS) {
+  test(`sameRange on ${kind}: every number compared, within the range asked`, () => {
+    const held = kindOf([1, 2, 3, 4])
+    assert.equal(sameRange(held, kindOf([1, 2, 3, 4]), 4), true)
+    assert.equal(sameRange(held, kindOf([9, 2, 3, 4]), 4), false)
+    assert.equal(sameRange(held, kindOf([1, 2, 3, 9]), 4), false)
+    assert.equal(sameRange(held, kindOf([1, 2, 3, 9]), 3), true)
+    assert.equal(sameRange(held, kindOf([9, 2, 3, 9]), 0), true)
+    assert.equal(sameRange(held, kindOf([9, 2, 3, 9]), 2, 1, 1), true)
+    assert.equal(sameRange(kindOf([0, 1, 2, 3]), kindOf([1, 2, 3, 4]), 3, 1, 0), true)
+  })
+}
+
+for (const Kind of [Float32Array, Float64Array]) {
+  test(`sameRange on ${Kind.name}: -0 matches 0, and a NaN matches nothing`, () => {
+    assert.equal(sameRange(Kind.of(-0), Kind.of(0), 1), true)
+    const nan = Kind.of(NaN)
+    assert.equal(sameRange(nan, nan, 1), false)
+  })
+}
+
+test('sameRange of two kinds compares their numbers: an Int32Array against a plain list, a float against a double', () => {
+  assert.equal(sameRange(Int32Array.of(1, 2), [1, 2], 2), true)
+  assert.equal(sameRange(Int32Array.of(1, 2), [1, 3], 2), false)
+  assert.equal(sameRange(Float32Array.of(1.5), Float64Array.of(1.5), 1), true)
+  assert.equal(sameRange(Float32Array.of(1.1), Float64Array.of(1.1), 1), false)
 })
