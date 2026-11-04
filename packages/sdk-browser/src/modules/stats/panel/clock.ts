@@ -5,6 +5,7 @@ import { WINDOW_MS } from '../frameSeries.ts'
 import type { PanelParts, PanelState } from './build.ts'
 import type { sparkline } from './spark.ts'
 import type { ImageStrip } from './strip.ts'
+import { cpuNow, msSince } from '../../../diagnostic/time/stopwatch.ts'
 
 /** What the panel's clock reads and drives. */
 export interface ClockContext {
@@ -45,11 +46,11 @@ export function costMeter() {
     /** `work`, its time counted in the next tick's. */
     timed<A extends unknown[], R>(work: (...args: A) => R) {
       return (...args: A) => {
-        const begun = performance.now()
+        const begun = cpuNow()
         try {
           return work(...args)
         } finally {
-          betweenMs += performance.now() - begun
+          betweenMs += msSince(begun)
           between++
         }
       }
@@ -134,9 +135,9 @@ export function startClock(context: ClockContext) {
     // The frame is out of the page or under a closed ancestor: nothing to read or draw. The panel
     // itself starts empty (not displayed), so only its frame says whether the page shows it.
     if (!area.isConnected || state.frameWidth <= 0 || state.frameHeight <= 0) return
-    const begun = performance.now()
+    const begun = cpuNow()
     draw()
-    const now = performance.now()
+    const now = cpuNow()
     meter.add(begun, now - begun)
     ask.panel = meter.perSecond(now)
   }

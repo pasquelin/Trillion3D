@@ -1,5 +1,6 @@
 import { TAU } from '../../../../math/src/constants.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { lcgFractions } from '../../../../math/src/sequence/random.ts'
 
 /**
  * THE DIRECTIONS THE AIR SUMS OVER THE SPHERE: a grid of `side × side` cells over the sphere's
@@ -18,11 +19,7 @@ const SEED = 0xde4dc0de
 function stratifiedSphere(side: number) {
   const out = new Float32Array(side * side * 3)
   const inverse = Math.fround(1 / side)
-  let seed = SEED >>> 0
-  const fraction = () => {
-    seed = (Math.imul(seed, 196314165) + 907633515) >>> 0
-    return (seed >>> 9) / 8388608
-  }
+  const fraction = lcgFractions(SEED)
   for (let i = 0; i < side; i++)
     for (let j = 0; j < side; j++) {
       const u0 = Math.fround(Math.fround(i + fraction()) * inverse)

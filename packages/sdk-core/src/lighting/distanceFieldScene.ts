@@ -4,6 +4,7 @@ import { DISTANCE_FIELD_KERNEL_PULLBACK } from './distanceFieldKernel.ts'
 import { boxFromPoints } from '../../../math/src/geometry/box.ts'
 import { triangleCross } from '../../../math/src/geometry/triangle.ts'
 import { binaryTreeOf } from './rayTracingTree.ts'
+import { lengthSqVector3 } from '../../../math/src/vector/vector.ts'
 
 /**
  * THE TRIANGLES OF A MESH AS THE FIELD'S BUILD QUERIES THEM (`asset-compiler-rust/src/distance_field/scene.rs`, which this follows
@@ -122,7 +123,7 @@ function keptTriangles(centimetres: Float32Array, indices: ArrayLike<number>) {
   for (let t = 0; t < Math.floor(indices.length / 3); t++) {
     const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[3 * t + k])
     triangleCross(n, 0, centimetres, a, b, c)
-    if (n[0] * n[0] + n[1] * n[1] + n[2] * n[2] >= DEGENERATE_CROSS_SQUARED) kept.push(t)
+    if (lengthSqVector3(n) >= DEGENERATE_CROSS_SQUARED) kept.push(t)
   }
   return kept
 }

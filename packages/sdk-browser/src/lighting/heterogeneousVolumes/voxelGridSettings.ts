@@ -3,13 +3,14 @@ import { HETEROGENEOUS_VOLUME_GRID_VIEWS } from '../../../../sdk-core/src/diagno
 import type { FrustumGridSettings } from './voxelGrid/frustumGridBuild.ts'
 import type { GridBuildOptions } from './voxelGrid/gridPlan.ts'
 import type { OrthoGridSettings } from './voxelGrid/orthoGridBuild.ts'
+import { floorPow2 } from '../../../../math/src/scalar/integers.ts'
 
 type Settings = (field: HeterogeneousVolumeField) => number
 
 /** The cells along a side of a bottom level, from the setting: held to a power of two (a cell is found by the Morton order of its place, which
  *  a side of three would leave holes in: it takes two). */
 const bottomLevelResolutionOf = (settings: Settings) =>
-  2 ** Math.floor(Math.log2(Math.max(settings('heterogeneousVolumesBottomLevelGridResolution'), 1)))
+  floorPow2(settings('heterogeneousVolumesBottomLevelGridResolution'))
 
 /** The settings the plan of the grids reads (`gridPlan.ts`), the reference's cvars. */
 const planOf = (settings: Settings) => ({

@@ -3,6 +3,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel, dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { DEBUG_LINE_SPACE, DEBUG_LINE_STRUCT } from '../../../hair/debugLinesWgsl.ts'
 import type { DebugAppendedLines } from '../../../hair/debugLinesPass.ts'
+import { debugColor } from '../../../hair/debugLines.ts'
 
 /**
  * THE LINES THE GPU APPENDS, one mechanism for every view that draws what a kernel finds: the kernel appends lines (`gpuLineSink`) to a buffer of its own with one atomic count, a
@@ -16,8 +17,7 @@ const LINE_BYTES = 32
 const LABEL = 'Trillion3D debug lines appended'
 
 /** A colour of a view as the bytes r, g, b, a of a word (`debugColor`), as a kernel writes it. */
-export const gpuLineColor = (r: number, g: number, b: number, a = 1) =>
-  `${(Math.round(r * 255) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16) | (Math.round(a * 255) << 24)) >>> 0}u`
+export const gpuLineColor = (r: number, g: number, b: number, a = 1) => `${debugColor(r, g, b, a)}u`
 
 /**
  * The lines a kernel appends, as it reads them: `lines` and `count` the bindings of the buffers (read and write storage), and the functions to write with. `gpuLineWorld` a segment between two

@@ -1,6 +1,7 @@
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { profileAsked } from '../../session/host/debugMode.ts'
 import { trim, WINDOW_MS, type Cursor } from './frameSeries.ts'
+import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 
 /**
  * The `?profile` measures of the stats module: what the page asked for with `?profile` in its
@@ -109,11 +110,11 @@ function windClock() {
         clock.drew = false
         clock.stamp = time
       }
-      const start = performance.now()
+      const start = cpuNow()
       try {
         callback(time)
       } finally {
-        const elapsed = performance.now() - start
+        const elapsed = msSince(start)
         for (const clock of clocks) clock.tick += elapsed
       }
     })
@@ -143,11 +144,11 @@ function wrap(world: ProfiledWorld): Wrapping {
   const timed =
     <Hook extends (...args: never[]) => void>(hook: Hook) =>
     (...args: Parameters<Hook>) => {
-      const start = performance.now()
+      const start = cpuNow()
       try {
         hook(...args)
       } finally {
-        const elapsed = performance.now() - start
+        const elapsed = msSince(start)
         for (const clock of users) clock.hooks += elapsed
       }
     }

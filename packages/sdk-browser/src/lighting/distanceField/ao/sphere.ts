@@ -2,6 +2,8 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { TAU } from '../../../../../math/src/constants.ts'
 import { BOUNDING_SPHERE_RINGS } from './cones.ts'
+import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
+import { cross } from '../../../../../math/src/vector/vectorTuple.ts'
 
 /** The sides of the low-poly sphere that bounds a mesh (`stencilSphere`). */
 const BOUNDING_SPHERE_SIDES = 4
@@ -48,14 +50,9 @@ function windsOutward(vertices: Float32Array, indices: readonly number[]) {
     const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]].map((v) => v * 4)
     const ab = [0, 1, 2].map((k) => vertices[b + k] - vertices[a + k])
     const ac = [0, 1, 2].map((k) => vertices[c + k] - vertices[a + k])
-    const normal = [
-      ab[1] * ac[2] - ab[2] * ac[1],
-      ab[2] * ac[0] - ab[0] * ac[2],
-      ab[0] * ac[1] - ab[1] * ac[0],
-    ]
+    const normal = cross(ab, ac)
     const area = hypot3(normal[0], normal[1], normal[2])
-    if (area > 1e-6)
-      return normal[0] * vertices[a] + normal[1] * vertices[a + 1] + normal[2] * vertices[a + 2] > 0
+    if (area > 1e-6) return dotVector3(normal, vertices, 0, a) > 0
   }
   return true
 }
