@@ -1,4 +1,5 @@
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { sum } from '../../../../../math/src/scalar/quantile.ts'
 import { createGpuTiming } from './timing.ts'
 import type { GpuTimingSample } from './types.ts'
 import { createTimeRecord, type TimeRecord } from '../record.ts'
@@ -106,25 +107,32 @@ export function finishTimed(
 
 type Session = ReturnType<typeof timedSession>
 
-/** An encoder of the work outside the images made now through the session's door, its two
- *  timestamps at `[begin, end]` ms where its pair resolves from when it was timed, as the device
- *  would write them; `submit` finishes it and submits it. */
+/** An encoder of the work outside the images made now through the session's door with one pass on
+ *  it, the pass's two timestamps at `[begin, end]` ms where its pair resolves from when it was timed,
+ *  as the device would write them; `submit` finishes it and submits it. */
 export function openOutside(
   { f, rt, device }: Session,
   begin: number,
   end: number,
   label = 'Trillion3D texture tiles',
 ) {
-  const pass = f.passDescriptors.length
   const encoder = device.createCommandEncoder({ label })
-  const at = f.passDescriptors[pass]?.timestampWrites?.beginningOfPassWriteIndex
-  if (at !== undefined) {
-    const { resolve } = rt.timing.outside!.state.resources!
-    const { data } = resolve as unknown as { data: Uint8Array }
-    new BigUint64Array(data.buffer, at * 8, 2).set(ns(begin, end))
-  }
+  encoder.beginComputePass({ label }).end()
+  const at = f.passDescriptors.at(-1)!.timestampWrites?.beginningOfPassWriteIndex
+  if (at !== undefined) writeOutsideStamps(rt, at, begin, end)
   return { encoder, timed: at !== undefined, submit: () => device.queue.submit([encoder.finish()]) }
 }
+
+/** Timestamps `ms` where the work outside the images resolves them from `slot` on, as the device
+ *  would write them. */
+export function writeOutsideStamps(rt: WebgpuPagesRuntime, slot: number, ...ms: number[]) {
+  const { resolve } = rt.timing.outside!.state.resources!
+  const { data } = resolve as unknown as { data: Uint8Array }
+  new BigUint64Array(data.buffer, slot * 8, ms.length).set(ns(...ms))
+}
+
+/** How many pairs of the work outside the images are held now: one more for each pass timed. */
+export const heldPairs = ({ timing }: WebgpuPagesRuntime) => sum(timing.outside!.pairs.held)
 
 /** `openOutside` submitted at once: whether it was timed. */
 export function outside(session: Session, begin: number, end: number) {

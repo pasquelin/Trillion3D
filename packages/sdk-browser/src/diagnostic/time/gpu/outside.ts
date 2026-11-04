@@ -2,6 +2,7 @@ import { hookSession, rawEncoder, type SessionHook } from '../../../gpu/core/ses
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import {
   createTimingQueries,
+  withTimestamps,
   wrapEncoder,
   type TimedRead,
   type TimingResources,
@@ -18,14 +19,15 @@ import {
 import { NEVER } from './cadence.ts'
 
 /**
- * THE WORK OUTSIDE THE IMAGES: the command buffers a session submits beside its images — a texture
- * tile served, a geometry page installed, a tree refit, a sky captured, a kernel of the distance
- * fields, the previous poses copied — timed while a reader of its world's frame time is open
- * (`world.diagnostic.time`), each encoder whole under its label (`bracket`: copies too), on the
- * `outside` stage, so the image's GPU time and this work are what the device did. One door per
- * session: its handle's hook (`../../../gpu/core/sessionHandle.ts`), set while such a reader is
- * open, makes every encoder the session asks for; the image path and the timers make theirs
- * through the raw door and are never timed as outside work. Closed, the hook is `null`: one test,
+ * THE WORK OUTSIDE THE IMAGES: the command buffers a session submits beside its images — a geometry
+ * page installed, a tree refit, a sky captured, a kernel of the distance fields — timed while a
+ * reader of its world's frame time is open (`world.diagnostic.time`), each pass under its encoder's
+ * label (`outsideEncoder`), on the `outside` stage, so the image's GPU time and this work are what
+ * the device did. WebGPU times passes, nothing else: a buffer of copies alone reads no time, the
+ * previous poses for one. One door per session: its handle's hook
+ * (`../../../gpu/core/sessionHandle.ts`), set while such a reader is open, makes every encoder the
+ * session asks for; the image path and the timers make theirs through the raw door and are never
+ * timed as outside work. Closed, the hook is `null`: one test,
  * the device's own encoder, and no round runs. The timer is made at the first reader, never
  * before, and kept dormant between two.
  *
@@ -34,13 +36,15 @@ import { NEVER } from './cadence.ts'
  * then brings: the session's cadence counted in main frames, held ones included, and a readback of
  * this timer's own free; refused, it refuses nothing else — the images are sampled at their own
  * cadence, and no sample the engine needs is ever this timer's. While it
- * is, each encoder the hook makes takes a pair of timestamps from a ring (`takePair`) and holds it
- * till its buffer is submitted; a round counts the encoders SUBMITTED in it, whenever made,
+ * is, each pass of an encoder the hook makes takes a pair of timestamps from a ring (`takePair`) and
+ * holds it till its buffer is submitted; a round counts the passes SUBMITTED in it, whenever made,
  * resolves their pairs at once and reads them back, then frees them. An admitted round that
- * submitted none is a 0 sample with no readback; one in which an encoder found no free pair is
- * given up (a failed sample: `droppedSamples`), the ring let go and another made for the next
- * (`letGo`). A pair whose encoder never submits stays held, and the ring skips it. An encoder made
- * while its round is not admitted is the device's own, untimed wherever it is submitted. The last
+ * submitted none is a 0 sample with no readback, and one of copies alone no sample at all, as a
+ * round not sampled, never a measured 0; one in which a pass found no free pair is given up (a
+ * failed sample: `droppedSamples`), the ring let go and another made for the next (`letGo`). A pair
+ * whose buffer never submits, or is submitted in a round not sampled, stays held, and the ring skips it. An encoder made while its round is
+ * not admitted is the device's own, untimed wherever it is submitted; a pass opened then is untimed
+ * too, and gives up the admitted round its buffer is submitted in. The last
  * reader closed, the round under way is dropped unread and the ring let go (`releaseOutside`).
  */
 
@@ -48,6 +52,8 @@ import { NEVER } from './cadence.ts'
 const PAIRS = QUERY_SET_SIZE / 2
 /** A resolve's first timestamp: its offset in the resolve buffer a multiple of 256 bytes. */
 const RESOLVE_ALIGN = 32
+/** The key of a pass of a timed encoder that took no pair: no ring holds it (`heardSubmit`). */
+const NO_PAIR = -1
 /** The label of the work outside the images an encoder made with none carries. */
 const UNLABELLED_OUTSIDE = 'Trillion3D unlabelled work outside the images'
 /** The metadata of a round read back: one object, never one made per round. */
@@ -56,8 +62,8 @@ const NO_METADATA: Record<string, unknown> = Object.freeze({})
 /** The ring of timestamp pairs (`OutsideTimer.pairs`) on the timer's query set, its bookkeeping
  *  made with the timer and emptied in place when the ring is let go (`letGo`). */
 type Pairs = {
-  /** 1 while the pair is held: from its encoder's making to its submit in a round not sampled, or
-   *  to the close of the sampled round it was submitted in. */
+  /** 1 while the pair is held: from its pass's opening to the close of the sampled round it was
+   *  submitted in, or till the ring is let go when no such round reads it. */
   held: Uint8Array
   /** The label of each pair's encoder. */
   names: string[]
@@ -65,11 +71,13 @@ type Pairs = {
   next: number
   /** The ring's number, moved on each time it is let go. */
   ring: number
-  /** The bracketed buffers finished and not submitted yet, by their ring's number × `PAIRS` +
-   *  their pair. */
-  finished: WeakMap<GPUCommandBuffer, number>
+  /** The buffers finished and not submitted yet: the pairs of their passes, each its ring's number
+   *  × `PAIRS` + the pair. */
+  finished: WeakMap<GPUCommandBuffer, number[]>
   /** The pairs submitted in the round under way, in the queue's order: `count` of them. */
   submitted: Int32Array
+  /** The submission each of them is part of: the rank of its buffer's first pair. */
+  parts: Int32Array
   count: number
 }
 
@@ -81,8 +89,10 @@ export type OutsideTimer = {
   round: number
   /** Whether the round under way is sampled, decided at its opening (`nextOutsideRound`). */
   admitted: boolean
-  /** Whether every encoder the round under way made took a pair. */
+  /** Whether every pass the round under way opened took a pair. */
   whole: boolean
+  /** Whether the round under way submitted a buffer with no timed pass: copies alone, as a rule. */
+  unread: boolean
   pairs: Pairs
   /** What the session's handle is hooked with while the work is timed. */
   hook: SessionHook
@@ -99,6 +109,7 @@ export function createOutsideTimer(
     round: Number.NaN,
     admitted: false,
     whole: true,
+    unread: false,
     pairs: {
       held: new Uint8Array(PAIRS),
       names: new Array<string>(PAIRS).fill(UNLABELLED_OUTSIDE),
@@ -106,6 +117,7 @@ export function createOutsideTimer(
       ring: 0,
       finished: new WeakMap(),
       submitted: new Int32Array(PAIRS),
+      parts: new Int32Array(PAIRS),
       count: 0,
     },
     hook: {
@@ -133,59 +145,76 @@ function takePair(pairs: Pairs) {
   return -1
 }
 
-/**
- * `encoder` timed whole on `pair`: an empty compute pass carries the beginning timestamp now,
- * another the end timestamp before `finish`, so a buffer of copies alone is timed too (WebGPU times
- * passes, nothing else). Its own passes are left as they are, untimed: the pair is the encoder's,
- * under its `label`. Its buffer holds the pair till it is submitted (`heardSubmit`).
- */
-function bracket(timer: OutsideTimer, encoder: GPUCommandEncoder, pair: number, label: string) {
-  const { pairs } = timer,
-    querySet = timer.state.resources!.sets[0],
-    key = pairs.ring * PAIRS + pair,
-    at = 2 * pair
-  pairs.names[pair] = label
-  encoder
-    .beginComputePass({ label, timestampWrites: { querySet, beginningOfPassWriteIndex: at } })
-    .end()
+/** An encoder the session asks for, the device's own unless its round is admitted and not given up:
+ *  then each of its passes is timed under its label (`timedPass`), and the buffer it finishes holds
+ *  their pairs till it is submitted (`heardSubmit`). */
+function outsideEncoder(timer: OutsideTimer, descriptor?: GPUCommandEncoderDescriptor) {
+  const encoder = rawEncoder(timer.state.device, descriptor)
+  if (!timer.admitted || !timer.whole) return encoder
+  const label = descriptor?.label || UNLABELLED_OUTSIDE,
+    keys: number[] = []
   return wrapEncoder(encoder, {
-    finish(descriptor?: GPUCommandBufferDescriptor) {
-      encoder
-        .beginComputePass({ label, timestampWrites: { querySet, endOfPassWriteIndex: at + 1 } })
-        .end()
-      const buffer = encoder.finish(descriptor)
-      pairs.finished.set(buffer, key)
+    beginRenderPass: (pass: GPURenderPassDescriptor) =>
+      encoder.beginRenderPass(timedPass(timer, pass, label, keys)),
+    beginComputePass: (pass: GPUComputePassDescriptor = {}) =>
+      encoder.beginComputePass(timedPass(timer, pass, label, keys)),
+    finish(done?: GPUCommandBufferDescriptor) {
+      const buffer = encoder.finish(done)
+      timer.pairs.finished.set(buffer, keys)
       return buffer
     },
   })
 }
 
-/** An encoder the session asks for: timed whole while its round is admitted, not given up, and a
- *  pair is free, the device's own otherwise; one that finds no pair gives its round up (`whole`)
- *  and the ring is let go (`letGo`): the next round takes its pairs from another. */
-function outsideEncoder(timer: OutsideTimer, descriptor?: GPUCommandEncoderDescriptor) {
-  const encoder = rawEncoder(timer.state.device, descriptor)
-  if (!timer.admitted || !timer.whole) return encoder
-  const pair = takePair(timer.pairs)
-  if (pair >= 0) return bracket(timer, encoder, pair, descriptor?.label || UNLABELLED_OUTSIDE)
-  timer.whole = false
-  letGo(timer)
-  return encoder
+/** `descriptor` with both timestamps of the ring's next free pair, its key joining `keys`, while its
+ *  round is admitted and not given up; as it is where it carries its own. Otherwise untimed, under
+ *  `NO_PAIR`: a buffer read whole or not at all. A pass that finds no pair gives its round up
+ *  (`whole`), the ring let go (`letGo`): the next round takes its pairs from another. */
+function timedPass<D extends GPURenderPassDescriptor | GPUComputePassDescriptor>(
+  timer: OutsideTimer,
+  descriptor: D,
+  label: string,
+  keys: number[],
+): D {
+  if (descriptor.timestampWrites) return descriptor
+  if (!timer.admitted || !timer.whole) {
+    keys.push(NO_PAIR)
+    return descriptor
+  }
+  const { pairs, state } = timer,
+    pair = takePair(pairs)
+  if (pair < 0) {
+    keys.push(NO_PAIR)
+    timer.whole = false
+    letGo(timer)
+    return descriptor
+  }
+  pairs.names[pair] = label
+  keys.push(pairs.ring * PAIRS + pair)
+  return withTimestamps(descriptor, state.resources!.sets[0], 2 * pair)
 }
 
-/** The queue takes `buffers`: a bracketed one's pair is the round's while it is admitted,
- *  resolved at its close; free otherwise, no round reading it. One bracketed on a ring let go has
- *  no pair any more: the admitted round it is submitted in cannot count it, and is given up. */
+/** The queue takes `buffers`: the pairs of a timed one's passes are the round's while it is admitted,
+ *  resolved at its close, one submission. In a round not admitted they stay held till the ring is let
+ *  go: their slots hold times no reader saw, which a later pass the driver skips would seem to have
+ *  written. A key of a ring let go, or `NO_PAIR`, is no pair: the admitted round it is submitted
+ *  in cannot count it, and is given up. */
 function heardSubmit(timer: OutsideTimer, buffers: Iterable<GPUCommandBuffer>) {
   const { pairs } = timer
   for (const buffer of buffers) {
-    const key = pairs.finished.get(buffer)
-    if (key === undefined) continue
+    const keys = pairs.finished.get(buffer)
+    if (!keys) continue
     pairs.finished.delete(buffer)
-    const pair = key - pairs.ring * PAIRS
-    if (pair < 0) timer.whole &&= !timer.admitted
-    else if (timer.admitted) pairs.submitted[pairs.count++] = pair
-    else pairs.held[pair] = 0
+    if (!keys.length) timer.unread = true
+    const part = pairs.count
+    for (const key of keys) {
+      const pair = key - pairs.ring * PAIRS
+      if (pair < 0) timer.whole &&= !timer.admitted
+      else if (timer.admitted) {
+        pairs.submitted[pairs.count] = pair
+        pairs.parts[pairs.count++] = part
+      }
+    }
   }
 }
 
@@ -219,7 +248,7 @@ function resolvePairs(
 }
 
 /** The pairs submitted in the round resolved at once, from the lowest to the highest, and read
- *  back in one submission, each encoder a pass of its own in the queue's order; false with no
+ *  back in one submission, each buffer a part of its own in the queue's order; false with no
  *  readback left. */
 function resolveRound(timer: OutsideTimer) {
   const { state, pairs, round } = timer,
@@ -238,7 +267,7 @@ function resolveRound(timer: OutsideTimer) {
     high = 0
   for (let k = 0; k < pairs.count; k++) {
     const pair = pairs.submitted[k]
-    tag.entries.push({ slot: 2 * pair, name: pairs.names[pair], part: k })
+    tag.entries.push({ slot: 2 * pair, name: pairs.names[pair], part: pairs.parts[k] })
     low = Math.min(low, pair)
     high = Math.max(high, pair)
   }
@@ -251,19 +280,23 @@ function resolveRound(timer: OutsideTimer) {
   return true
 }
 
-/** Closes the round under way: admitted, it is sampled — 0 when it submitted no encoder, its
- *  pairs resolved and read back otherwise —, or given up when an encoder of it could not be timed
- *  (no pair free, a ring let go) or no readback was left. Its pairs are free after. */
+/** Closes the round under way: admitted, it is sampled — 0 when it submitted no buffer, its pairs
+ *  resolved, read back and freed when it has some —, left unread when it submitted copies alone, or
+ *  given up when a pass of it could not be timed (no pair free, a ring let
+ *  go) or no readback was left, its pairs then held as a round not sampled leaves them. */
 function endOutsideRound(timer: OutsideTimer) {
   if (!timer.admitted) return
   timer.admitted = false
   const { state, pairs, round } = timer
-  if (timer.whole && !pairs.count) state.emit(emptySample(round))
-  else if (!timer.whole || !resolveRound(timer))
+  if (timer.whole && !pairs.count) {
+    if (!timer.unread) state.emit(emptySample(round))
+  } else if (timer.whole && resolveRound(timer)) {
+    for (let k = 0; k < pairs.count; k++) pairs.held[pairs.submitted[k]] = 0
+  } else {
     state.emit(
       failedSample(round, timer.whole ? 'GPU_TIMING_READBACK_REFUSED' : 'GPU_TIMING_PAIR_LOST'),
     )
-  for (let k = 0; k < pairs.count; k++) pairs.held[pairs.submitted[k]] = 0
+  }
   pairs.count = 0
 }
 
@@ -274,6 +307,7 @@ export function nextOutsideRound(timer: OutsideTimer, round: number, every: numb
   endOutsideRound(timer)
   timer.round = round
   timer.whole = true
+  timer.unread = false
   timer.admitted = admits(timer.state, round, every)
 }
 

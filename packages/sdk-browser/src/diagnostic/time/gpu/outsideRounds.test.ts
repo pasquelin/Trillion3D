@@ -1,6 +1,6 @@
 // The rounds of the work outside the images (`outside.ts`): one a main frame, held or drawn, so a
 // still camera's frames are read as any, each admitted alone at the session's cadence and on its
-// own readbacks, never refusing an image; each encoder holds a pair of timestamps of a ring till
+// own readbacks, never refusing an image; each pass holds a pair of timestamps of a ring till
 // its buffer is submitted, timed in the round it is submitted in, however many a round makes; the
 // timer makes nothing per round; the idle it corrects is an upper bound, never withheld for work
 // nobody timed.

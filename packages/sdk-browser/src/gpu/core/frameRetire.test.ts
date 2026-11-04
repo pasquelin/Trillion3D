@@ -153,7 +153,7 @@ test('an encoder still being encoded across a few submits keeps holding what was
 test('a session’s dispose frees what it retired and leaves the other sessions of the device their encoders and what waits for them', () => {
   const shared = {
     limits: {},
-    features: new Set<string>(),
+    features: {},
     lost: new Promise(() => {}),
     queue: {},
   } as unknown as GPUDevice

@@ -169,6 +169,7 @@ function gpuGather() {
     views: new Map<number, number[]>(),
     viewSubmissions: new Map<number, number>(),
     submissions: 1,
+    outsideSubmissions: 1,
     dropped: 0,
   }
 }
@@ -219,7 +220,8 @@ function gatherSample(time: TimeRecord, at: number, into: GpuGather) {
   const outside = view === OUTSIDE_VIEW
   if (Number.isFinite(ms)) (outside ? into.outside : into.frame).push(ms)
   else if (outside) into.dropped++
-  if (!outside) into.submissions = Math.max(into.submissions, submissions)
+  if (outside) into.outsideSubmissions = Math.max(into.outsideSubmissions, submissions)
+  else into.submissions = Math.max(into.submissions, submissions)
   for (let c = 0; c < STAGE_COLUMNS.length; c++)
     if (Number.isFinite(rows[at + STAGES_AT + c]))
       appendTo(into.stageValues, c, rows[at + STAGES_AT + c])
@@ -267,7 +269,7 @@ function gpuOf(time: TimeRecord, frames: RowSpan): GpuTimeWindow {
   const dropped = tallyOf(time.frames, frames, FRAME_WORD.droppedSamples)
   return {
     frame: timeStat(into.frame, quantumMs * into.submissions),
-    outside: timeStat(into.outside, quantumMs * Math.max(1, into.stagePasses[OUTSIDE_AT])),
+    outside: timeStat(into.outside, quantumMs * into.outsideSubmissions),
     idleAtMost: timeStat(
       wordOf(time.frames, frames, FRAME_WORD.idleMs, true),
       quantumMs * (1 + idleSpans),

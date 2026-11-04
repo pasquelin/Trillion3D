@@ -12,8 +12,9 @@ const LONG_WIDTH = 1920
 const LONG_HEIGHT = 1080
 /** Bytes between two rectangles' heights: the uniform offsets' alignment. */
 export const UNIFORM_STRIDE = 256
-/** The timestamps of a run: one after the long pass, two (start and end of its pass) for each test
- *  of each iteration. */
+/** The timestamps of a run read back: one after the long pass, two (start and end of its pass) for
+ *  each test of each iteration. The query set holds one more, the long pass's beginning, never read
+ *  (`withTimestamps` says why a pass carries both). */
 export const STAMPS = 2 * GPU_BENCHMARK_ITERATIONS * GPU_METHODS.length + 1
 
 type Owned = GPUBuffer | GPUTexture | GPUQuerySet
@@ -74,7 +75,7 @@ export function createBenchmarkTargets(device: GPUDevice, layout: GPUBindGroupLa
     }),
   )
   const sampler = device.createSampler({ label: 'Trillion3D benchmark point clamp' })
-  const timed = createTimingQueries(device, STAMPS)
+  const timed = createTimingQueries(device, STAMPS + 1)
   const measured = createTimingQueries(device, 2)
   for (const resource of [...timed.sets, timed.resolve, ...measured.sets, measured.resolve])
     own(resource)
