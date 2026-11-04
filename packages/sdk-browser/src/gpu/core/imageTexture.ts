@@ -2,7 +2,7 @@
 export function imageTexture(
   device: GPUDevice,
   descriptor: Pick<GPUTextureDescriptor, 'label' | 'size' | 'format' | 'mipLevelCount'>,
-  image: unknown,
+  image: { width: number; height: number },
 ) {
   const texture = device.createTexture({
     ...descriptor,
@@ -12,7 +12,7 @@ export function imageTexture(
       GPUTextureUsage.RENDER_ATTACHMENT,
   })
   device.queue.copyExternalImageToTexture(
-    { source: image as GPUCopyExternalImageSource },
+    { source: image as unknown as GPUCopyExternalImageSource },
     { texture, premultipliedAlpha: false },
     descriptor.size,
   )

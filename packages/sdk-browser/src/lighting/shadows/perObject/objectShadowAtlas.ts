@@ -1,5 +1,6 @@
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { arrayView } from '../../../gpu/core/textureViews.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
 import { TRANSLUCENT_SHADOW_FORMAT, TRANSLUCENT_SHADOW_TARGETS } from './translucentShadowRules.ts'
@@ -71,7 +72,7 @@ function makeAtlases(device: GPUDevice, side: number, count: number): Held {
       ),
     }
   })
-  return { device, atlases, texture, array: texture.createView({ dimension: '2d-array' }) }
+  return { device, atlases, texture, array: arrayView(texture) }
 }
 
 /** Lets go of the view's atlases (a view leaving, or a frame with no subject). */

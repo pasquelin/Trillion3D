@@ -1,5 +1,6 @@
 import type { DisplacementRecords } from '../../materials/table/displacementRecord.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
+import { arrayView } from '../../gpu/core/textureViews.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import { HIZ_LEVELS } from '../hiz/gpu/pyramidTexture.ts'
 import { PASS_ARG_WORDS, PASS_DISPATCH_WORDS, PATCH_WORDS, TABLE_DATA_WORD } from './contract.ts'
@@ -37,7 +38,7 @@ function standInPyramid(device: GPUDevice) {
     usage: GPUBufferUsage.UNIFORM,
   })
   return {
-    pyramid: texture.createView({ dimension: '2d-array' }),
+    pyramid: arrayView(texture),
     levels,
     dispose() {
       levels.destroy()

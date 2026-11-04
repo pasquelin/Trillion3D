@@ -5,13 +5,13 @@ import type {
 import { mipSize } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import { levelView } from '../../../gpu/core/textureViews.ts'
 import { BLOOM_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { mipLevelCountFor } from '../../../materials/texture/tiles.ts'
 import { downsampleGroup, downsampleUniform } from '../../filters/downsampleChain.ts'
 import { filterPrograms } from '../../filters/filterPrograms.ts'
 import { heldImageTexture } from '../../filters/heldImage.ts'
 import { fullscreenDraw } from '../../filters/fullscreenDraw.ts'
-import { levelView } from '../../../gpu/core/textureViews.ts'
 
 /** The format the dirt mask is held in: a picture of display colours, read as linear light. */
 const DIRT_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
@@ -53,7 +53,7 @@ function drawLevels(
   const sizeAt = (level: number) => [mipSize(texture.width, level), mipSize(texture.height, level)]
   for (let level = 1; level < levels; level++) {
     const uniform = downsampleUniform(device, BLOOM_PASS, sizeAt(level), sizeAt(level - 1))
-    const reads = texture.createView({ baseMipLevel: level - 1, mipLevelCount: 1 })
+    const reads = levelView(texture, level - 1)
     const group = downsampleGroup(device, filters, reads, uniform)
     draw(encoder, levelView(texture, level), pipeline, group)
     retire(device, uniform)

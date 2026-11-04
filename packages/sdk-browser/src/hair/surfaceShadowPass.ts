@@ -6,6 +6,7 @@ import type { ComputeRun } from '../gpu/core/lazyComputePass.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../gpu/core/wordViews.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
+import { arrayView } from '../gpu/core/textureViews.ts'
 import { noiseViewOn } from '../gpu/noise/blueNoiseTextures.ts'
 import { preparedComputePipeline } from '../lighting/deferred/fullscreen.ts'
 import { frameLights } from '../lighting/shadows/vsm/frame/vsmPlan.ts'
@@ -120,7 +121,7 @@ function ensureSurfaceShadowSet(
     },
     (allocator) => allocateSurfaceShadow(allocator, width, height, capacity),
     (resources) => ({
-      view: resources.layers.createView({ dimension: '2d-array' }),
+      view: arrayView(resources.layers),
       capacity,
       words: wordViews(new ArrayBuffer(HAIR_SURFACE_PARAM_WORDS * 4)),
       lightWords: wordViews(new ArrayBuffer(capacity * HAIR_SURFACE_LIGHT_WORDS * 4)),
@@ -254,7 +255,7 @@ function bindSurfaceShadow(
       { binding: B.frontDepth, resource: shadows ? shadows.set.frontView : depth },
       { binding: B.domLayers, resource: shadows ? shadows.set.layersView : targets.coverageView },
       { binding: B.normals, resource: normals },
-      { binding: B.out, resource: set.layers.createView({ dimension: '2d-array' }) },
+      { binding: B.out, resource: arrayView(set.layers) },
       { binding: B.blueNoise, resource: noiseViewOn(device) },
     ],
   }))

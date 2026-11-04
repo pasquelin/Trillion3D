@@ -8,8 +8,7 @@ import { sceneMaskedLayoutEntries } from '../../rays/sceneTrace/sceneMaskWgsl.ts
 import { surfaceHitCardsLayoutEntries } from '../../surfaceCache/hitWgsl.ts'
 import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../screen/traceTracedWgsl.ts'
 import { tracedHitLightWgsl } from '../tracedHitWgsl.ts'
-import { RESERVOIR_WGSL } from './commonWgsl.ts'
-import { reservoirPoolEntries } from './resampleWgsl.ts'
+import { RESERVOIR_WGSL, reservoirPoolEntries } from './commonWgsl.ts'
 
 /** The entry point of the ray kernel. */
 export const RESERVOIR_TRACE_ENTRY = 'reservoirTrace'

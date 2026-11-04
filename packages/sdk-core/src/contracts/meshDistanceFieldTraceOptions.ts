@@ -7,7 +7,6 @@ import {
   type SettingOptions,
   type SettingValues,
 } from './settingRules.ts'
-import { floorPow2 } from '../../../math/src/scalar/integers.ts'
 
 /**
  * The software trace of the indirect light and the reflections through the meshes' own distance fields
@@ -94,6 +93,10 @@ export interface MeshDistanceFieldTraceSettings {
   cullGridZScale: number
 }
 
+/** The largest power of two that does not exceed the whole number `n` of at least 1. Not
+ *  `floorPow2`, which wraps from 2^32, where this setting may go. */
+const powerOfTwoBelow = (n: number) => 2 ** Math.floor(Math.log2(n))
+
 /** The trace's numbers from its resolved values (`MeshDistanceFieldTraceValues`). */
 export function resolveMeshDistanceFieldTrace(
   values: MeshDistanceFieldTraceValues,
@@ -114,7 +117,7 @@ export function resolveMeshDistanceFieldTrace(
     notCoveredMinStepScale: values.meshDistanceFieldTraceNotCoveredMinStepScale,
     ditheredTransparencyStepThreshold:
       values.meshDistanceFieldTraceDitheredTransparencyStepThreshold,
-    cullGridPixelSize: floorPow2(values.meshDistanceFieldTraceCullGridPixelSize),
+    cullGridPixelSize: powerOfTwoBelow(values.meshDistanceFieldTraceCullGridPixelSize),
     cullGridLogZScale: values.meshDistanceFieldTraceCullGridLogZScale,
     cullGridLogZOffset: values.meshDistanceFieldTraceCullGridLogZOffset,
     cullGridZScale: values.meshDistanceFieldTraceCullGridZScale,

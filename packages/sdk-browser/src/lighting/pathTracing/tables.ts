@@ -7,6 +7,7 @@ import type { PathTracingGpu } from './gpuState.ts'
 import { PT_GLASS_AT, PT_LIGHT_TABLE_WORDS, PT_SHEEN_AT } from './lightTable.ts'
 import { PT_LIGHT_FLOATS, type PathTracingLights } from './lightRecords.ts'
 import type { PathTracingPipelines } from './pipelines.ts'
+import { arrayView } from '../../gpu/core/textureViews.ts'
 
 /** The light grid's parameters (`PtGridParams`) as words: the box, the cells a side, the most lights a cell keeps, the axis (3 for the best of the three), the lights at infinity and all. */
 function gridParamWords(
@@ -62,7 +63,7 @@ export function encodeLightGrid(
     entries: [
       { binding: B.params, resource: { buffer: gpu.gridParams } },
       { binding: B.lights, resource: { buffer: gpu.lights } },
-      { binding: B.grid, resource: gpu.grid.createView({ dimension: '2d-array' }) },
+      { binding: B.grid, resource: arrayView(gpu.grid) },
       { binding: B.gridData, resource: gpu.gridData.createView() },
     ],
   })
