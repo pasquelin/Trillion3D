@@ -18,7 +18,7 @@ export const diagnostic = {
    */
   createChannel(p: { detail?: 'summary' | 'full' } = {}) {
     const observers = createListeners<[d: EngineDiagnostic]>()
-    const channel = createDiagnosticChannel(observers.emit, {
+    const channel = createDiagnosticChannel((d) => observers.emit(d), {
       detail: p.detail === 'full' ? 'trace' : 'summary',
     })
     const unlisten = worldNoticeListeners.subscribe((notice) => channel.emit(notice))

@@ -1,30 +1,51 @@
 /**
  * The listeners of something that tells them: `subscribe` adds one and gives back what removes it (`unsubscribe` removes one by itself),
  * `emit` tells each the arguments (a listener that leaves while it is told is still told this
- * once), `clear` drops them all.
+ * once), `clear` drops them all. The methods sit on the prototype and use `this`, which their types
+ * state: the compiler refuses one handed on unbound (`(args) => listeners.emit(args)` instead).
  */
-export function createListeners<Args extends unknown[] = []>() {
-  const heard = new Set<(...args: Args) => void>()
-  return {
-    /** How many listeners are held. */
-    get size() {
-      return heard.size
-    },
-    subscribe(listener: (...args: Args) => void) {
-      heard.add(listener)
-      return () => void heard.delete(listener)
-    },
-    unsubscribe(listener: (...args: Args) => void) {
-      heard.delete(listener)
-    },
-    emit(...args: Args) {
-      // The common holder has one listener: told in place, with no copy made for a write.
-      for (const listener of heard.size === 1 ? heard : [...heard]) listener(...args)
-    },
-    clear() {
-      heard.clear()
-    },
+class ListenerSet<Args extends unknown[]> {
+  /** Made at the first listener: a material or a geometry nobody hears holds none. */
+  #heard: Set<(...args: Args) => void> | null = null
+  /** The listeners as they were at the last emit of several, until one comes or goes. */
+  #told: ((...args: Args) => void)[] | null = null
+
+  /** How many listeners are held. */
+  get size() {
+    return this.#heard?.size ?? 0
   }
+  subscribe(this: ListenerSet<Args>, listener: (...args: Args) => void) {
+    const heard = (this.#heard ??= new Set()),
+      held = heard.size
+    if (heard.add(listener).size !== held) this.#told = null
+    return () => this.unsubscribe(listener)
+  }
+  unsubscribe(this: ListenerSet<Args>, listener: (...args: Args) => void) {
+    if (this.#heard?.delete(listener)) this.#told = null
+  }
+  emit(this: ListenerSet<Args>, ...args: Args) {
+    const heard = this.#heard
+    if (!heard) return
+    // The common holder has one listener: told in place, with no copy made for a write. A walk of
+    // its own for each form: one loop would share its feedback between the set and the list.
+    if (heard.size === 1) for (const listener of heard) listener(...args)
+    else if (heard.size) for (const listener of (this.#told ??= [...heard])) listener(...args)
+  }
+  clear(this: ListenerSet<Args>) {
+    this.#heard?.clear()
+    this.#told = null
+  }
+}
+
+export function createListeners<Args extends unknown[] = []>(): {
+  /** How many listeners are held. */
+  readonly size: number
+  subscribe(this: object, listener: (...args: Args) => void): () => void
+  unsubscribe(this: object, listener: (...args: Args) => void): void
+  emit(this: object, ...args: Args): void
+  clear(this: object): void
+} {
+  return new ListenerSet<Args>()
 }
 
 /** The listeners of something that tells them. */
