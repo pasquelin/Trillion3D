@@ -20,7 +20,7 @@ import {
 } from '../../../diagnostic/time/record.ts'
 import { imageAtMs, type ImageClock } from '../../../diagnostic/time/imageClock.ts'
 
-/** GPU pass timing, the CPU step profile of the image, and the one command buffer an image owns. */
+/** GPU pass timing, the CPU step profile of the image, and the one encoder an image owns. */
 /** The timestamps of one GPU-cut image, written in place as each step ends. */
 type GpuCutMarks = Record<
   | 'preStart'
@@ -86,7 +86,7 @@ export interface WebgpuTimingState {
   lastSubmitMs: number | null
   /** The GPU log's per-image feed (`../../../diagnostic/time/gpuLog.ts`); absent until the timer is prepared. */
   logFrame: ((cpuMs: number, rafMs: number | null) => void) | undefined
-  /** Duration of the image's only `queue.submit`: encode does not carry it. */
+  /** Duration of the image's submit, its pieces all told (`gpu/core/commandPieces.ts`): encode does not carry it. */
   lastQueueSubmitMs: number
   /** The image's CPU bounds, and the per-stage profile published by `stageProfile()` when the host
    *  has asked for it (`profiler.stages`). */
@@ -127,10 +127,10 @@ export interface WebgpuTimingState {
   transparentDrawMs: number
   transparentSpanUploadBytes: number
   /**
-   * One image, one command buffer. A frame that drives the GPU cut opens it before the selection and
-   * every pass it encodes lands in it, so the driver validates one buffer instead of two and the
-   * enclosing GPU span has no host gap left to hold. The buffer the image drops must be settled, not
-   * merely forgotten: the selection's readback copy would never run and its slot would stay mapped.
+   * One image, one encoder. A frame that drives the GPU cut opens it before the selection and every
+   * pass it encodes lands in it, all reaching the queue together, however many command buffers it
+   * holds (`gpu/core/commandPieces.ts`). The encoder the image drops must be settled, not merely
+   * forgotten: the selection's readback copy would never run and its slot would stay mapped.
    */
   frameEncoder: GPUCommandEncoder | undefined
   frameSelection: SelectionSubmission | undefined
