@@ -1,6 +1,6 @@
 import type { ClusterStructureIndex } from '../selection/types.ts'
-import { createSparseInts } from './sparseInts.ts'
-import { baseOpen, finerGroup, holdsChildren, type CullingLinks } from './links.ts'
+import { createSparseInts, SPARSE_IDS } from './sparseInts.ts'
+import { baseOpen, finerGroup, holdsChildren, rootCounts, type CullingLinks } from './links.ts'
 
 /**
  * THE RESIDENCY THE CUT RULE READS (`./rule.ts`), derived from the per-cluster residency of one
@@ -14,7 +14,7 @@ import { baseOpen, finerGroup, holdsChildren, type CullingLinks } from './links.
  * cluster:
  *
  * - `isReady` (the rule's `resident(c)`): its own group is ready, or, nothing replacing it, it and
- *   every root the group that produced it outputs are resident (`rootsResident`);
+ *   every root the group that produced it outputs are resident (`rootCounts`);
  * - `isChildReady` (the rule's `resident(childGroup(c))`): the finer group it waits on is ready
  *   (`finerGroup`): the group that produced it, unless that group holds no child of its own — an
  *   assembly's group over its instances' roots alone, whose finer level is the instances — or
@@ -29,8 +29,8 @@ import { baseOpen, finerGroup, holdsChildren, type CullingLinks } from './links.
  * (`../dag/shader/floorWgsl.ts`).
  *
  * Bounded by the view, not the catalogue: the state is held for the resident pages
- * only — the resident set, the ready groups (all of whose members are resident), and per node how
- * many of its clusters a ready group produced. Every other page and node reads its value with
+ * only — the resident set with each group's count of its resident roots, the ready groups (all of
+ * whose members are resident), and per node how many of its clusters a ready group produced. Every other page and node reads its value with
  * nothing resident, derived from the DAG: its open count is the DAG's own (`baseOpen`), shared by
  * every placement of it.
  *
@@ -51,6 +51,9 @@ const openNode = (node: number, value: number) => {
 type SparseInts = ReturnType<typeof createSparseInts>
 
 interface ReadinessState {
+  /** The resident pages and, past every page (`rootsKey`), each group's count of its resident roots:
+   *  its roots stand in together when it holds them all (`roots`), an answer read and moved without
+   *  walking them. */
   resident: SparseInts
   groupReady: SparseInts
   /** Per node, its clusters whose finer group is ready: what `openAt` takes off `baseOpen`. */
@@ -59,6 +62,24 @@ interface ReadinessState {
   work: number[]
   touchedPages: number[]
   touchedNodes: number[]
+  /** How many roots each group outputs (`rootCounts`), none without a structure. */
+  roots: Int32Array | undefined
+  /** The groups whose roots came to stand in, or stopped, since the last settle. */
+  rootsMoved: number[]
+}
+
+/** Where `resident` counts group `g`'s resident roots: from the top of its ids down, past any page. */
+const rootsKey = (g: number) => SPARSE_IDS - 1 - g
+
+/** Which groups are in the worklist of the `propagate` running, each once: a group of thousands of
+ *  pages arriving together would otherwise read them all for each of them. Grown to the most groups a
+ *  structure holds, and empty between two `propagate`s. */
+let queued = new Uint8Array(0)
+
+const enqueue = (work: number[], g: number) => {
+  if (queued[g]) return
+  queued[g] = 1
+  work.push(g)
 }
 
 /** A cluster's finer group became ready (`step` 1) or unready (-1): its leaf closes or opens. */
@@ -77,12 +98,12 @@ function markNodes(
 /** Group `g` from what it reads: its members' residency and its outputs' own groups. */
 function groupOf(structure: ClusterStructureIndex, state: ReadinessState, g: number) {
   const s = structure
+  if (state.resident.get(rootsKey(g)) !== state.roots![g]) return 0
   for (let i = s.childOffsets[g]; i < s.childOffsets[g + 1]; i++)
     if (!state.resident.get(s.children[i])) return 0
   for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++) {
-    const output = s.outputs[i],
-      owner = s.owners[output]
-    if (owner < 0 ? !state.resident.get(output) : !state.groupReady.get(owner)) return 0
+    const owner = s.owners[s.outputs[i]]
+    if (owner >= 0 && !state.groupReady.get(owner)) return 0
   }
   return 1
 }
@@ -93,47 +114,68 @@ function propagate(
   links: CullingLinks | undefined,
   state: ReadinessState,
 ) {
-  const { pending, work, touchedPages, groupReady } = state
-  for (const page of pending) {
-    const owner = structure ? structure.owners[page] : -1,
-      source = structure ? structure.sources[page] : -1
-    if (owner >= 0) work.push(owner)
-    else if (source < 0) touchedPages.push(page)
-    else {
-      // A root stands in with its sibling roots: their readiness moves with its residency.
-      const s = structure!
-      for (let i = s.outputOffsets[source]; i < s.outputOffsets[source + 1]; i++)
+  const { pending, work, touchedPages, groupReady, rootsMoved } = state
+  if (!structure) {
+    for (const page of pending) touchedPages.push(page)
+    pending.length = 0
+    return
+  }
+  const s = structure
+  if (queued.length < s.groupCount) queued = new Uint8Array(s.groupCount)
+  try {
+    for (const page of pending) {
+      const owner = s.owners[page],
+        source = s.sources[page]
+      if (owner >= 0) enqueue(work, owner)
+      else if (source < 0) touchedPages.push(page)
+      else enqueue(work, source)
+    }
+    // A root stands in with its sibling roots: their readiness moves when the last of them arrives
+    // or the first leaves, whichever of them it is, and not for the others.
+    for (const g of rootsMoved)
+      for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++)
         if (s.owners[s.outputs[i]] < 0) touchedPages.push(s.outputs[i])
-      work.push(source)
+    rootsMoved.length = 0
+    // Readiness only flows DOWN the DAG, from a group to those that produced its members: the
+    // worklist settles on a fixed point, the DAG having no cycle; a group reads the state as it
+    // stands when it leaves the list, and goes back on it if what it reads moves after.
+    while (work.length) {
+      const g = work.pop()!
+      queued[g] = 0
+      const value = groupOf(s, state, g)
+      if (groupReady.set(g, value) === value) continue
+      for (let i = s.childOffsets[g]; i < s.childOffsets[g + 1]; i++) {
+        const member = s.children[i]
+        touchedPages.push(member)
+        if (s.sources[member] >= 0) enqueue(work, s.sources[member])
+      }
+      // Its outputs wait on it, unless it holds no child of its own (`finerGroup`).
+      const waits = holdsChildren(s, g)
+      for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++) {
+        touchedPages.push(s.outputs[i])
+        if (waits) markNodes(links, state, s.outputs[i], value ? 1 : -1)
+      }
     }
+    pending.length = 0
+  } finally {
+    // What a refused growth left in the list stays this state's: the marks are every state's.
+    for (const g of work) queued[g] = 0
   }
-  // Readiness only flows DOWN the DAG, from a group to those that produced its members: the
-  // worklist settles on a fixed point, the DAG having no cycle.
-  while (work.length) {
-    const g = work.pop()!,
-      value = groupOf(structure!, state, g),
-      s = structure!
-    if (groupReady.set(g, value) === value) continue
-    for (let i = s.childOffsets[g]; i < s.childOffsets[g + 1]; i++) {
-      const member = s.children[i]
-      touchedPages.push(member)
-      if (s.sources[member] >= 0) work.push(s.sources[member])
-    }
-    // Its outputs wait on it, unless it holds no child of its own (`finerGroup`).
-    const waits = holdsChildren(s, g)
-    for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++) {
-      touchedPages.push(s.outputs[i])
-      if (waits) markNodes(links, state, s.outputs[i], value ? 1 : -1)
-    }
-  }
-  pending.length = 0
 }
 
-/** Whether every root group `g` outputs — each output nothing replaces — is resident. */
-function rootsResident(s: ClusterStructureIndex, g: number, resident: (page: number) => boolean) {
-  for (let i = s.outputOffsets[g]; i < s.outputOffsets[g + 1]; i++)
-    if (s.owners[s.outputs[i]] < 0 && !resident(s.outputs[i])) return false
-  return true
+/** Page `page` came or left: when it is a root, its group's count follows, and says when the group
+ *  comes to hold them all or stops. */
+function countRoot(
+  s: ClusterStructureIndex | undefined,
+  state: ReadinessState,
+  page: number,
+  value: boolean,
+) {
+  const g = s && s.owners[page] < 0 ? s.sources[page] : -1
+  if (g < 0) return
+  const held = state.resident.add(rootsKey(g), value ? 1 : -1),
+    all = state.roots![g]
+  if (held === (value ? all : all - 1)) state.rootsMoved.push(g)
 }
 
 /** The rule's `resident(c)`: the cluster's own group is ready, or, nothing replacing it, it and
@@ -147,7 +189,7 @@ function isReadyIn(
   if (owner >= 0) return state.groupReady.get(owner) !== 0
   const source = structure ? structure.sources[page] : -1
   if (source < 0) return state.resident.get(page) !== 0
-  return rootsResident(structure!, source, (root) => state.resident.get(root) !== 0)
+  return state.resident.get(rootsKey(source)) === state.roots![source]
 }
 
 /** The rule's `resident(childGroup(c))`: the finer group the cluster waits on (`finerGroup`), if
@@ -178,11 +220,9 @@ function writeOpenCounts(
   opened.count = 0
 }
 
-export function createCutReadiness(
-  structure: ClusterStructureIndex | undefined,
-  links: CullingLinks | undefined,
-) {
-  const state: ReadinessState = {
+/** A readiness with nothing resident. */
+function emptyState(structure: ClusterStructureIndex | undefined): ReadinessState {
+  return {
     resident: createSparseInts(),
     groupReady: createSparseInts(),
     closed: createSparseInts(),
@@ -190,7 +230,16 @@ export function createCutReadiness(
     work: [],
     touchedPages: [],
     touchedNodes: [],
+    roots: structure && rootCounts(structure),
+    rootsMoved: [],
   }
+}
+
+export function createCutReadiness(
+  structure: ClusterStructureIndex | undefined,
+  links: CullingLinks | undefined,
+) {
+  const state = emptyState(structure)
   const { resident, groupReady, closed, pending, touchedPages, touchedNodes } = state
   const base = structure && links ? baseOpen(links, structure) : undefined
   const bytes = () => resident.byteLength + groupReady.byteLength + closed.byteLength
@@ -218,6 +267,7 @@ export function createCutReadiness(
     set(page: number, value: boolean) {
       if (resident.set(page, value ? 1 : 0) === (value ? 1 : 0)) return false
       pending.push(page)
+      countRoot(structure, state, page, value)
       return true
     },
     /** Propagates what `set` recorded, then hands over the pages whose `isReady` or

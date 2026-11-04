@@ -69,15 +69,28 @@ test('kept by difference, readiness is the definition after every change', () =>
   const resident = new Uint8Array(pages),
     next = lcgRandom(7)
   for (let step = 0; step < 200; step++) {
+    const before = dense(r)
     // A handful of pages arrive or leave, in any order: parents after children included.
     for (let k = 0; k < 1 + Math.floor(next() * 6); k++) {
       const p = Math.floor(next() * pages)
       resident[p] ^= 1
       r.set(p, resident[p] === 1)
     }
-    r.settle()
+    const toldPages = new Set<number>(),
+      toldNodes = new Set<number>()
+    r.settle(
+      (page) => toldPages.add(page),
+      (node) => toldNodes.add(node),
+    )
     const want = reference(resident),
       got = dense(r)
+    // What is told is all a host follows: every page and node that moved.
+    for (let p = 0; p < pages; p++)
+      if (before.ready[p] !== got.ready[p] || before.childReady[p] !== got.childReady[p])
+        assert.ok(toldPages.has(p), `step ${step}: page ${p} moved and was not told`)
+    for (let n = 0; n < nodes; n++)
+      if (before.open[n] !== got.open[n])
+        assert.ok(toldNodes.has(n), `step ${step}: node ${n} moved and was not told`)
     assert.deepEqual(got.ready, want.ready, `step ${step}: ready`)
     assert.deepEqual(got.childReady, want.childReady, `step ${step}: childReady`)
     assert.deepEqual(got.open, want.open, `step ${step}: open counts`)
@@ -158,4 +171,52 @@ test("an assembly's clusters over its instances' roots alone wait on no finer gr
   for (const p of [0, 1]) r.set(p, true)
   r.settle()
   assert.deepEqual([0, 1, 2].map(r.isChildReady), [true, true, true])
+})
+
+// A group's roots stand in together: their readiness moves when the last arrives or the first leaves,
+// however many of them moved (the first frame of a whole scene's roots held the page for seconds), and
+// whether the group that made them is ready or not: here it waits on a child of its own.
+test('the roots of one group are told when they come to stand in and when they stop, not for each that moved', () => {
+  const roots = 2000,
+    child = roots
+  const structure = {
+    groupCount: 1,
+    childOffsets: Int32Array.from([0, 1]),
+    children: Int32Array.from([child]),
+    outputOffsets: Int32Array.from([0, roots]),
+    outputs: Int32Array.from({ length: roots }, (_, page) => page),
+    sources: new Int32Array(roots + 1).fill(0, 0, roots).fill(-1, roots),
+    owners: new Int32Array(roots + 1).fill(-1).fill(0, roots),
+    error: new Float64Array(1),
+    sphere: new Float64Array(4),
+    roots: Array.from({ length: roots }, (_, page) => page),
+  }
+  const readiness = createCutReadiness(structure, undefined)
+  // A page may be told twice, as a root and as the group's output: never once per root that moved.
+  const told = () => {
+    const toldPages = new Set<number>()
+    let calls = 0
+    readiness.settle((page) => {
+      calls++
+      toldPages.add(page)
+    })
+    assert.ok(calls <= 2 * (roots + 1), `${calls} calls`)
+    return toldPages.size
+  }
+  for (let page = 1; page < roots; page++) readiness.set(page, true)
+  assert.equal(told(), 0, 'one is missing: none reads otherwise')
+  assert.equal(readiness.isReady(1), false)
+  readiness.set(0, true)
+  assert.equal(told(), roots, 'the last arrived: each of them, the group still waiting')
+  for (let page = 0; page < roots; page++) assert.equal(readiness.isReady(page), true)
+  assert.equal(readiness.isChildReady(0), false, 'the group that made them is not ready')
+  readiness.set(child, true)
+  assert.equal(told(), roots + 1, 'the group is ready: its child and its outputs')
+  assert.equal(readiness.isChildReady(0), true)
+  readiness.set(7, false)
+  readiness.set(8, false)
+  assert.equal(told(), roots + 1, 'the first left: each of them, and the group')
+  assert.equal(readiness.isReady(1), false, 'a root gone is read by its siblings')
+  readiness.set(7, true)
+  assert.equal(told(), 0, 'another still missing: none reads otherwise')
 })
