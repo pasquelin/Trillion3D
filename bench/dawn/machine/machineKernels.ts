@@ -20,7 +20,7 @@ export const CHAIN = 64
 /** The kernels of a device: `time(name)` runs one, alone on an idle queue, and returns its ms. */
 export function createKernels(gpu: Pick<BenchGpu, 'quiet'>, device: GPUDevice) {
   const usage = GPUBufferUsage
-  const set = device.createQuerySet({ type: 'timestamp', count: 2 })
+  const set = device.createQuerySet({ type: 'timestamp', count: 4 })
   const resolved = device.createBuffer({ size: 16, usage: usage.QUERY_RESOLVE | usage.COPY_SRC })
   const buffer = (size: number) => device.createBuffer({ size, usage: usage.STORAGE })
   const stream = buffer(STREAM_BYTES),
@@ -106,7 +106,8 @@ export function createKernels(gpu: Pick<BenchGpu, 'quiet'>, device: GPUDevice) {
       one((p) => {
         for (let i = 0; i < CHAIN; i++) dispatch(p, pChained, bindings.apart[i], 1)
       }),
-    /** `CHAIN` compute passes of one workgroup, from the first's begin to the last's end. */
+    /** `CHAIN` compute passes of one workgroup, from the first's begin to the last's end; each of the
+     *  two carries both timestamps, the other unread (`withTimestamps` says why). */
     passes: () =>
       run((encoder) => {
         for (let i = 0; i < CHAIN; i++) {
@@ -115,7 +116,9 @@ export function createKernels(gpu: Pick<BenchGpu, 'quiet'>, device: GPUDevice) {
               ? {
                   timestampWrites: {
                     querySet: set,
-                    ...(i === 0 ? { beginningOfPassWriteIndex: 0 } : { endOfPassWriteIndex: 1 }),
+                    ...(i === 0
+                      ? { beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 2 }
+                      : { beginningOfPassWriteIndex: 3, endOfPassWriteIndex: 1 }),
                   },
                 }
               : undefined,

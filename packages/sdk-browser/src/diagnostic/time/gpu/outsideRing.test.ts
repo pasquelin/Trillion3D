@@ -10,7 +10,7 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 
 installGpuGlobals()
 
-/** The pairs of one ring: every one of them taken by an encoder no sampled round hears. */
+/** The pairs of one ring: every one of them taken by a pass no sampled round hears. */
 const PAIRS = QUERY_SET_SIZE / 2
 
 test('a reader closed with every pair held: the next one times its first round', async () => {
@@ -37,7 +37,7 @@ test('a reader closed with every pair held: the next one times its first round',
   )
 })
 
-test('2048 encoders never submitted: their ring is let go, another made, the rounds after timed', async () => {
+test('2048 passes never submitted: their ring is let go, another made, the rounds after timed', async () => {
   const session = timedSession()
   const { f, rt, time } = session
   const reader = openTime(time)
@@ -58,6 +58,24 @@ test('2048 encoders never submitted: their ring is let go, another made, the rou
     [0, null, 3, 0],
   )
   assert.equal(gpu.droppedSamples, 1)
+})
+
+test('a buffer whose pass held a pair of a ring let go, sent in an admitted round, gives that round up', () => {
+  const session = timedSession()
+  const { rt, time, device } = session
+  const reader = openTime(time)
+  let old!: GPUCommandBuffer
+  frameOf(rt, () => {
+    old = openOutside(session, 1, 2).encoder.finish()
+    for (let k = 1; k < PAIRS; k++) openOutside(session, 1, 2)
+    assert.equal(openOutside(session, 1, 2).timed, false, 'no pair left: the ring let go')
+  })
+  frameOf(rt, () => {
+    assert.ok(rt.timing.outside!.admitted)
+    device.queue.submit([old])
+    assert.equal(rt.timing.outside!.whole, false)
+  })
+  reader.close()
 })
 
 test('the last reader closed mid-round: the round under way is dropped, nothing resolved nor read back', () => {

@@ -108,7 +108,11 @@ function submitRun(
 ) {
   const querySet = targets.timed.sets[0]
   let encoder = device.createCommandEncoder({ label: 'Trillion3D benchmark' })
-  longPass(encoder, pipelines, targets, draws, { querySet, endOfPassWriteIndex: 0 })
+  longPass(encoder, pipelines, targets, draws, {
+    querySet,
+    beginningOfPassWriteIndex: STAMPS,
+    endOfPassWriteIndex: 0,
+  })
   let write = 0
   for (let iteration = 0; iteration < GPU_BENCHMARK_ITERATIONS; iteration++) {
     if (iteration % ITERATIONS_A_SUBMIT === 0) {

@@ -6,18 +6,14 @@
  * implementation writes `[TextureView of Texture "label"]`); `limits`, `features` and `lost` are
  * the device's, and its `queue` forwards to the device's. Once released, the handle is inert: a
  * `create*` throws an `AbortError`, so the work still running stops there, and the queue writes and
- * submits nothing. A tagged label is made once and set on the caller's descriptor for the call only,
- * so a `create*` allocates nothing of its own; on Apple's GPUs an encoder is one object more, with a
- * native encoder and command buffer a piece, the queue sending its pieces together (`commandPieces.ts`).
+ * submits nothing. Nothing is allocated per call: each tagged label is made once, and set on the
+ * caller's descriptor for the call only.
  *
  * One hook slot per handle (`hookSession`), `null` while nothing times the session's work outside
  * its images: set, every encoder the handle makes is the hook's and every buffer the queue takes is
  * told it (`../../diagnostic/time/gpu/outside.ts`); the image path and the timers make theirs
  * through the raw door (`rawEncoder`), which the hook never sees.
  */
-import { EncoderInPieces, submitWithPieces } from './commandPieces.ts'
-import { gpuCapsOf } from './gpuCaps.ts'
-
 const TAG = /@t3d:(\d+)/g
 const TAGGED = /@t3d:\d+$/
 
@@ -126,7 +122,7 @@ function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door):
       if (isReleased()) return
       submits++
       if (door.hook !== null) door.hook.submitted(buffers)
-      submitWithPieces(device.queue, buffers)
+      device.queue.submit(buffers)
     },
     onSubmittedWorkDone: () => device.queue.onSubmittedWorkDone(),
   }
@@ -134,14 +130,8 @@ function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door):
 
 /** `handle`'s door (`Door`): its encoders go through it, the hook's while one is set, one test
  *  otherwise. */
-function openDoor(handle: Record<string, unknown>, device: GPUDevice) {
-  const tagged = handle.createCommandEncoder as Door['raw']
-  // On the GPUs that refuse several passes in a command buffer, each pass in its own, every encoder
-  // the session's: released, its next piece aborts the work still running, as any `create*`. Any
-  // other GPU keeps each encoder one command buffer.
-  const raw: Door['raw'] = gpuCapsOf(device).apple
-    ? (descriptor) => new EncoderInPieces(() => tagged(descriptor))
-    : tagged
+function openDoor(handle: Record<string, unknown>) {
+  const raw = handle.createCommandEncoder as Door['raw']
   const door: Door = { hook: null, raw }
   handle.createCommandEncoder = (descriptor?: GPUCommandEncoderDescriptor) =>
     door.hook === null ? raw(descriptor) : door.hook.encoder(descriptor)
@@ -197,7 +187,7 @@ export function sessionHandle(device: GPUDevice, tag: string) {
       scopes--
       return device.popErrorScope()
     }
-  handle.queue = sessionQueue(device, () => released, openDoor(handle, device))
+  handle.queue = sessionQueue(device, () => released, openDoor(handle))
   devices.set(handle, device)
   return {
     device: handle as unknown as GPUDevice,
