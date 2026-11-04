@@ -28,10 +28,22 @@ import { createRasterBindings } from '../../../visibility/raster/bindings.ts'
 import type { GpuRasterInput } from '../../../visibility/raster/types.ts'
 import { VIS_UNIFORM } from '../../../visibility/shader/uniformLayout.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { CARD_COUNT, CARD_COUNT_WORDS, CARD_DESCENT_SHAPE, CARD_PARAMS } from './cardDescentWgsl.ts'
+import {
+  CARD_COUNT,
+  CARD_COUNT_WORDS,
+  CARD_DESCENT_SHAPE,
+  CARD_PARAMS,
+  cardPixelError,
+} from './cardDescentWgsl.ts'
 import { chainReady } from '../../deferred/fullscreen.ts'
 import { askCardPipes, cardDescentPipes, cardEndPipes, cardRasterPipes } from './cardPipes.ts'
 import { cardTableWords, writeCardViews, type CardViewSource } from './cardViewTable.ts'
+import {
+  CARD_REQUEST_BYTES,
+  cardRequestRanks,
+  encodeCardRequests,
+  releaseCardRequests,
+} from './cardRequests.ts'
 import type { CardRaster } from './raster.ts'
 
 /** The capture atlas's textures the raster writes (`raster.ts`). */
@@ -91,7 +103,8 @@ export function cardRasterBytes(side: number, views: number) {
     cardTableWords(views) * 4 +
     visibleBytes(rows) +
     rows * PAGE_BYTES +
-    4 * (DEFORM.at + DEFORM.list + rows)
+    4 * (DEFORM.at + DEFORM.list + rows) +
+    CARD_REQUEST_BYTES
   )
 }
 
@@ -271,7 +284,14 @@ function prepareDescent(
   )
   const queueCap = entryWords(CARD_DESCENT_SHAPE) * (b.views + nodeBudget)
   const flagWords = flagShapeWords({ queueWords: queueCap, candCap, nodeBudget })
-  d.out = sizedBuffer(device, d.out, 4 * copiedWords(info.listCap), storage(), 'card capture out')
+  const listCap = cardRequestRanks(info.listCap)
+  d.out = sizedBuffer(
+    device,
+    d.out,
+    4 * copiedWords(listCap),
+    storage() | GPUBufferUsage.COPY_SRC,
+    'card capture out',
+  )
   d.work = sizedBuffer(
     device,
     d.work,
@@ -290,10 +310,10 @@ function prepareDescent(
   }
   const W = viewWord
   d.block.set(info.block.subarray(0, d.block.length))
+  d.block[W('listCap')] = listCap
   d.block[W('queueCap')] = queueCap
   d.block[W('candCap')] = candCap
   d.block[W('nodeBudget')] = nodeBudget
-  d.block[W('listCap')] = info.listCap
   // No pyramid, no filter, no placement tree, one root a view (`cardDescentWgsl.ts`).
   d.block[W('occlusion')] = 0
   d.block[W('cullOff')] = 0
@@ -585,13 +605,12 @@ function encodeViews(
   const { params32 } = b
   params32.u[CARD_PARAMS.at.views] = n
   params32.u[CARD_PARAMS.at.rowCap] = b.rows
-  // The pages are drawn at the view's pixel error over the capture's detail factor.
-  params32.f[CARD_PARAMS.at.threshold] =
-    rt.run.gate.pixelError / (rt.surfaceCache?.settings.surfaceCacheCaptureLodScaleFactor ?? 1)
+  params32.f[CARD_PARAMS.at.threshold] = cardPixelError(rt)
   device.queue.writeBuffer(b.params, 0, params32.bytes)
   prepareDescent(rt, device, d, b, tables, s.cut.pageCount)
   encodeClear(device, encoder, d, b, targets, n)
   encodeCull(device, encoder, d, b, s, tables, n)
+  encodeCardRequests(rt.run, device, encoder, d.out!, cardRequestRanks(tables.descent.listCap))
   encodeRaster(device, encoder, b, rasterGroup(b, s, targets.ids))
   encodeExport(device, encoder, d, b, targets, n)
   return b
@@ -667,6 +686,9 @@ export function createCardRaster(
         classKeys: presentClassKeys(rt.vis.presentClasses),
       }
     },
-    dispose: () => disposeHeld(held),
+    dispose() {
+      disposeHeld(held)
+      releaseCardRequests(rt.run)
+    },
   }
 }

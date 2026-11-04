@@ -8,6 +8,7 @@ import { awaitsPageBytes, pageAddress } from '../../geometry/rows/page/pageSlots
 import type { WebgpuPagesCore } from './runtime.ts'
 import { createBootstrapFor, createClusterSyncFor, createResidencyFor } from './serviceParts.ts'
 import { coverHeldRoots } from '../prepare/worldRoot.ts'
+import { cardRequestCuts } from '../../lighting/surfaceCache/capture/cardRequests.ts'
 import { vsmShadowRequestCuts } from '../../lighting/shadows/vsm/traversal/requests.ts'
 
 export type WebgpuPagesServices = ReturnType<typeof createWebgpuPagesServices>
@@ -59,9 +60,11 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     /** Whether the pass is owed: the cache moved a page, or the surfaces did. */
     clustersOwed: () => clusterSync.owed,
     /** The frame's streaming update over the views' readbacks (`../../geometry/residency/queue.ts`),
-     *  the shadow views' requests among them. */
+     *  the shadow views' and the cards' requests among them. */
     queueCutResidency: () =>
-      residency.queueCuts(vsmShadowRequestCuts(rt, publication.viewReadbacks())),
+      residency.queueCuts(
+        cardRequestCuts(rt.run, vsmShadowRequestCuts(rt, publication.viewReadbacks())),
+      ),
     pageSource,
     hasBytes,
     poolHolds,
