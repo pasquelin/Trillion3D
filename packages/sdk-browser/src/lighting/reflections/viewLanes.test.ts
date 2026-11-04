@@ -100,8 +100,8 @@ test('the reference’s settings of the trace and the denoiser travel with the v
   // The disocclusion frames never pass the images a history holds; zero turns the boost off.
   assert.equal(lanes({ reflectionMaxFramesAccumulated: 1 }).floats('spread')[3], 1)
   assert.equal(lanes({ reflectionBilateralDisocclusionFrames: 0 }).floats('spread')[3], 0)
-  // Roughness 0.4 and its fade 0.1, the sampling's bias 0.1.
-  assert.deepEqual(every.floats('lobe'), [0.4, 0.1, 0.1, 0].map(Math.fround))
+  // Roughness 0.4 and its fade 0.1, the sampling's bias 0.1, the smooth bias 0.1 (declared: the reference has none).
+  assert.deepEqual(every.floats('lobe'), [0.4, 0.1, 0.1, 0.1].map(Math.fround))
   // The level 'ultra' (the default): a ray a pixel, five neighbours for the reconstruction and four for the filter; the period of the ray directions is the CPU's.
   assert.deepEqual([...every.words('taps')], [5, 4, 0, 0])
   // The filter's neighbours are held to 1 024, whatever the setting asks; 0 reads none.
@@ -133,6 +133,7 @@ test('the reference’s settings of the trace and the denoiser travel with the v
   assert.equal(lanes({ reflectionQualityScale: 2 }).words('taps')[0], 10)
   assert.equal(lanes({ reflectionQualityScale: 100 }).words('taps')[0], 64)
   assert.equal(lanes({ reflectionSmoothBias: 0.3 }).floats('lobe')[3], Math.fround(0.3))
+  assert.equal(lanes({ reflectionSmoothBias: 0 }).floats('lobe')[3], 0, '0 is none')
   assert.equal(lanes({ reflectionQuality: 'off' }).floats('lobe')[0], 0)
   assert.equal(lanes({ reflectionQuality: false }).floats('lobe')[0], 0, 'false is off')
   assert.equal(

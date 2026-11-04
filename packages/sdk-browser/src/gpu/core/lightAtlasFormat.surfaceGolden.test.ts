@@ -29,12 +29,13 @@ const digest = (value: unknown) =>
 // SURFACE_CACHE_RADIOSITY_FILTER_WGSL is re-pinned: the radiosity's filter lists the declarations its kernels share (`radiosityKernelDeclarations`) before its own, so they come in another order; the declarations are the same.
 // Re-pinned 29/10 for the traces the morning's sweeps changed: their shared text, not the surface cache's word format.
 // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`. The traces' and the passes' texts moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census of steps and screen ends, the traced volumetric fog); `layoutsShadow` and `layoutsRadiosityTraced` with the distance field's control block, one word longer, which they bind.
+// Re-pinned 04/11: the lobe traced takes its widths where it is read, so that it keeps its shape under `reflectionSmoothBias` (`reflectionTopLobe`): the rays' lobe alone, not the surface cache's word format.
 // Re-pinned 29/10 for the march's hit, which names the object of the grid whose cards lit it (`ScHitSurface.instance`): every trace that reads a hit of the field.
 // Re-pinned 29/10 (diff of the generated programs against HEAD): the scene trace's geometry in one buffer and its any-hit test (`stMaskKeeps`, `rays/sceneTrace/sceneMaskWgsl.ts`) changed only the programs that list the scene trace — SURFACE_CACHE_SHADOW_TRACE*, SURFACE_CACHE_RADIOSITY_TRACED, REFLECTION_TRACE_HARDWARE_SHADER and CACHE_TRACED_PROGRAM; the others changed for the hit read's `hiRes` argument of `scEvaluate` (every program that lists the surface cache's hit: SURFACE_CACHE_RESAMPLE*, TRANSLUCENCY_GI_TRACE*, CACHE_TRACE_PROGRAM), the lobes' `coatSampleAlpha2` (every REFLECTION_TRACE_* shader) and the radiosity trace's comments (SURFACE_CACHE_RADIOSITY_TRACE_WGSL).
 // Re-pinned 01/11, none of it the surface cache's word format: a box of a walk is tested from where its ray starts (`rayBoxFrom`), in every program that walks the scene's trees; the reflections' scene stage lists its mirror rays for the triangles (`trace/trace.ts`).
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '7c924e580cf3ef05',
-  REFLECTION_TRACE_STATISTICS_SHADER: 'abdb53dac8b1036b',
+  REFLECTION_TRACE_SHADER: '6d8edce9409396c0',
+  REFLECTION_TRACE_STATISTICS_SHADER: '58554bda889738e2',
   SURFACE_CACHE_RESOLVE_WGSL: '3d49d6105d5fd6bf',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
@@ -75,11 +76,11 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '691c6ff8a1da7a8e',
   TRANSLUCENCY_GI_TRACE_PACKED: '7a8755b311ef43b6',
-  REFLECTION_TRACE_HARDWARE_SHADER: 'de4cf8f70187151c',
-  REFLECTION_TRACE_NATIVE_SHADER: '357857d9416d9eee',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '8d82654987f4f25c',
-  REFLECTION_TRACE_POLYFILL_SHADER: 'e253776279395d66',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '47104eb6476528b7',
+  REFLECTION_TRACE_HARDWARE_SHADER: '5b81fa576da43ab0',
+  REFLECTION_TRACE_NATIVE_SHADER: 'd49e244ab33dd9ac',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '78f08012f3ecbb55',
+  REFLECTION_TRACE_POLYFILL_SHADER: '49af6c0c72deff8d',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'fb49f6c7a71277aa',
   CACHE_TRACED_PROGRAM: '1cfc3db22c3d6b3b',
   CACHE_TRACE_PROGRAM: 'e7ec83fa5f59c1a1',
 }
