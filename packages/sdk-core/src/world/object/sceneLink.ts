@@ -25,6 +25,7 @@ export interface SceneLink {
   } | null
   /** Moves whenever a row is taken, freed or reallocated: every `seat` answer before it is stale. */
   seatEpoch?(): number
-  /** Rows `from` to `to` of `batch` were written through `seat`: drawn at the next frame. */
+  /** Rows `from` to `to` of `batch`, every one, were written through `seat`: drawn at the next
+   *  frame. An owner writing rows apart names each run, never the rows between. */
   placed?(batch: object, from: number, to: number): void
 }

@@ -77,6 +77,7 @@ export function sessionStandIn() {
     growPlacements() {},
     refreshMaterials: () => true,
     updatePlacements() {},
+    updatePlacementRuns() {},
     /** Composes no row on the GPU: the world writes them itself. */
     composePlacements: () => false,
     setEnvironment: (environment: { irradiance?: number[] }) =>

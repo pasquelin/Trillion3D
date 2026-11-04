@@ -14,6 +14,12 @@ const WRITE_GAP_BYTES = 256
 /** Writes an upload makes at most: past it, the narrowest gaps join. */
 export const WRITE_CAP = 64
 
+/** Whether `list` already increases. */
+function isIncreasing(list: Int32Array) {
+  for (let i = 1; i < list.length; i++) if (list[i] < list[i - 1]) return false
+  return true
+}
+
 /**
  * THE write rule of every upload that sends changed records from a table it mirrors — the
  * changed words of a buffer (`../../gpu/core/writeChanged.ts`), the run writes of the engine's
@@ -105,7 +111,10 @@ export function createChangedRuns(strideWords = 0) {
         else rule.steps = resized(rule.steps, count)
         rule.cap = strideWords ? Math.min(WRITE_CAP, count) : count
         pairs = resized(pairs, 2 * rule.cap)
-        runCount = coalesceRanges(changed.list.subarray(0, count).sort(), count, pairs, rule)
+        const list = changed.list.subarray(0, count)
+        // Marked in order, as a walk of the rows does, there is nothing to sort.
+        if (!isIncreasing(list)) list.sort()
+        runCount = coalesceRanges(list, count, pairs, rule)
         joined = true
       }
       return { count: runCount, pairs }

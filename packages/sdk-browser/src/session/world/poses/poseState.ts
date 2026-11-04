@@ -4,7 +4,7 @@ import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import type { Seat } from '../batches.ts'
 import type { WorldModels } from '../models/models.ts'
-import { extendSpan } from '../../../../../math/src/sequence/span.ts'
+import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
 
 /** Rows a session composes on the GPU under their parent (`placement/compose/gpuCompose.ts`). */
 export type PoseComposer = {
@@ -29,6 +29,9 @@ export type PoseComposer = {
 /** No links, no world: an unlink, or a parent's world sent alone. */
 export const NONE: readonly never[] = []
 
+/** A batch's runs of rows written, `[first, last]` pairs in `pairs` (`Engine.updatePlacementRuns`). */
+export type RowRunsSend = (rows: PlacementRows, pairs: ArrayLike<number>, runs: number) => void
+
 /** Whoever owns rows the world writes: a batch, or a model's mesh. */
 export type RowsOwner = { readonly rows?: PlacementRows | null }
 
@@ -36,8 +39,12 @@ export type RowsOwner = { readonly rows?: PlacementRows | null }
 export type PoseState = {
   /** The nodes whose pose or visibility moved since the last frame. */
   moved: Set<Object3D>
-  /** The rows written since the last frame, per batch. */
-  ranges: Map<RowsOwner, { rows: PlacementRows; from: number; to: number }>
+  /** The rows written since the last frame, per batch: those rows and no other, never the span
+   *  between the first and the last, which a batch of far-apart movers makes the whole table.
+   *  `whole`: every row was touched at once, its one run sent, no row marked. */
+  ranges: Map<RowsOwner, { rows: PlacementRows; marks: ChangedRuns; whole: boolean }>
+  /** Each batch's marks, kept from frame to frame: nothing allocated for a batch that moves again. */
+  marks: WeakMap<RowsOwner, ChangedRuns>
   /** Parents whose children the session composes, and whether each parent was drawn. */
   composed: Map<Object3D, boolean>
   /** Parents taken out of `composed` during an `apply`: unlinked at its end unless linked again. */
@@ -55,10 +62,17 @@ export type PoseFrame = {
   composer: PoseComposer | undefined
 }
 
-/** Rows `from`..`to` of a batch were written: the range sent before the next frame grows. */
-export function touchRows({ ranges }: PoseState, owner: RowsOwner, from: number, to: number) {
+/** Rows `from`..`to` of a batch were written: marked, each run sent before the next frame. */
+export function touchRows(state: PoseState, owner: RowsOwner, from: number, to: number) {
   if (!owner.rows) return
-  const range = ranges.get(owner)
-  if (range && range.rows === owner.rows) extendSpan(range, from, to)
-  else ranges.set(owner, { rows: owner.rows, from, to })
+  let range = state.ranges.get(owner)
+  if (!range || range.rows !== owner.rows) {
+    let marks = state.marks.get(owner)
+    if (!marks) state.marks.set(owner, (marks = createChangedRuns()))
+    // Marks left unsent by the last range, or sent: `settle`, the rows replaced, a frame's send.
+    marks.clear()
+    state.ranges.set(owner, (range = { rows: owner.rows, marks, whole: false }))
+  }
+  if (from === 0 && to === owner.rows.capacity - 1) range.whole = true
+  else if (!range.whole) for (let row = from; row <= to; row++) range.marks.mark(row)
 }

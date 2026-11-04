@@ -91,6 +91,7 @@ test('on an engine that grows no buffer, a walk never leaves a cell waiting for 
       worldCells: () => undefined,
       initialLoad: () => false,
       updatePlacements() {},
+      updatePlacementRuns() {},
       composePlacements: () => false,
       growPlacements() {},
       growsInPlace: () => false,

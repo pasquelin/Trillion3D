@@ -26,6 +26,7 @@ export function dynamicWorld() {
   Object.assign(session, {
     addPlacements: async () => undefined,
     updatePlacements: () => void placed.count++,
+    updatePlacementRuns: () => void placed.count++,
     updateVertices: (
       _: unknown,
       ranges: VertexRange[],

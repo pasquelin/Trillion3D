@@ -197,7 +197,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
         inputs.scene,
         contents.seats,
         contents.models,
-        (rows, from, to) => session.updatePlacements(rows, from, to),
+        (rows, pairs, runs) => session.updatePlacementRuns(rows, pairs, runs),
         {
           key: session,
           epoch: contents.seatEpoch,

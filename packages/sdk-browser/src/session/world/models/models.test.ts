@@ -6,6 +6,7 @@ import { createWorldModels } from './models.ts'
 import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { loadedModel } from './models.fixture.ts'
+import { eachRun } from '../poses/rowRuns.fixture.ts'
 
 test('each drawn mesh of a model is a source at one row, its ranks moved past the models before', () => {
   const models = createWorldModels(createWorldRanks())
@@ -77,7 +78,7 @@ test('a model moved, or a node of it, has its rows written and sent once before 
   const [source] = models.drawsOf(loaded).rowed
   const poses = createWorldPoses(),
     sent: unknown[] = []
-  const send = (rows: unknown, from: number, to: number) => void sent.push([rows, from, to])
+  const send = eachRun((rows, from, to) => void sent.push([rows, from, to]))
   loaded.position.set(0, 0, 7)
   poses.moved(loaded)
   poses.apply(scene, new Map(), models, send)

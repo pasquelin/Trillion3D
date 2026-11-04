@@ -25,6 +25,7 @@ import { createWorldPoses } from './poses.ts'
 import type { PoseComposer } from './poseState.ts'
 import type { Seat } from '../batches.ts'
 import { noModels } from '../models/models.fixture.ts'
+import { eachRun } from './rowRuns.fixture.ts'
 
 const N = 12000,
   SHOWN = 500
@@ -60,8 +61,9 @@ function galaxy(under?: Object3D) {
     link: (node, world, links, whole) => composeWebgpuPlacements(rt, node, world, links, whole),
   }
   // The session's follow of written rows: parks, takes, marks.
-  const send = (written: typeof rows, from: number, to: number) =>
-    void followPlacementRows(roots as never, written, from, to)
+  const send = eachRun((written, from, to) => {
+    followPlacementRows(roots as never, written, from, to)
+  })
   const frame = () => poses.apply(scene, seats, noModels(), send, composer)
   return { scene, parent, rows, batch, seats, children, roots, rt, poses, composer, frame }
 }

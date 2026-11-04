@@ -52,6 +52,11 @@ function placementUpdates(check: () => void, engine: Engine) {
       check(),
       engine.updatePlacements(rows, from, to)
     ),
+    /** The runs of rows `pairs` holds of an instance buffer the session holds were written. */
+    updatePlacementRuns: (rows: PlacementRows, pairs: ArrayLike<number>, runs: number) => (
+      check(),
+      engine.updatePlacementRuns(rows, pairs, runs)
+    ),
     /** Rows `links` follow `parent` (`Engine.composePlacements`). */
     composePlacements(
       parent: object,
