@@ -95,13 +95,11 @@ function placeInstance(instance: MeshCardsInstance, m: ArrayLike<number>) {
   instance.localToWorld.set(m)
   axisScales(m, instance.scale)
   for (let axis = 0; axis < 3; axis++) {
-    const x = m[axis * 4],
-      y = m[axis * 4 + 1],
-      z = m[axis * 4 + 2]
-    const reach = x * x + y * y + z * z > VANISHING ? length3(x, y, z) : 1
-    instance.rotation[axis * 3] = x / reach
-    instance.rotation[axis * 3 + 1] = y / reach
-    instance.rotation[axis * 3 + 2] = z / reach
+    // A vanishing axis, its scale 0, is not divided.
+    const reach = instance.scale[axis] || 1
+    instance.rotation[axis * 3] = m[axis * 4] / reach
+    instance.rotation[axis * 3 + 1] = m[axis * 4 + 1] / reach
+    instance.rotation[axis * 3 + 2] = m[axis * 4 + 2] / reach
   }
 }
 

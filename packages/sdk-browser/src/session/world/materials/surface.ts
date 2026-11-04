@@ -12,7 +12,7 @@ import { MATERIAL_COLOURS, Material } from '../../../../../sdk-core/src/world/ma
 import { isLightFunctionMaterial } from '../../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { composesWithBackground } from '../../../materials/surface/materialBlending.ts'
-import { physicalDeclaration } from './physicalSurface.ts'
+import { physicalDeclaration, shadingFields } from './physicalSurface.ts'
 import { TABLE_SLOTS } from '../../../../../sdk-core/src/scene/core/tableSurfaces.ts'
 import { PHYSICAL_MAP_FIELDS, type SurfaceDisplacement } from '../../../visibility/materialType.ts'
 import type { PageSurface, SurfaceFamily } from '../../../geometry/pages/surface.ts'
@@ -58,12 +58,7 @@ function familyDeclaration(family: SurfaceFamily, material: Material, vertexColo
     alphaTest: material.alphaTest,
     side: material.side,
     vertexColors,
-    subsurfaceProfile: material.subsurfaceProfile,
-    toonProfile: material.toonProfile,
-    shadingModel: material.shadingModel,
-    irisMask: material.irisMask,
-    irisDistance: material.irisDistance,
-    subsurfaceOpacity: material.subsurfaceOpacity,
+    ...shadingFields(material),
   })
 }
 

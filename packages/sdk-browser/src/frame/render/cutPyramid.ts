@@ -70,6 +70,20 @@ export function notePyramidBuilt(
   pyramidSources.set(view, source)
 }
 
+/** The pair of numbers of the depth map and of the size the occlusion reads of the pyramid it tests against. */
+function holdPrevious(
+  uniforms: SelectionUniforms,
+  from: ArrayLike<number>,
+  fromSize: ArrayLike<number>,
+) {
+  const depthMap = (uniforms.prevDepthMap ??= [0, 0]),
+    size = (uniforms.prevSize ??= [0, 0])
+  depthMap[0] = from[0]
+  depthMap[1] = from[1]
+  size[0] = fromSize[0]
+  size[1] = fromSize[1]
+}
+
 /**
  * The occlusion `uniforms` run, written under `cam` for the drawn view: two passes when `asked` and
  * the view's last pyramid stands for this image — its previous render matrix at this image's eye,
@@ -89,12 +103,7 @@ export function writeCutOcclusion(
   if (!source) return undefined
   const prevViewProj = (uniforms.prevViewProj ??= new Float32Array(16))
   matrixAtRenderOrigin(prevViewProj, source.viewProj, cam.eye)
-  const depthMap = (uniforms.prevDepthMap ??= [0, 0]),
-    size = (uniforms.prevSize ??= [0, 0])
-  depthMap[0] = source.depthMap[0]
-  depthMap[1] = source.depthMap[1]
-  size[0] = source.size[0]
-  size[1] = source.size[1]
+  holdPrevious(uniforms, source.depthMap, source.size)
   return { view: source.view, levels: source.levels }
 }
 
@@ -107,11 +116,6 @@ function primedOcclusion(uniforms: SelectionUniforms, primed: PrimeBuilt): CutPy
   uniforms.occlusion = OCCLUSION_TWO_PASS
   const prevViewProj = (uniforms.prevViewProj ??= new Float32Array(16))
   prevViewProj.set(uniforms.viewProj)
-  const depthMap = (uniforms.prevDepthMap ??= [0, 0]),
-    size = (uniforms.prevSize ??= [0, 0])
-  depthMap[0] = uniforms.depthMap[0]
-  depthMap[1] = uniforms.depthMap[1]
-  size[0] = primed.size[0]
-  size[1] = primed.size[1]
+  holdPrevious(uniforms, uniforms.depthMap, primed.size)
   return { view: primed.view, levels: primed.levels }
 }

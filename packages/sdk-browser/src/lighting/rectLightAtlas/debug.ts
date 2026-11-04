@@ -5,10 +5,9 @@ import {
   RECT_ATLAS_DEBUG_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { DEBUG_COLORS } from '../../hair/debugLines.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { preparedComputePipeline } from '../deferred/fullscreen.ts'
 import {
   atlasFormatName,
   createDebugOverlay,
@@ -19,16 +18,7 @@ import { DEBUG_WGSL, debugAtlasRect } from './debugWgsl.ts'
 import { slotWords } from './slotData.ts'
 
 /** The compute pass that draws the atlas, once a device (the blit that lays it over the image is `../overlayBlit.ts`). */
-const program = oncePerDevice((device: GPUDevice) =>
-  preparedComputePipeline(device, {
-    label: RECT_ATLAS_DEBUG_PASS,
-    layout: 'auto',
-    compute: {
-      module: device.createShaderModule({ label: RECT_ATLAS_DEBUG_PASS, code: DEBUG_WGSL }),
-      entryPoint: 'mainCs',
-    },
-  }),
-)
+const program = autoKernel(RECT_ATLAS_DEBUG_PASS, DEBUG_WGSL, 'mainCs')
 
 const overlay = createDebugOverlay({
   label: RECT_ATLAS_DEBUG_PASS,

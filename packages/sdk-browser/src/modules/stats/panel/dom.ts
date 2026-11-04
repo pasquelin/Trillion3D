@@ -10,6 +10,15 @@ export function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = 
   return element
 }
 
+/** The pen of `canvas`, sized to `width` by `height` and cleared; none where it gives none. */
+export function clearedPen(canvas: HTMLCanvasElement, width: number, height: number) {
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
+  const pen = canvas.getContext('2d')
+  pen?.clearRect(0, 0, width, height)
+  return pen
+}
+
 /** Writes `text` only when it changed: the panel never relays out for an equal number. */
 export function put(element: Node, text: string) {
   if (element.textContent !== text) element.textContent = text

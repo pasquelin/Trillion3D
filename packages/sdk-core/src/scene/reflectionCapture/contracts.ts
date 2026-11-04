@@ -3,7 +3,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import {
   IDENTITY_MATRIX,
-  checkMatrix,
+  checkPlaced,
   columnLength,
   finiteNumber,
   volumeRefusal,
@@ -87,10 +87,7 @@ export function resolveReflectionCapture(
   capture: SceneReflectionCapture,
 ): ResolvedReflectionCapture {
   const { id, matrix = IDENTITY_MATRIX } = capture
-  if (typeof id !== 'string' || !id) refuse(id, 'id expects a non-empty string')
-  checkMatrix(refuse, id, matrix)
-  if ([0, 4, 8].some((at) => columnLength(matrix, at) <= 0))
-    refuse(id, 'matrix expects columns that are not of length 0')
+  checkPlaced(refuse, id, matrix)
   const d = REFLECTION_CAPTURE_DEFAULTS
   const given = <K extends keyof typeof d>(name: K): unknown =>
     capture[name] === undefined ? d[name] : capture[name]
