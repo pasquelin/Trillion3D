@@ -33,6 +33,7 @@ export function deformationRuntime(
     vis: {
       deformation: {
         ...{ any: true, frame, base: 0, entryOf: (rank: number) => rank },
+        recordRanks: selectionRoots.flatMap((_, rank) => (frame.bases[rank] ? [rank] : [])),
         tracks: { count: 0, plays: () => false },
         update: () => frame.update(),
       },

@@ -55,13 +55,15 @@ type Held = {
   tracks: ReturnType<typeof createBankTracks>
   /** The record of each root by its rank. */
   rankEntry: number[]
+  /** The roots with a record of their own, by increasing rank: what a frame walks. */
+  recordRanks: number[]
   /** Each root's rank by the world it reads: what a transparent item knows it by. */
   byWorld: Map<object, number>
 }
 
 /** The placements `added` join the records, behind the tracks of the banks they name. */
 function appendRoots(held: Held, added: readonly ClusterRoot<PageRec>[]) {
-  const { capacities, frame, tracks, rankEntry, byWorld } = held
+  const { capacities, frame, tracks, rankEntry, recordRanks, byWorld } = held
   const playable = createRootTracks(),
     rowsAnimate = createRowsAnimate()
   const plays = added.map(playable)
@@ -72,6 +74,7 @@ function appendRoots(held: Held, added: readonly ClusterRoot<PageRec>[]) {
   added.forEach((root, k) => {
     const rank = rankEntry.length
     rankEntry.push(first + k)
+    if (frame.bases[first + k]) recordRanks.push(rank)
     byWorld.set(root.world, rank)
     const moved = plays[k].length ? movedBy(root, capacities) : undefined
     if (moved) tracks.add(rank, root, moved.mesh, first + k)
@@ -94,7 +97,7 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
   const frame = createDeformationFrame()
   const held: Held = {
     ...{ capacities: new Map(), frame, tracks: createBankTracks(frame) },
-    ...{ rankEntry: [], byWorld: new Map() },
+    ...{ rankEntry: [], recordRanks: [], byWorld: new Map() },
   }
   const { tracks, rankEntry, byWorld } = held
   const append = (added: readonly ClusterRoot<PageRec>[]) => appendRoots(held, added)
@@ -117,6 +120,7 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     get ranks() {
       return rankEntry.length
     },
+    /** The roots with a record of their own, increasing. */ recordRanks: held.recordRanks,
     /** The record of the root at `rank`, -1 for a rank the session holds none of. */
     entryOf: (rank: number) => rankEntry[rank] ?? -1,
     /** Frame `tick`'s records (`frame.update`): every one deforms. Returns whether a record
