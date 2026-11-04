@@ -75,6 +75,10 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
     get busy() {
       return s.pending.length > 0 || s.loads.size > 0 || s.more
     },
+    /** The streaming pages landed so far: what is drawn from the pool can be drawn finer each time this moves. */
+    get arrivals() {
+      return s.arrivals
+    },
     /** Bytes of the update's tables, bounded by its requests. */
     get hostBytes() {
       return s.requests.byteLength + s.priority.ranks.byteLength

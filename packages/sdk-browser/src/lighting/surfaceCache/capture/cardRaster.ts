@@ -16,7 +16,7 @@ import { DAG_UNIFORM_BYTES } from '../../../geometry/dag/shader/viewsWgsl.ts'
 import { BLOCK_MASK_WORDS, FRAME_COUNTERS } from '../../../geometry/dag/shader/floorWgsl.ts'
 import { entryWords } from '../../../geometry/dag/shader/descentShape.ts'
 import { flagShapeWords } from '../../../geometry/dag/flagSections.ts'
-import { copiedWords } from '../../../geometry/dag/readoutWords.ts'
+import { stagedOutputBytes } from '../../../geometry/dag/layout.ts'
 import { viewWord } from '../../../geometry/dag/viewLayout.ts'
 import { cutListCaps } from '../../../geometry/dag/lists/cutListCaps.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
@@ -39,11 +39,13 @@ import { chainReady } from '../../deferred/fullscreen.ts'
 import { askCardPipes, cardDescentPipes, cardEndPipes, cardRasterPipes } from './cardPipes.ts'
 import { cardTableWords, writeCardViews, type CardViewSource } from './cardViewTable.ts'
 import {
+  cardsAsking,
   CARD_REQUEST_BYTES,
   cardRequestRanks,
   encodeCardRequests,
   releaseCardRequests,
 } from './cardRequests.ts'
+import { encodeCardRowCount, releaseCardRowCount } from './cardRowCount.ts'
 import type { CardRaster } from './raster.ts'
 
 /** The capture atlas's textures the raster writes (`raster.ts`). */
@@ -68,7 +70,7 @@ type Targets = Parameters<CardRaster['draw']>[1]
  * (`CaptureTargets.viewRows`); the others are not and are asked again. A view whose records, or whose
  * descent, are cut short by a budget (the shared room of the rows, the pages and the nodes the descent
  * may list) is drawn as far as the budget went and the page counts as captured, as the reference's
- * capture does when its buffers overflow. What the engine's raster does
+ * capture does when its buffers overflow; the engine says it when the rows run out (`cardRowCount.ts`). What the engine's raster does
  * not draw of a cluster, it does not draw here either: a displaced surface is flat, a line, a sprite and
  * a voxel brick are left out.
  */
@@ -129,7 +131,11 @@ function createBuffers(device: GPUDevice, side: number, views: number) {
     uniform,
     params: make('parameters', CARD_PARAMS.words * 4, uniforms),
     table: make('views', cardTableWords(views) * 4, storage()),
-    counts: make('counters', CARD_COUNT_WORDS * 4, storage() | GPUBufferUsage.INDIRECT),
+    counts: make(
+      'counters',
+      CARD_COUNT_WORDS * 4,
+      storage() | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC,
+    ),
     work: make('visibility', side * side * 8, storage()),
     visible: make('visible clusters', visibleBytes(rows), storage()),
     pages: make('rows', rows * PAGE_BYTES, storage()),
@@ -288,7 +294,7 @@ function prepareDescent(
   d.out = sizedBuffer(
     device,
     d.out,
-    4 * copiedWords(listCap),
+    stagedOutputBytes(listCap),
     storage() | GPUBufferUsage.COPY_SRC,
     'card capture out',
   )
@@ -322,6 +328,7 @@ function prepareDescent(
   d.block[W('alwaysCount')] = 0
   d.block[W('worldCount')] = 1
   device.queue.writeBuffer(d.uniform, 0, d.block)
+  return listCap
 }
 
 /** The groups the kernels of the descent, the cull and the rows bind, their resources written in place. */
@@ -607,10 +614,11 @@ function encodeViews(
   params32.u[CARD_PARAMS.at.rowCap] = b.rows
   params32.f[CARD_PARAMS.at.threshold] = cardPixelError(rt)
   device.queue.writeBuffer(b.params, 0, params32.bytes)
-  prepareDescent(rt, device, d, b, tables, s.cut.pageCount)
+  const listCap = prepareDescent(rt, device, d, b, tables, s.cut.pageCount)
   encodeClear(device, encoder, d, b, targets, n)
   encodeCull(device, encoder, d, b, s, tables, n)
-  encodeCardRequests(rt.run, device, encoder, d.out!, cardRequestRanks(tables.descent.listCap))
+  encodeCardRequests(rt.run, device, encoder, d.out!, listCap)
+  encodeCardRowCount(rt, device, encoder, b.counts, b.rows)
   encodeRaster(device, encoder, b, rasterGroup(b, s, targets.ids))
   encodeExport(device, encoder, d, b, targets, n)
   return b
@@ -658,6 +666,7 @@ export function createCardRaster(
   compiled()
 
   return {
+    asking: () => cardsAsking(rt.run),
     ready: (placement) => ranksOf(placement).length > 0 && compiled() && !!sessionOf(rt, session),
     get failure() {
       return failure
@@ -689,6 +698,7 @@ export function createCardRaster(
     dispose() {
       disposeHeld(held)
       releaseCardRequests(rt.run)
+      releaseCardRowCount(rt.run)
     },
   }
 }

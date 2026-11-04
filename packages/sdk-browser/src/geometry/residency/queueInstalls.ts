@@ -63,6 +63,7 @@ function freed(s: QueueState, entry: Started) {
 /** `entry`'s streaming page landed: resident where the use order holds it. */
 function landed(s: QueueState, entry: Started) {
   if (s.cache !== entry.cache) return
+  s.arrivals++
   if (entry.cover) s.covering.delete(entry.unit)
   else s.o.sets.streamed.landed(entry.unit)
   keepVictim(s, entry)

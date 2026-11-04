@@ -5,17 +5,11 @@
  * beside the views' readbacks (`vsmShadowRequestCuts`): every streaming page a shadow view needs is
  * asked, at the priority its category gives it, below the camera's.
  */
-import {
-  createDescentRequests,
-  createRequestMerge,
-  type DescentRequests,
-} from '../../../../geometry/residency/descentRequests.ts'
+import { descentRequests, withRequests } from '../../../../geometry/residency/descentRequests.ts'
 import type { ViewReadbacks } from '../../../../geometry/residency/queueState.ts'
 import type { VsmResources } from '../resources.ts'
 
-const LABEL = 'vsm.descent.requests'
-
-const requests = new WeakMap<VsmResources, DescentRequests>()
+const requests = descentRequests('vsm.descent.requests')
 /** The set each session's shadows draw with: what the streaming reads their requests from. */
 const sets = new WeakMap<object, VsmResources>()
 
@@ -27,31 +21,21 @@ export function encodeVsmDescentRequests(
   out: GPUBuffer,
   listCap: number,
 ) {
-  let held = requests.get(res)
-  if (held?.device !== device) {
-    releaseVsmDescentRequests(res)
-    held = createDescentRequests(device, LABEL)
-    requests.set(res, held)
-  }
-  held.encode(encoder, out, listCap)
+  requests.encode(res, device, encoder, out, listCap)
 }
 
 /** After the frame's submit: the copy maps. */
 export function vsmDescentRequestsSubmitted(res: VsmResources | undefined) {
-  if (res) requests.get(res)?.submitted()
+  if (res) requests.submitted(res)
 }
 
-export function releaseVsmDescentRequests(res: VsmResources) {
-  requests.get(res)?.destroy()
-  requests.delete(res)
-}
+export const releaseVsmDescentRequests = (res: VsmResources) => requests.release(res)
 
 /** Session `session` draws its shadows with the set `res`: the streaming reads its requests. */
 export const noteVsmRequestSet = (session: object, res: VsmResources) => void sets.set(session, res)
 
-const merge = createRequestMerge()
 /** The views' readbacks `handed` with the shadow views' last requests behind them. */
 export function vsmShadowRequestCuts(session: object, handed: ViewReadbacks): ViewReadbacks {
   const res = sets.get(session)
-  return merge(session, handed, res && requests.get(res)?.landed)
+  return withRequests(handed, res && requests.landed(res))
 }

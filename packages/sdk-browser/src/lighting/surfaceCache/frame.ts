@@ -54,10 +54,11 @@ import { createNoFieldRead } from '../distanceField/view.ts'
 import { hasRayTracing } from '../rays/sceneTrace/runtimeRays.ts'
 import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
 import { createHitCards } from '../reflections/hitCards.ts'
+import { takeCardRowsShort } from './capture/cardRowCount.ts'
 import { ensureSurfaceAtlases, type SurfaceAtlases } from './atlases.ts'
 import { surfaceCacheLightOf, surfaceCacheLightWanted } from './light.ts'
 import { periodicResetDue } from './periodicReset.ts'
-import { closeImage, metricsOf } from './closeImage.ts'
+import { cardsOwed, closeImage, metricsOf } from './closeImage.ts'
 import { cardShadingBytes, createCardShading, type CardShading } from './capture/shade.ts'
 import type { CardRaster } from './capture/raster.ts'
 import { texturesPending } from './capture/objectTextures.ts'
@@ -134,6 +135,10 @@ export interface SurfaceCacheFrameState {
   demanded: boolean
   /** Whether the last image left requests unserved: the frame is not held while it has. */
   busy: boolean
+  /** The streaming pages landed at the last image (`arrivals`). */
+  arrivals: number
+  /** The update frame what the cards draw last changed at, -1 before it did: the pages older than it owe a capture (`cardsOwed`). */
+  cardsOwedAt: number
   /** The last image's account, none while the cache is not made. */
   metrics: SurfaceCacheFrameMetrics | null
   /** Why the cache is off, none while it runs. */
@@ -192,6 +197,8 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
     hit: createHitCards(device),
     demanded: false,
     busy: false,
+    arrivals: 0,
+    cardsOwedAt: -1,
     metrics: null,
     why: null,
     compressionWhy: null,
@@ -286,7 +293,7 @@ export const surfaceCacheBusy = (rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | '
   (!!rt.surfaceCache && sceneDebugAsked(rt.surfaceCache.settings, rt.run.diagnostic))
 
 /** What keeps the cache busy, term by term (`closeImage`, `updateImage`), for a trace: the capture's programs, the requests the last
- *  image left (mesh cards to add, locked cards to update, high-resolution pages to add), the pages it asked again, and the diagnostic
+ *  image left (mesh cards to add, locked cards to update, high-resolution pages to add), the cards' asks and what they are owed, the pages it asked again, and the diagnostic
  *  view of an atlas. None without a cache. */
 export function surfaceCacheWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'run' | 'lights'>) {
   const state = rt.surfaceCache
@@ -294,6 +301,8 @@ export function surfaceCacheWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'r
   const { meshCardsToAdd, lockedCardsToUpdate, hiResPagesToAdd } = state.cache.stats
   return {
     busy: state.busy,
+    cardsAsking: state.raster.asking(),
+    cardsOwed: cardsOwed(state),
     capturePrograms: !!state.shading?.ready && !!state.kernels?.ready,
     refused: state.refused,
     meshCardsToAdd,
@@ -490,6 +499,7 @@ function release(state: SurfaceCacheFrameState) {
   state.cache = createSurfaceCache(state.settings)
   state.placements = createCardPlacements(state.source.meshCards ?? [])
   state.busy = false
+  state.cardsOwedAt = -1
   state.refused = false
   state.metrics = null
   state.why = null
@@ -650,6 +660,18 @@ function gpuDrivenOf(device: GPUDevice, state: SurfaceCacheFrameState) {
   return (state.gpuDriven ??= createGpuDrivenUpdate(device))
 }
 
+/** Whether what the cards draw changed this image: a streaming page landed, whoever asked for it — a page drawn from the parents of
+ *  what it lacks can draw it now, or asks again where it found no room before —, or a capture was drawn short of its rows. Asks that
+ *  find no room land nothing: the cache settles, and no page is drawn again for them. */
+function cardsChanged(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
+  const { arrivals } = rt.services.residency
+  const landed = arrivals !== state.arrivals
+  state.arrivals = arrivals
+  const changed = takeCardRowsShort(rt.run) || landed
+  if (changed) state.cardsOwedAt = state.cache.frame
+  return changed
+}
+
 /** One image's work of the cache: `encodeSurfaceCache` after it knows the cache is asked for. */
 function updateImage(
   rt: WebgpuPagesRuntime,
@@ -690,7 +712,8 @@ function updateImage(
   const clipmapExtent = reachOf(rt, state)
   const gpuDriven = gpuDrivenOf(device, state)
   const tilesSettled = state.tiles.settled(rt.vis.textures?.counters.served ?? 0)
-  const surfacesChanged = rt.vis.graphsAnimated || tilesSettled
+  const cards = cardsChanged(rt, state)
+  const surfacesChanged = rt.vis.graphsAnimated || tilesSettled || cards
   const work = updateSurfaceCache(cache, state.settings, {
     surfacesChanged,
     origins: eyes,

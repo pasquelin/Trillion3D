@@ -194,6 +194,7 @@ export function createReadbackRing<T = number>(
   const back = (staging: Staging<T>) => void (state.destroyed || free.push(staging))
   /** Settles the taken buffers — `buffer` alone, else all — by `act`, in the order taken. */
   const settle = (buffer: GPUBuffer | undefined, act: (staging: Staging<T>) => void) => {
+    if (!pending.length) return
     let kept = 0
     for (const staging of pending.splice(0))
       if (buffer && staging.buffer !== buffer) pending[kept++] = staging

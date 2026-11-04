@@ -8,36 +8,16 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { MANIFEST_IDENTITY } from '../../session/engine/pagesEngine.fixture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import {
-  copiedWords,
-  countWord,
-  priorityWord,
-  SELECTION_HEADER_WORDS,
-} from '../../geometry/dag/readoutWords.ts'
+import { askingReadout } from '../../geometry/residency/descentRequests.fixture.ts'
 import type { ViewReadbacks } from '../../geometry/residency/queueState.ts'
 import {
-  cardRequestsSubmitted,
+  cardCaptureSubmitted,
   encodeCardRequests,
 } from '../../lighting/surfaceCache/capture/cardRequests.ts'
 import { createWebgpuPagesRuntime } from './runtime.ts'
 import { camera, quadScene, SHADOW_LIMITS } from './testScenes.fixture.ts'
 
 const RANKS = 8
-
-/** A readout that asks for one leaf: `count` pages from `page`, at priority word 7. */
-function readout(device: GPUDevice, page: number, count: number) {
-  const out = device.createBuffer({
-    label: 'out',
-    size: 4 * copiedWords(RANKS),
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-  })
-  const words = new Uint32Array((out as unknown as { data: Uint8Array }).data.buffer)
-  words[0] = 1
-  words[SELECTION_HEADER_WORDS] = page
-  words[priorityWord(RANKS)] = 7
-  words[countWord(RANKS)] = count
-  return out
-}
 
 test('what a card asks for reaches the streaming through the runtime the frame draws with', async (t) => {
   installGpuGlobals()
@@ -51,9 +31,9 @@ test('what a card asks for reaches the streaming through the runtime the frame d
     shadowLimits: SHADOW_LIMITS,
   } as unknown as Parameters<typeof createWebgpuPagesRuntime>[0])
   const encoder = device.createCommandEncoder()
-  encodeCardRequests(rt.run, device, encoder, readout(device, 77, 2), RANKS)
+  encodeCardRequests(rt.run, device, encoder, askingReadout(device, RANKS, 77, 2), RANKS)
   device.queue.submit([encoder.finish()])
-  cardRequestsSubmitted(rt.run)
+  cardCaptureSubmitted(rt.run)
   await new Promise((done) => setTimeout(done, 0))
   const asked: ViewReadbacks[] = []
   t.mock.method(rt.services.residency, 'queueCuts', (readbacks: ViewReadbacks) => {
