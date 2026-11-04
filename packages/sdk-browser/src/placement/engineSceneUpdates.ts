@@ -80,6 +80,9 @@ export interface EngineSceneUpdates extends PlacementGrowth {
   /** Rows `from` to `to` of an instance buffer the session was opened with were written — a pose,
    *  a row taken or parked: the roots that read them follow at the next frame, no table rebuilt. */
   updatePlacements(rows: PlacementRows, from: number, to: number): void
+  /** `updatePlacements` of the `runs` runs of rows `pairs` holds as `[first, last]`, increasing:
+   *  the roots of them all follow before their cells are linked, the scene moved once. */
+  updatePlacementRuns(rows: PlacementRows, pairs: ArrayLike<number>, runs: number): void
   /** Rows `links` follow `parent`, whose world is `world`; the engine composes them on the
    *  GPU. `whole`: they are every row that follows it, none unlinks it; otherwise rows it holds,
    *  at a new local matrix. */

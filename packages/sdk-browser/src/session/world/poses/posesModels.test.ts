@@ -12,6 +12,7 @@ import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from './poses.ts'
 import type { PoseComposer } from './poseState.ts'
 import { loadedModel } from '../models/models.fixture.ts'
+import { eachRun } from './rowRuns.fixture.ts'
 
 function rig() {
   const models = createWorldModels(createWorldRanks()),
@@ -41,7 +42,7 @@ function rig() {
       scene,
       new Map(),
       models,
-      (rows, from, to) => void sent.push([rows, from, to]),
+      eachRun((rows, from, to) => void sent.push([rows, from, to])),
       composer,
     )
   return {
