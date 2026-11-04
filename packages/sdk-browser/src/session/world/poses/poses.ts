@@ -1,7 +1,6 @@
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { updateTransformTree } from '../../../../../sdk-core/src/world/transform/pass.ts'
-import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import type { Batch, Seat } from '../batches.ts'
 import type { LoadedModel } from '../models/loadedModel.ts'
 import type { WorldModels } from '../models/models.ts'
@@ -13,6 +12,7 @@ import {
   type PoseComposer,
   type PoseFrame,
   type PoseState,
+  type RowRunsSend,
   type RowsOwner,
 } from './poseState.ts'
 import { writeSeat } from './poseSeat.ts'
@@ -36,8 +36,9 @@ function modelOf(node: Object3D) {
  * frame, and the rows those writes touched. `apply` runs once before a frame: the transform tree's
  * frame pass brings every changed world matrix up to date (`pass.ts`), each node once, then the
  * moved nodes have their subtrees' rows and their models' written — a node under another moved node is
- * written with it, never twice (`chainShown`) —, and the touched range of each instance buffer is
- * handed to the session in one call. A frame with nothing moved does nothing.
+ * written with it, never twice (`chainShown`) —, and each run of rows written in each instance
+ * buffer is handed to the session, the rows between never named. A frame with nothing moved does
+ * nothing.
  *
  * A parent whose children are all seated leaf meshes may have them composed by the session on the
  * GPU (`PoseComposer`): it then sends its world instead of writing their matrices. Their flags are
@@ -49,6 +50,7 @@ export function createWorldPoses() {
   const state: PoseState = {
     moved: new Set(),
     ranges: new Map(),
+    marks: new WeakMap(),
     composed: new Map(),
     dropped: new Set(),
     movedUnder: new Map(),
@@ -84,19 +86,19 @@ export function createWorldPoses() {
     get pending() {
       return state.moved.size > 0 || state.ranges.size > 0
     },
-    /** Writes what moved, then hands every touched range to `send`. */
+    /** Writes what moved, then hands each batch's runs of rows written to `send`. */
     apply(
       scene: Object3D,
       seats: ReadonlyMap<Mesh, Seat>,
       models: WorldModels,
-      send: (rows: PlacementRows, from: number, to: number) => void,
+      send: RowRunsSend,
       composer?: PoseComposer,
     ) {
       relink(state, composer)
       if (state.moved.size) writeMoved(state, scene, { seats, models, composer })
       sendRanges(state, send, composer)
     },
-    /** A session about to open reads every row as written: no range is left to send it. */
+    /** A session about to open reads every row as written: no row is left to send it. */
     settle() {
       state.ranges.clear()
     },
@@ -177,12 +179,9 @@ function writeMoved(state: PoseState, scene: Object3D, frame: PoseFrame) {
   movedUnder.clear()
 }
 
-/** Unlinks every parent dropped and not linked again, then hands each touched range to `send`. */
-function sendRanges(
-  state: PoseState,
-  send: (rows: PlacementRows, from: number, to: number) => void,
-  composer: PoseComposer | undefined,
-) {
+/** Unlinks every parent dropped and not linked again, then hands each batch's runs of rows
+ *  written to `send`. */
+function sendRanges(state: PoseState, send: RowRunsSend, composer: PoseComposer | undefined) {
   // A parent dropped and not linked again: every row it held is the CPU's, written above. The
   // unlink reads no world: a parent destroyed since it was linked is unlinked all the same.
   for (const parent of state.dropped)
@@ -191,7 +190,14 @@ function sendRanges(
       if (!isModel(parent)) composeEnded(parent)
     }
   state.dropped.clear()
-  for (const [batch, range] of state.ranges)
-    if (batch.rows === range.rows) send(range.rows, range.from, range.to)
+  for (const [batch, range] of state.ranges) {
+    if (batch.rows !== range.rows) continue
+    if (range.whole) {
+      send(range.rows, [0, range.rows.capacity - 1], 1)
+      continue
+    }
+    const { count, pairs } = range.marks.runs()
+    send(range.rows, pairs, count)
+  }
   state.ranges.clear()
 }

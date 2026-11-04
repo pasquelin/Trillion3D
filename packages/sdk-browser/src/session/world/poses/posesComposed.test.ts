@@ -13,6 +13,7 @@ import { createWorldPoses } from './poses.ts'
 import type { PoseComposer } from './poseState.ts'
 import type { Seat } from '../batches.ts'
 import { noModels } from '../models/models.fixture.ts'
+import { eachRun } from './rowRuns.fixture.ts'
 
 const N = 12000
 
@@ -47,7 +48,7 @@ test('turning a parent of 12 000 composed rows sends one matrix and writes no ro
       true
     ),
   }
-  const send = (_: unknown, from: number, to: number) => void sent.push([from, to])
+  const send = eachRun((_, from, to) => void sent.push([from, to]))
   poses.moved(parent)
   poses.apply(scene, seats, noModels(), send, composer)
   assert.deepEqual(sent, [[0, N - 1]], 'the first write is whole')
@@ -65,7 +66,7 @@ test('without a composer, turning the parent writes every row', () => {
   const { scene, parent, rows, seats } = galaxy()
   const poses = createWorldPoses(),
     sent: number[][] = []
-  const send = (_: unknown, from: number, to: number) => void sent.push([from, to])
+  const send = eachRun((_, from, to) => void sent.push([from, to]))
   poses.moved(parent)
   poses.apply(scene, seats, noModels(), send)
   parent.rotation.y = 0.7

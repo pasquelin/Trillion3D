@@ -4,6 +4,7 @@ import { composeMatrix4At } from '../../../math/src/matrix/matrix4Compose.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { SceneLink } from '../../../sdk-core/src/world/object/sceneLink.ts'
 import type { Bodied } from './bodies/bodied.ts'
+import { createChangedRuns, type ChangedRuns } from '../geometry/residency/ranges.ts'
 import { createNestedNodes } from './nodePose.ts'
 
 type Batch = NonNullable<ReturnType<NonNullable<SceneLink['seat']>>>['batch']
@@ -99,40 +100,43 @@ function createPoseBinding(maxBodies: number) {
   }
 }
 
-/** The instance buffers written in a batch of writes: each as a rank, its matrices and the span
- *  of rows written, which the world hears once per batch. */
+/** The instance buffers written in a batch of writes: each as a rank, its matrices and the rows
+ *  written, whose runs the world hears once per batch: a sleeping body between two awake ones is
+ *  not named. */
 function createRowBatches() {
   const batches: Batch[] = [],
     matrices: Float64Array[] = [],
-    from: number[] = [],
-    to: number[] = []
+    written: ChangedRuns[] = [],
+    runsOf = new WeakMap<Batch, ChangedRuns>()
   return {
     matrices,
-    from,
-    to,
+    written,
     /** The rank of `batch`, taken on its first write. */
     rankOf(batch: Batch) {
       let rank = batches.indexOf(batch)
       if (rank < 0) {
         rank = batches.push(batch) - 1
         matrices[rank] = batch.rows!.matrices
-        from[rank] = Infinity
-        to[rank] = -1
+        let runs = runsOf.get(batch)
+        if (!runs) runsOf.set(batch, (runs = createChangedRuns()))
+        runs.clear()
+        written[rank] = runs
       }
       return rank
     },
     /** The rows asked before are dropped. */
     forget() {
-      batches.length = matrices.length = 0
+      batches.length = matrices.length = written.length = 0
     },
     open() {
-      from.fill(Infinity)
-      to.fill(-1)
+      for (const rows of written) rows.clear()
     },
-    /** The world hears the written span of each batch. */
+    /** The world hears the runs of rows written in each batch. */
     hear(link: SceneLink | null) {
-      for (let b = 0; b < batches.length; b++)
-        if (to[b] >= 0) link?.placed?.(batches[b], from[b], to[b])
+      for (let b = 0; b < batches.length; b++) {
+        const { count, pairs } = written[b].runs()
+        for (let r = 0; r < count; r++) link?.placed?.(batches[b], pairs[r * 2], pairs[r * 2 + 1])
+      }
     },
   }
 }
@@ -156,7 +160,7 @@ function createPoseCommit(
   st: BatchState,
 ) {
   const { position, quaternion, scale, owner, node, rowOf } = binding
-  const { matrices, from, to } = rows
+  const { matrices, written } = rows
   const batchOf = new Int32Array(rowOf.length)
   /** Slot `index`'s pose, as its arrays hold it, into the tree's stores — its node listed for the
    *  tree's frame pass — and its row. */
@@ -172,8 +176,7 @@ function createPoseCommit(
       row = rowOf[index]
     if (row === NO_ROW) return void st.placed.push(owner[index]!)
     composeMatrix4At(matrices[b], row * 16, position, p, quaternion, q, scale, p)
-    if (row < from[b]) from[b] = row
-    if (row > to[b]) to[b] = row
+    written[b].mark(row)
   }
   const seatOf = (index: number, mesh: Bodied) => {
     const seat = st.direct && !mesh.children.length ? (mesh._link?.seat?.(mesh) ?? null) : null
@@ -264,8 +267,8 @@ function createPoseRows(binding: ReturnType<typeof createPoseBinding>, root: Obj
  * position, quaternion and scale in this placer's arrays (`ObservedComponents._share`), so a write
  * here is the node's own and a page reading it sees the drawn pose; the pose also lands in the
  * transform tree every node shares, and its world matrix is composed straight into the row the
- * renderer draws it from (`SceneLink.seat`). The world hears the written span of each instance
- * buffer once per batch of writes. A body the world holds no row for, one with children, or any
+ * renderer draws it from (`SceneLink.seat`). The world hears the runs of rows written in each
+ * instance buffer once per batch of writes. A body the world holds no row for, one with children, or any
  * body while the scene itself is moved, is handed to `SceneLink.posed`, which recomposes it. A
  * node nested under others (`bindNode`) keeps its world pose here, posed locally to its parent
  * (`createNestedNodes`) and handed to `SceneLink.posed` too.

@@ -48,41 +48,48 @@ export const flipWorld =
  * touched are drawn again: their moving casters only, once the placements are known to move
  * (`../lighting/shadows/casters/mobility.ts`). No table is resized and nothing is prepared again.
  */
-export function updateWebgpuPlacements(
+export const updateWebgpuPlacements = (
   rt: WebgpuPagesRuntime,
   rows: PlacementRows,
   from: number,
   to: number,
+) => updateWebgpuPlacementRuns(rt, rows, [from, to], 1)
+
+/** `updateWebgpuPlacements` of the `runs` runs of rows `pairs` holds as `[first, last]`: every root
+ *  of them follows before any cell is linked, and the scene moves once. */
+export function updateWebgpuPlacementRuns(
+  rt: WebgpuPagesRuntime,
+  rows: PlacementRows,
+  pairs: ArrayLike<number>,
+  runs: number,
 ) {
   const { run, layout, lights } = rt,
     { mobility } = lights
   // Each moved root's pose is the mobility's to weigh: a moving caster only once it was moving
   // already (`../lighting/shadows/casters/mobility.ts`); a root shown or hidden, or turned to cast
   // or not, in place, is handed on by `flipWorld`.
-  const moved = followPlacementRows(
-    layout.selectionRoots,
-    rows,
-    from,
-    to,
-    flipWorld(rt),
-    (rank, world) => {
-      // Weighed once: a pose that moved is taken as a move; one within a float32 step — a parked
-      // body posed again — is none: the world sent is the one drawn.
-      const move = !mobility.poseOf(rank)
-        ? mobility.move(rank, world)
-        : mobility.holds(rank, world, layout.selectionRoots[rank]?.localBox)
-          ? MOVE_NONE
-          : mobility.move(rank, world, true)
-      return move
-    },
-    (rank, distant, reseated) => {
-      // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`).
-      if (reseated) mobility.reseat(rank)
-      moveRootRows(rt, layout.selectionRoots[rank], rank)
-      if (distant) shadowsFollowDrawDistance(rt, rank)
-    },
-    layout,
-  )
+  const flip = flipWorld(rt)
+  // Weighed once: a pose that moved is taken as a move; one within a float32 step — a parked
+  // body posed again — is none: the world sent is the one drawn.
+  const posed = (rank: number, world: ArrayLike<number>) =>
+    !mobility.poseOf(rank)
+      ? mobility.move(rank, world)
+      : mobility.holds(rank, world, layout.selectionRoots[rank]?.localBox)
+        ? MOVE_NONE
+        : mobility.move(rank, world, true)
+  const follow = (rank: number, distant: boolean, reseated: boolean) => {
+    // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`).
+    if (reseated) mobility.reseat(rank)
+    moveRootRows(rt, layout.selectionRoots[rank], rank)
+    if (distant) shadowsFollowDrawDistance(rt, rank)
+  }
+  let moved = false
+  for (let r = 0; r < runs; r++) {
+    const first = pairs[r * 2],
+      last = pairs[r * 2 + 1]
+    if (followPlacementRows(layout.selectionRoots, rows, first, last, flip, posed, follow, layout))
+      moved = true
+  }
   // A row its cell placed or left lies in that cell's HLOD 0 cell now, or none (`worldRoot.ts`). A
   // row no root reads yet keeps its note for the growth that brings its root, its cell counting it
   // as a placement not resident meanwhile (`waitWorldRow`), unless the blend pass draws its buffer:
