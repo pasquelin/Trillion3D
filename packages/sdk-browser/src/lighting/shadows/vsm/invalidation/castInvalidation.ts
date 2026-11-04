@@ -6,7 +6,7 @@
  * holds. The CPU sends the maps that may hold cached pages, read
  * before the plan gives this frame its ids (`vsmCastMaps`), and its boxes; a one-thread kernel
  * sizes the stale's dispatch from the list's count and the boxes'. Once read, the list is emptied
- * in the same command buffer.
+ * by the same encoder.
  */
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { consumedCasts, type CastChanges } from '../../casters/castChanges.ts'

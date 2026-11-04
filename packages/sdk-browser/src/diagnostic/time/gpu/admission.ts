@@ -18,7 +18,7 @@ import { NEVER } from './cadence.ts'
 import { QUERY_SET_SIZE } from './querySetSize.ts'
 import { rawEncoder } from '../../../gpu/core/sessionHandle.ts'
 
-/** The encoder of one submission of image `frame`: the device's own when the image is not sampled
+/** The encoder of one submission of image `frame`: the session's own when the image is not sampled
  *  (closed, disposed, unsupported, off the cadence, readbacks busy), the instrumented one when it
  *  is: every submission of a sampled image is a part, however many the image has. Opens the image
  *  on its first submission. The encoder is made through the session's raw door (`rawEncoder`): the

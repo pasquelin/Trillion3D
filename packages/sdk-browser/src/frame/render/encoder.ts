@@ -107,7 +107,7 @@ function takePart(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEnc
  *  copy and the readback's mapping all ask it. */
 const feedbackPublished = (rt: WebgpuPagesCore) => !rt.capture.capturing && !!rt.gpu.feedbackView
 
-/** The image's own command buffer when one is open, a fresh one otherwise. */
+/** The image's own encoder when one is open, a fresh one otherwise. */
 const createRenderEncoder = (rt: WebgpuPagesCore, device: GPUDevice) =>
   rt.timing.frameEncoder ?? createImagePart(rt, device)
 
@@ -129,7 +129,7 @@ export function withRenderEncoder<T>(
 export const openFrameEncoder = (rt: WebgpuPagesCore, device: GPUDevice) =>
   (rt.timing.frameEncoder = createImagePart(rt, device))
 
-/** Drops the open command buffer and settles the selection whose readback would have ridden in it.
+/** Drops the open encoder and settles the selection whose readback would have ridden in it.
  *  The passes it held never ran. */
 export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   const { timing } = rt
@@ -144,7 +144,7 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   ])
 }
 
-/** Settles the selection whose readback rode in the image's command buffer, once: `submitted`
+/** Settles the selection whose readback rode in the image's encoder, once: `submitted`
  *  when the buffer left, false when it was dropped. */
 function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: boolean) {
   const settle = timing.frameSelection
