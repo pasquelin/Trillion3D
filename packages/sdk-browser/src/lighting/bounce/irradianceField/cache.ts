@@ -100,13 +100,20 @@ function followLeak(rt: WebgpuPagesRuntime, hold: IrradianceFieldHold) {
   for (let channel = 0; channel < 3; channel++) leak[channel] = color?.[channel] ?? 0
 }
 
-/** The probes given back, and any being made forgotten (the making ends with `hold.key` changed). */
+/** The probes given back, and any being made forgotten (the making ends with `hold.making` changed). */
 function drop(hold: IrradianceFieldHold) {
   hold.probes?.dispose()
   hold.maps?.dispose()
   hold.offsets?.dispose()
   hold.pixels?.dispose()
-  hold.probes = hold.maps = hold.offsets = hold.pixels = hold.pixelsKey = hold.key = undefined
+  hold.probes =
+    hold.maps =
+    hold.offsets =
+    hold.pixels =
+    hold.pixelsKey =
+    hold.key =
+    hold.making =
+      undefined
 }
 
 /** The cache given back, now. */

@@ -272,6 +272,7 @@ export async function createTemporalAntialiasing(
     dispose() {
       targets.drop()
       targets.resolve.dispose()
+      targets.analysis.dispose()
       uniform.destroy()
       standIns.destroy()
       this.inputs = {} as TaaInputs

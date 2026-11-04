@@ -137,16 +137,18 @@ export async function placedSession(bindingRows: number, light?: SceneLight) {
     renderWebgpuPages(rt, view)
     await flushWebgpuPages(rt)
   }
-  const dispose = () => {
-    disposeWebgpuPages(rt)
+  const dispose = async () => {
+    const closing = disposeWebgpuPages(rt)
     scene.dispose()
+    await closing
   }
   try {
     await prepareWebgpuBackend(rt, gpu.device)
     await settled(cells, [0, 0, 0], port, noBudget)
     await draw()
   } catch (error) {
-    dispose()
+    // The failure that stopped the scene is the one said; its teardown's own is not.
+    await dispose().catch(() => {})
     throw error
   }
   return {

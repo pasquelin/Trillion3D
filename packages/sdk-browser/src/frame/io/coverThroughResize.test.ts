@@ -36,6 +36,6 @@ test('the root cover draws through a pool resize and the growth that follows', a
     await draw(2)
     assert.deepEqual(drawn().sort(), ['0', '1'], 'the finer clusters')
   } finally {
-    dispose()
+    await dispose()
   }
 })

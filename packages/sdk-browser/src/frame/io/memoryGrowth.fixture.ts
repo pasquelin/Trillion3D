@@ -47,16 +47,18 @@ export async function coarseSession() {
       await flushWebgpuPages(rt)
     }
   }
-  const dispose = () => {
-    disposeWebgpuPages(rt)
+  const dispose = async () => {
+    const closing = disposeWebgpuPages(rt)
     scene.geometry.dispose()
     scene.material.dispose()
+    await closing
   }
   try {
     await prepareWebgpuBackend(rt, device)
     await draw(3)
   } catch (error) {
-    dispose()
+    // The failure that stopped the scene is the one said; its teardown's own is not.
+    await dispose().catch(() => {})
     throw error
   }
   // What the image draws: the drawn list of its adopted readback.

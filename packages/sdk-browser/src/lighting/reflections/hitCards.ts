@@ -24,12 +24,24 @@ import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 
 const WORD = 4
 
-/** The stand-ins of a device: zero tables, a texel of each layer a hit reads (the final light's of the format asked), empty feedback, grid and instances. */
+/** The stand-ins of a device: zero tables, a texel of each layer a hit reads (the final light's of the format asked), empty feedback, grid and instances; all given back at its `dispose`. */
 function createStandIns(device: GPUDevice) {
-  const buffer = (label: string, bytes: number) =>
-    standInBuffer(device, `Trillion3D reflection hit, no ${label}`, bytes, GPUBufferUsage.STORAGE)
-  const view = (layer: string, format: GPUTextureFormat) =>
-    standInTexture(device, `Trillion3D reflection hit, no ${layer}`, format).createView()
+  const owned: { destroy(): void }[] = []
+  const buffer = (label: string, bytes: number) => {
+    const made = standInBuffer(
+      device,
+      `Trillion3D reflection hit, no ${label}`,
+      bytes,
+      GPUBufferUsage.STORAGE,
+    )
+    owned.push(made)
+    return made
+  }
+  const view = (layer: string, format: GPUTextureFormat) => {
+    const texture = standInTexture(device, `Trillion3D reflection hit, no ${layer}`, format)
+    owned.push(texture)
+    return texture.createView()
+  }
   const shared = {
     tables: buffer('tables', 64 * WORD),
     depth: view('depth', atlasFormats(false, WORD_LIGHT_FORMAT).depth),
@@ -57,14 +69,7 @@ function createStandIns(device: GPUDevice) {
       return held
     },
     dispose() {
-      for (const resource of [
-        shared.tables,
-        shared.factors,
-        shared.feedback,
-        shared.grid,
-        shared.instances,
-      ])
-        resource.destroy()
+      for (const resource of owned) resource.destroy()
     },
   }
 }
