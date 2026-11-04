@@ -1,4 +1,5 @@
 import { boxIsEmpty, boxTransform } from '../../../math/src/geometry/box.ts'
+import { allFinite } from '../../../math/src/scalar/allFinite.ts'
 import { readHostBox } from '../scene/host/world/bounds.ts'
 import type { BlendGpuItem } from './state.ts'
 
@@ -33,7 +34,7 @@ export function refreshBlendBounds(item: BlendGpuItem) {
     return
   }
   boxTransform(box, 0, box, 0, item.matrix.elements)
-  item.bounds = !boxIsEmpty(box, 0) && box.every(Number.isFinite) ? box : undefined
+  item.bounds = !boxIsEmpty(box, 0) && allFinite(box) ? box : undefined
 }
 
 /**
