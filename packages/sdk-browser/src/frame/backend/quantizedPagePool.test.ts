@@ -39,11 +39,23 @@ test('an admitted cluster stages its quantized page bytes, whole, for a slot of 
       assert.ok(slotBytes >= page.residentBytes)
     }
     assert.ok(pool.size >= fixture.encoded.length * slotBytes, 'a slot for each page')
-    const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex')
-    const staged = gpu.writes
-      .filter((write) => /page install staging/.test(write.buffer.label ?? ''))
-      .map((write) => hex(writtenBytes(write)))
-    assert.deepEqual(staged.sort(), fixture.encoded.map((page) => hex(page.data)).sort())
+    // A batch's pages go in one write, one after the other: each there whole, and nothing else.
+    const staged = Buffer.concat(
+      gpu.writes
+        .filter((write) => /page install staging/.test(write.buffer.label ?? ''))
+        .map(writtenBytes),
+    )
+    const left = [...fixture.encoded]
+    let at = 0
+    while (left.length) {
+      const found = left.findIndex(({ data }) =>
+        staged.subarray(at, at + data.byteLength).equals(data),
+      )
+      assert.ok(found >= 0, `no whole page at byte ${at} of the staged bytes`)
+      at += left[found].data.byteLength
+      left.splice(found, 1)
+    }
+    assert.equal(at, staged.byteLength)
   } finally {
     await disposePagedQuad(backend, fixture)
   }

@@ -1,23 +1,23 @@
-import { computeBufferEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { armQueue, disarmQueue, sessionReleased } from '../../../gpu/core/sessionHandle.ts'
+import { yieldToEventLoop } from '../../../frame/scheduling.ts'
 import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
-import { uniformStride } from '../../../session/memory/pools.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { GEOMETRY_PAGE_MAGIC, NO_UNIT } from '../../../../../sdk-core/src/page/format.ts'
 import { opensWithMagic } from '../../../../../sdk-core/src/page/pageMagic.ts'
 import { namedRanks } from './namedRanks.ts'
-import { PAGE_INSTALL_LEVELS, PAGE_JOB_WORDS, PAGE_JOBS_HEADER_WORDS } from './installLayout.ts'
+import {
+  createInstallPasses,
+  INSTALL_DEPENDENCIES,
+  INSTALL_JOBS,
+  INSTALL_STAGING_BYTES,
+  installPages,
+  installStages,
+  type DependencyList,
+  type InstallPasses,
+  type Staged,
+} from './installPasses.ts'
 import { families } from '../../../session/host/families.ts'
 import type * as InstallCode from './transcodeWgsl.ts'
-
-/** The bytes of the staging buffer: the pages on disk waiting for their pass. */
-const INSTALL_STAGING_BYTES = 4 << 20
-
-/** The pages one batch installs at most: a job table of this many entries. */
-const INSTALL_JOBS = 512
-
-/** The words of the table that tells where the streaming pages a streaming page depends on start in
- *  the pool, one list for each streaming page of a batch. */
-const INSTALL_DEPENDENCIES = 1 << 16
 
 /** Whether `bytes` open on a `WGP3` geometry page's magic: a page on disk, which the install pass
  *  transcodes into the pool; any other page — a voxel brick, an index page — is written as it is. */
@@ -42,8 +42,10 @@ type PageInstall = {
  * every page staged: the first, a workgroup a page, writes every page but the vertices it names;
  * the second, a level of pages a dispatch, copies those from the clusters they name, each level
  * after the pages of the streaming pages its pages name vertices of, as far as they are staged
- * too. A page staged is written at its turn of the queue: what a frame submitted after `flush`
- * reads is the page installed.
+ * too. A page staged is written at its turn of the queue: whatever a session submits after `add`,
+ * whoever submits it, reads the page installed — the session's queue sends the batch ahead of it
+ * (`armQueue`) —; on a device that is no session's handle, what is submitted after the turn of
+ * microtasks that staged it.
  */
 export type PageInstaller = {
   add(page: PageInstall): void
@@ -56,257 +58,76 @@ export type PageInstaller = {
   ready(): Promise<void> | undefined
   /** Runs the passes over the pages staged, if any. */
   flush(): void
-  /** Runs the passes if a page staged is to be written at byte `offset`: a page given up there
-   *  leaves before the page that takes its place is staged, and one dispatch writes the two in no
-   *  order. */
-  flushAt(offset: number): void
-  /** Releases the staging buffer and the job table; a page staged and not flushed is dropped. */
+  /** Runs the passes if a page staged is to be written at byte `offset`, or lies in a streaming page
+   *  that depends on the one starting at byte `start`: a page given up there leaves before the page
+   *  that takes its place is staged, and one dispatch writes the two in no order; and the clusters
+   *  a page staged may name are still there when its pass reads them, at the start its list holds. */
+  flushAt(offset: number, start: number): void
+  /** Releases the installer's buffers; a page staged and not flushed is dropped. */
   dispose(): void
 }
 
-/** The list of a streaming page's dependencies in the dependencies table: where it starts, and how
- *  many entries it has. */
-type DependencyList = { at: number; count: number }
+/** The bytes the array of a batch's pages starts with: a page or a few. */
+const FIRST_STAGED_BYTES = 1 << 16
 
-/** A page staged: where its bytes lie in the staging buffer and in the pool, in words, the streaming
- *  page it lies in, its streaming page's list of dependencies, and — for a page that names vertices
- *  — the start in the pool of each streaming page of that list it names vertices of (none for a
- *  page that names only its own streaming page or itself). `length` is no pass's: the test
- *  kit's replay of the passes slices the staging buffer by it. */
-type Staged = {
-  src: number
-  dst: number
-  room: number
-  length: number
-  unit: number
-  list: DependencyList
-  needs: readonly number[] | undefined
-}
-
-/** The level each page of `pages` installs at: 0 for one that names no vertex, else one past the
- *  greatest level of the streaming pages it names vertices of — a streaming page's level being the
- *  greatest of its pages that name vertices —, so 1 for a page that names no other streaming page.
- *  The clusters a page names are complete once every page of those streaming pages is. */
-function installLevels(pages: readonly Staged[]) {
-  const named = new Map<number, Set<number>>()
-  for (const { unit, needs } of pages) {
-    if (!needs) continue
-    let set = named.get(unit)
-    if (!set) named.set(unit, (set = new Set()))
-    for (const start of needs) set.add(start)
-  }
-  const levels = new Map<number, number>()
-  // `path` holds the streaming pages being resolved: one that names itself again is a chain no
-  // compiled page makes, cut where it closes.
-  const levelOf = (unit: number, path: Set<number>): number => {
-    const needs = named.get(unit)
-    if (!needs || path.has(unit)) return 0
-    let level = levels.get(unit)
-    if (level === undefined) {
-      path.add(unit)
-      level = 1
-      for (const start of needs) level = Math.max(level, 1 + levelOf(start, path))
-      path.delete(unit)
-      levels.set(unit, level)
-    }
-    return level
-  }
-  return pages.map((page) => (page.needs ? levelOf(page.unit, new Set()) : 0))
-}
-
-const INSTALL_LABEL = 'Trillion3D page install'
-
-/** The bind group layout of both passes and the passes themselves — the transcode and the link —,
- *  asked off the frame as soon as their code (`code`, the `pageInstall` family) has arrived
- *  (`preparedComputeStage`): a refusal of the device is one rejection of `prepare`, said by name
- *  where the pool is granted, never a throw in the load of a page. */
-function installStages(device: GPUDevice, code: typeof InstallCode) {
-  const layout = device.createBindGroupLayout({
-    entries: [
-      computeBufferEntry(0, 'read-only-storage'),
-      computeBufferEntry(1, 'read-only-storage'),
-      computeBufferEntry(2, 'storage'),
-      computeBufferEntry(3, 'read-only-storage'),
-      computeUniformEntry(4, { hasDynamicOffset: true, minBindingSize: 4 }),
-    ],
-  })
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
-  const stage = (module: GPUShaderModule, entryPoint: string) =>
-    preparedComputeStage(
-      device,
-      pipelineLayout,
-      module,
-      entryPoint,
-      undefined,
-      `${INSTALL_LABEL} ${entryPoint}`,
-    ).ask()
-  const transcode = stage(
-    device.createShaderModule({ label: INSTALL_LABEL, code: code.PAGE_TRANSCODE_WGSL }),
-    'transcode',
-  )
-  const link = stage(
-    device.createShaderModule({ label: INSTALL_LABEL, code: code.PAGE_LINK_WGSL }),
-    'link',
-  )
-  return {
-    layout,
-    transcode,
-    link,
-    prepare: async () => void (await Promise.all([transcode.prepare(), link.prepare()])),
-  }
-}
-
-/** What the installer keeps: its buffers, the batch being staged and the groups it met. */
-interface Installer {
-  device: GPUDevice
-  pool: () => GPUBuffer
-  label: string
-  layout: GPUBindGroupLayout
-  first: ReturnType<typeof installStages>['transcode']
-  second: ReturnType<typeof installStages>['link']
-  staging: GPUBuffer
-  table: GPUBuffer
-  dependencies: GPUBuffer
-  levels: GPUBuffer
-  stride: number
-  jobs: Uint32Array<ArrayBuffer>
-  depends: Uint32Array<ArrayBuffer>
+/** What the installer keeps beside its passes: the batch being staged. */
+interface Installer extends InstallPasses {
+  /** The bytes of the pages of the batch, one after the other from the first: what the staging
+   *  buffer takes whole when the batch goes, one write however many pages it holds. Grown as a batch
+   *  asks, up to `INSTALL_STAGING_BYTES`. */
+  stagedBytes: Uint8Array<ArrayBuffer>
   batch: Staged[]
   /** The list of dependencies of each streaming page of the batch, by the byte it starts at. */
   lists: Map<number, DependencyList>
+  /** The words of the pool the batch rests on: where its pages go, and where the streaming pages
+   *  of its lists start (`flushAt`). */
+  busy: Set<number>
   used: number
-  dependsUsed: number
-  scheduled: boolean
-  disposed: boolean
-  /** The groups of each pool buffer the installer met: a pool is replaced when it grows. */
-  groups: WeakMap<GPUBuffer, GPUBindGroup>
+  /** What sends the batch, ahead of the session's next submit while a page is staged (`armQueue`). */
+  send: () => void
+  /** Whether a task to send the batch is on its way: one at a time, closing the batch then open. */
+  taskDue: boolean
+  /** Whether a send follows the passes' compile: one at a time, however many submits wait. */
+  compileDue: boolean
 }
 
-/** The buffers of an installer: the pages staged, the jobs, the dependencies, and the level a
- *  dispatch of the second pass installs — one word each at a dynamic offset. */
-function installerBuffers(device: GPUDevice, label: string) {
-  const staging = device.createBuffer({
-    label: `${label} staging`,
-    size: INSTALL_STAGING_BYTES,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  const table = device.createBuffer({
-    label: `${label} jobs`,
-    size: (PAGE_JOBS_HEADER_WORDS + INSTALL_JOBS * PAGE_JOB_WORDS) * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  const dependencies = device.createBuffer({
-    label: `${label} dependencies`,
-    size: INSTALL_DEPENDENCIES * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  const stride = uniformStride(device.limits)
-  const levels = device.createBuffer({
-    label: `${label} levels`,
-    size: PAGE_INSTALL_LEVELS * stride,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const numbers = new Uint32Array((PAGE_INSTALL_LEVELS * stride) / 4)
-  for (let level = 0; level < PAGE_INSTALL_LEVELS; level++) numbers[(level * stride) / 4] = level
-  device.queue.writeBuffer(levels, 0, numbers)
-  return { staging, table, dependencies, levels, stride }
-}
-
-/** The group of the installer's buffers over pool buffer `buffer`, made once. */
-function groupOver(s: Installer, buffer: GPUBuffer) {
-  let group = s.groups.get(buffer)
-  if (!group)
-    s.groups.set(
-      buffer,
-      (group = s.device.createBindGroup({
-        label: s.label,
-        layout: s.layout,
-        entries: [
-          { binding: 0, resource: { buffer: s.staging } },
-          { binding: 1, resource: { buffer: s.table } },
-          { binding: 2, resource: { buffer } },
-          { binding: 3, resource: { buffer: s.dependencies } },
-          { binding: 4, resource: { buffer: s.levels, size: 4 } },
-        ],
-      })),
-    )
-  return group
-}
-
-/** The jobs of `pages` written by level, the first of each in the header, the end of the last
- *  after it; the offsets where each level starts. */
-function writeJobs(s: Installer, pages: readonly Staged[], level: readonly number[]) {
-  const { jobs, device } = s
-  const order = pages.map((_, i) => i).sort((a, b) => level[a] - level[b] || a - b)
-  const starts = new Uint32Array(PAGE_INSTALL_LEVELS + 1)
-  for (const i of order) starts[level[i] + 1]++
-  for (let l = 0; l < PAGE_INSTALL_LEVELS; l++) starts[l + 1] += starts[l]
-  jobs.set(starts, 0)
-  order.forEach((i, rank) => {
-    const { src, dst, room, length, unit, list } = pages[i]
-    const at = PAGE_JOBS_HEADER_WORDS + rank * PAGE_JOB_WORDS
-    jobs.set([src, dst, room, length, unit, list.at, list.count], at)
-  })
-  const words = PAGE_JOBS_HEADER_WORDS + pages.length * PAGE_JOB_WORDS
-  device.queue.writeBuffer(s.table, 0, jobs, 0, words)
-  if (s.dependsUsed) device.queue.writeBuffer(s.dependencies, 0, s.depends, 0, s.dependsUsed)
-  return starts
-}
-
-/** The passes over `pages`, whose levels are `level`, all below `PAGE_INSTALL_LEVELS`. */
-function submit(s: Installer, pages: readonly Staged[], level: readonly number[]) {
-  const { device, label } = s
-  const first = s.first.get(),
-    second = s.second.get()
-  if (!first || !second) return
-  const group = groupOver(s, s.pool())
-  const top = Math.max(...level)
-  // The jobs by level, the first of each in the header, the end of the last after it.
-  const starts = writeJobs(s, pages, level)
-  const encoder = device.createCommandEncoder({ label })
-  const pass = encoder.beginComputePass({ label })
-  pass.setPipeline(first)
-  pass.setBindGroup(0, group, [0])
-  pass.dispatchWorkgroups(pages.length)
-  pass.setPipeline(second)
-  // The pages that name vertices, a level at a time: level 0 holds those that name none.
-  for (let l = 1; l <= top; l++) {
-    const count = starts[l + 1] - starts[l]
-    if (!count) continue
-    pass.setBindGroup(0, group, [l * s.stride])
-    pass.dispatchWorkgroups(count)
-  }
-  pass.end()
-  device.queue.submit([encoder.finish()])
-}
-
-/** The passes over `pages`; a chain of streaming pages longer than the levels the tables hold —
- *  none a compiled page makes — goes in turns, each submitted after the one it names vertices of. */
-function install(s: Installer, pages: readonly Staged[]): void {
-  const level = installLevels(pages)
-  const now = pages.map((_, i) => i).filter((i) => level[i] < PAGE_INSTALL_LEVELS)
-  submit(
-    s,
-    now.map((i) => pages[i]),
-    now.map((i) => level[i]),
-  )
-  if (now.length < pages.length)
-    install(
-      s,
-      pages.filter((_, i) => level[i] >= PAGE_INSTALL_LEVELS),
-    )
+/** The batch gone: nothing staged, nothing left for the session's queue to send. */
+function emptied(s: Installer) {
+  s.batch.length = s.used = s.dependsUsed = 0
+  s.lists.clear()
+  s.busy.clear()
+  disarmQueue(s.device, s.send)
 }
 
 /** Runs the batch and empties it; whether it is empty: a batch whose passes are not compiled stays
- *  staged (asked now) and goes at the next flush. */
+ *  staged (asked now), armed on the queue, and goes at the next flush or submit, or once they are;
+ *  one of a session released goes nowhere, its queue sending nothing and its encoders refused. */
 function flush(s: Installer) {
-  if (!s.batch.length || s.disposed) return true
-  if (!chainReady(s.first, s.second)) return false
+  if (!s.batch.length) return true
+  if (sessionReleased(s.device)) {
+    emptied(s)
+    return true
+  }
+  if (!chainReady(s.first, s.second)) {
+    armQueue(s.device, s.send)
+    if (!s.compileDue) {
+      s.compileDue = true
+      void s
+        .compiled()
+        .then(s.send, () => undefined)
+        .finally(() => {
+          s.compileDue = false
+        })
+    }
+    return false
+  }
+  // Off the queue first: the passes' own submit goes through it.
+  disarmQueue(s.device, s.send)
   try {
-    install(s, s.batch)
+    s.device.queue.writeBuffer(s.staging, 0, s.stagedBytes, 0, s.used)
+    installPages(s, s.batch)
   } finally {
-    s.batch.length = s.used = s.dependsUsed = 0
-    s.lists.clear()
+    emptied(s)
   }
   return true
 }
@@ -326,6 +147,7 @@ function listFor(s: Installer, unit: number, starts: () => readonly (number | un
     list = { at: s.dependsUsed, count: listed.length }
     listed.forEach((start, i) => {
       s.depends[s.dependsUsed + i] = start === undefined ? NO_UNIT : start / 4
+      if (start !== undefined) s.busy.add(start / 4)
     })
     s.dependsUsed += listed.length
     s.lists.set(unit, list)
@@ -333,21 +155,39 @@ function listFor(s: Installer, unit: number, starts: () => readonly (number | un
   return list
 }
 
+/** `bytes` at the end of the batch's, the array grown when they do not fit. */
+function keepBytes(s: Installer, bytes: Uint8Array) {
+  const end = s.used + bytes.byteLength
+  if (end > s.stagedBytes.length) {
+    const grown = new Uint8Array(clamp(2 * s.stagedBytes.length, end, INSTALL_STAGING_BYTES))
+    grown.set(s.stagedBytes.subarray(0, s.used))
+    s.stagedBytes = grown
+  }
+  s.stagedBytes.set(bytes, s.used)
+}
+
+/** The start in the pool of each other streaming page `bytes` names vertices of, its `list` read:
+ *  none for a page that names only its own, `undefined` for a page that names no vertex. */
+function namedStarts(s: Installer, bytes: Uint8Array, { at, count }: DependencyList, unit: number) {
+  const ranks = namedRanks(bytes)
+  if (!ranks) return undefined
+  const starts: number[] = []
+  for (const rank of ranks) {
+    const start = rank <= count ? s.depends[at + rank - 1] : NO_UNIT
+    if (start !== NO_UNIT && start !== unit) starts.push(start)
+  }
+  return starts
+}
+
 function addPage(s: Installer, page: PageInstall) {
   const { bytes, offset, room, unit, dependencies: starts } = page
-  if (s.disposed) return
   if (bytes.byteLength % 4 || offset % 4 || room % 4 || unit % 4)
     throw new Error('INSTALL_PAGE_UNALIGNED')
   const size = bytes.byteLength
   if (size > INSTALL_STAGING_BYTES) throw new Error('INSTALL_PAGE_TOO_LARGE')
   if (s.batch.length === INSTALL_JOBS || s.used + size > INSTALL_STAGING_BYTES) flushForRoom(s)
   const list = listFor(s, unit, starts)
-  s.device.queue.writeBuffer(s.staging, s.used, bytes as Uint8Array<ArrayBuffer>, 0, size)
-  const { at, count } = list
-  const needs = namedRanks(bytes)?.flatMap((rank) => {
-    const start = rank <= count ? s.depends[at + rank - 1] : NO_UNIT
-    return start === NO_UNIT || start === unit / 4 ? [] : [start]
-  })
+  keepBytes(s, bytes)
   s.batch.push({
     src: s.used / 4,
     dst: offset / 4,
@@ -355,56 +195,57 @@ function addPage(s: Installer, page: PageInstall) {
     length: size / 4,
     unit: unit / 4,
     list,
-    needs,
+    needs: namedStarts(s, bytes, list, unit / 4),
   })
+  s.busy.add(offset / 4)
   s.used += size
-  if (!s.scheduled) {
-    s.scheduled = true
-    queueMicrotask(() => {
-      s.scheduled = false
-      flush(s)
+  if (s.batch.length > 1) return
+  // Ahead of whatever the session submits next, and by the next task at the latest. A device that
+  // is no session's handle has no queue to guard: the page goes at the end of this turn of microtasks.
+  if (!armQueue(s.device, s.send)) queueMicrotask(s.send)
+  else if (!s.taskDue) {
+    s.taskDue = true
+    void yieldToEventLoop().then(() => {
+      s.taskDue = false
+      s.send()
     })
   }
 }
 
 /**
- * The installer the engine runs on the GPU. The staging buffer takes the pages as they come, one
- * after the other from its start; the passes are run when `INSTALL_JOBS` pages or the buffer's bytes
- * are staged, else on the turn of the task's microtasks after the first page staged, so that the
- * pages that land together are installed in one batch. The staging buffer is rewritten once the
- * passes are submitted, the queue ordering its reads before the next writes.
+ * The installer the engine runs on the GPU. The pages come one after the other, each behind the
+ * last in the pool's chain of `await`s (`../pool/load.ts`), so a microtask apart: a batch stays open
+ * across the microtasks of a task, its bytes kept here, and goes — one write of its bytes, one pass
+ * however many pages it holds — when `INSTALL_JOBS` pages or the staging buffer's bytes are staged,
+ * at the first task after its first page, at `flush` and `flushAt`, and before anything else the
+ * session submits or waits for (`armQueue`), the queue's order staying page first, reader after.
+ * The staging buffer is rewritten once the passes are submitted, the queue ordering its reads
+ * before the next writes.
  */
 function createPageInstaller(
   device: GPUDevice,
   pool: () => GPUBuffer,
-  { layout, transcode: first, link: second }: ReturnType<typeof installStages>,
+  stages: ReturnType<typeof installStages>,
 ): Omit<PageInstaller, 'prepare' | 'ready'> {
   const s: Installer = {
-    device,
-    pool,
-    label: INSTALL_LABEL,
-    layout,
-    first,
-    second,
-    ...installerBuffers(device, INSTALL_LABEL),
-    jobs: new Uint32Array(PAGE_JOBS_HEADER_WORDS + INSTALL_JOBS * PAGE_JOB_WORDS),
-    depends: new Uint32Array(INSTALL_DEPENDENCIES),
+    ...createInstallPasses(device, pool, stages),
+    stagedBytes: new Uint8Array(FIRST_STAGED_BYTES),
     batch: [],
     lists: new Map<number, DependencyList>(),
+    busy: new Set<number>(),
     used: 0,
-    dependsUsed: 0,
-    scheduled: false,
-    disposed: false,
-    groups: new WeakMap<GPUBuffer, GPUBindGroup>(),
+    send: () => void flush(s),
+    taskDue: false,
+    compileDue: false,
   }
   return {
     add: (page) => addPage(s, page),
-    flush: () => void flush(s),
-    flushAt(offset) {
-      if (s.batch.some((page) => page.dst * 4 === offset)) void flush(s)
+    flush: s.send,
+    flushAt(offset, start) {
+      if (s.busy.has(offset / 4) || s.busy.has(start / 4)) s.send()
     },
     dispose() {
-      s.disposed = true
+      emptied(s)
       s.staging.destroy()
       s.table.destroy()
       s.dependencies.destroy()
@@ -441,10 +282,11 @@ export function lazyInstaller(device: GPUDevice, pool: () => GPUBuffer): PageIns
       made.add(page)
     },
     flush: () => made?.flush(),
-    flushAt: (offset) => made?.flushAt(offset),
+    flushAt: (offset, start) => made?.flushAt(offset, start),
     dispose: () => {
       disposed = true
       made?.dispose()
+      made = undefined
     },
   }
 }

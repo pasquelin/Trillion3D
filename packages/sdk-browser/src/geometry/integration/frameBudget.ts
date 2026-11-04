@@ -1,4 +1,5 @@
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
+import { yieldToEventLoop } from '../../frame/scheduling.ts'
 
 /**
  * The main thread's budget, one definition for every stage that spends it (CONTRIBUTING.md
@@ -82,21 +83,6 @@ export function createFrameBudget(ms: number, { now = cpuNow }: FrameBudgetOptio
     narrow: () => void (share = ms),
   }
 }
-
-/**
- * Yields to the event loop — not only to the microtask queue: a `MessageChannel` is a real task,
- * without the four-millisecond ceiling a nested `setTimeout` eventually suffers, and it runs in a
- * hidden tab, where no animation frame ever comes.
- */
-const yieldToEventLoop = () =>
-  new Promise<void>((done) => {
-    const channel = new MessageChannel()
-    channel.port1.onmessage = () => {
-      channel.port1.close()
-      done()
-    }
-    channel.port2.postMessage(0)
-  })
 
 /** The longest a wait for a frame lasts on a visible page: past it, a page whose frames stopped
  *  (an iframe scrolled out of view, a host drawing no more) goes on as a hidden one does. */
