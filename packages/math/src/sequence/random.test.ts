@@ -3,7 +3,7 @@
 // masks made from them (`voidAndCluster.ts`, `vectorAnnealing.ts`, `noiseField.ts`) are tested here too.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { lcgRandom, mulberry32, xorshiftRandom } from './random.ts'
+import { lcgFractions, lcgRandom, mulberry32, xorshiftRandom } from './random.ts'
 import { energyWeights, rankByte, volumeAddress } from './noiseEnergy.ts'
 import { buildTree, createField, extremum, flip, refresh } from './noiseField.ts'
 import { bandMean, spatialSpectrum, temporalSpectrum } from './noiseSpectrum.fixture.ts'
@@ -275,4 +275,16 @@ test('annealing swaps vectors and never makes one, and ends with less energy tha
     bandMean(temporalSpectrum(channel(cells), 32, 16, 2), 1, 2) < 0.6,
     'and the temporal ones',
   )
+})
+
+test('lcgFractions draws the top 23 bits of the state as the mantissa of a number in [1, 2), less one', () => {
+  const draw = lcgFractions(0xde4dc0de)
+  const bits = new Uint32Array(1)
+  const float = new Float32Array(bits.buffer)
+  let state = 0xde4dc0den
+  for (let i = 0; i < 4096; i++) {
+    state = (state * 196314165n + 907633515n) & MASK
+    bits[0] = 0x3f800000 | Number(state >> 9n)
+    assert.equal(draw(), float[0] - 1)
+  }
 })

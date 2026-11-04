@@ -44,6 +44,16 @@ export function lcgRandom(seed: number): Random {
   return () => (state = lcg32(state)) / WORD_RANGE
 }
 
+/** The sequence over `[0, 1)` from `seed` of a generator twin of Rust's `lcg32_fraction`: each draw
+ *  the top 23 bits of the state, the mantissa of a number in `[1, 2)` less one. */
+export function lcgFractions(seed: number): Random {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 196314165) + 907633515) >>> 0
+    return (state >>> 9) / 8388608
+  }
+}
+
 /** The Mulberry32 sequence over `[0, 1)` from `seed`: each draw steps the state, then mixes it. */
 export function mulberry32(seed: number): Random {
   let state = seed >>> 0
