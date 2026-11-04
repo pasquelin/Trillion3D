@@ -2,7 +2,7 @@ import type { LinearRgb } from '../../contracts/material.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import {
   IDENTITY_MATRIX,
-  checkMatrix,
+  checkPlaced,
   columnLength,
   volumeRefusal,
   type VolumeRefusal,
@@ -133,10 +133,7 @@ function colour(id: string, name: string, value: unknown, most: number): LinearR
  */
 export function resolveLocalFogVolume(volume: SceneLocalFogVolume): ResolvedLocalFogVolume {
   const { id, matrix = IDENTITY_MATRIX } = volume
-  if (typeof id !== 'string' || !id) refuse(id, 'id expects a non-empty string')
-  checkMatrix(refuse, id, matrix)
-  if ([0, 4, 8].some((at) => columnLength(matrix, at) <= 0))
-    refuse(id, 'matrix expects columns that are not of length 0')
+  checkPlaced(refuse, id, matrix)
   const d = LOCAL_FOG_DEFAULTS
   // A field left out (undefined) is the default; one that is not a number is refused, null included.
   const given = <K extends keyof typeof d>(name: K): unknown =>

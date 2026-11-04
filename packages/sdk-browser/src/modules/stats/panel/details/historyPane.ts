@@ -2,7 +2,7 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { quantileOf } from '../../../../../../math/src/scalar/quantile.ts'
 import { clamp, lerp } from '../../../../../../math/src/scalar/reals.ts'
 import { HISTORY_SECONDS, type HistoryPoint } from '../../history.ts'
-import { fill, format, make, makeKeys, put, setTitle } from '../dom.ts'
+import { clearedPen, fill, format, make, makeKeys, put, setTitle } from '../dom.ts'
 import type { PanelWords } from '../panelWords.ts'
 import { nameWord } from '../rows.ts'
 import { BUDGET_COLOUR, CAUSED_COLOUR, CPU_COLOUR, GPU_COLOUR } from '../style.ts'
@@ -257,11 +257,8 @@ function drawChart(
   const width = Math.round(canvas.clientWidth * ratio),
     height = Math.round(canvas.clientHeight * ratio)
   if (!width || !height) return
-  if (canvas.width !== width) canvas.width = width
-  if (canvas.height !== height) canvas.height = height
-  const pen = canvas.getContext('2d')
+  const pen = clearedPen(canvas, width, height)
   if (!pen) return
-  pen.clearRect(0, 0, width, height)
   const shown = within(points, span)
   const frame = frameOf(shown, span, [width, height], budgetMs)
   drawScale(pen, span, frame, [budgetMs, now])
