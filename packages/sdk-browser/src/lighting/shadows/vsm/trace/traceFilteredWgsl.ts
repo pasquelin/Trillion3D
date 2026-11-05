@@ -43,7 +43,7 @@ export const vsmTraceFilteredWgsl = (pool: WgslDecl, visualize = false) =>
     ],
     /* wgsl */ `
 /** The 4 by 4 window around \`point\` (UV and depth) of map \`h\` read through \`ray\` (its kind, mip and kept page set): the
- *  blocked weight, of 9 (x), that weight times the stored depths (y), and 1 where a texel of it was mapped (z). */
+ *  blocked weight (x), that weight times the stored depths (y), and the weight of the texels of it that are mapped (z), 9 where all are: a texel of no page is no light, and a window that holds less than one texel's weight says little of the shadow. */
 fn vsmPcfWindow(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f)->vec3f{${visualize ? '\n vsmSeen.map=NO_INDEX;' : ''}
  let size=f32(vsmTexelsAtLevel((*ray).mip));
  let position=point.xy*size-0.5;
@@ -62,7 +62,7 @@ fn vsmPcfWindow(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f)->v
    let centre=clamp(first+vec2f(f32(x),f32(y))*texel,inside,1.0-inside);
    let t=vsmRayTexel(ray,h,centre);
    if(!t.valid){continue;}
-   r.z=1.0;
+   r.z+=wx[x]*wy[y];
    let stored=vsmClipmapTexelDepth(t,vsmPoolDepth(t.poolTexel));
    if(stored>point.z+dot(slope,centre-point.xy)+halfClimb*t.span){
     let w=wx[x]*wy[y];
@@ -91,7 +91,7 @@ fn vsmSunFiltered(m:VsmLightMap,startInMap:vec3f,normal:vec3f)->VsmTraceResult{
  let w=vsmPcfWindow(&ray,m.handle,start,slope);
  var result=vsmEmptyTrace();
  result.rayCount=1u;
- result.shadowFactor=1.0-w.x/9.0;
+ result.shadowFactor=1.0-w.x/max(w.z,1.0);
  if(w.x>0.0){result.occluderDistance=vsmOrthoOccluderDistance(pd.lightViewToClip,w.y/w.x,start.z);}
  return result;
 }
@@ -116,7 +116,7 @@ fn vsmLocalFiltered(m:VsmLightMap,rayStart:f32,normal:vec3f,sceneDepth:f32)->Vsm
  var result=vsmEmptyTrace();
  if(w.z==0.0){return result;}
  result.rayCount=1u;
- result.shadowFactor=1.0-w.x/9.0;
+ result.shadowFactor=1.0-w.x/max(w.z,1.0);
  if(w.x>0.0){result.occluderDistance=vsmLocalOccluderDistance(pd.lightViewToClip,w.y/w.x,uvz.z,length(m.pInMap));}
  return result;
 }
