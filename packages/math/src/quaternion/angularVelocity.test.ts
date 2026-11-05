@@ -6,7 +6,7 @@ import test from 'node:test'
 import {
   axisAngleQuaternion,
   multiplyQuaternion,
-  normalizeQuaternionAt,
+  normalizeQuaternion,
   turnByAngularVelocity,
 } from './quaternion.ts'
 import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
@@ -15,7 +15,7 @@ import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
 function unit(i: number, p: number[]) {
   const q = new Float64Array(4)
   for (let k = 0; k < 4; k++) q[k] = haltonSpan(i, p[k], -1, 1)
-  return normalizeQuaternionAt(q, 0, q[0], q[1], q[2], q[3])
+  return normalizeQuaternion(q)
 }
 
 test('under the small half-angle the turn is the explicit step, bit for bit, at offsets', () => {
@@ -36,14 +36,11 @@ test('under the small half-angle the turn is the explicit step, bit for bit, at 
       ty = target[4],
       tz = target[5],
       tw = target[6]
-    normalizeQuaternionAt(
-      old,
-      4,
-      tx + h * (wx * tw + wy * tz - wz * ty),
-      ty + h * (wy * tw + wz * tx - wx * tz),
-      tz + h * (wz * tw + wx * ty - wy * tx),
-      tw - h * (wx * tx + wy * ty + wz * tz),
-    )
+    old[4] = tx + h * (wx * tw + wy * tz - wz * ty)
+    old[5] = ty + h * (wy * tw + wz * tx - wx * tz)
+    old[6] = tz + h * (wz * tw + wx * ty - wy * tx)
+    old[7] = tw - h * (wx * tx + wy * ty + wz * tz)
+    normalizeQuaternion(old.subarray(4, 8))
     turnByAngularVelocity(out, 4, target, 3, velocity, 3, h)
     for (let k = 4; k < 8; k++) assert.ok(Object.is(out[k], old[k]), `${i}.${k}`)
   }

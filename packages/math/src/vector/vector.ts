@@ -5,6 +5,12 @@ import { hypot2, hypot3 } from '../float/hypot.ts'
  * 3 and 4 vectors of the math kernel: products and transforms by a column-major 4×4
  * matrix, output passed in. The formulas are the plain closed forms of each product and transform,
  * term by term and in a fixed order, hence the same bits.
+ *
+ * The two writers V8 finds megamorphic in a real frame keep a second copy of their writes for what
+ * is not a list, on purpose (each `Array.isArray` below): its type feedback is per write, shared by
+ * every caller, and past four kinds of array one costs over 100 ns where it cost 6 (`sameRange` for
+ * the same reason). `Array.isArray` decides: `instanceof Float64Array` walks a list's prototype
+ * chain, 4 to 5 ns.
  */
 
 /** `a · b` on three components read at `aAt` and `bAt`: one buffer plus an offset, never a view. */
@@ -46,6 +52,12 @@ export function writeCrossVector3(
   by: number,
   bz: number,
 ) {
+  if (!Array.isArray(out)) {
+    out[at] = ay * bz - az * by
+    out[at + 1] = az * bx - ax * bz
+    out[at + 2] = ax * by - ay * bx
+    return
+  }
   out[at] = ay * bz - az * by
   out[at + 1] = az * bx - ax * bz
   out[at + 2] = ax * by - ay * bx
@@ -281,6 +293,12 @@ export function normalizeVector3(v: NumberSink, at = 0) {
 
 /** `(x, y, z)` written to `out[at..at + 2]`. */
 export function writeVector3(out: NumberSink, at: number, x: number, y: number, z: number) {
+  if (!Array.isArray(out)) {
+    out[at] = x
+    out[at + 1] = y
+    out[at + 2] = z
+    return
+  }
   out[at] = x
   out[at + 1] = y
   out[at + 2] = z
@@ -396,27 +414,6 @@ export function normalizeVector2(v: NumberSink, at = 0) {
   }
   v[at] *= inverse
   v[at + 1] *= inverse
-}
-
-/**
- * `out[outAt..outAt + 2] = M · (x, y, z, 1)` for an affine matrix stored row-major on twelve
- * numbers from `mAt` — three rows of four, the translation last in each: the layout of a skinning
- * palette. Each row is summed left to right, then rounded once into `out`;
- * `out` must not be `m`.
- */
-export function transformAffinePointRowMajor<T extends NumberSink>(
-  out: T,
-  m: ArrayLike<number>,
-  x: number,
-  y: number,
-  z: number,
-  outAt = 0,
-  mAt = 0,
-) {
-  out[outAt] = m[mAt] * x + m[mAt + 1] * y + m[mAt + 2] * z + m[mAt + 3]
-  out[outAt + 1] = m[mAt + 4] * x + m[mAt + 5] * y + m[mAt + 6] * z + m[mAt + 7]
-  out[outAt + 2] = m[mAt + 8] * x + m[mAt + 9] * y + m[mAt + 10] * z + m[mAt + 11]
-  return out
 }
 
 /** The squared length of the vector read at `at`: the three squares summed in a fixed order. */

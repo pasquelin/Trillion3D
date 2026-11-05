@@ -117,3 +117,38 @@ test('uniformScaleMatrix4: the diagonal scaled, the centre in the last column, t
   const out = uniformScaleMatrix4(new Float64Array(16).fill(NaN), 2.5, [7, 8, 9])
   assert.deepEqual([...out], [2.5, 0, 0, 0, 0, 2.5, 0, 0, 0, 0, 2.5, 0, 7, 8, 9, 1])
 })
+
+test('decomposeMatrix4: every subset of zero columns is completed, a zero of either sign alike', () => {
+  const position = new Float64Array(3),
+    quaternion = new Float64Array(4),
+    scale = new Float64Array(3)
+  // A proper rotation, a quarter turn about z: x to y, y to -x.
+  const columns = [
+    [0, 2, 0],
+    [-3, 0, 0],
+    [0, 0, 4],
+  ]
+  for (let mask = 0; mask < 8; mask++)
+    for (const zero of [0, -0]) {
+      const m = new Float64Array(16)
+      for (let c = 0; c < 3; c++)
+        for (let i = 0; i < 3; i++) m[c * 4 + i] = mask & (1 << c) ? zero : columns[c][i]
+      m[12] = 5
+      m[15] = 1
+      decomposeMatrix4(m, position, quaternion, scale)
+      assert.equal(position[0], 5)
+      for (let c = 0; c < 3; c++)
+        assert.equal(
+          Math.abs(scale[c]),
+          mask & (1 << c) ? 0 : columns[c].reduce((a, b) => a + Math.abs(b), 0),
+        )
+      // Whatever went missing, the turn stays a unit one.
+      const length = Math.hypot(quaternion[0], quaternion[1], quaternion[2], quaternion[3])
+      assert.ok(Math.abs(length - 1) < 1e-12, `${mask} ${zero} ${[...quaternion]}`)
+      if (mask === 7) assert.deepEqual([...quaternion], [0, 0, 0, 1])
+      if (mask === 0) {
+        assert.ok(Math.abs(quaternion[2] - Math.SQRT1_2) < 1e-12)
+        assert.ok(Math.abs(quaternion[3] - Math.SQRT1_2) < 1e-12)
+      }
+    }
+})
