@@ -90,6 +90,33 @@ type HairSampledPrograms = HairProgramsCommon &
 export type HairPrograms =
   HairSampledPrograms | (HairProgramsCommon & { readonly forward: true; readonly hardware: false })
 
+/** Whether the programs `held` are those the image picks: its mode, samples, sort, patch, map and
+ *  raster plan, and the device's caps. */
+function picked(
+  held: HairPrograms,
+  forward: boolean,
+  samples: HairSampleCount,
+  wide: boolean,
+  blendable: boolean,
+  sorted: boolean,
+  patch: boolean,
+  mapped: boolean,
+  planKey: string,
+  hardware: boolean,
+) {
+  return (
+    held.forward === forward &&
+    held.samples === samples &&
+    held.wide === wide &&
+    held.blendable === blendable &&
+    held.sorted === sorted &&
+    held.patch === patch &&
+    held.mapped === mapped &&
+    held.planKey === planKey &&
+    held.hardware === hardware
+  )
+}
+
 /** The programs for the image, none while one compiles. They are asked together (the frame is held
  *  until all are there) and then kept until what picks them moves: nothing is asked of the pipelines'
  *  tables, nor built, in an image that finds them kept. `patch`, the surfaces are handed to be
@@ -112,20 +139,19 @@ function programsFor(
   const held = gpu.programs
   if (
     held &&
-    held.forward === forward &&
-    held.samples === samples &&
-    held.wide === wide &&
-    held.blendable === blendable &&
-    held.sorted === sorted &&
-    held.patch === patch &&
-    held.mapped === mapped &&
-    held.planKey === planKey &&
-    held.hardware === hardware
+    picked(held, forward, samples, wide, blendable, sorted, patch, mapped, planKey, hardware)
   )
     return held
   const tiles = tilePipelines(device)
   const compact = compactionPipelines(device, samples, wide)
   const material = materialPipelines(device, sorted)
+  // The sampled mode's programs are asked in the same image as those every mode shares: the first
+  // image compiles them all at once, and the one that finds them compiled draws.
+  const transmit = forward ? undefined : transmittancePipelines(device, blendable)
+  const raster = forward || hardware ? undefined : rasterPipelines(device, samples, wide, plan)
+  const msaa = hardware ? msaaPipelines(device, samples, wide) : undefined
+  const gbuffer = forward ? undefined : gbufferPipelines(device, patch)
+  const coverageMap = mapped ? coverageMapPipelines(device) : undefined
   if (!tiles || !compact || !material) return undefined
   const common = {
     samples,
@@ -140,11 +166,6 @@ function programsFor(
     material,
   }
   if (forward) return (gpu.programs = { ...common, forward: true, hardware: false })
-  const transmit = transmittancePipelines(device, blendable)
-  const raster = hardware ? undefined : rasterPipelines(device, samples, wide, plan)
-  const msaa = hardware ? msaaPipelines(device, samples, wide) : undefined
-  const gbuffer = gbufferPipelines(device, patch)
-  const coverageMap = mapped ? coverageMapPipelines(device) : undefined
   if (!transmit || !gbuffer || (mapped && !coverageMap)) return undefined
   const sampled = { ...common, forward: false as const, transmit, gbuffer, coverageMap }
   if (msaa) return (gpu.programs = { ...sampled, hardware: true, msaa })
