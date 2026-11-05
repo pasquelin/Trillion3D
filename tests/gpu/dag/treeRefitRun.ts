@@ -17,6 +17,7 @@ import {
 } from '../../../packages/sdk-browser/src/geometry/dag/tree/treeRefitRun.fixture.ts'
 import { packDoubles } from '../../../packages/math/src/float/splitDouble.ts'
 import { createTreeRefit } from '../../../packages/sdk-browser/src/geometry/dag/tree/treeRefit.ts'
+import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import {
   createTreeTable,
   TREE_TABLE,
@@ -85,6 +86,9 @@ export async function runRefit() {
   const sendFrames = () => frameTable.write('Row', 0, roots.length, frames.buffer, 0)
   sendFrames()
   const refit = createTreeRefit(device, dag, tree, { tree: table.view, frames: frameTable.view })
+  // The kernel compiles off the frame, as the engine's refit waits for it (`ready`): it runs once compiled.
+  await pipelinesSettled(device)
+  if (!refit.ready()) throw new Error('the refit kernel never compiled')
   // The leaves as the GPU writes them (`treeLeavesWgsl.ts`, proven against `leafBoxes`), sent.
   const sendLeaves = () => {
     const leaves = leafBoxes(dag),
