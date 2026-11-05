@@ -12,7 +12,12 @@ import { webgpuPagesEngine } from './pages.ts'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 import { selectVisiblePages } from '../../geometry/cut/cut.fixture.ts'
 import { engineCamera } from '../../camera/camera.fixture.ts'
-import { DAG, dagRoots, exactPrimitive } from '../../session/engine/pagesEngine.fixture.ts'
+import {
+  DAG,
+  dagRoots,
+  exactPrimitive,
+  MANIFEST_IDENTITY,
+} from '../../session/engine/pagesEngine.fixture.ts'
 import { backendOf, camera, withDraws } from './testScenes.fixture.ts'
 import type { Placements } from '../../geometry/selection/placements.ts'
 import {
@@ -137,3 +142,9 @@ export async function preparedOccluderRun(
   assert.equal(backend.capabilities.unsupported.includes('occlusion culling'), false)
   return { backend, cam, cpu }
 }
+
+/** `occluderScene`'s `metadata` as a manifest: the rest is never read past `primitives`. */
+export const occluderManifest = (scene: ReturnType<typeof occluderScene>): ClusterManifest => ({
+  ...scene.metadata,
+  ...MANIFEST_IDENTITY,
+})

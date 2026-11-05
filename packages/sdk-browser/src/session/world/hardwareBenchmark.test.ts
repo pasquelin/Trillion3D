@@ -1,10 +1,10 @@
+import { idleRuntime } from './switches.fixture.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
 import { runHardwareBenchmark } from './hardwareBenchmark.ts'
 import { createPageStore, worldBenchmark } from './benchmarkSource.ts'
 import { worldSwitches } from './switches.ts'
-import type { MeasuredWorld } from '../explorer.ts'
 
 const INFO = { vendor: 'v', architecture: 'a', device: 'd', description: 'x' }
 
@@ -139,7 +139,7 @@ test('a run keeps its result for its adapter; another adapter, a refused store o
 })
 
 test('the benchmark writes no scale: the display’s default stays, a page’s scale holds; dispose stops its run', async () => {
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const runtime = idleRuntime()
   let signal: AbortSignal | undefined
   const source = (given: AbortSignal) => {
     signal = given

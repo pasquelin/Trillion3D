@@ -6,13 +6,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clusterDecodeWgsl } from '../../cluster/decodeWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { builtins } from '../../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { FLAG_UV, FLAG_UV1, FLAG_UV2, FLAG_UV3 } from '../../../../../sdk-core/src/page/format.ts'
 import { decodeGeometryPage, residentGeometryPage } from '../../codec/geometryPage.ts'
 import { encodePage } from '../../codec/encodePage.fixture.ts'
 import { randomPage } from '../../codec/randomPages.fixture.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { lcgFloatRandom } from '../../../../../math/src/sequence/seeded.fixture.ts'
+import { integer$b } from '../../../visibility/shader/triangleScene.fixture.ts'
 
 type Fn = (...args: unknown[]) => unknown
 const ROUTINES = ['clusterField', 'clusterWidths', 'clusterUnit']
@@ -41,14 +41,7 @@ const UV_FLAGS = [FLAG_UV, FLAG_UV1, FLAG_UV2, FLAG_UV3]
  *  `i32` of a `u32` keeps its bits, `>>` of a negative `i32` is arithmetic. */
 const INTEGERS = {
   i32: (x: number) => x | 0,
-  $b: (op: string, a: number, b: number) =>
-    typeof a !== 'number' || typeof b !== 'number'
-      ? builtins.$b(op, a, b)
-      : op === '/'
-        ? Math.trunc(a / b)
-        : op === '>>' && a < 0
-          ? a >> b
-          : builtins.$b(op, a, b),
+  $b: integer$b,
 }
 /** Words before the page: its first word is never the pool's. */
 const BASE = 3
