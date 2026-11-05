@@ -26,6 +26,10 @@ import { placeTriangles } from './sceneTraceOracle.ts'
 import { ANSWER_WORDS, type Casts, KERNEL, RAYS, RAYS_BINDING } from './sceneTraceRays.ts'
 import { decode } from './sceneTraceCompare.ts'
 import { createMaskHold } from '../../../packages/sdk-browser/src/lighting/rays/sceneTrace/sceneMaskHold.ts'
+import {
+  askRayTracing,
+  rayTracingLanding,
+} from '../../../packages/sdk-browser/src/lighting/rays/sceneTrace/runtimeRays.ts'
 import { HLOD_POSE, openTraceWorld, POSE } from './traceWorld.ts'
 
 /** What the batches are given: the cast of a batch of rays, the oracle's triangles, the eye, the trace's view and the trace. */
@@ -67,6 +71,9 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
     }
     const rt = runtime()
     if (!rt) throw new Error('the engine built no runtime')
+    // The file is read when an image's rays ask for it (`askRayTracing`), and the view's rays may not: the trace
+    // is this proof's, so it asks as an image would; the read lands while the images below are drawn.
+    askRayTracing(rt)
     // A few images more: the cut's tables are there, and the view is still; the HLOD scene's actors wait on their
     // warm-up before the cut draws them.
     for (
@@ -82,6 +89,7 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
       world.render(pose)
     }
     await world.flush()
+    await rayTracingLanding(rt)
     const file = rt.context.rayTracing
     if (!file)
       throw new Error(
