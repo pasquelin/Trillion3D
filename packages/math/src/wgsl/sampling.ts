@@ -191,7 +191,8 @@ export const loadHeld = wgslFn(
  * silhouette makes the first a jump that the background beyond does not continue —; of two such
  * sides, the straighter; none when neither side continues (a wire, a bar, a far part one texel
  * wide). The one rule of every reader of a depth's slope: the plane the depth pyramid keeps at each
- * pixel, the scene depth the guides carry to their own point (`guideDepthLimit`).
+ * pixel, the scene depth what is drawn after the temporal accumulation carries to its own point
+ * (`sceneDepthLimit`).
  */
 export const surfaceSlopeOf = wgslFn(
   'surfaceSlopeOf',
@@ -202,6 +203,63 @@ export const surfaceSlopeOf = wgslFn(
  let bend=abs(into-beyond);let continues=bend<abs(beyond);
  if(continues.x&&(!continues.y||bend.x<=bend.y)){return into.x;}
  return select(0.0,into.y,continues.y);
+}`,
+)
+
+/** The depth `t` holds at the texel `p`, held to its top-left `size` texels (`clampToExtent`): the
+ *  edge texel past an edge. */
+const depthHeld = wgslFn(
+  'depthHeld',
+  [clampToExtent],
+  'fn depthHeld(t:texture_depth_2d,size:vec2i,p:vec2i)->f32{return textureLoad(t,clampToExtent(p,size),0);}',
+)
+
+/** The slope along `axis` of the depth `t` at its texel `p`, whose depth is `z` (`surfaceSlopeOf`). */
+const depthSlopeAlong = wgslFn(
+  'depthSlopeAlong',
+  [depthHeld, surfaceSlopeOf],
+  `fn depthSlopeAlong(t:texture_depth_2d,size:vec2i,p:vec2i,axis:vec2i,z:f32)->f32{
+ return surfaceSlopeOf(z,depthHeld(t,size,p-axis),depthHeld(t,size,p+axis),depthHeld(t,size,p-2*axis),depthHeld(t,size,p+2*axis));
+}`,
+)
+
+/** Where the point `at` of the picture, unjittered, lies in a picture drawn with the jitter `jitter`
+ *  (its pixels): the jitter moves the picture by its x across and its y up (`jitterViewProjection`),
+ *  so the point lies at `at` plus that, y down. The one rule of the readers of a jittered image at
+ *  an unjittered point (`sceneDepthLimit`, the selection's mask). */
+export const jitteredPoint = wgslFn(
+  'jitteredPoint',
+  [],
+  'fn jitteredPoint(at:vec2f,jitter:vec2f)->vec2f{return at+vec2f(jitter.x,-jitter.y);}',
+)
+
+/**
+ * The least depth what is drawn after the temporal accumulation — at the display's size, with the
+ * camera's unjittered matrix: a guide, a selection's silhouette — must reach at the point `at` of
+ * the picture to show over the scene depth `t` (reversed: the greater is nearer), drawn in its
+ * top-left `size` texels with the image's jitter `jitter` (`taaRenderJitter`, in its pixels): the
+ * point lies at its `jitteredPoint` in the drawn texels, in the texel under it, as the resolve finds
+ * it. The texel's
+ * depth is carried along the surface's slopes from its centre to that point, half a texel at most
+ * (the edge texel of the picture standing for what lies past it), so that a thing lying on a surface
+ * — a grid on a floor — compares the same in every image, whatever the jitter or its pixel within the
+ * texel; less half a texel's step, and a part in a million, of slack. The limit never passes the
+ * texel's own depth: the carry gains half a step at most, the slack takes it back, and the part in a
+ * million of the depth and of that half step is more than f32 rounds. A thing at `depth` in front of
+ * the texel shows whatever the slopes: it is answered that depth, unread past it.
+ */
+export const sceneDepthLimit = wgslFn(
+  'sceneDepthLimit',
+  [clampToExtent, depthHeld, depthSlopeAlong, jitteredPoint],
+  `fn sceneDepthLimit(t:texture_depth_2d,size:vec2i,at:vec2f,jitter:vec2f,depth:f32)->f32{
+ let drawn=jitteredPoint(at,jitter);
+ let p=clampToExtent(vec2i(floor(drawn)),size);
+ let scene=depthHeld(t,size,p);
+ if(depth>=scene){return scene;}
+ let slope=vec2f(depthSlopeAlong(t,size,p,vec2i(1,0),scene),depthSlopeAlong(t,size,p,vec2i(0,1),scene));
+ let carry=clamp(drawn-vec2f(p)-vec2f(0.5),vec2f(-0.5),vec2f(0.5));
+ let there=scene+dot(slope,carry);
+ return there-0.5*(abs(slope.x)+abs(slope.y))-1e-6*there;
 }`,
 )
 

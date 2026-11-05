@@ -12,7 +12,7 @@ import {
   toPixels,
 } from '../visibility/shader/lineProjection.fixture.ts'
 import { GUIDE_CORNER_WGSL } from './guideCorner.ts'
-import { surfaceSlopeOf } from '../../../math/src/wgsl/sampling.ts'
+import { sceneDepthLimit, surfaceSlopeOf } from '../../../math/src/wgsl/sampling.ts'
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 import { nearly } from '../../../math/src/float/near.fixture.ts'
 import { taaJitter, upscalePhases } from '../post/taa/jitter.ts'
@@ -132,8 +132,8 @@ test('the shader tests the guide against the scene depth carried to its point, f
     GUIDE_WGSL,
     /if \(in\.position\.z < guideDepthLimit\(in\.position\.xy \* \(view\.scene \/ view\.viewport\.xy\), in\.position\.z\)\) \{ discard; \}/,
   )
-  assert.ok(GUIDE_WGSL.includes(surfaceSlopeOf.text), 'the shared slope rule, not a copy')
-  assert.match(GUIDE_WGSL, /surfaceSlopeOf\(centre, sceneAt\(p - axis\)/)
+  assert.ok(GUIDE_WGSL.includes(sceneDepthLimit.text), 'the shared depth rule, not a copy')
+  assert.ok(GUIDE_WGSL.includes(surfaceSlopeOf.text), 'and the shared slope rule')
 })
 
 // The guides draw with the engine's line corner (`lineClip`), not a second program,
