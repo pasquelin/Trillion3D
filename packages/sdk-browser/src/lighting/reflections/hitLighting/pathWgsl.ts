@@ -202,9 +202,10 @@ fn litPath(slot:u32,trace:LitStart,found:f32,seed:PtRand){
   loop{
    let vertex=litVertexAt(slot,v);
    var hit=stTrace(StRay(origin-${host.eye},D,begin,trace.ray.far,retraceFlags));
-   // A first retrace that misses the translucent surface the scene stage met leaves the path to what lies behind it, as the stage answers where it does not meet them.
+   // A first retrace that misses the translucent surface the scene stage met leaves the path to what lies behind it, as the stage answers where it does not meet them:
+   // past the translucent primitives, but for the panes the cards hold.
    if(!hit.hit&&v==0u&&(retraceFlags&ST_MEET_TRANSLUCENT)!=0u){
-    retraceFlags=(retraceFlags&~ST_MEET_TRANSLUCENT)|ST_SKIP_TRANSLUCENT;
+    retraceFlags=(retraceFlags&~ST_MEET_TRANSLUCENT)|ST_SKIP_TRANSLUCENT|ST_MEET_CARDED;
     hit=stTrace(StRay(origin-${host.eye},D,begin,trace.ray.far,retraceFlags));
    }
    var out0=vec4u(0u);

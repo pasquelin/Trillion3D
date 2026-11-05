@@ -31,6 +31,8 @@ const REFLECTION_HIT_FOUND = 1
 const REFLECTION_HIT_WHOLE = 2
 /** The shift of the steps the walk took in that word, above the two bits. */
 const REFLECTION_HIT_STEPS_SHIFT = 2
+/** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
+const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
 /** The hits' buffer the trace keeps the triangles its rays met in, for the answer to read (`reflectionHitWords` words a grid texel). */
 const HITS_DECLARATION = `const REFLECTION_HIT_FOUND:u32=${REFLECTION_HIT_FOUND}u;
@@ -49,7 +51,9 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
  * THE RAY starts at the surface `P` moved along its normal `N` by `ReflectionView.hardware.y` as far as the ray leans on it
  * (`saturate(N·R)`). It runs from where the screen stopped knowing it (`begin`), `hardware.x` at least, to the longest ray
  * (`reflectionFar`), `hardware.x` at least; where it has something to trace, its start is pulled back by `hardware.z`, never before
- * `hardware.x`. The translucent primitives are passed (met, with the hit lighting's refraction events, which light them) and the back faces of the primitives that are not two-sided are culled; a ray meets the stand-ins of first-person
+ * `hardware.x`. The translucent primitives are passed (met, with the hit lighting's refraction events, which light them), but for those whose surface
+ * stands in the cards (`ST_MEET_CARDED`, `stLeavesOut`): the field stops a ray on a pane and so does a trace through the triangles, or the cards it
+ * reads there, which hold the pane, would give a ray passed to the core behind it no light; the back faces of the primitives that are not two-sided are culled; a ray meets the stand-ins of first-person
  * objects (`ST_MEET_WORLD_SPACE`) unless it is cast from a first-person pixel (`firstPerson`), so that a mesh does not meet its other copy.
  * The scene stage's trace of it is a short walk (`ST_SHORT_WALK`): one that spends its boxes holding no hit leaves the field's answer; the hit lighting's retraces walk whole.
  *
@@ -132,7 +136,7 @@ fn reflectionSceneRayOf(P:vec3f,N:vec3f,R:vec3f,begin:f32,firstPerson:bool)->Ref
  // Where it has something to trace, its start is pulled back by hardware.z, never before hardware.x.
  ray.start=max(max(begin,bias)-reflectionView.hardware.z,bias);
  ray.origin=P+N*(saturate(dot(N,R))*reflectionView.hardware.y);
- ray.flags=${lit ? 'select(ST_SKIP_TRANSLUCENT,ST_MEET_TRANSLUCENT,hitLightOn()&&hitLightRefractions()>0u)' : 'ST_SKIP_TRANSLUCENT'}|ST_CULL_BACK|ST_MEET_CULLED|select(ST_MEET_WORLD_SPACE,0u,firstPerson);
+ ray.flags=${lit ? `select(${MIRROR_LAYERS},ST_MEET_TRANSLUCENT,hitLightOn()&&hitLightRefractions()>0u)` : MIRROR_LAYERS}|ST_CULL_BACK|ST_MEET_CULLED|select(ST_MEET_WORLD_SPACE,0u,firstPerson);
  return ray;
 }
 /** The first word of the record of the texel coord in the hits' buffer. */

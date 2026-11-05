@@ -2,7 +2,7 @@ import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts
 
 /** What `transparentShadow` reads of a surface (a record without `transparent` or `transmission`
  *  is read as not blended, transmitting nothing). */
-type ShadowAsker = {
+export type ShadowAsker = {
   readonly transparent?: boolean
   readonly transparentShadow?: boolean
   readonly blending?: Blending

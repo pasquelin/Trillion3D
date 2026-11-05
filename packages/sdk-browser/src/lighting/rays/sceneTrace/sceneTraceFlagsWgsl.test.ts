@@ -7,6 +7,10 @@ import {
   RAY_TRACING_FLAG_TRANSLUCENT,
 } from '../../../../../sdk-core/src/contracts/rayTracingAbi.ts'
 import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
+import { TRACED_MATERIAL_FLAGS } from '../../reflections/translucency/materialWords.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
+import { NO_INDEX } from '../../../../../math/src/constants.ts'
 
 /** The probe's translucent-skip function compiled as it is written, with the program's `ST_` constants it reads. */
 const skipsTranslucentProgram = () => {
@@ -45,7 +49,8 @@ test('a ray’s flags choose what it meets: the first hit, the front faces, the 
     SCENE_TRACE_PROBE,
     /fn stSkipsTranslucent\(flags:u32\)->bool\{\n return \(\(flags&ST_ALL_TRANSLUCENT\)!=0u&&\(stRay\.flags&ST_MEET_TRANSLUCENT\)==0u\)\|\|\(\(stRay\.flags&ST_SKIP_TRANSLUCENT\)!=0u&&stParams\.skipsTranslucentSections!=0u&&\(flags&ST_TRANSLUCENT\)!=0u\)\|\|\(\(flags&ST_SKY\)!=0u&&\(stParams\.excludesSky!=0u\|\|\(stRay\.flags&ST_PATH_RAY\)!=0u\)&&\(stRay\.flags&ST_MEET_SKY\)==0u\);/,
   )
-  assert.match(SCENE_TRACE_PROBE, /\n if\(stSkipsTranslucent\(flags\)\)\{return best;\}/)
+  // The translucent primitive left out, unless the ray meets the panes the cards hold (`stLeavesOut`; an HLOD actor's, `sceneTraceWgsl.test.ts`).
+  assert.match(SCENE_TRACE_PROBE, /\n if\(stLeavesOut\(w,record,flags\)\)\{return best;\}/)
   assert.match(
     SCENE_TRACE_PROBE,
     /\(stRay\.flags&ST_SHADOW\)!=0u&&\(entry\.mark&ST_CASTS_NO_SHADOW\)!=0u/,
@@ -132,4 +137,35 @@ test('a ray’s flags also cull the back faces, skip the translucent primitives 
   assert.ok(triangle.indexOf('!stStep()') < triangle.indexOf('ST_CULL_BACK'))
   // The translucent primitives are left out by their own flag, not the shadow's.
   assert.doesNotMatch(SCENE_TRACE_PROBE, /shadow&&\(flags&ST_TRANSLUCENT\)/)
+})
+
+test('a ray that asks it meets a translucent primitive whose surface the cards hold, and one that does not reads nothing of the table', () => {
+  const constants = wgslConstants(SCENE_TRACE_PROBE)
+  assert.equal(constants.ST_MEET_CARDED, 65536)
+  assert.equal(constants.ST_MATERIAL_CARDED, TRACED_MATERIAL_FLAGS.carded)
+  const WORD = 40
+  const leavesOut = (ray: number, materialFlags: number, word = WORD) => {
+    let asked = 0
+    const table: number[] = []
+    table[WORD + constants.ST_MATERIAL_FLAGS_AT!] = materialFlags
+    const run = shaderRun<{
+      stLeavesOut: (placement: number, record: number, flags: number) => boolean
+    }>(SCENE_TRACE_PROBE, ['stLeavesOut'], {
+      stRay: { flags: ray },
+      stTable: table,
+      stSkipsTranslucent: () => true,
+      stMaskWord: () => (asked++, word),
+    })
+    return { out: run.stLeavesOut(3, 5, 0), asked }
+  }
+  const pane =
+    TRACED_MATERIAL_FLAGS.worn | TRACED_MATERIAL_FLAGS.translucent | TRACED_MATERIAL_FLAGS.carded
+  const blended = TRACED_MATERIAL_FLAGS.worn | TRACED_MATERIAL_FLAGS.translucent
+  const mirror = constants.ST_SKIP_TRANSLUCENT! | constants.ST_MEET_CARDED!
+  assert.equal(leavesOut(mirror, pane).out, false, 'a mirror ray meets the pane')
+  assert.equal(leavesOut(mirror, blended).out, true, 'a surface the cards do not draw is passed')
+  assert.equal(leavesOut(mirror, pane, NO_INDEX).out, true, 'an actor naming no material is passed')
+  const shadow = leavesOut(constants.ST_SKIP_TRANSLUCENT!, pane)
+  assert.equal(shadow.out, true, 'a ray that does not ask passes the pane, as a shadow ray must')
+  assert.equal(shadow.asked, 0, 'and reads nothing of the table')
 })
