@@ -23,7 +23,7 @@ function syncBounceProbes(parts: ProbeSyncParts) {
 
 /**
  * The follow of the probes after the placements (`syncBounceProbes`), remembering the boxes it read
- * last: `boxes` is what the placements held at that sync — their boxes and their extent.
+ * last: `boxes` is what the placements held at that sync.
  */
 export function createPlacementFollow(parts: ProbeSyncParts) {
   let seen = NO_PLACEMENT_BOXES

@@ -118,9 +118,27 @@ function holdMotion(
   markRootEntries(rt, root, from, to)
 }
 
-const local = new Float64Array(BOX_VALUES),
-  /** The ranks of the roots drawing the rewritten attributes, found by the one pass over the roots. */
-  drawing: number[] = []
+const local = new Float64Array(BOX_VALUES)
+/** The ranks of the roots drawing each attributes rewritten, found by a pass over the first `length`
+ *  roots: a root's pages and their attributes are written once, when the root is made, and `roots`
+ *  only grows (`adoptGrownCut`), so only the roots since are read. */
+const rootsRewritten = new WeakMap<
+  readonly object[],
+  WeakMap<object, { length: number; ranks: number[] }>
+>()
+
+/** The ranks of the roots of `rt` drawing `attributes`, increasing. */
+function rootsDrawing(rt: WebgpuPagesRuntime, attributes: object): readonly number[] {
+  const roots = rt.layout.selectionRoots
+  let rewritten = rootsRewritten.get(roots)
+  if (!rewritten) rootsRewritten.set(roots, (rewritten = new WeakMap()))
+  let held = rewritten.get(attributes)
+  if (!held) rewritten.set(attributes, (held = { length: 0, ranks: [] }))
+  for (; held.length < roots.length; held.length++)
+    if (roots[held.length].pages[0]?.attributes === attributes) held.ranks.push(held.length)
+  return held.ranks
+}
+
 /** A dynamic geometry's rewrite, its moved vertices within `box`, `reach` from where its pages are
  *  bounded and each page's within its box of `boxes` (when given), declared as a node's move: each
  *  root drawing `attributes` moves and holds them, and the world box of `box` stales its shadow
@@ -133,16 +151,14 @@ export function noteRewritten(
   boxes?: Float64Array,
 ) {
   const roots = rt.layout.selectionRoots,
+    drawing = rootsDrawing(rt, attributes),
     still = boxIsEmpty(box, 0)
   let promoted = false
   span.from = Infinity
   span.to = -1
   boxEmpty(moved, 0)
-  drawing.length = 0
-  for (let rank = 0; rank < roots.length; rank++) {
+  for (const rank of drawing) {
     const root = roots[rank]
-    if (root.pages[0]?.attributes !== attributes) continue
-    drawing.push(rank)
     if (boxes) takeBoxes(root, boxes)
     if (still) continue
     promoted = promote(rt, rank) || promoted

@@ -120,3 +120,29 @@ test('a row without a moved box — a deformed placement — grows by its root r
       assert.ok(at >= sphereBox[a] && at <= sphereBox[a + 3], `axis ${a} at ${at}`)
     }
 })
+
+test('the roots found by their attributes follow a growth, and are kept between rewrites', () => {
+  const { rt, roots, records, attributes, marks } = dynamicRoots()
+  noteRewritten(rt, attributes, EMPTY, 0.5)
+  assert.equal(marks.length, 1)
+  // A root a growth adds, on the same records: heard from the next rewrite.
+  const { mesh, worlds } = scene('sea')
+  roots.push(
+    Object.assign(selectionRoot(mesh, [0, 0, 0, 1, 1, 1], worlds), {
+      pages: records,
+      packedBase: 1,
+    }),
+  )
+  rt.lights.mobility.ensure(roots.length, (rank) => roots[rank].world.elements)
+  noteRewritten(rt, attributes, EMPTY, 0.25)
+  assert.deepEqual(
+    roots.map((root) => root.reach),
+    [0.25, 0.25],
+  )
+  noteRewritten(rt, {}, EMPTY, 9)
+  assert.deepEqual(
+    roots.map((root) => root.reach),
+    [0.25, 0.25],
+    'another geometry moves none',
+  )
+})
