@@ -33,7 +33,10 @@ export function writeGuideView(
   scene: ArrayLike<number> = [width, height],
 ) {
   matrixAtRenderOrigin(into, viewProjection, anchor)
-  into.set([width, height, jitter[0], jitter[1]], 16)
+  into[16] = width
+  into[17] = height
+  into[18] = jitter[0]!
+  into[19] = jitter[1]!
   into[20] = pixelRatio
   into[22] = scene[0]
   into[23] = scene[1]
@@ -59,21 +62,34 @@ struct Out { @builtin(position) position: vec4f, @location(0) color: vec4f };
 fn sceneAt(p: vec2i) -> f32 {
   return textureLoad(sceneDepth, clampToExtent(p, vec2i(view.scene)), 0);
 }
-fn stepAlong(p: vec2i, axis: vec2i, centre: f32) -> f32 {
-  return abs(surfaceSlopeOf(centre, sceneAt(p - axis), sceneAt(p + axis), sceneAt(p - 2 * axis), sceneAt(p + 2 * axis)));
+// The scene's depth step across a texel along \`axis\`, signed: the side that continues it.
+fn slopeAlong(p: vec2i, axis: vec2i, centre: f32) -> f32 {
+  return surfaceSlopeOf(centre, sceneAt(p - axis), sceneAt(p + axis), sceneAt(p - 2 * axis), sceneAt(p + 2 * axis));
 }
-// The scene depth is off by at most the jitter times its step across a texel, per axis.
-fn jitterSlack(p: vec2i, centre: f32) -> f32 {
-  return abs(view.viewport.z) * stepAlong(p, vec2i(1, 0), centre)
-    + abs(view.viewport.w) * stepAlong(p, vec2i(0, 1), centre);
+// The least depth a guide at the point \`at\` of the picture, unjittered, must reach to show. The
+// guide draws at the display; the scene depth may be drawn below it, in the top-left \`view.scene\`
+// of its target, jittered: the jitter moves the picture by its x across and its y up, so the point
+// lies at \`at\` plus that in the drawn texels, in the texel under it, as the resolve finds it. The
+// texel's depth is carried along the surface's slopes from its centre to that point, half a texel
+// at most (the edge texel of the picture standing for what lies past it), so that a guide lying on
+// a surface — a grid on a floor — compares the same in every image, whatever the jitter or its
+// pixel within the texel; less half a texel's step, and a part in a million, of slack. The limit
+// never passes the texel's own depth: the carry gains half a step at most, the slack takes it back,
+// and the part in a million of the depth and of that half step is more than f32 rounds. A guide at
+// \`depth\` in front of the texel shows whatever the slopes: it is answered that depth, unread past it.
+fn guideDepthLimit(at: vec2f, depth: f32) -> f32 {
+  let drawn = at + vec2f(view.viewport.z, -view.viewport.w);
+  let p = clampToExtent(vec2i(floor(drawn)), vec2i(view.scene));
+  let scene = sceneAt(p);
+  if (depth >= scene) { return scene; }
+  let slope = vec2f(slopeAlong(p, vec2i(1, 0), scene), slopeAlong(p, vec2i(0, 1), scene));
+  let carry = clamp(drawn - vec2f(p) - vec2f(0.5), vec2f(-0.5), vec2f(0.5));
+  let there = scene + dot(slope, carry);
+  return there - 0.5 * (abs(slope.x) + abs(slope.y)) - 1e-6 * there;
 }
 // Reversed depth: the greater is nearer; the scene in front, beyond the slack, hides the guide.
-// The guide draws at the display; the scene depth may be drawn below it, in the top-left
-// \`view.scene\` of its target: its texel under the pixel.
 @fragment fn fragmentMain(in: Out) -> @location(0) vec4f {
-  let p = vec2i(floor(in.position.xy * (view.scene / view.viewport.xy)));
-  let scene = sceneAt(p);
-  if (in.position.z < scene - jitterSlack(p, scene)) { discard; }
+  if (in.position.z < guideDepthLimit(in.position.xy * (view.scene / view.viewport.xy), in.position.z)) { discard; }
   return in.color;
 }
 `,

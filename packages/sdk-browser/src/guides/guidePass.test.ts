@@ -118,10 +118,18 @@ test('the pass draws with the camera, not the jittered matrix of temporal accumu
       targetSize: [8, 4],
       guides: undefined,
       guideRevision: 0,
-      temporal: { frame: { active: true, viewProjection: jittered, jitter: [0.25, -0.125] } },
+      temporal: {
+        frame: {
+          active: true,
+          viewProjection: jittered,
+          jitter: [0.25, -0.125],
+          jitterGrid: [8, 4],
+        },
+      },
     },
     run: { gpuDrawCalls: 0 },
     setup: { pixelRatio: () => 2 },
+    views: { active: {} },
   } as never as Parameters<typeof guidesShown>[0]
   guides.points({ positions: [0, 0, -2] })
   assert.equal(guidesMoved(rt), true, 'a change the last image did not draw')
@@ -131,6 +139,11 @@ test('the pass draws with the camera, not the jittered matrix of temporal accumu
   await pipelinesSettled(device)
   encodeWebgpuGuides(rt, encoder, { viewProjection: unjittered } as never)
   const view = writes.find(({ data }) => data.length === GUIDE_UNIFORM_FLOATS)!
+  assert.deepEqual(
+    [...view.data.slice(16, 20)],
+    [8, 4, 0.25, -0.125],
+    'the viewport: the display, and the jitter in the target’s pixels',
+  )
   const expected = writeGuideView(
     new Float32Array(GUIDE_UNIFORM_FLOATS),
     unjittered,

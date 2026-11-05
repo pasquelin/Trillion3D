@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { dropTaaHistory, taaConverged } from './landing.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
-import { taaRenderMatrix } from './frame.ts'
+import { taaRenderJitter, taaRenderMatrix } from './frame.ts'
 import { askVelocity } from './velocityFrame.ts'
 import { runtime } from './frame.fixture.ts'
-import { TAA_SAMPLES } from './jitter.ts'
+import { jitterViewProjection, TAA_SAMPLES } from './jitter.ts'
 import type { TaaInputs } from './inputs.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
 import { NO_VIEW_SET } from '../../../../sdk-core/src/world/camera/viewSet.ts'
@@ -18,6 +18,7 @@ import { velocityInputEntries } from './inputs.ts'
 import { SURFACE_VELOCITY_WGSL, surfaceVelocityShader } from './surfaceVelocityWgsl.ts'
 import { velocityShader } from './nearestVelocityWgsl.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { nearly } from '../../../../math/src/float/near.fixture.ts'
 
 /** The uniform's words a frame writes: whether the history describes nothing (a cut, none yet),
  *  and whether a placement moved. */
@@ -195,4 +196,37 @@ test('where an offset moves vertices, the velocity places a pixel on them now an
   assert.match(text, /\(page\.wpo&2u\)!=0u/)
   assert.match(text, /pagePreviousPosition\(page,h,corners\.x,before\)/)
   assert.doesNotMatch(SURFACE_VELOCITY_WGSL, /materialGraphWord|@binding\(13\)/)
+})
+
+test('the render jitter is the one the render matrix carries, in the pixels of the target: none, the temporal pass’s, a followed capture’s', () => {
+  const { rt, cam, frame } = runtime()
+  const jitter = () => [...taaRenderJitter(rt, new Float64Array(2))]
+  /** The camera's matrix shifted by the render jitter over the target. */
+  const carried = () => {
+    const [jx, jy] = jitter()
+    const [width, height] = rt.gpu.targetSize
+    return jitterViewProjection(new Float64Array(16), cam.viewProjection, jx!, jy!, width!, height!)
+  }
+  const same = (a: ArrayLike<number>, b: ArrayLike<number>) =>
+    Array.from(a).every((v, i) => nearly(v, b[i]!, 1e-12))
+  rt.capture.capturing = true
+  rt.gpu.temporalLevel = 'off'
+  frame(false)
+  assert.deepEqual(jitter(), [0, 0], 'no accumulation: none')
+  rt.capture.capturing = false
+  rt.gpu.temporalLevel = 'max'
+  frame(false)
+  assert.notDeepEqual(jitter(), [0, 0], 'the pass jitters the image')
+  assert.ok(same(carried(), taaRenderMatrix(rt, cam)), 'the temporal pass’s')
+  // The view follows a capture's jitter given in a grid twice the target's: brought to the target's pixels.
+  const offset = Float64Array.of(0.3, -0.2)
+  Object.assign(rt.views.active, {
+    overrides: {
+      customDepthCapture: {
+        jitter: { offset, grid: Float64Array.of(128, 64), matrix: new Float64Array(16) },
+      },
+    },
+  })
+  assert.ok(same(jitter(), [0.15, -0.1]), `${jitter()}`)
+  assert.ok(same(carried(), taaRenderMatrix(rt, cam)), 'the capture’s')
 })
