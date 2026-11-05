@@ -90,6 +90,7 @@ function asking(read: () => Promise<RayTracing>, roots: object[] = []) {
   const rt = {
     context: { rayTracingFile: () => (reads++, read()) },
     layout: { selectionRoots: roots },
+    signal: new AbortController().signal,
     run: { gate: { resourcesChanged: (cause: number) => woken.push(cause) } },
     diag: { diagnosticFailure: (phase: string) => failures.push(phase) },
   } as unknown as Asked
@@ -143,4 +144,14 @@ test('a read that fails leaves a scene with no tree without structures, and a ca
   askRayTracing(none)
   assert.equal(none.context.rayTracingRead, undefined)
   assert.equal(hasRayTracing(none), false)
+})
+
+test('a session closed while the file is read wakes nothing', async () => {
+  const closed = new AbortController()
+  const { rt, woken } = asking(() => Promise.resolve({} as RayTracing))
+  ;(rt as { signal: AbortSignal }).signal = closed.signal
+  askRayTracing(rt)
+  closed.abort()
+  await rayTracingLanding(rt)
+  assert.deepEqual(woken, [])
 })

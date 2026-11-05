@@ -7,6 +7,10 @@ import {
   type PageTaskRequest,
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { runPageTask } from './task.ts'
+import { sha256Hex } from '../streaming/sha256Hex.ts'
+import { RAY_TRACING_VERSION } from '../../../../sdk-core/src/contracts/rayTracingAbi.ts'
+import { parseRayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
+import { fileOf } from '../../../../sdk-core/src/lighting/rayTracingFile.fixture.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
@@ -132,4 +136,43 @@ test('a level cut gives its roots, and an assembly of them gives each placement 
   assert.equal(cut.parents!.length, placements * 5)
   for (let k = 0; k < placements; k++) assert.ok(cut.parents![k * 5 + 4] > 0, 'a parent ball')
   assert.ok(assembled.transfer.includes(cut.parents!.buffer as ArrayBuffer))
+})
+
+test('the ray file is parsed where its fingerprint is the one announced, its words transferred, and not otherwise', async () => {
+  const bytes = fileOf()
+  const source = () => bytes.slice().buffer
+  const sha256 = await sha256Hex(source())
+  const version = new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true)
+  const sidecar = { sha256, version }
+  const { answer, transfer } = await runPageTask(
+    requete({ op: 'rayTracing', source: source(), sidecar }),
+  )
+  assert.ok(answer.ok && answer.rayTracing?.file)
+  const expected = parseRayTracing(bytes)
+  assert.deepEqual([...answer.rayTracing.file.records], [...expected.records])
+  assert.deepEqual([...answer.rayTracing.file.nodes], [...expected.nodes])
+  assert.deepEqual([...answer.rayTracing.file.triangles], [...expected.triangles])
+  assert.deepEqual([...answer.rayTracing.file.byPrimitive], [...expected.byPrimitive])
+  const { records, nodes, triangles, corners, maskCorners } = answer.rayTracing.file
+  for (const words of [records, nodes, triangles, corners, maskCorners]) {
+    assert.equal(
+      words.buffer.byteLength,
+      words.byteLength,
+      'each holds its own words, not the file',
+    )
+    assert.ok(transfer.includes(words.buffer as ArrayBuffer), 'handed over, not copied')
+  }
+  const wrong = await runPageTask(
+    requete({ op: 'rayTracing', source: source(), sidecar: { ...sidecar, sha256: 'other' } }),
+  )
+  assert.ok(wrong.answer.ok)
+  assert.deepEqual(wrong.answer.rayTracing, { sha256 })
+})
+
+test('a ray file that does not parse is refused by name across the thread', async () => {
+  const source = fileOf().subarray(0, 20).slice().buffer
+  const sidecar = { sha256: await sha256Hex(source), version: RAY_TRACING_VERSION }
+  const { answer } = await runPageTask(requete({ op: 'rayTracing', source, sidecar }))
+  assert.ok(!answer.ok)
+  assert.equal(answer.refusal, 'INVALID_CACHE')
 })

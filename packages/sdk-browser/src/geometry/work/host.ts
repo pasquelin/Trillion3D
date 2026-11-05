@@ -6,6 +6,7 @@ import type {
   PageTaskBlocks,
   PageTaskField,
   PageTaskOp,
+  PageTaskSidecar,
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 import type { Measured } from '../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import type * as WorkCode from './workCode.ts'
@@ -32,8 +33,9 @@ const arrivedWork = (): typeof WorkCode | undefined =>
   families.pageWork.arrived ? families.pageWork.get() : undefined
 
 /**
- * SHA-256 digest of freshly read page bytes, taken where they landed: `crypto.subtle` hashes off
- * the main thread already, so the bytes are neither transferred to a worker nor copied.
+ * SHA-256 digest of freshly read page bytes, taken where they landed: `crypto.subtle` hashes off the
+ * main thread, after a copy of the bytes on this one, which a page's size makes nothing and a large
+ * file's does not (`rayTracingOffThread`).
  */
 export async function verifyPageBytes(source: ArrayBuffer | Uint8Array<ArrayBuffer>) {
   const started = cpuNow()
@@ -50,7 +52,7 @@ export async function verifyPageBytes(source: ArrayBuffer | Uint8Array<ArrayBuff
  * thread.
  */
 export async function patientTask(
-  op: PageTaskOp,
+  op: Exclude<PageTaskOp, 'rayTracing'>,
   source: Uint8Array,
   name?: string,
   blocks?: PageTaskBlocks,
@@ -72,6 +74,16 @@ export async function cutPagesOffThread(
   packed: ArrayBuffer,
 ): Promise<PageCutPayload> {
   return (await work()).cutPagesOffThread(op, packed)
+}
+
+/** The acceleration structures in `buffer`, checked and parsed off the main thread where a worker lives. **The caller yields its buffer.**
+ *  What the task found, or none where the worker vanished with the buffer. */
+export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTaskSidecar) {
+  const started = cpuNow()
+  const answer = await (await work()).rayTracingOffThread(buffer, sidecar)
+  counters.checked++
+  counters.checkMs += msSince(started)
+  return answer
 }
 
 /** The two CPU halves of a run-time mesh's distance field, in a worker where one lives (`runtimeFields.ts` puts the device between them). */
