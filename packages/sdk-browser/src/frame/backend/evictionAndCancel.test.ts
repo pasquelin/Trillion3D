@@ -1,17 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { drawnPageIds, installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dagLevel } from '../../session/engine/pagesEngine.fixture.ts'
-import { backendOf, quadScene, camera, flushedImage } from './testScenes.fixture.ts'
+import { backendOf, quadScene, camera, flushedImage, packedOf } from './testScenes.fixture.ts'
 import { coarseQuadScene, deepCoarseQuadsEngine } from './coarseQuads.fixture.ts'
 import { settledImage } from './settledImage.fixture.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { Engine } from '../../session/engine/types.ts'
-import { graphDraws } from '../../geometry/selection/drawSource.ts'
 
 test('a host drop deferred for coverage is applied once the pool gives the page its slot to another', async () => {
   installGpuGlobals()
@@ -118,13 +115,7 @@ test('cancelling initial coverage loading cannot publish a ready backend', async
 test('moving opaque cameras use the current GPU selection without CPU reselection', async () => {
   installGpuGlobals()
   const fixture = quadScene()
-  const collected = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
-  const packed = packDagSelection(collected.roots)
+  const packed = packedOf(fixture)
   const { device, draws, buffers } = fakeDevice({ ...BACKEND, packed })
   const events: Array<{ phase: string; context?: Record<string, unknown> }> = []
   const backend = backendOf({

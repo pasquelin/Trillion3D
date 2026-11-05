@@ -47,6 +47,15 @@ function harness() {
   }
 }
 
+/** The harness' runtime with no raster and no visibility buffer yet: no receiver offset to recompute. */
+const bareRuntime = (b: ReturnType<typeof harness>) =>
+  ({
+    ...b.rt,
+    bounce: {},
+    vis: { rootOffsets: createRootOffsets() },
+    gpu: {},
+  }) as unknown as WebgpuPagesRuntime
+
 test('`lit` view with no light: the contract still lights, the image comes out black', () => {
   const b = harness()
   b.store.setView('lit')
@@ -95,12 +104,7 @@ test('the image reads its as-is flags once a row shows one, or under a diagnosti
 test('the resolve with no shadow code is asked by the declared lights, never a slot', () => {
   const b = harness()
   // No visibility buffer yet: no receiver offset to recompute.
-  const rt = {
-    ...b.rt,
-    bounce: {},
-    vis: { rootOffsets: createRootOffsets() },
-    gpu: {},
-  } as unknown as WebgpuPagesRuntime
+  const rt = bareRuntime(b)
   b.store.add({ ...LAMP })
   b.store.add({ ...LAMP, id: 'l1' })
   assert.equal(directLightResources(rt).unshadowed, true, 'no light declares a shadow')
@@ -118,10 +122,7 @@ test('the resolve with no shadow code is asked by the declared lights, never a s
 test('shadowQuality 0 takes every light its shadow: no light casts, and the programs drop their shadow code', () => {
   const b = harness()
   const rt = {
-    ...b.rt,
-    bounce: {},
-    vis: { rootOffsets: createRootOffsets() },
-    gpu: {},
+    ...bareRuntime(b),
     lights: { store: b.store, pageLayout: {} },
   }
   const run = rt as unknown as WebgpuPagesRuntime
@@ -153,12 +154,7 @@ test('shadowQuality 0 takes every light its shadow: no light casts, and the prog
 
 test('a frame with no rectangle light asks for the resolve with no rectangle code', () => {
   const b = harness()
-  const rt = {
-    ...b.rt,
-    bounce: {},
-    vis: { rootOffsets: createRootOffsets() },
-    gpu: {},
-  } as unknown as WebgpuPagesRuntime
+  const rt = bareRuntime(b)
   b.store.add({ ...LAMP })
   assert.equal(directLightResources(rt).rectless, true, 'a point lamp alone')
   const panel: SceneLight = {
@@ -178,10 +174,7 @@ test('a frame with no rectangle light asks for the resolve with no rectangle cod
 test('a frame asks for the shadow read of the kinds its shadowed lights are, never a slot (`ShadowKinds`)', () => {
   const b = harness()
   const rt = {
-    ...b.rt,
-    bounce: {},
-    vis: { rootOffsets: createRootOffsets() },
-    gpu: {},
+    ...bareRuntime(b),
     lights: { store: b.store, pageLayout: {} },
   }
   const key = () => {

@@ -104,15 +104,18 @@ test('page records and cluster roots carry the tree world of their mesh', () => 
   fixture.material.dispose()
 })
 
+/** The roots the collection makes of `fixture`, as its mesh holds them now. */
+const rootsOf = (fixture: ReturnType<typeof blendFixture>) =>
+  collectClusterPages(
+    fixture.source,
+    graphDraws(fixture.source, fixture.associations),
+    fixture.metadata,
+    fixture.indices,
+  ).roots
+
 test('a node placed at its own world is a root drawn at the distances its mesh names', () => {
   const fixture = blendFixture()
-  const collect = () =>
-    collectClusterPages(
-      fixture.source,
-      graphDraws(fixture.source, fixture.associations),
-      fixture.metadata,
-      fixture.indices,
-    ).roots
+  const collect = () => rootsOf(fixture)
   assert.equal(collect()[0].drawDistance, undefined, 'none named: every distance')
   holdDrawDistance(fixture.mesh, { min: 3, max: 90, perInstance: false })
   assert.deepEqual(collect()[0].drawDistance, { min: 3, max: 90, perInstance: false })
@@ -122,13 +125,7 @@ test('a node placed at its own world is a root drawn at the distances its mesh n
 
 test('a node placed at its own world is a root that is an instance of an assembly where its mesh says so', () => {
   const fixture = blendFixture()
-  const collect = () =>
-    collectClusterPages(
-      fixture.source,
-      graphDraws(fixture.source, fixture.associations),
-      fixture.metadata,
-      fixture.indices,
-    ).roots
+  const collect = () => rootsOf(fixture)
   assert.equal(collect()[0].rootParent, undefined, 'none named: it opens at every distance')
   holdRootParents(fixture.mesh, [[6.5, 1.25, -2, 3, 40]])
   assert.deepEqual(collect()[0].rootParent, { error: 6.5, sphere: [1.25, -2, 3, 40] })

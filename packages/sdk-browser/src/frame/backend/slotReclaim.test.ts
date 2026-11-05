@@ -1,15 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { ROW_WORDS } from '../../visibility/types.ts'
 import { drawnPageIds, installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { backendOf, camera } from './testScenes.fixture.ts'
+import { backendOf, camera, packedOf } from './testScenes.fixture.ts'
 import { deepCoarseQuadsScene } from './coarseQuads.fixture.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
-import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { PAGE_INFO } from '../../visibility/pageInfo.ts'
 import { VISIBLE_RECORD_WORDS } from '../../geometry/dag/visible/layout.ts'
 import { VIS_HW, VIS_SW, VISIBLE_HEADER_WORDS } from '../../geometry/dag/visible/layout.fixture.ts'
@@ -24,13 +21,7 @@ const EVICT_IN_USE = 2
 test('GPU camera jumps reclaim detail slots while preserving pinned coarse coverage', async () => {
   installGpuGlobals()
   const fixture = deepCoarseQuadsScene()
-  const collected = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
-  const packed = packDagSelection(collected.roots)
+  const packed = packedOf(fixture)
   const { device, draws, buffers } = fakeDevice({ ...BACKEND, packed })
   const backend = backendOf({
     ...fixture,

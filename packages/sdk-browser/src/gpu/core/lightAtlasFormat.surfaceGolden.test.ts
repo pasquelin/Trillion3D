@@ -1,7 +1,7 @@
 // The surface cache and the passes that read its light, in the word format, write the text, layouts and textures they held before `lightingDataFormat` moved them: golden digests taken before the setting reached them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { digest } from './lightAtlasFormat.digest.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'
@@ -16,12 +16,6 @@ import {
   tracedShadowKernels,
 } from '../../lighting/surfaceCache/lighting/kernels.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
-
-const digest = (value: unknown) =>
-  createHash('sha256')
-    .update(typeof value === 'string' ? value : JSON.stringify(value))
-    .digest('hex')
-    .slice(0, 16)
 
 /** Every text of the surface cache and of the passes whose rays read its light at their hits, keyed by name in `ENGINE_SHADERS`, as the passes held it before the setting existed. */
 // The seven REFLECTION_TRACE_* digests are re-pinned: the front layer's traced format went from rg32uint to rgba32uint and the bilateral pass writes the front depth in its third word (`frontLayer.ts`, `bilateralWgsl.ts`, `viewLayout.ts`). Rebuilt on those files as they were at HEAD, the programs give the old digests exactly, so the surface cache's word format left their text as it was.

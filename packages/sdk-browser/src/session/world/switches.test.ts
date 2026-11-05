@@ -5,7 +5,7 @@ import { sessionOptions } from './options.ts'
 import { worldSwitches } from './switches.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import { DEFAULT_PIXEL_ERROR } from '../../../../sdk-core/src/lod/policy.ts'
-import { idleRuntime, recording } from './switches.fixture.ts'
+import { countingRuntime, idleRuntime, openOnce, recording } from './switches.fixture.ts'
 
 /** No frame drawn yet. */
 const unseen = { last: null }
@@ -23,13 +23,7 @@ function session() {
 // the property flips the open session in place, never reopening it.
 test('temporal antialiasing is given to the session and switched in place', () => {
   const open = session()
-  let renewed = 0,
-    invalidated = 0
-  const runtime = {
-    explorer: null as MeasuredWorld | null,
-    renew: () => void renewed++,
-    invalidate: () => void invalidated++,
-  }
+  const { runtime, counts } = countingRuntime()
   const options = { temporalAntialiasing: false }
   const switches = worldSwitches(options, () => runtime, unseen)
   assert.equal(sessionOptions(options, switches.held).temporalAntialiasing, 'off')
@@ -42,7 +36,7 @@ test('temporal antialiasing is given to the session and switched in place', () =
   assert.equal(sessionOptions(options, switches.held).temporalAntialiasing, 'max', 'kept on reopen')
   switches.temporalAntialiasing = 'medium'
   assert.deepEqual(open.written, ['max', 'medium'], 'another level, in place')
-  assert.deepEqual([renewed, invalidated], [0, 2])
+  assert.deepEqual([counts.renewed, counts.invalidated], [0, 2])
   assert.throws(() => (switches.temporalAntialiasing = 'fine' as never), /temporalAntialiasing/)
 })
 
@@ -77,25 +71,19 @@ test('temporal antialiasing is at its finest level by default, the level resolve
 // #349: `world.effects` is one chain for the world's life, handed to every session it opens; a
 // change of it asks for a frame, and reopens nothing.
 test('the effect chain is given to every session, and a change of it asks for a frame', () => {
-  let renewed = 0,
-    invalidated = 0
-  const runtime = {
-    explorer: null as MeasuredWorld | null,
-    renew: () => void renewed++,
-    invalidate: () => void invalidated++,
-  }
+  const { runtime, counts } = countingRuntime()
   const switches = worldSwitches({}, () => runtime, unseen)
   const chain = switches.held.effects
   assert.equal(sessionOptions({}, switches.held).effects, chain)
   assert.deepEqual(
-    [chain.size, chain.passes.map(({ kind }) => kind), invalidated],
+    [chain.size, chain.passes.map(({ kind }) => kind), counts.invalidated],
     [2, ['motionBlur', 'bloom'], 0],
     'a start',
   )
   chain.add(effect.bloom())
   ;(chain.passes[1] as ReturnType<typeof effect.bloom>).sizeScale = 2
   assert.equal(sessionOptions({}, switches.held).effects, chain, 'the same chain on reopen')
-  assert.deepEqual([invalidated, renewed], [2, 0])
+  assert.deepEqual([counts.invalidated, counts.renewed], [2, 0])
 })
 
 // S32: the page's switches are settings of the world's registry, at the page's priority; each is
@@ -126,21 +114,15 @@ test('the screen error and the bounce are the page’s settings, applied once ea
 // The motion blur's drawing is a family by rule of the world's registry (`MOTION_BLUR_RULES`): the
 // page's settings are written into the session once opened and, after, in place, once each.
 test('how the motion blur is drawn is the page’s setting, applied once each', () => {
-  const { explorer, written, runtime } = recording('setMotionBlur')
+  const rec = recording('setMotionBlur')
+  const { written, runtime } = rec
   const switches = worldSwitches({ motionBlurQuality: 'medium' }, () => runtime, unseen)
   assert.deepEqual(
     [switches.motionBlur.motionBlurQuality, switches.motionBlur.motionBlurHalfResInput],
     ['medium', true],
     'the page’s quality, the reference’s default for the rest',
   )
-  switches.apply(explorer, sessionOptions({}, {}))
-  assert.deepEqual(
-    written.filter(([field]) => field === 'motionBlurQuality'),
-    [['motionBlurQuality', 'medium']],
-    'written into the session once it is open',
-  )
-  written.length = 0
-  runtime.explorer = explorer
+  openOnce(switches, rec, 'motionBlurQuality', 'medium')
   switches.motionBlur = { motionBlurQuality: 'off' }
   switches.motionBlur = { motionBlurQuality: 'off' }
   assert.deepEqual(written, [['motionBlurQuality', 'off']], 'once, in place')
@@ -169,7 +151,8 @@ test('how the motion blur is drawn is the page’s setting, applied once each', 
 // The screen-space ambient occlusion's settings are a family by rule (`AMBIENT_OCCLUSION_RULES`), in the
 // image effects' quality group: the page's are written into the session once opened and, after, in place.
 test('how the ambient occlusion is set is the page’s setting, applied once each', () => {
-  const { explorer, written, runtime } = recording('setAmbientOcclusion')
+  const rec = recording('setAmbientOcclusion')
+  const { written, runtime } = rec
   const switches = worldSwitches({ ambientOcclusionIntensity: 0.8 }, () => runtime, unseen)
   assert.deepEqual(
     [
@@ -179,14 +162,7 @@ test('how the ambient occlusion is set is the page’s setting, applied once eac
     [0.8, 2],
     'the page’s intensity, the reference’s default (200 cm) for the radius, in metres',
   )
-  switches.apply(explorer, sessionOptions({}, {}))
-  assert.deepEqual(
-    written.filter(([field]) => field === 'ambientOcclusionIntensity'),
-    [['ambientOcclusionIntensity', 0.8]],
-    'written into the session once it is open',
-  )
-  written.length = 0
-  runtime.explorer = explorer
+  openOnce(switches, rec, 'ambientOcclusionIntensity', 0.8)
   switches.ambientOcclusion = { ambientOcclusionPower: 3 }
   switches.ambientOcclusion = { ambientOcclusionPower: 3 }
   assert.deepEqual(written, [['ambientOcclusionPower', 3]], 'once, in place')
@@ -199,21 +175,15 @@ test('how the ambient occlusion is set is the page’s setting, applied once eac
 // The volumetric fog's settings are a family by rule too (`VOLUMETRIC_FOG_RULES`), in the shadows'
 // quality group: the page's are written into the session once opened and, after, in place, once each.
 test('how the volumetric fog is drawn is the page’s setting, applied once each', () => {
-  const { explorer, written, runtime } = recording('setVolumetricFog')
+  const rec = recording('setVolumetricFog')
+  const { written, runtime } = rec
   const switches = worldSwitches({ volumetricFogQuality: 'low' }, () => runtime, unseen)
   assert.deepEqual(
     [switches.volumetricFog.volumetricFogQuality, switches.volumetricFog.volumetricFogHistoryShare],
     ['low', 0.9],
     'the page’s quality, the default for the rest',
   )
-  switches.apply(explorer, sessionOptions({}, {}))
-  assert.deepEqual(
-    written.filter(([field]) => field === 'volumetricFogQuality'),
-    [['volumetricFogQuality', 'low']],
-    'written into the session once it is open',
-  )
-  written.length = 0
-  runtime.explorer = explorer
+  openOnce(switches, rec, 'volumetricFogQuality', 'low')
   switches.volumetricFog = { volumetricFogQuality: 'ultra', volumetricFogHistoryShare: 0.8 }
   switches.volumetricFog = { volumetricFogQuality: 'ultra' }
   assert.deepEqual(
@@ -236,21 +206,15 @@ test('how the volumetric fog is drawn is the page’s setting, applied once each
 // quality presets write the atmosphere's levels in: the page's are written into the session once
 // opened and, after, in place, once each.
 test('how the sky is drawn is the page’s setting, applied once each', () => {
-  const { explorer, written, runtime } = recording('setSkyQuality')
+  const rec = recording('setSkyQuality')
+  const { written, runtime } = rec
   const switches = worldSwitches({ atmosphereSamplesMax: 32 }, () => runtime, unseen)
   assert.deepEqual(
     [switches.skyQuality.atmosphereSamplesMax, switches.skyQuality.aerialDepthSlices],
     [32, 16],
     'the page’s cap, the default for the rest',
   )
-  switches.apply(explorer, sessionOptions({}, {}))
-  assert.deepEqual(
-    written.filter(([field]) => field === 'atmosphereSamplesMax'),
-    [['atmosphereSamplesMax', 32]],
-    'written into the session once it is open',
-  )
-  written.length = 0
-  runtime.explorer = explorer
+  openOnce(switches, rec, 'atmosphereSamplesMax', 32)
   switches.skyQuality = { atmosphereSamplesMax: 64, skyTableFast: false }
   switches.skyQuality = { atmosphereSamplesMax: 64 }
   assert.deepEqual(

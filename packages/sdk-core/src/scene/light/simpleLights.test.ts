@@ -194,53 +194,21 @@ test('a fold writes again on a value that differs, a sign of zero or a NaN by `=
     simple.fold()
     return simple.epoch !== epoch
   }
-  assert.equal(
-    moved(() => {}),
-    false,
-  )
-  assert.equal(
-    moved(() => void (lanes.contactView.contactShadowMethod = 1)),
-    true,
-  )
-  assert.equal(
-    moved(() => void (lanes.shadowView.dynamicShadows = false)),
-    true,
-  )
-  assert.equal(
-    moved(() => void (lanes.contactView.contactShadowMethod = 1)),
-    false,
-  )
+  const expectMoved = (write: () => void, expected: boolean, message?: string) =>
+    assert.equal(moved(write), expected, message)
+  expectMoved(() => {}, false)
+  expectMoved(() => void (lanes.contactView.contactShadowMethod = 1), true)
+  expectMoved(() => void (lanes.shadowView.dynamicShadows = false), true)
+  expectMoved(() => void (lanes.contactView.contactShadowMethod = 1), false)
   lanes.contactView.contactShadowMethod = 0
   simple.fold()
-  assert.equal(
-    moved(() => void (lanes.contactView.contactShadowMethod = -0)),
-    false,
-    '-0 === 0',
-  )
-  assert.equal(
-    moved(() => void (lanes.contactView.contactShadowMethod = NaN)),
-    true,
-  )
-  assert.equal(
-    moved(() => {}),
-    true,
-    'NaN is never the value held',
-  )
+  expectMoved(() => void (lanes.contactView.contactShadowMethod = -0), false, '-0 === 0')
+  expectMoved(() => void (lanes.contactView.contactShadowMethod = NaN), true)
+  expectMoved(() => {}, true, 'NaN is never the value held')
   const extra = lanes.contactView as unknown as Record<string, unknown>
   lanes.contactView.contactShadowMethod = 0
   simple.fold()
-  assert.equal(
-    moved(() => void (extra.notHeld = 1)),
-    false,
-    'a field the lights were not written under',
-  )
-  assert.equal(
-    moved(() => void (lanes.contactView.contactShadowMethod = 1)),
-    true,
-  )
-  assert.equal(
-    moved(() => void (extra.notHeld = 2)),
-    true,
-    'written under it now',
-  )
+  expectMoved(() => void (extra.notHeld = 1), false, 'a field the lights were not written under')
+  expectMoved(() => void (lanes.contactView.contactShadowMethod = 1), true)
+  expectMoved(() => void (extra.notHeld = 2), true, 'written under it now')
 })

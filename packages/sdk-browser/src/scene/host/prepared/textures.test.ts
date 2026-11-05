@@ -5,22 +5,26 @@ import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.
 import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
 import type { TableDocument } from '../../../../../sdk-core/src/scene/core/tableDocuments.ts'
 
-// A texture whose only image is an `EXT_texture_webp` one reads the image the table
-// names — the compiler carries the extension's source — as the host loader reads it.
-test('a texture reads the image rank its table row names, a WebP-only one included', async () => {
-  const tables = {
+/** One texture table row on the image of `image` rank, repeating and trilinear. */
+const tableOf = (image: number) =>
+  ({
     textures: [
       {
         name: '',
         sampler: null,
-        image: 1,
+        image,
         wrapS: 'repeat',
         wrapT: 'repeat',
         magFilter: 'linear',
         minFilter: 'linear-mip-linear',
       },
     ],
-  } as unknown as PreparedSceneTables
+  }) as unknown as PreparedSceneTables
+
+// A texture whose only image is an `EXT_texture_webp` one reads the image the table
+// names — the compiler carries the extension's source — as the host loader reads it.
+test('a texture reads the image rank its table row names, a WebP-only one included', async () => {
+  const tables = tableOf(1)
   const document = {
     images: [
       { uri: 'a.png', view: null, mimeType: null, name: '' },
@@ -45,19 +49,7 @@ test('a texture reads the image rank its table row names, a WebP-only one includ
 // A slot naming another coordinate set than the first reads a copy of its texture, which answers to
 // no rank; a copy a transform alone made — or one sent to another set — keeps its texture's rank.
 test('a slot reading another set or moved reads a copy, ranked unless the slot named its own set', async () => {
-  const tables = {
-    textures: [
-      {
-        name: '',
-        sampler: null,
-        image: 0,
-        wrapS: 'repeat',
-        wrapT: 'repeat',
-        magFilter: 'linear',
-        minFilter: 'linear-mip-linear',
-      },
-    ],
-  } as unknown as PreparedSceneTables
+  const tables = tableOf(0)
   const document = {
     images: [{ uri: 'a.png', view: null, mimeType: null, name: '' }],
   } as unknown as TableDocument

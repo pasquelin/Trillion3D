@@ -157,6 +157,23 @@ test('a hair’s tint follows the transmission shadow, and its multiple scatteri
   assert.notDeepEqual(hair(1, 0.5), hair(1, 1))
 })
 
+/** What a model transmits, seen head on, towards a light at direction `l` (specular `h`, cosine `cosine`). */
+const transmission = (model: ReturnType<typeof run>, l: number[], h: number[], cosine: number) =>
+  model.modelTransmission(
+    [1, 1, 1],
+    0.3,
+    [0, 0, 1],
+    [0, 0, 1],
+    l,
+    h,
+    cosine,
+    0,
+    terms(1),
+    false,
+    false,
+    1,
+  ) as number[]
+
 test('an eye’s sclera and iris, and a pixel of no model gives nothing', () => {
   const eye = run({
     pixelModel: PIXEL_MODEL.eye,
@@ -164,51 +181,10 @@ test('an eye’s sclera and iris, and a pixel of no model gives nothing', () => 
     irisCaustic: [0, 0, 1],
     irisNormal: [0, 0, 1],
   })
-  const N = [0, 0, 1],
-    V = [0, 0, 1]
-  const front = eye.modelTransmission(
-    [1, 1, 1],
-    0.3,
-    N,
-    V,
-    [0, 0, 1],
-    [0, 0, 1],
-    1,
-    0,
-    terms(1),
-    false,
-    false,
-    1,
-  ) as number[]
-  const side = eye.modelTransmission(
-    [1, 1, 1],
-    0.3,
-    N,
-    V,
-    [1, 0, 0],
-    [1, 0, 0],
-    0,
-    0,
-    terms(1),
-    false,
-    false,
-    1,
-  ) as number[]
+  const front = transmission(eye, [0, 0, 1], [0, 0, 1], 1)
+  const side = transmission(eye, [1, 0, 0], [1, 0, 0], 0)
   assert.ok(front[0] > 0 && side[0] === 0, `${front} ${side}`)
-  const none = run({}).modelTransmission(
-    [1, 1, 1],
-    0.3,
-    N,
-    V,
-    [0, 0, 1],
-    [0, 0, 1],
-    1,
-    0,
-    terms(1),
-    false,
-    false,
-    1,
-  ) as number[]
+  const none = transmission(run({}), [0, 0, 1], [0, 0, 1], 1)
   assert.deepEqual(none, [0, 0, 0])
   assert.deepEqual(run({}).modelDiffuse([0.2, 0.3, 0.4, 0.5]), [0.2, 0.3, 0.4, 0.5])
 })
