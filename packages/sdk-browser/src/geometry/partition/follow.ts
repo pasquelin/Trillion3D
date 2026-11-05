@@ -44,7 +44,8 @@ export type Placement = {
  */
 export type CellFrame = {
   world?: () => Float64Array
-  /** Whether the rows draw nothing, whatever else says: the cells are loaded and not activated. */
+  /** Whether the rows draw nothing, whatever else says: the cells are loaded and not activated, or
+   *  the placement they place is hidden. */
   hidden?: boolean
   compose?: (
     parent: object,
