@@ -38,7 +38,6 @@ fn foldedPerAxis(e:vec2f)->vec3f{
   x=fx;y=fy;
  }
  return normalize(vec3f(x,y,z));
-}
 }`
 
 const THREADS = 1 << 20
