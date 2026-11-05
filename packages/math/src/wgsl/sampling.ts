@@ -191,7 +191,7 @@ export const loadHeld = wgslFn(
  * silhouette makes the first a jump that the background beyond does not continue —; of two such
  * sides, the straighter; none when neither side continues (a wire, a bar, a far part one texel
  * wide). The one rule of every reader of a depth's slope: the plane the depth pyramid keeps at each
- * pixel, the temporal history's depth slack, the guides' jitter slack.
+ * pixel, the scene depth the guides carry to their own point (`guideDepthLimit`).
  */
 export const surfaceSlopeOf = wgslFn(
   'surfaceSlopeOf',
