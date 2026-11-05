@@ -18,6 +18,7 @@ import { copyWorldCamera } from './camera.ts'
 import { cameraAdopter } from './link.ts'
 import { resolveWorldTarget, type WorldTarget } from './target.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { drawingSize } from '../../gpu/core/drawingSize.ts'
 
 /** A rectangle of the world's canvas, CSS pixels from its top left. */
 export interface ViewRect {
@@ -114,11 +115,12 @@ function measure({ world }: ViewsState, record: ViewRecord) {
     record.handle?.resize(...record.size)
     return undefined
   }
-  const { canvas } = world
-  record.measuredOver[0] = canvas.width
-  record.measuredOver[1] = canvas.height
-  const sx = canvas.width / Math.max(1, canvas.clientWidth),
-    sy = canvas.height / Math.max(1, canvas.clientHeight),
+  const { canvas } = world,
+    drawn = drawingSize(canvas)
+  record.measuredOver[0] = drawn.width
+  record.measuredOver[1] = drawn.height
+  const sx = drawn.width / Math.max(1, canvas.clientWidth),
+    sy = drawn.height / Math.max(1, canvas.clientHeight),
     { x, y, width, height } = record.viewport
   const rect = { x: x * sx, y: y * sy, width: width * sx, height: height * sy }
   record.size[0] = Math.max(1, Math.round(rect.width))
@@ -283,21 +285,27 @@ function viewSettings({ world, records }: ViewsState, record: ViewRecord) {
 const worldView = (state: ViewsState, record: ViewRecord): WorldView =>
   joined(viewPlacement(state, record), viewSettings(state, record))
 
-/** Whether `canvas`'s buffer is no longer the `size` it was measured at. */
-const resized = (canvas: HTMLCanvasElement, size: readonly [number, number]) =>
-  canvas.width !== size[0] || canvas.height !== size[1]
+/** Whether the world's canvas, `drawn` at that size (`drawingSize`), is no longer drawn at the
+ *  `size` a view was measured at. */
+const resized = (
+  drawn: Readonly<{ width: number; height: number }>,
+  size: readonly [number, number],
+) => drawn.width !== size[0] || drawn.height !== size[1]
 
 /** Draws every view due in the frame under way, after its main image (`createDrawFrame`). */
 function drawDue(state: ViewsState, refreshMs: number | null) {
   const { records, drawn, drawnRecords } = state
   drawn.length = drawnRecords.length = 0
   const now = frameStart()
+  // The world canvas's drawing size, read at the first view over a rectangle of it.
+  let over: Readonly<{ width: number; height: number }> | undefined
   for (let index = 0; index < records.length; index++) {
     const record = records[index]
     if (!record.handle || !record.host || !due(record, now, refreshMs)) continue
     // A view over a rectangle of the world's canvas follows that canvas's size, which no observer
     // of its own watches: measured again before it is drawn once that size moved.
-    if (record.viewport && resized(state.world.canvas, record.measuredOver)) measure(state, record)
+    if (record.viewport && resized((over ??= drawingSize(state.world.canvas)), record.measuredOver))
+      measure(state, record)
     copyWorldCamera(record.camera, record.host, record.size[0] / record.size[1])
     const metrics = record.handle.render(record.host, index)
     const info = (record.info ??= { delta: 0, metrics })

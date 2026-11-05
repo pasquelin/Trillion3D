@@ -1,27 +1,45 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as G from '../scene/host/graph/graph.fixture.ts'
-import { createExplorerViewportApi } from './viewportApi.ts'
+import { createExplorerViewportApi, drawnAspect } from './viewportApi.ts'
+import {
+  askDrawingSize,
+  drawingShown,
+  drawingSize,
+  drawingWithdrawn,
+  presentDrawingSize,
+} from '../gpu/core/drawingSize.ts'
 import type { MeasuredWorldOptions } from '../session/options.ts'
 import type { Engine } from '../session/engine/types.ts'
 import type { ViewCamera } from '../camera/world.ts'
 
-test('public resize sizes the page canvas the engine presents into', () => {
+test('public resize sizes the page canvas the engine presents into, once it showed an image by its next image only', () => {
   const canvas = { width: 0, height: 0 } as HTMLCanvasElement
   const viewport: [number, number] = [0, 0]
-  let blanked = 0
+  const camera = { aspect: 0, updateProjectionMatrix: () => {} }
   const api = createExplorerViewportApi({
     check: () => {},
-    engine: { canvasResized: () => blanked++ } as never,
+    engine: {} as never,
     setCapturingSurface: () => {},
-    camera: { aspect: 0, updateProjectionMatrix: () => {} } as never,
+    camera: camera as never,
     canvas,
     viewport,
     options: { manifestUrl: '', pixelRatio: 1.5 },
   })
   api.resize(20, 10)
   assert.deepEqual(viewport, [30, 15])
-  assert.equal(blanked, 1, 'the engine presents into a canvas sizing blanked')
+  assert.deepEqual([canvas.width, canvas.height], [30, 15], 'no image yet: sized at once')
+  // A presenter drew an image over it.
+  presentDrawingSize(canvas, 30, 15)
+  drawingShown(canvas)
+  api.resize(40, 10)
+  assert.deepEqual(viewport, [60, 15], 'the engine draws at the new size')
+  assert.equal(camera.aspect, 4, 'the camera at its shape')
+  assert.deepEqual([canvas.width, canvas.height], [30, 15], 'the image shown kept, never blanked')
+  assert.equal(drawnAspect(canvas), 4)
+  presentDrawingSize(canvas, 60, 15)
+  assert.deepEqual([canvas.width, canvas.height], [60, 15], 'sized by the image drawn at it')
+  drawingWithdrawn(canvas)
 })
 
 // THE CAPTURE VIEW IS AIMED AT A REAL HOST POINT.
@@ -71,4 +89,17 @@ test('captureSurfaceView hands the backend a finite view aimed at the pose targe
   // axis pointing BACK from the target — is `+x`, and the fourth column is the eye.
   assert.ok(Math.abs(elements[8] - 1) < 1e-12, `looks at the target, got ${elements[8]}`)
   assert.deepEqual([elements[12], elements[13], elements[14]], [4, 0, 0])
+})
+
+test('a canvas whose image was withdrawn is sized at once again', () => {
+  const canvas = { width: 8, height: 8 }
+  drawingShown(canvas)
+  askDrawingSize(canvas, 16, 8)
+  assert.deepEqual([canvas.width, canvas.height], [8, 8], 'showing an image: only asked')
+  drawingWithdrawn(canvas)
+  assert.deepEqual([canvas.width, canvas.height], [16, 8], 'blank: it takes the size asked')
+  askDrawingSize(canvas, 20, 10)
+  assert.deepEqual([canvas.width, canvas.height], [20, 10])
+  assert.deepEqual({ ...drawingSize(canvas) }, { width: 20, height: 10 })
+  drawingWithdrawn(canvas)
 })

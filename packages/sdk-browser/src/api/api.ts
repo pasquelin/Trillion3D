@@ -32,7 +32,8 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
   const { partitionsJoin } = inputs
   return {
     ...createExplorerSceneApi({
-      ...{ check, engine, render, flush, capture, scope, canvas, partitionsJoin },
+      ...{ check, engine, render, flush, capture, scope, partitionsJoin },
+      viewport: inputs.viewport,
     }),
     ...createExplorerRenderApi({ check, engine }),
     ...createExplorerViewportApi({

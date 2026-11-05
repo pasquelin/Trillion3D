@@ -17,13 +17,14 @@ type Inputs = {
   flush: () => Promise<void>
   capture: () => Promise<Uint8Array>
   scope: AssetScope
-  canvas: HTMLCanvasElement
+  /** The size the session draws at (`rt.setup.viewport`): a capture's. */
+  viewport: readonly [number, number]
   partitionsJoin: SessionRuntime['partitionsJoin']
 }
 
-/** What the session draws of `poses`, one image each, at the canvas's size, bottom row first. */
+/** What the session draws of `poses`, one image each, at the size it draws at, bottom row first. */
 function viewRenderer(inputs: Inputs) {
-  const { check, engine, render, flush, capture, scope, canvas } = inputs
+  const { check, engine, render, flush, capture, scope, viewport } = inputs
   return async (poses: readonly CameraPose[]): Promise<StablePreview[]> => {
     check()
     const views: StablePreview[] = []
@@ -35,8 +36,9 @@ function viewRenderer(inputs: Inputs) {
         scope,
         origin: 'bottom-left',
         rgba: rgba.slice(),
-        width: canvas.width,
-        height: canvas.height,
+        // The size it was drawn at: a capture never presents, so the canvas may not have taken it.
+        width: viewport[0],
+        height: viewport[1],
         backend: engine.id,
       })
     }

@@ -3,6 +3,9 @@
 The drawing buffer follows the canvas's CSS box, `pixelRatio` the browser's, unless set;
 `world.resize(width, height)` sets a size, omitted arguments reading the CSS box. A canvas hidden or
 zero-size at creation needs an explicit `resize()` or showing first; one hidden later keeps its size.
+Once the canvas has shown an image, a new size is taken by the first image drawn at it
+(`canvas.width` follows then): meanwhile the canvas keeps the last image, stretched to its box, never
+a blank frame while the device makes the targets of that size.
 
 `world.pixelError`: DAG cut's screen error in pixels (`1` default; `0` keeps the exact leaves; larger
 selects coarser pages when cached). `pose.fromBounds(box)` frames a box, `pose.pointOfInterest(name,

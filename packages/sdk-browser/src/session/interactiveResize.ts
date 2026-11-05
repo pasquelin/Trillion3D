@@ -21,12 +21,38 @@ export type ResizeWiring = {
 const hidden = (canvas: HTMLCanvasElement, original: MeasuredWorldOptions) =>
   (!original.width && canvas.clientWidth < 1) || (!original.height && canvas.clientHeight < 1)
 
+/** Whether the box measured, `size`, is the buffer's own on every axis measured: a box that
+ *  follows its buffer shows it at one CSS pixel a buffer pixel, whatever the ratio. */
+const boxIsBuffer = (
+  canvas: HTMLCanvasElement,
+  original: MeasuredWorldOptions,
+  size: { width: number; height: number; pixelRatio: number },
+) =>
+  size.pixelRatio !== 1 &&
+  (original.width === undefined || original.height === undefined) &&
+  (original.width !== undefined || size.width === canvas.width) &&
+  (original.height !== undefined || size.height === canvas.height)
+
+/** Refused: the canvas's CSS box follows its drawing buffer, which the session sizes from it. */
+const layoutRefused = () =>
+  new EngineError(
+    'INVALID_CANVAS_LAYOUT',
+    'Set canvas CSS width and height independently of its drawing buffer',
+  )
+
 /**
  * THE ONE FOLLOWER OF THE CANVAS'S SIZE, whoever leads the frames: it measures the CSS box and the
  * display's ratio (`interactiveSize`) and, when they changed since its last measure, brings the
  * drawing buffer — and the camera's aspect — to them; true when it did. The session's own loop
  * calls it from its listeners (`interactiveResize`), a world its page leads before each frame it
  * draws. A size set by hand (`resize`) holds until the box itself changes.
+ *
+ * A box that follows its buffer is refused by name. Before the canvas shows an image its buffer is
+ * sized at once (`askDrawingSize`), and the box seen moving with it; after, the buffer takes a size
+ * with the image drawn at it, so such a box grows by the ratio at each image: three measures in a
+ * row whose box is the buffer's own (`boxIsBuffer`) refuse it — the first may be a box at ratio 1,
+ * which is its buffer's, moved to a denser display; a page that then sets its box to exactly its
+ * buffer's size twice in a row makes no layout a page makes.
  */
 export function canvasFollower(
   runtime: Pick<SessionRuntime, 'canvas' | 'options' | 'state'>,
@@ -34,7 +60,8 @@ export function canvasFollower(
   original: MeasuredWorldOptions,
 ) {
   const { canvas, options, state } = runtime
-  let last = { width: options.width, height: options.height, pixelRatio: options.pixelRatio }
+  let last = { width: options.width, height: options.height, pixelRatio: options.pixelRatio },
+    strikes = 0
   return () => {
     if (state.disposed || hidden(canvas, original)) return false
     const size = interactiveSize(canvas, original)
@@ -45,16 +72,15 @@ export function canvasFollower(
     )
       return false
     last = size
+    strikes = boxIsBuffer(canvas, original, size) ? strikes + 1 : 0
+    if (strikes > 2) throw layoutRefused()
     Object.assign(options, size)
     explorer.resize(size.width, size.height)
     if (
       (original.width === undefined && Math.floor(canvas.clientWidth) !== size.width) ||
       (original.height === undefined && Math.floor(canvas.clientHeight) !== size.height)
     )
-      throw new EngineError(
-        'INVALID_CANVAS_LAYOUT',
-        'Set canvas CSS width and height independently of its drawing buffer',
-      )
+      throw layoutRefused()
     return true
   }
 }
