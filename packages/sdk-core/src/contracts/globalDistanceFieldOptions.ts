@@ -61,9 +61,10 @@ import {
  *   while a ray is marched through the field, the voxels along a clipmap and the half-extent of the
  *   first clipmap, each next twice the one before, take these in place of `globalDistanceFieldResolution`,
  *   `globalDistanceFieldViewDistance` and `globalDistanceFieldClipmapExponent`;
- * - `globalDistanceFieldTraceViewDistance` (20000): the distance the scene is kept to while rays are
- *   marched through the field; the clipmaps are `globalDistanceFieldClipmaps` and one more where the
- *   extent of the clipmap after them reaches it, two more where the extent of the second after them does;
+ * - `globalDistanceFieldTraceViewDistance` (80000; DEVIATION, declared: the reference's is 20000, its far field being a second hardware
+ *   trace): the distance the scene is kept to while rays are marched through the field; the clipmaps are `globalDistanceFieldClipmaps` and
+ *   one more where the extent of the clipmap after them reaches it, two more where the extent of the second after them does, so a reflected
+ *   ray meets what stands far off when the screen does not show it: on long-district's panes a tower off the screen was in no reflection;
  * - `globalDistanceFieldCoveredExpandSurfaceScale` (1) and
  *   `globalDistanceFieldNotCoveredExpandSurfaceScale` (0.6): the scale of the half voxel by which a
  *   marched ray expands the surface it meets, to close surfaces thinner than the gap between two
@@ -126,7 +127,7 @@ export const GLOBAL_DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
     nonNegativeSetting('globalDistanceFieldMinMeshRadiusInVoxels', 0.5),
     countSetting('globalDistanceFieldTraceResolution', 252, 1),
     positiveSetting('globalDistanceFieldTraceClipmapExtent', 2500),
-    positiveSetting('globalDistanceFieldTraceViewDistance', 20000),
+    positiveSetting('globalDistanceFieldTraceViewDistance', 80000),
     nonNegativeSetting('globalDistanceFieldCoveredExpandSurfaceScale', 1),
     nonNegativeSetting('globalDistanceFieldNotCoveredExpandSurfaceScale', 0.6),
     flagSetting('globalDistanceFieldSimpleCoverageBasedExpand', false),

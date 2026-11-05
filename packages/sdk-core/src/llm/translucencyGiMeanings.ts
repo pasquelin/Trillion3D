@@ -42,7 +42,7 @@ export const TRANSLUCENCY_GI_MEANINGS: Readonly<Record<TranslucencyGiField, stri
   translucencyGiGridDistributionZScale:
     'Slices per doubling of the depth, above 0; 4 by default. More slices resolve depth finer.',
   translucencyGiEndDistance:
-    'Metres from the camera, 0.01 to 1000; 80 by default. The depth of the last slice; a surface past it reads that slice. It is multiplied by globalDistanceFieldTraceViewDistance over 20000 (a scale held to 0.1 to 100, the result to the same range), so the default view distance leaves it as set.',
+    'Metres from the camera, 0.01 to 1000; 80 by default. The depth of the last slice; a surface past it reads that slice. It is multiplied by globalDistanceFieldTraceViewDistance over 20000 centimetres (a scale held to 0.1 to 1, the result to the same range), so the default view distance leaves it as set.',
   translucencyGiTracingResolution:
     'Whole number from 1 to 16; 3 by default. A cell traces this number squared of cones, along the sides of its octahedron.',
   translucencyGiMaxRayIntensity:

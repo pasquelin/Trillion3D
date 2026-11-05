@@ -65,7 +65,8 @@ fn countScreenEnded(begun:ReflectionScreenTexel,marched:ScreenHit,hit:bool,g:vec
    let past=reflectionPast(worldAt(H.xy,depth),H.xy,depth);
    let noise=reflectionEdgeNoise(g);
    why=REFLECTION_ENDED_REJ_HISTORY;
-   if(!past.valid){why=REFLECTION_ENDED_REJ_PAST;}
+   if(reflectionScreenMet){why=REFLECTION_ENDED_REJ_FIELD;}
+   else if(!past.valid){why=REFLECTION_ENDED_REJ_PAST;}
    else if(reflectionHitVignette(H.xy,past.pixel)<noise){why=REFLECTION_ENDED_REJ_VIGNETTE;}
   }
  }
@@ -185,7 +186,8 @@ fn traceScreenEnd(begun:ReflectionScreenTexel,marched:ScreenHit,g:vec2u)->Reflec
   textureStore(traceOut,vec2i(g),freshPack(b.radiance,b.distance));
   return ReflectionMissed(vec2u(0u),false);
  }
- return ReflectionMissed(vec2u(g.x|(g.y<<16u),bitcast<u32>(b.distance)),true);
+ // The distance's lowest bit says the screen met a surface there (\`reflectionScreenMet\`): whoever reads the distance alone loses nothing of it.
+ return ReflectionMissed(vec2u(g.x|(g.y<<16u),(bitcast<u32>(b.distance)&~1u)|select(0u,1u,reflectionScreenMet)),true);
 }`
 
 /** The screen stage's kernel `traceScreen`, which lists the rays its group missed. */
@@ -266,6 +268,7 @@ fn reflectionAskTriangles(x:u32,begin:f32,own:ReflectingPoint,g:vec2u){
  *  walk through the triangles stopped short (reflectionWalkStopped) is left: the field's answer stands. */
 fn traceSceneRay(missed:vec2u){
  let g=vec2u(missed.x&0xffffu,missed.x>>16u);
+ ${hardware ? '' : 'reflectionScreenMet=(missed.y&1u)!=0u;'}
  ${hardware ? 'if(reflectionWalkStopped(g)){return;}' : ''}
  let texel=vec2i(g);
  let coord=vec2i(reflectionPickedPixel(g));

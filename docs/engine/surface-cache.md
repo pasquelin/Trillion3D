@@ -10,6 +10,7 @@ leaves when none read it for 256 images. Code: `packages/sdk-core/src/lighting/s
 (CPU), `packages/sdk-browser/src/lighting/surfaceCache/` (GPU).
 
 The GPU side exists only while a diagnostic view or reading pass asks (`demandSurfaceCache`). Memory:
+
 - 454 MiB at the default 4096 (seven 32-bit layers), 117 MiB at 2048, 33 MiB at 1024; each plus the
   capture atlas (5 MiB) and 9 MiB for the capture's surfaces.
 - `surfaceCacheCompress` 1 (default; compresses nothing on WebGPU) or 2 with `texture-compression-bc`
@@ -19,6 +20,7 @@ Memory is one request to the device's budget (`ledgerAdmitted`); with no room th
 `metrics.surfaceCache.why` says so.
 
 Each image of the main view, after the distance fields (`encodeSurfaceCache`):
+
 1. placements follow the cut's roots (`placements.ts`: a root whose mesh keeps cards, an HLOD cell's
    actors by their field's stand-ins);
 2. the atlases are made at the settings' size;
@@ -28,6 +30,10 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
 4. captured pages are drawn, shaded, resolved, copied in one compute pass (`SURFACE_CACHE_PASS`,
    `surfaceCache` stage of the profile).
 
+- **What holds still costs nothing.** A page is captured again only when what the cards draw changed: a material
+  (`recapture`), or what landed, a tile or a page of geometry, once the stream of them stops and the view holds still (`landingFollow.ts`), when every page
+  is drawn again within `surfaceCacheCardCaptureRefreshFraction` of the budget. A still view is not held before they are (`cardsOwed`).
+  A graph that runs on the time refreshes every page for as long as it is worn.
 - **Raster seam** (`capture/raster.ts`, `setCardRaster`). A page is an orthographic view along the
   card's depth axis (`cardPageView`, `atlasViewProjection`); the raster draws into the capture atlas,
   returning the images drawn. With none plugged in no page is made.
@@ -46,6 +52,7 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
   with `surfaceCacheDilationMode` 2 a texel with no surface gets the mean of its neighbours.
   **Lights** writes the starting light: the carried light, and as final light captured albedo over π
   times it plus captured emission; none without `surfaceCacheResampleLighting`.
+
 - **Compressed atlas** (`compress.ts`, `compressWgsl.ts`; `surfaceCacheCompress` 1 and 2). After the
   copy, a kernel per layer (BC7 albedo, BC5 normal, BC6H emission) encodes the pages' 4 × 4 blocks into
   a staging buffer; `copyBufferToTexture` per page rectangle and layer fills the atlas
@@ -56,9 +63,9 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
   `scEvaluate` (the light there), with `feedback` the finer page the cone would read; `scGlobalHit`
   is in `hitWgsl.ts`.
 - **Feedback** (`feedbackBuffer.ts`, `feedbackWgsl.ts`; `surfaceCacheFeedback`, `…FeedbackTileSize`
-  16, `…FeedbackMinPageHits` 16, `…FeedbackUniqueElements` 1024). An image's rays write, in one pixel
+  16, `…FeedbackMinPageHits` 1, `…FeedbackUniqueElements` 1024). An image's rays write, in one pixel
   per tile (moving each image, `feedbackTileJitter`), the card, the level the cone calls for (half a
-  level coarser than its footprint) and the page they would have read; distinct elements are listed
+  level coarser than its footprint, `…FeedbackResLevelBias`; a level finer for a reflected ray, `…FeedbackHiResLevelBias`) and the page they would have read; distinct elements are listed
   with their counts (at most `…FeedbackUniqueElements`). The update takes the
   newest list (`UpdateView.feedback`): a page in the atlas that was read is kept; one hit more than
   `…MinPageHits` times and not in the atlas is requested, behind the coarse mips.
@@ -89,6 +96,7 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
     again after the radiosity.
 
   Probe atlases: 64 + 24 MiB at 4096. Lighting settles in 256 images.
+
 - **Who reads the cache.** The reflections' and screen probes' scene stages, the radiance cache's
   trace, the world probes' update and the radiosity read the final light at a global-field hit with
   `scGlobalHit` (`surfaceHitReads`; only the reflections ask for the finest page and feedback). The global illumination level (`screenProbes`) sets the defaults of atlas side, cards' density and

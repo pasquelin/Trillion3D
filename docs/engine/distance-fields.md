@@ -132,7 +132,7 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
   - While rays march, the field takes `globalDistanceFieldTraceResolution` (252 voxels) and
     `globalDistanceFieldTraceClipmapExtent` (2500 cm, each next twice the previous) instead of its
     own sizes, and the options' clipmaps plus one where the next extent reaches
-    `globalDistanceFieldTraceViewDistance` (20000 cm; 40000 gives a fifth, 80000 a sixth), plus two
+    `globalDistanceFieldTraceViewDistance` (80000 cm, which gives a sixth; 40000 a fifth), plus two
     where the one after's does; its pages keep the coverage atlas, and the object grid while a pass
     reads it (`resourceShape`; a field composited without them is remade). Atlas as buffer holds at
     most the pages the device binds in one buffer.

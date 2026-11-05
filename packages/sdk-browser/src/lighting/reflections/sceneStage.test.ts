@@ -62,6 +62,33 @@ test('a surface no card of the cache gives any light of is a black hit at the ma
   assert.ok(Math.abs(dark.answer.distance - 0.5) < 1e-6, `${dark.answer.distance}`)
 })
 
+test('what the screen met stays what the screen shows where the field does not hold it or no card lights it', () => {
+  const litHolds = [0.2, 0.4, 0.6, 1]
+  const at = (options: Parameters<typeof sceneStage>[0]) =>
+    sceneStage({ met: true, litHolds, ...options })(origin, ahead, [0, 0], 10)
+  const shown = [0.2, 0.4, 0.6]
+  // The field holds it, within two voxels of where the screen met it, and a card lights it: the scene's answer.
+  const vouched = at({ hit: 10.2 })
+  assert.deepEqual(vouched.answer.color, [1, 0.5, 0.25])
+  assert.equal(vouched.open, false)
+  // The march passes it and meets nothing: a mesh too small for its clipmap.
+  const passed = at({})
+  assert.deepEqual([passed.answer.color, passed.answer.hit, passed.open], [shown, true, false])
+  assert.equal(passed.answer.distance, 10)
+  // The march passes it and meets the wall behind.
+  const beyond = at({ hit: 60 })
+  assert.deepEqual([beyond.answer.color, beyond.answer.distance], [shown, 10])
+  // The field holds it, no card lights it.
+  const cardless = at({ hit: 10.2, light: null })
+  assert.deepEqual([cardless.answer.color, cardless.answer.distance], [shown, 10])
+  // The lit image no longer holds the point: the march's answer stands.
+  const lost = at({ hit: 60, litHolds: [0, 0, 0, 0] })
+  assert.deepEqual([lost.answer.color, lost.answer.distance], [[1, 0.5, 0.25], 60])
+  // A ray the screen did not stop on is the march's alone.
+  const missed = sceneStage({ litHolds })(origin, ahead, [0, 0], 10)
+  assert.deepEqual([missed.answer.hit, missed.open], [false, true])
+})
+
 test('a march that meets nothing leaves the scene; one the screen followed to the longest ray leaves it as well', () => {
   const nothing = sceneStage({ steps: 40 })(origin, ahead)
   assert.equal(nothing.fate, 'open', 'the cache is not read: the field met nothing')

@@ -143,7 +143,8 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    return;
   }
  }
- pendingMesh.entries[slot]=vec2u(entry.x,bitcast<u32>(left));
+ // The distance's lowest bit stays what the screen stage said of it (\`reflectionScreenMet\`), while the distance is the one it said it of.
+ pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~1u,entry.y,left==bitcast<f32>(entry.y)));
 }`,
   )
 

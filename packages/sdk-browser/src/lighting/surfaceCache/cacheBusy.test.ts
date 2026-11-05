@@ -23,7 +23,7 @@ function closing(stats: Partial<typeof NO_STATS> = {}) {
     settings: { surfaceCacheFreeze: false, surfaceCacheFreezeUpdateFrame: 0 },
     tables: { bytes: 0 },
     placements: { count: 0 },
-    tiles: { waiting: false },
+    landings: { waiting: false },
     busy: false,
   } as unknown as SurfaceCacheFrameState
 }

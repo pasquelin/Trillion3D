@@ -41,10 +41,10 @@ const placement = (id: number, meshCards = -1): Placement => ({
 const view = {
   origins: [[0, 0, 0]] as [number, number, number][],
   orthographic: false,
-  clipmapExtent: 100000,
+  reach: 100000,
   addTranslucent: true,
 }
-const limits = cardLimits(defaults, false, view.clipmapExtent)
+const limits = cardLimits(defaults, false, view.reach)
 
 const bits = (value: number) => new Uint32Array(Float32Array.of(value).buffer)[0]!
 
@@ -91,7 +91,7 @@ test('with the setting on the update applies the lists and leaves the CPU test a
   const view = {
     origins: [[0, 0, 0]] as [number, number, number][],
     orthographic: false,
-    clipmapExtent: 100000,
+    reach: 100000,
   }
   updateSurfaceCache(cache, settings, view)
   assert.equal(cache.stats.meshCardsToAdd, 0)

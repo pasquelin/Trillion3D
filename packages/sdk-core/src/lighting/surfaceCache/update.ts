@@ -36,7 +36,7 @@ export interface UpdateView extends CardView {
   readonly reset?: boolean
   /** With `surfaceCacheGpuDrivenUpdate`, the lists the GPU's pass wrote that an earlier image's copy brought back, when one has arrived: the placements to give mesh cards and to take them from, in place of the CPU's test. */
   readonly sceneOps?: SceneOps
-  /** Whether what the surfaces show changed this image without a material being written: the texture tiles settled, a graph runs on the time, a streaming page landed that a card may draw. */
+  /** Whether what the surfaces show changed this image without a material being written: what landed settled, a graph runs on the time. */
   readonly surfacesChanged?: boolean
   /** Whether the optional pages are asked to leave the atlas this image (`surfaceCacheForceEvictHiResPages` turned on). */
   readonly forceEvictHiResPages?: boolean
@@ -89,7 +89,7 @@ export function updateSurfaceCache(
   const budget = maxTileCapturesPerFrame(settings)
   let work: CaptureWork = { pages: [], texels: 0, hasCardCopy: false, reset: false }
   if (budget > 0) {
-    const limits = cardLimits(settings, view.orthographic, view.clipmapExtent)
+    const limits = cardLimits(settings, view.orthographic, view.reach)
     if (settings.surfaceCacheGpuDrivenUpdate) {
       if (view.sceneOps) applySceneOps(cache, view.sceneOps, view, limits)
     } else cullPlacements(cache, view, limits)

@@ -64,7 +64,7 @@ const TRANSLUCENCY_GI_LIGHTING_DATA_FORMATS = ['global', 'r11g11b10', 'rgba16', 
  *  `translucencyGiGridDistributionLogZOffset`, 1 — the logarithm's offset;
  *  `translucencyGiGridDistributionZScale`, 4 — the slices a doubling of the depth holds;
  *  `translucencyGiEndDistance`, 80 — metres, the depth of the last slice, scaled by the scene's view distance (`globalDistanceFieldTraceViewDistance`) over
- *  20000 centimetres, the scale held to 0.1 to 100;
+ *  20000 centimetres, the reference's default, the scale held to 0.1 to 1;
  *  `translucencyGiTracingResolution`, 3 — the cones a cell traces along a side of its octahedron;
  *  `translucencyGiMaxRayIntensity`, 20 — the most a cone brings back, in the units of the image's exposure;
  *  `translucencyGiGridCenterOffsetFromDepthBuffer`, 0.5 — cells, how far in front of the depth a cell's trace point is held, negative none;

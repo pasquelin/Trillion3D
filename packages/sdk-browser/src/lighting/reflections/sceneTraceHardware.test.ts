@@ -103,8 +103,8 @@ fn testWork()->u32{return reflectionWork;}`,
       reflectionHitSpread: (cone: number) => cone,
       // The lit image is read once for the mark and for what the hit shows: here it never wins.
       reflectionEdgeNoise: () => 0.5,
-      reflectionHeld: () => [0, 0, 0, 0],
       reflectionHeldWins: () => false,
+      reflectionLitHolds: () => [0, 0, 0, 0],
       reflectionSeenFrom: (...args: unknown[]) => ((asked.seen = args), args[0]),
     },
   )
@@ -209,7 +209,7 @@ test('the lit image a hit may take is read once, for the mark of the hits to lig
     text.indexOf('fn reflectionHardwareHit'),
     text.indexOf('struct ReflectionSceneRay'),
   )
-  assert.equal(hit.split('reflectionHeld(').length - 1, 1)
+  assert.equal(hit.split('reflectionLitHolds(').length - 1, 1)
   assert.equal(hit.split('reflectionEdgeNoise(').length - 1, 1)
   assert.match(hit, /!light\.valid&&!screen/)
   assert.match(hit, /reflectionSeenFrom\(light\.radiance,held,screen,at,hit\.normal\)/)
