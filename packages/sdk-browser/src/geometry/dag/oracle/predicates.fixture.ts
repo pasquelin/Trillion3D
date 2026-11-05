@@ -9,8 +9,7 @@ import {
   worldOf,
 } from '../records.fixture.ts'
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
-import { dagScratch, projectedError } from './math.fixture.ts'
-import { drawsCluster } from '../../cut/rule.fixture.ts'
+import { dagScratch, kernelRule, projectedError } from './math.fixture.ts'
 import type { DescentFlags } from './descent.fixture.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 
@@ -31,7 +30,7 @@ type PredicateContext = {
   nodeFlags: Pick<DescentFlags, 'at'>
   planes: Float64Array[]
   views: number[][]
-  stretches: number[]
+  scales: number[]
   focal: number
   near: number
   perspective: number
@@ -41,7 +40,7 @@ type PredicateContext = {
 }
 
 export function createDagOraclePredicates(context: PredicateContext) {
-  const { records, nodeFlags, planes, views, stretches, focal, near, perspective } = context
+  const { records, nodeFlags, planes, views, scales, focal, near, perspective } = context
   const visible = (index: number) => {
     // The owner node lives in the cold, outside what each frame pass rereads.
     const node = ownerOf(records, index),
@@ -63,14 +62,14 @@ export function createDagOraclePredicates(context: PredicateContext) {
       hot[sphere + 2],
       hot[sphere + 3],
       views[w],
-      stretches[w],
+      scales[w],
       focal,
       near,
       perspective,
     )
   }
   /** The cut rule (`../../cut/rule.ts`) on page `index`, under the residency given. */
-  const rule = context.rule ?? drawsCluster
+  const rule = context.rule ?? kernelRule
   const draws = (index: number, threshold: number, ready: boolean, childReady: boolean) =>
     rule(ready, bandPixels(index, 1), bandPixels(index, 0), childReady, threshold, index)
   return { visible, draws }
