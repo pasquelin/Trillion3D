@@ -101,12 +101,12 @@ test('the occluder distance is the blocked texels’, a texel no page maps lets 
 })
 
 test('a local light’s read is the same filter on its map, none where no page maps the window', () => {
-  const LOCALS = vsmLocalsProjectionWgsl(LAYOUT)
+  const LOCALS = vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint')
   const local = (word: number) => {
     const run = over(LOCALS, 'vsmLocalFiltered', wall(10), word)
-    return (u: number) =>
-      (plane = [0, 0]) &&
-      run.vsmLocalFiltered!(
+    return (u: number) => {
+      plane = [0, 0]
+      return run.vsmLocalFiltered!(
         {
           handle: { id: 0 },
           pInMap: [u / TEXELS, Y / TEXELS, 0.5],
@@ -116,6 +116,7 @@ test('a local light’s read is the same filter on its map, none where no page m
         [0, 0, 1],
         -1,
       )
+    }
   }
   const read = local(MAPPED)
   assert.equal(read(6).shadowFactor, 0)
@@ -125,7 +126,7 @@ test('a local light’s read is the same filter on its map, none where no page m
 })
 
 test('a texel past a local map’s edge reads the edge’s: a cube face’s seam leaks no light', () => {
-  const LOCALS = vsmLocalsProjectionWgsl(LAYOUT)
+  const LOCALS = vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint')
   const run = over(LOCALS, 'vsmLocalFiltered', () => 0.9)
   plane = [0, 0]
   // 0.6 of a texel inside the right edge: the window's last column lies past it, and reads the edge's
