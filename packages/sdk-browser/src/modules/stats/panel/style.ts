@@ -32,13 +32,37 @@ export const NONE_COLOURS = ['#1a1d23', '#4b5563'] as const,
 /** The one background of the instruments: the panel, the details window and the window's sticky
  *  table headers wear the same colour, so every level reads as one surface; opaque enough to read
  *  over any view without blurring it, which would have the compositor filter the view under the
- *  panel on every image. */
-export const SURFACE_COLOUR = 'rgba(15,18,24,.94)'
+ *  panel on every image. Its edge, its shadow and its radius, the text's colour and shadow: the
+ *  frame's tokens (`--surface`, `--surface-edge`, `--surface-shadow`, `--surface-r`, `--text`,
+ *  `--text-shadow`). */
+const SURFACE_TOKENS = `--surface:rgba(15,18,24,.94);--surface-edge:1px solid rgba(255,255,255,.12);
+  --surface-shadow:0 .6em 2em rgba(0,0,0,.4);--surface-r:.6em;--text:#e5e7eb;--text-shadow:0 1px 1px rgba(0,0,0,.35)`
+
+/** The verdicts' colours of the image's time: within the budget, within twice it, past it. */
+const OK_COLOUR = '#4ade80',
+  WARN_COLOUR = '#fb923c',
+  BAD_COLOUR = '#f87171'
 
 /** The surface's declarations, shared by the panel and the details window (`details/style.ts`):
  *  its colour, its edge and its shadow. */
-export const SURFACE = `background:${SURFACE_COLOUR};border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 .6em 2em rgba(0,0,0,.4)`
+export const SURFACE =
+  'background:var(--surface);border:var(--surface-edge);box-shadow:var(--surface-shadow)'
+
+/**
+ * The folded panel — the header alone — as its host dresses it: the custom properties a page sets
+ * on any parent of the canvas, which the panel inherits, each standing for the instruments' own
+ * where it is not set, so a page that sets none sees the panel as before. `--t3s-folded-surface`,
+ * `-border`, `-shadow`, `-radius`, `-text`, `-text-shadow`, `-rule` (the thin rule between its
+ * groups), `-ok`, `-warn` and `-bad` (the dot's and the rate's verdicts), and `-blur` (a
+ * `backdrop-filter`, none by default: a blur has the compositor filter the view under the header on
+ * every image, the host's choice to pay). A value its declaration refuses leaves it at its initial
+ * value, as CSS does with any custom property. Open, the panel keeps its one surface.
+ */
+const FOLDED = `.t3s[data-compact]{width:auto;background:var(--t3s-folded-surface,var(--surface));
+  border:var(--t3s-folded-border,var(--surface-edge));box-shadow:var(--t3s-folded-shadow,var(--surface-shadow));
+  border-radius:var(--t3s-folded-radius,var(--surface-r));color:var(--t3s-folded-text,var(--text));
+  text-shadow:var(--t3s-folded-text-shadow,var(--text-shadow));backdrop-filter:var(--t3s-folded-blur,none);
+  --ok:var(--t3s-folded-ok,${OK_COLOUR});--warn:var(--t3s-folded-warn,${WARN_COLOUR});--bad:var(--t3s-folded-bad,${BAD_COLOUR})}`
 
 /**
  * The panel's stylesheet: inline, so the panel needs no file, font or framework of the page. The
@@ -55,27 +79,27 @@ export const SURFACE = `background:${SURFACE_COLOUR};border:1px solid rgba(255,2
  */
 export const STYLE = `
 .t3s-frame{position:absolute;inset:0;container-type:size;pointer-events:none;
-  --ok:#4ade80;--warn:#fb923c;--bad:#f87171;--gpu:${GPU_COLOUR};--cpu:${CPU_COLOUR};
+  --ok:${OK_COLOUR};--warn:${WARN_COLOUR};--bad:${BAD_COLOUR};--gpu:${GPU_COLOUR};--cpu:${CPU_COLOUR};${SURFACE_TOKENS};
   --accent:#3b82f6;--accent-soft:rgba(59,130,246,.3);--row-h:1.85em;--ctl-h:1.5em;--ctl-r:.42em;
   --ctl-line:rgba(255,255,255,.2);--ctl-hover:rgba(255,255,255,.42);--ctl-fill:rgba(255,255,255,.04)}
 .t3s{position:absolute;z-index:5;pointer-events:auto;box-sizing:border-box;
   --w1:clamp(15rem,26cqw,24rem);width:var(--w1);max-width:calc(100% - 1.5rem);max-height:calc(100% - 1.5rem);
   min-width:min-content;display:flex;flex-direction:column;
   font:500 clamp(9px,calc(0.38cqw + 6.6px),12px)/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  color:#e5e7eb;${SURFACE};border-radius:.6em;font-variant-numeric:tabular-nums;user-select:none;
-  text-shadow:0 1px 1px rgba(0,0,0,.35)}
+  color:var(--text);${SURFACE};border-radius:var(--surface-r);font-variant-numeric:tabular-nums;user-select:none;
+  text-shadow:var(--text-shadow)}
 .t3s[data-empty]{display:none}
 .t3s[data-corner=bottom-left]{left:.75rem;bottom:.75rem}
 .t3s[data-corner=top-left]{left:.75rem;top:.75rem}
 .t3s[data-corner=bottom-right]{right:.75rem;bottom:.75rem}
 .t3s[data-corner=top-right]{right:.75rem;top:.75rem}
-.t3s[data-compact]{width:auto}
+${FOLDED}
 .t3s[data-compact] .t3s-body,.t3s[data-compact] .t3s-tags{display:none}
 .t3s[data-compact] .t3s-head{max-width:none}
 .t3s[data-dragging]{opacity:.85;cursor:grabbing}
 .t3s-head{display:flex;align-items:baseline;gap:.55em;padding:.45em .7em;cursor:pointer;
   white-space:nowrap;touch-action:none;outline:none;max-width:var(--w1);box-sizing:border-box}
-.t3s-head:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);border-radius:.6em}
+.t3s-head:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);border-radius:inherit}
 .t3s-dot{width:.55em;height:.55em;border-radius:50%;background:currentColor;align-self:center;flex:none}
 .t3s-big{font-size:1.25em;font-weight:700;min-width:2.2ch;text-align:end}
 .t3s-u{opacity:.6;font-size:.85em}
@@ -87,7 +111,7 @@ export const STYLE = `
 .t3s-clock{opacity:.75;font-size:.85em;margin-inline-start:auto}
 .t3s:not([data-compact]) .t3s-cg{display:none}
 .t3s[data-compact] .t3s-cg,.t3s[data-compact] .t3s-clock{margin-inline-start:.3em;
-  padding-inline-start:.85em;border-inline-start:1px solid rgba(255,255,255,.16)}
+  padding-inline-start:.85em;border-inline-start:1px solid var(--t3s-folded-rule,rgba(255,255,255,.16))}
 @container (max-width:600px){.t3s[data-compact] .t3s-cg{display:none}}
 .t3s-ok{color:var(--ok)}.t3s-warn{color:var(--warn)}.t3s-bad{color:var(--bad)}
 .t3s-body{padding:0 .7em .5em;border-top:1px solid rgba(255,255,255,.08);min-height:0;overflow-y:auto}
@@ -109,7 +133,7 @@ export const STYLE = `
 .t3s-field>span:last-child>[hidden]{display:none}
 .t3s-ctl,.t3s-switch{all:unset;box-sizing:border-box;cursor:pointer;flex:none;height:var(--ctl-h)}
 .t3s-ctl{display:inline-flex;align-items:center;justify-content:center;gap:.4em;padding:0 .65em;white-space:nowrap;
-  color:#e5e7eb;background:var(--ctl-fill);border:1px solid var(--ctl-line);border-radius:var(--ctl-r)}
+  color:var(--text);background:var(--ctl-fill);border:1px solid var(--ctl-line);border-radius:var(--ctl-r)}
 .t3s-ctl:hover{border-color:var(--ctl-hover)}
 .t3s-ctl:is([aria-pressed=true],[aria-expanded=true],[aria-selected=true]){color:#fff;background:var(--accent);
   border-color:var(--accent)}
@@ -117,12 +141,12 @@ export const STYLE = `
 .t3s-sel{flex:1 1 0;width:0;justify-content:flex-start;min-width:0;max-width:100%;padding-inline-end:1.7em;
   overflow:hidden;text-overflow:ellipsis;background:var(--ctl-fill) no-repeat right .6em center/.6em
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23cbd5e1'/%3E%3C/svg%3E")}
-.t3s-sel option,.t3s-sel optgroup{color:#e5e7eb;background:#0f1218}
+.t3s-sel option,.t3s-sel optgroup{color:var(--text);background:#0f1218}
 .t3s-sel option:disabled{color:#6b7280}
 .t3s-switch{position:relative;width:3em;border-radius:calc(var(--ctl-h) / 2);background:rgba(255,255,255,.14);
   border:1px solid var(--ctl-line);transition:background .12s}
 .t3s-switch::before{content:'';position:absolute;top:50%;left:.2em;width:calc(var(--ctl-h) - .55em);
-  height:calc(var(--ctl-h) - .55em);border-radius:50%;background:#e5e7eb;transform:translateY(-50%);transition:transform .12s}
+  height:calc(var(--ctl-h) - .55em);border-radius:50%;background:var(--text);transform:translateY(-50%);transition:transform .12s}
 .t3s-switch[aria-pressed=true]{background:var(--accent);border-color:var(--accent)}
 .t3s-switch[aria-pressed=true]::before{transform:translate(calc(3em - var(--ctl-h) + .1em),-50%)}
 .t3s-state{white-space:normal}

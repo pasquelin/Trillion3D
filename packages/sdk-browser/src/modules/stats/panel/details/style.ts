@@ -1,4 +1,4 @@
-import { SURFACE, SURFACE_COLOUR } from '../style.ts'
+import { SURFACE } from '../style.ts'
 
 /** The details window's stylesheet, beside the panel's (`../style.ts`): a window beside the panel
  *  (its edges set by `../place.ts`), its tabs down its left side, its body scrolling on its own;
@@ -10,7 +10,7 @@ export const DETAILS_STYLE = `
 .t3x{position:absolute;inset:.75rem;z-index:6;pointer-events:auto;box-sizing:border-box;display:flex;
   flex-direction:column;min-width:0;min-height:0;
   font:500 clamp(10px,calc(0.42cqw + 6.8px),13px)/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  color:#e5e7eb;${SURFACE};border-radius:.7em;font-variant-numeric:tabular-nums;user-select:none}
+  color:var(--text);${SURFACE};border-radius:.7em;font-variant-numeric:tabular-nums;user-select:none}
 .t3x[hidden]{display:none}
 .t3x-head{display:flex;align-items:center;gap:.6em;padding:.45em .5em .45em .9em;
   border-bottom:1px solid rgba(255,255,255,.08)}
@@ -21,7 +21,7 @@ export const DETAILS_STYLE = `
   border-inline-end:1px solid rgba(255,255,255,.08);overflow-y:auto}
 .t3x-tab{justify-content:flex-start;color:#94a3b8;font-weight:600;background:none;border-color:transparent}
 .t3x-tab[hidden]{display:none}
-.t3x-tab:hover{color:#e5e7eb}
+.t3x-tab:hover{color:var(--text)}
 .t3x-body{flex:1;min-width:0;overflow:auto;padding:.6em 1em 1em}
 .t3x-pane[hidden]{display:none}
 .t3x-fill:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:20em}
@@ -51,7 +51,7 @@ export const DETAILS_STYLE = `
 .t3x-table{display:grid;grid-template-columns:minmax(14em,1fr) repeat(4,minmax(5.2em,max-content)) minmax(6.5em,max-content)}
 .t3x-th{display:contents}
 .t3x-th>*{all:unset;box-sizing:border-box;cursor:pointer;padding:.25em .5em;font-weight:700;color:#94a3b8;white-space:nowrap;
-  border-bottom:1px solid rgba(255,255,255,.12);position:sticky;top:-.6em;background:${SURFACE_COLOUR};z-index:1}
+  border-bottom:var(--surface-edge);position:sticky;top:-.6em;background:var(--surface);z-index:1}
 .t3x-th>:not(:first-child){text-align:end}
 .t3x-th>span{cursor:default}
 .t3x-th>[aria-sort=ascending]::after{content:' \\25B4'}
