@@ -3,6 +3,7 @@ import { isPending, isReady, REFLECTION_HIT_GROUP } from '../rays/sceneTrace/sce
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { waterFrontOf } from '../../blend/water/waterReflection.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { ScreenReflection } from './gpu.ts'
@@ -57,5 +58,22 @@ export function hardwareReflections(
     isPending,
     REFLECTION_HIT_GROUP,
   )?.kernel
+  noteMirrorProgram(rt, reflection, stage)
   return stage?.ready ? { rays, stage } : undefined
+}
+
+/** A still view is not held while the mirror rays' program compiles, nor on the one image that first casts them: their history starts
+ *  there, and the images that make it whole are the ones a change is owed. */
+function noteMirrorProgram(
+  rt: WebgpuPagesRuntime,
+  reflection: ScreenReflection,
+  stage: { readonly ready: boolean; readonly pending: boolean } | undefined,
+) {
+  if (stage?.pending) {
+    reflection.mirrorProgramWaited = true
+    if (rt.surfaceCache) rt.surfaceCache.busy = true
+  } else if (stage?.ready && reflection.mirrorProgramWaited) {
+    reflection.mirrorProgramWaited = false
+    rt.run.gate.resourcesChanged(CAUSE.rayTracing)
+  }
 }

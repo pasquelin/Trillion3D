@@ -17,6 +17,7 @@ import type { HairStrandsReader } from '../../hair/strandsLoad.ts'
 import type { LightProfileReader } from '../../lighting/lightProfile/profileFile.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
+import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
 import type { ReadLightmap } from '../../lighting/volumetricLightmap/fileLoad.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
@@ -333,7 +334,12 @@ export interface EngineContext extends SettingOptions {
   /** The pictures the host registered for the rectangle lights (`world.setRectLightTexture`), read by the atlas
    *  (`../../lighting/rectLightAtlas/frame.ts`); made at the first registration. */
   rectLightImages?: RectLightImages
-  /** The primitives' acceleration structures (`rayTracing.bin`), none for a cache whose primitives built none. */
+  /** The reader of the primitives' acceleration structures (`rayTracing.bin`), none for a cache whose primitives built none, called
+   *  by the first image whose rays want them (`../../lighting/rays/sceneTrace/runtimeRays.ts`, `askRayTracing`). */
+  rayTracingFile?: RayTracingReader
+  /** That read, once asked: settled when `rayTracing` holds the file or the read was told as failed. */
+  rayTracingRead?: Promise<void>
+  /** The acceleration structures, once read: until then the rays are the distance field's. */
   rayTracing?: RayTracing
   /** The scene's volumetric lightmap (`volumetric-lightmap.bin`), none for a cache whose job baked none. */
   volumetricLightmapData?: VolumetricLightmapData

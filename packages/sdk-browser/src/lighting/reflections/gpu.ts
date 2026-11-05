@@ -112,6 +112,8 @@ function createLayeredTarget(device: GPUDevice, width: number, height: number, c
  *  full build's pass. */
 function reflectionImageState() {
   return {
+    /** Whether the mirror rays' program was seen compiling, and has not cast its first image (`hardware.ts`). */
+    mirrorProgramWaited: false,
     group: { identity: createWebgpuBindIdentity(2), slots: [] as (GPUBindGroup | undefined)[] },
     /** The forward programs' group (`forwardReflectionGroup`). */
     forward: createProgramGroups(),
