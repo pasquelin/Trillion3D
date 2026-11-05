@@ -2,6 +2,7 @@
 // watched list anew is a walk of the whole source graph, one hook and one snapshot per node: a
 // node the engine moves every image would pay it every image, for a set whose members did not
 // change. These tests hold that separation on the public entry, never on an internal counter.
+import { heldNodes } from '../../scene/host/world/sameNodes.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -126,7 +127,7 @@ test('a node the host reparented has the roots under it read, not every root; a 
   const moved: unknown[] = []
   new Group().add(mesh)
   gate.readScene(source, drawn)
-  const write = gate.updateWorlds(world, (nodes) => moved.push(...nodes))
+  const write = gate.updateWorlds(world, (nodes) => moved.push(...heldNodes(nodes)))
   assert.equal(write && write.reshaped, false)
   assert.deepEqual(moved, [mesh])
   assert.deepEqual(write && write.flipped, [mesh])

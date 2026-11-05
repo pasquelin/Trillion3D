@@ -1,6 +1,7 @@
 import type { ViewHold } from '../view/viewRevision.ts'
 import { createEngineCamera } from '../../camera/engineCamera.ts'
 import type { HostWorldPlacements } from '../../scene/host/world/placements.ts'
+import type { MovedNodes } from '../../scene/host/world/nodeMarks.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { stampCause, type WhyRecord } from '../../diagnostic/why/record.ts'
 import {
@@ -32,7 +33,7 @@ function sceneSteps(core: GateState) {
      *  the lighting view or a material of its own store (`movedInPlace`). */
     movedInPlace: (cause: number) => movedInPlace(core, cause),
     readScene: (source: Object3D, drawn: FrameGateSources) => readScene(core, source, drawn),
-    updateWorlds: (worlds: HostWorldPlacements, moved?: (nodes: ReadonlySet<Object3D>) => void) =>
+    updateWorlds: (worlds: HostWorldPlacements, moved?: (nodes: MovedNodes) => void) =>
       updateWorlds(core, worlds, moved),
     /** The nodes the host wrote, its poses or its matrices, which no world pass read yet: an
      *  engine move takes them with its own, its pass refreshing them (`movedBatch.ts`). */

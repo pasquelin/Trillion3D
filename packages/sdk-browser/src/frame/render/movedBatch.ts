@@ -1,7 +1,7 @@
 import { moveRootRows } from './movedRoot.ts'
 import { appendRootsUnder } from './movedNode.ts'
 import { chainShown } from '../../scene/host/world/rooted.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { MovedNodes } from '../../scene/host/world/nodeMarks.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
@@ -31,9 +31,10 @@ let listedRoots = new Uint8Array(0)
  * once in the tree (`appendRootsUnder`). A node under another written node moves with it, in its
  * turn, never again (`chainShown`). The work follows the nodes written, never the scene's roots.
  */
-export function noteMoved(rt: WebgpuPagesRuntime, nodes: ReadonlySet<Object3D>) {
+export function noteMoved(rt: WebgpuPagesRuntime, nodes: MovedNodes) {
   const scene = rt.setup.source
-  for (const node of nodes) {
+  for (let k = 0; k < nodes.count; k++) {
+    const node = nodes.list[k]!
     if (chainShown(node, scene, nodes) === null) continue
     movedCount = appendRootsUnder(rt.layout, node, movedList, movedCount)
     nodeCount++
