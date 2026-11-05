@@ -95,3 +95,15 @@ test('the light record packs the angle and the least visibility as two halves of
   assert.equal(minVisibilityOf(2), 1)
   assert.equal(minVisibilityOf(0.3), 0.3)
 })
+
+test('the world shape reads every number of a full matrix: its centre, its axis made unit', () => {
+  // x goes to z, y to x, z to y, then a move: no entry of the upper three rows is left zero by chance.
+  const world = new Float64Array([0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 2, 3, 1])
+  const body = restCapsule(0, identity(), [1, 2, 3], 0.5, [1, 2, 2], 4)
+  const out = new Float32Array(CAPSULE_SHAPE_FLOATS)
+  writeShadowShapes(out, 0, [body], () => undefined, world, [10, 20, 30])
+  assert.deepEqual(
+    Array.from(out),
+    [13, 25, 34, 0.5, 2 / 3, 2 / 3, 1 / 3, 4].map((value) => Math.fround(value)),
+  )
+})

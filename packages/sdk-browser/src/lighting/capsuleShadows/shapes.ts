@@ -1,7 +1,11 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
-import { largestAxisScale } from '../../../../math/src/vector/vector.ts'
+import {
+  largestAxisScale,
+  transformDirectionRow,
+  transformPointRow,
+} from '../../../../math/src/vector/vector.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 
 /**
@@ -88,12 +92,6 @@ export const restCapsule = (
   length,
 })
 
-/** A vector scaled to unit length; zero where it has none. */
-function unit(v: readonly [number, number, number]): [number, number, number] {
-  const length = hypot3(v[0], v[1], v[2])
-  return length > 1e-8 ? [v[0] / length, v[1] / length, v[2] / length] : [0, 0, 0]
-}
-
 /** The skinning matrix scratch (`writeShadowShapes`). */
 const carried = new Float64Array(16)
 
@@ -115,15 +113,23 @@ export function writeShadowShapes(
     const bone = skin(body.bone)
     const matrix = bone ? multiplyMatrix4(carried, localToWorld, bone) : localToWorld
     const scale = largestAxisScale(matrix)
-    const center = point(matrix, body.center)
-    const axis = unit(vector(matrix, body.axis))
-    out[word] = center[0] + preViewTranslation[0]
-    out[word + 1] = center[1] + preViewTranslation[1]
-    out[word + 2] = center[2] + preViewTranslation[2]
+    const { center, axis } = body
+    out[word] =
+      transformPointRow(matrix, 0, center[0], center[1], center[2]) + preViewTranslation[0]
+    out[word + 1] =
+      transformPointRow(matrix, 1, center[0], center[1], center[2]) + preViewTranslation[1]
+    out[word + 2] =
+      transformPointRow(matrix, 2, center[0], center[1], center[2]) + preViewTranslation[2]
     out[word + 3] = body.radius * scale
-    out[word + 4] = axis[0]
-    out[word + 5] = axis[1]
-    out[word + 6] = axis[2]
+    const x = transformDirectionRow(matrix, 0, axis[0], axis[1], axis[2]),
+      y = transformDirectionRow(matrix, 1, axis[0], axis[1], axis[2]),
+      z = transformDirectionRow(matrix, 2, axis[0], axis[1], axis[2])
+    const length = hypot3(x, y, z)
+    // The axis scaled to unit length; zero where it has none.
+    const hasLength = length > 1e-8
+    out[word + 4] = hasLength ? x / length : 0
+    out[word + 5] = hasLength ? y / length : 0
+    out[word + 6] = hasLength ? z / length : 0
     out[word + 7] = body.length * scale
     word += CAPSULE_SHAPE_FLOATS
   }
