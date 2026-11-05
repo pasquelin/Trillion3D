@@ -1,4 +1,5 @@
 import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 import { drawnBlending } from '../../materials/surface/materialBlending.ts'
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { filtersDisplay } from '../equations.ts'
@@ -44,9 +45,8 @@ function firstPipeline(item: BlendGpuItem) {
 
 /** Plan entries of an item: back then face for a double-sided one that asks two passes
  *  (`twoSidedPasses`), else one entry that culls nothing, as every two-sided surface draws. */
-function sidesOf(item: BlendGpuItem) {
+function sidesOf(item: BlendGpuItem, renverse: boolean) {
   // One determinant, taken once, picks both faces.
-  const renverse = matrixWindingCw(item.matrix.elements)
   const front = renverse ? CULL_RANK.front : CULL_RANK.back,
     back = renverse ? CULL_RANK.back : CULL_RANK.front
   // The record is read here, as its owner wrote it last: the plan is what must see a side
@@ -61,7 +61,8 @@ function sidesOf(item: BlendGpuItem) {
 }
 
 /**
- * Encoding plan, rebuilt when the scene has changed matrices — and never per frame. An entry
+ * Encoding plan, rebuilt when a pose flipped an item's winding, a surface was written or a mount
+ * — and never per frame (`keepBlendPlan`). An entry
  * carries the item rank and the pipeline to set, so neither the order nor the slots read a
  * material. ONE pass holds every translucent item, the transmissive ones among the blends, sorted
  * together by distance, so a transmissive layer and a blend in front of each other compose right.
@@ -77,9 +78,14 @@ export function refreshBlendPlan(blendState: WebgpuBlendState) {
     chromatic = false
   const modes = new Set<Blending>(),
     variants = new Set<number>()
+  const windings = (blendState.planWindings = resized(blendState.planWindings, items.length)),
+    versions = (blendState.planVersions = resized(blendState.planVersions, items.length))
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
-    const sides = sidesOf(item),
+    const winding = matrixWindingCw(item.matrix.elements)
+    windings[i] = +winding
+    versions[i] = item.surface.version
+    const sides = sidesOf(item, winding),
       vertexCull = sides.length === MAX_SIDES
     const mode = blendingOf(sides[0])
     if (mode) {
@@ -103,7 +109,28 @@ export function refreshBlendPlan(blendState: WebgpuBlendState) {
   blendState.chromatic = chromatic
   blendState.planModes = [...modes]
   blendState.planVariants = [...variants]
+  blendState.planPass++
+  // A plan with no walk of the poses before it read poses no `boxPoses` holds, and only those say
+  // that a winding did not flip.
+  if (!blendState.posesWalked) blendState.boxPosesHeld = 0
+  blendState.posesWalked = false
   forgetViews(blendState)
+}
+
+/**
+ * A pass over a plan found standing, without the walk: the same seeds, classes, dispatches and
+ * totals. A plan reads an item's pose through its winding alone (`refreshBlendWorlds`), and the rest
+ * off its surface, whose version moves at each write (`writeBlendPoses`), off the item, written once,
+ * and off the statics and the list, which a mount plans again. The own seeds stay in last frame's
+ * paint order rather than source order, which the sort cannot see: its order is total
+ * (`../paintOrder.ts`). The slots and the sums a view knew stand with them. The GPU is sent the plan
+ * and every record as after a rebuild (`planMoved`), its verdict's counts following: dropping that
+ * would change what it receives. What a reader held since a plan is void as it was (`planPass`).
+ */
+export function keepBlendPlan(blendState: WebgpuBlendState) {
+  blendState.planPass++
+  blendState.planMoved = true
+  blendState.posesWalked = false
 }
 
 /**

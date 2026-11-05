@@ -17,9 +17,9 @@ import { waterGroup, waterTargetsOf, type WaterTargets } from './waterTargets.ts
 /** What an image holds of the exclusion volumes: the volumes of the worlds its water bodies belong to, and the ranks of the water items
  *  each node carries (`blendState.waterRanks`). */
 interface Gathered {
-  /** The frame the volumes were gathered at, and the plan the ranks were taken from. */
+  /** The frame the volumes were gathered at, and the pass over the plan the ranks were taken from. */
   frame: number
-  seeds: object | undefined
+  plan: number
   readonly volumes: Set<WaterExclusionVolume>
   readonly ranks: Map<Object3D, number[]>
 }
@@ -29,20 +29,20 @@ const none: readonly number[] = []
 
 /**
  * The exclusion volumes of the worlds the image's water belongs to, gathered once an image: the volumes again, the ranks of the water
- * items each node carries only when the plan was rebuilt (`blendState.seeds` is then a new array). Whether the water programs are the
+ * items each node carries only at a new pass over the plan (`blendState.planPass`). Whether the water programs are the
  * variant that cuts the surface inside a volume (`waterWgsl`, `exclusion`) is whether the set is not empty.
  */
 export function waterExclusionVolumes(rt: WebgpuPagesRuntime) {
   const { blendState, run } = rt
   let held = gathered.get(rt)
   if (!held)
-    gathered.set(rt, (held = { frame: -1, seeds: undefined, volumes: new Set(), ranks: new Map() }))
-  if (held.frame === run.frame && held.seeds === blendState.seeds) return held
+    gathered.set(rt, (held = { frame: -1, plan: -1, volumes: new Set(), ranks: new Map() }))
+  if (held.frame === run.frame && held.plan === blendState.planPass) return held
   held.frame = run.frame
   const { volumes, ranks } = held
-  const replanned = held.seeds !== blendState.seeds
+  const replanned = held.plan !== blendState.planPass
   if (replanned) {
-    held.seeds = blendState.seeds
+    held.plan = blendState.planPass
     ranks.clear()
   }
   volumes.clear()
@@ -71,10 +71,10 @@ export function waterExclusionsOf(
   device: GPUDevice,
   targets: WaterTargets,
 ) {
-  const { volumes, ranks, seeds } = waterExclusionVolumes(rt)
+  const { volumes, ranks, plan } = waterExclusionVolumes(rt)
   let table = tables.get(targets)
   if (!table) tables.set(targets, (table = new WaterExclusionTable()))
-  const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, seeds!)
+  const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, plan)
   const buffer = sizedBuffer(
     device,
     targets.exclusion?.buffer,

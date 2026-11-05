@@ -87,5 +87,7 @@ export function buildBlendStatics(blendState: WebgpuBlendState, uniformStride: n
   blendState.orderStepWords = new Uint32Array(
     orderStepCount(entries) * (blendState.uniformStride / 4),
   )
-  blendState.planMoved = true
+  blendState.planMoved = blendState.keysAllStale = true
+  // A rank may hold another item now: no box read at its pose holds.
+  blendState.boxPosesHeld = 0
 }

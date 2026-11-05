@@ -168,7 +168,7 @@ function drawFrameInputs(
   if ((worldsMoved || blendState.proxiesMoved) && gpuDevice) {
     // A blended row turned to draw as its HLOD 0 actor or back writes its items' flags too.
     blendState.proxiesMoved = false
-    if (worldsMoved) refreshBlendWorlds(blendState.blendGpu)
+    if (worldsMoved) refreshBlendWorlds(blendState)
     // Records, boxes and the plan follow the scene, not the camera: it is here, and nowhere in
     // the image, that the transparent list is walked again — its poses alone while no material
     // moved (`refreshBlendScene`).

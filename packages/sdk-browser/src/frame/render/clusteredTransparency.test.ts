@@ -177,7 +177,8 @@ test('a transparent switched to double-sided still expands all its instances', a
     await backend.flush()
     G.sided(fixture.material, G.DOUBLE_SIDE)
     fixture.material.twoSidedPasses = true
-    // A move, and the scene rebuilds its plan: that is where the item gains its second entry.
+    // Journaled, the frame finds a surface that asks more room than the statics hold and mounts them
+    // again before the plan: that is where the item gains its second entry. A move all the same.
     mesh.position.x = 0.1
     mesh.updateMatrixWorld(true)
     draws.length = 0
@@ -186,7 +187,9 @@ test('a transparent switched to double-sided still expands all its instances', a
     assert.equal(blend.length, 1, 'both faces are encoded, in one draw')
     const instances = blend.reduce((total, draw) => total + (draw.instanceCount ?? 0), 0)
     assert.ok(instances > 0, 'both faces expand instances')
-    const etale = buffers.find((buffer) => buffer.label === 'Trillion3D blend expanded instances')
+    const etale = buffers.findLast(
+      (buffer) => buffer.label === 'Trillion3D blend expanded instances',
+    )
     assert.ok(
       etale && etale.data.length >= instances * 8,
       `the expanded list holds ${instances} instances`,

@@ -95,10 +95,10 @@ export class WaterExclusionTable {
   private poses = new Float64Array(16 * 4)
   private readonly modes: number[] = []
   private readonly listed: Object3D[][] = []
-  private epoch: object | undefined
+  private epoch = -1
 
   /** Whether `volumes` are those the words were packed from, with the same poses, modes and bodies, over the same ranks. */
-  private unchanged(volumes: ReadonlySet<WaterExclusionVolume>, epoch: object) {
+  private unchanged(volumes: ReadonlySet<WaterExclusionVolume>, epoch: number) {
     const { seen, poses, modes, listed } = this
     if (epoch !== this.epoch || volumes.size !== seen.length) return false
     let v = 0
@@ -124,6 +124,18 @@ export class WaterExclusionTable {
     this.listed[v] = volume.bodies.slice()
   }
 
+  /** The three rows of the inverse matrix `e` as volume `v`'s, the list grown to hold them. */
+  private keepInverse(v: number, e: ArrayLike<number>) {
+    if (12 * (v + 1) > this.inverses.length) {
+      const grown = new Float64Array(this.inverses.length * 2)
+      grown.set(this.inverses)
+      this.inverses = grown
+    }
+    for (let row = 0; row < 3; row++)
+      for (let column = 0; column < 4; column++)
+        this.inverses[v * 12 + row * 4 + column] = e[column * 4 + row]
+  }
+
   /**
    * Fills `words` from `volumes`: each one's inverse world matrix, mode and the ranks `ranksOf` gives for the meshes in its `bodies` (asked
    * once a body). A volume whose box is flat (a scale of zero) holds nothing and is left out. The words are rewritten only when a volume
@@ -133,7 +145,7 @@ export class WaterExclusionTable {
   pack(
     volumes: ReadonlySet<WaterExclusionVolume>,
     ranksOf: (body: Object3D) => readonly number[],
-    epoch: object,
+    epoch: number,
   ) {
     if (this.unchanged(volumes, epoch)) return false
     const { kept, inverse, runs } = this
@@ -148,16 +160,7 @@ export class WaterExclusionTable {
       // A flat box has no inverse (it would be the zero matrix, which holds every point).
       if (inverse.determinant() === 0) continue
       inverse.invert()
-      const v = kept.length
-      if (12 * (v + 1) > this.inverses.length) {
-        const grown = new Float64Array(this.inverses.length * 2)
-        grown.set(this.inverses)
-        this.inverses = grown
-      }
-      const e = inverse.elements
-      for (let row = 0; row < 3; row++)
-        for (let column = 0; column < 4; column++)
-          this.inverses[v * 12 + row * 4 + column] = e[column * 4 + row]
+      this.keepInverse(kept.length, inverse.elements)
       kept.push(volume)
       for (const body of volume.bodies) {
         const list = ranksOf(body)
