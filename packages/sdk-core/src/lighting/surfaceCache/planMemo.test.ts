@@ -7,7 +7,7 @@ import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
 import { resolveSettingsInto, type SettingValues } from '../../contracts/settingRules.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { meshCardsFromBounds } from './boundsCards.ts'
-import { cardLimits, cardResLevel } from './cardResolution.ts'
+import { cardLimits, cardResLevel, viewerDistance } from './cardResolution.ts'
 import type { Vec3 } from './cardTypes.ts'
 import { lawSlack, limitsStamp } from './planMemo.ts'
 import { setPlacement } from './placements.ts'
@@ -185,6 +185,28 @@ test("a card's slack is a span over which the law says one level", () => {
     for (let t = 0; t < 20; t++) {
       const other = distance + (random() * 2 - 1) * under
       assert.equal(cardResLevel(other, extent, scale, least, limits), level, `case ${k} under`)
+    }
+  }
+})
+
+test('a slack under a bound larger than the distance holds where the law reads, never below a metre', () => {
+  // Small cards near the eye, some too small to be kept (-1), a bound from a larger card of their mesh up to three
+  // times their distance: the law reads the distance held at a metre (`viewerDistance`), never a negative one.
+  const random = lcgRandom(13)
+  for (let k = 0; k < 4000; k++) {
+    const limits = cardLimits(settings, false, 20000)
+    const [extent, scale] = [0.5 + random() * 40, 0.5 + random()]
+    const distance = viewerDistance(100 + random() * 400)
+    const level = cardResLevel(distance, extent, scale, limits.minResolution, limits)
+    const bound = distance * random() * 3
+    const slack = lawSlack(distance, level, extent, scale, limits.minResolution, limits, bound)
+    for (let t = 0; t < 20; t++) {
+      const other = viewerDistance(distance + (random() * 2 - 1) * slack)
+      assert.equal(
+        cardResLevel(other, extent, scale, limits.minResolution, limits),
+        level,
+        `case ${k}`,
+      )
     }
   }
 })
