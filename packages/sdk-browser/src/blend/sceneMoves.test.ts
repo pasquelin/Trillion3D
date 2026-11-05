@@ -58,7 +58,7 @@ function scene(surfaces = [G.basicSurface({ transparent: true })], count = 4, un
     refreshBlendScene(rt, gpu.device, 'moved')
   }
   /** A frame that moved a row's actor and no pose: its list is walked with no walk of the poses. */
-  const proxies = () => refreshBlendScene(rt, gpu.device, 'unmoved')
+  const proxies = () => refreshBlendScene(rt, gpu.device, 'proxies')
   return { blendState, items: blendState.blendGpu, moved, proxies, gpu, worn }
 }
 
