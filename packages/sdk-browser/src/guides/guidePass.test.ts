@@ -19,6 +19,8 @@ import {
 import { families } from '../session/host/families.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../gpu/core/frameRetire.ts'
+import { object } from '../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 
 // The guides' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.guides.load()
@@ -85,6 +87,46 @@ test('guides draw over the display target, depth read and never written', async 
   pass.encode(encoder, guides, color, resized, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
   const again = bindGroups[1]
   assert.equal([...again.entries][1]?.resource, resized, 'a resized depth is bound anew')
+})
+
+test('the foreground draws over everything after the scene’s guides, in a depth of its own', async () => {
+  const { device, encoder, renderPipelines, passDescriptors, draws, textures, destroyed } =
+    recorder()
+  const guides = createGuideSet(),
+    pass = createWebgpuGuidePass(device)
+  const front = object.mesh(geometry.box(1, 1, 1))
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
+  guides.add(front, { faces: true, foreground: true })
+  const encode = () =>
+    pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
+  // Its programs are asked at the first image that shows one, the frames waiting for them.
+  assert.equal(encode(), false, 'compiling: nothing yet')
+  await pipelinesSettled(device)
+  assert.equal(encode(), true)
+  const [scene, foreground] = passDescriptors as GPURenderPassDescriptor[]
+  assert.equal(scene.depthStencilAttachment, undefined, 'the scene’s guides write no depth')
+  const own = foreground.depthStencilAttachment!
+  assert.equal(own.depthLoadOp, 'clear', 'the foreground’s depth, its own, cleared')
+  const made = textures.at(-1)!
+  assert.deepEqual([made.width, made.height], [8, 4], 'at the display’s size')
+  const fronts = renderPipelines.filter((p) => p.depthStencil)
+  assert.ok(
+    fronts.every((p) => p.fragment!.entryPoint === 'foregroundMain'),
+    'no scene test',
+  )
+  // Twelve triangles of the box, after the scene's segment.
+  assert.deepEqual(
+    draws.map((d) => [d.vertexCount, d.instanceCount]),
+    [
+      [6, 1],
+      [36, 1],
+    ],
+  )
+  guides.clear()
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
+  encode()
+  destroyRetired(device)
+  assert.ok(destroyed.includes(made), 'no foreground shown: its depth goes')
 })
 
 test('outgrown instances live until the frame is submitted: the image encoded names them', async () => {

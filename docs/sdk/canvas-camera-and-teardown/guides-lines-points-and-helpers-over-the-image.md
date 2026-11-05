@@ -14,10 +14,15 @@ grid.setTransform(model.matrixWorld) // placed by the page: it stops following i
 marks.remove()
 ```
 
-- `add(object, { width, size })` reads an object's line and point meshes (every `helper` builds
-  them) in their colours, triangles excluded, and follows its world transform (a light's or
-  camera's helper: that light's or camera's) until `setTransform` hands it to the page. `lines`
-  takes two ends per segment, `points` one position per dot.
+- `add(object, { width, size, faces, foreground })` reads an object's line and point meshes (every
+  `helper` builds them) in their colours, the nodes hidden when it is added left out, its triangles
+  only with `faces: true` (flat in their first material's colour), and follows its world transform (a light's or camera's
+  helper: that light's or camera's) until `setTransform` hands it to the page. `lines` takes two
+  ends per segment, `points` one position per dot.
+- `foreground: true` (on `add`, `lines`, `points`) draws a guide over the whole image, hidden by no
+  part of the scene, as Unreal draws its editor's gizmos (`SDPG_Foreground`): a pass of its own
+  after the scene's guides, the foreground's guides hiding one another by a depth of their own at
+  the display's size, made while one is shown.
 - Each call returns a handle: `setVisible(on)`, `setTransform(matrix)` (sixteen column-major numbers
   or a matrix), `remove()`; `world.guides.clear()` removes all. Re-placing a guide at its pose
   changes nothing, so a still view stays held.

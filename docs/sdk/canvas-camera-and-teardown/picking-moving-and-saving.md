@@ -27,9 +27,15 @@
 `snap = { translate, rotate, scale }`, events `change`, `dragStart`, `dragEnd`; one drag, one undo
 step.
 
-- Handles = unlit `helper` meshes at a share of canvas height (`size`, a quarter default).
-- Hover is asked of `world.raycast`; a press takes the latest answer (a handle when the nearest hit
-  is one) before the camera controller hears it. Touch: first press asks, next grabs.
+- Handles = unlit `helper` meshes at a share of canvas height (`size`, a quarter default), as thick
+  as asked (`thickness`, a share of the default) and in the colours asked (`colors`: `x`, `y`,
+  `z`, `center`, `active`), drawn as guides of the foreground (`world.guides`), never in the
+  scene: whole over the image, an arrow inside a wall included, as Unreal's widget.
+- The handle under the pointer is picked on the handles alone, at once, and lit (`active`); a press
+  on one takes it before the camera controller hears it, whatever of the world stands in front, as
+  Unreal's widget wins before the world. A touch picks at its press.
+- In an orthographic view, the axis pointing at the camera is not drawn, nor the rings and plane
+  squares seen edge on.
 - A drag writes the local pose through the parents; the centre cube scales uniformly, by e per
   handle length up the screen. `attach` or `detach` mid-drag ends it with `dragEnd`.
 
