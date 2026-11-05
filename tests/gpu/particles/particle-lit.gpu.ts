@@ -1,14 +1,17 @@
 // The lit particle draw (#755, #833) on a real GPU, through the engine's own step and draw
 // (`createWebgpuParticles`): one particle, a disc across the view, drawn into the lit image. Each pixel
 // of the image holds the pool's colour times the disc's coverage — one less the squared corner, times
-// the soft edge before the surface behind and its opacity —, nothing outside the disc; the additive
-// blend leaves the image's alpha, the premultiplied one writes the coverage there. The soft edge is read off the
-// opaque depth, along the view: far behind, whole; a tenth of a metre behind a 0.2 m softness, half.
+// the soft edge before the surface behind and its opacity —, nothing outside the disc. The alpha is
+// the transmittance, cleared to 1 as the engine clears its translucency target (`TRANSLUCENCY_CLEAR`):
+// the additive blend leaves it, the premultiplied one lets 1 less the coverage through. The soft edge is
+// read off the opaque depth, along the view: far behind, whole; a tenth of a metre behind a 0.2 m
+// softness, half.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticlePool } from '../../../packages/sdk-core/src/fluids/particles.ts'
 import { createWebgpuParticles } from '../../../packages/sdk-browser/src/particles/gpu/webgpuParticles.ts'
 import { saturate } from '../../../packages/math/src/scalar/reals.ts'
+import { TRANSLUCENCY_CLEAR } from '../../../packages/sdk-browser/src/blend/translucency.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
@@ -78,7 +81,10 @@ async function drawLit(cases: Case[]) {
       encoder
         .beginRenderPass({
           colorAttachments: [
-            { view: lit.createView(), loadOp: 'clear' as const, storeOp: 'store' as const },
+            {
+              ...{ view: lit.createView(), clearValue: TRANSLUCENCY_CLEAR },
+              ...{ loadOp: 'clear' as const, storeOp: 'store' as const },
+            },
           ],
           depthStencilAttachment: {
             ...{ view: depthView, depthClearValue: depth },
@@ -136,7 +142,12 @@ test('a lit particle covers its disc with its colour, fades before the surface b
         const k = coverage(x, y, depth),
           pixel = lit.slice((y * SIDE + x) * 4, (y * SIDE + x) * 4 + 4),
           where = `${blend} over depth ${depth}, pixel ${x}, ${y}`
-        const expected = [COLOR[0] * k, COLOR[1] * k, COLOR[2] * k, blend === 'additive' ? 0 : k]
+        const expected = [
+          COLOR[0] * k,
+          COLOR[1] * k,
+          COLOR[2] * k,
+          blend === 'additive' ? 1 : 1 - k,
+        ]
         pixel.forEach((value, c) =>
           assert.ok(Math.abs(value - expected[c]) < 3e-3, `${where}: ${pixel} vs ${expected}`),
         )
