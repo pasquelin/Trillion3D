@@ -93,8 +93,9 @@ function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection 
  * deformed mesh where it is drawn —, traced on the GPU with every ray cast in the same tick and
  * answered a frame or so later, the main thread never waiting. A line is hit where the ray passes
  * within `lineThreshold` of it, a point on its dot; sprites are passed by, and so are the `helper`
- * marks unless asked (`helpers`); a world whose session is not open answers `null`, a sizeless
- * canvas rejects (`RAYCAST_NO_VIEW`). Asked `{ exact: true }` or `{ shape }` (a sphere, box or
+ * marks unless asked (`helpers`); a world opening its session traces the ray once it is open
+ * (`opened`), one with no session open or on its way, disposed or hidden answers `null`, a sizeless canvas rejects
+ * (`RAYCAST_NO_VIEW`). Asked `{ exact: true }` or `{ shape }` (a sphere, box or
  * capsule swept along the ray; `maxDistance` defaults to the camera's `far`), the physics answers
  * instead, on its collision shapes and cooked triangles, the hit then naming the glTF `material` of
  * a cooked triangle. The type is spelled out: the physics' option types stay inside the engine.
@@ -106,6 +107,9 @@ export const createWorldRaycast = (
   engine: () => Engine | undefined,
   /** The loaded models the scene holds now, whose placements a hit names its node by. */
   models: () => Iterable<LoadedModel> = () => [],
+  /** Whether the world holds a live session once its opening is through (`runtime.opened`): what
+   *  a ray cast before it opens waits for. */
+  opened: () => Promise<boolean>,
 ) =>
   (async (at: CanvasPoint | Ray, options: RaycastOptions | PhysicsRaycastOptions = {}) => {
     const ray = worldRay(camera(), canvas, at)
@@ -115,8 +119,10 @@ export const createWorldRaycast = (
       throw new EngineError('INVALID_RAYCAST_REACH', 'A raycast reach is a distance, 0 or more', {
         reach,
       })
-    // The helper marks are a list of their own (`helperRoots`): the page's `skip` joins it. The
-    // engine names a loaded model of them as the world lends it (`EngineContext.placedTargets`).
+    // A world opening its session answers once it can trace: never a miss it never looked for.
+    if (!engine() && !(await opened())) return null
+    // The helper marks are a list of their own (`helperRoots`), read as the ray is cast: the page's
+    // `skip` joins it. The engine names a loaded model of them as the world lends it.
     const filter = { objects, skip: helpers ? skip : helperRoots().concat(skip) }
     const hit = await engine()?.castRay(ray, filter, { reach, lineReach: lineThreshold })
     return hit ? placedHit(models(), hit) : null

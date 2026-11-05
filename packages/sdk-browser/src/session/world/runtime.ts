@@ -8,6 +8,7 @@ import { watchFirstFrame } from '../openWatch.ts'
 import { worldReopens } from './reopen.ts'
 import { followPageCamera } from './camera.ts'
 import { namedMove } from './sceneMethods.ts'
+import { pageHidden } from './pageLeave.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import { askedFrame } from './frames/askedFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
@@ -155,6 +156,31 @@ function worldFrame(parts: WorldRuntimeParts, apply: () => void) {
   return { beforeFrame, afterDraw, draw }
 }
 
+/**
+ * Whether the world holds a live session once its opening is through: waited for while one is on
+ * its way — a model asked before it opens loading, the scene resolving, the session opening —,
+ * never failing (an opening that throws ends the wait), answered at once when the world holds one,
+ * has none on its way, is disposed, or its page is hidden (it opens none until shown). What a ray
+ * cast before the world opens waits for (`world.raycast`): never the families a frame draws with,
+ * nor the joins of a session closed.
+ * @internal
+ */
+export async function openedOf(
+  parts: Pick<WorldRuntimeParts, 'resolves' | 'state' | 'inputs'>,
+  reopens: Pick<WorldReopens, 'running'>,
+) {
+  const { resolves, state, inputs } = parts
+  for (;;) {
+    if (state.disposed) return false
+    if (state.explorer) return true
+    if (pageHidden()) return false
+    // Each step clears itself once through (`requestLoop.ts`, `loader.ts`): none left, none on its way.
+    const under = reopens.running ?? resolves.running ?? inputs.loading?.()
+    if (!under) return false
+    await under.catch(() => {})
+  }
+}
+
 /** Settles once the session reflects every change made so far. */
 async function settledOf(parts: WorldRuntimeParts, reopens: WorldReopens) {
   const { resolves, state, contents } = parts
@@ -171,7 +197,7 @@ function runtimeHandle(
   relight: () => void,
 ) {
   const { inputs, state, contents, track } = parts
-  const { canvas, scene } = inputs
+  const { canvas } = inputs
   return {
     beforeFrame,
     afterDraw,
@@ -196,6 +222,8 @@ function runtimeHandle(
     models: contents.loaded,
     /** Settles once the session reflects every change made so far. */
     settled: () => settledOf(parts, reopens),
+    /** Whether the world holds a live session once its opening is through (`openedOf`). */
+    opened: () => openedOf(parts, reopens),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
     render: askedFrame({
       // The session opening, or the families the frame draws with on their way (`familyUse.ts`).
@@ -211,15 +239,18 @@ function runtimeHandle(
         canvas.ownerDocument?.defaultView?.reportError?.(error)
       },
     }),
-    dispose() {
-      state.disposed = true
-      inputs.modules.dispose()
-      state.explorer?.dispose()
-      track.dispose(state.explorer)
-      contents.assemblies.dispose()
-      contents.cuts.dispose()
-      contents.dispose()
-      scene.traverse((node) => (node._link = null))
-    },
+    dispose: () => disposeRuntime(parts),
   }
+}
+
+/** The world let go: its modules, its session and what tracks it, its contents, and its scene's links. */
+function disposeRuntime({ inputs, state, contents, track }: WorldRuntimeParts) {
+  state.disposed = true
+  inputs.modules.dispose()
+  state.explorer?.dispose()
+  track.dispose(state.explorer)
+  contents.assemblies.dispose()
+  contents.cuts.dispose()
+  contents.dispose()
+  inputs.scene.traverse((node) => (node._link = null))
 }

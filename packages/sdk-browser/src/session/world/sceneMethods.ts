@@ -47,6 +47,8 @@ export function worldSceneMethods(
     readonly explorer: { readonly engine: Engine } | null
     /** The loaded models the scene holds now. */
     readonly models: ReadonlySet<LoadedModel>
+    /** Whether the world holds a live session once its opening is through. */
+    opened(): Promise<boolean>
   },
 ) {
   return {
@@ -59,6 +61,7 @@ export function worldSceneMethods(
       physics,
       () => runtime.explorer?.engine,
       () => runtime.models,
+      () => runtime.opened(),
     ),
     /**
      * Moves the node `nodeName` so that its world pose is `matrix`: a node the page does not keep

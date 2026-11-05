@@ -39,6 +39,8 @@ export type WorldRuntimeInputs = {
   drawn: () => boolean
   /** Settles once the world's device is granted, a lost one asked again. */
   ready: () => Promise<unknown>
+  /** The loads of models a session not yet opened waits for, none when none is (`loader.ts`). */
+  loading?: () => Promise<unknown> | undefined
   /** The world's notices; each opening, tried or not; a session or a scene that failed, kept. */
   diagnostic: Pick<ReturnType<typeof worldDiagnostic>, 'notices' | 'failed' | 'opening'>
   /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:

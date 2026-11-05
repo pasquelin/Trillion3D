@@ -40,6 +40,7 @@ function recordedRaycast({
     () => null,
     () => (engine ? ({ castRay } as unknown as Engine) : undefined),
     () => models,
+    async () => engine,
   )
   return { raycast, asked }
 }
@@ -157,4 +158,30 @@ test('the objects and the skip are handed on as the page names them: the engine 
   const { raycast, asked } = recordedRaycast({ models: [loaded, again] })
   await raycast(down, { objects: [actor], skip: [wall], helpers: true })
   assert.deepEqual(asked[0].filter, { objects: [actor], skip: [wall] })
+})
+
+test('a ray cast before the world holds a session waits for its opening: cast once open, none else', async () => {
+  const asked: Ray[] = []
+  let open = false,
+    waits = 0
+  const castRay = (ray: Ray) => (asked.push(ray), Promise.resolve(null))
+  const canvas = { clientWidth: 400, clientHeight: 400, width: 400, height: 400 }
+  const raycast = (opens: boolean) =>
+    createWorldRaycast(
+      () => new Camera('perspective', { fov: 50 }),
+      canvas as HTMLCanvasElement,
+      () => null,
+      () => (open ? ({ castRay } as unknown as Engine) : undefined),
+      () => [],
+      async () => (waits++, (open = opens)),
+    )
+  // The opening ends with no session: none answered, nothing cast.
+  assert.equal(await raycast(false)(down), null)
+  assert.equal(asked.length, 0)
+  // It ends open: the ray is cast at the session it opened.
+  await raycast(true)(down)
+  assert.equal(asked.length, 1)
+  // A world holding its session casts at once, nothing waited for.
+  await raycast(true)(down)
+  assert.deepEqual([asked.length, waits], [2, 2])
 })
