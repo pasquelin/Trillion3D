@@ -11,7 +11,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { KernelText } from './kernelsCompilePage.ts'
 
 const SCALES =
-  'let s=vec3f(length(placedPose[0].xyz),length(placedPose[1].xyz),length(placedPose[2].xyz));'
+  'placedScale=maxAxisScale(mat3x3f(placedPose[0].xyz,placedPose[1].xyz,placedPose[2].xyz));'
 
 /** The kernel with `from` replaced by `to`: the edit must land. */
 function edited(from: string, to: string) {
@@ -22,7 +22,7 @@ function edited(from: string, to: string) {
 const SOURCES = {
   shipped: DAG_SELECTION_SHADER,
   'syntax error': edited(SCALES, SCALES.slice(0, -1)),
-  'type error': edited(SCALES, SCALES.replace('let s=', 'let s:u32=')),
+  'type error': edited(SCALES, SCALES.replace('placedScale=', 'placedScale=1u+')),
 }
 const texts: KernelText[] = Object.entries(SOURCES).map(([name, code]) => ({ name, code }))
 
