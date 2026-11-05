@@ -1,6 +1,7 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
+import { clipPlanesFromMatrix } from '../../../../../math/src/geometry/frustum/frustum.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
@@ -151,6 +152,11 @@ export function sizesOf(shape: LightingShape) {
   }
 }
 
+/** The planes of `clipPlanesFromMatrix` `frustumPlanes` writes, in `LIGHTING_PARAMS.frustum`'s order:
+ *  the left, right, bottom, top and near. */
+const FRUSTUM_SLOTS = [4, 0, 8, 12, 20]
+const clip = new Float64Array(24)
+
 /**
  * Writes the five planes of the frustum of the world-to-clip matrix `viewProjection` (column-major, in metres, depth
  * reversed: near at 1) into `out` from word `at`, as `LIGHTING_PARAMS.frustum` holds them: each plane's outward normal and,
@@ -163,20 +169,20 @@ function frustumPlanes(
   out: Float32Array,
   at: number,
 ) {
-  const row = (r: number) => [0, 1, 2, 3].map((c) => viewProjection[c * 4 + r])
-  const [x, y, z, w] = [row(0), row(1), row(2), row(3)]
-  const inward = [
-    w.map((v, k) => v + x[k]),
-    w.map((v, k) => v - x[k]),
-    w.map((v, k) => v + y[k]),
-    w.map((v, k) => v - y[k]),
-    w.map((v, k) => v - z[k]),
-  ]
-  inward.forEach(([a, b, c, d], plane) => {
+  clipPlanesFromMatrix(clip, viewProjection)
+  for (let plane = 0; plane < FRUSTUM_SLOTS.length; plane++) {
+    const slot = FRUSTUM_SLOTS[plane],
+      word = at + 4 * plane
+    const a = clip[slot],
+      b = clip[slot + 1],
+      c = clip[slot + 2]
     const length = length3(a, b, c) || 1
-    const atEye = a * eye[0] + b * eye[1] + c * eye[2] + d
-    out.set([-a / length, -b / length, -c / length, (-CM * atEye) / length], at + 4 * plane)
-  })
+    const atEye = a * eye[0] + b * eye[1] + c * eye[2] + clip[slot + 3]
+    out[word] = -a / length
+    out[word + 1] = -b / length
+    out[word + 2] = -c / length
+    out[word + 3] = (-CM * atEye) / length
+  }
 }
 
 /** What an image gives the lighting beside the settings. */
