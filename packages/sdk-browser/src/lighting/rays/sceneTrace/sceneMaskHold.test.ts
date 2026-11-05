@@ -6,6 +6,18 @@ import { createMaskHold, isReady } from './sceneMaskHold.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
 import { newest, next, old, pass } from './sceneMaskHold.fixture.ts'
 
+/** A program maker that notes what it made; what it made is ready once `ready` holds it. */
+const makerOf =
+  (made: SceneMaskPrograms[], ready: Set<SceneMaskPrograms>) => (programs: SceneMaskPrograms) => {
+    made.push(programs)
+    return {
+      get ready() {
+        return ready.has(programs)
+      },
+      programs,
+    }
+  }
+
 test('the first set is held at once, and the same set is held again', () => {
   const hold = createMaskHold()
   assert.equal(hold.settle(old, 1), old)
@@ -56,15 +68,7 @@ test('while graphs keep joining, the newest ready set among those wanted is swap
   hold.settle(old, 1)
   const ready = new Set<SceneMaskPrograms>([old])
   const made: SceneMaskPrograms[] = []
-  const make = (programs: SceneMaskPrograms) => {
-    made.push(programs)
-    return {
-      get ready() {
-        return ready.has(programs)
-      },
-      programs,
-    }
-  }
+  const make = makerOf(made, ready)
   hold.use('a', '', make, isReady)
   assert.equal(hold.settle(next, 2), old)
   ready.add(next)
@@ -94,15 +98,7 @@ test('only the newest wanted set is made: an older candidate is looked up among 
   hold.settle(old, 1)
   const made: SceneMaskPrograms[] = []
   const ready = new Set<SceneMaskPrograms>([old])
-  const make = (programs: SceneMaskPrograms) => {
-    made.push(programs)
-    return {
-      get ready() {
-        return ready.has(programs)
-      },
-      programs,
-    }
-  }
+  const make = makerOf(made, ready)
   hold.use('a', '', make, isReady)
   hold.settle(next, 2)
   hold.use('a', '', make, isReady)
