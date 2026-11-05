@@ -1,10 +1,11 @@
-import { splitDouble } from '../../../../math/src/float/splitDouble.ts'
+import { writeSplitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
-import { inverse3 } from '../../../../math/src/matrix/matrix3.ts'
-import { boxTransform } from '../../../../math/src/geometry/box.ts'
+import { normalMatrix3 } from '../../../../math/src/matrix/matrix3.ts'
+import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK } from './layout.ts'
+import { halfExtent } from './objectBoxes.ts'
 
 /**
  * A PLACEMENT OF A MESH THAT HAS A DISTANCE FIELD, as the GPU's two records of it: its bounds — its
@@ -52,6 +53,23 @@ const columnLength = (m: ArrayLike<number>, column: number) =>
 export const minimumAxisScale = (m: ArrayLike<number>) =>
   Math.min(columnLength(m, 0), columnLength(m, 1), columnLength(m, 2))
 
+// What one record is worked out in: a frame writes one for each placement that moved. Each is filled
+// and read within one call, and nothing below calls back into this file.
+const fieldBox = new Float64Array(BOX_VALUES)
+const worldBox = new Float64Array(BOX_VALUES)
+/** The world's linear part in centimetres, by columns of four as `normalMatrix3` reads it. */
+const linear = new Float64Array(12)
+/** The transpose of its inverse, as `normalMatrix3` writes it: the inverse's rows, one after the other. */
+const inverseRows = new Float64Array(9)
+/** The placement's origin relative to `high`. */
+const relative = new Float64Array(3)
+/** The centre of the mesh's box. */
+const volumeCentre = new Float64Array(3)
+/** The half-extent of the mesh's box. */
+const half = new Float64Array(3)
+/** The half-extent of its volume. */
+const extent = new Float64Array(3)
+
 /** The world box of the placement in centimetres, six numbers (`min` then `max`) written into
  *  `out`: its mesh's box carried by its world. */
 export function objectWorldBox(
@@ -59,61 +77,94 @@ export function objectWorldBox(
   world: ArrayLike<number>,
   field: MeshDistanceField,
 ) {
-  boxTransform(out, 0, [...field.min, ...field.max], 0, world)
+  const { min, max } = field
+  for (let k = 0; k < 3; k++) {
+    fieldBox[k] = min[k]
+    fieldBox[3 + k] = max[k]
+  }
+  boxTransform(out, 0, fieldBox, 0, world)
   for (let k = 0; k < 6; k++) out[k] *= CM
   return out
 }
 
-/** `m · v`, `m` by column. */
-const apply3 = (m: readonly number[], v: readonly number[]) =>
-  [0, 1, 2].map((r) => m[r] * v[0] + m[3 + r] * v[1] + m[6 + r] * v[2])
-
-/** The centre of the placement's world box as a pair of floats, the radius of its sphere and the
- *  half-extent of its box. */
-function worldBounds(source: ObjectSource) {
-  const box = objectWorldBox(new Float64Array(6), source.world, source.field)
-  const centre = [0, 1, 2].map((k) => 0.5 * (box[k] + box[3 + k]))
-  const extent = [0, 1, 2].map((k) => 0.5 * (box[3 + k] - box[k]))
-  return { centre, extent, parts: centre.map(splitDouble) }
+/** Its bounds at word `b`: the centre of its world box as a pair of floats, the high part first, the
+ *  radius of its sphere, the half-extent of its box, its flags. */
+function writeBounds(bounds: RecordWords, b: number, source: ObjectSource) {
+  const { f32 } = bounds
+  const box = objectWorldBox(worldBox, source.world, source.field)
+  for (let k = 0; k < 3; k++) {
+    writeSplitDouble(f32, b + k, b + 4 + k, 0.5 * (box[k] + box[3 + k]))
+  }
+  const x = halfExtent(box, 0)
+  const y = halfExtent(box, 1)
+  const z = halfExtent(box, 2)
+  f32[b + 7] = length3(x, y, z)
+  f32[b + 8] = x
+  f32[b + 9] = y
+  f32[b + 10] = z
+  bounds.u32[b + 11] = source.flags
 }
 
-/** The transforms of the placement, relative to `high`, the high part of its centre: the world to
- *  its volume and the volume to the world, three rows each, and the scale on each volume axis. */
-function volumeTransforms(source: ObjectSource, high: readonly number[]) {
-  const { world, field } = source
-  const centre = [0, 1, 2].map((k) => 0.5 * (field.min[k] + field.max[k]))
-  const half = [0, 1, 2].map((k) => 0.5 * (field.max[k] - field.min[k]))
-  const toVolume = 1 / Math.max(...half)
-  const linear = [0, 1, 2, 4, 5, 6, 8, 9, 10].map((k) => world[k] * CM)
-  const relative = [0, 1, 2].map((k) => world[12 + k] * CM - high[k])
-  const inverse = inverse3(linear)
-  const shift = apply3(inverse, relative)
-  const toWorldShift = apply3(linear, centre).map((v, k) => v + relative[k])
-  const worldToVolume = [0, 1, 2].map((row) => [
-    toVolume * inverse[row],
-    toVolume * inverse[3 + row],
-    toVolume * inverse[6 + row],
-    -toVolume * (shift[row] + centre[row]),
-  ])
-  const volumeToWorld = [0, 1, 2].map((row) => [
-    linear[row] / toVolume,
-    linear[3 + row] / toVolume,
-    linear[6 + row] / toVolume,
-    toWorldShift[row],
-  ])
-  const scale = [0, 1, 2].map(
-    (c) => length3(linear[c * 3], linear[c * 3 + 1], linear[c * 3 + 2]) / toVolume,
-  )
-  return { worldToVolume, volumeToWorld, scale, extent: half.map((h) => h * toVolume) }
+/** `linear`, `relative` and `inverseRows` of the world `world`, the transforms being relative to the
+ *  high part `high` holds from word `at`. */
+function takeWorld(world: ArrayLike<number>, high: Float32Array, at: number) {
+  for (let c = 0; c < 3; c++) {
+    for (let r = 0; r < 3; r++) linear[c * 4 + r] = world[c * 4 + r] * CM
+    relative[c] = world[12 + c] * CM - high[at + c]
+  }
+  normalMatrix3(inverseRows, linear)
 }
 
-/** How far a surface is expanded when a distance is taken: a share of the finest mip's voxel. */
-function surfaceExpansion(source: ObjectSource, extent: readonly number[], share: number) {
-  const bricks = source.field.mips[0].indirectionSize
+/** The transforms from word `d`: the world to the volume at `d + 4` and the volume to the world at
+ *  `d + 24`, three rows of four each, then the scale on each volume axis. `extent` is left holding
+ *  the volume's extent. */
+function writeTransforms(f32: Float32Array, d: number, { min, max }: MeshDistanceField) {
+  for (let k = 0; k < 3; k++) {
+    volumeCentre[k] = 0.5 * (min[k] + max[k])
+    half[k] = 0.5 * (max[k] - min[k])
+  }
+  const toVolume = 1 / Math.max(half[0], half[1], half[2])
+  const minus = -toVolume
+  for (let k = 0; k < 3; k++) extent[k] = half[k] * toVolume
+  const rx = relative[0]
+  const ry = relative[1]
+  const rz = relative[2]
+  const cx = volumeCentre[0]
+  const cy = volumeCentre[1]
+  const cz = volumeCentre[2]
+  for (let row = 0; row < 3; row++) {
+    const x = inverseRows[row * 3]
+    const y = inverseRows[row * 3 + 1]
+    const z = inverseRows[row * 3 + 2]
+    const shift = x * rx + y * ry + z * rz
+    const to = d + 4 + row * 4
+    f32[to] = toVolume * x
+    f32[to + 1] = toVolume * y
+    f32[to + 2] = toVolume * z
+    f32[to + 3] = minus * (shift + volumeCentre[row])
+    const a = linear[row]
+    const b = linear[4 + row]
+    const c = linear[8 + row]
+    const from = d + 24 + row * 4
+    f32[from] = a / toVolume
+    f32[from + 1] = b / toVolume
+    f32[from + 2] = c / toVolume
+    f32[from + 3] = a * cx + b * cy + c * cz + relative[row]
+    f32[d + 36 + row] = columnLength(linear, row) / toVolume
+  }
+}
+
+/** The volume's extent at word `at`, then how far a surface is expanded when a distance is taken: a
+ *  share of the finest mip's voxel. */
+function writeExtent(f32: Float32Array, at: number, field: MeshDistanceField, share: number) {
+  const bricks = field.mips[0].indirectionSize
   const size = length3(
-    ...(extent.map((e, k) => (share * e) / (bricks[k] * UNIQUE_BRICK)) as [number, number, number]),
+    (share * extent[0]) / (bricks[0] * UNIQUE_BRICK),
+    (share * extent[1]) / (bricks[1] * UNIQUE_BRICK),
+    (share * extent[2]) / (bricks[2] * UNIQUE_BRICK),
   )
-  return source.field.mostlyTwoSided ? -size : size
+  for (let k = 0; k < 3; k++) f32[at + k] = extent[k]
+  f32[at + 3] = field.mostlyTwoSided ? -size : size
 }
 
 /**
@@ -127,30 +178,20 @@ export function writeObjectRecord(
   source: ObjectSource,
   surfaceBiasExpand: number,
 ) {
-  const { parts, extent } = worldBounds(source)
-  const high = parts.map(([h]) => h)
-  const transforms = volumeTransforms(source, high)
-  const b = index * OBJECT_BOUNDS_STRIDE * 4
+  const { field } = source
+  const { f32 } = data
   const d = index * OBJECT_DATA_STRIDE * 4
-  bounds.f32.set(high, b)
-  bounds.f32.set(
-    parts.map(([, l]) => l),
-    b + 4,
-  )
-  bounds.f32[b + 7] = length3(extent[0], extent[1], extent[2])
-  bounds.f32.set(extent, b + 8)
-  bounds.u32[b + 11] = source.flags
-  data.f32.set(high, d)
-  transforms.worldToVolume.forEach((row, k) => data.f32.set(row, d + 4 + 4 * k))
-  const expand = surfaceExpansion(source, transforms.extent, surfaceBiasExpand)
-  data.f32.set([...transforms.extent, expand], d + 16)
+  const b = index * OBJECT_BOUNDS_STRIDE * 4
+  writeBounds(bounds, b, source)
+  takeWorld(source.world, bounds.f32, b)
+  writeTransforms(f32, d, field)
+  for (let k = 0; k < 3; k++) f32[d + k] = bounds.f32[b + k]
+  writeExtent(f32, d + 16, field, surfaceBiasExpand)
   const draw = source.drawDistance
-  data.f32[d + 20] = draw ? (draw.min * CM) ** 2 : 0
+  f32[d + 20] = draw ? (draw.min * CM) ** 2 : 0
   // A distance with no farthest end (`max` 0: the nearest alone) culls nothing far.
-  data.f32[d + 21] = draw && draw.max > 0 ? (draw.max * CM) ** 2 : Infinity
-  data.f32[d + 22] = 0
+  f32[d + 21] = draw && draw.max > 0 ? (draw.max * CM) ** 2 : Infinity
+  f32[d + 22] = 0
   data.u32[d + 23] = source.instance
-  transforms.volumeToWorld.forEach((row, k) => data.f32.set(row, d + 24 + 4 * k))
-  data.f32.set(transforms.scale, d + 36)
   data.u32[d + 39] = source.asset
 }
