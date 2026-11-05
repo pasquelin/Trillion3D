@@ -1,8 +1,9 @@
 /**
  * The listeners of something that tells them: `subscribe` adds one and gives back what removes it (`unsubscribe` removes one by itself),
  * `emit` tells each the arguments (a listener that leaves while it is told is still told this
- * once), `clear` drops them all. The methods sit on the prototype and use `this`, which their types
- * state: the compiler refuses one handed on unbound (`(args) => listeners.emit(args)` instead).
+ * once), `clear` drops them all. The methods sit on the prototype and use `this`: one handed on
+ * unbound throws when it is called. Their types refuse one destructured, but a method passed as a
+ * callback or stored in a field compiles, so hand on `(args) => listeners.emit(args)`.
  */
 class ListenerSet<Args extends unknown[]> {
   /** Made at the first listener: a material or a geometry nobody hears holds none. */
