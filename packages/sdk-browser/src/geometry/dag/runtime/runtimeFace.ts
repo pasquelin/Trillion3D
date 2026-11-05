@@ -18,7 +18,7 @@ import { appendRoots } from './runtimeAppend.ts'
 import { cutReaders } from '../cut/cutReaders.ts'
 import { cutBytes } from '../cut/cutBuffers.ts'
 import { holdViewFilter } from '../viewFilterRegion.ts'
-import { NO_PLACEMENT_BOXES } from '../placement/placementBoxes.ts'
+import { NO_PLACEMENT_BOXES, NO_PLACEMENT_EXTENT } from '../placement/placementBoxes.ts'
 
 /**
  * THE PARTS OF THE CAMERA CUT'S FACE (`GpuSelection`, `runtime.ts`): each a set of its members over
@@ -232,7 +232,10 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
 }
 
 /** The members of the cut's face `selectionBoxes` builds. */
-type BoxesFace = Pick<GpuSelection, 'cutTables' | 'placementBoxes' | 'placementBoxesBytes'>
+type BoxesFace = Pick<
+  GpuSelection,
+  'cutTables' | 'placementBoxes' | 'placementExtent' | 'placementBoxesBytes'
+>
 
 /** What the passes beside the cut read of it: its tables (`../cut/cutReaders.ts`), and the world boxes of its placements. */
 export function selectionBoxes(run: DagRun, live: () => boolean): BoxesFace {
@@ -243,6 +246,7 @@ export function selectionBoxes(run: DagRun, live: () => boolean): BoxesFace {
       return run.boxes.hostBytes
     },
     placementBoxes: () => (live() ? run.boxes.boxes() : NO_PLACEMENT_BOXES),
+    placementExtent: () => (live() ? run.boxes.extent() : NO_PLACEMENT_EXTENT),
   }
 }
 

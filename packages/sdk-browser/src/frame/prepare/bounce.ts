@@ -66,9 +66,10 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // The placements' extent is the cut's: rigged at the first image that has one.
   const selection = rt.run.gpuSelection
   if (!selection) return
+  selection.placementBoxes()
   const rigging = createGpuBounceProbes(
     device,
-    selection.placementBoxes().extent,
+    selection.placementExtent(),
     { boxes: () => selection.placementBoxes() },
     () => lights.buffer!,
     () => screenProbeSettingsOf(rt),

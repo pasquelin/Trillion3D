@@ -34,7 +34,6 @@ export async function floorProbes(read = true, settings?: () => ScreenProbeSetti
     boxes: () => ({
       ...NO_PLACEMENT_BOXES,
       boxes: Float64Array.from([0, 0, 0, 8, 0.1, 4]),
-      extent: [0, 0, 0, 8, 0.1, 4],
     }),
   }
   const probes = await createGpuBounceProbes(
