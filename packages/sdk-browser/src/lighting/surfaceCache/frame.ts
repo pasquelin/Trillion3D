@@ -343,7 +343,7 @@ export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrame
  *  clipmap's box, whose corner is the farthest it meets one; one traced in hardware goes its whole length. The field's view distance where it
  *  makes no clipmap; where the scene has acceleration structures and the rays through them are culled (`rayTracingCulling` over 0), the culling
  *  radius (`rayTracingCullingRadius`) in its place. */
-export function reachOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
+function reachOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   const hardware = hasRayTracing(rt)
   if (hardware && state.settings.rayTracingCulling > 0)
     return state.settings.rayTracingCullingRadius

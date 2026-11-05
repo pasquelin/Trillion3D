@@ -48,7 +48,7 @@ const QUIET_STEP_MS = 1_000,
   NEXT_FRAME_WAIT_MS = 250,
   TELL_EVERY_MS = 100
 
-/** @internal The size of a picture at `definition` of a canvas `width` × `height`: that height,
+/** The size of a picture at `definition` of a canvas `width` × `height`: that height,
  *  the canvas's aspect kept, never past the canvas's own size. */
 export function pictureSize(definition: Definition, width: number, height: number) {
   if (definition === 'native' || definition >= height) return { width, height }
