@@ -10,6 +10,7 @@ import { Group, type Object3D } from '../../../../../sdk-core/src/world/object/o
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { pointLight, directionalLight } from '../graph/graphLights.fixture.ts'
 import { createHostSceneWatch } from './watch.ts'
+import { sameNodes } from '../world/sameNodes.fixture.ts'
 import { createFrameGateCore } from '../../../frame/gate/gateCore.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 
@@ -69,7 +70,7 @@ test('a node reparented is written and flipped, so its roots alone follow; a nod
   watch.takeFlipped()
   new Group().add(mesh)
   assert.equal(watch.take(), 'reshaped')
-  assert.deepEqual([...watch.takeWritten()], [mesh])
+  sameNodes(watch.takeWritten(), [mesh])
   assert.deepEqual([...watch.takeFlipped()], [mesh])
   assert.equal(watch.takeDestroyed(), false, 'a reparent owes no walk of every root')
   const gone = graphe()
@@ -160,4 +161,21 @@ test('a bone posed by the host is seen: it moves the skin it deforms (#357)', ()
   watch.take()
   bone.rotation.z = 1
   assert.equal(watch.take(), 'moved', 'the bone is a drawn pose')
+})
+
+test('the nodes written are taken in the order first written, each once, and the set taken stands', () => {
+  const { source, mesh, light, sun } = graphe()
+  const watch = veille(source, mesh)
+  watch.take()
+  watch.takeWritten()
+  sun.position.x = 1
+  mesh.position.x = 1
+  sun.position.y = 2
+  light.position.x = 1
+  const taken = watch.takeWritten()
+  sameNodes(taken, [sun, mesh, light])
+  mesh.position.y = 2
+  sameNodes(taken, [sun, mesh, light], 'a later write goes to the next set')
+  sameNodes(watch.takeWritten(), [mesh])
+  sameNodes(watch.takeWritten(), [], 'nothing is left to take')
 })
