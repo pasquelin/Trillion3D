@@ -1,6 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
-import { FINITE_SENTINEL } from '../../../../../math/src/constants.ts'
 import { mirrorKey } from '../../cut/adoption/denseKeys.ts'
 import { DAG_NODE_FLOATS, type DagRoot, type PackedDag } from '../types.ts'
 import {
@@ -73,12 +72,19 @@ export function packPlacementTree(packed: TreeSource, tree: PlacementTree) {
   for (let n = 0; n < treeNodeCount(tree); n++) wholeNode(tree.nodes, n)
 }
 
+/** The half side of the box a node holds before its first fit: past any world a placement stands
+ *  in, and small enough that the box's arithmetic stays finite in float32 — its extent `hi − lo`,
+ *  its corners under a view matrix, the square of its diagonal. At `FINITE_SENTINEL` the extent
+ *  overflowed, and every reader judged the box on the NaN of its corners: the cut culled the whole
+ *  tree until the first fit. */
+const WHOLE_WORLD = 1e15
+
 /** Node `n` takes the box of the whole world, which no plane rejects: a node before its first fit. */
 function wholeNode(nodes: Float32Array, n: number) {
   const at = n * DAG_NODE_FLOATS
   for (let a = 0; a < 3; a++) {
-    nodes[at + NODE_MIN + a] = -FINITE_SENTINEL
-    nodes[at + NODE_MAX + a] = FINITE_SENTINEL
+    nodes[at + NODE_MIN + a] = -WHOLE_WORLD
+    nodes[at + NODE_MAX + a] = WHOLE_WORLD
   }
 }
 
