@@ -22,10 +22,13 @@ Memory is one request to the device's budget (`ledgerAdmitted`); with no room th
 Each image of the main view, after the distance fields (`encodeSurfaceCache`):
 
 1. placements follow the cut's roots (`placements.ts`: a root whose mesh keeps cards, an HLOD cell's
-   actors by their field's stand-ins);
+   actors by their field's stand-ins), walked only when a root, a surface they wear, an object's
+   lighting channels or how the rays are traced changed since the last walk (`rootsRevision`,
+   `surfaceJournals`, `rootOffsets.channelsRevision`, `hardwareRayTracing`);
 2. the atlases are made at the settings' size;
 3. the cache updates for the camera (`updateSurfaceCache`: pages captured nearest first, at most
-   `surfaceCacheCardCapturesPerFrame`); changes go to the **tables** (`tables.ts`), one storage buffer:
+   `surfaceCacheCardCapturesPerFrame`; the law asks only the mesh cards whose answers may have changed,
+   `planMemo.ts`); changes go to the **tables** (`tables.ts`), one storage buffer:
    header, mesh cards, cards, page table, page records, placement-to-mesh-cards table;
 4. captured pages are drawn, shaded, resolved, copied in one compute pass (`SURFACE_CACHE_PASS`,
    `surfaceCache` stage of the profile).
