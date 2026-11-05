@@ -11,9 +11,9 @@ import { QUALITY_LEVELS } from '../../../../sdk-core/src/runtime/qualityLevels.t
 import { resolveDepthOfField } from '../../../../sdk-core/src/contracts/depthOfFieldOptions.ts'
 import { circleRatio, planDepthOfField, tilesOf } from '../../post/effects/depthOfField/dofPlan.ts'
 import { cocRadiusAt } from '../../post/effects/depthOfField/cocModel.ts'
-import type { MeasuredWorld } from '../explorer.ts'
 import { sessionOptions } from './options.ts'
 import { worldSwitches } from './switches.ts'
+import { recording } from './switches.fixture.ts'
 
 test('the image effects’ levels write the depth of field’s gather and its accumulation, the top level none', () => {
   const fields = [
@@ -65,12 +65,7 @@ test('the depth of field is drawn at the reference’s third level by default, t
 
 // The depth of field's drawing is a family by rule (`DEPTH_OF_FIELD_RULES`): written once, in place after.
 test('how the depth of field is drawn is the page’s setting, applied once each', () => {
-  const written: unknown[][] = []
-  const setters = { setDepthOfField: (...write: unknown[]) => void written.push(write) }
-  const explorer = new Proxy(setters, {
-    get: (held, name) => held[name as keyof typeof held] ?? (() => {}),
-  }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const { explorer, written, runtime } = recording('setDepthOfField')
   const switches = worldSwitches({ depthOfFieldQuality: 'off' }, () => runtime, { last: null })
   assert.equal(switches.depthOfField.depthOfFieldQuality, 'off')
   switches.apply(explorer, sessionOptions({}, {}))

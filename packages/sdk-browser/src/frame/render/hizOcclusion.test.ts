@@ -7,13 +7,12 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { backendOf, quadScene, camera } from '../backend/testScenes.fixture.ts'
 import {
   assertOccluderImage,
+  occluderManifest,
   occluderScene,
   preparedOccluderRun,
 } from '../backend/testOccluder.fixture.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { DEFAULT_SCOPE } from '../../../../sdk-core/src/contracts/base.ts'
-import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { renderWebgpuPages } from './render.ts'
@@ -30,19 +29,7 @@ test('webgpu Hi-Z remaining pages stay a subset of the CPU selection oracle', as
   const { device } = fakeDevice(BACKEND)
   const scene = occluderScene()
   const { source, indices, associations, geometry, material } = scene
-  // `occluderScene` builds `metadata` with only `errorModel`/`clusterStrategy`/`primitives`: the
-  // rest of `ClusterManifest` is never read past `primitives`, so it is filled with placeholders.
-  const metadata: ClusterManifest = {
-    formatVersion: 0,
-    status: 'ready',
-    key: 'test-occluder',
-    scope: DEFAULT_SCOPE,
-    sourceTriangles: 0,
-    selectedTriangles: 0,
-    selectedNodes: 0,
-    totalNodes: 0,
-    ...scene.metadata,
-  }
+  const metadata = occluderManifest(scene)
   const viewport: [number, number] = [32, 32]
   const collected = collectClusterPages(source, graphDraws(source, associations), metadata, indices)
   const run = await preparedOccluderRun(scene, metadata, collected.roots, device, viewport)

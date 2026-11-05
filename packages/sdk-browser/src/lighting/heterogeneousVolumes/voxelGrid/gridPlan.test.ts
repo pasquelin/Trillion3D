@@ -13,24 +13,9 @@ import {
   unionBounds,
   viewBoundsAndMinimumVoxelSize,
   viewFrustumCorners,
-  type GridSettings,
   type GridView,
 } from './gridPlan.ts'
-
-const SETTINGS: GridSettings = {
-  maxTraceDistance: 30000,
-  downsampleFactor: 1,
-  minimumVoxelSizeInFrustum: 0.1,
-  minimumVoxelSizeOutsideFrustum: 100,
-  bottomLevelGridResolution: 4,
-  indirectionGrid: true,
-  indirectionGridResolution: 4,
-  frustumGridShadingRate: 4,
-  orthoGrid: true,
-  orthoGridShadingRate: 4,
-  frustumGridDepthSliceCount: 512,
-  farPlaneAutoTransition: true,
-}
+import { GRID_SETTINGS as SETTINGS } from './gridSettings.fixture.ts'
 
 /** A camera at the origin looking along +z, 90 degrees, whose frustum is the clip box of the identity. */
 const planes = new Float64Array(24)
