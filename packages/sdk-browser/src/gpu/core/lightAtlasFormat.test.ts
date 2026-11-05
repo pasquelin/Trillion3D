@@ -128,12 +128,13 @@ test('the word format writes the text the passes held before the setting existed
   // Re-pinned for the eye's words the screen probes' parameters hold and the two pose tables the scene stage binds: a hit of the field's march takes the speed of the placement that lit it (`spMarchMoving`).
   // Re-pinned 29/10 (diff of the generated programs against HEAD): `traced` changed for the scene trace's geometry buffer and its any-hit test (`rays/sceneTrace/sceneMaskWgsl.ts`); trace, scene, sceneFog, mesh and gi for the hit read's `hiRes` argument of `scEvaluate`; gather for `fieldSlotShift`.
   // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`; the programs moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census, the traced volumetric fog).
+  // Re-pinned 05/11: `traced` changed for the scene trace's carded panes (`ST_MEET_CARDED`, `stLeavesOut`): a ray asked to meet them stops on a pane the cards hold.
   assert.deepEqual(got, {
     fixup: '0411aa1e53d0b225',
     filter: 'f024b1af33bf1589',
     trace: 'e7ec83fa5f59c1a1',
     splat: '473592ed72ba005a',
-    traced: '1cfc3db22c3d6b3b',
+    traced: '693cb7b3411432bd',
     irradiance: '4eb05766700c31a1',
     occlusion: '2de7987c64298271',
     gather: 'a0f4dd79eeeed8a6',
