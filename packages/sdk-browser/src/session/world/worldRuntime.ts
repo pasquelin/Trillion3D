@@ -84,6 +84,17 @@ async function worldReady({ device, switches, loading }: RuntimeNeeds) {
   ])
 }
 
+/** What the world's display is drawn with now: its exposure, curve, finish, and its sky's fog and
+ *  atmosphere. */
+const worldDisplay = (state: RuntimeNeeds['state'], modules: RuntimeNeeds['modules']) => ({
+  exposure: state.exposure,
+  toneMapping: state.toneMapping,
+  sharpness: state.sharpness,
+  vignette: state.vignette,
+  fog: modules.sky.resolved?.fog,
+  atmosphere: modules.sky.resolved?.atmosphere,
+})
+
 /** The session runtime of a world (`runtime.ts`), opened with its options of the moment. */
 export function worldRuntimeOf(parts: RuntimeNeeds) {
   const { canvas, options, device, scene, state, frames, switches, pools, diagnostic } = parts
@@ -91,6 +102,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
   const runtime = createWorldRuntime({
     canvas,
     ready: () => worldReady(parts),
+    loading: parts.loading,
     scene,
     camera: () => state.camera,
     options: () =>
@@ -132,14 +144,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     },
     drawn: () => frames.last !== null,
     named: worldNamed(parts),
-    display: () => ({
-      exposure: state.exposure,
-      toneMapping: state.toneMapping,
-      sharpness: state.sharpness,
-      vignette: state.vignette,
-      fog: modules.sky.resolved?.fog,
-      atmosphere: modules.sky.resolved?.atmosphere,
-    }),
+    display: () => worldDisplay(state, modules),
     modules,
     diagnostic,
   })
