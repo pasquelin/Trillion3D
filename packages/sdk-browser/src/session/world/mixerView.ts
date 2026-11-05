@@ -9,6 +9,7 @@ import { cameraForward } from '../../camera/forward.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
 import { focalPixels } from '../../../../math/src/projection/camera.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
+import { drawingSize } from '../../gpu/core/drawingSize.ts'
 
 /** Registers the view of `camera()` on `canvas` for `scene`'s mixers, one object rewritten at
  *  each read; `null` while the camera's axis is undefined. */
@@ -29,7 +30,8 @@ export function worldMixerView(
     eye[1] = m[13]
     eye[2] = m[14]
     cameraForward(forward, m)
-    view.focal = focalPixels(lens.projectionMatrix.elements, canvas.width, canvas.height)
+    const drawn = drawingSize(canvas)
+    view.focal = focalPixels(lens.projectionMatrix.elements, drawn.width, drawn.height)
     view.near = lens.near
     view.perspective = lens.projection === 'perspective' ? 1 : 0
     return view

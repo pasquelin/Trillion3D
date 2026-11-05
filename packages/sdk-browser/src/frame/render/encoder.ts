@@ -140,6 +140,8 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   const dropped = timing.frameEncoder
   if (!dropped) return
   timing.frameEncoder = undefined
+  // Nothing it composed reaches the display: held frames do not present it (`freshDisplay`).
+  rt.gpu.composedDisplay = undefined
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
     () => cardCaptureDropped(rt.run),

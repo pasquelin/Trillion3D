@@ -2,6 +2,7 @@ import { sharedGpuDevice } from './sessionHandle.ts'
 import { createPresent, type PresentRect } from './presentAt.ts'
 import { canvasImageKept, canvasImageReplaced, closeCanvasImage } from './canvasHandover.ts'
 import { CANVAS_FORMAT } from './canvasFormat.ts'
+import { drawingShown, drawingWithdrawn, presentDrawingSize } from './drawingSize.ts'
 
 /** Configures `context` on `device` itself — WebGPU refuses a session's handle, no `GPUDevice` —:
  *  configuring blanks the canvas, so the image of a closed session stays until this one draws. */
@@ -54,8 +55,9 @@ function canvasHold(
     targetView(width: number, height: number) {
       configure()
       forget()
-      if (canvas.width !== width) canvas.width = width
-      if (canvas.height !== height) canvas.height = height
+      presentDrawingSize(canvas, width, height)
+      // The canvas shows this presenter's images from now on: said once, at its first.
+      if (!shown) drawingShown(canvas)
       shown = context.getCurrentTexture()
       return shown.createView()
     },
@@ -90,6 +92,8 @@ function withdraw(canvas: HTMLCanvasElement, context: GPUCanvasContext) {
     // every reader.
     const { width } = canvas
     canvas.width = width
+    // Blank: a size asked from now on is taken at once (`askDrawingSize`).
+    drawingWithdrawn(canvas)
   })
 }
 
@@ -128,7 +132,7 @@ function presenterOf(
     targetView: hold.targetView,
     composed: hold.composed,
     holds: hold.holds,
-    /** What the canvas shows is no longer known: sized by its owner, or a frame was drawn. */
+    /** What the canvas shows is no longer known: a frame was drawn, which presents its own. */
     forget: hold.forget,
     /** Compiles off the frame what presents a view placed at a rectangle of the canvas: asked
      *  when the first one is added, before it presents. */

@@ -36,6 +36,7 @@ async function presented() {
     keepWebgpuFrame(rt)
   }
   drawFinalImage(rt, device)
+  rt.gpu.composedDisplay = image
   presenter.present(device.createCommandEncoder(), image, 4, 4)
   rt.run.imageRevision = 1
   counts.encoders = counts.taken = 0
@@ -67,7 +68,7 @@ test('S13: after its canvas is sized, or a view presented on it, a held frame pr
   assert.deepEqual([canvas.width, rt.run.imageRevision, rt.run.gpuDrawCalls], [4, 2, 1])
   holdWebgpuFrame(rt, device)
   assert.deepEqual(spent(), [0, 0], 'presented again, it holds the image')
-  // Sized to the size it had, as `canvasResized` reports: blank all the same.
+  // A frame was drawn (`forget`): the canvas is not known to hold the image any more.
   presenter.forget()
   holdWebgpuFrame(rt, device)
   assert.deepEqual(spent(), [1, 1])
@@ -81,12 +82,17 @@ test('S13: after its canvas is sized, or a view presented on it, a held frame pr
   spent()
   holdWebgpuFrame(rt, device)
   assert.deepEqual(spent(), [1, 1])
-  // Another display image, the same canvas: what it shows is not that image.
+  // Another display image, the same canvas: what it shows is not that image. Targets just granted
+  // hold no image yet: the canvas keeps the one it shows, never a blank one.
   rt.gpu.displayTexture = device.createTexture({
     size: [4, 4],
     format: 'rgba8unorm',
     usage: display(),
   })
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(spent(), [0, 0], 'no image composed for it: nothing presented')
+  // Composed for, it is presented.
+  rt.gpu.composedDisplay = rt.gpu.displayTexture
   holdWebgpuFrame(rt, device)
   assert.deepEqual(spent(), [1, 1])
 })

@@ -43,7 +43,6 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
       // disposed device has no presenter left: nothing stale is published (`markWebgpuLost`).
       return context.gpuCanvas ? undefined : rt.gpu.presenter?.canvas
     },
-    canvasResized: () => rt.gpu.presenter?.forget(),
     get overBudget() {
       return run.overBudget
     },

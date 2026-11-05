@@ -275,6 +275,45 @@ function drawOverLit(
   return { responsive, filter }
 }
 
+/** What lies over the composed image: the guides where `guided`, then the debug views asked, in
+ *  the order they lie on it. */
+function encodeOverImage(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  guided: boolean,
+) {
+  if (guided) encodeWebgpuGuides(rt, encoder, cam)
+  // The hair strands' debug views, over the image and the guides.
+  encodeHairDebug(rt, device, encoder, cam)
+  // The sampled lighting's debug views, over the image too.
+  encodeSampledDebug(rt, device, encoder, cam)
+  encodeSubsurfaceDebug(rt, device, encoder, cam)
+  // The virtual shadow maps' shadow caster boxes, over the image when asked.
+  encodeShadowCasterBounds(rt, device, encoder, cam)
+  encodeClipmapVirtualSpace(rt, device, encoder)
+  encodeVsmVisualizeView(rt, device, encoder, cam)
+  encodeClipmapStats(rt, device, encoder, cam)
+  // The sorted translucency's figures of the pixel under the cursor, over the image when asked.
+  encodeOitDebug(rt, device, encoder, cam)
+  encodeClusterStats(rt, device, encoder, cam)
+  // The clouds' shadow and sky occlusion maps, over the image when asked.
+  encodeCloudShadowDebug(rt, device, encoder, cam)
+  // The light grid's cells, over the image when asked.
+  encodeLightGridDebug(rt, device, encoder)
+  // The translucency lighting volume's boxes and table, over the image when asked.
+  encodeTranslucencyVolumeDebug(rt, device, encoder, cam)
+  // The global distance field's page statistics, over the image when asked.
+  encodeGlobalFieldStats(rt, device, encoder, cam)
+  // The rectangle lights' atlas, drawn over the image when asked.
+  encodeRectLightAtlasDebug(rt, device, encoder, cam)
+  // The light profiles' atlas, drawn over the image when asked.
+  encodeLightProfileDebug(rt, device, encoder, cam)
+  // The surface cache's tables and boxes, over the image too.
+  encodeSceneDebug(rt, device, encoder, cam)
+}
+
 /** The display image composed from the image the chain left (`image`), and what follows it: the display filter,
  *  the chain's passes after tone mapping, the canvas, the guides, the transparents' maps swapped, the lit image
  *  adopted as the view's lit image. Returns whether it landed on the presented swap-chain view. */
@@ -310,6 +349,7 @@ function composeImage(
     !!rt.context.effects?.stage('after-tone-mapping').length ||
     displayBlendablesDrawn(rt)
   gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source }
+  gpu.composedDisplay = gpu.displayTexture
   gpu.deferred!.compose(
     encoder,
     gpu.displayView!,
@@ -329,34 +369,7 @@ function composeImage(
   else if (atlas && presentation) drawAtlasView(rt, device, encoder, presentation, gpu.displaySize)
   else if (presentation)
     gpu.presenter!.composed(gpu.displayTexture!, gpu.displaySize[0], gpu.displaySize[1])
-  if (guided) encodeWebgpuGuides(rt, encoder, cam)
-  // The hair strands' debug views, over the image and the guides.
-  encodeHairDebug(rt, device, encoder, cam)
-  // The sampled lighting's debug views, over the image too.
-  encodeSampledDebug(rt, device, encoder, cam)
-  encodeSubsurfaceDebug(rt, device, encoder, cam)
-  // The virtual shadow maps' shadow caster boxes, over the image when asked.
-  encodeShadowCasterBounds(rt, device, encoder, cam)
-  encodeClipmapVirtualSpace(rt, device, encoder)
-  encodeVsmVisualizeView(rt, device, encoder, cam)
-  encodeClipmapStats(rt, device, encoder, cam)
-  // The sorted translucency's figures of the pixel under the cursor, over the image when asked.
-  encodeOitDebug(rt, device, encoder, cam)
-  encodeClusterStats(rt, device, encoder, cam)
-  // The clouds' shadow and sky occlusion maps, over the image when asked.
-  encodeCloudShadowDebug(rt, device, encoder, cam)
-  // The light grid's cells, over the image when asked.
-  encodeLightGridDebug(rt, device, encoder)
-  // The translucency lighting volume's boxes and table, over the image when asked.
-  encodeTranslucencyVolumeDebug(rt, device, encoder, cam)
-  // The global distance field's page statistics, over the image when asked.
-  encodeGlobalFieldStats(rt, device, encoder, cam)
-  // The rectangle lights' atlas, drawn over the image when asked.
-  encodeRectLightAtlasDebug(rt, device, encoder, cam)
-  // The light profiles' atlas, drawn over the image when asked.
-  encodeLightProfileDebug(rt, device, encoder, cam)
-  // The surface cache's tables and boxes, over the image too.
-  encodeSceneDebug(rt, device, encoder, cam)
+  encodeOverImage(rt, device, encoder, cam, guided)
   // The transparents read this frame's maps: the frame's buffers swap only now.
   finishVsmFrame(rt, encoder)
   // Every pass of the image that reads or writes the HDR target is encoded: the lit image becomes

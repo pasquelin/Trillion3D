@@ -62,8 +62,9 @@ export async function captureFeedbackAb(rt: WebgpuPagesRuntime) {
   if (!rt.feedbackAB || !rt.gpu.device || !rt.gpu.displayTexture || rt.capture.capturing)
     throw new Error('FEEDBACK_AB_CAPTURE_UNAVAILABLE')
   const [width, height] = rt.gpu.displaySize
-  if (!width || !height || !rt.run.imageRevision) throw new Error('FEEDBACK_AB_IMAGE_MISSING')
-  freshDisplay(rt)
+  // Targets no image was composed for yet hold nothing to compare.
+  if (!width || !height || !rt.run.imageRevision || !freshDisplay(rt))
+    throw new Error('FEEDBACK_AB_IMAGE_MISSING')
   return readGpuImage(rt.gpu.device, rt.gpu.displayTexture, width, height, rt.signal)
 }
 

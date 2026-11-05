@@ -47,7 +47,7 @@ export function releaseSet(gpu: TargetSet['gpu'], vis: TargetSet['vis']) {
   for (const texture of [...textures, vis.visTexture]) texture?.destroy()
   gpu.colorTexture = gpu.depthTexture = gpu.hdrTexture = gpu.feedbackTexture = undefined
   gpu.colorView = gpu.depthView = gpu.hdrView = gpu.feedbackView = undefined
-  gpu.displayTexture = gpu.displayView = gpu.canvasOnly = undefined
+  gpu.displayTexture = gpu.displayView = gpu.canvasOnly = gpu.composedDisplay = undefined
   gpu.targetBytes = 0
   disposeCloudView(gpu)
   vis.visTexture = undefined
