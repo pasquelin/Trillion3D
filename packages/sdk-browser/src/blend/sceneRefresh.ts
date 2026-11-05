@@ -8,6 +8,7 @@ import {
   writeBlendItemRecord,
 } from './items.ts'
 import { keepBlendPlan, refreshBlendPlan } from './plan/plan.ts'
+import { refreshBlendWorlds } from './worlds.ts'
 import { itemFilterWord } from './expand/expansionViews.ts'
 import { forgetViews } from './expand/viewRoom.ts'
 import type { BlendGpuItem } from './state.ts'
@@ -20,17 +21,24 @@ import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
  * Records and the encode plan, rebuilt after a scene change.
  *
  * This is the ONLY remaining loop over items, and a camera that moves does not trigger it: it
- * only restarts on a matrix move or a resource mount. With `posesOnly` — a frame whose scene moved
- * (`../frame/render/render.ts`) —, only the poses can have moved: a record holds none of its
+ * only restarts on a matrix move or a resource mount. With `poses` — a frame whose scene moved
+ * (`../frame/render/render.ts`), its poses walked first when `moved` (`refreshBlendWorlds`), a row
+ * turned to its HLOD actor when `unmoved` —, only the poses can have moved: a record holds none of its
  * surface's values, which its record in the material table does (`../materials/table/materialTable.ts`),
  * and each item compares its sixteen matrix words, the moved ones sent as one span
  * (`writeBlendPoses`), and the plan is kept where it stands (`keepBlendPlan`). What a record reads
  * besides — its flags, its lobe and deformation words — moves with a surface's summary or a
  * texture's sampling (a whole rewrite, the render's `followSceneInputs`) or a new scene (`prepare`).
  */
-export function refreshBlendScene(rt: WebgpuPagesRuntime, device: GPUDevice, posesOnly = false) {
+export function refreshBlendScene(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  poses?: 'moved' | 'unmoved',
+) {
   const { blendState, vis } = rt,
-    buffer = blendState.itemBuffer
+    buffer = blendState.itemBuffer,
+    moved = poses === 'moved',
+    flipped = moved && refreshBlendWorlds(blendState)
   if (!buffer || !blendState.blendGpu.length) {
     // No item left: no lobe either, so the lobes target and the lobed programs are dropped too,
     // and no responsiveness.
@@ -48,10 +56,10 @@ export function refreshBlendScene(rt: WebgpuPagesRuntime, device: GPUDevice, pos
     blendState.waterRanks = []
     return
   }
-  if (posesOnly) {
+  if (poses) {
     const written = writeBlendPoses(blendState, device.queue, buffer)
-    if (blendState.posesWalked && !blendState.windingsFlipped && !written) keepBlendPlan(blendState)
-    else refreshBlendPlan(blendState)
+    if (moved && !flipped && !written) keepBlendPlan(blendState)
+    else refreshBlendPlan(blendState, moved)
     return
   }
   writeBlendRecords(rt, device.queue, buffer)

@@ -43,7 +43,8 @@ function item(position: Vector3, cullable = true) {
 function refreshed(items: BlendGpuItem[]) {
   const state = createWebgpuBlendState()
   state.blendGpu.push(...items)
-  return refreshBlendWorlds(state)
+  refreshBlendWorlds(state)
+  return state.keyStale.reduce((taken, one) => taken + one, 0)
 }
 
 test('the transparent copy reads the world matrix the engine holds, it keeps no snapshot of it', () => {

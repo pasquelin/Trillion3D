@@ -28,19 +28,6 @@ export function sameRange<T>(a: ArrayLike<T>, b: ArrayLike<T>, count: number, aA
   return true
 }
 
-/** `sameRange` against float32 numbers: `held`'s are `now`'s rounded to float32,
- *  `held[heldAt + i] === Math.fround(now[nowAt + i])`. */
-function sameRangeFloat32(
-  held: ArrayLike<number>,
-  now: ArrayLike<number>,
-  count: number,
-  heldAt = 0,
-  nowAt = 0,
-) {
-  for (let i = 0; i < count; i++) if (held[heldAt + i] !== Math.fround(now[nowAt + i])) return false
-  return true
-}
-
 /**
  * Matrix sixteen floats, compared: knowing if view moved, or if requested pose is the one node
  * already holds (`sameRange` of sixteen), float by float without tolerance.
@@ -70,15 +57,19 @@ export const sameLinearPart = (
  *  translations a zero's sign tells apart compose differently, and a `NaN` left in place is no
  *  change. */
 export function sameMatrixBits(held: ArrayLike<number>, now: ArrayLike<number>, heldAt = 0) {
-  for (let i = 0; i < 16; i++) if (!Object.is(held[heldAt + i], now[i])) return false
-  return true
+  // The translation first, `w` last: a pose that moved differs there, whatever else it did.
+  for (let i = 14; i >= 0; i--) if (!Object.is(held[heldAt + i], now[i])) return false
+  return Object.is(held[heldAt + 15], now[15])
 }
 
 /** True when the sixteen float32 numbers `held` holds from `heldAt` are those of `now` rounded to
- *  float32 (`sameRangeFloat32` of sixteen): whether a double matrix still says what a GPU buffer
- *  already holds. */
-export const sameMatrixFloat32 = (held: ArrayLike<number>, now: ArrayLike<number>, heldAt = 0) =>
-  sameRangeFloat32(held, now, 16, heldAt)
+ *  float32: `held[heldAt + i] === Math.fround(now[i])`, whether a double matrix still says what a GPU
+ *  buffer already holds. From the translation as `sameMatrixBits`: no number before the one that
+ *  moved is rounded for nothing. */
+export function sameMatrixFloat32(held: ArrayLike<number>, now: ArrayLike<number>, heldAt = 0) {
+  for (let i = 14; i >= 0; i--) if (held[heldAt + i] !== Math.fround(now[i])) return false
+  return held[heldAt + 15] === Math.fround(now[15])
+}
 
 /**
  * Whether pose `now` leaves local box `box` (its min, then its max) where pose `held` (at
