@@ -15,8 +15,11 @@
 - A line is hit where the ray passes within `lineThreshold` world units (1; 0 never hits lines),
   `normal` facing the ray; a point is hit on its dot, as wide as its material's `size`.
 - Sprites, hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
-  `{ objects }` limits the subtrees; a loaded model, or a node of one, is not yet one it can name
-  (the cast then answers `null`).
+  `{ objects }` limits the subtrees, `{ skip }` passes subtrees by, `{ reach }` bounds the distance
+  (0 or more, `INVALID_RAYCAST_REACH` else).
+  A loaded model counts one placement at a time, through the model or any node holding it: skipping
+  the player's Hero still meets a decor Hero of the same manifest. A node inside a loaded model
+  (`model.getObjectByName`) names none of it yet: the whole placement does.
 - Sizeless canvas refuses a point (`RAYCAST_NO_VIEW`); a world whose session is not yet open
   resolves `null`.
 - `canvasRay(camera, canvas, { x, y })`: world ray through a canvas CSS-pixel point (sizeless

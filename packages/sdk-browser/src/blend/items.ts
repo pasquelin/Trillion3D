@@ -12,7 +12,7 @@ import { RESPONSIVE_BITS, RESPONSIVE_MASK, RESPONSIVE_SHIFT } from '../visibilit
 import type { SessionDeformation } from '../deformation/session.ts'
 import { fieldLayout } from '../gpu/core/fieldLayout.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
-import { rowCell, rowDrawnAs } from '../geometry/partition/rowCells.ts'
+import { placementCell, rowDrawnAs } from '../geometry/partition/rowCells.ts'
 import { drawnAsHlod, HLOD_INDEX } from '../diagnostic/see/colors.ts'
 import { objectOffsetRow, writeOffsetWords } from '../geometry/rows/page/offsetRow.ts'
 import {
@@ -99,7 +99,7 @@ export const ITEM_HLOD = { shift: 28, mask: 0xf } as const
 
 /** The item's `ITEM_HLOD` bits, as its row's cell says now. */
 export const itemHlodBits = ({ placement }: Pick<BlendGpuItem, 'placement'>) => {
-  const drawnAs = rowDrawnAs(placement && rowCell(placement.rows, placement.index))
+  const drawnAs = rowDrawnAs(placementCell(placement))
   return (drawnAsHlod(HLOD_INDEX.none, drawnAs) << ITEM_HLOD.shift) >>> 0
 }
 

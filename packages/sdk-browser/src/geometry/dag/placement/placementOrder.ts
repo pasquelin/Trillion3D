@@ -1,4 +1,4 @@
-import { rowCell } from '../../partition/rowCells.ts'
+import { placementCell } from '../../partition/rowCells.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
 import type { DagRoot } from '../types.ts'
@@ -15,7 +15,7 @@ const MORTON_BITS = 10
 export type Ordered = Pick<DagRoot, 'world' | 'placement'>
 const cellOf = (roots: readonly Ordered[], w: number) => {
   const placement = roots[w].placement,
-    at = placement && rowCell(placement.rows, placement.index)
+    at = placementCell(placement)
   return at?.actor === undefined ? at?.cell : undefined
 }
 

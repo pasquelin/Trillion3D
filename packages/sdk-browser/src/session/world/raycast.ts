@@ -3,7 +3,7 @@ import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
-import type { EngineHit, Intersection } from '../../api/query/types.ts'
+import type { EngineHit, Intersection, RayTarget } from '../../api/query/types.ts'
 import { placedNodeOf, placementIndex, type LoadedModel } from './models/loadedModel.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
@@ -25,8 +25,14 @@ export type CanvasPoint = {
 
 /** What `world.raycast` may be told; every field is optional. */
 export interface RaycastOptions {
-  /** The objects tested, with their subtrees; unset, the whole scene. */
+  /** The objects tested, with their subtrees — a loaded model each placement alone —; unset, the
+   *  whole scene. */
   objects?: readonly Object3D[]
+  /** The objects passed by, with their subtrees, as `objects` names them; none by default. */
+  skip?: readonly Object3D[]
+  /** The farthest a hit may lie along the ray, in world units, 0 or more (`INVALID_RAYCAST_REACH`
+   *  otherwise); unset, as far as the world draws. */
+  reach?: number
   /** The `helper` marks are met too — a light's or a camera's helper —; passed by otherwise. */
   helpers?: boolean
   /** How near a line the ray must pass to hit it, in world units: 1 by default, 0 never hits a line. */
@@ -59,6 +65,28 @@ function topOf(node: Object3D) {
   let top = node
   while (top.parent) top = top.parent
   return top
+}
+
+/** Whether `node` or one of its ancestors is among `listed`. */
+function heldBy(listed: ReadonlySet<Object3D>, node: Object3D) {
+  for (let up: Object3D | null = node; up; up = up.parent) if (listed.has(up)) return true
+  return false
+}
+
+/** `nodes` as the engine's filter names them (`RayTarget`): each as it is, and each loaded model of
+ *  `models` one of them is or holds as that model's graph at its placement — the graph its
+ *  placements share holds no node of the page's. `nodes` itself when it holds no model. */
+function rayTargets(models: Iterable<LoadedModel>, nodes: readonly Object3D[]) {
+  if (!nodes.length) return nodes
+  const listed = new Set(nodes)
+  let targets: RayTarget[] | undefined
+  for (const model of models)
+    if (heldBy(listed, model))
+      (targets ??= [...nodes]).push({
+        graph: model.record.scene.source,
+        placement: placementIndex(model),
+      })
+  return targets ?? nodes
 }
 
 /** The intersection a page reads of the engine's `hit`: a node of a loaded model's graph named as
@@ -104,10 +132,17 @@ export const createWorldRaycast = (
   (async (at: CanvasPoint | Ray, options: RaycastOptions | PhysicsRaycastOptions = {}) => {
     const ray = worldRay(camera(), canvas, at)
     if (asksPhysics(options)) return physicsRaycast(physics(), ray, options, camera().far)
-    const { objects, helpers, lineThreshold = 1 } = options as RaycastOptions
-    const skip = helpers ? [] : helperRoots()
-    const hit = await engine()?.castRay(ray, { objects, skip }, { lineReach: lineThreshold })
-    return hit ? placedHit(models(), hit) : null
+    const { objects, skip = [], reach, helpers, lineThreshold = 1 } = options as RaycastOptions
+    if (reach !== undefined && !(reach >= 0))
+      throw new EngineError('INVALID_RAYCAST_REACH', 'A raycast reach is a distance, 0 or more', {
+        reach,
+      })
+    const held = models()
+    // The helper marks are a list of their own (`helperRoots`): the page's `skip` joins it.
+    const passed = helpers ? skip : helperRoots().concat(skip)
+    const filter = { objects: objects && rayTargets(held, objects), skip: rayTargets(held, passed) }
+    const hit = await engine()?.castRay(ray, filter, { reach, lineReach: lineThreshold })
+    return hit ? placedHit(held, hit) : null
   }) as {
     (at: CanvasPoint | Ray, options?: RaycastOptions): Promise<Intersection | null>
     (

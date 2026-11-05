@@ -20,7 +20,12 @@ import { indexPageRequests } from '../../geometry/selection/requests.ts'
 import { worldSelectionRoots, type WorldHeld } from '../../geometry/hlod/worldRecords.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { SPARSE_IDS } from '../../geometry/cut/sparseInts.ts'
-import { rowCell, rowDrawnAs, type RowCell } from '../../geometry/partition/rowCells.ts'
+import {
+  placementCell,
+  rowCell,
+  rowDrawnAs,
+  type RowCell,
+} from '../../geometry/partition/rowCells.ts'
 import type { CellLink } from '../../geometry/dag/worlds/worldCells.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
@@ -107,7 +112,7 @@ const linkOf = (at: RowCell | undefined): CellLink => {
 function cellOfRoot(root: ClusterRoot<PageRec>): CellLink {
   const placement = root.placement
   if (!placement || root.parked || !root.pages[0]) return NO_CELL
-  return linkOf(rowCell(placement.rows, placement.index))
+  return linkOf(placementCell(placement))
 }
 
 /** Each placement of `roots` the new `cut` packs lies in the HLOD 0 cell and the cell file its row
@@ -146,7 +151,7 @@ const drawnBefore = new WeakMap<object, number>()
 export function rowWrittenAs(roots: readonly ClusterRoot<PageRec>[], rank: number) {
   const root = roots[rank],
     placement = root?.placement
-  const level = rowDrawnAs(placement && rowCell(placement.rows, placement.index))
+  const level = rowDrawnAs(placementCell(placement))
   if (root) drawnBefore.set(root, level)
   return level
 }
@@ -173,7 +178,7 @@ export function linkWorldCell(
   const placement = root.placement,
     clusters = rt.layout.clusters
   if (!clusters || !placement) return
-  const level = rowDrawnAs(rowCell(placement.rows, placement.index))
+  const level = rowDrawnAs(placementCell(placement))
   // Against what its record was made with: made again until it says it.
   if ((drawnBefore.get(root) ?? -1) === level) return
   clusters.placementInfo.mark(rank)

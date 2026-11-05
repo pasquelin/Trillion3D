@@ -1,15 +1,35 @@
 import { uniqueSortedInPlace } from '../../../../math/src/scalar/integers.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { appendRootsUnder, type RootsOwner } from '../../frame/render/movedNode.ts'
-import type { RayFilter } from '../../api/query/types.ts'
+import { rowPlacement } from '../../geometry/partition/rowCells.ts'
+import type { RayFilter, RayTarget } from '../../api/query/types.ts'
 
-/** The placement ranks under `nodes`, each once, increasing: the roots of `layout` whose node lies in a
- *  subtree of them (`appendRootsUnder`, by the node each draws: `rootSource`), read in the scene's
- *  own tree, O(subtree). */
-function ranksUnder(layout: RootsOwner, nodes: readonly Object3D[]) {
+/** The placement ranks under `targets`, each once, increasing: the roots of `layout` whose node lies in
+ *  a subtree of them (`appendRootsUnder`, by the node each draws: `rootSource`), read in the scene's
+ *  own tree, O(subtree) — under a loaded model's graph, walked once whatever the placements named,
+ *  those of its rows that draw one of them (`rowPlacement`, as a hit names it). */
+function ranksUnder(layout: RootsOwner, targets: readonly RayTarget[]) {
   const out: number[] = []
   let at = 0
-  for (const node of nodes) at = appendRootsUnder(layout, node, out, at)
+  const placed = new Map<Object3D, Set<number>>()
+  for (const target of targets) {
+    if ('isObject3D' in target) {
+      at = appendRootsUnder(layout, target, out, at)
+      continue
+    }
+    let placements = placed.get(target.graph)
+    if (!placements) placed.set(target.graph, (placements = new Set()))
+    placements.add(target.placement)
+  }
+  for (const [graph, placements] of placed) {
+    const from = at
+    at = appendRootsUnder(layout, graph, out, at)
+    let kept = from
+    for (let i = from; i < at; i++)
+      if (placements.has(rowPlacement(layout.selectionRoots[out[i]]!.placement)))
+        out[kept++] = out[i]
+    at = kept
+  }
   out.length = at
   uniqueSortedInPlace(out)
   return out

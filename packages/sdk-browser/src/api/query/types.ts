@@ -26,11 +26,17 @@ export interface Intersection {
  *  world's raycast names the placed node by (`placedNodeOf`). */
 export type EngineHit = Intersection & { placement: number; source?: number }
 
-/** The objects a ray may meet: those under `objects` alone when given, never those under `skip`. */
+/** @internal The objects a ray may meet: those under `objects` alone when given, never those under
+ *  `skip`. */
 export type RayFilter = {
-  objects?: readonly Object3D[]
-  skip?: readonly Object3D[]
+  objects?: readonly RayTarget[]
+  skip?: readonly RayTarget[]
 }
+
+/** @internal What a ray's filter names: a node with its subtree, or the graph of a loaded model at
+ *  one of its placements (`placement`) — the rows of that placement alone of those the graph its
+ *  placements share draws. */
+export type RayTarget = Object3D | { readonly graph: Object3D; readonly placement: number }
 
 /** How far a ray reaches, and how near a line it must pass to meet it, in world units. */
 export type RayReach = {
