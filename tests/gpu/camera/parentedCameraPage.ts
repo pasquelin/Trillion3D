@@ -13,6 +13,7 @@ import { POSES_PARENT, flattenedCamera, creeRig, poseRig } from '../../kit/devic
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { graphDraws } from '../../../packages/sdk-browser/src/geometry/selection/drawSource.ts'
 import { hostStretches } from '../../../packages/sdk-browser/src/geometry/dag/hostStretches.fixture.ts'
+import { followNoResidency } from '../../../packages/sdk-browser/src/geometry/dag/selection/selectionHelpers.fixture.ts'
 
 const VIEWPORT: [number, number] = [1280, 720]
 
@@ -35,6 +36,10 @@ async function sequence(
   const packed = packDagSelection(roots)
   const selection = await createGpuDagSelection(device, packed, { roots: hostStretches(packed) })
   if (!selection) throw new Error('GPU_SELECTION_UNAVAILABLE')
+  // No page is resident and none is made so: a cut that follows the residency dispatches the root
+  // level alone (`levelsDispatched`), reaches no leaf and asks for nothing. Followed by none, it
+  // dispatches every level, and the selection is the camera's alone.
+  followNoResidency(packed)
   const frames: FrameSelection[] = []
   for (const pose of POSES_PARENT) {
     selection.dispatch(cameraSelectionUniforms(engineCamera(cameras(pose)), pixelError, VIEWPORT))
