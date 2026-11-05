@@ -1,21 +1,19 @@
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
-import { transformDirectionRow } from '../../../../math/src/vector/vector.ts'
+import {
+  length3,
+  transformDirectionRowOf,
+  transformPointRowOf,
+} from '../../../../math/src/vector/vector.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { linearPartIdentityDistanceSq } from '../../../../math/src/matrix/singular.ts'
 import type { Object3D } from '../object/object3d.ts'
-import {
-  distanceVector3,
-  transformAffinePointRowMajor,
-} from '../../../../math/src/vector/vector.ts'
 
 /** Floats of one joint of a palette: the three rows of its affine matrix. */
 export const PALETTE_FLOATS = 12
 
 const meshInverse = new Float64Array(16),
-  joint = new Float64Array(16),
-  boneWorld = new Float64Array(16),
-  carried = new Float64Array(3)
+  joint = new Float64Array(16)
 
 /**
  * The bones a skinned mesh bends by, and each bone's inverse bind matrix: what takes the mesh from
@@ -51,20 +49,53 @@ export class Skeleton {
    */
   palette(meshWorld: ArrayLike<number>, out: Float32Array, at = 0) {
     const m = invertMatrix4(meshInverse, meshWorld)
+    const m0 = m[0],
+      m1 = m[1],
+      m2 = m[2],
+      m4 = m[4],
+      m5 = m[5],
+      m6 = m[6],
+      m8 = m[8],
+      m9 = m[9],
+      m10 = m[10],
+      m12 = m[12],
+      m13 = m[13],
+      m14 = m[14]
     for (let j = 0; j < this.bones.length; j++) {
-      boneWorld.set(this.bones[j].matrixWorld.elements)
-      multiplyMatrix4(joint, boneWorld, this.inverses[j])
+      // Each bone's `elements` read once and multiplied at once: it may compose on read.
+      multiplyMatrix4(joint, this.bones[j].matrixWorld.elements, this.inverses[j])
+      const x0 = joint[0],
+        y0 = joint[1],
+        z0 = joint[2],
+        w0 = joint[3],
+        x1 = joint[4],
+        y1 = joint[5],
+        z1 = joint[6],
+        w1 = joint[7],
+        x2 = joint[8],
+        y2 = joint[9],
+        z2 = joint[10],
+        w2 = joint[11],
+        x3 = joint[12],
+        y3 = joint[13],
+        z3 = joint[14],
+        w3 = joint[15]
       // `meshInverse · joint` for its three upper rows only — the fourth is never read —, each term
-      // `multiplyMatrix4`'s sum (`transformDirectionRow` of the column, plus its fourth product),
-      // rounded once into the palette.
+      // `multiplyMatrix4`'s sum (`transformDirectionRowOf` of the column, plus its fourth product),
+      // rounded once into the palette; column by column.
       const base = at + j * PALETTE_FLOATS
-      for (let column = 0; column < 4; column++) {
-        const c = column * 4,
-          b4 = joint[c + 3]
-        for (let row = 0; row < 3; row++)
-          out[base + row * 4 + column] =
-            transformDirectionRow(m, row, joint[c], joint[c + 1], joint[c + 2]) + m[12 + row] * b4
-      }
+      out[base] = transformDirectionRowOf(m0, m4, m8, x0, y0, z0) + m12 * w0
+      out[base + 4] = transformDirectionRowOf(m1, m5, m9, x0, y0, z0) + m13 * w0
+      out[base + 8] = transformDirectionRowOf(m2, m6, m10, x0, y0, z0) + m14 * w0
+      out[base + 1] = transformDirectionRowOf(m0, m4, m8, x1, y1, z1) + m12 * w1
+      out[base + 5] = transformDirectionRowOf(m1, m5, m9, x1, y1, z1) + m13 * w1
+      out[base + 9] = transformDirectionRowOf(m2, m6, m10, x1, y1, z1) + m14 * w1
+      out[base + 2] = transformDirectionRowOf(m0, m4, m8, x2, y2, z2) + m12 * w2
+      out[base + 6] = transformDirectionRowOf(m1, m5, m9, x2, y2, z2) + m13 * w2
+      out[base + 10] = transformDirectionRowOf(m2, m6, m10, x2, y2, z2) + m14 * w2
+      out[base + 3] = transformDirectionRowOf(m0, m4, m8, x3, y3, z3) + m12 * w3
+      out[base + 7] = transformDirectionRowOf(m1, m5, m9, x3, y3, z3) + m13 * w3
+      out[base + 11] = transformDirectionRowOf(m2, m6, m10, x3, y3, z3) + m14 * w3
     }
     return out
   }
@@ -85,20 +116,38 @@ export function paletteReach(
 ) {
   let most = 0
   for (let j = 0; j < joints && j * 4 + 3 < reach.length; j++) {
-    const m = at + j * PALETTE_FLOATS
-    transformAffinePointRowMajor(
-      carried,
-      palette,
-      reach[j * 4],
-      reach[j * 4 + 1],
-      reach[j * 4 + 2],
-      0,
-      m,
+    const m = at + j * PALETTE_FLOATS,
+      q = j * 4,
+      cx = reach[q],
+      cy = reach[q + 1],
+      cz = reach[q + 2]
+    // Each row summed left to right, the centre as read: `distanceVector3`'s reads are its other
+    // callers' too, and once they have seen their kinds of array, a joint costs 19 ns, not 12.
+    const moved = length3(
+      transformPointRowOf(palette[m], palette[m + 1], palette[m + 2], palette[m + 3], cx, cy, cz) -
+        cx,
+      transformPointRowOf(
+        palette[m + 4],
+        palette[m + 5],
+        palette[m + 6],
+        palette[m + 7],
+        cx,
+        cy,
+        cz,
+      ) - cy,
+      transformPointRowOf(
+        palette[m + 8],
+        palette[m + 9],
+        palette[m + 10],
+        palette[m + 11],
+        cx,
+        cy,
+        cz,
+      ) - cz,
     )
     // The joint's rows sit where a column-major matrix keeps its columns: the same squares.
     const frobenius = linearPartIdentityDistanceSq(palette, m)
-    const moved = distanceVector3(carried, reach, 0, j * 4)
-    most = Math.max(most, moved + Math.sqrt(frobenius) * reach[j * 4 + 3])
+    most = Math.max(most, moved + Math.sqrt(frobenius) * reach[q + 3])
   }
   return most
 }

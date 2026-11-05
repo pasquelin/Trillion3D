@@ -258,7 +258,8 @@ export function boxCornersInto(
  * The corners of `boxCornersInto`, in its order, folded into six bound locals from the values
  * `boxEmpty` writes and with the min and max of `boxExpandByPoint`; `out` is written once at the
  * end: the bits of the union of `boxCornersInto`'s corners (`box.test.ts`). Where `unitW` holds,
- * the divide by `w` is skipped as there.
+ * the divide by `w` is skipped as there. On an affine `m` the same bits come first from
+ * `boundsByColumn`, a quarter of the products.
  */
 export function boxTransform(
   out: Float64Array,
@@ -267,6 +268,7 @@ export function boxTransform(
   bo: number,
   m: ArrayLike<number>,
 ) {
+  if (isAffineMatrix4(m) && boundsByColumn(out, o, box, bo, m)) return
   const minX = box[bo],
     minY = box[bo + 1],
     minZ = box[bo + 2],
@@ -279,6 +281,72 @@ export function boxTransform(
   }
   const affine = unitW(m, minX, minY, minZ, maxX, maxY, maxZ)
   transformCorners(out, o, minX, minY, minZ, maxX, maxY, maxZ, m, !affine, true)
+}
+
+/**
+ * `boxTransform` by column and not by corner, for an affine `m`: writes the bounds and returns true;
+ * or writes nothing and returns false, for an inverted box or when a bound would not be finite. It
+ * takes the box and no numbers: a double passed to a call that V8 does not inline is a heap
+ * allocation.
+ *
+ * Every corner's row is `(a + b) + c + d`, one of the column's two products in each of `a`, `b`,
+ * `c`. Rounded addition is monotone, so with every sum finite, the corner of the three lowest
+ * products has the lowest value of all eight and that of the highest the highest: one of the eight
+ * is the fold's answer. A corner's sum is `-0` only if each term is `-0`, and `Math.min` and
+ * `Math.max` order the zeros as the fold does, so the zero's sign agrees too. A finite result here
+ * means all were: an infinite or NaN product or partial sum reaches `lo` or `hi` and stays there.
+ */
+function boundsByColumn(
+  out: Float64Array,
+  o: number,
+  box: ArrayLike<number>,
+  bo: number,
+  m: ArrayLike<number>,
+) {
+  const minX = box[bo],
+    minY = box[bo + 1],
+    minZ = box[bo + 2],
+    maxX = box[bo + 3],
+    maxY = box[bo + 4],
+    maxZ = box[bo + 5]
+  if (boundsAreEmpty(minX, minY, minZ, maxX, maxY, maxZ)) return false
+  const m0 = m[0],
+    m1 = m[1],
+    m2 = m[2],
+    m4 = m[4],
+    m5 = m[5],
+    m6 = m[6],
+    m8 = m[8],
+    m9 = m[9],
+    m10 = m[10]
+  const x0 = m0 * minX,
+    X0 = m0 * maxX,
+    x1 = m1 * minX,
+    X1 = m1 * maxX,
+    x2 = m2 * minX,
+    X2 = m2 * maxX
+  const y0 = m4 * minY,
+    Y0 = m4 * maxY,
+    y1 = m5 * minY,
+    Y1 = m5 * maxY,
+    y2 = m6 * minY,
+    Y2 = m6 * maxY
+  const z0 = m8 * minZ,
+    Z0 = m8 * maxZ,
+    z1 = m9 * minZ,
+    Z1 = m9 * maxZ,
+    z2 = m10 * minZ,
+    Z2 = m10 * maxZ
+  const loX = Math.min(x0, X0) + Math.min(y0, Y0) + Math.min(z0, Z0) + m[12],
+    loY = Math.min(x1, X1) + Math.min(y1, Y1) + Math.min(z1, Z1) + m[13],
+    loZ = Math.min(x2, X2) + Math.min(y2, Y2) + Math.min(z2, Z2) + m[14],
+    hiX = Math.max(x0, X0) + Math.max(y0, Y0) + Math.max(z0, Z0) + m[12],
+    hiY = Math.max(x1, X1) + Math.max(y1, Y1) + Math.max(z1, Z1) + m[13],
+    hiZ = Math.max(x2, X2) + Math.max(y2, Y2) + Math.max(z2, Z2) + m[14]
+  // A sum that overflows only sends a finite box the long way, to the same bits.
+  if (!Number.isFinite(loX + loY + loZ + hiX + hiY + hiZ)) return false
+  writeBounds(out, o, loX, loY, loZ, hiX, hiY, hiZ)
+  return true
 }
 
 /** The eight corners of the bounds by `m`, its sixteen entries read once: each divided by its `w`

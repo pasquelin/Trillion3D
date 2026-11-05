@@ -1,13 +1,15 @@
 /**
  * The drawn poses of the listed slots, written into `position` (3 numbers a slot) and `quaternion`
  * (4 a slot) from the states the simulation delivered (7 numbers a slot), before the placer
- * commits them. Each turn is normalised by the engine's one quaternion normalisation
- * (`normalizeQuaternionAt`); the arithmetic is the drawn image's, so none of it may be reordered.
+ * commits them. Each turn is normalised to the bits of the engine's quaternion normalisation; the
+ * arithmetic is the drawn image's, so none of it may be reordered.
  */
 import { lerp } from '../../../math/src/scalar/reals.ts'
 import {
+  LINE_ARC_SIN,
   normalizeQuaternionAt,
   slerpOnArc,
+  slerpOnArcUnit,
   turnByAngularVelocity,
 } from '../../../math/src/quaternion/quaternion.ts'
 
@@ -51,15 +53,17 @@ export function interpolateAll(
     position[p] = lerp(from[o], to[o], alpha)
     position[p + 1] = lerp(from[o + 1], to[o + 1], alpha)
     position[p + 2] = lerp(from[o + 2], to[o + 2], alpha)
-    slerpOnArc(quaternion, q, from, o + 3, to, o + 3, alpha, arcs, index * 3)
-    normalizeQuaternionAt(
-      quaternion,
-      q,
-      quaternion[q],
-      quaternion[q + 1],
-      quaternion[q + 2],
-      quaternion[q + 3],
-    )
+    if (arcs[index * 3 + 2] < LINE_ARC_SIN) {
+      slerpOnArc(quaternion, q, from, o + 3, to, o + 3, alpha, arcs, index * 3)
+      normalizeQuaternionAt(
+        quaternion,
+        q,
+        quaternion[q],
+        quaternion[q + 1],
+        quaternion[q + 2],
+        quaternion[q + 3],
+      )
+    } else slerpOnArcUnit(quaternion, q, from, o + 3, to, o + 3, alpha, arcs, index * 3)
   }
 }
 

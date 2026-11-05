@@ -3,7 +3,7 @@ import {
   multiplyQuaternion,
   normalizeQuaternion,
   slerpArc,
-  slerpOnArc,
+  slerpOnArcUnit,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import type { Track, TrackBinding } from './clip.ts'
 import { hermiteBasis } from '../../../../math/src/scalar/hermite.ts'
@@ -46,11 +46,11 @@ export function sample(tr: Track, t: number, bound: TrackBinding) {
     const arc = (bound.arc ??= new Float64Array(3))
     if (bound.arcKey !== i) slerpArc(arc, 0, values, i * size, values, j * size)
     bound.arcKey = i
-    slerpOnArc(out, 0, values, i * size, values, j * size, w, arc, 0)
+    return slerpOnArcUnit(out, 0, values, i * size, values, j * size, w, arc, 0)
   } else {
     for (let c = 0; c < size; c++) out[c] = mix(values[i * size + c], values[j * size + c], w)
   }
-  // Once, whatever the branch: the slerp's line too.
+  // The step and the cubic keys: the slerp is made unit above.
   if (tr.kind === 'quaternion') normalizeQuaternion(out)
   return out
 }

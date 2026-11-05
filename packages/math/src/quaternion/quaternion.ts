@@ -244,6 +244,9 @@ export function slerpArc(
   return arc
 }
 
+/** The sine of a `slerpArc` under which its turn is drawn as a line. */
+export const LINE_ARC_SIN = 1e-6
+
 /** `slerpQuaternion` into `out` at `outAt`, along the arc at `arc[arcAt]`, the `slerpArc` of the
  *  same two quaternions. */
 export function slerpOnArc(
@@ -268,7 +271,7 @@ export function slerpOnArc(
   const sign = arc[arcAt],
     angle = arc[arcAt + 1],
     sin = arc[arcAt + 2],
-    line = sin < 1e-6,
+    line = sin < LINE_ARC_SIN,
     wa = line ? 1 - t : fdlibmSin((1 - t) * angle) / sin,
     wb = line ? t * sign : (fdlibmSin(t * angle) / sin) * sign
   out[outAt] = x * wa + qx * wb
@@ -276,6 +279,46 @@ export function slerpOnArc(
   out[outAt + 2] = z * wa + qz * wb
   out[outAt + 3] = w * wa + qw * wb
   return line
+}
+
+/**
+ * `slerpOnArc`, then `normalizeQuaternionAt` of what it wrote, in one pass: the same numbers, none
+ * stored and read back, none passed to a call. `out` may alias either quaternion. It has no branch
+ * for a unit result: a length of exactly 1 divides to the same bits, and those few bytes of code
+ * let V8 inline both sines in a body's loop (`interpolateAll`, measured 51 to 28 ns a body). A body
+ * that does not turn takes the two calls there, whose unit branch is what it needs (15 ns).
+ */
+export function slerpOnArcUnit(
+  out: Float64Array,
+  outAt: number,
+  a: ArrayLike<number>,
+  ai: number,
+  b: ArrayLike<number>,
+  bi: number,
+  t: number,
+  arc: Float64Array,
+  arcAt: number,
+) {
+  const sign = arc[arcAt],
+    angle = arc[arcAt + 1],
+    sin = arc[arcAt + 2],
+    line = sin < LINE_ARC_SIN,
+    wa = line ? 1 - t : fdlibmSin((1 - t) * angle) / sin,
+    wb = line ? t * sign : (fdlibmSin(t * angle) / sin) * sign
+  const x = a[ai] * wa + b[bi] * wb,
+    y = a[ai + 1] * wa + b[bi + 1] * wb,
+    z = a[ai + 2] * wa + b[bi + 2] * wb,
+    w = a[ai + 3] * wa + b[bi + 3] * wb
+  const squared = squares4(x, y, z, w),
+    length =
+      squared >= SQUARED_MIN && squared <= SQUARED_MAX
+        ? Math.sqrt(squared)
+        : hypot4(x, y, z, w) || 1
+  out[outAt] = x / length
+  out[outAt + 1] = y / length
+  out[outAt + 2] = z / length
+  out[outAt + 3] = w / length
+  return out
 }
 
 /** Rotates `(x, y, z)` by the unit quaternion `q`. */

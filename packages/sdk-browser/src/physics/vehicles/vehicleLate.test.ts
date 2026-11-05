@@ -5,11 +5,7 @@
 // takes it, never frozen on the newest.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  slerpArc,
-  slerpOnArc,
-  normalizeQuaternionAt,
-} from '../../../../math/src/quaternion/quaternion.ts'
+import { slerpArc, slerpOnArcUnit } from '../../../../math/src/quaternion/quaternion.ts'
 import { vehicleRig } from './vehicles.fixture.ts'
 
 /** How far a drawn pose may lie from the carried-on step: a node's pose is stored in float32, the
@@ -55,10 +51,9 @@ test('a car driven at speed draws its wheels past a late tick as their last step
         )
       }
       // The arc of the last step carried on (the turn composed with the rest on the right moves
-      // along the same arc): `slerpOnArc` past its end.
+      // along the same arc): `slerpOnArcUnit` past its end.
       slerpArc(arc, 0, before[i].q, 0, newest[i].q, 0)
-      slerpOnArc(expected, 0, before[i].q, 0, newest[i].q, 0, late, arc, 0)
-      normalizeQuaternionAt(expected, 0, expected[0], expected[1], expected[2], expected[3])
+      slerpOnArcUnit(expected, 0, before[i].q, 0, newest[i].q, 0, late, arc, 0)
       const sign = expected.reduce((dot, value, k) => dot + value * drawn.q[k], 0) < 0 ? -1 : 1
       for (let k = 0; k < 4; k++)
         assert.ok(
