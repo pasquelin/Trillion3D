@@ -8,6 +8,9 @@ import { createWebgpuLightState } from '../backend/state/lights.ts'
 import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 import { createWebgpuTimingState } from '../backend/state/timing.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
+import { createTileCounters } from '../../materials/virtual/counters.ts'
+import { VSM_STAGES } from '../../diagnostic/world/metricKeys.ts'
+import { directLightTimings } from '../../diagnostic/time/stage/mapping.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The smallest runtime `metricsOf` reads: fresh states around `run` and `gpu`, nothing
@@ -96,4 +99,80 @@ test('the size the image was drawn at is the one every pass up to the resolve dr
   const gpu = { targetSize: [1728, 1112] }
   const metrics = metricsOf(runtimeOver(createWebgpuRunState(), gpu))
   assert.deepEqual([metrics.renderWidth, metrics.renderHeight], [1728, 1112])
+})
+
+const keysOf = (rt: WebgpuPagesRuntime, held?: Parameters<typeof metricsOf>[1]) =>
+  Object.keys(metricsOf(rt, held))
+
+test('a result is the caller’s own: the next frame’s metrics do not rewrite it', () => {
+  const rt = runtimeOver(createWebgpuRunState()),
+    held: Parameters<typeof metricsOf>[1] = []
+  rt.run.selectedTriangles = 1
+  const first = metricsOf(rt, held)
+  rt.run.selectedTriangles = 2
+  const second = metricsOf(rt, held)
+  assert.equal(first.selectedTriangles, 1)
+  assert.equal(second.selectedTriangles, 2)
+  assert.notEqual(first, second)
+})
+
+test('the keys and their order do not depend on what the metrics held, and leave with their part', () => {
+  const rt = runtimeOver(createWebgpuRunState()),
+    held: Parameters<typeof metricsOf>[1] = []
+  const bare = keysOf(rt)
+  assert.deepEqual(keysOf(rt, held), bare)
+  const textures = {
+    metrics: () => ({ texturePoolBytes: 512 }),
+  } as unknown as typeof rt.vis.textures
+  const tiles = {
+    poolMetrics: () => ({
+      tileLightPoolReserved: 1,
+      tileLightPoolCapacity: 2,
+      tileLightPoolOverflowed: false,
+    }),
+  } as unknown as typeof rt.lights.tiles
+  rt.vis.textures = textures
+  const textured = keysOf(rt)
+  assert.deepEqual(keysOf(rt, held), textured)
+  assert.ok(textured.indexOf('texturePoolBytes') > textured.indexOf('totalSubmittedTriangles'))
+  assert.ok(textured.indexOf('texturePoolBytes') < textured.indexOf('cpuSubmitMs'))
+  rt.lights.tiles = tiles
+  const tiled = keysOf(rt)
+  assert.deepEqual(keysOf(rt, held), tiled)
+  assert.ok(tiled.indexOf('tileLightPoolReserved') > tiled.indexOf('gpuLightingMs'))
+  assert.ok(tiled.indexOf('tileLightPoolOverflowed') < tiled.indexOf('shadowPoolBytes'))
+  rt.vis.textures = undefined
+  assert.equal(keysOf(rt, held).includes('texturePoolBytes'), false)
+  rt.lights.tiles = undefined
+  assert.deepEqual(keysOf(rt, held), bare)
+})
+
+// Each is copied by name, for its cost: a field added beside these must fail here, not read `null`
+// for ever.
+test('every texture metric the counters make reaches the result', () => {
+  const made = createTileCounters().metrics([], { liveBytes: 1 }, 'bc') as Record<string, unknown>
+  const rt = runtimeOver(createWebgpuRunState())
+  rt.vis.textures = { metrics: () => made } as unknown as typeof rt.vis.textures
+  const metrics = metricsOf(rt) as Record<string, unknown>
+  for (const key of Object.keys(made)) assert.equal(metrics[key], made[key], key)
+})
+
+test('every light tile metric reaches the result', () => {
+  type Pool = ReturnType<NonNullable<WebgpuPagesRuntime['lights']['tiles']>['poolMetrics']>
+  // Typed in full: a field added to the pool's metrics does not compile here.
+  const made: Required<Pool> = {
+    tileLightPoolReserved: 1,
+    tileLightPoolCapacity: 2,
+    tileLightPoolOverflowed: true,
+  }
+  const rt = runtimeOver(createWebgpuRunState())
+  rt.lights.tiles = { poolMetrics: () => made } as unknown as typeof rt.lights.tiles
+  const metrics = metricsOf(rt) as Record<string, unknown>
+  for (const [key, value] of Object.entries(made)) assert.equal(metrics[key], value, key)
+})
+
+test('every shadow stage and direct light time has its place in the result', () => {
+  const keys = new Set(Object.keys(metricsOf(runtimeOver(createWebgpuRunState()))))
+  for (const key of [...VSM_STAGES, ...Object.keys(directLightTimings(null))])
+    assert.ok(keys.has(key), key)
 })

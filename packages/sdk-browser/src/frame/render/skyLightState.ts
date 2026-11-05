@@ -47,13 +47,8 @@ export interface SkyLightState {
   read?: SkyLightReadSet
 }
 
-const states = new WeakMap<WebgpuPagesRuntime, SkyLightState>()
-
-export const skyLightStateOf = (rt: WebgpuPagesRuntime) => {
-  let state = states.get(rt)
-  if (!state) states.set(rt, (state = { uniform: new Float32Array(SKY_LIGHT_READ_WORDS) }))
-  return state
-}
+export const skyLightStateOf = (rt: WebgpuPagesRuntime) =>
+  (rt.skyLight ??= { uniform: new Float32Array(SKY_LIGHT_READ_WORDS) })
 
 /** The sky light of `rt` is `source`, or none (`undefined`). */
 export function setSkyLightSource(rt: WebgpuPagesRuntime, source: SkyLightSource | undefined) {

@@ -4,6 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerMetrics } from './metrics.ts'
+import { ENGINE_METRIC_KEYS } from './metricKeys.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import type { Engine } from '../../session/engine/types.ts'
@@ -88,4 +89,31 @@ test('the drawn size is the engine’s own, unmeasured when it publishes none', 
   assert.equal(metricsScratch.renderWidth, null, 'no image drawn: unmeasured')
   fill({ renderWidth: 48, renderHeight: 24 })
   assert.deepEqual([metricsScratch.renderWidth, metricsScratch.renderHeight], [48, 24])
+})
+
+// The copy names each measurement for its cost: the list stays the contract it answers to.
+test('every measurement of the list is copied, each from its own key', () => {
+  const { metricsScratch, fill } = harness()
+  fill(Object.fromEntries(ENGINE_METRIC_KEYS.map((key, at) => [key, at + 1])))
+  ENGINE_METRIC_KEYS.forEach((key, at) => assert.equal(metricsScratch[key], at + 1, key))
+})
+
+test('a measurement the engine no longer holds or leaves undefined is null, whichever it is', () => {
+  const { metricsScratch, fill } = harness()
+  fill(Object.fromEntries(ENGINE_METRIC_KEYS.map((key) => [key, 1])))
+  fill(Object.fromEntries(ENGINE_METRIC_KEYS.map((key, at) => [key, at % 2 ? undefined : 0])))
+  ENGINE_METRIC_KEYS.forEach((key, at) => assert.equal(metricsScratch[key], at % 2 ? null : 0, key))
+  fill({})
+  for (const key of ENGINE_METRIC_KEYS) assert.equal(metricsScratch[key], null, key)
+})
+
+test('the measurements new to the sample take their place in the order of the list', () => {
+  const { metricsScratch, fill } = harness()
+  const before = new Set(Object.keys(metricsScratch))
+  fill({})
+  const listed = new Set<string>(ENGINE_METRIC_KEYS)
+  assert.deepEqual(
+    Object.keys(metricsScratch).filter((key) => !before.has(key) && listed.has(key)),
+    ENGINE_METRIC_KEYS.filter((key) => !before.has(key)),
+  )
 })

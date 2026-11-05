@@ -30,7 +30,8 @@ test('overlapping spans count once: no stage, shadow stage or block total passes
   const spans = s.passes.reduce((sum, pass) => sum + pass.gpuMs!, 0)
   assert.ok(spans > 3 * image, `the spans overlap: ${spans} ms added up`)
   const rt = { lights: { memory: { bias: 0 } } } as unknown as WebgpuPagesRuntime
-  const shadows = vsmFrameMetrics(rt, s)
+  const shadows = {} as Parameters<typeof vsmFrameMetrics>[2]
+  vsmFrameMetrics(rt, s, shadows)
   assert.equal(shadows.shadowVsmProjectionMs, 26, 'what the projection adds past the cull')
   const stages: [string, number][] = []
   addGpuPasses(s, (at, total) => void stages.push([WEBGPU_STAGES[at], total]))

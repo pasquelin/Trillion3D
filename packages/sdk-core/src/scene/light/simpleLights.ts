@@ -165,8 +165,13 @@ const lights = (entry: SimpleLightEntry) =>
   entry.radius > 1e-4 || Math.max(entry.color[0], entry.color[1], entry.color[2]) > 1e-4
 
 /** Whether two settings views of the same kind hold the same values. */
-const sameView = (held: object, view: object) =>
-  Object.entries(held).every(([field, value]) => value === view[field as keyof typeof view])
+function sameView(held: object, view: object) {
+  for (const field in held) {
+    const name = field as keyof typeof held
+    if (held[name] !== view[name]) return false
+  }
+  return true
+}
 
 /**
  * The simple lights of the image as the GPU reads them: `SCENE_LIGHT_FLOATS` a light, packed as the
