@@ -522,6 +522,7 @@ function release(state: SurfaceCacheFrameState) {
   state.gpuDriven = undefined
   state.viewer = state.kernels = state.shading = state.atlases = undefined
   state.cache = createSurfaceCache(state.settings)
+  state.placements.dispose()
   state.placements = createCardPlacements(state.source.meshCards ?? [])
   state.busy = false
   state.cardsOwedAt = -1
@@ -700,6 +701,27 @@ function cardsChanged(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   return changed
 }
 
+/** Brings the cache's placements level with the roots the distance fields' scene placed, the HLOD cells' stand-ins
+ *  among them: one list for both. */
+function syncPlacements(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
+  const offsets = rt.vis.rootOffsets
+  state.placements.sync(
+    state.cache,
+    cacheRootsOf(rt),
+    0,
+    (rank) => placementChannelsOf(offsets.rowOf(rank)?.bits ?? 0),
+    state.settings.runtimeMeshCards,
+    offsets.channelsRevision(),
+  )
+}
+
+/** Clears the atlases and the capture's blocks: every page lost its light, and the radiosity's probes with it. */
+function clearAtlases(encoder: GPUCommandEncoder, state: SurfaceCacheFrameState) {
+  state.atlases!.clear(encoder)
+  state.kernels!.clearBlocks(encoder, state.atlases!)
+  if (state.lighting) state.lighting.historyLost = true
+}
+
 /** One image's work of the cache: `encodeSurfaceCache` after it knows the cache is asked for. */
 function updateImage(
   rt: WebgpuPagesRuntime,
@@ -715,14 +737,7 @@ function updateImage(
   }
   const atlases = state.atlases!
   const { cache } = state
-  // The roots the distance fields' scene placed, the HLOD cells' stand-ins among them: one list for both.
-  state.placements.sync(
-    cache,
-    cacheRootsOf(rt),
-    0,
-    (rank) => placementChannelsOf(rt.vis.rootOffsets.rowOf(rank)?.bits ?? 0),
-    state.settings.runtimeMeshCards,
-  )
+  syncPlacements(rt, state)
   const eyes = eyesOf(rt, cam, state)
   // The clocks wait for the capture's shading and kernels to compile: the cache's evolution counts the images it could
   // work in, never how long a compile took, so two runs of one scene meet the same cache at the same image.
@@ -756,12 +771,7 @@ function updateImage(
   })
   gpuDriven?.encode(encoder, cache, eyes, cardLimits(state.settings, orthographic, reach))
   const settings = captureSettingsOf(state, preExposure)
-  if (work.reset || !atlases.cleared) {
-    atlases.clear(encoder)
-    state.kernels.clearBlocks(encoder, atlases)
-    // Every page lost its light, and the radiosity's probes with it.
-    if (state.lighting) state.lighting.historyLost = true
-  }
+  if (work.reset || !atlases.cleared) clearAtlases(encoder, state)
   // The pages' copied texels and carried light read the cards as they were, before the image's tables go up.
   resample(encoder, state, work.pages, state.tables.buffer!, settings)
   state.tables.update(cache, preExposure, colorBoost, encoder)

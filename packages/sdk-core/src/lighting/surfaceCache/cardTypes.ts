@@ -108,6 +108,11 @@ export interface MeshCardsInstance {
   lightingChannels: number
   /** For each direction, the bit mask of its cards: bit `i` is its i-th card. */
   readonly lookup: Uint32Array
+  /** What the law's last asking of its cards left (`planMemo.ts`): the eyes in its space, three numbers each; the
+   *  least slack of its cards, 0 to be asked again; the stamp of the law's limits it was asked under. */
+  lawEyes: Float64Array
+  lawSlack: number
+  lawStamp: number
 }
 
 /** The six directions, by index: a unit along an axis. */

@@ -1,10 +1,25 @@
-import test from 'node:test'
+import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { SURFACE_CACHE_RULES } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { createSurfaceCache } from '../../../../sdk-core/src/lighting/surfaceCache/state.ts'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import { createCardPlacements, type CardRoot } from './placements.ts'
+import { worldMoved } from '../../geometry/selection/rootWorld.ts'
+import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
+import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
+
+/** The placements each test made: each stops hearing the surfaces' writes once its test ends. */
+const made: ReturnType<typeof createCardPlacements>[] = []
+const placementsOf = (cards: readonly MeshCards[]) => {
+  const placements = createCardPlacements(cards)
+  made.push(placements)
+  return placements
+}
+afterEach(() => {
+  for (const placements of made.splice(0)) placements.dispose()
+})
 
 const identity = (x = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
 /** A box of two metres a side, shared by every placement of a primitive. */
@@ -18,8 +33,8 @@ const root = (x: number, runtime: boolean): CardRoot => ({
 })
 const sync = (roots: CardRoot[], runtimeCards: boolean) => {
   const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([])
-  placements.sync(cache, roots, 0, () => 1, runtimeCards)
+  const placements = placementsOf([])
+  placements.sync(cache, roots, 0, () => 1, runtimeCards, 0)
   return { cache, placements }
 }
 
@@ -70,8 +85,8 @@ test('the primitives of a mesh are one placement, and a capture draws them all',
   const other = { ...root(9, false), mesh: 8 }
   const roots = [primitive(), other, primitive()]
   const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([cards])
-  placements.sync(cache, roots, 0, () => 1, false)
+  const placements = placementsOf([cards])
+  placements.sync(cache, roots, 0, () => 1, false, 0)
   assert.equal(cache.placements.size, 1)
   const [id] = cache.placements.keys()
   assert.deepEqual(placements.ranksOf(id!, roots), [0, 2])
@@ -96,8 +111,8 @@ test('a placement follows the surfaces of all its primitives', () => {
   })
   const roots = [wearing(glass), wearing(lamp)]
   const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([cards])
-  placements.sync(cache, roots, 0, () => 1, false)
+  const placements = placementsOf([cards])
+  placements.sync(cache, roots, 0, () => 1, false, 0)
   const [held] = cache.placements.values()
   assert.equal(held!.opaqueOrMasked, true)
   assert.equal(held!.emissive, true)
@@ -118,44 +133,88 @@ test('a primitive that joins a placement later changes what it is told', () => {
     worn: { surface: { version: 0, transparent, emissive: [0, 0, 0] } },
   })
   const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([cards])
+  const placements = placementsOf([cards])
   const glass = wearing(true)
-  placements.sync(cache, [glass], 0, () => 1, false)
+  placements.sync(cache, [glass], 0, () => 1, false, 0)
   assert.equal([...cache.placements.values()][0]!.opaqueOrMasked, false)
-  placements.sync(cache, [glass, wearing(false)], 1, () => 1, false)
+  placements.sync(cache, [glass, wearing(false)], 1, () => 1, false, 0)
   assert.equal([...cache.placements.values()][0]!.opaqueOrMasked, true)
 })
 
 test('a setting turned off takes the cards back, and on gives them again', () => {
   const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([])
+  const placements = placementsOf([])
   const roots = [root(0, true)]
-  placements.sync(cache, roots, 0, () => 1, true)
+  placements.sync(cache, roots, 0, () => 1, true, 0)
   assert.equal(cache.placements.size, 1)
-  placements.sync(cache, roots, 0, () => 1, false)
+  placements.sync(cache, roots, 0, () => 1, false, 0)
   assert.equal(cache.placements.size, 0)
-  placements.sync(cache, roots, 0, () => 1, true)
+  placements.sync(cache, roots, 0, () => 1, true, 0)
   assert.equal(cache.placements.size, 1)
 })
 
 test('a placement that moves keeps its number and the version; one that comes moves the version', () => {
   const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = createCardPlacements([])
+  const placements = placementsOf([])
   const world = { elements: identity() }
   const moved: CardRoot & { worldAt?: number } = { ...root(0, true), world }
   const roots: CardRoot[] = [moved]
-  placements.sync(cache, roots, 0, () => 1, true)
+  placements.sync(cache, roots, 0, () => 1, true, 0)
   const [id] = cache.placements.keys()
   const { version } = placements
   world.elements = identity(3)
-  moved.worldAt = 1
-  placements.sync(cache, roots, 0, () => 1, true)
+  worldMoved(moved)
+  placements.sync(cache, roots, 0, () => 1, true, 0)
   assert.equal(placements.version, version, 'a move changes no placement held')
   assert.equal(cache.placements.get(id)?.world[12], 3)
-  placements.sync(cache, roots, 1, () => 1, true)
+  placements.sync(cache, roots, 1, () => 1, true, 0)
   assert.deepEqual([...cache.placements.keys()], [id], 'read as a whole, it is the same one')
   const later = placements.version
-  placements.sync(cache, [moved, root(5, true)], 1, () => 1, true)
+  placements.sync(cache, [moved, root(5, true)], 1, () => 1, true, 0)
   assert.ok(placements.version > later)
   assert.equal(cache.placements.size, 2)
+})
+
+test('a sync where no root, surface, channel or tracing moved walks no placement, and one that did reads them', () => {
+  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
+  const placements = placementsOf([])
+  const shown: CardRoot & { hidden?: boolean } = root(0, true)
+  const roots = [shown]
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 1)
+  // Written past its home: no number moved, so the sync takes nothing of it.
+  shown.hidden = true
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 1, 'nothing moved: no placement was walked')
+  rootWritten()
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 0, 'the roots moved: the hidden one is taken back')
+})
+
+test('a surface written through its home makes the next sync walk the placements, and that one alone', () => {
+  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
+  const placements = placementsOf([])
+  const surface = { version: 0, transparent: false, emissive: [0, 0, 0] }
+  const worn: CardRoot & { hidden?: boolean } = { ...root(0, true), worn: { surface } }
+  const roots = [worn]
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  // A flag written past its home is seen only by a walk: the surface's write is what asks for one.
+  worn.hidden = true
+  surfaceWritten(surface as unknown as PageSurface)
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 0)
+  worn.hidden = false
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 0, 'the write was heard once: no walk since')
+})
+
+test('lighting channels are read again when their count moves, and only then', () => {
+  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
+  const placements = placementsOf([])
+  const roots = [root(0, true)]
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  placements.sync(cache, roots, 0, () => 2, true, 0)
+  assert.equal([...cache.placements.values()][0]!.lightingChannels, 1, 'the same count: not read')
+  placements.sync(cache, roots, 0, () => 2, true, 1)
+  assert.equal([...cache.placements.values()][0]!.lightingChannels, 2)
 })

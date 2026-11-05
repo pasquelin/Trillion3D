@@ -197,6 +197,9 @@ export interface SurfaceCache {
    *  (the clock of the pages' last reads). */
   frame: number
   feedbackFrame: number
+  /** The law's limits as last seen, and their stamp, moved when one of them changes (`limitsStamp`). */
+  lawLimits: Float64Array
+  lawStamp: number
   readonly changes: SurfaceCacheChanges
   readonly stats: SurfaceCacheStats
 }
@@ -223,6 +226,8 @@ export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache
     allowDownsampleFromSelf: false,
     frame: 1,
     feedbackFrame: 0,
+    lawLimits: new Float64Array(6).fill(Number.NaN),
+    lawStamp: 0,
     changes: {
       cards: createMarkedList(),
       meshCards: createMarkedList(),

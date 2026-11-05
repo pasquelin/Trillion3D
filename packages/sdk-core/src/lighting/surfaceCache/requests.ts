@@ -14,6 +14,7 @@ import {
 } from './cardResolution.ts'
 import { setDesiredLevel, type MeshCardsInstance, type Vec3 } from './cardTypes.ts'
 import { feedbackRequests, type Feedback } from './feedback.ts'
+import { lawHolds, lawSlack, limitsStamp, noteLaw } from './planMemo.ts'
 import { INT32_MAX } from '../../contracts/settingRules.ts'
 import { surfaceCacheFrozen } from './lightingMath.ts'
 import { addMeshCards, removeMeshCards } from './placements.ts'
@@ -35,7 +36,9 @@ import { removeCardFromAtlas } from './virtualSurface.ts'
  * distance, the nearest first, and cut at the budget of captures an image has
  * (`surfaceCacheCardCapturesPerFrame`): all the requests of the nearer bins, and as many of the
  * last bin as are left. The requests of the finer pages the feedback asks for (`feedbackRequests`)
- * share the bins, behind the coarse ones of their distance.
+ * share the bins, behind the coarse ones of their distance. A mesh cards whose cards asked nothing
+ * when last asked and whose eyes stayed within the slack of the law is not asked again
+ * (`planMemo.ts`): its answers cannot have changed.
  */
 
 /** The mesh cards the law is asked about in one slice of the scene: the order of the requests in a
@@ -239,6 +242,9 @@ function planCard(cache: SurfaceCache, index: number, level: number, distance: n
   plan.requests.push({ card: index, resLevel: level, localPage: LOCKED_MIP, bin })
 }
 
+/** The eyes in the space of the mesh cards `planSlice` asks about, three numbers each. */
+let eyes = new Float64Array(3)
+
 /** Asks the law about the cards of the `count` mesh cards from `first`. */
 function planSlice(
   cache: SurfaceCache,
@@ -246,6 +252,7 @@ function planSlice(
   count: number,
   origins: readonly Vec3[],
   limits: CardLimits,
+  stamp: number,
 ): Plan {
   const plan: Plan = {
     requests: [],
@@ -254,26 +261,64 @@ function planSlice(
     desiredTexels: 0,
   }
   const end = Math.min(first + count, cache.meshCards.length)
-  const eyes = new Float64Array(origins.length * 3)
+  if (eyes.length !== origins.length * 3) eyes = new Float64Array(origins.length * 3)
   for (let at = first; at < end; at++) {
     if (!cache.meshCards.has(at)) continue
     const instance = cache.meshCards.at(at)
-    const least = instance.emissive ? 1 : limits.minResolution
     eyesInMeshSpace(instance, origins, eyes)
-    for (let index = instance.firstCard; index < instance.firstCard + instance.numCards; index++) {
-      const card = cache.cards.at(index)
-      let distance = Infinity
-      for (let e = 0; e < eyes.length; e += 3)
-        distance = Math.min(
-          distance,
-          viewerDistance(boxPointDistance(card.box, 0, eyes[e], eyes[e + 1], eyes[e + 2])),
-        )
-      const level = cardResLevel(distance, card.maxExtent, instance.resolutionScale, least, limits)
-      if (level >= 0) planCard(cache, index, level, distance, plan)
-      else if (card.visible) plan.hide.push(index)
-    }
+    if (lawHolds(instance, eyes, stamp)) continue
+    noteLaw(instance, eyes, stamp, planCards(cache, instance, eyes, limits, plan))
   }
   return plan
+}
+
+/** Each card's distance and level as `planCards` asked them, two numbers a card. */
+let asked = new Float64Array(64)
+
+/** Asks the law about the cards of `instance`, the eyes in its space `eyes`, into `plan`; returns the least slack
+ *  of its cards (`lawSlack`), 0 where one of them asks for its coarsest mip: a card the law keeps asks nothing at the
+ *  level that mip was made for, and one it keeps not leaves the atlas in this very image (`planRequests`). */
+function planCards(
+  cache: SurfaceCache,
+  instance: MeshCardsInstance,
+  eyes: Float64Array,
+  limits: CardLimits,
+  plan: Plan,
+) {
+  const least = instance.emissive ? 1 : limits.minResolution
+  const { firstCard, numCards } = instance
+  if (asked.length < 2 * numCards) asked = new Float64Array(2 * numCards)
+  let settled = true
+  for (let k = 0; k < numCards; k++) {
+    const card = cache.cards.at(firstCard + k)
+    let distance = Infinity
+    for (let e = 0; e < eyes.length; e += 3)
+      distance = Math.min(
+        distance,
+        viewerDistance(boxPointDistance(card.box, 0, eyes[e], eyes[e + 1], eyes[e + 2])),
+      )
+    const level = cardResLevel(distance, card.maxExtent, instance.resolutionScale, least, limits)
+    if (level >= 0) planCard(cache, firstCard + k, level, distance, plan)
+    else if (card.visible) plan.hide.push(firstCard + k)
+    settled &&= level < 0 || level === card.desiredOnLastAlloc
+    asked[2 * k] = distance
+    asked[2 * k + 1] = level
+  }
+  let slack = settled ? Infinity : 0
+  for (let k = 0; k < numCards && slack > 0; k++) {
+    const { maxExtent } = cache.cards.at(firstCard + k)
+    const { resolutionScale } = instance
+    slack = lawSlack(
+      asked[2 * k],
+      asked[2 * k + 1],
+      maxExtent,
+      resolutionScale,
+      least,
+      limits,
+      slack,
+    )
+  }
+  return slack
 }
 
 /**
@@ -328,9 +373,17 @@ export function planRequests(
 ) {
   const slices: Plan[] = []
   const sliceCount = ceilDiv(cache.meshCards.length, MESH_CARDS_PER_SLICE)
+  const stamp = limitsStamp(cache, limits)
   for (let slice = 0; slice < sliceCount; slice++)
     slices.push(
-      planSlice(cache, slice * MESH_CARDS_PER_SLICE, MESH_CARDS_PER_SLICE, view.origins, limits),
+      planSlice(
+        cache,
+        slice * MESH_CARDS_PER_SLICE,
+        MESH_CARDS_PER_SLICE,
+        view.origins,
+        limits,
+        stamp,
+      ),
     )
   if (slices.length === 0) return []
   const histogram = new Int32Array(DISTANCE_BINS)

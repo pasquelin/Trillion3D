@@ -323,6 +323,9 @@ export function buildMeshCards(
     emissive: properties.emissive,
     lightingChannels: properties.lightingChannels,
     lookup: new Uint32Array(AXIS_DIRECTIONS),
+    lawEyes: new Float64Array(0),
+    lawSlack: 0,
+    lawStamp: 0,
   }
   placeInstance(instance, m)
   const cards = kept.map((at, local) => makeCard(mesh.cards[at], at, local))
@@ -345,7 +348,14 @@ export function moveMeshCards(
 ) {
   const m = matrixInCentimetres(world, MOVED)
   if (!isOrthogonal(m)) return false
+  const { scale } = instance
+  const x = scale[0],
+    y = scale[1],
+    z = scale[2]
   placeInstance(instance, m)
+  // A new scale gives its cards other boxes: the law is asked about them again. A move or a turn reaches the law
+  // through the eyes, which it takes in the space of the mesh cards (`planMemo.ts`).
+  if (scale[0] !== x || scale[1] !== y || scale[2] !== z) instance.lawSlack = 0
   for (const card of cards) {
     placeCard(card, instance)
     placeBox(card, instance.scale)

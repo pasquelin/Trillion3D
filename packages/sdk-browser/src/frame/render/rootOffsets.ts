@@ -1,6 +1,25 @@
 import type { RootOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
 import { placementStoredChannelsOf } from '../../geometry/dag/info/placementInfoLayout.ts'
 
+/** The lighting channels the object of `row` is stored in, 0 for the default's. */
+const channelsOf = (row: RootOffsetRow | undefined) => placementStoredChannelsOf(row?.bits ?? 0)
+/** Whether the object of `row` is in a lighting channel set other than the default's. */
+const isChannelled = (row: RootOffsetRow | undefined) => channelsOf(row) !== 0
+const asksCustomDepth = (row: RootOffsetRow | undefined) => (row?.customDepth ?? 0) !== 0
+const asksAlways = (row: RootOffsetRow | undefined) => row?.cache === 'always'
+/** Whether two rows say the same. */
+const same = (a: RootOffsetRow, b: RootOffsetRow) =>
+  a.bits === b.bits &&
+  a.customDepth === b.customDepth &&
+  a.evaluate === b.evaluate &&
+  a.velocity === b.velocity &&
+  a.disable === b.disable &&
+  a.most === b.most &&
+  a.worn === b.worn &&
+  a.always === b.always &&
+  a.cache === b.cache &&
+  a.centre.every((value, k) => value === b.centre[k])
+
 /**
  * WHAT THE ROOTS OF A SESSION HOLD OF THEIR OFFSETS (`offsetReach.ts` writes it, the page-row writer
  * reads it): by the root's rank, the row of words its object says of the offsets its surfaces move
@@ -16,23 +35,9 @@ export function createRootOffsets() {
   // The roots whose objects ask for the custom depth, and a count that moves whenever the set does.
   const asking = new Set<number>()
   let askRevision = 0
-  /** Whether the object of `row` is in a lighting channel set other than the default's. */
-  const isChannelled = (row: RootOffsetRow | undefined) =>
-    placementStoredChannelsOf(row?.bits ?? 0) !== 0
-  const asksCustomDepth = (row: RootOffsetRow | undefined) => (row?.customDepth ?? 0) !== 0
-  const asksAlways = (row: RootOffsetRow | undefined) => row?.cache === 'always'
-  /** Whether two rows say the same. */
-  const same = (a: RootOffsetRow, b: RootOffsetRow) =>
-    a.bits === b.bits &&
-    a.customDepth === b.customDepth &&
-    a.evaluate === b.evaluate &&
-    a.velocity === b.velocity &&
-    a.disable === b.disable &&
-    a.most === b.most &&
-    a.worn === b.worn &&
-    a.always === b.always &&
-    a.cache === b.cache &&
-    a.centre.every((value, k) => value === b.centre[k])
+  // A count that moves whenever the lighting channels of a row do: what a reader of them compares before it walks
+  // them.
+  let channelsRevision = 0
   const offsets = {
     /** Root `rank`'s row, none for a root that says nothing. */
     rowOf: (rank: number) => rows[rank],
@@ -43,11 +48,15 @@ export function createRootOffsets() {
     /** The ranks of the roots whose objects ask for the custom depth, and a count that moves with the set. */
     askingCustomDepth: (): ReadonlySet<number> => asking,
     customDepthRevision: () => askRevision,
+    /** A count that moves whenever the lighting channels of a row change or the rows are cleared: the same at two
+     *  reads, every row's channels read the same. */
+    channelsRevision: () => channelsRevision,
     /** Root `rank` takes `row` (none: it says nothing). True when it changed what a placement, a page or an item holds. */
     hold(rank: number, row: RootOffsetRow | undefined) {
       const previous = rows[rank]
       if (previous === row || (previous && row && same(previous, row))) return false
       rows[rank] = row
+      if (channelsOf(row) !== channelsOf(previous)) channelsRevision++
       channelled += +isChannelled(row) - +isChannelled(previous)
       if (asksCustomDepth(row) !== asksCustomDepth(previous)) {
         if (asksCustomDepth(row)) asking.add(rank)
@@ -71,6 +80,7 @@ export function createRootOffsets() {
       channelled = 0
       asking.clear()
       askRevision++
+      channelsRevision++
     },
   }
   return offsets
