@@ -2,7 +2,7 @@
  * THE CHECK OF A CACHE OBJECT'S BYTES AGAINST WHAT ITS MANIFEST ANNOUNCED, one for every read —
  * a load's (`fetchVerified`), the session's queue (`../streaming/fetchAttempt.ts`), the world top
  * at open —: its size, the cheaper refusal, then its fingerprint, taken where the bytes landed
- * (`verifyPageBytes`), each page where it lies in the bytes one request read, never copied.
+ * (`verifyPageBytes`), each page where it lies in the bytes one request read, no slice of them made.
  */
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { verifyPageBytes } from '../work/host.ts'

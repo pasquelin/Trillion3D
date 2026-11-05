@@ -7,11 +7,13 @@ import {
   type Measured,
 } from '../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import { ownBuffer } from '../../../../sdk-core/src/runtime/ownBuffer.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type {
   PageCutPayload,
   PageTaskBlocks,
   PageTaskField,
   PageTaskOp,
+  PageTaskSidecar,
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 
 /**
@@ -54,7 +56,7 @@ export function closePool() {
  * thread.
  */
 export async function patientTask(
-  op: PageTaskOp,
+  op: Exclude<PageTaskOp, 'rayTracing'>,
   source: Uint8Array,
   name?: string,
   blocks?: PageTaskBlocks,
@@ -62,7 +64,7 @@ export async function patientTask(
 ) {
   const open = pool.open()
   const copy = () => source.slice().buffer as ArrayBuffer
-  const answer = open ? await open.submit(op, copy(), name, blocks, field) : null
+  const answer = open ? await open.submit(op, copy(), { name, blocks, field }) : null
   if (answer && !(!answer.ok && answer.code === 'PAGE_TASK_WORKER')) return answer
   const request = { protocol: PAGE_TASK_PROTOCOL, id: 0, op, name, blocks, field }
   return (await runPageTask({ ...request, source: ownBuffer(source) })).answer
@@ -85,6 +87,23 @@ export async function cutPagesOffThread(
   const answer = await patientTask(op, new Uint8Array(packed))
   if (!answer.ok || !answer.cut) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
   return answer.cut
+}
+
+/**
+ * The acceleration structures in `buffer`, which **the caller yields**: in a worker while the pool lives, else on the main thread by the
+ * same task. What the task found, or none where the worker vanished with the buffer: the pool is then broken, and the caller's next
+ * read runs here.
+ */
+export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTaskSidecar) {
+  const open = pool.open()
+  const op = 'rayTracing' as const
+  const answer = open
+    ? await open.submit(op, buffer, { sidecar })
+    : (await runPageTask({ protocol: PAGE_TASK_PROTOCOL, id: 0, op, source: buffer, sidecar }))
+        .answer
+  if (answer.ok) return answer.rayTracing
+  if (answer.code === 'PAGE_TASK_WORKER') return undefined
+  throw new EngineError(answer.refusal ?? answer.code, answer.message)
 }
 
 /** The bytes of `view`, not copied. */

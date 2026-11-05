@@ -49,6 +49,35 @@ async function decodeBlocks(source: Uint8Array, blocks: Block) {
   return to && to !== own ? (await floats()).convertTexels(texels, own, to) : texels
 }
 
+/**
+ * The acceleration structures in `request.source`, checked against their fingerprint and parsed here rather than on the main thread:
+ * `crypto.subtle` copies what it hashes on the calling thread, and parsing walks every record and rebuilds every triangle. A file that
+ * is not the one announced is not parsed. The words that are views of the file are copied out of it, so that what the parsing left behind (the
+ * vertices and the triangles as stored) does not live as long as the session.
+ */
+async function runRayTracing(request: PageTaskRequest, started: number) {
+  const { sha256, version } = request.sidecar!
+  const [{ parseRayTracing }, { sha256Hex }] = await Promise.all([
+    import('../../../../sdk-core/src/lighting/rayTracingFile.ts'),
+    import('../streaming/sha256Hex.ts'),
+  ])
+  const found = await sha256Hex(request.source)
+  if (found !== sha256) return done(request, started, { rayTracing: { sha256: found } }, [])
+  const parsed = parseRayTracing(new Uint8Array(request.source), version)
+  const own = (words: Uint32Array) => (words.buffer === request.source ? words.slice() : words)
+  const file = {
+    ...parsed,
+    records: own(parsed.records),
+    nodes: own(parsed.nodes),
+    triangles: own(parsed.triangles),
+    corners: own(parsed.corners),
+    maskCorners: own(parsed.maskCorners),
+  }
+  const words = [file.records, file.nodes, file.triangles, file.corners, file.maskCorners]
+  const transfer = [...new Set(words.map((held) => held.buffer as ArrayBuffer))]
+  return done(request, started, { rayTracing: { file } }, transfer)
+}
+
 /** The cut of the drawn triangles `request` carries. */
 async function runCut(request: PageTaskRequest, started: number) {
   // Loaded on the first cut alone: a worker that only reads cells never loads the cutter.
@@ -185,6 +214,7 @@ export async function runPageTask(
     if (request.op === 'blocks') return await runBlocks(request, started)
     if (request.op === 'fieldPlan') return await runFieldPlan(request, started)
     if (request.op === 'fieldFinish') return await runFieldFinish(request, started)
+    if (request.op === 'rayTracing') return await runRayTracing(request, started)
     return await runCellPage(request, started)
   } catch (error) {
     return failed(request, error)

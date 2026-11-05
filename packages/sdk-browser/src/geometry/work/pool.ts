@@ -32,21 +32,8 @@ export function createPageWorkPool(size: number) {
     submit: (
       op: PageTaskRequest['op'],
       source: ArrayBuffer,
-      name?: string,
-      blocks?: PageTaskRequest['blocks'],
-      field?: PageTaskRequest['field'],
-    ) =>
-      pool.submit(
-        {
-          protocol: PAGE_TASK_PROTOCOL,
-          op,
-          source,
-          ...(name === undefined ? {} : { name }),
-          ...(blocks === undefined ? {} : { blocks }),
-          ...(field === undefined ? {} : { field }),
-        },
-        [source],
-      ),
+      carried?: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'sidecar'>,
+    ) => pool.submit({ protocol: PAGE_TASK_PROTOCOL, op, source, ...carried }, [source]),
     retire: pool.retire,
   }
 }
