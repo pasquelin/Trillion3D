@@ -47,7 +47,7 @@
 //! part by the rounding above.
 use crate::hlod::flatten::gpu::layout::FILLED;
 use crate::hlod::flatten::gpu::pack::local;
-use crate::hlod::flatten::gpu::{device, failed, scoped, Batches, Program, Source};
+use crate::hlod::flatten::gpu::{device, failed, scoped, Batches, Buffer, Program, Source};
 use std::sync::atomic::AtomicBool;
 pub(crate) mod layout;
 pub(crate) mod pack;
@@ -147,15 +147,14 @@ impl<'a> Queries<'a> {
             }
             let scene = scoped(device, || {
                 let scene = device.buffer("shell scene", bytes.len() as u64, FILLED)?;
-                device.queue().write_buffer(&scene, 0, bytes);
+                device.write(&scene, 0, bytes);
                 Ok(scene)
             })?;
             let layout = &passes.layout;
             let bound = scene.clone();
-            let bind =
-                move |params: &wgpu::Buffer, items: &wgpu::Buffer, results: &wgpu::Buffer| {
-                    device.bind("HLOD shell", layout, [params, &bound, items, results])
-                };
+            let bind = move |params: &Buffer, items: &Buffer, results: &Buffer| {
+                device.bind("HLOD shell", layout, [params, &bound, items, results])
+            };
             let batches = Batches::new(device, pipeline, (16, 8), bind, (vec![scene], cancelled))?;
             made.push((batches, *origin));
         }

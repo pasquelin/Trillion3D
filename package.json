@@ -71,6 +71,7 @@
     "build": "node scripts/build/build.ts",
     "build:native": "node scripts/native/heavy-step.ts build:native cargo build --release --locked --all-features --manifest-path packages/asset-compiler-rust/Cargo.toml",
     "build:wasm": "node scripts/build/build-wasm.ts",
+    "build:compiler-wasm": "node scripts/build/build-compiler-wasm.ts",
     "build:physics": "node scripts/build/build-physics-wasm.ts",
     "bench:gpu": "node bench/dawn/run.ts",
     "bench:gpu:suite": "node bench/dawn/suite.ts",

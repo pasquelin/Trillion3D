@@ -119,14 +119,25 @@ export function rustTool(name: string): string {
   return path
 }
 
+/** Refuses a Rust target whose standard library is not installed: the sysroot holds it or not. */
+export function assertRustTarget(target: string): void {
+  if (!existsSync(join(rustc('--print', 'sysroot'), 'lib', 'rustlib', target)))
+    throw new Error(`Target ${target} missing.\nInstall with: rustup target add ${target}`)
+}
+
+/** The checkout's root and cargo's home out of the panic locations a module carries: `.` and
+ *  `cargo`. One flag a field, for `CARGO_ENCODED_RUSTFLAGS`, so a root with a space stays one. */
+export const remapPathFlags = () => [
+  `--remap-path-prefix=${REPOSITORY_ROOT}=.`,
+  `--remap-path-prefix=${process.env.CARGO_HOME ?? join(homedir(), '.cargo')}=cargo`,
+]
+
 /** Compiles the module, verifies it, and places it alongside its loader. Nothing here is importable
  * without running `cargo build`: which is why this script only executes `main()` when invoked via CLI,
  * never when `checkInstructionSet` is imported for testing.
  */
 function main(): void {
-  /** The target standard library is either present or missing: sysroot indicates it. */
-  if (!existsSync(join(rustc('--print', 'sysroot'), 'lib', 'rustlib', TARGET)))
-    throw new Error(`Target ${TARGET} missing.\nInstall with: rustup target add ${TARGET}`)
+  assertRustTarget(TARGET)
 
   const FLAGS = {
     AR_wasm32_unknown_unknown: rustTool('llvm-ar'),
@@ -138,8 +149,7 @@ function main(): void {
     CARGO_ENCODED_RUSTFLAGS: [
       '-C',
       'target-feature=+simd128,-relaxed-simd',
-      `--remap-path-prefix=${REPOSITORY_ROOT}=.`,
-      `--remap-path-prefix=${process.env.CARGO_HOME ?? join(homedir(), '.cargo')}=cargo`,
+      ...remapPathFlags(),
     ].join('\x1f'),
   }
 

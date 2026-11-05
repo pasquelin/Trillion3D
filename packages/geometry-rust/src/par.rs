@@ -1,13 +1,13 @@
-//! The crate's side-by-side loops: rayon's in the native compiler, its pool; in the browser's
-//! kernels, which run on one thread, the same loops one item after another — rayon's registry and
-//! splits left out of the module, a fifth of its code. Every sort orders items no two of which are
+//! The crate's side-by-side loops: rayon's in the compiler, native or in WebAssembly, its pool; in
+//! the browser's kernels (`wasm32-unknown-unknown`), which run on one thread, the same loops one
+//! item after another — rayon's registry and splits left out of the module, a fifth of its code. Every sort orders items no two of which are
 //! equal, so the order is the same whichever sort runs it: the same bytes on both sides.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use rayon::{join, prelude::*};
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub use serial::*;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod serial {
     use std::cmp::Ordering;
     use std::iter::FlatMap;

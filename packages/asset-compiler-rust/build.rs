@@ -54,6 +54,7 @@ fn physics_cook(output: &Path) -> String {
         .to_string();
     assert_eq!(commit.len(), 40, "Jolt submodule has no commit");
     let build = output.join("physics-cook");
+    let wasi = wasi_sdk();
     // The cook writes the same bytes on every platform: the engine's cross-platform mode turns
     // off every fused multiply-add (`-ffp-contract=off`, `/fp:precise`), and an x86-64 build stays
     // on SSE 4.2, which every processor the compiler supports has, rather than assume AVX2. One
@@ -73,7 +74,8 @@ fn physics_cook(output: &Path) -> String {
         .args(
             ["AVX", "AVX2", "LZCNT", "TZCNT", "F16C", "FMADD"]
                 .map(|set| format!("-DUSE_{set}=OFF")),
-        ));
+        )
+        .args(wasi.iter().flat_map(|sdk| cook_for_wasi(sdk))));
     run(Command::new("cmake").args(["--build"]).arg(&build).args([
         "--config",
         "Distribution",
@@ -93,13 +95,68 @@ fn physics_cook(output: &Path) -> String {
     }
     println!("cargo:rustc-link-lib=static=joltCook");
     println!("cargo:rustc-link-lib=static=Jolt");
-    // The target's C++ library, not the host's: MSVC links its own from the objects.
-    match (msvc, env::var("CARGO_CFG_TARGET_OS").as_deref()) {
-        (true, _) => {}
-        (_, Ok("macos")) => println!("cargo:rustc-link-lib=c++"),
+    // The target's C++ library, not the host's: MSVC links its own from the objects, wasi-sdk's
+    // sysroot holds its own beside its C library.
+    match (msvc, env::var("CARGO_CFG_TARGET_OS").as_deref(), &wasi) {
+        (true, ..) => {}
+        (_, _, Some(sdk)) => {
+            // Its build without exceptions, as the cook and the C++ `cc` builds are.
+            let libraries = sdk.join("share/wasi-sysroot/lib/wasm32-wasip1-threads/noeh");
+            println!("cargo:rustc-link-search=native={}", libraries.display());
+            println!("cargo:rustc-link-lib=static=c++");
+            println!("cargo:rustc-link-lib=static=c++abi");
+        }
+        (_, Ok("macos"), _) => println!("cargo:rustc-link-lib=c++"),
         _ => println!("cargo:rustc-link-lib=stdc++"),
     }
     commit
+}
+
+/// The wasi-sdk the WebAssembly compiler's C++ is built with (`WASI_SDK_PATH`,
+/// `scripts/build/build-compiler-wasm.ts`): none for a native build.
+fn wasi_sdk() -> Option<PathBuf> {
+    println!("cargo:rerun-if-env-changed=WASI_SDK_PATH");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("wasi") {
+        return None;
+    }
+    let sdk = env::var_os("WASI_SDK_PATH")
+        .expect("WASI_SDK_PATH names the wasi-sdk the WebAssembly compiler's C++ is built with");
+    Some(PathBuf::from(sdk))
+}
+
+/// The cook's CMake settings in WebAssembly: the compilers and archiver `cc` builds the target's C
+/// with (`scripts/build/build-compiler-wasm.ts` names them), wasi-sdk's sysroot for the threads'
+/// target — named as the Rust target is, which wasi-sdk's own toolchain file still names by its
+/// older name —, the try-compiles kept to a library (no program links without the Rust side), and
+/// the physics engine told its platform, which it finds by itself for emscripten alone. Without
+/// SIMD: the engine reaches WebAssembly's through emscripten's SSE headers, which wasi-sdk has
+/// not; its scalar code is the one the cross-platform mode holds to the same bytes.
+fn cook_for_wasi(sdk: &Path) -> Vec<String> {
+    let target = env::var("TARGET").expect("TARGET");
+    let tool = |name: &str| {
+        let variable = format!("{name}_{}", target.replace('-', "_"));
+        println!("cargo:rerun-if-env-changed={variable}");
+        env::var(&variable).unwrap_or_else(|_| panic!("{variable} names the target's {name}"))
+    };
+    let archiver = PathBuf::from(tool("AR"));
+    let ranlib = archiver.with_file_name("llvm-ranlib");
+    vec![
+        "-DCMAKE_SYSTEM_NAME=WASI".into(),
+        "-DCMAKE_SYSTEM_PROCESSOR=wasm32".into(),
+        format!("-DCMAKE_MODULE_PATH={}", sdk.join("share/cmake").display()),
+        format!("-DCMAKE_C_COMPILER={}", tool("CC")),
+        format!("-DCMAKE_CXX_COMPILER={}", tool("CXX")),
+        format!("-DCMAKE_AR={}", archiver.display()),
+        format!("-DCMAKE_RANLIB={}", ranlib.display()),
+        format!("-DCMAKE_C_COMPILER_TARGET={target}"),
+        format!("-DCMAKE_CXX_COMPILER_TARGET={target}"),
+        format!(
+            "-DCMAKE_SYSROOT={}",
+            sdk.join("share/wasi-sysroot").display()
+        ),
+        "-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY".into(),
+        "-DCMAKE_CXX_FLAGS=-pthread -DJPH_PLATFORM_WASM -fno-exceptions".into(),
+    ]
 }
 
 fn main() -> std::io::Result<()> {

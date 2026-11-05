@@ -101,27 +101,6 @@ impl Report {
     }
 }
 
-/// Absolute, lexically normalised path (no `.`/`..`), symlinks untouched so linked source folders keep working.
-pub(crate) fn normalise(path: &Path) -> PathBuf {
-    let absolute = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        std::env::current_dir()
-            .map(|c| c.join(path))
-            .unwrap_or_else(|_| path.to_path_buf())
-    };
-    let mut out = PathBuf::new();
-    for component in absolute.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                out.pop();
-            }
-            other => out.push(other.as_os_str()),
-        }
-    }
-    out
-}
 struct Importer<'a> {
     /// The glTF tables every driver fills, its cache key and the files it read.
     scene: SceneTables,

@@ -25,7 +25,6 @@ use openusd::{sdf, usd};
 use serde_json::json;
 use std::{
     collections::{BTreeSet, HashMap},
-    fs,
     time::Instant,
 };
 

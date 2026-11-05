@@ -14,6 +14,9 @@ Each section lives in its own file under [`compiler/`](compiler); read only the 
 ## Installing it
 [compiler/installing-it.md](compiler/installing-it.md): Platform packages
 
+## In a browser
+[compiler/in-a-browser.md](compiler/in-a-browser.md): Building the module
+
 ## Invocation
 [compiler/invocation.md](compiler/invocation.md)
 

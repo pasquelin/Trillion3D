@@ -32,6 +32,10 @@ export const MAX_THREADS = 64
 export const DEFAULT_RAM_BUDGET_MB = 4096
 /** The least memory one job needs to decode the smallest scene, in MB. */
 export const MIN_RAM_BUDGET_MB = 64
+/** The most memory a job of the compiler built for WebAssembly may be given, in MB: the 4 GiB a
+ *  32-bit module addresses (`build-compiler-wasm.ts`) less room for what no budget counts — its
+ *  code's data, its threads' stacks — so a job past what it planned is refused, never trapped. */
+export const MAX_WASM_RAM_BUDGET_MB = 3584
 /** How meshes are simplified when nothing is named: the coarser levels above the exact clusters,
  *  so a cache draws fewer triangles at distance. A plain constant, so a bundle that reads none of
  *  the job's schema keeps none of it (a member read of the list would). */

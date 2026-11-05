@@ -34,7 +34,7 @@ impl Confined {
 /// The file `path` names when it is an ordinary file under `root` once its links are followed;
 /// `None` when it climbs out of the root, is missing, or is a folder, a pipe or a device.
 pub(super) fn confined(root: &Path, path: &Path) -> Option<PathBuf> {
-    let real = fs::canonicalize(path).ok()?;
+    let real = crate::support::system::canonical(path).ok()?;
     let ordinary = fs::metadata(&real).ok()?.is_file();
     (ordinary && real.starts_with(root)).then_some(real)
 }

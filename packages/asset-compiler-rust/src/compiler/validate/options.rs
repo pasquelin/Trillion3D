@@ -1,5 +1,6 @@
 //! The bounds and choices a job's options must respect, checked once whatever form named them.
 use super::*;
+use crate::support::system::MAX_RAM_BUDGET_MB;
 
 /// The one check of a job's values, whichever form named them (`compiler/args.rs`): the bounds
 /// and the choices `compilerAbi.ts` declares, printed into `shared_math/abi.rs`.
@@ -17,6 +18,11 @@ pub(crate) fn validate_compile_options(o: &Options) -> Result<()> {
     } else if o.ram_budget_mb < MIN_RAM_BUDGET_MB {
         Some(format!(
             "{} must be at least {MIN_RAM_BUDGET_MB}",
+            job_field::RAM_BUDGET_MB
+        ))
+    } else if let Some(max) = MAX_RAM_BUDGET_MB.filter(|&max| o.ram_budget_mb > max) {
+        Some(format!(
+            "{} must be at most {max}, the most a module's job holds",
             job_field::RAM_BUDGET_MB
         ))
     } else if o.resource_base.is_empty() {

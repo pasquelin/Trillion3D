@@ -1,4 +1,5 @@
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
+import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
 
 /**
  * WHAT COMPILING A GRAPH GAVE, KEPT: a pass compiles the graph a surface, a volume or a light function
@@ -11,15 +12,11 @@ export interface GraphRefusal {
   readonly error: string
 }
 
-/** The words of an error thrown while a graph was compiled. */
-export const refusalText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
-
 /** The refusals made since they were last taken, once each (`takeGraphRefusals`). */
 const refused: string[] = []
 
 /** A graph a pass could not compile: named with the others. */
-export const refuseGraph = (error: unknown) => void refused.push(refusalText(error))
+export const refuseGraph = (error: unknown) => void refused.push(errorText(error))
 
 /** The refusals made since the last call: what the frame names once (`material-graph-refused`). */
 export const takeGraphRefusals = () => refused.splice(0)
@@ -50,7 +47,7 @@ export function compileKept<T>(
   try {
     made = make()
   } catch (error) {
-    made = { error: refusalText(error) }
+    made = { error: errorText(error) }
     if (named) refuseGraph(error)
   }
   slots.set(key, { shape: graph.shape, made })

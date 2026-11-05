@@ -1,8 +1,8 @@
 use crate::*;
 
 pub(crate) enum Binary {
-    Mapped(memmap2::Mmap),
-    MappedRange(memmap2::Mmap, std::ops::Range<usize>),
+    Mapped(Mapping),
+    MappedRange(Mapping, std::ops::Range<usize>),
     Owned(Vec<u8>),
 }
 impl Binary {
@@ -31,12 +31,28 @@ impl Binary {
         }
     }
 }
+/// A source file's bytes as every reader takes them: mapped read-only where the system maps files.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) type Mapping = memmap2::Mmap;
+
+/// A source file's bytes as every reader takes them: read whole into memory in WebAssembly, whose
+/// host maps no file.
+#[cfg(target_family = "wasm")]
+pub(crate) type Mapping = Vec<u8>;
+
 /// Maps a source file read-only, the one way every reader maps its input.
-pub(crate) fn map_source(path: &Path) -> Result<memmap2::Mmap> {
+#[cfg(not(target_family = "wasm"))]
+pub(crate) fn map_source(path: &Path) -> Result<Mapping> {
     let file = File::open(path)?;
     // SAFETY: a read-only map of a source the compiler never writes; a cook assumes its sources
     // are not modified while it runs. Readers take bounds-checked slices of the map only.
     Ok(unsafe { memmap2::MmapOptions::new().map(&file)? })
+}
+
+/// Reads a source file whole, the one way every reader takes its input.
+#[cfg(target_family = "wasm")]
+pub(crate) fn map_source(path: &Path) -> Result<Mapping> {
+    Ok(std::fs::read(path)?)
 }
 pub(crate) struct RuntimeSource {
     pub(crate) manifest: Value,

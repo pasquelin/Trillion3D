@@ -4,7 +4,7 @@ import { prepare, prepareMany, createCompilationJob } from './index.mts'
 import { DEFAULT_SCOPE } from '../../sdk-core/src/contracts/base.ts'
 import { getSdkProvenance } from './compiler/provenance.mts'
 import { resolveCompilerExecutable } from './compiler/executable.mts'
-import type { BatchJob } from './compiler/contracts.ts'
+import type { BatchJob } from '../../sdk-core/src/contracts/compilerJob.ts'
 import type { JobField } from '../../sdk-core/src/contracts/compilerAbi.ts'
 
 /** One hashed file of `getSdkProvenance()`'s snapshot, as this test reads it: hashes only, no

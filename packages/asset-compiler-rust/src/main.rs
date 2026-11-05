@@ -20,6 +20,7 @@ use trillion3d_compiler::{
     shared_math::elapsed_ms, CompilerError, Options, COMPILER_VERSION, FORMAT_VERSION,
 };
 /// Per-thread heaps for the Rayon workers (`Cargo.toml`, `mimalloc`).
+#[cfg(not(target_family = "wasm"))]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
@@ -28,7 +29,10 @@ fn emit(mut event: Value, job: &str) {
     if let Some(object) = event.as_object_mut() {
         object.insert("job".into(), json!(job));
     }
-    let _ = writeln!(std::io::stderr().lock(), "{event}");
+    // One write for the whole line: the error stream is unbuffered, the event's text written piece
+    // by piece would be as many writes.
+    let line = format!("{event}\n");
+    let _ = std::io::stderr().lock().write_all(line.as_bytes());
 }
 /// A failure as hosts read it: its code, message and, from the catalogue, its public id.
 fn error_value(error: &CompilerError) -> Value {

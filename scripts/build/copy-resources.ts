@@ -5,8 +5,9 @@
 // silently fall back to their JavaScript twins. The committed file is authoritative: this step
 // compiles nothing, it copies (`pnpm run build:wasm` is what rebuilds it).
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { BUILT_RESOURCES } from './built-resources.ts'
 
 const RESSOURCES: [string, string][] = [
   ['sdk-browser/src/wasm', 'kernels.wasm'],
@@ -24,8 +25,12 @@ const RESSOURCES: [string, string][] = [
   ['sdk-node/src/messages', 'messages.json'],
 ]
 
+const built: [string, string][] = BUILT_RESOURCES.filter((path) =>
+  existsSync(join(REPOSITORY_ROOT, 'packages', path)),
+).map((path) => [dirname(path), basename(path)])
+
 let copies = 0
-for (const [paquet, nom] of RESSOURCES) {
+for (const [paquet, nom] of [...RESSOURCES, ...built]) {
   const source = join(REPOSITORY_ROOT, 'packages', paquet, nom)
   if (!existsSync(source)) throw new Error(`ressource absente : packages/${paquet}/${nom}`)
   const dossier = join(REPOSITORY_ROOT, 'dist', paquet)

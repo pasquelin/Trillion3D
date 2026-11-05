@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTerminalProgress, createBatchProgress } from './progress.mts'
 import type { DagWarning } from '../../../sdk-core/src/contracts/dag.ts'
-import type { ProgressStream } from '../compiler/contracts.ts'
+import type { ProgressStream } from '../../../sdk-core/src/contracts/compilerJob.ts'
 
 function capture(): { stream: ProgressStream; text: () => string } {
   const chunks: string[] = []

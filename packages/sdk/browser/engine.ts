@@ -31,6 +31,15 @@ export type {
   ResolvedBloomLevel,
 } from '../../sdk-core/src/contracts/bloomOptions.ts'
 export type { BloomTint } from '../../sdk-core/src/contracts/bloomFields.ts'
+export {
+  BROWSER_RAM_BUDGET_MB,
+  prepareInBrowser,
+} from '../../sdk-browser/src/compiler/browserCompile.ts'
+export type {
+  BrowserCompilation,
+  BrowserPrepareOptions,
+  BrowserSource,
+} from '../../sdk-browser/src/compiler/browserCompile.ts'
 export { budget } from '../../sdk-browser/src/api/budgetFamily.ts'
 export { capability } from '../../sdk-browser/src/api/capability/index.ts'
 export { capture } from '../../sdk-browser/src/api/capture/index.ts'

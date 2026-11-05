@@ -7,7 +7,7 @@
 import type { StdioOptions } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { currentCompilerExecutable } from '../../packages/sdk-node/src/compiler/executable.mts'
-import { compilerArguments } from '../../packages/sdk-node/src/compiler/arguments.mts'
+import { compilerArguments } from '../../packages/sdk-core/src/contracts/compilerArguments.ts'
 import { DEFAULT_RAM_BUDGET_MB } from '../../packages/sdk-core/src/contracts/compilerAbi.ts'
 import type { HlodOptions } from '../../packages/sdk-core/src/contracts/hlodOptions.ts'
 import type { JobOptions } from '../../packages/sdk-core/src/contracts/jobOptions.ts'

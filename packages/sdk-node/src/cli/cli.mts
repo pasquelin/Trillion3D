@@ -26,7 +26,7 @@ import {
   PARTITION_SCHEMES,
   type PartitionSchemeOption,
 } from '../../../sdk-core/src/contracts/partitionOptions.ts'
-import type { PrepareOptions } from '../compiler/contracts.ts'
+import type { PrepareOptions } from '../../../sdk-core/src/contracts/compilerJob.ts'
 
 /** Exit code of `--strict` when the compile succeeded with warnings; failures exit 1. */
 const STRICT_EXIT = 3

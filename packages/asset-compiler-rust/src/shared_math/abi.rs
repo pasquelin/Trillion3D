@@ -26,6 +26,9 @@ pub const DEFAULT_RAM_BUDGET_MB: usize = 4096;
 pub const MAX_THREADS: usize = 64;
 /// The least memory, in MB, one job needs to decode the smallest scene.
 pub const MIN_RAM_BUDGET_MB: usize = 64;
+/// The most memory, in MB, a job of the compiler built for WebAssembly may be given: the 4 GiB a
+/// 32-bit module addresses less room for what no budget counts.
+pub const MAX_WASM_RAM_BUDGET_MB: usize = 3584;
 /// The screen error, in pixels, a view's cut is held to when its host names none: the distance
 /// at which a cut draws a cluster.
 pub const DEFAULT_PIXEL_ERROR: f64 = 1.0;

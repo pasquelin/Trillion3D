@@ -80,9 +80,12 @@ test('a reserved word is found as a local, a parameter or a member, never in a c
 /** The call sites that compile a text their caller hands them (the resolve's, the deferred
  *  program's): the texts those callers pass are on the list under their own names. The virtual
  *  shadow map passes compile what their generators build for the session's layout: each
- *  generator's text is on the list for one layout, and every generator they import must be. */
+ *  generator's text is on the list for one layout, and every generator they import must be. The
+ *  page's compiler compiles the WGSL its module hands it, the native compiler's, which naga
+ *  validates in the compiler's own tests (`asset-compiler-rust`). */
 const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
+  'compiler/wasi/gpuHost.ts',
   'post/materials/postMaterials.ts',
   'diagnostic/see/screenPass.ts',
   'lighting/bounce/reservoirGather/kernels.ts',

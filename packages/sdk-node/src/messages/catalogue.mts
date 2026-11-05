@@ -50,3 +50,7 @@ class CompilerMessageError extends Error {
 /** The error of a catalogue code, with an optional detail (a path, a count, the compiler's text). */
 export const compilerError = (code: string, detail?: string, options?: ErrorOptions) =>
   new CompilerMessageError(code, detail, options)
+
+/** `compilerError` for the shared run (`compilerRun.ts`), which hands what the compiler printed beside
+ *  a code: the catalogue here knows it already, and it is no `ErrorOptions`. */
+export const catalogueError = (code: string, detail?: string) => compilerError(code, detail)

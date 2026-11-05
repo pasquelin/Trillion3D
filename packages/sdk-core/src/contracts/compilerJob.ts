@@ -1,24 +1,24 @@
-import type { AssetScope, PreparationProgress } from '../../../sdk-core/src/contracts/base.ts'
-import type { Simplification } from '../../../sdk-core/src/contracts/compilerAbi.ts'
-import type { HlodOptions } from '../../../sdk-core/src/contracts/hlodOptions.ts'
+import type { AssetScope, PreparationProgress } from './base.ts'
+import type { Simplification } from './compilerAbi.ts'
+import type { HlodOptions } from './hlodOptions.ts'
 import type {
   MaterialsOption,
   ResponsiveOption,
   TemporalAntialiasingOption,
-} from '../../../sdk-core/src/contracts/materialOptions.ts'
-import type { VoxelizeOption } from '../../../sdk-core/src/contracts/voxelizeOptions.ts'
+} from './materialOptions.ts'
+import type { VoxelizeOption } from './voxelizeOptions.ts'
 import type {
   PartitionGridOption,
   PartitionGridsOption,
   PartitionSchemeOption,
-} from '../../../sdk-core/src/contracts/partitionOptions.ts'
-import type { MeshBuildOption } from '../../../sdk-core/src/contracts/meshBuildOptions.ts'
-import type { HairEndingPointOption } from '../../../sdk-core/src/contracts/hairEndingPointOptions.ts'
-import type { HairGroupsOption } from '../../../sdk-core/src/contracts/hairGroupsOptions.ts'
-import type { LightmapBakeOption } from '../../../sdk-core/src/contracts/lightmapBakeAbi.ts'
-import type { ObjectSettingsOption } from '../../../sdk-core/src/contracts/objectOptions.ts'
-import type { DagWarning } from '../../../sdk-core/src/contracts/dag.ts'
-import type { JobSnapshot } from '../../../sdk-core/src/runtime/jobs/jobs.ts'
+} from './partitionOptions.ts'
+import type { MeshBuildOption } from './meshBuildOptions.ts'
+import type { HairEndingPointOption } from './hairEndingPointOptions.ts'
+import type { HairGroupsOption } from './hairGroupsOptions.ts'
+import type { LightmapBakeOption } from './lightmapBakeAbi.ts'
+import type { ObjectSettingsOption } from './objectOptions.ts'
+import type { DagWarning } from './dag.ts'
+import type { JobSnapshot } from '../runtime/jobs/jobs.ts'
 
 /** One JSON event from the native compiler's stderr. */
 export interface CompilerEvent {

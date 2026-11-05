@@ -48,6 +48,9 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Compiling from Node
 [sdk/compiling-from-node.md](sdk/compiling-from-node.md)
 
+## Compiling in a browser
+[sdk/compiling-in-a-browser.md](sdk/compiling-in-a-browser.md)
+
 ## Scene hierarchy foundation
 [sdk/scene-hierarchy-foundation.md](sdk/scene-hierarchy-foundation.md)
 
