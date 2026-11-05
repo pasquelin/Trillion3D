@@ -18,6 +18,7 @@ import { cellRows, type CellRows } from '../../geometry/partition/cellDecode.ts'
 import { createViewAsks } from './viewAsks.ts'
 import type { PageBody } from '../../geometry/partition/cellIndex.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
+import type { CellPrimeIo } from '../../geometry/partition/cellsPrime.ts'
 
 /** The streaming source a camera is, written into `view`: where its eye stands in the world — the
  *  source's location the grids' ranges are read from — and where it looks, unit, its `-z`: the
@@ -57,7 +58,9 @@ async function decodePage(bytes: Uint8Array, url: string): Promise<PageBody> {
  * Sizes the rows for `camera`'s view — for every node when no owner can open the session again
  * (`owned` false) —, then runs each partition's frame to completion (`PartitionCells.prime`) under
  * the session's `streaming` settings — every default when absent —, its reads through the streamer
- * at the head of its queue, its decodes on the page worker pool; the bytes read.
+ * at the head of its queue, its decodes on the page worker pool; the bytes read. The cells of a
+ * model placed again in a running session prime under its growth and update (`running`): the rows
+ * they share with its other placements grow in place, never behind its engines.
  */
 export async function primePartitions(
   partitions: readonly PartitionCells[],
@@ -65,7 +68,7 @@ export async function primePartitions(
   streamer: PageStreaming,
   owned: boolean,
   signal?: AbortSignal,
-  streaming?: WorldStreaming,
+  { streaming, running }: Pick<CellPrimeIo, 'streaming' | 'running'> = {},
 ) {
   const { eye } = viewOf(camera)
   const io = {
@@ -76,6 +79,7 @@ export async function primePartitions(
     admit: streamer.admit,
     forget: streamer.forget,
     streaming,
+    running,
   }
   const bytes = await Promise.all(partitions.map((cells) => cells.prime(eye, io, owned)))
   return sum(bytes)
@@ -223,6 +227,8 @@ export function createPartitionFrame(inputs: Inputs) {
   }
   return Object.assign(step, {
     pending,
+    /** What the cells of a model placed again prime under: the frames' growth and update. */
+    running: { grow: backend, update } satisfies CellPrimeIo['running'],
     follow: (cells: readonly PartitionCells[]) => followCells(partitions, cells),
     leave(cells: readonly PartitionCells[]) {
       leaveCells(partitions, cells, update)
