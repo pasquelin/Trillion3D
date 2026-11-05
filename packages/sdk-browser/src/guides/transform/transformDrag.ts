@@ -1,27 +1,26 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { createControlBase } from '../../camera/controls/base.ts'
 import { canvasRay, type CanvasPoint } from '../../session/world/raycast.ts'
 import type { buildTransformHandles } from './transformHandles.ts'
-import { hoverQuery } from './transformHover.ts'
+import type { createHandlePick } from './transformPick.ts'
 import type { TransformEvent, TransformHost } from './transform.ts'
 import {
   dragTransform,
   type DragPose,
   type DragStart,
   type TransformHandle,
+  type TransformMode,
   type TransformSnap,
 } from './transformMath.ts'
 
 /** Scratch values of a pointer move; a press keeps its own copy of the ray. */
 const moveRay = new Ray(),
   parentTurn = new Quaternion()
-/** The colour of the handle being dragged. */
-const ACTIVE = 0xffff00
-/** How far, in CSS pixels, a press may lie from the point the latest answer was asked for and still
- *  take it: a press past it waits for an answer of its own. */
-const HOVER_SLACK = 4
+/** The words of the view a hover was picked under: the camera's world matrix, then the handles'. */
+const VIEW_WORDS = 32
 /** The material a handle wears: its axis, the axis a plane square faces, or the centre's. */
 const colourOf = (h: TransformHandle): 'x' | 'y' | 'z' | 'xyz' =>
   h.length !== 2 ? (h as 'x') : (['x', 'y', 'z'] as const).find((c) => !h.includes(c))!
@@ -29,30 +28,24 @@ const colourOf = (h: TransformHandle): 'x' | 'y' | 'z' | 'xyz' =>
 /** What the pointer reads of the control it drives. */
 type Control = {
   object: () => Object3D | null
+  mode: () => TransformMode
   /** The drag that begins on `handle` along the first ray `from`. */
   start: (handle: TransformHandle, from: Ray) => DragStart
   snap: () => TransformSnap
   fit: () => void
   emit: (type: TransformEvent) => void
+  /** The handles' colours were written: they are drawn again. */
+  repaint: () => void
 }
 
 type Parts = ReturnType<typeof buildTransformHandles>
 type Drag = { start: DragStart; pointer: number }
-type Hovered = { handle: TransformHandle; at: CanvasPoint }
 
 /** The point of `event` on the canvas. */
 const pointOf = (host: TransformHost, event: PointerEvent): CanvasPoint => {
   const box = host.canvas.getBoundingClientRect()
   return { x: event.clientX - box.left, y: event.clientY - box.top }
 }
-
-/** The handle the latest answer holds at `point`, or none. */
-const handleAt = (hovered: Hovered | null, point: CanvasPoint) =>
-  hovered &&
-  Math.abs(hovered.at.x - point.x) <= HOVER_SLACK &&
-  Math.abs(hovered.at.y - point.y) <= HOVER_SLACK
-    ? hovered.handle
-    : null
 
 /** Writes a world pose on the object: the local pose that places it so under its parents. */
 function applyPose(object: Object3D, { position, quaternion, scale }: DragPose) {
@@ -66,26 +59,42 @@ function applyPose(object: Object3D, { position, quaternion, scale }: DragPose) 
   object.scale.copy(scale)
 }
 
-/** The handle's material in `colour`, or its own. */
-function paintHandle(parts: Parts, handle: TransformHandle, colour?: number) {
-  const key = colourOf(handle)
-  parts.materials[key].color.set(colour ?? parts.colours[key])
+/** The camera's and the handles' world matrices, written into `into`. */
+function viewOf(host: TransformHost, root: Object3D, into: Float64Array) {
+  host.camera.updateWorldMatrix(true, false)
+  root.updateWorldMatrix(true, false)
+  into.set(host.camera.matrixWorld.elements, 0)
+  into.set(root.matrixWorld.elements, 16)
+}
+
+/** The handle shown active — under the pointer or dragged — painted so, the one before given its
+ *  own colour back; the control told when a colour changed. */
+function createHighlight(parts: Parts, control: Control) {
+  let lit: TransformHandle | null = null
+  return {
+    set(next: TransformHandle | null) {
+      if (next === lit) return
+      if (lit) parts.materials[colourOf(lit)].color.set(parts.colours[colourOf(lit)])
+      if (next) parts.materials[colourOf(next)].color.set(parts.colours.active)
+      lit = next
+      control.repaint()
+    },
+  }
 }
 
 /** The press `event` on `handle`, along its first ray, kept from every later listener: the
- *  pointer captured, the handle painted, `dragStart`. Returns the drag. */
+ *  pointer captured, `dragStart`. Returns the drag. */
 function beginDrag(
-  at: { host: TransformHost; parts: Parts; control: Control },
+  host: TransformHost,
+  control: Control,
   event: PointerEvent,
   handle: TransformHandle,
   ray: Ray,
 ): Drag {
-  const { host, parts, control } = at
   event.stopImmediatePropagation()
   event.preventDefault()
   host.canvas.setPointerCapture?.(event.pointerId)
   const drag = { start: control.start(handle, ray.clone()), pointer: event.pointerId }
-  paintHandle(parts, handle, ACTIVE)
   control.emit('dragStart')
   return drag
 }
@@ -99,73 +108,110 @@ function moveDrag(control: Control, drag: Drag, object: Object3D, ray: Ray) {
   control.emit('change')
 }
 
+/** Where the pointer rests over the canvas and the handle lit there (`highlight`), with the view
+ *  it was picked under (`viewOf`): picked again once the view moves beneath a still pointer. */
+function createHover(
+  host: TransformHost,
+  root: Object3D,
+  highlight: ReturnType<typeof createHighlight>,
+  handleAt: (point: CanvasPoint) => TransformHandle | null,
+) {
+  let last: CanvasPoint | null = null
+  const asked = new Float64Array(VIEW_WORDS),
+    now = new Float64Array(VIEW_WORDS)
+  const at = (point: CanvasPoint) => {
+    last = point
+    viewOf(host, root, asked)
+    highlight.set(handleAt(point))
+  }
+  return {
+    /** Lights the handle under `point`. */
+    at,
+    /** The pointer left the canvas: nothing lit, nothing picked again. */
+    leave() {
+      last = null
+      highlight.set(null)
+    },
+    /** The handle under a still pointer picked again where the view or the handles moved. */
+    follow() {
+      if (!last) return
+      viewOf(host, root, now)
+      if (!sameValues(now, asked)) at(last)
+    },
+    /** Lit again where the pointer rests, `held` an object; else none. */
+    refresh(held: boolean) {
+      if (last && held) at(last)
+      else highlight.set(null)
+    },
+  }
+}
+
 /**
- * The pointer of a transform control. The pointer's hover is picked as it moves (`hovering`): the
- * world's ray query (`world.raycast`, the handles included) answers a frame or so later, one ray in
- * flight at a time, the last position asked again when it lands. A handle is under the pointer when
- * the NEAREST thing the ray meets is one: the handles are drawn depth-tested in the same geometry,
- * so what hides one from the eye hides it from the pointer too. A press — a capture listener, heard
- * before the camera controller on the same canvas — takes the latest answer: on a handle, it is
- * kept from every later listener, the camera resting for the whole drag, its controller never
- * having heard it; `preventDefault` and `stopImmediatePropagation` are called at once, never after
- * an answer. A press with no answer — a touch, which has no hover — asks one, for the next press.
- * Each move writes the pose `dragTransform` asks for, through the object's parents; the release
- * restores the handle's colour. A press beside the handles is left alone.
+ * The pointer of a transform control. The handle under the pointer is picked on the handles alone
+ * as it moves (`createHandlePick`), at once, and lit: the handles are drawn over the whole image,
+ * so a handle the pointer is on is the one it takes, inside an object or behind one, as Unreal's
+ * widget wins before the world. A press — a capture listener, heard before the camera controller on
+ * the same canvas — on a handle is kept from every later listener, the camera resting for the
+ * whole drag, its controller never having heard it; a touch, which has no hover, picks at its
+ * press. Each move writes the pose `dragTransform` asks for, through the object's parents; the
+ * release lights what the pointer rests on. A press beside the handles is left alone.
  */
-export function trackTransformDrag(host: TransformHost, parts: Parts, control: Control) {
+export function trackTransformDrag(
+  host: TransformHost,
+  parts: Parts,
+  control: Control,
+  pick: ReturnType<typeof createHandlePick>,
+) {
   const base = createControlBase()
+  const highlight = createHighlight(parts, control)
   let drag: Drag | null = null
-  /** The handle the latest answer found nearest under the pointer, and the point it was asked at. */
-  let hovered: Hovered | null = null
-  const rayAt = (event: PointerEvent) =>
-    canvasRay(host.camera, host.canvas, pointOf(host, event), moveRay)
-  const hovering = hoverQuery(host, (handle, at) => (hovered = handle && { handle, at }), parts)
+  const rayAt = (point: CanvasPoint) => canvasRay(host.camera, host.canvas, point, moveRay)
+  const handleAt = (point: CanvasPoint) => pick(rayAt(point), control.mode())
+  const hover = createHover(host, parts.root, highlight, handleAt)
   const press = (event: PointerEvent) => {
     if (!control.object() || drag || event.button !== 0) return
-    const point = pointOf(host, event),
-      handle = handleAt(hovered, point)
-    if (!handle) return void hovering.ask(point)
     control.fit()
-    drag = beginDrag({ host, parts, control }, event, handle, rayAt(event))
+    const point = pointOf(host, event),
+      handle = handleAt(point)
+    if (!handle) return
+    highlight.set(handle)
+    drag = beginDrag(host, control, event, handle, rayAt(point))
   }
   base.listen<PointerEvent>(host.canvas, 'pointerdown', press, { capture: true })
-  base.listen<PointerEvent>(host.canvas, 'pointerleave', () => {
-    hovered = null
-    hovering.leave()
-  })
+  base.listen<PointerEvent>(host.canvas, 'pointerleave', () => !drag && hover.leave())
   base.listen<PointerEvent>(host.canvas, 'pointermove', (event) => {
     const object = control.object()
-    if (!drag && object) hovering.ask(pointOf(host, event))
+    if (!drag && object) hover.at(pointOf(host, event))
     if (!drag || !object || event.pointerId !== drag.pointer) return
-    moveDrag(control, drag, object, rayAt(event))
+    moveDrag(control, drag, object, rayAt(pointOf(host, event)))
   })
-  /** Ends the drag under way, if any: the pointer let go, the handle's colour back, `dragEnd`. */
+  /** Ends the drag under way, if any: the pointer let go, `dragEnd`. */
   const end = () => {
     if (!drag) return
     host.canvas.releasePointerCapture?.(drag.pointer)
-    paintHandle(parts, drag.start.handle)
     drag = null
+    highlight.set(null)
     control.emit('dragEnd')
   }
   const release = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointer) return
     end()
-    // The handle moved under the pointer with its object: the next press reads where it rests.
-    hovering.ask(pointOf(host, event))
+    // The handle moved under the pointer with its object: what it rests on now is lit.
+    hover.at(pointOf(host, event))
   }
   base.listen<PointerEvent>(host.canvas, 'pointerup', release)
   base.listen<PointerEvent>(host.canvas, 'pointercancel', release)
   return {
     dragging: () => drag !== null,
     end,
-    /** After a frame: the answer under a pointer the view or the handles moved beneath is dropped,
-     *  and asked again (`hoverQuery`); a press before it lands asks its own. */
-    follow() {
-      if (!drag && control.object() && hovering.follow()) hovered = null
-    },
-    /** Removes every listener from the canvas; an answer still on its way is dropped. */
+    /** After a frame: the handle under a still pointer is picked again where the view or the
+     *  handles moved beneath it — an orbit's damping, the handles fitted to a moving object. */
+    follow: () => void (!drag && control.object() && hover.follow()),
+    /** The handles or their mode changed: what the pointer rests on is lit again, none once no
+     *  object holds the handles or the pointer left. */
+    refresh: () => void (!drag && hover.refresh(control.object() !== null)),
+    /** Removes every listener from the canvas. */
     dispose() {
-      hovering.dispose()
       base.api.dispose()
     },
   }
