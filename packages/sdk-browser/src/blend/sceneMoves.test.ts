@@ -59,11 +59,10 @@ function scene(surfaces = [G.basicSurface({ transparent: true })], count = 4, un
   writeKeyRecords(blendState)
   /** A frame's walk of the list, as `drawFrameInputs` does it. */
   const moved = () => {
-    refreshBlendWorlds(blendState)
-    refreshBlendScene(rt, gpu.device, true)
+    refreshBlendScene(rt, gpu.device, 'moved')
   }
   /** A frame that moved a row's actor and no pose: its list is walked with no walk of the poses. */
-  const proxies = () => refreshBlendScene(rt, gpu.device, true)
+  const proxies = () => refreshBlendScene(rt, gpu.device, 'unmoved')
   return { blendState, items: blendState.blendGpu, moved, proxies, gpu, worn }
 }
 
