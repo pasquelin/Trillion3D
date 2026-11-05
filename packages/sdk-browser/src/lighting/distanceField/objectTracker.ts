@@ -79,8 +79,8 @@ function resync(
     else {
       entry.root = same.root
       wanted.delete(key)
-      const state = { rank: same.rank, moving: moving(same.rank), maxRadius }
-      if (!updateObject(table, entry, at, state)) removeObject(table, at)
+      if (!updateObject(table, entry, at, same.rank, moving(same.rank), maxRadius))
+        removeObject(table, at)
     }
   }
   for (const { rank, root, field } of wanted.values()) {
@@ -110,8 +110,7 @@ function poll(
       mv === entry.moving
     )
       continue
-    const state = { rank: entry.rank, moving: mv, maxRadius }
-    if (!updateObject(table, entry, at, state)) removeObject(table, at)
+    if (!updateObject(table, entry, at, entry.rank, mv, maxRadius)) removeObject(table, at)
   }
   return true
 }

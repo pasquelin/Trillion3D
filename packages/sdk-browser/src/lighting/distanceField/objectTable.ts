@@ -2,7 +2,8 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
-import { sameElements, sameRange } from '../../../../math/src/matrix/matrixElements.ts'
+import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
+import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { NO_DISTANCE_FIELD_ROOT } from '../../visibility/shader/castingMark.ts'
 import { halfExtent, holding } from './objectBoxes.ts'
 import { minimumAxisScale, objectWorldBox } from './objectRecords.ts'
@@ -52,9 +53,10 @@ export interface TrackedObject {
   moving: boolean
   /** The root's mark as the record last took it. */
   mark: number
-  /** The world box, centimetres, and the world matrix, as the records last took them. */
-  box: Float64Array
-  world: Float64Array
+  /** The world box, centimetres, and the world matrix, as the records last took them: the entry's
+   *  own, written over in place, so read and never kept past a call. */
+  readonly box: Float64Array
+  readonly world: Float64Array
   /** What it is told apart by at that world (`keyAt`), spelled when it is asked: only a whole read
    *  of the roots asks, and a placement that moves is taken each frame. */
   readonly key: string
@@ -109,24 +111,37 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   modified: [[], []],
 })
 
-const note = (table: ObjectTable, caches: readonly number[], box: ArrayLike<number>) =>
-  caches.forEach((cache) => table.modified[cache].push(...Array.from(box)))
+const note = (table: ObjectTable, cache: number, box: Float64Array) =>
+  table.modified[cache].push(box[0], box[1], box[2], box[3], box[4], box[5])
 const cacheOf = (moving: boolean) => (moving ? CACHE_FULL : CACHE_STATIC)
+
+// A placement's new box, filled and read within one call, which calls nothing back: a frame takes one
+// for each placement that moved.
+const measured = new Float64Array(BOX_VALUES)
+
+/** Whether the scene keeps a root's placement of `field`; its world box is written into `out`, unless
+ *  its scale alone leaves it out. */
+function measureInto(
+  out: Float64Array,
+  root: TrackedRoot,
+  field: MeshDistanceField,
+  maxRadius: number,
+) {
+  if (!(minimumAxisScale(root.world.elements) >= 0.0001)) return false
+  objectWorldBox(out, root.world.elements, field)
+  return length3(halfExtent(out, 0), halfExtent(out, 1), halfExtent(out, 2)) < maxRadius
+}
 
 /** The world box of a root's placement of `field`, none where the scene leaves it out. */
 export function measure(root: TrackedRoot, field: MeshDistanceField, maxRadius: number) {
-  if (!(minimumAxisScale(root.world.elements) >= 0.0001)) return undefined
-  const box = objectWorldBox(new Float64Array(6), root.world.elements, field)
-  return length3(halfExtent(box, 0), halfExtent(box, 1), halfExtent(box, 2)) < maxRadius
-    ? box
-    : undefined
+  return measureInto(measured, root, field, maxRadius) ? measured.slice() : undefined
 }
 
 /** Object `at` taken out of the table, its asset let go, its region named; the last takes its place. */
 export function removeObject(table: ObjectTable, at: number) {
   const { objects, upload } = table
   const gone = objects[at]
-  note(table, [cacheOf(gone.moving)], gone.box)
+  note(table, cacheOf(gone.moving), gone.box)
   table.atlas.release(gone.asset)
   const last = objects.pop()!
   if (last !== gone) {
@@ -136,7 +151,8 @@ export function removeObject(table: ObjectTable, at: number) {
   upload.delete(objects.length)
 }
 
-/** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, added to the table. */
+/** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, which it keeps and writes
+ *  over, added to the table. */
 export function addObject(
   table: ObjectTable,
   rank: number,
@@ -163,55 +179,65 @@ export function addObject(
   }
   table.upload.add(table.objects.length)
   table.objects.push(entry)
-  note(table, [cacheOf(moving)], box)
+  note(table, cacheOf(moving), box)
 }
 
-/** The regions a change of `entry` to `box`, `visible` and `moving` names: the box that holds both its
- *  places if they are near, else both; in both kinds of cache where it began or stopped moving. */
+// The box that holds both a moved placement's places, filled and read within one `updateObject`.
+const both = new Float64Array(BOX_VALUES)
+
+/** `box` named in the cache of `moving`, in both kinds where it began or stopped moving (`flipped`). */
+function noteCaches(table: ObjectTable, flipped: boolean, moving: boolean, box: Float64Array) {
+  if (flipped) note(table, cacheOf(!moving), box)
+  note(table, cacheOf(moving), box)
+}
+
+/** The regions a change of `entry` to `box`, `visible`, `parked` and `moving` names: the box that holds
+ *  both its places if they are near, else both; in both kinds of cache where it began or stopped moving. */
 function noteChange(
   table: ObjectTable,
   entry: TrackedObject,
-  { box, visible, parked, moving }: Pick<TrackedObject, 'box' | 'visible' | 'parked' | 'moving'>,
+  box: Float64Array,
+  visible: boolean,
+  parked: boolean,
+  moving: boolean,
 ) {
   const flipped = entry.moving !== moving
-  // Any change of world or box names its regions, none rounded away: a slow turn's steps, each under
-  // a tolerance, would otherwise leave the old poses in the field.
-  const moved =
-    !sameElements(entry.world, entry.root.world.elements) || !sameRange(entry.box, box, 6)
-  if (!(flipped || moved || entry.visible !== visible || entry.parked !== parked)) return
-  const both = holding(entry.box, box)
-  const caches = flipped ? [CACHE_STATIC, CACHE_FULL] : [cacheOf(moving)]
-  if (!moved || both.near) note(table, caches, moved ? both.box : box)
+  // Any change of world names its regions, none rounded away: a slow turn's steps, each under a
+  // tolerance, would otherwise leave the old poses in the field. The box follows from the world.
+  const moved = !sameElements(entry.world, entry.root.world.elements)
+  if (!moved) {
+    if (flipped || entry.visible !== visible || entry.parked !== parked)
+      noteCaches(table, flipped, moving, box)
+  } else if (holding(both, entry.box, box)) noteCaches(table, flipped, moving, both)
   else {
-    note(table, caches, entry.box)
-    note(table, caches, box)
+    noteCaches(table, flipped, moving, entry.box)
+    noteCaches(table, flipped, moving, box)
   }
 }
 
-/** `entry`, object `at`, taken to the state of its root; false where the scene no longer keeps it. */
+/** `entry`, object `at`, taken to the state of its root, at rank `rank` and as `moving` says; false
+ *  where the scene no longer keeps it, which leaves it as it was. */
 export function updateObject(
   table: ObjectTable,
   entry: TrackedObject,
   at: number,
-  state: { rank: number; moving: boolean; maxRadius: number },
+  rank: number,
+  moving: boolean,
+  maxRadius: number,
 ) {
-  const { rank, moving } = state
-  const box = measure(entry.root, entry.field, state.maxRadius)
-  if (!box) return false
-  const visible = rootVisible(entry.root)
-  const parked = !!entry.root.parked
-  noteChange(table, entry, { box, visible, parked, moving })
-  entry.world.set(entry.root.world.elements)
-  const mark = entry.root.mark ?? 0
-  Object.assign(entry, {
-    rank,
-    version: entry.root.worldAt ?? 0,
-    visible,
-    parked,
-    moving,
-    box,
-    mark,
-  })
+  const { root } = entry
+  if (!measureInto(measured, root, entry.field, maxRadius)) return false
+  const visible = rootVisible(root)
+  const parked = !!root.parked
+  noteChange(table, entry, measured, visible, parked, moving)
+  entry.world.set(root.world.elements)
+  entry.box.set(measured)
+  entry.rank = rank
+  entry.version = root.worldAt ?? 0
+  entry.visible = visible
+  entry.parked = parked
+  entry.moving = moving
+  entry.mark = root.mark ?? 0
   table.upload.add(at)
   return true
 }
