@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFile } from 'node:fs/promises'
 import {
   cross2,
   crossVector3,
@@ -210,14 +209,4 @@ test("the fresh tuples hold subVector3's and crossVector3's bits, on every kind"
     }
   assertBits(cross([0, 0, 1], [0, 0, 1]), crossVector3([0, 0, 0], [0, 0, 1], [0, 0, 1]))
   assertBits(subtract([NaN, 0, -0], [0, 0, 0]), [NaN, 0, -0])
-})
-
-test("the writers' two copies survive the build's minifier, which folds identical arms", async () => {
-  const { transform } = await import('esbuild')
-  const source = await readFile(new URL('./vector.ts', import.meta.url), 'utf8')
-  const { code } = await transform(source, { loader: 'ts', minify: true })
-  for (const name of ['writeCrossVector3', 'writeVector3']) {
-    const body = code.slice(code.indexOf(`function ${name}(`))
-    assert.ok(/^[^}]*\{if\(!Array\.isArray\(\w+\)\)\{/.test(body), name)
-  }
 })

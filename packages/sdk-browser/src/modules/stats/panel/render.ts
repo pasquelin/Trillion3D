@@ -7,7 +7,7 @@ import type { StatsCollector } from '../collect.ts'
 import { SUMMARY_LINES, type PanelParts, type PanelState, type SummaryLine } from './build.ts'
 import { everyText, renderControls } from './controls.ts'
 import type { Details } from './details/details.ts'
-import { clockOf, detailText, fill, format, put, setClass, setTitle, tone } from './dom.ts'
+import { clockText, detailText, fill, format, put, setClass, setTitle, tone } from './dom.ts'
 import type { Layout } from './layout.ts'
 import type { PanelWords } from './panelWords.ts'
 import type { sparkline } from './spark.ts'
@@ -63,11 +63,6 @@ function renderHeader(
   setClass(parts.gpuHead, tone(s.gpuNowMs, budgetMs))
   put(parts.clock, clockText(s.image, s.imageAtMs))
 }
-
-/** The clock of the image shown (`#image · mm:ss.mmm`); its number alone without a
- *  time, nothing before a frame. */
-export const clockText = (image: number | null, atMs: number | null) =>
-  image === null ? '' : atMs === null ? `#${image}` : `#${image} · ${clockOf(atMs)}`
 
 /** Writes a summary line's value: `text`, or a dim dash where it has none. */
 function putValue(value: HTMLElement, text: string | null) {

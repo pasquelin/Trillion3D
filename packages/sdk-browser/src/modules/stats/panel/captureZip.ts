@@ -2,8 +2,7 @@ import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics
 import type { TimeImage } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { WhyImage } from '../../../diagnostic/why/types.ts'
 import { pictureSize, type Captured, type Definition, type KeptImage } from './capture.ts'
-import { clockOf } from './dom.ts'
-import { clockText } from './render.ts'
+import { clockOf, clockText } from './dom.ts'
 import { zip } from './zip.ts'
 
 /**

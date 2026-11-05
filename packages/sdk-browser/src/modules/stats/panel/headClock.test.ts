@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mounted } from './mounted.fixture.ts'
-import { clockText } from './render.ts'
+import { clockText } from './dom.ts'
 
 test('a time since the world started reads as a clock, past an hour too', () => {
   assert.equal(clockText(42, 61_234.6), '#42 · 01:01.234')

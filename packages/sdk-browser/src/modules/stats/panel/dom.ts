@@ -142,6 +142,11 @@ export function clockOf(time: number) {
   return hours ? `${hours}:${mmss}` : mmss
 }
 
+/** The clock of the image shown (`#image · mm:ss.mmm`); its number alone without a
+ *  time, nothing before a frame. */
+export const clockText = (image: number | null, atMs: number | null) =>
+  image === null ? '' : atMs === null ? `#${image}` : `#${image} · ${clockOf(atMs)}`
+
 /** Saves `content` as the file `name` through the browser's download: a JSON document's text, or
  *  a file made (a snap's zip). */
 export function download(name: string, content: string | Blob) {

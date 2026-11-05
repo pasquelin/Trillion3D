@@ -24,6 +24,13 @@ fn compile_beside(tag: &str, scene: &str) -> GoldenRun {
     run
 }
 
+/// The names of the compiled glTF's nodes.
+fn node_names(gltf: &serde_json::Value) -> Vec<&str> {
+    (gltf["nodes"].as_array().expect("nodes").iter())
+        .filter_map(|node| node["name"].as_str())
+        .collect()
+}
+
 // Behaviour: a sublayer inside the source folder composes; one outside it is left out, and the
 // rest of the scene still compiles.
 #[test]
@@ -31,12 +38,7 @@ fn only_sublayers_inside_the_source_folder_compose() {
     let header = "    subLayers = [@./layers/piece.usda@, @../neighbour/piece.usda@]\n";
     let run = compile_beside("sublayers", &wrap(header, QUAD));
     let (_, gltf) = run.prepared("usd");
-    let names: Vec<&str> = gltf["nodes"]
-        .as_array()
-        .expect("nodes")
-        .iter()
-        .filter_map(|node| node["name"].as_str())
-        .collect();
+    let names = node_names(&gltf);
     assert!(
         names.contains(&"Inside"),
         "the inside sublayer composes: {names:?}"
@@ -86,12 +88,7 @@ fn a_source_that_links_elsewhere_opens_with_its_own_layers() {
     let run = compile_golden_source(&dir.join("page/scene.usda"), "linked-source");
     fs::remove_dir_all(&dir).ok();
     let (_, gltf) = run.prepared("usd");
-    let names: Vec<&str> = gltf["nodes"]
-        .as_array()
-        .expect("nodes")
-        .iter()
-        .filter_map(|node| node["name"].as_str())
-        .collect();
+    let names = node_names(&gltf);
     assert!(
         names.contains(&"Inside"),
         "the linked scene's own layer composes: {names:?}"
