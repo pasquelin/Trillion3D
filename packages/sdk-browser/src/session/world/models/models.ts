@@ -19,7 +19,7 @@ import {
 } from '../../../placement/rows/rows.ts'
 import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
-import { absolutePrimitive } from '../../../scene/absolutePrimitive.ts'
+import { absoluteAddresses, absolutePrimitive } from '../../../scene/absolutePrimitive.ts'
 import { resolveCameraWorld } from '../../../camera/world.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
@@ -182,8 +182,10 @@ function recordDraws(record: ModelRecord, ranks: WorldRanks): RecordDraws {
   return {
     offset,
     get primitives() {
-      return (primitives ??= metadata.primitives.map((primitive) => ({
-        ...absolutePrimitive(primitive, record.base),
+      if (primitives) return primitives
+      const at = absoluteAddresses(record.base)
+      return (primitives = metadata.primitives.map((primitive) => ({
+        ...absolutePrimitive(primitive, at),
         mesh: primitive.mesh + offset,
       })))
     },
