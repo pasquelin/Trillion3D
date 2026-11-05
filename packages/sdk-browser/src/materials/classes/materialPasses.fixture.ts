@@ -55,6 +55,7 @@ export function resolveFixture(classes: number[], compiled: number[]) {
         keys: () => ordinary.keys(),
       },
       presentClasses,
+      cardClasses: createPresentClasses(),
       displacedClasses: createPresentClasses(),
       visView: 'ids',
       gpuRaster: { shadingMask: 'masks' },

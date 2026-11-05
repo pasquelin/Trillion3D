@@ -8,7 +8,7 @@ import { DAG_AXIS_SCALES_WGSL } from '../../../geometry/dag/shader/primitiveWgsl
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { CLUSTER_NEVER, CLUSTER_TRANSPARENT } from '../../../geometry/dag/clusterFlags.ts'
+import { CLUSTER_NEVER, CLUSTER_CARDLESS } from '../../../geometry/dag/clusterFlags.ts'
 import { CLUSTER_LAYOUT } from '../../../geometry/dag/layout.ts'
 import { CLUSTER_INFO } from '../../../geometry/dag/info/clusterInfoLayout.ts'
 import { VIEW_UNIFORM_STRUCT } from '../../../geometry/dag/viewLayout.ts'
@@ -138,7 +138,7 @@ ${wgslConsts({
   CARD_COUNT_LISTED: CARD_COUNT.listed,
   CARD_COUNT_ROWS: CARD_COUNT.rows,
   CARD_COUNT_ARGS: CARD_COUNT.args,
-  CARD_CLUSTER_NEVER: CLUSTER_NEVER | CLUSTER_TRANSPARENT,
+  CARD_CLUSTER_NEVER: CLUSTER_NEVER | CLUSTER_CARDLESS,
   CARD_ROW_SKIPPED: FLAG_LINE | FLAG_SPRITE | FLAG_VOXEL,
   CARD_CAND_WORDS: CAND_WORDS,
 })}

@@ -10,7 +10,9 @@ import {
   asksTransparentShadow,
   castsFrosted,
   castsIntoMaps,
+  drawsIntoCards,
   FROSTED_ROUGHNESS,
+  showsInCards,
 } from './transparentShadow.ts'
 import { layers, lit } from '../table/materialTable.fixture.ts'
 import { surfaceRow } from '../../geometry/rows/surfaceRow.ts'
@@ -18,6 +20,7 @@ import { FLAG_MASK } from '../../visibility/types.ts'
 import { packClusterFlags } from '../../geometry/dag/layout.ts'
 import {
   CLUSTER_MAPLESS,
+  CLUSTER_CARDLESS,
   CLUSTER_NEVER,
   CLUSTER_TRANSPARENT,
 } from '../../geometry/dag/clusterFlags.ts'
@@ -55,11 +58,11 @@ test('the row of such a surface is no cutout row: the maps never cut it', () => 
 })
 
 test('a blended cluster carries its bit alone, and the casters kernel passes it by, but a frosted one', () => {
-  const flags = packClusterFlags(false, 3, true)
+  const flags = packClusterFlags(false, 3, { transparent: true })
   assert.equal(flags & CLUSTER_TRANSPARENT, CLUSTER_TRANSPARENT)
   assert.equal(flags & CLUSTER_MAPLESS, CLUSTER_MAPLESS, 'left out of the maps')
   assert.equal(flags >>> 8, 3, 'the level is untouched')
-  assert.equal(packClusterFlags(true, 0, true) & CLUSTER_NEVER, CLUSTER_NEVER)
+  assert.equal(packClusterFlags(true, 0, { transparent: true }) & CLUSTER_NEVER, CLUSTER_NEVER)
   assert.match(
     vsmRenderCandidatesWgsl(),
     /if\(\(cluster\.flags&\(CLUSTER_NEVER\|CLUSTER_MAPLESS\)\)!=0u\)\{return;\}/,
@@ -95,9 +98,44 @@ test('a frosted transmissive surface casts into the shadow maps, a clear one let
   for (const kind of [{ water: true }, { sky: true }, { family: 'shadow' }])
     assert.equal(castsFrosted({ ...glass, roughness: 0.6, ...kind }), false, JSON.stringify(kind))
   // A frosted blended cluster stays in the maps, as an opaque one does.
-  assert.equal(packClusterFlags(false, 0, true, false) & CLUSTER_MAPLESS, 0)
-  assert.equal(packClusterFlags(false, 0, false) & CLUSTER_MAPLESS, 0)
+  assert.equal(
+    packClusterFlags(false, 0, { transparent: true, mapless: false }) & CLUSTER_MAPLESS,
+    0,
+  )
+  assert.equal(packClusterFlags(false, 0) & CLUSTER_MAPLESS, 0)
   assert.equal(castsIntoMaps({ transparent: true, frosted: true }), true)
   assert.equal(castsIntoMaps({ transparent: true }), false, 'clear glass')
   assert.equal(castsIntoMaps({}), true, 'opaque')
+})
+
+test('what transmits shows in the cards, as the distance fields hold it, and no other blended surface does', () => {
+  const pane = { transmission: 0.4, roughness: 0.06 }
+  assert.equal(showsInCards(pane), true)
+  assert.equal(showsInCards({ ...pane, transmission: 0.95 }), true, 'clear glass stops a ray too')
+  assert.equal(showsInCards({ transmission: 0 }), false, 'an opaque surface is not blended')
+  assert.equal(showsInCards(undefined), false)
+  assert.equal(
+    showsInCards({ ...pane, transparent: true }),
+    false,
+    'blended by its alpha: out of the fields',
+  )
+  for (const kind of [{ water: true }, { sky: true }, { family: 'shadow' }])
+    assert.equal(showsInCards({ ...pane, ...kind }), false, JSON.stringify(kind))
+  assert.equal(drawsIntoCards({}), true, 'opaque')
+  assert.equal(drawsIntoCards({ transparent: true, carded: true }), true)
+  assert.equal(drawsIntoCards({ transparent: true }), false)
+  // A blended cluster leaves the cards by default, one that shows there keeps its other bits; an opaque one is never out.
+  assert.equal(
+    packClusterFlags(false, 0, { transparent: true }) & CLUSTER_CARDLESS,
+    CLUSTER_CARDLESS,
+  )
+  assert.equal(
+    packClusterFlags(false, 0, { transparent: true, cardless: false }) & CLUSTER_CARDLESS,
+    0,
+  )
+  assert.equal(
+    packClusterFlags(false, 0, { transparent: true, cardless: false }) & CLUSTER_MAPLESS,
+    CLUSTER_MAPLESS,
+  )
+  assert.equal(packClusterFlags(false, 0) & CLUSTER_CARDLESS, 0)
 })

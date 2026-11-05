@@ -255,6 +255,8 @@ function createFeedbackBuffer(device: GPUDevice) {
       header[FEEDBACK_AT.frame] = cache.frame
       // The half level added turns the shader's cut of the level to an integer into a round.
       headerFloats[FEEDBACK_AT.resLevelBias] = cache.settings.surfaceCacheFeedbackResLevelBias + 0.5
+      headerFloats[FEEDBACK_AT.hiResLevelBias] =
+        cache.settings.surfaceCacheFeedbackHiResLevelBias + 0.5
       device.queue.writeBuffer(held.buffer, 0, header)
       return held
     },

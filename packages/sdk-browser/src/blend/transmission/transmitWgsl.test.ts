@@ -6,9 +6,10 @@ import { transmitWgsl } from './transmitWgsl.ts'
 const text = wgslModule(transmitWgsl({}, true))
 
 test('the thin layer covers by what the material does not transmit, its metal and its roughness, at a coverage of one', () => {
+  assert.match(text, /var top=\(1\.0-cut\)\*layerCover\(t,metal,s\.rough\);/)
   assert.match(
     text,
-    /var top=\(1\.0-cut\)\*max\(1\.0-t,max\(metal,clamp\(s\.rough,0\.0,1\.0\)\)\);/,
+    /fn layerCover\(transmission:f32,metal:f32,rough:f32\)->f32\{return max\(1\.0-clamp\(transmission,0\.0,1\.0\),max\(metal,clamp\(rough,0\.0,1\.0\)\)\);\}/,
   )
   assert.match(text, /var coverage=1\.0;/)
 })

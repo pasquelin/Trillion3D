@@ -82,6 +82,9 @@ export type PageRec = {
    *  `transparent` is: it casts into the shadow maps as an opaque page does, from a cluster record of its
    *  own (`../clusters/clusterResidency.ts`), where clear glass lets the light through. */
   frosted?: boolean
+  /** A blended page the cards draw (`showsInCards`), decided at open as `transparent` is: the capture draws and shades it from a
+   *  cluster record of its own (`../clusters/clusterResidency.ts`). */
+  carded?: boolean
   /** What the page is drawn from: its attributes, declaration and node (`./drawSource.ts`). */
   drawSource?: DrawSource
   sourceOrder?: number

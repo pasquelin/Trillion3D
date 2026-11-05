@@ -12,8 +12,8 @@ Defaults = screen probes' level `ultra` row (`cinematic` same); level `high` has
   (`0.2`), `surfaceCacheCardMaxResolution` (`512`, up to 2048), `surfaceCacheCardMinResolution`
   (`2`), `surfaceCacheOrthographicCardMinResolution` (`1`; `0` takes the plain one),
   `surfaceCacheSceneDetail` (`1`, 0.125 to 8: divides the least resolution),
-  `surfaceCacheCardCaptureMargin` (`0`: added to the global distance field's outermost clipmap
-  distance, past which a card is not kept).
+  `surfaceCacheCardCaptureMargin` (`0`: added to the longest of a reflected ray and the global distance field's outermost clipmap
+  half side, past which a card is not kept).
 - `surfaceCacheMeshCardsMinSize` (`10`: largest face area must exceed its square, a fifth if
   emissive), `surfaceCacheMeshCardsCullFaces` (`true`).
 - `runtimeMeshCards` (`true`): a run-time mesh with no compiler cards gets six axis-aligned 5 cm
@@ -39,8 +39,8 @@ Defaults = screen probes' level `ultra` row (`cinematic` same); level `high` has
 - `surfaceCacheDiffuseColorBoost` (`1`, up to `4`), `surfaceCacheFastCameraMode` (`false`: lower
   density, half the greatest resolution, twice the captures).
 - Feedback asking for finer pages: `surfaceCacheFeedback` (`true`), `surfaceCacheFeedbackTileSize`
-  (`16`, raised to a power of two), `surfaceCacheFeedbackMinPageHits` (`16`),
-  `surfaceCacheFeedbackUniqueElements` (`1024`), `surfaceCacheFeedbackResLevelBias` (`-0.5`).
+  (`16`, raised to a power of two), `surfaceCacheFeedbackMinPageHits` (`1`),
+  `surfaceCacheFeedbackUniqueElements` (`1024`), `surfaceCacheFeedbackResLevelBias` (`-0.5`), `surfaceCacheFeedbackHiResLevelBias` (`1`: in its place for a reflected ray).
 
 ## Lighting of the cards' texels
 
@@ -71,7 +71,7 @@ Defaults = screen probes' level `ultra` row (`cinematic` same); level `high` has
   `surfaceCacheDirectLightingStochasticMinWeight` (`0.001`); `…StochasticTemporal` (`true`),
   `…StochasticTemporalMaxFramesAccumulated` (`12`), `…StochasticTemporalNeighborhoodClampScale`
   (`2`). Example: `{ surfaceCacheDirectLightingStochastic: true,
-  surfaceCacheDirectLightingStochasticSamplePerTexel: 2 }`.
+surfaceCacheDirectLightingStochasticSamplePerTexel: 2 }`.
 - `surfaceCacheHardwareRayTracingMaxIterations` (`8192` triangles a ray tests; stopped = blocked).
 
 ### Radiosity

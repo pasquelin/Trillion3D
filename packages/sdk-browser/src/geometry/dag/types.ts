@@ -51,6 +51,8 @@ type DagCluster = {
   transparent?: boolean
   /** A blended cluster that casts into the shadow maps (`PageRec.frosted`). */
   frosted?: boolean
+  /** A blended cluster the cards draw (`PageRec.carded`). */
+  carded?: boolean
 }
 export type DagRoot = {
   world: MatrixElements
