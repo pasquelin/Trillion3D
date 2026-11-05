@@ -4,10 +4,13 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { canvasRay, createWorldRaycast } from './raycast.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { markHelper } from './helperMark.ts'
 import type { Engine } from '../engine/types.ts'
-import type { RayFilter, RayReach } from '../../api/query/types.ts'
+import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
+import { loadedModel } from './models/models.fixture.ts'
+import { placeModel, type LoadedModel } from './models/loadedModel.ts'
+import { rootedUnder } from '../../scene/host/world/rooted.ts'
 
 test('a canvas point aims at the shape the frame is drawn at, not the CSS box', () => {
   const camera = new Camera('perspective', { fov: 50 })
@@ -18,12 +21,17 @@ test('a canvas point aims at the shape the frame is drawn at, not the CSS box', 
   assert.ok(ray.direction.distanceTo(edge.direction) < 1e-12)
 })
 
-/** A world's raycast over an engine that records what it is asked, and answers nothing. */
-function recordedRaycast(engine = true) {
+/** A world's raycast over an engine that records what it is asked and answers `answer` (none by
+ *  default), its scene holding the loaded `models`; no engine at all when `engine` is false. */
+function recordedRaycast({
+  engine = true,
+  answer = null,
+  models = [],
+}: { engine?: boolean; answer?: EngineHit | null; models?: LoadedModel[] } = {}) {
   const asked: Array<{ ray: Ray; filter?: RayFilter; bounds?: RayReach }> = []
   const castRay = (ray: Ray, filter?: RayFilter, bounds?: RayReach) => (
     asked.push({ ray, filter, bounds }),
-    Promise.resolve(null)
+    Promise.resolve(answer)
   )
   const canvas = { clientWidth: 400, clientHeight: 400, width: 400, height: 400 }
   const raycast = createWorldRaycast(
@@ -31,6 +39,7 @@ function recordedRaycast(engine = true) {
     canvas as HTMLCanvasElement,
     () => null,
     () => (engine ? ({ castRay } as unknown as Engine) : undefined),
+    () => models,
   )
   return { raycast, asked }
 }
@@ -43,7 +52,7 @@ test('world.raycast always answers a promise, from the engine, its direction a u
   assert.equal(asked.length, 1, 'one ray to the engine')
   assert.ok(Math.abs(asked[0].ray.direction.length() - 1) < 1e-12)
   assert.ok(raycast({ x: 200, y: 200 }) instanceof Promise, 'a canvas point too')
-  const closed = recordedRaycast(false).raycast({ x: 200, y: 200 })
+  const closed = recordedRaycast({ engine: false }).raycast({ x: 200, y: 200 })
   assert.equal(await closed, null, 'a world with no session answers none')
 })
 
@@ -65,4 +74,63 @@ test('a line is hit within one world unit by default, or as asked', () => {
     asked.map(({ bounds }) => bounds),
     [{ lineReach: 1 }, { lineReach: 0.25 }],
   )
+})
+
+const down = new Ray(new Vector3(0, 0, 5), new Vector3(0, 0, -1))
+
+/** What a world's raycast answers of an engine hit on `object`, drawn at `placement` — by a
+ *  partition's cell placing source node `source`, if given —, its scene holding `models`. */
+function answerOf(object: Object3D, placement: number, models: LoadedModel[], source?: number) {
+  const answer: EngineHit = {
+    object,
+    point: new Vector3(0, 0, -3),
+    normal: new Vector3(0, 0, 1),
+    distance: 8,
+    face: 1,
+    placement,
+    source,
+  }
+  return recordedRaycast({ answer, models }).raycast(down)
+}
+
+test('a hit on a loaded model names the node of the placement that drew it, under that placed model', async () => {
+  // Two placements of one model: its mesh is drawn at one row each, from the graph they share.
+  const { loaded, drawn } = loadedModel([{ meshes: 0 }])
+  drawn[0]!.name = 'Sphere033'
+  const again = placeModel(loaded),
+    both = [loaded, again]
+  const hit = await answerOf(drawn[0]!, 1, both)
+  assert.ok(hit)
+  assert.notEqual(hit.object, drawn[0], 'not the graph the placements share')
+  assert.ok(rootedUnder(hit.object, again), 'under the second placement, the actor the row draws')
+  assert.equal(again.getObjectByName('Sphere033'), hit.object, 'the node a page looks up')
+  assert.equal('placement' in hit, false, 'the engine’s rank stays the engine’s')
+  const first = await answerOf(drawn[0]!, 0, both)
+  assert.equal(first?.object, loaded.getObjectByName('Sphere033'), 'the first placement its own')
+  // A placement the scene holds no more: no node a page knows, no hit.
+  assert.equal(await answerOf(drawn[0]!, 1, [loaded]), null)
+  assert.equal(await answerOf(drawn[0]!, 7, both), null)
+})
+
+test('a hit on a node of no loaded model names that node', async () => {
+  const mesh = new Object3D()
+  const { loaded } = loadedModel([{ meshes: 0 }])
+  assert.equal((await answerOf(mesh, 0, [loaded]))?.object, mesh)
+})
+
+test('a hit on a row a cell placed names the source node the cell places, or the placed model', async () => {
+  // A partitioned model: the cells draw through host meshes hung on its graph's root, each row
+  // knowing the source node it places (`RowCell.source`); source node 0 is a core node.
+  const { loaded, drawn, source } = loadedModel([{ meshes: 0 }])
+  drawn[0]!.name = 'Sphere033'
+  const host = new Object3D()
+  source.add(host)
+  Object.assign(loaded.record.scene, { nodes: [drawn[0]] })
+  const again = placeModel(loaded),
+    both = [loaded, again]
+  const at = (rank: number) => answerOf(host, 1, both, rank)
+  assert.equal((await at(0))?.object, again.getObjectByName('Sphere033'), 'its core node, placed')
+  assert.equal((await at(4))?.object, again, 'a node only a cell holds: the placed model')
+  assert.equal((await at(-1))?.object, again, 'an HLOD actor’s row: the placed model')
+  assert.equal(again.children.length, 1, 'no node made for the host mesh the rows draw')
 })

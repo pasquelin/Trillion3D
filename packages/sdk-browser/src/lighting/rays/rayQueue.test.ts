@@ -199,3 +199,34 @@ test('a batch the device refuses answers none, never the hits an older batch lef
   assert.equal(await queue.cast(ray(0)), null, 'a refused batch answers no hit')
   queue.dispose()
 })
+
+test('a hit names the placement its row draws: a loaded model’s row its rank, a partition’s row its cells’ (`RowCell.instance`, `source`)', async () => {
+  const mesh = new Object3D(),
+    cell = new Object3D()
+  // A loaded model's mesh at its second placement's row; a partition's host mesh, drawn by its
+  // pages, at a row its second placement's cells placed.
+  const model = { pages: [], placement: { rows: { sources: [mesh, mesh] }, index: 1 } }
+  const cells = [{ cell: 0, node: 0, instance: 1, hlod: 0, proxy: false, source: 3 }]
+  const partition = {
+    pages: [{ drawSource: { node: cell } }],
+    placement: { rows: { cells }, index: 0 },
+  }
+  // An HLOD actor's row places no source node: the cell's row says none (-1).
+  const actors = [{ cell: -1, node: 0, instance: 1, hlod: 0, proxy: true, actor: 0 }]
+  const actor = {
+    pages: [{ drawSource: { node: cell } }],
+    placement: { rows: { cells: actors }, index: 0 },
+  }
+  for (const [root, object, source] of [
+    [model, mesh, undefined],
+    [partition, cell, 3],
+    [actor, cell, -1],
+  ] as const) {
+    const { queue } = rig(1, { kernel: traceDouble, selectionRoots: [root] })
+    const hit = await queue.cast(ray(0))
+    assert.equal(hit?.object, object, 'the node as the engine holds it: nothing built')
+    assert.equal(hit?.placement, 1)
+    assert.equal(hit?.source, source, 'the source node a cell’s row places, none for a model’s')
+    queue.dispose()
+  }
+})

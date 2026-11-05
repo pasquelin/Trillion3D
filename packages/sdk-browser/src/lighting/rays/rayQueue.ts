@@ -2,8 +2,9 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { rootSource } from '../../placement/hidden.ts'
+import { rowCell } from '../../geometry/partition/rowCells.ts'
 import { VIS_TRIANGLE_BITS } from '../../visibility/visWords.ts'
-import type { Intersection, RayFilter, RayReach } from '../../api/query/types.ts'
+import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { rayFilterRanks } from './rayFilter.ts'
 import { createRayQuery, type RayQuery } from './rayQuery.ts'
@@ -25,7 +26,7 @@ type Ask = {
   lineReach: number
   ranks: number[]
   include: boolean
-  settle: (hit: Intersection | null) => void
+  settle: (hit: EngineHit | null) => void
 }
 
 /** One dispatch's rays, and the device's verdict on its command buffer: `judged` holds once the
@@ -55,20 +56,29 @@ function packBatch(asks: readonly Ask[]) {
 }
 
 /** The intersection a hit names, in the world's doubles: the node that drew the placement met — the
- *  mesh the page added, or the one owning the row that places it (`rootSource`) —, the point
- *  `origin + distance · direction`. A hit no node draws answers none. */
+ *  mesh the page added, or the one owning the row that places it (`rootSource`), a loaded model's
+ *  graph node —, the placement of its model that row draws and, a cell's row, the source node it
+ *  places — a partition's row says both (`rowCell`), a loaded model's mesh is drawn at one row per
+ *  placement (`placeModel`) —, which the world's raycast names the placed node by, the point
+ *  `origin + distance · direction`. A hit no node draws answers none. Nothing of the scene is built
+ *  here: the engine's own casts read the point. */
 function intersectionOf(rt: WebgpuPagesRuntime, ask: Ask, hit: ReturnType<typeof readHit>) {
   const root = hit && rt.layout.selectionRoots[hit.placement]
   const object = root && rootSource(root)
   if (!hit || !object) return null
   const [o, d, t] = [ask.origin, ask.direction, hit.distance]
+  const row = root.placement,
+    cell = row && rowCell(row.rows, row.index)
   return {
     object,
     point: new Vector3(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t),
     normal: new Vector3(hit.normal[0], hit.normal[1], hit.normal[2]),
     distance: t,
     face: hit.page * 2 ** VIS_TRIANGLE_BITS + hit.triangle,
-  } satisfies Intersection
+    placement: cell ? cell.instance : (row?.index ?? 0),
+    // A cell's row stands for no graph node but its source's: none for an HLOD actor's.
+    source: cell ? (cell.source ?? -1) : undefined,
+  } satisfies EngineHit
 }
 
 /** Every ask of `batch` settles to the intersection its hit names, or to none without `hits`. */
@@ -212,7 +222,7 @@ export function createRayQueue(rt: WebgpuPagesRuntime, device: GPUDevice) {
       ray: Ray,
       filter?: RayFilter,
       { reach = RAY_REACH_MAX, lineReach = 0 }: RayReach = {},
-    ): Promise<Intersection | null> {
+    ): Promise<EngineHit | null> {
       const { ranks, include } = rayFilterRanks(rt.layout, filter)
       if (include && !ranks.length) return Promise.resolve(null)
       const { origin: o, direction: d } = ray

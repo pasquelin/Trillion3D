@@ -147,7 +147,9 @@ function seatNode(
   // Before its flags are written: a row drawn from a source mesh is shown as that mesh is.
   const distance = drawDistanceAt(drawDistances, node)
   seatRow(mesh, row, track, drawn, distance, farFields?.[node] === 1, instances.get(node))
-  for (const link of mesh.links) setRowCell(link.placements!, row, at(node))
+  // One record for the row in every link: none is changed in place (`proxyCell` writes a copy).
+  const cell = at(node)
+  for (const link of mesh.links) setRowCell(link.placements!, row, cell)
   p.write(placement)
   return placement
 }
@@ -201,7 +203,14 @@ function placeCell(
   hlod: number,
 ) {
   const placed = seat(p, [p.held, cell], decoded, url, (node) => {
-    return { cell, node, instance: instance(), hlod, proxy: false }
+    return {
+      cell,
+      node,
+      instance: instance(),
+      hlod,
+      proxy: false,
+      source: decoded.sourceNodes?.[node],
+    }
   })
   if (placed) draws.place(cell, decoded.sourceNodes ?? NO_SOURCES)
   return placed

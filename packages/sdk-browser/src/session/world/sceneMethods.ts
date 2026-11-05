@@ -4,6 +4,7 @@ import type { PhysicsSession } from '../../physics/session/session.ts'
 import { poseNamed } from '../../scene/host/world/moveByName.ts'
 import { createWorldRaycast } from './raycast.ts'
 import type { Engine } from '../engine/types.ts'
+import type { LoadedModel } from './models/loadedModel.ts'
 
 /**
  * A world's moves by name, and the methods it exposes over the nodes of its scene.
@@ -44,13 +45,21 @@ export function worldSceneMethods(
   runtime: {
     moveNamed(nodeName: string, matrix: Float32Array): void
     readonly explorer: { readonly engine: Engine } | null
+    /** The loaded models the scene holds now. */
+    readonly models: ReadonlySet<LoadedModel>
   },
 ) {
   return {
     /** A promise of the nearest object under a canvas point (CSS pixels) or along a world ray, or
      *  `null`: the node the page added, the world point and normal hit, the distance, the drawn
      *  triangle (`createWorldRaycast`). */
-    raycast: createWorldRaycast(camera, canvas, physics, () => runtime.explorer?.engine),
+    raycast: createWorldRaycast(
+      camera,
+      canvas,
+      physics,
+      () => runtime.explorer?.engine,
+      () => runtime.models,
+    ),
     /**
      * Moves the node `nodeName` so that its world pose is `matrix`: a node the page does not keep
      * a handle to is reached by its name (`object.name`), looked up on the scene. The pose is a
