@@ -28,7 +28,7 @@ import { noiseViewOn } from '../../../gpu/noise/blueNoiseTextures.ts'
 import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
-import { rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
+import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
 import { sceneMaskNone } from '../../rays/sceneTrace/sceneMaskNone.ts'
 import { createMaskHold, isPending, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import {
@@ -378,8 +378,8 @@ function releaseTraced(state: SurfaceLightingState) {
 
 /** What the rays of an image through the scene's triangles are made from — the traced shadows', the radiosity's and the world probes': the scene's file,
  *  the cut's tables and the programs, the light tiles the shadows are sized by (none where only the radiosity is traced) and the
- *  placements — or the first condition they lack, `keep` where it is a wait (for the cut's tables, for the programs that compile
- *  off the frame) that leaves the memory they hold, `refused` where the device refuses the buffers outright: said in `state.why`,
+ *  placements — or the first condition they lack, `keep` where it is a wait (for the file being read, for the cut's tables, for the programs
+ *  that compile off the frame) that leaves the memory they hold, `refused` where the device refuses the buffers outright: said in `state.why`,
  *  beside the budget's refusals. */
 type TracedNeeds =
   | { readonly why: string; readonly keep?: boolean; readonly refused?: boolean }
@@ -453,7 +453,7 @@ function tracedAloneFits(
 /**
  * What the rays of this image through the scene's triangles need, or the first condition they lack: neither the direct light's
  * traced shadows nor the radiosity's traced rays nor the world probes' (`probes`, whose program the radiance cache compiles and waits
- * for itself) wanted, the scene without acceleration structures, buffers that do not fit the device, the cut without tables,
+ * for itself) wanted, the scene without acceleration structures or its file still being read (the first image that wants it asks for it), buffers that do not fit the device, the cut without tables,
  * programs not compiled yet.
  */
 function tracedNeeds(
@@ -470,8 +470,12 @@ function tracedNeeds(
     return {
       why: "neither the traced shadows nor the radiosity's nor the probes' traced rays are on",
     }
+  askRayTracing(rt)
   const file = rayTracingOf(rt)
-  if (!file) return { why: 'the scene has no acceleration structures' }
+  if (!file)
+    return hasRayTracing(rt)
+      ? { why: 'the acceleration structures are being read', keep: true }
+      : { why: 'the scene has no acceleration structures' }
   const selection = rt.run.gpuSelection
   const placements = rt.layout.selectionRoots.length
   const scene = sceneTraceWords(file, placements, selection)
@@ -837,7 +841,7 @@ function lightStep(step: LightingStep) {
   // The image's own history flag, which the upload clears.
   const historyLost = state.historyLost
   uploadParams(state, device, step.ready.resources.params, cache, settings, shape, inputs, {
-    feedback: feedbackWritten(inputs.feedback, rayTracingOf(rt)),
+    feedback: feedbackWritten(inputs.feedback, hasRayTracing(rt)),
     tracedRadiosity: !!scene,
     fieldShadows: !!field,
     stochastic: !!stochastic,

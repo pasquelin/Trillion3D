@@ -10,11 +10,12 @@ import {
   type RuntimeTree,
 } from '../../../../../sdk-core/src/lighting/rayTracingRuntime.ts'
 import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /**
  * THE SCENE THE RAYS ARE CAST THROUGH, with the meshes a world cut at run time in it: the structure the compiler wrote
- * (`WebgpuPagesRuntime.context.rayTracing`, none for a scene made in place) and, after it, the tree of each run-time primitive the cut
+ * (`WebgpuPagesRuntime.context.rayTracing`, none for a scene made in place, and none until an image asks for it: `askRayTracing`) and, after it, the tree of each run-time primitive the cut
  * places (`ClusterRoot.rayTracing`, built where the mesh is cut), each flagged as the material of the first root that places it
  * (`RAY_TRACING_FLAG_*`: double-sided, masked, translucent). The same object while the primitives are the same, so that a scene trace made
  * for it is kept (`ensureSceneTrace`).
@@ -59,14 +60,41 @@ interface Held {
 }
 const held = new WeakMap<object, Held>()
 
+/** Whether the root places a run-time primitive with a tree. */
+const placesTree = (root: TracedRoot) =>
+  !!root.rayTracing && root.mesh !== undefined && root.primitive !== undefined
+
+/**
+ * The first image whose rays want the file asks for it (`EngineContext.rayTracingFile`); it joins the scene when read, and a held image is
+ * drawn again to carry it. A read that fails is told as the strands' is (`../../../hair/frame.ts`) and never asked again: the rays stay the
+ * distance field's, the session goes on, and the scene is one without the file, which a held image shows too.
+ */
+export function askRayTracing(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | 'diag'>) {
+  const { context } = rt
+  context.rayTracingRead ??= context
+    .rayTracingFile?.()
+    .then(
+      (file) => void (context.rayTracing = file),
+      (error: unknown) => {
+        context.rayTracingFile = undefined
+        rt.diag.diagnosticFailure('ray-tracing-load-failed', error)
+      },
+    )
+    .then(() => rt.run.gate.resourcesChanged(CAUSE.rayTracing))
+}
+
+/** The read an image asked for that has not landed, which never fails (`askRayTracing` tells it); none otherwise. */
+export const rayTracingLanding = ({ context }: Pick<WebgpuPagesRuntime, 'context'>) =>
+  context.rayTracingFile && !context.rayTracing ? context.rayTracingRead : undefined
+
 /** The trees of the run-time primitives the roots `roots` place, each once, with the numbers a root names its primitive by. */
 function treesOf(roots: readonly TracedRoot[]) {
   const placed = new Map<RayTracingTree, TracedRoot[]>()
   for (const root of roots) {
-    if (!root.rayTracing || root.mesh === undefined || root.primitive === undefined) continue
-    const wearing = placed.get(root.rayTracing)
+    if (!placesTree(root)) continue
+    const wearing = placed.get(root.rayTracing!)
     if (wearing) wearing.push(root)
-    else placed.set(root.rayTracing, [root])
+    else placed.set(root.rayTracing!, [root])
   }
   return [...placed].map(([tree, wearing]): RuntimeTree => ({
     mesh: wearing[0].mesh!,
@@ -76,11 +104,20 @@ function treesOf(roots: readonly TracedRoot[]) {
   }))
 }
 
-/** The structure the rays of `rt` are cast through (see above), none for a scene with neither. */
+/** Whether the scene has acceleration structures, read yet or not. */
+export const hasRayTracing = ({
+  context,
+  layout,
+}: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) =>
+  !!context.rayTracingFile || (layout.selectionRoots as readonly TracedRoot[]).some(placesTree)
+
+/** The structure the rays of `rt` are cast through (see above): none for a scene with neither, and none while its file is not read, the
+ *  run-time trees waiting for it, so that no trace is made to be thrown away when it lands. */
 export function rayTracingOf(
   rt: Pick<WebgpuPagesRuntime, 'context' | 'layout'>,
 ): RayTracing | undefined {
   const file = rt.context.rayTracing
+  if (rt.context.rayTracingFile && !file) return undefined
   const before = held.get(rt.layout)
   const trees = treesOf(rt.layout.selectionRoots as readonly TracedRoot[])
   const same =

@@ -8,7 +8,8 @@ import {
 } from '../../../../../sdk-core/src/contracts/rayTracingAbi.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { rayTracingTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
-import { rayTracingOf } from './runtimeRays.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { askRayTracing, hasRayTracing, rayTracingLanding, rayTracingOf } from './runtimeRays.ts'
 
 const tree = rayTracingTreeOf([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2])!
 const surface = (side: string, transparent = false) => ({ side, alphaTest: 0, transparent })
@@ -77,4 +78,69 @@ test('a primitive is flagged sky where every material that places it is a sky ma
     rayTracingOf(scene(worn.map((w) => root(4, tree, w))))!.records[2]
   assert.equal(flags(sky, sky) & RAY_TRACING_FLAG_SKY, RAY_TRACING_FLAG_SKY)
   assert.equal(flags(sky, surface('front')) & RAY_TRACING_FLAG_SKY, 0)
+})
+
+type Asked = Parameters<typeof askRayTracing>[0] & Parameters<typeof rayTracingOf>[0]
+
+/** A runtime whose file `read` reads, placing `roots`, and what it was told. */
+function asking(read: () => Promise<RayTracing>, roots: object[] = []) {
+  const woken: number[] = [],
+    failures: string[] = []
+  let reads = 0
+  const rt = {
+    context: { rayTracingFile: () => (reads++, read()) },
+    layout: { selectionRoots: roots },
+    run: { gate: { resourcesChanged: (cause: number) => woken.push(cause) } },
+    diag: { diagnosticFailure: (phase: string) => failures.push(phase) },
+  } as unknown as Asked
+  return { rt, woken, failures, reads: () => reads }
+}
+
+test('the file is read when an image asks, once, and then joins the scene and wakes a held image', async () => {
+  const file = { records: new Uint32Array(0) } as unknown as RayTracing
+  const { rt, woken, reads } = asking(() => Promise.resolve(file))
+  assert.equal(reads(), 0, 'nothing is read before an image asks')
+  assert.ok(hasRayTracing(rt), 'the scene has them, read or not')
+  assert.equal(rayTracingOf(rt), undefined)
+  assert.equal(rayTracingLanding(rt), undefined, 'no read to wait for before one is asked')
+  askRayTracing(rt)
+  askRayTracing(rt)
+  assert.equal(rayTracingOf(rt), undefined, 'until it lands, the rays have no structure')
+  await rayTracingLanding(rt)
+  assert.equal(reads(), 1)
+  assert.equal(rayTracingOf(rt), file)
+  assert.ok(hasRayTracing(rt))
+  assert.equal(rayTracingLanding(rt), undefined)
+  assert.deepEqual(woken, [CAUSE.rayTracing])
+})
+
+test('the run-time trees wait for the file being read, and are the structure alone if its read fails', async () => {
+  const { rt, failures, reads } = asking(
+    () => Promise.reject(new Error('refused')),
+    [root(4, tree)],
+  )
+  assert.equal(
+    rayTracingOf(rt),
+    undefined,
+    'no trace is made to be thrown away when the file lands',
+  )
+  askRayTracing(rt)
+  await rayTracingLanding(rt)
+  askRayTracing(rt)
+  assert.equal(reads(), 1, 'never asked again')
+  assert.deepEqual(failures, ['ray-tracing-load-failed'])
+  assert.ok(rayTracingOf(rt)!.records.length > 0)
+  assert.ok(hasRayTracing(rt))
+})
+
+test('a read that fails leaves a scene with no tree without structures, and a cache with no reader asks nothing', async () => {
+  const { rt, woken } = asking(() => Promise.reject(new Error('refused')))
+  askRayTracing(rt)
+  await rayTracingLanding(rt)
+  assert.deepEqual(woken, [CAUSE.rayTracing], 'a held image shows the scene without them')
+  assert.equal(hasRayTracing(rt), false)
+  const none = { context: {}, layout: { selectionRoots: [] } } as unknown as Asked
+  askRayTracing(none)
+  assert.equal(none.context.rayTracingRead, undefined)
+  assert.equal(hasRayTracing(none), false)
 })

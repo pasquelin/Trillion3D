@@ -9,6 +9,8 @@ import { taaPhaseCount } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { followTexturePressure } from '../../frame/io/memory.ts'
 import { shadowsUnsettled } from '../../frame/backend/state/lights.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { rayTracingLanding } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { convergeBound, texturesConverged, drainsAgain } from './convergeRules.ts'
 /** Images a barrier grants at most to the shadow pages' round trips: a report read, casters
  *  loaded, pages drawn again. A still camera takes a few; a moving camera voids pages
@@ -70,6 +72,26 @@ async function convergeTextures(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, pi
 }
 
 /**
+ * The scene's triangles an image of the pose asked for (`askRayTracing`) are waited for, outside the barrier's own images, which the wait
+ * for a large file must not hold under their rules, and the pose drawn with them: an image that asks their programs, those compiled, an
+ * image that casts its rays through them. Whether it was.
+ */
+async function landRayTracing(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
+  const landing = rayTracingLanding(rt)
+  if (!landing) return false
+  await landing
+  const { run, capture } = rt
+  const live = () => !!rt.context.rayTracing && !!run.lastCamera && !run.lost && !capture.capturing
+  if (!live()) return false
+  renderWebgpuPages(rt, run.lastCamera!)
+  await pipelinesSettled(gpuDevice)
+  if (!live()) return false
+  renderWebgpuPages(rt, run.lastCamera!)
+  await gpuDevice.queue.onSubmittedWorkDone()
+  return true
+}
+
+/**
  * Drains shadow maps: images are rendered until the virtual shadow maps settle
  * (`shadowsUnsettled`), whatever staled their pages: a moving camera, a placement that moved, a
  * surface that changed. Each image's loads are awaited, and a page made resident
@@ -111,31 +133,38 @@ export async function settlePose(
   if (!gpuDevice || !run.lastCamera || run.lost || capture.capturing) return
   let rounds = 0,
     served = 0,
-    drains = 0
-  run.textureConverging = true
-  try {
-    // Cluster records the per-image time budget left owed are part of the pose: a barrier image,
-    // with the budget lifted, writes them all, and the GPU cut the barrier then adopts sees every
-    // page.
-    if (rt.services.clustersOwed()) {
-      renderWebgpuPages(rt, run.lastCamera)
-      await gpuDevice.queue.onSubmittedWorkDone()
+    drains = 0,
+    rayTracingWaited = false
+  for (let again = true; again;) {
+    run.textureConverging = true
+    try {
+      // Cluster records the per-image time budget left owed are part of the pose: a barrier image,
+      // with the budget lifted, writes them all, and the GPU cut the barrier then adopts sees every
+      // page.
+      if (rt.services.clustersOwed()) {
+        renderWebgpuPages(rt, run.lastCamera)
+        await gpuDevice.queue.onSubmittedWorkDone()
+      }
+      for (let round = 0; round < POSE_ROUNDS; round++, rounds++) {
+        if (vis.textures) served += await convergeTextures(rt, gpuDevice, pictured)
+        const drained = await drainShadows(rt, gpuDevice)
+        drains += drained
+        if (!drained) break
+      }
+    } finally {
+      run.textureConverging = false
     }
-    for (; rounds < POSE_ROUNDS; rounds++) {
-      if (vis.textures) served += await convergeTextures(rt, gpuDevice, pictured)
-      const drained = await drainShadows(rt, gpuDevice)
-      drains += drained
-      if (!drained) break
-    }
-  } finally {
-    run.textureConverging = false
+    // At most once more: nothing asks the file twice.
+    again = await landRayTracing(rt, gpuDevice)
+    rayTracingWaited ||= again
   }
   const mask = unsettledMask(rt)
-  if (served || drains || mask & (TEXTURES_PENDING | SHADOWS_PENDING))
+  if (served || drains || rayTracingWaited || mask & (TEXTURES_PENDING | SHADOWS_PENDING))
     diag.engineDiagnostic('pose-settle', 'What the barrier did to settle the image', {
       rounds,
       tilesServed: served,
       shadowFrames: drains,
+      rayTracingWaited,
       reasons: unsettledReasons(mask),
     })
 }

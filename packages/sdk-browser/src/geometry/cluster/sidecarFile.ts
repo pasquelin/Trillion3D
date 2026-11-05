@@ -20,6 +20,20 @@ export async function readSidecar<S extends { readonly file: string }>(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
 ): Promise<{ section: S; bytes: ArrayBuffer } | undefined> {
+  const found = announcedSidecar(metadata, key, assertSection)
+  if (!found) return undefined
+  const { section, announced } = found
+  const bytes = await fetchVerified(new URL(section.file, base).href, announced, signal, meter)
+  return { section, bytes }
+}
+
+/** What the manifest says of the sidecar `key`: its section and the size and digest of its file, none where it has no section. A section
+ *  `assertSection` refuses, or whose file `files` does not list, throws. */
+export function announcedSidecar<S extends { readonly file: string }>(
+  metadata: ClusterManifest,
+  key: string,
+  assertSection: (section: unknown) => S | undefined,
+) {
   const listed = metadata as ClusterManifest &
     Readonly<Record<string, unknown>> & {
       files?: Record<string, { bytes: number; sha256: string }>
@@ -29,8 +43,29 @@ export async function readSidecar<S extends { readonly file: string }>(
   const announced = listed.files?.[section.file]
   if (!announced)
     throw new EngineError('INVALID_CACHE', `${section.file}: the manifest lists no such file`, {})
-  const bytes = await fetchVerified(new URL(section.file, base).href, announced, signal, meter)
-  return { section, bytes }
+  return { section, announced }
+}
+
+/**
+ * The reader of a sidecar that waits to be wanted: its file read at the first call and kept, a rejection too (`readSidecar`), then
+ * `parse`d. No reader for a cache whose manifest has no such section, and nothing is read.
+ */
+export function sidecarReader<S extends { readonly file: string }, T>(
+  metadata: ClusterManifest,
+  key: string,
+  assertSection: (section: unknown) => S | undefined,
+  parse: (bytes: Uint8Array<ArrayBuffer>, section: S) => T,
+  base: string,
+  signal: AbortSignal | undefined,
+  meter: ByteMeter,
+): (() => Promise<T>) | undefined {
+  if ((metadata as unknown as Readonly<Record<string, unknown>>)[key] === undefined)
+    return undefined
+  let reading: Promise<T> | undefined
+  return () =>
+    (reading ??= readSidecar(metadata, key, assertSection, base, signal, meter).then((file) =>
+      parse(new Uint8Array(file!.bytes), file!.section),
+    ))
 }
 
 /** The first `bytes` of the file at `url`, by a Range: a server that answers the whole file gives

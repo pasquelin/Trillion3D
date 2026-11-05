@@ -194,6 +194,7 @@ export const WHY_CAUSES = [
   'volumePrograms',
   'volumeGrid',
   'hairStrands',
+  'rayTracing',
   // The world's own.
   'animation',
   'physics',

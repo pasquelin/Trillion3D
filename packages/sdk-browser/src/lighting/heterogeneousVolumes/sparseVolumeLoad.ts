@@ -1,6 +1,6 @@
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { ByteMeter } from '../../geometry/cluster/byteMeter.ts'
-import { readSidecar } from '../../geometry/cluster/sidecarFile.ts'
+import { sidecarReader } from '../../geometry/cluster/sidecarFile.ts'
 import {
   assertSparseVolumesSection,
   parseSparseVolumeFrame,
@@ -32,23 +32,15 @@ export function sparseVolumesReader(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
 ): SparseVolumesReader | undefined {
-  if ((metadata as unknown as { sparseVolumes?: unknown }).sparseVolumes === undefined)
-    return undefined
-  let reading: Promise<SparseVolumes> | undefined
-  return () =>
-    (reading ??= readSidecar(
-      metadata,
-      'sparseVolumes',
-      assertSparseVolumesSection,
-      base,
-      signal,
-      meter,
-    ).then((file) => {
-      const bytes = new Uint8Array(file!.bytes)
+  return sidecarReader(
+    metadata,
+    'sparseVolumes',
+    assertSparseVolumesSection,
+    (bytes, { volumes }): SparseVolumes => {
       const parsed = new Map<string, SparseVolumeFrame>()
       return {
-        volumes: file!.section.volumes,
-        volumeOfNode: (node) => file!.section.volumes.find((volume) => volume.node === node),
+        volumes,
+        volumeOfNode: (node) => volumes.find((volume) => volume.node === node),
         frame(volume, frame) {
           const where = volume.frames[frame]
           const key = `${volume.node}:${frame}`
@@ -60,5 +52,9 @@ export function sparseVolumesReader(
           return found
         },
       }
-    }))
+    },
+    base,
+    signal,
+    meter,
+  )
 }

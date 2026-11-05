@@ -2676,6 +2676,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.volumePrograms': word('volume programs', 'Volume programs changed.'),
   'cause.volumeGrid': word('volume grid', 'A volume grid changed.'),
   'cause.hairStrands': word('hair strands', 'Hair strands changed.'),
+  'cause.rayTracing': word(
+    'ray tracing',
+    "The scene's acceleration structures were read, or their read failed.",
+  ),
   'cause.animation': word('animation', 'A clip advanced.'),
   'cause.physics': word('physics', 'A body stepped.'),
   'cause.invalidate': word('invalidate', 'The page asked an image: world.invalidate().'),

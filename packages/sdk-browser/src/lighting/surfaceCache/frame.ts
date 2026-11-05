@@ -51,7 +51,7 @@ import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { createNoFieldRead } from '../distanceField/view.ts'
-import { rayTracingOf } from '../rays/sceneTrace/runtimeRays.ts'
+import { hasRayTracing } from '../rays/sceneTrace/runtimeRays.ts'
 import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
 import { createHitCards } from '../reflections/hitCards.ts'
 import { ensureSurfaceAtlases, type SurfaceAtlases } from './atlases.ts'
@@ -332,7 +332,7 @@ export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrame
  *  field's half side, or its view distance where it makes none; where the scene has acceleration structures and the rays through them
  *  are culled (`rayTracingCulling` over 0), the culling radius (`rayTracingCullingRadius`) in its place. */
 export function reachOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
-  if (rayTracingOf(rt) && state.settings.rayTracingCulling > 0)
+  if (hasRayTracing(rt) && state.settings.rayTracingCulling > 0)
     return state.settings.rayTracingCullingRadius
   const settings = fieldSettingsOf(rt, state)
   const clipmaps = numClipmaps(settings)

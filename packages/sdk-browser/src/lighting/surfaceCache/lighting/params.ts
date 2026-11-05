@@ -225,8 +225,8 @@ export const stochasticSamplesOf = (
 
 /** Whether the image's rays write the feedback: its buffer is made and the scene has acceleration structures — the scene's
  *  hardware ray tracing as a whole, whichever of the lighting's own rays go through them. */
-export const feedbackWritten = (buffer: GPUBuffer | undefined, rayTracing: object | undefined) =>
-  buffer !== undefined && !!rayTracing
+export const feedbackWritten = (buffer: GPUBuffer | undefined, rayTracing: boolean) =>
+  buffer !== undefined && rayTracing
 
 /** The scene trace's view of this image (`SceneTrace.writeParams`): the eye, the cut's tree top, the bounds of a trace and the culling of the
  *  placements, from the settings (centimetres taken to metres), the direction the camera looks along and the instances' draw
