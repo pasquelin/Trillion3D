@@ -225,6 +225,36 @@ test('a write by a typed array’s own methods is a home’s, or names no root',
   ])
 })
 
+test('every home’s write names the rank of the root it wrote, or is one of every rank', () => {
+  // The call and all it passes: a rank's place in the cut's list is read at each of these.
+  const call = /(?<!function )\b(?:rootWritten|worldMoved|markCasting)\((?:[^()]|\([^()]*\))*\)/g
+  const found: string[] = []
+  for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
+    for (const path of sources(join(PACKAGES, top)))
+      for (const [text] of readFileSync(path, 'utf8').matchAll(call))
+        found.push(`${relative(PACKAGES, path)} ${text}`)
+  assert.deepEqual(found.sort(), [
+    'sdk-browser/src/frame/render/movedRoot.ts worldMoved(root, rank)',
+    'sdk-browser/src/frame/render/worldUpload.ts worldMoved(selectionRoots[rank], rank)',
+    'sdk-browser/src/geometry/selection/rootWorld.ts rootWritten(rank)',
+    'sdk-browser/src/lighting/shadows/casters/mobilityMoves.ts rootWritten(rank)',
+    // Every placement at once: whether each moves was written (`rearriveAll`, a table resized).
+    'sdk-browser/src/lighting/shadows/casters/mobilityState.ts rootWritten()',
+    'sdk-browser/src/lighting/shadows/casters/mobilityState.ts rootWritten()',
+    'sdk-browser/src/lighting/shadows/casters/mobilityState.ts rootWritten(rank)',
+    'sdk-browser/src/lighting/shadows/casters/mobilityState.ts rootWritten(rank)',
+    'sdk-browser/src/placement/compose/gpuComposeLinks.ts worldMoved(root, rank)',
+    'sdk-browser/src/placement/compose/gpuComposeSlot.ts worldMoved(rt.layout.selectionRoots[rank], rank)',
+    'sdk-browser/src/placement/compose/gpuComposeWorld.ts worldMoved(root, rank)',
+    'sdk-browser/src/placement/hidden.ts markCasting(root, nodeCasting(node), rank)',
+    'sdk-browser/src/placement/hidden.ts rootWritten(rank)',
+    'sdk-browser/src/placement/hidden.ts rootWritten(rank)',
+    'sdk-browser/src/placement/update.ts markCasting(root, rowCasting(root.placement!), rank)',
+    'sdk-browser/src/placement/update.ts worldMoved(root, rank)',
+    'sdk-browser/src/visibility/shader/castingMark.ts rootWritten(rank)',
+  ])
+})
+
 test('no root is written at a rank of the list the readers walk: it only grows, by one writer', () => {
   const list =
     /selectionRoots(?:\[[^\]]*\]\s*=(?![=>])|\.(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\(|\.length\s*=(?!=))/g

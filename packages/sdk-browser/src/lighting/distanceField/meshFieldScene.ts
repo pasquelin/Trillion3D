@@ -39,6 +39,8 @@ export interface MeshFieldFrame {
   readonly epoch: number
   /** A number that changes whenever a root may read otherwise (`rootsRevision`); none polls each frame. */
   readonly revision?: number
+  /** The rank each move of that number named (`writtenRank`); none polls every placement when it moves. */
+  readonly writtenRank?: (write: number) => number
   /** The camera, centimetres. */
   readonly origin: Vec3
 }
@@ -89,6 +91,7 @@ function updateScene(
     frame.epoch,
     maxRadius,
     frame.revision,
+    frame.writtenRank,
   )
   const budget = scene.budget(settings)
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))

@@ -53,7 +53,7 @@ export function settleRoot<T>(
     flipped = parked !== !!root.parked
   if (!flipped && !cast) return false
   root.parked = parked
-  rootWritten()
+  rootWritten(rank)
   flip?.(rank, root)
   return flipped
 }
@@ -96,7 +96,7 @@ function followHidden<E extends { hidden?: boolean }>(
     }
     if (lastHidden === !!entry.hidden) continue
     entry.hidden = lastHidden
-    rootWritten()
+    rootWritten(rank)
     flipped(entry, rank)
   }
 }
@@ -139,7 +139,7 @@ export function followHostVisibility<
     const rank = ranks ? ranks[k] : k,
       root = roots[rank],
       node = rootSource(root)
-    if (root.placement || !node || !markCasting(root, nodeCasting(node))) continue
+    if (root.placement || !node || !markCasting(root, nodeCasting(node), rank)) continue
     // Its mark changed: it may now park or not while hidden.
     settleRoot(root, rank, flip, true, views)
   }

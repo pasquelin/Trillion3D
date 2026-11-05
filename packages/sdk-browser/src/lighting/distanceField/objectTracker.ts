@@ -17,6 +17,7 @@ import {
   type TrackedRoot,
 } from './objectTable.ts'
 import type { ObjectSource } from './objectRecords.ts'
+import { createWrittenObjects } from './objectsWritten.ts'
 
 export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from './objectTable.ts'
 
@@ -91,23 +92,51 @@ function resync(
   }
 }
 
-/** Polls the placements held: false where a root is no longer the one that made it. */
+/** Polls placement `at`: false where its root is no longer the one that made it. A removal takes the
+ *  last placement in its place, which a walk from last to first has polled already. */
+function pollAt(
+  table: ObjectTable,
+  at: number,
+  roots: readonly TrackedRoot[],
+  moving: (rank: number) => boolean,
+  maxRadius: number,
+) {
+  const entry = table.objects[at]
+  const root = roots[entry.rank]
+  if (root !== entry.root) return false
+  const mv = moving(entry.rank)
+  if ((root.worldAt ?? 0) === entry.version && flagsLevel(root, entry) && mv === entry.moving)
+    return true
+  if (!updateObject(table, entry, at, entry.rank, mv, maxRadius)) removeObject(table, at)
+  return true
+}
+
+/** Polls the placements held, from last to first: false where a root is no longer the one that made
+ *  it. */
 function poll(
   table: ObjectTable,
   roots: readonly TrackedRoot[],
   moving: (rank: number) => boolean,
   maxRadius: number,
 ) {
-  const { objects } = table
-  for (let at = objects.length - 1; at >= 0; at--) {
-    const entry = objects[at]
-    const root = roots[entry.rank]
-    if (root !== entry.root) return false
-    const mv = moving(entry.rank)
-    if ((root.worldAt ?? 0) === entry.version && flagsLevel(root, entry) && mv === entry.moving)
-      continue
-    if (!updateObject(table, entry, at, entry.rank, mv, maxRadius)) removeObject(table, at)
-  }
+  for (let at = table.objects.length - 1; at >= 0; at--)
+    if (!pollAt(table, at, roots, moving, maxRadius)) return false
+  return true
+}
+
+/** `poll` of the `count` placements `ascending` lists alone, from last to first: those of the others
+ *  are level, a poll would change nothing of them, and a walk that changes one moves only a placement
+ *  it has passed. So what it does, it does in the order of a poll of them all. */
+function pollListed(
+  table: ObjectTable,
+  ascending: Int32Array,
+  count: number,
+  roots: readonly TrackedRoot[],
+  moving: (rank: number) => boolean,
+  maxRadius: number,
+) {
+  for (let k = count - 1; k >= 0; k--)
+    if (!pollAt(table, ascending[k], roots, moving, maxRadius)) return false
   return true
 }
 
@@ -138,44 +167,12 @@ function fillSource(source: Source, entry: TrackedObject) {
   return source
 }
 
-/** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh, the tiles of each), over `atlas`; `runtime` gives the field of a root cut at run time. */
-export function createObjectTracker(
-  fields: ReadonlyMap<number, readonly MeshDistanceField[]>,
-  atlas: AtlasState,
-  runtime?: RuntimeField,
-) {
-  const table = createObjectTable(atlas)
+/** What a frame takes of `table`: the records to write, the regions changed. */
+function frameTakes(table: ObjectTable) {
   const { objects } = table
-  let lastRoots: readonly TrackedRoot[] | undefined
-  let lastCount = -1
-  let lastEpoch = NaN
-  let lastRevision = NaN
   // The one source the records are read from: a frame writes a record for each placement that moved.
   const source = emptySource()
   return {
-    objects,
-    /** Brings the placements level with `roots`; `epoch` changes when the scene changed shape, and
-     *  `revision` (`rootsRevision`), where it is given, whenever a root may read otherwise: at the
-     *  same one, no placement is polled, each being level with its root since the last sync. */
-    sync(
-      roots: readonly TrackedRoot[],
-      moving: (rank: number) => boolean,
-      epoch: number,
-      maxRadius: number,
-      revision = NaN,
-    ) {
-      const shaped = roots !== lastRoots || roots.length !== lastCount || epoch !== lastEpoch
-      if (!shaped && revision === lastRevision) return
-      // A sync that throws half way leaves placements behind: the next one polls.
-      lastRevision = NaN
-      if (shaped || !poll(table, roots, moving, maxRadius)) {
-        lastRoots = roots
-        lastCount = roots.length
-        lastEpoch = epoch
-        resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius)
-      }
-      lastRevision = revision
-    },
     /** The record indices to write, ascending; the list is emptied. */
     takeUpload: () => takeUpload(table),
     /** The records of `indices` from `from` on, not written this frame, to be written the next. The
@@ -193,5 +190,56 @@ export function createObjectTracker(
     /** The source of object `index`'s records: the tracker's own, written over by the next call
      *  (`createObjectBuffers` reads each before it asks the next), so read and never kept. */
     sourceOf: (index: number): ObjectSource => fillSource(source, objects[index]),
+  }
+}
+
+/** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh, the tiles of each), over `atlas`; `runtime` gives the field of a root cut at run time. */
+export function createObjectTracker(
+  fields: ReadonlyMap<number, readonly MeshDistanceField[]>,
+  atlas: AtlasState,
+  runtime?: RuntimeField,
+) {
+  const table = createObjectTable(atlas)
+  const { objects } = table
+  let lastRoots: readonly TrackedRoot[] | undefined
+  let lastCount = -1
+  let lastEpoch = NaN
+  let lastRevision = NaN
+  const written = createWrittenObjects()
+  return {
+    objects,
+    /** Brings the placements level with `roots`; `epoch` changes when the scene changed shape, and
+     *  `revision` (`rootsRevision`), where it is given, whenever a root may read otherwise: at the
+     *  same one, no placement is polled, each being level with its root since the last sync. Where
+     *  `writtenRank` (`rootsRevision.ts`) says what each of its moves named, only the placements
+     *  those name are, as long as each named a rank and they are few enough for that to pay. */
+    sync(
+      roots: readonly TrackedRoot[],
+      moving: (rank: number) => boolean,
+      epoch: number,
+      maxRadius: number,
+      revision = NaN,
+      writtenRank?: (write: number) => number,
+    ) {
+      const shaped = roots !== lastRoots || roots.length !== lastCount || epoch !== lastEpoch
+      if (!shaped && revision === lastRevision) return
+      const from = lastRevision
+      // A sync that throws half way leaves placements behind: the next one polls.
+      lastRevision = NaN
+      const level =
+        !shaped &&
+        (written.take(objects, from, revision, writtenRank)
+          ? pollListed(table, written.listed.list, written.listed.count, roots, moving, maxRadius)
+          : poll(table, roots, moving, maxRadius))
+      if (!level) {
+        lastRoots = roots
+        lastCount = roots.length
+        lastEpoch = epoch
+        written.forget()
+        resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius)
+      }
+      lastRevision = revision
+    },
+    ...frameTakes(table),
   }
 }
