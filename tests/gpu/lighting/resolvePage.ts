@@ -115,6 +115,7 @@ export async function run(scenes: ResolveScene[]) {
     [DEFERRED_BINDINGS.vsmLightGrid, { buffer: placeholders.vsmLightGrid }],
     [DEFERRED_BINDINGS.lightFunctionAtlas, placeholders.lightFunction],
     [DEFERRED_BINDINGS.ambientOcclusion, placeholders.ambientOcclusion],
+    [DEFERRED_BINDINGS.toonTables, { buffer: placeholders.toonTables }],
   ])
   const runs: Record<string, number[]>[] = []
   for (const scene of scenes) {
