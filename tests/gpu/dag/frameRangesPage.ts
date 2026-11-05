@@ -101,7 +101,10 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
   }
   const whole = await cut(device)
   const split = refusal ? undefined : await cut(lying)
-  const storage = dagBindEntries().filter((entry) => entry.buffer?.type === 'storage').length
+  // Read-only or not, a storage buffer counts toward the stage's limit.
+  const storage = dagBindEntries().filter(
+    ({ buffer }) => buffer?.type === 'storage' || buffer?.type === 'read-only-storage',
+  ).length
   const storageBindings = lying.limits.maxStorageBuffersPerShaderStage
   const info = await gpu.fermer()
   return {
