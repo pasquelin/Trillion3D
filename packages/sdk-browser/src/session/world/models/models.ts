@@ -252,6 +252,8 @@ function writePose(
   composes?.(draws, row)
   for (const source of draws.rowed) source.write(row, world, shown, matrices)
   draws.world?.write(row, world, shown, matrices)
+  // The rows its cells place are shown as these: parked by the cells' next frame while hidden.
+  for (const cells of modelPartitions(model)) cells.show(shown)
   return draws
 }
 
