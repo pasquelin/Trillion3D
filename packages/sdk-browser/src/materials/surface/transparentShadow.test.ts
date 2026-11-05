@@ -91,6 +91,11 @@ test('a frosted transmissive surface casts into the shadow maps, a clear one let
   assert.equal(castsFrosted({ ...glass, roughness: FROSTED_ROUGHNESS }), true, 'at the threshold')
   assert.equal(castsFrosted({ ...glass, roughness: 0.05 }), false, 'a window')
   assert.equal(
+    castsFrosted({ ...glass, roughness: 1, roughnessMap: {} as never }),
+    false,
+    'a glTF window, its roughness in its map',
+  )
+  assert.equal(
     castsFrosted({ transparent: true, roughness: 0.6 }),
     false,
     'blended, transmitting nothing',
