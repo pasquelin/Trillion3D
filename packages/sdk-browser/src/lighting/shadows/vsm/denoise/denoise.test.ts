@@ -7,7 +7,7 @@ import { VSM_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.t
 import { denoiseTileReach, vsmDenoiseMarkWgsl, vsmDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
 import { denoisePasses, denoiseProjected, writeDenoiseParams } from './denoisePass.ts'
 import { vsmDenoiseWgsl, DENOISE_PARAM_WORDS, type DenoiseKind } from './denoiseWgsl.ts'
-import { SHADOW_MAP_DEFAULTS_FOR_TEST } from './denoise.fixture.ts'
+import { NEAR, SHADOW_MAP_DEFAULTS_FOR_TEST, SIZE, depthAt, filterOf } from './denoise.fixture.ts'
 
 const KINDS: DenoiseKind[] = ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint']
 
@@ -67,41 +67,6 @@ test('the pass parameters carry the projection, the rect, the step and the copy 
 test('the tiles a filter reaches: the sum of its probes in whole tiles', () => {
   assert.deepEqual([0, 1, 2, 3, 4].map(denoiseTileReach), [0, 1, 1, 2, 4])
 })
-
-// A flat wall facing a perspective camera 10 units away, 12 × 12 pixels, reverse-Z with the near plane 0.1.
-const SIZE = 12
-const NEAR = 0.1
-const depthAt = (distance: number) => NEAR / distance
-const filterOf = (
-  mask: (x: number, y: number) => number,
-  distanceAt: (x: number, y: number) => number = () => 10,
-  phase = [1, 0, 0, 0],
-) => {
-  const dn = {
-    rect: [0, 0, SIZE, SIZE],
-    depthMap: [0, NEAR, -1, 0],
-    scale: [1, 1, 2 / SIZE, 2 / SIZE],
-    row0: [1, 0, 0, 0],
-    row1: [0, 1, 0, 0],
-    row2: [0, 0, 1, 0],
-    phase,
-  }
-  const scalar = (value: (x: number, y: number) => number) => ({
-    load: ([x, y]: number[]) => [value(x, y), 0, 0, 1],
-  })
-  const run = shaderRun<{
-    dnSmooth: (p: number[], layer: number) => number[]
-    dnGeometryWeight: (d: number, z: number, n: number[], q: number[]) => number
-    dnPlaneOffset: (z: number, n: number[], p: number[]) => number
-    dnViewZ: (d: number) => number
-  }>(vsmDenoiseWgsl('sun'), ['dnSmooth', 'dnGeometryWeight', 'dnPlaneOffset', 'dnViewZ'], {
-    dn,
-    dnDepth: { load: ([x, y]: number[]) => depthAt(distanceAt(x, y)) },
-    dnNormals: { load: () => [0, 0, 1, 0] },
-    dnSrc: scalar(mask),
-  })
-  return run
-}
 
 test('a pixel whose 3x3 neighbourhood is wholly lit or wholly shadowed is left as it is', () => {
   const lit = filterOf(() => 1)

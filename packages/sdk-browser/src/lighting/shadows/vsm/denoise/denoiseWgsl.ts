@@ -190,19 +190,38 @@ fn dnListPixel(wid:vec3u,lid:vec3u)->vec2i{
 `,
 )
 
-/** A scalar mask's kernel: the suns' array or a per-light layer. The value is `valueOf`, the channel the lighting reads. */
-const scalarKernel = (array: boolean, format: GPUTextureFormat, valueOf: string) => /* wgsl */ `
+/** A scalar mask's bindings, and its texel read and written as a share: as it is, or with `rooted` the root the mask
+ *  holds in every channel (the per-light layer's encoding, `../projection/maskFormat.ts`), its channel `valueOf`
+ *  squared on the read and the share's root written — a mean of roots, squared, would darken every penumbra. */
+const scalarTexels = (
+  array: boolean,
+  format: GPUTextureFormat,
+  valueOf: string,
+  rooted: boolean,
+) => {
+  const stored = rooted ? `vec4f(sqrt(max(v.${valueOf},0.0)))` : 'v'
+  return /* wgsl */ `
 @group(0) @binding(${DENOISE_BINDING.source}) var dnSrc:${array ? 'texture_2d_array<f32>' : 'texture_2d<f32>'};
 @group(0) @binding(${DENOISE_BINDING.orig}) var dnOrig:${array ? 'texture_2d_array<f32>' : 'texture_2d<f32>'};
 @group(0) @binding(${DENOISE_BINDING.result}) var dnDst:${array ? 'texture_storage_2d_array' : 'texture_storage_2d'}<${format},write>;
 /** The texel p: of the pass's source, or, past the first pass, where p lies in a tile not in the list (never written), of the mask itself. */
-fn dnLoad(p:vec2i,layer:i32)->vec4f{
+fn ${rooted ? 'dnTexel' : 'dnLoad'}(p:vec2i,layer:i32)->vec4f{
  if(dn.phase.z>0.5){
   if(!dnTileMarked(p)){return ${array ? 'textureLoad(dnOrig,p,layer,0)' : 'textureLoad(dnOrig,p,0)'};}
  }
  return ${array ? 'textureLoad(dnSrc,p,layer,0)' : 'textureLoad(dnSrc,p,0)'};
+}${rooted ? `\n/** The share at texel p: its root squared. */\nfn dnLoad(p:vec2i,layer:i32)->vec4f{let s=dnTexel(p,layer).${valueOf};return vec4f(s*s);}` : ''}
+fn dnStore(p:vec2i,layer:i32,v:vec4f){${array ? `textureStore(dnDst,p,layer,${stored});` : `textureStore(dnDst,p,${stored});`}}`
 }
-fn dnStore(p:vec2i,layer:i32,v:vec4f){${array ? 'textureStore(dnDst,p,layer,v);' : 'textureStore(dnDst,p,v);'}}
+
+/** A scalar mask's kernel: the suns' array or a per-light layer (`rooted`, `scalarTexels`). The value is `valueOf`, the
+ *  channel the lighting reads. */
+const scalarKernel = (
+  array: boolean,
+  format: GPUTextureFormat,
+  valueOf: string,
+  rooted = false,
+) => /* wgsl */ `${scalarTexels(array, format, valueOf, rooted)}
 fn dnValue(v:vec4f)->f32{return v.${valueOf};}
 /** The pixel p of the layer, filtered: itself where its probe (dnProbed) finds 0 everywhere or 1 everywhere. */
 fn dnSmooth(p:vec2i,layer:i32)->vec4f{
@@ -388,7 +407,7 @@ export function vsmDenoiseWgsl(kind: DenoiseKind) {
     kind === 'sun'
       ? scalarKernel(true, DENOISE_FORMAT.sun, 'r')
       : kind === 'light'
-        ? scalarKernel(false, DENOISE_FORMAT.light, 'b')
+        ? scalarKernel(false, DENOISE_FORMAT.light, 'b', true)
         : packedKernel(DENOISE_FORMAT[kind], PACKED_WORDS[kind])
   return wgslProgram(own, [
     DENOISE_GEOMETRY_WGSL,
