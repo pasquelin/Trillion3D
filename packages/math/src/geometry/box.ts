@@ -285,7 +285,7 @@ export function boxTransform(
 }
 
 /** Where `foldUnitW` holds its products, a call's alone. */
-const PRODUCTS = new Float64Array(18)
+const PRODUCTS = /* @__PURE__ */ new Float64Array(18)
 
 /**
  * The fold of `transformCorners` where `allBoundsFinite` holds, for what `boundsByColumn` leaves it,
