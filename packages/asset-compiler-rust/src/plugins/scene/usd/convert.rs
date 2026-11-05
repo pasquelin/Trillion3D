@@ -34,8 +34,8 @@ pub(super) fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> R
 /// links; that of the file the source links to when it lies elsewhere, so a source that is a link
 /// opens with the layers beside the file it names.
 fn layer_root(images: &Path, file: &Path) -> PathBuf {
-    let root = fs::canonicalize(images).unwrap_or_else(|_| images.to_path_buf());
-    match fs::canonicalize(file) {
+    let root = crate::support::system::canonical(images).unwrap_or_else(|_| images.to_path_buf());
+    match crate::support::system::canonical(file) {
         Ok(real) if !real.starts_with(&root) => real.parent().map_or(root, Path::to_path_buf),
         _ => root,
     }

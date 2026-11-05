@@ -10,7 +10,7 @@ import type {
   BatchSummary,
   CompilationPointer,
   CompilerEvent,
-} from '../compiler/contracts.ts'
+} from '../../../sdk-core/src/contracts/compilerJob.ts'
 
 /** A batch summary as the compiler prints it: one line on stdout, the outcome of every job. */
 const summaryOf = (status: BatchSummary['status'], jobs: BatchOutcome[]): BatchSummary => ({

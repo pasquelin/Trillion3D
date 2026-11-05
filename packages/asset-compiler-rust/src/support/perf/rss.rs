@@ -8,6 +8,7 @@
 //! runs before it reads it (`purge`).
 
 // The binary's allocator (`main.rs`), linked wherever this crate is: `purge` calls into it.
+#[cfg(not(target_family = "wasm"))]
 extern crate mimalloc as _;
 
 /// This process's resource usage, `None` when the kernel refuses it.
@@ -37,7 +38,14 @@ pub fn peak_bytes() -> Option<u64> {
     })
 }
 
-#[cfg(not(unix))]
+/// Peak bytes of this module's linear memory, which grows and never shrinks: its size now.
+#[cfg(target_family = "wasm")]
+pub fn peak_bytes() -> Option<u64> {
+    const PAGE: u64 = 64 << 10;
+    Some(core::arch::wasm32::memory_size(0) as u64 * PAGE)
+}
+
+#[cfg(not(any(unix, target_family = "wasm")))]
 pub fn peak_bytes() -> Option<u64> {
     None
 }
@@ -112,6 +120,7 @@ pub const fn counts_device_buffers() -> bool {
 /// second: the bytes measured next are those the process still uses, not those of a step it ended.
 /// The pages other threads hold free stay theirs until they next collect. Where the allocator is
 /// not the binary's (a test), this thread holds nothing of it: nothing is done.
+#[cfg(not(target_family = "wasm"))]
 pub fn purge() {
     extern "C" {
         fn mi_collect(force: bool);
@@ -120,6 +129,10 @@ pub fn purge() {
     // guards for any thread; a thread it never served returns at once.
     unsafe { mi_collect(true) }
 }
+
+/// Nothing to give back in WebAssembly: its linear memory never shrinks.
+#[cfg(target_family = "wasm")]
+pub fn purge() {}
 
 /// The CPU milliseconds this process has spent, user and system, on every thread since it
 /// started: over a stage's wall time, how many cores it kept busy. `None` where the platform does

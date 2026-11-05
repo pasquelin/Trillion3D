@@ -47,7 +47,7 @@ pub fn import_source(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Re
     let mapped = inputs
         .iter()
         .map(|input| crate::map_source(input))
-        .collect::<Result<Vec<memmap2::Mmap>>>()?;
+        .collect::<Result<Vec<crate::Mapping>>>()?;
     // Key base: the driver, its version, the name, size and digest of each claimed input — the
     // one rule of every driver (`SceneTables::read_file`). What import opens besides that —
     // material libraries, caches — is added next.
@@ -60,7 +60,7 @@ pub fn import_source(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Re
     // Folder that resolves the source's dependencies: it, not the input bytes
     // alone, says which external files the read will open.
     let root = source_root(inputs);
-    let root = fs::canonicalize(&root).unwrap_or(root);
+    let root = crate::support::system::canonical(&root).unwrap_or(root);
     let imports = crate::imports_dir(cache);
     // The previous conversion's record gives the key without re-reading the source.
     // When it is wrong — a library that changes name — conversion writes the true

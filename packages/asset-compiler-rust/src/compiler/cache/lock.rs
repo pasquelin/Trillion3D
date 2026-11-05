@@ -45,7 +45,7 @@ impl CacheLock {
             .open(native.join(CACHE_LOCK_FILE))?;
         let deadline = Instant::now() + wait();
         loop {
-            match file.try_lock() {
+            match crate::support::system::try_lock(&file) {
                 Ok(()) => return Ok(Self { file }),
                 Err(fs::TryLockError::WouldBlock) => {}
                 Err(fs::TryLockError::Error(error)) => return Err(error.into()),

@@ -1,13 +1,19 @@
-import { writeFile, mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCompiler } from './compiler/process.mts'
-export { CANCEL_GRACE_MS } from './compiler/process.mts'
+export { CANCEL_GRACE_MS } from '../../sdk-core/src/runtime/compilerRun.ts'
+import {
+  compilationResult,
+  prepareArguments,
+  readyPointer,
+  type CompilerRefusal,
+} from '../../sdk-core/src/runtime/compilerRun.ts'
 export { resolveCompilerExecutable } from './compiler/executable.mts'
-export { COMPILER_LINE_LIMIT } from './compiler/lines.mts'
+export { COMPILER_LINE_LIMIT } from '../../sdk-core/src/runtime/compilerLines.ts'
 export { getSdkProvenance } from './compiler/provenance.mts'
 import { DEFAULT_SCOPE } from '../../sdk-core/src/contracts/base.ts'
-import { readCompiledManifest } from './compiler/manifest.mts'
+import { readCompiledManifest } from '../../sdk-core/src/manifest/compiled.ts'
 import type { AssetScope } from '../../sdk-core/src/contracts/base.ts'
 import type {
   BatchJob,
@@ -19,10 +25,8 @@ import type {
   CompilationPointer,
   CompilationResult,
   PrepareOptions,
-} from './compiler/contracts.ts'
-import { compilerError } from './messages/catalogue.mts'
-/** What the compiler prints on stdout when it refuses a job or a batch. */
-type CompilerRefusal = { status: 'error'; code?: string; message?: string }
+} from '../../sdk-core/src/contracts/compilerJob.ts'
+import { catalogueError, compilerError } from './messages/catalogue.mts'
 export { DEFAULT_SCOPE }
 export type {
   BatchJob,
@@ -41,15 +45,13 @@ export type {
   ReusedFolder,
   TerminalProgress,
   TerminalProgressOptions,
-} from './compiler/contracts.ts'
+} from '../../sdk-core/src/contracts/compilerJob.ts'
 import {
   DEFAULT_RAM_BUDGET_MB,
-  DEFAULT_SIMPLIFICATION,
   DEFAULT_TRIANGLE_BUDGET,
 } from '../../sdk-core/src/contracts/compilerAbi.ts'
 import { resolveHlod } from '../../sdk-core/src/contracts/hlodOptions.ts'
 import { jobOptionFields } from '../../sdk-core/src/contracts/jobOptions.ts'
-import { compilerArguments, type CompilerJob } from './compiler/arguments.mts'
 export { resolveVoxelize } from '../../sdk-core/src/contracts/voxelizeOptions.ts'
 export type { VoxelizeOption } from '../../sdk-core/src/contracts/voxelizeOptions.ts'
 export {
@@ -124,48 +126,22 @@ export async function prepare(
   budget = DEFAULT_TRIANGLE_BUDGET,
   options?: PrepareOptions,
 ): Promise<CompilationResult> {
-  if (typeof options?.resourceBaseUrl !== 'string' || !options.resourceBaseUrl)
-    throw compilerError('INVALID_OPTIONS', 'resourceBaseUrl is required')
-  const job: CompilerJob = {
-    source: input,
-    cache: output,
-    scope,
-    triangleBudget: String(budget),
-    threads: options.threads,
-    ramBudgetMb: String(options.ramBudgetMb ?? DEFAULT_RAM_BUDGET_MB),
-    resourceBaseUrl: options.resourceBaseUrl,
-    simplification: options.simplification ?? DEFAULT_SIMPLIFICATION,
-  }
-  // The HLOD, either form, and the other options the job names, each a flag (`compilerArguments`).
-  // What does not read is the job's refusal, as the compiler's.
-  let args: string[]
-  try {
-    args = compilerArguments(job, options)
-  } catch (error) {
-    if (error instanceof TypeError) throw compilerError('INVALID_OPTIONS', error.message)
-    throw error
-  }
-  const pointer = await runCompiler<CompilationPointer | CompilerRefusal>(
-    args,
+  const args = prepareArguments(
+    { source: input, cache: output, scope, budget, ramBudgetMb: DEFAULT_RAM_BUDGET_MB },
     options,
-    options.onProgress,
+    catalogueError,
   )
-  if (pointer.status !== 'ready')
-    throw compilerError(pointer.code ?? 'COMPILER_NOT_READY', pointer.message)
-  const path = join(output, 'native', pointer.scope, pointer.url)
-  const manifest = (await readCompiledManifest(path)) as unknown as CompilationResult
-  return {
-    ...manifest,
-    // What the run measured of itself is on the pointer alone: the manifest on disk describes the
-    // product, the same bytes whatever the cache held, and an older head's report is not
-    // this run's.
-    metrics: pointer.metrics,
-    reusedPages: pointer.reusedPages ?? null,
-    url: pointer.url,
-    pointer: pointer.pointer,
-    cache: pointer.cache,
-    reused: pointer.reused ?? null,
-  }
+  const answer = await runCompiler<CompilationPointer | CompilerRefusal>(
+    args,
+    options ?? {},
+    options?.onProgress,
+  )
+  const pointer = readyPointer(answer, catalogueError)
+  const folder = join(output, 'native', pointer.scope)
+  const manifest = (await readCompiledManifest(pointer.url, (at) =>
+    readFile(join(folder, at)),
+  )) as unknown as CompilationResult
+  return compilationResult(manifest, pointer)
 }
 /**
  * Compiles many models in one compiler process. The compiler runs `workers` jobs at a time and

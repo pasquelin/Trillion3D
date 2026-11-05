@@ -50,7 +50,7 @@ use super::scene::Scene;
 use crate::hlod::flatten::gpu::layout::FILLED;
 use crate::hlod::flatten::gpu::pack::local;
 use crate::hlod::flatten::gpu::{
-    device, failed, held_bytes, scoped, unwritten_bytes, Batches, Program, Source,
+    device, failed, held_bytes, scoped, unwritten_bytes, Batches, Buffer, Program, Source,
 };
 use crate::plugins::scene::cancel;
 use layout::{echo, DOUBTFUL, ECHO_MASK, ECHO_SHIFT};
@@ -216,12 +216,12 @@ pub(super) fn measure(
         let _alone = device_turn();
         let uploaded = scoped(device, || {
             let buffer = device.buffer("distance field scene", bytes.len() as u64, FILLED)?;
-            device.queue().write_buffer(&buffer, 0, bytes);
+            device.write(&buffer, 0, bytes);
             Ok(buffer)
         })?;
         let layout = &passes.layout;
         let bound = uploaded.clone();
-        let bind = move |params: &wgpu::Buffer, items: &wgpu::Buffer, results: &wgpu::Buffer| {
+        let bind = move |params: &Buffer, items: &Buffer, results: &Buffer| {
             device.bind("distance field", layout, [params, &bound, items, results])
         };
         let size = (size_of::<Item>() as u64, size_of::<Value>() as u64);

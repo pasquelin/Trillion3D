@@ -239,5 +239,5 @@ pub mod cut;
 #[cfg(test)]
 mod golden;
 pub(crate) mod header;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub mod wasm;

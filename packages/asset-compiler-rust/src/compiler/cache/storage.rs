@@ -25,7 +25,7 @@ pub(crate) fn atomic_with<T>(
 fn temp_path(path: &Path) -> std::path::PathBuf {
     path.with_extension(format!(
         "tmp-{}-{:?}",
-        std::process::id(),
+        crate::support::system::process_id(),
         std::thread::current().id()
     ))
 }

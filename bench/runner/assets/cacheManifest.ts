@@ -1,7 +1,8 @@
 // The manifest of a compiled cache — pointer, root, pages and their column files — decoded whole,
 // and the directory its files live in.
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { readCompiledManifest } from '../../../packages/sdk-node/src/compiler/manifest.mts'
+import { readCompiledManifest } from '../../../packages/sdk-core/src/manifest/compiled.ts'
 import { readJson } from '../../../scripts/git/repository-files.ts'
 
 /** The pointer `manifest.json`, naming the root `clusters.json` to read next to it. */
@@ -13,7 +14,8 @@ interface ManifestPointer {
 export async function readCacheManifest(full: string) {
   const pointer = readJson(join(full, 'manifest.json')) as ManifestPointer
   const rootPath = join(full, pointer.url)
-  return { dir: dirname(rootPath), manifest: await readCompiledManifest(rootPath) }
+  const manifest = await readCompiledManifest(pointer.url, (at) => readFile(join(full, at)))
+  return { dir: dirname(rootPath), manifest }
 }
 
 /** True when the cache under `full` holds a transparent primitive (`clustered-blend`), read

@@ -5,9 +5,8 @@
 //! the bindings — lives in `flatten/gpu/layout.rs`.
 use super::super::seen::LAYERS;
 use super::super::sources::{CLAMP, MIRROR};
-use crate::hlod::flatten::gpu::layout::{
-    stack, wgsl_constants, NONE, READ, UNIFORM, WORKGROUP, WRITE,
-};
+use crate::hlod::flatten::gpu::layout::{stack, wgsl_constants, NONE, WORKGROUP};
+use crate::hlod::flatten::gpu::Binding::{self, Read, Uniform, Write};
 use trillion3d_page_codec::proxy::PROXY_CHILDREN;
 
 /// The deepest tree the walk takes, edges from the root to a leaf: a balanced tree of
@@ -138,8 +137,8 @@ pub(super) fn prelude() -> String {
 
 /// The bindings in order: the chunk's uniform, the scene, the materials and the texels read, the
 /// results written, the pages read.
-pub(super) fn bindings() -> Vec<wgpu::BindingType> {
-    let mut out = vec![UNIFORM, READ, READ, READ, WRITE];
-    out.extend((0..PIXEL_PAGES).map(|_| READ));
+pub(super) fn bindings() -> Vec<Binding> {
+    let mut out = vec![Uniform, Read, Read, Read, Write];
+    out.extend((0..PIXEL_PAGES).map(|_| Read));
     out
 }

@@ -1,69 +1,30 @@
 import { spawn, type ChildProcess, type ChildProcessByStdio } from 'node:child_process'
 import type { Readable, Writable } from 'node:stream'
-import type { CompilerEvent } from './contracts.ts'
+import type { CompilerEvent } from '../../../sdk-core/src/contracts/compilerJob.ts'
+import {
+  CANCEL_GRACE_MS,
+  COMPILER_CANCEL_LINE,
+  compilerOutcome,
+  compilerStreams,
+} from '../../../sdk-core/src/runtime/compilerRun.ts'
 import { currentCompilerExecutable } from './executable.mts'
-import { compilerError } from '../messages/catalogue.mts'
-import { lineReader } from './lines.mts'
+import { catalogueError, compilerError } from '../messages/catalogue.mts'
 
-/** Grace period between a cooperative cancel request on stdin and a hard kill. */
-export const CANCEL_GRACE_MS = 5000
-/**
- * A batch prints its summary whatever happened to its jobs: exit code 2 only says "not every job is
- * ready", and the summary says which ones were not. Reading the exit code alone turned a `partial`
- * batch — one model prepared, one refused — into an IO error carrying no jobs at all, although the
- * summary had already been decoded. A refusal of the batch itself (`{"status":"error"}`, no `jobs`)
- * is not a summary and still rejects.
- */
-function isBatchSummary(output: unknown): boolean {
-  const summary = output as { status?: unknown; jobs?: unknown } | null
-  return (
-    !!summary &&
-    Array.isArray(summary.jobs) &&
-    (summary.status === 'ready' || summary.status === 'partial' || summary.status === 'failed')
-  )
-}
-/** Reads the compiler's two streams: stderr's lines are its events, forwarded to `onEvent`, and the
- *  last line of stdout is its answer. */
+/** Reads the compiler's two streams (`compilerStreams`): stderr's lines are its events, forwarded
+ *  to `onEvent`, and the last line of stdout is its answer. */
 function readOutput(
   child: ChildProcessByStdio<Writable, Readable, Readable>,
   fail: (error: unknown) => void,
   onEvent?: (event: CompilerEvent) => void,
 ) {
-  let lastError: Error | null = null
-  let stdout = ''
+  const streams = compilerStreams(catalogueError, fail, onEvent)
   child.stdout.setEncoding('utf8')
   child.stderr.setEncoding('utf8')
-  // The answer is the last line the compiler writes out, read as stderr's events are.
-  const answer = lineReader(
-    (line) => {
-      stdout = line
-    },
-    () => fail(compilerError('COMPILER_LINE_LIMIT')),
-  )
-  child.stdout.on('data', answer)
-  child.stdout.on('end', answer.end)
-  const events = lineReader(
-    (line) => {
-      let event: CompilerEvent
-      try {
-        event = JSON.parse(line) as CompilerEvent
-      } catch {
-        lastError = compilerError('COMPILER_EXIT', line)
-        return
-      }
-      if (event.status === 'error')
-        lastError = compilerError(event.code ?? 'COMPILER_EXIT', event.message ?? line)
-      try {
-        onEvent?.(event)
-      } catch (error) {
-        fail(error)
-      }
-    },
-    () => fail(compilerError('COMPILER_LINE_LIMIT')),
-  )
-  child.stderr.on('data', events)
-  child.stderr.on('end', events.end)
-  return { answer: () => stdout, lastError: () => lastError }
+  child.stdout.on('data', streams.output)
+  child.stdout.on('end', streams.output.end)
+  child.stderr.on('data', streams.events)
+  child.stderr.on('end', streams.events.end)
+  return streams
 }
 
 /** Kills the child, which may already have exited. */
@@ -82,31 +43,6 @@ function spawnFailure(error: NodeJS.ErrnoException, executable: string) {
   if (error.code === 'EACCES')
     return compilerError('COMPILER_EXECUTABLE_NOT_EXECUTABLE', executable, { cause: error })
   return error
-}
-
-/** What the compiler's last stdout line and exit code make of the job: the pointer, or the error. */
-function closeOutcome<T>(
-  stdout: string,
-  code: number | null,
-  lastError: Error | null,
-): { value: T } | { error: unknown } {
-  let output: T | null = null
-  try {
-    output = JSON.parse(stdout) as T
-  } catch {
-    /* Missing or partial pointer: reported below. */
-  }
-  if (isBatchSummary(output)) return { value: output as T }
-  if (code !== 0) {
-    const refusal = output as { code?: string; message?: string } | null
-    return {
-      error: refusal?.code
-        ? compilerError(refusal.code, refusal.message)
-        : (lastError ?? compilerError('COMPILER_EXIT', `exit code ${code}`)),
-    }
-  }
-  if (!output) return { error: compilerError('COMPILER_NO_POINTER') }
-  return { value: output }
 }
 
 /**
@@ -138,7 +74,7 @@ export function runCompiler<T>(
     }
     const onAbort = () => {
       try {
-        child.stdin.write('{"cancel":"*"}\n')
+        child.stdin.write(COMPILER_CANCEL_LINE)
       } catch {
         /* stdin may be closed; the kill below still applies. */
       }
@@ -156,7 +92,7 @@ export function runCompiler<T>(
         finish(reject, compilerError('CANCELLED'))
         return
       }
-      const outcome = closeOutcome<T>(output.answer(), code, output.lastError())
+      const outcome = compilerOutcome<T>(output.answer(), code, output.lastError(), catalogueError)
       if ('error' in outcome) finish(reject, outcome.error)
       else finish(resolve, outcome.value)
     })

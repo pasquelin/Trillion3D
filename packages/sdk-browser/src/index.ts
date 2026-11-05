@@ -246,3 +246,12 @@ export type {
 } from '../../sdk-core/src/world/material/graph/inputs.ts'
 export type { Wire } from '../../sdk-core/src/world/material/graph/wired.ts'
 export type { TexelKind } from './materials/texture/floatTexels.ts'
+
+/** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events
+ *  and result (`docs/compiler/in-a-browser.md`). */
+export { BROWSER_RAM_BUDGET_MB, prepareInBrowser } from './compiler/browserCompile.ts'
+export type {
+  BrowserCompilation,
+  BrowserPrepareOptions,
+  BrowserSource,
+} from './compiler/browserCompile.ts'

@@ -6,7 +6,7 @@
 //! sends its next batch first; and the error scopes a batch's work runs inside, so a refusal of
 //! the device fails the step.
 use super::layout::{BATCH, WORKGROUP};
-use super::{failed, Device};
+use super::{failed, BindGroup, Buffer, Device, Encoder, Pipeline};
 use crate::plugins::scene::cancel;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -46,7 +46,7 @@ type Done = Arc<OnceLock<Instant>>;
 /// outcome once its callback ran, and the bytes copied.
 pub(crate) struct Reading {
     done: Done,
-    mapped: Receiver<Result<(), wgpu::BufferAsyncError>>,
+    mapped: Receiver<Result<(), String>>,
     bytes: u64,
 }
 
@@ -63,13 +63,12 @@ impl Device {
 
     /// `encoder` submitted, the moment its turn was taken and the end it will raise: the callback
     /// is asked for in the same turn, so the submission it follows is this one.
-    fn launch(&self, encoder: wgpu::CommandEncoder) -> (Instant, Done) {
+    fn launch(&self, encoder: Encoder) -> (Instant, Done) {
         let done = Done::default();
         let raised = done.clone();
         let started = self.turned(|| {
             let started = Instant::now();
-            self.queue.submit([encoder.finish()]);
-            self.queue.on_submitted_work_done(move || {
+            self.gpu.submit(encoder, move || {
                 let _ = raised.set(Instant::now());
             });
             started
@@ -90,7 +89,7 @@ impl Device {
         let started = Instant::now();
         let mut nap = FIRST_NAP;
         loop {
-            let polled = self.turned(|| self.device.poll(wgpu::PollType::Poll));
+            let polled = self.turned(|| self.gpu.poll());
             if let Some(answer) = ready()? {
                 return Ok(answer);
             }
@@ -112,7 +111,7 @@ impl Device {
     /// `encoder` submitted and waited for; how long it took, from its turn to the device's report.
     pub(crate) fn submit(
         &self,
-        encoder: wgpu::CommandEncoder,
+        encoder: Encoder,
         cancelled: &AtomicBool,
     ) -> crate::Result<Duration> {
         let (started, done) = self.launch(encoder);
@@ -121,12 +120,12 @@ impl Device {
 
     /// The first `bytes` of `from` copied into `to` and mapped for reading, submitted and not
     /// waited for: `read` reads them once the copy is done.
-    pub(crate) fn ask_read(&self, from: &wgpu::Buffer, to: &wgpu::Buffer, bytes: u64) -> Reading {
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        encoder.copy_buffer_to_buffer(from, 0, to, 0, bytes);
+    pub(crate) fn ask_read(&self, from: &Buffer, to: &Buffer, bytes: u64) -> Reading {
+        let mut encoder = self.gpu.encoder();
+        encoder.copy(from, 0, to, 0, bytes);
         let (sender, mapped) = std::sync::mpsc::channel();
         let (_, done) = self.launch(encoder);
-        to.map_async(wgpu::MapMode::Read, ..bytes, move |outcome| {
+        self.gpu.map_read(to, bytes, move |outcome| {
             let _ = sender.send(outcome);
         });
         Reading {
@@ -144,7 +143,7 @@ impl Device {
     pub(crate) fn read(
         &self,
         reading: Reading,
-        to: &wgpu::Buffer,
+        to: &Buffer,
         cancelled: &AtomicBool,
         read: &mut dyn FnMut(&[u8]),
     ) -> crate::Result<Instant> {
@@ -160,39 +159,32 @@ impl Device {
             Err(TryRecvError::Disconnected) => Err(failed("a read-back never mapped")),
         })?;
         outcome.map_err(failed)?;
-        read(&to.get_mapped_range(..bytes).map_err(failed)?);
-        to.unmap();
+        self.gpu.read_mapped(to, bytes, read).map_err(failed)?;
         Ok(copied)
     }
 
     /// `buffers` destroyed now and the device polled once: their memory goes back at once. Every
     /// submission that reads them was waited for, so none still does.
-    pub(crate) fn free(&self, buffers: &[wgpu::Buffer]) {
+    pub(crate) fn free(&self, buffers: &[Buffer]) {
         if buffers.is_empty() {
             return;
         }
-        buffers.iter().for_each(wgpu::Buffer::destroy);
-        let _ = self.turned(|| self.device.poll(wgpu::PollType::Poll));
+        buffers.iter().for_each(Buffer::destroy);
+        let _ = self.turned(|| self.gpu.poll());
     }
 
     /// The encoder of `pass` over the invocations `first..first + chunk`, its uniform written:
     /// the queue writes it before the encoder's submission, after every submission before it.
     fn chunk(
         &self,
-        (pass, group, params): (&wgpu::ComputePipeline, &wgpu::BindGroup, &wgpu::Buffer),
+        (pass, group, params): (&Pipeline, &BindGroup, &Buffer),
         first: usize,
         chunk: usize,
-    ) -> wgpu::CommandEncoder {
+    ) -> Encoder {
         let words = [first as u32, chunk as u32, 0, 0];
-        self.queue
-            .write_buffer(params, 0, bytemuck::cast_slice(&words));
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        {
-            let mut compute = encoder.begin_compute_pass(&Default::default());
-            compute.set_pipeline(pass);
-            compute.set_bind_group(0, group, &[]);
-            compute.dispatch_workgroups(chunk.div_ceil(WORKGROUP) as u32, 1, 1);
-        }
+        self.gpu.write(params, 0, bytemuck::cast_slice(&words));
+        let mut encoder = self.gpu.encoder();
+        encoder.dispatch(pass, group, chunk.div_ceil(WORKGROUP) as u32);
         encoder
     }
 
@@ -219,9 +211,9 @@ impl Device {
     /// from the time the one before took.
     pub(crate) fn dispatch(
         &self,
-        pass: &wgpu::ComputePipeline,
-        group: &wgpu::BindGroup,
-        params: &wgpu::Buffer,
+        pass: &Pipeline,
+        group: &BindGroup,
+        params: &Buffer,
         count: usize,
         pace: &mut Pace,
         cancelled: &AtomicBool,
@@ -244,9 +236,9 @@ impl Device {
     /// one behind the other while the job prepares its next batch, each as short as a waited one.
     pub(crate) fn send(
         &self,
-        pass: &wgpu::ComputePipeline,
-        group: &wgpu::BindGroup,
-        params: &wgpu::Buffer,
+        pass: &Pipeline,
+        group: &BindGroup,
+        params: &Buffer,
         count: usize,
         pace: &Pace,
         cancelled: &AtomicBool,
@@ -258,7 +250,7 @@ impl Device {
             |pace| pace.0,
             |_, first, chunk| {
                 let encoder = self.chunk((pass, group, params), first, chunk);
-                self.turned(|| self.queue.submit([encoder.finish()]));
+                self.turned(|| self.gpu.send(encoder));
                 Ok(())
             },
         )
@@ -271,18 +263,9 @@ pub(crate) fn scoped<T>(
     device: &Device,
     work: impl FnOnce() -> crate::Result<T>,
 ) -> crate::Result<T> {
-    let filters = [
-        wgpu::ErrorFilter::OutOfMemory,
-        wgpu::ErrorFilter::Internal,
-        wgpu::ErrorFilter::Validation,
-    ];
-    let scopes = filters.map(|filter| device.device.push_error_scope(filter));
+    let scopes = device.gpu.scopes();
     let done = work();
-    let mut caught = None;
-    for scope in scopes.into_iter().rev() {
-        caught = caught.or(pollster::block_on(scope.pop()));
-    }
-    match caught {
+    match scopes.pop() {
         Some(_) if matches!(&done, Err(e) if e.code == crate::CANCELLED) => done,
         Some(error) => Err(failed(error)),
         None => done,

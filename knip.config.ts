@@ -1,7 +1,8 @@
 // The SDK's source entries are public; the GPU proofs run on the bench, outside pnpm test.
 // `pageWorker.ts` and `pageIntegrationWorker.ts` are worker entry points: the pool and the
 // integration lane load them by URL, never by import; so do the physics session,
-// `physicsWorker.ts`, and the hardware benchmark, `benchmarkWorker.ts`.
+// `physicsWorker.ts`, the hardware benchmark, `benchmarkWorker.ts`, and the page's compiler,
+// `compilerHostWorker.ts` and `compilerThreadWorker.ts`.
 import type { KnipConfig } from 'knip'
 
 const config: KnipConfig = {
@@ -23,6 +24,8 @@ const config: KnipConfig = {
         'packages/sdk-browser/src/geometry/integration/pageIntegrationWorker.ts',
         'packages/sdk-browser/src/physics/physicsWorker.ts',
         'packages/sdk-browser/src/session/world/benchmarkWorker.ts',
+        'packages/sdk-browser/src/compiler/compilerHostWorker.ts',
+        'packages/sdk-browser/src/compiler/compilerThreadWorker.ts',
         // The public API's source (`scripts/sdkApi/sdk-api-model.ts`, `ENTRIES`): the facade below is
         // generated from these four entries, so every name they export is public.
         'packages/sdk-core/src/index.ts',

@@ -8,7 +8,7 @@ use super::chains::{bound, Pages};
 use super::layout::SURFACES;
 use super::scene::Scene;
 use crate::hlod::flatten::gpu::layout::FILLED;
-use crate::hlod::flatten::gpu::{scoped, Batches, Device, Owned, Passes};
+use crate::hlod::flatten::gpu::{scoped, Batches, Buffer, Device, Owned, Passes};
 use std::mem::size_of;
 use std::sync::atomic::AtomicBool;
 
@@ -32,7 +32,7 @@ pub(super) fn run<O: bytemuck::Pod>(
     let total: usize = rows.iter().map(Vec::len).sum();
     let (owned, chains) = scoped(device, || {
         // The copies into the bake's pages, then the uploads waited for.
-        let mut encoder = device.wgpu().create_command_encoder(&Default::default());
+        let mut encoder = device.encoder();
         let textures = (SURFACES + scene.surfaces.len() / 4) as u32;
         let chains = bound(device, (library, &scene.chains), textures, &mut encoder)?;
         let mut head = scene.head;
@@ -41,10 +41,10 @@ pub(super) fn run<O: bytemuck::Pod>(
             .chain(scene.surfaces.iter().copied())
             .chain(chains.records.iter().copied())
             .collect();
-        let upload = |label: &str, words: &[u32]| -> crate::Result<wgpu::Buffer> {
+        let upload = |label: &str, words: &[u32]| -> crate::Result<Buffer> {
             let bytes: &[u8] = bytemuck::cast_slice(words);
             let buffer = device.buffer(label, bytes.len() as u64, FILLED)?;
-            device.queue().write_buffer(&buffer, 0, bytes);
+            device.write(&buffer, 0, bytes);
             Ok(buffer)
         };
         let owned = Owned(vec![
@@ -60,7 +60,7 @@ pub(super) fn run<O: bytemuck::Pod>(
     let layout = &passes.layout;
     let (scene_buffer, materials_buffer) = (owned.0[0].clone(), owned.0[1].clone());
     let pages = chains.pages.clone();
-    let bind = move |params: &wgpu::Buffer, items: &wgpu::Buffer, results: &wgpu::Buffer| {
+    let bind = move |params: &Buffer, items: &Buffer, results: &Buffer| {
         let fixed = [params, &scene_buffer, &materials_buffer, items, results];
         device.bind("HLOD bake", layout, fixed.into_iter().chain(&pages))
     };

@@ -5,7 +5,8 @@
 //! of its own instead (`bound`). Each chain's levels are addressed from its page's start.
 use super::layout::{PIXEL_PAGES, TEXTURE_RECORDS};
 use crate::hlod::flatten::bake::sources::Library;
-use crate::hlod::flatten::gpu::{device, failed, scoped, Device, Owned};
+use crate::hlod::flatten::gpu::layout::{FILLED, WRITTEN};
+use crate::hlod::flatten::gpu::{device, failed, scoped, Buffer, Device, Encoder, Owned, Usage};
 use crate::trace::surface::material::Texels;
 use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
@@ -16,7 +17,7 @@ use std::sync::{Arc, PoisonError};
 const STAGING: u64 = 256 << 20;
 
 /// Where each chain of a bake lies, its binding and its byte offset there, and the pages bound.
-type Placed = (Vec<(usize, u64)>, Vec<wgpu::Buffer>);
+type Placed = (Vec<(usize, u64)>, Vec<Buffer>);
 
 /// A chain as laid in its pages: its page, its byte offset there, each level kept — its sides and
 /// its offset from the chain's start —, the finest levels left out where the whole chain is larger
@@ -93,15 +94,13 @@ impl Pages {
         let laid: Vec<Chain> = (chains.iter())
             .map(|chain| lay(chain, device.page_bytes(), &mut fill))
             .collect::<crate::Result<_>>()?;
-        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
-        let usage = usage | wgpu::BufferUsages::COPY_DST;
         let buffers = Owned(
             (fill.iter())
-                .map(|&bytes| device.buffer("texture page", bytes, usage))
+                .map(|&bytes| device.buffer("texture page", bytes, WRITTEN))
                 .collect::<crate::Result<_>>()?,
         );
         let flush = || {
-            let encoder = device.wgpu().create_command_encoder(&Default::default());
+            let encoder = device.encoder();
             device.submit(encoder, cancelled).map(drop)
         };
         let mut staged = 0u64;
@@ -109,9 +108,7 @@ impl Pages {
             let levels = &chain.levels()[at.skip as usize..];
             for ((_, _, texels), level) in levels.iter().zip(&at.levels) {
                 let offset = at.offset + u64::from(level[2]);
-                device
-                    .queue()
-                    .write_buffer(&buffers.0[at.page], offset, texels);
+                device.write(&buffers.0[at.page], offset, texels);
             }
             staged += at.bytes;
             if staged >= STAGING {
@@ -147,7 +144,7 @@ impl Library {
 /// owns on the device — the copies, an empty page —, destroyed with it.
 pub(super) struct Bound {
     pub records: Vec<u32>,
-    pub pages: Vec<wgpu::Buffer>,
+    pub pages: Vec<Buffer>,
     _own: Owned,
 }
 
@@ -160,7 +157,7 @@ pub(super) fn bound(
     device: &Device,
     (library, chains): (&Pages, &[Arc<Texels>]),
     textures: u32,
-    encoder: &mut wgpu::CommandEncoder,
+    encoder: &mut Encoder,
 ) -> crate::Result<Bound> {
     let found: Vec<&Chain> = chains.iter().map(|c| &library.chains[&key(c)]).collect();
     // Each page read, in the order the chains first read it.
@@ -184,7 +181,7 @@ pub(super) fn bound(
         copied(device, (library, &found), encoder, &mut owned)?
     };
     if pages.len() < PIXEL_PAGES {
-        let empty = device.buffer("texture page", 0, wgpu::BufferUsages::STORAGE)?;
+        let empty = device.buffer("texture page", 0, Usage::STORAGE)?;
         pages.resize(PIXEL_PAGES, empty.clone());
         owned.push(empty);
     }
@@ -213,8 +210,8 @@ pub(super) fn bound(
 fn copied(
     device: &Device,
     (library, found): (&Pages, &[&Chain]),
-    encoder: &mut wgpu::CommandEncoder,
-    owned: &mut Vec<wgpu::Buffer>,
+    encoder: &mut Encoder,
+    owned: &mut Vec<Buffer>,
 ) -> crate::Result<Placed> {
     let limit = device.page_bytes();
     let mut fill = vec![0u64];
@@ -236,13 +233,12 @@ fn copied(
             limit >> 20
         )));
     }
-    let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
-    let pages: Vec<wgpu::Buffer> = (fill.iter())
-        .map(|&bytes| device.buffer("texture page", bytes, usage))
+    let pages: Vec<Buffer> = (fill.iter())
+        .map(|&bytes| device.buffer("texture page", bytes, FILLED))
         .collect::<crate::Result<_>>()?;
     for (&chain, &(page, offset)) in found.iter().zip(&placed) {
         let source = &library.buffers.0[chain.page];
-        encoder.copy_buffer_to_buffer(source, chain.offset, &pages[page], offset, chain.bytes);
+        encoder.copy(source, chain.offset, &pages[page], offset, chain.bytes);
     }
     owned.extend(pages.iter().cloned());
     Ok((placed, pages))

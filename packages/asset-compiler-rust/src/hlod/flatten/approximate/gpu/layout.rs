@@ -3,9 +3,8 @@
 //! read them from the prelude generated here (`prelude`). What it lays out like the bake — the
 //! workgroup, the stack, the bindings — lives in `flatten/gpu/layout.rs`.
 use crate::hlod::flatten::approximate::winding::SHELL_WINDING;
-use crate::hlod::flatten::gpu::layout::{
-    stack, wgsl_constants, NONE, READ, UNIFORM, WORKGROUP, WRITE,
-};
+use crate::hlod::flatten::gpu::layout::{stack, wgsl_constants, NONE, WORKGROUP};
+use crate::hlod::flatten::gpu::Binding::{self, Read, Uniform, Write};
 use trillion3d_page_codec::proxy::PROXY_CHILDREN;
 
 /// The bit a binary tree node's first link carries when it is a leaf: its range follows.
@@ -66,6 +65,6 @@ pub(super) fn prelude() -> String {
 }
 
 /// The bindings in order: the chunk's uniform, the scene and the points read, the values written.
-pub(crate) fn bindings() -> Vec<wgpu::BindingType> {
-    vec![UNIFORM, READ, READ, WRITE]
+pub(crate) fn bindings() -> Vec<Binding> {
+    vec![Uniform, Read, Read, Write]
 }

@@ -176,8 +176,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // FrameExplained, FrameBound, GpuTimeWindow, GpuStageTime), and the verdicts that drew no
   // image (HELD_FRAME_VERDICTS). Each view mode names its group in the view list
   // (DiagnosticGroup, in the common entry).
+  // The model compiler in the page is public in the browser entry: `prepareInBrowser`, its
+  // default memory (BROWSER_RAM_BUDGET_MB) and its shapes (BrowserSource, BrowserPrepareOptions,
+  // BrowserCompilation).
   // The LLM kit is counted under its own entry (`trillion3d/llm`).
-  assert.equal(inventory.exports.length, 933)
+  assert.equal(inventory.exports.length, 938)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with
