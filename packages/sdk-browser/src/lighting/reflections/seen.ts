@@ -9,11 +9,19 @@ import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
 import { reflectionPastWgsl } from './past.ts'
 import { REFLECTION_REACH_WGSL } from './reach.ts'
 import { REFLECTION_DEPTH_BINDING } from './viewLayout.ts'
+import { hasDistanceFieldRepresentation } from '../distanceField/representationWgsl.ts'
 
 const seenText = (lanes: MarchLanes) => `fn reflectionThickness()->f32{
  return select(REFLECTION_THICKNESS,reflectionView.march.x/reflectionView.slab.x,slabPerspective(reflectionView.slab));
 }
 fn reflectionPlaneDepth(H:vec2f,cell:vec2f,plane:vec3f)->f32{return plane.x+dot(H-cell,plane.yz);}
+/** Whether the ray the screen stage left to the scene stage met a surface there (\`reflectionSceneAnswers\`), at the distance along it it hands over: the scene stage keeps to the screen's answer where the field does not hold that surface or no card lights it (\`reflectionMetAnswers\`, \`sceneTrace.ts\`). */
+var<private> reflectionScreenMet:bool;
+/** Whether the scene trace is asked first for the surface at \`at\`, the screen point \`H\`: the fields may hold it and it lies within their outermost box, so that the reflection does not follow what the camera sees (\`ReflectionView.fieldReach\`). Anything else stays the screen's: what no field stands for, what lies past them. */
+fn reflectionSceneAnswers(at:vec3f,H:vec2f)->bool{
+ let eye=select(view.display.yzw,view.camera.xyz,view.camera.w!=0.0);
+ return reflectionDone(REFLECTION_SCENE_TRACES)&&all(abs(at-eye)<vec3f(reflectionView.fieldReach))&&hasDistanceFieldRepresentation(surfaceFlagsAt(vec2i(H)));
+}
 fn reflectionSeenAnswer(P:vec3f,H:vec2f,along:f32,cell:vec2f,plane:vec3f,coord:vec2u,tested:bool)->RadianceAnswer{
  var seen=RadianceAnswer(vec3f(0.0),false,0.0);
  if(plane.x<=0.0){return seen;}
@@ -43,6 +51,12 @@ fn reflectionSeen(P:vec3f,N:vec3f,lobe:ReflectionLobe,ray:ReflectionRay,bias:f32
  var out=ReflectionSeen(RadianceAnswer(vec3f(0.0),false,0.0),distance(P,clear));
  if(marched.t<0.0){return out;}
  let H=ray.o+ray.d*marched.t;
+ // A hit the scene is asked for first: it is told where, to say whether its field and its cards hold what the screen met.
+ if(marched.plane.x>0.0&&reflectionSceneAnswers(worldAt(H.xy,reflectionPlaneDepth(H.xy,marched.pixel,marched.plane)),H.xy)){
+  reflectionScreenMet=true;
+  out.left=reflectionRayDistance(ray,marched.t);
+  return out;
+ }
  out.answer=reflectionSeenAnswer(P,H.xy,H.z,marched.pixel,marched.plane,coord,true);
  if(out.answer.hit){out.left=out.answer.distance;}
  return out;
@@ -107,7 +121,8 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,coord:vec2u)->RadianceA
  * goes to the next stage: a miss where the hit's vignette (`reflectionHitVignette`: the smaller of this image's and the one the light is
  * read from at the hit) is under the noise of the pixel `coord` (`reflectionEdgeNoise`), or — `tested`, the march's hits, not the far trace's — the depth the last image
  * kept at that place is not the depth the hit is expected at there (`reflectionPastAgrees`): a hit near
- * the border is answered by the screen only by chance, one on what the last image did not show there not at all, the scene stage taking the rest. A hit has no fade of its own, neither by its depth in the slab nor by the side its plane
+ * the border is answered by the screen only by chance, one on what the last image did not show there not at all,
+ * the scene stage taking the rest. A hit has no fade of its own, neither by its depth in the slab nor by the side its plane
  * faces: either gate turns on and off between neighbouring pixels at a thin surface, whose plane and slab depth jump from
  * one to the next, and breaks the reflection of a body the ray passes through into shards of its edges. Its radiance
  * is held to the ceiling of a ray (`reflectionClampRay`).
@@ -144,6 +159,7 @@ export const reflectionSeenWgsl = (
       REFLECTION_REACH_WGSL,
       SCREEN_MARCH_WGSL(group, REFLECTION_DEPTH_BINDING, lanes, undefined, false, probe),
       REFLECTION_CONSTANTS_WGSL,
+      hasDistanceFieldRepresentation,
       slabPerspective,
     ],
     `${seenText(lanes)}\n${DISTANT_TEXT}`,

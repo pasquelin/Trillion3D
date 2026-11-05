@@ -51,6 +51,16 @@ test('a screen hit stands against the noise of its pixel at the frame index modu
   )
   assert.ok(text.includes('let noise=reflectionEdgeNoise(coord);'))
   assert.ok(text.includes('if(reflectionHitVignette(H,past.pixel)<noise){return seen;}'))
+  assert.ok(
+    text.includes(
+      'return reflectionDone(REFLECTION_SCENE_TRACES)&&all(abs(at-eye)<vec3f(reflectionView.fieldReach))&&hasDistanceFieldRepresentation(surfaceFlagsAt(vec2i(H)));',
+    ),
+    "a march hit on what the fields hold within their box is the scene trace's",
+  )
+  assert.ok(
+    text.includes('reflectionScreenMet=true;') && !text.includes('tested&&reflectionSceneAnswers'),
+    'told where it met it, and never a far trace hit',
+  )
   // The march's hits also stand against the depth the last image kept at the place they landed; the far trace's do not.
   assert.ok(
     text.includes(
@@ -136,6 +146,7 @@ function stages(options: {
       reflectionOriginOnScreen: () => onScreen,
       reflectionRayLobe: (lobe: { R: Vec3 }) => ({ R: lobe.R }),
       reflectionRaySpan: () => ({}),
+      reflectionScreenMet: false,
       reflectionSeen: () => ({
         answer: answer(seen ?? { hit: false }),
         left: seen?.left ?? 0,

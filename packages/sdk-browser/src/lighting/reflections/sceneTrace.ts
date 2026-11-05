@@ -41,14 +41,36 @@ fn reflectionMarch(P:vec3f,R:vec3f,begin:f32,reach:f32,coord:vec2u,cone:f32)->Gd
 const HIT_WGSL = `/** The answer of a march that met a surface at \`marched\`: the cache's light there, fogged along the ray or the lit
  *  image where it agrees (\`reflectionSeenAt\`), read with the ray's cone angle \`cone\` — a black hit at the march's distance where no card gave any light. \`bias\` is the metres the march began
  *  from \`P\` along \`R\`. */
+var<private> reflectionHitCarded:bool;
 fn reflectionHitAnswer(P:vec3f,lobe:ReflectionLobe,marched:GdfTraceResult,bias:f32,coord:vec2u,cone:f32)->RadianceAnswer{
  let spread=reflectionHitSpread(cone);
  let origin=(P+lobe.R*bias)*REFLECTION_CENTIMETRES;
  let surface=scGlobalHit(origin,lobe.R,marched,spread,false,-1.0,reflectionDone(REFLECTION_HI_RES_SURFACE),coord);
  let at=(origin+lobe.R*marched.hitTime)/REFLECTION_CENTIMETRES;
  let distanceOf=bias+marched.hitTime/REFLECTION_CENTIMETRES;
+ reflectionHitCarded=surface.valid;
  if(!surface.valid){return RadianceAnswer(vec3f(0.0),true,distanceOf);}
  return RadianceAnswer(reflectionSeenAt(surface.radiance,at,surface.face,coord),true,distanceOf);
+}
+/** The screen's answer to a ray the screen stage left here having met a surface \`begin\` metres along it (\`reflectionScreenMet\`), where the march did not vouch for that surface: it met nothing there, nothing within two voxels of it (a mesh too small for its clipmap,
+ *  one whose field is not composited yet), or no card lights what it met. What the fields and the cards hold is the scene's, so that a reflection does not follow the camera; the rest stays what the screen shows.
+ *  The lit image where it holds the point, its \`w\` 0 where it does not, the march's answer then standing. */
+fn reflectionMetAnswers(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u)->vec4f{
+ let at=P+N*reflectionRayBias(P,N)+R*begin;
+ let noise=reflectionEdgeNoise(coord);
+ let held=reflectionLitHolds(at,viewToEye(at),noise);
+ return select(vec4f(0.0),held,reflectionHeldWins(held,noise));
+}
+/** Puts the screen's answer in \`answer\` where it holds (\`reflectionMetAnswers\`): the ray is settled, the triangles have nothing to add past what the screen met. */
+fn reflectionMetAnswer(answer:ptr<function,RadianceAnswer>,P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u)->bool{
+ let held=reflectionMetAnswers(P,N,R,begin,coord);
+ if(held.w<=0.0){return false;}
+ *answer=RadianceAnswer(reflectionClampRay(held.rgb),true,begin);
+ reflectionNearAt=-1.0;
+ return true;
+}
+fn reflectionMarchVouches(marched:GdfTraceResult,begin:f32,distanceOf:f32)->bool{
+ return marched.hitTime>=0.0&&reflectionHitCarded&&distanceOf<=begin+4.0*gdfView.centerExtent[marched.clipmap].w*gdfView.texel/REFLECTION_CENTIMETRES;
 }
 /** Where the screen's far trace of a ray from \`P\` along \`R\` begins, metres along it, \`stop\` when it has none: where the ray leaves the outermost clipmap of the
  *  field, pulled back by the share of the trace a jittered step spans. */
@@ -64,7 +86,15 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
  let none=ReflectionSceneTrace(RadianceAnswer(vec3f(0.0),false,0.0),false);
  reflectionFate=REFLECTION_FATE_NO_FIELD;
  reflectionWork=0u;
- if(gdfView.clipmaps==0u){return none;}
+ if(gdfView.clipmaps==0u){
+  // No field yet, or none: what the screen met stays what the screen shows.
+  var met=none.answer;
+  if(reflectionScreenMet&&reflectionMetAnswer(&met,P,N,lobe.R,begin,coord)){
+   reflectionFate=REFLECTION_FATE_HIT;
+   return ReflectionSceneTrace(met,false);
+  }
+  return none;
+ }
  let bias=reflectionView.reach.x;
  let far=reflectionFar();
  let reach=far-bias;
@@ -82,10 +112,11 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
   reflectionNearAt=select(-1.0,bias+nearest/REFLECTION_CENTIMETRES,nearest>=0.0);
   // @cut march -> ReflectionSceneTrace(answer,open) keep: if(f32(marched.hitTime)+f32(marched.steps)+f32(marched.clipmap)+f32(start)+f32(bias)+f32(P.x)+f32(lobe.R.x)+f32(begin)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
   if(marched.hitTime>=0.0){
-   // The march met a surface: the cache gives its light; one it holds none of answers nothing.
+   // The march met a surface: the cache gives its light; one it holds none of is black.
    answer=reflectionHitAnswer(P,lobe,marched,bias,coord,cone);
    open=false;
   }
+  if(reflectionScreenMet&&!reflectionMarchVouches(marched,begin,answer.distance)&&reflectionMetAnswer(&answer,P,N,lobe.R,begin,coord)){open=false;}
  }
  // @cut hit -> ReflectionSceneTrace(answer,open) keep: if(f32(answer.color.x)+f32(answer.distance)+select(0.0,1.0,answer.hit)+select(0.0,1.0,open)+f32(reflectionWork)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
  reflectionFate=select(REFLECTION_FATE_OPEN,REFLECTION_FATE_HIT,answer.hit);

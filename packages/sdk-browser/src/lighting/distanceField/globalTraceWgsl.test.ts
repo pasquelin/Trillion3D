@@ -215,19 +215,23 @@ test('the clipmaps grow with the view distance while rays are marched: one at th
     ...more,
   })
   // The first clipmap reaches 2 500 and each next twice the one before: the fifth 40 000, the sixth 80 000.
-  assert.equal(count({}), 4, 'the view distance of 20 000 asks for none')
+  assert.equal(
+    count({}),
+    6,
+    'the view distance of 80 000 asks for two more, so a reflected ray meets what stands far off',
+  )
   assert.equal(count(view(39999)), 4)
   assert.equal(count(view(40000)), 5)
   assert.equal(count(view(79999)), 5)
   assert.equal(count(view(80000)), 6)
   assert.equal(count(view(10_000_000)), 6, 'held to 6')
   // Three asked: the fourth reaches 20 000, the fifth 40 000.
-  assert.equal(count({ globalDistanceFieldClipmaps: 3 }), 4)
+  assert.equal(count(view(20000, { globalDistanceFieldClipmaps: 3 })), 4)
   assert.equal(count(view(40000, { globalDistanceFieldClipmaps: 3 })), 5)
   assert.equal(count(view(79999, { globalDistanceFieldClipmaps: 5 })), 5)
   assert.equal(count(view(80000, { globalDistanceFieldClipmaps: 5 })), 6)
   // The fast camera mode adds its own, after.
-  assert.equal(count({ globalDistanceFieldFastCameraMode: true }), 5)
+  assert.equal(count(view(20000, { globalDistanceFieldFastCameraMode: true })), 5)
   // A field no ray is marched through keeps the clipmaps the options ask.
   assert.equal(numClipmaps(resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, view(80000))), 4)
 })

@@ -194,13 +194,17 @@ test('the reflections have the reference’s levels: off, then the rows medium, 
     const s = reflections({ reflectionRadianceCache: false, ...options })
     return [s.screenTraces, s.distantTraces, s.sampleSceneColor]
   }
-  assert.deepEqual(flags({}), [true, true, true])
+  assert.deepEqual(
+    flags({}),
+    [true, true, false],
+    'a scene hit takes no lit image by default (declared)',
+  )
+  assert.deepEqual(flags({ reflectionSampleSceneColor: 1 }), [true, true, true])
   assert.deepEqual(flags({ reflectionScreenTraces: false }), [false, false, false])
   assert.deepEqual(flags({ reflectionScreenTraces: false, reflectionSampleSceneColor: 2 }), [
     false,
     false,
     true,
   ])
-  assert.deepEqual(flags({ reflectionSampleSceneColor: 0 }), [true, true, false])
   assert.equal(Math.round(reflections({}).sampleFacing * 1e4) / 1e4, 0.0872, 'cos 85°')
 })

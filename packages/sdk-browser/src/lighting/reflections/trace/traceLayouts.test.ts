@@ -234,7 +234,7 @@ test('a screen hit is final and a miss is listed with the distance it reached: n
   const program = reflectionTraceShader(false)
   assert.ok(
     program.includes(
-      'return ReflectionMissed(vec2u(g.x|(g.y<<16u),bitcast<u32>(b.distance)),true);',
+      'return ReflectionMissed(vec2u(g.x|(g.y<<16u),(bitcast<u32>(b.distance)&~1u)|select(0u,1u,reflectionScreenMet)),true);',
     ),
   )
   assert.ok(
@@ -242,6 +242,7 @@ test('a screen hit is final and a miss is listed with the distance it reached: n
       'reflectionSceneStage(own.P,own.topN,stored.ray,bitcast<f32>(missed.y),g,stored.cone,stored.firstPerson)',
     ),
   )
+  assert.ok(program.includes('reflectionScreenMet=(missed.y&1u)!=0u;'), 'the scene stage is told')
   for (const gone of ['partialOut', 'partialIn', 'reflectionChain', 'reflectionTake', 'confidence'])
     assert.ok(!program.includes(gone), gone)
   assert.ok(!('partialOut' in B) && !('partialIn' in B))

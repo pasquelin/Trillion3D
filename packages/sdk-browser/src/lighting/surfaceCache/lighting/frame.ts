@@ -22,7 +22,7 @@ import { lightProfileResources } from '../../lightProfile/frame.ts'
 import { lightProfileStandIn } from '../../lightProfile/profileStandIn.ts'
 import { cloudShadowStandIn } from '../../atmosphere/cloudShadowStandIn.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
-import { fieldSettingsOf, keptStreamingView, reachOf, surfaceHitReads } from '../frame.ts'
+import { fieldSettingsOf, keptStreamingView, cardsKeptTo, surfaceHitReads } from '../frame.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import { createSurfaceLighting, encodeLighting, settleImages } from './surfaceLighting.ts'
 import { beginLighting } from './beginLighting.ts'
@@ -106,7 +106,7 @@ export function lightSurfaceCache(
       feedback: state.feedback.buffer,
       direction: cameraForward<[number, number, number]>([0, 0, 0], frame.cam.world),
       transportEpoch: lights.store.transportEpoch,
-      meshReach: reachOf(rt, state) + state.settings.surfaceCacheCardCaptureMargin,
+      meshReach: cardsKeptTo(rt, state),
       probes: traces || mirrorsAlone,
       mirrorsAlone,
       image: {

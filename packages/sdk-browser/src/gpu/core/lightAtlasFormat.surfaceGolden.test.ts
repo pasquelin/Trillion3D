@@ -34,9 +34,9 @@ const digest = (value: unknown) =>
 // Re-pinned 29/10 (diff of the generated programs against HEAD): the scene trace's geometry in one buffer and its any-hit test (`stMaskKeeps`, `rays/sceneTrace/sceneMaskWgsl.ts`) changed only the programs that list the scene trace — SURFACE_CACHE_SHADOW_TRACE*, SURFACE_CACHE_RADIOSITY_TRACED, REFLECTION_TRACE_HARDWARE_SHADER and CACHE_TRACED_PROGRAM; the others changed for the hit read's `hiRes` argument of `scEvaluate` (every program that lists the surface cache's hit: SURFACE_CACHE_RESAMPLE*, TRANSLUCENCY_GI_TRACE*, CACHE_TRACE_PROGRAM), the lobes' `coatSampleAlpha2` (every REFLECTION_TRACE_* shader) and the radiosity trace's comments (SURFACE_CACHE_RADIOSITY_TRACE_WGSL).
 // Re-pinned 01/11, none of it the surface cache's word format: a box of a walk is tested from where its ray starts (`rayBoxFrom`), in every program that walks the scene's trees; the reflections' scene stage lists its mirror rays for the triangles (`trace/trace.ts`).
 const WORD_PROGRAMS = {
-  REFLECTION_TRACE_SHADER: '6d8edce9409396c0',
-  REFLECTION_TRACE_STATISTICS_SHADER: '58554bda889738e2',
-  SURFACE_CACHE_RESOLVE_WGSL: '3d49d6105d5fd6bf',
+  REFLECTION_TRACE_SHADER: 'da8ce46599058617',
+  REFLECTION_TRACE_STATISTICS_SHADER: '3ea2153304321d92',
+  SURFACE_CACHE_RESOLVE_WGSL: '5eb7647790a0b781',
   SURFACE_CACHE_RESAMPLE_WGSL: 'f251a94f1c7f371c',
   SURFACE_CACHE_RESAMPLE_COMPRESSED_WGSL: 'ca53ed82efb677b1',
   SURFACE_CACHE_RESAMPLE_LIGHTING_WGSL: '4183c478e21f2cbe',
@@ -74,13 +74,13 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_LIGHT_TILE_COMPACT: '3f284a690974065a',
   SURFACE_CACHE_COMBINE: 'ea6e1e372eb3d0e2',
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
-  TRANSLUCENCY_GI_TRACE: '691c6ff8a1da7a8e',
-  TRANSLUCENCY_GI_TRACE_PACKED: '7a8755b311ef43b6',
-  REFLECTION_TRACE_HARDWARE_SHADER: '5b81fa576da43ab0',
-  REFLECTION_TRACE_NATIVE_SHADER: 'd49e244ab33dd9ac',
-  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '78f08012f3ecbb55',
-  REFLECTION_TRACE_POLYFILL_SHADER: '49af6c0c72deff8d',
-  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'fb49f6c7a71277aa',
+  TRANSLUCENCY_GI_TRACE: 'c8613fa9ef241786',
+  TRANSLUCENCY_GI_TRACE_PACKED: 'd01685bd3b4ea5b9',
+  REFLECTION_TRACE_HARDWARE_SHADER: '5172aaae77873b3f',
+  REFLECTION_TRACE_NATIVE_SHADER: '4934b1f64260adad',
+  REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '1adf67e4de88c1a9',
+  REFLECTION_TRACE_POLYFILL_SHADER: 'f87627348901ed46',
+  REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: '812f7ada2a3f8af5',
   CACHE_TRACED_PROGRAM: '1cfc3db22c3d6b3b',
   CACHE_TRACE_PROGRAM: 'e7ec83fa5f59c1a1',
 }
@@ -145,6 +145,8 @@ test('the word format writes, in the surface cache and the passes that read it, 
   // traced radiance): the surface cache's own programs unchanged. Re-pinned after c9's deduplication sweeps of 29/10: the shared helpers
   // (table words, depth, segment-box span, vignette, held layers) declared once, the same operations; the direct mesh pass's layout lost the
   // view cascade's subsurface colour, which only its transmission read, never on for the cards.
+  // Re-pinned for the panes in the cards and the screen's hits left to the scene trace (5/11): the resolve multiplies a card's diffuse colour by the
+  // cover its capture wrote (`SURFACE_CACHE_RESOLVE_WGSL`), the trace leaves a march hit on what the fields hold to the scene (`REFLECTION_TRACE_*`).
   // Re-pinned for the shadows through the distance fields (30/10): the direct light reads the masks alone (no light function, cloud, profile or field
   // binding, no ray of its own), the shadow trace's text is shared with the passes of `fieldShadowWgsl.ts` (the byte answered by `traceAnswer`), and the
   // direct mesh pass's layout gave way to those passes' (`layoutsField`); the traced shadows' layouts (`layoutsShadow`) are unchanged.

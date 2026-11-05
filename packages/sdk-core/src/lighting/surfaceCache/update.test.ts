@@ -41,7 +41,7 @@ function updated(changes: Partial<typeof defaults>) {
   const work = updateSurfaceCache(cache, settings, {
     origins: [[0, 0, 0]],
     orthographic: false,
-    clipmapExtent: 100000,
+    reach: 100000,
   })
   return { cache, work }
 }
@@ -77,7 +77,7 @@ test('a cache recaptured every image is emptied each image and captures without 
     return updateSurfaceCache(cache, settings, {
       origins: [[0, 0, 0]],
       orthographic: false,
-      clipmapExtent: 100000,
+      reach: 100000,
     })
   }
   assert.equal(again({}).reset, false)
@@ -108,7 +108,7 @@ test('the debugging reset, the pre-exposure of the cards’ light and the forced
   const view = {
     origins: [[0, 0, 0]] as [number, number, number][],
     orthographic: false,
-    clipmapExtent: 100000,
+    reach: 100000,
   }
   const { cache } = updated({})
   // The first image made the atlas under the pre-exposure it was given (none: 0); the next one is not reset unless asked.
@@ -126,7 +126,7 @@ test('the format the atlas stores its light in makes the atlas again and empties
   const view = {
     origins: [[0, 0, 0]] as [number, number, number][],
     orthographic: false,
-    clipmapExtent: 100000,
+    reach: 100000,
   }
   const { cache } = updated({})
   // The first image made the atlas in the format it was given; an image that names none keeps it.

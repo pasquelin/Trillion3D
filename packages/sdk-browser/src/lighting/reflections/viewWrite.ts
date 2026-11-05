@@ -53,6 +53,8 @@ export type ReflectionFrame = {
   /** The sphere that holds the stand-ins of the first-person objects (`ReflectionView.firstPerson`, `firstPersonBounds.ts`): its centre in the world, then its radius; none
    *  when absent or its radius is 0. */
   firstPerson?: ArrayLike<number>
+  /** The metres from the eye along an axis a ray through the fields can meet a surface the cards light (`litFieldReach`): a screen hit on a surface the fields hold within them is the scene trace's (`ReflectionView.fieldReach`); none when absent. */
+  fieldReach?: number
   /** What a ray may spend and which of its stages run (`reflectionOptions.ts`): the settings' defaults when absent. */
   settings?: ReflectionSettings
   /** The pre-exposure this image's light is written multiplied by: the ceiling of a ray's radiance, in the display's white, is divided by it,
@@ -295,6 +297,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     )
     staged[REFLECTION_VIEW_AT.reconstructionScale] = trace.reconstructionRoughnessScale
     staged[REFLECTION_VIEW_AT.firstPersonMinimum] = trace.firstPersonMinimumHitDistance
+    staged[REFLECTION_VIEW_AT.fieldReach] = trace.screenFieldlessOnly ? (frame.fieldReach ?? 0) : 0
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }
 }
