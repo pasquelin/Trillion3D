@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { webgpuPagesEngine } from '../backend/pages.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
@@ -11,6 +10,7 @@ import { backendOf, quadScene, camera, quadBackend } from '../backend/testScenes
 import type { RasterView } from '../backend/runtime.ts'
 import {
   assertOccluderImage,
+  occluderManifest,
   occluderScene,
   preparedOccluderRun,
 } from '../backend/testOccluder.fixture.ts'
@@ -20,18 +20,8 @@ import { MODE_DEPTH, rasterEntry } from '../../visibility/raster/contract.ts'
 test('GPU Hi-Z builds the pyramid after the main pass, whose depth the buffer exports to level zero', async () => {
   installGpuGlobals()
   const scene = occluderScene()
-  const { source, metadata: occluderMetadata, indices, associations, geometry, material } = scene
-  const metadata: ClusterManifest = {
-    ...occluderMetadata,
-    formatVersion: 1,
-    status: 'ready',
-    key: 'occluder',
-    scope: 'full',
-    sourceTriangles: 4,
-    selectedTriangles: 4,
-    selectedNodes: 0,
-    totalNodes: 0,
-  }
+  const { source, indices, associations, geometry, material } = scene
+  const metadata = occluderManifest(scene)
   const viewport: [number, number] = [32, 32]
   const collected = collectClusterPages(source, graphDraws(source, associations), metadata, indices)
   const { device, passes, dispatches, textures, draws } = fakeDevice({

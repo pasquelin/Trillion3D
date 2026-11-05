@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { MeasuredWorld } from '../explorer.ts'
 import { sessionOptions } from './options.ts'
 import { worldSwitches } from './switches.ts'
 import {
@@ -8,6 +7,7 @@ import {
   GRADE_FIELDS,
 } from '../../../../sdk-core/src/contracts/colorGradingOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { recording } from './switches.fixture.ts'
 
 /** No frame drawn yet. */
 const unseen = { last: null }
@@ -15,12 +15,7 @@ const unseen = { last: null }
 // The film effects' settings are a family by rule (`FILM_RULES`), in the image effects' quality group:
 // the page's are written into the session once opened and, after, in place; a preset writes two.
 test('the film effects are the page’s setting, applied once each, over the preset’s', () => {
-  const written: unknown[][] = []
-  const setters = { setFilm: (...write: unknown[]) => void written.push(write) }
-  const explorer = new Proxy(setters, {
-    get: (held, name) => held[name as keyof typeof held] ?? (() => {}),
-  }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const { explorer, written, runtime } = recording('setFilm')
   const switches = worldSwitches({ filmGrainIntensity: 0.3 }, () => runtime, unseen)
   assert.deepEqual(
     [switches.film.filmGrainIntensity, switches.film.filmGrainShadowsMax],
@@ -57,11 +52,7 @@ test('the film effects are the page’s setting, applied once each, over the pre
 // The colour grading's settings are a family by rule (`COLOR_GRADING_RULES`), in the same group, written
 // into the session once opened and in place after; no preset writes one (the reference's rows are the defaults).
 test('the colour grading is the page’s setting, applied once each; no preset moves it', () => {
-  const written: unknown[][] = []
-  const setters = { setColorGrading: (...write: unknown[]) => void written.push(write) }
-  const get = (held: typeof setters, name: string) => held[name as keyof typeof held] ?? (() => {})
-  const explorer = new Proxy(setters, { get }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const { explorer, written, runtime } = recording('setColorGrading')
   const switches = worldSwitches({ whiteTemperature: 5000 }, () => runtime, unseen)
   const { colorGrading } = switches
   assert.deepEqual([colorGrading.whiteTemperature, colorGrading.filmSlope], [5000, 0.88])

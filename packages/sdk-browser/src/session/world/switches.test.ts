@@ -5,6 +5,7 @@ import { sessionOptions } from './options.ts'
 import { worldSwitches } from './switches.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import { DEFAULT_PIXEL_ERROR } from '../../../../sdk-core/src/lod/policy.ts'
+import { idleRuntime, recording } from './switches.fixture.ts'
 
 /** No frame drawn yet. */
 const unseen = { last: null }
@@ -16,19 +17,6 @@ function session() {
     setTemporalAntialiasing: (next: string) => void written.push(next),
   } as unknown as MeasuredWorld
   return { explorer, written }
-}
-
-/** An open session that takes every switch and records those written through `setter`. */
-function recording(setter: string) {
-  const written: unknown[][] = []
-  const setters: Record<string, unknown> = {
-    [setter]: (...write: unknown[]) => void written.push(write),
-  }
-  const explorer = new Proxy(setters, {
-    get: (held, name) => held[name as string] ?? (() => {}),
-  }) as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
-  return { explorer, written, runtime }
 }
 
 // #363: `createWorld(…, { temporalAntialiasing: false })` opens its sessions with it off, and
@@ -59,7 +47,7 @@ test('temporal antialiasing is given to the session and switched in place', () =
 })
 
 test("a scene's level sits below the preset and the page, the first scene naming one deciding", () => {
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const runtime = idleRuntime()
   const switches = worldSwitches({}, () => runtime, unseen)
   switches.sceneTemporalAntialiasing('low')
   switches.sceneTemporalAntialiasing('high')
@@ -74,7 +62,7 @@ test("a scene's level sits below the preset and the page, the first scene naming
 })
 
 test('temporal antialiasing is at its finest level by default, the level resolved read back', () => {
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const runtime = idleRuntime()
   const switches = worldSwitches({}, () => runtime, unseen)
   assert.equal(switches.held.temporalAntialiasing, 'max', 'the finest level by default')
   assert.equal(switches.temporalAntialiasing, 'max', 'before a session: what the page asked')
@@ -118,7 +106,7 @@ test('the screen error and the bounce are the page’s settings, applied once ea
     setPixelError: (value: number) => void errors.push(value),
     setBounce() {},
   } as unknown as MeasuredWorld
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const runtime = idleRuntime()
   const switches = worldSwitches({}, () => runtime, unseen)
   assert.equal(
     sessionOptions({}, switches.held).pixelError,
@@ -288,7 +276,7 @@ test('the resolution asked at creation is the render scale, unless the page give
 })
 
 test('a switch the session reads once as it opens is given by the creation option', () => {
-  const runtime = { explorer: null as MeasuredWorld | null, renew() {}, invalidate() {} }
+  const runtime = idleRuntime()
   const off = worldSwitches({}, () => runtime, unseen)
   assert.equal(off.ruled().reflectionStatistics, false, 'off unless asked')
   const options = { reflectionStatistics: true, oitSortedPixels: true }

@@ -5,6 +5,7 @@ import { VG_PARAMS_STRIDE, type VoxelGridPasses } from './gridPasses.ts'
 import type { GridSource } from './gridRasterize.ts'
 import { encodeOrthoGrid, type OrthoGridSettings } from './orthoGridBuild.ts'
 import type { GridView } from './gridPlan.ts'
+import { GRID_SETTINGS } from './gridSettings.fixture.ts'
 
 // ---------- The order the passes are encoded in, on a recording device.
 
@@ -32,18 +33,7 @@ const stage = { layout: {}, pipeline: { get: () => ({}) } }
 const passes = new Proxy({}, { get: () => stage }) as unknown as VoxelGridPasses
 
 const SETTINGS: OrthoGridSettings = {
-  maxTraceDistance: 30000,
-  downsampleFactor: 1,
-  minimumVoxelSizeInFrustum: 0.1,
-  minimumVoxelSizeOutsideFrustum: 100,
-  bottomLevelGridResolution: 4,
-  indirectionGrid: true,
-  indirectionGridResolution: 4,
-  frustumGridShadingRate: 4,
-  orthoGrid: true,
-  orthoGridShadingRate: 4,
-  frustumGridDepthSliceCount: 512,
-  farPlaneAutoTransition: true,
+  ...GRID_SETTINGS,
   bottomLevelMemoryMegabytes: 1,
   homogeneousThreshold: 0.001,
   majorantGrid: true,

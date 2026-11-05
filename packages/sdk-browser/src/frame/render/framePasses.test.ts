@@ -12,9 +12,11 @@ import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { occluderScene, preparedOccluderRun } from '../backend/testOccluder.fixture.ts'
-import { DEFAULT_SCOPE } from '../../../../sdk-core/src/contracts/base.ts'
-import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
+import {
+  occluderManifest,
+  occluderScene,
+  preparedOccluderRun,
+} from '../backend/testOccluder.fixture.ts'
 import {
   DAG_SELECTION_PASS,
   MATERIAL_COMPUTE_PASS,
@@ -36,17 +38,7 @@ test('the compute steps of a visibility image that follow one another are one pa
   installGpuGlobals()
   const gpu = fakeDevice(BACKEND)
   const scene = occluderScene()
-  const metadata: ClusterManifest = {
-    formatVersion: 0,
-    status: 'ready',
-    key: 'test-occluder',
-    scope: DEFAULT_SCOPE,
-    sourceTriangles: 0,
-    selectedTriangles: 0,
-    selectedNodes: 0,
-    totalNodes: 0,
-    ...scene.metadata,
-  }
+  const metadata = occluderManifest(scene)
   const collected = collectClusterPages(
     scene.source,
     graphDraws(scene.source, scene.associations),
