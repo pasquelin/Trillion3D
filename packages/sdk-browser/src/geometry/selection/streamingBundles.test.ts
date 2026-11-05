@@ -10,16 +10,20 @@ import { engineCamera } from '../../camera/camera.fixture.ts'
 import { createHeldResidency } from '../cut/held.fixture.ts'
 import { graphDraws } from './drawSource.ts'
 
-test('a streaming bundle is one request that makes every cluster it carries drawable', () => {
-  const fixture = dagFixture()
-  const bundled = withBundles(fixture)
-  const { roots, allPages } = collectClusterPages(
+/** The collection of the DAG fixture with no page held yet: every page is missing, and allowed so. */
+const collectedOf = (fixture: ReturnType<typeof dagFixture>) =>
+  collectClusterPages(
     fixture.source,
     graphDraws(fixture.source, fixture.associations),
     fixture.metadata,
     new Map(),
     { allowMissing: true },
   )
+
+test('a streaming bundle is one request that makes every cluster it carries drawable', () => {
+  const fixture = dagFixture()
+  const bundled = withBundles(fixture)
+  const { roots, allPages } = collectedOf(fixture)
   const byUrl = indexPagesByUrl(allPages)
   assert.deepEqual(
     [...byUrl.keys()].sort(),
@@ -60,13 +64,7 @@ test('a streaming bundle is one request that makes every cluster it carries draw
 test('only the root bundle resident still covers the surface once', () => {
   const fixture = dagFixture()
   const bundled = withBundles(fixture)
-  const { roots, allPages } = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    new Map(),
-    { allowMissing: true },
-  )
+  const { roots, allPages } = collectedOf(fixture)
   assert.deepEqual(
     rootCoverage(roots).map((page) => pageRequestUrl(page)),
     ['bundle-roots'],

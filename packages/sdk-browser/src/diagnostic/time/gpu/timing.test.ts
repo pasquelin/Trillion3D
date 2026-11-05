@@ -4,14 +4,20 @@ import assert from 'node:assert/strict'
 import { createGpuTiming } from './timing.ts'
 import { READBACKS } from './encoder.ts'
 
-test('an image spanning two encoders yields one sample whose passes carry their own duration in submission order', async () => {
-  const f = timedDevice(),
+/** A timed device with a timing over it, the samples it reports gathered. */
+function timingOf(supported = true) {
+  const f = timedDevice(supported),
     samples: any[] = []
   const timer = createGpuTiming(f.device, {
     onSample(sample) {
       samples.push(sample)
     },
   })
+  return { f, samples, timer }
+}
+
+test('an image spanning two encoders yields one sample whose passes carry their own duration in submission order', async () => {
+  const { f, samples, timer } = timingOf()
   const selection = timer.createEncoder(1)
   selection.beginComputePass({ label: 'selection' }).end()
   selection.finish()
@@ -63,13 +69,7 @@ test('an image spanning two encoders yields one sample whose passes carry their 
   )
 })
 test('unsupported timestamps allocate nothing and report no sample', () => {
-  const f = timedDevice(false),
-    samples: any[] = []
-  const timer = createGpuTiming(f.device, {
-    onSample(sample) {
-      samples.push(sample)
-    },
-  })
+  const { f, samples, timer } = timingOf(false)
   const encoder = timer.createEncoder(1)
   encoder.beginComputePass({ label: 'plain' })
   encoder.finish()
@@ -82,13 +82,7 @@ test('unsupported timestamps allocate nothing and report no sample', () => {
   timer.dispose()
 })
 test('missing or reversed timestamps invalidate only that pass and the next image stays measurable', async () => {
-  const f = timedDevice(),
-    samples: any[] = []
-  const timer = createGpuTiming(f.device, {
-    onSample(sample) {
-      samples.push(sample)
-    },
-  })
+  const { f, samples, timer } = timingOf()
   const encoder = timer.createEncoder(1)
   encoder.beginComputePass({ label: 'empty' }).end()
   encoder.beginComputePass({ label: 'lighting' }).end()
@@ -117,13 +111,7 @@ test('missing or reversed timestamps invalidate only that pass and the next imag
   timer.dispose()
 })
 test('an unsubmitted part, a busy readback and a failed mapping each leave the timing usable and counted', async () => {
-  const f = timedDevice(),
-    samples: any[] = []
-  const timer = createGpuTiming(f.device, {
-    onSample(sample) {
-      samples.push(sample)
-    },
-  })
+  const { f, samples, timer } = timingOf()
   const orphan = timer.createEncoder(1)
   orphan.beginComputePass({ label: 'never submitted' }).end()
   const render = timer.createEncoder(1)
@@ -176,9 +164,7 @@ test('the sampling cadence bounds how many images are measured, each with its ne
 })
 // The name a pass without label falls back to: no declaration names it (`passLabels.test.ts`).
 test('a timed pass without label is named after the method that began it', async () => {
-  const f = timedDevice(),
-    samples: any[] = []
-  const timer = createGpuTiming(f.device, { onSample: (sample) => void samples.push(sample) })
+  const { samples, timer } = timingOf()
   const encoder = timer.createEncoder(1)
   encoder.beginRenderPass({ colorAttachments: [] }).end()
   encoder.beginComputePass().end()

@@ -1,7 +1,7 @@
 // The format an atlas of light is stored in: chosen by the setting and the device, one WGSL source for the four, and the word format writing the text the passes held before the setting.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { digest } from './lightAtlasFormat.digest.fixture.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
 import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
@@ -53,12 +53,6 @@ import {
 const CACHE_TRACE_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, false)
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
 const CACHE_SPLAT_PROGRAM = cacheSplatProgramOf(WORD_LIGHT_FORMAT)
-const digest = (value: unknown) =>
-  createHash('sha256')
-    .update(typeof value === 'string' ? value : JSON.stringify(value))
-    .digest('hex')
-    .slice(0, 16)
-
 const TIER1 = { has: (name: string) => name === 'texture-formats-tier1' }
 const NONE = { has: () => false }
 

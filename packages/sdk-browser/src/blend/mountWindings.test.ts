@@ -7,7 +7,7 @@ import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { surfaceOf } from '../geometry/pages/surface.ts'
 import { createBlendCopyRecord } from '../geometry/cluster/blendCopyRecord.ts'
-import { blendSceneOf } from './plan/plan.fixture.ts'
+import { blendSceneOf, blendSceneWithRecords } from './plan/plan.fixture.ts'
 import { prepareWebgpuBlend } from './prepare.ts'
 import { buildBlendStatics } from './statics.ts'
 import { BLEND_ITEM_WORDS } from './items.ts'
@@ -56,10 +56,7 @@ test('a mirrored item the walk skipped keeps its cull when another item’s flip
     [copy(new Matrix4().makeScale(-1, 1, 1)), copy(new Matrix4().makeTranslation(3, 0, 0))],
     prepared,
   )
-  const blendState = blendSceneOf(prepared.blendGpu)
-  blendState.itemPacked = new Float32Array(2 * BLEND_ITEM_WORDS)
-  blendState.itemInts = new Uint32Array(blendState.itemPacked.buffer)
-  blendState.itemBuffer = {} as GPUBuffer
+  const blendState = blendSceneWithRecords(prepared.blendGpu)
   const gpu = fakeDevice()
   const rt = {
     blendState,

@@ -116,6 +116,19 @@ export async function flushedGpuScene(
   await backend.flush()
   return { ...gpu, packed, roots: collected.roots, backend }
 }
+/** `fixture`'s cluster roots packed for the GPU cut, as a mock GPU is handed them (`fakeDevice`). */
+export function packedOf(fixture: {
+  source: Object3D
+  associations: DrawAssociations
+  metadata: ClusterManifest
+  indices: Map<string, Uint32Array>
+}) {
+  const { source, associations, metadata, indices } = fixture
+  return packDagSelection(
+    collectClusterPages(source, graphDraws(source, associations), metadata, indices).roots,
+  )
+}
+
 /** A device roomy enough for the shadow tests' light cuts and pools, at the spec's alignment. */
 export const SHADOW_LIMITS = {
   maxBufferSize: 1 << 28,

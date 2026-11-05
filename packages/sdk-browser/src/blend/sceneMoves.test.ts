@@ -11,10 +11,9 @@ import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { surfaceOf } from '../geometry/pages/surface.ts'
 import { surfaceWritten } from '../geometry/pages/surfaceWrites.ts'
 import { createBlendCopyRecord } from '../geometry/cluster/blendCopyRecord.ts'
-import { blendSceneOf } from './plan/plan.fixture.ts'
+import { blendSceneWithRecords } from './plan/plan.fixture.ts'
 import { prepareWebgpuBlend } from './prepare.ts'
 import { buildBlendStatics } from './statics.ts'
-import { BLEND_ITEM_WORDS } from './items.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
 import { refreshBlendBounds, refreshBlendWorlds } from './worlds.ts'
 import { noteKeyRecord, writeKeyRecords } from './keyRecords.ts'
@@ -46,10 +45,7 @@ function scene(surfaces = [G.basicSurface({ transparent: true })], count = 4, un
     return copy
   })
   prepareWebgpuBlend(copies, state)
-  const blendState = blendSceneOf(state.blendGpu)
-  blendState.itemPacked = new Float32Array(count * BLEND_ITEM_WORDS)
-  blendState.itemInts = new Uint32Array(blendState.itemPacked.buffer)
-  blendState.itemBuffer = {} as GPUBuffer
+  const blendState = blendSceneWithRecords(state.blendGpu)
   const gpu = fakeDevice()
   const rt = {
     blendState,
@@ -65,6 +61,9 @@ function scene(surfaces = [G.basicSurface({ transparent: true })], count = 4, un
   const proxies = () => refreshBlendScene(rt, gpu.device, 'unmoved')
   return { blendState, items: blendState.blendGpu, moved, proxies, gpu, worn }
 }
+
+/** A scene of one front-culled transparent surface: its winding is what a flip changes. */
+const frontScene = () => scene([G.standardSurface({ transparent: true, side: 'front' })])
 
 /** Each item's box as a whole refresh computes it, on a copy: what the walk must have left. */
 function wholeBoxes(items: readonly BlendGpuItem[]) {
@@ -137,9 +136,7 @@ test('an item read off its geometry takes its box again: its owner writes that b
 })
 
 test('the plan stands while no winding flipped and no surface was written, sent as if rebuilt', () => {
-  const { blendState, items, moved } = scene([
-    G.standardSurface({ transparent: true, side: 'front' }),
-  ])
+  const { blendState, items, moved } = frontScene()
   moved()
   const { seeds, planPass } = blendState
   blendState.planMoved = false
@@ -151,9 +148,7 @@ test('the plan stands while no winding flipped and no surface was written, sent 
 })
 
 test('a winding that flipped rebuilds the plan, its entries culling the other face', () => {
-  const { blendState, items, moved } = scene([
-    G.standardSurface({ transparent: true, side: 'front' }),
-  ])
+  const { blendState, items, moved } = frontScene()
   moved()
   const { seeds } = blendState
   const before = Array.from(seeds)
@@ -196,9 +191,7 @@ test('a surface no item wears, written, leaves the plan: the versions are the it
 })
 
 test('a frame of no walk of the poses rebuilds the plan, and the next takes every box again', () => {
-  const { blendState, items, moved, proxies } = scene([
-    G.standardSurface({ transparent: true, side: 'front' }),
-  ])
+  const { blendState, items, moved, proxies } = frontScene()
   moved()
   const { seeds } = blendState
   const pose = elements(items[1])

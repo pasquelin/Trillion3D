@@ -8,6 +8,7 @@ import {
 } from '../expand/expandCpu.fixture.ts'
 import { RUN_WORDS } from './planLayout.ts'
 import { precedes } from '../paintOrder.ts'
+import { BLEND_ITEM_WORDS } from '../items.ts'
 import { createWebgpuBlendState, type BlendGpuItem } from '../state.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 
@@ -21,6 +22,15 @@ export function blendSceneOf(
   blendState.blendGpu.push(...items)
   buildBlendStatics(blendState, uniformStride(limits))
   refreshBlendPlan(blendState)
+  return blendState
+}
+
+/** `blendSceneOf` with the packed record words and an item buffer, as a mount leaves them. */
+export function blendSceneWithRecords(items: readonly BlendGpuItem[]) {
+  const blendState = blendSceneOf(items)
+  blendState.itemPacked = new Float32Array(blendState.blendGpu.length * BLEND_ITEM_WORDS)
+  blendState.itemInts = new Uint32Array(blendState.itemPacked.buffer)
+  blendState.itemBuffer = {} as GPUBuffer
   return blendState
 }
 

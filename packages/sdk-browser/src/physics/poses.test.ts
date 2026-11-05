@@ -17,6 +17,22 @@ import { createPosePlacer } from './placer.ts'
 import { createPhysicsPoses } from './poses.ts'
 import { poseRecord } from './worker.fixture.ts'
 
+/** A scene of `capacity` bodies with its pose store, and the bodies that reconcile it. */
+function bodiesOf(capacity: number) {
+  const scene = new Group()
+  const poses = createPhysicsPoses(capacity, scene)
+  const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: capacity }
+  const bodies = createPhysicsBodies(
+    new CommandWriter(),
+    budget,
+    {} as PhysicsHost,
+    scene,
+    poses.state,
+    PHYSICS_STEP,
+  )
+  return { scene, poses, bodies }
+}
+
 /** A frame drawn on the newest states (`along` 1), with no worker to wait for. */
 const ON_NEWEST = 1
 
@@ -79,17 +95,7 @@ test('a seated body is drawn straight into its row, the world told the span once
 })
 
 test('a decorative body asleep is placed, taken out, and never added again', () => {
-  const scene = new Group()
-  const poses = createPhysicsPoses(4, scene)
-  const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 4 }
-  const bodies = createPhysicsBodies(
-    new CommandWriter(),
-    budget,
-    {} as PhysicsHost,
-    scene,
-    poses.state,
-    PHYSICS_STEP,
-  )
+  const { scene, poses, bodies } = bodiesOf(4)
   const mesh = new Mesh(box(), new Material('meshStandard'))
   mesh.physics = { decorative: true }
   const chip = mesh as Bodied
@@ -105,17 +111,7 @@ test('a decorative body asleep is placed, taken out, and never added again', () 
 })
 
 test('a record of a body that left its slot moves neither it nor the body in its place', () => {
-  const scene = new Group()
-  const poses = createPhysicsPoses(4, scene)
-  const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 4 }
-  const bodies = createPhysicsBodies(
-    new CommandWriter(),
-    budget,
-    {} as PhysicsHost,
-    scene,
-    poses.state,
-    PHYSICS_STEP,
-  )
+  const { scene, poses, bodies } = bodiesOf(4)
   const crate = new Mesh(box(), new Material('meshStandard')) as Bodied
   crate.physics = new ObjectPhysics('dynamic')
   scene.add(crate)
@@ -151,17 +147,7 @@ test('a turn is drawn the shorter way round, whichever sign its quaternion comes
 })
 
 test('a slot retired and taken again before a frame is drawn once, not twice', () => {
-  const scene = new Group()
-  const poses = createPhysicsPoses(2, scene)
-  const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 2 }
-  const bodies = createPhysicsBodies(
-    new CommandWriter(),
-    budget,
-    {} as PhysicsHost,
-    scene,
-    poses.state,
-    PHYSICS_STEP,
-  )
+  const { scene, poses, bodies } = bodiesOf(2)
   const add = (mesh: Bodied) => {
     scene.add(mesh)
     bodies.reconcile(new Set(), (error) => assert.fail(String(error)))

@@ -1,7 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { drawnPageIds, installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -9,22 +7,16 @@ import {
   backendOf,
   quadScene,
   camera,
+  packedOf,
   streamingQuadBackend,
 } from '../backend/testScenes.fixture.ts'
 import { coarseQuadScene } from '../backend/coarseQuads.fixture.ts'
 import type { Engine } from '../../session/engine/types.ts'
-import { graphDraws } from '../../geometry/selection/drawSource.ts'
 
 test('a GPU-driven image reaches the queue as one command buffer', async () => {
   installGpuGlobals()
   const fixture = quadScene()
-  const collected = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
-  const { device, submits } = fakeDevice({ ...BACKEND, packed: packDagSelection(collected.roots) })
+  const { device, submits } = fakeDevice({ ...BACKEND, packed: packedOf(fixture) })
   const backend = backendOf({
     ...fixture,
     gpuDevice: device,
@@ -57,13 +49,7 @@ test('GPU streaming exposes wanted pages after readback and draws an atomic resi
   fixture.metadata.primitives[0].pages[2].count = 3
   fixture.metadata.primitives[0].pages[2].bytes = 12
   fixture.indices.set('2', new Uint32Array([0, 1, 2]))
-  const collected = collectClusterPages(
-    fixture.source,
-    graphDraws(fixture.source, fixture.associations),
-    fixture.metadata,
-    fixture.indices,
-  )
-  const packed = packDagSelection(collected.roots)
+  const packed = packedOf(fixture)
   const { device, draws, buffers } = fakeDevice({ ...BACKEND, packed })
   const backend = streamingQuadBackend(fixture, device) as Engine
   const render = () => {

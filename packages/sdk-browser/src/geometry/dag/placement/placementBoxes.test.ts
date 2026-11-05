@@ -14,6 +14,19 @@ function field() {
   return { roots, packed, boxes }
 }
 
+type Field = ReturnType<typeof field>
+
+/** Moves a placement along x (or another world element), marks it and refits the boxes. */
+function shift({ roots, boxes }: Field, row: number, by: number, element = 12) {
+  ;(roots[row].world.elements as number[])[element] += by
+  boxes.mark(row)
+  return boxes.boxes()
+}
+
+/** The rows a refit moved. */
+const movedRows = ({ moved }: ReturnType<Field['boxes']['boxes']>) =>
+  Array.from(moved.pairs).slice(0, 2 * moved.count)
+
 test('the placements’ boxes are their local box through their world, their extent the union of them', () => {
   const { boxes } = field()
   const first = boxes.boxes()
@@ -25,12 +38,10 @@ test('the placements’ boxes are their local box through their world, their ext
 })
 
 test('a placement that moves moves its box and its run, and the extent grows with it; one that stays in its box moves none', () => {
-  const { roots, boxes } = field()
+  const f = field()
+  const { boxes } = f
   boxes.boxes()
-  ;(roots[80].world.elements as number[])[12] += 10
-  boxes.mark(80)
-  const moved = boxes.boxes()
-  assert.deepEqual(Array.from(moved.moved.pairs).slice(0, 2 * moved.moved.count), [80, 80])
+  assert.deepEqual(movedRows(shift(f, 80, 10)), [80, 80])
   assert.equal(boxes.extent()[3], 35)
   boxes.mark(80)
   assert.equal(boxes.boxes().moved.count, 0, 'the world did not change the box')
@@ -58,39 +69,34 @@ test('a box that changes in its last bound alone moved', () => {
   boxes.boxes()
   roots[4].localBox = new Float64Array([0, 0, 0, 1, 1, 2])
   boxes.mark(4)
-  const moved = boxes.boxes()
-  assert.deepEqual(Array.from(moved.moved.pairs).slice(0, 2 * moved.moved.count), [4, 4])
+  assert.deepEqual(movedRows(boxes.boxes()), [4, 4])
 })
 
 test('the extent is found when asked: a move of its edge leaves it to the question', (t) => {
-  const { roots, boxes } = field()
+  const f = field()
+  const { boxes } = f
   boxes.boxes()
   assert.equal(boxes.extent()[3], 25)
   const min = t.mock.method(Math, 'min')
   // The placement at the strip's far end holds the upper x edge with no other at its z.
-  ;(roots[80].world.elements as number[])[12] += 10
-  boxes.mark(80)
-  boxes.boxes()
+  shift(f, 80, 10)
   assert.equal(min.mock.callCount() < 80, true, 'its box alone: no walk of the 81 placements')
   assert.equal(boxes.extent()[3], 35, 'found when asked')
   assert.equal(min.mock.callCount() > 200, true, 'where they are walked')
-  ;(roots[80].world.elements as number[])[12] -= 10
-  boxes.mark(80)
-  boxes.boxes()
+  shift(f, 80, -10)
   assert.equal(boxes.extent()[3], 25, 'the edge falls back to where it was')
 })
 
 test('a parked placement leaves the extent to the question too: the empty box is not a NaN one', (t) => {
-  const { roots, packed, boxes } = field()
+  const f = field()
+  const { packed, boxes } = f
   boxes.boxes()
   boxes.extent()
   packed.rootNodes[3] = NO_INDEX
   boxes.mark(3)
   boxes.boxes()
   const min = t.mock.method(Math, 'min')
-  ;(roots[80].world.elements as number[])[12] -= 10
-  boxes.mark(80)
-  boxes.boxes()
+  shift(f, 80, -10)
   assert.equal(min.mock.callCount() < 80, true, 'its box alone: no walk of the 80 placements')
   assert.equal(boxes.extent()[3], 25)
 })
@@ -99,15 +105,14 @@ for (const axis of [0, 1, 2])
   test(`a NaN world on axis ${axis} sticks to the extent until a box on an edge moves, asked or not, as when each call fitted`, () => {
     // Off every edge of the extent, its y within the others' too: its moves touch no edge.
     const inner = 40
-    const { roots, boxes } = field()
+    const f = field()
+    const { roots, boxes } = f
     roots[inner].localBox = new Float64Array([0.25, 0.25, 0.25, 0.75, 0.75, 0.75])
     boxes.mark(inner)
     boxes.boxes()
     boxes.extent()
     // An edge moved, nobody asks: the extent stands stale when the NaN comes.
-    ;(roots[80].world.elements as number[])[12] += 10
-    boxes.mark(80)
-    boxes.boxes()
+    shift(f, 80, 10)
     const elements = roots[inner].world.elements as number[]
     const held = elements[12 + axis]
     elements[12 + axis] = NaN
@@ -121,9 +126,7 @@ for (const axis of [0, 1, 2])
     assert.equal(Number.isNaN(healed[3 + axis]), true)
     assert.equal(Number.isNaN(healed[(axis + 1) % 3]), false, 'the other axes as they stand')
     // A box on an edge moves: the extent is found again over the boxes as they are.
-    ;(roots[80].world.elements as number[])[14] -= 1
-    boxes.mark(80)
-    boxes.boxes()
+    shift(f, 80, -1, 14)
     const found = boxes.extent()
     assert.equal(found[3], 35)
     assert.equal(found[0], 0)

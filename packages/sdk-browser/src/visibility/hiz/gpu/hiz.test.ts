@@ -115,18 +115,21 @@ test('an integer-edge max is inclusive so a hole on that pixel cannot hide', () 
   assert.equal(hizRejects(pyramid, bounds), false)
 })
 
+/** The whole 33 by 19 image, nearer than the 0.8 plane the tests lay behind it. */
+const WHOLE_33_BY_19: HizBounds = {
+  minX: 0,
+  minY: 0,
+  maxX: 32,
+  maxY: 18,
+  nearestDepth: 0.2,
+  clipsNear: false,
+}
+
 test('a covered 33 by 19 footprint can reject through a reduced Hi-Z level', () => {
   const depth = new Float32Array(33 * 19)
   depth.fill(0.8)
   const pyramid = buildHizPyramid(depth, 33, 19)
-  const bounds: HizBounds = {
-    minX: 0,
-    minY: 0,
-    maxX: 32,
-    maxY: 18,
-    nearestDepth: 0.2,
-    clipsNear: false,
-  }
+  const bounds = WHOLE_33_BY_19
   assert.equal(hizRejects(pyramid, bounds), true)
 })
 
@@ -135,14 +138,7 @@ test('a background pixel at the far edge of a large footprint prevents rejection
   depth.fill(0.8)
   depth[18 * 33 + 32] = DEPTH_CLEAR
   const pyramid = buildHizPyramid(depth, 33, 19)
-  const bounds: HizBounds = {
-    minX: 0,
-    minY: 0,
-    maxX: 32,
-    maxY: 18,
-    nearestDepth: 0.2,
-    clipsNear: false,
-  }
+  const bounds = WHOLE_33_BY_19
   assert.equal(hizRejects(pyramid, bounds), false)
 })
 

@@ -8,7 +8,7 @@ import * as G from '../scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { surfaceOf } from '../geometry/pages/surface.ts'
-import { blendSceneOf } from './plan/plan.fixture.ts'
+import { blendSceneWithRecords } from './plan/plan.fixture.ts'
 import { BLEND_ITEM_WORDS } from './items.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
 import { refreshWebgpuMaterials } from '../frame/io/refreshMaterials.ts'
@@ -34,10 +34,7 @@ function scene() {
         bounds: new Float64Array([i, 0, 0, i + 1, 1, 1]),
       }) as unknown as BlendGpuItem,
   )
-  const blendState = blendSceneOf(items)
-  blendState.itemPacked = new Float32Array(items.length * BLEND_ITEM_WORDS)
-  blendState.itemInts = new Uint32Array(blendState.itemPacked.buffer)
-  blendState.itemBuffer = {} as GPUBuffer
+  const blendState = blendSceneWithRecords(items)
   const gpu = fakeDevice()
   const rt = {
     blendState,

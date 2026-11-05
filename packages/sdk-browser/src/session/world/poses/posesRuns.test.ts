@@ -22,29 +22,30 @@ function sent(poses: ReturnType<typeof createWorldPoses>) {
   return calls
 }
 
+/** The runs a frame sends, without the rows they belong to. */
+const runs = (poses: ReturnType<typeof createWorldPoses>) =>
+  sent(poses).map(([, from, to]) => [from, to])
+
+/** A fresh poses and one batch of `size` rows. */
+function withBatch(size: number) {
+  return { poses: createWorldPoses(), batch: { rows: createPlacementRows(size) } as never }
+}
+
 test('rows far apart are sent alone, in increasing order, and rows that touch as one run', () => {
-  const poses = createWorldPoses()
-  const batch = { rows: createPlacementRows(10000) } as never
+  const { poses, batch } = withBatch(10000)
   for (const row of [9000, 5, 6, 7, 700, 6]) poses.touch(batch, row)
-  assert.deepEqual(
-    sent(poses).map(([, from, to]) => [from, to]),
-    [
-      [5, 7],
-      [700, 700],
-      [9000, 9000],
-    ],
-  )
+  assert.deepEqual(runs(poses), [
+    [5, 7],
+    [700, 700],
+    [9000, 9000],
+  ])
 })
 
 test('a range names each of its rows, and nothing is sent twice', () => {
-  const poses = createWorldPoses()
-  const batch = { rows: createPlacementRows(100) } as never
+  const { poses, batch } = withBatch(100)
   poses.touchRange(batch, 10, 12)
   poses.touchRange(batch, 12, 14)
-  assert.deepEqual(
-    sent(poses).map(([, from, to]) => [from, to]),
-    [[10, 14]],
-  )
+  assert.deepEqual(runs(poses), [[10, 14]])
   assert.deepEqual(sent(poses), [])
 })
 
@@ -63,16 +64,12 @@ test('each batch sends its own rows; what a frame sent is not sent at the next',
 })
 
 test('rows settled are not sent, and leave no mark behind for the next frame', () => {
-  const poses = createWorldPoses()
-  const batch = { rows: createPlacementRows(100) } as never
+  const { poses, batch } = withBatch(100)
   poses.touch(batch, 1)
   poses.settle()
   assert.deepEqual(sent(poses), [])
   poses.touch(batch, 2)
-  assert.deepEqual(
-    sent(poses).map(([, from, to]) => [from, to]),
-    [[2, 2]],
-  )
+  assert.deepEqual(runs(poses), [[2, 2]])
 })
 
 test('a batch whose rows were replaced sends only what the new rows took', () => {
@@ -93,29 +90,21 @@ test('rows replaced after the last write are not sent: the session reads the new
 })
 
 test('every row touched at once is one run, whatever was touched before or after it', () => {
-  const poses = createWorldPoses()
-  const batch = { rows: createPlacementRows(100) } as never
+  const { poses, batch } = withBatch(100)
   poses.touch(batch, 7)
   poses.touchRange(batch, 0, 99)
   poses.touch(batch, 8)
-  assert.deepEqual(
-    sent(poses).map(([, from, to]) => [from, to]),
-    [[0, 99]],
-  )
+  assert.deepEqual(runs(poses), [[0, 99]])
   poses.touch(batch, 3)
-  assert.deepEqual(
-    sent(poses).map(([, from, to]) => [from, to]),
-    [[3, 3]],
-  )
+  assert.deepEqual(runs(poses), [[3, 3]])
 })
 
 test('a batch hands all its runs in one call: the engine follows them before it links their cells', () => {
-  const poses = createWorldPoses()
-  const batch = { rows: createPlacementRows(100) } as never
+  const { poses, batch } = withBatch(100)
   for (const row of [40, 2, 90]) poses.touch(batch, row)
   const calls: number[][] = []
-  poses.apply(object.group(), new Map(), noModels(), (_, pairs, runs) => {
-    calls.push(Array.from(pairs).slice(0, runs * 2))
+  poses.apply(object.group(), new Map(), noModels(), (_, pairs, count) => {
+    calls.push(Array.from(pairs).slice(0, count * 2))
   })
   assert.deepEqual(calls, [[2, 2, 40, 40, 90, 90]])
 })
