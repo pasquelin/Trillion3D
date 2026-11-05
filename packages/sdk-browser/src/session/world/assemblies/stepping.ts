@@ -26,6 +26,26 @@ const LIVE_MS = 30_000
 /** The most one step counts towards `LIVE_MS`. */
 export const STEP_MS_MAX = 100
 
+/** The world's terms a merge orders its placements by: where they stand, then the turn and scale
+ *  of copies standing at one point. */
+const ORDER_TERMS = [12, 13, 14, 0, 1, 2, 4, 5, 6, 8, 9, 10]
+
+/** @internal The order a cell's placements are merged in, and the first its merged mesh stands at: by their
+ *  worlds (`ORDER_TERMS`) — never the order they joined it in, which a move, a growth or the frames a
+ *  session opened on decide, and which the merge's levels and the single-precision vertices about
+ *  its origin follow. Reads the worlds in place: a sort allocates nothing. */
+export function byPlace(a: Mesh, b: Mesh) {
+  const p = a.matrixWorld.elements,
+    q = b.matrixWorld.elements
+  for (const k of ORDER_TERMS) if (p[k] !== q[k]) return p[k] - q[k]
+  return 0
+}
+
+/** @internal How long a group none of whose placements is placed waits for its last ones to be quiet, past
+ *  its first quiet one: a moved rig settles at once, while a member that keeps moving or a stream
+ *  still arriving leaves the quiet ones placed after it, as they ever were. */
+export const WAIT_ALL_MS = 2_000
+
 /** Whether every placement of `cell` holds a row: one waiting on one (a full batch) is merged once
  *  it does. */
 function everyHoldsRow(state: AssemblyState, cell: Cell) {
@@ -136,13 +156,21 @@ export function quietRun(state: AssemblyState, group: Group, t: number) {
 }
 
 /** The placements of `group` that joined `QUIET_MS` ago, each placed in the cell it stands in —
- *  each cell changed once —; the others wait. Its side is measured from the quiet ones, once some
- *  are, and again once it holds four times more. False while some wait. */
+ *  each cell changed once —; the others wait. A group none of whose placements is placed — new, or
+ *  every one moved under a parent — waits until all are quiet, `WAIT_ALL_MS` at most, and is
+ *  measured from them, as a world opened with them there measures it: its grid is never the one a
+ *  former pose or the first quiet few laid. A group that keeps placed ones keeps its grid until it
+ *  holds four times more, so a group still streaming in is not cut again each step. False while
+ *  some wait. */
 export function place(state: AssemblyState, group: Group, t: number) {
   let ready = quietRun(state, group, t)
   if (!ready.length) return !group.unplaced.size
-  // Measured against the quiet ones alone: a group still streaming in is not cut again each step.
-  if (group.count - group.unplaced.size + ready.length > 4 * group.sizedFrom) {
+  const placed = group.count - group.unplaced.size
+  if (!placed && ready.length < group.unplaced.size) {
+    const waited = t - ready[0].at - QUIET_MS
+    if (waited < WAIT_ALL_MS) return (later(state, WAIT_ALL_MS - waited), false)
+  }
+  if (!placed || placed + ready.length > 4 * group.sizedFrom) {
     unplaceAll(state, group)
     ready = quietRun(state, group, t)
     const { side, corner } = cellGrid(ready.map(({ mesh }) => standsAt(mesh)))
@@ -190,7 +218,7 @@ export function stepCell(
     // them steps it again.
     if (t - cell.changed < QUIET_MS) later(state, QUIET_MS - (t - cell.changed))
     else if (state.building < BUILDS) {
-      if (everyHoldsRow(state, cell)) merge(state, cell, [...cell.members])
+      if (everyHoldsRow(state, cell)) merge(state, cell, [...cell.members].sort(byPlace))
     }
     return false
   }
