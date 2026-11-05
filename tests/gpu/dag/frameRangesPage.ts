@@ -1,10 +1,12 @@
 // The engine's real cut (`createDagResources`, `encodeDagKernels`) on the device the engine opens
 // (`requestExplorerDevice`), once whole and once through that same device reporting a binding that
-// holds the largest buffer the cut binds and no more (`cameraCutBuffers`): every table past the
-// binding — the frame words, the clusters, the nodes, the cold words, the flags, the worlds, the
-// tree — is a record table (`cutTables.ts`), bound once whatever the binding, the stage five
-// storage buffers (the readout, `work`, the visible clusters, their records and edges). Only the
-// capacity the cut reads changes; the device underneath is the same.
+// holds the largest buffer the cut binds (`cameraCutBuffers`) and the decoded records of the
+// clusters its visible list holds — one binding holds the list's widest table (`limitedCaps`), the
+// list held to one cap on both devices (`VISIBLE`) —, and no more: every table past the binding —
+// the frame words, the clusters, the nodes, the cold words, the flags, the worlds, the tree — is a
+// record table (`cutTables.ts`), bound once whatever the binding, the stage five storage buffers
+// (the readout, `work`, the visible clusters, their records and edges). Only the capacity the cut
+// reads changes; the device underneath is the same.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import { createDagResources } from '../../../packages/sdk-browser/src/geometry/dag/resources.ts'
@@ -14,6 +16,8 @@ import {
   parseDagOutput,
 } from '../../../packages/sdk-browser/src/geometry/dag/uniforms.ts'
 import { cameraCutBuffers } from '../../../packages/sdk-browser/src/geometry/dag/bufferTable.ts'
+import { cutListCaps } from '../../../packages/sdk-browser/src/geometry/dag/lists/cutListCaps.ts'
+import { PAGE_INFO_STRIDE } from '../../../packages/sdk-browser/src/visibility/types.ts'
 import { dagDeviceRefusal } from '../../../packages/sdk-browser/src/geometry/dag/deviceRefusal.ts'
 import { dagBindEntries } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
 import { selectionListCap } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
@@ -41,6 +45,11 @@ const poses = Array.from({ length: PLACEMENTS }, (_, k) =>
   ),
 )
 
+/** The visible clusters both cuts' lists hold (`cutMaxVisibleClusters`): past the most the scene
+ *  draws, and its decoded records narrower than the widest record tables, which then lie past the
+ *  narrow binding. */
+const VISIBLE = 512
+
 /** The cut at each threshold of `pixelErrors`, whole and on the narrow device, what the engine's
  *  device check says of the narrow device, the storage buffers the cut's stage declares and the
  *  narrow device's limit on them. */
@@ -49,17 +58,29 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
   if (!gpu) throw new Error('WebGPU must be available')
   const { device, errors } = gpu
   const { packed, uniforms } = sceneView(2, 2, poses)
-  const largest = Math.max(...Object.values(cameraCutBuffers(packed).rows).map((row) => row.size))
-  const lying = reporting(device, largest)
+  const caps = cutListCaps({ cutMaxVisibleClusters: VISIBLE })
+  const table = cameraCutBuffers(packed, caps)
+  const binding = Math.max(
+    table.visibleCap * PAGE_INFO_STRIDE,
+    ...Object.values(table.rows).map((row) => row.size),
+  )
+  const lying = reporting(device, binding)
   const refusal = dagDeviceRefusal(lying.limits, packed)
   const cut = async (target: GPUDevice) => {
     // The readout keeps the catalogue's cap on both devices: a list sized from the reported
-    // binding would truncate the split cut alone (`listCap.ts`).
+    // binding would truncate the split cut alone (`listCap.ts`). The other settings are the
+    // defaults, but for the visible list's cap.
     const resources = await createDagResources(
       target,
       packed,
       null,
       selectionListCap(packed.pageCount, DEFAULT_STREAMING_MIN_REQUESTS),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      caps,
     )
     if (!resources) return undefined
     // The stretches the session's root boxes pass writes, as no session runs here.
@@ -94,13 +115,13 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
         selectedTriangles: result.selectedTriangles,
       })
     }
-    for (const buffer of resources.buffers) buffer.destroy()
-    for (const { texture } of resources.textures) texture.destroy()
-    resources.occlusion.dispose()
-    return cuts
+    // The record tables past the binding: bound whole all the same.
+    const past = resources.textures.filter(({ bytes }) => bytes > binding).length
+    resources.release()
+    return { cuts, past }
   }
   const whole = await cut(device)
-  const split = refusal ? undefined : await cut(lying)
+  const narrow = refusal ? undefined : await cut(lying)
   // Read-only or not, a storage buffer counts toward the stage's limit.
   const storage = dagBindEntries().filter(
     ({ buffer }) => buffer?.type === 'storage' || buffer?.type === 'read-only-storage',
@@ -113,7 +134,8 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
     storageBindings,
     refusal,
     errors,
-    whole,
-    split,
+    whole: whole?.cuts,
+    split: narrow?.cuts,
+    past: narrow?.past ?? 0,
   }
 }
