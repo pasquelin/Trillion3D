@@ -17,7 +17,7 @@
  * measured, not deduced.
  */
 import { DAG_NODE_FLOATS, type PackedDag } from '../types.ts'
-import { dagViewFrames, projectedError } from '../oracle/math.fixture.ts'
+import { dagViewFrames, projectedError, reachShows } from '../oracle/math.fixture.ts'
 import { dagNodeFloor, dagNodeVerdict } from '../oracle/nodeVerdict.fixture.ts'
 import { bandError, bandSphere, dagRecords } from '../records.fixture.ts'
 import { NODE_FIRST_CHILD, NODE_FIRST_PAGE, NODE_PAGE_COUNT } from '../nodeLayout.ts'
@@ -102,18 +102,21 @@ export function descenteComptee(
         const i = packed.cutLinks[w].pageBase + ints[at + NODE_FIRST_PAGE] + p,
           sphere = bandSphere(records, i, 0)
         if (
-          projectedError(
-            bandError(records, i, 0),
-            records.hot[sphere],
-            records.hot[sphere + 1],
-            records.hot[sphere + 2],
-            records.hot[sphere + 3],
-            frames.views[w],
-            frames.stretches[w],
-            frames.focal,
-            frames.near,
-            frames.perspective,
-          ) > frames.pixelError
+          reachShows(
+            projectedError(
+              bandError(records, i, 0),
+              records.hot[sphere],
+              records.hot[sphere + 1],
+              records.hot[sphere + 2],
+              records.hot[sphere + 3],
+              frames.views[w],
+              frames.scales[w],
+              frames.focal,
+              frames.near,
+              frames.perspective,
+            ),
+            frames.pixelError,
+          )
         )
           count.tooCoarse++
       }

@@ -107,7 +107,7 @@ test('an instance of an assembly opens only while the error of the group above i
   const view = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   const frames = {
     views: [view],
-    stretches: [1],
+    scales: [1],
     focal: 1000,
     near: 0.1,
     perspective: 1,
@@ -124,7 +124,7 @@ test('an instance of an assembly opens only while the error of the group above i
   // An exact group shows nowhere, and a placement scaled up shows it from farther.
   assert.equal(outsideRootParent(frames, 0, 0, at(1)), true)
   assert.equal(outsideRootParent(frames, 0, 1, at(3000)), true)
-  assert.equal(outsideRootParent({ ...frames, stretches: [4] }, 0, 1, at(3000)), false)
+  assert.equal(outsideRootParent({ ...frames, scales: [4] }, 0, 1, at(3000)), false)
   // The kernel runs the same comparison, on the ball and the error the node its frame word names
   // holds (`PARENT_SPHERE`, `PARENT_ERROR`), behind its mark's bit.
   const text = wgslSource(DAG_ROOT_PARENT_WGSL)

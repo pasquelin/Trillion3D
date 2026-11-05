@@ -2,8 +2,9 @@
 // thousand clusters in a primitive rotated and stretched non-uniformly — view centre to the field's
 // edges, depths down to the near plane, errors drawn so the projected error falls around the
 // threshold — inside boxes that span the frustum, so only the error decision is compared: the cut
-// rule on `clusterPixels` (f64 values), and the WGSL kernel (all f32). A disagreement is admitted
-// only within the band f32 rounding of spheres and matrices can flip.
+// rule on the kernel's level of detail in doubles (`projectedError`, the edge scales of
+// `geometry/dag/shader/error.ts`), and the WGSL kernel (all f32). A disagreement is admitted only
+// within the band f32 rounding of spheres and matrices can flip.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
@@ -11,9 +12,8 @@ import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import { Quaternion } from '../../../packages/sdk-core/src/world/math/quaternion.ts'
 import { Euler } from '../../../packages/sdk-core/src/world/math/euler.ts'
-import { maxStretch } from '../../../packages/math/src/projection/projectionOracles.ts'
-import { projectedClusterError } from '../../../packages/sdk-browser/src/geometry/selection/clusterError.fixture.ts'
-import { clusterPixels } from '../../../packages/sdk-browser/src/geometry/selection/frame.fixture.ts'
+import { projectedError } from '../../../packages/sdk-browser/src/geometry/dag/oracle/math.fixture.ts'
+import { largestAxisScale } from '../../../packages/math/src/vector/vector.ts'
 import { drawsCluster } from '../../../packages/sdk-browser/src/geometry/cut/rule.fixture.ts'
 import { cameraSelectionUniforms } from '../../../packages/sdk-browser/src/gpu/core/selection.ts'
 import { packDagSelection } from '../../../packages/sdk-browser/src/geometry/dag/pack/pack.ts'
@@ -55,15 +55,17 @@ function sample() {
   const modelView = new Matrix4().multiplyMatrices(camera.matrixWorldInverse, world)
   const view = modelView.elements,
     toObject = modelView.clone().invert()
-  const stretch = maxStretch(world.elements) * maxStretch(camera.matrixWorldInverse.elements)
+  // The kernel scales a placement's balls and errors by its largest axis (`maxAxisScale`), and
+  // measures them in the view's pixels per unit on its vertical axis (`viewPixels`).
+  const scale = largestAxisScale(world.elements)
   const uniforms = cameraSelectionUniforms(engineCamera(camera), THRESHOLD, VIEWPORT)
-  const focal = Math.max(uniforms.pixelScale[0], uniforms.pixelScale[1])
+  const focal = uniforms.pixelScale[1]
   const [p00, p11] = [camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]]
-  const projected = (error: number, sphere: number[]) =>
-    projectedClusterError(error, sphere, 0, view, stretch, focal, camera.near)
+  const projected = (error: number, [x, y, z, radius]: number[]) =>
+    projectedError(error, x, y, z, radius, view, scale, focal, camera.near)
   const clusters: Cluster[] = Array.from({ length: CLUSTERS }, (_, i) => {
     const radius = log(1e-3, 2)
-    const margin = radius * stretch * 2.2
+    const margin = radius * scale * 2.2
     const depth =
       chance() < 0.25 ? camera.near + margin + camera.near * log(1e-4, 1) : margin + log(0.2, 400)
     const v = new Vector3(
@@ -93,11 +95,11 @@ function sample() {
       max,
     }
   })
-  return { camera, world, view, stretch, focal, uniforms, clusters, projected }
+  return { world, uniforms, clusters, projected }
 }
 
 test('CPU and GPU take the same clusters, but within the f32 rounding band', async () => {
-  const { camera, world, view, stretch, focal, uniforms, clusters, projected } = sample()
+  const { world, uniforms, clusters, projected } = sample()
   // The kernel works in the render frame: the world is brought to the eye, as the engine does.
   // Ranked in their hierarchy's order, in place: the oracle below reads the same ranks.
   const packed = packDagSelection([{ world, pages: clusters, culling: cullingInPlace(clusters) }])
@@ -105,21 +107,18 @@ test('CPU and GPU take the same clusters, but within the f32 rounding band', asy
   const { adapter, readings } = await runSelectionKernel([{ name: 'sample', packed, uniforms }])
   const onGpu = new Uint8Array(CLUSTERS)
   for (const page of readings[0].drawn) onGpu[page] = 1
-  const pixels = new Float64Array(2)
-  /** The relative distance to the threshold of the nearer of a cluster's two errors. */
-  const margin = (c: Cluster) =>
-    Math.min(
-      ...[projected(c.lodError, c.sphere), projected(c.parentError, c.parentSphere)].map(
-        (p) => Math.abs(p - THRESHOLD) / THRESHOLD,
-      ),
-    )
+  /** The relative distance to the threshold of the nearer of a cluster's two errors' reaches. */
+  const margin = (...reaches: number[]) =>
+    Math.min(...reaches.map((p) => Math.abs(p - THRESHOLD) / THRESHOLD))
   const disagreements = clusters
     .map((c, i) => {
-      const [own, parent] = clusterPixels(c, view, stretch, focal, camera.near, 1, pixels)
-      return { i, cpu: drawsCluster(true, parent, own, true, THRESHOLD), gpu: !!onGpu[i] }
+      const own = projected(c.lodError, c.sphere),
+        parent = projected(c.parentError, c.parentSphere)
+      const cpu = drawsCluster(true, parent, own, true, THRESHOLD)
+      return { cpu, gpu: !!onGpu[i], margin: margin(own, parent) }
     })
     .filter(({ cpu, gpu }) => cpu !== gpu)
-    .map(({ i }) => margin(clusters[i]))
+    .map(({ margin }) => margin)
   const worst = Math.max(0, ...disagreements)
   console.log(
     JSON.stringify({
