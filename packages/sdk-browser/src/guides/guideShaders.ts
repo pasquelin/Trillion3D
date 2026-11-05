@@ -10,7 +10,10 @@ import { sceneDepthLimit } from '../../../math/src/wgsl/sampling.ts'
  * square of that side. Its corners are the engine's line
  * corners (`lineClip`, `../visibility/shader/lineWgsl.ts`): a corner behind the near plane slides
  * onto it along the segment, in the engine's reversed depth. Depth is the ends', interpolated:
- * the scene in front hides a guide, and the guide writes no depth of its own.
+ * the scene in front hides a guide, and the guide writes no depth of its own. A face is a triangle
+ * of three corners (`faceMain`), flat in its colour. In the foreground (`foregroundMain`) nothing
+ * of the scene hides a guide: the guides of the foreground draw over the whole image, hiding one
+ * another by a depth of their own, as Unreal's editor draws its gizmos (`SDPG_Foreground`).
  */
 
 /** Floats of the view uniform: the matrix, the viewport and the image's jitter in pixels, the
@@ -68,6 +71,16 @@ fn guideDepthLimit(at: vec2f, depth: f32) -> f32 {
 // Reversed depth: the greater is nearer; the scene in front, beyond the slack, hides the guide.
 @fragment fn fragmentMain(in: Out) -> @location(0) vec4f {
   if (in.position.z < guideDepthLimit(in.position.xy * (view.scene / view.viewport.xy), in.position.z)) { discard; }
+  return in.color;
+}
+@vertex fn faceMain(@location(0) p: vec3f, @location(1) color: vec4f) -> Out {
+  var out: Out;
+  out.color = color;
+  out.position = view.matrix * vec4f(p, 1.0);
+  return out;
+}
+// The foreground: over the scene whatever its depth; the pass's own depth orders its guides.
+@fragment fn foregroundMain(in: Out) -> @location(0) vec4f {
   return in.color;
 }
 `,

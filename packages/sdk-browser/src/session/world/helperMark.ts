@@ -16,7 +16,8 @@ export function markedFamily<T extends Record<string, (...args: never[]) => Obje
   return wrapped as T
 }
 
-/** Marks `node` and its subtree as a helper. */
+/** @internal Marks `node` and its subtree as a helper: what the `helper` family's builders do, and
+ *  the tests that build a helper of their own. */
 export function markHelper<T extends Object3D>(node: T) {
   if (!marks.has(node)) held.add(new WeakRef(node))
   marks.add(node)

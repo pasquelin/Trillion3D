@@ -14,6 +14,8 @@ import { objectPieces } from './guideObject.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
+import { object } from '../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 
 test('a guide above the vertex ceiling is refused by name, and nothing of it is held', () => {
   const guides = createGuideSet()
@@ -161,4 +163,42 @@ test('a line of two-wide positions is guided in the plane z = 0, as it is drawn'
   line.updateMatrixWorld()
   const [piece] = objectPieces(line, 1, 1)
   assert.deepEqual(Array.from(piece.ends), [0, 0, 0, 1, 2, 0])
+})
+
+test('a mesh read with its faces, in the foreground, packs its triangles after the scene’s guides; a hidden part is left out', () => {
+  const guides = createGuideSet()
+  const scene = guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
+  const group = new Group(),
+    shown = object.mesh(geometry.box(1, 1, 1)),
+    hidden = object.mesh(geometry.box(1, 1, 1))
+  hidden.visible = false
+  group.add(shown, hidden)
+  guides.add(group, { faces: true, foreground: true })
+  const inScene = guides.pack(),
+    inFront = guides.pack(true)
+  assert.deepEqual([inScene.count, inScene.corners], [1, 0], 'the scene’s segment')
+  assert.deepEqual([inFront.count, inFront.corners], [0, 36], 'twelve triangles in front')
+  assert.equal(guides.vertexCount, 2 + 36)
+  scene.setVisible(false)
+  assert.equal(guides.pack().count, 0)
+  assert.equal(guides.pack(true), inFront, 'the foreground, apart, not packed again')
+  // Read without its faces, a triangle mesh draws nothing, as before.
+  guides.clear()
+  guides.add(group)
+  assert.equal(guides.vertexCount, 0)
+})
+
+test('a guide of the foreground that follows its node repacks its layer alone: the scene’s grid stays packed', () => {
+  const guides = createGuideSet()
+  guides.lines({ positions: Array.from({ length: 600 }, (_, i) => i % 5) })
+  const node = new Group()
+  node.add(object.mesh(geometry.box(1, 1, 1)))
+  guides.add(node, { faces: true, foreground: true })
+  const grid = guides.pack(),
+    front = guides.pack(true)
+  node.position.set(3, 0, 0)
+  guides.follow()
+  assert.equal(guides.pack(), grid, 'the scene’s layer not packed again')
+  assert.notEqual(guides.pack(true), front)
+  assert.deepEqual([...guides.pack(true).anchor], [3, 0, 0], 'the foreground at its own anchor')
 })

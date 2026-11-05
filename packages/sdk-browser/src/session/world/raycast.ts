@@ -26,7 +26,7 @@ export type CanvasPoint = {
 export interface RaycastOptions {
   /** The objects tested, with their subtrees; unset, the whole scene. */
   objects?: readonly Object3D[]
-  /** The `helper` marks are met too — a transform control's handles —; passed by otherwise. */
+  /** The `helper` marks are met too — a light's or a camera's helper —; passed by otherwise. */
   helpers?: boolean
   /** How near a line the ray must pass to hit it, in world units: 1 by default, 0 never hits a line. */
   lineThreshold?: number

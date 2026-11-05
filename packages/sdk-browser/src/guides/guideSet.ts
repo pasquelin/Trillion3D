@@ -33,8 +33,15 @@ export interface GuideHandle {
   remove(): void
 }
 
+/** Where a guide is drawn: in the scene, hidden by what stands in front of it, or in the
+ *  foreground — over the whole image, as Unreal draws its editor's gizmos (`SDPG_Foreground`) —,
+ *  the guides of the foreground hiding one another only. */
+interface GuideLayer {
+  /** Over the whole image, hidden by no part of the scene. @defaultValue false */
+  foreground?: boolean
+}
 /** Line segments to draw. */
-export interface GuideLines {
+export interface GuideLines extends GuideLayer {
   /** Two ends per segment, three numbers each. */
   positions: ArrayLike<number>
   /** Their colour; white by default. */
@@ -43,13 +50,22 @@ export interface GuideLines {
   width?: number
 }
 /** Dots to draw. */
-export interface GuidePoints {
+export interface GuidePoints extends GuideLayer {
   /** Three numbers per dot. */
   positions: ArrayLike<number>
   /** Their colour; white by default. */
   color?: ColorInput
   /** Side of each square dot on the screen, in CSS pixels. @defaultValue 4 */
   size?: number
+}
+/** How `Guides.add` reads an object. */
+export interface GuideAddOptions extends GuideLayer {
+  /** Width of its lines, in CSS pixels. @defaultValue 1 */
+  width?: number
+  /** Side of its dots, in CSS pixels. @defaultValue 4 */
+  size?: number
+  /** Its triangle meshes drawn too, flat in their colour: a gizmo's handles. @defaultValue false */
+  faces?: boolean
 }
 
 /** The guides of one world, as a page draws them: `world.guides`. */
@@ -64,12 +80,13 @@ export interface Guides {
   points(points: GuidePoints): GuideHandle
   /**
    * Draws the line and point meshes of `object` — every `helper` builds them —, in their material
-   * colours; its triangles are not guides and are skipped. The guide follows the object — a light
-   * or camera helper, the node it shows — moved at each image where that node moved, never
-   * otherwise.
-   * @param options - `width` of its lines and `size` of its dots, in CSS pixels.
+   * colours, its hidden nodes left out; its triangles only where `faces` asks, flat in their
+   * colour. The guide follows the object — a light or camera helper, the node it shows — moved at
+   * each image where that node moved, never otherwise.
+   * @param options - `width` of its lines and `size` of its dots, in CSS pixels, its `faces`, and
+   *   whether it is drawn in the `foreground`.
    */
-  add(object: Object3D, options?: { width?: number; size?: number }): GuideHandle
+  add(object: Object3D, options?: GuideAddOptions): GuideHandle
   /** Removes every guide. */
   clear(): void
 }
@@ -91,7 +108,7 @@ function assertRoom(held: number, count: number) {
 function guideHandle(
   entry: FollowedEntry,
   entries: Set<FollowedEntry>,
-  on: { changed: () => void; left: (entry: FollowedEntry) => void },
+  on: { changed: (entry: FollowedEntry) => void; left: (entry: FollowedEntry) => void },
 ): GuideHandle {
   const handle: GuideHandle = {
     get visible() {
@@ -100,33 +117,67 @@ function guideHandle(
     setVisible(visible) {
       if (entry.visible === visible || !entries.has(entry)) return handle
       entry.visible = visible
-      on.changed()
+      on.changed(entry)
       return handle
     },
     setTransform(matrix) {
       entry.node = undefined
       const next = 'elements' in matrix ? matrix.elements : matrix
-      if (placeGuide(entry, next) && entries.has(entry)) on.changed()
+      if (placeGuide(entry, next) && entries.has(entry)) on.changed(entry)
       return handle
     },
     remove() {
       if (!entries.delete(entry)) return
       on.left(entry)
-      on.changed()
+      on.changed(entry)
     },
   }
   return handle
 }
 
-/** The entries a set holds, the vertices they count, its revision and its packing. */
-function createGuideStore(onChange: () => void) {
-  const entries = new Set<FollowedEntry>()
-  let vertices = 0,
-    revision = 0,
+/** The two layers of guides, each packed apart: the scene's (0) and the foreground's (1). */
+type Layer = 0 | 1
+const layerOf = (entry: FollowedEntry): Layer => (entry.foreground ? 1 : 0)
+
+/** One layer's packing, made again only when the layer's own revision moved: a gizmo that follows
+ *  the view every image packs its few handles, never the grid beside it. */
+function layerPacking(entries: Set<FollowedEntry>, foreground: boolean) {
+  let revision = 0,
     packedAt = -1,
     packed = packGuides([])
-  const changed = () => {
+  return {
+    moved: () => void revision++,
+    pack() {
+      if (packedAt === revision) return packed
+      packedAt = revision
+      const shown = [...entries].filter((entry) => !!entry.foreground === foreground)
+      return (packed = packGuides(shown))
+    },
+  }
+}
+
+/** A guide of `pieces`, in the scene or the `foreground`, following `node` if any. */
+function newEntry(pieces: GuidePiece[], foreground: boolean, node?: Object3D): FollowedEntry {
+  return {
+    pieces,
+    vertices: pieces.reduce((sum, piece) => sum + piece.vertices, 0),
+    matrix: Float64Array.from(IDENTITY_MATRIX4),
+    visible: true,
+    foreground,
+    node,
+  }
+}
+
+/** The entries a set holds, the vertices they count, its revision and each layer's packing. */
+function createGuideStore(onChange: () => void) {
+  const entries = new Set<FollowedEntry>()
+  const layers = [layerPacking(entries, false), layerPacking(entries, true)] as const
+  let vertices = 0,
+    revision = 0
+  const changed = (entry?: FollowedEntry) => {
     revision++
+    if (entry) layers[layerOf(entry)].moved()
+    else for (const layer of layers) layer.moved()
     onChange()
   }
   const on = {
@@ -138,20 +189,13 @@ function createGuideStore(onChange: () => void) {
   return {
     vertices: () => vertices,
     revision: () => revision,
-    open(pieces: GuidePiece[], node?: Object3D): GuideHandle {
-      const count = pieces.reduce((sum, piece) => sum + piece.vertices, 0)
-      assertRoom(vertices, count)
-      const entry: FollowedEntry = {
-        pieces,
-        vertices: count,
-        matrix: Float64Array.from(IDENTITY_MATRIX4),
-        visible: true,
-        node,
-      }
+    open(pieces: GuidePiece[], foreground = false, node?: Object3D): GuideHandle {
+      const entry = newEntry(pieces, foreground, node)
+      assertRoom(vertices, entry.vertices)
       entries.add(entry)
-      vertices += count
+      vertices += entry.vertices
       followNode(entry)
-      changed()
+      changed(entry)
       return guideHandle(entry, entries, on)
     },
     /**
@@ -161,7 +205,11 @@ function createGuideStore(onChange: () => void) {
      * let go (`followNode`).
      */
     follow() {
-      for (const entry of entries) if (entry.visible && followNode(entry)) revision++
+      for (const entry of entries)
+        if (entry.visible && followNode(entry)) {
+          revision++
+          layers[layerOf(entry)].moved()
+        }
     },
     clear() {
       if (!entries.size) return
@@ -169,12 +217,9 @@ function createGuideStore(onChange: () => void) {
       vertices = 0
       changed()
     },
-    /** The visible guides as instances (`packGuides`), packed again only when `revision` moved. */
-    pack() {
-      if (packedAt === revision) return packed
-      packedAt = revision
-      return (packed = packGuides(entries))
-    },
+    /** The visible guides of the scene, or of the `foreground`, as instances and corners
+     *  (`packGuides`), packed again only when that layer moved. */
+    pack: (foreground = false) => layers[foreground ? 1 : 0].pack(),
   }
 }
 
@@ -197,29 +242,33 @@ export function createGuideSet(onChange: () => void = () => {}) {
       return store.revision()
     },
     follow: store.follow,
-    lines({ positions, color, width = 1 }: GuideLines) {
+    lines({ positions, color, width = 1, foreground }: GuideLines) {
       const ends = Float64Array.from(positions).subarray(
         0,
         positions.length - (positions.length % 6),
       )
-      return open([{ ends, color: hexOf(color), width, vertices: ends.length / 3 }])
+      return open([{ ends, color: hexOf(color), width, vertices: ends.length / 3 }], foreground)
     },
-    points({ positions, color, size = 4 }: GuidePoints) {
+    points({ positions, color, size = 4, foreground }: GuidePoints) {
       const n = Math.floor(positions.length / 3),
         ends = new Float64Array(n * 6)
       for (let i = 0; i < n; i++)
         for (let c = 0; c < 3; c++) ends[i * 6 + c] = ends[i * 6 + 3 + c] = positions[i * 3 + c]
-      return open([{ ends, color: hexOf(color), width: size, vertices: n }])
+      return open([{ ends, color: hexOf(color), width: size, vertices: n }], foreground)
     },
-    add(object: Object3D, options: { width?: number; size?: number } = {}) {
+    add(object: Object3D, options: GuideAddOptions = {}) {
       object.updateWorldMatrix(true, true)
-      const pieces = objectPieces(object, options.width ?? 1, options.size ?? 4)
-      return open(pieces, poseSourceOf(object))
+      const { width = 1, size = 4, faces = false, foreground } = options
+      const pieces = objectPieces(object, width, size, faces)
+      return open(pieces, foreground, poseSourceOf(object))
     },
     clear: store.clear,
-    /** Instances drawn now: zero when nothing is shown, and then no pass runs. */
+    /** Instances and face corners drawn now, both layers': zero when nothing is shown, and then
+     *  no pass runs. */
     visibleInstances() {
-      return this.pack().count
+      const scene = this.pack(),
+        front = this.pack(true)
+      return scene.count + scene.corners + front.count + front.corners
     },
     pack: store.pack,
   }

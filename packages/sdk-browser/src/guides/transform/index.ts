@@ -5,7 +5,7 @@ import { createTransformControls } from './transform.ts'
 export const controls = {
   /**
    * Handles that move, turn and scale one object with the mouse (`transform.ts`).
-   * @param host - The world whose scene and camera the handles live in.
+   * @param host - The world whose camera the handles are seen through and whose guides draw them.
    * @param options - Mode, axes, snapping and screen size; saying nothing is the usual case.
    * @example const gizmo = controls.transform(world).attach(box);
    * gizmo.addEventListener('dragEnd', () => history.push(box.position.clone()));
