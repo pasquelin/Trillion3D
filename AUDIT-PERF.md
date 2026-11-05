@@ -289,6 +289,21 @@ rounds, the change second, give +69 % and +9 %, the reversed one −5 %; the cha
 and Emerald, run in the first window, swing as much (the light scene's GPU +37 % on two placements) and are used for
 their images only.
 
+### A defect of the kept change, found and mended
+
+Building the last lead, a property test of the slack under a bound found a defect of the kept change: `lawSlack`
+checked the law at the distance less the slack, which, under the bound another card of the mesh cards gives, can fall
+below zero, where the law's arithmetic means nothing. A card too small to be kept near the eye (level -1) then passed
+the check and its mesh cards were left unasked, though the eye coming nearer would have asked them again: a decision
+the memo could have taken differently from asking every card. Mended in `ab9fa08b56` (merged): the near end is read as
+the law reads a distance, held at a metre (`viewerDistance`); a test of 4 000 cases of small cards near the eye under
+bounds up to three times their distance fails before and passes after. Its cost, the update alone (`planpair.ts`):
++3.2 % at 3 cm an image, +0.2 % at a metre, the price of the cases it held wrongly.
+
+`long-district` at rest, two more rounds against the base with the change as mended played first (17:08–17:20): +2.2
+and −4.9 % frame, engine CPU +7.8 and −8.9 %. With the reversed round above, the change played first reads −5.3 /
++2.2 / −4.9 % at rest, played second +69 / +9 %: the order, not the change.
+
 ## Result
 
 **Kept: one change** (`perf(surface cache)`, the image walks only the placements and mesh cards whose answers may have
@@ -302,17 +317,19 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
 
 **Rejected, and why:**
 
-| lead                                            | why                                                                      | measure                                                                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| L1 alone (poll gate)                            | under 3 % of the frame in motion alone; kept inside the kept change      | dense, 3 rounds: frame +0.2 / −1.4 / −4.5 %                                                                      |
-| L5 alone (law memo)                             | under 3 % of the frame in motion alone; kept inside the kept change      | dense, 3 rounds: frame +0.1 / −2.7 / −5.7 %                                                                      |
-| L2 copies between passes                        | bound under 3 %                                                          | 3.7 µs a switch at the engine's pass size: ≤ 0.6 % (light), ≤ 1.1 % (streamed)                                   |
-| L3 compiles in play                             | bound under 3 %                                                          | every hitch together ≤ 2.06 % of the frame                                                                       |
-| L4 engine allocations                           | bound under 3 %                                                          | every GC pause together ≤ 1.71 % of the frame                                                                    |
-| Poll of the written ranks alone (`writtenRank`) | built, measured: no reference scene has few movers among many placements | the poll 0.55 → 0.001 ms with one mover of 10 000; the bench within noise on the dense scene and `long-district` |
-| TSR, material shading, bloom, two-phase raster  | at Unreal's parity, no exact saving found                                | step 2                                                                                                           |
+| lead                                             | why                                                                      | measure                                                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| L1 alone (poll gate)                             | under 3 % of the frame in motion alone; kept inside the kept change      | dense, 3 rounds: frame +0.2 / −1.4 / −4.5 %                                                                      |
+| L5 alone (law memo)                              | under 3 % of the frame in motion alone; kept inside the kept change      | dense, 3 rounds: frame +0.1 / −2.7 / −5.7 %                                                                      |
+| L2 copies between passes                         | bound under 3 %                                                          | 3.7 µs a switch at the engine's pass size: ≤ 0.6 % (light), ≤ 1.1 % (streamed)                                   |
+| L3 compiles in play                              | bound under 3 %                                                          | every hitch together ≤ 2.06 % of the frame                                                                       |
+| L4 engine allocations                            | bound under 3 %                                                          | every GC pause together ≤ 1.71 % of the frame                                                                    |
+| Poll of the placements wearing a written surface | built, measured: no reference scene writes a surface while it plays      | the poll 0.57 → 0.001 ms with one surface of 10 000; the bench within noise                                      |
+| Slack past the law's reach                       | built, measured                                                          | the update −2.5 to −7.1 % of 0.3 ms; the bench within noise                                                      |
+| Poll of the written ranks alone (`writtenRank`)  | built, measured: no reference scene has few movers among many placements | the poll 0.55 → 0.001 ms with one mover of 10 000; the bench within noise on the dense scene and `long-district` |
+| TSR, material shading, bloom, two-phase raster   | at Unreal's parity, no exact saving found                                | step 2                                                                                                           |
 
-**Leads the kept change opened, each under 3 % on the reference scenes:**
+**Leads the kept change opened, each built, measured, and under 3 % on the reference scenes:**
 
 - _The poll reads only the roots written_ (`writtenRank`, which `develop` gained in `f1911f034e` for the distance
   fields): built and measured (`1e33732766`, not kept). A write that names ranks polls the placements of those ranks
@@ -324,15 +341,29 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
   the kept change: `ten-thousand-objects` −0.6 / −0.7 / −12.8 % (the poll does not run: noise), `long-district` +2.1 /
   +5.8 / +8.6 % (played second), the GPU within 1.4 %, the images within the base's spread. Under 3 % on the reference
   scenes: reverted. Worth taking up with a scene where a few objects move among thousands.
-- _The poll reads only the placements wearing a written surface_ (the journal names them). Saved at most: the whole
-  poll where a surface was written. Its cost was measured at 55–84 ns a placement (`pollbench.ts`, `moverbench.ts`):
-  ≤ 0.001 % of the frame on `a-first-world` (2 placements), ≤ 0.05 % on `long-district` (310), ≤ 0.17 % on the Bistro
-  (1 296), ≤ 0.11 % on Emerald (1 026); on `ten-thousand-objects` (10 001) ≤ 2.4 %, and nothing is written there.
-- _A slack per card where a card lies just past the law's reach_ (its level -1 gives no step, and the quarters fail
-  within 1/64 of the distance from the edge, so its mesh cards are asked every image). Saved at most: the law over the
-  mesh cards with a card in that band, 1.6 % of the reach deep, a few percent of the mesh cards; the whole update was
-  measured at ≤ 0.5 µs a card (`planpair.ts`, 60 000 cards at a metre an image), the whole law of the Bistro's 5 495
-  cards ≤ 2.7 ms, so the band's share ≤ 0.2 % of its frame.
+- _The poll reads only the placements wearing a written surface_: built and measured (`3f33b93709`, not kept). The
+  placements wearing each surface are listed when the roots are read as a whole; where surfaces are all that was
+  written since the last poll, only their wearers are polled. One more test, the related ones green. The poll alone,
+  10 000 placements each wearing its own surface, one written an image (`surfbench.ts`, 3 fresh processes a side):
+  0.56–0.58 → 0.0006–0.0011 ms. But no reference scene writes a surface while it plays: the streamed scenes declare
+  theirs once, and `a-first-world` paints its cube once, before its first image, so no measured image takes the new
+  path. The bench, one round of every scene against the kept change (17:20–17:50): the post effects' fixed GPU work
+  differs by 19–48 % between the two plays in 8 of the 18 segments (`a-first-world`, `ten-thousand-objects`, Emerald:
+  another client on the GPU); in the 10 others the frame moves from −26.1 to +15.3 % and the engine CPU from −34.3 to
+  +14.0 %, both ways, the spread of a single round. Images within the base's own spread (`ten-thousand-objects` SSIM
+  0.99967–0.99987, the streamed scenes 0.89–0.99), `a-first-world`'s rest aside (SSIM 0.9982, in a round sharing the
+  GPU): replayed alone (18:38–18:42), identical to the pixel on still, move and rest, its `back` 49 kpx, max 25, SSIM
+  0.99999, as between two base plays. Under 3 % on the reference scenes: reverted. Worth taking up with a scene that
+  writes a few surfaces among thousands of placements.
+- _A card past the law's reach keeps the way back to it as its slack_: built and measured (`54133c07d2`, not kept).
+  Its level -1 gave no step, so its mesh cards were asked every image within 1/64 of the distance past the edge; the
+  slack is now the distance past the reach, checked by the law as every slack. The update alone, 10 000 boxes in a
+  ring across the reach (`edgepair.ts`, base and change in one process): 0.30–0.34 → 0.29–0.30 ms an image (−2.5 to
+  −7.1 %), under 0.02 ms saved, 0.1 % of the lightest reference frame. The bench, one round of every scene against the
+  previous lead (17:50–18:22, Emerald while another session built the runtime): the frame from −36.2 to +25.3 % and the
+  engine CPU from −56.4 to +42.5 % in the segments whose post effects agree, both ways; images within the base's own
+  spread (`a-first-world` identical to the pixel but for its `back`, which differs between two base plays too). Under
+  3 %: reverted.
 
 ### Visual compromises (proposed, not applied)
 
