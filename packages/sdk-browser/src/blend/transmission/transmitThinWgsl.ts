@@ -1,6 +1,6 @@
 import { DEFAULT_IOR } from '../../../../sdk-core/src/world/material/defaults.ts'
 import { LOBE_AXIS_WGSL } from '../../lighting/lobeAxisWgsl.ts'
-import { SURFACE_F0_WGSL } from '../../materials/surface/surfaceSpecular.ts'
+import { LAYER_COVER_WGSL, SURFACE_F0_WGSL } from '../../materials/surface/surfaceSpecular.ts'
 import { FLAG_UNLIT_VIEW } from '../../visibility/types.ts'
 import { fogFreeFlag, MASKED_MODEL_BIT } from '../../materials/surface/surfaceModelWord.ts'
 import { BLEND_TO_EYE_WGSL } from '../shaderSurface.ts'
@@ -25,7 +25,15 @@ export const thinLayerWgsl = (o: StageOptions) => {
     lobes = stageLobes(o)
   return wgslBlock(
     `THIN_LAYER_WGSL(${stageLabel(o)})`,
-    [SURFACE_F0_WGSL, fresnelSchlick, slabF90, ndotvClamped, LOBE_AXIS_WGSL, BLEND_TO_EYE_WGSL],
+    [
+      LAYER_COVER_WGSL,
+      SURFACE_F0_WGSL,
+      fresnelSchlick,
+      slabF90,
+      ndotvClamped,
+      LOBE_AXIS_WGSL,
+      BLEND_TO_EYE_WGSL,
+    ],
     `struct Thin{N:vec3f,V:vec3f,rough:f32,metal:f32,top:f32,specularColor:vec3f,transmittance:vec3f,fog:vec4f,coverage:f32,unlit:bool,}
 fn thinLayer(in:VSOut,k:TransmitIn)->Thin{
  let s=k.s;
@@ -45,7 +53,7 @@ fn thinLayer(in:VSOut,k:TransmitIn)->Thin{
  // covers nothing, transmits all and has no specular, and the base colour tints it where it does not.
  let masked=(m.model&${MASKED_MODEL_BIT}u)!=0u${layer ? `&&(k.g.graph.flags&${GRAPH_FLAG.layer}u)==0u` : ''};
  let cut=select(0.0,1.0,masked&&k.mapAlpha>=0.333);
- var top=(1.0-cut)*max(1.0-t,max(metal,clamp(s.rough,0.0,1.0)));
+ var top=(1.0-cut)*layerCover(t,metal,s.rough);
  var tint=mix(s.rgb,vec3f(1.0),cut);
  // The volume's absorption over the layer's thickness, its constant per channel, volumeAttenuation: the
  // transmittance the layer keeps at its thickness, as its colour does; the slant below lengthens the path.

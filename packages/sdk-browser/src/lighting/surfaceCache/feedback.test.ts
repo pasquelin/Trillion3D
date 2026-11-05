@@ -132,7 +132,9 @@ test('the header’s words are the ones the read library indexes the feedback bu
     surfaceCacheSampleWgsl(0, 0, { feedback: true, compressed: false, light: WORD_LIGHT_FORMAT }),
   )
   const indexed = new Set(
-    [...text.matchAll(/scFeedback\[(\d+)\]/g)].map((match) => Number(match[1])),
+    [...text.matchAll(/scFeedback\[(?:select\()?(\d+)u?(?:,(\d+)u)?/g)].flatMap((match) =>
+      match.slice(1).filter(Boolean).map(Number),
+    ),
   )
   assert.deepEqual(
     [...indexed].sort((a, b) => a - b),

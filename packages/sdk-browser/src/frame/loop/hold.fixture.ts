@@ -82,6 +82,7 @@ export function settledRt() {
       rootIndex: { revision: 0 },
     },
     vis: {
+      cardClasses: createPresentClasses(),
       displacedClasses: createPresentClasses(),
       // No class the path tracer shades.
       pathTracedClasses: [] as number[],

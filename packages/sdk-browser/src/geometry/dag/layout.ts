@@ -25,6 +25,7 @@
 import {
   CLUSTER_LEVEL_SHIFT,
   CLUSTER_MAPLESS,
+  CLUSTER_CARDLESS,
   CLUSTER_NEVER,
   CLUSTER_TRANSPARENT,
 } from './clusterFlags.ts'
@@ -50,18 +51,23 @@ export const COLD_WORDS = 9
 const CLUSTER_LEVEL_MAX = 0xffffff
 
 /** The flags word of a cluster (`clusterFlags.ts`): never selected, blended, left out of the shadow
- *  maps (`mapless`, a blended one by default: `castsIntoMaps` says which casts), its level. */
+ *  maps (`mapless`, a blended one by default: `castsIntoMaps` says which casts), left out of the cards
+ *  (`cardless`, a blended one by default: `drawsIntoCards` says which shows), its level. */
 export function packClusterFlags(
   never: boolean,
   level: number,
-  transparent = false,
-  mapless = transparent,
+  {
+    transparent = false,
+    mapless = transparent,
+    cardless = transparent,
+  }: { transparent?: boolean; mapless?: boolean; cardless?: boolean } = {},
 ) {
   const bounded = clamp(Math.trunc(level) || 0, 0, CLUSTER_LEVEL_MAX)
   return (
     ((never ? CLUSTER_NEVER : 0) |
       (transparent ? CLUSTER_TRANSPARENT : 0) |
       (mapless ? CLUSTER_MAPLESS : 0) |
+      (cardless ? CLUSTER_CARDLESS : 0) |
       (bounded << CLUSTER_LEVEL_SHIFT)) >>>
     0
   )

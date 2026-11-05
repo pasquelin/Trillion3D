@@ -20,7 +20,7 @@ const ATLAS_MEANINGS = /* @__PURE__ */ (() => ({
 
 /** What the settings of how the cards' surface is captured into the atlas, kept and given up mean. */
 const CAPTURE_MEANINGS = /* @__PURE__ */ (() => ({
-  surfaceCacheCardCaptureMargin: `Centimetres added to the distance past which a card is not kept, that of the outermost clipmap of the global distance field (${R.surfaceCacheCardCaptureMargin.default} by default).`,
+  surfaceCacheCardCaptureMargin: `Centimetres added to the distance past which a card is not kept, the longest of a reflected ray and the half side of the global distance field's outermost clipmap (${R.surfaceCacheCardCaptureMargin.default} by default).`,
   surfaceCacheNumFramesToKeepUnusedPages: `The images after which a finer page that no ray read leaves the atlas (${R.surfaceCacheNumFramesToKeepUnusedPages.default} by default); the coarsest level of a wanted card never leaves.`,
   surfaceCacheCompress: `Whether the atlas keeps its albedo, normal and emission in block-compressed textures (BC7, BC5, BC6H), a quarter of the memory of those layers (${R.surfaceCacheCompress.default} by default): 0 never; 1 and 2 write the blocks to a buffer and copy them in (WebGPU has no view of another format to write through), where the device has texture-compression-bc and uncompressed elsewhere. A change empties the atlas.`,
   surfaceCacheCardCapturesPerFrame: `The cards an image captures at most, the nearest first (${R.surfaceCacheCardCapturesPerFrame.default} by default); the cards of twice as many meshes are added in an image. 0 stops every capture and every change of the cards. Doubled for a fast camera.`,
@@ -48,7 +48,8 @@ const FEEDBACK_MEANINGS = /* @__PURE__ */ (() => ({
   surfaceCacheFeedbackTileSize: `The rays tell one page in each tile of this many pixels a side (${R.surfaceCacheFeedbackTileSize.default} by default, from 1 to 256, raised to a power of two); a finer page is not given up for room until no ray read it for as many images as a tile has pixels.`,
   surfaceCacheFeedbackMinPageHits: `The reports a page must exceed in an image to be requested (${R.surfaceCacheFeedbackMinPageHits.default} by default).`,
   surfaceCacheFeedbackUniqueElements: `The pages the rays tell at most in an image (${R.surfaceCacheFeedbackUniqueElements.default} by default, from 1 to 16384, raised to a power of two).`,
-  surfaceCacheFeedbackResLevelBias: `Levels added to the one a ray's cone calls for when it tells which finer page it would have read (${R.surfaceCacheFeedbackResLevelBias.default} by default: half a level coarser); lower asks coarser pages, higher finer ones.`,
+  surfaceCacheFeedbackHiResLevelBias: `Levels added in its place for a ray that reads the finest pages, a reflected ray (${R.surfaceCacheFeedbackHiResLevelBias.default} by default, a declared deviation from the reference, so what a pane mirrors keeps its thin bars).`,
+  surfaceCacheFeedbackResLevelBias: `Levels added to the one a ray's cone calls for when it tells which finer page it would have read (${R.surfaceCacheFeedbackResLevelBias.default} by default); lower asks coarser pages, higher finer ones.`,
 }))()
 
 /** What the settings of how much of the cache's light an image updates mean. */

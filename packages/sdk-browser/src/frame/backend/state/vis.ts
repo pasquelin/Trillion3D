@@ -64,8 +64,10 @@ export interface WebgpuVisState {
   /** Classes the resident clusters wear (`../../../materials/classes/materialPasses.ts`), and those of
    *  them the tessellation takes (`../../../visibility/tessellation/prismFrame.ts`). */
   presentClasses: PresentClasses
+  /** The classes a capture of the cards shades: the present ones and those of the blended clusters the cards draw (`drawsIntoCards`). */
+  cardClasses: PresentClasses
   displacedClasses: PresentClasses
-  /** Whether a class the last image drew runs a graph that reads the time: the image is never held
+  /** Whether a class the last image drew runs a graph that reads the time: the image is never held, and the cards are drawn again
    *  (`../../../materials/graph/surfaceClasses.ts`, `readsTime`). */
   graphsAnimated: boolean
   /** The graph masks and offsets the session's modules are made with (`maskSets.ts`, `wpoSets.ts`):
@@ -186,6 +188,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     shadeClasses: undefined,
     shadeCensus: undefined,
     presentClasses: createPresentClasses(),
+    cardClasses: createPresentClasses(),
     displacedClasses: createPresentClasses(),
     graphsAnimated: false,
     ...graphState(),
