@@ -66,14 +66,26 @@ test('the helper marks are passed by unless asked, and the objects are handed on
   assert.deepEqual(asked[1].filter, { objects: [picked], skip: [] })
 })
 
-test('a line is hit within one world unit by default, or as asked', () => {
+test('a line is hit within one world unit by default, or as asked; a hit as far as asked', () => {
   const { raycast, asked } = recordedRaycast()
   raycast({ x: 200, y: 200 })
-  raycast({ x: 200, y: 200 }, { lineThreshold: 0.25 })
+  raycast({ x: 200, y: 200 }, { lineThreshold: 0.25, reach: 12 })
   assert.deepEqual(
     asked.map(({ bounds }) => bounds),
-    [{ lineReach: 1 }, { lineReach: 0.25 }],
+    [
+      { reach: undefined, lineReach: 1 },
+      { reach: 12, lineReach: 0.25 },
+    ],
   )
+})
+
+test('a reach that is no distance is refused by name, nothing cast', async () => {
+  const { raycast, asked } = recordedRaycast()
+  for (const reach of [Number.NaN, -1])
+    await assert.rejects(raycast({ x: 200, y: 200 }, { reach }), { code: 'INVALID_RAYCAST_REACH' })
+  assert.equal(asked.length, 0)
+  await raycast({ x: 200, y: 200 }, { reach: 0 })
+  assert.equal(asked.length, 1, 'a reach of 0 is one')
 })
 
 const down = new Ray(new Vector3(0, 0, 5), new Vector3(0, 0, -1))
@@ -133,4 +145,27 @@ test('a hit on a row a cell placed names the source node the cell places, or the
   assert.equal((await at(4))?.object, again, 'a node only a cell holds: the placed model')
   assert.equal((await at(-1))?.object, again, 'an HLOD actor’s row: the placed model')
   assert.equal(again.children.length, 1, 'no node made for the host mesh the rows draw')
+})
+
+test('a loaded model is met or passed by one placement at a time, through any node that holds it', async () => {
+  // Two placements of one manifest: the player's Hero and a decor Hero. Their graph is shared, so
+  // the engine is told each as its graph at its own placement.
+  const { loaded, source } = loadedModel([{ meshes: 0 }])
+  const again = placeModel(loaded),
+    actor = new Group(),
+    wall = new Object3D()
+  actor.add(again)
+  const { raycast, asked } = recordedRaycast({ models: [loaded, again] })
+  await raycast(down, { objects: [actor, wall] })
+  assert.deepEqual(asked[0].filter?.objects, [actor, wall, { graph: source, placement: 1 }])
+  await raycast(down, { skip: [actor], helpers: true })
+  assert.deepEqual(asked[1].filter, {
+    objects: undefined,
+    skip: [actor, { graph: source, placement: 1 }],
+  })
+  await raycast(down, { objects: [loaded], skip: [wall], helpers: true })
+  assert.deepEqual(asked[2].filter, {
+    objects: [loaded, { graph: source, placement: 0 }],
+    skip: [wall],
+  })
 })

@@ -33,6 +33,19 @@ export function takeCellsMoved(rows: PlacementRows, visit: (index: number) => bo
 /** Where row `index` of `rows` lies, none when no cell placed it. */
 export const rowCell = (rows: PlacementRows, index: number) => rows.cells?.[index]
 
+/** A row of some rows, as a root or an item is placed at (`ClusterRoot.placement`). */
+type RowAt = { readonly rows: PlacementRows; readonly index: number }
+
+/** Where the row `at` lies (`rowCell`), none for no row or one no cell placed. */
+export const placementCell = (at: RowAt | undefined) => at && rowCell(at.rows, at.index)
+
+/** The placement of its model the row `at` draws: a partition's row its cell's (`RowCell.instance`),
+ *  a loaded model's mesh at one row per placement its rank (`placeModel`); 0 for no row. */
+export function rowPlacement(at: RowAt | undefined) {
+  const cell = placementCell(at)
+  return cell ? cell.instance : (at?.index ?? 0)
+}
+
 /** The HLOD level a row lying at `at` draws as, which the HLOD view paints: its instanced actor's
  *  (`RowCell.actor`), 0 its cell's HLOD 0 actor (`RowCell.proxy`), -1 itself or no cell's. */
 export const rowDrawnAs = (at: RowCell | undefined) => (at ? (at.actor ?? (at.proxy ? 0 : -1)) : -1)

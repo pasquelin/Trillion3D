@@ -8,7 +8,7 @@ import {
   objectOffsetRow,
   switchesOfObject,
 } from '../../geometry/rows/page/offsetRow.ts'
-import { rowCell } from '../../geometry/partition/rowCells.ts'
+import { placementCell } from '../../geometry/partition/rowCells.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { wpoProgramOf } from '../../materials/graph/wpoProgram.ts'
 import { rootSource } from '../../placement/hidden.ts'
@@ -150,7 +150,7 @@ export function followOffsets(rt: WebgpuPagesRuntime) {
  *  instanced HLOD actor, which stands as its object's mesh but not as what its owner's views see of it. */
 function switchesOfRoot(root: ClusterRoot<PageRec>, node: Object3D | undefined) {
   const switches = switchesOfObject(node)
-  const at = root.placement && rowCell(root.placement.rows, root.placement.index)
+  const at = placementCell(root.placement)
   return at?.actor === undefined
     ? switches
     : { ...switches, ownerNoSee: false, onlyOwnerSee: false }

@@ -16,7 +16,7 @@ import {
   transformAffinePoint,
 } from '../../../math/src/vector/vector.ts'
 import type { BankTrack } from '../../../sdk-core/src/scene/core/animationBanks.ts'
-import { rowCell } from '../geometry/partition/rowCells.ts'
+import { placementCell } from '../geometry/partition/rowCells.ts'
 import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 
 /** How far the box `bounds` reaches past `box` on any side: none while it lies within it, or for a
@@ -41,7 +41,7 @@ export function animates(
 ) {
   const item = track.banks.items[track.item],
     placement = root.placement,
-    proxy = !!placement && !!rowCell(placement.rows, placement.index)?.proxy,
+    proxy = !!placementCell(placement)?.proxy,
     own = proxy ? 0 : item.minScreenSize,
     least = own !== 0 ? own : setting
   if (least < 0) return true
