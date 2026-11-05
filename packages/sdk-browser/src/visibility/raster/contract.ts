@@ -1,4 +1,5 @@
 import { DAG_CLUSTER_VERTICES } from '../../../../sdk-core/src/page/format.ts'
+import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 
 /**
  * Software-raster contract: one writing of the numbers that both the WGSL and the encoder read.
@@ -30,6 +31,10 @@ export const VERTEX_CACHE = DAG_CLUSTER_VERTICES
 /** A triangle whose box is wider than this many pixels is rastered by scanlines, the others by
  *  their box: the edge a group of lanes tells the two apart at. */
 export const SCANLINE_SPAN = 4
+/** The pixels of a box past which a raster whose triangles may span more than `MAX_SPAN` has its whole group raster a triangle
+ *  (`ClusterRasterTarget.sharedBox`): four turns of the group's lanes, a pixel each — under it a lane's own walk is no longer than the
+ *  group's list of a turn of such triangles. */
+export const SHARED_BOX = 4 * WORKGROUP_THREADS
 
 /**
  * The cut's two passes, each with a list of its own: `MAIN` the clusters the main pass drew
