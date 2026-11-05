@@ -175,6 +175,24 @@ test('a stand-in moves as the root it stands for', () => {
   )
 })
 
+test('a list of stand-ins keeps one moving function while the list and its answer stand', () => {
+  const { cut } = drawing([0, 0], [0, 3])
+  const roots = [rootAt(0, { mesh: 0 }), worldRoot()]
+  const joined = createHlodObjects(fields).join(roots, cut)
+  const moving = () => true
+  const held = createHlodObjects(fields).movingOf
+  const first = held(roots, joined, moving)
+  assert.equal(held(roots, joined, moving), first)
+  const other = [...joined]
+  const second = held(roots, other, moving)
+  assert.notEqual(second, first, 'another list')
+  assert.notEqual(
+    held(roots, other, () => false),
+    second,
+    'another answer',
+  )
+})
+
 test('a root is a placement of the world DAG when it carries the table of its cells', () => {
   assert.equal(isWorldRoot({ hlod: {} }), true)
   assert.equal(isWorldRoot({}), false)

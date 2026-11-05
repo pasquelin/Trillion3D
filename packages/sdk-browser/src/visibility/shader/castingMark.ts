@@ -1,3 +1,5 @@
+import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
+
 /**
  * THE MARK'S BITS, each named once: a root's mark (`ClusterRoot.mark`) holds the bits below, and,
  * above the 16th bit, the half-float reach (`../../deformation/halfFloat.ts`). Every home of a bit
@@ -129,5 +131,7 @@ export function markCasting(root: { mark?: number }, casting: number) {
   const before = root.mark ?? 0,
     mark = withCasting(before, casting)
   root.mark = mark || undefined
-  return mark !== before
+  if (mark === before) return false
+  rootWritten()
+  return true
 }

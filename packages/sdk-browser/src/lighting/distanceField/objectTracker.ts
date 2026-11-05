@@ -4,14 +4,15 @@ import { flagsOf } from './objectCasting.ts'
 import {
   addObject,
   createObjectTable,
+  flagsLevel,
   keyOf,
   measure,
   removeObject,
-  rootVisible,
   takeModified,
   takeUpload,
   updateObject,
   type ObjectTable,
+  type TrackedObject,
   type TrackedRoot,
 } from './objectTable.ts'
 import type { ObjectSource } from './objectRecords.ts'
@@ -102,17 +103,38 @@ function poll(
     const root = roots[entry.rank]
     if (root !== entry.root) return false
     const mv = moving(entry.rank)
-    if (
-      (root.worldAt ?? 0) === entry.version &&
-      rootVisible(root) === entry.visible &&
-      !!root.parked === entry.parked &&
-      (root.mark ?? 0) === entry.mark &&
-      mv === entry.moving
-    )
+    if ((root.worldAt ?? 0) === entry.version && flagsLevel(root, entry) && mv === entry.moving)
       continue
     if (!updateObject(table, entry, at, entry.rank, mv, maxRadius)) removeObject(table, at)
   }
   return true
+}
+
+/** A source written over for each record. */
+type Source = { -readonly [K in keyof ObjectSource]: ObjectSource[K] }
+
+const NO_FIELD = undefined as unknown as MeshDistanceField,
+  NO_WORLD: readonly number[] = []
+
+const emptySource = (): Source => ({
+  world: NO_WORLD,
+  field: NO_FIELD,
+  asset: 0,
+  instance: 0,
+  flags: 0,
+  drawDistance: undefined,
+})
+
+/** `source` written with what `entry`'s records are made of. */
+function fillSource(source: Source, entry: TrackedObject) {
+  const { root } = entry
+  source.world = root.world.elements
+  source.field = entry.field
+  source.asset = entry.asset
+  source.instance = root.standsFor ?? entry.rank
+  source.flags = flagsOf(entry.visible, entry.parked, entry.moving, entry.mark)
+  source.drawDistance = root.drawDistance
+  return source
 }
 
 /** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh, the tiles of each), over `atlas`; `runtime` gives the field of a root cut at run time. */
@@ -126,41 +148,47 @@ export function createObjectTracker(
   let lastRoots: readonly TrackedRoot[] | undefined
   let lastCount = -1
   let lastEpoch = NaN
+  let lastRevision = NaN
+  // The one source the records are read from: a frame writes a record for each placement that moved.
+  const source = emptySource()
   return {
     objects,
-    /** Brings the placements level with `roots`; `epoch` changes when the scene changed shape. */
+    /** Brings the placements level with `roots`; `epoch` changes when the scene changed shape, and
+     *  `revision` (`rootsRevision`), where it is given, whenever a root may read otherwise: at the
+     *  same one, no placement is polled, each being level with its root since the last sync. */
     sync(
       roots: readonly TrackedRoot[],
       moving: (rank: number) => boolean,
       epoch: number,
       maxRadius: number,
+      revision = NaN,
     ) {
       const shaped = roots !== lastRoots || roots.length !== lastCount || epoch !== lastEpoch
-      if (!shaped && poll(table, roots, moving, maxRadius)) return
-      lastRoots = roots
-      lastCount = roots.length
-      lastEpoch = epoch
-      resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius)
+      if (!shaped && revision === lastRevision) return
+      // A sync that throws half way leaves placements behind: the next one polls.
+      lastRevision = NaN
+      if (shaped || !poll(table, roots, moving, maxRadius)) {
+        lastRoots = roots
+        lastCount = roots.length
+        lastEpoch = epoch
+        resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius)
+      }
+      lastRevision = revision
     },
-    /** The record indices to write, ascending; the set is emptied. */
+    /** The record indices to write, ascending; the list is emptied. */
     takeUpload: () => takeUpload(table),
-    /** Records not written this frame, to be written the next. */
-    requeue(indices: readonly number[]) {
-      indices.forEach((index) => table.upload.add(index))
+    /** The records of `indices` from `from` on, not written this frame, to be written the next. The
+     *  frame's records are written: the source lets go of what it read, a field no placement holds
+     *  any longer included. */
+    requeue(indices: readonly number[], from: number) {
+      for (let at = from; at < indices.length; at++) table.upload.add(indices[at])
+      source.field = NO_FIELD
+      source.world = NO_WORLD
     },
     /** The regions changed since the last call, per cache. */
     takeModified: () => takeModified(table),
-    /** The source of object `index`'s records. */
-    sourceOf(index: number): ObjectSource {
-      const entry = objects[index]
-      return {
-        world: entry.root.world.elements,
-        field: entry.field,
-        asset: entry.asset,
-        instance: entry.root.standsFor ?? entry.rank,
-        flags: flagsOf(entry.visible, entry.parked, entry.moving, entry.mark),
-        drawDistance: entry.root.drawDistance,
-      }
-    },
+    /** The source of object `index`'s records: the tracker's own, written over by the next call
+     *  (`createObjectBuffers` reads each before it asks the next), so read and never kept. */
+    sourceOf: (index: number): ObjectSource => fillSource(source, objects[index]),
   }
 }

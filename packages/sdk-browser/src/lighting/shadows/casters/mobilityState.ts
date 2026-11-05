@@ -9,6 +9,7 @@ import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { bitWords } from '../../../../../math/src/scalar/integers.ts'
 import { setBit } from '../../../../../math/src/scalar/bits.ts'
+import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
 
 /**
  * The state of `createShadowMobility`, fields of one object (`mobility.ts`): what the shadows keep
@@ -76,6 +77,7 @@ export function touchRank(s: MobilityState, rank: number) {
  *  `settleMoving` drops it. */
 export function parkRank(s: MobilityState, rank: number) {
   if (rank < 0 || rank >= s.moving.length) return
+  if (s.moving[rank]) rootWritten()
   s.moving[rank] = 0
   s.lastMoved[rank] = 0
   s.left[rank] = 1
@@ -84,6 +86,7 @@ export function parkRank(s: MobilityState, rank: number) {
 /** Placement `rank` moves at this frame: the static slice leaves it out. */
 function startMoving(s: MobilityState, rank: number) {
   s.moving[rank] = 1
+  rootWritten()
   s.lastMoved[rank] = s.frame
   s.movingList.push(rank)
 }
@@ -164,6 +167,7 @@ export function clearArrivals(s: MobilityState) {
  *  their render state. */
 export function rearriveAll(s: MobilityState) {
   s.moving.fill(0)
+  rootWritten()
   s.lastMoved.fill(0)
   s.movingList.length = 0
   s.arrived = 0
@@ -200,6 +204,7 @@ function resizePlacements(
   // Every slot's followers are weighed again at its parent's next move (`moveLead`).
   s.leadMoving.fill(0)
   s.moving = new Uint8Array(placements)
+  rootWritten()
   s.poses = new Float64Array(placements * 16)
   s.lastMoved = new Uint32Array(placements)
   s.left = new Uint8Array(placements)

@@ -1,5 +1,6 @@
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { MOVE_MOVING, MOVE_NONE, MOVE_PROMOTED } from '../../../placement/update.ts'
+import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
 import { MOBILITY_CACHE_STATIC } from '../mobilityBits.ts'
 import { holdsPose, promoteRank, touchRank, type MobilityState } from './mobilityState.ts'
 
@@ -107,6 +108,7 @@ export function settleMoving(s: MobilityState, threshold: number) {
     if (lead >= 0) rest = Math.min(rest, (frame - s.leadMoved[lead]) >>> 0)
     if (rest <= threshold) continue
     s.moving[rank] = 0
+    rootWritten()
     list[k] = list[list.length - 1]
     list.pop()
     touchRank(s, rank)

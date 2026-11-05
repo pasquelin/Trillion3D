@@ -3,7 +3,8 @@ import { resized } from './resized.ts'
 /**
  * Indices listed each once in the order they came, a byte marking each up to the largest listed:
  * the changed list (`../../../sdk-browser/src/geometry/residency/ranges.ts`), the row claims
- * (`../../../sdk-browser/src/geometry/rows/claims.ts`).
+ * (`../../../sdk-browser/src/geometry/rows/claims.ts`), the distance fields' records to write
+ * (`../../../sdk-browser/src/lighting/distanceField/objectTable.ts`).
  */
 export function createMarkedList() {
   let marks = new Uint8Array(0),

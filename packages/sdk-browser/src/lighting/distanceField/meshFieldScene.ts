@@ -3,7 +3,7 @@ import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contr
 import { createAtlasGpu, type AtlasGpu } from './atlasGpu.ts'
 import { stepAtlas } from './atlasRequests.ts'
 import { createAtlasState } from './atlasState.ts'
-import { createHlodObjects, movingOf, type HlodDraws } from './hlodObjects.ts'
+import { createHlodObjects, type HlodDraws } from './hlodObjects.ts'
 import { createObjectBuffers } from './objectBuffers.ts'
 import {
   createObjectTracker,
@@ -37,6 +37,8 @@ export interface MeshFieldFrame {
   readonly moving: (rank: number) => boolean
   /** A number that changes when the scene changed shape. */
   readonly epoch: number
+  /** A number that changes whenever a root may read otherwise (`rootsRevision`); none polls each frame. */
+  readonly revision?: number
   /** The camera, centimetres. */
   readonly origin: Vec3
 }
@@ -82,7 +84,13 @@ function updateScene(
   const maxRadius = settings.meshDistanceFieldMaxObjectRadius
   // The cut's roots, and after them the stand-ins of the world DAG's HLOD cells.
   const roots = (scene.roots = scene.hlod.join(frame.roots, frame.world))
-  tracker.sync(roots, movingOf(frame.roots, roots, frame.moving), frame.epoch, maxRadius)
+  tracker.sync(
+    roots,
+    scene.hlod.movingOf(frame.roots, roots, frame.moving),
+    frame.epoch,
+    maxRadius,
+    frame.revision,
+  )
   const budget = scene.budget(settings)
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
   const step = stepAtlas(atlas, budget, streaming.takeAnswer())
@@ -95,7 +103,7 @@ function updateScene(
     tracker.sourceOf,
     settings.meshDistanceFieldSurfaceBiasExpand,
   )
-  tracker.requeue(indices.slice(written))
+  tracker.requeue(indices, written)
   // Only the placements actually written count: those requeued for a later frame (the buffers are full) change nothing the passes read yet.
   if (written || step.records.length || step.added.length || count !== scene.placed)
     scene.revision++
