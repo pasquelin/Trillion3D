@@ -13,7 +13,7 @@ import { createBlendCopyRecord } from '../geometry/cluster/blendCopyRecord.ts'
 import { hostWorldPlacements } from '../scene/host/world/placements.ts'
 import { refreshBlendBounds, refreshBlendWorlds } from './worlds.ts'
 import { BOX_VALUES } from '../../../math/src/geometry/box.ts'
-import type { BlendGpuItem } from './state.ts'
+import { createWebgpuBlendState, type BlendGpuItem } from './state.ts'
 import { drawSourceOf } from '../geometry/selection/drawSource.ts'
 import type { PageMesh } from '../geometry/pages/pageMesh.ts'
 
@@ -37,6 +37,13 @@ function item(position: Vector3, cullable = true) {
   } as unknown as BlendGpuItem & { drawSource: { node: PageMesh } }
   refreshBlendBounds(shaped)
   return Object.assign(shaped, { parent, worlds })
+}
+
+/** The boxes of `items` refreshed, as the list of a state holding them. */
+function refreshed(items: BlendGpuItem[]) {
+  const state = createWebgpuBlendState()
+  state.blendGpu.push(...items)
+  return refreshBlendWorlds(state)
 }
 
 test('the transparent copy reads the world matrix the engine holds, it keeps no snapshot of it', () => {
@@ -66,12 +73,12 @@ test('a world box follows the mesh matrix, a direct move as well as a parent mov
 
   mobile.drawSource.node.position.set(0, 5, 0)
   mobile.worlds.refresh()
-  assert.equal(refreshBlendWorlds([mobile]), 1)
+  assert.equal(refreshed([mobile]), 1)
   assert.deepEqual(Array.from(mobile.bounds!), [-1, 4, -1, 1, 6, 1])
 
   mobile.parent.position.set(10, 0, 0)
   mobile.worlds.refresh()
-  refreshBlendWorlds([mobile])
+  refreshed([mobile])
   assert.deepEqual(Array.from(mobile.bounds!), [9, 4, -1, 11, 6, 1], 'the parent carries the child')
 })
 
@@ -82,14 +89,14 @@ test('a shear is not decomposed: the box stays that of the requested matrix', ()
   cisaille.drawSource.node.matrixAutoUpdate = false
   cisaille.drawSource.node.matrix.set(1, 3, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
   cisaille.worlds.refresh()
-  refreshBlendWorlds([cisaille])
+  refreshed([cisaille])
   assert.deepEqual(Array.from(cisaille.bounds!), [-4, -1, -1, 4, 1, 1])
 })
 
 test('an item that cannot be rejected, with no local box, or whose matrix carries a NaN', () => {
   const libre = item(new Vector3(1, 0, 0), false)
   assert.equal(libre.bounds, undefined, 'without a box buffer, the item is never rejected')
-  assert.equal(refreshBlendWorlds([libre]), 0, 'and it is not even visited')
+  assert.equal(refreshed([libre]), 0, 'and it is not even visited')
 
   const sansBoite = item(new Vector3(1, 0, 0))
   sansBoite.sourceGeometry.boundingBox = null

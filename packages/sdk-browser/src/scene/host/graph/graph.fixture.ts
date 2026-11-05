@@ -7,6 +7,7 @@
  * by its texels, a box by its sizes), each with fixed defaults, so a test reads in one line and the
  * engine receives only objects of its own graph.
  */
+import { surfaceWritten } from '../../../geometry/pages/surfaceWrites.ts'
 import { Color, type ColorInput } from '../../../../../sdk-core/src/world/math/color.ts'
 import { box, plane, sphere } from '../../../../../sdk-core/src/world/geometry/basic.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
@@ -76,9 +77,11 @@ export function familySurface(family: SurfaceFamily, parameters: SurfaceParamete
   return declareSurface(declared as SurfaceDeclaration)
 }
 
-/** Draws `surface` on `side` from now on: what a host switching faces in place writes. */
+/** Draws `surface` on `side` from now on: what a host switching faces in place writes, journaled
+ *  as its owner's every write is. */
 export function sided(surface: PageSurface, side: Side) {
   surface.side = side
+  surfaceWritten(surface)
 }
 
 /** Numbers stored as 32-bit floats, `itemSize` per vertex. */

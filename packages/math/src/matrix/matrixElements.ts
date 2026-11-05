@@ -65,11 +65,12 @@ export const sameLinearPart = (
   sameRange(held, now, 3, heldAt + 4, nowAt + 4) &&
   sameRange(held, now, 3, heldAt + 8, nowAt + 8)
 
-/** True when the sixteen numbers of `now` are `held`'s, sign of zero and `NaN` included:
- *  `Object.is`, not `sameRange`'s `!==`, which merges `-0` with `0` — two translations a zero's
- *  sign tells apart compose differently, and a `NaN` left in place is no change. */
-export function sameMatrixBits(held: ArrayLike<number>, now: ArrayLike<number>) {
-  for (let i = 0; i < 16; i++) if (!Object.is(held[i], now[i])) return false
+/** True when the sixteen numbers of `now` are those `held` holds from `heldAt`, sign of zero and
+ *  `NaN` included: `Object.is`, not `sameRange`'s `!==`, which merges `-0` with `0` — two
+ *  translations a zero's sign tells apart compose differently, and a `NaN` left in place is no
+ *  change. */
+export function sameMatrixBits(held: ArrayLike<number>, now: ArrayLike<number>, heldAt = 0) {
+  for (let i = 0; i < 16; i++) if (!Object.is(held[heldAt + i], now[i])) return false
   return true
 }
 

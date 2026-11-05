@@ -1,7 +1,11 @@
 import { boxIsEmpty, boxTransform } from '../../../math/src/geometry/box.ts'
 import { allFinite } from '../../../math/src/scalar/allFinite.ts'
+import { copyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
+import { matrixWindingCw } from '../../../math/src/matrix/orientation.ts'
+import { sameMatrixBits } from '../../../math/src/matrix/matrixElements.ts'
+import { resized } from '../../../math/src/sequence/resized.ts'
 import { readHostBox } from '../scene/host/world/bounds.ts'
-import type { BlendGpuItem } from './state.ts'
+import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
 
 /** The local box an item's triangles lie in, six bounds into `out` from `at`: its pages' box
  *  (`pageBox`) when known, else its geometry's; false, `out` untouched, when it knows neither. */
@@ -38,16 +42,52 @@ export function refreshBlendBounds(item: BlendGpuItem) {
 }
 
 /**
- * World boxes of the transparent list, refreshed when the scene's matrices have changed. The
- * matrices themselves are not copied: each item already reads its source mesh's. Returns the
- * number of items whose box was rebuilt.
+ * World boxes of the transparent list, on a frame whose scene moved, taken again where they can
+ * have moved. The matrices themselves are not copied: each item already reads its source mesh's. A
+ * box reads its pose and its local box and nothing else, and `pageBox` is written once, so an item
+ * whose sixteen doubles are bit for bit those of its last box (`boxPoses`) has that box: the
+ * doubles, not the float32 numbers the GPU holds, as a move below their rounding still moves the
+ * box. An item read off its geometry's box, which its owner may write in place, is taken again.
+ * Which pose moved is read here rather than asked of a list of moved nodes: a write that moved none,
+ * a light dimmed, names none, and a row or a composed child moves under no node. Each box taken
+ * again has its key record marked for the next send (`keyStale`), and a winding is read only where
+ * the pose can have moved, what the plan asks (`windingsFlipped`): the same doubles have the same
+ * determinant. Returns the number of items whose box was rebuilt.
  */
-export function refreshBlendWorlds(items: readonly BlendGpuItem[]) {
-  let repris = 0
-  for (const item of items)
-    if (item.worldBox) {
-      refreshBlendBounds(item)
-      repris++
-    }
+export function refreshBlendWorlds(
+  blendState: Pick<
+    WebgpuBlendState,
+    | 'blendGpu'
+    | 'boxPoses'
+    | 'boxPosesHeld'
+    | 'keyStale'
+    | 'planWindings'
+    | 'posesWalked'
+    | 'windingsFlipped'
+  >,
+) {
+  const items = blendState.blendGpu,
+    count = items.length,
+    known = blendState.boxPosesHeld,
+    windings = blendState.planWindings,
+    poses = (blendState.boxPoses = resized(blendState.boxPoses, count * 16)),
+    stale = (blendState.keyStale = resized(blendState.keyStale, count))
+  let repris = 0,
+    flipped = false
+  for (let i = 0; i < count; i++) {
+    const item = items[i],
+      pose = item.matrix.elements,
+      at = i * 16
+    if (item.worldBox && i < known && item.pageBox && sameMatrixBits(poses, pose, at)) continue
+    flipped ||= +matrixWindingCw(pose) !== windings[i]
+    if (!item.worldBox) continue
+    refreshBlendBounds(item)
+    copyMatrix4(poses, pose, at)
+    stale[i] = 1
+    repris++
+  }
+  blendState.boxPosesHeld = count
+  blendState.posesWalked = true
+  blendState.windingsFlipped = flipped
   return repris
 }

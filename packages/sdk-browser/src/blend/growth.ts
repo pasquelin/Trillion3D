@@ -123,7 +123,7 @@ const followsWorld = (rt: WebgpuPagesRuntime) => {
 /** The runtimes whose programs are being built again for the world, and the variant a refused build was made for (not
  *  made again until the plan or the verdict changes). */
 const following = new WeakSet<WebgpuPagesRuntime>()
-const refusedFor = new WeakMap<WebgpuPagesRuntime, { key: string; plan: object }>()
+const refusedFor = new WeakMap<WebgpuPagesRuntime, { key: string; plan: number }>()
 
 /**
  * Keeps the programs in step with the world, at an image's entry: a water exclusion volume that appears or goes while the session runs, or the switch
@@ -139,7 +139,7 @@ export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!before || followsWorld(rt) || following.has(rt) || vis.feedbackAside) return
   const asks = worldVariant(rt),
     key = variantKey(asks),
-    plan = blendState.seeds,
+    plan = blendState.planPass,
     refused = refusedFor.get(rt)
   if (refused?.key === key && refused.plan === plan) return
   following.add(rt)

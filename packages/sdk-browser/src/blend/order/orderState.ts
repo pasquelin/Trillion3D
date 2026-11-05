@@ -44,6 +44,11 @@ export const createBlendOrderState = () => ({
   cutWords: new Uint32Array(0) as Uint32Array<ArrayBuffer>,
   frameDoubles: new Float64Array(0) as Float64Array<ArrayBuffer>,
   frameWords: new Uint32Array(0) as Uint32Array<ArrayBuffer>,
+  ...keyRecordState(),
+})
+
+/** The key records the kernels read (`../keyRecords.ts`), and what says which are to be sent. */
+const keyRecordState = () => ({
   /** Key records of the items, two views of one buffer (`../keyRecords.ts`). */
   keyPacked: new Float64Array(0) as Float64Array<ArrayBuffer>,
   keyWords: new Uint32Array(0) as Uint32Array<ArrayBuffer>,
@@ -63,4 +68,12 @@ export const createBlendOrderState = () => ({
   cellRevision: -1,
   /** The plan changed since the GPU last received it: seeds, dispatches, key records. */
   planMoved: true,
+  /** New statics since the records were written: every one is written at its next send. */
+  keysAllStale: true,
+  /** Per item, 1 when its box was taken again since its record was written (`refreshBlendWorlds`). */
+  keyStale: new Uint8Array(0) as Uint8Array<ArrayBuffer>,
+  /** The sixteen doubles of each item's box, flat, by rank, for its first `boxPosesHeld` ranks: none
+   *  until a move walks them, nor after new statics (`refreshBlendWorlds`). */
+  boxPoses: new Float64Array(0) as Float64Array<ArrayBuffer>,
+  boxPosesHeld: 0,
 })

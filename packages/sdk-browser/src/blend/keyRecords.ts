@@ -8,6 +8,7 @@ import {
   PRIORITY_BIAS,
 } from './keyLayout.ts'
 import { notDrawn } from '../placement/hidden.ts'
+import { resized } from '../../../math/src/sequence/resized.ts'
 import { rowCell } from '../geometry/partition/rowCells.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { ACTOR_ROW } from '../geometry/dag/worlds/worldLinks.ts'
@@ -89,12 +90,13 @@ function keyCellWord(cell: ReturnType<typeof rowCell> | undefined, unlinked: boo
 }
 
 /**
- * Every record, written with the plan (`refreshBlendScene`): the plan follows every box a matrix
- * move rebuilt and every row a park flipped (the park moves the scene, `engineMovedInPlace`).
- * Between two plans an item's box rewritten by its deformation, or its node hidden or shown, is
- * sent alone (`noteKeyRecord`); a file's slot taken or given back, every record lying in a file is
- * (`noteFileSlots`). The slots are `slots`'s, none without a world, and the instances the cut packs
- * `instances` (`GpuSelection.cellStates`).
+ * The records as a write of each would leave them, sent with the plan (`refreshBlendScene`). Each is
+ * written where it can have moved: all at new statics (`keysAllStale`); a record on a row reads its
+ * row's park, cell and slot, and one without a box its pose, each read anew; any other reads only
+ * its box, marked when taken again (`keyStale`), and its hidden bit, noted when it flips
+ * (`noteKeyRecord`). Between two plans a node hidden or shown is sent alone; a file's slot taken or
+ * given back, every record lying in a file is (`noteFileSlots`). The slots are `slots`'s, none
+ * without a world, and the instances the cut packs `instances` (`GpuSelection.cellStates`).
  */
 export function writeKeyRecords(
   blendState: WebgpuBlendState,
@@ -102,16 +104,28 @@ export function writeKeyRecords(
   instances?: number,
 ) {
   const items = blendState.blendGpu,
-    doubles = items.length * RECORD_DOUBLES
+    count = items.length,
+    doubles = count * RECORD_DOUBLES,
+    all = blendState.keysAllStale,
+    stale = (blendState.keyStale = resized(blendState.keyStale, count)),
+    moved = blendState.keyMoved,
+    { from, to } = moved
   if (blendState.keyPacked.length < doubles) {
     blendState.keyPacked = new Float64Array(doubles)
     blendState.keyWords = new Uint32Array(blendState.keyPacked.buffer)
   }
+  // Only a record on a row sets them, and each one is written below.
   blendState.cellTransmits = blendState.keyFiled = false
-  for (let i = 0; i < items.length; i++) writeKeyRecord(blendState, i, slots, instances)
-  blendState.keyMoved.from = Infinity
-  blendState.keyMoved.to = -1
-  return blendState.keyWords.subarray(0, items.length * KEY_RECORD_WORDS)
+  for (let i = 0; i < count; i++) {
+    const item = items[i]
+    if (all || stale[i] || item.placement || !item.bounds || (i >= from && i <= to))
+      writeKeyRecord(blendState, i, slots, instances)
+  }
+  stale.fill(0, 0, count)
+  blendState.keysAllStale = false
+  moved.from = Infinity
+  moved.to = -1
+  return blendState.keyWords.subarray(0, count * KEY_RECORD_WORDS)
 }
 
 /** Item `rank`'s record went stale between two plans: its box or its drawn bit moved. */

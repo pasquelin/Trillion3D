@@ -52,7 +52,7 @@ const volume = (mode: 'allExceptListed' | 'onlyListed', bodies: Object3D[], x = 
   return v
 }
 
-const plan = {}
+const plan = 1
 
 test('the table agrees with excludes() and the box on sample points', () => {
   const lake = new Object3D(),
@@ -106,7 +106,7 @@ test('the table is written on change only, grows to what the world holds, and sk
   assert.equal(pack([v]), true, 'its mode changed')
   v.bodies = []
   assert.equal(pack([v]), true, 'its bodies changed')
-  assert.equal(table.pack(new Set([v]), ranksOf, {}), true, 'the ranks were taken again')
+  assert.equal(table.pack(new Set([v]), ranksOf, plan + 1), true, 'the ranks were taken again')
   assert.equal(pack([volume('onlyListed', [body], 0, 0)]), true)
   assert.equal(table.words[0], 0, 'a flat box holds nothing')
   const many = Array.from({ length: 40 }, () => volume('allExceptListed', [body]))
