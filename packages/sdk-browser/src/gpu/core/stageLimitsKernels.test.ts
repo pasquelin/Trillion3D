@@ -99,8 +99,9 @@ test("the cut's programs fit WebGPU's default limits, whatever the world", () =>
 })
 
 test('a device whose binding holds the cut’s largest buffer binds the cut at the defaults', () => {
-  // The binding-limit proof's narrow case (`tests/gpu/dag/frame-ranges.gpu.ts`): its binding holds
-  // the clusters' records of a thousand pages, 44 bytes a page and the largest buffer the cut binds,
+  // The binding-limit proof's narrow case at its tightest (`tests/gpu/dag/frame-ranges.gpu.ts`,
+  // whose binding holds the decoded records of its visible list besides): its binding holds the
+  // clusters' records of a thousand pages, 44 bytes a page and the largest buffer the cut binds,
   // and `work` whole: 376 bytes for a thousand pages — two masks of sixteen blocks of two words,
   // twenty-nine frame counters and the lists' group words (`dagWorkLayout`).
   const packed = {
