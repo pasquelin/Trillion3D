@@ -1,7 +1,7 @@
 // The WGSL decode of a quantized cluster page, run through the accessors the engine's raster,
 // shadow and resolve stages call — a page-table row over a pool slot —, against the SDK module's
 // decoder of the same bytes, a flat-shaded page among them (its positions stored once and read
-// through each vertex's link): positions, the four texture sets and colours bit for bit — a
+// through each vertex's link): positions, the eight texture sets and colours bit for bit — a
 // position is its cell converted to a float (exact below 2^24 cells) times the grid's unit, a
 // texture coordinate its float code's bits, a colour its byte times 1/255, each one correctly
 // rounded operation in WGSL —, normals within what WGSL grants `normalize`, indices exact, and the
@@ -19,13 +19,15 @@ import type {
   PageAttributes,
 } from '../../../packages/sdk-core/src/page/pageInput.ts'
 import { ringMesh } from '../../../packages/sdk-browser/src/geometry/codec/ringMesh.fixture.ts'
+import { MAX_UV_SETS } from '../../../packages/sdk-core/src/page/format.ts'
 import { crossVector3 } from '../../../packages/math/src/vector/vector.ts'
-import { decodeOnGpu, TRIANGLE_WORDS, VERTEX_WORDS } from './decodingKernel.ts'
+import { COLOR_WORD, decodeOnGpu, TRIANGLE_WORDS, VERTEX_WORDS } from './decodingKernel.ts'
 
-/** A ring page of `triangles` at `precision`, flat-shaded or not, with the SDK module's decode and
+/** A ring page of `triangles` at `precision`, flat-shaded or not, every texture set the format
+ *  holds — those past the header's four read from its extension —, with the SDK module's decode and
  *  the resident page the install pass writes, which the kernel reads. */
 function page(triangles: number, precision: number, flat = false) {
-  const ring = ringMesh(triangles, precision, 4, 4)
+  const ring = ringMesh(triangles, precision, 4, MAX_UV_SETS)
   const { encoded, indices } = flat ? flatShaded(ring, precision) : ring
   const decoded = decodeGeometryPage(encoded.data)
   return {
@@ -82,7 +84,11 @@ test('the WGSL decode reads every page as the JavaScript decoder does', async ()
   for (const [k, { decoded, vertexCount, indexCount }] of pages.entries()) {
     const ints = words[k],
       values = new Float32Array(ints.buffer, ints.byteOffset, ints.length)
-    const { position, normal, uv, uv1, uv2, uv3, color } = decoded.attributes
+    const { position, normal, uv, color } = decoded.attributes
+    const sets = Array.from(
+      { length: MAX_UV_SETS },
+      (_, s) => decoded.attributes[s ? `uv${s}` : 'uv'],
+    )
     /** `count` exact floats of vertex `i` at `offset` in the output, against `array`. */
     const exact = (
       name: string,
@@ -99,11 +105,8 @@ test('the WGSL decode reads every page as the JavaScript decoder does', async ()
     }
     for (let i = 0; i < vertexCount; i++) {
       exact('position', position, i, 0, 3)
-      exact('uv', uv, i, 6, 2)
-      exact('uv1', uv1, i, 8, 2)
-      exact('uv2', uv2, i, 10, 2)
-      exact('uv3', uv3, i, 12, 2)
-      exact('colour', color, i, 14, 4)
+      sets.forEach((set, s) => exact(`uv${s}`, set, i, 6 + 2 * s, 2))
+      exact('colour', color, i, COLOR_WORD, 4)
       for (let c = 0; c < 3; c++)
         worstNormal = Math.max(
           worstNormal,
