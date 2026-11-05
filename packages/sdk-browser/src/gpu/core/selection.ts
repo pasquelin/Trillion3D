@@ -204,6 +204,8 @@ export type GpuSelection = {
   /** The world boxes of the placements, the runs of those new or moved since the last call, and their extent
    *  (`../../geometry/dag/placement/placementBoxes.ts`, followed by `../../lighting/bounce/probes/probeSync.ts`). */
   placementBoxes(): PlacementBoxes
+  /** The extent of those boxes as the last `placementBoxes` left them (`createPlacementBoxes`). */
+  placementExtent(): readonly number[]
   /** Parks placement `world` — its root enters no descent queue — or takes it back. */
   parkWorld(world: number, parked: boolean): void
   /** Writes placement `world`'s root mark word (`ClusterRoot.mark`, its reach above, `rootMark`). */
