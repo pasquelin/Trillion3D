@@ -95,8 +95,7 @@ export function feedbackRequests(
       second = words[(at + 1) * 2 + 1]
     const hits = second >>> 16
     const cardIndex = first & 0xffffff
-    if (!(hits > cache.settings.surfaceCacheFeedbackMinPageHits) || !cache.cards.has(cardIndex))
-      continue
+    if (!cache.cards.has(cardIndex)) continue
     const resLevel = clamp(first >>> 24, MIN_RES_LEVEL, MAX_RES_LEVEL)
     const card = cache.cards.at(cardIndex)
     const desc = mipDesc(resLevel, card.resBiasX, card.resBiasY)
@@ -105,10 +104,13 @@ export function feedbackRequests(
     const localPage = column + row * desc.sizeInPagesX
     const mip = mipOf(card, resLevel)
     const pageIndex = mip.spanSize > 0 ? mip.spanOffset + localPage : -1
+    // A report says a ray read the page, however few it had: a page kept only while it passes the hits a request must would leave and be asked again for ever, a capture
+    // an image on Emerald with few hits to pass. DEVIATION, declared: the reference ties both to its 16.
     if (pageIndex >= 0 && isMapped(cache.pages.at(pageIndex))) {
       if (!mip.locked) cache.unlocked.update(cache.feedbackFrame, pageIndex)
       continue
     }
+    if (!(hits > cache.settings.surfaceCacheFeedbackMinPageHits)) continue
     // A page asked for is served after the coarse mips, the sooner the more it was hit.
     const distance = nearestEye(cache, cardIndex, origins) + 2500 + 2500 * (1 - hits / bufferSize)
     const bin = distanceBin(distance)
