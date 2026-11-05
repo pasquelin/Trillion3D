@@ -1,7 +1,8 @@
 // The WebGPU outline: an outline of no object compiles, allocates and draws nothing; one of objects
 // chooses exactly the roots their subtrees draw — a runtime mesh's, by its page, and a loaded model's
-// node, by the row that places it —, scans then lines the display in two passes scissored to where they
-// may show, and gives everything back once the chain holds none. The depth of field's cases follow.
+// node, by the row that places it —, asks the image for the mask of what it shows of them over the
+// rectangle they may draw in, scans then lines the display in two passes scissored to where they may
+// show, and gives everything back once the chain holds none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -49,15 +50,24 @@ async function outlined() {
     presentation: undefined,
     size: [64, 32],
     pixelRatio: 2,
-    ids: view('r32uint'),
-    idSize: [32, 16],
-    pages: gpu.device.createBuffer({ size: 256, usage: 0x80 }),
     layout: { selectionRoots: roots, rootIndex: { revision: 0 } },
     viewProj: IDENTITY,
     revisions: { scene: 1, view: 1, resources: 1 },
+    selection: {
+      draw: (_encoder, chosen, rect) => {
+        asked.push({ chosen, rect: [...(rect as Float64Array)] })
+        return mask
+      },
+      bytes: 0,
+      trim: (count) => trimmed.push(count),
+      release: () => {},
+    },
   }
+  const mask = view('r8unorm')
+  const asked: { chosen: GPUBuffer; rect: number[] }[] = []
+  const trimmed: number[] = []
   const madeBefore = gpu.textures.length
-  return { gpu, effects, frame, a, b, mesh, node, roots, madeBefore }
+  return { gpu, effects, frame, a, b, mesh, node, roots, madeBefore, asked, mask, trimmed }
 }
 
 /** The words the chosen buffer last received. */
@@ -67,7 +77,7 @@ const chosenWords = (gpu: Awaited<ReturnType<typeof loaded>>['gpu']) => {
 }
 
 test('an outline of no object compiles, allocates and draws nothing', async () => {
-  const { gpu, effects, frame, madeBefore } = await outlined()
+  const { gpu, effects, frame, madeBefore, asked } = await outlined()
   const outline = effect.outline()
   assert.equal(outline.idle, true)
   const { encoder, passes } = recorder(gpu)
@@ -78,10 +88,11 @@ test('an outline of no object compiles, allocates and draws nothing', async () =
     [passes.length, gpu.renderPipelines.length, gpu.textures.length - madeBefore, effects.bytes],
     [0, 0, 0, 0],
   )
+  assert.equal(asked.length, 0, 'no mask asked')
 })
 
 test("an outline chooses exactly its objects' subtrees: their pages and their rows", async () => {
-  const { gpu, effects, frame, a, b, node } = await outlined()
+  const { gpu, effects, frame, a, b, node, asked, mask } = await outlined()
   const outline = effect.outline({ objects: [a] })
   const { encoder, passes } = recorder(gpu)
   assert.equal(effects.overlay(encoder, [outline], frame), 0, 'compiling: nothing yet')
@@ -89,6 +100,15 @@ test("an outline chooses exactly its objects' subtrees: their pages and their ro
   assert.equal(effects.overlay(encoder, [outline], frame), 2)
   // `a`, its mesh and its node's row: roots 0, 1 and 3; never `b`'s, root 2.
   assert.deepEqual(chosenWords(gpu), [0b1011])
+  // The mask of those roots, over the rectangle they may draw in: unbounded, the whole display.
+  const [ask] = asked.slice(-1)
+  assert.equal(ask?.chosen.label, `${OUTLINE_PASS} chosen`)
+  assert.deepEqual(ask?.rect, [0, 0, 64, 32])
+  assert.equal(
+    gpu.bindGroups.at(-1)?.entries && [...gpu.bindGroups.at(-1)!.entries][0]?.resource,
+    mask,
+    'the scan reads the mask, not the identifiers',
+  )
   assert.deepEqual(
     passes
       .map((p) => [p.label, commandArgs(p.commands, 'setPipeline')[0][0]])
@@ -136,14 +156,21 @@ test('the line is the thickness in display pixels, in the colour as written', as
   const uniform = () => {
     const write = gpu.writes.filter((w) => w.buffer.label === `${OUTLINE_PASS} uniform`).at(-1)!
     const { buffer } = written(write)
-    return { floats: [...new Float32Array(buffer, 0, 9)], reach: new Int32Array(buffer)[9] }
+    const ints = new Int32Array(buffer)
+    return {
+      colour: [...new Float32Array(buffer, 0, 4)],
+      mask: [...ints.subarray(4, 8)],
+      width: new Float32Array(buffer)[8],
+      reach: ints[9],
+    }
   }
-  // Three CSS pixels at two display pixels each; the identifiers drawn at half the display.
-  assert.deepEqual(uniform(), { floats: [1, 0, 0, 1, 0.5, 0.5, 32, 16, 6], reach: 6 })
+  // Three CSS pixels at two display pixels each; the mask over the whole display, at its corner.
+  const mask = [0, 0, 64, 32]
+  assert.deepEqual(uniform(), { colour: [1, 0, 0, 1], mask, width: 6, reach: 6 })
   outline.color.set('#000000')
   outline.thickness = 1.5
   effects.overlay(encoder, [outline], frame)
-  assert.deepEqual(uniform(), { floats: [0, 0, 0, 1, 0.5, 0.5, 32, 16, 3], reach: 3 })
+  assert.deepEqual(uniform(), { colour: [0, 0, 0, 1], mask, width: 3, reach: 3 })
 })
 
 test('both passes are scissored to where the roots may show; off screen, none runs', async () => {
@@ -158,10 +185,10 @@ test('both passes are scissored to where the roots may show; off screen, none ru
   effects.overlay(encoder, [outline], frame)
   const rects = passes.map((p) => commandArgs(p.commands, 'setScissorRect')[0])
   // The box spans x 28.8..35.2, y 14.4..17.6: 28..36 × 14..18, grown by the reach (2) and the
-  // jitter's pixel and more: 4 across, 8 down for the scan, which the line's column reads.
+  // line's last pixel: 3 across, 6 down for the scan, which the line's column reads.
   assert.deepEqual(rects, [
-    [24, 6, 16, 20],
-    [24, 10, 16, 12],
+    [25, 8, 14, 16],
+    [25, 11, 14, 10],
   ])
   passes.length = 0
   box.set([5, 5, 0.5, 6, 6, 0.5])
@@ -184,4 +211,16 @@ test('a chain that holds no outline any more gives its target back', async () =>
   destroyRetired(gpu.device)
   for (const texture of gpu.textures.slice(madeBefore))
     assert.ok(gpu.destroyed.includes(texture), texture.label)
+})
+
+test('a chain that holds fewer outlines gives back the masks of those it no longer holds', async () => {
+  const { gpu, effects, frame, a, b, trimmed } = await outlined()
+  const first = effect.outline({ objects: [a] }),
+    second = effect.outline({ objects: [b] })
+  const { encoder } = recorder(gpu)
+  effects.overlay(encoder, [first, second], frame)
+  await effects.settled()
+  effects.overlay(encoder, [first, second], frame)
+  effects.overlay(encoder, [first], frame)
+  assert.equal(trimmed.at(-1), 1, 'the second outline’s mask given back')
 })

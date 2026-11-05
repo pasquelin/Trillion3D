@@ -154,9 +154,9 @@ test('an outline draws over the display only with objects, in the beauty view, o
   const view = device.createTexture({ size: [8, 4], format: 'r32uint', usage: 0x14 }).createView()
   Object.assign(rt.gpu, { displayView: view })
   Object.assign(rt, { setup: { ...rt.setup, pixelRatio: () => 1 } })
-  Object.assign(rt.vis, {
-    visView: view,
-    pageTable: device.createBuffer({ size: 64, usage: 0x80 }),
+  // The selection's mask the image draws (`selectionMask.ts`, its own tests): a view stands for it.
+  Object.assign(rt.gpu.images.overlay, {
+    selection: { draw: () => view, bytes: 0, trim: () => {}, release: () => {} },
   })
   Object.assign(rt.layout, {
     selectionRoots: [{ pages: [{ drawSource: { node } }], world }],

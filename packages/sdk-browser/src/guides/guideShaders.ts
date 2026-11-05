@@ -1,7 +1,7 @@
 import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
 import { GUIDE_CORNER_WGSL } from './guideCorner.ts'
 import { wgslProgram } from '../../../math/src/wgsl/assemble.ts'
-import { clampToExtent, surfaceSlopeOf } from '../../../math/src/wgsl/sampling.ts'
+import { sceneDepthLimit } from '../../../math/src/wgsl/sampling.ts'
 
 /**
  * The guide program: every instance is a segment `a → b` (a point is a segment of zero length)
@@ -59,33 +59,11 @@ struct Out { @builtin(position) position: vec4f, @location(0) color: vec4f };
   return out;
 }
 @group(0) @binding(1) var sceneDepth: texture_depth_2d;
-fn sceneAt(p: vec2i) -> f32 {
-  return textureLoad(sceneDepth, clampToExtent(p, vec2i(view.scene)), 0);
-}
-// The scene's depth step across a texel along \`axis\`, signed: the side that continues it.
-fn slopeAlong(p: vec2i, axis: vec2i, centre: f32) -> f32 {
-  return surfaceSlopeOf(centre, sceneAt(p - axis), sceneAt(p + axis), sceneAt(p - 2 * axis), sceneAt(p + 2 * axis));
-}
-// The least depth a guide at the point \`at\` of the picture, unjittered, must reach to show. The
-// guide draws at the display; the scene depth may be drawn below it, in the top-left \`view.scene\`
-// of its target, jittered: the jitter moves the picture by its x across and its y up, so the point
-// lies at \`at\` plus that in the drawn texels, in the texel under it, as the resolve finds it. The
-// texel's depth is carried along the surface's slopes from its centre to that point, half a texel
-// at most (the edge texel of the picture standing for what lies past it), so that a guide lying on
-// a surface — a grid on a floor — compares the same in every image, whatever the jitter or its
-// pixel within the texel; less half a texel's step, and a part in a million, of slack. The limit
-// never passes the texel's own depth: the carry gains half a step at most, the slack takes it back,
-// and the part in a million of the depth and of that half step is more than f32 rounds. A guide at
-// \`depth\` in front of the texel shows whatever the slopes: it is answered that depth, unread past it.
+// The least depth a guide at the point \`at\` of the picture, unjittered, at \`depth\`, must reach to
+// show (\`sceneDepthLimit\`): the scene depth drawn in the top-left \`view.scene\` texels of its
+// target with the image's jitter (\`view.viewport.zw\`).
 fn guideDepthLimit(at: vec2f, depth: f32) -> f32 {
-  let drawn = at + vec2f(view.viewport.z, -view.viewport.w);
-  let p = clampToExtent(vec2i(floor(drawn)), vec2i(view.scene));
-  let scene = sceneAt(p);
-  if (depth >= scene) { return scene; }
-  let slope = vec2f(slopeAlong(p, vec2i(1, 0), scene), slopeAlong(p, vec2i(0, 1), scene));
-  let carry = clamp(drawn - vec2f(p) - vec2f(0.5), vec2f(-0.5), vec2f(0.5));
-  let there = scene + dot(slope, carry);
-  return there - 0.5 * (abs(slope.x) + abs(slope.y)) - 1e-6 * there;
+  return sceneDepthLimit(sceneDepth, vec2i(view.scene), at, view.viewport.zw, depth);
 }
 // Reversed depth: the greater is nearer; the scene in front, beyond the slack, hides the guide.
 @fragment fn fragmentMain(in: Out) -> @location(0) vec4f {
@@ -93,5 +71,5 @@ fn guideDepthLimit(at: vec2f, depth: f32) -> f32 {
   return in.color;
 }
 `,
-  [GUIDE_CORNER_WGSL, clampToExtent, surfaceSlopeOf],
+  [GUIDE_CORNER_WGSL, sceneDepthLimit],
 )

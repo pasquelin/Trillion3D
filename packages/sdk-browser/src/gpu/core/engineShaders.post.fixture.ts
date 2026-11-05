@@ -22,6 +22,11 @@ import { gridWgsl, LOG_LIGHT_WGSL } from '../../post/finish/localWgsl.ts'
 import { BASIC_SETUP_WGSL } from '../../post/exposure/basicWgsl.ts'
 import { ADAPT_WGSL, MEASURE_WGSL } from '../../post/exposure/meterWgsl.ts'
 import { toneBakeShader } from '../../lighting/toneBakeWgsl.ts'
+import { visSelectionShader } from '../../visibility/passes/selectionMaskWgsl.ts'
+import {
+  SELECTION_HEAD_WGSL,
+  SELECTION_ROWS_WGSL,
+} from '../../visibility/passes/selectionRowsWgsl.ts'
 
 export const POST_SHADERS: Record<string, string> = {
   // The depth of field's passes (`../../post/effects/depthOfField/`), each at its pipeline constants' defaults.
@@ -58,4 +63,11 @@ export const POST_SHADERS: Record<string, string> = {
   // The tone table's baking (`../../lighting/toneLut.ts`), in the half float and in the packed format.
   TONE_BAKE_HALF: toneBakeShader('rgba16float'),
   TONE_BAKE_PACKED: toneBakeShader('rgb10a2unorm'),
+  // The outline's selection mask (`../../visibility/passes/selectionMask.ts`): its rows listed, then
+  // drawn, at each way to cut at the plane.
+  SELECTION_HEAD_WGSL,
+  SELECTION_ROWS_WGSL,
+  VIS_SELECTION: visSelectionShader(),
+  VIS_SELECTION_CLIP: visSelectionShader('distance'),
+  VIS_SELECTION_CLIP_PIXEL: visSelectionShader('pixel'),
 }

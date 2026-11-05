@@ -12,17 +12,15 @@ import { CANVAS_FORMAT } from '../../../gpu/core/canvasFormat.ts'
 /** The line laid over what is there, premultiplied; the display keeps its alpha. */
 const LINE_BLEND: GPUBlendState = { color: OVER, alpha: KEEP }
 
-/** The outline's programs (`outlineWgsl.ts`) and their two group layouts: the selection's — the
- *  identifiers, the page table, the chosen placements and the uniform — and the scan's target. */
+/** The outline's programs (`outlineWgsl.ts`) and their two group layouts: the selection's — its
+ *  mask (`../../../visibility/passes/selectionMask.ts`) and the uniform — and the scan's target. */
 export async function createOutlinePrograms(device: GPUDevice) {
   const fragment = GPUShaderStage.FRAGMENT
   const selection = device.createBindGroupLayout({
     label: `${OUTLINE_PASS} selection`,
     entries: [
-      computeTextureEntry(0, 'uint', '2d', fragment),
-      computeBufferEntry(1, 'read-only-storage', fragment),
-      computeBufferEntry(2, 'read-only-storage', fragment),
-      computeBufferEntry(3, 'uniform', fragment),
+      computeTextureEntry(0, 'unfilterable-float', '2d', fragment),
+      computeBufferEntry(1, 'uniform', fragment),
     ],
   })
   const scan = device.createBindGroupLayout({

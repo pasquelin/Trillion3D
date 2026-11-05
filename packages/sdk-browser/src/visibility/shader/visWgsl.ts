@@ -86,16 +86,23 @@ const VIS_CLIP = 'planeDistance(uni.clipPlane,world.xyz)'
 
 /** The fragment stage's part of a module that cuts by pixel: the pixel behind the plane leaves, as
  *  the clipped primitive would not have covered it. */
-const visClipTest = (clipping: Clipping | undefined, leave: string) =>
+export const visClipTest = (clipping: Clipping | undefined, leave: string) =>
   clipping === 'pixel' ? ` if(in.clip<0.0){${leave}}\n` : ''
 
 /** A vertex stage over the indirect slots, the hardware raster's (`vis_vs`) or the x-ray view's
- *  (`vis_xray_vs`): one text, ending with `tail`, what it writes into `tc`; cutting by distance it
- *  returns the struct that carries the clip distance, by pixel it writes the distance in `clip`. */
-const visVertex = (entry: string, tail: string, clipping?: Clipping) =>
+ *  (`vis_xray_vs`), or over the selection's own list (`vis_selection_vs`): one text, `batch` the
+ *  row and first corner an instance draws, ending with `tail`, what it writes into `tc`; cutting by
+ *  distance it returns the struct that carries the clip distance, by pixel it writes the distance
+ *  in `clip`. */
+export const visVertex = (
+  entry: string,
+  tail: string,
+  clipping?: Clipping,
+  batch = 'drawBatch(instanceIndex)',
+) =>
   `@vertex fn ${entry}(@builtin(vertex_index) vertexIndex:u32,@builtin(instance_index) instanceIndex:u32)->${clipReturnType('VSOut', clipping)}{
  var out:VSOut;
- let at=drawBatch(instanceIndex);let pageIndex=at.x;let corner=at.y+vertexIndex;
+ let at=${batch};let pageIndex=at.x;let corner=at.y+vertexIndex;
  let page=pages[pageIndex];
  out.instance=pageIndex;out.tc=vec3f(0.0);
  if(corner>=page.indexCount){out.position=vec4f(0.0,0.0,2.0,1.0);out.id=0u;return ${clipReturn('VSOut', clipping, 'out', '1.0')};}
@@ -118,16 +125,14 @@ const visClipEnd = (clipping?: Clipping) =>
     ? `out.clip=${VIS_CLIP};return out;`
     : `return ${clipReturn('VSOut', clipping, 'out', VIS_CLIP)};`
 
+/** What the raster's vertex stage writes into `tc`: a cutout's coordinate and vertex alpha. */
+export const VIS_MASK_TAIL = ` if((page.flags&${UV_READ}u)==${UV_READ}u){out.tc=vec3f(pageMaskUv(page,h,id),0.0);}
+ if((page.flags&${FLAG_MASK}u)!=0u){out.tc.z=pageMaskAlpha(page,h,id);}
+`
+
 /** The vertex stage of the hardware raster, both halves': a row neither of the cut's masks holds
  *  never reaches it (`GpuDraw.encode`, `GpuDraw.encodePost`). */
-const visRasterVertex = (clipping?: Clipping) =>
-  visVertex(
-    'vis_vs',
-    ` if((page.flags&${UV_READ}u)==${UV_READ}u){out.tc=vec3f(pageMaskUv(page,h,id),0.0);}
- if((page.flags&${FLAG_MASK}u)!=0u){out.tc.z=pageMaskAlpha(page,h,id);}
-`,
-    clipping,
-  )
+const visRasterVertex = (clipping?: Clipping) => visVertex('vis_vs', VIS_MASK_TAIL, clipping)
 
 /**
  * THE X-RAY VIEW (`xray`), a see-through wireframe — every triangle's edges, the hidden ones

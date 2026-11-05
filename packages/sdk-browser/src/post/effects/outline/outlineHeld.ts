@@ -21,9 +21,9 @@ import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
  *  it was taken from. */
 export type OutlineScan = { width: number; height: number; taken: number }
 
-/** What one outline of the chain holds: its uniform, its chosen placements' bits and the group
- *  naming them with the frame's identifiers. Both buffers go up through `writeChanged`: only the
- *  words that differ from what they hold. */
+/** What one outline of the chain holds: its uniform, its chosen roots' bits, which its selection's
+ *  mask draws (`OverlayFrame.selectionMask`), and the group naming that mask. Both buffers go up
+ *  through `writeChanged`: only the words that differ from what they hold. */
 export type Held = {
   uniform: GPUBuffer
   /** The uniform's words, read as floats and, for the reach, as an integer. */
@@ -46,6 +46,9 @@ export type Held = {
   bounded: boolean
   rect: Float64Array
   rectAt: Float64Array
+  /** The rectangle its selection's mask is drawn over: `rect` grown by the line's reach and its last
+   *  pixel, within the display — a line or a sprite a root draws past its box is lined whole. */
+  maskRect: Float64Array
   identity: WebgpuBindIdentity
   group: GPUBindGroup | undefined
 }
@@ -79,6 +82,7 @@ export function newHeld(device: GPUDevice): Held {
     bounded: false,
     rect: new Float64Array(4),
     rectAt: new Float64Array(4).fill(Number.NaN),
+    maskRect: new Float64Array(4),
     identity: createWebgpuBindIdentity(),
     group: undefined,
   }
@@ -142,7 +146,18 @@ export function boundRect(scan: OutlineScan, h: Held, frame: OverlayFrame) {
   return h.rect
 }
 
-/** The uniform of `outline` on `frame`, uploaded where it changed. */
+/** The rectangle the outline's mask is drawn over (`Held.maskRect`): its roots' (`boundRect`)
+ *  grown by `grow` pixels, within the scan's display. */
+export function maskRectOf(scan: OutlineScan, h: Held, grow: number) {
+  const { rect, maskRect: m } = h
+  m[0] = Math.max(0, rect[0]! - grow)
+  m[1] = Math.max(0, rect[1]! - grow)
+  m[2] = Math.min(scan.width, rect[2]! + grow)
+  m[3] = Math.min(scan.height, rect[3]! + grow)
+  return m
+}
+
+/** The uniform of `outline` on `frame`, over its mask's rectangle, uploaded where it changed. */
 export function writeOutlineUniform(
   device: GPUDevice,
   h: Held,
@@ -156,10 +171,12 @@ export function writeOutlineUniform(
   v[1] = linearToSrgb(color.g)
   v[2] = linearToSrgb(color.b)
   v[3] = 1
-  v[4] = frame.idSize[0] / frame.size[0]
-  v[5] = frame.idSize[1] / frame.size[1]
-  v[6] = frame.idSize[0]
-  v[7] = frame.idSize[1]
+  // The mask's corner on the display and its size: the rectangle it was drawn over.
+  const rect = h.maskRect
+  h.ints[4] = rect[0]!
+  h.ints[5] = rect[1]!
+  h.ints[6] = rect[2]! - rect[0]!
+  h.ints[7] = rect[3]! - rect[1]!
   v[8] = line
   h.ints[9] = Math.ceil(line)
   writeChanged(device, h.uniform, h.words, 0, 10)

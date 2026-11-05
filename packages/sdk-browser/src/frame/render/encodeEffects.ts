@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { selectionMasksOf } from '../../visibility/passes/selectionMask.ts'
 import type { AccumulatedImage, ComposedImage } from '../../lighting/deferred/program.ts'
 import type { ImageScratch, WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { PostFrame } from '../../post/finish/finish.ts'
@@ -288,7 +289,7 @@ function drawOverlays(
   presentation: GPUTextureView | undefined,
 ) {
   const chain = rt.context.effects,
-    { gpu, vis, run } = rt
+    { gpu, run } = rt
   if (!chain) return 0
   const passes = chain.stage('after-tone-mapping')
   if (!passes.length) {
@@ -297,7 +298,7 @@ function drawOverlays(
   }
   if (!beautyImage(rt)) return 0
   const overlayFrame = gpu.images.overlay
-  if (!gpu.displayView || !vis.visView || !vis.pageTable) return 0
+  if (!gpu.displayView) return 0
   // Idle passes alone, before any pass made the chain: nothing to make for them.
   const toDraw = gpu.kindSettings.drawn(passes, rt.context, drawing)
   if (!gpu.effects && !toDraw.length) return 0
@@ -307,12 +308,10 @@ function drawOverlays(
   overlayFrame.presentation = presentation
   overlayFrame.size = gpu.displaySize
   overlayFrame.pixelRatio = rt.setup.pixelRatio()
-  overlayFrame.ids = vis.visView
-  overlayFrame.idSize = gpu.targetSize
-  overlayFrame.pages = vis.pageTable
   overlayFrame.layout = rt.layout
   overlayFrame.viewProj = viewProj
   overlayFrame.revisions = run.gate.revisions
+  overlayFrame.selection ??= selectionMasksOf(rt)
   const drawn = effects.overlay(encoder, toDraw, overlayFrame)
   if (effects.loading) gpu.effectsRevision = COMPILING
   run.gpuDrawCalls += drawn
