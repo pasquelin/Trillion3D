@@ -68,7 +68,7 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
   level coarser than its footprint, `…FeedbackResLevelBias`; a level finer for a reflected ray, `…FeedbackHiResLevelBias`) and the page they would have read; distinct elements are listed
   with their counts (at most `…FeedbackUniqueElements`). The update takes the
   newest list (`UpdateView.feedback`): a page in the atlas that was read is kept; one hit more than
-  `…MinPageHits` times and not in the atlas is requested, behind the coarse mips.
+  `…MinPageHits` times and not in the atlas is requested, behind the coarse mips; a single report keeps a page in the atlas.
 - **Lighting** (`lighting/surfaceCache/lighting/`; `lightSurfaceCache`, called from
   `encodeDirectLights`, before the bounce) updates the light of a share of the atlas's texels an
   image, in one compute pass (`SURFACE_CACHE_LIGHTING_PASS`, in the `surfaceCache` stage), in order:

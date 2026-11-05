@@ -1,6 +1,6 @@
 /** The images of a view that holds still without anything new landing before the stream counts as stopped, and the longest the cards wait for that. */
 const QUIET_IMAGES = 30
-const LONGEST_WAIT = 600
+const LONGEST_WAIT = 1800
 /** The times the cards follow what lands while the view holds still: each draws what the last landed and asks the level under it, a dozen levels from the coarsest of a mesh to its
  *  finest, and a slow load comes in many bursts. Past them what lands is taken to be asked by what the pool cannot hold together, each batch's pages making room for the next's: the
  *  cards stay as they are until the view moves, and then follow them once. */
