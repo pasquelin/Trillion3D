@@ -40,7 +40,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
-import type { Intersection, RayFilter, RayReach } from '../../api/query/types.ts'
+import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
 import type { PresentRect } from '../../gpu/core/presentAt.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { WebgpuViewOptions } from '../../frame/backend/state/persistentView.ts'
@@ -164,7 +164,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes {
    *  the objects `filter` lets it meet, within `reach` (`../../lighting/rays/rayQueue.ts`): traced on
    *  the GPU at the next tick with every ray cast meanwhile, answered a frame or so later, never
    *  waited for. A session that cannot trace — opening, lost, disposed — answers `null`. */
-  castRay(ray: Ray, filter?: RayFilter, bounds?: RayReach): Promise<Intersection | null>
+  castRay(ray: Ray, filter?: RayFilter, bounds?: RayReach): Promise<EngineHit | null>
   /** Current GPU image, bottom-left origin, read back without stalling a frame: the one the last
    *  flush read when it is still current. */
   capture(): Promise<Uint8Array>

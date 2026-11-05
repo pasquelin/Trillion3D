@@ -62,6 +62,17 @@ let keepLights: (model: LoadedModel, lights: readonly SceneLight[]) => void
  * distance (`models.ts`).
  */
 export let placeModel: (model: LoadedModel) => LoadedModel
+/**
+ * The scene node of `model`, a placement of its record, that a hit on the graph node `node` names:
+ * the one standing for it, built with its missing ancestors on first ask (`nodeOf`, as
+ * `getObjectByName` builds one) — the placed model's own, which a page knows, not the graph its
+ * placements share; for a row a partition's cell placed, the node of rank `source` in the model's
+ * source (`_graphNodeAt`), the one the cell places a copy of `node` for — the placed model itself
+ * where no graph node stands for it, as for every node a cell places and an HLOD actor's row
+ * (`source` -1), never a node standing for the host mesh the rows draw. What the world's raycast
+ * answers (`../raycast.ts`); the engine's own casts build none.
+ */
+export let placedNodeOf: (model: LoadedModel, node: Object3D, source?: number) => Object3D
 
 /**
  * A compiled model added to a scene like any other object: its pages stream by what the frame
@@ -125,6 +136,11 @@ export class LoadedModel extends Object3D {
       placed.#partitions = first.record.scene.partitions.map((cells) => cells.placement())
       keepLights(placed, first.#lights)
       return placed
+    }
+    placedNodeOf = (model, node, source) => {
+      // A node a cell places has no graph node to stand for: its placed model names it.
+      const graph = source === undefined ? node : model._graphNodeAt(source)
+      return graph ? model.nodeOf(graph) : model
     }
   }
   /** Whether `node` came with the source file: a saved scene leaves it to the file. */

@@ -192,6 +192,8 @@ function runtimeHandle(
     get explorer() {
       return state.explorer
     },
+    /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
+    models: contents.loaded,
     /** Settles once the session reflects every change made so far. */
     settled: () => settledOf(parts, reopens),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */

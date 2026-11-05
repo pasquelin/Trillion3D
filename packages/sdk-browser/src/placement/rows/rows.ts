@@ -57,7 +57,9 @@ export type PlacementRows = {
    *  past the main grid's loading range — rather than as the source mesh; a column of its own,
    *  absent until a cell places one. A row of an HLOD cell's instanced actor
    *  (`../../geometry/hlod/hlodRows.ts`) lies in no cell (-1), its rank among the actor's rows,
-   *  that HLOD cell as `hlod`, and its actor's HLOD level (`actor`). */
+   *  that HLOD cell as `hlod`, and its actor's HLOD level (`actor`). A cell's row knows the rank
+   *  of its node in the model's source too (`source`): the node a hit on it names
+   *  (`../../session/world/raycast.ts`). */
   cells?: (
     | {
         cell: number
@@ -66,6 +68,7 @@ export type PlacementRows = {
         hlod: number
         proxy: boolean
         actor?: number
+        source?: number
       }
     | undefined
   )[]
