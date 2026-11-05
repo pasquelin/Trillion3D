@@ -39,7 +39,10 @@ function world(refusal?: string) {
       calls.push(`add ${source.mesh}/${primitive.mesh}`),
       Promise.resolve(refusal)
     ),
-    preparePartitions: () => (calls.push('prepare'), Promise.resolve()),
+    preparePartitions: (_cells, _roots, placedAgain) => (
+      calls.push(placedAgain ? 'prepare under growth' : 'prepare'),
+      Promise.resolve()
+    ),
     followPartitions: () => void calls.push('follow'),
     leavePartitions: () => void calls.push('leave'),
   }
@@ -174,4 +177,22 @@ test('a placement of a record the session holds adds a row alone, and leaves alo
   joins.reconcile(members, session)
   assert.deepEqual([rows.live[0], rows.live[1]], [1, 0])
   assert.deepEqual(calls, ['grow 1→2', 'grow 1→2'], 'nothing let go that the first draws')
+})
+
+test('the cells of a model placed again are placed under the session’s growth: they share its rows', async () => {
+  // Its first placement's cells are placed before their rows are handed to the session; the
+  // second's place theirs on those rows, which the session reads already.
+  const { joins, session, calls, members, add } = world()
+  joins.opened([])
+  const cells = () => ({ pose() {}, placement: cells })
+  const first = model(1, [cells()])
+  add(first)
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.deepEqual(calls, ['prepare', 'add 0/0', 'follow'])
+  calls.length = 0
+  add(placeModel(first))
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.deepEqual(calls, ['grow 1→2', 'prepare under growth', 'follow'])
 })

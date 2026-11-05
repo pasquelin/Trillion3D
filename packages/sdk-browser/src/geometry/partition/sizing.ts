@@ -85,7 +85,10 @@ const holdsEvery = (
  * actor's rows found short since (`actors.shortage`), once a shortage. Either grows them in place
  * under the session's growth, else tells the owner (`outgrown`) and what waits waits. A growth the
  * session refused is asked again after the wait of every refused device allocation (`deviceRefusal`),
- * doubling while it is refused: the cells past the rows are not lost for the session.
+ * doubling while it is refused: the cells past the rows are not lost for the session. `prime` sizes
+ * them for the placed cells' reach, the view's rung or the widest a frame asked — every node unless
+ * owned — before the engines read them, or in place under the growth of a session that reads them
+ * already (a model placed again): refused, the cells past them wait for a frame's growth.
  */
 export function createRowSizing(
   partition: TablePartition,
@@ -135,10 +138,9 @@ export function createRowSizing(
       wanted = sized
       short = -1
     },
-    /** Before the engines read the rows: sized for the placed cells' reach, the view's `rung`, or
-     *  the widest a frame asked — every node unless `owned`. */
-    prime(rung: number, owned: boolean) {
-      if (sized < RUNGS) resize(owned ? Math.max(rung, wanted) : RUNGS)
+    /** Before the engines read the rows, or under `grow` once they do (`createRowSizing`). */
+    prime(rung: number, owned: boolean, grow?: PlacementGrowth) {
+      if (sized < RUNGS) resize(owned ? Math.max(rung, wanted) : RUNGS, grow)
     },
     /** Its rows given back, its view asks none: the other placements size for theirs alone. */
     clear() {

@@ -333,11 +333,12 @@ function cellsFlow(s: CellsState) {
      *  the HLOD cells hold their roots and tell the cut what they are. True when a page or cell it
      *  wants is left for a later frame. */
     frame,
-    /** Before the engines read the rows: sizes them for the placed cells' reach around `eye` or
-     *  the widest a frame asked (every node unless `owned`), then runs `frame` to completion
-     *  (`primeFrames`); the bytes read. */
+    /** Before the engines read the rows — or, joining a running session (`io.running`), under
+     *  its growth: sizes them for the placed cells' reach around `eye` or the widest a frame asked
+     *  (every node unless `owned`), then runs `frame` to completion (`primeFrames`), each frame
+     *  telling the running session the rows it wrote; the bytes read. */
     async prime(eye: ArrayLike<number>, io: CellPrimeIo, owned: boolean) {
-      s.sizing.prime(s.view(eye).rung, owned)
+      s.sizing.prime(s.view(eye).rung, owned, io.running?.grow)
       const bytes: number = await primeFrames(eye, io, frame, () => decodesAsked(s))
       s.rows.touched.clear()
       return bytes

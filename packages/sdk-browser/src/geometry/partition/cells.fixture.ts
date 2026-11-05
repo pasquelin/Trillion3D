@@ -3,6 +3,7 @@ import { readCellPage } from '../../../../sdk-core/src/scene/core/tablePartition
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { cellRows, decodeCellFile } from './cellDecode.ts'
 import { createPartitionCells, type PartitionCells } from './cells.ts'
+import type { CellPrimeIo } from './cellsPrime.ts'
 import { paged, type CellRecord } from './paged.fixture.ts'
 import { placedMesh, type RowLink } from './rows.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
@@ -88,12 +89,14 @@ export const decodeHere = async (bytes: Uint8Array, url?: string) =>
   cellRows(decodeCellFile(bytes.slice().buffer as ArrayBuffer, url))
 
 /** Opens `cells` as a session does before its first frame, for a camera at `eye`, reading every
- *  file through `bytes` on this thread; the bytes read. */
+ *  file through `bytes` on this thread — or joins them to a session already `running`; the bytes
+ *  read. */
 export const opened = (
   cells: PartitionCells,
   bytes: (url: string) => Uint8Array,
   owned = true,
   eye: ArrayLike<number> = [0, 0, 0],
+  running?: CellPrimeIo['running'],
 ) =>
   cells.prime(
     eye,
@@ -103,6 +106,7 @@ export const opened = (
       decodePage: async (read, url) => readCellPage(read, url),
       admit() {},
       forget() {},
+      running,
     },
     owned,
   )
