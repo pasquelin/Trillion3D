@@ -30,13 +30,16 @@
 ## Transform handles
 
 `controls.transform(world, options)` puts move, turn, scale handles on one object: `attach(object)`,
-`detach()`, `setMode('translate' | 'rotate' | 'scale')`, `setSpace('world' | 'local')`,
+`detach()`, `setMode('translate' | 'rotate' | 'scale')`, `setSpace('world' | 'local')`, `setSize`,
 `snap = { translate, rotate, scale }`, events `change`, `dragStart`, `dragEnd`; one drag, one undo
 step.
 
-- Handles = unlit `helper` meshes at a share of canvas height (`size`, a quarter default), as thick
-  as asked (`thickness`, a share of the default) and in the colours asked (`colors`: `x`, `y`,
-  `z`, `center`, `active`), drawn as guides of the foreground (`world.guides`), never in the
+- Handles = unlit `helper` meshes at a share of canvas height (`size`, a quarter default;
+  `setSize(0.15)` fits them again at once, a drag under way included), as thick as asked
+  (`thickness`), their tips and scale cubes (`tipScale`, below 5) and plane squares
+  (`squareScale`) as large as asked, each a share of the default, in the colours asked (`colors`:
+  `x`, `y`, `z`, `center`, `active`); a share that is none is refused
+  (`INVALID_TRANSFORM_HANDLES`). Drawn as guides of the foreground (`world.guides`), never in the
   scene: whole over the image, an arrow inside a wall included, as Unreal's widget.
 - The handle under the pointer is picked on the handles alone, at once, and lit (`active`); a press
   on one takes it before the camera controller hears it, whatever of the world stands in front, as
