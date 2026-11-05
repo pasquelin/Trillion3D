@@ -5,7 +5,7 @@ import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import type { Engine } from '../../session/engine/types.ts'
-import { ENGINE_METRIC_KEYS, type EngineMetrics } from './metricKeys.ts'
+import type { EngineMetrics } from './metricKeys.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
 
 type State = () => {
@@ -14,13 +14,141 @@ type State = () => {
   streamingError: string | null
 }
 
-/** Copies an engine measurement into the host sample: `null` when that engine does not hold it. */
-function publishMetric<K extends (typeof ENGINE_METRIC_KEYS)[number]>(
-  into: FrameMetrics,
-  from: EngineMetrics,
-  key: K,
-) {
-  into[key] = (from[key] ?? null) as FrameMetrics[K]
+/** The image's size and cadence, what its cut drew. */
+function publishImageMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.rafIntervalMs = from.rafIntervalMs ?? null
+  into.displayRefreshMs = from.displayRefreshMs ?? null
+  into.renderWidth = from.renderWidth ?? null
+  into.renderHeight = from.renderHeight ?? null
+  into.coverageReady = from.coverageReady ?? null
+  into.coverageBudgetLimited = from.coverageBudgetLimited ?? null
+  into.uncoveredTriangles = from.uncoveredTriangles ?? null
+  into.drawnTriangles = from.drawnTriangles ?? null
+  into.pagesDetached = from.pagesDetached ?? null
+  into.frustumRejected = from.frustumRejected ?? null
+  into.occluded = from.occluded ?? null
+  into.postHidden = from.postHidden ?? null
+  into.voxelStepsMean = from.voxelStepsMean ?? null
+  into.voxelStepsMax = from.voxelStepsMax ?? null
+  into.lodLevel = from.lodLevel ?? null
+}
+
+/** What became of the image, its number, and the triangles and see-through items it sent. */
+function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.frameHeld = from.frameHeld ?? null
+  into.frameVerdict = from.frameVerdict ?? null
+  into.frame = from.frame ?? null
+  into.image = from.image ?? null
+  into.imageAtMs = from.imageAtMs ?? null
+  into.drawnBecause = from.drawnBecause ?? null
+  into.submittedTriangles = from.submittedTriangles ?? null
+  into.transparentMeshes = from.transparentMeshes ?? null
+  into.transparentFrustumRejected = from.transparentFrustumRejected ?? null
+  into.transparentDrawCalls = from.transparentDrawCalls ?? null
+  into.transparentSubmittedTriangles = from.transparentSubmittedTriangles ?? null
+}
+
+/** The CPU's and the GPU's times, the device's memory and the geometry pool. */
+function publishGpuMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.cpuSelectNodesTested = from.cpuSelectNodesTested ?? null
+  into.cpuSubmitMs = from.cpuSubmitMs ?? null
+  into.gpuPassMs = from.gpuPassMs ?? null
+  into.gpuFrameMs = from.gpuFrameMs ?? null
+  into.gpuHostGapMs = from.gpuHostGapMs ?? null
+  into.gpuIdleMs = from.gpuIdleMs ?? null
+  into.gpuTimer = from.gpuTimer ?? null
+  into.tessellationLoss = from.tessellationLoss ?? null
+  into.gpuDeviceLost = from.gpuDeviceLost ?? null
+  into.vramBytes = from.vramBytes ?? null
+  into.gpuAllocatedBytes = from.gpuAllocatedBytes ?? null
+  into.gpuAllocatedByLabel = from.gpuAllocatedByLabel ?? null
+  into.gpuAllocationsUnknownFormat = from.gpuAllocationsUnknownFormat ?? null
+  into.gpuFrameTargetBytes = from.gpuFrameTargetBytes ?? null
+  into.geometryPoolBytes = from.geometryPoolBytes ?? null
+  into.geometryPoolSlots = from.geometryPoolSlots ?? null
+  into.geometryPoolAllocatedBytes = from.geometryPoolAllocatedBytes ?? null
+  into.geometryPoolClamp = from.geometryPoolClamp ?? null
+  into.geometryPoolSaturated = from.geometryPoolSaturated ?? null
+}
+
+/** The texture pool and its tiles. */
+function publishTextureMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.texturePoolClamp = from.texturePoolClamp ?? null
+  into.texturePoolBytes = from.texturePoolBytes ?? null
+  into.texturePoolFormat = from.texturePoolFormat ?? null
+  into.texturePoolLayers = from.texturePoolLayers ?? null
+  into.textureTilesResident = from.textureTilesResident ?? null
+  into.textureResidentBytes = from.textureResidentBytes ?? null
+  into.textureTilesRequested = from.textureTilesRequested ?? null
+  into.textureTilesAtLevel = from.textureTilesAtLevel ?? null
+  into.textureMissingLevels = from.textureMissingLevels ?? null
+  into.textureTilesPending = from.textureTilesPending ?? null
+  into.textureTilesDeferred = from.textureTilesDeferred ?? null
+  into.textureTilesServed = from.textureTilesServed ?? null
+  into.textureTilesEvicted = from.textureTilesEvicted ?? null
+  into.textureTilesRefused = from.textureTilesRefused ?? null
+  into.textureBytesLastFrame = from.textureBytesLastFrame ?? null
+  into.textureUploadMs = from.textureUploadMs ?? null
+  into.textureUploadPeakMs = from.textureUploadPeakMs ?? null
+  into.textureLevelReads = from.textureLevelReads ?? null
+  into.textureLevelsDecoded = from.textureLevelsDecoded ?? null
+}
+
+/** The textures' last counters, the lights and the shadow maps' counts. */
+function publishShadowMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.textureLevelCacheBytes = from.textureLevelCacheBytes ?? null
+  into.textureScratchBuilds = from.textureScratchBuilds ?? null
+  into.textureLiveBytes = from.textureLiveBytes ?? null
+  into.lightsActive = from.lightsActive ?? null
+  into.shadowVsmLights = from.shadowVsmLights ?? null
+  into.shadowVsmMaps = from.shadowVsmMaps ?? null
+  into.shadowVsmPagesRequested = from.shadowVsmPagesRequested ?? null
+  into.shadowVsmPagesAllocated = from.shadowVsmPagesAllocated ?? null
+  into.shadowVsmPagesCached = from.shadowVsmPagesCached ?? null
+  into.shadowVsmPagesRendered = from.shadowVsmPagesRendered ?? null
+  into.shadowVsmPagesEmpty = from.shadowVsmPagesEmpty ?? null
+  into.shadowVsmPagesWpoConsidered = from.shadowVsmPagesWpoConsidered ?? null
+  into.shadowVsmFreePages = from.shadowVsmFreePages ?? null
+  into.shadowVsmLodBias = from.shadowVsmLodBias ?? null
+  into.shadowVsmRootsNoted = from.shadowVsmRootsNoted ?? null
+  into.shadowVsmRootsBoxed = from.shadowVsmRootsBoxed ?? null
+  into.shadowVsmProjectionPasses = from.shadowVsmProjectionPasses ?? null
+  into.shadowVsmOverflowFlags = from.shadowVsmOverflowFlags ?? null
+}
+
+/** The shadows' stage times and memory, and what the lit image's passes publish of themselves. */
+function publishLitMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.shadowVsmInvalidationMs = from.shadowVsmInvalidationMs ?? null
+  into.shadowVsmMarkingMs = from.shadowVsmMarkingMs ?? null
+  into.shadowVsmPageManagementMs = from.shadowVsmPageManagementMs ?? null
+  into.shadowVsmRenderMs = from.shadowVsmRenderMs ?? null
+  into.shadowVsmProjectionMs = from.shadowVsmProjectionMs ?? null
+  into.shadowPoolBytes = from.shadowPoolBytes ?? null
+  into.shadowResolutionBias = from.shadowResolutionBias ?? null
+  into.gpuLightListsMs = from.gpuLightListsMs ?? null
+  into.tileLightPoolReserved = from.tileLightPoolReserved ?? null
+  into.tileLightPoolCapacity = from.tileLightPoolCapacity ?? null
+  into.tileLightPoolOverflowed = from.tileLightPoolOverflowed ?? null
+  into.gpuShadowsMs = from.gpuShadowsMs ?? null
+  into.gpuLightingMs = from.gpuLightingMs ?? null
+  into.bounce = from.bounce ?? null
+  into.reflections = from.reflections ?? null
+  into.surfaceCache = from.surfaceCache ?? null
+  into.ambientOcclusion = from.ambientOcclusion ?? null
+  into.toneTable = from.toneTable ?? null
+}
+
+/** Copies every measurement of `ENGINE_METRIC_KEYS` into the host sample, in its order: `null` when
+ *  that engine does not hold it. Each by name, in six runs of the list for the size of a function: a
+ *  walk of the list takes a keyed store and a keyed load per key, a hundred a frame, ten times these.
+ *  The list is then no code the page loads, and `metrics.test.ts` holds these to it. */
+function publishEngineMetrics(into: FrameMetrics, from: EngineMetrics) {
+  publishImageMetrics(into, from)
+  publishVerdictMetrics(into, from)
+  publishGpuMetrics(into, from)
+  publishTextureMetrics(into, from)
+  publishShadowMetrics(into, from)
+  publishLitMetrics(into, from)
 }
 
 /** The host sample before any frame: every measurement `null` — not held —, none zero but the
@@ -116,7 +244,7 @@ export function createExplorerMetrics(
     // Every measurement the engine publishes as-is, in contract order: `null` means "not
     // held by this engine", never "zero". The held-frame flag is part of that — without this
     // copy, `explorer.render()` published `null` while the engine had in fact held the frame.
-    for (const key of ENGINE_METRIC_KEYS) publishMetric(metricsScratch, published, key)
+    publishEngineMetrics(metricsScratch, published)
     metricsScratch.streamingError = streamingError
     metricsScratch.clusters = published.clusters
     metricsScratch.selectedTriangles = published.selectedTriangles

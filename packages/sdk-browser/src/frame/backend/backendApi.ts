@@ -26,7 +26,7 @@ import { setWebgpuTransform, setWebgpuTransforms } from '../render/transform.ts'
 import { webgpuPlacementApi } from '../../placement/growth/webgpuGrowth.ts'
 import { composeWebgpuPlacements } from '../../placement/compose/gpuCompose.ts'
 import { webgpuVertexApi } from './dynamicVertices.ts'
-import { disposeWebgpuPages, metricsOf } from '../io/metrics.ts'
+import { disposeWebgpuPages, metricsOf, type PublishedMetrics } from '../io/metrics.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
 import { hostTableBytesOf } from '../io/besidePools.ts'
 import { runtimeMaterialApi } from '../io/runtimeMaterialApi.ts'
@@ -198,6 +198,7 @@ async function addHostView(rt: WebgpuPagesRuntime, options: Parameters<Engine['a
 /** What the host reads and asks of the engine: frames, captures, views, pages, metrics. */
 export function backendHostApi(rt: WebgpuPagesRuntime) {
   const { run } = rt
+  const heldMetrics: PublishedMetrics[] = []
   return {
     syncResident: () => syncResident(rt),
     // The feedback A/B measurements, diagnostic views on demand (`../../session/host/families.ts`).
@@ -245,7 +246,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime) {
       dropPage(rt, url)
     },
     metrics() {
-      return metricsOf(rt)
+      return metricsOf(rt, heldMetrics)
     },
   } satisfies Partial<Engine>
 }

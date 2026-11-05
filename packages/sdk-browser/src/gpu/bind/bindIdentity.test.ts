@@ -74,3 +74,20 @@ test('entry membership, binding numbers and buffer ranges all invalidate without
   assert.equal(moved(), true, 'removing an entry also invalidates')
   assert.equal(moved(), false)
 })
+
+test('a binding is whatever holds a `buffer`, even none or by inheritance; anything else is its own identity', () => {
+  const buffer = {} as GPUBuffer
+  const read = (resource: unknown) => {
+    const next: unknown[] = []
+    next.length = entriesIdentity([{ binding: 7, resource: resource as GPUBindingResource }], next)
+    return next
+  }
+  assert.deepEqual(read({ buffer, offset: 4, size: 8 }), [7, buffer, 4, 8])
+  assert.deepEqual(read({ buffer }), [7, buffer, 0, undefined], 'no offset reads as zero')
+  assert.deepEqual(read({ buffer: undefined, size: 8 }), [7, undefined, 0, 8])
+  assert.deepEqual(read(Object.create({ buffer, size: 2 })), [7, buffer, 0, 2])
+  const view = {}
+  assert.equal(read(view)[1], view)
+  assert.deepEqual(read(undefined), [7, undefined])
+  assert.throws(() => read(5), TypeError, 'a number holds nothing: refused as `in` refuses it')
+})

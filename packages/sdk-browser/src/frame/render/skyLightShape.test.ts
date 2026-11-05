@@ -10,6 +10,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { airShapeKey, airShapeOf } from '../../lighting/atmosphere/shape.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { applySkyToRuntime, followSkyModule } from './encodeCloudsSky.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { encodeSkyCapture } from './encodeSkyLight.ts'
 import { runtime, SCENE, word } from './skyFollow.fixture.ts'
 import { skyLightStateOf } from './skyLightState.ts'
@@ -42,4 +43,13 @@ test('the capture of a scene with no atmosphere follows the project switch of th
   const quality = resolveSettings(SKY_QUALITY_RULES, {})
   assert.equal(captureShape(false), airShapeKey(airShapeOf(quality, false)), 'off')
   assert.equal(captureShape(true), airShapeKey(airShapeOf(quality, true)), 'on')
+})
+
+test('a runtime has one sky light state, its own, made when first asked', () => {
+  const one = {} as WebgpuPagesRuntime,
+    other = {} as WebgpuPagesRuntime
+  const state = skyLightStateOf(one)
+  assert.equal(skyLightStateOf(one), state)
+  assert.notEqual(skyLightStateOf(other), state)
+  assert.equal(state.uniform.length, skyLightStateOf(other).uniform.length)
 })

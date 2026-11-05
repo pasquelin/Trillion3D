@@ -1,6 +1,7 @@
 // The shadow maps' counters, stage times and memory, as the stats panel lists them, and the
 // diagnostics a set keeps of its last frame.
 import type { GpuPassTimings } from '../../../../../../sdk-core/src/contracts/metrics.ts'
+import type { ShadowFrameMetrics } from '../../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { GpuTimingSample } from '../../../../diagnostic/time/gpu/types.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { VSM_STAGES } from '../../../../diagnostic/world/metricKeys.ts'
@@ -117,50 +118,78 @@ const budgetedPass = (name: string) => name.startsWith(RENDER_LABEL) || name ===
 export const vsmRenderMs = (sample: GpuTimingSample | null | undefined) =>
   passWindowMs(sample, budgetedPass)
 
+/** The maps' metrics as the stats panel lists them, each `null` where the shadows hold none. */
+type VsmFrameMetrics = Pick<
+  ShadowFrameMetrics,
+  | 'shadowPoolBytes'
+  | 'shadowResolutionBias'
+  | 'shadowVsmLights'
+  | 'shadowVsmMaps'
+  | 'shadowVsmPagesRequested'
+  | 'shadowVsmPagesAllocated'
+  | 'shadowVsmPagesCached'
+  | 'shadowVsmPagesRendered'
+  | 'shadowVsmPagesEmpty'
+  | 'shadowVsmPagesWpoConsidered'
+  | 'shadowVsmFreePages'
+  | 'shadowVsmLodBias'
+  | 'shadowVsmProjectionPasses'
+  | 'shadowVsmRootsNoted'
+  | 'shadowVsmRootsBoxed'
+  | 'shadowVsmOverflowFlags'
+  | VsmStage
+>
+
 /** The page counters of the last frame (`counted`, the set's stats where its counters are on), null
  *  where they are off. */
-const pageCounters = (counted: VsmEngineStats | undefined) => ({
-  shadowVsmPagesRequested: counted?.requestedPages ?? null,
-  shadowVsmPagesAllocated: counted?.allocatedPages ?? null,
-  shadowVsmPagesCached: counted?.cachedPages ?? null,
-  shadowVsmPagesRendered: counted?.renderedPages ?? null,
-  shadowVsmPagesEmpty: counted?.emptyPages ?? null,
-  shadowVsmPagesWpoConsidered: counted?.wpoConsideredPages ?? null,
-})
+function writePageCounters(counted: VsmEngineStats | undefined, out: VsmFrameMetrics) {
+  out.shadowVsmPagesRequested = counted?.requestedPages ?? null
+  out.shadowVsmPagesAllocated = counted?.allocatedPages ?? null
+  out.shadowVsmPagesCached = counted?.cachedPages ?? null
+  out.shadowVsmPagesRendered = counted?.renderedPages ?? null
+  out.shadowVsmPagesEmpty = counted?.emptyPages ?? null
+  out.shadowVsmPagesWpoConsidered = counted?.wpoConsideredPages ?? null
+}
 
-/** The frame's VSM counters and stage times, as the stats panel lists them (`shadow…`): each
- *  stage the own shares of its passes (`gpuTotalsBy`), as every stage of the profile, so no stage
- *  passes the image however the device overlaps them. */
-export function vsmFrameMetrics(rt: WebgpuPagesRuntime, sample: GpuPassTimings | null | undefined) {
+/** The frame's VSM counters and stage times, as the stats panel lists them (`shadow…`), written into
+ *  `out`: each stage the own shares of its passes (`gpuTotalsBy`), as every stage of the profile, so
+ *  no stage passes the image however the device overlaps them. */
+export function vsmFrameMetrics(
+  rt: WebgpuPagesRuntime,
+  sample: GpuPassTimings | null | undefined,
+  out: VsmFrameMetrics,
+) {
   const vsm = rt.lights.vsm,
     times = stageTimes(sample)
   const s = vsm?.stats,
     counted = vsm?.countersOn ? s : undefined
-  return {
-    shadowPoolBytes: vsm ? shadowHeldBytes(rt) : null,
-    // How far the shadows draw coarser than they ask because of their page pool, what the
-    // reference mode's `assertFullShadowPool` refuses above 0: the halvings the GPU budget took
-    // off the full pool (`ShadowMemory.bias`, `vsmGrant.ts`), plus the levels the pool's fill
-    // raised every map's resolution bias by (`VsmCacheManager.readPoolFeedback`; published as 0
-    // once under `VSM_PRESSURE_BIAS_NONE`, where its fall stalls). 0 when the full pool draws
-    // every page at the level asked.
-    shadowResolutionBias: s ? rt.lights.memory.bias + s.pressureBiasStat : null,
-    shadowVsmLights: s?.lights ?? null,
-    shadowVsmMaps: s ? s.maps : null,
-    ...pageCounters(counted),
-    shadowVsmFreePages: s?.freePages ?? null,
-    shadowVsmLodBias: s?.pressureBiasStat ?? null,
-    shadowVsmProjectionPasses: s?.projectionPasses ?? null,
-    // The placement worlds noted moved and the root boxes derived, in all: their difference per image
-    // says whether a moved placement reached the diff of the instances' boxes (`castDiff.ts`).
-    shadowVsmRootsNoted: vsm ? (rt.rootWorlds?.noted ?? 0) : null,
-    shadowVsmRootsBoxed: vsm ? (rt.rootBoxes?.boxed ?? 0) : null,
-    // Reported when the option lets the overflows show (`shadowAllowScreenOverflowMessages`).
-    shadowVsmOverflowFlags: vsm
-      ? readShadowSetting(rt, 'shadowAllowScreenOverflowMessages')
-        ? vsm.overflow.recent(performance.now())
-        : 0
-      : null,
-    ...times,
-  }
+  out.shadowPoolBytes = vsm ? shadowHeldBytes(rt) : null
+  // How far the shadows draw coarser than they ask because of their page pool, what the
+  // reference mode's `assertFullShadowPool` refuses above 0: the halvings the GPU budget took
+  // off the full pool (`ShadowMemory.bias`, `vsmGrant.ts`), plus the levels the pool's fill
+  // raised every map's resolution bias by (`VsmCacheManager.readPoolFeedback`; published as 0
+  // once under `VSM_PRESSURE_BIAS_NONE`, where its fall stalls). 0 when the full pool draws
+  // every page at the level asked.
+  out.shadowResolutionBias = s ? rt.lights.memory.bias + s.pressureBiasStat : null
+  out.shadowVsmLights = s?.lights ?? null
+  out.shadowVsmMaps = s ? s.maps : null
+  writePageCounters(counted, out)
+  out.shadowVsmFreePages = s?.freePages ?? null
+  out.shadowVsmLodBias = s?.pressureBiasStat ?? null
+  out.shadowVsmProjectionPasses = s?.projectionPasses ?? null
+  // The placement worlds noted moved and the root boxes derived, in all: their difference per image
+  // says whether a moved placement reached the diff of the instances' boxes (`castDiff.ts`).
+  out.shadowVsmRootsNoted = vsm ? (rt.rootWorlds?.noted ?? 0) : null
+  out.shadowVsmRootsBoxed = vsm ? (rt.rootBoxes?.boxed ?? 0) : null
+  // Reported when the option lets the overflows show (`shadowAllowScreenOverflowMessages`).
+  out.shadowVsmOverflowFlags = vsm
+    ? readShadowSetting(rt, 'shadowAllowScreenOverflowMessages')
+      ? vsm.overflow.recent(performance.now())
+      : 0
+    : null
+  out.shadowVsmInvalidationMs = times.shadowVsmInvalidationMs
+  out.shadowVsmMarkingMs = times.shadowVsmMarkingMs
+  out.shadowVsmPageManagementMs = times.shadowVsmPageManagementMs
+  out.shadowVsmRenderMs = times.shadowVsmRenderMs
+  out.shadowVsmProjectionMs = times.shadowVsmProjectionMs
 }

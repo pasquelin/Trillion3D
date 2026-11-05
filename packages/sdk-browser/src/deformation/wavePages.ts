@@ -55,8 +55,9 @@ function pageBox(
   return encloseTransform(local, world, inverse, error)
 }
 
-/** One record set the waves alone bound: every placement drawing its pages, and their boxes. */
-type Group = { ranks: number[]; boxes: Float64Array }
+/** One record set the waves alone bound: every placement drawing its pages, their records (a root's
+ *  never changes once it joined), and their boxes. */
+type Group = { ranks: number[]; entries: Int32Array; boxes: Float64Array }
 /** The groups of a session's deformation (`frame`), found once for its roots. */
 const plans = new WeakMap<SessionDeformation, { roots: number; groups: Group[] }>()
 
@@ -85,15 +86,18 @@ function groupsOf(
       }) &&
       pages.every(boundable)
     )
-      groups.push({ ranks, boxes: new Float64Array(pages.length * BOX_VALUES) })
+      groups.push({
+        ranks,
+        entries: Int32Array.from(ranks, deformation.entryOf),
+        boxes: new Float64Array(pages.length * BOX_VALUES),
+      })
   plans.set(deformation, { roots: roots.length, groups })
   return groups
 }
 
 /** Whether a placement of `group` holds a record written anew this frame (`frame.dirty`). */
-function written(group: Group, deformation: SessionDeformation) {
-  for (const rank of group.ranks)
-    if (deformation.frame.dirty[deformation.entryOf(rank)]) return true
+function written({ entries }: Group, dirty: Uint8Array) {
+  for (let n = 0; n < entries.length; n++) if (dirty[entries[n]]) return true
   return false
 }
 
@@ -129,13 +133,23 @@ function writeGroup(
  * wave's height where they stand, bound the shadow pages they colour. The placements sharing the
  * records — the rows of one batch, parked ones too — take the union of theirs; a page drawn at
  * rest takes its own box. Records none of them wrote anew this frame (`frame.dirty`: no wave, pose
- * or rest moved) keep their boxes. Any other record set — a joint, a target or a soft source among
- * its sources, a page of a coarser level or of a rewritten geometry — keeps its rest box grown by its reach, and so does one a pose bounds nothing for.
+ * or rest moved) keep their boxes: where `moved` says no record was, no group is read. The plan is
+ * found first even then, as the records it sees are those of the frame the roots changed. Any other
+ * record set — a joint, a target or a soft source among its sources, a page of a coarser level or of
+ * a rewritten geometry — keeps its rest box grown by its reach, and so does one a pose bounds nothing
+ * for.
  */
-export function updateWavePages(rt: WebgpuPagesRuntime, deformation: SessionDeformation) {
+export function updateWavePages(
+  rt: WebgpuPagesRuntime,
+  deformation: SessionDeformation,
+  moved: boolean,
+) {
   const roots = rt.layout.selectionRoots
-  for (const group of groupsOf(roots, deformation)) {
-    if (!written(group, deformation)) continue
+  const groups = groupsOf(roots, deformation)
+  if (!moved) return
+  const { dirty } = deformation.frame
+  for (const group of groups) {
+    if (!written(group, dirty)) continue
     if (writeGroup(group, deformation, roots)) holdPageBoxes(rt, group.ranks, group.boxes)
     else releasePageBoxes(rt, group.ranks)
   }

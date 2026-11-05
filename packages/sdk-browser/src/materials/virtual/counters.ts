@@ -1,7 +1,6 @@
 import type { TextureFrameMetrics } from '../../../../sdk-core/src/texture/metricsContracts.ts'
 import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import type { HeldLevels } from '../texture/heldLevels.ts'
-import type { WebgpuTilePool } from './pool/pool.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 
 /**
@@ -88,6 +87,39 @@ interface FedCounters {
   scratches: number
 }
 
+/** The totals of the atlases' pools, in one walk: one per total would be six walks and their
+ *  closures, each frame. An atlas's pools are summed apart, then the atlases. */
+function tileTotals(atlases: readonly WebgpuTileAtlas[]) {
+  let bytes = 0,
+    layers = 0,
+    resident = 0,
+    residentBytes = 0,
+    evicted = 0,
+    refused = 0
+  for (let a = 0; a < atlases.length; a++) {
+    const atlas = atlases[a]!,
+      { pools } = atlas
+    let ownBytes = 0,
+      ownLayers = 0,
+      ownResident = 0,
+      ownResidentBytes = 0
+    for (let p = 0; p < pools.length; p++) {
+      const pool = pools[p]!
+      ownBytes += pool.bytes
+      ownLayers += pool.layers
+      ownResident += pool.resident
+      ownResidentBytes += pool.residentBytes
+    }
+    bytes += ownBytes
+    layers += ownLayers
+    resident += ownResident
+    residentBytes += ownResidentBytes
+    evicted += atlas.evictions
+    refused += atlas.refused
+  }
+  return { bytes, layers, resident, residentBytes, evicted, refused }
+}
+
 function tileMetrics(
   counters: FedCounters,
   atlases: readonly WebgpuTileAtlas[],
@@ -97,24 +129,21 @@ function tileMetrics(
   }: { levels?: Pick<HeldLevels, 'inFlight' | 'fetched' | 'bytes'>; liveBytes: number },
   family: string,
 ) {
-  const sum = (of: (atlas: WebgpuTileAtlas) => number) =>
-    atlases.reduce((total, atlas) => total + of(atlas), 0)
-  const pools = (of: (pool: WebgpuTilePool) => number) =>
-    sum((atlas) => atlas.pools.reduce((total, pool) => total + of(pool), 0))
+  const totals = tileTotals(atlases)
   return {
-    texturePoolBytes: pools((pool) => pool.bytes),
+    texturePoolBytes: totals.bytes,
     texturePoolFormat: family,
-    texturePoolLayers: pools((pool) => pool.layers),
-    textureTilesResident: pools((pool) => pool.resident),
-    textureResidentBytes: pools((pool) => pool.residentBytes),
+    texturePoolLayers: totals.layers,
+    textureTilesResident: totals.resident,
+    textureResidentBytes: totals.residentBytes,
     textureTilesRequested: counters.requested,
     textureTilesAtLevel: counters.atLevel,
     textureMissingLevels: counters.missingAverage,
     textureTilesPending: counters.pending,
     textureTilesDeferred: counters.deferred,
     textureTilesServed: counters.served,
-    textureTilesEvicted: sum((atlas) => atlas.evictions),
-    textureTilesRefused: sum((atlas) => atlas.refused),
+    textureTilesEvicted: totals.evicted,
+    textureTilesRefused: totals.refused,
     textureBytesLastFrame: counters.bytesLastFrame,
     textureUploadMs: counters.worked ? counters.lastMs : null,
     textureUploadPeakMs: counters.peakMs,

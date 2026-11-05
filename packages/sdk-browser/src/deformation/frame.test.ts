@@ -121,3 +121,90 @@ test('the records lie end to end in the block, none padded', () => {
   assert.deepEqual([frame.bases[0], frame.bases[2]], [1, 1 + body!])
   assert.equal(frame.block.length, body! + sea!)
 })
+
+/** A placement on one bone, morphed: its reach is its morph's times its palette's stretch. */
+function morphedOnBone(joints: number[] = [0, 0, 0, 0]) {
+  const bone = object.group()
+  bone.updateMatrixWorld(true)
+  const mesh = { skeleton: animation.skeleton([bone]), morphTargetInfluences: [1] }
+  return {
+    bone,
+    mesh,
+    placed: deformedOf(mesh, { deformation: { joints, targets: [1] } }, IDENTITY)!,
+  }
+}
+
+test('a morph’s reach follows the palette’s stretch: kept while it stands, measured when it is written', () => {
+  const { bone, mesh, placed } = morphedOnBone()
+  const frame = createDeformationFrame([placed])
+  frame.update()
+  assert.equal(frame.reach[0], 1, 'at rest the skin stretches nothing')
+  mesh.morphTargetInfluences[0] = 2
+  frame.update()
+  assert.equal(frame.reach[0], 2, 'the weight moved, the palette stood')
+  bone.scale.set(3, 1, 1)
+  bone.updateMatrixWorld(true)
+  frame.update()
+  assert.ok(Math.abs(frame.reach[0] - 6) < 1e-5, `${frame.reach[0]}: the bone stretches by three`)
+  mesh.morphTargetInfluences[0] = 1
+  frame.update()
+  assert.ok(Math.abs(frame.reach[0] - 3) < 1e-5, `${frame.reach[0]}: the stretch measured is kept`)
+  bone.scale.set(1, 1, 1)
+  bone.updateMatrixWorld(true)
+  frame.update()
+  assert.equal(frame.reach[0], 1)
+})
+
+// A skeleton longer than its record writes over what follows: the neighbour's palette, which no
+// input of its own moved, reads back as what the block holds, never a stretch kept from before.
+test('a skeleton grown past its record leaves no kept stretch in the block it wrote over', () => {
+  const { placed } = morphedOnBone()
+  const next = morphedOnBone()
+  const frame = createDeformationFrame([placed, next.placed])
+  frame.update()
+  assert.equal(frame.reach[1], 1)
+  const bones = Array.from({ length: 6 }, () => object.group())
+  bones.forEach((bone) => {
+    bone.scale.set(4, 1, 1)
+    bone.updateMatrixWorld(true)
+  })
+  ;(placed.mesh as { skeleton: unknown }).skeleton = animation.skeleton(bones)
+  frame.update()
+  assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over`)
+})
+
+const softOf = (
+  nodes: number,
+  version: number,
+  lengths: { rest?: number; positions?: number; normals?: number } = {},
+) => ({
+  rest: new Float32Array((lengths.rest ?? nodes) * 3).fill(version),
+  positions: new Float32Array((lengths.positions ?? nodes) * 3).fill(version + 0.5),
+  normals: new Float32Array((lengths.normals ?? nodes) * 3).fill(version),
+  indices: new Uint32Array(0),
+  version,
+  reach: 0,
+})
+
+// A palette's stretch is kept (`stretchOf`): what a soft source writes over it must drop that.
+for (const lengths of [
+  { rest: 8, positions: 8, normals: 8 },
+  { rest: 8 },
+  { positions: 16 },
+  { normals: 8 },
+])
+  test(`a soft source grown past its record by ${Object.keys(lengths).join(', ')} leaves no kept stretch in the block it wrote over`, () => {
+    const mesh = { softSource: softOf(3, 1) }
+    const next = morphedOnBone()
+    const filler = { morphTargetInfluences: [0] }
+    const frame = createDeformationFrame([
+      deformedOf(mesh, { deformation: { joints: [], targets: [], softVertices: 3 } }, IDENTITY),
+      next.placed,
+      deformedOf(filler, { deformation: { joints: [], targets: new Array(80).fill(1) } }, IDENTITY),
+    ])
+    frame.update()
+    assert.equal(frame.reach[1], 1)
+    mesh.softSource = softOf(3, 9, lengths)
+    frame.update()
+    assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over`)
+  })
