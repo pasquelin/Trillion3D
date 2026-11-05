@@ -5,16 +5,26 @@ import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { NODE_ALIVE } from '../../../../sdk-core/src/world/transform/nodeFlags.ts'
 import type { TransformTree } from '../../../../sdk-core/src/world/transform/transformTree.ts'
 import { nextInSubtree } from '../../../../sdk-core/src/world/transform/links.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 
 type Roots = readonly ClusterRoot<PageRec>[]
 
-/** The entries of one list by their source node's slot in `tree`: the node and the entries' ranks,
- *  taken at the list's length and at its sources' revision. */
+/** No slot, no rank: what a table starts from, grown before it is written. */
+const NOTHING = new Int32Array(0)
+
+/** The entries of one list by their source node's slot in `tree`, taken at the list's length and at
+ *  its sources' revision: three flat arrays, read by index, with nothing for a collection to walk. */
 type BySlot = {
   tree: TransformTree
   length: number
   revision: number
-  slots: Map<number, { node: Object3D; ranks: number[] }>
+  /** Per slot, one past the rank of the first entry of the node it holds, 0 for none; grown to the
+   *  largest held, doubled as it grows, a slot past its end holding none. */
+  first: Int32Array
+  /** Per rank, one past the rank of its node's next entry, 0 for its last. */
+  next: Int32Array
+  /** Per rank, its source node, when it has one in `tree`. */
+  nodes: (Object3D | undefined)[]
 }
 
 /** A list's index by node, held by the list's owner (the layout's roots, the blend state's draws):
@@ -22,25 +32,88 @@ type BySlot = {
  *  raised when a row is re-seated on another mesh (`../../placement/update.ts`). */
 export type NodeIndex = { revision: number; held?: BySlot }
 
+/** What a rebuild reads the sources into, and where each node's last entry stands while it links:
+ *  kept, so a rebuild allocates nothing for a list no longer than one before it. */
+let reading: BySlot['nodes'] = [],
+  lastOf = new Int32Array(0)
+
+/** `held` lets go of its nodes and slots, each it wrote cleared: a rebuild costs its entries, never
+ *  the tree. Its `nodes`, emptied, are returned to read into. */
+function emptied({ first, nodes, length }: BySlot) {
+  for (let i = 0; i < length; i++) {
+    const node = nodes[i]
+    if (!node) continue
+    first[node.index] = 0
+    nodes[i] = undefined
+  }
+  return nodes
+}
+
+/** The entries read into `held.nodes` linked, each into its node's list, in rank order. A slot held
+ *  by another node is given to this one: a node destroyed, its slot taken. */
+function link(held: BySlot, slots: number) {
+  const { nodes, length } = held,
+    first = (held.first = resized(held.first, slots)),
+    next = (held.next = resized(held.next, length))
+  lastOf = resized(lastOf, length)
+  for (let i = 0; i < length; i++) {
+    next[i] = 0
+    const node = nodes[i]
+    if (!node) continue
+    const head = first[node.index] - 1
+    if (head >= 0 && nodes[head] === node) {
+      next[lastOf[head]] = i + 1
+      lastOf[head] = i
+    } else {
+      first[node.index] = i + 1
+      lastOf[i] = i
+    }
+  }
+}
+
+/** Each entry's source in `tree` read into `reading`; how many slots they reach. One that throws
+ *  leaves `reading` holding no node. */
+function readSources<E>(
+  entries: readonly E[],
+  sourceOf: (entry: E) => Object3D | undefined,
+  tree: TransformTree,
+) {
+  let slots = 0,
+    i = 0
+  try {
+    for (; i < entries.length; i++) {
+      const source = sourceOf(entries[i]),
+        node = source && Object3D._treeOf(source) === tree ? source : undefined
+      reading[i] = node
+      if (node && node.index >= slots) slots = node.index + 1
+    }
+  } catch (thrown) {
+    reading.fill(undefined, 0, i)
+    throw thrown
+  }
+  return slots
+}
+
 function bySlot<E>(
   entries: readonly E[],
   sourceOf: (entry: E) => Object3D | undefined,
   tree: TransformTree,
   index: NodeIndex,
 ) {
-  const { held, revision } = index
-  if (held?.tree === tree && held.length === entries.length && held.revision === revision)
-    return held.slots
-  const slots: BySlot['slots'] = new Map()
-  for (let i = 0; i < entries.length; i++) {
-    const node = sourceOf(entries[i])
-    if (!node || Object3D._treeOf(node) !== tree) continue
-    const at = slots.get(node.index)
-    if (at?.node === node) at.ranks.push(i)
-    else slots.set(node.index, { node, ranks: [i] })
-  }
-  index.held = { tree, length: entries.length, revision, slots }
-  return slots
+  const { held, revision } = index,
+    { length } = entries
+  if (held?.tree === tree && held.length === length && held.revision === revision) return held
+  // Every source read before anything is written: one that throws leaves the index it found.
+  const slots = readSources(entries, sourceOf, tree)
+  const nodes = reading
+  reading = held ? emptied(held) : []
+  const built = held ?? { tree, length, revision, first: NOTHING, next: NOTHING, nodes }
+  built.tree = tree
+  built.length = length
+  built.revision = revision
+  built.nodes = nodes
+  link(built, slots)
+  return (index.held = built)
 }
 
 /**
@@ -61,11 +134,12 @@ export function appendUnder<E>(
   const tree = Object3D._treeOf(node),
     slot = node.index
   if (!(tree.flags[slot] & NODE_ALIVE)) return at
-  const slots = bySlot(entries, sourceOf, tree, index)
+  const { first, next, nodes } = bySlot(entries, sourceOf, tree, index)
   let count = at
   for (let j = slot; j >= 0; j = nextInSubtree(tree, j, slot)) {
-    const held = slots.get(j)
-    if (held?.node._alive) for (const i of held.ranks) out[count++] = i
+    let rank = j < first.length ? first[j] : 0
+    if (!rank || !nodes[rank - 1]!._alive) continue
+    for (; rank; rank = next[rank - 1]) out[count++] = rank - 1
   }
   return count
 }

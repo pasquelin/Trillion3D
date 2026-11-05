@@ -5,6 +5,7 @@ import type { Batch, Seat } from '../batches.ts'
 import type { LoadedModel } from '../models/loadedModel.ts'
 import type { WorldModels } from '../models/models.ts'
 import { chainShown, rootedUnder } from '../../../scene/host/world/rooted.ts'
+import { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 import { writeModelNode } from '../models/modelNodes.ts'
 import {
   NONE,
@@ -48,7 +49,8 @@ function modelOf(node: Object3D) {
  */
 export function createWorldPoses() {
   const state: PoseState = {
-    moved: new Set(),
+    moved: new NodeMarks(),
+    posedModels: new NodeMarks(),
     ranges: new Map(),
     marks: new WeakMap(),
     composed: new Map(),
@@ -84,7 +86,7 @@ export function createWorldPoses() {
       state.moved.add(parent)
     },
     get pending() {
-      return state.moved.size > 0 || state.ranges.size > 0
+      return state.moved.count > 0 || state.ranges.size > 0
     },
     /** Writes what moved, then hands each batch's runs of rows written to `send`. */
     apply(
@@ -95,7 +97,7 @@ export function createWorldPoses() {
       composer?: PoseComposer,
     ) {
       relink(state, composer)
-      if (state.moved.size) writeMoved(state, scene, { seats, models, composer })
+      if (state.moved.count) writeMoved(state, scene, { seats, models, composer })
       sendRanges(state, send, composer)
     },
     /** A session about to open reads every row as written: no row is left to send it. */
@@ -123,7 +125,8 @@ function writeSubtree(
   if (model) writeModel(state, frame, node, drawn, true)
   const linked = !model && state.composed.has(node)
   if (linked && followParent(state, node, drawn, frame)) return
-  for (const child of node.children) writeSubtree(state, child, drawn, frame, false)
+  const { children } = node
+  for (let k = 0; k < children.length; k++) writeSubtree(state, children[k], drawn, frame, false)
   if (!model && frame.composer && (link || linked)) linkChildren(state, node, drawn, frame)
 }
 
@@ -152,7 +155,8 @@ function writeMoved(state: PoseState, scene: Object3D, frame: PoseFrame) {
   updateTransformTree(Object3D._treeOf(scene))
   // A child of a composed parent is written through it: the parent sends its world, the
   // child's row and link follow (`followParent`).
-  for (const node of moved) {
+  for (let k = 0; k < moved.count; k++) {
+    const node = moved.list[k]!
     const parent = node._alive ? node.parent : null
     // A model's rows are linked under it, its children's moves are no parent's (`writeModel`).
     if (!parent || !composed.has(parent) || isModel(parent)) continue
@@ -161,8 +165,18 @@ function writeMoved(state: PoseState, scene: Object3D, frame: PoseFrame) {
     else movedUnder.set(parent, [node])
   }
   for (const parent of movedUnder.keys()) moved.add(parent)
-  const posed = new Set<LoadedModel>()
-  for (const node of moved) {
+  writeMovedNodes(state, scene, frame)
+  moved.clear()
+  movedUnder.clear()
+}
+
+/** Each moved node's subtree, then each model one of them is a node of. */
+function writeMovedNodes(state: PoseState, scene: Object3D, frame: PoseFrame) {
+  const { moved, posedModels: posed } = state
+  // Empty even after a write that threw.
+  posed.clear()
+  for (let k = 0; k < moved.count; k++) {
+    const node = moved.list[k]!
     if (!node._alive) continue
     // A node of a loaded model is drawn from its graph node, which holds its local pose:
     // each moved node is written there, its subtree follows in the graph.
@@ -174,9 +188,11 @@ function writeMoved(state: PoseState, scene: Object3D, frame: PoseFrame) {
     writeSubtree(state, node, shown, frame, node !== scene)
   }
   // A model whose node moved is posed once, the node's write in its graph read by its rows.
-  for (const model of posed) writeModel(state, frame, model, rootedUnder(model, scene, true), false)
-  moved.clear()
-  movedUnder.clear()
+  for (let k = 0; k < posed.count; k++) {
+    const model = posed.list[k] as LoadedModel
+    writeModel(state, frame, model, rootedUnder(model, scene, true), false)
+  }
+  posed.clear()
 }
 
 /** Unlinks every parent dropped and not linked again, then hands each batch's runs of rows

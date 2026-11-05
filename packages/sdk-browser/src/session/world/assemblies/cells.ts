@@ -18,6 +18,7 @@ import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { offsetSwitchesSet } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import type { Batch } from '../batches.ts'
 import type { Merged } from './merged.ts'
+import type { Waiting } from './waiting.ts'
 import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
 
 /** A cell of a group: its placements, when it last changed and its version, its merge. */
@@ -45,12 +46,22 @@ export type Group = {
   sizedFrom: number
   count: number
   cells: Map<string, Cell>
-  unplaced: Set<Mesh>
+  unplaced: Waiting
 }
 /** A placement in a group: the batch it joined from, when, the cell it is placed in once placed. */
 /** A placement of a group: `at` the last time it moved or joined, `moved` once it only waited again
- *  since it last read its group (`assemblies.ts`), `cell` once placed. */
-export type Joined = { group: Group; batch: Batch; at: number; moved?: boolean; cell?: Cell }
+ *  since it last read its group (`assemblies.ts`), `cell` once placed, and, none set, its neighbours
+ *  among those its group has waiting (`Waiting`). */
+export type Joined = {
+  mesh: Mesh
+  group: Group
+  batch: Batch
+  at: number
+  moved: boolean
+  cell: Cell | undefined
+  before: Joined | null
+  after: Joined | null
+}
 
 /** The placements a cell is sized for. */
 const CELL_PLACEMENTS = 256

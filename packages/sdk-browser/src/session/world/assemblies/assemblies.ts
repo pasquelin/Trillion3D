@@ -14,7 +14,8 @@ import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { ModelSession } from '../models/modelJoin.ts'
 import type { Batch } from '../batches.ts'
-import { assemblyGroup } from './cells.ts'
+import { assemblyGroup, type Joined } from './cells.ts'
+import { Waiting } from './waiting.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import { cpuNow } from '../../../diagnostic/time/stopwatch.ts'
@@ -46,13 +47,23 @@ function join(
       sizedFrom: 0,
       count: 0,
       cells: new Map(),
-      unplaced: new Set(),
+      unplaced: new Waiting(),
     }
     state.groups.set(key, group)
   }
   group.count++
-  state.joined.set(mesh, { group, batch, at: cpuNow() })
-  group.unplaced.add(mesh)
+  const joined: Joined = {
+    mesh,
+    group,
+    batch,
+    at: cpuNow(),
+    moved: false,
+    cell: undefined,
+    before: null,
+    after: null,
+  }
+  state.joined.set(mesh, joined)
+  group.unplaced.push(joined)
   state.unplaced.add(group)
   later(state)
 }
@@ -63,8 +74,8 @@ function leave(state: AssemblyState, mesh: Mesh) {
   state.joined.delete(mesh)
   const { group, cell } = joined
   group.count--
-  group.unplaced.delete(mesh)
-  if (cell?.members.delete(mesh)) {
+  if (!cell) group.unplaced.remove(joined)
+  else if (cell.members.delete(mesh)) {
     changed(state, cell)
     if (!cell.members.size) group.cells.delete(cell.key)
   }
@@ -130,18 +141,17 @@ function moved(state: AssemblyState, node: Object3D) {
     joined.at = t
     joined.moved = waiting = true
     // The walk of a group's waiting stops at the first not quiet: they stand in the order they joined.
-    joined.group.unplaced.delete(mesh)
-    joined.group.unplaced.add(mesh)
+    joined.group.unplaced.toBack(joined)
   })
   if (waiting) later(state)
 }
 
 /** A placement that only waited again (`moved`) joins the group it names now, if any, before it is
  *  placed. */
-function reread(state: AssemblyState, mesh: Mesh) {
-  const joined = state.joined.get(mesh)
-  if (!joined?.moved) return
+function reread(state: AssemblyState, joined: Joined) {
+  if (!joined.moved) return
   joined.moved = false
+  const { mesh } = joined
   const seat = state.parts.batches.seats.get(mesh)
   if (seat && state.parts.shown(mesh)) regroupMesh(state, mesh, seat.batch)
   else leave(state, mesh)
@@ -213,7 +223,7 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
     dt = Math.min(t - (state.stepped ?? t), STEP_MS_MAX)
   state.stepped = t
   for (const group of state.unplaced) {
-    for (const mesh of quietRun(state, group, t)) reread(state, mesh)
+    for (const joined of quietRun(state, group, t)) reread(state, joined)
     if (place(state, group, t)) state.unplaced.delete(group)
   }
   // A session that cannot tell when a merged mesh is resident merges nothing.

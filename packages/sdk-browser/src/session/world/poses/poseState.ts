@@ -5,6 +5,7 @@ import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import type { Seat } from '../batches.ts'
 import type { WorldModels } from '../models/models.ts'
 import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
+import type { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 
 /** Rows a session composes on the GPU under their parent (`placement/compose/gpuCompose.ts`). */
 export type PoseComposer = {
@@ -38,7 +39,9 @@ export type RowsOwner = { readonly rows?: PlacementRows | null }
 /** What a world's change list holds between two frames (`createWorldPoses`). */
 export type PoseState = {
   /** The nodes whose pose or visibility moved since the last frame. */
-  moved: Set<Object3D>
+  moved: NodeMarks
+  /** The models a node of which moved, gathered by `apply`: its scratch. */
+  posedModels: NodeMarks
   /** The rows written since the last frame, per batch: those rows and no other, never the span
    *  between the first and the last, which a batch of far-apart movers makes the whole table.
    *  `whole`: every row was touched at once, its one run sent, no row marked. */

@@ -1,5 +1,6 @@
 import type { WatchedSources } from '../../scene/host/scan/watch.ts'
 import type { HostWorldPlacements } from '../../scene/host/world/placements.ts'
+import type { MovedNodes } from '../../scene/host/world/nodeMarks.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { GateState } from './gateState.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -94,7 +95,7 @@ export function readScene(core: GateState, source: Object3D, drawn: FrameGateSou
 export function updateWorlds(
   core: GateState,
   worlds: HostWorldPlacements,
-  moved?: (nodes: ReadonlySet<Object3D>) => void,
+  moved?: (nodes: MovedNodes) => void,
 ) {
   if (core.worldsRevision === core.revisions.scene) return false
   core.worldsRevision = core.revisions.scene

@@ -14,6 +14,7 @@ import {
 } from './scan.ts'
 import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { NodeMarks, type MovedNodes } from '../world/nodeMarks.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 
 /**
@@ -58,8 +59,8 @@ function withAncestors(node: Object3D | undefined, into: Set<Object3D>) {
 type Watch = {
   /** The nodes a hooked pose was written on, or a scan found posed, since they were last taken, in
    *  the order first written: what the engine follows of the host's writes (`takeWritten`). */
-  written: Set<Object3D>
-  spare: Set<Object3D>
+  written: NodeMarks
+  spare: NodeMarks
   mark: WriteRevision
   /** The watched nodes by their slot in the page's tree, where the journal names them. */
   states: Map<number, NodeState>
@@ -147,7 +148,7 @@ function takeWrites(w: Watch): WatchVerdict {
 /** A watch that has seen nothing yet. */
 function newWatch(): Watch {
   const w: Watch = {
-    ...{ written: new Set<Object3D>(), spare: new Set<Object3D>() },
+    ...{ written: new NodeMarks(), spare: new NodeMarks() },
     ...{ states: new Map<number, NodeState>(), flipped: [] as Object3D[] },
     mark: { revision: 1, wrote: (node) => void w.written.add(node) },
     ...{ seen: 0, writesRead: -1, reads: 0, destroyed: false },
@@ -207,7 +208,7 @@ export function createHostSceneWatch() {
     /** The nodes a hooked pose was written on, or a scan found posed, since the last call, in the
      *  order first written: what names the roots under them
      *  (`../../../frame/render/movedBatch.ts`). */
-    takeWritten(): ReadonlySet<Object3D> {
+    takeWritten(): MovedNodes {
       const taken = w.written
       w.written = w.spare
       w.written.clear()

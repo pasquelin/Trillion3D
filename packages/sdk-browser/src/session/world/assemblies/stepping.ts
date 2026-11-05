@@ -9,7 +9,7 @@ import { newResource, type Cut } from '../cuts.ts'
 import { revokeUrls } from '../../../geometry/streaming/served.ts'
 import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import { cellGrid, cellOf, standsAt } from './cells.ts'
-import type { Cell, Group } from './cells.ts'
+import type { Cell, Group, Joined } from './cells.ts'
 import { assemblyRequest } from './request.ts'
 import { castAs } from './merged.ts'
 import { QUIET_MS, changed, giveUp, goLive, later, type AssemblyState } from './assemblyState.ts'
@@ -107,29 +107,30 @@ function merge(state: AssemblyState, cell: Cell, order: Mesh[]) {
 /** Every placement of `group` unplaced again, before those still waiting — they joined
  *  earlier —, its cells undone: its side is measured anew. */
 function unplaceAll(state: AssemblyState, group: Group) {
-  const placed: Mesh[] = []
+  const placed: Joined[] = []
   for (const cell of group.cells.values()) {
     for (const mesh of cell.members) {
-      state.joined.get(mesh)!.cell = undefined
-      placed.push(mesh)
+      const joined = state.joined.get(mesh)!
+      joined.cell = undefined
+      placed.push(joined)
     }
     cell.members.clear()
     changed(state, cell)
   }
   group.cells.clear()
-  group.unplaced = new Set([...placed, ...group.unplaced])
+  for (let k = placed.length - 1; k >= 0; k--) group.unplaced.unshift(placed[k])
 }
 /** The placements of `group` waiting to be placed that are quiet, in the order they joined: the
  *  walk stops at the first that is not, a frame asked once it is. */
 export function quietRun(state: AssemblyState, group: Group, t: number) {
-  const ready: Mesh[] = []
-  for (const mesh of group.unplaced) {
-    const quietIn = QUIET_MS - (t - state.joined.get(mesh)!.at)
+  const ready: Joined[] = []
+  for (let joined = group.unplaced.first; joined; joined = joined.after) {
+    const quietIn = QUIET_MS - (t - joined.at)
     if (quietIn > 0) {
       later(state, quietIn)
       break
     }
-    ready.push(mesh)
+    ready.push(joined)
   }
   return ready
 }
@@ -144,19 +145,20 @@ export function place(state: AssemblyState, group: Group, t: number) {
   if (group.count - group.unplaced.size + ready.length > 4 * group.sizedFrom) {
     unplaceAll(state, group)
     ready = quietRun(state, group, t)
-    const { side, corner } = cellGrid(ready.map(standsAt))
+    const { side, corner } = cellGrid(ready.map(({ mesh }) => standsAt(mesh)))
     group.side = side
     group.corner = corner
     group.sizedFrom = ready.length
   }
   const touched = new Set<Cell>()
-  for (const mesh of ready) {
+  for (const joined of ready) {
+    const { mesh } = joined
     const key = cellOf(standsAt(mesh), group.side, group.corner)
     let cell = group.cells.get(key)
     if (!cell) group.cells.set(key, (cell = { key, members: new Set(), changed: t, version: 0 }))
     cell.members.add(mesh)
-    state.joined.get(mesh)!.cell = cell
-    group.unplaced.delete(mesh)
+    joined.cell = cell
+    group.unplaced.remove(joined)
     touched.add(cell)
   }
   touched.forEach((cell) => changed(state, cell))
