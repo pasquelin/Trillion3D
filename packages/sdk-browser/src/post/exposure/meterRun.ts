@@ -4,7 +4,7 @@ import {
   EXPOSURE_RULES,
   type ExposureValues,
 } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
-import { settingsDiffer } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { readingDiffers } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
 import { METER_PARAMS, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
 import { writeMeterParams, type MeterUniform } from './meterParams.ts'
@@ -65,7 +65,7 @@ export const runChanged = (
   now: ExposureValues,
   curve: Float32Array,
   mask: ExposureMeterMaskImage | undefined,
-) => curve !== run.curve || mask !== run.mask || settingsDiffer(EXPOSURE_RULES, run.used, now)
+) => curve !== run.curve || mask !== run.mask || readingDiffers(EXPOSURE_RULES, run.used, now)
 
 /** Notes the image `input` in `run`: the next image's seconds are measured from its clock, and a
  *  held exposure counts as one, so that a switch to a measuring method adapts over a normal frame
