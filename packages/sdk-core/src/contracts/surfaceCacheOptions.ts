@@ -315,7 +315,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * `surfaceCacheFeedback` (on) it also tells which finer page it would have read: one report in each
  * tile of `surfaceCacheFeedbackTileSize` (16) pixels a side, for the level the ray's cone would fill.
  * A page is requested when more than
- * `surfaceCacheFeedbackMinPageHits` (1; DEVIATION, declared: the reference's is 16) reports named it in an image, and at most
+ * `surfaceCacheFeedbackMinPageHits` (1; DEVIATION, declared: the reference's is 16) reports named it in an image, a mapped page being kept by a single one, and at most
  * `surfaceCacheFeedbackUniqueElements` (1024) pages are told in an image. The level a ray tells is the one its cone
  * calls for plus `surfaceCacheFeedbackResLevelBias` (-0.5, half a level coarser), or `surfaceCacheFeedbackHiResLevelBias` (1, a level finer;
  * DEVIATION, declared: the reference has one number) for a ray that reads the finest pages (`reflectionHiResSurface`).

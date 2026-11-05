@@ -17,7 +17,7 @@ const followedAt = (
 test('with nothing landed the cards follow nothing, however long the view holds', () => {
   const follow = createLandingFollow()
   assert.equal(
-    followedAt(follow, () => 0, 2000),
+    followedAt(follow, () => 0, 4000),
     -1,
   )
   assert.equal(follow.waiting, false)
@@ -44,8 +44,8 @@ test('an image is owed to what the cards have not followed', () => {
 
 test('a stream that never stops is followed all the same, seldom', () => {
   const follow = createLandingFollow()
-  const first = followedAt(follow, (image) => image, 2000)
-  assert.ok(first > 500 && first < 700, `followed at ${first}`)
+  const first = followedAt(follow, (image) => image, 4000)
+  assert.ok(first > 1700 && first < 1900, `followed at ${first}`)
 })
 
 test('a view that moves is no quiet: the cards wait until it stands, or the longest', () => {
@@ -64,10 +64,10 @@ test('a view that moves is no quiet: the cards wait until it stands, or the long
   const first = followedAt(
     walking,
     () => 10,
-    2000,
+    4000,
     () => true,
   )
-  assert.ok(first > 500 && first < 700, `followed at ${first}`)
+  assert.ok(first > 1700 && first < 1900, `followed at ${first}`)
 })
 
 test('what the pool cannot hold together does not keep the cards at work for ever: a still view stops following, one that moves follows again', () => {
