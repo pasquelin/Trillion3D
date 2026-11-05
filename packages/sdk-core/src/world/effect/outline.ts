@@ -43,8 +43,8 @@ const checkObjects = (value: readonly Object3D[]) => {
  * A line around the selected objects, as an editor draws its selection: the silhouette each
  * object, with its subtree, shows on screen — the parts hidden behind another surface are not
  * outlined —, widened by `thickness` CSS pixels and laid in `color` over the display image. It
- * follows the objects as they are drawn: a runtime mesh or a node of a loaded model, at whatever
- * detail the cut holds. With no object, no pass runs and nothing is allocated.
+ * follows the objects as they are drawn: a runtime mesh, or a loaded model through any node holding
+ * it — that placement alone —, at whatever detail the cut holds. With no object, no pass runs and nothing is allocated.
  */
 export class Outline extends EffectPass {
   readonly kind = 'outline'

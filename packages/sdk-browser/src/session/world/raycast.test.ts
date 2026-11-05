@@ -147,25 +147,14 @@ test('a hit on a row a cell placed names the source node the cell places, or the
   assert.equal(again.children.length, 1, 'no node made for the host mesh the rows draw')
 })
 
-test('a loaded model is met or passed by one placement at a time, through any node that holds it', async () => {
-  // Two placements of one manifest: the player's Hero and a decor Hero. Their graph is shared, so
-  // the engine is told each as its graph at its own placement.
-  const { loaded, source } = loadedModel([{ meshes: 0 }])
+test('the objects and the skip are handed on as the page names them: the engine names its models', async () => {
+  // A loaded model among them is named by the world's lending (`EngineContext.placedTargets`).
+  const { loaded } = loadedModel([{ meshes: 0 }])
   const again = placeModel(loaded),
     actor = new Group(),
     wall = new Object3D()
   actor.add(again)
   const { raycast, asked } = recordedRaycast({ models: [loaded, again] })
-  await raycast(down, { objects: [actor, wall] })
-  assert.deepEqual(asked[0].filter?.objects, [actor, wall, { graph: source, placement: 1 }])
-  await raycast(down, { skip: [actor], helpers: true })
-  assert.deepEqual(asked[1].filter, {
-    objects: undefined,
-    skip: [actor, { graph: source, placement: 1 }],
-  })
-  await raycast(down, { objects: [loaded], skip: [wall], helpers: true })
-  assert.deepEqual(asked[2].filter, {
-    objects: [loaded, { graph: source, placement: 0 }],
-    skip: [wall],
-  })
+  await raycast(down, { objects: [actor], skip: [wall], helpers: true })
+  assert.deepEqual(asked[0].filter, { objects: [actor], skip: [wall] })
 })

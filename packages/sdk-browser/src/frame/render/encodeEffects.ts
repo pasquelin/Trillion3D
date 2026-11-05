@@ -309,6 +309,7 @@ function drawOverlays(
   overlayFrame.size = gpu.displaySize
   overlayFrame.pixelRatio = rt.setup.pixelRatio()
   overlayFrame.layout = rt.layout
+  overlayFrame.placed = rt.context.placedTargets
   overlayFrame.viewProj = viewProj
   overlayFrame.revisions = run.gate.revisions
   overlayFrame.selection ??= selectionMasksOf(rt)

@@ -40,7 +40,7 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
-import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
+import type { EngineHit, PlacedTargets, RayFilter, RayReach } from '../../api/query/types.ts'
 import type { PresentRect } from '../../gpu/core/presentAt.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { WebgpuViewOptions } from '../../frame/backend/state/persistentView.ts'
@@ -367,6 +367,10 @@ export interface EngineContext extends SettingOptions {
   /** What the session running cannot take of the content it was handed, found after the hand-over
    *  (`MeasuredWorldOptions.onContentRefused`): the engine keeps the cut it runs. */
   onContentRefused?: (what: string, reason: string) => void
+  /** The nodes a page names as the roots name them (`MeasuredWorldOptions.placedTargets`): what a
+   *  ray's filter, an outline's objects, a view's lists and owner are read as
+   *  (`../../frame/render/targetRoots.ts`). */
+  placedTargets?: PlacedTargets
   /** Reader of the cache's geometry pages; absent from a cache that carries none, whose slots are
    *  written from the index pages the arrivals left in memory (`../../frame/backend/readPage.ts`). */
   readGeometryPage?: (url: string, signal?: AbortSignal, priority?: number) => Promise<Uint8Array>

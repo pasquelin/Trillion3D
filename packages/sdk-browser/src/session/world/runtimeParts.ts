@@ -99,6 +99,7 @@ async function openSession(
       ...inputs.options(),
       scope,
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
+      placedTargets: parts.contents.placed,
       onPartitionOutgrown: () =>
         noticeRefused(
           inputs.diagnostic.notices,

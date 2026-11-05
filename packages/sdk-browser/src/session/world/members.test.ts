@@ -67,3 +67,22 @@ test('a node destroyed in the world leaves it, its meshes with it, and nothing t
   const { removed } = members.take()
   assert.deepEqual([drawn(mesh), removed.includes(mesh)], [false, true])
 })
+
+test('the shape moves with each take that found a node entered, left or changed parent, never otherwise', () => {
+  const { scene, members } = world()
+  const [a, b] = [object.group(), object.group()],
+    mesh = box()
+  scene.add(a, b)
+  a.add(mesh)
+  members.take()
+  const shape = members.shape
+  members.take()
+  mesh.position.x = 2
+  members.take()
+  assert.equal(members.shape, shape, 'a take with nothing moved among the parents, nor a pose')
+  // Moved to another parent at the same world: where a model hangs may differ, the shape moves.
+  b.add(mesh)
+  assert.equal(members.shape, shape, 'read at the take')
+  members.take()
+  assert.equal(members.shape, shape + 1)
+})
