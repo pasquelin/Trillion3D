@@ -78,7 +78,7 @@ export function settleSlot(
   if (moved || relinked || p === undefined) {
     state.slotVersions[slot] = ++state.version
     const ranks = slotRanks(state, slot)
-    for (const rank of ranks) worldMoved(rt.layout.selectionRoots[rank])
+    for (const rank of ranks) worldMoved(rt.layout.selectionRoots[rank], rank)
     if (moved) noteMoved(state.composed, ranks)
   }
   if (turned) remakeBins(rt, state, slot)

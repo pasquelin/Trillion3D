@@ -14,6 +14,16 @@ export const atlas = { reference: () => 0, release: () => undefined } as unknown
 export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 export type Root = { -readonly [K in keyof TrackedRoot]: TrackedRoot[K] }
 
+/** A root of mesh 0 at `x`. */
+export const rootAt = (x: number): Root => {
+  const elements = new Float64Array(IDENTITY)
+  elements[12] = x
+  return { mesh: 0, world: { elements }, worldAt: 0 }
+}
+
+/** The world `root` stands at, to write. */
+export const elementsOf = (root: Root) => root.world.elements as Float64Array
+
 /** A tracker over one root of the given mark, and the flags it gives the placement. */
 export function tracked(mark?: number) {
   const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)

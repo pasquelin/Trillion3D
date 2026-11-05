@@ -118,7 +118,7 @@ export function followPlacementRows<T>(
       entry.owner = seated
       if (owner) owner.rootIndex.revision++
     }
-    const cast = markCasting(root, rowCasting(root.placement!))
+    const cast = markCasting(root, rowCasting(root.placement!), rank)
     // Its distances and its parent too: written before the flip that hands them to the cut.
     const distant = followDrawDistance(root),
       parented = followRootParent(root)
@@ -130,7 +130,7 @@ export function followPlacementRows<T>(
       flipped = settleRoot(root, rank, flip, cast || distant || parented, owner?.viewHidden),
       parked = !!root.parked
     // Its world moved before the followers read it: the box they stale is where it stands now.
-    worldMoved(root)
+    worldMoved(root, rank)
     follow?.(rank, distant, reseated)
     // Its rows and box follow the row all the same; a root without a box, or parked before and
     // after, draws nothing that moved.

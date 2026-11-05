@@ -33,10 +33,11 @@ export type WorldMemo = {
   stretchAt?: number
 }
 
-/** The world of `root` moved: what is derived from it is taken again at its next read. */
-export function worldMoved(root: Pick<WorldMemo, 'worldAt'>) {
+/** The world of `root`, at `rank` of the cut's roots, moved: what is derived from it is taken again
+ *  at its next read. A caller that knows no rank has every reader read all its roots (`rootWritten`). */
+export function worldMoved(root: Pick<WorldMemo, 'worldAt'>, rank?: number) {
   root.worldAt = (root.worldAt ?? 0) + 1
-  rootWritten()
+  rootWritten(rank)
 }
 
 /** The version `worldMoved` left on `root`: none moved yet is version 0. */

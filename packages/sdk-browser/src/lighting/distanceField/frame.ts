@@ -24,7 +24,7 @@ import { disposePageStats, pageStatsSubmitted } from './debug/pageStats.ts'
 import { createRuntimeFields, type RuntimeFields } from './runtime/runtimeFields.ts'
 import { createVoxelKernel } from './runtime/voxelKernel.ts'
 import { fieldTasks } from '../../geometry/work/host.ts'
-import { rootsRevision } from '../../geometry/selection/rootsRevision.ts'
+import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 
 /**
  * THE DISTANCE FIELDS IN THE FRAME. A session whose cache carries the meshes' distance fields
@@ -146,6 +146,7 @@ export function encodeDistanceFields(
       // A placement cut at run time is read again when a field was built for one, or the setting changed.
       epoch: (state.runtime?.version ?? 0) * 2 + Number(state.settings.runtimeMeshDistanceFields),
       revision: rootsRevision(),
+      writtenRank,
       origin,
       frame: rt.run.frame,
       delta,

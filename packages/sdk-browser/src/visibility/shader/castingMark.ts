@@ -126,12 +126,13 @@ export const nodeCasting = (node: {
 /** `mark` with its casting bits set to `casting` (`nodeCasting`), its other bits kept. */
 export const withCasting = (mark: number, casting: number) => (mark & ~CASTING_BITS) | casting
 
-/** Sets `root`'s casting bits to `casting`; true when its mark changed. */
-export function markCasting(root: { mark?: number }, casting: number) {
+/** Sets `root`'s casting bits to `casting`, `root` at `rank` of the cut's roots; true when its mark
+ *  changed. */
+export function markCasting(root: { mark?: number }, casting: number, rank?: number) {
   const before = root.mark ?? 0,
     mark = withCasting(before, casting)
   root.mark = mark || undefined
   if (mark === before) return false
-  rootWritten()
+  rootWritten(rank)
   return true
 }

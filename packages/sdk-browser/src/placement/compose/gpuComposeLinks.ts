@@ -92,7 +92,7 @@ export function unlinkHeld(
     state.parentOf[rank] = NO_INDEX
     // Its world is no longer composed: what derives from it is taken again (`worldMoved`).
     const root = rt.layout.selectionRoots[rank]
-    if (root) worldMoved(root)
+    if (root) worldMoved(root, rank)
     // Its world is the CPU's again: sent from it.
     noteRootWorld(rt, rank)
     state.rankList.remove(rank)

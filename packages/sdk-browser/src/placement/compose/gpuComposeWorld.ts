@@ -36,7 +36,7 @@ export function installComposedWorld(rt: WebgpuPagesRuntime, rank: number) {
   const root = rt.layout.selectionRoots[rank]
   if (!root?.world) return
   const state = rt.compose!
-  worldMoved(root)
+  worldMoved(root, rank)
   state.views.set(rank, root.world)
   composeOnRead(
     root.world,

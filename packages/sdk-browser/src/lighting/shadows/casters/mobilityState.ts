@@ -77,7 +77,7 @@ export function touchRank(s: MobilityState, rank: number) {
  *  `settleMoving` drops it. */
 export function parkRank(s: MobilityState, rank: number) {
   if (rank < 0 || rank >= s.moving.length) return
-  if (s.moving[rank]) rootWritten()
+  if (s.moving[rank]) rootWritten(rank)
   s.moving[rank] = 0
   s.lastMoved[rank] = 0
   s.left[rank] = 1
@@ -86,7 +86,7 @@ export function parkRank(s: MobilityState, rank: number) {
 /** Placement `rank` moves at this frame: the static slice leaves it out. */
 function startMoving(s: MobilityState, rank: number) {
   s.moving[rank] = 1
-  rootWritten()
+  rootWritten(rank)
   s.lastMoved[rank] = s.frame
   s.movingList.push(rank)
 }

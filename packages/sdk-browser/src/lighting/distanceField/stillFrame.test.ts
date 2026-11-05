@@ -93,10 +93,10 @@ test('a still image asks nothing of the placements, and each write brings one im
   assert.equal(await next(seen), 0)
   root.hidden = true
   settleRoot(root, 0)
-  assert.equal(await next(seen), 3, 'parked')
+  assert.equal(await next(seen), 1, 'parked')
   assert.equal(await next(seen), 0)
   seen.mobility.move(1, seen.roots[1].world.elements, true)
-  assert.equal(await next(seen), 3, 'one begins to move')
+  assert.equal(await next(seen), 1, 'one begins to move')
   assert.equal(await next(seen), 0)
 })
 
@@ -112,4 +112,14 @@ test('a placement written in a still run is the one a poll would have left: the 
   worldMoved(placed.root as { worldAt?: number })
   await seen.image()
   assert.equal(placed.box[0], before + 700, 'its version moved')
+})
+
+test('a write among many brings an image that asks of the placement it names alone', async (t) => {
+  const seen = await settled(16)
+  t.after(() => disposeDistanceFields(seen.rt))
+  worldMoved(seen.roots[3], 3)
+  assert.equal(await next(seen), 1)
+  assert.equal(await next(seen), 0)
+  worldMoved(seen.roots[3])
+  assert.equal(await next(seen), 16, 'one that names no rank asks of them all')
 })
