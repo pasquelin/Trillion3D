@@ -33,6 +33,8 @@ import { directLightTimings, passOwnMs } from '../../diagnostic/time/stage/mappi
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { markWebgpuLost } from './lost.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
+import type { TextureFrameMetrics } from '../../../../sdk-core/src/texture/metricsContracts.ts'
 import { ambientOcclusionMetrics } from '../../lighting/ao/frame.ts'
 import { toneTableMetrics } from '../../lighting/toneLut.ts'
 import { vsmFrameMetrics } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
@@ -66,132 +68,185 @@ export function vertexBytesOf(
   return (vis.concatPos?.size ?? 0) + (vis.concatUv?.size ?? 0) + normals
 }
 
-export function metricsOf(rt: WebgpuPagesRuntime) {
-  return Object.assign(
-    frameMetricsOf(rt),
-    vsmFrameMetrics(rt, rt.timing.lastGpuPassMs),
-    transparentMetricsOf(rt),
-  )
+/** What the engine publishes of a frame: the contract's, the deformation's time beside it. */
+export type PublishedMetrics = EngineMetrics &
+  EngineDrawCounters & { gpuDeformationMs?: number | null }
+type GpuPageCacheStats = ReturnType<NonNullable<WebgpuPagesRuntime['gpu']['cache']>['stats']>
+type VoxelStepCounts = ReturnType<NonNullable<WebgpuPagesRuntime['vis']['voxelSteps']>['stats']>
+type TilePoolMetrics = ReturnType<NonNullable<WebgpuPagesRuntime['lights']['tiles']>['poolMetrics']>
+
+/**
+ * The frame's metrics, the caller's own copy. Written by name into an object of `held`, one per set
+ * of keys since the textures' and the light tiles' come and go, then copied: a hundred keys assembled
+ * by spreads and `Object.assign` cost several times this and leave a dictionary. The order of the writes
+ * is the order of the keys. A caller without `held` lays the object out anew.
+ */
+export function metricsOf(rt: WebgpuPagesRuntime, held: PublishedMetrics[] = []) {
+  const { textures } = rt.vis,
+    { tiles } = rt.lights
+  const out = (held[(textures ? 1 : 0) | (tiles ? 2 : 0)] ??= {} as PublishedMetrics)
+  const stats = rt.gpu.cache?.stats(),
+    steps = rt.vis.voxelSteps?.stats()
+  writeImageMetrics(rt, out)
+  writeDrawnMetrics(rt, stats, out)
+  if (textures) writeTextureMetrics(textures.metrics(), out)
+  writeGpuTimes(rt, out)
+  writeLedgerMetrics(rt.gpu, out)
+  writePoolMetrics(rt, out)
+  writeLightMetrics(rt, steps, out)
+  if (tiles) writeTileMetrics(tiles.poolMetrics(), out)
+  vsmFrameMetrics(rt, rt.timing.lastGpuPassMs, out)
+  writeTransparentMetrics(rt, out)
+  return { ...out }
 }
 
 /** The geometry pool's size, slots and pressure, and the texture pool's clamp. */
-function poolMetricsOf(rt: WebgpuPagesRuntime) {
+function writePoolMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   const { geometryPool, texturePools } = rt.setup
-  return {
-    geometryPoolBytes: geometryPool.budgetBytes,
-    geometryPoolSlots: geometryPool.slots,
-    geometryPoolAllocatedBytes: geometryPool.allocatedBytes,
-    geometryPoolClamp: geometryPool.clamp,
-    geometryPoolSaturated: Math.max(0, rt.services.residencySets.keepCount - geometryPool.slots),
-    texturePoolClamp: texturePools?.pool.clamp ?? null,
-  }
+  out.geometryPoolBytes = geometryPool.budgetBytes
+  out.geometryPoolSlots = geometryPool.slots
+  out.geometryPoolAllocatedBytes = geometryPool.allocatedBytes
+  out.geometryPoolClamp = geometryPool.clamp
+  out.geometryPoolSaturated = Math.max(0, rt.services.residencySets.keepCount - geometryPool.slots)
+  out.texturePoolClamp = texturePools?.pool.clamp ?? null
 }
 
 /** What the device's ledger counts: the bytes allocated, in all and by label, the allocations of a
  *  format it does not know, and the view targets' bytes. */
-function ledgerMetricsOf(gpu: WebgpuPagesRuntime['gpu']) {
+function writeLedgerMetrics(gpu: WebgpuPagesRuntime['gpu'], out: PublishedMetrics) {
   const ledger = gpuDeviceLedgerOf(gpu.device)?.snapshot()
-  return {
-    gpuAllocatedBytes: ledger?.bytes ?? null,
-    gpuAllocatedByLabel: ledger?.byLabel ?? null,
-    gpuAllocationsUnknownFormat: ledger?.unknownFormats ?? null,
-    gpuFrameTargetBytes: viewTargetBytes(gpu) || null,
-  }
-}
-
-/** What the lit image's passes publish of themselves: the reflections', the ambient occlusion's and the tone table's. */
-function imagePassMetricsOf(gpu: WebgpuPagesRuntime['gpu']) {
-  return {
-    reflections: gpu.reflection?.census.metrics() ?? null,
-    ambientOcclusion: ambientOcclusionMetrics(gpu.ambientOcclusion) ?? null,
-    toneTable: toneTableMetrics(gpu.deferred?.toneLut) ?? null,
-  }
+  out.gpuAllocatedBytes = ledger?.bytes ?? null
+  out.gpuAllocatedByLabel = ledger?.byLabel ?? null
+  out.gpuAllocationsUnknownFormat = ledger?.unknownFormats ?? null
+  out.gpuFrameTargetBytes = viewTargetBytes(gpu) || null
 }
 
 const isDeformation = (pass: { name: string }) => pass.name === DEFORMATION_PASS
 
 /** The see-through items of the image: meshes shown, outside the view, draw calls, triangles
  *  sent. */
-function transparentMetricsOf(rt: WebgpuPagesRuntime) {
+function writeTransparentMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   const blend = transparentCounts(rt)
-  return {
-    transparentMeshes: blend.visibleMeshes,
-    transparentFrustumRejected: blend.frustumRejected,
-    transparentDrawCalls: blend.drawCalls,
-    transparentSubmittedTriangles: blend.submittedTriangles,
-  }
+  out.transparentMeshes = blend.visibleMeshes
+  out.transparentFrustumRejected = blend.frustumRejected
+  out.transparentDrawCalls = blend.drawCalls
+  out.transparentSubmittedTriangles = blend.submittedTriangles
 }
 
 /** Whether the main view's image was held, what became of it and why it was drawn (`recordDrawn`,
  *  `../../diagnostic/why/image.ts`), and its number, the one the frame's time names it by, with its
- *  number and time in the world (`beginTimingFrame`). */
-function imageVerdictOf({ run, timing }: WebgpuPagesRuntime) {
-  return {
-    frameHeld: run.frameHeld,
-    frameVerdict: run.frameVerdict,
-    frame: timing.mainFrame,
-    image: timing.mainImage,
-    imageAtMs: timing.mainAtMs,
-    drawnBecause: run.drawnBecause,
-  }
+ *  number and time in the world (`beginTimingFrame`); the display's cadence, from the clock the
+ *  render-scale budget reads (`frame/scale/scaleControl.ts`), and the size every pass up to the
+ *  temporal resolve drew this image at (`drawFrameAt`). */
+function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
+  const { run, timing, gpu, services } = rt
+  out.coverageReady = services.bootstrapState.ready
+  out.coverageBudgetLimited = run.coverageBudgetLimited
+  out.frameHeld = run.frameHeld
+  out.frameVerdict = run.frameVerdict
+  out.frame = timing.mainFrame
+  out.image = timing.mainImage
+  out.imageAtMs = timing.mainAtMs
+  out.drawnBecause = run.drawnBecause
+  out.rafIntervalMs = rt.views.main.scale.frameIntervalMs
+  out.displayRefreshMs = rt.views.main.scale.refreshMs
+  out.renderWidth = gpu.targetSize[0]
+  out.renderHeight = gpu.targetSize[1]
 }
 
-function frameMetricsOf(rt: WebgpuPagesRuntime) {
-  const { run, gpu, vis, timing, services, lights } = rt
-  const stats = gpu.cache?.stats()
-  const vertexBytes = vertexBytesOf(vis)
+/** What the cut drew of the image and what its pages hold. */
+function writeDrawnMetrics(
+  { run, vis }: WebgpuPagesRuntime,
+  stats: GpuPageCacheStats | undefined,
+  out: PublishedMetrics,
+) {
   const pending = !run.gpuMetricsReady
+  out.clusters = pending ? null : run.visible
+  out.selectedTriangles = run.selectedTriangles
+  out.uncoveredTriangles = null
+  // The cut's drawn list is taken after both its occlusion passes: what it selected is drawn.
+  out.drawnTriangles = run.selectedTriangles
+  out.residentPages = stats?.residentPages ?? 0
+  out.cacheEvictions = stats?.evictions ?? 0
+  out.geometryAllocationBytes = (stats?.allocatedBytes ?? 0) + vertexBytesOf(vis)
+  out.frustumRejected = run.frustumRejected
+  out.occluded = run.occluded
+  out.postHidden = run.postHidden
+  out.lodLevel = run.lodLevel
+  out.submittedTriangles = pending ? null : run.submittedTriangles
+  out.totalSubmittedTriangles = pending ? null : run.submittedTriangles
+}
+
+/** The streamer's texture metrics, each by name. */
+function writeTextureMetrics(m: TextureFrameMetrics, out: PublishedMetrics) {
+  out.texturePoolBytes = m.texturePoolBytes
+  out.texturePoolFormat = m.texturePoolFormat
+  out.texturePoolLayers = m.texturePoolLayers
+  out.textureTilesResident = m.textureTilesResident
+  out.textureResidentBytes = m.textureResidentBytes
+  out.textureTilesRequested = m.textureTilesRequested
+  out.textureTilesAtLevel = m.textureTilesAtLevel
+  out.textureMissingLevels = m.textureMissingLevels
+  out.textureTilesPending = m.textureTilesPending
+  out.textureTilesDeferred = m.textureTilesDeferred
+  out.textureTilesServed = m.textureTilesServed
+  out.textureTilesEvicted = m.textureTilesEvicted
+  out.textureTilesRefused = m.textureTilesRefused
+  out.textureBytesLastFrame = m.textureBytesLastFrame
+  out.textureUploadMs = m.textureUploadMs
+  out.textureUploadPeakMs = m.textureUploadPeakMs
+  out.textureLevelReads = m.textureLevelReads
+  out.textureLevelsDecoded = m.textureLevelsDecoded
+  out.textureLevelCacheBytes = m.textureLevelCacheBytes
+  out.textureScratchBuilds = m.textureScratchBuilds
+  out.textureLiveBytes = m.textureLiveBytes
+}
+
+/** The CPU's and the GPU's times of the image, the timer's state and a lost device's cause. */
+function writeGpuTimes({ run, vis, timing }: WebgpuPagesRuntime, out: PublishedMetrics) {
   const deformation = timing.lastGpuPassMs?.passes.find(isDeformation)
-  // The voxel trace's steps: the GPU's last sampled counts; `null` when it counted nothing, never
-  // an unmeasured 0.
-  const steps = vis.voxelSteps?.stats()
-  return {
-    coverageReady: services.bootstrapState.ready,
-    coverageBudgetLimited: run.coverageBudgetLimited,
-    ...imageVerdictOf(rt),
-    // The display's cadence, from the clock the render-scale budget reads (`frame/scale/scaleControl.ts`).
-    rafIntervalMs: rt.views.main.scale.frameIntervalMs,
-    displayRefreshMs: rt.views.main.scale.refreshMs,
-    // The size every pass up to the temporal resolve drew this image at (`drawFrameAt`).
-    renderWidth: gpu.targetSize[0],
-    renderHeight: gpu.targetSize[1],
-    clusters: pending ? null : run.visible,
-    selectedTriangles: run.selectedTriangles,
-    uncoveredTriangles: null,
-    // The cut's drawn list is taken after both its occlusion passes: what it selected is drawn.
-    drawnTriangles: run.selectedTriangles,
-    residentPages: stats?.residentPages ?? 0,
-    cacheEvictions: stats?.evictions ?? 0,
-    geometryAllocationBytes: (stats?.allocatedBytes ?? 0) + vertexBytes,
-    frustumRejected: run.frustumRejected,
-    occluded: run.occluded,
-    postHidden: run.postHidden,
-    lodLevel: run.lodLevel,
-    submittedTriangles: pending ? null : run.submittedTriangles,
-    totalSubmittedTriangles: pending ? null : run.submittedTriangles,
-    ...(vis.textures?.metrics() ?? {}),
-    cpuSubmitMs: timing.lastSubmitMs,
-    gpuPassMs: timing.lastGpuPassMs,
-    gpuDeformationMs: deformation ? passOwnMs(deformation) : null,
-    gpuFrameMs: timing.lastGpuFrameMs,
-    gpuHostGapMs: timing.lastGpuHostGapMs,
-    gpuIdleMs: timing.lastGpuIdleMs,
-    gpuTimer: timing.gpuTiming?.stats() ?? null,
-    tessellationLoss: vis.gpuRaster?.tessellation?.losses.stats() ?? null,
-    gpuDeviceLost: run.lostCause ?? null,
-    vramBytes: null,
-    ...ledgerMetricsOf(gpu),
-    ...poolMetricsOf(rt),
-    drawCalls: run.gpuDrawCalls,
-    voxelStepsMean: steps?.mean ?? null,
-    voxelStepsMax: steps?.max ?? null,
-    lightsActive: lights.lightsActive,
-    bounce: bounceState(rt.bounce),
-    surfaceCache: surfaceCacheMetrics(rt),
-    ...imagePassMetricsOf(gpu),
-    ...directLightTimings(timing.lastGpuPassMs),
-    ...lights.tiles?.poolMetrics(),
-  }
+  out.cpuSubmitMs = timing.lastSubmitMs
+  out.gpuPassMs = timing.lastGpuPassMs
+  out.gpuDeformationMs = deformation ? passOwnMs(deformation) : null
+  out.gpuFrameMs = timing.lastGpuFrameMs
+  out.gpuHostGapMs = timing.lastGpuHostGapMs
+  out.gpuIdleMs = timing.lastGpuIdleMs
+  out.gpuTimer = timing.gpuTiming?.stats() ?? null
+  out.tessellationLoss = vis.gpuRaster?.tessellation?.losses.stats() ?? null
+  out.gpuDeviceLost = run.lostCause ?? null
+  out.vramBytes = null
+}
+
+/** The draw calls, the voxel trace's steps, the lights, and what the lit image's passes publish of
+ *  themselves: the bounce's, the surface cache's, the reflections', the ambient occlusion's and the
+ *  tone table's, and the direct light's times. The steps are the GPU's last sampled counts: `null`
+ *  when it counted nothing, never an unmeasured 0. */
+function writeLightMetrics(
+  rt: WebgpuPagesRuntime,
+  steps: VoxelStepCounts | undefined,
+  out: PublishedMetrics,
+) {
+  const { run, gpu, lights, timing } = rt
+  out.drawCalls = run.gpuDrawCalls
+  out.voxelStepsMean = steps?.mean ?? null
+  out.voxelStepsMax = steps?.max ?? null
+  out.lightsActive = lights.lightsActive
+  out.bounce = bounceState(rt.bounce)
+  out.surfaceCache = surfaceCacheMetrics(rt)
+  out.reflections = gpu.reflection?.census.metrics() ?? null
+  out.ambientOcclusion = ambientOcclusionMetrics(gpu.ambientOcclusion) ?? null
+  out.toneTable = toneTableMetrics(gpu.deferred?.toneLut) ?? null
+  const direct = directLightTimings(timing.lastGpuPassMs)
+  out.gpuLightListsMs = direct.gpuLightListsMs
+  out.gpuShadowsMs = direct.gpuShadowsMs
+  out.gpuLightingMs = direct.gpuLightingMs
+}
+
+/** The light tiles' pool, where the tiles are made. */
+function writeTileMetrics(pool: TilePoolMetrics, out: PublishedMetrics) {
+  out.tileLightPoolReserved = pool.tileLightPoolReserved
+  out.tileLightPoolCapacity = pool.tileLightPoolCapacity
+  out.tileLightPoolOverflowed = pool.tileLightPoolOverflowed
 }
 
 /** The passes that make the image after the lighting resolve, released: the sampled lights, the

@@ -135,10 +135,21 @@ export const LOCAL_SHAPE_WORDS = Object.keys(LOCAL_SHAPE_AT).length
 /** The kind of shadow an entry holds: 0 the regular one, 1 a sun's first-person clipmap. */
 export type VsmShadowType = 0 | 1
 
+/** Names up to this long, together, make a key cheaper by its short form than as JSON, measured; a
+ *  longer one is a rope the map's first read flattens, which costs more than the JSON's flat string
+ *  (a 64-character id, 165 to 249 ns). `world-light-999` fits. */
+const SHORT_KEY_NAMES = 15
+
 /** The key of an entry: the light's id, the view's (none: shared by every view) and the shadow
- *  type, as one JSON array, so that no id or view name can read as another's key. */
-export const vsmCacheKey = (lightId: string, view?: string, typeTag: VsmShadowType = 0) =>
-  JSON.stringify([lightId, view ?? null, typeTag])
+ *  type, so that no id or view name can read as another's key. As one JSON array, or, short, the
+ *  shadow type's one digit, the length of the view's name where it has one, then its name and the
+ *  id: a digit first, never the array's bracket. */
+export function vsmCacheKey(lightId: string, view?: string, typeTag: VsmShadowType = 0) {
+  const named = view ?? null
+  if (lightId.length + (named === null ? 0 : named.length) > SHORT_KEY_NAMES)
+    return JSON.stringify([lightId, named, typeTag])
+  return named === null ? `${typeTag}|${lightId}` : `${typeTag}${named.length}|${named}${lightId}`
+}
 
 /** One light's cache entry. */
 export class VsmLightCache {

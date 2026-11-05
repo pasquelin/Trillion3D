@@ -1,4 +1,4 @@
-import { paletteStretch, PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import type { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import type { BankTrack } from '../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
@@ -139,7 +139,7 @@ function writeRecord(r: Records, i: number, entry: Deformed) {
   }
   if (shape.targets && mesh.morphTargetInfluences) {
     const morphed = writeMorphs(r, entry, weights, cold)
-    most += morphed * (kinds & KIND_SKIN ? paletteStretch(block, palette, shape.joints) : 1)
+    most += morphed * (kinds & KIND_SKIN ? r.skins.stretchOf(i, palette, shape.joints) : 1)
     kinds |= KIND_MORPH
   }
   if (shape.waves && mesh.waves) {
@@ -147,6 +147,8 @@ function writeRecord(r: Records, i: number, entry: Deformed) {
     kinds |= KIND_WAVE
   }
   if (shape.soft && mesh.softSource) {
+    const { rest, positions, normals } = mesh.softSource
+    if (Math.max(rest.length, positions.length, normals.length) > shape.soft * 3) r.skins.overrun()
     most += writeSoft(r, at, at + layout.simulation, mesh.softSource, cold)
     kinds |= KIND_SOFT
   }

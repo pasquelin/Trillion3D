@@ -1,4 +1,8 @@
-import { paletteReach } from '../../../sdk-core/src/world/animation/skeleton.ts'
+import {
+  paletteReach,
+  paletteStretch,
+  PALETTE_FLOATS,
+} from '../../../sdk-core/src/world/animation/skeleton.ts'
 import type { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import { keepNumbers } from '../../../math/src/vector/vector.ts'
 import { sameRange } from '../../../math/src/matrix/matrixElements.ts'
@@ -15,6 +19,8 @@ type Held = {
   world: Float64Array
   /** The palette's reach as last measured. */
   reach: number
+  /** Its stretch as last measured (`stretchOf`), -1 once it was written anew; it can be `NaN`. */
+  stretch: number
   /** Whether the last frame's palette is this one's. */
   settled: boolean
   /** Whether the last frame held every input. */
@@ -42,6 +48,7 @@ function appendPlacements(inputs: Inputs, entries: readonly (Deformed | null)[])
       skeleton: null,
       world: new Float64Array(16),
       reach: 0,
+      stretch: -1,
       settled: false,
       whole: false,
       last: -2,
@@ -118,7 +125,8 @@ function paletteChanged(inputs: Inputs, i: number, entry: Deformed) {
 export function createSkinPalettes(placed: readonly (Deformed | null)[], block: Float32Array) {
   const inputs: Inputs = { starts: [0], held: [], bones: [], versions: [] }
   const { held } = inputs
-  let kept = block
+  let kept = block,
+    overran = false
   const append = (entries: readonly (Deformed | null)[]) => appendPlacements(inputs, entries)
   append(placed)
   return {
@@ -129,6 +137,19 @@ export function createSkinPalettes(placed: readonly (Deformed | null)[], block: 
     },
     /** Placement `i`'s palette reach, as last measured. */
     reachOf: (i: number) => held[i].reach,
+    /** Something wrote past its record, over what follows in the block: no stretch is kept from
+     *  here on (`stretchOf`). */
+    overrun() {
+      overran = true
+    },
+    /** Placement `i`'s palette's stretch (`paletteStretch`), `joints` long from `at`: measured once
+     *  per palette written, this being the one place a palette of the block is, unless a skeleton
+     *  grown past its record's joints or a soft source past its nodes wrote over it (`overrun`). */
+    stretchOf(i: number, at: number, joints: number) {
+      const own = held[i]
+      if (own.stretch < 0 || overran) own.stretch = paletteStretch(kept, at, joints)
+      return own.stretch
+    },
     /** Placement `i`'s palette, `floats` long from `at`, kept as the last frame's beside it. */
     keep(i: number, at: number, floats: number) {
       const own = held[i]
@@ -139,8 +160,11 @@ export function createSkinPalettes(placed: readonly (Deformed | null)[], block: 
      *  it when `cold`; returns whether the record moved: `moved`, or the palette did. */
     write(i: number, entry: Deformed, at: number, floats: number, cold: boolean, moved: boolean) {
       if (!paletteChanged(inputs, i, entry) && !cold) return moved
-      entry.mesh.skeleton!.palette(frameOf(entry), kept, at)
+      const skeleton = entry.mesh.skeleton!
+      skeleton.palette(frameOf(entry), kept, at)
+      overran ||= skeleton.bones.length * PALETTE_FLOATS > floats
       const own = held[i]
+      own.stretch = -1
       own.reach = paletteReach(kept, at, entry.shape.joints, entry.reach.joints)
       if (cold) keepPrevious(kept, at, floats)
       else if (moved || !sameRange(kept, kept, floats, at, at + floats)) {

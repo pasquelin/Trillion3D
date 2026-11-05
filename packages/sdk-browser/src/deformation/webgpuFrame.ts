@@ -75,7 +75,7 @@ export function updateWebgpuDeformation(rt: WebgpuPagesRuntime, cam: EngineCamer
     if (frame.moving[entry] === 1) rt.lights.mobility.invalidate(i)
   }
   playTracks(rt, deformation, cam)
-  updateWavePages(rt, deformation)
+  updateWavePages(rt, deformation, moved)
   if (moved) device.queue.writeBuffer(pool, deformation.base * 4, frame.block)
   return moved
 }

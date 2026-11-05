@@ -25,10 +25,11 @@ export type RecordLayout = {
 
 /** The first texel of field `field` in a row of `layout`; past the last field, the row's texels. */
 export function fieldStart(layout: RecordLayout, field?: string) {
+  const { fields, rowShift } = layout
   let start = 0
-  for (const [name, texels] of Object.entries(layout.fields)) {
+  for (const name in fields) {
     if (name === field) return start
-    start += texels << layout.rowShift
+    start += fields[name] << rowShift
   }
   return start
 }

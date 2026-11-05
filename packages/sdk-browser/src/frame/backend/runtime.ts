@@ -14,6 +14,7 @@ import { explorerSwitch } from '../../../../sdk-core/src/runtime/explorerSwitche
 import { TAA_CAPABILITIES } from '../../post/taa/capability.ts'
 import { BOUNCE_CAPABILITY } from '../prepare/bounce.ts'
 import type { EngineCapabilities } from '../../../../sdk-core/src/contracts/metrics.ts'
+import type { SkyLightState } from '../render/skyLightState.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { createWebgpuPagesServices, type WebgpuPagesServices } from './services.ts'
 import { createWebgpuDiagnostics } from '../../diagnostic/events/frameEvents.ts'
@@ -63,6 +64,8 @@ export interface WebgpuPagesRuntime {
   clock: FrameClock
   /** Opt-in, same-session frame-target measurement; absent from production sessions. */
   feedbackAB?: FeedbackAbState
+  /** What the frame keeps of the sky light, made when first asked (`skyLightStateOf`). */
+  skyLight?: SkyLightState
   /** Aborted by `dispose`; `signal` is aborted by it or by the session's. */
   closer: AbortController
   signal: AbortSignal
@@ -166,6 +169,7 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   const core: WebgpuPagesCore = {
     context,
     clock: context.frameBudget ?? createFrameBudget(Infinity),
+    skyLight: undefined,
     closer,
     signal,
     diag,

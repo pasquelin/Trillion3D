@@ -10,9 +10,10 @@ export const VSM_STAGES = [
 ] as const
 
 /**
- * The measurements an engine publishes as-is and the host copies one by one, `null` when that
- * engine does not hold them. The list IS the contract: the type `metrics()` returns derives from
- * it, so a measurement added here is copied without a second list having to be written by hand.
+ * @internal The measurements an engine publishes as-is and the host copies one by one, `null` when
+ * that engine does not hold them. The list IS the contract: the type `metrics()` returns derives from
+ * it, and `metrics.test.ts` refuses a host copy (`publishEngineMetrics`, by name for its cost) that
+ * leaves out or misplaces a measurement of it.
  */
 export const ENGINE_METRIC_KEYS = [
   'rafIntervalMs',

@@ -5,7 +5,7 @@ import { LIGHT_FIELD, SIMPLE_WORD } from './fields.ts'
 import { LIGHT_KIND, LIGHT_KIND_SPAN, SCENE_LIGHT_FLOATS } from './contracts.ts'
 import { LIGHT } from './store.fixture.ts'
 import { NO_CONTACT_SHADOW_VIEW } from './contactShadowView.ts'
-import type { SimpleLightEntry } from './simpleLights.ts'
+import { createSimpleLights, type SimpleLightEntry } from './simpleLights.ts'
 
 const ENTRY: SimpleLightEntry = { position: [1, 2, 3], radius: 5, color: [1, 0.5, 0.25] }
 
@@ -182,4 +182,65 @@ test('invalid identities are refused', () => {
     store.setSimpleLights([{ ...ENTRY, lightId: { localId: 0.5, sourcePrimitiveId: 0 } }]),
   )
   assert.throws(() => store.setSimpleLights([{ ...ENTRY, sampledCastsShadow: 1 as never }]))
+})
+
+test('a fold writes again on a value that differs, a sign of zero or a NaN by `===`, and reads only the fields the lights were written under', () => {
+  const lanes = { contactView: { ...NO_CONTACT_SHADOW_VIEW }, shadowView: { dynamicShadows: true } }
+  const simple = createSimpleLights(lanes)
+  simple.set([ENTRY])
+  const moved = (write: () => void) => {
+    const { epoch } = simple
+    write()
+    simple.fold()
+    return simple.epoch !== epoch
+  }
+  assert.equal(
+    moved(() => {}),
+    false,
+  )
+  assert.equal(
+    moved(() => void (lanes.contactView.contactShadowMethod = 1)),
+    true,
+  )
+  assert.equal(
+    moved(() => void (lanes.shadowView.dynamicShadows = false)),
+    true,
+  )
+  assert.equal(
+    moved(() => void (lanes.contactView.contactShadowMethod = 1)),
+    false,
+  )
+  lanes.contactView.contactShadowMethod = 0
+  simple.fold()
+  assert.equal(
+    moved(() => void (lanes.contactView.contactShadowMethod = -0)),
+    false,
+    '-0 === 0',
+  )
+  assert.equal(
+    moved(() => void (lanes.contactView.contactShadowMethod = NaN)),
+    true,
+  )
+  assert.equal(
+    moved(() => {}),
+    true,
+    'NaN is never the value held',
+  )
+  const extra = lanes.contactView as unknown as Record<string, unknown>
+  lanes.contactView.contactShadowMethod = 0
+  simple.fold()
+  assert.equal(
+    moved(() => void (extra.notHeld = 1)),
+    false,
+    'a field the lights were not written under',
+  )
+  assert.equal(
+    moved(() => void (lanes.contactView.contactShadowMethod = 1)),
+    true,
+  )
+  assert.equal(
+    moved(() => void (extra.notHeld = 2)),
+    true,
+    'written under it now',
+  )
 })
