@@ -47,6 +47,7 @@ type ReflectionView = {
           | 'reconstructionScale'
           | 'eyeSpread'
           | 'firstPersonMinimum'
+          | 'fieldReach'
       ? number
       : number[]
 }
@@ -59,7 +60,8 @@ export function viewOf(
   eye: number[],
   size: number[],
 ): Views {
-  const trace = defaultReflections()
+  const trace = defaultReflections(),
+    { block, blockY } = trace
   const slab = [0, 0, 0, 0]
   screenSlabInto(slab, 0, [...m], size[1], eye)
   return {
@@ -71,17 +73,13 @@ export function viewOf(
       thickness: screenRelativeThickness([...m], trace.relativeThickness),
       historyThickness: screenRelativeThickness([...m], trace.historyDepthThickness),
       reconstructionScale: trace.reconstructionRoughnessScale,
+      fieldReach: 0,
       eyeSpread: eyeToPixelSpread([...m], size[1]),
       traced: [1, 0, 0, 0],
       front: [0, 0, 0, 0],
       temporal: [0, 0, 0, 0],
       jitter: [0, 0, 0, 0],
-      grid: [
-        Math.ceil(size[0] / trace.block),
-        Math.ceil(size[1] / trace.blockY),
-        trace.block,
-        trace.blockY,
-      ],
+      grid: [Math.ceil(size[0] / block), Math.ceil(size[1] / blockY), block, blockY],
       scene: [
         trace.screenSteps,
         trace.distantSteps,

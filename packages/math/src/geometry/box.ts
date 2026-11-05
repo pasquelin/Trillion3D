@@ -357,12 +357,6 @@ function boundsByColumn(
   bo: number,
   m: ArrayLike<number>,
 ) {
-  const minX = box[bo],
-    minY = box[bo + 1],
-    minZ = box[bo + 2],
-    maxX = box[bo + 3],
-    maxY = box[bo + 4],
-    maxZ = box[bo + 5]
   const m0 = m[0],
     m1 = m[1],
     m2 = m[2],
@@ -372,6 +366,12 @@ function boundsByColumn(
     m8 = m[8],
     m9 = m[9],
     m10 = m[10]
+  const minX = box[bo],
+    minY = box[bo + 1],
+    minZ = box[bo + 2],
+    maxX = box[bo + 3],
+    maxY = box[bo + 4],
+    maxZ = box[bo + 5]
   const x0 = m0 * minX,
     X0 = m0 * maxX,
     x1 = m1 * minX,

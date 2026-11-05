@@ -18,7 +18,7 @@ type ShadowAsker = {
 const castsNothing = (s: ShadowAsker | undefined) =>
   s?.water === true || s?.sky === true || s?.family === 'shadow'
 
-/** The roughness from which a transmissive surface scatters the light it lets through (`castsFrosted`): its lobe
+/** @internal The roughness from which a transmissive surface scatters the light it lets through (`castsFrosted`): its lobe
  *  (alpha = roughness², 0.09) spreads the sun's beam over tens of its disks, so what reaches the ground behind is
  *  the surface's glow, not the beam. Clear glass is smoother. */
 export const FROSTED_ROUGHNESS = 0.3
