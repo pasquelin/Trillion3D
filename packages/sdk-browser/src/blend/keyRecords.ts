@@ -9,7 +9,7 @@ import {
 } from './keyLayout.ts'
 import { notDrawn } from '../placement/hidden.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
-import { rowCell } from '../geometry/partition/rowCells.ts'
+import { placementCell, type RowCell } from '../geometry/partition/rowCells.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { ACTOR_ROW } from '../geometry/dag/worlds/worldLinks.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
@@ -44,7 +44,7 @@ function writeKeyRecord(
     words = blendState.keyWords,
     base = i * KEY_RECORD_WORDS,
     placement = item.placement,
-    cell = placement && rowCell(placement.rows, placement.index)
+    cell = placementCell(placement)
   writeKeyBounds(blendState.keyPacked, i * RECORD_DOUBLES, item)
   const unpacked = !!cell && cell.instance >= instances,
     unlinked = unpacked && cell.actor === undefined
@@ -84,7 +84,7 @@ function keyFlags(item: BlendGpuItem, filed: boolean) {
 
 /** The HLOD 0 cell word of a record: `NO_INDEX` for no cell or an unlinked row; a row of a cell's
  *  instanced actor names that cell as its actor's (`ACTOR_ROW`). */
-function keyCellWord(cell: ReturnType<typeof rowCell> | undefined, unlinked: boolean): number {
+function keyCellWord(cell: RowCell | undefined, unlinked: boolean): number {
   if (!cell || unlinked) return NO_INDEX
   return cell.actor === undefined ? cell.hlod : (cell.hlod | ACTOR_ROW) >>> 0
 }
