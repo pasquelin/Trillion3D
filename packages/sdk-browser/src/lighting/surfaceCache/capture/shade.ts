@@ -133,7 +133,7 @@ function shadeClassesReady(rt: WebgpuPagesRuntime) {
   return (
     !!classes &&
     !!rt.vis.shadeBindGroupLayout &&
-    classesReady(classes.cards(), presentClassKeys(rt.vis.presentClasses))
+    classesReady(classes.cards(), presentClassKeys(rt.vis.cardClasses))
   )
 }
 

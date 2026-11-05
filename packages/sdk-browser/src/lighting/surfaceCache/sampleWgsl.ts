@@ -405,7 +405,7 @@ ${
   feedback
     ? ` // The level the cone of the ray asks for, and the page of it the point falls in.
  let resolution=max(card.extent.x,card.extent.y)/max(radius,1.0);
- let desired=u32(clamp(log2(resolution)+bitcast<f32>(atomicLoad(&scFeedback[${FEEDBACK_AT.resLevelBias}])),f32(SC_MIN_RES_LEVEL),f32(SC_MAX_RES_LEVEL)));
+ let desired=u32(clamp(log2(resolution)+bitcast<f32>(atomicLoad(&scFeedback[select(${FEEDBACK_AT.resLevelBias}u,${FEEDBACK_AT.hiResLevelBias}u,hiRes)])),f32(SC_MIN_RES_LEVEL),f32(SC_MAX_RES_LEVEL)));
  let levelSize=scPagesOf(vec2u(desired)-card.resBias);
  let localPage=vec2u(cardUv*vec2f(levelSize));
  s.feedback=vec2u(index|(desired<<24u),localPage.x+(localPage.y<<8u));

@@ -30,6 +30,19 @@ export const FROSTED_ROUGHNESS = 0.3
 export const castsFrosted = (s: ShadowAsker | undefined) =>
   (s?.transmission ?? 0) > 0 && (s?.roughness ?? 0) >= FROSTED_ROUGHNESS && !castsNothing(s)
 
+/** Whether a blended surface is drawn into the cards as an opaque one is: one that transmits. The distance fields hold it (the compiler
+ *  leaves out the triangles of a surface blended by its alpha alone, `distance_field/scene.rs`), so a ray stops on it, and a card without it
+ *  shows what lies behind it, at another depth: a glass tower's curtain wall read as its dark core. Water, a sky and a shadow catcher
+ *  draw nothing there. Decided once at open on a page (`PageRec.carded`), as its blending is. */
+export const showsInCards = (s: ShadowAsker | undefined) =>
+  (s?.transmission ?? 0) > 0 && !s?.transparent && !castsNothing(s)
+
+/** Whether the cards draw page record `rec`: an opaque one, and a blended one whose surface shows there (`PageRec.carded`). */
+export const drawsIntoCards = (rec: {
+  readonly transparent?: boolean
+  readonly carded?: boolean
+}) => !rec.transparent || rec.carded === true
+
 /** Whether page record `rec` casts into the shadow maps: an opaque one, and a frosted blended one
  *  (`PageRec.frosted`); every other blended one casts nothing into them (`CLUSTER_MAPLESS`). */
 export const castsIntoMaps = (rec: {

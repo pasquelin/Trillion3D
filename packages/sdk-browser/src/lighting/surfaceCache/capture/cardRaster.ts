@@ -692,7 +692,7 @@ export function createCardRaster(
         pages: drawn,
         rows: b.pages,
         rowCount: b.rows,
-        classKeys: presentClassKeys(rt.vis.presentClasses),
+        classKeys: presentClassKeys(rt.vis.cardClasses),
       }
     },
     dispose() {

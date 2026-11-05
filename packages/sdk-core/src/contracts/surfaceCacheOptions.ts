@@ -64,9 +64,10 @@ const FEEDBACK_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     flag('surfaceCacheFeedback', true),
     integer('surfaceCacheFeedbackTileSize', 16, [1, 256]),
-    nonNegative('surfaceCacheFeedbackMinPageHits', 16),
+    nonNegative('surfaceCacheFeedbackMinPageHits', 1),
     integer('surfaceCacheFeedbackUniqueElements', 1024, [1, 16384]),
     number('surfaceCacheFeedbackResLevelBias', -0.5, ANY),
+    number('surfaceCacheFeedbackHiResLevelBias', 1, ANY),
   ] as const))()
 
 /** How much of the cache's light an image updates, and which part of it first. */
@@ -185,7 +186,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * the eye's distance from it, a metre at least, held to `surfaceCacheCardMaxTexelDensity` (0.2)
  * texels per unit of that half side and to `surfaceCacheCardMaxResolution` (512) texels. It is kept
  * at all while that reaches `surfaceCacheCardMinResolution` (2) texels and the eye is within the
- * outermost clipmap of the global distance field plus `surfaceCacheCardCaptureMargin` (0). An
+ * longest of a reflected ray (`reflectionMaxTraceDistance`) and the half side of the outermost clipmap of the global distance field, plus `surfaceCacheCardCaptureMargin` (0). An
  * orthographic view takes `surfaceCacheOrthographicCardMinResolution` (1) for the least, where it is
  * above 0. `surfaceCacheSceneDetail` (1, from 0.125 to 8) divides that least resolution: a higher
  * detail keeps smaller cards. The coarsest level of a card is kept in the atlas as long as the card is
@@ -217,7 +218,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * where the eye was when it turned off, for debugging; the capture atlas is the atlas's side over the square root of
  * `surfaceCacheCardCaptureFactor` (64). A share `surfaceCacheCardCaptureRefreshFraction` (0.125) of
  * that budget captures pages again, the oldest first, to follow changes of the materials and the
- * geometry that lands (a page is drawn from the parents of what the pool lacks), and
+ * geometry and textures that land, once they stop landing (a page is drawn from the parents of what the pool lacks), and
  * `surfaceCacheCardCaptureEnableInvalidation` (on) lets a change of a mesh ask for the same at once.
  * The pages are drawn at an error of one of their own pixels, or the view's pixel error where it is under one, divided by
  * `surfaceCacheCaptureLodScaleFactor` (1): above 1, finer clusters; under 1, coarser. A view's pixel error above one, a budget of
@@ -314,9 +315,13 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * `surfaceCacheFeedback` (on) it also tells which finer page it would have read: one report in each
  * tile of `surfaceCacheFeedbackTileSize` (16) pixels a side, for the level the ray's cone would fill.
  * A page is requested when more than
- * `surfaceCacheFeedbackMinPageHits` (16) reports named it in an image, and at most
+ * `surfaceCacheFeedbackMinPageHits` (1; DEVIATION, declared: the reference's is 16) reports named it in an image, and at most
  * `surfaceCacheFeedbackUniqueElements` (1024) pages are told in an image. The level a ray tells is the one its cone
- * calls for plus `surfaceCacheFeedbackResLevelBias` (-0.5, half a level coarser).
+ * calls for plus `surfaceCacheFeedbackResLevelBias` (-0.5, half a level coarser), or `surfaceCacheFeedbackHiResLevelBias` (1, a level finer;
+ * DEVIATION, declared: the reference has one number) for a ray that reads the finest pages (`reflectionHiResSurface`).
+ * Both deviations for what a pane mirrors: a small pane sends a far surface few reports, and at the reference's numbers its card stayed so coarse
+ * that the thin bars of a facade fell between its texels and showed as a few wide ones (measured against a camera placed behind the wall as
+ * the pane's mirror: a tower's grid has its true pitch at these numbers alone).
  *
  * THE DEBUG TABLES. `surfaceCacheLightingStats` (0) writes over the image the table of one update of the lighting: 1 the
  * direct light's, 2 the indirect's — the histogram of the tiles by priority bucket, the bucket the budget ends in and its tiles, the

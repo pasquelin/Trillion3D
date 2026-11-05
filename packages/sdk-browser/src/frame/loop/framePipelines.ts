@@ -55,7 +55,11 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const retaken = census.retake()
   // The classes of the graphs no worn surface needs any more give their keys back.
   if (retaken) {
-    releaseGraphClasses([...census.keys, ...vis.pathTracedClasses])
+    releaseGraphClasses([
+      ...census.keys,
+      ...vis.pathTracedClasses,
+      ...presentClassKeys(vis.cardClasses),
+    ])
     classes.prune()
     // A graph that joined the session joins the set its modules hold before its classes are asked.
     followGraphRasters(rt, device, census)
@@ -79,7 +83,7 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // dispatches (`CardImage.classKeys`, the present ones) are asked once a cache stands.
   if (rt.surfaceCache) {
     const cards = vis.shadeClasses!.cards()
-    for (const key of presentClassKeys(vis.presentClasses)) cards.of(key).ask()
+    for (const key of presentClassKeys(vis.cardClasses)) cards.of(key).ask()
   }
 }
 

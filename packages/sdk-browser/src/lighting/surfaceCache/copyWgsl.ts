@@ -230,7 +230,8 @@ ${ENTRY(
    haze=coat.weight*coat.energy;
    // The share the coat's own lobe lets through takes the place of the surface's by the coat's weight.
   }
-  var diffuse=(color-color*metal)*layers+lobe*layers+haze;
+  // A pane's lit layer covers its share of the texel (\`layerCover\`, 1 for an opaque surface, the emission's fourth channel); its specular lobe is whole, the mirror of a glass being no less for what it lets through.
+  var diffuse=(color-color*metal)*emission.w*layers+lobe*layers+haze;
   if((flags&${SUBSURFACE_FLAG}u)!=0u){
    let transmitted=slabTransmittance(thin.xyz);
    diffuse+=select(transmitted*INVERSE_PI,transmitted,pixelModelOf(flags)==${PIXEL_MODEL.subsurface}u);

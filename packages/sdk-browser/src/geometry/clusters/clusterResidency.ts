@@ -2,7 +2,7 @@ import type { PageRec } from '../selection/types.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { awaitsPageBytes } from '../rows/page/pageSlots.ts'
 import { rowHasGeometry } from '../rows/page/pageRow.ts'
-import { castsIntoMaps } from '../../materials/surface/transparentShadow.ts'
+import { castsIntoMaps, drawsIntoCards } from '../../materials/surface/transparentShadow.ts'
 import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
 import { noteClass, type PresentClasses } from '../../gpu/core/presentClasses.ts'
@@ -32,19 +32,21 @@ export type InfoTarget = {
 }
 
 /** What the pass keeps per cluster record that is written: a page that names it (plus one), the
- *  slot it was written at (plus one), the epoch of the surfaces it was written at, and its class
- *  (plus one). A record never written reads zero in each. */
+ *  slot it was written at (plus one), the epoch of the surfaces it was written at, its class
+ *  (plus one) in the image's classes and in the cards'. A record never written reads zero in each. */
 interface Records {
   clusters: ClusterState
   recordOf: (page: number) => PageRec | undefined
   write: ReturnType<typeof createInfoWriter>
   classes: PresentClasses
+  cardClasses: PresentClasses
   displacedClasses: PresentClasses
   onResidenceChange: (rec: PageRec, page: number) => void
   pageOf: ReturnType<typeof createSparseInts>
   slotOf: ReturnType<typeof createSparseInts>
   epochOf: ReturnType<typeof createSparseInts>
   classOf: ReturnType<typeof createSparseInts>
+  cardClassOf: ReturnType<typeof createSparseInts>
   displacedOf: ReturnType<typeof createSparseInts>
   bufferHeld: GPUBuffer | undefined
   epochHeld: number
@@ -57,38 +59,40 @@ interface Records {
 const infoOf = (target: InfoTarget, page: number) =>
   (page + target.infoShift[rootOfPacked(target.placement, page)]) >>> 0
 
-/** Record `n` wears the class `key` of a cluster the tessellation takes, or none (-1). */
-const noteDisplaced = (r: Records, n: number, key: number) => {
-  const before = r.displacedOf.get(n) - 1
+/** Record `n` wears the class `key` in the tally `classes` it is told in by `of`, or none (-1). */
+const noteWorn = (classes: PresentClasses, of: Records['classOf'], n: number, key: number) => {
+  const before = of.get(n) - 1
   if (before === key) return
-  if (before >= 0) noteClass(r.displacedClasses, before, -1)
-  if (key >= 0) noteClass(r.displacedClasses, key, 1)
-  r.displacedOf.set(n, key + 1)
+  if (before >= 0) noteClass(classes, before, -1)
+  if (key >= 0) noteClass(classes, key, 1)
+  of.set(n, key + 1)
 }
 
 /** Whether page record `rec` draws from a cluster record of its own: one the shadow maps draw
- *  (`castsIntoMaps`) — an opaque one, and a frosted blended one —; another blended one draws from its
+ *  (`castsIntoMaps`) — an opaque one, and a frosted blended one —, or the cards (`PageRec.carded`); another blended one draws from its
  *  slot itself (`../../blend/transparent/spans.ts`). */
-const drawsFromRecord = (rec: PageRec) => castsIntoMaps(rec) && rowHasGeometry(rec)
+const drawsFromRecord = (rec: PageRec) =>
+  (castsIntoMaps(rec) || drawsIntoCards(rec)) && rowHasGeometry(rec)
 
 /** Cluster record `n` made current for page `page` in its slot `offset`: written when it is
  *  absent, at another slot or at another epoch of the surfaces. Only an opaque one is shaded from the
- *  visibility buffer: its class and surface alone are counted. */
+ *  visibility buffer: its class and surface alone are counted there; the cards' classes count those a capture shades (`drawsIntoCards`). */
 const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: number) => {
   const { clusters } = r
   const held = r.slotOf.get(n) - 1
   if (held === offset && r.epochOf.get(n) === clusters.infoEpoch) return
   const written = r.write(rec, offset)
   r.stage!.put(n, written.words)
+  if (drawsIntoCards(rec)) noteWorn(r.cardClasses, r.cardClassOf, n, written.classKey)
   if (!rec.transparent) {
-    const before = r.classOf.get(n) - 1
-    if (before !== written.classKey) {
-      if (before >= 0) noteClass(r.classes, before, -1)
-      noteClass(r.classes, written.classKey, 1)
-      r.classOf.set(n, written.classKey + 1)
-    }
+    noteWorn(r.classes, r.classOf, n, written.classKey)
     const flags = written.words[CLUSTER_INFO.at.flags]
-    noteDisplaced(r, n, flags & FLAG_DISPLACED && !(flags & UNTESSELLATED) ? written.classKey : -1)
+    noteWorn(
+      r.displacedClasses,
+      r.displacedOf,
+      n,
+      flags & FLAG_DISPLACED && !(flags & UNTESSELLATED) ? written.classKey : -1,
+    )
     clusters.surfaces.set(n, rec.material)
   }
   if (held < 0) r.stage!.measure(n)
@@ -101,10 +105,10 @@ const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: numbe
 const release = (r: Records, n: number) => {
   if (r.slotOf.get(n) === 0) return
   r.clusters.surfaces.drop(n)
-  const klass = r.classOf.get(n) - 1
-  if (klass >= 0) noteClass(r.classes, klass, -1)
-  noteDisplaced(r, n, -1)
-  for (const map of [r.pageOf, r.slotOf, r.epochOf, r.classOf]) map.set(n, 0)
+  noteWorn(r.classes, r.classOf, n, -1)
+  noteWorn(r.cardClasses, r.cardClassOf, n, -1)
+  noteWorn(r.displacedClasses, r.displacedOf, n, -1)
+  for (const map of [r.pageOf, r.slotOf, r.epochOf]) map.set(n, 0)
 }
 
 /** Residency flag of a page, and the counts: the cut's candidates, the opaque pages — a blended
@@ -125,13 +129,15 @@ const setResident = (r: Records, page: number, rec: PageRec, resident: boolean) 
  *  its record written in the new buffer. */
 const rebuild = (r: Records, target: InfoTarget) => {
   const { clusters } = r
-  const held: number[] = []
-  r.classOf.forEach((n) => void held.push(n))
-  for (const n of held) noteClass(r.classes, r.classOf.get(n) - 1, -1)
-  const shown: number[] = []
-  r.displacedOf.forEach((n) => void shown.push(n))
-  for (const n of shown) noteDisplaced(r, n, -1)
-  for (const map of [r.pageOf, r.slotOf, r.epochOf, r.classOf]) map.clear()
+  for (const [classes, of] of [
+    [r.classes, r.classOf],
+    [r.cardClasses, r.cardClassOf],
+    [r.displacedClasses, r.displacedOf],
+  ] as const) {
+    of.forEach((_, worn) => noteClass(classes, worn - 1, -1))
+    of.clear()
+  }
+  for (const map of [r.pageOf, r.slotOf, r.epochOf]) map.clear()
   clusters.surfaces.clear()
   const { pages, count } = clusters.residentPages()
   for (let i = 0; i < count; i++) {
@@ -205,6 +211,7 @@ const syncRecords = (r: Records) => {
 
 /** Bytes of the pass's own tables, a few words for each record written. */
 const recordBytes = (r: Records) =>
+  r.cardClassOf.byteLength +
   r.pageOf.byteLength +
   r.slotOf.byteLength +
   r.epochOf.byteLength +
@@ -214,8 +221,8 @@ const recordBytes = (r: Records) =>
 
 /**
  * THE RESIDENCY OF THE CLUSTERS THE CUT DRAWS. A packed page is resident for the cut once its bytes
- * are in their pool slot (`offsetOf`, `awaitsPageBytes`) and, for an opaque cluster or a frosted
- * blended one (`drawsFromRecord`), its cluster record — the words every placement of it shares: its
+ * are in their pool slot (`offsetOf`, `awaitsPageBytes`) and, for an opaque cluster or a blended
+ * one the maps or the cards draw (`drawsFromRecord`), its cluster record — the words every placement of it shares: its
  * slot, its geometry, its surface — is written
  * where the GPU reads it (`../dag/info/clusterInfoLayout.ts`). The record is written in the pass
  * that flags the page, so the cut that reads the flag reads the record: no cluster waits for a
@@ -227,7 +234,8 @@ const recordBytes = (r: Records) =>
  * or when the surfaces' epoch moved (`ClusterState.infoEpoch`), and let go with the page that
  * held it. Written in runs, one `writeBuffer` for every record that touches the next
  * (`./infoStage.ts`). A cut made again (another buffer) has every record of the pool written anew.
- * The classes the records wear are counted for the material pass (`PresentClasses`), and apart the
+ * The classes the records wear are counted for the material pass (`PresentClasses`), apart those a capture
+ * of the cards shades, the blended clusters the cards draw among them (`drawsIntoCards`), and apart the
  * classes of those the tessellation takes — displaced, and none a line, a sprite or a voxel brick
  * (`UNTESSELLATED`) —, which shade through the displaced pipelines (`../../visibility/tessellation/prismFrame.ts`).
  */
@@ -239,6 +247,7 @@ export function createClusterResidency(options: {
   target: () => InfoTarget | undefined
   write: ReturnType<typeof createInfoWriter>
   classes: PresentClasses
+  cardClasses: PresentClasses
   displacedClasses: PresentClasses
   /** Called when a page enters residency, leaves it or moves in its slot. */
   onResidenceChange: (rec: PageRec, page: number) => void
@@ -251,6 +260,7 @@ export function createClusterResidency(options: {
     slotOf: createSparseInts(),
     epochOf: createSparseInts(),
     classOf: createSparseInts(),
+    cardClassOf: createSparseInts(),
     displacedOf: createSparseInts(),
     bufferHeld: undefined,
     epochHeld: 0,

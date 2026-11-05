@@ -1,6 +1,6 @@
 import type { DagRoot } from '../types.ts'
 import { parentErrorOf } from '../../selection/helpers.ts'
-import { castsIntoMaps } from '../../../materials/surface/transparentShadow.ts'
+import { castsIntoMaps, drawsIntoCards } from '../../../materials/surface/transparentShadow.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import {
   CLUSTER_WORDS,
@@ -56,12 +56,11 @@ function writeRecords(
     hot[dst + HOT_LOD_ERROR] = rec.lodError ?? 0
     hot[dst + HOT_PARENT_ERROR] = parent
     // A cluster that no culling leaf owns is unreachable for the CPU cut too; never select it.
-    hotInts[dst + HOT_FLAGS] = packClusterFlags(
-      owner[i] === NO_INDEX,
-      rec.level ?? 0,
-      !!rec.transparent,
-      !castsIntoMaps(rec),
-    )
+    hotInts[dst + HOT_FLAGS] = packClusterFlags(owner[i] === NO_INDEX, rec.level ?? 0, {
+      transparent: !!rec.transparent,
+      mapless: !castsIntoMaps(rec),
+      cardless: !drawsIntoCards(rec),
+    })
     const base = i * COLD_WORDS,
       hasBox = rec.min && rec.max ? 1 : 0
     cold[base + COLD_HAS_BOX] = hasBox

@@ -43,7 +43,7 @@ import {
   quantise8,
   quantise8x2,
 } from '../../materials/surface/pixelModel.ts'
-import { specularFlag } from '../../materials/surface/surfaceSpecular.ts'
+import { LAYER_COVER_WGSL, specularFlag } from '../../materials/surface/surfaceSpecular.ts'
 import { materialModelStatements } from './materialModelWgsl.ts'
 import { octDecode, octEncode } from '../../../../math/src/wgsl/octahedral.ts'
 import { EMISSIVE_AO_FLAG_WGSL } from '../../materials/surface/surfaceEmission.ts'
@@ -75,6 +75,8 @@ export type ShadeOptions = {
   graph?: ShadeGraph
   /** The expression of the side of the surface a pixel is seen from (`screenFace`): the triangle's winding on the screen, unless the caller knows it (a hit of a ray). */
   screenFace?: string
+  /** What the emission's fourth channel holds in place of the occlusion: the resolve's capture twin (`CARD_VIEWS`) writes a surface's cover there, which a card reads for it (`resolvePages`). */
+  fourth?: string
 }
 
 /** The surface resolve's head: the triangle, the pixel's weights and its first texture coordinate. */
@@ -263,7 +265,7 @@ ${o.graph?.thin ?? ''}  if(any(thin>vec3f(0.0))){thinOut=thin;thinOpacity=subsur
  rough=max(rough,curvature);
  ${o.graph?.lobes ?? ''}${PHYSICAL_LOBES_CALL}
 ${o.graph?.closures?.after ?? ''} // The emission-and-occlusion texel is read only under its bit (\`surfaceEmission.ts\`, #1369).
- return SurfaceOut(vec4f(rgb,metal),vec4f(N,rough),vec4f(emissive,ao),flag|emissiveAoFlag(emissive,ao),request);
+ return SurfaceOut(vec4f(rgb,metal),vec4f(N,rough),vec4f(emissive,${o.fourth ?? 'ao'}),flag|emissiveAoFlag(emissive,ao),request);
 }
 `
 
@@ -286,11 +288,17 @@ export const shadeShader = ({
   graph?: CompiledGraph
   wpo?: WpoSet
 } = {}) => {
-  const o: ShadeOptions = { voxel, displaced, graph: graph && shadeGraph(graph) }
+  const o: ShadeOptions = {
+    voxel,
+    displaced,
+    graph: graph && shadeGraph(graph),
+    fourth: 'select(ao,layerCover(m.transmission,metal,rough),CARD_VIEWS)',
+  }
   const parts = [SURFACE_HEAD, SURFACE_READS, SURFACE_VIEWS, SURFACE_NORMALS, SURFACE_TAIL]
   return wgslProgram(parts.map((part) => part(o)).join(''), [
     o.graph?.closures ? shadeEntry(o.graph.closures.decl) : SHADE_ENTRY_WGSL,
     NORMAL_VIEW_COLOR_WGSL,
+    LAYER_COVER_WGSL,
     modelFlag,
     pixelModelFlag,
     quantise8x2,

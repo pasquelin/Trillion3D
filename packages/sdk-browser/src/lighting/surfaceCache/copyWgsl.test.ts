@@ -30,7 +30,10 @@ test('the diffuse colour is not darkened by the specular lobe, and the lobe is a
   assert.doesNotMatch(RESOLVE_WGSL, /ROUGH_LOBE/)
   // The energy preservation is off (the reference's blendable material buffer): neither the diffuse colour nor the subsurface colour is darkened by the lobe.
   assert.doesNotMatch(RESOLVE_WGSL, /transmission=/)
-  assert.match(RESOLVE_WGSL, /var diffuse=\(color-color\*metal\)\*layers\+lobe\*layers\+haze;/)
+  assert.match(
+    RESOLVE_WGSL,
+    /var diffuse=\(color-color\*metal\)\*emission\.w\*layers\+lobe\*layers\+haze;/,
+  )
 })
 
 test('only a subsurface surface or a thin double-sided sheet adds what it transmits, as the slab of its mean free path lets it through; the sheet’s back is a Lambert one more', () => {
@@ -121,7 +124,7 @@ test('a cloth’s fuzz sends back the albedo of its lobe along the normal at hal
 test('the fuzz scales the whole of the diffuse colour — the lobes, the haze and the subsurface colour included — then adds its own', () => {
   const body = RESOLVE_WGSL.slice(RESOLVE_WGSL.indexOf('fn resolvePages'))
   const statements = [
-    'var diffuse=(color-color*metal)*layers+lobe*layers+haze;',
+    'var diffuse=(color-color*metal)*emission.w*layers+lobe*layers+haze;',
     'diffuse+=select(transmitted*INVERSE_PI',
     'diffuse=diffuse*fuzzKeep+fuzzAdded;',
     'textureStore(outAlbedo,p,vec4f(sqrt(max(diffuse,vec3f(0.0))),1.0));',

@@ -1,7 +1,8 @@
 // The residency of the clusters the cut draws (`clusterResidency.ts`): once in its pool slot, an opaque
 // page and a frosted blended one have their cluster record written — the shadow maps draw the frosted one
 // as opaque (`PageRec.frosted`) —, a clear blended one draws from its slot alone. All three are flagged
-// resident; the shadow casters count the opaque and the frosted ones, and let them go with their slot.
+// resident; the shadow casters count the opaque and the frosted ones, and let them go with their slot. A blended page the cards
+// draw (`PageRec.carded`) has its record too, and its class counted, and casts nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
@@ -16,11 +17,14 @@ const PAGES = [
   page('opaque', {}),
   page('frosted', { transparent: true, frosted: true }),
   page('clear', { transparent: true, frosted: false }),
+  page('pane', { transparent: true, carded: true }),
 ]
 
 test('a frosted blended page has its cluster record written and casts, a clear one draws from its slot alone', () => {
   // Every address in the pool's first slot, until the pages leave it.
   let slot = 0
+  const classes = createPresentClasses()
+  const cardClasses = createPresentClasses()
   const clusters = createClusterState(PAGES, undefined, () => slot)
   const written: string[] = []
   const residency = createClusterResidency({
@@ -37,19 +41,29 @@ test('a frosted blended page has its cluster record written and casts, a clear o
     }),
     write: (rec) => {
       written.push(rec.url)
-      return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: 0 }
+      return { words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: rec.url === 'pane' ? 1 : 0 }
     },
-    classes: createPresentClasses(),
+    classes,
+    cardClasses,
     displacedClasses: createPresentClasses(),
     onResidenceChange() {},
   })
   const touchAll = () => PAGES.forEach((_, i) => clusters.touchPage(i))
   touchAll()
   assert.equal(residency.sync(), true)
-  assert.deepEqual(written.sort(), ['frosted', 'opaque'])
+  assert.deepEqual(written.sort(), ['frosted', 'opaque', 'pane'])
+  assert.deepEqual([...classes.counts], [[0, 1]], 'the image shades the opaque page alone')
+  assert.deepEqual(
+    [...cardClasses.counts].sort(),
+    [
+      [0, 1],
+      [1, 1],
+    ],
+    'a capture shades the pane too, and neither the frosted page nor the clear one',
+  )
   assert.deepEqual(
     PAGES.map((_, i) => clusters.residentFlag(i)),
-    [1, 1, 1],
+    [1, 1, 1, 1],
   )
   assert.equal(clusters.candidateCount, 1, 'the cut draws the opaque page alone')
   assert.equal(shadowCasterCount(clusters), 2, 'the maps draw the frosted one too')
@@ -59,7 +73,8 @@ test('a frosted blended page has its cluster record written and casts, a clear o
   residency.sync()
   assert.deepEqual(
     PAGES.map((_, i) => clusters.residentFlag(i)),
-    [0, 0, 0],
+    [0, 0, 0, 0],
   )
   assert.equal(shadowCasterCount(clusters), 0)
+  assert.equal(classes.counts.size + cardClasses.counts.size, 0, 'their classes let go')
 })

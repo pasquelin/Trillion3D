@@ -41,3 +41,11 @@ fn surfaceF0(rgb:vec3f,metal:f32)->vec3f{
  return mix(vec3f(0.08*surfaceSpecular),rgb,metal);
 }`,
 )
+
+/** The share of a pixel a surface's lit layer covers: what it does not transmit, all of it for a metal, which transmits nothing, and a rough
+ *  surface, which scatters what it does. The transparent pass's layer (`thinLayer`) and a card's diffuse colour (`resolvePages`) read it. */
+export const LAYER_COVER_WGSL = wgslFn(
+  'layerCover',
+  [],
+  'fn layerCover(transmission:f32,metal:f32,rough:f32)->f32{return max(1.0-clamp(transmission,0.0,1.0),max(metal,clamp(rough,0.0,1.0)));}',
+)
