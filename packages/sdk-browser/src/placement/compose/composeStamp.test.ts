@@ -3,6 +3,7 @@
 // sent again every frame leaves every composed world and every memo whole.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 import { composeWebgpuPlacements } from './gpuCompose.ts'
 import { session, turn } from './composeSession.fixture.ts'
 
@@ -37,4 +38,25 @@ test("a moving parent leaves another parent's roots composed: their version and 
   assert.notEqual(root(0).worldAt, moved, 'the moving parent moves its own roots')
   assert.equal(root(1).worldAt, held, "the still parent's root keeps its version")
   assert.deepEqual(Array.from(root(1).world.elements), elements)
+})
+
+test('each root a composition writes, linked, moved or let go, is named at its rank', () => {
+  const { rt, rows } = session()
+  const parent = {}
+  const roots = rt.layout.selectionRoots
+  /** Runs `step` and checks the ranks of the roots whose world version moved were named. */
+  const named = (step: () => void) => {
+    const from = rootsRevision(),
+      versions = roots.map((root) => root.worldAt)
+    step()
+    const ranks = new Set<number>()
+    for (let write = from; write < rootsRevision(); write++) ranks.add(writtenRank(write))
+    const moved = roots.flatMap((root, rank) => (root.worldAt !== versions[rank] ? [rank] : []))
+    assert.ok(moved.length, 'it wrote')
+    assert.deepEqual([...ranks].sort(), moved)
+  }
+  const links = [0, 1].map((index) => ({ rows, index, local: turn(0.25) }))
+  named(() => composeWebgpuPlacements(rt, parent, turn(0), links, true))
+  named(() => composeWebgpuPlacements(rt, parent, turn(0.5), [], false))
+  named(() => composeWebgpuPlacements(rt, parent, turn(0.5), [links[0]], true))
 })

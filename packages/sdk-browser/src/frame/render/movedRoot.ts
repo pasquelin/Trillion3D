@@ -30,7 +30,7 @@ export type MovedRootTarget = Pick<WebgpuPagesRuntime, 'rootWorlds'> & {
  * placement's own transparent entries have their corners derived again (`occlusionPosed`).
  */
 export function moveRootRows(rt: MovedRootTarget, root: ClusterRoot<PageRec>, rank: number) {
-  worldMoved(root)
+  worldMoved(root, rank)
   if (rt.run) noteWorldMoved(rt.run, rank)
   noteRootWorld(rt, rank)
   poseEntries(rt, root)

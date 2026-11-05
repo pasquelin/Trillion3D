@@ -68,7 +68,7 @@ export function uploadWorlds(rt: WebgpuPagesRuntime) {
     // Each moved root's world version moves: its box, stretch and winding are taken again.
     // Its world goes up to the roots' doubles too, and its box is derived again (the shadows' diff).
     for (const rank of moved) {
-      worldMoved(selectionRoots[rank])
+      worldMoved(selectionRoots[rank], rank)
       noteRootWorld(rt, rank)
     }
     invalidateOccluderHistory(run)

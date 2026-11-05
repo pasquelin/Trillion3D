@@ -79,7 +79,8 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
   box half-extent, flags; data, 10 `vec4`: world-to-volume rows, volume extent, surface bias, draw
   distances, volume-to-world rows, scale, asset) and names its changed region for the global field,
   per cache (static, movable). An image after which no root was written (`rootsRevision`) reads none
-  of them. Landscape heightfields: none.
+  of them, one after few writes those of the ranks they name (`writtenRank`, `objectsWritten.ts`), in
+  the order a read of them all takes. Landscape heightfields: none.
   - World DAG places no mesh itself: each HLOD cell's field (`MeshDistanceField.hlodCell`, world
     space, one per cell the layer's `allowDistanceField` gave one,
     [FORMAT.md](../format/distancefieldsbin.md)) is placed by a stand-in for the cut root
