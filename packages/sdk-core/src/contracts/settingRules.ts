@@ -339,16 +339,28 @@ export const settingWriter =
   <R extends SettingRules>(rules: R, options: SettingOptions<R>, before?: () => void) =>
   <F extends keyof R>(field: F, option: SettingOptions<R>[F]) => {
     before?.()
+    const held = options[field]
     writeSetting(rules, options, field, option)
-    settingsWritten()
+    // The same value again: every reading of it stands.
+    if (!sameWritten(held, options[field])) settingsWritten()
   }
 
-/** Moves at every write of a tracked context's settings: what a stamped reading is held against. */
+/** Whether a setting written holds what it held: one value the same by `Object.is`, or a list of the
+ *  same. `sameValue` will not do: to it -0 is 0, and a reading would keep the 0. */
+const sameWritten = (a: unknown, b: unknown) =>
+  Object.is(a, b) ||
+  (Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((value, at) => Object.is(value, b[at])))
+
+/** Moves at every write that changes a tracked context's settings: what a stamped reading is held
+ *  against. */
 let settingsEpoch = 0
-/** The contexts whose every write moves `settingsEpoch` (`trackSettings`). */
+/** The contexts whose every write of another value moves `settingsEpoch` (`trackSettings`). */
 const tracked = new WeakSet<object>()
-/** Names that a write of the settings of a context was made: the epoch moves, stamped readings of
- *  a tracked context are read again. Every writer of a tracked context calls it after its write. */
+/** Names that a write changed the settings of a context: the epoch moves, stamped readings of a
+ *  tracked context are read again. Every writer of a tracked context calls it after such a write. */
 export const settingsWritten = () => void settingsEpoch++
 /**
  * Marks `options` as a context whose settings are written only through `settingWriter` or a writer
@@ -357,7 +369,7 @@ export const settingsWritten = () => void settingsEpoch++
  */
 export const trackSettings = <T extends object>(options: T) => (tracked.add(options), options)
 
-/** The revision of the settings `options` hold: moves at every write when `options` is tracked
+/** The revision of the settings `options` hold: moves at every change when `options` is tracked
  *  (`trackSettings`), `NaN` — equal to no other — when it is not. What a derived value is held against. */
 export const settingsRevision = (options: object) => (tracked.has(options) ? settingsEpoch : NaN)
 
@@ -440,6 +452,24 @@ export function settingsDiffer<T extends SettingRules>(
   const before = used as Record<string, SettingValue>
   const now = settings as Record<string, SettingValue>
   for (const [name] of namedRules(rules)) if (!sameValue(before[name], now[name])) return true
+  return false
+}
+
+/** The epoch each used reading last agreed with the reading now (`readingDiffers`). */
+const agreed = new WeakMap<object, number>()
+
+/** `settingsDiffer` of a `used` written from the reading now, and asked of it: of `rules` and one
+ *  context alone (`resolveSettingsStamped`). Two readings that agree agree until a write comes, so
+ *  they are compared once. A `settings` of a context not tracked is compared each time. */
+export function readingDiffers<T extends SettingRules>(
+  rules: T,
+  used: SettingValues<T>,
+  settings: SettingValues<T>,
+) {
+  const stamped = stamps.get(settings)?.epoch === settingsEpoch
+  if (stamped && agreed.get(used) === settingsEpoch) return false
+  if (settingsDiffer(rules, used, settings)) return true
+  if (stamped) agreed.set(used, settingsEpoch)
   return false
 }
 

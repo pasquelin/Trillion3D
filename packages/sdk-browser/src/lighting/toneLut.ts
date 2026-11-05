@@ -4,7 +4,7 @@ import {
   COLOR_GRADING_RULES,
   type ColorGradingValues,
 } from '../../../sdk-core/src/contracts/colorGradingOptions.ts'
-import { settingsDiffer } from '../../../sdk-core/src/contracts/settingRules.ts'
+import { readingDiffers } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { TONE_TABLE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
   COMPUTE,
@@ -180,6 +180,25 @@ function tableKeeper(device: GPUDevice, own: () => TableParts) {
   }
 }
 
+/** What the table was last baked from: the settings and the rank of the scene's display curve. */
+function bakedFrom() {
+  const used = {} as ColorGradingValues
+  let usedRank = -1
+  return {
+    get any() {
+      return usedRank >= 0
+    },
+    /** Whether the table differs from what `values` and the rank `rank` ask: none baked, a setting
+     *  moved, or the curve changed. */
+    moving: (values: ColorGradingValues, rank: number) =>
+      usedRank < 0 || rank !== usedRank || readingDiffers(COLOR_GRADING_RULES, used, values),
+    take(values: ColorGradingValues, rank: number) {
+      Object.assign(used, values)
+      usedRank = rank
+    },
+  }
+}
+
 /**
  * A view's TONE TABLE (`toneBakeWgsl.ts`): a cube of `lutSize` texels a side, ten bits a channel
  * (`toneTableFormat`), in which the colour the display shows is baked for every light the table's shaper addresses —
@@ -193,15 +212,10 @@ function tableKeeper(device: GPUDevice, own: () => TableParts) {
  * when the table is baked.
  */
 export function createToneLut(device: GPUDevice) {
-  let parts: TableParts | undefined,
-    usedRank = -1
-  const used = {} as ColorGradingValues
+  let parts: TableParts | undefined
+  const baked = bakedFrom()
   const own = () => (parts ??= tableParts(device))
   const keeper = tableKeeper(device, own)
-  /** Whether the table differs from what `values` and the rank `rank` ask: none baked, a setting
-   *  moved, or the curve changed. */
-  const moving = (values: ColorGradingValues, rank: number) =>
-    usedRank < 0 || rank !== usedRank || settingsDiffer(COLOR_GRADING_RULES, used, values)
   return {
     /** The table's texture view, made at the size last baked or the default. */
     view: () => keeper.of(keeper.table?.size ?? DEFAULT_SIZE).view,
@@ -231,20 +245,19 @@ export function createToneLut(device: GPUDevice) {
       return own().reading.buffer
     },
     /** `moving`: a view that rests is drawn again while the table is not what its settings ask. */
-    moving,
+    moving: baked.moving,
     /** Whether the table was baked at least once: before that nothing waits on it. */
     get baked() {
-      return usedRank >= 0
+      return baked.any
     },
     /** Bakes the table again into `encoder` when `moving` says it differs: its size taken from
      *  `values`, the baking's uniform and the reading's written, the cube covered by one pass. */
     encode(encoder: GPUCommandEncoder, values: ColorGradingValues, rank: number) {
-      if (!moving(values, rank)) return false
+      if (!baked.moving(values, rank)) return false
       // Not compiled yet: nothing is taken as baked, the next frame bakes.
       const pipeline = own().programs.stage.get()
       if (!pipeline) return false
-      Object.assign(used, values)
-      usedRank = rank
+      baked.take(values, rank)
       const made = keeper.of(sideOf(device, values))
       bakeInto(encoder, own(), made, { ...values, lutSize: made.size }, rank, pipeline)
       return true

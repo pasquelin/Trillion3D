@@ -10,7 +10,7 @@ import {
 } from '../../../../sdk-core/src/contracts/gaussianBlurRules.ts'
 import {
   resolveSettingsStamped,
-  settingsDiffer,
+  readingDiffers,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { beautyImage, wantsContractLighting } from '../../frame/prepare/lit.ts'
@@ -101,9 +101,9 @@ export function finishMoving(rt: WebgpuPagesRuntime) {
   const finish = gpu.finish
   if (!finish) return false
   return (
-    settingsDiffer(EXPOSURE_RULES, finish.used, exposureSettings(rt)) ||
-    settingsDiffer(FILM_RULES, finish.usedFilm, filmSettings(rt)) ||
-    settingsDiffer(GAUSSIAN_BLUR_RULES, finish.usedBlur, blurSettings(rt))
+    readingDiffers(EXPOSURE_RULES, finish.used, exposureSettings(rt)) ||
+    readingDiffers(FILM_RULES, finish.usedFilm, filmSettings(rt)) ||
+    readingDiffers(GAUSSIAN_BLUR_RULES, finish.usedBlur, blurSettings(rt))
   )
 }
 
