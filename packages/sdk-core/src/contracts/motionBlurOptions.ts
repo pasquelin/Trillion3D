@@ -118,7 +118,7 @@ export const MOTION_BLUR_PRESET_LEVELS = {
 /**
  * The settings of the pass (`effect.motionBlur`), by field, each with the reference's default but
  * `amount`:
- * - `amount` (0.2, where the reference opens the shutter half the frame, 0.5), from 0 to 1: the
+ * - `amount` (0.05, where the reference opens the shutter half the frame, 0.5: a walking camera keeps its detail), from 0 to 1: the
  *   strength of the blur — the streak is this share of the motion of one `targetFps` frame; linear:
  *   1 doubles the streak, 0 removes it, and is off;
  * - `max` (5), from 0 to 100: the longest streak, in percent of the image's width, which keeps a
@@ -136,7 +136,7 @@ export const MOTION_BLUR_PRESET_LEVELS = {
  */
 const MOTION_BLUR_PASS_RULES = /* @__PURE__ */ (() =>
   rulesOf([
-    numberSetting('amount', 0.2, [0, 1]),
+    numberSetting('amount', 0.05, [0, 1]),
     numberSetting('max', 5, [0, 100]),
     integerSetting('targetFps', 30, [0, 120]),
     flagSetting('cameraMotion', true),

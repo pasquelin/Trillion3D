@@ -97,10 +97,10 @@ test('the uniform holds the motion scaled to pixels, rewritten only where it cha
   resolve(2000 / 60)
   assert.deepEqual([gpu.textures.length, gpu.bindGroups.length], [textures, groups])
   assert.ok(gpu.writes.length - writes <= TILE_CLASSES.length, 'the uniform is not rewritten')
-  // 60 frames a second, a blur relative to 30: a scale of 2, an amount of 0.2 and a half for each
+  // 60 frames a second, a blur relative to 30: a scale of 2, an amount of 0.05 and a half for each
   // side of the streak; the longest streak 5 % of 64 pixels, a side.
   const words = [0, 1, 2, 3].map((k) => +uniformWord(gpu, 'scale', k).toFixed(4))
-  assert.deepEqual(words, [6.4, -3.2, 1.6, 0.0625])
+  assert.deepEqual(words, [1.6, -0.8, 1.6, 0.0625])
 })
 
 test('the view’s scale and overrides set the strength and the streak; the half-size input is the temporal pass’s', async () => {

@@ -200,7 +200,7 @@ test('motion blur takes its defaults — the reference’s but a lighter amount 
   const blur = effect.motionBlur()
   assert.deepEqual(
     [blur.amount, blur.max, blur.targetFps, blur.cameraMotion],
-    [0.2, 5, 30, true],
+    [0.05, 5, 30, true],
     'defaults',
   )
   assert.equal(blur.stage, 'after-resolve')
@@ -217,7 +217,7 @@ test('motion blur takes its defaults — the reference’s but a lighter amount 
   assert.throws(() => (blur.cameraMotion = 1 as never), /cameraMotion.*true or false/)
   assert.equal(
     effect.motionBlur({ amount: null, max: undefined }).amount,
-    0.2,
+    0.05,
     'null is the default',
   )
   // How the blur is drawn is the view's (`MOTION_BLUR_RULES`), not the pass's.
