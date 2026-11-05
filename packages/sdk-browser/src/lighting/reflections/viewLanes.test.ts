@@ -14,9 +14,9 @@ const DONE =
   REFLECTION_COUNTS.REFLECTION_TEMPORAL |
   REFLECTION_COUNTS.REFLECTION_RECONSTRUCTION |
   REFLECTION_COUNTS.REFLECTION_BILATERAL |
-  REFLECTION_COUNTS.REFLECTION_SCENE_COLOR |
   REFLECTION_COUNTS.REFLECTION_HEIGHT_FOG |
   REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE
+/** The scene traced, on by default (declared). */
 const SCENE = REFLECTION_COUNTS.REFLECTION_SCENE_TRACES
 const DISTANT = REFLECTION_COUNTS.REFLECTION_DISTANT_TRACES
 
@@ -79,8 +79,8 @@ test('a ray’s budget and stages travel with the view: the cache’s by default
 test('the reference’s settings of the trace and the denoiser travel with the view, its level’s row too', () => {
   const lanes = (options: object) => lanesOf({ settings: reflections(options) })
   const every = lanes({})
-  // The march: 0.5 % of the depth for a surface, the far trace's slope tolerance 2 and offset bias 0, rays 200 m long.
-  assert.deepEqual(every.floats('march'), [0.005, 2, 0, 200].map(Math.fround))
+  // The march: 0.5 % of the depth for a surface, the far trace's slope tolerance 2 and offset bias 0, rays 2 km long (declared).
+  assert.deepEqual(every.floats('march'), [0.005, 2, 0, 2000].map(Math.fround))
   // The ceiling of a ray 40, the lit image taken within 1 % of the depth and 85°, the sky fogged over 1 000 m.
   assert.deepEqual(
     every.floats('light'),
@@ -196,4 +196,12 @@ test('the opaque surface’s spatial filter is part of its temporal pass: with t
     0,
     'the translucent surfaces’ denoiser filters whatever its temporal pass does',
   )
+})
+
+test('the fields’ reach travels with the view, in metres, and the setting that lets the screen answer everywhere takes it away', () => {
+  const reach = (settings: object) =>
+    [...lanesOf({ settings: reflections(settings), fieldReach: 300 }).floats('fieldReach')][0]
+  assert.equal(reach({}), 300)
+  assert.equal(reach({ reflectionScreenFieldlessOnly: false }), 0)
+  assert.equal([...lanesOf({ settings: reflections({}) }).floats('fieldReach')][0], 0, 'no cache')
 })

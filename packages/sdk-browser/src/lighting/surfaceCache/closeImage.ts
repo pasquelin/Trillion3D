@@ -58,11 +58,11 @@ export function closeImage(
   // does, and keeps nothing unheld but what the cards owe (`cardsOwed`): it leaves the light of its pages (`CapturePage.refresh`).
   const { meshCardsToAdd, lockedCardsToUpdate, hiResPagesToAdd } = cache.stats
   // Work left: cards to add or update, pages asked again, or an object held back for its textures — which land between two images and are
-  // captured by the next, so the frame must not be held before it; tiles the cards have not followed yet (`tileFollow.ts`). The GPU's update of the scene (`surfaceCacheGpuDrivenUpdate`) answers a few images late: the frame is not held until its lists are quiet.
+  // captured by the next, so the frame must not be held before it; what landed that the cards have not followed yet (`landingFollow.ts`). The GPU's update of the scene (`surfaceCacheGpuDrivenUpdate`) answers a few images late: the frame is not held until its lists are quiet.
   state.busy =
     meshCardsToAdd + lockedCardsToUpdate + hiResPagesToAdd > 0 ||
     account.waiting + heldBack > 0 ||
-    state.tiles.waiting ||
+    state.landings.waiting ||
     !!state.gpuDriven?.settling ||
     state.raster.asking() ||
     cardsOwed(state)

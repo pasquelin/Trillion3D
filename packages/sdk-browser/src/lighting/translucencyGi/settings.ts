@@ -36,12 +36,13 @@ const hasReaders = (rt: WebgpuPagesRuntime) =>
 export const wanted = (rt: WebgpuPagesRuntime, settings: TranslucencyGiValues) =>
   settings.translucencyGi && litImageShown(rt) && bounceLitImage(rt) && hasReaders(rt)
 
-/** The view distance, centimetres, at which the end distance is the setting's own: the scale is the view distance over it. */
+/** The view distance, centimetres, at which and past which the end distance is the setting's own, the reference's default: under it the scale is the view distance over it. The field keeps
+ *  the scene farther for the reflections' rays (`globalDistanceFieldTraceViewDistance`), which is no reason for a longer volume. */
 const END_DISTANCE_VIEW_DISTANCE = 20000
 
 /**
  * The depth of the volume's last slice, metres: the setting `translucencyGiEndDistance` scaled by the scene's view distance over
- * `END_DISTANCE_VIEW_DISTANCE`, the scale held to 0.1 to 100 and the result to the setting's own range, 0.01 to 1000. The scene's view
+ * `END_DISTANCE_VIEW_DISTANCE`, the scale held to 0.1 to 1 and the result to the setting's own range, 0.01 to 1000. The scene's view
  * distance is `globalDistanceFieldTraceViewDistance`, the distance the scene is kept to while rays are marched through the global
  * distance field. The grid's slices and the levels of the volume's own radiance cache that cover it follow this one distance.
  */
@@ -55,7 +56,7 @@ export const translucencyGiEndDistanceOf = (rt: WebgpuPagesRuntime, v: Transluce
           'globalDistanceFieldTraceViewDistance',
         ) / END_DISTANCE_VIEW_DISTANCE,
         0.1,
-        100,
+        1,
       ),
     0.01,
     1000,

@@ -56,18 +56,19 @@ test('the grid is the reference’s: cells of 32 pixels, slices on the logarithm
   assert.equal(translucencyGiGrid(values, 64, 64, 0.1, 0.05).z, 1)
 })
 
-test('the end distance is the setting scaled by the scene’s view distance over 20000 centimetres, the scale held to 0.1 to 100 and the result to 0.01 to 1000 metres', () => {
+test('the end distance is the setting scaled by the scene’s view distance over 20000 centimetres, the scale held to 0.1 to 1 and the result to 0.01 to 1000 metres', () => {
   const end = (viewDistance?: number, setting = values.translucencyGiEndDistance) =>
     translucencyGiEndDistanceOf(
       { context: { globalDistanceFieldTraceViewDistance: viewDistance } } as WebgpuPagesRuntime,
       { ...values, translucencyGiEndDistance: setting },
     )
   assert.equal(end(), 80, 'the default view distance leaves it')
-  assert.equal(end(40000), 160)
+  assert.equal(end(160000), 80, 'a field kept farther for the reflections is no longer volume')
+  assert.equal(end(20000), 80, 'the reference’s default, the setting itself')
   assert.equal(end(10000), 40)
   assert.ok(Math.abs(end(1000) - 8) < 1e-12, 'the scale is held to 0.1')
-  assert.equal(end(1e7, 5), 500, 'and to 100')
-  assert.equal(end(1e7), 1000, 'the distance to 1000 metres')
+  assert.equal(end(1e7, 5), 5, 'and to 1')
+  assert.equal(end(1e7, 2000), 1000, 'the distance to 1000 metres')
   assert.equal(end(1000, 0.05), 0.01, 'and to 0.01')
 })
 

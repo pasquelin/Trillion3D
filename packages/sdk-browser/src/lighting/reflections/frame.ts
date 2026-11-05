@@ -25,7 +25,8 @@ import {
   NEVER_SEEN,
   previousCameraOf,
 } from '../../frame/backend/state/previousCamera.ts'
-import { demandSurfaceCache, surfaceHitReads } from '../surfaceCache/frame.ts'
+import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
+import { demandSurfaceCache, litFieldReach, surfaceHitReads } from '../surfaceCache/frame.ts'
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
 import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
@@ -101,6 +102,7 @@ function writeFrame(
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
   frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
+  frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
   frame.settings = settings
   frame.hitUnlit = false
   stageReflectionImage(reflection, frame)

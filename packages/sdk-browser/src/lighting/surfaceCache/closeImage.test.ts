@@ -16,7 +16,7 @@ function quietState() {
     cardsOwedAt: -1,
     placements: { count: 0 },
     tables: { bytes: 0 },
-    tiles: { waiting: false },
+    landings: { waiting: false },
     busy: true,
     updated: false,
     metrics: null,
@@ -61,9 +61,9 @@ test('each term that keeps the cache busy does so while it holds, and no longer'
   assert.equal(state.busy, true, 'objects held back for their textures')
   closeImage(state, { ...NOTHING, captured: 3, copied: 1, refreshed: 2 }, 0)
   assert.equal(state.busy, false, 'a capture alone, and a refresh, keep nothing')
-  ;(state as { tiles: { waiting: boolean } }).tiles = { waiting: true }
+  ;(state as { landings: { waiting: boolean } }).landings = { waiting: true }
   closeImage(state, NOTHING, 0)
-  assert.equal(state.busy, true, 'tiles the cards have not followed')
+  assert.equal(state.busy, true, 'what landed that the cards have not followed')
 })
 
 test('the frame is not held while the cards ask, nor while a page is older than what they drew last changed', () => {

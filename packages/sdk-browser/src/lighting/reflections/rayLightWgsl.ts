@@ -70,9 +70,13 @@ fn reflectionHitVignette(S:vec2f,Q:vec2f)->f32{
  return min(screenEdgeVignette(S/view.viewport.xy*2.0-1.0),screenEdgeVignette(Q/reflectionView.radiance.xy*2.0-1.0));
 }
 fn reflectionHeld(at:vec3f,N:vec3f,noise:f32)->vec4f{
+ if(!reflectionDone(REFLECTION_SCENE_COLOR)){return vec4f(0.0);}
+ return reflectionLitHolds(at,N,noise);
+}
+fn reflectionLitHolds(at:vec3f,N:vec3f,noise:f32)->vec4f{
  let none=vec4f(0.0);
  let size=view.viewport.xy;
- if(!reflectionDone(REFLECTION_SCENE_COLOR)||reflectionView.traced.x==0u){return none;}
+ if(reflectionView.traced.x==0u){return none;}
  let clip=reflectionView.viewProj*vec4f(at,1.0);
  if(clip.w<=0.0){return none;}
  let S=clipToFramebuffer(clip,size);

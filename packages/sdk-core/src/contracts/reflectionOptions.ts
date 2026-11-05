@@ -53,28 +53,33 @@ import {
  * the temporal anti-aliasing's level reads them (`resolveSetting`). The other settings are individual, each
  * with its own default.
  *
- * THE SCREEN: a ray first marches the depth pyramid and reads the last lit image where it meets a
- * surface (`reflectionScreenTraces`), `reflectionScreenSteps` iterations at most (50), or until no more than
+ * THE SCREEN (`reflectionScreenTraces`, on): a ray first marches the depth pyramid and reads the last lit image where it meets a surface,
+ * `reflectionScreenSteps` iterations at most (50), or until no more than
  * `reflectionScreenMinimumOccupancy` lanes of its subgroup are still marching (0: never), a surface being as thick
  * as `reflectionRelativeDepthThickness` (0.5 %) of its depth. The march is strict: a ray that passes behind a
  * surface gives the screen up, one that spends its iterations has hit nothing, and either hands the ray over to the
  * scene where it stopped knowing. A hit near the border of the image, or of the last, is answered by the screen by chance
  * alone, and a hit whose place in the last image's depth is not the depth it is expected at there, within
  * `reflectionHistoryDepthTestRelativeThickness` (0.5 %) of the depth, was not visible then: the ray goes on to the scene from before it. The hit's place in
- * the last image follows the motion of the surface it lands on.
+ * the last image follows the motion of the surface it lands on. Where a scene trace runs, a hit on a surface the distance fields hold within the cards' reach is left to
+ * it (`reflectionScreenFieldlessOnly`, on; DEVIATION, declared: the reference takes every hit. What a reflection shows then follows what the camera
+ * sees: an eye that only turned, on long-district's panes, saw the contour of the sky change at each yaw, with notches and hooks, and a pane's
+ * reflection is lit image here and card there). What the fields do not hold, a mesh made at run time or one that deforms, stays in the reflections
+ * while the screen shows it; the rest does not depend on where the camera looks, at no cost measured (43.4 ms without the screen, 43.2 ms with
+ * it, alternated on one page).
  *
  * THE SCENE, marched through the global distance field: a ray the screen did not answer goes on from where
  * the screen stopped knowing it, less four voxels of the clipmap that holds that point, stepping through the
  * field's clipmaps (`../lighting/globalDistanceField.ts`) — its steps dithered by noise near a mirror — up to
- * `screenProbeMaxTraceDistance` (200 m). While the scene trace is on the field takes the sizes of rays marched through
+ * `reflectionMaxTraceDistance` (2 000 m; DEVIATION, declared: the reference's rays stop at the indirect light's `screenProbeMaxTraceDistance`,
+ * 200 m, and a tower off the screen is in no reflection). While the scene trace is on the field takes the sizes of rays marched through
  * it, and the options of its rays (`./globalDistanceFieldOptions.ts`) apply. Where the march meets a surface,
  * the surface's light is read in the surface cache's final lighting at the hit, on the finest page of the cards
  * (`reflectionHiResSurface`, on; off, the coarsest)
  * of the objects near it (`./surfaceCacheOptions.ts`), the page the ray's cone would have read finer being asked
  * of the cache by the feedback (`surfaceCacheFeedback`), or is the lit image where it agrees with the depth
- * (`reflectionSampleSceneColor`); a hit no card gave any light of answers nothing, and the ray goes on to the
- * probes' field. A march that meets nothing goes
- * on to the screen's far trace, then to the environment. The scene trace has one switch, the screen probes'
+ * (`reflectionSampleSceneColor`, 0; DEVIATION, declared, for the same reason: the reference's is 1); a hit no card gave any light of is black, but where the screen met that surface. A march that meets nothing goes
+ * on to the screen's far trace where the screen is looked at, then to the environment. The scene trace has one switch, the screen probes'
  * (`screenProbeSceneTraces`, `../bounce/screenProbeOptions.ts`): off, a ray goes from the screen to the sky, in
  * the reflections as in the probes. The lighting of every trace is fogged along the ray
  * (`reflectionHeightFog`) and none brings back more than `reflectionMaxRayIntensity` (40) in the display's white, the radiance times the
@@ -175,6 +180,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     choice('reflectionQuality', DEFAULT_REFLECTION_LEVEL, REFLECTION_LEVELS),
     flag('reflectionScreenTraces', true),
+    flag('reflectionScreenFieldlessOnly', true),
     count('reflectionScreenSteps', 50, 1),
     count('reflectionScreenMinimumOccupancy', 0, 0),
     positive('reflectionRelativeDepthThickness', 0.005),
@@ -182,6 +188,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     flag('reflectionDistantScreenTraces', true),
     count('reflectionDistantScreenSteps', 16, 1),
     positive('reflectionDistantScreenDistance', 2000, METRES_NOTE),
+    positive('reflectionMaxTraceDistance', 2000, METRES_NOTE),
     positive('reflectionDistantScreenDepthThreshold', 2),
     number('reflectionDistantScreenOffsetBias', 0, ANY_NUMBER),
     flag('reflectionRadianceCache', true),
@@ -192,7 +199,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     nonNegative('reflectionRadianceCacheMaxTraceDistance', 5000, CENTIMETRES_NOTE),
     number('reflectionRadianceCacheRoughnessFadeLength', 0.05, [0, 1]),
     number('reflectionRadianceCacheReprojectionRadiusScale', 10, [1, 100000]),
-    integer('reflectionSampleSceneColor', 1, [0, 2]),
+    integer('reflectionSampleSceneColor', 0, [0, 2]),
     positive('reflectionSampleSceneColorDepthThickness', 0.01),
     number('reflectionSampleSceneColorNormalThreshold', 85, [0, 180]),
     flag('reflectionHeightFog', true),
@@ -307,6 +314,8 @@ export interface ReflectionSettings {
   /** Whether rays are marched through the global distance field: the level traces and the scene trace is on
    *  (the field then takes the sizes of rays marched through it, `sizeForTraces`). */
   marchesField: boolean
+  /** A screen hit on a surface the distance fields may hold is asked of the scene trace first, where one runs (`reflectionScreenFieldlessOnly`). */
+  screenFieldlessOnly: boolean
   sampleSceneColor: boolean
   heightFog: boolean
   /** Whether a scene hit reads the finest pages of the cards that are in the atlas, or the coarsest, always resident. */
@@ -471,7 +480,7 @@ function frontLayerOf(
 
 /**
  * The reflections' settings `values` over the screen probes' `probes` — the scene trace's switch, the bias a ray
- * leaves a surface by and the longest ray are the reference's shared ones, the probes' own —: the numbers the
+ * leaves a surface by is the reference's shared one, the probes' own —: the numbers the
  * trace reads. The one derivation of the level's row: a level that traces holds its block, its reconstruction's
  * samples and weight; `'off'` casts no ray (a lobe rougher than zero traces nothing), the default row's values
  * standing in the numbers the view still reads. `water`: the scene holds single-layer water whose reflection
@@ -517,6 +526,7 @@ function marchOf(values: ReflectionValues, probes: ScreenProbeSettings, knobs: R
     screenMinimumOccupancy: values.reflectionScreenMinimumOccupancy,
     distantSteps: values.reflectionDistantScreenSteps,
     screenTraces,
+    screenFieldlessOnly: values.reflectionScreenFieldlessOnly,
     // A level that stops at the screen (`knobs.sceneTraces`) marches no scene, looks at no far screen and reads no cache.
     sceneTraces: probes.values.screenProbeSceneTraces && knobs.sceneTraces,
     // The opaque surface's rays read the cache instead of the far trace.
@@ -546,7 +556,7 @@ function marchOf(values: ReflectionValues, probes: ScreenProbeSettings, knobs: R
     ...cache,
     translucencyCache: values.reflectionTranslucencyRadianceCache && probes.radianceCache,
     translucencyScreenQuality: values.reflectionTranslucencyScreenQuality,
-    traceDistance: probes.values.screenProbeMaxTraceDistance,
+    traceDistance: values.reflectionMaxTraceDistance,
     maxRayIntensity: values.reflectionMaxRayIntensity,
     sampleDepthThickness: values.reflectionSampleSceneColorDepthThickness,
     sampleFacing: Math.cos(values.reflectionSampleSceneColorNormalThreshold * DEG2RAD),
@@ -555,7 +565,7 @@ function marchOf(values: ReflectionValues, probes: ScreenProbeSettings, knobs: R
 }
 
 /** The radiance cache the rough reflections read, the reference's holds on its numbers: the roughness it ends at not under the one it begins at, the
- *  longest ray not past the view's longest, the shortest not past the longest. */
+ *  longest ray not past the probes' longest (`screenProbeMaxTraceDistance`), the shortest not past the longest. */
 function radianceCacheOf(
   values: ReflectionValues,
   probes: ScreenProbeSettings,

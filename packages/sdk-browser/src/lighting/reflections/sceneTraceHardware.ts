@@ -102,8 +102,8 @@ fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
  if(!(-along-root<0.0&&exit>0.0)){return 0.0;}
  return max(32.0/31.0*exit-stop/31.0,0.0);
 }
-/** The answer of a trace that met the triangle hit from origin along R: the light of the cards of its placement, black where none
- *  gives any, seen as a surface the march met is (reflectionSeenAt), a hit. */
+/** The answer of a trace that met the triangle hit from origin along R: the light of the cards of its placement, the lit image where none
+ *  gives any, the screen is traced and it holds the point, else black, seen as a surface the march met is (reflectionSeenAt), a hit. */
 fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->RadianceAnswer{
  let at=origin+R*hit.distance;
  let cards=scPlacementMeshCards(scHitPlacement(hit.object));
@@ -111,7 +111,8 @@ fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->R
  let light=scEvaluateMeshCards(cards,at*REFLECTION_CENTIMETRES,hit.normal,radius,reflectionView.hardware.w,reflectionDone(REFLECTION_HI_RES_SURFACE),coord);
  // The lit image the hit may take, read once for the mark below and for what the hit shows.
  let noise=reflectionEdgeNoise(coord);
- let held=reflectionHeld(at,hit.normal,noise);
+ var held=vec4f(0.0);
+ if(reflectionDone(REFLECTION_SCENE_COLOR)||(!light.valid&&reflectionDone(REFLECTION_SCREEN_TRACES))){held=reflectionLitHolds(at,hit.normal,noise);}
  let screen=reflectionHeldWins(held,noise);
 ${
   lit

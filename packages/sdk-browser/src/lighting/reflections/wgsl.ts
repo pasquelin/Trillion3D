@@ -80,7 +80,10 @@ fn reflectionScreenEnd(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,aimed:ReflectionSc
  if(!aimed.live){return ended;}
  let seen=reflectionSeen(P,N,reflectionRayLobe(lobe),aimed.ray,aimed.bias,marched,coord);
  if(seen.answer.hit){return ReflectionEnd(seen.answer.color,true,min(seen.answer.distance,reflectionFar()));}
- ended.distance=reflectionClipFirstPerson(P,lobe.R,min(seen.left+REFLECTION_MISS_OFFSET,reflectionFar()));
+ let left=min(seen.left+select(REFLECTION_MISS_OFFSET,0.0,reflectionScreenMet),reflectionFar());
+ ended.distance=reflectionClipFirstPerson(P,lobe.R,left);
+ // Handed off short of what the screen met: the scene stage is not told a point it did not.
+ if(ended.distance!=left){reflectionScreenMet=false;}
  return ended;
 }`
 
@@ -107,7 +110,7 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
 
 /**
  * THE CHAIN IN TWO STAGES, each its own kernel (`trace/trace.ts`): the screen first, the cheap answer for
- * every ray, and the scene after for the rays the screen missed, so the costly march runs on few threads. A stage ends a ray
+ * every ray, and the scene after for the rays the screen missed or left to it (`reflectionSceneAnswers`). A stage ends a ray
  * (`ReflectionEnd`) with its radiance, whether it was a hit and a distance: the hit's, or where a miss stopped being known, which the
  * next stage begins at — the pending list holds it beside the ray's texel.
  *
@@ -119,7 +122,7 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
  * - `reflectionSceneStage`: what the screen missed of a ray cast from the grid texel `coord`, the scene's answer (`reflectionSceneTrace`) from where the
  *   screen stopped knowing it, then, where the march saw the ray leave the scene (`open`), what the screen shows past the field
  *   (`reflectionDistant`, where the setting is on) and the environment's, fogged over the sky's length and held to the ceiling of a ray;
- *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no card lights is a black hit; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
+ *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no card lights takes the lit image where it holds the point, else is a black hit; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
  *
  * `stored`: the depth the last image kept is bound as a read-only storage texture (`reflectionPastWgsl`), as the scene stage through the scene's triangles reads it.
  *

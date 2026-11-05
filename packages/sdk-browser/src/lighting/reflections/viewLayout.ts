@@ -60,7 +60,7 @@ import { skyLightReadWgsl } from '../../modules/sky/skyLight/read.ts'
  *    stopped knowing it (`z`), and the centimetres a texel of a card may lie from the point it hit (`w`, the surface cache's sampling depth bias);
  *  - `firstPerson`, the sphere that holds the stand-ins of the first-person objects (`firstPersonBounds.ts`): its centre in the world (`xyz`) and its
  *    radius (`w`), none when it is 0; `firstPersonMinimum`, the metres at least a ray the screen missed is handed to the scene trace at when it meets that
- *    sphere (`reflectionClipFirstPerson`, `firstPerson.ts`);
+ *    sphere (`reflectionClipFirstPerson`, `firstPerson.ts`); `fieldReach`, the metres from the eye along an axis within which the scene trace answers for a surface the fields hold (`reflectionSceneAnswers`, `seen.ts`), none when it is 0;
  *  - `cache`, for the rough reflections that read the radiance cache (`cacheLimits`, `cacheReads`, `radianceCache/wgsl.ts`): the roughness it is read from (`x`) and
  *    the one the rays are shortest at (`y`), the width of the noise added to a roughness (`z`), the scale of the sphere a probe is read through (`w`);
  *    `cacheTrace`: the metres a ray goes at the first roughness (`x`) and at the second (`y`), and whether the probes are drawn stochastically (`z`);
@@ -95,6 +95,7 @@ const LAYOUT = fieldLayout('ReflectionView', [
   ['jitter', 'vec4f'],
   ['firstPerson', 'vec4f'],
   ['firstPersonMinimum', 'f32'],
+  ['fieldReach', 'f32'],
   ['cache', 'vec4f'],
   ['cacheTrace', 'vec4f'],
   ['translucent', 'vec4u'],

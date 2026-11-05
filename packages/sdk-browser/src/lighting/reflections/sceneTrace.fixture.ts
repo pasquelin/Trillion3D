@@ -54,6 +54,9 @@ export type SceneStage = {
   light?: Vec3 | null
   /** Whether the hit is read on the finest pages (`reflectionHiResSurface`, on by default). */
   hiRes?: boolean
+  /** Whether the screen met a surface where the march begins (`reflectionScreenMet`), and what the lit image holds there. */
+  met?: boolean
+  litHolds?: number[]
 }
 
 /** The ray the march was given (`GdfTraceInput`), as the fake field saw it. */
@@ -98,10 +101,13 @@ export function sceneStage(stage: SceneStage = {}) {
     longest = 200,
     light = [1, 0.5, 0.25],
     hiRes = true,
+    met = false,
+    litHolds = [0, 0, 0, 0],
   } = stage
   const text = `${wgslModule(reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false))}
 fn testFate()->u32{return reflectionFate;}
-fn testWork()->u32{return reflectionWork;}`
+fn testWork()->u32{return reflectionWork;}
+fn testMet(met:bool){reflectionScreenMet=met;}`
   const flags =
     (traced ? REFLECTION_COUNTS.REFLECTION_SCENE_TRACES : 0) |
     (hiRes ? REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE : 0)
@@ -120,7 +126,8 @@ fn testWork()->u32{return reflectionWork;}`
     reflectionLobeOf: (R: Vec3, alpha: number, lobe: number[]) => object
     testFate: () => number
     testWork: () => number
-  }>(text, ['reflectionSceneTrace', 'reflectionLobeOf', 'testFate', 'testWork'], {
+    testMet: (met: boolean) => void
+  }>(text, ['reflectionSceneTrace', 'reflectionLobeOf', 'testFate', 'testWork', 'testMet'], {
     gdfView: {
       clipmaps,
       centerExtent: [[0, 0, 0, extent]],
@@ -167,9 +174,16 @@ fn testWork()->u32{return reflectionWork;}`
       return { radiance: light ?? [0, 0, 0], face: [0, 1, 0], valid: light !== null }
     },
     reflectionSeenAt: (radiance: Vec3) => radiance,
+    reflectionLitHolds: () => litHolds,
+    reflectionHeldWins: (held: number[]) => held[3]! > 0,
+    reflectionClampRay: (color: Vec3) => color,
+    reflectionRayBias: () => 0,
+    reflectionEdgeNoise: () => 0.5,
+    viewToEye: () => [0, 0, 1],
   })
   const walk = (origin: Vec3, direction: Vec3, pixel = [0, 0], begin = 0, cone = 0) => {
     const lobe = run.reflectionLobeOf(direction, 0, [0, 0, 0, 0])
+    run.testMet(met)
     const out = run.reflectionSceneTrace(origin, [0, 1, 0], lobe, begin, pixel, cone, false)
     return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
   }

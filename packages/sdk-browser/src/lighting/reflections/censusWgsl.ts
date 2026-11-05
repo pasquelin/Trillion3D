@@ -27,7 +27,7 @@ export type ReflectionFate = (typeof REFLECTION_FATES)[number]
  * (`noTrace`: the whole trace is off this image; `noOrigin`: its origin lies off the image; `screensOff`: the settings turn the screen's traces off); a march that
  * met nothing (`exhausted`: it spent its iterations; `leftScreen`: it ran to the end of its span, the screen's edge or the longest ray, or never walked; `behind`: the rest,
  * the ray proved behind a surface by more than its thickness, and, where the minimum occupancy is above zero, the ray its lanes gave up); a hit the screen did not
- * trust (`rejPlane`: the plane's depth not positive; `rejPast`: the point has no place in the last image; `rejVignette`: near a border; `rejHistory`: the last image
+ * trust (`rejPlane`: the plane's depth not positive; `rejField`: the scene stage is asked first for that surface (`reflectionSceneAnswers`); `rejPast`: the point has no place in the last image; `rejVignette`: near a border; `rejHistory`: the last image
  * kept another depth there); and `accepted`, the hit answered whole.
  */
 export const REFLECTION_SCREEN_ENDS = [
@@ -38,6 +38,7 @@ export const REFLECTION_SCREEN_ENDS = [
   'leftScreen',
   'behind',
   'rejPlane',
+  'rejField',
   'rejPast',
   'rejVignette',
   'rejHistory',
@@ -130,6 +131,7 @@ export const reflectionCensusWgsl = (binding: number) =>
       REFLECTION_ENDED_BEHIND: ended('behind'),
       REFLECTION_ENDED_REJ_PLANE: ended('rejPlane'),
       REFLECTION_ENDED_REJ_PAST: ended('rejPast'),
+      REFLECTION_ENDED_REJ_FIELD: ended('rejField'),
       REFLECTION_ENDED_REJ_VIGNETTE: ended('rejVignette'),
       REFLECTION_ENDED_REJ_HISTORY: ended('rejHistory'),
       REFLECTION_ENDED_ACCEPTED: ended('accepted'),

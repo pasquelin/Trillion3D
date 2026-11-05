@@ -84,14 +84,14 @@ function cardMinResolution(settings: SurfaceCacheSettings, orthographic: boolean
 }
 
 /**
- * The limits of the law for a view. `clipmapExtent` is the half side, in centimetres, of the
- * outermost clipmap of the global distance field: a card farther from the eye than that and the
+ * The limits of the law for a view. `reach` is how far the cards are kept, in centimetres — the longest of a
+ * reflected ray and the half side of the outermost clipmap of the global distance field —: a card farther from the eye than that and the
  * capture margin is not kept.
  */
 export function cardLimits(
   settings: SurfaceCacheSettings,
   orthographic: boolean,
-  clipmapExtent: number,
+  reach: number,
 ): CardLimits {
   return {
     texelDensity:
@@ -101,7 +101,7 @@ export function cardLimits(
     maxTexelDensity: settings.surfaceCacheCardMaxTexelDensity,
     maxResolution: cardMaxResolution(settings),
     minResolution: cardMinResolution(settings, orthographic),
-    maxDistance: clipmapExtent + settings.surfaceCacheCardCaptureMargin,
+    maxDistance: reach + settings.surfaceCacheCardCaptureMargin,
     fixedResolution: settings.surfaceCacheCardFixedDebugResolution,
   }
 }

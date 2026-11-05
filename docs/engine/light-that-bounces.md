@@ -121,8 +121,8 @@ cache (`lighting/surfaceCache/hitWgsl.ts`). A hit where cache holds no card, or 
 the point, is dark, fills as cards are captured. Bounce counts publish probes alive and holding
 nothing yet (`liveProbes`, `unfilledProbes`).
 
-Probe ray cut at `screenProbeMaxTraceDistance` (200 m default, the one distance probes, reflections
-and surface cache lighting trace to), past which sky answers. It leaves the probe centre, at nearest
+Probe ray cut at `screenProbeMaxTraceDistance` (200 m default, the one distance probes and surface
+cache lighting trace to; a reflected ray has its own, `reflectionMaxTraceDistance`), past which sky answers. It leaves the probe centre, at nearest
 probe ray start = diagonal of probe cell, and marches the global distance field (`gdfTrace`,
 [Distance fields](distance-fields.md#distance-fields)): at most 256 steps per clipmap, surface
 expanded by largest distance march read, ray stopped on a sample no mesh covers by noise; a ray
@@ -227,7 +227,7 @@ answers transparents and the part of a ray scene did not settle, sky light's whe
 Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the global
 distance field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where
 screen stopped knowing the ray, less four half voxels of the clipmap holding that point, to longest
-ray (`screenProbeMaxTraceDistance`), scene edge or surface screen met, nearest. Surface expanded by
+ray (`reflectionMaxTraceDistance`, 2 km), scene edge or surface screen met, nearest. Surface expanded by
 largest distance read; step = distance × factor pixel noise draws between 0.95 and its reciprocal
 near a mirror (whole from a π/256 cone).
 
@@ -235,8 +235,8 @@ near a mirror (whole from a π/256 cone).
   `surfaceCache/hitWgsl.ts`): as for probe rays, but cards read on finest page of a card in atlas
   (`reflectionHiResSurface`, on; off: coarsest), ray cone radius at hit (lobe's and pixel's). Grid
   object named by instance, which `hitInstances.ts` table turns into its cache placement.
-- Where lit image agrees with depth at hit it is taken instead (`reflectionSampleSceneColor`), light
-  fogged along ray. Hit no card gave weight to answers nothing; ray goes on to probes' field.
+- Where lit image agrees with depth at hit it is taken instead when asked (`reflectionSampleSceneColor`, off by default, a declared deviation), light
+  fogged along ray. Hit no card gave weight to is black, but where screen met that surface. Screen hit on what field may hold, within field's box, goes to scene stage first (`reflectionScreenFieldlessOnly`), told where: lit image answers where march did not vouch for it (`reflectionMetAnswers`).
 - March meeting nothing leaves scene: screen looked at once more from where ray leaves field's
   outermost clipmap (`gdfClipRayOutside`), then environment answers.
 - One switch, `screenProbeSceneTraces`, shared with screen probes. On and level traces: field takes

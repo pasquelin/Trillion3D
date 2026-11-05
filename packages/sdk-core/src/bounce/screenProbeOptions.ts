@@ -44,8 +44,8 @@ import {
  * the reference's, in the units of the engine (metres).
  */
 
-/** The furthest a ray looks for a surface by default, in metres (`screenProbeMaxTraceDistance`): the one distance the probes, the
- *  reflections and the lighting of the surface cache trace to, clamped to the range the rule allows, whatever the scene's size. */
+/** The furthest a ray looks for a surface by default, in metres (`screenProbeMaxTraceDistance`): the one distance the probes and
+ *  the lighting of the surface cache trace to, clamped to the range the rule allows, whatever the scene's size. */
 export const MAX_TRACE_DISTANCE_METRES = 200
 
 /** The trace tiles of the radiance cache: `half`, `full` or `supersampled` the resolution every probe's map is traced at, or `automatic`, the

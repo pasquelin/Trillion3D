@@ -15,7 +15,7 @@ import { confirmPages } from './virtualSurface.ts'
 const settings = {} as SettingValues<typeof SURFACE_CACHE_RULES>
 resolveSettingsInto(SURFACE_CACHE_RULES, {}, settings)
 
-const view: UpdateView = { origins: [[0, 0, 0]], orthographic: false, clipmapExtent: 100000 }
+const view: UpdateView = { origins: [[0, 0, 0]], orthographic: false, reach: 100000 }
 
 /** A cache holding a box of four metres around the eye, whose real cards were captured and confirmed
  *  at the first image: the pages queued then, and the frame they were captured at. */
@@ -74,7 +74,10 @@ test('pages recaptured at a later frame are not queued again until the next chan
   cache.surfacesChangedAt = at
   const again = refreshed(cache, budget)
   assert.ok(again.length > 0)
-  confirmPages(cache, again.map((page) => page.page))
+  confirmPages(
+    cache,
+    again.map((page) => page.page),
+  )
   const recapturedAt = cache.frame
   for (const page of again) assert.equal(cache.captured.keyOf(page.page), recapturedAt)
   // The recaptured pages are younger than the change; the rest of the pages, if any, are refreshed first.
@@ -83,7 +86,10 @@ test('pages recaptured at a later frame are not queued again until the next chan
     advanceFrame(cache)
     const next = refreshed(cache, budget)
     if (next.length === 0) break
-    confirmPages(cache, next.map((page) => page.page))
+    confirmPages(
+      cache,
+      next.map((page) => page.page),
+    )
   }
   assert.deepEqual(refreshed(cache, budget), [], 'nothing holds a capture older than the change')
   assert.ok(pages.every((index) => cache.captured.keyOf(index) > at))

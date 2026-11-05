@@ -32,9 +32,9 @@ centimetres. Each setting is the reference console variable of that name, with i
 - `globalDistanceFieldTraceResolution` (`252`), `globalDistanceFieldTraceClipmapExtent` (`2500`):
   voxels along a clipmap and first clipmap's half-extent while rays are marched; each next clipmap
   twice the previous.
-- `globalDistanceFieldTraceViewDistance` (`20000`): scene distance then. The field makes one clipmap
+- `globalDistanceFieldTraceViewDistance` (`80000`): scene distance then. The field makes one clipmap
   beyond `globalDistanceFieldClipmaps` where the next's extent reaches it, two where the one after
-  does (default four clipmaps of 2500 become five at `40000`, six at `80000`).
+  does (four clipmaps of 2500 become five at `40000`, six at `80000`, the default).
 - While rays are marched (reflection default), `globalDistanceFieldViewDistance`,
   `globalDistanceFieldClipmapExponent` and `globalDistanceFieldResolution` do nothing.
 - `globalDistanceFieldCoveredExpandSurfaceScale` (`1`),
@@ -78,8 +78,8 @@ world.globalDistanceField = { globalDistanceFieldFastCameraMode: true } // follo
 world.globalDistanceField = { globalDistanceFieldFastCameraMode: null } // back to the default, off
 // A cheaper march for the reflections: coarser clipmaps while rays are marched
 world.globalDistanceField = { globalDistanceFieldTraceResolution: 140 }
-// A scene kept to 800 m while rays are marched: the field grows from four clipmaps to six
-world.globalDistanceField = { globalDistanceFieldTraceViewDistance: 80000 }
+// A small scene kept to 200 m while rays are marched: four clipmaps in place of six, and the translucency volume's end distance scales with it
+world.globalDistanceField = { globalDistanceFieldTraceViewDistance: 20000 }
 // Meshes made at run time (a generated terrain, a procedural prop) take part in the marched rays too
 world.globalDistanceField = { runtimeMeshDistanceFields: true }
 // Cheaper still, a page foliage reaches counted as not covered whole, the coverage atlas unread

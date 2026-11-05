@@ -78,7 +78,8 @@ import {
   type CardPlacements,
   type CardRoot,
 } from './placements.ts'
-import { createTileFollow } from './tileFollow.ts'
+import { createLandingFollow } from './landingFollow.ts'
+import { SQRT3 } from '../../../../math/src/constants.ts'
 import type { SurfaceHitReads } from './hitWgsl.ts'
 import { createSurfaceTables, type SurfaceTables } from './tables.ts'
 
@@ -122,7 +123,9 @@ export interface SurfaceCacheFrameState {
   /** The GPU's update of the scene, made when `surfaceCacheGpuDrivenUpdate` first asks for it (`gpuDriven.ts`). */
   gpuDriven?: GpuDrivenUpdate
   /** Whether the cards follow the texture tiles this image. */
-  readonly tiles: ReturnType<typeof createTileFollow>
+  readonly landings: ReturnType<typeof createLandingFollow>
+  /** The gate's view revision at the last image, which tells whether it moved (`cardsChanged`). */
+  viewAt: number
   /** What the rays that read the cache bind of it: its tables, layers, the field's object grid and the table of instances (`surfaceHitReads`). */
   readonly hit: ReturnType<typeof createHitCards>
   atlases?: SurfaceAtlases
@@ -135,8 +138,6 @@ export interface SurfaceCacheFrameState {
   demanded: boolean
   /** Whether the last image left requests unserved: the frame is not held while it has. */
   busy: boolean
-  /** The streaming pages landed at the last image (`arrivals`). */
-  arrivals: number
   /** The update frame what the cards draw last changed at, -1 before it did: the pages older than it owe a capture (`cardsOwed`). */
   cardsOwedAt: number
   /** The last image's account, none while the cache is not made. */
@@ -192,12 +193,12 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
     source: { meshCards: rt.context.meshCards },
     settings,
     tables: createSurfaceTables(device),
-    tiles: createTileFollow(),
+    landings: createLandingFollow(),
+    viewAt: -1,
     feedback: createSurfaceFeedback(device),
     hit: createHitCards(device),
     demanded: false,
     busy: false,
-    arrivals: 0,
     cardsOwedAt: -1,
     metrics: null,
     why: null,
@@ -309,7 +310,7 @@ export function surfaceCacheWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'r
     lockedCardsToUpdate,
     hiResPagesToAdd,
     waiting: state.metrics?.waiting ?? null,
-    tilesWaiting: state.tiles.waiting,
+    landingsWaiting: state.landings.waiting,
     // The lighting's own hold (`lighting/frame.ts`: `busy` while the light reaches the pages): the images it still settles for, restarted by
     // every image that captured or copied a page and by a new transport epoch, and what the last image captured and copied.
     lightingSettle: state.lighting?.settle ?? null,
@@ -337,17 +338,37 @@ export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrame
   rt.distanceFields?.settings ??
   resolveSettingsInto(GLOBAL_DISTANCE_FIELD_RULES, rt.context, state.field)
 
-/** The distance the cards are kept to, in centimetres: the outermost clipmap of the global distance
- *  field's half side, or its view distance where it makes none; where the scene has acceleration structures and the rays through them
- *  are culled (`rayTracingCulling` over 0), the culling radius (`rayTracingCullingRadius`) in its place. */
+/** The distance the cards are kept to, in centimetres: as far as a reflected ray can meet a surface, at least the half side of the global
+ *  distance field's outermost clipmap, as a ray that meets a surface with no card answers black. A ray marched through the field ends at that
+ *  clipmap's box, whose corner is the farthest it meets one; one traced in hardware goes its whole length. The field's view distance where it
+ *  makes no clipmap; where the scene has acceleration structures and the rays through them are culled (`rayTracingCulling` over 0), the culling
+ *  radius (`rayTracingCullingRadius`) in its place. */
 export function reachOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
-  if (hasRayTracing(rt) && state.settings.rayTracingCulling > 0)
+  const hardware = hasRayTracing(rt)
+  if (hardware && state.settings.rayTracingCulling > 0)
     return state.settings.rayTracingCullingRadius
   const settings = fieldSettingsOf(rt, state)
   const clipmaps = numClipmaps(settings)
-  return clipmaps > 0
-    ? clipmapExtent(settings, clipmaps - 1)
-    : settings.globalDistanceFieldViewDistance
+  if (clipmaps === 0) return settings.globalDistanceFieldViewDistance
+  const extent = clipmapExtent(settings, clipmaps - 1)
+  const reflections = rt.distanceFields?.reflections(rt.context)
+  if (!reflections?.marchesField) return extent
+  const longestRay = reflections.traceDistance * CM
+  return Math.max(extent, hardware ? longestRay : Math.min(longestRay, extent * SQRT3))
+}
+
+/** How far from an eye the cache keeps cards, centimetres: its reach and the capture's margin past it. */
+export const cardsKeptTo = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) =>
+  reachOf(rt, state) + state.settings.surfaceCacheCardCaptureMargin
+
+/** How far from an eye along an axis a ray through the fields can meet a surface the cards light, centimetres: the half side of the outermost clipmap's box, no farther
+ *  than the cache keeps cards; none without a clipmap. */
+export function litFieldReach(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
+  const settings = fieldSettingsOf(rt, state)
+  const clipmaps = numClipmaps(settings)
+  return clipmaps === 0 || !rt.distanceFields?.reflections(rt.context)?.marchesField
+    ? 0
+    : Math.min(clipmapExtent(settings, clipmaps - 1), cardsKeptTo(rt, state))
 }
 
 /** The pages of `work` that cannot be served this image — the raster drew none of them — asked again. */
@@ -660,14 +681,17 @@ function gpuDrivenOf(device: GPUDevice, state: SurfaceCacheFrameState) {
   return (state.gpuDriven ??= createGpuDrivenUpdate(device))
 }
 
-/** Whether what the cards draw changed this image: a streaming page landed, whoever asked for it — a page drawn from the parents of
- *  what it lacks can draw it now, or asks again where it found no room before —, or a capture was drawn short of its rows. Asks that
- *  find no room land nothing: the cache settles, and no page is drawn again for them. */
+/** Whether what the cards draw changed this image, so that every page is drawn again in the refresh's smaller batches: what landed, whoever asked for it —
+ *  a tile, or a streaming page a page drawn from the parents of what it lacks can draw now, or asks again where it found no room before — once the stream of them
+ *  stops (`landingFollow.ts`), or a capture was drawn short of its rows. Asks that find no room land nothing: the cache settles, and no page is drawn again for them. */
 function cardsChanged(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
-  const { arrivals } = rt.services.residency
-  const landed = arrivals !== state.arrivals
-  state.arrivals = arrivals
-  const changed = takeCardRowsShort(rt.run) || landed
+  const landed = (rt.vis.textures?.counters.served ?? 0) + rt.services.residency.arrivals
+  const { view } = rt.run.gate.revisions
+  const moving = view !== state.viewAt
+  state.viewAt = view
+  const settled = state.landings.settled(landed, moving)
+  const short = takeCardRowsShort(rt.run)
+  const changed = settled || short
   if (changed) state.cardsOwedAt = state.cache.frame
   return changed
 }
@@ -709,16 +733,14 @@ function updateImage(
   const gate = captureGate(rt, state)
   const { reset, forceEvictHiResPages } = debugRequests(rt, state)
   const orthographic = cam.perspective === 0
-  const clipmapExtent = reachOf(rt, state)
+  const reach = reachOf(rt, state)
   const gpuDriven = gpuDrivenOf(device, state)
-  const tilesSettled = state.tiles.settled(rt.vis.textures?.counters.served ?? 0)
   const cards = cardsChanged(rt, state)
-  const surfacesChanged = rt.vis.graphsAnimated || tilesSettled || cards
   const work = updateSurfaceCache(cache, state.settings, {
-    surfacesChanged,
+    surfacesChanged: rt.vis.graphsAnimated || cards,
     origins: eyes,
     orthographic,
-    clipmapExtent,
+    reach,
     compressed: atlases.compressed,
     light: atlases.light,
     preExposure,
@@ -728,7 +750,7 @@ function updateImage(
     feedback: state.feedback.take(),
     sceneOps: gpuDriven?.begin(),
   })
-  gpuDriven?.encode(encoder, cache, eyes, cardLimits(state.settings, orthographic, clipmapExtent))
+  gpuDriven?.encode(encoder, cache, eyes, cardLimits(state.settings, orthographic, reach))
   const settings = captureSettingsOf(state, preExposure)
   if (work.reset || !atlases.cleared) {
     atlases.clear(encoder)
