@@ -3,7 +3,8 @@ import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
-import type { Intersection } from '../../api/query/types.ts'
+import type { EngineHit, Intersection } from '../../api/query/types.ts'
+import { placedNodeOf, placementIndex, type LoadedModel } from './models/loadedModel.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
 import {
@@ -53,6 +54,32 @@ function worldRay(camera: Camera, canvas: HTMLCanvasElement, at: CanvasPoint | R
   return new Ray(ray.origin.clone(), ray.direction.clone().normalize())
 }
 
+/** The top node of the tree `node` lies in: a loaded model's graph, or the scene. */
+function topOf(node: Object3D) {
+  let top = node
+  while (top.parent) top = top.parent
+  return top
+}
+
+/** The intersection a page reads of the engine's `hit`: a node of a loaded model's graph named as
+ *  the placement of it the hit drew holds it (`placedNodeOf`), among the `models` the scene holds —
+ *  under the model the page placed, never the graph its placements share —, none when the scene
+ *  holds that placement no more; any other node as the engine named it. */
+function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection | null {
+  const { placement, source, point, normal, distance, face } = hit
+  const graph = topOf(hit.object)
+  let placed = false
+  for (const model of models) {
+    if (model.record.scene.source !== graph) continue
+    if (placementIndex(model) === placement) {
+      const object = placedNodeOf(model, hit.object, source)
+      return { object, point, normal, distance, face }
+    }
+    placed = true
+  }
+  return placed ? null : { object: hit.object, point, normal, distance, face }
+}
+
 /**
  * `world.raycast` for one world — its camera as it stands, its session's engine, its physics when
  * on —, always a promise. By default the engine's ray query answers (`Engine.castRay`): the nearest
@@ -71,13 +98,16 @@ export const createWorldRaycast = (
   canvas: HTMLCanvasElement,
   physics: () => PhysicsSession | null,
   engine: () => Engine | undefined,
+  /** The loaded models the scene holds now, whose placements a hit names its node by. */
+  models: () => Iterable<LoadedModel> = () => [],
 ) =>
   (async (at: CanvasPoint | Ray, options: RaycastOptions | PhysicsRaycastOptions = {}) => {
     const ray = worldRay(camera(), canvas, at)
     if (asksPhysics(options)) return physicsRaycast(physics(), ray, options, camera().far)
     const { objects, helpers, lineThreshold = 1 } = options as RaycastOptions
     const skip = helpers ? [] : helperRoots()
-    return (await engine()?.castRay(ray, { objects, skip }, { lineReach: lineThreshold })) ?? null
+    const hit = await engine()?.castRay(ray, { objects, skip }, { lineReach: lineThreshold })
+    return hit ? placedHit(models(), hit) : null
   }) as {
     (at: CanvasPoint | Ray, options?: RaycastOptions): Promise<Intersection | null>
     (

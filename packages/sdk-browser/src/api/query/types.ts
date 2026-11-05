@@ -18,6 +18,14 @@ export interface Intersection {
   face: number
 }
 
+/** @internal What the engine's ray query answers (`Engine.castRay`): the intersection, its `object`
+ *  the node that drew it as the engine holds it — a loaded model's own graph node, which its
+ *  placements share, or the mesh its partition's cells place copies of —, the placement of its
+ *  model the row hit draws (0 for any other node) and, for a row a cell placed, the rank of its node
+ *  in the model's source (`source`) — -1 for one that places none, an HLOD actor's —: what the
+ *  world's raycast names the placed node by (`placedNodeOf`). */
+export type EngineHit = Intersection & { placement: number; source?: number }
+
 /** The objects a ray may meet: those under `objects` alone when given, never those under `skip`. */
 export type RayFilter = {
   objects?: readonly Object3D[]

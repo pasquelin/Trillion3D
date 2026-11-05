@@ -31,7 +31,7 @@ const twoNodeCell = (columns: object = {}) => ({
   ...columns,
 })
 
-test('a row names its cell and node while it holds them, grown or not', () => {
+test('a row names its cell, its node and the source node it places while it holds them, grown or not', () => {
   const { links, meshes } = twoPrimitiveMesh(2)
   const placements = createCellPlacements(G.mesh(), [], meshes, {}, () => 0)
   assert.ok(placements.place(9, twoNodeCell(), 'scene-cell-9.json', 3))
@@ -39,7 +39,7 @@ test('a row names its cell and node while it holds them, grown or not', () => {
   for (const [node, { row }] of held.entries())
     for (const link of links) {
       const at = rowCell(link.placements!, row)!
-      assert.deepEqual([at.cell, at.node], [9, node])
+      assert.deepEqual([at.cell, at.node, at.source], [9, node, 10 + node])
     }
   // Grown in place, the rows keep where they lie.
   const before = links[0].placements!

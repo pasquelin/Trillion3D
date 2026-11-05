@@ -9,10 +9,14 @@
 - Always a promise, settled a frame or so later; rays cast in one tick trace together on the GPU.
 - Hit = the finest detail the pool holds, in view or not, opaque or blended; skinned, morphed or
   waved mesh where this frame draws it.
+- On a loaded model (`scene.load`), the node hit is the placed model's own (the one
+  `model.getObjectByName` gives, under that model), not the graph its placements share: walking
+  up from `hit.object` reaches the placement drawn there, each placement its own.
 - A line is hit where the ray passes within `lineThreshold` world units (1; 0 never hits lines),
   `normal` facing the ray; a point is hit on its dot, as wide as its material's `size`.
 - Sprites, hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
-  `{ objects }` limits the subtrees.
+  `{ objects }` limits the subtrees; a loaded model, or a node of one, is not yet one it can name
+  (the cast then answers `null`).
 - Sizeless canvas refuses a point (`RAYCAST_NO_VIEW`); a world whose session is not yet open
   resolves `null`.
 - `canvasRay(camera, canvas, { x, y })`: world ray through a canvas CSS-pixel point (sizeless

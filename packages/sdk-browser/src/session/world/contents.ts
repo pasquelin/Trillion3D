@@ -78,6 +78,8 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices) {
     plan: () => plan(state),
     /** The models' graphs and their rows (`models/models.ts`). */
     models: state.models,
+    /** The loaded models the scene holds now, nested ones included (`members.ts`). */
+    loaded: members.models,
   }
 }
 
