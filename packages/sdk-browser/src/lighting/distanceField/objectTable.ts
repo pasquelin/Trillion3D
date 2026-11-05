@@ -3,6 +3,7 @@ import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracin
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
+import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { NO_DISTANCE_FIELD_ROOT } from '../../visibility/shader/castingMark.ts'
 import { halfExtent, holding } from './objectBoxes.ts'
@@ -67,7 +68,7 @@ export const CACHE_STATIC = 0
 export const CACHE_FULL = 1
 
 /** The regions changed since they were last taken, a flat list of boxes (six numbers each) for each cache. */
-export type ModifiedBoxes = [number[], number[]]
+export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
 
 /** What a key tells apart: a compiled mesh's field (one of its tiles) or cards, or an HLOD cell's. */
 type Placed = Pick<MeshDistanceField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
@@ -84,10 +85,24 @@ export const keyOf = (placed: Placed, root: TrackedRoot) => keyAt(placed, root, 
 
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
-/** Whether a root is shown in the distance fields' scene: neither parked nor hidden, and not left out of it
+const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
+  !(parked || hidden) && !(mark & NO_DISTANCE_FIELD_ROOT)
+
+/** @internal Whether a root is shown in the distance fields' scene: neither parked nor hidden, and not left out of it
  *  (`NO_DISTANCE_FIELD_ROOT`). */
-export const rootVisible = (root: TrackedRoot) =>
-  shown(root) && !((root.mark ?? 0) & NO_DISTANCE_FIELD_ROOT)
+export const rootVisible = (root: TrackedRoot) => inScene(root.parked, root.hidden, root.mark ?? 0)
+
+/** Whether `root`'s flags and mark are those `entry` took: each read once, as a frame's poll of a
+ *  scene's roots of many shapes pays for each read. */
+export function flagsLevel(root: TrackedRoot, entry: TrackedObject) {
+  const { parked } = root
+  const mark = root.mark ?? 0
+  return (
+    !!parked === entry.parked &&
+    mark === entry.mark &&
+    inScene(parked, root.hidden, mark) === entry.visible
+  )
+}
 
 /** Whether a root's cards are captured: shown, and, where the rays are marched through the distance fields, in
  *  their scene; a device that traces its rays in hardware (`hardwareRayTracing`) captures the cards of an object
@@ -100,15 +115,24 @@ export interface ObjectTable {
   /** The objects in the order of the GPU's records; a removed one is replaced by the last. */
   readonly objects: TrackedObject[]
   readonly atlas: AtlasState
-  readonly upload: Set<number>
-  readonly modified: ModifiedBoxes
+  /** The record indices to write, each once, as they came (`takeUpload`). */
+  readonly upload: ReturnType<typeof createMarkedList>
+  readonly modified: [number[], number[]]
+}
+
+/** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
+ *  turn at its first box, sending every frame's pushes out to the builtin, each number boxed. */
+function noBoxes() {
+  const boxes = [0.5]
+  boxes.length = 0
+  return boxes
 }
 
 export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   objects: [],
   atlas,
-  upload: new Set(),
-  modified: [[], []],
+  upload: createMarkedList(),
+  modified: [noBoxes(), noBoxes()],
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
@@ -137,7 +161,9 @@ export function measure(root: TrackedRoot, field: MeshDistanceField, maxRadius: 
   return measureInto(measured, root, field, maxRadius) ? measured.slice() : undefined
 }
 
-/** Object `at` taken out of the table, its asset let go, its region named; the last takes its place. */
+/** Object `at` taken out of the table, its asset let go, its region named; the last takes its place.
+ *  A record listed past the end stays listed: `takeUpload` leaves it out, and the table reaches that
+ *  index again only by an `addObject`, which lists it anyway. */
 export function removeObject(table: ObjectTable, at: number) {
   const { objects, upload } = table
   const gone = objects[at]
@@ -148,7 +174,6 @@ export function removeObject(table: ObjectTable, at: number) {
     objects[at] = last
     upload.add(at)
   }
-  upload.delete(objects.length)
 }
 
 /** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, which it keeps and writes
@@ -242,15 +267,37 @@ export function updateObject(
   return true
 }
 
-/** The record indices to write, ascending; the set is emptied. */
-export function takeUpload({ objects, upload }: ObjectTable) {
-  const indices = [...upload].filter((i) => i < objects.length).sort((a, b) => a - b)
-  upload.clear()
-  return indices
+const NO_INDICES: readonly number[] = []
+
+/** `indices`, all distinct, ascending: a poll lists them falling, which one walk spares a sort. */
+function ascending(indices: number[]) {
+  const { length } = indices
+  let at = 1
+  while (at < length && indices[at] < indices[at - 1]) at++
+  return at >= length ? indices.reverse() : indices.sort((a, b) => a - b)
 }
 
-/** The regions changed since the last call, per cache. */
-export const takeModified = ({ modified }: ObjectTable): ModifiedBoxes => [
-  modified[0].splice(0),
-  modified[1].splice(0),
-]
+/** The record indices to write, ascending; the list is emptied. A still frame takes none and makes nothing. */
+export function takeUpload({ objects, upload }: ObjectTable): readonly number[] {
+  const { count, list } = upload
+  if (!count) return NO_INDICES
+  const indices = new Array<number>(count)
+  let kept = 0
+  for (let at = 0; at < count; at++) if (list[at] < objects.length) indices[kept++] = list[at]
+  indices.length = kept
+  upload.clear()
+  return ascending(indices)
+}
+
+const NO_BOXES: ModifiedBoxes = [[], []]
+
+/** The regions changed since the last call, per cache: the lists themselves, the table starting new
+ *  ones. A still frame takes none and makes nothing. */
+export function takeModified({ modified }: ObjectTable): ModifiedBoxes {
+  const fromStatic = modified[0],
+    fromFull = modified[1]
+  if (!fromStatic.length && !fromFull.length) return NO_BOXES
+  modified[0] = noBoxes()
+  modified[1] = noBoxes()
+  return [fromStatic, fromFull]
+}

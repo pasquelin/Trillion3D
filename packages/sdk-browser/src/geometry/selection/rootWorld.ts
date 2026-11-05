@@ -20,6 +20,7 @@
 import { boxTransform } from '../../../../math/src/geometry/box.ts'
 import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
+import { rootWritten } from './rootsRevision.ts'
 
 /** A root's world and what its memos hold. */
 export type WorldMemo = {
@@ -35,6 +36,7 @@ export type WorldMemo = {
 /** The world of `root` moved: what is derived from it is taken again at its next read. */
 export function worldMoved(root: Pick<WorldMemo, 'worldAt'>) {
   root.worldAt = (root.worldAt ?? 0) + 1
+  rootWritten()
 }
 
 /** The version `worldMoved` left on `root`: none moved yet is version 0. */

@@ -13,27 +13,8 @@ import {
 import type { AtlasState } from './atlasState.ts'
 import { OBJECT_FLAGS as F } from './layout.ts'
 import { cardRootVisible, measure, rootVisible } from './objectTable.ts'
-import { CACHE_FULL, CACHE_STATIC, createObjectTracker, type TrackedRoot } from './objectTracker.ts'
-
-const field = {
-  mesh: 0,
-  min: [-1, -1, -1],
-  max: [1, 1, 1],
-  mostlyTwoSided: false,
-} as unknown as MeshDistanceField
-const atlas = { reference: () => 0, release: () => undefined } as unknown as AtlasState
-
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-type Root = { -readonly [K in keyof TrackedRoot]: TrackedRoot[K] }
-
-/** A tracker over one root of the given mark, and the flags it gives the placement. */
-function tracked(mark?: number) {
-  const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
-  const root: Root = { mesh: 0, world: { elements: new Float64Array(IDENTITY) }, mark }
-  const roots = [root]
-  tracker.sync(roots, () => false, 0, 1e9)
-  return { tracker, root, roots, flags: () => tracker.sourceOf(0).flags }
-}
+import { CACHE_FULL, CACHE_STATIC, createObjectTracker } from './objectTracker.ts'
+import { atlas, field, IDENTITY, tracked, type Root } from './objectTracker.fixture.ts'
 
 const CASTS = F.castShadow | F.visible
 
