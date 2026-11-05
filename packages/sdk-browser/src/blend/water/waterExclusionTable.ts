@@ -1,3 +1,4 @@
+import { resized } from '../../../../math/src/sequence/resized.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { wordsOf } from '../../gpu/core/wordViews.ts'
@@ -126,11 +127,7 @@ export class WaterExclusionTable {
 
   /** The three rows of the inverse matrix `e` as volume `v`'s, the list grown to hold them. */
   private keepInverse(v: number, e: ArrayLike<number>) {
-    if (12 * (v + 1) > this.inverses.length) {
-      const grown = new Float64Array(this.inverses.length * 2)
-      grown.set(this.inverses)
-      this.inverses = grown
-    }
+    this.inverses = resized(this.inverses, 12 * (v + 1))
     for (let row = 0; row < 3; row++)
       for (let column = 0; column < 4; column++)
         this.inverses[v * 12 + row * 4 + column] = e[column * 4 + row]

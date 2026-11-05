@@ -201,10 +201,12 @@ export type GpuSelection = {
   cutTables(): CutTables | undefined
   /** Bytes the CPU keeps for the placements' boxes (`placementBoxes`): the streamer's reservation counts them. */
   readonly placementBoxesBytes: number
-  /** The world boxes of the placements, the runs of those new or moved since the last call, and their extent
-   *  (`../../geometry/dag/placement/placementBoxes.ts`, followed by `../../lighting/bounce/probes/probeSync.ts`). */
+  /** The world boxes of the placements and the runs of those new or moved since the last call
+   *  (`../../geometry/dag/placement/placementBoxes.ts`, followed by
+   *  `../../lighting/bounce/probes/probeSync.ts`). */
   placementBoxes(): PlacementBoxes
-  /** The extent of those boxes as the last `placementBoxes` left them (`createPlacementBoxes`). */
+  /** The extent of those boxes as the last `placementBoxes` left them (`createPlacementBoxes`): a
+   *  row marked since is not in it, so a reader asks the boxes first. */
   placementExtent(): readonly number[]
   /** Parks placement `world` — its root enters no descent queue — or takes it back. */
   parkWorld(world: number, parked: boolean): void

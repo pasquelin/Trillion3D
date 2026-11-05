@@ -23,8 +23,10 @@ import { coreSources } from '../build/core-sources.ts'
  *  `createWorld`, the pass table of `gpuPassStageOf`, `DIAGNOSTICS`, the light store, the material
  *  graph. A declared value, not a derived one; a pull request that crosses it says why, and raises it.
  *  Raised to 342 000 (3 Nov. 2026) for the world's GPU lifecycle: a lost device given back and asked
- *  again after growing waits, a hidden or left page holding no session (`pageLeave.ts`). */
-const CORE_BUDGET_BYTES = 342_000
+ *  again after growing waits, a hidden or left page holding no session (`pageLeave.ts`).
+ *  Raised to 346 500 (5 Nov. 2026) for the 3.4 kB of issue 1527: a frame's costs paid in code, each
+ *  measured against its bytes, the rows' runs, the marks, a kernel's copies, the metrics by name. */
+const CORE_BUDGET_BYTES = 346_500
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g
