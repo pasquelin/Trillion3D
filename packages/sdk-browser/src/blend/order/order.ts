@@ -11,8 +11,8 @@ import type { WebgpuBlendState } from '../state.ts'
  *
  * A blend pipeline does not write depth (`../pipelines.ts`): two transparent surfaces are
  * therefore separated by nothing other than the order they are encoded in. The encoding plan is a
- * SCENE object — source order, rebuilt only when matrices move — and cannot carry this decision,
- * which depends on the eye.
+ * SCENE object — source order, rebuilt only when a winding flips or a surface is written, or at a
+ * mount — and cannot carry this decision, which depends on the eye.
  *
  * WHAT WE RANK ON: the square of the eye-to-WORLD-box-centre distance of the item, decreasing —
  * farthest first, nearest last. A frank distance, never a normalised depth: the engine convention

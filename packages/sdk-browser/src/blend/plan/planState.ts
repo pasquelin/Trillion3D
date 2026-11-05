@@ -37,6 +37,17 @@ export function planState() {
 /** What the plan draws, built with it, and the items' group. */
 export function planTotals() {
   return {
+    /** Moves at each pass over the plan, rebuilt or found standing (`keepBlendPlan`): what a reader
+     *  held since a plan compares. */
+    planPass: 0,
+    /** Per item, its surface's version as the plan read it. */
+    planVersions: new Uint32Array(0) as Uint32Array<ArrayBuffer>,
+    /** Per item, 1 when its winding was flipped as the plan read its pose (`sidesOf`). */
+    planWindings: new Uint8Array(0) as Uint8Array<ArrayBuffer>,
+    /** The poses were walked since the last pass over the plan (`refreshBlendWorlds`), and whether
+     *  that walk found a winding the plan did not read. */
+    posesWalked: false,
+    windingsFlipped: false,
     /** A blend of the plan filters the display value (`filtersDisplay`), built with the plan. */
     filtersDisplay: false,
     /** The blending modes the plan draws, built with it: what a later change must compile for. */

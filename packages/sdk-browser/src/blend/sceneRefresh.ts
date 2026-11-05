@@ -7,7 +7,7 @@ import {
   itemHlodBits,
   writeBlendItemRecord,
 } from './items.ts'
-import { refreshBlendPlan } from './plan/plan.ts'
+import { keepBlendPlan, refreshBlendPlan } from './plan/plan.ts'
 import { itemFilterWord } from './expand/expansionViews.ts'
 import { forgetViews } from './expand/viewRoom.ts'
 import type { BlendGpuItem } from './state.ts'
@@ -24,9 +24,9 @@ import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
  * (`../frame/render/render.ts`) —, only the poses can have moved: a record holds none of its
  * surface's values, which its record in the material table does (`../materials/table/materialTable.ts`),
  * and each item compares its sixteen matrix words, the moved ones sent as one span
- * (`writeBlendPoses`). What a record reads besides — its flags, its lobe and deformation words —
- * moves with a surface's summary or a texture's sampling (a whole rewrite, the render's
- * `followSceneInputs`) or a new scene (`prepare`).
+ * (`writeBlendPoses`), and the plan is kept where it stands (`keepBlendPlan`). What a record reads
+ * besides — its flags, its lobe and deformation words — moves with a surface's summary or a
+ * texture's sampling (a whole rewrite, the render's `followSceneInputs`) or a new scene (`prepare`).
  */
 export function refreshBlendScene(rt: WebgpuPagesRuntime, device: GPUDevice, posesOnly = false) {
   const { blendState, vis } = rt,
@@ -48,10 +48,14 @@ export function refreshBlendScene(rt: WebgpuPagesRuntime, device: GPUDevice, pos
     blendState.waterRanks = []
     return
   }
-  if (posesOnly) writeBlendPoses(blendState, device.queue, buffer)
-  else writeBlendRecords(rt, device.queue, buffer)
+  if (posesOnly) {
+    const written = writeBlendPoses(blendState, device.queue, buffer)
+    if (blendState.posesWalked && !blendState.windingsFlipped && !written) keepBlendPlan(blendState)
+    else refreshBlendPlan(blendState)
+    return
+  }
+  writeBlendRecords(rt, device.queue, buffer)
   refreshBlendPlan(blendState)
-  if (posesOnly) return
   // A blending or a responsiveness written on a surface starts its compile here, off the frame
   // (`reach.ts`).
   vis.blendPipelines?.reach({
@@ -117,7 +121,8 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
 }
 
 /** The poses alone: each item whose matrix or HLOD 0 actor bit moved writes them, and the span from
- *  the first moved to the last is sent — none when nothing moved. */
+ *  the first moved to the last is sent — none when nothing moved. Returns whether an item's surface
+ *  was written since the plan read it. */
 function writeBlendPoses(
   blendState: WebgpuPagesRuntime['blendState'],
   queue: GPUQueue,
@@ -126,12 +131,15 @@ function writeBlendPoses(
   const items = blendState.blendGpu,
     packed = blendState.itemPacked
   let first = -1,
-    last = -1
-  const ints = blendState.itemInts
+    last = -1,
+    written = false
+  const ints = blendState.itemInts,
+    versions = blendState.planVersions
   for (let i = 0; i < items.length; i++) {
     const pose = items[i].matrix.elements,
       base = i * BLEND_ITEM_WORDS,
       flags = base + ITEM_FLAGS_WORD
+    if (!written && items[i].surface.version !== versions[i]) written = true
     // The HLOD index its placement draws as (`ITEM_HLOD`), beside it.
     const proxied =
       ((ints[flags] & ~(ITEM_HLOD.mask << ITEM_HLOD.shift)) | itemHlodBits(items[i])) >>> 0
@@ -142,8 +150,9 @@ function writeBlendPoses(
     if (first < 0) first = i
     last = i
   }
-  if (first < 0) return
+  if (first < 0) return written
   const at = first * BLEND_ITEM_WORDS * 4
   const bytes = (last - first + 1) * BLEND_ITEM_WORDS * 4
   queue.writeBuffer(buffer, at, packed.buffer, at, bytes)
+  return written
 }
