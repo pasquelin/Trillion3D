@@ -1,3 +1,4 @@
+import type { SelectionMasks } from '../../visibility/passes/selectionMask.ts'
 import type { EffectKind } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { type EffectPassOf } from './targets.ts'
 import type { ValuesOf } from './kindRules.ts'
@@ -166,7 +167,7 @@ export type WebgpuResolveKind<P, V = undefined> = KindResources & {
 }
 
 /** What the frame offers a pass drawn over its display image: the image and the canvas it was
- *  presented to, the visibility identifiers it was drawn from, and the roots they name. */
+ *  presented to, the roots it drew, and the selection's mask it can draw. */
 export type OverlayFrame = {
   /** The composed display colour (`DISPLAY_FORMAT`), drawn over in place. */
   display: GPUTextureView
@@ -177,12 +178,6 @@ export type OverlayFrame = {
   size: readonly [number, number]
   /** Display pixels per CSS pixel. */
   pixelRatio: number
-  /** The visibility identifiers (`visibility/visWords.ts`), at the render size. */
-  ids: GPUTextureView
-  /** The size the identifiers were drawn at, in their texels: the top-left of their target. */
-  idSize: readonly [number, number]
-  /** The page table the identifiers name rows of; each row names its placement. */
-  pages: GPUBuffer
   /** The placements' roots, which a row's placement ranks, and their index by node. */
   layout: RootsOwner
   /** The view-projection the image was drawn with, column-major. */
@@ -190,6 +185,10 @@ export type OverlayFrame = {
   /** The frame's revisions (`../../frame/revisions.ts`): what a pass keeps from frame to frame is
    *  taken again only when the one it reads moved. */
   revisions: FrameRevisions
+  /** The selection's masks the outline draws (`../../visibility/passes/selectionMask.ts`): the mask
+   *  of the roots whose bits `chosen` sets over a rectangle of the display, unjittered, for the
+   *  `nth` outline of the chain, its bytes, and their release. */
+  selection: SelectionMasks
 }
 
 /** One kind of pass on WebGPU that runs after tone mapping, drawn over the display image. */

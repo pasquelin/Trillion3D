@@ -5,6 +5,7 @@ import { OUTLINE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OUTLINE_FORMAT, outlineBytes } from './outline/outlineTarget.ts'
 import {
   boundRect,
+  maskRectOf,
   chooseRoots,
   dropHeld,
   newHeld,
@@ -15,6 +16,7 @@ import {
 } from './outline/outlineHeld.ts'
 import { createOutlinePrograms } from './outline/outlinePrograms.ts'
 import type { OverlayFrame, WebgpuOverlayKind } from './webgpuKinds.ts'
+import type { SelectionMasks } from '../../visibility/passes/selectionMask.ts'
 
 type Programs = Awaited<ReturnType<typeof createOutlinePrograms>>
 
@@ -23,6 +25,9 @@ type Scan = OutlineScan & {
   texture: GPUTexture | undefined
   view: GPUTextureView | undefined
   group: GPUBindGroup | undefined
+  /** The selection's masks the frame draws (`OverlayFrame.selection`), counted and given back with
+   *  the outline's own target. */
+  selection: SelectionMasks | undefined
 }
 
 /** The attachments the passes of every outline share, their views set per frame. */
@@ -60,6 +65,7 @@ function createAttachments(): Attachments {
 function releaseOutline(device: GPUDevice, scan: Scan, held: Held[], att: Attachments) {
   if (scan.texture) retire(device, scan.texture)
   held.forEach((h) => dropHeld(h, device))
+  scan.selection?.release()
   scan.texture = scan.view = scan.group = undefined
   att.target.view = att.display.view = att.canvas.view = undefined as unknown as GPUTextureView
   held.length = scan.width = scan.height = 0
@@ -83,24 +89,17 @@ function resizeScan(device: GPUDevice, programs: Programs, scan: Scan, w: number
   })
 }
 
-/** Points `h.group` at the frame's identifiers and the outline's own buffers, made again only
- *  when one of them moved. */
-function bindSelection(device: GPUDevice, programs: Programs, h: Held, frame: OverlayFrame) {
+/** Points `h.group` at the selection's mask and the outline's uniform, made again only when one
+ *  of them moved. */
+function bindSelection(device: GPUDevice, programs: Programs, h: Held, mask: GPUTextureView) {
   const next = h.identity.next
-  next[0] = frame.ids
-  next[1] = frame.pages
-  next[2] = h.chosen
-  next[3] = h.uniform
-  next.length = 4
+  next[0] = mask
+  next[1] = h.uniform
+  next.length = 2
   if (h.identity.moved() || !h.group)
     h.group = device.createBindGroup({
       layout: programs.selection,
-      entries: sequentialEntries([
-        frame.ids,
-        { buffer: frame.pages },
-        { buffer: h.chosen! },
-        { buffer: h.uniform },
-      ]),
+      entries: sequentialEntries([mask, { buffer: h.uniform }]),
     })
   return h.group
 }
@@ -141,7 +140,9 @@ function encodeOutline(
 
 /**
  * The WebGPU outline (`outline/outlineWgsl.ts`): one `OUTLINE_FORMAT` target at the display's size, which
- * every outline of the chain scans in turn, and two passes each. Before them, the roots the
+ * every outline of the chain scans in turn, and three passes each: the selection's mask over the
+ * rectangle its roots may draw in (`../../visibility/passes/selectionMask.ts`), the scan across it,
+ * the line laid. Before them, the roots the
  * outline's objects draw — each object's subtree, by the node each root draws (`rootSource`), in
  * the scene's own tree — become one bit per root, uploaded only when they change; a page row names
  * its root (`pages[row].placement`), so whatever cluster the cut draws of a selected root, at any
@@ -155,6 +156,7 @@ export async function createWebgpuOutline(device: GPUDevice): Promise<WebgpuOver
     texture: undefined,
     view: undefined,
     group: undefined,
+    selection: undefined,
     width: 0,
     height: 0,
     taken: 0,
@@ -163,14 +165,18 @@ export async function createWebgpuOutline(device: GPUDevice): Promise<WebgpuOver
   const att = createAttachments()
   const release = () => releaseOutline(device, scan, held, att)
   return {
-    /** Bytes of the scan's target as allocated; zero before the first `resize`. */
+    /** Bytes of the scan's target as allocated, and of the selection's masks; zero before the first
+     *  `resize`. */
     get bytes() {
-      return scan.texture ? outlineBytes(scan.width, scan.height) : 0
+      return (
+        (scan.texture ? outlineBytes(scan.width, scan.height) : 0) + (scan.selection?.bytes ?? 0)
+      )
     },
     /** Sizes the scan's target for a `w × h` display; no outline frees everything. */
     resize(w: number, h: number, count: number) {
       if (!count || !w || !h) return release()
       if (held.length > count) held.splice(count).forEach((x) => dropHeld(x, device))
+      scan.selection?.trim(count)
       if (w === scan.width && h === scan.height) return
       resizeScan(device, programs, scan, w, h)
     },
@@ -186,10 +192,15 @@ export async function createWebgpuOutline(device: GPUDevice): Promise<WebgpuOver
       if (!chooseRoots(device, scan, h, outline, frame)) return 0
       const rect = boundRect(scan, h, frame)
       if (!(rect[2] > rect[0] && rect[3] > rect[1])) return 0
+      // One pixel more than the reach: the line's last, weighed by the share it covers.
+      const grow = Math.ceil(outline.thickness * frame.pixelRatio) + 1
+      // The chosen roots drawn again, unjittered, over the rectangle they may draw in, grown so.
+      scan.selection = frame.selection
+      const mask = frame.selection.draw(encoder, h.chosen!, maskRectOf(scan, h, grow), nth)
+      if (!mask) return 0
       writeOutlineUniform(device, h, outline, frame)
-      // One pixel more than the reach for the jitter the identifiers were drawn with.
-      const grow = h.ints[9] + 2
-      const selection = bindSelection(device, programs, h, frame)
+      const selection = bindSelection(device, programs, h, mask)
+      // The mask's draws are counted where they are encoded.
       return encodeOutline(encoder, programs, scan, view, group, att, selection, rect, grow, frame)
     },
     dispose: () => release(),
