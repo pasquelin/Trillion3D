@@ -14,14 +14,13 @@ const rotation = new Float64Array(9)
 const axes = /* @__PURE__ */ new Float64Array(9)
 
 /**
- * Fills the zero-length axes of `axes`. One missing axis is the cross product of the next two
+ * Fills the zero-length axes of `axes`, at least one. One missing axis is the cross product of the next two
  * (cyclic, right-handed); with two missing, the next axis takes an identity column orthogonalised
  * against the kept one; with three, the identity.
  */
 function completeAxes(zx: boolean, zy: boolean, zz: boolean) {
   const zero = [zx, zy, zz]
   const count = +zx + +zy + +zz
-  if (count === 0) return
   if (count === 3) {
     axes.fill(0)
     axes[0] = axes[4] = axes[8] = 1
@@ -127,7 +126,10 @@ export function decomposeMatrix4(
   axes[6] = m[8] * invSZ
   axes[7] = m[9] * invSZ
   axes[8] = m[10] * invSZ
-  completeAxes(sx === 0, sy === 0, sz === 0)
+  const noX = sx === 0,
+    noY = sy === 0,
+    noZ = sz === 0
+  if (noX || noY || noZ) completeAxes(noX, noY, noZ)
   for (let c = 0; c < 3; c++) {
     rotation[c] = axes[c * 3]
     rotation[3 + c] = axes[c * 3 + 1]

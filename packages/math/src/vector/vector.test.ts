@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFile } from 'node:fs/promises'
 import {
   cross2,
+  crossVector3,
   distanceSqVector3,
   distanceVector3,
   dotScalar3,
@@ -13,8 +15,13 @@ import {
   circlePoint,
   plainLength2,
   plainLength3,
-  transformAffinePointRowMajor,
+  subVector3,
+  writeCrossVector3,
+  writeNormalizedVector3,
+  writeVector3,
 } from './vector.ts'
+import { cross, subtract } from './vectorTuple.ts'
+import { assertBits } from '../float/bits.fixture.ts'
 import { hypot3 } from '../float/hypot.ts'
 
 const bitsOf = (value: number) => new BigUint64Array(Float64Array.of(value).buffer)[0]
@@ -117,29 +124,100 @@ test('normalizeVector2: axis vectors become unit, zero stays, (3, 4) within an u
   assert.ok(Math.abs(off[2] - 0.8) <= Number.EPSILON * 0.8, String(off[2]))
 })
 
-test('transformAffinePointRowMajor: three rows of four read at an offset, written at an offset', () => {
-  const m = [-1, -1, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-  const out = new Float64Array(5)
-  transformAffinePointRowMajor(out, m, 1, -1, 2, 2, 3)
-  assert.deepEqual([...out], [0, 0, 9, 21, 33])
-})
-
-test('transformAffinePointRowMajor: a single-precision output rounds each row once', () => {
-  const m = [0.1, 0.2, 0.3, 0.7, 1 / 3, 1 / 7, 1 / 9, 1e-9, 0.11, 0.13, 0.17, 1e8]
-  const x = 1.1,
-    y = -2.3,
-    z = 3.7
-  const out = new Float32Array(3)
-  transformAffinePointRowMajor(out, m, x, y, z)
-  for (let r = 0; r < 3; r++) {
-    const row = m.slice(4 * r, 4 * r + 4)
-    const exact = row[0] * x + row[1] * y + row[2] * z + row[3]
-    assert.ok(Object.is(out[r], Math.fround(exact)), `row ${r}`)
-  }
-})
-
 test('cross2 is the z of the 3D cross product, ax·by − ay·bx', () => {
   assert.equal(cross2(1, 0, 0, 1), 1)
   assert.equal(cross2(0, 1, 1, 0), -1)
   assert.equal(cross2(2, 3, 4, 6), 0)
+})
+
+/** One vector in each kind of array the kernels are called with, and the numbers it holds. */
+const inEachKind = (v: number[]): ArrayLike<number>[] => {
+  const holey = new Array<number>(v.length)
+  const tagged = new Array<unknown>(v.length)
+  tagged[0] = {}
+  v.forEach((x, i) => {
+    holey[i] = x
+    tagged[i] = x
+  })
+  return [
+    Float64Array.from(v),
+    Array.from(v),
+    holey,
+    tagged as number[],
+    { ...v, length: v.length },
+  ]
+}
+
+test('the kernels leave the same bits on every kind of array, their two copies of a line alike', () => {
+  const a = [1.5, -0, 1e300, 0.1, NaN],
+    b = [-0, 2.5, 1e-300, 0.2, 3]
+  for (const x of inEachKind(a))
+    for (const y of inEachKind(b)) {
+      assert.ok(Object.is(dotVector3(x, y), 1.5 * -0 + -0 * 2.5 + 1e300 * 1e-300))
+      assert.ok(Object.is(dotVector3(x, y, 2, 3), 1e300 * 0.2 + 0.1 * 3 + NaN))
+      const crossed = new Float64Array(3)
+      crossVector3(crossed, x, y)
+      assertBits(crossed, [
+        -0 * 1e-300 - 1e300 * 2.5,
+        1e300 * -0 - 1.5 * 1e-300,
+        1.5 * 2.5 - -0 * -0,
+      ])
+      const difference = new Float64Array(3)
+      subVector3(difference, x, y)
+      assertBits(difference, [1.5 - -0, -0 - 2.5, 1e300 - 1e-300])
+    }
+  // Into a plain list and a typed array: single precision rounds, a list does not.
+  for (const out of [[0, 0, 0, 0], new Float64Array(4)]) {
+    writeVector3(out, 1, 0.1, -0, NaN)
+    assertBits(out, [0, 0.1, -0, NaN])
+    writeCrossVector3(out, 1, 1, 2, 3, 4, 5, 6)
+    assertBits(out, [0, 2 * 6 - 3 * 5, 3 * 4 - 1 * 6, 1 * 5 - 2 * 4])
+    writeNormalizedVector3(out, 1, 0, 3, 4)
+    assertBits(out, [0, 0, 3 * (1 / 5), 4 * (1 / 5)])
+    writeNormalizedVector3(out, 1, 1, 0, -0)
+    assertBits(out, [0, 1, 0, -0])
+  }
+  const single = new Float32Array(3)
+  writeVector3(single, 0, 0.1, 0.2, 0.3)
+  assertBits(single, [Math.fround(0.1), Math.fround(0.2), Math.fround(0.3)])
+})
+
+test('a kernel on one array as output and operand reads as it writes, on every kind', () => {
+  for (const make of [Float64Array.from.bind(Float64Array), (v: number[]) => Array.from(v)]) {
+    const a = make([1, 2, 3]),
+      b = make([4, 5, 6])
+    crossVector3(a, a, b)
+    assertBits(a, [-3, 6, -3])
+    const c = make([1, 2, 3])
+    subVector3(c, c, c)
+    assertBits(c, [0, 0, 0])
+    const d = make([3, 4, 0, 9])
+    normalizeVector3(d)
+    assertBits(d, [3 * (1 / 5), 4 * (1 / 5), 0, 9])
+    const e = make([9, 3, 4, 0])
+    normalizeVector3(e, 1)
+    assertBits(e, [9, 3 * (1 / 5), 4 * (1 / 5), 0])
+  }
+})
+
+test("the fresh tuples hold subVector3's and crossVector3's bits, on every kind", () => {
+  const a = [1.5, -0, 1e300],
+    b = [-0, 2.5, 1e300]
+  for (const x of inEachKind(a))
+    for (const y of inEachKind(b)) {
+      assertBits(subtract(x, y), subVector3(new Float64Array(3), a, b))
+      assertBits(cross(x, y), crossVector3(new Float64Array(3), a, b))
+    }
+  assertBits(cross([0, 0, 1], [0, 0, 1]), crossVector3([0, 0, 0], [0, 0, 1], [0, 0, 1]))
+  assertBits(subtract([NaN, 0, -0], [0, 0, 0]), [NaN, 0, -0])
+})
+
+test("the writers' two copies survive the build's minifier, which folds identical arms", async () => {
+  const { transform } = await import('esbuild')
+  const source = await readFile(new URL('./vector.ts', import.meta.url), 'utf8')
+  const { code } = await transform(source, { loader: 'ts', minify: true })
+  for (const name of ['writeCrossVector3', 'writeVector3']) {
+    const body = code.slice(code.indexOf(`function ${name}(`))
+    assert.ok(/^[^}]*\{if\(!Array\.isArray\(\w+\)\)\{/.test(body), name)
+  }
 })

@@ -7,8 +7,11 @@ import {
   normalizeQuaternion,
   quaternionAngle,
   slerpArc,
+  slerpOnArcUnit,
+  slerpQuaternion,
 } from './quaternion.ts'
 import { hypot4 } from '../float/hypot.ts'
+import { assertBits } from '../float/bits.fixture.ts'
 
 const scaledBy = (q: number[], length: number) => q.map((v) => v / length)
 
@@ -77,4 +80,70 @@ test('quaternionAngle: a quarter turn apart is π/2, q against −q is 0', () =>
     ),
     0,
   )
+})
+
+test('slerpOnArcUnit is the slerp, then its normalisation, to the bit', () => {
+  const pairs: [number[], number[]][] = [
+    [
+      [0.1, -0.7, 0.3, 0.6],
+      [-0.2, 0.5, -0.4, -0.7],
+    ], // the shorter way, past a negative dot
+    [
+      [0, 0, 0, 1],
+      [0, 0, 0, 1],
+    ], // the same turn: a line, the result exactly unit
+    [
+      [0.5, 0.5, 0.5, 0.5],
+      [0.5, 0.5, 0.5, 0.5000000001],
+    ], // nearly aligned: a line
+    [
+      [1e-170, 0, 0, 1e-170],
+      [0, 1e-170, 1e-170, 0],
+    ], // squares under the band: the length is hypot4's
+    [
+      [1e170, 0, 0, -1e170],
+      [0, 1e170, 1e170, 0],
+    ], // over it
+    [
+      [0, 0, 0, 0],
+      [-0, -0, -0, -0],
+    ], // no length: the signed zeros stay
+    [
+      [NaN, 0, 0, 1],
+      [0, 0, 0, 1],
+    ],
+    [
+      [Infinity, 0, 0, 1],
+      [0, -Infinity, 0, 1],
+    ],
+  ]
+  for (const [a, b] of pairs)
+    for (const t of [0, -0, 0.25, 1, 1.5, -0.5, NaN]) {
+      const whole = new Float64Array(4)
+      slerpQuaternion(whole, a, 0, b, 0, t)
+      normalizeQuaternion(whole)
+      const arc = slerpArc(new Float64Array(3), 0, a, 0, b, 0)
+      const out = new Float64Array(4)
+      assert.equal(slerpOnArcUnit(out, 0, a, 0, b, 0, t, arc, 0), out)
+      assertBits(out, whole, `${a} ${b} ${t}`)
+    }
+})
+
+test('slerpOnArcUnit reads at its offsets, writes only its four numbers, and may be its input', () => {
+  const a = [0.1, -0.7, 0.3, 0.6],
+    b = [-0.2, 0.5, -0.4, -0.7]
+  const whole = new Float64Array(4)
+  slerpQuaternion(whole, a, 0, b, 0, 0.3)
+  normalizeQuaternion(whole)
+  const arcs = new Float64Array(5)
+  slerpArc(arcs, 2, a, 0, b, 0)
+  const out = new Float64Array(6).fill(7)
+  slerpOnArcUnit(out, 1, [9, ...a], 1, [9, 9, ...b], 2, 0.3, arcs, 2)
+  assertBits(out, [7, ...whole, 7])
+  const first = Float64Array.from([9, ...a])
+  slerpOnArcUnit(first, 1, first, 1, b, 0, 0.3, arcs, 2)
+  assertBits(first, [9, ...whole])
+  const second = Float64Array.from(b)
+  slerpOnArcUnit(second, 0, a, 0, second, 0, 0.3, arcs, 2)
+  assertBits(second, whole)
 })
