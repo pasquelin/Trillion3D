@@ -114,20 +114,33 @@ test('the scene’s water asks for the front layer at every level that traces, w
   )
 })
 
-test('the rays through the scene’s triangles are on by default, their biases the reference’s in metres, and follow their settings', () => {
+test('the rays through the scene’s triangles are off by default, as the reference has them on a device that traces no ray in hardware, their biases the reference’s in metres, and follow their settings', () => {
   const read = createReflectionSettingsReader()
   const context: Record<string, unknown> = {}
   const first = read(context)
-  assert.equal(first.hardwareTraces, true)
+  assert.equal(first.hardwareTraces, false)
   assert.deepEqual(
     [first.hardwareBias, first.hardwareNormalBias, first.hardwarePullbackBias],
     [0.001, 0.001, 0.08],
   )
-  context.reflectionHardwareRayTracing = false
+  context.reflectionHardwareRayTracing = true
   context.hardwareRayTracingPullbackBias = 0.16
   const changed = read(context)
-  assert.equal(changed.hardwareTraces, false)
+  assert.equal(changed.hardwareTraces, true, 'a project turns them on')
   assert.equal(changed.hardwarePullbackBias, 0.16)
+  // The hit lighting lights the triangles these rays meet: asking it asks them, the switch left off.
+  for (const ask of [
+    { reflectionHardwareRayTracingHitLighting: true },
+    { hardwareRayTracingLightingMode: 'hitLightingForReflections' },
+  ]) {
+    const lit = createReflectionSettingsReader()({ ...ask })
+    assert.equal(lit.hardwareTraces, true, JSON.stringify(ask))
+  }
+  const refused = createReflectionSettingsReader()({
+    reflectionHardwareRayTracingHitLighting: true,
+    hardwareRayTracingHitLightingAllowed: false,
+  })
+  assert.equal(refused.hardwareTraces, false, 'a hit lighting the scalability forbids asks nothing')
 })
 
 test('the roughness fade is held between a thousandth and one, as the width a roughness is divided by', () => {

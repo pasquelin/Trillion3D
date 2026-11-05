@@ -170,7 +170,8 @@ export const SCENE_CULL_UNDRAWN = 2
 
 /** What a ray's `flags` choose: the first hit, ignoring the faces toward the ray or those away from it, the shadow
  *  rule (the placements that cast none), the translucent primitives left out, the near hits passed by, the stand-ins of
- *  first-person objects met, the placements this image's culling left out by size or distance met all the same (`sceneCullWgsl.ts`). */
+ *  first-person objects met, the placements this image's culling left out by size or distance met all the same (`sceneCullWgsl.ts`), the translucent
+ *  surfaces the cards hold met all the same (`stLeavesOut`). */
 const SCENE_TRACE_FLAGS = {
   anyHit: 1,
   cullFront: 2,
@@ -188,6 +189,7 @@ const SCENE_TRACE_FLAGS = {
   accumulate: 8192,
   meetCulled: 16384,
   shortWalk: 32768,
+  meetCarded: 65536,
 } as const
 
 const R = RAY_TRACING_RECORD_AT
@@ -240,6 +242,7 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_ACCUMULATE: SCENE_TRACE_FLAGS.accumulate,
   ST_MEET_CULLED: SCENE_TRACE_FLAGS.meetCulled,
   ST_SHORT_WALK: SCENE_TRACE_FLAGS.shortWalk,
+  ST_MEET_CARDED: SCENE_TRACE_FLAGS.meetCarded,
   ST_UNDRAWN: SCENE_CULL_UNDRAWN,
   ST_CULL_WORDS: SCENE_CULL_WORDS,
   ST_CULL_LOW: SCENE_CULL_LOW,
@@ -247,6 +250,7 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_MATERIAL_WORDS: TRACED_MATERIAL_WORDS,
   ST_MATERIAL_FLAGS_AT: TRACED_MATERIAL_AT.flags,
   ST_MATERIAL_TRANSLUCENT: TRACED_MATERIAL_FLAGS.translucent,
+  ST_MATERIAL_CARDED: TRACED_MATERIAL_FLAGS.carded,
   ST_WORLD_SPACE_ROOT: WORLD_SPACE_ROOT,
 })
 /** The least exponent a node's scale takes, the compiler's (`RAY_TRACING_MIN_EXPONENT`). */
@@ -280,6 +284,17 @@ var<private> stSteps:u32;
  *  or it wears a sky material (ST_SKY) and the ray does not meet it (ST_MEET_SKY, a path tracer's camera ray): the project excludes the sky (excludesSky), or the ray is a path tracer's (ST_PATH_RAY), which ignores that setting. */
 fn stSkipsTranslucent(flags:u32)->bool{
  return ((flags&ST_ALL_TRANSLUCENT)!=0u&&(stRay.flags&ST_MEET_TRANSLUCENT)==0u)||((stRay.flags&ST_SKIP_TRANSLUCENT)!=0u&&stParams.skipsTranslucentSections!=0u&&(flags&ST_TRANSLUCENT)!=0u)||((flags&ST_SKY)!=0u&&(stParams.excludesSky!=0u||(stRay.flags&ST_PATH_RAY)!=0u)&&(stRay.flags&ST_MEET_SKY)==0u);
+}
+/** Whether the trace in progress leaves out the primitive of the record record, whose flags are flags, met through the placement placement
+ *  (stSkipsTranslucent), but for a translucent surface the cards hold, which a ray that asks it (ST_MEET_CARDED) meets (ST_MATERIAL_CARDED,
+ *  \`showsInCards\`, of the material words stMaskWord finds): a ray that reads the cards where it stops reads the pane they hold there, not
+ *  the core behind it, which no card holds at that depth. An actor's record that names no material is left out. A ray that does not ask
+ *  reads nothing of the table. */
+fn stLeavesOut(placement:u32,record:u32,flags:u32)->bool{
+ if(!stSkipsTranslucent(flags)){return false;}
+ if((stRay.flags&ST_MEET_CARDED)==0u){return true;}
+ let word=stMaskWord(placement,record,flags);
+ return word==NO_INDEX||(stTable[word+ST_MATERIAL_FLAGS_AT]&ST_MATERIAL_CARDED)==0u;
 }`
 
 /** With the `reach` variant (`sceneTraceWgsl`), where a trace stopped by its step bound had got to: the distance of the triangle that found the bound spent (the ray's tMax where none did, or the trace was whole), read once `stTrace` has returned and `stComplete` is false. */
@@ -341,6 +356,19 @@ fn stChild(nd:StNode,slot:u32,inst:StInstance)->WideChild{
 }
 /** The three floats from word at of the table. */
 fn stVec3(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stTable[at],stTable[at+1u],stTable[at+2u]));}`
+
+/** `stMaskWord`: where in the table begin the material words the any-hit test reads for a triangle of the record `record`, whose flags are `flags`, met through the placement `placement`: the placement's, or, for an HLOD
+ *  actor's record, the actor's own — at the rank of the material its record names (`RAY_TRACING_RECORD_AT.primitive`), from `stParams.actorWord` —, since the placement an actor is walked through is the world's, which wears no
+ *  surface of an actor's. `NO_INDEX` for an actor's record that names none (a file from before it did): its triangles are kept. */
+export const MASK_WORD = wgslBlock(
+  'MASK_WORD',
+  [NO_INDEX],
+  `fn stMaskWord(placement:u32,record:u32,flags:u32)->u32{
+ if((flags&ST_IS_ACTOR)==0u){return stParams.materialWord+placement*ST_MATERIAL_WORDS;}
+ let rank=stTable[record*ST_RECORD_WORDS+ST_RECORD_PRIMITIVE];
+ return select(stParams.actorWord+rank*ST_MATERIAL_WORDS,NO_INDEX,rank==NO_INDEX);
+}`,
+)
 
 /** The default any-hit test, which keeps every triangle: a program that lists the mask (`sceneMaskWgsl.ts`) replaces it. */
 const ST_MASK_KEEPS_DEFAULT = wgslFn(
@@ -453,7 +481,7 @@ fn stActor(dir:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->StHit
  let at=record*ST_RECORD_WORDS;
  let nodes=stTable[at+ST_RECORD_NODES];
  let flags=stTable[at+ST_RECORD_FLAGS];
- if(nodes==0u||stSkipsTranslucent(flags)){return best;}
+ if(nodes==0u||stLeavesOut(dir.placement,record,flags)){return best;}
  // The actor's instance keeps the directory's placement, whose transform it is walked in; the any-hit test (stMaskKeeps) reads the actor's own material words, by the record's flag and the material rank it names.
  let inst=StInstance(dir.placement,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],dir.mirrored,(flags&ST_TWO_SIDED)!=0u,(cell&ST_OBJECT_MASK)-1u,NO_INDEX,stMasked(dir.placement,record,flags));
  let hit=stBlas(origin,direction,best.distance,inst);
@@ -491,7 +519,7 @@ fn stEnter(w:u32,best:StHit)->StHit{
  let nodes=stTable[at+ST_RECORD_NODES];
  if(nodes==0u){return best;}
  let flags=stTable[at+ST_RECORD_FLAGS];
- if(stSkipsTranslucent(flags)){return best;}
+ if(stLeavesOut(w,record,flags)){return best;}
  // A ray that meets only the translucent surfaces passes the placements whose material is not.
  if((stRay.flags&ST_ONLY_TRANSLUCENT)!=0u&&(stTable[stParams.materialWord+w*ST_MATERIAL_WORDS+ST_MATERIAL_FLAGS_AT]&ST_MATERIAL_TRANSLUCENT)==0u){return best;}
  let entry=placementEnter(w,stParams.eyeXY,stParams.eyeZ,stRay.origin,stRay.direction);
@@ -517,7 +545,11 @@ fn stNode(){
  if(stBoxesLeft==0u){stComplete=false;stDone=true;}
 }`
 
-const stTraceWgsl = (reach: boolean, shortWalk: boolean, visit: string) => `/** The trace of ray: see the library's comment. */
+const stTraceWgsl = (
+  reach: boolean,
+  shortWalk: boolean,
+  visit: string,
+) => `/** The trace of ray: see the library's comment. */
 fn stTrace(ray:StRay)->StHit{
  stRay=ray;
  stDone=false;
@@ -633,6 +665,7 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false, shor
       rayTriangleBarycentric,
       pow2FromExponent,
       NO_INDEX,
+      MASK_WORD,
       ST_MASK_KEEPS_DEFAULT,
       ST_MASKED_DEFAULT,
       ST_ACCUMULATES_DEFAULT,

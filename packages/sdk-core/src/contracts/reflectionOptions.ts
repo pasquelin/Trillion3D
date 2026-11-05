@@ -101,11 +101,16 @@ import {
  * trace and the environment (`reflectionRadianceCacheStochasticInterpolation`, true: one probe of the eight, drawn by the interpolation weights, as
  * the reference does; false: the eight, weighed), read through a sphere round each probe scaled by `reflectionRadianceCacheReprojectionRadiusScale` (10).
  *
- * THE SCENE THROUGH ITS TRIANGLES (`reflectionHardwareRayTracing`, on): where the scene has acceleration structures, the rays the screen missed go through the scene's triangles (`../lighting/rays/sceneTrace/`) instead of
- * being marched through the field: from `reflectionHardwareRayTracingBias` (0.1 cm) along the ray, or from where the screen
+ * THE SCENE THROUGH ITS TRIANGLES (`reflectionHardwareRayTracing`, off; DEVIATION, declared: the reference's is on. Walked by a compute program — no
+ * WebGPU device traces rays in hardware —, they cost long-district's lake 15 ms of an image of 49, Emerald's square 4.8 ms, Bistro's street 3.7 ms,
+ * for no difference seen at any of those views. On, they cost their walk and the reading of the scene's acceleration structures, and a thin thing a
+ * mirror shows near it, which the field melts, keeps its shape; open, on: their dithered hand-over to the field's answer, 50 to 150 m off, draws a
+ * band on a lake; the hit lighting, which lights the triangles they meet, casts them whatever this says): where the scene has acceleration
+ * structures, the rays the screen missed go through the scene's
+ * triangles (`../lighting/rays/sceneTrace/`) instead of being marched through the field: from `reflectionHardwareRayTracingBias` (0.1 cm) along the ray, or from where the screen
  * stopped knowing it less `hardwareRayTracingPullbackBias` (the screen probes' shared one, 8 cm), off the surface by `reflectionHardwareRayTracingNormalBias`
  * (0.1 cm) along its normal as far as the ray leans on it, to the longest ray, culling the back faces of the primitives that are not
- * two-sided and passing the translucent ones; the surface cache is read at the triangle it meets, with the cone of the ray, the
+ * two-sided and passing the translucent ones but the panes the cards hold (`ST_MEET_CARDED`); the surface cache is read at the triangle it meets, with the cone of the ray, the
  * hit bringing no light where no card gives any, and a trace that stopped after `surfaceCacheHardwareRayTracingMaxIterations`
  * triangles having met nothing keeping the field's answer (one that met a triangle keeps its hit's light). A ray that meets nothing goes on as a march's would: to the screen's far trace, which
  * begins where the ray leaves the scene trace's culling radius, then to the environment. Off, or where the scene has
@@ -204,7 +209,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     number('reflectionSampleSceneColorNormalThreshold', 85, [0, 180]),
     flag('reflectionHeightFog', true),
     flag('reflectionHiResSurface', true),
-    gatedFlag('reflectionHardwareRayTracing', true, 'rayTracingEnable'),
+    gatedFlag('reflectionHardwareRayTracing', false, 'rayTracingEnable'),
     nonNegative('reflectionHardwareRayTracingBias', 0.1, CENTIMETRES_NOTE),
     nonNegative('reflectionHardwareRayTracingNormalBias', 0.1, CENTIMETRES_NOTE),
     nonNegative('reflectionHardwareRayTracingFirstPersonMinimumHitDistance', 4, CENTIMETRES_NOTE),
@@ -401,6 +406,12 @@ export interface ReflectionSettings {
   skylightLeakAlbedo: number
 }
 
+/** Whether the reflections cast their mirror rays through the scene's triangles where the scene has acceleration structures: asked
+ *  (`reflectionHardwareRayTracing`), and marched through the field first, the scene stage taking the rays the march leaves. */
+export const castsSceneRays = (
+  settings: Pick<ReflectionSettings, 'hardwareTraces' | 'marchesField'>,
+) => settings.hardwareTraces && settings.marchesField
+
 type Density = ReturnType<typeof densityOf>
 
 /** The blocks of pixels a ray is traced for, across and down, and the neighbours' rays the reconstruction reads at most: the level's
@@ -498,9 +509,10 @@ export function resolveReflections(
   const enabled = level !== 'off'
   const knobs = REFLECTION_LEVEL_KNOBS[enabled ? level : DEFAULT_REFLECTION_LEVEL]
   const density = densityOf(values, knobs)
+  const hit = hitLightingOf(values)
   return {
     traced: values,
-    hit: hitLightingOf(values),
+    hit,
     level,
     enabled,
     block: density.block,
@@ -509,6 +521,8 @@ export function resolveReflections(
     reconstructionMinWeight: knobs.reconstructionMinWeight,
     ...frontLayerOf(values, probes, enabled, knobs, density, water),
     ...marchOf(values, probes, knobs),
+    // The hit lighting lights the triangles these rays meet: asking it asks them.
+    hardwareTraces: values.reflectionHardwareRayTracing || hit.on,
     marchesField: enabled && probes.values.screenProbeSceneTraces && knobs.sceneTraces,
     ...denoiserOf(values),
     ...lobeOf(values, probes, knobs, enabled),
@@ -538,7 +552,6 @@ function marchOf(values: ReflectionValues, probes: ScreenProbeSettings, knobs: R
     sampleSceneColor: sample === 2 || (sample === 1 && screenTraces),
     heightFog: values.reflectionHeightFog,
     hiResSurface: values.reflectionHiResSurface,
-    hardwareTraces: values.reflectionHardwareRayTracing,
     hardwareBias: values.reflectionHardwareRayTracingBias / CENTIMETRES_PER_METRE,
     hardwareNormalBias: values.reflectionHardwareRayTracingNormalBias / CENTIMETRES_PER_METRE,
     hardwarePullbackBias: probes.values.hardwareRayTracingPullbackBias,

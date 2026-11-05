@@ -220,7 +220,7 @@ test('the scene stage meets the translucent surfaces and has the hit lighting li
   // Only where the hit lighting runs this image (the view tells so while its kernels compile).
   assert.match(
     lit,
-    /select\(ST_SKIP_TRANSLUCENT,ST_MEET_TRANSLUCENT,hitLightOn\(\)&&hitLightRefractions\(\)>0u\)/,
+    /select\(ST_SKIP_TRANSLUCENT\|ST_MEET_CARDED,ST_MEET_TRANSLUCENT,hitLightOn\(\)&&hitLightRefractions\(\)>0u\)/,
   )
   assert.match(
     lit,
@@ -228,7 +228,8 @@ test('the scene stage meets the translucent surfaces and has the hit lighting li
   )
   const none = reflectionTraceShader(false, true)
   assert.ok(
-    !none.includes('hitLightRefractions') && none.includes('ST_SKIP_TRANSLUCENT|ST_CULL_BACK'),
+    !none.includes('hitLightRefractions') &&
+      none.includes('ST_SKIP_TRANSLUCENT|ST_MEET_CARDED|ST_CULL_BACK'),
   )
 })
 

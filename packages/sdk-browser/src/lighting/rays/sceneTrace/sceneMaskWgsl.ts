@@ -35,7 +35,7 @@ import {
 } from '../../reflections/translucency/materialWords.ts'
 import { CORNER_WORD } from './sceneHitCornersWgsl.ts'
 import { NO_SCENE_MASKS, sceneMaskKey, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
-import { SCENE_TRACE_BINDINGS, sceneTraceLayoutEntries } from './sceneTraceWgsl.ts'
+import { MASK_WORD, SCENE_TRACE_BINDINGS, sceneTraceLayoutEntries } from './sceneTraceWgsl.ts'
 
 /** @internal The bindings of the any-hit test, in the scene trace's group, past the trace's (from `first`): the colour atlas's lanes and page table, the sampler of the maps, the surfaces' records and the graph frame (which a graph's mask is read and clocked by). The triangles' corners it reads are in the trace's geometry. */
 export const sceneMaskBindings = (first: number) => {
@@ -92,19 +92,6 @@ export const sceneMaskBindEntries = (
 }
 
 const M = TRACED_MATERIAL_AT
-
-/** `stMaskWord`: where in the table begin the material words the any-hit test reads for a triangle of the record `record`, whose flags are `flags`, met through the placement `placement`: the placement's, or, for an HLOD
- *  actor's record, the actor's own — at the rank of the material its record names (`RAY_TRACING_RECORD_AT.primitive`), from `stParams.actorWord` —, since the placement an actor is walked through is the world's, which wears no
- *  surface of an actor's. `NO_INDEX` for an actor's record that names none (a file from before it did): its triangles are kept. */
-export const MASK_WORD = wgslBlock(
-  'MASK_WORD',
-  [NO_INDEX],
-  `fn stMaskWord(placement:u32,record:u32,flags:u32)->u32{
- if((flags&ST_IS_ACTOR)==0u){return stParams.materialWord+placement*ST_MATERIAL_WORDS;}
- let rank=stTable[record*ST_RECORD_WORDS+ST_RECORD_PRIMITIVE];
- return select(stParams.actorWord+rank*ST_MATERIAL_WORDS,NO_INDEX,rank==NO_INDEX);
-}`,
-)
 
 /** `stMasked`: whether the surface of a record met through a placement is masked (`TRACED_MASK_FLAGS.masked`), asked once per instance so that an opaque surface never reads its triangles' cutout: false for an actor's record that names no material. */
 const MASKED = wgslFn(

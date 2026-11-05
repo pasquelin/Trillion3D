@@ -57,7 +57,11 @@ test('a transmissive surface is translucent, bends its rays and lets its attenua
   ])
   assert.equal(words[A.ior], 1.5)
   assert.deepEqual([...words.subarray(A.through, A.through + 3)], [0.5, 1, 1])
-  assert.equal(flagsOf(words, 0), TRACED_MATERIAL_FLAGS.worn | TRACED_MATERIAL_FLAGS.translucent)
+  // Not blended, it stands in the cards as well (`showsInCards`).
+  assert.equal(
+    flagsOf(words, 0),
+    TRACED_MATERIAL_FLAGS.worn | TRACED_MATERIAL_FLAGS.translucent | TRACED_MATERIAL_FLAGS.carded,
+  )
 })
 
 test('a blended surface is translucent with its opacity as coverage and lets nothing through its coverage', () => {
@@ -79,6 +83,26 @@ test('a blended surface is translucent with its opacity as coverage and lets not
   assert.deepEqual([...words.subarray(A.through, A.through + 3)], [0, 0, 0])
   assert.equal(words[A.ior], 1)
   assert.ok((flagsOf(words, 0)! & TRACED_MATERIAL_FLAGS.translucent) !== 0)
+})
+
+test('a transmissive pane stands in the cards, a blended surface, water and an opaque one do not', () => {
+  const surface = {
+    baseColor: [1, 1, 1],
+    metalness: 0,
+    roughness: 0.05,
+    emissive: [0, 0, 0],
+    opacity: 1,
+  }
+  const words = tracedMaterialsOf([
+    { worn: { surface: { ...surface, transmission: 0.85 } } },
+    { worn: { surface: { ...surface, transmission: 0.85, transparent: true } } },
+    { worn: { surface: { ...surface, transmission: 0.85, water: true } } },
+    { worn: { surface } },
+    {},
+  ])
+  const carded = (rank: number) =>
+    (flagsOf(words, rank * TRACED_MATERIAL_WORDS)! & TRACED_MATERIAL_FLAGS.carded) !== 0
+  assert.deepEqual([0, 1, 2, 3, 4].map(carded), [true, false, false, false, false])
 })
 
 test('the reader assembles with the path and holds no backtick', () => {

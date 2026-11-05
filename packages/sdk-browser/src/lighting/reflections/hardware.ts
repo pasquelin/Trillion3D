@@ -5,7 +5,10 @@ import { waterFrontOf } from '../../blend/water/waterReflection.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
-import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import {
+  castsSceneRays,
+  type ReflectionSettings,
+} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { ScreenReflection } from './gpu.ts'
 import { hardwareKernelKey, hardwareReflectionMaker } from './reflectionPipelines.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
@@ -17,7 +20,7 @@ import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
  * field stage before it counts every ray, and this stage, which binds no counters, only refines a mirror's.
  */
 function wants(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
-  return settings.hardwareTraces && settings.marchesField && rt.views.active === rt.views.main
+  return castsSceneRays(settings) && rt.views.active === rt.views.main
 }
 
 /** Whether this image's reflections want the scene trace made for their rays (`LightingInputs.probes`): the lighting then keeps it for the image

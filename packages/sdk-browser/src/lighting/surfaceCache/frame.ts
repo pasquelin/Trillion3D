@@ -52,6 +52,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { createNoFieldRead } from '../distanceField/view.ts'
 import { hasRayTracing } from '../rays/sceneTrace/runtimeRays.ts'
+import { castsSceneRays } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
 import { createHitCards } from '../reflections/hitCards.ts'
 import { takeCardRowsShort } from './capture/cardRowCount.ts'
@@ -340,21 +341,24 @@ export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrame
 
 /** The distance the cards are kept to, in centimetres: as far as a reflected ray can meet a surface, at least the half side of the global
  *  distance field's outermost clipmap, as a ray that meets a surface with no card answers black. A ray marched through the field ends at that
- *  clipmap's box, whose corner is the farthest it meets one; one traced in hardware goes its whole length. The field's view distance where it
- *  makes no clipmap; where the scene has acceleration structures and the rays through them are culled (`rayTracingCulling` over 0), the culling
- *  radius (`rayTracingCullingRadius`) in its place. */
-function reachOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
-  const hardware = hasRayTracing(rt)
-  if (hardware && state.settings.rayTracingCulling > 0)
-    return state.settings.rayTracingCullingRadius
+ *  clipmap's box, whose corner is the farthest it meets one; a mirror ray through the scene's triangles — the scene has acceleration structures
+ *  and the reflections cast them (`castsSceneRays`) — goes its whole length, the culled objects met as the others
+ *  (`ST_MEET_CULLED`); the other rays through the triangles, which do not meet the culled objects, as far as the culling radius where they
+ *  are culled (`rayTracingCulling` over 0, `rayTracingCullingRadius`). The field's view distance where it makes no clipmap. */
+export function reachOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
+  const reflections = rt.distanceFields?.reflections(rt.context)
+  const longestRay = (reflections?.traceDistance ?? 0) * CM
+  const scene = hasRayTracing(rt)
+  const traced = scene && reflections && castsSceneRays(reflections) ? longestRay : 0
+  // The other rays through the triangles meet nothing past the culling radius, where it culls.
+  const culled =
+    scene && state.settings.rayTracingCulling > 0 ? state.settings.rayTracingCullingRadius : 0
   const settings = fieldSettingsOf(rt, state)
   const clipmaps = numClipmaps(settings)
-  if (clipmaps === 0) return settings.globalDistanceFieldViewDistance
+  if (clipmaps === 0) return Math.max(traced, culled, settings.globalDistanceFieldViewDistance)
   const extent = clipmapExtent(settings, clipmaps - 1)
-  const reflections = rt.distanceFields?.reflections(rt.context)
-  if (!reflections?.marchesField) return extent
-  const longestRay = reflections.traceDistance * CM
-  return Math.max(extent, hardware ? longestRay : Math.min(longestRay, extent * SQRT3))
+  const marched = reflections?.marchesField ? Math.min(longestRay, extent * SQRT3) : 0
+  return Math.max(extent, marched, traced, culled)
 }
 
 /** How far from an eye the cache keeps cards, centimetres: its reach and the capture's margin past it. */
