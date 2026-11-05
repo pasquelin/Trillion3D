@@ -7,7 +7,7 @@ import { setBit } from '../../../../../math/src/scalar/bits.ts'
 import { sizedBuffer } from '../../../gpu/core/sizedBuffer.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { OUTLINE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import { appendRootsUnder } from '../../../frame/render/movedNode.ts'
+import { appendTargetRoots, placedRevision } from '../../../frame/render/targetRoots.ts'
 import {
   createWebgpuBindIdentity,
   type WebgpuBindIdentity,
@@ -31,7 +31,7 @@ export type Held = {
   words: Uint32Array<ArrayBuffer>
   ints: Int32Array<ArrayBuffer>
   chosen: GPUBuffer | undefined
-  /** One bit per root, and the ranks it sets: storage kept, grown only (`appendUnder`). */
+  /** One bit per root, and the ranks it sets: storage kept, grown only (`appendTargetRoots`). */
   bits: Uint32Array<ArrayBuffer>
   ranks: number[]
   count: number
@@ -109,7 +109,7 @@ export function chooseRoots(
   const roots = layout.selectionRoots.length
   const kept = keeps(
     h.chosenAt,
-    revisions.scene,
+    placedRevision(revisions.scene, frame.placed),
     revisions.resources,
     roots,
     layout.rootIndex.revision,
@@ -117,8 +117,10 @@ export function chooseRoots(
   if (kept && h.objects === outline.objects) return h.count
   h.objects = outline.objects
   scan.taken++
-  let count = 0
-  for (const node of outline.objects) count = appendRootsUnder(layout, node, h.ranks, count)
+  // A loaded model's rows that change placement as its cells stream move the scene's revision; a
+  // model moved among the page's nodes, the shape's.
+  const targets = frame.placed?.of(outline.objects) ?? outline.objects
+  const count = appendTargetRoots(layout, targets, h.ranks, 0)
   h.count = count
   const ranks = h.ranks
   const words = Math.max(1, bitWords(roots))

@@ -3,6 +3,7 @@ import type { EffectKind } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { type EffectPassOf } from './targets.ts'
 import type { ValuesOf } from './kindRules.ts'
 import type { RootsOwner } from '../../frame/render/movedNode.ts'
+import type { PlacedTargets } from '../../api/query/types.ts'
 import type { FrameRevisions } from '../../frame/revisions.ts'
 import type { PostFrame } from '../finish/finish.ts'
 import { createWebgpuBloom } from './webgpuBloom.ts'
@@ -180,6 +181,9 @@ export type OverlayFrame = {
   pixelRatio: number
   /** The placements' roots, which a row's placement ranks, and their index by node. */
   layout: RootsOwner
+  /** The nodes a page names as the roots name them, a loaded model one placement at a time
+   *  (`EngineContext.placedTargets`); absent, each node as it is. */
+  placed?: PlacedTargets
   /** The view-projection the image was drawn with, column-major. */
   viewProj: ArrayLike<number>
   /** The frame's revisions (`../../frame/revisions.ts`): what a pass keeps from frame to frame is

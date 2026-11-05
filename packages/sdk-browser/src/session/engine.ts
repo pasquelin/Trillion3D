@@ -173,6 +173,7 @@ function engineContext(
     readPage: (url) => streamer.read(url, streamer.signal),
     admitPages: (pages) => streamer.admit(pages),
     onContentRefused: session.options.onContentRefused,
+    placedTargets: session.options.placedTargets,
     readGeometryPage: (url, own, priority) =>
       streamer.readBytes(url, own ?? streamer.signal, priority),
     geometryPageFailed: streamer.failed,

@@ -2,7 +2,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { SelectionUniforms } from '../../gpu/core/selection.ts'
 import { createViewFilter } from '../../geometry/selection/viewFilter.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { appendRootsUnder } from './movedNode.ts'
+import { appendNodeRoots, placedRevision } from './targetRoots.ts'
 import { hiddenFromViews } from './hiddenFromViews.ts'
 import { hzbOccludedRanks } from '../../visibility/hzbOcclusion/occludedRoots.ts'
 import { writeViewClipPlaneAtEye } from './viewClip.ts'
@@ -57,8 +57,8 @@ export function writeCutViewSet(
   uniforms.filter = filter.update(
     filtering ? cam.viewSet : undefined,
     layout.selectionRoots.length,
-    (node, out, at) => appendRootsUnder(layout, node, out, at),
-    run.gate.revisions.scene,
+    (node, out, at) => appendNodeRoots(layout, rt.context.placedTargets, node, out, at),
+    placedRevision(run.gate.revisions.scene, rt.context.placedTargets),
     forced,
     occluded,
   )
