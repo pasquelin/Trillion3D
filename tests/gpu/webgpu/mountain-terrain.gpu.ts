@@ -1,11 +1,12 @@
-// The generated mountain watershed drawn whole by the WebGPU page raster: its 18 592 triangles all
-// selected, the landscape filling the image, the river visible through its valley, the lighting and
-// the material strata telling surfaces apart. The scene is the repository's own fixture, compiled
-// by the bench runner before the proofs run.
+// The generated mountain watershed drawn whole by the WebGPU page raster: seen from straight above,
+// where no slope hides another, its exact leaves (`pixelError` 0) draw all its 18 592 triangles over
+// the image; seen from its slope, as the engine cuts it, the landscape fills the image, the river
+// visible through its valley, the lighting and the material strata telling surfaces apart. The scene
+// is the repository's own fixture, compiled by the bench runner before the proofs run.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MIB } from '../../../packages/math/src/constants.ts'
-import { openTestScene } from '../../kit/device/renderHarness.ts'
+import { openTestScene, type TestScene } from '../../kit/device/renderHarness.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { settle } from '../world/proofWorld.ts'
 import { FIXED_EXPOSURE } from '../frame/facingWorld.ts'
@@ -32,42 +33,62 @@ function readLandscape(pixels: Uint8Array) {
 }
 
 test(
-  'the mountain watershed is drawn whole, its river and strata visible',
+  'the mountain watershed draws every leaf from above, and from its slope its river and strata',
   { timeout: 120_000 },
   async () => {
     const errors: string[] = []
-    const reading = await runOnDawn(
-      async () => {
-        const world = await openTestScene({
-          id: 'terrain-proof',
-          width: 900,
-          height: 620,
-          pixelRatio: 2,
-          folder: 'tests/fixtures/scenes/mountain-terrain',
-          texturePoolBytes: 64 * MIB,
-          position: [10.5, 8.2, 12.5],
-          target: [0, 1.1, 0],
-          // The image is held once the exposure has come to what the lit terrain asks: a fixed one is there from the first image.
-          options: FIXED_EXPOSURE,
-        })
-        try {
-          const metrics = await settle(world)
-          return {
-            metrics,
-            size: [world.canvas.width, world.canvas.height],
-            ...readLandscape(new Uint8Array(await world.capture())),
-          }
-        } finally {
-          world.dispose()
+    /** The terrain from `position` towards `target`, held, in a canvas of its own (`id`): its
+     *  metrics, its image's size and reading. The exposure is fixed: the image is held once it has
+     *  come to what the lit terrain asks, and a fixed one is there from the first image. */
+    const view = async (
+      id: string,
+      position: [number, number, number],
+      target: [number, number, number],
+      options?: TestScene['options'],
+    ) => {
+      const world = await openTestScene({
+        id,
+        width: 900,
+        height: 620,
+        pixelRatio: 2,
+        folder: 'tests/fixtures/scenes/mountain-terrain',
+        texturePoolBytes: 64 * MIB,
+        position,
+        target,
+        options: { ...FIXED_EXPOSURE, ...options },
+      })
+      try {
+        const metrics = await settle(world)
+        return {
+          metrics,
+          size: [world.canvas.width, world.canvas.height],
+          ...readLandscape(new Uint8Array(await world.capture())),
         }
-      },
+      } finally {
+        await world.dispose()
+      }
+    }
+    const [above, reading] = await runOnDawn(
+      async () => [
+        // A hair off the vertical: a view straight down has no up.
+        await view('terrain-above', [0, 60, 0.01], [0, 0, 0], { pixelError: 0 }),
+        await view('terrain-proof', [10.5, 8.2, 12.5], [0, 1.1, 0]),
+      ],
       null,
       errors,
     )
-    console.log(JSON.stringify({ ...reading, metrics: undefined }))
+    const drawn = above.metrics?.drawnTriangles
+    console.log(
+      JSON.stringify({
+        ...reading,
+        metrics: undefined,
+        above: { ...above, metrics: undefined, drawn },
+      }),
+    )
     assert.deepEqual(errors, [])
-    assert.ok(reading.metrics, 'the image is held')
-    assert.equal(reading.metrics.selectedTriangles, 18592)
+    assert.ok(above.metrics && reading.metrics, 'the images are held')
+    assert.equal(drawn, 18592, 'from above, every leaf is drawn')
+    assert.ok(above.visible > 150_000, 'from above, the landscape occupies the image')
     assert.deepEqual(reading.size, [1800, 1240])
     assert.ok(reading.visible > 150_000, 'the landscape occupies a meaningful image area')
     assert.ok(reading.river > 8, 'the river remains visible through the mountain valley')
