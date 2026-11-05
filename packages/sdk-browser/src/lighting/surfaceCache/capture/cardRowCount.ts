@@ -58,6 +58,6 @@ export function takeCardRowsShort(run: object) {
 export const cardRowCountSubmitted = (run: object) => void counts.submitted(run)
 
 /** The image's encoder is never submitted: what it was to copy is read never. */
-export const cardRowCountDropped = (run: object) => void counts.peek(run)?.ring.dropped()
+export const cardRowCountDropped = (run: object) => void counts.dropped(run)
 
 export const releaseCardRowCount = (run: object) => void counts.dispose(run)

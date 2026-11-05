@@ -72,7 +72,7 @@ export function descentRequests(label: string, holdImages = 0) {
     /** After the frame's submit: the copy maps. */
     submitted: rings.submitted,
     /** The image's encoder is never submitted: what it was to copy is read never. */
-    dropped: (owner: object) => void rings.peek(owner)?.ring.dropped(),
+    dropped: (owner: object) => void rings.dropped(owner),
     /** Whether a copy of the owner's is on its way. */
     flying: (owner: object) => (rings.peek(owner)?.ring.held() ?? 0) > 0,
     release: (owner: object) => void rings.dispose(owner),
