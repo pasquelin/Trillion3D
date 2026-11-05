@@ -67,7 +67,7 @@ function sidesOf(item: BlendGpuItem, renverse: boolean) {
  * material. ONE pass holds every translucent item, the transmissive ones among the blends, sorted
  * together by distance, so a transmissive layer and a blend in front of each other compose right.
  */
-export function refreshBlendPlan(blendState: WebgpuBlendState) {
+export function refreshBlendPlan(blendState: WebgpuBlendState, walked = false) {
   const items = blendState.blendGpu
   const entries: number[] = []
   blendState.waterItems.length = 0
@@ -82,10 +82,10 @@ export function refreshBlendPlan(blendState: WebgpuBlendState) {
     versions = (blendState.planVersions = resized(blendState.planVersions, items.length))
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
-    const winding = matrixWindingCw(item.matrix.elements)
-    windings[i] = +winding
+    // `walked`: the poses' walk just before this plan read each winding that can have moved.
+    if (!walked) windings[i] = +matrixWindingCw(item.matrix.elements)
     versions[i] = item.surface.version
-    const sides = sidesOf(item, winding),
+    const sides = sidesOf(item, windings[i] === 1),
       vertexCull = sides.length === MAX_SIDES
     const mode = blendingOf(sides[0])
     if (mode) {
@@ -112,8 +112,7 @@ export function refreshBlendPlan(blendState: WebgpuBlendState) {
   blendState.planPass++
   // A plan with no walk of the poses before it read poses no `boxPoses` holds, and only those say
   // that a winding did not flip.
-  if (!blendState.posesWalked) blendState.boxPosesHeld = 0
-  blendState.posesWalked = false
+  if (!walked) blendState.boxPosesHeld = 0
   forgetViews(blendState)
 }
 
@@ -130,7 +129,6 @@ export function refreshBlendPlan(blendState: WebgpuBlendState) {
 export function keepBlendPlan(blendState: WebgpuBlendState) {
   blendState.planPass++
   blendState.planMoved = true
-  blendState.posesWalked = false
 }
 
 /**

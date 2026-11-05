@@ -21,6 +21,18 @@ test('sameMatrixBits tells the sign of a zero and keeps a NaN equal to itself; s
   assert.equal(sameElements(held, now), true, 'by value, -0 is 0')
 })
 
+test('the matrix comparisons look at all sixteen elements, the first as the last', () => {
+  const held = Array.from({ length: 16 }, (_, k) => k + 1)
+  assert.equal(sameMatrixBits(held, held.slice()), true)
+  assert.equal(sameMatrixFloat32(held, held.slice()), true)
+  for (let k = 0; k < 16; k++) {
+    const now = held.slice()
+    now[k] += 0.5
+    assert.equal(sameMatrixBits(held, now), false, `bits: element ${k}`)
+    assert.equal(sameMatrixFloat32(held, now), false, `float32: element ${k}`)
+  }
+})
+
 test('sameMatrixFloat32: a double that rounds to the held float32 matches, one step off does not', () => {
   const now = Float64Array.from({ length: 16 }, (_, k) => 0.1 * (k + 1))
   const held = new Float32Array(20)

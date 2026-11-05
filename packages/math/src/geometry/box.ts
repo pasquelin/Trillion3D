@@ -205,22 +205,13 @@ export function boxUnionBox(out: Float64Array, o: number, box: ArrayLike<number>
 }
 
 /**
- * Whether every corner of the box of bounds `min…max` has `w` exactly 1 under `m`: the last row
- * of `m` is `0, 0, 0, 1` and every bound finite, so each product of the row is a zero and their sum
- * plus 1 is 1. The divide by `w` is then skipped, and so is the product by `1 / w`, which leaves
- * every value — NaN, signed zero and infinity — as it is.
+ * Whether every corner of the box of bounds `min…max` has `w` exactly 1 under an affine matrix:
+ * its last row is `0, 0, 0, 1` and every bound finite, so each product of the row is a zero and
+ * their sum plus 1 is 1. The divide by `w` is then skipped, and so is the product by `1 / w`, which
+ * leaves every value — NaN, signed zero and infinity — as it is.
  */
-function unitW(
-  m: ArrayLike<number>,
-  minX: number,
-  minY: number,
-  minZ: number,
-  maxX: number,
-  maxY: number,
-  maxZ: number,
-) {
+function unitW(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number) {
   return (
-    isAffineMatrix4(m) &&
     Number.isFinite(minX) &&
     Number.isFinite(minY) &&
     Number.isFinite(minZ) &&
@@ -247,7 +238,7 @@ export function boxCornersInto(
   maxZ: number,
   m: ArrayLike<number>,
 ) {
-  transformCorners(out, o, minX, minY, minZ, maxX, maxY, maxZ, m, true, false)
+  transformCorners(out, o, minX, minY, minZ, maxX, maxY, maxZ, m, false)
 }
 
 /**
@@ -257,9 +248,9 @@ export function boxCornersInto(
  *
  * The corners of `boxCornersInto`, in its order, folded into six bound locals from the values
  * `boxEmpty` writes and with the min and max of `boxExpandByPoint`; `out` is written once at the
- * end: the bits of the union of `boxCornersInto`'s corners (`box.test.ts`). Where `unitW` holds,
- * the divide by `w` is skipped as there. On an affine `m` the same bits come first from
- * `boundsByColumn`, a quarter of the products.
+ * end: the bits of the union of `boxCornersInto`'s corners (`box.test.ts`). On an affine `m` the
+ * same bits come from `boundsByColumn`, a quarter of the products, and where a bound it reaches is
+ * not finite from `foldUnitW`, no divide, each product taken once (`unitW`).
  */
 export function boxTransform(
   out: Float64Array,
@@ -268,7 +259,6 @@ export function boxTransform(
   bo: number,
   m: ArrayLike<number>,
 ) {
-  if (isAffineMatrix4(m) && boundsByColumn(out, o, box, bo, m)) return
   const minX = box[bo],
     minY = box[bo + 1],
     minZ = box[bo + 2],
@@ -279,13 +269,77 @@ export function boxTransform(
     writeBounds(out, o, minX, minY, minZ, maxX, maxY, maxZ)
     return
   }
-  const affine = unitW(m, minX, minY, minZ, maxX, maxY, maxZ)
-  transformCorners(out, o, minX, minY, minZ, maxX, maxY, maxZ, m, !affine, true)
+  const affine = isAffineMatrix4(m)
+  if (affine && boundsByColumn(out, o, box, bo, m)) return
+  if (affine && unitW(minX, minY, minZ, maxX, maxY, maxZ)) foldUnitW(out, o, box, bo, m)
+  else transformCorners(out, o, minX, minY, minZ, maxX, maxY, maxZ, m, true)
+}
+
+/** Where `foldUnitW` holds its products, a call's alone. */
+const PRODUCTS = new Float64Array(18)
+
+/**
+ * The fold of `transformCorners` where `unitW` holds, for what `boundsByColumn` leaves it, a
+ * bound that is not finite: no divide, and each corner's row the sum of three of the eighteen products, in
+ * the order of `transformPointRowOf`, so each is taken once. The case then costs what the corners
+ * cost before the column was tried first (`transformCorners` with its divide: 71 ns against 56). It
+ * takes the box and no numbers (`boundsByColumn`), and writes last.
+ */
+function foldUnitW(
+  out: Float64Array,
+  o: number,
+  box: ArrayLike<number>,
+  bo: number,
+  m: ArrayLike<number>,
+) {
+  const p = PRODUCTS,
+    minX = box[bo],
+    minY = box[bo + 1],
+    minZ = box[bo + 2],
+    maxX = box[bo + 3],
+    maxY = box[bo + 4],
+    maxZ = box[bo + 5]
+  for (let row = 0; row < 3; row++) {
+    const at = row * 6,
+      a = m[row],
+      b = m[row + 4],
+      c = m[row + 8]
+    p[at] = a * minX
+    p[at + 1] = a * maxX
+    p[at + 2] = b * minY
+    p[at + 3] = b * maxY
+    p[at + 4] = c * minZ
+    p[at + 5] = c * maxZ
+  }
+  const m12 = m[12],
+    m13 = m[13],
+    m14 = m[14]
+  let loX = Infinity,
+    loY = Infinity,
+    loZ = Infinity,
+    hiX = -Infinity,
+    hiY = -Infinity,
+    hiZ = -Infinity
+  for (let i = 0; i < 8; i++) {
+    const a = i & 1,
+      b = 2 + ((i >> 1) & 1),
+      c = 4 + (i >> 2),
+      x = p[a] + p[b] + p[c] + m12,
+      y = p[6 + a] + p[6 + b] + p[6 + c] + m13,
+      z = p[12 + a] + p[12 + b] + p[12 + c] + m14
+    loX = Math.min(loX, x)
+    loY = Math.min(loY, y)
+    loZ = Math.min(loZ, z)
+    hiX = Math.max(hiX, x)
+    hiY = Math.max(hiY, y)
+    hiZ = Math.max(hiZ, z)
+  }
+  writeBounds(out, o, loX, loY, loZ, hiX, hiY, hiZ)
 }
 
 /**
- * `boxTransform` by column and not by corner, for an affine `m`: writes the bounds and returns true;
- * or writes nothing and returns false, for an inverted box or when a bound would not be finite. It
+ * `boxTransform` by column and not by corner, for an affine `m` and a box not inverted: writes the
+ * bounds and returns true; or writes nothing and returns false when a bound would not be finite. It
  * takes the box and no numbers: a double passed to a call that V8 does not inline is a heap
  * allocation.
  *
@@ -309,7 +363,6 @@ function boundsByColumn(
     maxX = box[bo + 3],
     maxY = box[bo + 4],
     maxZ = box[bo + 5]
-  if (boundsAreEmpty(minX, minY, minZ, maxX, maxY, maxZ)) return false
   const m0 = m[0],
     m1 = m[1],
     m2 = m[2],
@@ -349,10 +402,9 @@ function boundsByColumn(
   return true
 }
 
-/** The eight corners of the bounds by `m`, its sixteen entries read once: each divided by its `w`
- *  when `divide`, then written flat at `o` (`boxCornersInto`), or, when `fold`, grown into six
- *  bound locals written once at `o` (`boxTransform`; the bounds are arguments, so `out` may hold
- *  them). */
+/** The eight corners of the bounds by `m`, its sixteen entries read once, each divided by its `w`:
+ *  written flat at `o` (`boxCornersInto`), or, when `fold`, grown into six bound locals written once
+ *  at `o` (`boxTransform`; the bounds are arguments, so `out` may hold them). */
 function transformCorners(
   out: Float64Array,
   o: number,
@@ -363,7 +415,6 @@ function transformCorners(
   maxY: number,
   maxZ: number,
   m: ArrayLike<number>,
-  divide: boolean,
   fold: boolean,
 ) {
   const m0 = m[0],
@@ -391,16 +442,11 @@ function transformCorners(
   for (let i = 0; i < 8; i++) {
     const lx = i & 1 ? maxX : minX,
       ly = i & 2 ? maxY : minY,
-      lz = i & 4 ? maxZ : minZ
-    let x = transformPointRowOf(m0, m4, m8, m12, lx, ly, lz),
-      y = transformPointRowOf(m1, m5, m9, m13, lx, ly, lz),
-      z = transformPointRowOf(m2, m6, m10, m14, lx, ly, lz)
-    if (divide) {
-      const mw = 1 / transformPointRowOf(m3, m7, m11, m15, lx, ly, lz)
-      x *= mw
-      y *= mw
-      z *= mw
-    }
+      lz = i & 4 ? maxZ : minZ,
+      mw = 1 / transformPointRowOf(m3, m7, m11, m15, lx, ly, lz),
+      x = transformPointRowOf(m0, m4, m8, m12, lx, ly, lz) * mw,
+      y = transformPointRowOf(m1, m5, m9, m13, lx, ly, lz) * mw,
+      z = transformPointRowOf(m2, m6, m10, m14, lx, ly, lz) * mw
     if (fold) {
       loX = Math.min(loX, x)
       loY = Math.min(loY, y)

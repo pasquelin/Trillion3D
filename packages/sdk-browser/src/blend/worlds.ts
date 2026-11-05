@@ -51,43 +51,35 @@ export function refreshBlendBounds(item: BlendGpuItem) {
  * Which pose moved is read here rather than asked of a list of moved nodes: a write that moved none,
  * a light dimmed, names none, and a row or a composed child moves under no node. Each box taken
  * again has its key record marked for the next send (`keyStale`), and a winding is read only where
- * the pose can have moved, what the plan asks (`windingsFlipped`): the same doubles have the same
- * determinant. Returns the number of items whose box was rebuilt.
+ * the pose can have moved and held for the plan (`planWindings`): the same doubles have the same
+ * determinant. Returns whether a winding flipped, which only a new plan can follow.
  */
 export function refreshBlendWorlds(
   blendState: Pick<
     WebgpuBlendState,
-    | 'blendGpu'
-    | 'boxPoses'
-    | 'boxPosesHeld'
-    | 'keyStale'
-    | 'planWindings'
-    | 'posesWalked'
-    | 'windingsFlipped'
+    'blendGpu' | 'boxPoses' | 'boxPosesHeld' | 'keyStale' | 'planWindings'
   >,
 ) {
   const items = blendState.blendGpu,
     count = items.length,
     known = blendState.boxPosesHeld,
-    windings = blendState.planWindings,
+    windings = (blendState.planWindings = resized(blendState.planWindings, count)),
     poses = (blendState.boxPoses = resized(blendState.boxPoses, count * 16)),
     stale = (blendState.keyStale = resized(blendState.keyStale, count))
-  let repris = 0,
-    flipped = false
+  let flipped = false
   for (let i = 0; i < count; i++) {
     const item = items[i],
       pose = item.matrix.elements,
       at = i * 16
     if (item.worldBox && i < known && item.pageBox && sameMatrixBits(poses, pose, at)) continue
-    flipped ||= +matrixWindingCw(pose) !== windings[i]
+    const winding = +matrixWindingCw(pose)
+    flipped ||= winding !== windings[i]
+    windings[i] = winding
     if (!item.worldBox) continue
     refreshBlendBounds(item)
     copyMatrix4(poses, pose, at)
     stale[i] = 1
-    repris++
   }
   blendState.boxPosesHeld = count
-  blendState.posesWalked = true
-  blendState.windingsFlipped = flipped
-  return repris
+  return flipped
 }

@@ -60,11 +60,11 @@ test('a moved pose sends its sixteen words alone, a material written since no re
   assert.deepEqual(writes.spans(), [{ offset: 0, size: items.length * RECORD }])
   const whole = blendState.itemPacked.slice()
   writes.clear()
-  refreshBlendScene(rt, device, true)
+  refreshBlendScene(rt, device, 'unmoved')
   assert.deepEqual(writes.spans(), [], 'no pose moved: nothing is sent')
   matrices[1].makeTranslation(5, 1, 0)
   matrices[2].makeTranslation(7, 0, 2)
-  refreshBlendScene(rt, device, true)
+  refreshBlendScene(rt, device, 'unmoved')
   assert.deepEqual(writes.spans(), [{ offset: RECORD, size: 2 * RECORD }])
   for (let i = 0; i < items.length; i++) {
     const record = blendState.itemPacked.subarray(i * BLEND_ITEM_WORDS, (i + 1) * BLEND_ITEM_WORDS)
@@ -81,6 +81,6 @@ test('a moved pose sends its sixteen words alone, a material written since no re
   items[2].surface.baseColor = [0, 0.5, 1]
   items[2].surface.version++
   refreshWebgpuMaterials(rt, true)
-  refreshBlendScene(rt, device, true)
+  refreshBlendScene(rt, device, 'unmoved')
   assert.deepEqual(writes.spans(), [], 'no item record')
 })

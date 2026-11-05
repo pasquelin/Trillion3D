@@ -8,7 +8,6 @@ import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
 import { advanceImageNumber } from '../loop/imageNumber.ts'
 import { followFirstImage } from '../loop/firstImage.ts'
 import { requestFrameTargets } from '../prepare/targetGrant.ts'
-import { refreshBlendWorlds } from '../../blend/worlds.ts'
 import { refreshBlendScene } from '../../blend/sceneRefresh.ts'
 import { followBlendScene } from '../../blend/resources.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -166,11 +165,10 @@ function drawFrameInputs(
   if ((worldsMoved || blendState.proxiesMoved) && gpuDevice) {
     // A blended row turned to draw as its HLOD 0 actor or back writes its items' flags too.
     blendState.proxiesMoved = false
-    if (worldsMoved) refreshBlendWorlds(blendState)
     // Records, boxes and the plan follow the scene, not the camera: it is here, and nowhere in
     // the image, that the transparent list is walked again — its poses alone while no material
     // moved (`refreshBlendScene`).
-    refreshBlendScene(rt, gpuDevice, true)
+    refreshBlendScene(rt, gpuDevice, worldsMoved ? 'moved' : 'unmoved')
   }
 }
 
