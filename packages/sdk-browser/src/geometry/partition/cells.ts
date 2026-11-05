@@ -100,6 +100,8 @@ interface CellsState extends ReturnType<typeof streamingParts> {
   share: PartitionShare
   /** The placement of its model this one is (`pose`): its instance of the world DAG. */
   instance: number
+  /** Whether that placement is shown (`show`): hidden, every row it places is parked. */
+  shown: boolean
   index: ReturnType<typeof createCellIndex>
   decodes: ReturnType<typeof createDecodes<number, CellRows>>
   pageDecodes: ReturnType<typeof createDecodes<IndexPage, PageBody>>
@@ -183,6 +185,7 @@ function createState(inputs: Inputs, share: PartitionShare, self: object): Cells
     inputs,
     share,
     instance: 0,
+    shown: true,
     index,
     decodes: createDecodes<number, CellRows>(),
     pageDecodes: createDecodes<IndexPage, PageBody>(),
@@ -242,7 +245,8 @@ function planFrame(
   const settings = io.streaming
   if (settings) Object.assign(streaming, settings)
   // A scene with no world DAG parks its rows while the view only loads; a world's words hide the rest.
-  frame.hidden = !activatesCells(streaming) && !io.world
+  // A hidden placement parks them whatever the view.
+  frame.hidden = (!activatesCells(streaming) && !io.world) || !s.shown
   s.rows.follow()
   const local = s.view(eye, axis, up, io.time)
   s.sizing.frame(local.rung, io)
@@ -370,6 +374,12 @@ export function createPartitionCells(
     pose(world: () => Float64Array, placed = 0) {
       frame.world = world
       s.instance = placed
+    },
+    /** The placement is shown or hidden — its model and every node above it visible or not, as
+     *  its world writes the model's own rows (`session/world/models/models.ts`): hidden, every
+     *  row it places is parked from the next frame on, its cells kept; shown, drawn again. */
+    show(shown: boolean) {
+      s.shown = shown
     },
     /** The world roots its HLOD cells are drawn from: the cut's world cells serve those of the
      *  world DAG it packs, whose instance at this placement's pose draws them. */

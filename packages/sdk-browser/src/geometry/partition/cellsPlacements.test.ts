@@ -92,3 +92,31 @@ test('a placement joining a running session grows the rows it shares under its g
     for (let row = 0; row < rows.capacity; row++)
       if (rows.live[row] && !before[at].live[row]) assert.ok(told.has(`${at}:${row}`), `row ${row}`)
 })
+
+test('a placement hidden parks its rows, its cells kept, and draws them again once shown', async () => {
+  // Its model, or a node above it, hidden (`PartitionCells.show`): no row of it draws.
+  const partition = world(),
+    { cells, links, bytes } = partition
+  await opened(cells, bytes, false)
+  const { port, held } = io(bytes)
+  for (const name of ['near.json', 'far.json']) held.add(cellUrl(name))
+  await settled(cells, between, port, noBudget)
+  const drawn = live(links)
+  assert.ok(drawn[0]! > 0, 'its cells drawn')
+  cells.show(false)
+  await settled(cells, between, port, noBudget)
+  assert.deepEqual(live(links), [0, 0], 'every row parked')
+  assert.equal(cells.stats().held, 2, 'its cells kept placed')
+  cells.show(true)
+  await settled(cells, between, port, noBudget)
+  assert.deepEqual(live(links), drawn, 'drawn again as they were')
+})
+
+test('a placement hidden before its first view is primed draws none of the cells it places', async () => {
+  // A model joining hidden: its world writes it so (`show`) before its cells are primed.
+  const { cells, links, bytes } = world()
+  cells.show(false)
+  await opened(cells, bytes, false)
+  assert.ok(cells.stats().held > 0, 'its cells placed')
+  assert.deepEqual(live(links), [0, 0], 'none drawn')
+})

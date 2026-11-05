@@ -4,7 +4,7 @@
 // asked to open again: no cause of a reopen is left but a lost device and an option.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { Group, Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import { placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
@@ -56,7 +56,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve))
 test('a model the scene gains is handed to the session, its cells first, then each source', async () => {
   const { joins, session, calls, members, add } = world()
   joins.opened([])
-  const loaded = model(2, [{ pose() {} }])
+  const loaded = model(2, [{ pose() {}, show() {} }])
   add(loaded)
   joins.reconcile(members, session)
   assert.ok(joins.flying, 'a join is in flight until the session has taken it')
@@ -84,7 +84,7 @@ test('no session, no join: the next opening takes the model', () => {
 
 test('a model the scene loses is parked, its cells let go, and drawn again when it comes back', () => {
   const { joins, session, calls, members, add, scene, models } = world()
-  const loaded = model(2, [{ pose() {} }])
+  const loaded = model(2, [{ pose() {}, show() {} }])
   add(loaded)
   joins.opened(members)
   const { rowed } = models.drawsOf(loaded)
@@ -135,7 +135,7 @@ test('a session that follows no partition refuses a model with cells, by name', 
   const { joins, session, said, members, add } = world()
   joins.opened([])
   delete session.preparePartitions
-  add(model(1, [{ pose() {} }]))
+  add(model(1, [{ pose() {}, show() {} }]))
   joins.reconcile(members, session)
   await joins.flying
   assert.match(said[0][1], /follows no partition/)
@@ -184,7 +184,7 @@ test('the cells of a model placed again are placed under the session’s growth:
   // second's place theirs on those rows, which the session reads already.
   const { joins, session, calls, members, add } = world()
   joins.opened([])
-  const cells = () => ({ pose() {}, placement: cells })
+  const cells = () => ({ pose() {}, show() {}, placement: cells })
   const first = model(1, [cells()])
   add(first)
   joins.reconcile(members, session)
@@ -195,4 +195,23 @@ test('the cells of a model placed again are placed under the session’s growth:
   joins.reconcile(members, session)
   await joins.flying
   assert.deepEqual(calls, ['grow 1→2', 'prepare under growth', 'follow'])
+})
+
+test('the cells of a placement are shown as its world writes its model: hidden with it', async () => {
+  const { joins, session, members, scene, models } = world()
+  joins.opened([])
+  const told: boolean[] = []
+  const loaded = model(1, [{ pose() {}, show: (shown: boolean) => void told.push(shown) }])
+  const group = new Group()
+  group.add(loaded)
+  scene.add(group)
+  members.add(loaded)
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.equal(told.at(-1), true, 'joined shown')
+  // The world writes the model hidden — it, or a node above it, no longer visible.
+  models.pose(loaded, false)
+  assert.equal(told.at(-1), false)
+  models.pose(loaded, true)
+  assert.equal(told.at(-1), true)
 })
