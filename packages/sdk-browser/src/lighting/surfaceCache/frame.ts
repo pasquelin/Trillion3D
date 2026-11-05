@@ -339,7 +339,7 @@ export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrame
   rt.distanceFields?.settings ??
   resolveSettingsInto(GLOBAL_DISTANCE_FIELD_RULES, rt.context, state.field)
 
-/** The distance the cards are kept to, in centimetres: as far as a reflected ray can meet a surface, at least the half side of the global
+/** @internal The distance the cards are kept to, in centimetres: as far as a reflected ray can meet a surface, at least the half side of the global
  *  distance field's outermost clipmap, as a ray that meets a surface with no card answers black. A ray marched through the field ends at that
  *  clipmap's box, whose corner is the farthest it meets one; a mirror ray through the scene's triangles — the scene has acceleration structures
  *  and the reflections cast them (`castsSceneRays`) — goes its whole length, the culled objects met as the others

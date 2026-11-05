@@ -131,7 +131,7 @@ test('the rays through the scene’s triangles are off by default, as the refere
   // The hit lighting lights the triangles these rays meet: asking it asks them, the switch left off.
   for (const ask of [
     { reflectionHardwareRayTracingHitLighting: true },
-    { hardwareRayTracingLightingMode: 'hitLightingForReflections' },
+    { hardwareRayTracingLightingMode: 'hitLightingForReflections' as const },
   ]) {
     const lit = createReflectionSettingsReader()({ ...ask })
     assert.equal(lit.hardwareTraces, true, JSON.stringify(ask))
