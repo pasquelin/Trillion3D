@@ -5,7 +5,7 @@ import {
   type HairStrands,
 } from '../../../sdk-core/src/hair/hairStrandsFile.ts'
 import type { ByteMeter } from '../geometry/cluster/byteMeter.ts'
-import { readSidecar } from '../geometry/cluster/sidecarFile.ts'
+import { sidecarReader } from '../geometry/cluster/sidecarFile.ts'
 
 /** The strands of a cache, read the first time it is called and kept, a rejection too: the read
  *  outlives the strands being switched off and on. */
@@ -23,15 +23,13 @@ export function hairStrandsReader(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
 ): HairStrandsReader | undefined {
-  if ((metadata as unknown as { hairStrands?: unknown }).hairStrands === undefined) return undefined
-  let reading: Promise<HairStrands> | undefined
-  return () =>
-    (reading ??= readSidecar(
-      metadata,
-      'hairStrands',
-      assertHairStrandsSection,
-      base,
-      signal,
-      meter,
-    ).then((file) => parseHairStrands(new Uint8Array(file!.bytes))))
+  return sidecarReader(
+    metadata,
+    'hairStrands',
+    assertHairStrandsSection,
+    (bytes) => parseHairStrands(bytes),
+    base,
+    signal,
+    meter,
+  )
 }

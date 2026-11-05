@@ -12,7 +12,7 @@ import { isCancelled, pixelRatioOf } from './engine/common.ts'
 import { resolvedFamilies } from './engine/familySettings.ts'
 import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
 import { readMeshCards } from '../lighting/surfaceCache/cardsLoad.ts'
-import { readRayTracing } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
+import { rayTracingReader } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import { hairStrandsReader } from '../hair/strandsLoad.ts'
 import {
   readVolumetricLightmap,
@@ -21,7 +21,6 @@ import {
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
 import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'
-import type { RayTracing } from '../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/store.ts'
 import { createScenePlanarReflectionStore } from '../../../sdk-core/src/scene/planarReflection/store.ts'
@@ -149,7 +148,6 @@ function engineContext(
   lights: Awaited<ReturnType<typeof sessionLights>>,
   distanceFields: MeshDistanceField[] | undefined,
   meshCards: MeshCards[] | undefined,
-  rayTracing: RayTracing | undefined,
   volumetricLightmap: ReadLightmap | undefined,
 ): EngineContext {
   const { canvas, metadata, signal, diagnosticChannel, diagnose } = session
@@ -189,7 +187,7 @@ function engineContext(
     ...lights,
     distanceFields,
     meshCards,
-    rayTracing,
+    rayTracingFile: rayTracingReader(metadata, inputs.base, signal, unmetered),
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
     lightProfileFile: lightProfileReader(inputs.base, signal),
@@ -242,11 +240,10 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
   const { indices, streamer, preload } = inputs.pageSources
   const lights = await sessionLights(session, inputs.base)
   // The sidecars the cache carries, read together: the meshes' distance fields and cards, none for a cache whose meshes built
-  // none, and the primitives' acceleration structures, none for a cache whose primitives built none. One that fails stops the
-  // others' reads.
+  // none. One that fails stops the other's read.
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
-  const [distanceFields, meshCards, rayTracing] = await Promise.all([
+  const [distanceFields, meshCards] = await Promise.all([
     readDistanceFields(
       session.metadata,
       inputs.base,
@@ -255,7 +252,6 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
       inputs.pageSources.pageCache.readRange,
     ),
     readMeshCards(session.metadata, inputs.base, reading, unmetered),
-    readRayTracing(session.metadata, inputs.base, reading, unmetered),
   ]).catch((error) => {
     failed.abort(error)
     throw error
@@ -274,7 +270,6 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
     lights,
     distanceFields,
     meshCards,
-    rayTracing,
     volumetricLightmap,
   )
   const engine = inputs.factory(context)

@@ -29,10 +29,9 @@ test('the feedback prioritises the pages only where the setting is on (default o
 
 test('the rays write the feedback wherever the scene has acceleration structures, whether or not the direct light is traced', () => {
   const buffer = {} as GPUBuffer
-  const file = {}
-  assert.equal(feedbackWritten(buffer, file), true)
-  assert.equal(feedbackWritten(undefined, file), false)
-  assert.equal(feedbackWritten(buffer, undefined), false)
+  assert.equal(feedbackWritten(buffer, true), true)
+  assert.equal(feedbackWritten(undefined, true), false)
+  assert.equal(feedbackWritten(buffer, false), false)
 })
 
 test("the scene trace's view carries the culling of the placements: the radius in metres, the angle, the two switches, the camera's direction, the instances' draw distance scale", () => {
