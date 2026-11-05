@@ -113,7 +113,8 @@ function placementUpdates(check: () => void, engine: Engine) {
 function partitionJoins(check: () => void, join: Inputs['partitionsJoin']) {
   return {
     /** The index pages of `cells` catalogued, their roots counted and bound, the cells the view
-     *  reaches placed (`primePartitions`): before the rows they place are handed to the engine. */
+     *  reaches placed (`primePartitions`): before the rows they place are handed to the engine —
+     *  or, a model placed again, under its growth, the engine reading them already. */
     preparePartitions: (...args: Parameters<Inputs['partitionsJoin']['prime']>) => (
       check(),
       join.prime(...args)

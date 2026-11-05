@@ -49,17 +49,24 @@ export type CellFrameIo = {
 /** Structurally a `FrameBudget`, kept internal. */
 export type CellBudget = { admits(): boolean; spend(): void }
 
-/** Kept internal as a frame's: the streamer's verified read, the decodes, the catalogue. */
+/** Kept internal as a frame's: the streamer's verified read, the decodes, the catalogue; and, for
+ *  a partition joining a running session (`running`), the session's growth and update. */
 export type CellPrimeIo = Pick<
   CellFrameIo,
   'decode' | 'decodePage' | 'admit' | 'forget' | 'streaming'
 > & {
   read(url: string, priority?: number): Promise<Uint8Array>
+  /** The session a partition joins, whose engines read the rows already — those it shares with
+   *  another placement of its model among them (`PartitionCells.placement`): they grow in place
+   *  under its growth (`grow`) and the rows written are told it (`update`), as at any frame.
+   *  Absent at an open: the engines read the rows whole once they are placed. */
+  running?: Required<Pick<CellFrameIo, 'grow' | 'update'>>
 }
 
 /** Runs `frame` from `eye` to completion on an unbounded budget, as the initial load — no cell held
  *  back from loading —, what it asks read through `io.read` — a failure throws, the open fails —,
- *  each round waiting on the reads and the `decodes` it asked; the bytes read. */
+ *  each round waiting on the reads and the `decodes` it asked, under the running session's growth
+ *  and update when it joins one (`running`); the bytes read. */
 export async function primeFrames(
   eye: ArrayLike<number>,
   io: CellPrimeIo,
@@ -78,7 +85,8 @@ export async function primeFrames(
     request(urls: readonly string[], priority?: number) {
       for (const url of urls) if (!landed.has(url)) reads.push(read(url, priority))
     },
-    update() {},
+    update: io.running?.update ?? (() => {}),
+    grow: io.running?.grow,
     initialLoad: true,
   }
   for (;;) {

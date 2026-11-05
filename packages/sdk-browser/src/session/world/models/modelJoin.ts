@@ -12,9 +12,11 @@ import { createDeferred } from '../../../../../sdk-core/src/runtime/deferred.ts'
 /** What a running session lends the models joining it: the engine's growth, and the partitions it
  *  follows (`api/sceneApi.ts`). */
 export type ModelSession = PlacementGrowth & {
+  /** `placedAgain`: the cells of a model placed again, whose rows the session reads already. */
   preparePartitions?(
     cells: readonly PartitionCells[],
     roots: readonly WorldRootsHold[],
+    placedAgain?: boolean,
   ): Promise<void>
   followPartitions?(cells: readonly PartitionCells[]): void
   leavePartitions?(cells: readonly PartitionCells[]): void
@@ -92,7 +94,8 @@ async function join(
       const grown = models.place(model, session)
       if (grown) return void refuse(grown)
       write(model)
-      if (partitions.length) await session.preparePartitions!(partitions, [])
+      // Its cells share the rows the session reads for the record's other placements.
+      if (partitions.length) await session.preparePartitions!(partitions, [], true)
       return settle(model, entry, session, members)
     }
     const { promise, resolve: took } = createDeferred<boolean>()

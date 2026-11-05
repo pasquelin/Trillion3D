@@ -2,7 +2,9 @@
 
 - **The source contract**: a mesh, material, model, cell or world the scene gains joins the running
   session in place (`addPlacements`, `PlacementGrowth`, `growth/webgpuGrowth.ts`), a world-DAG model
-  included (`world/models/modelJoin.ts`); one the device refuses is said once as `content-refused`
+  included (`world/models/modelJoin.ts`), and the cells of a model placed again too: their first
+  view grows the rows they share with its other placements under the session's growth
+  (`CellPrimeIo.running`), never behind its engines; one the device refuses is said once as `content-refused`
   (`noticeRefused`) and the running cut kept. A session opens again for a lost device and for an
   option, nothing else.
 

@@ -20,7 +20,9 @@ type Inputs = {
 }
 
 /** Partitions joining the session while it runs: their pages catalogued, their roots counted and
- *  bound, the cells the view reaches placed, as the open does (`prepareExplorer`). */
+ *  bound, the cells the view reaches placed, as the open does (`prepareExplorer`) — those of a
+ *  model placed again (`placedAgain`), whose rows the engines read already for its other
+ *  placements, under the frames' growth and update. */
 function partitionJoins(
   session: ExplorerSession,
   prepared: PreparedExplorer,
@@ -29,16 +31,17 @@ function partitionJoins(
   const { camera, pageSources } = prepared
   const { streamer } = pageSources
   return {
-    async prime(cells: readonly PartitionCells[], roots: readonly WorldRootsHold[]) {
+    async prime(
+      cells: readonly PartitionCells[],
+      roots: readonly WorldRootsHold[],
+      placedAgain = false,
+    ) {
       holdPartitions(streamer, cells, roots)
       prepared.worldRoots.push(...roots)
-      await primeFirstView(
-        session,
-        { partitions: cells },
-        camera,
-        streamer,
-        resolveWorldStreaming(prepared.context),
-      )
+      await primeFirstView(session, { partitions: cells }, camera, streamer, {
+        streaming: resolveWorldStreaming(prepared.context),
+        running: placedAgain ? followCells.running : undefined,
+      })
     },
     follow: followCells.follow,
     leave: followCells.leave,

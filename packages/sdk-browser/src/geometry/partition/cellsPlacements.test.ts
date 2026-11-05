@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { between, cellUrl, io, noBudget, opened, settled, world } from './cells.fixture.ts'
+import type { PlacementRows } from '../../placement/rows/rows.ts'
 
 /** The rows of `links` placed now. */
 const live = (links: ReturnType<typeof world>['links']) =>
@@ -53,4 +54,41 @@ test('two placements of a partition share its rows and catalogue, counted per pl
   assert.deepEqual(live(links), [3, 3])
   first.close(port)
   assert.deepEqual(live(links), [0, 0])
+})
+
+test('a placement joining a running session grows the rows it shares under its growth, and tells it the rows it writes', async () => {
+  // The first placement opened the session: its engines read its rows. The second joins it and
+  // places its cells on the same rows: past them, they grow in place, never behind the engines.
+  const partition = world(),
+    { cells: first, links, bytes } = partition
+  await opened(first, bytes, false)
+  const before = links.map((link) => link.placements!)
+  const second = first.placement()
+  second.pose(() => Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), 1)
+  const grown: [PlacementRows, PlacementRows][] = [],
+    updates: [PlacementRows, number, number][] = []
+  const grow = {
+    growsInPlace: () => true,
+    growPlacements: (from: PlacementRows, to: PlacementRows) => void grown.push([from, to]),
+  }
+  await opened(second, bytes, false, [0, 0, 0], {
+    grow,
+    update: (rows, from, to) => void updates.push([rows, from, to]),
+  })
+  const after = links.map((link) => link.placements!)
+  assert.deepEqual(
+    grown,
+    [0, 1].map((at) => [before[at], after[at]]),
+    'every buffer of the mesh grown, the engine handed each',
+  )
+  // Its cells' rows, written past the first's, reach the engine on the grown buffers.
+  assert.ok(second.stats().held > 0, 'the second placed its cells')
+  const told = new Set<string>()
+  for (const [rows, from, to] of updates) {
+    assert.ok(after.includes(rows), 'told on the grown buffers alone')
+    for (let row = from; row <= to; row++) told.add(`${after.indexOf(rows)}:${row}`)
+  }
+  for (const [at, rows] of after.entries())
+    for (let row = 0; row < rows.capacity; row++)
+      if (rows.live[row] && !before[at].live[row]) assert.ok(told.has(`${at}:${row}`), `row ${row}`)
 })
