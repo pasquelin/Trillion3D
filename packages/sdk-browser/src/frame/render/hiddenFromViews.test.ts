@@ -32,6 +32,7 @@ function runtimeOf(nodes: Object3D[], marks: (number | undefined)[] = []) {
   return {
     layout: { selectionRoots, rootIndex: { revision: 0 }, viewHidden },
     run: { gate: { revisions: { scene: 1 } } },
+    context: {},
     vis: { rootOffsets: { rowOf: (rank: number) => ({ bits: viewBitsOf(nodes[rank]!) }) } },
   } as unknown as WebgpuPagesRuntime
 }
@@ -48,6 +49,23 @@ test('an object that hides from its owner is hidden from the views that own it a
   assert.deepEqual(hiddenFromViews(rt, true, player), [0], 'the owner’s view: hands is under it')
   assert.deepEqual(hiddenFromViews(rt, true, other), [], 'a view owned by another node')
   assert.equal(hiddenFromViews(rt, true, player), hiddenFromViews(rt, true, player), 'one list')
+})
+
+test('a loaded model the owner holds is owned through its graph, its placement alone', () => {
+  // The player's Hero hides from the player's view; the graph its placements share is out of the
+  // page's tree: the world names the owner's model as that graph at its placement.
+  const player = box(),
+    hero = box(),
+    graph = box()
+  player.add(hero)
+  graph.ownerNoSee = true
+  const rt = runtimeOf([graph])
+  rt.context.placedTargets = {
+    of: (nodes) => (nodes.includes(player) ? [...nodes, { graph, placement: 0 }] : nodes),
+    revision: 0,
+  }
+  assert.deepEqual(hiddenFromViews(rt, true, player), [0], 'the Hero hides from its owner’s view')
+  assert.deepEqual(hiddenFromViews(rt, true, hero), [], 'a view whose owner holds no model')
 })
 
 test('an object only its owner sees is hidden from every other view, those with no owner included', () => {

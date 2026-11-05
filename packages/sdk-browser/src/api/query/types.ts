@@ -18,7 +18,7 @@ export interface Intersection {
   face: number
 }
 
-/** @internal What the engine's ray query answers (`Engine.castRay`): the intersection, its `object`
+/** What the engine's ray query answers (`Engine.castRay`): the intersection, its `object`
  *  the node that drew it as the engine holds it — a loaded model's own graph node, which its
  *  placements share, or the mesh its partition's cells place copies of —, the placement of its
  *  model the row hit draws (0 for any other node) and, for a row a cell placed, the rank of its node
@@ -26,17 +26,27 @@ export interface Intersection {
  *  world's raycast names the placed node by (`placedNodeOf`). */
 export type EngineHit = Intersection & { placement: number; source?: number }
 
-/** @internal The objects a ray may meet: those under `objects` alone when given, never those under
+/** The objects a ray may meet: those under `objects` alone when given, never those under
  *  `skip`. */
 export type RayFilter = {
-  objects?: readonly RayTarget[]
-  skip?: readonly RayTarget[]
+  objects?: readonly RootTarget[]
+  skip?: readonly RootTarget[]
 }
 
-/** @internal What a ray's filter names: a node with its subtree, or the graph of a loaded model at
- *  one of its placements (`placement`) — the rows of that placement alone of those the graph its
- *  placements share draws. */
-export type RayTarget = Object3D | { readonly graph: Object3D; readonly placement: number }
+/** What a ray's filter or a selection names (`frame/render/targetRoots.ts`): a node with
+ *  its subtree, or the graph of a loaded model at one of its placements (`placement`) — the rows of
+ *  that placement alone of those the graph its placements share draws. */
+export type RootTarget = Object3D | { readonly graph: Object3D; readonly placement: number }
+
+/** What the world lends the engine (`EngineContext.placedTargets`): the nodes a page
+ *  names — a ray's filter, an outline's objects, a view's lists and its owner — as the roots name
+ *  them, a loaded model one placement at a time (`of`, `session/world/models/placedTargets.ts`),
+ *  and the revision of the scene's shape it reads them at, which moves whenever a node entered,
+ *  left or changed parent (`revision`): what the engine keeps of an answer is keyed on it. */
+export type PlacedTargets = {
+  of(nodes: readonly Object3D[]): readonly RootTarget[]
+  readonly revision: number
+}
 
 /** How far a ray reaches, and how near a line it must pass to meet it, in world units. */
 export type RayReach = {

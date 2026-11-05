@@ -16,6 +16,9 @@ type Members = {
   retyped: Set<Mesh>
   /** Raised when a light entered or left: the session's light store is written again. */
   lit: boolean
+  /** How many times a `take` found the scene's shape changed: a node entered, left or moved to
+   *  another parent — where a loaded model hangs among the page's nodes may differ since. */
+  shape: number
 }
 
 const enter = (members: Members, node: Object3D, added: Mesh[]) =>
@@ -82,6 +85,34 @@ function applyDiffs(members: Members, diffs: Diff[], added: Mesh[], removed: Mes
   }
 }
 
+/** What entered and left the scene since the last take, the parents whose children changed
+ *  (`changed`) compared with what they held; the shape moved when one did (`Members.shape`). */
+function takeMembers(
+  members: Members,
+  changed: Set<Object3D>,
+  rooted: (node: Object3D) => boolean,
+) {
+  const { known, meshes } = members
+  const added: Mesh[] = [],
+    removed: Mesh[] = []
+  members.lit = false
+  // A parent destroyed since it was heard holds nothing in the scene any more.
+  const diffs = [...changed].map((parent) => {
+    const inScene = parent._alive && rooted(parent)
+    return {
+      parent,
+      inScene,
+      before: known.get(parent) ?? [],
+      now: inScene ? parent.children : [],
+    }
+  })
+  if (changed.size) members.shape++
+  changed.clear()
+  applyDiffs(members, diffs, added, removed)
+  retypeMembers(members, added, removed)
+  return { added, removed: removed.filter((mesh) => !meshes.has(mesh)), lights: members.lit }
+}
+
 /**
  * Who a world's scene draws — its meshes and its loaded models —, kept up to date from the
  * parents whose children changed: each is compared with the children it had, and only the
@@ -96,6 +127,7 @@ export function createWorldMembers(scene: Object3D) {
     volumes: new Set(),
     retyped: new Set(),
     lit: false,
+    shape: 0,
   }
   const { known, meshes, models, volumes, retyped } = members
   const changed = new Set<Object3D>()
@@ -104,6 +136,10 @@ export function createWorldMembers(scene: Object3D) {
     meshes,
     volumes,
     models,
+    /** The revision of the scene's shape, as the last `take` found it (`Members.shape`). */
+    get shape() {
+      return members.shape
+    },
     /** `mesh`'s material was written: its domain is read again at the next `take`. */
     retype(mesh: Mesh) {
       if (meshes.has(mesh) || volumes.has(mesh)) retyped.add(mesh)
@@ -122,24 +158,6 @@ export function createWorldMembers(scene: Object3D) {
      * changed parent leaves first, then every one that entered a parent still in the scene
      * enters: a node moved from one parent to another is both, and stays a member.
      */
-    take() {
-      const added: Mesh[] = [],
-        removed: Mesh[] = []
-      members.lit = false
-      // A parent destroyed since it was heard holds nothing in the scene any more.
-      const diffs = [...changed].map((parent) => {
-        const inScene = parent._alive && rooted(parent)
-        return {
-          parent,
-          inScene,
-          before: known.get(parent) ?? [],
-          now: inScene ? parent.children : [],
-        }
-      })
-      changed.clear()
-      applyDiffs(members, diffs, added, removed)
-      retypeMembers(members, added, removed)
-      return { added, removed: removed.filter((mesh) => !meshes.has(mesh)), lights: members.lit }
-    },
+    take: () => takeMembers(members, changed, rooted),
   }
 }

@@ -73,6 +73,20 @@ test('a view that hides the dome, or shows other objects only, has no sky materi
   assert.equal(seen(rt), true, 'the view with no list')
 })
 
+test('a view hiding a group that holds a loaded model hides that model’s sky, through the graph its placements share', () => {
+  // The dome is a loaded model's: its row draws the graph, out of the page's tree; the world names
+  // the group holding the model as that graph at its placement.
+  const [graph, actor] = [box(), box()]
+  const rt = runtime([root(true, graph)])
+  ;(rt.context as { placedTargets?: unknown }).placedTargets = {
+    of: (nodes: readonly Object3D[]) =>
+      nodes.includes(actor) ? [...nodes, { graph, placement: 0 }] : nodes,
+    revision: 0,
+  }
+  assert.equal(seen(rt, { ...NO_VIEW_SET, hidden: [actor] }), false)
+  assert.equal(seen(rt, { ...NO_VIEW_SET, showOnly: [actor] }), true)
+})
+
 test('a sky surface of the plan that no node stands for opens the scene: it has a sky material for every view and the capture is cut to no list', () => {
   const dome = box()
   const rt = runtime([root(false, box())])

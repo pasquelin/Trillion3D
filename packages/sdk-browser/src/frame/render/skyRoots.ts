@@ -8,7 +8,7 @@ import { viewKey } from '../backend/state/viewKey.ts'
 import type { BlendGpuItem } from '../../blend/state.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { hiddenFromViews } from './hiddenFromViews.ts'
-import { appendRootsUnder } from './movedNode.ts'
+import { appendNodeRoots, placedRevision } from './targetRoots.ts'
 
 /**
  * THE SKY OBJECTS OF THE SCENE: the roots whose surface is a sky material (`VisMaterial.sky`) and the scene nodes that draw them. A view has
@@ -146,8 +146,8 @@ export function viewSky(rt: WebgpuPagesRuntime, set: ViewSet, main: boolean): Se
   const bits = own.filter.update(
     filtering ? set : undefined,
     roots.length,
-    (node, out, from) => appendRootsUnder(rt.layout, node, out, from),
-    rt.run.gate.revisions.scene,
+    (node, out, from) => appendNodeRoots(rt.layout, rt.context.placedTargets, node, out, from),
+    placedRevision(rt.run.gate.revisions.scene, rt.context.placedTargets),
     hiddenFromViews(rt, main, set.owner),
   )
   const listed = filtering && set.showOnly !== null

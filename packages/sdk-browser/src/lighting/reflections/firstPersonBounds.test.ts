@@ -27,7 +27,7 @@ function runtime(roots: Root[]) {
   // Every root is settled once, as the host's visibility pass does (`settleRoot`).
   roots.forEach((root, rank) => viewHidden.note(rank, root))
   const layout = { selectionRoots: roots, rootIndex: { revision: 0 }, viewHidden }
-  return { layout, run: { gate: { revisions: { scene: 1 } } } }
+  return { layout, run: { gate: { revisions: { scene: 1 } } }, context: {} }
 }
 const read = (rt: ReturnType<typeof runtime>) => [
   ...firstPersonBoundsOf(rt as unknown as WebgpuPagesRuntime, new Float64Array(4)),

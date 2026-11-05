@@ -1,7 +1,12 @@
 import { OBJECT_ONLY_OWNER_SEE, OBJECT_OWNER_NO_SEE } from '../../geometry/rows/page/offsetRow.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { appendRootsUnder } from './movedNode.ts'
+import { appendNodeRoots, placedRevision } from './targetRoots.ts'
+
+/** The revision the views' lists are kept at: an owner holding a loaded model reads it through the
+ *  world (`placedRevision`). */
+const ownersRevision = (rt: WebgpuPagesRuntime) =>
+  placedRevision(rt.run.gate.revisions.scene, rt.context.placedTargets)
 
 /**
  * THE ROOTS A VIEW DOES NOT DRAW WHATEVER ITS LISTS SAY (`../../geometry/selection/viewFilter.ts`, its
@@ -35,7 +40,7 @@ export function hiddenFromViews(
 ): readonly number[] {
   const { layout, vis } = rt,
     hidden = layout.viewHidden
-  hidden.sync(layout.selectionRoots.length, layout.rootIndex.revision, rt.run.gate.revisions.scene)
+  hidden.sync(layout.selectionRoots.length, layout.rootIndex.revision, ownersRevision(rt))
   const key = owner ?? (main ? MAIN_VIEW : OTHER_VIEW)
   let list = hidden.lists.get(key)
   if (!list) {
@@ -44,7 +49,11 @@ export function hiddenFromViews(
     // keep the main view's rule.
     owned.clear()
     if (owner)
-      for (let k = 0, end = appendRootsUnder(layout, owner, under, 0); k < end; k++)
+      for (
+        let k = 0, end = appendNodeRoots(layout, rt.context.placedTargets, owner, under, 0);
+        k < end;
+        k++
+      )
         owned.add(under[k]!)
     for (const rank of hidden.ranks) {
       const bits = vis.rootOffsets.rowOf(rank)?.bits ?? 0,
@@ -69,7 +78,7 @@ export function worldSpaceRanks(rt: WebgpuPagesRuntime): readonly number[] {
   layout.viewHidden.sync(
     layout.selectionRoots.length,
     layout.rootIndex.revision,
-    rt.run.gate.revisions.scene,
+    ownersRevision(rt),
   )
   return layout.viewHidden.standInRanks
 }

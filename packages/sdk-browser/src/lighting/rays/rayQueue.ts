@@ -221,7 +221,7 @@ export function createRayQueue(rt: WebgpuPagesRuntime, device: GPUDevice) {
       filter?: RayFilter,
       { reach = RAY_REACH_MAX, lineReach = 0 }: RayReach = {},
     ): Promise<EngineHit | null> {
-      const { ranks, include } = rayFilterRanks(rt.layout, filter)
+      const { ranks, include } = rayFilterRanks(rt.layout, filter, rt.context.placedTargets)
       if (include && !ranks.length) return Promise.resolve(null)
       const { origin: o, direction: d } = ray
       return new Promise((settle) => {

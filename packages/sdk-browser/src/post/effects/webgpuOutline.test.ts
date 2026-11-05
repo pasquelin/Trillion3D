@@ -146,6 +146,57 @@ test("an outline chooses exactly its objects' subtrees: their pages and their ro
   assert.deepEqual(chosenWords(gpu), [0b1100])
 })
 
+test('an outline of a group holding a loaded model chooses its placement’s rows alone', async () => {
+  // The model's graph, which its placements share, draws one row per placement, and a host mesh
+  // whose rows its cells place, each its cell's placement; the page's group holds placement 1.
+  const { gpu, effects, frame } = await outlined()
+  const graph = new Object3D(),
+    mesh = new Object3D(),
+    host = new Object3D(),
+    actor = new Object3D()
+  graph.add(mesh, host)
+  const world = { elements: IDENTITY }
+  const rows = { sources: [mesh, mesh] }
+  const cells = [{ cell: 0, node: 0, instance: 1, hlod: 0, proxy: false }]
+  frame.layout = {
+    selectionRoots: [
+      { pages: [], placement: { rows, index: 0 }, world },
+      { pages: [], placement: { rows, index: 1 }, world },
+      { pages: [{ drawSource: { node: host } }], placement: { rows: { cells }, index: 0 }, world },
+    ] as unknown as ClusterRoot<PageRec>[],
+    rootIndex: { revision: 0 },
+  }
+  // The world's lending: `actor` holds placement 1 while `holds` says so.
+  let holds = true
+  const placed = {
+    of: (nodes: readonly Object3D[]) =>
+      holds && nodes.includes(actor) ? [...nodes, { graph, placement: 1 }] : nodes,
+    revision: 0,
+  }
+  frame.placed = placed
+  const outline = effect.outline({ objects: [actor] })
+  const { encoder } = recorder(gpu)
+  effects.overlay(encoder, [outline], frame)
+  await effects.settled()
+  effects.overlay(encoder, [outline], frame)
+  assert.deepEqual(chosenWords(gpu), [0b110], 'its mesh’s row and its cell’s, never placement 0’s')
+  // The cell's row now places another placement's node: kept until the engine moves the scene's
+  // revision, as it does for every row a cell took or left (`takeCellsMoved`).
+  cells[0] = { ...cells[0]!, instance: 0 }
+  effects.overlay(encoder, [outline], frame)
+  assert.deepEqual(chosenWords(gpu), [0b110], 'a still selection costs one comparison')
+  frame.revisions.scene++
+  effects.overlay(encoder, [outline], frame)
+  assert.deepEqual(chosenWords(gpu), [0b010])
+  // The model moved out of the group at the same world: no scene revision, the shape's moves.
+  holds = false
+  effects.overlay(encoder, [outline], frame)
+  assert.deepEqual(chosenWords(gpu), [0b010], 'kept until the world says its shape changed')
+  placed.revision++
+  effects.overlay(encoder, [outline], frame)
+  assert.deepEqual(chosenWords(gpu), [0b000], 'the group holds no model any more')
+})
+
 test('the line is the thickness in display pixels, in the colour as written', async () => {
   const { gpu, effects, frame, a } = await outlined()
   const outline = effect.outline({ objects: [a], color: '#ff0000', thickness: 3 })

@@ -28,7 +28,8 @@ function rig(
   {
     kernel,
     selectionRoots = [],
-  }: Pick<FakeDeviceOptions, 'kernel'> & { selectionRoots?: unknown[] } = {},
+    context = {},
+  }: Pick<FakeDeviceOptions, 'kernel'> & { selectionRoots?: unknown[]; context?: object } = {},
 ) {
   const gpu = fakeDevice({ kernel, deferred: true })
   const buffer = (label: string) =>
@@ -70,6 +71,7 @@ function rig(
       recordOf: () => undefined,
     },
     blendState: {},
+    context,
   } as unknown as WebgpuPagesRuntime
   return { gpu, queue: createRayQueue(rt, gpu.device) }
 }
@@ -237,42 +239,27 @@ test('a hit names the placement its row draws: a loaded model’s row its rank, 
   }
 })
 
-test('a filter naming a loaded model’s graph at one placement lists that placement’s rows alone', () => {
-  // A graph whose mesh is drawn at one row per placement, and a host mesh the cells place, each
-  // row its cell's placement: the graph at placement 1 lists the roots of placement 1 alone.
+test('a cast names a loaded model its filter holds as the world lends it (`EngineContext.placedTargets`)', async () => {
+  // The page's group holds a model whose row draws the graph its placements share: alone, the
+  // group names no root and the cast answers none at once; lent, it names the graph's row.
   const graph = new Object3D(),
     mesh = new Object3D(),
-    host = new Object3D()
-  const lone = new Object3D()
-  graph.add(mesh, host, lone)
-  const rows = { sources: [mesh, mesh] }
-  const cells = [0, 1, 1].map((instance, node) => ({
-    cell: 0,
-    node,
-    instance,
-    hlod: 0,
-    proxy: false,
-  }))
-  const selectionRoots = [
-    { pages: [], placement: { rows, index: 0 } },
-    { pages: [], placement: { rows, index: 1 } },
-    ...[0, 1, 2].map((index) => ({
-      pages: [{ drawSource: { node: host } }],
-      placement: { rows: { cells }, index },
-    })),
-    // A mesh of the graph drawn with no row: placement 0's, as a hit on it names.
-    { pages: [{ drawSource: { node: lone } }] },
-  ]
-  const layout = layoutOf(selectionRoots)
-  assert.deepEqual(rayFilterRanks(layout, { objects: [{ graph, placement: 1 }] }), {
-    ranks: [1, 3, 4],
-    include: true,
-  })
-  assert.deepEqual(rayFilterRanks(layout, { skip: [{ graph, placement: 0 }] }), {
-    ranks: [0, 2, 5],
-    include: false,
-  })
-  const both = [0, 1].map((placement) => ({ graph, placement }))
-  assert.deepEqual(rayFilterRanks(layout, { objects: both }).ranks, [0, 1, 2, 3, 4, 5])
-  assert.deepEqual(rayFilterRanks(layout, { objects: [graph] }).ranks, [0, 1, 2, 3, 4, 5])
+    actor = new Object3D()
+  graph.add(mesh)
+  const root = { pages: [], placement: { rows: { sources: [mesh] }, index: 0 } }
+  const placedTargets = {
+    of: (nodes: readonly Object3D[]) =>
+      nodes.includes(actor) ? [...nodes, { graph, placement: 0 }] : nodes,
+    revision: 0,
+  }
+  for (const [context, traced] of [
+    [{}, 0],
+    [{ placedTargets }, 1],
+  ] as const) {
+    const { gpu, queue } = rig(1, { selectionRoots: [root], context })
+    await queue.cast(ray(0), { objects: [actor] })
+    const traces = gpu.dispatches.filter(({ entryPoint }) => entryPoint === 'traceRays')
+    assert.equal(traces.length, traced)
+    queue.dispose()
+  }
 })

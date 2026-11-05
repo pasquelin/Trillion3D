@@ -10,6 +10,7 @@ import { createWorldPoses } from './poses/poses.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import { createWorldMembers } from './members.ts'
+import { worldPlacedTargets } from './models/placedTargets.ts'
 import { createWorldAssemblies } from './assemblies/assemblies.ts'
 import {
   noticeFolds,
@@ -80,6 +81,8 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices) {
     models: state.models,
     /** The loaded models the scene holds now, nested ones included (`members.ts`). */
     loaded: members.models,
+    /** What the world lends the engine of them (`PlacedTargets`). */
+    placed: worldPlacedTargets(members),
   }
 }
 

@@ -1,4 +1,5 @@
 import type { WhyRecord } from '../diagnostic/why/record.ts'
+import type { PlacedTargets } from '../api/query/types.ts'
 import type { TimeRecord } from '../diagnostic/time/record.ts'
 import type { SettingOptions } from './settingOptions.ts'
 import type { AdmitGpuMemory } from './memory/activeMemory.ts'
@@ -37,6 +38,9 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  step that ends after the hand-over (a cut the device refuses): `what` the content, `reason`
    *  the limit. The session goes on with the cut it runs; the owner says it by name. */
   onContentRefused?: (what: string, reason: string) => void
+  /** @internal The nodes a page names as the engine's roots name them, a loaded model one
+   *  placement at a time (`PlacedTargets`): set by the world. */
+  placedTargets?: PlacedTargets
   /** Draws the views beside the main one, after each frame's main image (`world.addView`). */
   drawViews?: (refreshMs: number | null) => void
   /** Called after every frame the session draws, with that frame's metrics. */

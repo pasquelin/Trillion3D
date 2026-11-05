@@ -84,4 +84,6 @@ a resting view keeps its last dither pattern unless the session opens with `draw
 `effect.outline({ objects, color, thickness })` lines the visible silhouette of `objects` (with
 subtrees) after tone mapping; `color` (`#ff9f1c`); `thickness` (`2`, up to `32`) CSS pixels.
 `outline.objects = [...]`, `outline.color.set(...)`, `outline.thickness` show next frame; no
-object: no pass runs.
+object: no pass runs. A loaded model (`scene.load`) is outlined through the model or any node
+holding it, one placement at a time: outlining the actor that holds one Hero leaves the other
+Heroes of the same manifest unlined.
