@@ -18,7 +18,7 @@ const BINDING = Object.fromEntries(
     DEFORMATION_COMPUTE_WGSL.matchAll(/@binding\((\d+)\)\s*var(?:<[^>]*>)?\s+(\w+)/g),
     ([, binding, name]) => [name, Number(binding)],
   ),
-) as Record<BufferName | 'normals' | 'uvs' | 'image', number>
+) as Record<BufferName | 'normals' | 'uvs' | 'listed' | 'image', number>
 
 /** Vertices the proof's page holds, and the bytes their records span. */
 const READ_BYTES = 3 * DEFORM_VERTEX_WORDS * 4
@@ -56,6 +56,9 @@ export async function run({
     positions: buffer(buffers.positions, STORAGE),
     pages: buffer(buffers.pages, STORAGE),
     uvs: buffer([0], STORAGE),
+    // The visibility work buffer `deformListed` reads its list from: the layout holds it, and
+    // `deform`, the entry this page runs, never reads it.
+    listed: buffer([0], STORAGE),
     image: buffer([0, 0, 0, 0], UNIFORM),
   }
   // The normals ride in the float pool's r32float atlas (`floatAtlas.ts`): one row.
