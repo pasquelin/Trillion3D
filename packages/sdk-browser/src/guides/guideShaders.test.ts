@@ -15,58 +15,125 @@ import { GUIDE_CORNER_WGSL } from './guideCorner.ts'
 import { surfaceSlopeOf } from '../../../math/src/wgsl/sampling.ts'
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 import { nearly } from '../../../math/src/float/near.fixture.ts'
+import { taaJitter, upscalePhases } from '../post/taa/jitter.ts'
 
-/** The depth slack `GUIDE_WGSL` gives a guide at pixel `(x, y)` over the scene depth `depthAt`,
- *  the image jittered by `(jx, jy)` pixels: its own `jitterSlack`, run as shipped. */
-function guideSlack(
-  depthAt: (x: number, y: number) => number,
-  x: number,
-  y: number,
-  [jx, jy]: number[],
+/** The side of the scene depth, in texels. */
+const SIDE = 64
+
+/** Reversed depth of a tilted plane at the point `(x, y)` of the picture, unjittered, and its step across a texel. */
+const plane = (x: number, y: number) => 0.5 + 0.01 * x - 0.03 * y
+const STEP = 0.01 + 0.03
+/** What the scene holds at each texel of that plane, the image jittered by `(jx, jy)`: the jitter moves the picture by `jx` across
+ *  and `jy` up (`jitterViewProjection`), so the texel's centre shows the point `jx` left of it and `jy` below. */
+const drawnPlane = (jx: number, jy: number) => (x: number, y: number) =>
+  plane(x + 0.5 - jx, y + 0.5 + jy)
+
+/** What `GUIDE_WGSL` answers a guide at the point `at` of the picture, unjittered, at `depth` — behind every texel unless given —, the
+ *  image jittered by `jitter` pixels over the scene depth `depthAt` of each texel: its own `guideDepthLimit`, run as shipped on a
+ *  texture of `SIDE` texels a side, and the loads it made. */
+function guideLimit(
+  at: number[],
+  jitter: ArrayLike<number>,
+  depthAt = drawnPlane(jitter[0]!, jitter[1]!),
+  depth = -1,
 ) {
-  const { jitterSlack } = shaderRun<{ jitterSlack: (p: number[], centre: number) => number }>(
-    GUIDE_WGSL,
-    ['stepAlong', 'jitterSlack'],
-    { view: { viewport: [0, 0, jx, jy] }, sceneAt: (p: number[]) => depthAt(p[0], p[1]) },
-  )
-  return jitterSlack([x, y], depthAt(x, y))
+  let loads = 0
+  const sceneDepth = {
+    load: ([x, y]: number[]) => {
+      assert.ok(x! >= 0 && x! < SIDE && y! >= 0 && y! < SIDE, `a texel of the texture: ${x}, ${y}`)
+      loads++
+      return depthAt(x!, y!)
+    },
+  }
+  const { guideDepthLimit } = shaderRun<{
+    guideDepthLimit: (at: number[], depth: number) => number
+  }>(GUIDE_WGSL, ['guideDepthLimit'], {
+    view: { viewport: [0, 0, jitter[0], jitter[1]], scene: [SIDE, SIDE] },
+    sceneDepth,
+  })
+  return { limit: guideDepthLimit(at, depth), loads }
 }
 
-/** Reversed depth of a tilted plane at pixel `(x, y)`, the jitter `(jx, jy)` pixels applied. */
-const plane =
-  (jx = 0, jy = 0) =>
-  (x: number, y: number) =>
-    0.5 + 0.01 * (x - jx) - 0.03 * (y - jy)
+/** The jitters of a cycle of the temporal anti-aliasing a scene drawn at half the display's size takes (`upscalePhases`), and the
+ *  points of a texel the display draws its pixels at. */
+const PHASES = upscalePhases(SIDE, 2 * SIDE)
+const JITTERS = Array.from({ length: PHASES }, (_, k) => taaJitter(k, new Float64Array(2), PHASES))
+const POINTS = [
+  [4.25, 4.25],
+  [4.75, 4.25],
+  [4.25, 4.75],
+  [4.75, 4.75],
+]
 
-test('the depth slack covers exactly what the jitter moved on a plane, and nothing unjittered', () => {
-  const jitter = [-0.375, -0.1]
-  const scene = plane(...(jitter as [number, number])),
-    guide = plane()(4, 4)
-  const slack = guideSlack(scene, 4, 4, jitter)
-  assert.ok(Math.abs(slack - (0.375 * 0.01 + 0.1 * 0.03)) < 1e-12, 'jitter times slope, per axis')
-  assert.ok(guide >= scene(4, 4) - slack, 'a guide on the plane passes the test')
-  assert.ok(guide < scene(4, 4), 'where the bare test would have hidden it')
-  assert.equal(guideSlack(scene, 4, 4, [0, 0]), 0, 'no jitter, no slack')
-  assert.ok(0.4 < scene(4, 4) - slack, 'a guide behind the plane stays hidden')
+test('a guide on a surface is asked the same depth in every image, whatever the jitter or its pixel within the texel: half a step under its own, so one on it shows and one a step behind hides', () => {
+  for (const jitter of JITTERS)
+    for (const at of POINTS) {
+      const { limit } = guideLimit(at, jitter)
+      const own = plane(at[0]!, at[1]!)
+      assert.ok(nearly(own - limit, STEP / 2 + 1e-6 * own, 1e-9), `${jitter} ${at}: ${own - limit}`)
+    }
+})
+
+test('past the picture’s edge the edge texel stands for what lies beyond, carried half a texel at most', () => {
+  // The last column, the jitter moving the point past it: the edge texel's depth, carried to its own edge.
+  const { limit } = guideLimit([SIDE - 0.1, 4.5], [0.5, 0])
+  const edge = plane(SIDE - 0.5, 4.5)
+  assert.ok(nearly(edge - limit, STEP / 2 + 1e-6 * edge, 1e-9), `${edge - limit}`)
 })
 
 test('a silhouette beside the pixel opens no hole: the gentler side gives the slope', () => {
-  const edge = (x: number, y: number) => (x > 4 ? 0.1 : plane()(x, y))
+  const edge = (x: number, y: number) => (x > 4 ? 0.1 : drawnPlane(0, 0)(x, y))
+  const { limit } = guideLimit([4.75, 4.5], [0, 0], edge)
   assert.ok(
-    Math.abs(guideSlack(edge, 4, 4, [0.5, 0]) - 0.5 * 0.01) < 1e-12,
-    'the far background right of the pixel is not a slope',
+    plane(4.75, 4.5) >= limit && plane(4.75, 4.5) - STEP < limit,
+    'the far background right of the texel is not a slope',
   )
 })
 
-test('the shader applies the slack on its depth test, from the one depth step, by |jitter|', () => {
+test('the limit never passes the depth of the texel the point lies in, so a guide in front of it shows on that one load', () => {
+  // Surfaces of every tilt, a silhouette on each side, the picture's edges, every jitter: the texel's own depth bounds the limit.
+  // A depth is held to its range: the sky at 0, the near plane at 1.
+  const depthRange = (depth: number) => Math.min(Math.max(depth, 0), 1)
+  const tilts = [-0.2, -0.03, 0, 0.004, 0.05, 0.3]
+  const surfaces = tilts.flatMap((a) =>
+    tilts.map((b) => (x: number, y: number) => depthRange(0.6 + a * (x - 4) + b * (y - 4))),
+  )
+  surfaces.push(
+    (x) => (x > 4 ? 0.02 : 0.9),
+    (x, y) => (y < 4 ? 0.95 : 0.01 + 0.002 * x),
+  )
+  const points = [...POINTS, [4, 4], [4.999, 4.999], [0.01, 2.5], [SIDE - 0.01, SIDE - 0.01]]
+  let cases = 0
+  for (const depthAt of surfaces)
+    for (const jitter of JITTERS)
+      for (const at of points) {
+        // The texel the point lies in, the jitter `jx` across and `jy` up, held to the picture.
+        const [x, y] = [at[0]! + jitter[0]!, at[1]! - jitter[1]!].map((v) =>
+          Math.min(Math.max(Math.floor(v), 0), SIDE - 1),
+        )
+        const texel = depthAt(x!, y!)
+        const front = guideLimit(at, jitter, depthAt, 1)
+        assert.equal(front.loads, 1, 'in front of the texel: its depth alone is read')
+        assert.equal(front.limit, texel, 'and answered: shown')
+        const { limit } = guideLimit(at, jitter, depthAt)
+        assert.ok(limit <= texel, `${jitter} ${at}: ${limit} over the texel's ${texel}`)
+        // Asked at its own depth, a guide between the limit and the texel's depth shows, one under the limit hides.
+        const between = (limit + texel) / 2,
+          under = limit - 1e-4
+        assert.ok(guideLimit(at, jitter, depthAt, between).limit <= between, 'between: shown')
+        assert.ok(guideLimit(at, jitter, depthAt, under).limit > under, 'under the limit: hidden')
+        cases++
+      }
+  assert.equal(cases, surfaces.length * JITTERS.length * points.length)
+})
+
+test('the shader tests the guide against the scene depth carried to its point, from the one depth step', () => {
   assert.match(
     GUIDE_WGSL,
-    /if \(in\.position\.z < scene - jitterSlack\(p, scene\)\) \{ discard; \}/,
+    /if \(in\.position\.z < guideDepthLimit\(in\.position\.xy \* \(view\.scene \/ view\.viewport\.xy\), in\.position\.z\)\) \{ discard; \}/,
   )
   assert.ok(GUIDE_WGSL.includes(surfaceSlopeOf.text), 'the shared slope rule, not a copy')
   assert.match(GUIDE_WGSL, /surfaceSlopeOf\(centre, sceneAt\(p - axis\)/)
-  assert.match(GUIDE_WGSL, /abs\(view\.viewport\.z\) \* stepAlong\(p, vec2i\(1, 0\), centre\)/)
-  assert.match(GUIDE_WGSL, /abs\(view\.viewport\.w\) \* stepAlong\(p, vec2i\(0, 1\), centre\)/)
 })
 
 // The guides draw with the engine's line corner (`lineClip`), not a second program,

@@ -190,6 +190,21 @@ export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Fl
   return true
 }
 
+/** The jitter this image's scene is drawn with, in the pixels of its target (`gpu.targetSize`), into `out`: what the render matrix
+ *  (`taaRenderMatrix`) is shifted by — the followed capture's offset brought to the target's grid where the view follows one, the
+ *  temporal pass's where the image accumulates, none else. */
+export function taaRenderJitter(rt: WebgpuPagesRuntime, out: Float64Array) {
+  const lent = followedJitter(rt)
+  const frame = rt.gpu.temporal?.frame
+  if (lent) {
+    const { targetSize } = rt.gpu
+    for (let axis = 0; axis < 2; axis++)
+      out[axis] = (lent.offset[axis]! * targetSize[axis]!) / lent.grid[axis]!
+  } else if (frame?.active) out.set(frame.jitter)
+  else out.fill(0)
+  return out
+}
+
 /** Render matrix of this image: the camera's when the image does not accumulate. */
 export function taaRenderMatrix(rt: WebgpuPagesRuntime, cam: EngineCamera): ArrayLike<number> {
   const lent = followedJitter(rt)

@@ -1,6 +1,7 @@
 import { families } from '../../session/host/families.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { taaRenderJitter } from '../../post/taa/frame.ts'
 
 /**
  * Whether this image draws guides, and the set's revision it draws: what `guidesMoved` compares
@@ -18,7 +19,8 @@ export function guidesShown(rt: WebgpuPagesRuntime) {
 export const guidesMoved = (rt: WebgpuPagesRuntime) =>
   !!rt.context.guides && rt.context.guides.revision !== rt.gpu.guideRevision
 
-const NO_JITTER = [0, 0] as const
+/** The jitter the scene depth was drawn with, read each image (`taaRenderJitter`). */
+const drawnJitter = new Float64Array(2)
 
 /** The guide pass, made by the frame entry that first finds a guide shown, its code arrived — a
  *  world that shows none fetches none — and its pipeline asked there, the frame held on it
@@ -40,9 +42,8 @@ export function encodeWebgpuGuides(
   if (!context.guides || !gpu.displayView || !gpu.depthView || !gpu.guides) return
   // Over the display colour, at its size; the scene depth is the render one (`GUIDE_WGSL`).
   const { displayView, depthView, displaySize } = gpu
-  // The jitter the scene depth was drawn with: that of the image when it accumulates.
-  const frame = gpu.temporal?.frame
-  const jitter = frame?.active ? frame.jitter : NO_JITTER
+  // The jitter the scene depth was drawn with, in its target's pixels: the render matrix's own.
+  const jitter = taaRenderJitter(rt, drawnJitter)
   const drawn = gpu.guides.encode(
     encoder,
     context.guides,

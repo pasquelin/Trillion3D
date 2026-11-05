@@ -133,8 +133,9 @@ function createGuideBuffers(device: GPUDevice, layout: GPUBindGroupLayout) {
  * the display colour target, AFTER temporal accumulation and composition, with the camera's
  * unjittered view-projection: the guides never enter the history the next image reprojects, so a
  * moving camera cannot smear them, and a still one does not make them shimmer. It reads the opaque
- * depth as a texture and tests against it in the shader, allowing the depth the image's jitter
- * moved (`jitterSlack`, `guideShaders.ts`): the scene was drawn jittered, the guides are not.
+ * depth as a texture and tests against it in the shader, the scene's depth carried along its slopes
+ * to the guide's own point (`guideDepthLimit`, `guideShaders.ts`): the scene was drawn jittered and
+ * maybe smaller, the guides are not, and a guide lying on a surface compares the same every image.
  */
 export function createWebgpuGuidePass(device: GPUDevice) {
   const { layout, pipeline } = createGuidePipeline(device)
