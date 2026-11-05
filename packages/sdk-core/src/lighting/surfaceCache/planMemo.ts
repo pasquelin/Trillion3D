@@ -1,7 +1,7 @@
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { distanceSqVector3, keepNumbers } from '../../../../math/src/vector/vector.ts'
-import { cardResLevel, type CardLimits } from './cardResolution.ts'
+import { cardResLevel, viewerDistance, type CardLimits } from './cardResolution.ts'
 import type { MeshCardsInstance } from './cardTypes.ts'
 import type { SurfaceCache } from './state.ts'
 
@@ -77,7 +77,9 @@ function stepSlack(
 }
 
 /** Whether the law says `level` at `distance` less `slack` and plus it, and so all between, as it never rises with
- *  the distance; a card past the law (-1) stays past it farther. The arguments after `level` are the law's. */
+ *  the distance; a card past the law (-1) stays past it farther. The near end is read as the law reads a distance,
+ *  held at a metre (`viewerDistance`): below, its arithmetic means nothing. The arguments after `level` are the
+ *  law's. */
 function says(
   slack: number,
   distance: number,
@@ -89,7 +91,13 @@ function says(
 ) {
   return (
     slack > 0 &&
-    cardResLevel(distance - slack, maxExtent, resolutionScale, minResolution, limits) === level &&
+    cardResLevel(
+      viewerDistance(distance - slack),
+      maxExtent,
+      resolutionScale,
+      minResolution,
+      limits,
+    ) === level &&
     (level < 0 ||
       cardResLevel(distance + slack, maxExtent, resolutionScale, minResolution, limits) === level)
   )
