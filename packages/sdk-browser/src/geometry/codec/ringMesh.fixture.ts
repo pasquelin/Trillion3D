@@ -7,7 +7,7 @@ import type { PageAttributes } from '../../../../sdk-core/src/page/pageInput.ts'
 /**
  * A ring of `triangles` triangles sharing their vertices, every attribute carried, positions off
  * the grid of `precision`; the colour `colorWidth` wide, three for a source without alpha, and
- * `uvSets` texture sets, two or up to four. Returns the encoded page with the source indices and
+ * `uvSets` texture sets, two or up to the format's `MAX_UV_SETS`. Returns the encoded page with the source indices and
  * attributes it came from.
  */
 export function ringMesh(triangles: number, precision: number, colorWidth = 4, uvSets = 2) {
