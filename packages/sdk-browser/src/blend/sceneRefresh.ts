@@ -23,7 +23,7 @@ import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
  * This is the ONLY remaining loop over items, and a camera that moves does not trigger it: it
  * only restarts on a matrix move or a resource mount. With `poses` — a frame whose scene moved
  * (`../frame/render/render.ts`), its poses walked first when `moved` (`refreshBlendWorlds`), a row
- * turned to its HLOD actor when `unmoved` —, only the poses can have moved: a record holds none of its
+ * turned to its HLOD actor when `proxies` —, only the poses can have moved: a record holds none of its
  * surface's values, which its record in the material table does (`../materials/table/materialTable.ts`),
  * and each item compares its sixteen matrix words, the moved ones sent as one span
  * (`writeBlendPoses`), and the plan is kept where it stands (`keepBlendPlan`). What a record reads
@@ -33,7 +33,7 @@ import { wantsResponsive } from '../frame/prepare/responsiveTarget.ts'
 export function refreshBlendScene(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  poses?: 'moved' | 'unmoved',
+  poses?: 'moved' | 'proxies',
 ) {
   const { blendState, vis } = rt,
     buffer = blendState.itemBuffer,

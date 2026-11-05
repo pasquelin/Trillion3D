@@ -12,20 +12,24 @@ import { prepareWebgpuBlend } from './prepare.ts'
 import { buildBlendStatics } from './statics.ts'
 import { BLEND_ITEM_WORDS } from './items.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
-import { createWebgpuBlendState } from './state.ts'
+import { createWebgpuBlendState, type WebgpuBlendState } from './state.ts'
 import { createMaterialTable } from '../materials/table/materialTable.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
+/** What a scene's refresh reads of the engine around its blend state. */
+const runtimeOf = (blendState: WebgpuBlendState) =>
+  ({
+    blendState,
+    vis: { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() },
+  }) as unknown as WebgpuPagesRuntime
+
 test('the plan of a mount reads its items’ windings, whatever walk came before it', () => {
   const blendState = blendSceneOf([])
   blendState.itemBuffer = {} as GPUBuffer
   const gpu = fakeDevice()
-  const rt = {
-    blendState,
-    vis: { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() },
-  } as unknown as WebgpuPagesRuntime
+  const rt = runtimeOf(blendState)
   refreshBlendScene(rt, gpu.device, 'moved')
 
   const mirrored = createBlendCopyRecord(
@@ -58,10 +62,7 @@ test('a mirrored item the walk skipped keeps its cull when another item’s flip
   )
   const blendState = blendSceneWithRecords(prepared.blendGpu)
   const gpu = fakeDevice()
-  const rt = {
-    blendState,
-    vis: { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() },
-  } as unknown as WebgpuPagesRuntime
+  const rt = runtimeOf(blendState)
   refreshBlendScene(rt, gpu.device)
   refreshBlendScene(rt, gpu.device, 'moved')
   const other = blendState.blendGpu[1].matrix.elements as Float64Array

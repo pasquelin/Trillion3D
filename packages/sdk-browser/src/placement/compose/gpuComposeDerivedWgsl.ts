@@ -48,7 +48,7 @@ fn writeCorners(out:u32,world:array<vec2u,16>,lo:array<vec2u,3>,hi:array<vec2u,3
 
 /** The box of bounds `lo` and `hi` carried by the affine `world` as `boxTransform` carries it
  *  (`dBoxAffine`): six doubles, an empty box left as it is; a bound not finite takes the CPU's
- *  projective path (`unitW`), where a corner's `w` is `0·∞`: every bound NaN. */
+ *  projective path (`allBoundsFinite`), where a corner's `w` is `0·∞`: every bound NaN. */
 export const CARRIED_BOX_WGSL = wgslBlock(
   'CARRIED_BOX_WGSL',
   [dBoxAffine, dLess, dIsFinite, dIsNan],

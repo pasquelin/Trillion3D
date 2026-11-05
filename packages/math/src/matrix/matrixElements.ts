@@ -57,7 +57,7 @@ export const sameLinearPart = (
  *  translations a zero's sign tells apart compose differently, and a `NaN` left in place is no
  *  change. */
 export function sameMatrixBits(held: ArrayLike<number>, now: ArrayLike<number>, heldAt = 0) {
-  // The translation first, `w` last: a pose that moved differs there, whatever else it did.
+  // The translation first, `w` last: where most moves differ.
   for (let i = 14; i >= 0; i--) if (!Object.is(held[heldAt + i], now[i])) return false
   return Object.is(held[heldAt + 15], now[15])
 }
