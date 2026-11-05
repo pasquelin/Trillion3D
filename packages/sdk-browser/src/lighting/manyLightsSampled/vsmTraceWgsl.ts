@@ -69,7 +69,7 @@ fn ${VSM_TRACE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  vsmTraceAt(vec2f(screen)+vec2f(0.5));
  // Occluded with the chance the share leaves dark: a soft share stays soft over the samples it is averaged in. The noise may read 0 or 1: no share is always dark, a whole one always lit.
  let share=vsmTraceFactor(shadowSliceRecord(slice),P,N);
- completeSample(c,share<1.0&&share<=blueNoiseScalar(screen,vsmView.frameIndex));
+ completeSample(c,share<1.0&&share<=blueNoiseScalar(screen+vec2u(index*37u,index*61u),vsmView.frameIndex));
 }`,
     [
       ...(closures ? [CLOSURE_PICK_WGSL] : []),
