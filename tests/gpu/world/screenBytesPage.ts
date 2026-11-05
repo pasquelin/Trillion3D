@@ -4,6 +4,7 @@
 import { backdropScene } from '../../kit/device/backdropScene.ts'
 import { sunlitEngine } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { untag } from '../../kit/fakeDevice/fakeWebgpuDevice.ts'
 
 const SIZES = [
   [640, 400],
@@ -27,11 +28,17 @@ export const run = () =>
         const { backend, release } = await sunlitEngine(scene(kind), device, events, {
           viewport: [width, height],
           temporalAntialiasing: kind === 'temporal',
+          // The display's own size: the default fraction is the display's to choose, by its size.
+          renderScale: 1,
           images: 4,
         })
+        // A label carries its session's tag, another in each world opened here: the two sizes are
+        // compared label by label without it (`untag`).
         const bytes: Record<string, number> = {}
-        for (const [label, held] of Object.entries(backend.metrics().gpuAllocatedByLabel ?? {}))
-          bytes[label] = held / (width * height)
+        for (const [label, held] of Object.entries(backend.metrics().gpuAllocatedByLabel ?? {})) {
+          const bare = untag(label) ?? ''
+          bytes[bare] = (bytes[bare] ?? 0) + held / (width * height)
+        }
         ;(perPixel[kind] ??= []).push(bytes)
         await release()
         await device.queue.onSubmittedWorkDone()
