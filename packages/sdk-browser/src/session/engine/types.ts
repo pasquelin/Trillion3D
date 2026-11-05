@@ -98,9 +98,6 @@ export interface Engine extends EngineSceneUpdates, EngineProbes {
    *  withdrawn — canvas blanked — by a lost or disposed device before the next call raises
    *  `WEBGPU_LOST`: no host composes a frame older than the device. */
   readonly presentedSurface: HTMLCanvasElement | undefined
-  /** The host sized the canvas the engine presents into, which blanks it: the next frame presents
-   *  its image even when held. */
-  canvasResized(): void
   /** The camera the last image was drawn from — an orthographic view's origin and range as its
    *  planes put them (`../../camera/world.ts`) —, rewritten in place by the next image; `null`
    *  before the first. */

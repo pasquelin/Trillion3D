@@ -6,20 +6,25 @@ import type { Engine } from '../session/engine/types.ts'
 import type { ViewCamera } from '../camera/world.ts'
 import { hostPoint } from '../scene/host/scan/graphObjects.ts'
 import { poseCamera } from '../frame/schedule/sessionState.ts'
+import { askDrawingSize, drawingSize } from '../gpu/core/drawingSize.ts'
 
-/** The shape a frame is drawn at: the canvas's drawing buffer, its width over its height. */
-export const drawnAspect = (canvas: HTMLCanvasElement) => canvas.width / Math.max(1, canvas.height)
+/** The shape a frame is drawn at: the canvas's drawing size (`drawingSize`), its width over its
+ *  height. */
+export function drawnAspect(canvas: HTMLCanvasElement) {
+  const { width, height } = drawingSize(canvas)
+  return width / Math.max(1, height)
+}
 
-/** Sizes the canvas's drawing buffer to a CSS box at the host's ratio (`devicePixels`): at opening
- *  and at every resize, one truncation. */
+/** Asks the canvas's drawing buffer for a CSS box at the host's ratio (`devicePixels`): at opening
+ *  and at every resize, one truncation. The canvas takes it with the first image drawn at it
+ *  (`askDrawingSize`): it never shows a blank frame meanwhile. */
 export function sizeDrawingBuffer(
   canvas: HTMLCanvasElement,
   width: number,
   height: number,
   pixelRatio: number | undefined,
 ) {
-  canvas.width = devicePixels(width, pixelRatio)
-  canvas.height = devicePixels(height, pixelRatio)
+  askDrawingSize(canvas, devicePixels(width, pixelRatio), devicePixels(height, pixelRatio))
 }
 
 type Inputs = {
@@ -55,12 +60,11 @@ export function createExplorerViewportApi(inputs: Inputs) {
       check()
       if (!isImageSize(width, height)) throw new Error('Invalid viewport size')
       sizeDrawingBuffer(canvas, width, height, options.pixelRatio)
-      // Sizing a canvas blanks it, to the same size too: the engine's image is to be presented.
-      engine.canvasResized()
       camera.aspect = drawnAspect(canvas)
       camera.updateProjectionMatrix()
-      viewport[0] = canvas.width
-      viewport[1] = canvas.height
+      const drawn = drawingSize(canvas)
+      viewport[0] = drawn.width
+      viewport[1] = drawn.height
     },
   }
 }

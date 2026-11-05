@@ -66,6 +66,7 @@ export const TARGET_GPU_KEYS = [
   'displayTexture',
   'displayView',
   'canvasOnly',
+  'composedDisplay',
   'feedbackTexture',
   'feedbackView',
   'backdrop',

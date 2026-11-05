@@ -38,6 +38,7 @@ import type { EngineFactory } from './engine/factory.ts'
 import type { ExplorerPageSources } from './pageSources.ts'
 import type { ExplorerSession } from './session.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { drawingSize } from '../gpu/core/drawingSize.ts'
 
 type Inputs = {
   source: Object3D
@@ -152,6 +153,7 @@ function engineContext(
 ): EngineContext {
   const { canvas, metadata, signal, diagnosticChannel, diagnose } = session
   const { indices, streamer, pageCache } = inputs.pageSources
+  const drawn = drawingSize(canvas)
   // The world roots the scene's own manifest opened ride the context; their pages, as every
   // geometry page, are slices of bundles the session's one reader serves
   // (`../geometry/hlod/worldRuns.ts`). The cut draws one world DAG: the first a model of the scene
@@ -180,7 +182,7 @@ function engineContext(
     onDiagnostic: diagnosticChannel.enabled ? diagnosticChannel.emit : undefined,
     preparationStep: (step) => diagnose('engine-preparation-step', step, { kind: 'preparation' }),
     diagnosticDetail: diagnosticChannel.detail,
-    viewport: [canvas.width, canvas.height],
+    viewport: [drawn.width, drawn.height],
     gpuDevice: inputs.gpuDevice,
     gpuCanvas: canvas,
     textureCaches,

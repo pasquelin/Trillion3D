@@ -52,8 +52,9 @@ function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitM
   timing.cpuSample = undefined
 }
 
-/** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted, or the image is withheld — till the view has loaded, or
- *  while a load blocks on slow streaming (`firstImage.ts`). */
+/** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
+ *  while the frames were held, the canvas keeping the one it shows), or the image is withheld — till the view has loaded, or while a load blocks on slow streaming
+ *  (`firstImage.ts`). */
 function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean) {
   const { run, gpu } = rt
   const { presenter, displayTexture } = gpu,
@@ -68,8 +69,9 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
     (!at && presenter.holds(displayTexture, width, height))
   )
     return false
-  // The canvas lost the image: the display colour is composed again where it was not written.
-  freshDisplay(rt)
+  // The canvas lost the image: the display colour is composed again where it was not written —
+  // none while the targets hold no image yet, the canvas keeping the one it shows.
+  if (!freshDisplay(rt)) return false
   // No image's: work outside the images, timed under its own label while the frame's time is read.
   const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
   const presented = presenter.present(encoder, displayTexture, width, height, at)

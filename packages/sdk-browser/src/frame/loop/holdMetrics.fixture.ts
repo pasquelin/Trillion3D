@@ -33,9 +33,12 @@ export function heldFrame() {
   Object.assign(timing, { lastGpuFrameMs: 9, lastGpuHostGapMs: 2, lastSubmitMs: 8 })
   timing.profiler.row.fill(7)
   timing.cpuSample = { version: 1 }
+  // The display holds the image the last full render composed.
+  const displayTexture = {}
   Object.assign(gpu, {
     presenter: { present: () => true, holds: () => false },
-    displayTexture: {},
+    displayTexture,
+    composedDisplay: displayTexture,
     cache: undefined,
   })
   Object.assign(rt, { setup: { geometryPool: { slots: 0 }, texturePool: {} } })
