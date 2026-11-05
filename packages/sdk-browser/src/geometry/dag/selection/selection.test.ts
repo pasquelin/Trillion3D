@@ -5,7 +5,7 @@ import { createGpuDagSelection } from './selection.ts'
 import { packDagSelection } from '../pack/pack.ts'
 import { dagFixture, wideCamera } from '../../selection/dag.fixture.ts'
 import { dagCulling } from '../../selection/helpers.fixture.ts'
-import { cpuUrls, kernelUniforms, kernelUrls, packed } from './selectionHelpers.fixture.ts'
+import { kernelUniforms, kernelUrls, packed } from './selectionHelpers.fixture.ts'
 import { mockDagDevice } from './selection.fixture.ts'
 import { dagPageUrls } from '../pack/pack.fixture.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
@@ -13,7 +13,11 @@ import { pageResidency, ruleResidency } from '../readiness.fixture.ts'
 import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
 
-test('the GPU flat cut selects the same single cluster per chain as the CPU cut', () => {
+// The kernel's error is the edge-scale projection (`../shader/error.ts`, proven against its copy in
+// `../shader/error.test.ts`), not the CPU cut's screen error bound, which it may part from near a
+// threshold: the cut is proven a cut — one cluster a chain, the leaves at no threshold, the root at
+// a threshold past every error — and the culling hierarchy an early reject that changes none of it.
+test('the GPU flat cut selects a single cluster per chain, whatever the culling hierarchy', () => {
   const plain = dagFixture(),
     accelerated = dagFixture()
   accelerated.metadata.primitives[0].culling = dagCulling()
@@ -25,15 +29,16 @@ test('the GPU flat cut selects the same single cluster per chain as the CPU cut'
     ['leaf3', 'mid-right', 'root'],
   ]
   for (const pixelError of [0, 1, 3.4, 3.6, 20, 60, 200, 1e6]) {
-    const cpu = cpuUrls(plain, pixelError, cam)
-    assert.deepEqual(kernelUrls(plain, pixelError, cam).urls, cpu, `pixelError ${pixelError}`)
+    const flat = kernelUrls(plain, pixelError, cam).urls
     // The culling hierarchy is only an early reject: it must not change the selected set.
     assert.deepEqual(
       kernelUrls(accelerated, pixelError, cam).urls,
-      cpu,
+      flat,
       `accelerated pixelError ${pixelError}`,
     )
-    const shown = new Set(cpu)
+    if (pixelError === 0) assert.deepEqual(flat, ['leaf0', 'leaf1', 'leaf2', 'leaf3'])
+    if (pixelError === 1e6) assert.deepEqual(flat, ['root'])
+    const shown = new Set(flat)
     for (const chain of chains)
       assert.equal(
         chain.filter((url) => shown.has(url)).length,
@@ -117,7 +122,7 @@ test('an empty cluster set does not allocate a GPU selection', async () => {
   )
 })
 
-test('GPU selection readback drawn pages match the CPU oracle for the same camera', async () => {
+test('GPU selection readback drawn pages match the oracle for the same camera', async () => {
   installGpuGlobals()
   const fixture = dagFixture()
   const { dag, roots } = packed(fixture)
@@ -129,13 +134,13 @@ test('GPU selection readback drawn pages match the CPU oracle for the same camer
     roots: hostStretches(dag),
   })
   assert.ok(selection)
-  // Every page resident, as the CPU cut takes them: the drawn list is the cut.
+  // Every page resident, as the oracle takes them: the drawn list is the cut.
   selection.updateResidency(pageResidency(new Uint8Array(dag.pageCount).fill(1)))
   selection.dispatch(uniforms)
   const gpu = await selection.flush()
   assert.ok(gpu)
   const drawn = (gpu.drawablePageIds ?? []).map((id) => dag.pageUrlOf(id))
-  assert.deepEqual(drawn.sort(), cpuUrls(fixture, 3.4, cam))
+  assert.deepEqual(drawn.sort(), kernelUrls(fixture, 3.4, cam).urls)
   assert.equal(selection.peek()?.uniforms.pixelError, 3.4)
   selection.dispose()
   fixture.geometry.dispose()

@@ -71,11 +71,7 @@ export const boundListCap = (byBinding: Bound) =>
  * CPU doubles read of a packing, and nothing more: the GPU cut is the engine's one cut (#1483), so
  * every session on the double runs it.
  */
-export function packedFromBindings(
-  byBinding: Bound,
-  worlds: View,
-  frames: View,
-): PackedDag & { frameStretch: Float32Array } {
+export function packedFromBindings(byBinding: Bound, worlds: View, frames: View): PackedDag {
   const views = words(byBinding.get(DAG_SLOT.cutView)!.data)
   const pageCount = views[viewWord('clusterCount')],
     nodeCount = views[viewWord('nodeCount')],
@@ -102,12 +98,6 @@ export function packedFromBindings(
       viewTexture(worlds),
       byBinding.get(DAG_SLOT.cutView)!.data,
       worldCount * 16,
-    ),
-    // The stretch the cut reads, its own field (`frameTable.ts`).
-    frameStretch: new Float32Array(
-      Uint32Array.from({ length: worldCount }, (_, w) =>
-        recordWord(frames, FRAME_TABLE, 'Stretch', w),
-      ).buffer,
     ),
     rootNodes,
     rootBases: rootNodes.slice(),

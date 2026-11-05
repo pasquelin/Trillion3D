@@ -1,6 +1,5 @@
 // The kernel's verdict on a cut node and its floor, in JavaScript over the frames of `math.fixture.ts`.
 import { frustumExcludesBox } from '../../../../../math/src/geometry/frustum/box.ts'
-import { errorFloorAt, viewDepthOf } from '../../selection/projection.fixture.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
 import {
   NODE_CEIL,
@@ -13,28 +12,37 @@ import {
   TREE_DRAW_FAR,
   TREE_DRAW_NEAR,
 } from '../nodeLayout.ts'
-import { projectedError, type DagViewFrames } from './math.fixture.ts'
+import { projectedError, reachShows, type DagViewFrames } from './math.fixture.ts'
 import { outsideDrawDistances } from '../drawDistanceOracle.fixture.ts'
 import { REQUEST_CATEGORY, REQUEST_PRIORITY_MAX, REQUEST_PRIORITY_MIN } from '../request/request.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 
-/** The projected replacement ceiling of node `n` read by placement `w`, in pixels: what the
- *  descent compares to the threshold (`dagNodeVerdict`) and a kept leaf's request priority reads
- *  (`dagLeafPriority`). */
-function projectedCeiling(f: DagViewFrames, nodes: ArrayLike<number>, n: number, w: number) {
+/** The reach of error word `word` of node `n` read by placement `w`, in pixels, at its LOD ball's
+ *  smallest edge scale (`edge` 0) or its largest (1): the replacement ceiling the descent compares
+ *  to the threshold (`dagNodeVerdict`) and a kept leaf's request priority reads
+ *  (`dagLeafPriority`), the floor at its largest (`dagNodeFloor`). */
+function projectedNodeError(
+  f: DagViewFrames,
+  nodes: ArrayLike<number>,
+  n: number,
+  w: number,
+  word = NODE_CEIL,
+  edge: 0 | 1 = 0,
+) {
   const base = n * DAG_NODE_FLOATS
   return projectedError(
-    nodes[base + NODE_CEIL],
+    nodes[base + word],
     nodes[base + NODE_SPHERE],
     nodes[base + NODE_SPHERE + 1],
     nodes[base + NODE_SPHERE + 2],
     nodes[base + NODE_SPHERE + 3],
     f.views[w],
-    f.stretches[w],
+    f.scales[w],
     f.focal,
     f.near,
     f.perspective,
+    edge,
   )
 }
 
@@ -61,7 +69,8 @@ export function dagNodeVerdict(
     )
   )
     return -1
-  if (nodes[base + NODE_CEIL] >= 0 && projectedCeiling(f, nodes, n, w) <= f.pixelError) return -1
+  if (nodes[base + NODE_CEIL] >= 0 && !reachShows(projectedNodeError(f, nodes, n, w), f.pixelError))
+    return -1
   return ints[base + NODE_CHILD_COUNT]
 }
 
@@ -72,7 +81,7 @@ export function dagNodeVerdict(
 export function dagLeafPriority(f: DagViewFrames, nodes: ArrayLike<number>, n: number, w: number) {
   const reach =
     nodes[n * DAG_NODE_FLOATS + NODE_CEIL] >= 0
-      ? projectedCeiling(f, nodes, n, w) / f.pixelError
+      ? projectedNodeError(f, nodes, n, w) / f.pixelError
       : Infinity
   return requestPriority(reach)
 }
@@ -89,10 +98,11 @@ const requestPriority = (priority: number) =>
 
 /**
  * A leaf's error FLOOR, projected as the kernel projects it (`../shader/floorWgsl.ts`,
- * `floorPrunes`) through its LOD ball: above the threshold none of its clusters is fine enough and
- * the cut takes none. An inner node, and an open leaf — it holds a cluster whose finer group is not
- * resident, which the cut rule may draw whatever its error —, return zero, so never prune. `open`,
- * placement `w`'s own count there (`../heldOpen.ts`); the node's, shared, when it holds none.
+ * `floorPrunes`) at its LOD ball's largest edge scale: above the threshold none of its clusters is
+ * fine enough and the cut takes none. An inner node, an open leaf — it holds a cluster whose finer
+ * group is not resident, which the cut rule may draw whatever its error —, and a floor of no error
+ * (`floorApplies`) return zero, so never prune. `open`, placement `w`'s own count there
+ * (`../heldOpen.ts`); the node's, shared, when it holds none.
  */
 export function dagNodeFloor(
   f: DagViewFrames,
@@ -103,20 +113,8 @@ export function dagNodeFloor(
   open = ints[n * DAG_NODE_FLOATS + NODE_OPEN],
 ) {
   const base = n * DAG_NODE_FLOATS
-  if (open !== 0 || ints[base + NODE_CHILD_COUNT] > 0) return 0
-  return errorFloorAt(
-    nodes[base + NODE_FLOOR],
-    viewDepthOf(
-      nodes[base + NODE_SPHERE],
-      nodes[base + NODE_SPHERE + 1],
-      nodes[base + NODE_SPHERE + 2],
-      f.views[w],
-    ),
-    nodes[base + NODE_SPHERE + 3],
-    f.stretches[w],
-    f.focal,
-    f.perspective,
-  )
+  if (open !== 0 || ints[base + NODE_CHILD_COUNT] > 0 || !(nodes[base + NODE_FLOOR] > 0)) return 0
+  return projectedNodeError(f, nodes, n, w, NODE_FLOOR, 1)
 }
 
 /** The kernel's verdict on a cell or a group of the placement tree
@@ -207,7 +205,7 @@ export function outsideRootDrawDistance(
  * `dagNodeVerdict`'s ceiling, an error that shows being one the cut still needs finer.
  */
 export function outsideRootParent(
-  f: Pick<DagViewFrames, 'views' | 'stretches' | 'focal' | 'near' | 'perspective' | 'pixelError'>,
+  f: Pick<DagViewFrames, 'views' | 'scales' | 'focal' | 'near' | 'perspective' | 'pixelError'>,
   w: number,
   error: number,
   sphere: ArrayLike<number>,
@@ -220,12 +218,12 @@ export function outsideRootParent(
     z,
     radius,
     f.views[w],
-    f.stretches[w],
+    f.scales[w],
     f.focal,
     f.near,
     f.perspective,
   )
-  return projected <= f.pixelError
+  return !reachShows(projected, f.pixelError)
 }
 
 /**
