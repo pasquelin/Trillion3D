@@ -1,3 +1,4 @@
+import type { RayTracing } from '../lighting/rayTracingFile.ts'
 import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
 import type { PreparedField } from '../lighting/distanceFieldGpu.ts'
 import type { MeshDistanceField } from '../lighting/distanceFieldFile.ts'
@@ -6,16 +7,16 @@ import type { readCellPage } from '../scene/core/tablePartition.ts'
 import type { DrawnTriangles } from '../world/geometry/drawn.ts'
 
 /**
- * Off-main-thread page-task contract, version 16: `cut` turns drawn triangles into pages, which
+ * Off-main-thread page-task contract, version 17: `cut` turns drawn triangles into pages, which
  * come back as bytes with their descriptors, in the order of the culling hierarchy that comes back
  * with them (version 10), each with the bytes it takes in the pool once installed (version 13);
  * `cells` reads a partition's cell file into the rows it places, each naming the source node it
  * draws (version 14), `cellPage` a page of its cell index (#575), `fieldPlan` and `fieldFinish` the two CPU halves of a run-time mesh's
  * distance field, the device measuring the voxels between them (version 15), a level cut hands back
- * the triangles its roots draw and `assemble` merges placements of such roots (version 16), and `blocks` decodes a texture tile's BC blocks to RGBA8 for a
+ * the triangles its roots draw and `assemble` merges placements of such roots (version 16), `rayTracing` checks and parses the ray file (version 17), and `blocks` decodes a texture tile's BC blocks to RGBA8 for a
  * device that samples none (version 11, `texture/blockDecode.ts`). No geometry page is decoded on
  * the CPU: the GPU transcodes it into the pool and reads it in place (#1483), and a fetched
- * page's digest is taken where it lands (`crypto.subtle`, which runs off the main thread already).
+ * page's digest is taken where it lands (`crypto.subtle`, which hashes off the main thread, after a copy of the bytes on the calling one).
  *
  * The calling thread sends a `PageTaskRequest`, the executor returns a `PageTaskAnswer` carrying
  * the same `id`. Nothing here touches the platform: no `Worker`, no fetch, no clock — the browser
@@ -27,7 +28,7 @@ import type { DrawnTriangles } from '../world/geometry/drawn.ts'
  * synchronous fallback) returns exactly the same values: the contract does not say how the work
  * travels, only what it returns.
  */
-export const PAGE_TASK_PROTOCOL = 16
+export const PAGE_TASK_PROTOCOL = 17
 
 /** `assemble`: the roots of parts and the placements of them (`packAssembly`), merged into the
  *  levels above them. `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
@@ -37,7 +38,7 @@ export const PAGE_TASK_PROTOCOL = 16
  *  of its cell index, read into the pages it lists or its cells. `blocks`: a tile record's BC7
  *  blocks — BC5 when `blocks.twoChannel` —, decoded to RGBA8. */
 export type PageTaskOp =
-  'cut' | 'assemble' | 'cells' | 'cellPage' | 'blocks' | 'fieldPlan' | 'fieldFinish'
+  'cut' | 'assemble' | 'cells' | 'cellPage' | 'blocks' | 'fieldPlan' | 'fieldFinish' | 'rayTracing'
 
 /** One page a `cut` wrote: its index and geometry bytes, their digests, and its descriptor — its
  *  cluster's level, errors, balls and groups as the compiler records a page's (`Page`). */
@@ -101,6 +102,13 @@ export interface PageTaskRequest {
   blocks?: PageTaskBlocks
   /** `fieldPlan`, `fieldFinish`: what the distance field of the triangles in `source` is built with. */
   field?: PageTaskField
+  /** `rayTracing`: what the manifest says of the file in `source`. */
+  sidecar?: PageTaskSidecar
+}
+/** A sidecar file's fingerprint and format, as its manifest announces them. */
+export type PageTaskSidecar = {
+  /** The file's fingerprint. */ sha256: string
+  /** The version its section names. */ version: number
 }
 /** A run-time mesh's distance field (`lighting/distanceFieldBuild.ts`): its triangles are `source`, nine floats each. */
 export type PageTaskField = {
@@ -161,6 +169,8 @@ export type PageTaskBlocks = {
   fieldPlan?: PreparedField | null
   /** `fieldFinish`: the field, none for a mesh with no triangle to measure; its buffers transferred. */
   distanceField?: MeshDistanceField | null
+  /** `rayTracing`: the file parsed, its words transferred, or the fingerprint found where it is not the one announced. */
+  rayTracing?: { file?: RayTracing; sha256?: string }
   /** Task time, measured by the executor itself. */
   taskMs: number
 }

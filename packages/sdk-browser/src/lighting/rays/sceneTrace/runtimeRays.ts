@@ -69,7 +69,7 @@ const placesTree = (root: TracedRoot) =>
  * drawn again to carry it. A read that fails is told as the strands' is (`../../../hair/frame.ts`) and never asked again: the rays stay the
  * distance field's, the session goes on, and the scene is one without the file, which a held image shows too.
  */
-export function askRayTracing(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | 'diag'>) {
+export function askRayTracing(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | 'diag' | 'signal'>) {
   const { context } = rt
   context.rayTracingRead ??= context
     .rayTracingFile?.()
@@ -80,7 +80,9 @@ export function askRayTracing(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | '
         rt.diag.diagnosticFailure('ray-tracing-load-failed', error)
       },
     )
-    .then(() => rt.run.gate.resourcesChanged(CAUSE.rayTracing))
+    .then(() => {
+      if (!rt.signal.aborted) rt.run.gate.resourcesChanged(CAUSE.rayTracing)
+    })
 }
 
 /** The read an image asked for that has not landed, which never fails (`askRayTracing` tells it); none otherwise. */
