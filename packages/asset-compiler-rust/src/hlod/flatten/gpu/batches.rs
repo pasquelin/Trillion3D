@@ -5,7 +5,7 @@
 //! (`bake/gpu/run.rs`) both go through it: what each binds beside the batch's buffers, and the
 //! items and results it exchanges, are its own.
 use super::layout::{BATCH, CHUNK, FILLED, READ_BACK, WORKGROUP, WRITTEN};
-use super::{failed, scoped, Device, Pace, Reading};
+use super::{failed, scoped, BindGroup, Buffer, Device, Pace, Pipeline, Reading};
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
@@ -13,8 +13,8 @@ use std::time::Instant;
 /// slot sent, a batch at most, and reused by every batch after —, and their bind group.
 struct Slot {
     count: usize,
-    buffers: [wgpu::Buffer; 3],
-    group: wgpu::BindGroup,
+    buffers: [Buffer; 3],
+    group: BindGroup,
 }
 
 /// The invocations a slot made for `count` holds: the next power of two of them, `BATCH` at the
@@ -59,7 +59,7 @@ struct Flight {
 }
 
 /// The bind group of a slot, made from the chunk's uniform, the slot's items and its results.
-type Bind<'a> = Box<dyn Fn(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer) -> wgpu::BindGroup + 'a>;
+type Bind<'a> = Box<dyn Fn(&Buffer, &Buffer, &Buffer) -> BindGroup + 'a>;
 
 /// A pass's batches on the device: the chunk's uniform and two slots, one batch on the device while
 /// the next is made; the buffers the pass reads beside them, which the caller binds and this
@@ -67,10 +67,10 @@ type Bind<'a> = Box<dyn Fn(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer) -> wgpu:
 /// destroyed when it drops.
 pub(crate) struct Batches<'a> {
     device: &'static Device,
-    pipeline: &'static wgpu::ComputePipeline,
+    pipeline: &'static Pipeline,
     bind: Bind<'a>,
-    params: wgpu::Buffer,
-    kept: Vec<wgpu::Buffer>,
+    params: Buffer,
+    kept: Vec<Buffer>,
     /// The bytes an invocation's item and its result take.
     bytes: (u64, u64),
     slots: [Option<Slot>; 2],
@@ -89,10 +89,10 @@ impl<'a> Batches<'a> {
     /// waits stop when `cancelled` is raised.
     pub(crate) fn new(
         device: &'static Device,
-        pipeline: &'static wgpu::ComputePipeline,
+        pipeline: &'static Pipeline,
         bytes: (u64, u64),
-        bind: impl Fn(&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer) -> wgpu::BindGroup + 'a,
-        (kept, cancelled): (Vec<wgpu::Buffer>, &'a AtomicBool),
+        bind: impl Fn(&Buffer, &Buffer, &Buffer) -> BindGroup + 'a,
+        (kept, cancelled): (Vec<Buffer>, &'a AtomicBool),
     ) -> crate::Result<Self> {
         let params = match scoped(device, || device.buffer("chunk", 16, CHUNK)) {
             Ok(params) => params,
@@ -127,7 +127,8 @@ impl<'a> Batches<'a> {
 
     /// The buffers of slot `at` for `count` invocations, made anew — for the next power of two,
     /// within a batch — when the held ones are smaller, the smaller ones destroyed: the batch that
-    /// used them last was read.
+    /// used them last was read. They are made inside the error scopes, as the work is: a device
+    /// short of memory fails the step, never the whole device.
     fn hold(&mut self, at: usize, count: usize) -> crate::Result<()> {
         if self.slots[at]
             .as_ref()
@@ -141,12 +142,15 @@ impl<'a> Batches<'a> {
         let count = slot_count(count);
         let device = self.device;
         let [items, results, read_back] = slot_bytes(self.bytes, count);
-        let buffers = [
-            device.buffer("items", items, FILLED)?,
-            device.buffer("results", results, WRITTEN)?,
-            device.buffer("results read-back", read_back, READ_BACK)?,
-        ];
-        let group = (self.bind)(&self.params, &buffers[0], &buffers[1]);
+        let (buffers, group) = scoped(device, || {
+            let buffers = [
+                device.buffer("items", items, FILLED)?,
+                device.buffer("results", results, WRITTEN)?,
+                device.buffer("results read-back", read_back, READ_BACK)?,
+            ];
+            let group = (self.bind)(&self.params, &buffers[0], &buffers[1]);
+            Ok((buffers, group))
+        })?;
         if let Some(ones) = &mut self.unwritten {
             ones.resize(ones.len().max(results as usize), u8::MAX);
         }
@@ -171,11 +175,9 @@ impl<'a> Batches<'a> {
         let paced = std::mem::replace(&mut self.paced, true);
         let (sent, bytes) = (Instant::now(), count as u64 * self.bytes.1);
         let reading = scoped(device, || {
-            device.queue().write_buffer(&slot.buffers[0], 0, items);
+            device.write(&slot.buffers[0], 0, items);
             if let Some(ones) = &self.unwritten {
-                device
-                    .queue()
-                    .write_buffer(&slot.buffers[1], 0, &ones[..bytes as usize]);
+                device.write(&slot.buffers[1], 0, &ones[..bytes as usize]);
             }
             let group = &slot.group;
             if paced {
@@ -269,7 +271,7 @@ impl Drop for Batches<'_> {
         let held = (self.slots.iter_mut())
             .filter_map(Option::take)
             .flat_map(|slot| slot.buffers);
-        let all: Vec<wgpu::Buffer> = std::iter::once(self.params.clone())
+        let all: Vec<Buffer> = std::iter::once(self.params.clone())
             .chain(self.kept.drain(..))
             .chain(held)
             .collect();

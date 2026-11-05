@@ -67,6 +67,7 @@ function files(directory: string, keep: (path: string) => boolean): string[] {
 const withoutTests = (text: string) => text.split(/#\[cfg\(test\)\]\s*mod tests\s*\{/)[0]
 const isRustSource = (path: string) => path.endsWith('.rs') && !/(^|[/_])tests?[_.]/.test(path)
 const isNodeSource = (path: string) => path.endsWith('.mts')
+const isScriptSource = (path: string) => path.endsWith('.ts') && !path.endsWith('.test.ts')
 
 /** The names of the WGSL constants a GPU pass's layout prints into its shader prelude: the first
  *  member of each `("NAME", value)` pair of the `constants` table it hands `wgsl_constants`. */
@@ -107,8 +108,29 @@ test('every code emitted by the Node adapter is in the catalogue', () => {
   assert.deepEqual(problems, [])
 })
 
+// Behaviour: the run both hosts share and the page's compiler make their errors through a factory
+// (`CompilerErrorOf`) with a catalogued name only, so the page's errors carry a code its users find.
+test('every code the shared compiler run and the page raise is in the catalogue', () => {
+  // A factory called by its own name, never a method (`console.error`), its code written first or
+  // after the code a record may carry (`event.code ?? 'COMPILER_EXIT'`).
+  const raised = /(?<![\w.])(?:error|engineError)\(\s*(?:[\w.]+\s*\?\?\s*)?'([^']+)'/g
+  const sources = [
+    join(REPOSITORY_ROOT, 'packages/sdk-core/src/runtime/compilerRun.ts'),
+    ...files(join(REPOSITORY_ROOT, 'packages/sdk-browser/src/compiler'), isScriptSource),
+  ]
+  const problems: string[] = []
+  let seen = 0
+  for (const path of sources)
+    for (const [, code] of readFileSync(path, 'utf8').matchAll(raised)) {
+      seen++
+      if (!messageOf(code)) problems.push(`${code} (${relative(REPOSITORY_ROOT, path)})`)
+    }
+  assert.ok(seen >= 8, `the pattern finds the factories' codes (${seen})`)
+  assert.deepEqual(problems, [])
+})
+
 // Behaviour: every catalogue entry is a code some source writes — the compiler, its geometry, the page codec, the
-// Node adapter or the browser runtime — so no entry outlives the code it describes.
+// Node adapter, the run both hosts share or the browser runtime — so no entry outlives the code it describes.
 test('every catalogue code is emitted by a source', () => {
   const roots = [
     'packages/asset-compiler-rust/src',
@@ -116,15 +138,15 @@ test('every catalogue code is emitted by a source', () => {
     'packages/page-codec-wasm',
     'packages/sdk-node/src',
   ]
-  const browser = join(REPOSITORY_ROOT, 'packages/sdk-browser/src')
+  const scripts = ['packages/sdk-core/src', 'packages/sdk-browser/src']
   const texts = [
     ...roots.flatMap((root) =>
       files(join(REPOSITORY_ROOT, root), (path) => isRustSource(path) || isNodeSource(path)).map(
         (path) => withoutTests(readFileSync(path, 'utf8')),
       ),
     ),
-    ...files(browser, (path) => path.endsWith('.ts') && !path.endsWith('.test.ts')).map((path) =>
-      readFileSync(path, 'utf8'),
+    ...scripts.flatMap((root) =>
+      files(join(REPOSITORY_ROOT, root), isScriptSource).map((path) => readFileSync(path, 'utf8')),
     ),
   ].join('\n')
   const emitted = (code: string) =>

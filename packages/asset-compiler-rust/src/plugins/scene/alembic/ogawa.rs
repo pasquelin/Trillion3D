@@ -8,8 +8,8 @@
 //! Everything read here is bounded twice: by the file size, and by a named ceiling. A corrupted
 //! pointer therefore neither panics nor allocates a gigabyte — it yields a named refusal.
 use super::{FILE_INVALID, HDF5_UNSUPPORTED, NOT_FROZEN, SIZE_UNSUPPORTED, VERSION_UNSUPPORTED};
+use crate::Mapping;
 use crate::{CompilerError, Result};
-use memmap2::Mmap;
 use std::path::Path;
 
 /// The five bytes that open every Ogawa file.
@@ -32,7 +32,7 @@ const MAX_DATA_BYTES: u64 = 1 << 30;
 
 /// An Ogawa file opened read-only, mapped in memory.
 pub(super) struct Ogawa {
-    map: Mmap,
+    map: Mapping,
     /// The Alembic format version the header declares.
     pub(super) version: u16,
     /// The root group: the six blocks every Alembic archive holds.

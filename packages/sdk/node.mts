@@ -17,9 +17,9 @@ export type {
   ReusedFolder,
   TerminalProgress,
   TerminalProgressOptions,
-} from '../sdk-node/src/compiler/contracts.ts'
-export { CANCEL_GRACE_MS } from '../sdk-node/src/compiler/process.mts'
-export { COMPILER_LINE_LIMIT } from '../sdk-node/src/compiler/lines.mts'
+} from '../sdk-core/src/contracts/compilerJob.ts'
+export { CANCEL_GRACE_MS } from '../sdk-core/src/runtime/compilerRun.ts'
+export { COMPILER_LINE_LIMIT } from '../sdk-core/src/runtime/compilerLines.ts'
 export { createBatchProgress, createTerminalProgress } from '../sdk-node/src/cli/progress.mts'
 export { createCompilationJob, prepare, prepareMany } from '../sdk-node/src/index.mts'
 export type {

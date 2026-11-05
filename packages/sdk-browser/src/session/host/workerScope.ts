@@ -5,5 +5,7 @@
  */
 export type WorkerScope<In = unknown, Out = unknown, Move = ArrayBuffer> = {
   onmessage: ((event: { data: In }) => void) | null
+  /** A message sent that cannot be read here. */
+  onmessageerror?: (() => void) | null
   postMessage(message: Out, transfer?: Move[]): void
 }

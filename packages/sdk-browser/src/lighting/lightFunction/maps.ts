@@ -3,7 +3,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import { atlasLayoutEntries } from '../../gpu/bind/bindLayout.ts'
 import { MAP_BINDINGS, MAP_SAMPLER_BINDING } from './mapBindings.ts'
 import { lightFunctionTextures } from './graphSlot.ts'
-import { refusalText } from '../../materials/graph/kept.ts'
+import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
 import { appendWebgpuTexture } from '../../frame/io/appendTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -59,7 +59,7 @@ export function joinTexture(
     .catch((error: unknown) => {
       state.refused.add(texture)
       rt.diag.engineDiagnostic(refusal.code, refusal.message, {
-        reason: refusalText(error),
+        reason: errorText(error),
       })
     })
     .finally(() => state.pending.delete(texture))

@@ -41,6 +41,9 @@ tests/fixtures/scenes/*/cache/
 
 # The compiler binary a platform package ships, copied in by `scripts/native/compiler-dist.ts` (#1352).
 packages/compiler/*/bin
+# The compiler a page runs, built by `pnpm run build:compiler-wasm` (wasi-sdk, a local setup): it
+# follows every change of the compiler, a build output of its own rather than a committed module.
+packages/sdk-browser/src/compiler/trillion3d-compiler.wasm
 
 # macOS folder metadata
 .DS_Store

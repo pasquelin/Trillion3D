@@ -39,7 +39,7 @@ pub(crate) struct Document {
 /// Reads the document whose bytes are `file`, its sidecars in `dir`, checked against `declared`.
 pub(crate) fn read_document(
     dir: &Path,
-    file: memmap2::Mmap,
+    file: Mapping,
     declared: Option<&Value>,
 ) -> Result<Document> {
     let (g, embedded, json_bytes) = if is_glb(&file) {

@@ -26,8 +26,8 @@ impl From<std::io::Error> for CompilerError {
         Self::new("IO_ERROR", value.to_string())
     }
 }
-/// The native compiler's reads: the browser's kernels read no JSON.
-#[cfg(not(target_arch = "wasm32"))]
+/// The compiler's reads, native or in WebAssembly: the browser's kernels read no JSON.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl From<serde_json::Error> for CompilerError {
     fn from(value: serde_json::Error) -> Self {
         Self::new("INVALID_JSON", value.to_string())
@@ -38,8 +38,8 @@ impl From<trillion3d_page_codec::encode::EncodeError> for CompilerError {
         Self::new(error.code, error.message)
     }
 }
-/// The native compiler's pool: the browser's kernels build none.
-#[cfg(not(target_arch = "wasm32"))]
+/// The compiler's pool, native or in WebAssembly: the browser's kernels build none.
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 impl From<rayon::ThreadPoolBuildError> for CompilerError {
     fn from(value: rayon::ThreadPoolBuildError) -> Self {
         Self::new("THREAD_POOL_ERROR", value.to_string())

@@ -61,8 +61,10 @@ fn write_run(path: &Path, payload: &[u8], bundles: &mut [Bundle]) -> Result<Vec<
 fn run_path(o: &Options) -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let rank = NEXT.fetch_add(1, Ordering::Relaxed);
-    crate::compiler::cache::storage::runs_dir(&o.cache)
-        .join(format!("{}-{rank}.bin", std::process::id()))
+    crate::compiler::cache::storage::runs_dir(&o.cache).join(format!(
+        "{}-{rank}.bin",
+        crate::support::system::process_id()
+    ))
 }
 
 /// Pages, by culling rank: their records, the plane each cluster lies in, when it lies in one

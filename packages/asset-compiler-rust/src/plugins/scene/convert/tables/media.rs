@@ -5,6 +5,7 @@
 //! (image, sampler): two material entries displaying same file same
 //! way cite same texture, regardless of writing driver.
 use super::*;
+use crate::support::system::normalise;
 
 /// The path of `path` relative to `root`, both made absolute and rid of `.` and `..`, its
 /// segments joined by `/`; `None` outside `root`. The one rule by which a driver names an image

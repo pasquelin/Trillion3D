@@ -1,4 +1,4 @@
-import type { CompilerEvent } from '../compiler/contracts.ts'
+import type { CompilerEvent } from '../../../sdk-core/src/contracts/compilerJob.ts'
 import {
   causeOf,
   messageOf,

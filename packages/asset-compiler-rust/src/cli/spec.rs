@@ -26,7 +26,7 @@ fn cache_identity(path: &Path) -> PathBuf {
         match component {
             Component::CurDir => {}
             Component::ParentDir => {
-                if let Ok(real) = std::fs::canonicalize(&walked) {
+                if let Ok(real) = trillion3d_compiler::support::system::canonical(&walked) {
                     walked = real;
                 }
                 walked.pop();
@@ -37,7 +37,7 @@ fn cache_identity(path: &Path) -> PathBuf {
     let mut absent = Vec::new();
     let mut existing = walked.clone();
     loop {
-        if let Ok(real) = std::fs::canonicalize(&existing) {
+        if let Ok(real) = trillion3d_compiler::support::system::canonical(&existing) {
             return absent.iter().rev().fold(real, |path, name| path.join(name));
         }
         let Some(name) = existing.file_name().map(std::ffi::OsString::from) else {

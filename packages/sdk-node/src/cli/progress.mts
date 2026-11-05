@@ -4,7 +4,7 @@ import type {
   ProgressStream,
   TerminalProgress,
   TerminalProgressOptions,
-} from '../compiler/contracts.ts'
+} from '../../../sdk-core/src/contracts/compilerJob.ts'
 import { messageTally } from './messageTally.mts'
 import { describeMessage } from '../messages/catalogue.mts'
 import { clamp } from '../../../math/src/scalar/reals.ts'

@@ -2,13 +2,14 @@
 // The CDN bundle, a step of `pnpm run build` after the `tsc` output it bundles: the browser entry
 // as one minified ES module, `dist/trillion3d.module.js`, with its source map. Beside it, at the
 // root of `dist/`, what it starts or fetches by its own URL (`besideModule`, `import.meta.url`):
-// the four workers, each one standalone module, the WebAssembly modules, and the optional
+// the workers, each one standalone module, the WebAssembly modules, and the optional
 // families' chunks, fetched on first use (`bundle-fold.ts`). A page loads it with one import.
 import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { build, type BuildOptions } from 'esbuild'
 import { CHUNK_PREFIX, foldPlugin } from './bundle-fold.ts'
 import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
+import { BUILT_RESOURCES } from './built-resources.ts'
 
 /** The core module a page imports. */
 export const BUNDLE_ENTRY = 'trillion3d.module.js'
@@ -18,6 +19,8 @@ const WORKERS = [
   'sdk-browser/src/geometry/integration/pageIntegrationWorker.js',
   'sdk-browser/src/physics/physicsWorker.js',
   'sdk-browser/src/session/world/benchmarkWorker.js',
+  'sdk-browser/src/compiler/compilerHostWorker.js',
+  'sdk-browser/src/compiler/compilerThreadWorker.js',
 ]
 const MODULES = [
   'sdk-browser/src/wasm/kernels.wasm',
@@ -33,7 +36,7 @@ const MODULES = [
 const written = (name: string) =>
   name.startsWith(CHUNK_PREFIX) ||
   name.startsWith(BUNDLE_ENTRY) ||
-  [...WORKERS, ...MODULES].some((path) => name.startsWith(basename(path)))
+  [...WORKERS, ...MODULES, ...BUILT_RESOURCES].some((path) => name.startsWith(basename(path)))
 
 /** Removes an earlier build's bundle, before the build fingerprints `dist/`
  *  (`write-build-provenance.ts`), which describes the unbundled modules alone. */
@@ -88,7 +91,11 @@ async function buildBundle(dist: string) {
       const path = join(dist, name)
       writeFileSync(path, stripShaderComments(readFileSync(path, 'utf8')))
     }
-  for (const path of MODULES) copyFileSync(join(dist, path), join(dist, basename(path)))
+  for (const path of [
+    ...MODULES,
+    ...BUILT_RESOURCES.filter((built) => existsSync(join(dist, built))),
+  ])
+    copyFileSync(join(dist, path), join(dist, basename(path)))
   writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
 }
 
