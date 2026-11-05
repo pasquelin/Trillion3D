@@ -7,7 +7,12 @@ import { SMALL_BINDINGS } from '../../../gpu/bind/bindLayout.ts'
 import { PAGE_INFO_STRUCT_WGSL, VIS_UNIFORMS_WGSL } from '../../../visibility/shader/pageWgsl.ts'
 import { PAGE_GEOMETRY_WGSL } from '../../../visibility/shader/pageGeometryWgsl.ts'
 import { visTriangle } from '../../../visibility/visWords.ts'
-import { MODE_DEPTH, MODE_ID, rasterEntry } from '../../../visibility/raster/contract.ts'
+import {
+  MODE_DEPTH,
+  MODE_ID,
+  rasterEntry,
+  SHARED_BOX,
+} from '../../../visibility/raster/contract.ts'
 import { RASTER_TRI_WGSL } from '../../../visibility/raster/triWgsl.ts'
 import {
   VIS_KEY_WGSL,
@@ -40,6 +45,7 @@ import {
  *  - a corner is placed by the view of its row on the picture of its page (`rasterViewport` is the
  *    picture's size, the box a triangle keeps the whole of it: `rasterSpan`), and a pixel joins the
  *    atlas's buffer at the picture's place (`rect`);
+ *  - a triangle whose box passes `SHARED_BOX` pixels is rastered by its whole group, a pixel a lane (a wall's face may cover a page);
  *  - a face is culled by the material's own side, as the camera's raster does (the page's flags): a one-sided surface shows
  *    its front only, a two-sided one both; the view mirrors the world (`cardWinding`);
  *  - the view's box is the card's volume: a pixel of a depth outside [0, 1] is not drawn, the depth
@@ -58,6 +64,8 @@ const cardTarget = (): ClusterRasterTarget => ({
   masked: 'false',
   entries: `@compute @workgroup_size(WORKGROUP_THREADS) fn ${rasterEntry(MODE_DEPTH)}(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) lane:u32,@builtin(num_workgroups) n:vec3u){clusterGroup(g,lane,n,${MODE_DEPTH}u);}
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${rasterEntry(MODE_ID)}(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) lane:u32,@builtin(num_workgroups) n:vec3u){clusterGroup(g,lane,n,${MODE_ID}u);}`,
+  // A face of a wall may cover a whole page, 16 384 pixels, which one lane would walk alone while every other group waits on it.
+  sharedBox: SHARED_BOX,
 })
 
 /** The winding the setup turns faces by: the determinant of the page's world, reversed because a card's view mirrors the world (`cardPageView`). */

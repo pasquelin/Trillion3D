@@ -53,6 +53,10 @@ import { FLAG_CLUSTER_PAGE, FLAG_MASK } from '../types.ts'
  * - `masked`, optional: the condition under which the row is a cutout (\`masked\`, which its corners read their coordinate for and which takes
  *   scanlines); the row's \`FLAG_MASK\` where it is not given.
  * - `entries`: the program's entry points, each calling \`clusterGroup(group,lane,n,mode)\`.
+ * - `sharedBox`, optional: the pixels of a box past which an unmasked triangle is rastered by the whole group, a pixel a lane, instead of
+ *   by its own lane alone (`sharedTurnText`); none where not given. A raster whose triangles may cover a whole page (the cards') would
+ *   otherwise wait on one lane walking thousands of pixels; it needs a page table read-only, the turns' barriers being taken in a loop
+ *   bounded by the page.
  * The program declares `writePixel(t,pixel,c,mode)`, the page rows and `flatIndex`.
  */
 export interface ClusterRasterTarget {
@@ -64,6 +68,7 @@ export interface ClusterRasterTarget {
   triangle: string
   masked?: string
   entries: string
+  sharedBox?: number
 }
 
 /** The camera's cluster raster (`./shader.ts`): the pass's list of clusters (`LIST`), the page's
@@ -150,11 +155,55 @@ fn rasterScanline(t:Tri,mode:u32){
 }
 `
 
+/**
+ * The turn's triangles whose box is wider than `box` pixels, rastered by the whole group, one after another, a pixel of the box a lane:
+ * each lane that set one up lists it in the group's memory (`sharedTris`: what a pixel needs of it), and once every lane has (the first
+ * barrier) the first lane takes the count and empties it for the next turn, every lane rasters the list, and the last barrier — taken
+ * only where there was one — keeps the list until all have read it. The group's memory starts at zero, so the first turn's count needs no
+ * reset.
+ */
+const sharedTurnText = (box: number) => ({
+  declarations: `struct SharedTri{minPixel:vec2i,maxPixel:vec2i,e01:vec2f,e12:vec2f,e20:vec2f,c:vec3f,depth:vec3f,triangle:u32,}
+var<workgroup> sharedTris:array<SharedTri,WORKGROUP_THREADS>;
+var<workgroup> sharedCount:atomic<u32>;
+var<workgroup> sharedTotal:u32;
+`,
+  own: `let together=t.ok!=0u&&!masked&&(t.maxPixel.x-t.minPixel.x+1)*(t.maxPixel.y-t.minPixel.y+1)>${box};
+  if(together){sharedTris[atomicAdd(&sharedCount,1u)]=SharedTri(t.minPixel,t.maxPixel,t.e01,t.e12,t.e20,t.c,t.depth,t.triangle);t.ok=0u;}
+  `,
+  end: `  workgroupBarrier();
+  if(lane==0u){sharedTotal=atomicExchange(&sharedCount,0u);}
+  let listed=workgroupUniformLoad(&sharedTotal);
+  if(listed>0u){
+   for(var i=0u;i<listed;i++){
+    let s=sharedTris[i];
+    var u:Tri;u.ok=1u;u.row=row;u.triangle=s.triangle;
+    u.minPixel=s.minPixel;u.maxPixel=s.maxPixel;u.e01=s.e01;u.e12=s.e12;u.e20=s.e20;u.c=s.c;u.depth=s.depth;
+    let width=u32(u.maxPixel.x-u.minPixel.x+1);
+    let pixels=width*u32(u.maxPixel.y-u.minPixel.y+1);
+    // The lanes walk the box row by row, a pixel each, the group's width apart: a whole number of rows and a rest, no division a pixel.
+    let step=vec2u(WORKGROUP_THREADS%width,WORKGROUP_THREADS/width);
+    var at=vec2u(lane%width,lane/width);
+    for(var p=lane;p<pixels;p+=WORKGROUP_THREADS){
+     let pixel=u.minPixel+vec2i(at);
+     let c=edgesAt(u,pixel);
+     if(min(c.x,min(c.y,c.z))>=0.0){writePixel(u,pixel,c,mode);}
+     at+=step;
+     if(at.x>=width){at.x-=width;at.y+=1u;}
+    }
+   }
+   workgroupBarrier();
+  }
+`,
+})
+
+/** A raster whose triangles are each its own lane's (`ClusterRasterTarget.sharedBox` not given). */
+const OWN_TURN = { declarations: '', own: '', end: '' }
+
 /** The kernel of one group of a cluster page: its triangles set up and rastered. */
-const clusterGroupText = (
-  subgroups: boolean,
-  target: ClusterRasterTarget,
-) => `fn clusterGroup(group:vec3u,lane:u32,n:vec3u,mode:u32){
+const clusterGroupText = (subgroups: boolean, target: ClusterRasterTarget) => {
+  const turn = target.sharedBox ? sharedTurnText(target.sharedBox) : OWN_TURN
+  return `${turn.declarations}fn clusterGroup(group:vec3u,lane:u32,n:vec3u,mode:u32){
  let at=flatIndex(group,n,1u);
  if(lane==0u){
   groupRow=NONE;
@@ -192,14 +241,15 @@ const clusterGroupText = (
    t=setupSubpixel(t,${target.setupPage},det,s0,s1,s2);
    ${target.triangle}
   }
-  let spans=t.ok!=0u&&t.maxPixel.x-t.minPixel.x>${SCANLINE_SPAN};
+  ${turn.own}let spans=t.ok!=0u&&t.maxPixel.x-t.minPixel.x>${SCANLINE_SPAN};
   let voted=${subgroups ? 'subgroupAny(spans)' : 'spans'};
   if(t.ok!=0u){
    if(masked||voted){rasterScanline(t,mode);}else{rasterRect(t,mode);}
   }
- }
+${turn.end} }
 }
 `
+}
 
 /** The cluster raster's kernels of `target` (`ClusterRasterTarget`), the lanes voting by subgroup
  *  where the device has them (`subgroups`). */
