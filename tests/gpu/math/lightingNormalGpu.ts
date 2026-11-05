@@ -1,5 +1,6 @@
 // Lighting normals as the GPU computes them: `NORMAL_TRANSFORM_WGSL` and `STANDARD_LIGHTING_WGSL`
-// with its lobeless surface light (`LOBELESS_LIGHTING_WGSL`) —
+// with its lobeless surface light (`LOBELESS_LIGHTING_WGSL`) and the lights' block its lamp lobes
+// name (`DIRECT_LIGHT_WGSL`: its buffer declared, never read by the kernel, so never bound) —
 // the texts the engine assembles into its shading — run as they are on Dawn. Each case also carries
 // the true world normal, in f64: the same lighting formula is evaluated twice on the GPU, with the
 // rendered normal then with the true one, so the luminance gap rests on no CPU copy of the BRDF.
@@ -9,6 +10,7 @@ import {
   STANDARD_LIGHTING_WGSL,
 } from '../../../packages/sdk-browser/src/lighting/standardLighting.ts'
 import { LOBELESS_LIGHTING_WGSL } from '../../../packages/sdk-browser/src/lighting/direct/lobesWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../packages/sdk-browser/src/lighting/direct/lightWgsl.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { unitOrZero } from '../../../packages/math/src/wgsl/inverseTranspose.ts'
@@ -45,6 +47,7 @@ const lightingWgsl = (substitution: string) =>
 struct Case{world:mat4x4f,normal:vec4f,truth:vec4f,light:vec4f,material:vec4f,}
 @group(0) @binding(0) var<storage, read> cases:array<Case>;
 @group(0) @binding(1) var<storage, read_write> out:array<vec4f>;
+@group(0) @binding(2) var<storage, read> directLights:DirectLights;
 fn probed(N:vec3f)->vec3f{return ${substitution};}
 @compute @workgroup_size(${WORKGROUP}) fn normals(@builtin(global_invocation_id) gid:vec3u){
  let i=gid.x;
@@ -61,7 +64,13 @@ fn probed(N:vec3f)->vec3f{return ${substitution};}
  out[i*3u+1u]=vec4f(lit,0.0);
  out[i*3u+2u]=vec4f(truth,0.0);
 }`,
-    [NORMAL_TRANSFORM_WGSL, unitOrZero, STANDARD_LIGHTING_WGSL, LOBELESS_LIGHTING_WGSL],
+    [
+      NORMAL_TRANSFORM_WGSL,
+      unitOrZero,
+      DIRECT_LIGHT_WGSL,
+      STANDARD_LIGHTING_WGSL,
+      LOBELESS_LIGHTING_WGSL,
+    ],
   )
 
 type Input = { shader: string; data: Float32Array<ArrayBuffer>; count: number }
