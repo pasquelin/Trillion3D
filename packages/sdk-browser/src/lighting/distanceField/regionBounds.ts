@@ -21,12 +21,13 @@ export interface UpdateBound {
   readonly expand: boolean
 }
 
-/** The squared distance between two boxes of six numbers: zero where they touch. */
-function squaredBoxDistance(a: ArrayLike<number>, b: ArrayLike<number>) {
+/** The squared distance between the box of six numbers at `at` of `a` and the box `b`: zero where they touch. */
+function squaredBoxDistance(a: ArrayLike<number>, at: number, b: ArrayLike<number>) {
   let sum = 0
   for (let k = 0; k < 3; k++) {
-    const apart =
-      Math.abs(a[k] + a[3 + k] - b[k] - b[3 + k]) / 2 - (a[3 + k] - a[k] + b[3 + k] - b[k]) / 2
+    const low = a[at + k],
+      high = a[at + 3 + k]
+    const apart = Math.abs(low + high - b[k] - b[3 + k]) / 2 - (high - low + b[3 + k] - b[k]) / 2
     sum += Math.max(apart, 0) ** 2
   }
   return sum
@@ -63,11 +64,16 @@ export function reachingRegions(
 ) {
   const regions: UpdateBound[] = []
   for (let at = 0; at < boxes.length; at += 6) {
-    const modified = boxes.slice(at, at + 6)
-    if (squaredBoxDistance(modified, box) >= influence * influence) continue
+    if (squaredBoxDistance(boxes, at, box) >= influence * influence) continue
+    const x = boxes[at],
+      y = boxes[at + 1],
+      z = boxes[at + 2],
+      xx = boxes[at + 3],
+      yy = boxes[at + 4],
+      zz = boxes[at + 5]
     regions.push({
-      center: [0, 1, 2].map((k) => 0.5 * (modified[k] + modified[3 + k])) as Vec3,
-      extent: [0, 1, 2].map((k) => 0.5 * (modified[3 + k] - modified[k])) as Vec3,
+      center: [0.5 * (x + xx), 0.5 * (y + yy), 0.5 * (z + zz)],
+      extent: [0.5 * (xx - x), 0.5 * (yy - y), 0.5 * (zz - z)],
       expand: true,
     })
   }

@@ -64,13 +64,33 @@ function standIn(world: WorldRoot, instance: number, field: MeshDistanceField) {
   } satisfies TrackedRoot
 }
 
-/** Whether root `rank` of a list is often moving, for the list `joined` that `join` made of `roots`:
+/** @internal Whether root `rank` of a list is often moving, for the list `joined` that `join` made of `roots`:
  *  a stand-in moves as the root it stands for, a root of the cut as `moving` says. */
 export const movingOf = (
   roots: readonly TrackedRoot[],
   joined: readonly TrackedRoot[],
   moving: (rank: number) => boolean,
 ) => (joined === roots ? moving : (rank: number) => moving(joined[rank].standsFor ?? rank))
+
+/** `movingOf`, one function while its list and `moving` stand: a list of stand-ins would make one
+ *  each image, a still one included. */
+function heldMovingOf() {
+  let list: readonly TrackedRoot[] | undefined,
+    of: ((rank: number) => boolean) | undefined,
+    holds: (rank: number) => boolean
+  return (
+    roots: readonly TrackedRoot[],
+    joined: readonly TrackedRoot[],
+    moving: (rank: number) => boolean,
+  ) => {
+    if (joined !== list || moving !== of) {
+      list = joined
+      of = moving
+      holds = movingOf(roots, joined, moving)
+    }
+    return holds
+  }
+}
 
 /**
  * The stand-ins for the cells whose fields are `fields` (those flagged `hlodCell`; the others are
@@ -97,6 +117,7 @@ export function createHlodObjects(fields: readonly MeshDistanceField[]) {
     world === cut &&
     worlds.every(({ root, rank }) => roots[rank] === root)
   return {
+    movingOf: heldMovingOf(),
     /** How many HLOD cells have a field. */
     count: cells.length,
     join(roots: readonly TrackedRoot[], world: HlodDraws | undefined): readonly TrackedRoot[] {

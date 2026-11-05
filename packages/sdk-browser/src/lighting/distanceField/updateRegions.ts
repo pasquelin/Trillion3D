@@ -190,6 +190,15 @@ function openPlans(
   return own
 }
 
+/** The regions named since the last frame join those `memory` holds, in the full cache alone where
+ *  the static meshes are not kept apart. Most frames name none: no call, and no closure for each clipmap. */
+function holdRegions(memory: ClipmapMemory, modified: ModifiedBoxes, separately: boolean) {
+  for (let cache = 0; cache < modified.length; cache++) {
+    const boxes = modified[cache]
+    if (boxes.length) memory.modified[separately ? cache : CACHE_FULL].push(...boxes)
+  }
+}
+
 /** Plans clipmap `index` in every cache: its regions where it updates, its place always. */
 function planClipmap(
   state: RegionState,
@@ -202,9 +211,7 @@ function planClipmap(
   const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
   const first = separately ? CACHE_STATIC : CACHE_FULL
   const extent = clipmapExtent(settings, index)
-  input.modified.forEach((boxes, cache) =>
-    memory.modified[separately ? cache : CACHE_FULL].push(...boxes),
-  )
+  holdRegions(memory, input.modified, separately)
   memory.forced =
     input.reallocated ||
     !state.initialized ||

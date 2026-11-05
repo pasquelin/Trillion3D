@@ -1,4 +1,5 @@
 import type { ClusterRoot } from '../geometry/selection/types.ts'
+import { rootWritten } from '../geometry/selection/rootsRevision.ts'
 import { rowParked, type PlacementOf } from './rows/rows.ts'
 import {
   HIDDEN_SHADOW_ROOT,
@@ -52,6 +53,7 @@ export function settleRoot<T>(
     flipped = parked !== !!root.parked
   if (!flipped && !cast) return false
   root.parked = parked
+  rootWritten()
   flip?.(rank, root)
   return flipped
 }
@@ -94,6 +96,7 @@ function followHidden<E extends { hidden?: boolean }>(
     }
     if (lastHidden === !!entry.hidden) continue
     entry.hidden = lastHidden
+    rootWritten()
     flipped(entry, rank)
   }
 }

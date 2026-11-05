@@ -24,6 +24,7 @@ import { disposePageStats, pageStatsSubmitted } from './debug/pageStats.ts'
 import { createRuntimeFields, type RuntimeFields } from './runtime/runtimeFields.ts'
 import { createVoxelKernel } from './runtime/voxelKernel.ts'
 import { fieldTasks } from '../../geometry/work/host.ts'
+import { rootsRevision } from '../../geometry/selection/rootsRevision.ts'
 
 /**
  * THE DISTANCE FIELDS IN THE FRAME. A session whose cache carries the meshes' distance fields
@@ -50,6 +51,8 @@ export interface DistanceFieldFrameState {
   skyLight: SkyLightPart | undefined
   /** The sky light's distance-field occlusion (`encodeSkyOcclusion`). */
   readonly occlusion: SkyOcclusionState
+  /** Whether the placement of a root moves: one function, not one an image. */
+  readonly moving: (rank: number) => boolean
   /** The fields built for the meshes cut at run time, made the first time the setting asks for one. */
   runtime?: RuntimeFields
 }
@@ -99,6 +102,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     time: performance.now(),
     skyLight: undefined,
     occlusion: createSkyOcclusionState(),
+    moving: (rank) => rt.lights.mobility.moves(rank),
   }
   return (rt.distanceFields = state)
 }
@@ -138,9 +142,10 @@ export function encodeDistanceFields(
     {
       roots: rt.layout.selectionRoots,
       world: rt.run.gpuSelection?.world,
-      moving: (rank) => rt.lights.mobility.moves(rank),
+      moving: state.moving,
       // A placement cut at run time is read again when a field was built for one, or the setting changed.
       epoch: (state.runtime?.version ?? 0) * 2 + Number(state.settings.runtimeMeshDistanceFields),
+      revision: rootsRevision(),
       origin,
       frame: rt.run.frame,
       delta,
