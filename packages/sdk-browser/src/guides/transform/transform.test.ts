@@ -181,6 +181,63 @@ test('the handles wear the colours and the thickness asked', () => {
   assert.ok(Math.abs(radius - 0.08) < 1e-6, 'twice the default shaft')
 })
 
+/** How far `mesh` reaches along `axis` of its own frame. */
+const extent = (mesh: Mesh, axis: 'x' | 'y' | 'z') => {
+  const { min, max } = mesh.geometry.computeBoundingBox()
+  return max[axis] - min[axis]
+}
+
+test('the tips, the scale cubes and the plane squares are the shares of the default asked', () => {
+  const { gizmo } = rig({ x: 0, y: 0, z: 0 }, { tipScale: 2, squareScale: 0.5 })
+  const [translate, , scale] = gizmo.handles.children as Object3D[]
+  const [shaft, cone, square] = translate!.children as Mesh[]
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+  assert.ok(near(extent(cone!, 'y'), 0.4), 'the tip twice its default length')
+  assert.ok(near(extent(shaft!, 'y'), 0.6), 'its shaft ends where the tip begins')
+  assert.ok(near(extent(scale!.children[1] as Mesh, 'x'), 0.4), 'the scale cube twice its side')
+  assert.ok(near(extent(scale!.children.at(-1) as Mesh, 'x'), 0.6), 'the centre cube too')
+  assert.ok(near(extent(square!, 'x'), 0.125), 'the square half its side')
+  assert.ok(near(square!.position.y, 0.125), 'and half as far from the centre')
+})
+
+test('a size written fits the handles again at once, at the same share of the canvas', () => {
+  const { gizmo, frame, asked } = rig({ x: 0, y: 0, z: 0 })
+  gizmo.attach(object.mesh(geometry.box(1, 1, 1)))
+  frame()
+  const before = gizmo.handles.scale.x,
+    frames = asked.frames
+  assert.equal(gizmo.size, 1 / 4)
+  assert.equal(gizmo.setSize(1 / 2), gizmo, 'chained, as setMode')
+  assert.equal(gizmo.size, 1 / 2)
+  assert.ok(Math.abs(gizmo.handles.scale.x - 2 * before) < 1e-9, 'twice as long, before any frame')
+  assert.ok(asked.frames > frames, 'drawn again')
+  frame()
+  assert.ok(Math.abs(gizmo.handles.scale.x - 2 * before) < 1e-9, 'held by the frames after')
+  const still = asked.frames
+  gizmo.setSize(1 / 2)
+  assert.equal(asked.frames, still, 'the same size written asks nothing')
+  // Written while detached, the size holds for the next object.
+  gizmo
+    .detach()
+    .setSize(1 / 8)
+    .attach(object.mesh(geometry.box(1, 1, 1)))
+  assert.ok(Math.abs(gizmo.handles.scale.x - before / 2) < 1e-9)
+})
+
+test('a share that is none is refused by name: no handle built or fitted at it', () => {
+  const { gizmo } = rig({ x: 0, y: 0, z: 0 })
+  for (const size of [0, -1, Number.NaN, Infinity])
+    assert.throws(() => gizmo.setSize(size), { code: 'INVALID_TRANSFORM_HANDLES' })
+  assert.equal(gizmo.size, 1 / 4, 'kept')
+  for (const style of [
+    { tipScale: 5 },
+    { thickness: 0 },
+    { squareScale: -1 },
+    { size: Number.NaN },
+  ])
+    assert.throws(() => rig({ x: 0, y: 0, z: 0 }, style), { code: 'INVALID_TRANSFORM_HANDLES' })
+})
+
 test('handles the view moves after a frame ask for the next one: drawn where they stand, not a pose behind', () => {
   const { camera, gizmo, guides, frame, asked } = rig({ x: 0, y: 0, z: 0 })
   gizmo.attach(object.mesh(geometry.box(1, 1, 1)))
@@ -204,4 +261,25 @@ test('the handle lit goes out once the handles leave their object', () => {
   assert.equal(colourOf(xArrow()), 0xffff00)
   gizmo.detach()
   assert.equal(colourOf(xArrow()), 0xff0000)
+})
+
+test('a size written mid-drag scales by the handles as they show: twice as long, half the scale', () => {
+  // The centre cube dragged 40 px up, the handles' size doubled after the press or not.
+  const scaled = (resize: boolean) => {
+    const { surface, gizmo, frame } = rig({ x: 0, y: 0, z: 0 })
+    const box = object.mesh(geometry.box(1, 1, 1))
+    gizmo.setMode('scale').attach(box)
+    frame()
+    // On the centre cube, beside the z shaft the view looks down.
+    const press = { pointerId: 1, button: 0, clientX: 215, clientY: 185 }
+    surface.fire('pointerdown', press)
+    if (resize) gizmo.setSize(1 / 2)
+    surface.fire('pointermove', { ...press, clientY: 145 })
+    surface.fire('pointerup', { ...press, clientY: 145 })
+    return Math.log(box.scale.x)
+  }
+  const kept = scaled(false),
+    halved = scaled(true)
+  assert.ok(kept > 0.05, 'the cube grew the object')
+  assert.ok(Math.abs(halved - kept / 2) < 1e-6, `${halved} is half of ${kept}`)
 })

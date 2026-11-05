@@ -41,6 +41,10 @@ type Control = {
 type Parts = ReturnType<typeof buildTransformHandles>
 type Drag = { start: DragStart; pointer: number }
 
+/** `drag` read from now on at handles `ratio` times as long: its reach with them. */
+const resized = (drag: Drag, ratio: number) =>
+  void (drag.start = { ...drag.start, reach: drag.start.reach * ratio })
+
 /** The point of `event` on the canvas. */
 const pointOf = (host: TransformHost, event: PointerEvent): CanvasPoint => {
   const box = host.canvas.getBoundingClientRect()
@@ -199,8 +203,8 @@ export function trackTransformDrag(
     // The handle moved under the pointer with its object: what it rests on now is lit.
     hover.at(pointOf(host, event))
   }
-  base.listen<PointerEvent>(host.canvas, 'pointerup', release)
-  base.listen<PointerEvent>(host.canvas, 'pointercancel', release)
+  for (const type of ['pointerup', 'pointercancel'])
+    base.listen<PointerEvent>(host.canvas, type, release)
   return {
     dragging: () => drag !== null,
     end,
@@ -210,9 +214,9 @@ export function trackTransformDrag(
     /** The handles or their mode changed: what the pointer rests on is lit again, none once no
      *  object holds the handles or the pointer left. */
     refresh: () => void (!drag && hover.refresh(control.object() !== null)),
+    /** The handles sized anew, `ratio` times as long: a drag under way scales by them as they show. */
+    resize: (ratio: number) => void (drag && resized(drag, ratio)),
     /** Removes every listener from the canvas. */
-    dispose() {
-      base.api.dispose()
-    },
+    dispose: () => base.api.dispose(),
   }
 }

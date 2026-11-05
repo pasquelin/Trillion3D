@@ -5,7 +5,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { trackTransformDrag } from './transformDrag.ts'
-import { buildTransformHandles, type TransformStyle } from './transformHandles.ts'
+import { buildTransformHandles, handleShare, type TransformStyle } from './transformHandles.ts'
 import { createHandlePick } from './transformPick.ts'
 import { handleScreenSize } from './transformView.ts'
 import type { GuideHandle, Guides } from '../guideSet.ts'
@@ -29,8 +29,8 @@ export type TransformHost = {
   onFrame(hook: () => void): () => void
 }
 
-/** What `controls.transform` may be told; every field is optional: its `thickness` and `colors`
- *  as well (`TransformStyle`). */
+/** What `controls.transform` may be told; every field is optional: how the handles look as well
+ *  (`TransformStyle`). */
 export interface TransformControlsOptions extends TransformStyle {
   /** Move, turn or scale; `'translate'` by default. */
   mode?: TransformMode
@@ -60,6 +60,8 @@ export interface TransformControls {
   readonly mode: TransformMode
   /** `'world'` or `'local'` axes. */
   readonly space: TransformSpace
+  /** The handles' length as a share of the canvas height (`TransformControlsOptions.size`). */
+  readonly size: number
   /** Puts the handles on `target`, drawn from now on; a drag under way ends first (`dragEnd`).
    *  @param target - The object to move. */
   attach(target: Object3D): TransformControls
@@ -69,6 +71,10 @@ export interface TransformControls {
   setMode(next: TransformMode): TransformControls
   /** Handles along the world's axes or the object's own. @param next - The space. */
   setSpace(next: TransformSpace): TransformControls
+  /** Handles `next` of the canvas height long from now on, fitted again at once — a drag under
+   *  way scales by the handles as they show —; `INVALID_TRANSFORM_HANDLES` for no share.
+   *  @param next - The share, above 0. */
+  setSize(next: number): TransformControls
   /** Calls `listener` on each event of `type`. */
   addEventListener(type: TransformEvent, listener: () => void): void
   /** Stops calling `listener` on events of `type`. */
@@ -77,8 +83,14 @@ export interface TransformControls {
   dispose(): void
 }
 
-/** The object the handles are on, what a drag does and the axes it reads. */
-type TransformState = { object: Object3D | null; mode: TransformMode; space: TransformSpace }
+/** The object the handles are on, what a drag does, the axes it reads and the handles' length as a
+ *  share of the canvas height. */
+type TransformState = {
+  object: Object3D | null
+  mode: TransformMode
+  space: TransformSpace
+  size: number
+}
 
 /** The listeners of each event, and how a page hears them. */
 function createTransformEvents() {
@@ -172,7 +184,7 @@ function createHandleDrawing(host: TransformHost, parts: Parts, state: Transform
 }
 
 /** How the handles sit on the object as the camera sees it now, and where a drag starts from. */
-function createHandleFit(host: TransformHost, parts: Parts, state: TransformState, size: number) {
+function createHandleFit(host: TransformHost, parts: Parts, state: TransformState) {
   const { root } = parts
   const at = new Vector3(),
     turn = new Quaternion(),
@@ -189,7 +201,7 @@ function createHandleFit(host: TransformHost, parts: Parts, state: TransformStat
       object.matrixWorld.decompose(at, turn, stretch)
       root.position.copy(at)
       root.quaternion.copy(space === 'local' || mode === 'scale' ? turn : still)
-      const scale = handleScreenSize(host.camera, at, size)
+      const scale = handleScreenSize(host.camera, at, state.size)
       root.scale.set(scale, scale, scale)
       return hideSeenOn(host.camera, parts, mode)
     },
@@ -206,14 +218,9 @@ function createHandleFit(host: TransformHost, parts: Parts, state: TransformStat
 
 /** The handles fitted to the object and drawn: `fit` places them, drawn again where a part was
  *  shown or hidden, or `anew`; `sync` draws them again where they stand; `start` begins a drag. */
-function createHandlePlacing(
-  host: TransformHost,
-  parts: Parts,
-  state: TransformState,
-  size: number,
-) {
+function createHandlePlacing(host: TransformHost, parts: Parts, state: TransformState) {
   const drawing = createHandleDrawing(host, parts, state)
-  const handleFit = createHandleFit(host, parts, state, size)
+  const handleFit = createHandleFit(host, parts, state)
   return {
     start: handleFit.start,
     sync() {
@@ -267,6 +274,15 @@ function createTransformActions(
       fit()
       return self()
     },
+    setSize(next: number) {
+      const share = handleShare('size', next)
+      if (share === state.size) return self()
+      drag.resize(share / state.size)
+      state.size = share
+      // Only the handles' scale moves: placed again, as at each frame (`fit`).
+      fit()
+      return self()
+    },
   }
 }
 
@@ -295,8 +311,9 @@ export function createTransformControls(
     object: null,
     mode: options.mode ?? 'translate',
     space: options.space ?? 'world',
+    size: options.size === undefined ? 1 / 4 : handleShare('size', options.size),
   }
-  const { fit, sync, start } = createHandlePlacing(host, parts, state, options.size ?? 1 / 4)
+  const { fit, sync, start } = createHandlePlacing(host, parts, state)
   const pick = createHandlePick(parts.parts, root)
   const control = {
     object: () => state.object,
@@ -327,6 +344,9 @@ export function createTransformControls(
     },
     get space() {
       return state.space
+    },
+    get size() {
+      return state.size
     },
     ...actions,
     addEventListener: events.addEventListener,
