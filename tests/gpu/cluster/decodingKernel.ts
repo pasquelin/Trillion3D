@@ -19,8 +19,11 @@ import { PAGE_INFO } from '../../../packages/sdk-browser/src/visibility/pageInfo
 /** Word the page sits at in its slot: never zero, so an accessor that forgot the offset fails. */
 const SLOT_WORDS = 13
 
-/** Words a decoded vertex occupies in the readback: position, normal, the four texture sets, colour. */
-export const VERTEX_WORDS = 18
+/** Word of a vertex's colour in the readback: behind its position, its normal and two words for
+ *  each texture set the format holds (`MAX_UV_SETS`), the loop below writing every one. */
+export const COLOR_WORD = 6 + 2 * MAX_UV_SETS
+/** Words a decoded vertex occupies in the readback: position, normal, every texture set, colour. */
+export const VERTEX_WORDS = COLOR_WORD + 4
 /** Words a triangle occupies: its three corners, then the tangent and bitangent of its frame. */
 export const TRIANGLE_WORDS = 9
 
@@ -47,7 +50,7 @@ fn put(at:u32,v:f32){out[at]=bitcast<u32>(v);}
   let n=clusterNormal(h,slot,i);put(base+3u,n.x);put(base+4u,n.y);put(base+5u,n.z);
   let t=pageUv(page,h,i);put(base+6u,t.x);put(base+7u,t.y);
   for(var k=1u;k<${MAX_UV_SETS}u;k++){let s=clusterUv(h,slot,i,k);put(base+6u+2u*k,s.x);put(base+7u+2u*k,s.y);}
-  let c=clusterColor(h,slot,i);put(base+14u,c.x);put(base+15u,c.y);put(base+16u,c.z);put(base+17u,c.w);
+  let c=clusterColor(h,slot,i);put(base+${COLOR_WORD}u,c.x);put(base+${COLOR_WORD + 1}u,c.y);put(base+${COLOR_WORD + 2}u,c.z);put(base+${COLOR_WORD + 3}u,c.w);
  }
  if(i<h.indexCount/3u){
   let a=pageCorner(page,h,i*3u);let b=pageCorner(page,h,i*3u+1u);let c=pageCorner(page,h,i*3u+2u);
