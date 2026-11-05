@@ -113,9 +113,8 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       // The why record the frame gate stamps, and the names its integers index.
       'sdk-browser/src/diagnostic/why/names.js',
       'sdk-browser/src/diagnostic/why/record.js',
-      // `diagnostic`, the world's metrics, their keys and its notices.
+      // `diagnostic`, the world's metrics and its notices.
       'sdk-browser/src/diagnostic/world/index.js',
-      'sdk-browser/src/diagnostic/world/metricKeys.js',
       'sdk-browser/src/diagnostic/world/metrics.js',
       'sdk-browser/src/diagnostic/world/worldNotices.js',
       // `compareImages`, `frameStatistics` and `DIAGNOSTICS`, which the public API exports.

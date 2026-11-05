@@ -1,7 +1,7 @@
 /**
  * THE LEVEL LOOP OF A BOTTOM-UP REFIT, written once for every tree the GPU fits again — the placement
  * tree (`treeRefit.ts`): in one compute pass, a
- * dispatch a level from the deepest (`refitSchedule`, `../placement/placementTree.ts`), a thread a node of it, in
+ * dispatch a level from the deepest (`refitLevels`, `../placement/placementTree.ts`), a thread a node of it, in
  * rows past a dimension's limit (`dispatchRows`, the kernel's `flatIndex`). The level's nodes are the
  * `count` ids from `first` in the kernel's own list; its parameters lie in a uniform slot of their own
  * (`uniformSlots`, the device's stride) — `first` and `count`, then the kernel's own words —, and go up

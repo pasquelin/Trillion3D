@@ -1,3 +1,4 @@
+import { clearedAttachment } from '../lighting/deferred/fullscreen.ts'
 import { feedbackAttachment } from '../frame/prepare/attachments.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { BlendRuns } from './draw.ts'
@@ -16,17 +17,10 @@ import { holdoutPassOn } from '../frame/prepare/alphaHoldout.ts'
 // THE BLEND PASS'S ATTACHMENTS (`drawBlendPass`), module-level objects refilled each
 // image, so that no image allocates one.
 
-/** A colour attachment the blend pass clears to `clear` and stores, its view set each image. */
-export const cleared = (clear: GPUColor): GPURenderPassColorAttachment => ({
-  view: undefined as unknown as GPUTextureView,
-  loadOp: 'clear',
-  clearValue: clear,
-  storeOp: 'store',
-})
 /** The translucency target and the modulation target (`translucency.ts`), each cleared by the first
  *  pass that draws into it. */
-const translucencyColour = cleared(TRANSLUCENCY_CLEAR),
-  modulationColour = cleared(MODULATION_CLEAR)
+const translucencyColour = clearedAttachment(TRANSLUCENCY_CLEAR),
+  modulationColour = clearedAttachment(MODULATION_CLEAR)
 /** The colour attachments of the blend passes that hold one target alone — under the dual blend, as
  *  WebGPU takes it, the translucency target; the modulation pass of a plan with no layer to draw in
  *  it (`drawBlendPass`). One array each, refilled each image (`dualAttachments`,
@@ -47,7 +41,7 @@ export const holdoutColour = loaded()
 export const responsiveColour = loaded()
 /** The texture feedback of the smaller layers: a target of their size, cleared by the first pass of the layers that writes it and loaded by
  *  the others; the requests are laid over the image's feedback target once the layers are drawn (`layFeedback`). */
-const reducedFeedback = cleared([0, 0, 0, 0])
+const reducedFeedback = clearedAttachment()
 
 /** The feedback attachment of a pass of the layers: the image's, or the smaller layers' own. */
 export function layersFeedback(rt: WebgpuPagesRuntime) {

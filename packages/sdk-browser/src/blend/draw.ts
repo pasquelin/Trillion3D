@@ -1,3 +1,4 @@
+import { clearedAttachment } from '../lighting/deferred/fullscreen.ts'
 import { skyLightReadOf } from '../frame/render/skyLightState.ts'
 import { bindForwardReflection } from '../lighting/reflections/group.ts'
 import { blendEntries, blendGroupsOf } from './identity.ts'
@@ -30,7 +31,6 @@ import { directLightResources } from '../frame/prepare/contractLight.ts'
 import {
   allRuns,
   attached,
-  cleared,
   blendDepth,
   dualAttachments,
   fillAllColour,
@@ -296,7 +296,7 @@ const RESPONSIVE: GPURenderPassDescriptor = {
   depthStencilAttachment: blendDepth,
 }
 /** The marks of the smaller layers' responsiveness, cleared by the pass that draws them. */
-const marksCleared = cleared([0, 0, 0, 0])
+const marksCleared = clearedAttachment()
 const HOLDOUT: GPURenderPassDescriptor = {
   label: BLEND_HOLDOUT_PASS,
   colorAttachments: [holdoutColour],

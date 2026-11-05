@@ -5,8 +5,8 @@ import { boxAxisMagnitude, rowReach } from '../geometry/box.ts'
  *  `-0` matches `0` and a `NaN` never matches. The one equality loop of numbers, one copy per kind
  *  of typed array that compares long runs, on purpose: V8 keeps its type feedback per read, shared
  *  by every caller, and a read that saw over four kinds of array costs eight times more. Merged,
- *  the callers' plain arrays would slow their matrices and palettes. Any other pair takes the
- *  last. */
+ *  the callers' plain arrays would slow their matrices and palettes. An Int32Array takes its own
+ *  against anything, as the cut's ids meet a plain list; any other pair takes the last. */
 export function sameRange<T>(a: ArrayLike<T>, b: ArrayLike<T>, count: number, aAt = 0, bAt = 0) {
   if (a instanceof Float32Array && b instanceof Float32Array) {
     for (let i = 0; i < count; i++) if (a[aAt + i] !== b[bAt + i]) return false
