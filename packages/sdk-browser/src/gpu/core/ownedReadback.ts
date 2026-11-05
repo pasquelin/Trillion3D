@@ -48,6 +48,8 @@ export function ownedReadbacks<S extends object, T = number>(
     peek: (owner: object) => owned.get(owner),
     /** After the frame's submit: the copies taken map. */
     submitted: (owner: object) => owned.get(owner)?.ring.submitted(),
+    /** The frame's encoder is never submitted: what it was to copy is read never. */
+    dropped: (owner: object) => owned.get(owner)?.ring.dropped(),
     /** The ring destroyed and the owner's state forgotten and handed back. */
     dispose(owner: object) {
       const own = owned.get(owner)
