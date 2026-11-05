@@ -168,7 +168,7 @@ function drawFrameInputs(
     // Records, boxes and the plan follow the scene, not the camera: it is here, and nowhere in
     // the image, that the transparent list is walked again — its poses alone while no material
     // moved (`refreshBlendScene`).
-    refreshBlendScene(rt, gpuDevice, worldsMoved ? 'moved' : 'unmoved')
+    refreshBlendScene(rt, gpuDevice, worldsMoved ? 'moved' : 'proxies')
   }
 }
 

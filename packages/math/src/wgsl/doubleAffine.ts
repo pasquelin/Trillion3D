@@ -34,7 +34,7 @@ export const affineAxis = wgslFn(
  *  in: the worlds a node tree composes are every one affine (`../../../sdk-browser/src/placement/`).
  *  THE BOX IS NON-EMPTY AND ITS BOUNDS FINITE, its caller's guard (a carried root's box,
  *  `carriedBox`): `boxTransform` returns an empty box as it is and takes an infinite bound down its
- *  projective path (`unitW`), neither of which this text tests. */
+ *  projective path (`allBoundsFinite`), neither of which this text tests. */
 export const dBoxAffine = wgslFn(
   'dBoxAffine',
   [affineRow, dMathMax, dMathMin, D_INFINITY, D_NEG_INFINITY],

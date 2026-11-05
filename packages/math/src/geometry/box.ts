@@ -210,7 +210,14 @@ export function boxUnionBox(out: Float64Array, o: number, box: ArrayLike<number>
  * their sum plus 1 is 1. The divide by `w` is then skipped, and so is the product by `1 / w`, which
  * leaves every value — NaN, signed zero and infinity — as it is.
  */
-function unitW(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number) {
+function allBoundsFinite(
+  minX: number,
+  minY: number,
+  minZ: number,
+  maxX: number,
+  maxY: number,
+  maxZ: number,
+) {
   return (
     Number.isFinite(minX) &&
     Number.isFinite(minY) &&
@@ -248,9 +255,9 @@ export function boxCornersInto(
  *
  * The corners of `boxCornersInto`, in its order, folded into six bound locals from the values
  * `boxEmpty` writes and with the min and max of `boxExpandByPoint`; `out` is written once at the
- * end: the bits of the union of `boxCornersInto`'s corners (`box.test.ts`). On an affine `m` the
- * same bits come from `boundsByColumn`, a quarter of the products, and where a bound it reaches is
- * not finite from `foldUnitW`, no divide, each product taken once (`unitW`).
+ * end: the bits of the union of `boxCornersInto`'s corners (`boxTransform.test.ts`). On an affine
+ * `m` the same bits come from `boundsByColumn`, a quarter of the products, and where a bound it
+ * reaches is not finite from `foldUnitW`, no divide, each product taken once (`allBoundsFinite`).
  */
 export function boxTransform(
   out: Float64Array,
@@ -269,21 +276,23 @@ export function boxTransform(
     writeBounds(out, o, minX, minY, minZ, maxX, maxY, maxZ)
     return
   }
-  const affine = isAffineMatrix4(m)
-  if (affine && boundsByColumn(out, o, box, bo, m)) return
-  if (affine && unitW(minX, minY, minZ, maxX, maxY, maxZ)) foldUnitW(out, o, box, bo, m)
-  else transformCorners(out, o, minX, minY, minZ, maxX, maxY, maxZ, m, true)
+  if (!isAffineMatrix4(m)) transformCorners(out, o, minX, minY, minZ, maxX, maxY, maxZ, m, true)
+  else if (boundsByColumn(out, o, box, bo, m)) return
+  else if (allBoundsFinite(minX, minY, minZ, maxX, maxY, maxZ)) foldUnitW(out, o, box, bo, m)
+  // Under an affine `m`, a bound that is not finite gives a corner a `w` of `0 * bound`, NaN, and
+  // the fold keeps a NaN once met: all six are.
+  else writeBounds(out, o, NaN, NaN, NaN, NaN, NaN, NaN)
 }
 
 /** Where `foldUnitW` holds its products, a call's alone. */
 const PRODUCTS = new Float64Array(18)
 
 /**
- * The fold of `transformCorners` where `unitW` holds, for what `boundsByColumn` leaves it, a
- * bound that is not finite: no divide, and each corner's row the sum of three of the eighteen products, in
- * the order of `transformPointRowOf`, so each is taken once. The case then costs what the corners
- * cost before the column was tried first (`transformCorners` with its divide: 71 ns against 56). It
- * takes the box and no numbers (`boundsByColumn`), and writes last.
+ * The fold of `transformCorners` where `allBoundsFinite` holds, for what `boundsByColumn` leaves it,
+ * a bound that is not finite: no divide, and each corner's row the sum of three of the eighteen
+ * products, in the order of `transformPointRowOf`, so each is taken once: the column tried first
+ * costs no more than the corners did. It takes the box and no numbers (`boundsByColumn`), and writes
+ * last.
  */
 function foldUnitW(
   out: Float64Array,

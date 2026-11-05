@@ -102,7 +102,7 @@ test('boxTransform by column keeps the bits of the corners: each sum rounded in 
   assertBits(out, foldedCorners(box, tiny))
 })
 
-test('boxTransform past the finite range takes the corners, NaN and infinities in their place', () => {
+test('boxTransform past the finite range gives the corners’ bits, NaN and infinities in their place', () => {
   const big = 1.7976931348623157e308
   const unit = [-1, -1, -1, 1, 1, 1]
   for (const [box, m] of [
@@ -114,6 +114,16 @@ test('boxTransform past the finite range takes the corners, NaN and infinities i
     [unit, affine([1, 0, 0], [0, 1, 0], [0, 0, 1], [Infinity, -Infinity, NaN])],
     [[-Infinity, 0, 0, Infinity, 1, 1], affine([0, 1, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0])],
     [[NaN, 0, 0, 1, 1, 1], affine([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0])],
+    [[0, 0, 0, 1, 1, Infinity], affine([1, 2, 3], [4, 5, 6], [7, 8, 9], [1, 2, 3])],
+    // A turned matrix, one term of a row past the range, the others to the bit: every product counts.
+    [unit, affine([big, 3, 5], [7, 11, 13], [17, 19, 23], [29, 31, 37])],
+    [unit, affine([2, 3, 5], [7, big, 13], [17, 19, 23], [29, 31, 37])],
+    [unit, affine([2, 3, 5], [7, 11, 13], [17, 19, big], [29, 31, 37])],
+    [unit, affine([2, 3, 5], [7, 11, 13], [17, 19, 23], [NaN, 31, 37])],
+    [
+      [-2, -3, -5, 7, 11, 13],
+      affine([0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.7, 0.8, 0.9], [Infinity, 1, 2]),
+    ],
     // Not affine: each corner divided by its w.
     [unit, [1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3]],
   ] as const) {
