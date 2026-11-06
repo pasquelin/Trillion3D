@@ -19,6 +19,8 @@ type Members = {
   /** How many times a `take` found the scene's shape changed: a node entered, left or moved to
    *  another parent — where a loaded model hangs among the page's nodes may differ since. */
   shape: number
+  /** Told each loaded model the scene holds once it is listed. */
+  listed: (model: LoadedModel) => void
 }
 
 const enter = (members: Members, node: Object3D, added: Mesh[]) =>
@@ -32,7 +34,10 @@ const enter = (members: Members, node: Object3D, added: Mesh[]) =>
         added.push(child as Mesh)
       }
     }
-    if ((child as LoadedModel).isLoadedModel) members.models.add(child as LoadedModel)
+    if ((child as LoadedModel).isLoadedModel && !members.models.has(child as LoadedModel)) {
+      members.models.add(child as LoadedModel)
+      members.listed(child as LoadedModel)
+    }
   })
 
 /** What left with `node`: the subtree as it was known, never read again from the node, which may
@@ -119,7 +124,7 @@ function takeMembers(
  * subtrees that left or entered are walked. Adding one mesh to a scene of ten thousand reads
  * the scene root's list of children, never the ten thousand subtrees.
  */
-export function createWorldMembers(scene: Object3D) {
+export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel) => void) {
   const members: Members = {
     known: new Map(),
     meshes: new Set(),
@@ -128,6 +133,7 @@ export function createWorldMembers(scene: Object3D) {
     retyped: new Set(),
     lit: false,
     shape: 0,
+    listed,
   }
   const { known, meshes, models, volumes, retyped } = members
   const changed = new Set<Object3D>()
@@ -143,6 +149,11 @@ export function createWorldMembers(scene: Object3D) {
     /** `mesh`'s material was written: its domain is read again at the next `take`. */
     retype(mesh: Mesh) {
       if (meshes.has(mesh) || volumes.has(mesh)) retyped.add(mesh)
+    },
+    /** `model` was destroyed: no member any more, at once — the scene's shape moved —, whatever
+     *  the next `take` finds. */
+    drop(model: LoadedModel) {
+      if (models.delete(model)) members.shape++
     },
     /** `parent`'s children changed: compared at the next `take`. */
     changed(parent: Object3D) {

@@ -174,3 +174,14 @@ test('a seek past the end follows the loop mode', () => {
   close(at('pingpong', 1.25), 7.5)
   close(at('once', 3), 10)
 })
+
+test('a mixer whose root was destroyed plays no more, and the loop goes on', () => {
+  const { root, action } = slide()
+  const scene = object.group()
+  scene.add(root)
+  action.play()
+  assert.equal(advanceMixers(scene, 0.1), true)
+  root.destroy()
+  assert.equal(advanceMixers(scene, 0.1), false, 'no throw, nothing playing')
+  assert.equal(action.playingNow, false)
+})

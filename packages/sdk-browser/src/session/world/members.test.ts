@@ -14,7 +14,7 @@ import { Scene } from './scene.ts'
 /** A scene whose link reports every changed parent to its members, as the world's does. */
 function world() {
   const scene = new Scene(),
-    members = createWorldMembers(scene)
+    members = createWorldMembers(scene, () => {})
   scene._link = {
     pose: () => {},
     posed: () => {},

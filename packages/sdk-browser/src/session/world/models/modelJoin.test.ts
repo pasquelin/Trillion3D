@@ -4,57 +4,19 @@
 // asked to open again: no cause of a reopen is left but a lost device and an option.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
-import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
-import { placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
-import { createModelJoins, type ModelSession } from './modelJoin.ts'
-import { createWorldModels } from './models.ts'
-import { createWorldPoses } from '../poses/poses.ts'
-import { createWorldRanks } from '../ranks.ts'
+import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { placeModel, placementIndex } from './loadedModel.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
+import { joinWorld } from './modelJoin.fixture.ts'
 
 /** A model of `count` meshes (`loadedModel`). */
 const model = (count: number, partitions: object[] = []) =>
   loadedModel(meshLinks(count), { partitions }).loaded
 
-/** The joins of a world on a scene, and a session that records what it is handed, in order. */
-function world(refusal?: string) {
-  const scene = new Object3D()
-  const ranks = createWorldRanks(),
-    models = createWorldModels(ranks),
-    poses = createWorldPoses()
-  const said: string[][] = [],
-    calls: string[] = []
-  const joins = createModelJoins({
-    scene,
-    models,
-    poses,
-    refused: (what, reason) => said.push([what, reason]),
-  })
-  const session: ModelSession = {
-    growsInPlace: () => true,
-    growPlacements: (from, to) => void calls.push(`grow ${from.capacity}→${to.capacity}`),
-    addPlacements: (source: DrawSource, primitive: Primitive) => (
-      calls.push(`add ${source.mesh}/${primitive.mesh}`),
-      Promise.resolve(refusal)
-    ),
-    preparePartitions: (_cells, _roots, placedAgain) => (
-      calls.push(placedAgain ? 'prepare under growth' : 'prepare'),
-      Promise.resolve()
-    ),
-    followPartitions: () => void calls.push('follow'),
-    leavePartitions: () => void calls.push('leave'),
-  }
-  const members = new Set<LoadedModel>()
-  const add = (loaded: LoadedModel) => (scene.add(loaded), members.add(loaded))
-  return { joins, session, said, calls, members, add, scene, models }
-}
-
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
 test('a model the scene gains is handed to the session, its cells first, then each source', async () => {
-  const { joins, session, calls, members, add } = world()
+  const { joins, session, calls, members, add } = joinWorld()
   joins.opened([])
   const loaded = model(2, [{ pose() {}, show() {} }])
   add(loaded)
@@ -66,7 +28,7 @@ test('a model the scene gains is handed to the session, its cells first, then ea
 })
 
 test('a model the session was opened with is never handed to it again', async () => {
-  const { joins, session, calls, members, add } = world()
+  const { joins, session, calls, members, add } = joinWorld()
   const loaded = model(2)
   add(loaded)
   joins.opened(members)
@@ -75,7 +37,7 @@ test('a model the session was opened with is never handed to it again', async ()
 })
 
 test('no session, no join: the next opening takes the model', () => {
-  const { joins, calls, members, add } = world()
+  const { joins, calls, members, add } = joinWorld()
   joins.opened([])
   add(model(1))
   joins.reconcile(members, undefined)
@@ -83,7 +45,7 @@ test('no session, no join: the next opening takes the model', () => {
 })
 
 test('a model the scene loses is parked, its cells let go, and drawn again when it comes back', () => {
-  const { joins, session, calls, members, add, scene, models } = world()
+  const { joins, session, calls, members, add, scene, models } = joinWorld()
   const loaded = model(2, [{ pose() {}, show() {} }])
   add(loaded)
   joins.opened(members)
@@ -116,7 +78,7 @@ test('a model the scene loses is parked, its cells let go, and drawn again when 
 })
 
 test('what the session refuses is said by name, the model is not handed again, and no reopen is asked', async () => {
-  const { joins, session, said, calls, members, add } = world('an address of two pages')
+  const { joins, session, said, calls, members, add } = joinWorld('an address of two pages')
   joins.opened([])
   add(model(2))
   joins.reconcile(members, session)
@@ -132,7 +94,7 @@ test('what the session refuses is said by name, the model is not handed again, a
 })
 
 test('a session that follows no partition refuses a model with cells, by name', async () => {
-  const { joins, session, said, members, add } = world()
+  const { joins, session, said, members, add } = joinWorld()
   joins.opened([])
   delete session.preparePartitions
   add(model(1, [{ pose() {}, show() {} }]))
@@ -142,7 +104,7 @@ test('a session that follows no partition refuses a model with cells, by name', 
 })
 
 test('a placement of a record the session holds adds a row alone, and leaves alone', async () => {
-  const { joins, session, calls, members, add, scene, models } = world()
+  const { joins, session, calls, members, add, scene, models } = joinWorld()
   joins.opened([])
   const first = model(2)
   add(first)
@@ -182,7 +144,7 @@ test('a placement of a record the session holds adds a row alone, and leaves alo
 test('the cells of a model placed again are placed under the session’s growth: they share its rows', async () => {
   // Its first placement's cells are placed before their rows are handed to the session; the
   // second's place theirs on those rows, which the session reads already.
-  const { joins, session, calls, members, add } = world()
+  const { joins, session, calls, members, add } = joinWorld()
   joins.opened([])
   const cells = () => ({ pose() {}, show() {}, placement: cells })
   const first = model(1, [cells()])
@@ -198,7 +160,7 @@ test('the cells of a model placed again are placed under the session’s growth:
 })
 
 test('the cells of a placement are shown as its world writes its model: hidden with it', async () => {
-  const { joins, session, members, scene, models } = world()
+  const { joins, session, members, scene, models } = joinWorld()
   joins.opened([])
   const told: boolean[] = []
   const loaded = model(1, [{ pose() {}, show: (shown: boolean) => void told.push(shown) }])

@@ -9,6 +9,7 @@ import { createWorldModels } from './models/models.ts'
 import { createWorldPoses } from './poses/poses.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
+import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
 import { createWorldMembers } from './members.ts'
 import { worldPlacedTargets } from './models/placedTargets.ts'
 import { createWorldAssemblies } from './assemblies/assemblies.ts'
@@ -35,14 +36,15 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices) {
     cuts,
     /** The static placements merged cell by cell (`assemblies/assemblies.ts`). */
     assemblies: state.assemblies,
+    /** The models it lists, watched for their destroy (`createModelWatch`). */
+    watch: state.watch,
     /** `node` moved, hid, showed or changed how it casts: its rows are written again before the
      *  next frame, and the merged cells under it are undone. */
     moved(node: Object3D) {
       poses.moved(node)
       state.assemblies.moved(node)
     },
-    /** Placements `from` to `to` of an instanced mesh were written, or drawn or no longer as its
-     *  count moved: their rows are written again before the next frame. */
+    /** Placements of an instanced mesh written or counted: rows written before the next frame. */
     instances: poses.instances,
     /** The row each seated mesh holds. */
     seats: batches.seats,
@@ -65,11 +67,10 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices) {
     },
     /** The material entries repainted in place since the last call (`materials/materials.ts`). */
     repainted: materials.takeRepainted,
-    /** Writes them into the surfaces built for them, then has the open session read them again
-     *  (`MaterialsTable.repaint`). */
+    /** Writes them into their surfaces, read again by the open session (`MaterialsTable.repaint`). */
     repaint: materials.repaint,
     /** The world is gone: the surfaces and textures it built are given back. */
-    dispose: materials.dispose,
+    dispose: () => (materials.dispose(), state.watch.dispose(), state.joins.dispose()),
     /** `parent`'s children changed: read at the next resolve. */
     changed: members.changed,
     /** A node entered the scene (`SceneLink.entered`). */
@@ -109,6 +110,33 @@ type ContentsState = {
   held: Set<Cut>
   /** Moves whenever a seat may have changed (`SceneLink.seatEpoch`). */
   seatEpoch: number
+  /** The loaded models it lists, watched for their destroy (`createModelWatch`). */
+  watch: ReturnType<typeof createModelWatch>
+}
+
+/** The loaded models a world lists, each watched for its destroy — its own or a node's above it:
+ *  the world drops it from its members at once and its joins hide its rows (`ModelJoins.told`).
+ *  Disposed, the world is told nothing and owes nothing: the call a model keeps of it holds none of
+ *  its tables. */
+function createModelWatch() {
+  const ref: { state: ContentsState | null } = { state: null }
+  const gone = (model: LoadedModel) => {
+    if (!ref.state) return false
+    ref.state.members.drop(model)
+    ref.state.joins.told(model)
+    // Forgotten at the next reconcile, which the scene may never ask for: it is asked here.
+    watch.asked()
+    return true
+  }
+  const watch = {
+    /** Asks the reconcile that forgets a model destroyed: set by the runtime (`runtime.ts`). */
+    asked: () => {},
+    /** The world the watch tells. */
+    bind: (state: ContentsState) => void (ref.state = state),
+    listed: (model: LoadedModel) => watchPlacement(model, gone),
+    dispose: () => void (ref.state = null),
+  }
+  return watch
 }
 
 /** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
@@ -120,6 +148,7 @@ function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const worldModels = createWorldModels(ranks)
+  const watch = createModelWatch()
   const batches = createWorldBatches(
     poses.touchRange,
     (entry, cut, twoSided) => materials.surfaceOf(entry, cut.drawn, twoSided),
@@ -139,7 +168,8 @@ function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState
     ...{ scene, notices, cuts, materials, poses, ranks },
     models: worldModels,
     batches,
-    members: createWorldMembers(scene),
+    members: createWorldMembers(scene, watch.listed),
+    watch,
     joins: createModelJoins({ scene, models: worldModels, poses, refused }),
     resolved: new Map(),
     stale: new Set(),
@@ -147,6 +177,7 @@ function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState
     held: new Set(),
     seatEpoch: 0,
   }
+  watch.bind(state)
   // A resource that took its roots once its meshes were seated: they join their assemblies.
   cuts.rooted = (mesh) => {
     const seat = batches.seats.get(mesh)

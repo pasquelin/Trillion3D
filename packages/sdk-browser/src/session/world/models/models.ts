@@ -20,13 +20,13 @@ import {
 import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import { absoluteAddresses, absolutePrimitive } from '../../../scene/absolutePrimitive.ts'
-import { resolveCameraWorld } from '../../../camera/world.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import {
   modelPartitions,
   placementIndex,
   modelWorldRoots,
+  placedWorld,
   type LoadedModel,
   type ModelRecord,
 } from './loadedModel.ts'
@@ -90,9 +90,9 @@ class ModelMeshSource implements DrawSource {
   /** Writes row `row` from the mesh as its graph holds it: its placement's `world` times its own
    *  — unless the session composes it (`matrices` false) —, whether the placement is `shown` and
    *  the mesh and every node above it, whether it casts, and far. */
-  write(row: number, world: Float64Array, shown: boolean, matrices = true) {
+  write(row: number, world: Float64Array | null, shown: boolean, matrices = true) {
     const { rows, drawn } = this
-    if (matrices)
+    if (matrices && world)
       rows.matrices.set(
         multiplyMatrix4(composed, world, drawn.matrixWorld.elements),
         row * MATRIX_VALUES,
@@ -106,7 +106,7 @@ class ModelMeshSource implements DrawSource {
  *  (`../../../geometry/hlod/worldRecords.ts`), grown with the record's sources (`grown`). */
 type WorldPose = {
   readonly rows: PlacementRows
-  write(row: number, world: Float64Array, shown: boolean, matrices?: boolean): void
+  write(row: number, world: Float64Array | null, shown: boolean, matrices?: boolean): void
 }
 
 /** The world DAG's rows, `capacity` of them, each new one parked until its placement writes it. */
@@ -119,7 +119,7 @@ class WorldPoseRows implements WorldPose {
   grown(capacity: number) {
     return growPlacementRows(this.rows, capacity)
   }
-  write(row: number, world: Float64Array, shown: boolean, matrices = true) {
+  write(row: number, world: Float64Array | null, shown: boolean, matrices = true) {
     writePlacementRow(this.rows, row, matrices ? world : null, shown, 0)
   }
 }
@@ -230,8 +230,7 @@ function placeRow(
   draws.rowsHeld = Math.max(draws.rowsHeld, needed, ...sources.map((s) => s.rows.capacity))
   // Its partitions' scene hangs in this placement's world, which no node of theirs carries; its
   // rows draw the objects of this placement's instance of the world DAG.
-  for (const cells of modelPartitions(model))
-    cells.pose(() => resolveCameraWorld(model).worldMatrix as Float64Array, row)
+  for (const cells of modelPartitions(model)) cells.pose(() => placedWorld(model), row)
   return undefined
 }
 
@@ -286,6 +285,16 @@ export function createWorldModels(ranks: WorldRanks) {
      */
     place: (model: LoadedModel, grow?: PlacementGrowth) =>
       placeRow(ranks, held, placed, model, grow),
+    /** `model` destroyed: its rows hidden, its world never read, its row no placement's; its
+     *  record's draws, rows at its row written, or nothing for a model never placed. */
+    unplace(model: LoadedModel) {
+      const draws = held.get(model.record)
+      if (!draws || !placed.delete(model)) return undefined
+      const row = placementIndex(model)
+      // Its flags alone: no world is read, none written.
+      for (const source of grownOf(draws)) source.write(row, null, false, false)
+      return draws as ModelDraws
+    },
     drawsOf: drawsOf as (model: LoadedModel) => ModelDraws,
     /** `model`'s world roots: what the engine draws the world DAG from, one instance per placement
      *  of its record, each at its placement's world — the same holds for every placement. */

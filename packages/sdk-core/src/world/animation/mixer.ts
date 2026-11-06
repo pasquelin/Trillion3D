@@ -7,6 +7,7 @@ import { clipTimeOf, trackWidth, type Clip, type Track, type TrackBinding } from
 import { difference, sample } from './sample.ts'
 import { HELD, UNRECORDED, WRITE, holdFrame, holdWalk, holdWritten } from './mixerHold.ts'
 import { advanceBankClocks } from './bankClock.ts'
+import { hangsUnder } from '../object/hangsUnder.ts'
 
 /** Every mixer with an action playing: what a world's loop advances each frame. */
 const playing = new Set<Mixer>()
@@ -295,9 +296,9 @@ export function advanceMixers(scene: Object3D, seconds: number) {
     const to = advancing.length
     for (let i = from; i < to; i++) {
       const mixer = advancing[i]
-      let node: Object3D | null = mixer.root
-      while (node && node !== scene) node = node.parent
-      if (node) active = mixer.update(seconds) || active
+      // A root destroyed is gone for good: its mixer plays no more.
+      if (mixer.root._alive === false) mixer.stopAll()
+      else if (hangsUnder(mixer.root, scene)) active = mixer.update(seconds) || active
     }
   } finally {
     advancing.length = from

@@ -17,6 +17,7 @@
 import type { DecodedBanks } from '../../scene/core/animationBanks.ts'
 import type { Object3D } from '../object/object3d.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { hangsUnder } from '../object/hangsUnder.ts'
 
 /** The clock of one scene's banks (`createBankClock`). */
 export type BankClock = {
@@ -86,12 +87,6 @@ export function createBankClock(banks: DecodedBanks): BankClock {
   return clock
 }
 
-/** Whether `node` hangs under `scene`, or is it. */
-function under(node: Object3D, scene: Object3D) {
-  for (let walk: Object3D | null = node; walk; walk = walk.parent) if (walk === scene) return true
-  return false
-}
-
 /**
  * Steps by `seconds` every clock an owner of which `scene` holds, once; a clock whose owners are
  * all collected leaves the registry. Returns whether a track still moves: the world draws on.
@@ -103,9 +98,10 @@ export function advanceBankClocks(scene: Object3D, seconds: number) {
       live = 0
     for (const ref of held.owners) {
       const owner = ref.deref()
-      if (!owner) continue
+      // An owner destroyed is gone as one collected is.
+      if (!owner || owner._alive === false) continue
       held.owners[live++] = ref
-      shown ||= under(owner, scene)
+      shown ||= hangsUnder(owner, scene)
     }
     held.owners.length = live
     if (!live) clocks.delete(held)
