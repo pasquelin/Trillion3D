@@ -44,6 +44,8 @@ pub use trillion3d_geometry::abi_meshes::*;
 pub const FORMAT_VERSION: u32 = ${FORMAT_VERSION};
 /// Outer cache format required for clustered BLEND.
 pub const CLUSTERED_BLEND_FORMAT_VERSION: u32 = ${CLUSTERED_BLEND_FORMAT_VERSION};
+/// The flag before a job's command line that lists its source's nodes rather than compiling it.
+pub const LIST_NODES_OPTION: &str = ${JSON.stringify(compiler.LIST_NODES_OPTION)};
 /// The triangle budget of a compilation that names none.
 pub const DEFAULT_TRIANGLE_BUDGET: usize = ${compiler.DEFAULT_TRIANGLE_BUDGET};
 /// The memory, in MB, of a compilation that names none.
@@ -118,8 +120,11 @@ pub const DEFAULT_HLOD_DEVIATION: f64 = ${compiler.DEFAULT_HLOD_DEVIATION.toFixe
 /// A layer's grid cell side and loading range, metres, when it names none.
 pub const DEFAULT_HLOD_CELL_SIZE: f64 = ${compiler.DEFAULT_HLOD_CELL_SIZE.toFixed(1)};
 pub const DEFAULT_HLOD_LOADING_RANGE: f64 = ${compiler.DEFAULT_HLOD_LOADING_RANGE.toFixed(1)};
-/// The most levels a chain may have, HLOD 0 included.
+/// The fewest and the most levels a chain may have, HLOD 0 included, and the simple form's chain
+/// when it names none.
+pub const MIN_HLOD_LEVELS: usize = ${compiler.MIN_HLOD_LEVELS};
 pub const MAX_HLOD_LEVELS: usize = ${compiler.MAX_HLOD_LEVELS};
+pub const DEFAULT_HLOD_LEVELS: usize = ${compiler.DEFAULT_HLOD_LEVELS};
 /// A 1×1 opaque white PNG, what a scene decodes in place of an image whose chain the cache bakes.
 pub const BAKED_IMAGE: &str = ${JSON.stringify(compiler.BAKED_IMAGE)};
 /// The job field naming the scene's temporal anti-aliasing level, the command line's flag holding

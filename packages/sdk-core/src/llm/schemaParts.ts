@@ -98,6 +98,12 @@ export const match: JsonSchemaProperty = /* @__PURE__ */ (() => ({
   type: 'object',
   description: 'What the rule matches on the glTF; every field named must match, at least one.',
   properties: {
+    index: {
+      type: 'integer',
+      minimum: 0,
+      description:
+        "The node's rank in the scene the compile publishes, as the node list gives it (listNodes, --list-nodes): that node alone, named or not.",
+    },
     node: pattern("The node's name"),
     mesh: pattern("Its mesh's name"),
     material: pattern("One of its primitives' material names"),

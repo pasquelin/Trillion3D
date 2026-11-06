@@ -170,7 +170,7 @@ fn a_part_takes_what_its_assembly_resolves_above_every_other_source() {
     };
     let (part, _, g) = first_part(&voxelized, scene(windows(1), 1));
     let hlod = voxelized.hlod().expect("hlod");
-    let layers = hlod.assignments(&g).expect("layers");
+    let layers = (hlod.assignments(&g, &ObjectSettings::default())).expect("layers");
     let meshes = voxelized
         .voxelize()
         .expect("reads")

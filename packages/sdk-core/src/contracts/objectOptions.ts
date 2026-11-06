@@ -19,6 +19,10 @@
  *   first grid when it names none or one the job does not hold, the reference's rule; an object
  *   attached under another streams on its topmost object's grid.
  * - `farField`: the object is drawn by a view's primed depth (`hizPrime`), `false` by default.
+ * - `hlodInclude`: the object may enter an HLOD layer — `true` by default —, or none whatever a
+ *   mark, a rule or the default gives it (`false`);
+ * - `hlodInstance`: the object stands as itself in every HLOD actor its chain builds — `false` by
+ *   default. Both are the node's `extras` marks of the same names, set without touching the source.
  * Its `objects` are rules `{ match, …settings }`, `match` naming objects as `meshBuild` does: each
  * sets its settings for the objects it matches. For each setting of an object, the first that
  * names it wins: the first rule matching it, the scene's setting, its node's own glTF `extras`
@@ -38,6 +42,8 @@ import {
   PARTITION_GRID_NAME_FORBIDDEN,
   RUNTIME_GRID_SETTING,
   FAR_FIELD_SETTING,
+  HLOD_INCLUDE_SETTING,
+  HLOD_INSTANCE_SETTING,
   SKINNED_INSTANCE_SETTING,
   SKINNED_INSTANCE_SETTINGS,
   SPATIALLY_LOADED_SETTING,
@@ -113,6 +119,11 @@ export type ObjectSettings = {
   runtimeGrid?: string
   /** Whether a view's primed depth draws the object. @defaultValue false */
   farField?: boolean
+  /** Whether the object may enter an HLOD layer at all. @defaultValue true */
+  hlodInclude?: boolean
+  /** Whether the object stands as itself in every HLOD actor its chain builds.
+   *  @defaultValue false */
+  hlodInstance?: boolean
 }
 
 /** A rule of `objects`: the objects it names — a node's name (exact), a regular expression on it,
@@ -230,6 +241,10 @@ function settingsOf(named: Record<string, unknown>, what: string, refuse: Refuse
     wire.drawDistance = drawDistanceOf(drawn, `${what}${DRAW_DISTANCE_SETTING}`, refuse)
   const far = switchOf(named, FAR_FIELD_SETTING, what, refuse)
   if (far !== undefined) wire.farField = far
+  const included = switchOf(named, HLOD_INCLUDE_SETTING, what, refuse)
+  if (included !== undefined) wire.hlodInclude = included
+  const instanced = switchOf(named, HLOD_INSTANCE_SETTING, what, refuse)
+  if (instanced !== undefined) wire.hlodInstance = instanced
   const grid = named[RUNTIME_GRID_SETTING]
   if (grid !== undefined && grid !== null) {
     if (!isGridName(grid))

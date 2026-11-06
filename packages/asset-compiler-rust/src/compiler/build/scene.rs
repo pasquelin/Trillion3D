@@ -44,7 +44,7 @@ pub(super) struct Images {
 
 /// The options the job runs on: a scene a driver converted, or an archive extracted, has moved the
 /// source onto its directory.
-pub(super) fn rooted<'a>(o: &'a Options, scene: &PreparedScene) -> Cow<'a, Options> {
+fn rooted<'a>(o: &'a Options, scene: &PreparedScene) -> Cow<'a, Options> {
     match scene {
         PreparedScene::Converted { directory, .. } | PreparedScene::Extracted { directory, .. } => {
             Cow::Owned(Options {
@@ -58,10 +58,43 @@ pub(super) fn rooted<'a>(o: &'a Options, scene: &PreparedScene) -> Cow<'a, Optio
 
 /// The source of `scene` loaded, the assemblies the job allows laid out before anything reads the
 /// meshes.
-pub(super) fn load_scene(o: &Options, scene: &PreparedScene) -> Result<RuntimeSource> {
+fn load_scene(o: &Options, scene: &PreparedScene) -> Result<RuntimeSource> {
     let mut loaded = load_runtime(o, scene)?;
     crate::compiler::source::assembly::expand_assemblies(o, &mut loaded)?;
     Ok(loaded)
+}
+
+/// The scene of a job, opened (`open`).
+pub(super) struct Opened<'a> {
+    /// Held until the job ends: two jobs on one cache would each prune what the other published.
+    pub _lock: CacheLock,
+    pub routed: RoutedSource,
+    /// Where relative image URIs resolve, read before a converted scene moves the source away.
+    pub image_root: PathBuf,
+    /// The options the job runs on (`rooted`).
+    pub o: Cow<'a, Options>,
+    pub loaded: RuntimeSource,
+}
+
+/// The scene of the job `o`, opened before anything is built: its options checked, its cache
+/// held, its source converted by its driver — the conversion told to `progress` —, the options
+/// rooted on it and the scene loaded (`load_scene`). The one opening of a compile and of a listing
+/// (`listing.rs`), so a listing's nodes are the compile's.
+pub(super) fn open<'a>(o: &'a Options, progress: &(dyn Fn(Value) + Sync)) -> Result<Opened<'a>> {
+    check(o)?;
+    validate_compile_options(o)?;
+    let _lock = CacheLock::acquire(o)?;
+    let routed = crate::plugins::scene::prepare_source(o, progress)?;
+    let image_root = routed.scene.images(&o.source);
+    let moved = rooted(o, &routed.scene);
+    let loaded = load_scene(&moved, &routed.scene)?;
+    Ok(Opened {
+        _lock,
+        routed,
+        image_root,
+        o: moved,
+        loaded,
+    })
 }
 
 /// The identical meshes of `g` shared, a hierarchy that loops refused before any publication (the

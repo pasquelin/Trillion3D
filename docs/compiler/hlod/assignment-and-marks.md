@@ -8,6 +8,13 @@ Where a mark and a rule differ, the mark wins and the report says so
 core, or fails its layer's size filter) and each instanced skinned object that stays plain. A mark naming no layer, a mark in a job naming no
 HLOD, and an HLOD assigning a layer to no placed object that may take one refuse the job.
 
+`hlodInstance` and `hlodInclude` below are object settings: a node's `extras` names them, and so
+do `objectSettings` and its rules (`{ "hlodInclude": false }` for the scene, `{ "objects": [{
+"match": { "index": 12 }, "hlodInstance": true }] }` for one object), first the first rule that
+matches, then the scene's, then the node's own, then the default
+([Object settings](../the-partitions-grids.md#object-settings)) — a source other than glTF, which
+carries no `extras`, sets them so.
+
 A node with `"extras": { "hlodInstance": true }` stands as itself in every actor its chain builds:
 its layer's builder leaves it out, and the actor names it as a row (source mesh, world matrix) in
 the rows bundle its HLOD cell holds with the actor's root pages (`hlod/chain/builds/instanced.rs`),

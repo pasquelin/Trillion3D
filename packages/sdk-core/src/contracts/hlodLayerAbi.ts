@@ -249,6 +249,30 @@ export interface HlodExpertOf<P> {
   default?: string
 }
 
-/** The HLOD as the compiler reads it (`resolveHlod` writes it): the expert form. A job naming none
- *  builds none. */
-export type HlodWire = HlodExpertOf<HlodWirePattern>
+/** The simple form: how many levels the one chain has — a list of layers, each building the actors
+ *  of the cells of the layer before it on a grid twice as coarse, from `DEFAULT_HLOD_CELL_SIZE` and
+ *  `DEFAULT_HLOD_LOADING_RANGE`, its last layer streamed on its grid like the others —, whether an
+ *  object no mark or rule names enters it, and rules assigning objects to its layers, each name a
+ *  pattern `P`. An object's mark names its layer (`HLOD_MARK`, a layer's name: `hlod0` to
+ *  `hlod{levels - 1}`), else the first rule that matches it, else the first layer, `hlod0`; an
+ *  object whose node's `extras` say `HLOD_INCLUDE_MARK: false` enters none, and one that says
+ *  `HLOD_INSTANCE_MARK: true` stands as itself in every actor its chain builds. The compiler writes
+ *  it out as the expert form of that chain (`hlod/options/simple.rs`). */
+export interface HlodSimpleOf<P> {
+  /** The chain's levels, HLOD 0 included, `MIN_HLOD_LEVELS` to `MAX_HLOD_LEVELS`: the first
+   *  instanced, every other merged; one level is the objects themselves, instanced and streamed on
+   *  the first grid; name the expert form's `spatiallyLoaded: false` for an always-loaded top.
+   *  @defaultValue {@link DEFAULT_HLOD_LEVELS} */
+  levels?: number
+  /** `'none'` leaves an object no mark or rule names out of every HLOD actor — drawn in its cell
+   *  alone, nothing standing for it past that cell's range; left out, such an object enters
+   *  `hlod0`. */
+  default?: 'none'
+  /** Rules assigning the objects they match to a layer of the chain, `hlod0` to
+   *  `hlod{levels - 1}`, the first that matches winning, as the expert form's. @defaultValue [] */
+  assign?: HlodExpertOf<P>['assign']
+}
+
+/** The HLOD as the compiler reads it (`resolveHlod` writes it): either form, its patterns in JSON.
+ *  A job naming none builds none. */
+export type HlodWire = HlodExpertOf<HlodWirePattern> | HlodSimpleOf<HlodWirePattern>

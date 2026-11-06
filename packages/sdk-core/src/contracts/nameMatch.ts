@@ -1,6 +1,6 @@
 /**
- * What a compile option names objects by on what the glTF already carries — a node's name, its
- * mesh's, one of its materials', values of its `extras` —, and the one reading that turns a
+ * What a compile option names objects by on what the glTF already carries — a node's rank, its
+ * name, its mesh's, one of its materials', values of its `extras` —, and the one reading that turns a
  * host's form into the compiler's (`HlodWirePattern`, `HlodMatchOf` in `hlodAbi.ts`): the HLOD
  * rules (`hlodOptions.ts`) and the responsive objects (`materialOptions.ts`) read it.
  */
@@ -28,7 +28,7 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The fields a match may hold. */
-const MATCH_FIELDS = ['node', 'mesh', 'material', 'extras'] as const
+const MATCH_FIELDS = ['index', 'node', 'mesh', 'material', 'extras'] as const
 
 /** The first key of the object `value` that is none of `fields`, `undefined` where it holds only them. */
 export const unknownFieldOf = (value: object, fields: readonly string[]) =>
@@ -143,6 +143,14 @@ export function wireMatch(match: unknown, what: string, refuse: Refuse): HlodWir
   if (isPattern(match)) return { node: wirePattern(match, what, refuse) }
   const fields = fieldsOf(match, MATCH_FIELDS, what, refuse)
   const out: HlodWireMatch = {}
+  // A rank: a whole number from 0, refused here as a JSON number could not carry it (`NaN` would be
+  // written `null`, a rule matching every node); one past the scene's nodes matches none.
+  const index = fields.index
+  if (index != null) {
+    if (!Number.isSafeInteger(index) || (index as number) < 0)
+      refuse(`${what}.index must be a whole number from 0, got ${String(index)}`)
+    out.index = index as number
+  }
   for (const key of ['node', 'mesh', 'material'] as const)
     if (fields[key] != null) out[key] = wirePattern(fields[key], `${what}.${key}`, refuse)
   const extras = fields.extras

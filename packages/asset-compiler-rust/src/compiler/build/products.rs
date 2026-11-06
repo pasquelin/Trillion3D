@@ -100,7 +100,7 @@ fn stage_tables(
                 (o, pool, reserved, progress),
                 (source, directory),
                 (primitives, covers, placement),
-                cells,
+                (cells, assignments),
                 (g, bin, image_root),
             )?;
             let materials = staged.materials.take();

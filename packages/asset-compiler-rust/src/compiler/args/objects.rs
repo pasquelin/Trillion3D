@@ -4,7 +4,9 @@
 //! clip baked into the scene's animation banks (`SkinnedInstance`, `../tables/motion/bank.rs`),
 //! the distances it is drawn at (`DrawDistance`, `draw_distance.rs`), and the name of the
 //! streaming grid it streams on (`RUNTIME_GRID_SETTING`, `PartitionGrid`), whether a view's
-//! primed depth draws it (`FAR_FIELD_SETTING`).
+//! primed depth draws it (`FAR_FIELD_SETTING`), whether it may enter an HLOD layer
+//! (`HLOD_INCLUDE_MARK`) and whether it stands as itself in its chain's actors
+//! (`HLOD_INSTANCE_MARK`) — the node's marks of those names set without touching the source.
 //! For each setting of a node, the first that names it:
 //! 1. the first rule of `objectSettings.objects` whose match names the node, as `meshBuild` names
 //!    its objects;
@@ -28,6 +30,7 @@ use super::*;
 use crate::compiler::validate::OPTIONS;
 pub(crate) use draw_distance::DrawDistance;
 pub(crate) use skinned::{ClipChoice, SkinnedInstance};
+use std::cell::LazyCell;
 
 mod draw_distance;
 mod skinned;
@@ -36,7 +39,8 @@ mod skinned;
 /// partition's main grid (`SPATIALLY_LOADED_SETTING`), the instance it is when a skinned one
 /// is instanced (`SKINNED_INSTANCE_SETTING`), none when it is not, and the name of the streaming
 /// grid it streams on (`RUNTIME_GRID_SETTING`), none for the first grid, whether a view's
-/// primed depth draws it (`FAR_FIELD_SETTING`).
+/// primed depth draws it (`FAR_FIELD_SETTING`), whether it may enter an HLOD layer and whether it
+/// stands as itself in its chain's actors.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ObjectSetting {
     pub spatially_loaded: bool,
@@ -44,6 +48,8 @@ pub(crate) struct ObjectSetting {
     pub draw_distance: Option<DrawDistance>,
     pub runtime_grid: Option<String>,
     pub far_field: bool,
+    pub hlod_include: bool,
+    pub hlod_instance: bool,
 }
 
 /// The settings one source names, each none where it names none; `skinned` names its instance,
@@ -55,6 +61,8 @@ struct Named {
     draw_distance: Option<Option<DrawDistance>>,
     runtime_grid: Option<String>,
     far_field: Option<bool>,
+    hlod_include: Option<bool>,
+    hlod_instance: Option<bool>,
 }
 
 impl Named {
@@ -70,6 +78,10 @@ impl Named {
             .map(|v| DrawDistance::read(v, &format!("{what}{DRAW_DISTANCE_SETTING}")))
             .transpose()?;
         let far_field = read.boolean(FAR_FIELD_SETTING)?;
+        let (hlod_include, hlod_instance) = (
+            read.boolean(HLOD_INCLUDE_MARK)?,
+            read.boolean(HLOD_INSTANCE_MARK)?,
+        );
         let runtime_grid = present(map.get(RUNTIME_GRID_SETTING))
             .map(|v| match grid_name_of(v) {
                 Some(name) => Ok(name.to_string()),
@@ -85,6 +97,8 @@ impl Named {
             draw_distance,
             runtime_grid,
             far_field,
+            hlod_include,
+            hlod_instance,
         })
     }
 
@@ -96,10 +110,13 @@ impl Named {
             draw_distance: self.draw_distance.or(lower.draw_distance),
             runtime_grid: self.runtime_grid.or_else(|| lower.runtime_grid.clone()),
             far_field: self.far_field.or(lower.far_field),
+            hlod_include: self.hlod_include.or(lower.hlod_include),
+            hlod_instance: self.hlod_instance.or(lower.hlod_instance),
         }
     }
 
-    /// Every setting, the default where none was named: a node no source instances is not.
+    /// Every setting, the default where none was named: a node no source instances is not; one
+    /// none takes out of the HLOD may enter it, none standing as itself.
     fn resolved(self) -> ObjectSetting {
         ObjectSetting {
             spatially_loaded: self.spatially_loaded.unwrap_or(DEFAULT_SPATIALLY_LOADED),
@@ -107,6 +124,8 @@ impl Named {
             draw_distance: self.draw_distance.flatten(),
             runtime_grid: self.runtime_grid,
             far_field: self.far_field.unwrap_or(DEFAULT_FAR_FIELD),
+            hlod_include: self.hlod_include.unwrap_or(true),
+            hlod_instance: self.hlod_instance.unwrap_or(false),
         }
     }
 }
@@ -158,6 +177,39 @@ impl ObjectSettings {
         };
         Ok(ruled.or(&self.rules.scene).or(&own).resolved())
     }
+
+    /// The HLOD settings of published node `node` of `g` alone — whether it may enter a layer,
+    /// whether it stands as itself —, by `node`'s precedence, its other settings left unread; its
+    /// `names` read only when a rule asks, once for a caller that matches them too. `Err` when
+    /// either of its own `extras` settings does not read.
+    pub(crate) fn hlod<'g>(
+        &self,
+        g: &'g Value,
+        node: usize,
+        names: &LazyCell<NodeNames<'g>, impl FnOnce() -> NodeNames<'g>>,
+    ) -> Result<(bool, bool)> {
+        let (mut include, mut instance) = (None, None);
+        let ruled = (self.rules.objects.iter()).filter(|(matcher, _)| matcher.matches(names));
+        for named in ruled.map(|(_, rule)| rule).chain([&self.rules.scene]) {
+            include = include.or(named.hlod_include);
+            instance = instance.or(named.hlod_instance);
+        }
+        let extras = (g.get("nodes").and_then(|nodes| nodes.get(node)))
+            .and_then(|entry| entry.get("extras"))
+            .and_then(Value::as_object)
+            .filter(|map| {
+                map.contains_key(HLOD_INCLUDE_MARK) || map.contains_key(HLOD_INSTANCE_MARK)
+            });
+        if let Some(map) = extras {
+            let read = Reader {
+                map,
+                what: &format!("nodes[{node}].extras."),
+            };
+            include = include.or(read.boolean(HLOD_INCLUDE_MARK)?);
+            instance = instance.or(read.boolean(HLOD_INSTANCE_MARK)?);
+        }
+        Ok((include.unwrap_or(true), instance.unwrap_or(false)))
+    }
 }
 
 #[cfg(test)]
@@ -182,5 +234,42 @@ mod tests {
             refusal.ends_with("skinnedInstance.looping must be true or false, got 3"),
             "{refusal}"
         );
+    }
+
+    // Behaviour: the HLOD settings read alone are the full settings' — the first rule naming one,
+    // then the scene's, then the node's own `extras`, then the default —, whichever names which.
+    #[test]
+    fn the_hlod_settings_read_alone_are_the_full_settings_ones() {
+        let (include, instance) = (HLOD_INCLUDE_MARK, HLOD_INSTANCE_MARK);
+        let g = json!({"nodes": [
+            {"name": "A"}, {"name": "B", "extras": { include: false }},
+            {"name": "C", "extras": { instance: true, include: true }},
+            {"name": "D", "extras": { instance: false }}, {"name": "E", "mesh": 0},
+        ]});
+        for settings in [
+            json!({}),
+            json!({ include: false }),
+            json!({ instance: true, "objects": [{"match": {"index": 2}, include: false}] }),
+            json!({ include: false, "objects": [{"match": "A", include: true},
+                                                {"match": {"index": 0}, include: false}] }),
+            json!({"objects": [{"match": "A", instance: true}, {"match": {"index": 0}, include: false},
+                               {"match": {"node": {"regex": "^[A-D]$"}}, instance: false}]}),
+        ] {
+            let objects = ObjectSettings::read(Some(&settings)).expect("reads");
+            for node in 0..5 {
+                let full = objects.node(&g, node).expect("reads");
+                let names = LazyCell::new(|| NodeNames::of(&g, node));
+                let alone = objects.hlod(&g, node, &names).expect("reads");
+                assert_eq!(
+                    alone,
+                    (full.hlod_include, full.hlod_instance),
+                    "{settings} {node}"
+                );
+            }
+        }
+        let refused = json!({"nodes": [{"extras": { include: "no" }}]});
+        let names = LazyCell::new(|| NodeNames::of(&refused, 0));
+        let objects = ObjectSettings::default();
+        assert!(objects.hlod(&refused, 0, &names).is_err());
     }
 }

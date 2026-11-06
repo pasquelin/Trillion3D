@@ -5,6 +5,7 @@ trillion3d-compiler source cache slice|full triangleBudget resourceBaseUrl
 trillion3d-compiler source cache slice|full triangleBudget threads ramBudgetMb resourceBaseUrl
 trillion3d-compiler source cache slice|full triangleBudget threads ramBudgetMb resourceBaseUrl simplification
 trillion3d-compiler --jobs FILE|-
+trillion3d-compiler --list-nodes source cache slice|full triangleBudget resourceBaseUrl …
 trillion3d-compiler --version
 trillion3d-compiler --build-inputs
 ```
@@ -14,8 +15,13 @@ trillion3d-compiler --build-inputs
 (`packages/sdk-core/src/contracts/compilerAbi.ts`, printed into `shared_math/abi.rs`;
 `meshBuildAbi.ts`, `objectAbi.ts` into `shared_math/abi/meshes.rs`). Invalid JSON or an out-of-range
 value: `INVALID_OPTIONS` naming the field (`compiler/validate.rs`). Another argument count: usage,
-`INVALID_ARGS`, exit 2. `--version` prints versions, drivers and platform as JSON. `--build-inputs`
-prints the files hashed into the implementation hash (`build_inputs.rs`).
+`INVALID_ARGS`, exit 2. `--list-nodes` before a job's arguments lists its source's nodes rather
+than compiling it: the scene the compile would publish — converted by its driver, its instances,
+splines and assemblies laid out —, printed on the output as
+`{ "status": "ready", "nodes": [{ "index", "name", "parent", "mesh" }], "roots" }`, each node's
+`index` its rank, which a rule's `match.index` names (`compiler/build/listing.rs`; Node's
+`listNodes`, the page's `listNodesInBrowser`). `--version` prints versions, drivers and platform as
+JSON. `--build-inputs` prints the files hashed into the implementation hash (`build_inputs.rs`).
 
 | Argument | Meaning | Default |
 | --- | --- | --- |
@@ -28,7 +34,7 @@ prints the files hashed into the implementation hash (`build_inputs.rs`).
 | `resourceBaseUrl` | URL prefix serving the source folder; relative image URIs rewritten against it, an image address leaving the source folder (absolute, remote or climbing out) published `null` | required |
 | `simplification` | `qem-endpoints`: coarser levels above exact clusters; `none`: exact clusters alone, each a root; HLOD builds either way | `qem-endpoints` |
 | `--textures-format=` | `all`, `bc7`, `astc` or `etc2`: GPU block families cooked beside stored BC, kept where they pass the quality gate ([FORMAT.md](../format/textures.md#textures)) | `bc7` |
-| `--hlod=` | HLOD layers and assignment rules, JSON expert form ([HLOD](hlod.md#hlod)) | none |
+| `--hlod=` | HLOD layers and assignment rules, JSON, simple form `{ "levels", "default", "assign" }` or expert form ([HLOD](hlod.md#hlod)) | none |
 | `--temporal-antialiasing=` | `off`, `low`, `medium`, `high`, `max`, `true` / `false` ([Temporal anti-aliasing](temporal-anti-aliasing.md#temporal-anti-aliasing)) | none |
 | `--responsive=` | Objects with responsive materials, JSON: exact node name, `{ "regex", "flags" }`, or a match | none |
 | `--materials=` | By material name, JSON `{ "name": { "responsive": "medium", "sky": true } }` ([A sky material](a-sky-material.md#a-sky-material)) | none |
@@ -38,7 +44,7 @@ prints the files hashed into the implementation hash (`build_inputs.rs`).
 | `--partition-grids=` | JSON list of `partitionGrid` settings each with a `name`, first is default, not beside `--partition-grid=` ([Several streaming grids](the-partitions-grids.md#several-streaming-grids-partitiongrids)) | one grid |
 | `--mesh-build=` | JSON: `{ "storedTangents", "keptTriangles", "trimmedError", "dropNearCollapsed", "alwaysResidentKib", "recomputeNormals", "recomputeTangents", "useMikkTSpace", "computeWeightedNormals", "skinnedWeldPosition", "skinnedWeldNormal", "skinnedWeldTexture", "positionPrecision", "normalPrecision", "tangentPrecision", "voxelRays", "voxelLevel", "voxelBackUp", "voxelSeparable", "voxelNdf", "voxelOpacity", "allowAssemblies", "distanceField", "distanceFieldScale", "distanceFieldTwoSided", "distanceFieldDensity", "distanceFieldMaxResolution", "maxMeshCards", "meshCardMinDensity", "meshCardNormalThreshold", "objects" }` ([Mesh build settings](how-a-mesh-coarsens.md#mesh-build-settings)) | no stored tangent, all triangles kept, no near-collapsed drop, one root page resident, normals rebuilt, MikkTSpace, skinned weld 200 nm, 2·10⁻⁵, 1/1024, density-following position grid, normals 8 bits an axis, tangents 7 bits, 64 voxel rays |
 | `--lightmap-bake=` | JSON: `true` defaults, `false` none, or `{ "detailCellSize", "qualityMultiplier", "giSamples", "maxRefinementLevels", "irradianceCaching", "irradianceCacheQuality", "irradianceCacheSpacing", "irradianceCacheCornerRejection", "automaticVolumeExpand", "automaticVolumeLimit", "maximumBrickMemory", "sphericalHarmonicSmoothing", "loadingCellSize", "minBrickError", "skyLight", "volumes" }` ([Volumetric lightmap](volumetric-lightmap.md#volumetric-lightmap)) | no bake |
-| `--object-settings=` | JSON: `{ "spatiallyLoaded", "skinnedInstance", "drawDistance", "runtimeGrid", "farField", "objects" }` ([Object settings](the-partitions-grids.md#object-settings)) | every object streams, no skinned instance |
+| `--object-settings=` | JSON: `{ "spatiallyLoaded", "skinnedInstance", "drawDistance", "runtimeGrid", "farField", "hlodInclude", "hlodInstance", "objects" }` ([Object settings](the-partitions-grids.md#object-settings)) | every object streams, no skinned instance |
 
 ```sh
 trillion3d-compiler scenes/city/city.obj cache/city full 150000 8 8192 /assets/city/ qem-endpoints

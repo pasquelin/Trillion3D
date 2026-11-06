@@ -14,6 +14,8 @@ import {
   OBJECT_SETTINGS_OBJECTS,
   RUNTIME_GRID_SETTING,
   FAR_FIELD_SETTING,
+  HLOD_INCLUDE_SETTING,
+  HLOD_INSTANCE_SETTING,
   DEFAULT_FAR_FIELD,
   SKINNED_INSTANCE_SETTING,
   SPATIALLY_LOADED_SETTING,
@@ -106,6 +108,12 @@ const objectSettingsOf: Record<keyof ObjectSettingsWire, JsonSchemaProperty> =
     },
     [FAR_FIELD_SETTING]: flag(
       `Whether a view's primed depth draws the object: the small, coarse draw its Hi-Z pyramid is built from before its cut (hizPrime). With hizPrimeFarFieldOnly, only objects that set it are drawn (default ${DEFAULT_FAR_FIELD}).`,
+    ),
+    [HLOD_INCLUDE_SETTING]: flag(
+      "Whether the object may enter an HLOD layer: false takes it out of every layer whatever a mark, a rule or the default gives it (default true). The node's own extras.hlodInclude sets it too, under objectSettings' rules and scene setting.",
+    ),
+    [HLOD_INSTANCE_SETTING]: flag(
+      "Whether the object stands as itself in every HLOD actor its chain builds, its meshes instanced beside what the actor's builder makes of the rest (default false). The node's own extras.hlodInstance sets it too, under objectSettings' rules and scene setting.",
     ),
     [RUNTIME_GRID_SETTING]: {
       type: 'string',

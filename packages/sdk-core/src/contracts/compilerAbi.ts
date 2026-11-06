@@ -23,6 +23,10 @@ export * from './objectAbi.ts'
 export * from './partitionAbi.ts'
 export * from './rayTracingAbi.ts'
 
+/** The flag before a job's command line that lists its source's nodes rather than compiling it:
+ *  the scene the compile would publish, each node's rank, name, parent and whether it draws a
+ *  mesh (`listNodes`), the ranks a rule's `match.index` names. */
+export const LIST_NODES_OPTION = '--list-nodes'
 /** The triangle budget a compilation keeps when none is named. */
 export const DEFAULT_TRIANGLE_BUDGET = 150000
 /** The most threads one job may use. */

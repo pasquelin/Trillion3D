@@ -162,6 +162,8 @@ Command line: `trillion3d-compile '--object-settings={"skinnedInstance":true}'`.
 | `drawDistance` | Scene units from eye: `false` none, or `{ min, max, perInstance }`, each finite, at least 0 (0 = none of that end). Skips the object while its bounds' sphere is wholly nearer than `min` or wholly farther than `max`. `perInstance: true` (object is one instance of an `EXT_mesh_gpu_instancing` mesh): tests bounds' centre; drawn at every distance without `max`; lone `min` is none | `false` |
 | `runtimeGrid` | Streaming grid name ([Several streaming grids](#several-streaming-grids-partitiongrids)): text without `:` or `.`; none or unknown: first grid | first grid |
 | `farField` | Whether a view's primed depth draws the object (`hizPrime`): `true`/`false` | `false` |
+| `hlodInclude` | `false`: the object enters no HLOD layer, whatever a mark, a rule or the default gives it ([Assignment and marks](hlod/assignment-and-marks.md)) | `true` |
+| `hlodInstance` | `true`: the object stands as itself in every HLOD actor its chain builds | `false` |
 
 Instanced skinned object settings:
 

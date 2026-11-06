@@ -134,12 +134,14 @@ pub const DRAW_DISTANCE_SETTINGS: [&str; 3] = ["min", "max", "perInstance"];
 pub const DEFAULT_DRAW_DISTANCE_MIN: f64 = 0.0;
 pub const DEFAULT_DRAW_DISTANCE_MAX: f64 = 0.0;
 pub const DEFAULT_DRAW_DISTANCE_PER_INSTANCE: bool = false;
-pub const OBJECT_SETTINGS: [&str; 5] = [
+pub const OBJECT_SETTINGS: [&str; 7] = [
     "spatiallyLoaded",
     "skinnedInstance",
     "drawDistance",
     "runtimeGrid",
     "farField",
+    "hlodInclude",
+    "hlodInstance",
 ];
 pub const SKINNED_INSTANCE_SETTINGS: [&str; 7] = [
     "clip",

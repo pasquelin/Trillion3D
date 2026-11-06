@@ -6,6 +6,7 @@ pub(in crate::tests) mod hlod_fields;
 pub(in crate::tests) mod mesh_pages;
 pub(in crate::tests) mod motion_tables;
 pub(in crate::tests) mod object_flags;
+mod object_hlod;
 mod occlusion_table;
 pub(in crate::tests) mod partition;
 pub(in crate::tests) mod partition_bodies;

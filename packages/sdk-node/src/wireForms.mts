@@ -5,6 +5,7 @@ export type {
   HlodExpertOf,
   HlodMatchOf,
   HlodMeshBuildWire,
+  HlodSimpleOf,
   HlodSimplifySettings,
   HlodWire,
   HlodWireMatch,

@@ -138,13 +138,12 @@ pub(crate) fn partition(
     )?;
     // An instanced layer's size filter turns away an object whose world box falls short of it —
     // never an instanced skinned object, which the filter does not see —, and an object that moves
-    // takes no layer: neither enters an HLOD (`HlodSizeFilter`). Each object's `hlodInstance`
-    // switch must read, whichever layer it takes.
+    // takes no layer: neither enters an HLOD (`HlodSizeFilter`). Each object's settings were read
+    // with its assignment, its `hlodInstance` among them.
     let mut turned = BTreeSet::new();
     let assigned: Vec<Assigned> = (candidates.iter())
         .map(|candidate| {
             let mut assigned = assignments[candidate.node];
-            crate::hlod::options::instanced(g, candidate.node)?;
             let b = &candidate.world;
             let world = ([b[0], b[1], b[2]], [b[3], b[4], b[5]]);
             let skinned = matches!(candidate.row, Row::Track { .. });
@@ -153,9 +152,9 @@ pub(crate) fn partition(
                 turned.insert(candidate.node);
             }
             assigned.layer = assigned.layer.filter(|l| candidate.still && admits(l));
-            Ok(assigned)
+            assigned
         })
-        .collect::<Result<_>>()?;
+        .collect();
     let mut world = EMPTY_FLAT;
     candidates
         .iter()

@@ -5,9 +5,11 @@ import { runCompiler } from './compiler/process.mts'
 export { CANCEL_GRACE_MS } from '../../sdk-core/src/runtime/compilerRun.ts'
 import {
   compilationResult,
+  listArguments,
   prepareArguments,
-  readyPointer,
+  readyAnswer,
   type CompilerRefusal,
+  type ListOptionsOf,
 } from '../../sdk-core/src/runtime/compilerRun.ts'
 export { resolveCompilerExecutable } from './compiler/executable.mts'
 export { COMPILER_LINE_LIMIT } from '../../sdk-core/src/runtime/compilerLines.ts'
@@ -24,6 +26,7 @@ import type {
   CompilationJobOptions,
   CompilationPointer,
   CompilationResult,
+  CompiledNodeList,
   PrepareOptions,
 } from '../../sdk-core/src/contracts/compilerJob.ts'
 import { catalogueError, compilerError } from './messages/catalogue.mts'
@@ -38,6 +41,8 @@ export type {
   CompilationPointer,
   CompilationResult,
   CompilationSummary,
+  CompiledNode,
+  CompiledNodeList,
   CompilerEvent,
   PrepareOptions,
   ProgressPointer,
@@ -136,12 +141,51 @@ export async function prepare(
     options ?? {},
     options?.onProgress,
   )
-  const pointer = readyPointer(answer, catalogueError)
+  const pointer = readyAnswer(answer, catalogueError)
   const folder = join(output, 'native', pointer.scope)
   const manifest = (await readCompiledManifest(pointer.url, (at) =>
     readFile(join(folder, at)),
   )) as unknown as CompilationResult
   return compilationResult(manifest, pointer)
+}
+/** How a node list runs: `prepare`'s options — the conversion and the assemblies read them —,
+ *  none needing `resourceBaseUrl`. */
+export type ListNodesOptions = ListOptionsOf<PrepareOptions>
+
+/**
+ * Lists the nodes of a source model as its compile publishes them, compiling nothing: any format
+ * the compiler reads — glTF, FBX, USD, OBJ, `.blend` — converted as a compile converts it, each
+ * node's rank (what a rule's `match.index` names), its name, its parent and whether it draws a
+ * mesh, and the scene's roots.
+ * @param input - As `prepare`'s.
+ * @param cache - The cache folder a conversion writes under, as `prepare`'s; a temporary folder,
+ *   removed after, when none is named.
+ * @param options - How the compiler runs, and the options a conversion reads.
+ * @returns The node list.
+ */
+export async function listNodes(
+  input: string,
+  cache?: string,
+  options: ListNodesOptions = {},
+): Promise<CompiledNodeList> {
+  const folder = cache ?? (await mkdtemp(join(tmpdir(), 'trillion3d-nodes-')))
+  try {
+    const job = {
+      source: input,
+      cache: folder,
+      scope: DEFAULT_SCOPE,
+      budget: DEFAULT_TRIANGLE_BUDGET,
+      ramBudgetMb: DEFAULT_RAM_BUDGET_MB,
+    }
+    const answer = await runCompiler<CompiledNodeList | CompilerRefusal>(
+      listArguments(job, options, catalogueError),
+      options,
+      options.onProgress,
+    )
+    return readyAnswer(answer, catalogueError)
+  } finally {
+    if (cache === undefined) await rm(folder, { recursive: true, force: true })
+  }
 }
 /**
  * Compiles many models in one compiler process. The compiler runs `workers` jobs at a time and

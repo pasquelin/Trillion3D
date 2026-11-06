@@ -114,7 +114,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // run-time options are resolved by (RulesByField, SettingOptions, SettingRange, SettingValues), the
   // pool's page units, roots and growth (PageUnit, PageUnitsOf, RootSlots, GrownPages) in the
   // browser condition, and the wire forms the compile job's options are written in (HlodWire,
-  // HlodExpertOf, HlodMatchOf, HlodWireMatch, HlodWirePattern, HlodApproximation,
+  // HlodExpertOf, HlodSimpleOf, HlodMatchOf, HlodWireMatch, HlodWirePattern, HlodApproximation,
   // HlodSimplifySettings, HlodMeshBuildWire, MaterialSettingsWire, MeshBuildSettingsWire,
   // MeshBuildWire, MeshInputSettingsWire, MeshVoxelSettingsWire, ObjectSettingsJobWire,
   // ObjectSettingsWire, DrawDistanceWire, SkinnedInstanceWire, PartitionGridSettingsWire,
@@ -178,9 +178,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // (DiagnosticGroup, in the common entry).
   // The model compiler in the page is public in the browser entry: `prepareInBrowser`, its
   // default memory (BROWSER_RAM_BUDGET_MB) and its shapes (BrowserSource, BrowserPrepareOptions,
-  // BrowserCompilation).
+  // BrowserCompilation). So is a source's node list, on a machine and in the page (listNodes,
+  // ListNodesOptions, listNodesInBrowser, BrowserListOptions, CompiledNode, CompiledNodeList).
   // The LLM kit is counted under its own entry (`trillion3d/llm`).
-  assert.equal(inventory.exports.length, 938)
+  assert.equal(inventory.exports.length, 945)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

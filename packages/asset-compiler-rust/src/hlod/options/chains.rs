@@ -4,6 +4,10 @@ use super::*;
 use super::{Assigned, Hlod, HlodBuilder};
 use crate::compiler::args::name_match::{name_of, NodeNames};
 use crate::compiler::validate::OPTIONS;
+use std::cell::LazyCell;
+
+#[cfg(test)]
+mod tests;
 
 /// Whether `layer`'s actors wear its sources' own materials: an instanced layer's — the objects
 /// themselves —, a merged layer's keeping its materials. A parent that does builds nothing above
@@ -125,7 +129,7 @@ impl Hlod {
     }
 
     /// The source meshes of `g` a merged layer may take (`merges`): those of the `chosen` objects
-    /// whose layer's chain merges and that do not stand as themselves (`instanced`), the layers
+    /// whose layer's chain merges and that do not stand as themselves (`Assigned::instanced`), the layers
     /// read as every stage reads them (`assignments`, one per node of `g`). A mesh of none is no
     /// merged layer's source: its LODs are never cut for one (`flatten::merge::Lods`).
     pub fn merged_meshes(
@@ -145,7 +149,8 @@ impl Hlod {
             if meshes.contains(&(mesh as usize)) {
                 continue;
             }
-            if self.merges(assignments[node].layer) && !instanced(g, node)? {
+            let assigned = assignments[node];
+            if self.merges(assigned.layer) && !assigned.instanced {
                 meshes.insert(mesh as usize);
             }
         }
@@ -172,17 +177,18 @@ impl Hlod {
         std::iter::successors(first, |&l| self.layers[l].parent).take(self.layers.len())
     }
 
-    /// The assignment (`assigned`) of every node of `g`, by rank, read once for the job: what
-    /// every stage reads. A node that draws no mesh and carries no mark, which no stage reads,
-    /// holds the default. `Err` as `assigned` is, for the first node that refuses.
-    pub fn assignments(&self, g: &Value) -> Result<Vec<Assigned>> {
+    /// The assignment (`assigned`) of every node of `g`, by rank, read once for the job with its
+    /// object settings `objects`: what every stage reads. A node that draws no mesh and carries no
+    /// mark, which no stage reads, holds the default. `Err` as `assigned` is, for the first node
+    /// that refuses.
+    pub fn assignments(&self, g: &Value, objects: &ObjectSettings) -> Result<Vec<Assigned>> {
         let nodes = g.get("nodes").and_then(Value::as_array).map_or(0, Vec::len);
         (0..nodes)
             .map(|node| {
                 let entry = node_of(g, node);
                 let drawn = entry.is_some_and(|n| n.get("mesh").is_some_and(Value::is_u64));
                 match drawn || mark_of(entry).is_some() {
-                    true => self.assigned(g, node),
+                    true => self.assigned(g, node, objects),
                     false => Ok(Assigned::default()),
                 }
             })
@@ -192,12 +198,11 @@ impl Hlod {
     /// Published node `node` of `g`'s assignment, the one every stage reads (`Assigned`): the
     /// layer its mark names, a layer's name, else that of the first rule its name, its mesh's, its
     /// primitives' materials' or its `extras` match, else the default;
-    /// none for no layer — its object enters no HLOD actor —, which a node whose `extras` say
-    /// `hlodInclude: false` has whatever the rest gives it. `Err` when the mark is not a text,
-    /// names no layer, or marks an object of a job naming no HLOD, or when `hlodInclude` is not a
-    /// switch.
-    pub fn assigned(&self, g: &Value, node: usize) -> Result<Assigned> {
-        let included = included(g, node)?;
+    /// none for no layer — its object enters no HLOD actor —, which a node whose object settings
+    /// (`objects`) say `hlodInclude: false` has whatever the rest gives it. `Err` when the mark is
+    /// not a text, names no layer, or marks an object of a job naming no HLOD, or when the node's
+    /// object settings, read under an HLOD alone, do not read.
+    pub fn assigned(&self, g: &Value, node: usize, objects: &ObjectSettings) -> Result<Assigned> {
         let entry = node_of(g, node);
         let mark = mark_of(entry);
         let marked = mark
@@ -220,14 +225,15 @@ impl Hlod {
                 })
             })
             .transpose()?;
-        let ruled = (!self.assign.is_empty())
-            .then(|| {
-                let names = NodeNames::of(g, node);
-                (self.assign.iter())
-                    .find(|rule| rule.matcher.matches(&names))
-                    .map(|rule| rule.layer)
-            })
-            .flatten();
+        // A job naming no HLOD gives no object a layer: a mark was refused above.
+        if self.layers.is_empty() {
+            return Ok(Assigned::default());
+        }
+        let names = LazyCell::new(|| NodeNames::of(g, node));
+        let (included, instanced) = objects.hlod(g, node, &names)?;
+        let ruled = (self.assign.iter())
+            .find(|rule| rule.matcher.matches(&names))
+            .map(|rule| rule.layer);
         // An object out of the HLOD has no layer, a mark that names one and a rule that names
         // another alike.
         if !included {
@@ -237,10 +243,12 @@ impl Hlod {
             Some(layer) => Assigned {
                 layer: Some(layer),
                 overruled: ruled.filter(|&ruled| ruled != layer),
+                instanced,
             },
             None => Assigned {
                 layer: ruled.or(self.default),
                 overruled: None,
+                instanced,
             },
         })
     }

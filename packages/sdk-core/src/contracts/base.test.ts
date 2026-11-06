@@ -113,34 +113,29 @@ test('a job naming the responsiveness of materials writes the levels as the comp
   )
 })
 
-test('the simple HLOD form is one chain of layers, four by default, its last streamed on its grid', () => {
-  const wire = (options: Parameters<typeof resolveHlod>[0]) => resolveHlod(options)!
-  const names = (levels?: number) =>
-    wire(levels === undefined ? {} : { levels }).layers.map((layer) => layer.name)
-  assert.deepEqual(names(), ['hlod0', 'hlod1', 'hlod2', 'hlod3'])
-  assert.deepEqual(names(1), ['hlod0'])
-  assert.deepEqual(wire({ levels: 1 }), {
-    layers: [{ name: 'hlod0', builder: 'instanced', cellSize: 256, loadingRange: 512 }],
-    default: 'hlod0',
-  })
-  const four = wire({}).layers
+test("the simple HLOD form goes to the compiler as the host wrote it, its rules' patterns in JSON", () => {
+  // The compiler writes the chain out (`hlod/options/simple.rs`), for a batch's job alike.
+  assert.deepEqual(resolveHlod({ levels: 2 }), { levels: 2 })
+  assert.deepEqual(resolveHlod({}), {})
   assert.deepEqual(
-    four.map((layer) => [layer.builder, layer.parent, layer.cellSize, layer.spatiallyLoaded]),
-    [
-      ['instanced', 'hlod1', 256, undefined],
-      ['merge', 'hlod2', 512, undefined],
-      ['merge', 'hlod3', 1024, undefined],
-      ['merge', undefined, 2048, undefined],
-    ],
+    resolveHlod({ levels: 3, assign: [{ match: { node: /^Tree/i }, layer: 'hlod1' }] }),
+    { levels: 3, assign: [{ match: { node: { regex: '^Tree', flags: 'i' } }, layer: 'hlod1' }] },
   )
-  // An object no mark names enters the first layer, unless the form leaves it out.
-  assert.equal(wire({ levels: 2 }).default, 'hlod0')
-  assert.equal(wire({ levels: 2, default: 'none' }).default, undefined)
+  assert.throws(
+    () => resolveHlod({ assign: [{ match: { node: 'Tree' }, layer: 'hlod1', extra: 1 }] } as never),
+    /assign\[0\]/,
+  )
+  // A count or a rank JSON could not carry — `NaN` written `null`, read as none — is refused here.
   for (const levels of [0, 257, 1.5, Number.NaN])
     assert.throws(() => resolveHlod({ levels }), /levels must be a whole number from 1 to 256/)
-  // The groups of an older simple form are no field: the layers are named, by a mark or a rule.
-  assert.throws(() => resolveHlod({ groups: {} } as never), /groups/)
-  assert.throws(() => resolveHlod({ default: 'foliage' } as never), /default must be none/)
+  for (const index of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])
+    assert.throws(
+      () => resolveHlod({ assign: [{ match: { index }, layer: 'hlod0' }] }),
+      /assign\[0\]\.match\.index must be a whole number from 0/,
+    )
+  assert.deepEqual(resolveHlod({ assign: [{ match: { index: 7 }, layer: 'hlod0' }] }), {
+    assign: [{ match: { index: 7 }, layer: 'hlod0' }],
+  })
 })
 
 test('a job naming the distances an object is drawn at writes them as the compiler reads them: one form for none, the rest refused', () => {

@@ -16,8 +16,9 @@ use std::{
     time::Instant,
 };
 use trillion3d_compiler::{
-    compile, implementation_hash, parse_compiler_args, plugins, scope_pointer,
+    compile, implementation_hash, list_nodes, parse_compiler_args, plugins, scope_pointer,
     shared_math::elapsed_ms, CompilerError, Options, COMPILER_VERSION, FORMAT_VERSION,
+    LIST_NODES_OPTION,
 };
 /// Per-thread heaps for the Rayon workers (`Cargo.toml`, `mimalloc`).
 #[cfg(not(target_family = "wasm"))]
@@ -59,20 +60,35 @@ fn pointer(result: &Value, options: &Options) -> Value {
     pointer
 }
 
+/// The events a job tells as it runs, as `job`'s progress events.
+fn progress_of(job: &str) -> impl Fn(Value) + Sync + '_ {
+    move |mut event| {
+        if let Some(object) = event.as_object_mut() {
+            object.insert("event".into(), json!("progress"));
+        }
+        emit(event, job)
+    }
+}
+
+/// The event of job `id`'s failure `error`, `started` when it began: cancelled or an error.
+fn failed(error: &CompilerError, id: &str, started: Instant) {
+    let mut event = error_value(error);
+    event["event"] = json!(if error.code == trillion3d_compiler::CANCELLED {
+        "cancelled"
+    } else {
+        "error"
+    });
+    event["ms"] = json!(elapsed_ms(started));
+    emit(event, id);
+}
+
 fn run_job(id: &str, options: &Options) -> Result<Value, CompilerError> {
     let started = Instant::now();
     emit(
         json!({"event":"accepted","ratio":0.0,"source":options.source.to_string_lossy(),"cache":options.cache.to_string_lossy(),"scope":options.scope,"triangleBudget":options.triangle_budget,"threads":options.threads,"ramBudgetMb":options.ram_budget_mb,"simplification":options.simplification}),
         id,
     );
-    let job = id.to_string();
-    let result = compile(options, |mut event| {
-        if let Some(object) = event.as_object_mut() {
-            object.insert("event".into(), json!("progress"));
-        }
-        emit(event, &job)
-    });
-    match result {
+    match compile(options, progress_of(id)) {
         Ok(result) => {
             cli::stalls::emit_worst(&result, id);
             let pointer = pointer(&result, options);
@@ -83,15 +99,47 @@ fn run_job(id: &str, options: &Options) -> Result<Value, CompilerError> {
             Ok(pointer)
         }
         Err(error) => {
-            let mut event = error_value(&error);
-            event["event"] = json!(if error.code == trillion3d_compiler::CANCELLED {
-                "cancelled"
-            } else {
-                "error"
-            });
-            event["ms"] = json!(elapsed_ms(started));
-            emit(event, id);
+            failed(&error, id, started);
             Err(error)
+        }
+    }
+}
+
+/// The node list of the job `options` names (`list_nodes`), its conversion's events and its
+/// failure told as a compile's.
+fn list_job(id: &str, options: &Options) -> Result<Value, CompilerError> {
+    let started = Instant::now();
+    list_nodes(options, progress_of(id)).inspect_err(|error| failed(error, id, started))
+}
+
+/// The one job of the command line `args`, run by `run` (`run_job`, or `list_job` for
+/// `LIST_NODES_OPTION`), its answer printed; 0 once answered, 2 when refused.
+fn single(
+    args: &[String],
+    cancellation: &Arc<Cancellation>,
+    run: fn(&str, &Options) -> Result<Value, CompilerError>,
+) -> i32 {
+    match parse_compiler_args(args, cancellation.flag("job")) {
+        Ok(options) => {
+            listen_stdin(cancellation.clone());
+            match run("job", &options) {
+                Ok(answer) => {
+                    println!("{answer}");
+                    0
+                }
+                Err(error) => {
+                    println!("{}", error_value(&error));
+                    2
+                }
+            }
+        }
+        Err(usage) => {
+            emit(
+                json!({"event":"error","status":"error","code":"INVALID_ARGS","message":usage}),
+                "job",
+            );
+            eprintln!("{usage}");
+            2
         }
     }
 }
@@ -144,29 +192,8 @@ fn main() -> std::process::ExitCode {
                 2
             }
         },
-        _ => match parse_compiler_args(&args, cancellation.flag("job")) {
-            Ok(options) => {
-                listen_stdin(cancellation.clone());
-                match run_job("job", &options) {
-                    Ok(pointer) => {
-                        println!("{pointer}");
-                        0
-                    }
-                    Err(error) => {
-                        println!("{}", error_value(&error));
-                        2
-                    }
-                }
-            }
-            Err(usage) => {
-                emit(
-                    json!({"event":"error","status":"error","code":"INVALID_ARGS","message":usage}),
-                    "job",
-                );
-                eprintln!("{usage}");
-                2
-            }
-        },
+        Some(flag) if flag == LIST_NODES_OPTION => single(&args[1..], &cancellation, list_job),
+        _ => single(&args, &cancellation, run_job),
     };
     std::process::ExitCode::from(code as u8)
 }

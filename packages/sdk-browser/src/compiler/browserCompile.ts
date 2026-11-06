@@ -16,6 +16,7 @@ import {
 import type {
   CompilationPointer,
   CompilationResult,
+  CompiledNodeList,
   PrepareOptions,
 } from '../../../sdk-core/src/contracts/compilerJob.ts'
 import { clampLowWins } from '../../../math/src/scalar/reals.ts'
@@ -27,10 +28,12 @@ import {
   compilationResult,
   compilerOutcome,
   compilerStreams,
+  listArguments,
   prepareArguments,
-  readyPointer,
+  readyAnswer,
   type CompilerErrorOf,
   type CompilerRefusal,
+  type ListOptionsOf,
 } from '../../../sdk-core/src/runtime/compilerRun.ts'
 import { waited } from '../../../sdk-core/src/runtime/sharedRead.ts'
 import { optionalFile } from '../geometry/cluster/checked.ts'
@@ -116,7 +119,7 @@ function compilerModule(href: string) {
 }
 
 /** The module `options` name, waited for until their signal stops the compilation. */
-function loadedModule(options: BrowserPrepareOptions) {
+function loadedModule(options: BrowserListOptions) {
   const href = String(
     options.compilerModule ?? new URL('./trillion3d-compiler.wasm', import.meta.url),
   )
@@ -190,30 +193,32 @@ function runHost(
   return { end: ended.promise, kill: () => failed('the run failed') }
 }
 
-/**
- * Compiles the model `source` in the page, as `prepare` compiles it on a machine.
- * @param source - The model's files and the one to compile.
- * @param options - `prepare`'s options; `resourceBaseUrl` is required.
- * @returns `prepare`'s result and the compiled folder, file by file, by path from its root.
- * @throws EngineError with the compiler's code when it refuses or fails the job, `CANCELLED` once
- *   `signal` stopped it.
- */
-export async function prepareInBrowser(
+/** The job `source` and `options` name in the page, as `prepareArguments` and `listArguments`
+ *  take it: its files under `INPUT` and `CACHE`, the page's threads and memory where they name
+ *  none. */
+function pageJob<O extends BrowserListOptions>(source: BrowserSource, options: O) {
+  const job = {
+    source: `${INPUT}${source.main}`,
+    cache: CACHE,
+    ramBudgetMb: BROWSER_RAM_BUDGET_MB,
+    scope: options.scope ?? DEFAULT_SCOPE,
+    budget: options.triangleBudget ?? DEFAULT_TRIANGLE_BUDGET,
+  }
+  return [job, { ...options, threads: options.threads ?? pageThreads() }] as const
+}
+
+/** The answer of the module run in the page over `source` and the cache `options` hand it, on the
+ *  command line `line` makes once the page holds what a run needs (`refusal`), and the cache
+ *  folder it ended with; the error a refusal of its inputs, a stop, a failure of its streams or
+ *  its outcome (`compilerOutcome`) is. */
+async function answerInPage<T>(
   source: BrowserSource,
-  options: BrowserPrepareOptions,
-): Promise<BrowserCompilation> {
+  options: BrowserListOptions,
+  line: () => string[],
+) {
   const refused = refusal(source)
   if (refused) throw refused
-  const job = { source: `${INPUT}${source.main}`, cache: CACHE, ramBudgetMb: BROWSER_RAM_BUDGET_MB }
-  const args = prepareArguments(
-    {
-      ...job,
-      scope: options.scope ?? DEFAULT_SCOPE,
-      budget: options.triangleBudget ?? DEFAULT_TRIANGLE_BUDGET,
-    },
-    { ...options, threads: options.threads ?? pageThreads() },
-    engineError,
-  )
+  const args = line()
   const { module, limits } = await loadedModule(options)
   // A failure of the streams — a line past the limit, an `onProgress` that throws — ends the run
   // at once, as the Node adapter ends its process: the run rejects with it.
@@ -239,32 +244,64 @@ export async function prepareInBrowser(
   if (end.refused !== undefined) throw engineError('INVALID_OPTIONS', end.refused)
   if (options.signal?.aborted) throw engineError('CANCELLED')
   if (failure) throw failure
-  return compiledFrom(end, streams)
-}
-
-/** What the run that ended with `end` compiled, its streams read by `streams`: `prepare`'s result
- *  and the cache folder, or the error it ended with. */
-async function compiledFrom(
-  end: HostEnd,
-  streams: ReturnType<typeof compilerStreams>,
-): Promise<BrowserCompilation> {
   const stopped = end.trap === undefined ? null : `the compiler stopped: ${end.trap}`
-  const outcome = compilerOutcome<CompilationPointer | CompilerRefusal>(
+  const outcome = compilerOutcome<T | CompilerRefusal>(
     streams.answer(),
     end.exit,
     streams.lastError() ?? (stopped === null ? null : engineError('COMPILER_EXIT', stopped)),
     engineError,
   )
   if ('error' in outcome) throw outcome.error
-  const pointer = readyPointer(outcome.value, engineError)
+  return { answer: outcome.value, files: end.files }
+}
+
+/**
+ * Compiles the model `source` in the page, as `prepare` compiles it on a machine.
+ * @param source - The model's files and the one to compile.
+ * @param options - `prepare`'s options; `resourceBaseUrl` is required.
+ * @returns `prepare`'s result and the compiled folder, file by file, by path from its root.
+ * @throws EngineError with the compiler's code when it refuses or fails the job, `CANCELLED` once
+ *   `signal` stopped it.
+ */
+export async function prepareInBrowser(
+  source: BrowserSource,
+  options: BrowserPrepareOptions,
+): Promise<BrowserCompilation> {
+  const { answer, files } = await answerInPage<CompilationPointer>(source, options, () =>
+    prepareArguments(...pageJob(source, options), engineError),
+  )
+  const pointer = readyAnswer(answer, engineError)
   const manifest = await readCompiledManifest(pointer.url, async (url) => {
     const at = `native/${pointer.scope}/${url}`
-    const bytes = end.files.get(at)
+    const bytes = files.get(at)
     if (!bytes) throw engineError('COMPILER_NO_POINTER', `${at} is not in the cache`)
     return bytes
   })
-  return {
-    ...compilationResult(manifest as unknown as CompilationResult, pointer),
-    files: end.files,
-  }
+  return { ...compilationResult(manifest as unknown as CompilationResult, pointer), files }
+}
+
+/** How a node list runs in the page: `prepareInBrowser`'s options — the conversion and the
+ *  assemblies read them —, none needing `resourceBaseUrl`. */
+export type BrowserListOptions = ListOptionsOf<BrowserPrepareOptions>
+
+/**
+ * Lists the nodes of the model `source` in the page as its compile publishes them, compiling
+ * nothing, as `listNodes` lists them on a machine: any format the compiler reads converted as a
+ * compile converts it, each node's rank (what a rule's `match.index` names), its name, its parent,
+ * whether it draws a mesh, and the scene's roots.
+ * @param source - The model's files and the one to list.
+ * @param options - How the compiler runs, and the options a conversion reads.
+ * @returns The node list, and the cache folder file by file: a conversion's scene lies in it, which
+ *   the model's `prepareInBrowser` handed it as `cache` converts no more.
+ * @throws EngineError with the compiler's code when it refuses the source, `CANCELLED` once
+ *   `signal` stopped it.
+ */
+export async function listNodesInBrowser(
+  source: BrowserSource,
+  options: BrowserListOptions = {},
+): Promise<CompiledNodeList & Pick<BrowserCompilation, 'files'>> {
+  const { answer, files } = await answerInPage<CompiledNodeList>(source, options, () =>
+    listArguments(...pageJob(source, options), engineError),
+  )
+  return { ...readyAnswer(answer, engineError), files }
 }

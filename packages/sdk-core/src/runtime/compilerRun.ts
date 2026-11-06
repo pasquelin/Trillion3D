@@ -5,7 +5,7 @@
  * result `prepare` returns. Each host only starts the program, moves its bytes and makes its errors.
  */
 import type { AssetScope } from '../contracts/base.ts'
-import { DEFAULT_SIMPLIFICATION } from '../contracts/compilerAbi.ts'
+import { DEFAULT_SIMPLIFICATION, LIST_NODES_OPTION } from '../contracts/compilerAbi.ts'
 import { compilerArguments, type CompilerJob } from '../contracts/compilerArguments.ts'
 import type {
   CompilationPointer,
@@ -73,6 +73,21 @@ export function prepareArguments(
     if (refused instanceof TypeError) throw error('INVALID_OPTIONS', refused.message)
     throw refused
   }
+}
+
+/** A host's compile options `O` as a node list takes them (`listArguments`): a list rewrites no
+ *  image address, so it needs no `resourceBaseUrl`. */
+export type ListOptionsOf<O> = Omit<O, 'resourceBaseUrl'> & { resourceBaseUrl?: string }
+
+/** The compiler's command line for the node list (`LIST_NODES_OPTION`) of the job `job`: its
+ *  compile's (`prepareArguments`), with or without a `resourceBaseUrl`. */
+export function listArguments(
+  job: PrepareJob,
+  options: ListOptionsOf<Omit<PrepareOptions, 'executable' | 'onProgress'>>,
+  error: CompilerErrorOf,
+): string[] {
+  const named = { ...options, resourceBaseUrl: options.resourceBaseUrl || './' }
+  return [LIST_NODES_OPTION, ...prepareArguments(job, named, error)]
 }
 
 /**
@@ -150,11 +165,12 @@ export function compilerOutcome<T>(
   return { value: output }
 }
 
-/** The pointer of a job that answered, refused when the job is not ready. */
-export function readyPointer(
-  answer: CompilationPointer | CompilerRefusal,
+/** The answer of a job that answered — a compile's pointer, a listing's nodes —, refused when the
+ *  job is not ready. */
+export function readyAnswer<T extends { status: 'ready' }>(
+  answer: T | CompilerRefusal,
   error: CompilerErrorOf,
-): CompilationPointer {
+): T {
   if (answer.status !== 'ready')
     throw error(answer.code ?? 'COMPILER_NOT_READY', answer.message, answer)
   return answer

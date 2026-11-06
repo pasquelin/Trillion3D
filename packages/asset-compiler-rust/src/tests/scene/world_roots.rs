@@ -15,6 +15,17 @@ fn grid_world(side: usize, materials: Value) -> (PathBuf, Value, PathBuf) {
     grid_world_with(side, materials, crate::tests::fixtures::hlod_chain())
 }
 
+/// The fixture's glTF of `options`, its triangle placed `side` × `side` times (`grid`), every
+/// placement a root of the scene.
+pub(super) fn grid_gltf(options: &Options, side: usize) -> Value {
+    let mut gltf = read_gltf(options);
+    gltf["accessors"][0]["min"] = json!([0.0, 0.0, 0.0]);
+    gltf["accessors"][0]["max"] = json!([1.0, 1.0, 0.0]);
+    gltf["nodes"] = json!(grid(side, 4.0, 2.0));
+    gltf["scenes"] = json!([{"nodes": (0..side * side).collect::<Vec<_>>()}]);
+    gltf
+}
+
 /// `grid_world` under the HLOD `hlod`.
 pub(super) fn grid_world_with(
     side: usize,
@@ -22,11 +33,7 @@ pub(super) fn grid_world_with(
     hlod: crate::Hlod,
 ) -> (PathBuf, Value, PathBuf) {
     let (root, mut options) = fixture();
-    let mut gltf = read_gltf(&options);
-    gltf["accessors"][0]["min"] = json!([0.0, 0.0, 0.0]);
-    gltf["accessors"][0]["max"] = json!([1.0, 1.0, 0.0]);
-    gltf["nodes"] = json!(grid(side, 4.0, 2.0));
-    gltf["scenes"] = json!([{"nodes": (0..side * side).collect::<Vec<_>>()}]);
+    let mut gltf = grid_gltf(&options, side);
     if materials.as_array().is_some_and(|all| !all.is_empty()) {
         gltf["meshes"][0]["primitives"][0]["material"] = json!(0);
     }
