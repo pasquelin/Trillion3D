@@ -1,7 +1,8 @@
 //! Each scheme's own settings of the main grid (`HASH_SET_GRID_SETTINGS`,
 //! `SPATIAL_HASH_GRID_SETTINGS`), as the job names them and the reference defaults them for a world
 //! it creates: under `hashSet`, the bounds a cell of the finest level streams by, whether the grids
-//! lie flat on the ground, each HLOD level's grid and the HLOD layers that have grids on it; under
+//! lie flat on the ground, each HLOD level's grid, the HLOD layers that have grids on it and the
+//! grids of their own some of them stream on (`hlod_settings.rs`); under
 //! `spatialHash`, whether each level's
 //! cells nest in the next one's, whether a wished cell pulls in the coarser cells overlapping it,
 //! and whether a small object goes to the finest cell under its centre. A setting of the scheme the
@@ -9,6 +10,7 @@
 use super::super::name_match::present;
 use super::super::reader::Reader;
 use super::super::*;
+use super::hlod_settings::{read_hlod_settings, LayerGrid};
 use super::PartitionScheme;
 
 /// The bounds a cell of a loose grid's finest level streams by (`PARTITION_STREAM_BOUNDS`, in that
@@ -28,14 +30,16 @@ impl StreamBounds {
 
 /// The `hashSet` scheme's own settings: the main grid's stream bounds, whether the grids lie flat
 /// on the ground, per HLOD level from 0 the cell side and loading range its grid names, each the
-/// main grid's times `2 << level` where `None`, and the names of the job's HLOD layers that have
-/// grids on this main grid (`hlod_layers`), every layer's where `None`.
+/// main grid's times `2 << level` where `None`, the names of the job's HLOD layers that have
+/// grids on this main grid (`hlod_layers`), every layer's where `None`, and the grids of their
+/// own some of those stream on (`hlod_layer_grids`).
 #[derive(Clone, Debug)]
 pub(crate) struct LooseSettings {
     pub stream_bounds: StreamBounds,
     pub flat: bool,
     pub hlod_grids: Vec<[Option<f64>; 2]>,
     pub hlod_layers: Option<Vec<String>>,
+    pub hlod_layer_grids: Vec<LayerGrid>,
 }
 
 impl LooseSettings {
@@ -44,6 +48,12 @@ impl LooseSettings {
     /// actors all the same, always loaded, nothing built of them.
     pub(crate) fn lists(&self, layer: &str) -> bool {
         (self.hlod_layers.as_ref()).is_none_or(|names| names.iter().any(|name| name == layer))
+    }
+
+    /// The rank of the grid of layers' own (`hlod_layer_grids`) the HLOD layer named `layer`
+    /// streams on, `None` when it streams on its level's grid.
+    pub(crate) fn own_grid(&self, layer: &str) -> Option<usize> {
+        (self.hlod_layer_grids.iter()).position(|grid| grid.layers.iter().any(|name| name == layer))
     }
 }
 
@@ -65,6 +75,7 @@ impl Default for LooseSettings {
             flat: DEFAULT_PARTITION_FLAT,
             hlod_grids: Vec::new(),
             hlod_layers: None,
+            hlod_layer_grids: Vec::new(),
         }
     }
 }
@@ -191,61 +202,11 @@ pub(super) fn scheme_settings(
             (v.as_str().and_then(bounds_named)).ok_or_else(|| refuse("streamBounds", &takes, v))?;
     }
     loose.flat = flag("flat", DEFAULT_PARTITION_FLAT)?;
-    if let Some(v) = present(fields.get("hlodGrids")) {
-        let levels = v
-            .as_array()
-            .ok_or_else(|| refuse("hlodGrids", "an array", v))?;
-        loose.hlod_grids = (levels.iter().enumerate())
-            .map(|(at, level)| hlod_grid(level, (field, at)))
-            .collect::<std::result::Result<_, _>>()?;
-    }
-    if let Some(v) = present(fields.get("hlodLayers")) {
-        loose.hlod_layers =
-            Some(layer_names(v).ok_or_else(|| refuse("hlodLayers", "an array of layer names", v))?);
-    }
+    read_hlod_settings(fields, field, &mut loose)?;
     let square = SquareSettings {
         nested_levels: flag("nestedLevels", DEFAULT_PARTITION_NESTED_LEVELS)?,
         pull_coarser: flag("pullCoarser", DEFAULT_PARTITION_PULL_COARSER)?,
         small_by_centre: flag("smallByCentre", DEFAULT_PARTITION_SMALL_BY_CENTRE)?,
     };
     Ok((loose, square))
-}
-
-/// The HLOD layer names `value` lists: an array of texts, none empty; `None` for any other value.
-fn layer_names(value: &Value) -> Option<Vec<String>> {
-    (value.as_array())?
-        .iter()
-        .map(|name| {
-            name.as_str()
-                .filter(|name| !name.is_empty())
-                .map(str::to_string)
-        })
-        .collect()
-}
-
-/// HLOD level `at`'s grid as `value` names it, read from `field`: its cell side and loading range,
-/// each `None` left out, `null` naming neither; `Err` for a field it does not hold or a size not
-/// above 0.
-fn hlod_grid(
-    value: &Value,
-    (field, at): (&str, usize),
-) -> std::result::Result<[Option<f64>; 2], String> {
-    let what = format!("{field}: hlodGrids[{at}]");
-    let Some(value) = present(Some(value)) else {
-        return Ok([None, None]);
-    };
-    let settings = PARTITION_HLOD_GRID_SETTINGS.join(", ");
-    let fields =
-        (value.as_object()).ok_or_else(|| format!("{what} must be an object of {settings}"))?;
-    let named = |key: &&String| PARTITION_HLOD_GRID_SETTINGS.contains(&key.as_str());
-    if let Some(key) = fields.keys().find(|key| !named(key)) {
-        return Err(format!("{what} has no field {key}: {settings}"));
-    }
-    let prefix = format!("{what}.");
-    let read = Reader {
-        map: fields,
-        what: &prefix,
-    };
-    let metres = |name: &str| read.metres(name).map_err(|refusal| refusal.message);
-    Ok([metres("cellSize")?, metres("loadingRange")?])
 }

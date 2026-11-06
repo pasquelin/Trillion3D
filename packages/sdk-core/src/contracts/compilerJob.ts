@@ -116,10 +116,11 @@ export interface CompilerEvent {
    *  metres, its load priority among the grids, the lower the sooner, its origin (glTF `x`, `z`,
    *  or under `hashSet` `x`, `y`, `z`), whether a load waits for its cells near the view while the
    *  session's `worldStreamingBlockOnSlowStreaming` is on —, and each scheme's own settings — under
-   *  `hashSet` `{ streamBounds, flat, hlodGrids, hlodLayers }`, under `spatialHash` `{ nestedLevels,
-   *  pullCoarser, smallByCentre }`, the other scheme's refused —, each the reference's when left
-   *  out (128 m, 256 m, 0, the origin, `false`, `'content'`, `true`, `2 << level` the main grid's,
-   *  every layer of the HLOD, `false`, `false`, `true`); `true` every
+   *  `hashSet` `{ streamBounds, flat, hlodGrids, hlodLayers, hlodLayerGrids }`, under
+   *  `spatialHash` `{ nestedLevels, pullCoarser, smallByCentre }`, the other scheme's refused —,
+   *  each the reference's when left out (128 m, 256 m, 0, the origin, `false`, `'content'`,
+   *  `true`, `2 << level` the main grid's, every layer of the HLOD, none, `false`, `false`,
+   *  `true`); `true` every
    *  default, `false` the streaming off: every object loaded with the scene, no HLOD built
    *  (`resolvePartitionGrid`). @defaultValue none: the reference's main grid, the cache key
    *  unchanged */

@@ -66,6 +66,7 @@ export type {
   ParameterValue,
 } from '../../sdk-core/src/world/material/graph/graph.ts'
 export { Group, Object3D } from '../../sdk-core/src/world/object/object3d.ts'
+export { InstancedMesh } from '../../sdk-core/src/world/object/instancedMesh.ts'
 export { light, Light } from '../../sdk-core/src/world/light/light.ts'
 export type { LightParameters } from '../../sdk-core/src/world/light/lightParameters.ts'
 export { material } from '../../sdk-core/src/world/material/index.ts'
@@ -76,7 +77,6 @@ export { math } from '../../sdk-core/src/world/math/index.ts'
 export { Matrix3 } from '../../sdk-core/src/world/math/matrix3.ts'
 export { Matrix4 } from '../../sdk-core/src/world/math/matrix4.ts'
 export { Mesh } from '../../sdk-core/src/world/object/mesh.ts'
-export { InstancedMesh } from '../../sdk-core/src/world/object/instancedMesh.ts'
 export type { Primitive } from '../../sdk-core/src/world/object/mesh.ts'
 export type {
   MipMode,

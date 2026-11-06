@@ -73,6 +73,7 @@ export type {
   PartitionGridsWire,
   PartitionGridWire,
   PartitionHlodGrid,
+  PartitionHlodLayerGrid,
   PartitionSchemeOption,
 } from '../../sdk-core/src/contracts/partitionOptions.ts'
 export { resolveMeshBuild } from '../../sdk-core/src/contracts/meshBuildOptions.ts'

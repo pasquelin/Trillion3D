@@ -104,19 +104,37 @@ impl PartitionGrid {
         })
     }
 
-    /// The job's refusal when a grid lists (`hlodLayers`) an HLOD layer name `hlod` has no layer
-    /// of, `None` when every name lists one.
-    pub(crate) fn unknown_hlod_layer(&self, hlod: &Hlod) -> Option<String> {
+    /// The job's refusal when a grid lists (`hlodLayers`) or gives a grid of its own
+    /// (`hlodLayerGrids`) to an HLOD layer name `hlod` has no layer of, or gives one to a layer
+    /// its list leaves out, which has no grids, or to one not spatially loaded, always loaded on
+    /// none, as the reference moves such a setup to the persistent level; `None` when every name
+    /// is right.
+    pub(crate) fn hlod_layer_refusal(&self, hlod: &Hlod) -> Option<String> {
+        let layer = |name: &str| hlod.layers.iter().find(|l| l.name == name);
         self.grids.iter().enumerate().find_map(|(at, grid)| {
-            let mut names = grid.loose.hlod_layers.iter().flatten();
-            let name = names.find(|n| !hlod.layers.iter().any(|l| l.name == **n))?;
             let field = match self.grids_identity {
                 Some(_) => format!("{PARTITION_GRIDS_FIELD}[{at}]"),
                 None => PARTITION_GRID_FIELD.to_string(),
             };
-            Some(format!(
-                "{field}: hlodLayers names {name:?}, which no layer of {HLOD_FIELD} bears"
-            ))
+            let loose = &grid.loose;
+            let listed = loose
+                .hlod_layers
+                .iter()
+                .flatten()
+                .map(|name| ("hlodLayers", name));
+            let own = (loose.hlod_layer_grids.iter()).flat_map(|g| g.layers.iter());
+            let mut named = listed.chain(own.map(|name| ("hlodLayerGrids", name)));
+            named.find_map(|(setting, name)| {
+                let why = match layer(name) {
+                    None => format!("which no layer of {HLOD_FIELD} bears"),
+                    Some(_) if !loose.lists(name) => "which hlodLayers leaves out".to_string(),
+                    Some(l) if setting == "hlodLayerGrids" && !l.spatially_loaded => {
+                        "which is not spatially loaded".to_string()
+                    }
+                    Some(_) => return None,
+                };
+                Some(format!("{field}: {setting} names {name:?}, {why}"))
+            })
         })
     }
 

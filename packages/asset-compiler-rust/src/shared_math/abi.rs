@@ -158,7 +158,7 @@ pub const DEFAULT_DISPLACEMENT_FADE_END: f64 = 1.0;
 /// priority may be.
 pub const PARTITION_GRID_FIELD: &str = "partitionGrid";
 pub const PARTITION_GRID_OPTION: &str = "--partition-grid=";
-pub const PARTITION_GRID_SETTINGS: [&str; 12] = [
+pub const PARTITION_GRID_SETTINGS: [&str; 13] = [
     "cellSize",
     "loadingRange",
     "priority",
@@ -168,6 +168,7 @@ pub const PARTITION_GRID_SETTINGS: [&str; 12] = [
     "flat",
     "hlodGrids",
     "hlodLayers",
+    "hlodLayerGrids",
     "nestedLevels",
     "pullCoarser",
     "smallByCentre",
@@ -192,12 +193,19 @@ pub const PARTITION_SCHEMES: [&str; 2] = ["hashSet", "spatialHash"];
 pub const DEFAULT_PARTITION_SCHEME: &str = "hashSet";
 /// Each scheme's own settings of the main grid, the bounds a loose cell may stream by, an HLOD
 /// level's grid settings, and the defaults of a world the reference creates.
-pub const HASH_SET_GRID_SETTINGS: [&str; 4] = ["streamBounds", "flat", "hlodGrids", "hlodLayers"];
+pub const HASH_SET_GRID_SETTINGS: [&str; 5] = [
+    "streamBounds",
+    "flat",
+    "hlodGrids",
+    "hlodLayers",
+    "hlodLayerGrids",
+];
 pub const SPATIAL_HASH_GRID_SETTINGS: [&str; 3] = ["nestedLevels", "pullCoarser", "smallByCentre"];
 pub const PARTITION_STREAM_BOUNDS: [&str; 3] = ["content", "cell", "clipped"];
 pub const DEFAULT_PARTITION_STREAM_BOUNDS: &str = "clipped";
 pub const DEFAULT_PARTITION_FLAT: bool = true;
 pub const PARTITION_HLOD_GRID_SETTINGS: [&str; 2] = ["cellSize", "loadingRange"];
+pub const PARTITION_HLOD_LAYER_GRID_SETTINGS: [&str; 3] = ["layers", "cellSize", "loadingRange"];
 pub const DEFAULT_PARTITION_NESTED_LEVELS: bool = true;
 pub const DEFAULT_PARTITION_PULL_COARSER: bool = true;
 pub const DEFAULT_PARTITION_SMALL_BY_CENTRE: bool = true;
