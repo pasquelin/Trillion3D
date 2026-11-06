@@ -87,6 +87,9 @@ export async function changed(world: World, before: string) {
 /** What a case adds to a world: meshes at once, models once they are loaded. */
 type Content = (world: World) => void | Promise<void>
 
+/** An image a world held: its pixels and its size (`imageOf`). */
+export type Image = Awaited<ReturnType<typeof imageOf>>
+
 /** The image `world` holds now: its pixels and its size. */
 export async function imageOf(world: World) {
   const body = new Uint8Array(await sessionOf(world).capture()),
@@ -100,10 +103,7 @@ export async function imageOf(world: World) {
  *  the pixels apart, the largest, mean and 99.9th-percentile channel errors, the mean LDR-FLIP), the
  *  mean shift of each channel and the largest shift and error of a window (`imageShift.ts`): what
  *  `appendCases` bounds. */
-export const apartOfImages = (
-  grown: Awaited<ReturnType<typeof imageOf>>,
-  opened: Awaited<ReturnType<typeof imageOf>>,
-) => ({
+export const apartOfImages = (grown: Image, opened: Image) => ({
   diff: referenceDiff({ name: 'the fresh open', capture: opened }, grown),
   shift: meanShift(grown.body, opened.body),
   window: windowShifts(grown.body, opened.body, grown.w),
@@ -115,11 +115,16 @@ export const apartOf = async (grown: World, opened: World) =>
 
 /** A world opened on `held`, then `added` joining it while it runs, against a world opened on
  *  both — their models loaded in one burst, one session opened on them all —: the images, how far
- *  apart the two settled images lie (`apartOf`), and the sessions the first was opened with, before
+ *  apart the two settled images lie (`apartOfImages`), and the sessions the first was opened with, before
  *  and after. The two worlds live different numbers of frames, so different times: their scenes hold
  *  nothing that moves with time — no clip, no material driven by time, waves whose clock stands (no
  *  physics water sets it), the exposure fixed —: what they draw is one image whatever its time. */
-export async function joined(held: Content, added: Content) {
+export async function joined(
+  held: Content,
+  added: Content,
+  /** Hears the two settled images, the joined world's and the fresh open's. */
+  seen?: (grown: Image, opened: Image) => void,
+) {
   const grown = open()
   try {
     await grown.world.ready
@@ -133,7 +138,9 @@ export async function joined(held: Content, added: Content) {
       await reference.world.ready
       await Promise.all([held(reference.world), added(reference.world)])
       const opened = await changed(reference.world, '')
-      const apart = await apartOf(grown.world, reference.world)
+      const images = [await imageOf(grown.world), await imageOf(reference.world)] as const
+      seen?.(...images)
+      const apart = apartOfImages(...images)
       return {
         before,
         after,
