@@ -24,6 +24,20 @@ test('a view without a packed opaque page owes no occluder history', () => {
   )
 })
 
+test('a view waits for a lit image of its own only where it keeps one', () => {
+  const rt = settledRt()
+  rt.gpu.reflection = { lit: { held: { valid: false } } } as never
+  assert.equal(unsettledMask(rt), 0, 'no reflection program: none is kept')
+  Object.assign(rt.vis, { reflectionPipelines: {} })
+  Object.assign(rt.gpu, { hdrTexture: {}, deferred: {} })
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['reflections'])
+  rt.views.active = {
+    ...rt.views.active,
+    overrides: { ...rt.views.active.overrides, reflections: false },
+  }
+  assert.equal(unsettledMask(rt), 0, 'a view that reflects nothing')
+})
+
 /** Renders the still view as a host does, frame after frame; the index of the first held one. A
  *  few frames to settle the cut. */
 async function firstHeld(backend: Awaited<ReturnType<typeof flushedGpuScene>>['backend']) {

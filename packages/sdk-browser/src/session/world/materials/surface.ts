@@ -157,6 +157,7 @@ function worldDeclaration(
     displacement: graphDisplacement(material),
     alwaysEvaluateWorldPositionOffset: material.alwaysEvaluateWorldPositionOffset === true,
     cloudFog: material.cloudFog === true,
+    sky: material.sky === true,
     computeFogPerPixel: material.computeFogPerPixel === true,
     contactShadows: material.contactShadows === true,
     translucentLocalLightShadow: material.translucentLocalLightShadow === true,

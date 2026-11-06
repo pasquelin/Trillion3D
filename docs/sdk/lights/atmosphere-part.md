@@ -37,6 +37,10 @@ background colour). Below the horizon it is the sky, unless `lowerHemisphereIsSo
 its alpha. Bounce is on by default (`world.bounce`, `false` turns it off): the sky light reaches a
 surface only where the scene lets it; bounce off, it lights every surface the sky is not hidden from.
 
+A dome worn with a sky material (`material.meshBasic({ sky: true, map, side: 'back' })`, its map a picture,
+a `texture.video` or a `texture.canvas`) is drawn in place of the atmosphere, fog and clouds laid over it,
+and a real-time sky light lights the scene from what it shows, a new picture included.
+
 With `realTimeCapture` off and `sourceType: 'capturedScene'` the sky light draws the scene once into
 its six-face cube; `skyDistanceThreshold` (150000 cm) is the nearest distance shown,
 `captureEmissiveOnly` keeps only emission. Captured on light creation, on cubemap or angle change and

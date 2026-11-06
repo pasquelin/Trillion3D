@@ -5,6 +5,7 @@ import { ambientOcclusionSettling } from '../../lighting/ao/frame.ts'
 import { skyLightTracedSettling } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
 import { screenProbesSettling } from '../../lighting/bounce/screen/frame.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
+import { keepsLitImage } from '../../lighting/reflections/frame.ts'
 import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
 import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
@@ -106,11 +107,13 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
  * hold names the `frame` it is about to draw, whose update then reuses what was read. The
  * reflections hold no state of their own to settle — they trace and accumulate every image
  * drawn —: their bit says only that the view holds no lit image of itself yet
- * (`reflectionsPending`).
+ * (`reflectionsPending`), which a view that keeps none never waits for (`keepsLitImage`).
  */
 export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
   const other = runMask(rt) | loadMask(rt) | historyMask(rt, frame)
-  return reflectionsPending(rt.gpu.reflection) ? other | BIT.reflections : other
+  return keepsLitImage(rt) && reflectionsPending(rt.gpu.reflection)
+    ? other | BIT.reflections
+    : other
 }
 /**
  * Whether the active view still loads: one of its loading bits set (`LOADING`), or a world's

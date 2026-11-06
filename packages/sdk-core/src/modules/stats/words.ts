@@ -2570,6 +2570,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'term.fogVolumeAnimated': word('animated fog', 'A fog volume animates.'),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
+  'term.skyCaptureOwed': word(
+    'sky capture owed',
+    'The sky light captures the sky meshes that moved: the view draws until it shows them.',
+  ),
   'term.finishAnimated': word('animated finish', 'The image finish (grain, vignette…) animates.'),
 
   'answer.device refusal': word(
@@ -2632,6 +2636,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
   'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
   'cause.skyMeshesDrawn': word('sky meshes drawn', 'The sky meshes were drawn.'),
+  'cause.skyCaptureShown': word(
+    'sky capture shown',
+    'The sky light now shows the sky meshes that moved.',
+  ),
   'cause.reflectionDrawn': word('mirror drawn', 'A planar reflection was drawn.'),
   'cause.reflectionChanged': word('mirror changed', "A planar reflection's settings changed."),
   'cause.customDepthMoved': word('custom depth jitter', "The custom depth's jitter moved."),

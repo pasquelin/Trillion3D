@@ -8,6 +8,7 @@ import { createWorld } from '../../../packages/sdk-browser/src/session/world/wor
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { settleBy } from './proofWorld.ts'
 
 export type World = ReturnType<typeof createWorld>
@@ -82,6 +83,34 @@ export async function changed(world: World, before: string) {
     after = next
   }
   return after
+}
+
+/** A world on a 320 × 240 canvas of its own whose image is read as it is drawn, over `background`:
+ *  no temporal pass, at a scale of one, and nothing of the display chain that would change a flat
+ *  colour — exposure of one, no film curve, vignette, local exposure nor bloom —, set once `ready`
+ *  resolves, which the caller awaits in the `try` whose `finally` disposes of the world and removes
+ *  the canvas. */
+export function flatWorld(background: string) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'width:320px;height:240px;display:block'
+  document.body.append(canvas)
+  const world = createWorld(canvas, {
+    interactive: false,
+    pixelRatio: 1,
+    temporalAntialiasing: false,
+    renderScale: 1,
+  })
+  const ready = world.ready.then(() => {
+    world.exposure = 1
+    world.toneMapping = 'none'
+    world.vignette = 0
+    // The local exposure pulls each pixel toward the light around it (a contrast of 1 is neutral).
+    world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
+    // The bloom adds a share of every pixel's light to its neighbours', a flat background included.
+    world.bloom = { bloomQuality: 'off' }
+    world.scene.background = math.color(background)
+  })
+  return { world, canvas, ready }
 }
 
 /** What a case adds to a world: meshes at once, models once they are loaded. */

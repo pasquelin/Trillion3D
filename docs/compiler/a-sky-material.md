@@ -27,6 +27,11 @@ The same job from the command line:
 `"sky": true` on the entry of a sky material and nothing on the others. A `sky` that is not a boolean
 in `materials` refuses the job (`INVALID_OPTIONS`).
 
+A material the page makes is one by its own option, the same in everything below:
+`material.meshBasic({ sky: true, map, side: 'back' })`, a map that may be a live one (`texture.video`,
+`texture.canvas`). Written on a material already worn, it moves its wearers to a new entry of the table,
+as `transparent` does.
+
 The property rides everywhere the material goes. Each ray-tracing record of a primitive that wears a
 sky material carries the sky flag (`RAY_TRACING_FLAG_SKY`), so that the rays through the scene's
 triangles leave the dome out unless the project includes the sky (`rayTracingExcludeSky`,
