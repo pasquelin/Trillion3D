@@ -18,6 +18,30 @@ test('probes still converging keep the frame drawn, a closed series lets it hold
   assert.equal(unsettledMask(rt), 0, 'a converged series is a steady state')
 })
 
+test('probes a view does not work keep no frame drawn: no image of it would close their series', () => {
+  const rt = settledRt()
+  type Probes = NonNullable<typeof rt.bounce.probes>
+  rt.bounce.wanted = true
+  rt.bounce.probes = { working: true } as unknown as Probes
+  ;(rt.bounce as { translucency?: unknown }).translucency = { probes: { working: true } }
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
+  const lighting = (on: boolean) => {
+    rt.views.active = {
+      ...rt.views.active,
+      overrides: { ...rt.views.active.overrides, lighting: on },
+    }
+  }
+  lighting(false)
+  assert.equal(unsettledMask(rt), 0, 'a view of no light')
+  lighting(true)
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['bounceProbes'])
+  rt.bounce.wanted = false
+  assert.equal(unsettledMask(rt), 0, 'the bounce switched off')
+  rt.bounce.wanted = true
+  ;(rt.lights.store as { unlit: boolean }).unlit = true
+  assert.equal(unsettledMask(rt), 0, 'the unlit view')
+})
+
 test('probes still being built keep the frame drawn, a refused bounce does not', () => {
   const rt = settledRt()
   rt.bounce.probes = undefined

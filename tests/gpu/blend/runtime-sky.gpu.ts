@@ -16,6 +16,13 @@ import { GREEN, MAGENTA } from './runtimeSkyPage.ts'
 type Image = { body: Uint8Array; w: number; h: number }
 type Images = Record<'plain' | 'rewritten' | 'moduleMagenta' | 'moduleGreen', Image>
 
+const at = ({ body, w }: Image, x: number, y: number) => [
+  ...body.subarray((y * w + x) * 4, (y * w + x) * 4 + 3),
+]
+const middle = (image: Image) => at(image, image.w >> 1, image.h >> 1)
+const near = (seen: number[], want: readonly number[], slack: number) =>
+  seen.every((value, c) => Math.abs(value - want[c]!) <= slack)
+
 test('a sky material the page made is drawn as a sky, live', async () => {
   const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
   const result = (await runPageProof(page, 'runtimeSky')) as PageProofResult & {
@@ -23,11 +30,7 @@ test('a sky material the page made is drawn as a sky, live', async () => {
   }
   assertSoundProof(result)
   const { images } = result
-  const at = ({ body, w }: Image, x: number, y: number) => [
-    ...body.subarray((y * w + x) * 4, (y * w + x) * 4 + 3),
-  ]
-  const corner = (image: Image) => at(image, 4, 4),
-    middle = (image: Image) => at(image, image.w >> 1, image.h >> 1)
+  const corner = (image: Image) => at(image, 4, 4)
   const report = Object.fromEntries(
     Object.entries(images).map(([name, image]) => [
       name,
@@ -35,8 +38,6 @@ test('a sky material the page made is drawn as a sky, live', async () => {
     ]),
   )
   console.log(JSON.stringify(report))
-  const near = (seen: number[], want: readonly number[], slack: number) =>
-    seen.every((value, c) => Math.abs(value - want[c]!) <= slack)
   assert.ok(near(corner(images.plain), GREEN, 40), 'the dome behind, opaque whatever its opacity')
   assert.ok(!near(middle(images.plain), GREEN, 40), 'the box in front of it')
   assert.ok(near(corner(images.rewritten), MAGENTA, 40), 'the picture followed')
@@ -54,18 +55,28 @@ test('a sky material the page made is drawn as a sky, live', async () => {
 
 // The faces of the capture drew again for the scene's own light (the surface cache's work, the histories), each
 // breaking the main view, whose histories began again: a dome and a real-time sky light never held, and the light
-// never reached the floor.
-test('a dome and a real-time sky light, on the default passes, hold, the floor lit by what the dome shows', async () => {
+// never reached the floor. A sun taken away left the probes it had made unworked and read: a real-time sky light that
+// came after left the floor black, and a sky light taken away left it lit. Probes of the surface's side alone
+// brightened it by half. Probes that did not restart for a dome repainted kept a sixteenth of the last picture.
+test('a dome and a real-time sky light, on the default passes, hold, the floor lit by what the dome shows, whatever lit it before', async () => {
   const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
-  const result = (await runPageProof(page, 'runtimeSky', 'runDefaults')) as PageProofResult & {
-    image: Image
+  const result = (await runPageProof(page, 'runtimeSky', 'runAfterLamp')) as PageProofResult & {
+    images: Record<'alone' | 'afterSun' | 'repainted' | 'repaintedAfterSun' | 'allGone', Image>
   }
   assertSoundProof(result)
-  const { body, w, h } = result.image
-  // The camera looks down at the floor from above: the middle of the image.
-  const at = ((h >> 1) * w + (w >> 1)) * 4
-  const [r, g, b] = [body[at]!, body[at + 1]!, body[at + 2]!]
-  console.log(JSON.stringify({ floor: [r, g, b] }))
-  assert.ok(g > 20, `the floor is lit: ${[r, g, b]}`)
-  assert.ok(g > r && g > b, `by the green dome: ${[r, g, b]}`)
+  const alone = middle(result.images.alone),
+    afterSun = middle(result.images.afterSun),
+    repainted = middle(result.images.repainted),
+    repaintedAfterSun = middle(result.images.repaintedAfterSun),
+    allGone = middle(result.images.allGone)
+  console.log(JSON.stringify({ alone, afterSun, repainted, repaintedAfterSun, allGone }))
+  const [r, g, b] = alone as [number, number, number]
+  assert.ok(g > 20, `the floor is lit: ${alone}`)
+  assert.ok(g > r && g > b, `by the green dome: ${alone}`)
+  assert.ok(near(afterSun, alone, 4), `after a sun as without: ${afterSun}, ${alone}`)
+  assert.ok(
+    near(repaintedAfterSun, repainted, 4),
+    `the probes follow the dome: ${repaintedAfterSun}, ${repainted}`,
+  )
+  assert.ok(Math.max(...allGone) <= 1, `no light, no floor: ${allGone}`)
 })
