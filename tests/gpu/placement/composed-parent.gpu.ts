@@ -1,6 +1,7 @@
 // #1521: a group of meshes the session composes on the GPU under its parent, the parent turned,
-// moved or scaled while it runs, draws the image of a world opened with the parent already there —
-// on the same session, never opened again.
+// moved or scaled while it runs, draws the image of a world opened with the parent already there,
+// within the bounds of the noise its feedback leaves (`assertApart`) — on the same session, never
+// opened again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

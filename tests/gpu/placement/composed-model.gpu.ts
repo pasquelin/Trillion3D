@@ -1,6 +1,7 @@
 // #1521: a compiled model the session composes on the GPU — its rows the model's world times each
 // mesh's —, moved, scaled or turned while it runs, a bone of it bent, draws the image of a world
-// opened with the model already there: the same session, never opened again.
+// opened with the model already there, within the bounds of the noise its feedback leaves
+// (`assertApart`): the same session, never opened again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
