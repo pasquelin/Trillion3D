@@ -2,12 +2,14 @@ use crate::compiler::source::assembly::plan::AssemblyParents;
 use crate::hlod::options::Assigned;
 use crate::*;
 mod finish;
+mod listing;
 mod primitives;
 mod products;
 pub(crate) mod progress;
 mod scene;
 mod stages;
-use scene::{load_scene, pick, read_images, rooted, Job};
+pub use listing::list_nodes;
+use scene::{open, pick, read_images, Job, Opened};
 use stages::{compile_stage, finish_compile, written};
 
 /// Compiles the source of `o` into its cache folder and returns the manifest of the product, or
@@ -15,21 +17,20 @@ use stages::{compile_stage, finish_compile, written};
 /// loaded and picked (`scene.rs`), the images read, the cache consulted, then the
 /// primitives compiled, their geometry written and the products built over it (`stages.rs`).
 pub fn compile(o: &Options, progress: impl Fn(Value) + Sync) -> Result<Value> {
-    check(o)?;
-    validate_compile_options(o)?;
     let started = Instant::now();
     // Phase counters of this job, and of no other: they follow the thread until return.
     let phases = crate::support::perf::JobPhases::default();
     let _attached = phases.attach();
-    // Held until return: two compilations of one cache would each prune what the other published.
-    let _lock = CacheLock::acquire(o)?;
     let progress = with_ratio(progress);
-    let routed: RoutedSource = crate::plugins::scene::prepare_source(o, &progress)?;
-    // Where relative image URIs resolve, read before a converted scene moves `o.source` away.
-    let image_root = routed.scene.images(&o.source);
-    let moved = rooted(o, &routed.scene);
+    // The cache held until return (`Opened`).
+    let Opened {
+        _lock,
+        routed,
+        image_root,
+        o: moved,
+        mut loaded,
+    } = open(o, &progress)?;
     let o = &*moved;
-    let mut loaded = load_scene(o, &routed.scene)?;
     let bin = loaded.binary.bytes();
     // The grooms the scene's nodes carry leave it here, before anything reads its accessors.
     let strands = crate::hair_strands::take(&mut loaded.g, bin)?;

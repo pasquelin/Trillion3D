@@ -249,6 +249,23 @@ export interface ReusedFolder {
   /** Time the check took. */ validateMs: number
 }
 
+/** One node of the scene a compile of a source publishes (`listNodes`): its rank — what a rule's
+ *  `match.index` names —, its name if it has one, its parent's rank, whether it draws a mesh. */
+export interface CompiledNode {
+  index: number
+  name: string | null
+  parent: number | null
+  mesh: boolean
+}
+
+/** A source's nodes as its compile publishes them, every format alike — FBX, USD, OBJ, `.blend`
+ *  converted as a compile converts them —, and the roots of the scene the document shows. */
+export interface CompiledNodeList {
+  /** Always `'ready'`. */ status: 'ready'
+  nodes: CompiledNode[]
+  roots: number[]
+}
+
 /** The pointer file of a compiled model. */
 export interface CompilationPointer extends CompilationSummary {
   /** The cache format. */ formatVersion: number

@@ -122,8 +122,8 @@ pub use compiler::args::{
     HlodLayer, HlodLodSelection, JobDefaults, LightmapBakeOptions, MaterialOptions,
     MeshBuildOptions, ObjectSettings, PartitionGrid, VoxelizeOptions, ID_FIELD,
 };
-pub use compiler::build::compile;
 use compiler::build::progress::with_ratio;
+pub use compiler::build::{compile, list_nodes};
 use compiler::cache::digest::*;
 use compiler::cache::lock::CacheLock;
 use compiler::cache::prune::*;

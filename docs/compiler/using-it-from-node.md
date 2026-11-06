@@ -5,7 +5,7 @@
 from disk:
 
 ```ts
-import { prepare, prepareMany, createTerminalProgress } from 'trillion3d'
+import { listNodes, prepare, prepareMany, createTerminalProgress } from 'trillion3d'
 
 const progress = createTerminalProgress({ label: 'city' })
 const result = await prepare('scenes/city/city.obj', 'cache/city', 'full', 150000, {
@@ -17,6 +17,21 @@ const result = await prepare('scenes/city/city.obj', 'cache/city', 'full', 15000
   onProgress: progress.event,
 })
 const summary = await prepareMany(jobs, { workers: 4, ramBudgetMb: 32768, threads: 4 })
+```
+
+`listNodes(source, cache?, options?)` lists a source's nodes as its compile would publish them,
+compiling nothing (`--list-nodes`, [Invocation](invocation.md#invocation)): any format converted as a
+compile converts it, each node's `index` — what a rule's `match.index` names —, `name`, `parent` and
+`mesh`, and the scene's `roots`; a conversion lands in `cache`, which a `prepare` into the same
+folder then converts no more; without `cache`, a temporary folder holds it, removed after:
+
+```ts
+const { nodes } = await listNodes('scenes/city/city.fbx')
+const lamp = nodes.find((node) => node.name === 'Lamp_03')
+await prepare('scenes/city/city.fbx', 'cache/city', 'full', 150000, {
+  resourceBaseUrl: '/assets/city/',
+  objectSettings: { objects: [{ match: { index: lamp.index }, hlodInclude: false }] },
+})
 ```
 
 `createTerminalProgress` draws one live line on a TTY, one line per phase elsewhere, then each

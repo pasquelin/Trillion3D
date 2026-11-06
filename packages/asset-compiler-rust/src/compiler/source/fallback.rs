@@ -72,7 +72,7 @@ pub(crate) fn add(
     if !hlod.has_fallback_layer() {
         return Ok(BTreeMap::new());
     }
-    let assignments: Vec<Assigned> = hlod.assignments(g)?;
+    let assignments: Vec<Assigned> = hlod.assignments(g, o.object_settings()?)?;
     let moved = moved_meshes(g);
     let mut sources = BTreeSet::new();
     for &node in chosen {

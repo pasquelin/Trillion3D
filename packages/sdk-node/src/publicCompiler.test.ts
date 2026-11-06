@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, chmod, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, writeFile, chmod, rm, readFile, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { prepare, prepareMany, createCompilationJob } from './index.mts'
+import { listNodes, prepare, prepareMany, createCompilationJob } from './index.mts'
 import { COMPILER_LINE_LIMIT } from '../../sdk-core/src/runtime/compilerLines.ts'
 import type { BatchSummary } from '../../sdk-core/src/contracts/compilerJob.ts'
 import { manifest } from '../../../tests/fixtures/manifest/manifestBinary.ts'
@@ -46,6 +46,42 @@ test('prepare relays events, reads the pointer from stdout and the manifest from
     assert.equal(result.selectedTriangles, 7)
     assert.equal(result.url, 'k1/clusters.json')
     assert.equal(result.cache, join(root, 'out'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+// Behaviour: a node list runs the compiler with the listing flag before the job's command line, in
+// a temporary cache it removes when none is named, and hands back the tree the compiler printed; a
+// refusal rejects with its code.
+test('listNodes asks the compiler for the tree and hands it back, its scratch cache removed', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'trillion3d-list-'))
+  try {
+    const listing = `
+const [flag,input,cache]=process.argv.slice(2);
+const fs=require('node:fs');
+fs.writeFileSync(${JSON.stringify(join(root, 'seen'))}, JSON.stringify({flag,input,cache,there:fs.existsSync(cache)}));
+if (input.endsWith('bad')) { process.stdout.write(JSON.stringify({status:'error',code:'UNSUPPORTED_EXTENSION',message:'no'})+'\\n'); process.exit(2) }
+process.stdout.write(JSON.stringify({status:'ready',nodes:[{index:0,name:'Root',parent:null,mesh:false},{index:1,name:null,parent:0,mesh:true}],roots:[0]})+'\\n');
+`
+    const executable = await fakeCompiler(root, listing)
+    const tree = await listNodes(join(root, 'city.fbx'), undefined, { executable })
+    assert.deepEqual(tree, {
+      status: 'ready',
+      nodes: [
+        { index: 0, name: 'Root', parent: null, mesh: false },
+        { index: 1, name: null, parent: 0, mesh: true },
+      ],
+      roots: [0],
+    })
+    const seen = JSON.parse(await readFile(join(root, 'seen'), 'utf8'))
+    assert.equal(seen.flag, '--list-nodes')
+    assert.equal(seen.input, join(root, 'city.fbx'))
+    assert.ok(seen.there, 'the scratch cache exists while the compiler runs')
+    await assert.rejects(readdir(seen.cache), /ENOENT/, 'and is removed after')
+    await assert.rejects(
+      listNodes(join(root, 'bad'), join(root, 'cache'), { executable }),
+      (error: Error & { code?: string }) => error.code === 'UNSUPPORTED_EXTENSION',
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -1,13 +1,18 @@
 # The two forms
 
-`prepare(..., { hlod })` takes either form; `resolveHlod`
-(`packages/sdk-core/src/contracts/hlodOptions.ts`) yields the expert form (`--hlod=`, `jobs[].hlod`). String = exact name; regex = `{ "regex": source, "flags": "i" }`.
-CLI: `trillion3d-compile '--hlod={"levels":3}' …`. Refused: unknown fields, `levels` not a whole
-number 1..256, simple fields with `layers`.
+Every reader takes either form: `prepare(..., { hlod })`, `prepareInBrowser`, `--hlod=` and a
+batch's `jobs[].hlod`. The compiler writes the simple form out as the expert form it stands for
+(`packages/asset-compiler-rust/src/hlod/options/simple.rs`), the cache keyed by that expert form:
+a host that writes it itself keys the same. `resolveHlod`
+(`packages/sdk-core/src/contracts/hlodOptions.ts`) only writes a rule's patterns as JSON. String =
+exact name; regex = `{ "regex": source, "flags": "i" }`. CLI: `trillion3d-compile
+'--hlod={"levels":3}' …`. Refused: unknown fields, `levels` not a whole number 1..256, a simple
+form's `default` other than `none`, `levels` beside `layers`.
 
 Simple form `{ levels }`: HLOD 0 is `instanced`, coarser levels `merge` layers with the reference's
 default settings; the last is streamed (`spatiallyLoaded: false` keeps it loaded). Unmarked objects
-go to `hlod0`; a mark (`"extras": { "hlod": "hlod1" }`) names another layer:
+go to the first rule of `assign` that matches them, else to `hlod0`; a mark
+(`"extras": { "hlod": "hlod1" }`) names another layer:
 
 ```ts
 await prepare(source, cache, 'slice', 150000, {
@@ -19,7 +24,13 @@ await prepare(source, cache, 'slice', 150000, {
 | Field | Meaning | Default |
 | - | - | - |
 | `levels` | Levels incl. HLOD 0, 1 to 256: first `instanced`, others `merge` | `4` |
-| `default` | `none`: unmarked objects have no HLOD | `hlod0` |
+| `default` | `none`: objects no mark or rule names have no HLOD | `hlod0` |
+| `assign` | Rules `{ match, layer }` over the chain's layers, `hlod0` to `hlod{levels - 1}`, as the expert form's | none |
+
+```ts
+// Trees start a level up; the rest, unmarked, take hlod0.
+hlod: { levels: 3, assign: [{ match: { node: { regex: '^Tree' } }, layer: 'hlod1' }] }
+```
 
 `{ levels: 3 }` stands for:
 
