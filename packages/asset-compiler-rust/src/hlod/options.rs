@@ -6,8 +6,9 @@
 //! carries (`HLOD_MARK`, a layer's name), else the first rule that
 //! matches it, else the default layer if one is named. An object none names has no layer: it
 //! enters no HLOD actor, streamed in its cell and drawn while loaded, nothing standing for it
-//! beyond — as one whose `extras` say `hlodInclude: false` (`HLOD_INCLUDE_MARK`), whatever a
-//! mark, a rule or the default would give it. A job naming no HLOD builds none.
+//! beyond — as one whose object settings say `hlodInclude: false` (`HLOD_INCLUDE_MARK`: its
+//! node's `extras` or `objectSettings`, `compiler/args/objects.rs`), whatever a mark, a rule or the
+//! default would give it. A job naming no HLOD builds none.
 //!
 //! Read and checked here in one pass — names and parents resolved, each builder's settings
 //! admitted and defaulted, patterns compiled, the layers formed into chains —; what does not read
@@ -26,6 +27,7 @@ mod merging;
 mod meshes;
 mod parse;
 mod settings;
+mod simple;
 mod simplifying;
 mod translucency;
 pub use approximation::{
@@ -36,7 +38,7 @@ pub use approximation::{
 pub use instancing::HlodSizeFilter;
 pub use merging::{HlodMerging, HlodTextureSizing};
 pub use meshes::HlodMeshBuild;
-pub use parse::{included, instanced, marked};
+pub use parse::marked;
 pub use simplifying::{HlodNormalMethod, HlodSimplifying, HlodTransferRays};
 pub use translucency::HlodTranslucency;
 
@@ -213,12 +215,14 @@ pub struct Hlod {
     pub dropped: Vec<String>,
 }
 
-/// One object's assignment (`Hlod::assigned`): its layer, if any, and, where its mark won over a
-/// rule naming another layer, that rule's layer — the compile's warning.
+/// One object's assignment (`Hlod::assigned`): its layer, if any, where its mark won over a rule
+/// naming another layer, that rule's layer — the compile's warning —, and whether it stands as
+/// itself in its chain's actors (`hlodInstance`, its object settings').
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Assigned {
     pub layer: Option<usize>,
     pub overruled: Option<usize>,
+    pub instanced: bool,
 }
 
 /// The fields a layer names whatever its builder, a rule and the HLOD.

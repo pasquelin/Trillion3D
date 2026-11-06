@@ -53,6 +53,16 @@ const compiled = await prepareInBrowser(
   leading the message as the CLI prints it; a source path that leaves its folder (absolute, `.`,
   `..` or an empty name) with `INVALID_OPTIONS`; a cancelled compilation with `CANCELLED`.
 
+## Listing a source's nodes
+
+`listNodesInBrowser(source, options?)` lists the nodes of `source` as its compile would publish
+them, compiling nothing: FBX, USD, OBJ and `.blend` converted as a compile converts them, each node's
+`index` (its rank: what a rule's `match.index` names, as `{ "match": { "index": 12 } }` sets
+`hlodInstance` for that object alone in `objectSettings`), `name` (`null` for none), `parent` and
+`mesh`, and the scene's `roots`. It takes `prepareInBrowser`'s options, `resourceBaseUrl` not
+needed, and returns the cache folder beside the list, `files`: a converted source's scene lies in
+it, which a `prepareInBrowser` of the same model handed it as `cache` does not convert again.
+
 ## Building the module
 
 `pnpm run build:compiler-wasm` builds it for `wasm32-wasip1-threads` and places it beside

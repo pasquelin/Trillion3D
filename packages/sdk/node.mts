@@ -10,6 +10,8 @@ export type {
   CompilationPointer,
   CompilationResult,
   CompilationSummary,
+  CompiledNode,
+  CompiledNodeList,
   CompilerEvent,
   PrepareOptions,
   ProgressPointer,
@@ -21,7 +23,8 @@ export type {
 export { CANCEL_GRACE_MS } from '../sdk-core/src/runtime/compilerRun.ts'
 export { COMPILER_LINE_LIMIT } from '../sdk-core/src/runtime/compilerLines.ts'
 export { createBatchProgress, createTerminalProgress } from '../sdk-node/src/cli/progress.mts'
-export { createCompilationJob, prepare, prepareMany } from '../sdk-node/src/index.mts'
+export { createCompilationJob, listNodes, prepare, prepareMany } from '../sdk-node/src/index.mts'
+export type { ListNodesOptions } from '../sdk-node/src/index.mts'
 export type {
   DisplacementMapWire,
   MeshDisplacementBakeSettingsWire,
@@ -60,7 +63,12 @@ export type {
   HlodPattern,
   HlodSimple,
 } from '../sdk-core/src/contracts/hlodOptions.ts'
-export type { HlodExpertOf, HlodLayer, HlodWire } from '../sdk-core/src/contracts/hlodLayerAbi.ts'
+export type {
+  HlodExpertOf,
+  HlodLayer,
+  HlodSimpleOf,
+  HlodWire,
+} from '../sdk-core/src/contracts/hlodLayerAbi.ts'
 export type {
   LightmapBakeOption,
   LightmapBakeSky,

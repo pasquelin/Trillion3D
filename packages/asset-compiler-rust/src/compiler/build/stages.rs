@@ -81,7 +81,7 @@ pub(super) fn compile_stage(
         json!({"phase":"import","completed":1,"total":1,"ms":import_ms,"primitives":plan.jobs.len(),"nodes":picked.chosen.len(),"sharedMeshNodes":picked.shared_nodes,"unsupported":loaded.manifest["unsupported"]}),
     );
     let cluster_start = Instant::now();
-    let assignments = o.hlod()?.assignments(g)?;
+    let assignments = o.hlod()?.assignments(g, o.object_settings()?)?;
     let (world, compiled, waited) = compile_primitives(
         (o, g, bin, &pool),
         (&plan.jobs, &plan.working, plan.room),

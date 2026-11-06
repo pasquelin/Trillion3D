@@ -33,10 +33,12 @@ export type {
 export type { BloomTint } from '../../sdk-core/src/contracts/bloomFields.ts'
 export {
   BROWSER_RAM_BUDGET_MB,
+  listNodesInBrowser,
   prepareInBrowser,
 } from '../../sdk-browser/src/compiler/browserCompile.ts'
 export type {
   BrowserCompilation,
+  BrowserListOptions,
   BrowserPrepareOptions,
   BrowserSource,
 } from '../../sdk-browser/src/compiler/browserCompile.ts'
@@ -64,6 +66,7 @@ export type {
   ResolvedCollision,
 } from '../../sdk-core/src/physics/collisionChannels.ts'
 export type { CharacterCameraControls } from '../../sdk-browser/src/camera/controls/characterControls.ts'
+export type { CompiledNode, CompiledNodeList } from '../../sdk-core/src/contracts/compilerJob.ts'
 export { ObjectPhysics } from '../../sdk-core/src/physics/objectPhysics.ts'
 export type {
   ContactEvent,

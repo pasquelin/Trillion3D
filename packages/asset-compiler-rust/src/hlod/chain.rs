@@ -16,6 +16,7 @@
 //! An instance, its merge screen size and its cooking live in `cook`.
 use crate::compiler::source::node_transform::Mat4;
 use crate::compiler::tables::partition::CellMembers;
+use crate::hlod::options::Assigned;
 use crate::proxy::placement::Placement;
 use crate::*;
 
@@ -107,7 +108,7 @@ pub(crate) fn stage_world_roots(
     (o, pool, reserved, progress): (&Options, &rayon::ThreadPool, usize, &(dyn Fn(Value) + Sync)),
     (published, directory): (&Value, &Path),
     (primitives, covers, placement): (&[Value], Vec<SourceCover>, &Placement),
-    cells: &CellMembers,
+    (cells, assignments): (&CellMembers, &[Assigned]),
     source: (&Value, &[u8], &Path),
 ) -> Result<Staged> {
     let hlod = o.hlod()?;
@@ -120,11 +121,11 @@ pub(crate) fn stage_world_roots(
         .as_array()
         .map_or(&[][..], Vec::as_slice);
     let instances = instances::gather(
-        cells,
-        (nodes, source.0),
+        (cells, assignments),
+        nodes,
         (primitives, &covers, placement),
         &fallbacks_of(published),
-    )?;
+    );
     if instances.iter().all(|i| i.cover.indices.is_empty()) {
         return Ok(Staged::nothing());
     }

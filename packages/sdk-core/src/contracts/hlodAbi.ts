@@ -174,11 +174,14 @@ export const BAKED_IMAGE =
  *  expression (flags `i`, `m`, `s`). */
 export type HlodWirePattern = string | { regex: string; flags?: string }
 
-/** What a rule matches on what the glTF already carries, each name a pattern `P`: a node's name,
- *  its mesh's name, one of its primitives' material names, and values its `extras` holds — a
- *  pattern for a string, else the exact value. Every field named must match; a rule naming none
- *  is refused. */
+/** What a rule matches on what the glTF already carries, each name a pattern `P`: a node's rank,
+ *  its name, its mesh's name, one of its primitives' material names, and values its `extras` holds
+ *  — a pattern for a string, else the exact value. Every field named must match; a rule naming
+ *  none is refused. */
 export interface HlodMatchOf<P> {
+  /** The node's rank in the compiled scene, as the node list gives it (`listNodes`): that node
+   *  alone, named or not. */
+  index?: number
   /** The node's name. */ node?: P
   /** Its mesh's name. */ mesh?: P
   /** One of its primitives' material names. */ material?: P

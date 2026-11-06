@@ -8,6 +8,7 @@
 //! the builder of its layer.
 use super::{Instance, SourceCover};
 use crate::compiler::tables::partition::CellMembers;
+use crate::hlod::options::Assigned;
 use crate::proxy::placement::Placement;
 use crate::*;
 use trillion3d_math::matrix::IDENTITY;
@@ -15,14 +16,13 @@ use trillion3d_math::matrix::IDENTITY;
 /// The instances of the objects `cells` places in a layer, each node's primitives in the order
 /// `placement` lists them: its HLOD 0 cell, its material from `primitives`, its world matrix —
 /// its skin frame's for an instanced skinned object — and its cover from `covers`. `nodes` is the
-/// published scene's, `source` the input scene whose `extras` mark the objects that stand as
-/// themselves. `Err` when a mark is not a switch.
+/// published scene's; each node's `assignments` say whether its object stands as itself.
 pub(super) fn gather<'a>(
-    cells: &CellMembers,
-    (nodes, source): (&[Value], &Value),
+    (cells, assignments): (&CellMembers, &[Assigned]),
+    nodes: &[Value],
     (primitives, covers, placement): (&[Value], &'a [SourceCover], &Placement),
     fallbacks: &BTreeMap<u64, u64>,
-) -> Result<Vec<Instance<'a>>> {
+) -> Vec<Instance<'a>> {
     let Placement { world, by_mesh } = placement;
     let mut instances = Vec::new();
     let assigned =
@@ -32,7 +32,7 @@ pub(super) fn gather<'a>(
             let Some(mesh) = nodes.get(node).and_then(|n| n["mesh"].as_u64()) else {
                 continue;
             };
-            let instanced = crate::hlod::options::instanced(source, node)?;
+            let instanced = assignments[node].instanced;
             let banked = cells.banked.get(&node);
             if banked.is_some() && !instanced {
                 continue;
@@ -56,5 +56,5 @@ pub(super) fn gather<'a>(
             }
         }
     }
-    Ok(instances)
+    instances
 }

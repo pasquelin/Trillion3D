@@ -4,7 +4,7 @@
  * field, flag, keys and defaults, printed into the compiler's Rust like the rest of
  * `compilerAbi.ts` (`objectOptions.ts` reads them).
  */
-import type { HlodWireMatch } from './hlodAbi.ts'
+import { HLOD_INCLUDE_MARK, HLOD_INSTANCE_MARK, type HlodWireMatch } from './hlodAbi.ts'
 
 /** The job field setting each object's settings (`resolveObjectSettings`): the settings of
  *  `OBJECT_SETTINGS` for every object of the scene, and under `OBJECT_SETTINGS_OBJECTS` the rules
@@ -42,6 +42,13 @@ export const RUNTIME_GRID_SETTING = 'runtimeGrid'
 /** Whether an object is a far-field object — drawn by a view's primed depth, the small coarse draw
  *  its pyramid is built from before its cut (`hizPrime`): `true`, or `false` (the default). */
 export const FAR_FIELD_SETTING = 'farField'
+/** Whether an object may enter an HLOD layer at all (`HLOD_INCLUDE_MARK`): `true` (the default),
+ *  or `false`, which takes it out of every layer whatever a mark, a rule or the default gives it.
+ *  Named here, it needs no mark on the node, which a source other than glTF cannot carry. */
+export const HLOD_INCLUDE_SETTING = HLOD_INCLUDE_MARK
+/** Whether an object stands as itself in every HLOD actor its chain builds (`HLOD_INSTANCE_MARK`):
+ *  `true`, or `false` (the default). */
+export const HLOD_INSTANCE_SETTING = HLOD_INSTANCE_MARK
 /** The settings an object may name, `objectSettings` and each of its rules. */
 export const OBJECT_SETTINGS = [
   SPATIALLY_LOADED_SETTING,
@@ -49,6 +56,8 @@ export const OBJECT_SETTINGS = [
   DRAW_DISTANCE_SETTING,
   RUNTIME_GRID_SETTING,
   FAR_FIELD_SETTING,
+  HLOD_INCLUDE_SETTING,
+  HLOD_INSTANCE_SETTING,
 ] as const
 /** The keys of a draw distance: `min`, the distance under which the object is not drawn, and
  *  `max`, the distance past which it is not drawn — 0, the default, no farthest distance —, and
@@ -131,6 +140,8 @@ export type ObjectSettingsWire = {
   drawDistance?: false | DrawDistanceWire
   runtimeGrid?: string
   farField?: boolean
+  hlodInclude?: boolean
+  hlodInstance?: boolean
 }
 /** The object settings as the compiler reads them (`resolveObjectSettings` writes them). */
 export type ObjectSettingsJobWire = ObjectSettingsWire & {

@@ -1,10 +1,13 @@
-//! What a job's option names objects by on what the glTF already carries — a node's name, its
-//! mesh's name, one of its primitives' material names, values its `extras` holds — as the
+//! What a job's option names objects by on what the glTF already carries — a node's rank, its
+//! name, its mesh's name, one of its primitives' material names, values its `extras` holds — as the
 //! compiler reads it (`HlodWirePattern`, `HlodMatchOf`, `hlodAbi.ts`, which `nameMatch.ts`
 //! writes): the HLOD's rules (`../../hlod/options.rs`) and the responsive objects (`materials.rs`) read it.
 use super::*;
 use crate::compiler::validate::{Fields, OPTIONS};
 use regex_lite::Regex;
+
+#[cfg(test)]
+mod tests;
 
 /// A pattern: the exact text, or a regular expression (`{"regex": source, "flags": …}` on the
 /// wire, `HlodWirePattern`).
@@ -69,10 +72,12 @@ impl Pattern {
     }
 }
 
-/// What a match names: a node's name, its mesh's name, one of its primitives' material names,
-/// and values its `extras` holds — a regular expression for a text, else the exact value.
+/// What a match names: a node's rank in the published scene (that node alone, named or not, as
+/// the node list gives it), its name, its mesh's name, one of its primitives' material names, and
+/// values its `extras` holds — a regular expression for a text, else the exact value.
 #[derive(Clone, Debug, Default)]
 pub struct NameMatch {
+    index: Option<usize>,
     pub(crate) node: Option<Pattern>,
     mesh: Option<Pattern>,
     material: Option<Pattern>,
@@ -147,11 +152,12 @@ impl<N: Default> Rules<N> {
 }
 
 /// The fields a match may hold.
-const MATCH_FIELDS: [&str; 4] = ["node", "mesh", "material", "extras"];
+const MATCH_FIELDS: [&str; 5] = ["index", "node", "mesh", "material", "extras"];
 
-/// What published node `node` of `g` is named by: its name, its mesh's, its primitives' materials
-/// — each its rank and its name, if it has one —, and its `extras`.
+/// What published node `node` of `g` is named by: its rank, its name, its mesh's, its primitives'
+/// materials — each its rank and its name, if it has one —, and its `extras`.
 pub struct NodeNames<'a> {
+    pub index: usize,
     pub node: Option<&'a str>,
     pub mesh: Option<&'a str>,
     pub materials: Vec<(usize, Option<&'a str>)>,
@@ -181,6 +187,7 @@ impl<'a> NodeNames<'a> {
             .map(|m| (m as usize, name_of(at("materials", m as usize))))
             .collect();
         Self {
+            index: node,
             node: name_of(entry),
             mesh: name_of(mesh),
             materials,
@@ -232,16 +239,19 @@ impl NameMatch {
             })
             .transpose()?
             .unwrap_or_default();
+        let index = OPTIONS.optional(map.get("index"), &format!("{what}.index"), Fields::index)?;
         let matched = Self {
+            index,
             node: pattern("node")?,
             mesh: pattern("mesh")?,
             material: pattern("material")?,
             extras,
         };
         let names = [&matched.node, &matched.mesh, &matched.material];
-        if names.iter().all(|p| p.is_none()) && matched.extras.is_empty() {
+        let unnamed = names.iter().all(|p| p.is_none()) && matched.extras.is_empty();
+        if unnamed && matched.index.is_none() {
             return Err(OPTIONS.bad(format!(
-                "{what} matches every object: name a node, mesh, material or extras"
+                "{what} matches every object: name an index, node, mesh, material or extras"
             )));
         }
         Ok(matched)
@@ -252,7 +262,8 @@ impl NameMatch {
         let name = |pattern: &Option<Pattern>, value: Option<&str>| {
             (pattern.as_ref()).is_none_or(|p| value.is_some_and(|v| p.matches(v)))
         };
-        name(&self.node, names.node)
+        self.index.is_none_or(|index| index == names.index)
+            && name(&self.node, names.node)
             && name(&self.mesh, names.mesh)
             && (self.material.is_none() || self.materials(names).next().is_some())
             && self.extras.iter().all(|(key, wanted)| {
