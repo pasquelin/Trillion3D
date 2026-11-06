@@ -12,7 +12,7 @@ import {
   assertSoundProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
-import { appendCases } from './appendCases.ts'
+import { appendCases, assertApart, type Apart } from './appendCases.ts'
 
 appendCases('appendModelsPage.ts', 'appendModels', [
   ['a second model', 'run'],
@@ -27,9 +27,8 @@ appendCases('appendModelsPage.ts', 'appendModels', [
 interface RemovedResult extends PageProofResult {
   full?: string
   without?: string
-  back?: string
   sessions?: number[]
-  apart?: { bare: Apart; back: Apart }
+  apart?: { bare: Apart; back: Apart; gone: Apart }
 }
 
 test('a model the scene loses is parked, drawn again where the scene takes it back, one session', async () => {
@@ -44,6 +43,7 @@ test('a model the scene loses is parked, drawn again where the scene takes it ba
   // the bounds of the noise its feedback leaves.
   assertApart(result.apart?.bare)
   assertApart(result.apart?.back)
+  assert.throws(() => assertApart(result.apart?.gone), 'the crowd leaving lies beyond the bounds')
   assert.deepEqual(result.sessions, [1, 1], 'the session was never opened again')
 })
 
