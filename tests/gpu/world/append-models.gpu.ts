@@ -12,7 +12,7 @@ import {
   assertSoundProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
-import { appendCases, assertApart, type Apart } from './appendCases.ts'
+import { appendCases } from './appendCases.ts'
 
 appendCases('appendModelsPage.ts', 'appendModels', [
   ['a second model', 'run'],
@@ -55,15 +55,14 @@ test('a model with its world DAG joins the session in place: its far cells are d
   )) as PageProofResult & {
     before: string
     after: string
-    apart: Apart
+    opened: string
     sessions: number[]
     clusters: number[]
   }
   assertSoundProof(result)
   assert.notEqual(result.after, result.before, 'the crowd appeared')
   assert.deepEqual(result.sessions, [1, 1], 'the session was never opened again')
-  // The image is the fresh open's, within the bounds of the noise its feedback leaves.
-  assertApart(result.apart)
+  assert.equal(result.after, result.opened, 'the image is the fresh open’s')
   // Two thousand four hundred objects drawn each by its own clusters would be at least that many:
   // the cells are held far, drawn by the world DAG, in the session that joined as in the one opened.
   for (const drawn of result.clusters) assert.ok(drawn < 2400, `${result.clusters} clusters`)
