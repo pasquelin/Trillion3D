@@ -13,6 +13,7 @@ import { pathTracingAccumulating } from '../../lighting/pathTracing/frame.ts'
 import { hairDebugShown } from '../../hair/debugView.ts'
 import { cloudsMoved } from '../render/encodeClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
+import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
 import { blendGraphsAnimated } from '../../blend/graphWgsl.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
@@ -26,7 +27,7 @@ import { EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/nam
  * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides and effects that
  * may still require drawing this quiet source; a surface cache that has captures left (`surfaceCacheBusy`); a path-traced view with samples left to gather
  * or a denoiser to run (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
- * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still being written (`skyCubemapsPending`);
+ * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved (`skyCaptureOwed`);
  * an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that drift or have not settled (`cloudsMoved`); and a view
  * whose film grain is drawn: its pattern follows the image's number (`finishAnimated`); a post-process material whose graph reads the time. The temporal pass running
  * (`taaConverging`) and the frame-difference view are terms of the list too: `drawsEveryImage` names each by its index
@@ -52,6 +53,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   fogVolumeAnimated: (rt) => rt.gpu.fogVolume?.gpu?.animated,
   clouds: cloudsMoved,
   skyCubemaps: skyCubemapsPending,
+  skyCaptureOwed,
   finishAnimated,
 }
 /** The terms in the order they are asked (`EVERY_IMAGE_TERMS`). */

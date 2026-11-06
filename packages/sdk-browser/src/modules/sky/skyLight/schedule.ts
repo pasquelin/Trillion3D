@@ -48,6 +48,8 @@ export interface CaptureState {
   subStep: number
   /** Which of the two filtered cubes is ready, read by the lighting. */
   ready: 0 | 1
+  /** The cubes still to complete before the ready one shows what the capture reads: `oweCubes`. */
+  owed: number
 }
 
 export const newCaptureState = (): CaptureState => ({
@@ -56,7 +58,12 @@ export const newCaptureState = (): CaptureState => ({
   step: -1,
   subStep: 0,
   ready: 0,
+  owed: 0,
 })
+
+/** What the capture reads moved: the cube under way was begun before it, and the next one holds it
+ *  whole; a quiet view is drawn until then (`skyCaptureOwed`). */
+export const oweCubes = (state: CaptureState) => void (state.owed = 2)
 
 /** The settings the schedule reads. */
 export interface ScheduleOptions {
@@ -131,6 +138,7 @@ function moveStep(state: CaptureState, perFrame: number) {
     state.ready = state.ready === 0 ? 1 : 0
     state.step = 0
     state.subStep = 0
+    state.owed = Math.max(0, state.owed - 1)
   }
 }
 
@@ -145,6 +153,8 @@ export function advanceCapture(state: CaptureState, options: ScheduleOptions): C
     state.ready = 0
     state.step = -1
     state.subStep = 0
+    // All of it drawn in this frame, from what it reads now.
+    state.owed = 0
     return { kind: 'whole' }
   }
   const perFrame = clamp(facesPerFrame, 1, CUBE_FACES)

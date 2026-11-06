@@ -1,0 +1,53 @@
+// A dome worn with a sky material the page made (`material.meshBasic({ sky: true, map })`): drawn by
+// the sky pass behind the box, its picture followed when the page rewrites it, the atmosphere drawing
+// none of its own there, and the sky light's real-time capture lighting the box with what it shows.
+//
+//   node bench/dawn/proofs.ts tests/gpu/blend/runtime-sky.gpu.ts
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import {
+  assertSoundProof,
+  runPageProof,
+  type PageProofResult,
+} from '../../kit/device/enginePageProof.ts'
+import { GREEN, MAGENTA } from './runtimeSkyPage.ts'
+
+type Image = { body: Uint8Array; w: number; h: number }
+type Images = Record<'plain' | 'rewritten' | 'moduleMagenta' | 'moduleGreen', Image>
+
+test('a sky material the page made is drawn as a sky, live', async () => {
+  const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
+  const result = (await runPageProof(page, 'runtimeSky')) as PageProofResult & {
+    images: Images
+  }
+  assertSoundProof(result)
+  const { images } = result
+  const at = ({ body, w }: Image, x: number, y: number) => [
+    ...body.subarray((y * w + x) * 4, (y * w + x) * 4 + 3),
+  ]
+  const corner = (image: Image) => at(image, 4, 4),
+    middle = (image: Image) => at(image, image.w >> 1, image.h >> 1)
+  const report = Object.fromEntries(
+    Object.entries(images).map(([name, image]) => [
+      name,
+      { corner: corner(image), box: middle(image) },
+    ]),
+  )
+  console.log(JSON.stringify(report))
+  const near = (seen: number[], want: readonly number[], slack: number) =>
+    seen.every((value, c) => Math.abs(value - want[c]!) <= slack)
+  assert.ok(near(corner(images.plain), GREEN, 40), 'the dome behind, opaque whatever its opacity')
+  assert.ok(!near(middle(images.plain), GREEN, 40), 'the box in front of it')
+  assert.ok(near(corner(images.rewritten), MAGENTA, 40), 'the picture followed')
+  assert.ok(
+    near(corner(images.moduleMagenta), MAGENTA, 60),
+    'the atmosphere draws none of its own there',
+  )
+  assert.ok(near(corner(images.moduleGreen), GREEN, 60), 'the picture followed under the module')
+  // The sky light reads the dome, whole once the world holds: the white box leans to the colour it shows.
+  const [mr, mg] = middle(images.moduleMagenta),
+    [gr, gg] = middle(images.moduleGreen)
+  assert.ok(mr! > mg!, `under the magenta dome, the box leans to it: ${mr} red, ${mg} green`)
+  assert.ok(gg! > gr!, `under the green dome, the box leans to it: ${gr} red, ${gg} green`)
+})

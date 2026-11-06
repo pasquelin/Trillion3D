@@ -159,6 +159,18 @@ test('the emission of a material’s graph may be negative only where the materi
   assert.equal(heard, 1, 'a write is a change its wearers hear')
 })
 
+test('a material is a sky only where it asks', () => {
+  const plain = new Material('meshBasic')
+  assert.equal(plain.sky, false, 'off by default')
+  const dome = new Material('meshBasic', { sky: true })
+  assert.equal(dome.sky, true)
+  assert.equal(dome.clone().sky, true, 'a clone keeps it')
+  let heard = 0
+  plain._listeners.subscribe(() => heard++)
+  plain.sky = true
+  assert.equal(heard, 1, 'a write is a change its wearers hear')
+})
+
 test('a material receives the clouds in its fog only where it asks', () => {
   const plain = new Material('meshStandard')
   assert.equal(plain.cloudFog, false, 'off by default')

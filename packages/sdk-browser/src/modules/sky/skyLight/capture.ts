@@ -9,23 +9,37 @@ import { createFilterStage } from './captureFilter.ts'
 import { encodeRealTime } from './captureRealTime.ts'
 import type { SkyLightInputs } from './captureInputs.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
-import { newCaptureState, type CaptureState } from './schedule.ts'
+import { newCaptureState, oweCubes, type CaptureState } from './schedule.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { readCaptured } from './readCaptured.ts'
 
+/** Whether a pipeline is compiled. */
+const isReady = (pipeline: { readonly ready: boolean }) => pipeline.ready
+
+/** What every frame of the capture draws with: its pipelines, its filter, its faces' drawer, the
+ *  specified cubemap's capture, and whether every pipeline is compiled (`ready`, its list made once). */
+function captureParts(device: GPUDevice, failed: (error: unknown) => void, shape: AirShape) {
+  const made = createSkyLightPipelines(device, failed, shape)
+  const stage = createFilterStage(device, made.pipelines)
+  const listed = Object.values(made.pipelines)
+  return {
+    made,
+    stage,
+    faces: createFaceDrawer(device, made),
+    cubemap: createCubemapCapture(device, failed, stage),
+    ready: () => listed.every(isReady),
+  }
+}
+
 export type { SkyLightInputs } from './captureInputs.ts'
 
-/** What a frame of the capture is encoded with (`encodeFrame`). */
-interface CaptureParts {
-  readonly made: ReturnType<typeof createSkyLightPipelines>
-  readonly stage: ReturnType<typeof createFilterStage>
-  readonly faces: ReturnType<typeof createFaceDrawer>
-  readonly cubemap: ReturnType<typeof createCubemapCapture>
-}
+/** What a frame of the capture is encoded with (`encodeFrame`, `captureParts`). */
+type CaptureParts = ReturnType<typeof captureParts>
 
 /** This frame's work on `encoder`, the light's source now being `now`. The scene drawn into the cube
  *  once (`'capturedScene'`) is drawn between two frames (`captureScene`), not in this one; the
- *  real-time capture waits for the clouds' program and the shaded sky's. */
+ *  real-time capture waits for the clouds' program and the shaded sky's. Whether a real-time capture
+ *  stepped (none else does). */
 function encodeFrame(
   { made, stage, faces, cubemap }: CaptureParts,
   state: CaptureState,
@@ -35,9 +49,13 @@ function encodeFrame(
   input: SkyLightInputs,
 ) {
   stage.slot = 0
-  if (now === 'specifiedCubemap') return cubemap.encode(encoder, t, input)
-  if (now === 'realTime' && cloudsCompiled(made, input) && skyCompiled(made, input))
-    encodeRealTime(stage, faces, state, encoder, t, input)
+  if (now === 'specifiedCubemap') {
+    cubemap.encode(encoder, t, input)
+    return false
+  }
+  const steps = now === 'realTime' && cloudsCompiled(made, input) && skyCompiled(made, input)
+  if (steps) encodeRealTime(stage, faces, state, encoder, t, input)
+  return steps
 }
 
 /**
@@ -55,16 +73,13 @@ export function createSkyLightCapture(
   failed: (error: unknown) => void,
   shape: AirShape,
 ) {
-  const made = createSkyLightPipelines(device, failed, shape)
-  const { pipelines } = made
-  const faces = createFaceDrawer(device, made)
-  const stage = createFilterStage(device, pipelines)
-  const cubemap = createCubemapCapture(device, failed, stage)
+  const parts = captureParts(device, failed, shape),
+    { made, stage, cubemap, ready } = parts
   let state = newCaptureState()
   const followed = createFollower(device, made, restart)
   const scene = createSceneCapture(device, failed, stage, cubemap.pipelines, () => followed.targets)
-  const ready = () => Object.values(pipelines).every((p) => p.ready)
-  const parts = { made, stage, faces, cubemap }
+  // Whether the last frame that encoded the capture stepped it: a program refused may not let it (`owed`).
+  let stepped = true
 
   /** The capture starts again: the slices, the specified cubemap's capture and the scene's. */
   function restart() {
@@ -74,6 +89,13 @@ export function createSkyLightCapture(
   }
 
   return {
+    /** What the capture reads moved (a face of the sky meshes): `oweCubes`. */
+    owe: () => oweCubes(state),
+    /** Whether the ready cube may not show what the capture reads yet, while it steps: one that cannot
+     *  owes no frame until it does again. */
+    get owed() {
+      return state.owed > 0 && stepped
+    },
     /** Whether every pipeline is compiled: until then a frame encodes nothing. */
     get ready() {
       return ready()
@@ -81,7 +103,7 @@ export function createSkyLightCapture(
     /** This frame's work on `encoder`, once a frame. */
     encode(encoder: GPUCommandEncoder, input: SkyLightInputs) {
       const { t, now } = followed.follow(input)
-      encodeFrame(parts, state, encoder, t, now, input)
+      stepped = encodeFrame(parts, state, encoder, t, now, input)
     },
     /** Whether a scene capture is due now: the light captures a scene, it was asked one, none is
      *  drawing, and the programs are compiled. Looks at the light, once a frame. */

@@ -5,6 +5,7 @@ import { createViewGpuTiming } from '../prepare/timing.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { breakMainHeld, createWebgpuView, type WebgpuView } from '../backend/state/view.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { createSkyShown, skyMoved, type SkyShown } from './skyShown.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
 import { faceViewCamera } from '../../modules/sky/skyLight/captureScene.ts'
@@ -64,7 +65,14 @@ interface Held {
   next: number
   /** The list of the plan's sky surfaces (`BlendState.skyItems`) the faces threw on: they are not tried again until it is made again. */
   failedFor?: readonly unknown[]
+  /** What the faces show, as last read (`skyMoved`). */
+  readonly shown: SkyShown
+  /** The faces, a bit each, that have not handed an image in since what they show moved. */
+  stale: number
 }
+
+/** Every face's bit. */
+const ALL_FACES = (1 << CUBE_FACES) - 1
 const states = new WeakMap<WebgpuPagesRuntime, Held>()
 
 /** The sky meshes' cube of `rt`, once it holds an image of every face; none while it does not, or where the scene draws none. */
@@ -89,6 +97,8 @@ function createFace(
       ...NO_OVERRIDES,
       // No exposure: the layer holds the radiance, which the capture multiplies by its pre-exposure (`SkyMeshes.drawFace`).
       post: false,
+      // Nothing is traced for a face, which never holds a lit image for its reflection to read.
+      reflections: false,
       skyMeshCapture: { depthBuffer: meshes.depthBuffer, empty: () => meshes.drop(face) },
       readLit: (encoder, lit, drawn, allocated, depth) =>
         meshes.copyIn(encoder, face, lit, drawn, allocated, depth),
@@ -155,7 +165,8 @@ function wantedCube(
 
 /** Draws the sky meshes' faces of this image, before the main view's; a failure is said once and the faces are not drawn again until the scene's sky meshes change. */
 export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views: PersistentViews) {
-  const { source } = skyLightStateOf(rt)
+  const state = skyLightStateOf(rt),
+    { source } = state
   const { device } = rt.gpu
   const width = wantedCube(rt, main, views, source, device)
   // An image in the middle of a capture, on a lost device or without the cache draws no face: the views and the cube stay as they are.
@@ -167,7 +178,14 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
   let at = states.get(rt)
   if (!at) {
     const meshes = createSkyMeshes(device, width, quality.skyLightDepthBuffer)
-    at = { meshes, faces: [], aim: { place: source.position, placed: '', nodes, width }, next: 0 }
+    at = {
+      meshes,
+      faces: [],
+      aim: { place: source.position, placed: '', nodes, width },
+      next: 0,
+      shown: createSkyShown(),
+      stale: 0,
+    }
     states.set(rt, at)
   }
   if (at.failedFor === items) return
@@ -178,20 +196,45 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
   aim.placed = aim.place.join()
   aim.nodes = nodes
   aim.width = width
+  // A sky that moved owes the capture each face that hands it in (`oweCubes`), and nothing else does.
+  if (skyMoved(at.shown, items, aim.placed)) at.stale = ALL_FACES
   if (at.faces.length === 0)
     for (let face = 0; face < CUBE_FACES; face++)
       at.faces.push(createFace(rt, device, at.meshes, face, aim.place))
   const count =
     at.meshes.ready && quality.skyLightTimeSlicing ? quality.skyLightFacesPerFrame : CUBE_FACES
-  // The frame counts as held when every view's is; a view's own answer is read alone, then joined back.
+  if (drawFaces(rt, views, at, count, items)) state.capture?.owe()
+  at.next = (at.next + count) % CUBE_FACES
+}
+
+/**
+ * Draws `count` faces of `at` from its next one; whether one handed in a sky that moved since it last
+ * did, which the main view reads (`stale`): the capture owes it. The frame counts as held when every
+ * view's is; a view's own answer is read alone, then joined back. A failure is said once, and the faces
+ * are not drawn again until the plan's sky surfaces `items` are made again.
+ */
+function drawFaces(
+  rt: WebgpuPagesRuntime,
+  views: PersistentViews,
+  at: Held,
+  count: number,
+  items: readonly unknown[],
+) {
   const { run } = rt
   const outer = run.frameHeld
-  let broke = false
+  let broke = false,
+    owes = false
   try {
     for (let k = 0; k < count; k++) {
+      const face = (at.next + k) % CUBE_FACES,
+        bit = 1 << face,
+        revision = at.meshes.revision
       // The main view reads the cube once it is whole: it is drawn again only when a face changed what it reads.
-      const changed = drawFace(rt, views, at, (at.next + k) % CUBE_FACES)
+      const changed = drawFace(rt, views, at, face)
       broke ||= breakMainHeld(rt, CAUSE.skyMeshesDrawn, changed)
+      if (at.meshes.revision === revision || !(at.stale & bit)) continue
+      at.stale &= ~bit
+      owes ||= changed
     }
   } catch (error) {
     rt.diag.diagnosticFailure('sky-meshes-failed', error)
@@ -199,7 +242,7 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
   } finally {
     run.frameHeld = outer && !broke
   }
-  at.next = (at.next + count) % CUBE_FACES
+  return owes
 }
 
 /** The session's sky meshes given up with it: the persistent views are released whole by the session, the cube is destroyed. */

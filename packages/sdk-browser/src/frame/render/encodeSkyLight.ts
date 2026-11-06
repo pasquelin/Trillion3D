@@ -1,3 +1,4 @@
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { skyLightCubeWidth } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { cloudSeparatesAir } from '../../../../sdk-core/src/modules/sky/clouds.ts'
 import { cloudsInView } from '../../modules/sky/clouds/cloudModes.ts'
@@ -16,7 +17,7 @@ import { sceneShownFog } from './fogSettings.ts'
 import { reflectionCapturesSubmitted } from './encodeReflectionCapture.ts'
 import { skyMeshesOf } from './encodeSkyMeshes.ts'
 import { capturePreExposure } from './skyLightFog.ts'
-import { skyLightStateOf, type SkyLightState } from './skyLightState.ts'
+import { makesCapture, skyLightStateOf, type SkyLightState } from './skyLightState.ts'
 
 /**
  * THE SKY LIGHT IN THE FRAME: the capture made over the air's tables that the sky module's light
@@ -135,12 +136,6 @@ function captureOf(rt: WebgpuPagesRuntime, state: SkyLightState, device: GPUDevi
   ))
 }
 
-/** Whether this image makes the capture: the main view's, which is drawn first each frame. A view drawn
- *  beside it, or a capture of the image aside, only reads the light: the capture is the scene's, made
- *  once a frame, from the air and the clouds of the main view. */
-const makesCapture = (rt: WebgpuPagesRuntime) =>
-  rt.views.active === rt.views.main && !rt.capture.capturing
-
 /** The real-time capture's step of this image (`SkyLightCapture.encode`), on `encoder`, after the
  *  air's tables of the image are built (`encodeAir`) and before the surface cards and the bounce that read
  *  the light, then the light's read uniform of the view drawn now: made and written here, so that the
@@ -155,7 +150,13 @@ export function encodeSkyCapture(
     const state = skyLightStateOf(rt)
     const input = inputsOf(rt, state)
     const capture = input && captureOf(rt, state, device)
-    if (input && capture?.ready) capture.encode(encoder, input)
+    if (input && capture?.ready) {
+      const owed = capture.owed
+      capture.encode(encoder, input)
+      // The cube shows the sky meshes that moved: what the light reaches forgets what it held of the last
+      // one. The drawn view's alone: a face drawn for it would move the meshes again.
+      if (owed && !capture.owed) rt.run.gate.breakView(CAUSE.skyCaptureShown)
+    }
   }
   writeSkyLightParams(rt, device)
 }

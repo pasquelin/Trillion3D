@@ -70,6 +70,7 @@ export const EVERY_IMAGE_TERMS = [
   'fogVolumeAnimated',
   'clouds',
   'skyCubemaps',
+  'skyCaptureOwed',
   'finishAnimated',
 ] as const
 /** One term of `EVERY_IMAGE_TERMS`. */
@@ -148,6 +149,7 @@ export const WHY_CAUSES = [
   'simpleLights',
   'skyFaceWaiting',
   'skyMeshesDrawn',
+  'skyCaptureShown',
   'reflectionDrawn',
   'reflectionChanged',
   'customDepthMoved',
