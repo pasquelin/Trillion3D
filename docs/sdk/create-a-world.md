@@ -26,6 +26,12 @@ await world.scene.load('assets/city/manifest.json') // a compiled model, added l
 `scene.load` takes a real `manifestUrl` (no default) and the `slice` scope unless told
 `{ scope: 'full' }`; another scope's pointer or manifest is rejected with `SCOPE_MISMATCH`.
 
+**Placements.** A manifest the world already read loads as another placement of the same model:
+its pages, images and sources read once, one row more each. A placement removed from the scene
+keeps its place and draws again when added back; one destroyed (`model.destroy()`) is forgotten —
+its rows hidden, its cells given back, its animations stopped, its rank the next placement's —,
+the frames, captures and rays going on without it.
+
 **Progress.** `scene.load(url, { onProgress })` reports `createJob`'s `JobProgress`:
 
 | Phase                                      | When                                                                                                                                                                                    |

@@ -4,6 +4,7 @@ import type { PartitionCells } from '../../../geometry/partition/cells.ts'
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
 import { modelPartitions, type LoadedModel, type ModelRecord } from './loadedModel.ts'
+import { createModelFates } from './modelFates.ts'
 import type { WorldModels } from './models.ts'
 import type { createWorldPoses } from '../poses/poses.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
@@ -44,6 +45,8 @@ type JoinContext = {
   refused: Inputs['refused']
   /** The model's rows written from the model as it stands. */
   write: (model: LoadedModel) => void
+  /** What the world owes the models it draws, each join counted (`modelFates.ts`). */
+  fates: ReturnType<typeof createModelFates>
   /** Once `model` joined: parked if it left the scene meanwhile, drawn else — unless a session
    *  opened meanwhile holds it by its own open (`opened`). */
   settle: (
@@ -74,43 +77,65 @@ async function join(
   session: ModelSession,
   members: ReadonlySet<LoadedModel>,
 ) {
-  const { held, records, models, refused, write, settle } = ctx
+  const { held, refused } = ctx
   const refuse = (reason: string) => {
     if (held.get(model) !== entry) return // a session opened meanwhile holds the model by its open
     entry.state = 'refused'
     refused(`the model ${model.record.manifestUrl}`, reason)
   }
-  // A throw anywhere refuses the model by name: it never stays joining, and its join settles.
+  // A throw anywhere refuses the model by name: it never stays joining, and its join settles; one
+  // destroyed meanwhile gives back what its join took.
+  ctx.fates.joined(model)
   try {
-    const partitions = modelPartitions(model)
-    const taken = records.get(model.record)
-    if (taken) {
-      if (!(await taken)) return void refuse('the session refused the model it places again')
-      const why = unfollowed(model, session)
-      if (why) return void refuse(why)
-      // Its row of each source and of the world DAG's poses: a row past their buffers grows
-      // them, and the session adds a root per new row — a new instance of the world DAG among
-      // them.
-      const grown = models.place(model, session)
-      if (grown) return void refuse(grown)
-      write(model)
-      // Its cells share the rows the session reads for the record's other placements.
-      if (partitions.length) await session.preparePartitions!(partitions, [], true)
-      return settle(model, entry, session, members)
-    }
-    const { promise, resolve: took } = createDeferred<boolean>()
-    records.set(model.record, promise)
-    // Settled whatever happens, a throw included: a later placement of the record never waits
-    // on a join that will not end.
-    let joined = false
-    try {
-      joined = await content(ctx, model, entry, session, members, partitions, refuse)
-    } finally {
-      took(joined)
-      if (!joined) records.delete(model.record)
-    }
+    await joinSteps(ctx, model, entry, session, members, refuse)
   } catch (error) {
     refuse(String(error))
+  } finally {
+    ctx.fates.ended(model, session)
+  }
+}
+
+/** `join`'s steps: a placement of a record the session holds its rows and cells alone, any other
+ *  its record's content first. */
+async function joinSteps(
+  ctx: JoinContext,
+  model: LoadedModel,
+  entry: Held,
+  session: ModelSession,
+  members: ReadonlySet<LoadedModel>,
+  refuse: (reason: string) => void,
+) {
+  const { held, records, models, write, settle } = ctx
+  const partitions = modelPartitions(model)
+  const taken = records.get(model.record)
+  if (taken) {
+    // Refused with its record: said of a placement still standing alone.
+    if (!(await taken))
+      return void (model._alive && refuse('the session refused the model it places again'))
+    // Destroyed or forgotten meanwhile: nothing of it is placed.
+    if (!model._alive || held.get(model) !== entry) return
+    const why = unfollowed(model, session)
+    if (why) return void refuse(why)
+    // Its row of each source and of the world DAG's poses: a row past their buffers grows
+    // them, and the session adds a root per new row — a new instance of the world DAG among
+    // them.
+    const grown = models.place(model, session)
+    if (grown) return void refuse(grown)
+    write(model)
+    // Its cells share the rows the session reads for the record's other placements.
+    if (partitions.length) await session.preparePartitions!(partitions, [], true)
+    return settle(model, entry, session, members)
+  }
+  const { promise, resolve: took } = createDeferred<boolean>()
+  records.set(model.record, promise)
+  // Settled whatever happens, a throw included: a later placement of the record never waits
+  // on a join that will not end.
+  let done = false
+  try {
+    done = await content(ctx, model, entry, session, members, partitions, refuse)
+  } finally {
+    took(done)
+    if (!done) records.delete(model.record)
   }
 }
 
@@ -188,28 +213,19 @@ function setParked(
  * engine's, per source; the first view's cells, read and placed; nothing of the models already
  * held. A model that leaves or returns: its C rows written, its cells let go or placed anew.
  */
-export function createModelJoins({ scene, models, poses, refused }: Inputs) {
-  const held = new Map<LoadedModel, Held>()
+export function createModelJoins(inputs: Inputs) {
+  const { models, poses } = inputs
+  const ctx = joinContext(inputs)
   /** The joins in flight. */
   const flights = new Set<Promise<void>>()
-  const write = (model: LoadedModel) => {
-    model.updateWorldMatrix(true, false)
-    poses.writeModel(models, model, rootedUnder(model, scene, true))
-  }
-  const ctx: JoinContext = {
-    held,
-    records: new Map(),
-    models,
-    refused,
-    write,
-    settle: (model, entry, session, members) => {
-      if (held.get(model) === entry) setParked(write, model, entry, session, !members.has(model))
-    },
-  }
-  const { records } = ctx
+  const { held, records, fates } = ctx
   return {
-    /** A session opens on `members`: every one of them is in it. */
+    /** A session opens on `members`: every one of them is in it, a model destroyed meanwhile
+     *  forgotten first. */
     opened(members: Iterable<LoadedModel>) {
+      // The session before is gone, and the cells it held with it.
+      fates.closed()
+      fates.forget()
       held.clear()
       records.clear()
       for (const model of members) {
@@ -217,28 +233,73 @@ export function createModelJoins({ scene, models, poses, refused }: Inputs) {
         records.set(model.record, Promise.resolve(true))
       }
     },
+    /** `model`, which the scene lists, was destroyed — or a node above it —: its rows are hidden at
+     *  once, never read from it again, and the world forgets it at its next reconcile or opening
+     *  (`ModelFates.forget`). What its world tells it to call (`watchPlacement`). */
+    told(model: LoadedModel) {
+      poses.forgetModel(models, model)
+      fates.told(model)
+    },
+    /** The world is gone: what it owed the models destroyed is given back, its session's cells with
+     *  it. */
+    dispose() {
+      fates.closed()
+      fates.forget()
+    },
     /** Settles once the joins in flight have; none, nothing. */
     get flying() {
       return flights.size ? Promise.allSettled([...flights]) : undefined
     },
     /** The models the scene holds now against those the session holds: a new one joins, one that
      *  left is parked, one that returned is drawn again. */
-    reconcile(members: ReadonlySet<LoadedModel>, session?: ModelSession) {
-      if (!session) return
-      for (const model of members) {
-        const entry = held.get(model)
-        if (!entry) {
-          const joining: Held = { state: 'joining' }
-          held.set(model, joining)
-          const done = join(ctx, model, joining, session, members).finally(() =>
-            flights.delete(done),
-          )
-          flights.add(done)
-        } else if (entry.state === 'parked') setParked(write, model, entry, session, false)
-      }
-      for (const [model, entry] of held)
-        if (!members.has(model) && entry.state === 'shown')
-          setParked(write, model, entry, session, true)
+    reconcile: (members: ReadonlySet<LoadedModel>, session?: ModelSession) =>
+      reconcileJoins(ctx, flights, members, session),
+  }
+}
+
+/** What the joins of a world read: its holds and records, its models, how a model's rows are
+ *  written from it as it stands, what it owes the models it draws, and what a join ends on. */
+function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
+  const held = new Map<LoadedModel, Held>()
+  const write = (model: LoadedModel) => {
+    model.updateWorldMatrix(true, false)
+    poses.writeModel(models, model, rootedUnder(model, scene, true))
+  }
+  return {
+    held,
+    records: new Map(),
+    models,
+    refused,
+    write,
+    fates: createModelFates((model) => held.delete(model)),
+    settle: (model, entry, session, members) => {
+      if (model._alive && held.get(model) === entry)
+        setParked(write, model, entry, session, !members.has(model))
     },
   }
+}
+
+/** `createModelJoins`'s `reconcile`: the models destroyed forgotten, a session running or not;
+ *  then each new member joins, each one back is drawn again, each one gone is parked. */
+function reconcileJoins(
+  ctx: JoinContext,
+  flights: Set<Promise<void>>,
+  members: ReadonlySet<LoadedModel>,
+  session?: ModelSession,
+) {
+  const { held, write, fates } = ctx
+  fates.forget(session)
+  if (!session) return
+  for (const model of members) {
+    const entry = held.get(model)
+    if (!entry) {
+      const joining: Held = { state: 'joining' }
+      held.set(model, joining)
+      const done = join(ctx, model, joining, session, members).finally(() => flights.delete(done))
+      flights.add(done)
+    } else if (entry.state === 'parked') setParked(write, model, entry, session, false)
+  }
+  for (const [model, entry] of held)
+    if (!members.has(model) && entry.state === 'shown')
+      setParked(write, model, entry, session, true)
 }

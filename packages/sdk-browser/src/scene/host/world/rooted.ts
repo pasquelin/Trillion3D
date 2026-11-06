@@ -1,12 +1,14 @@
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { hangsUnder } from '../../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { MovedNodes } from './nodeMarks.ts'
 
 /** True when `node` is rooted under `scene` — and, when `visibleOnly`, it and every ancestor up
  *  to the scene visible. A `null` scene is the top of the graph: every node is rooted under it, and
  *  `visibleOnly` asks whether the node and every node above it are visible. */
 export function rootedUnder(node: Object3D, scene: Object3D | null, visibleOnly = false) {
+  if (!visibleOnly) return scene === null || hangsUnder(node, scene)
   for (let walk: Object3D | null = node; walk; walk = walk.parent) {
-    if (visibleOnly && !walk.visible) return false
+    if (!walk.visible) return false
     if (walk === scene) return true
   }
   return scene === null

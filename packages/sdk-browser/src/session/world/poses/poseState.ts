@@ -87,6 +87,14 @@ export function touchRows(state: PoseState, owner: RowsOwner, from: number, to: 
   else if (!range.whole) for (let row = from; row <= to; row++) range.marks.mark(row)
 }
 
+/** `node` is composed by the session no more: dropped, unlinked at the frame's end unless linked
+ *  again (`sendRanges`). Whether it was. */
+export function dropLink(state: PoseState, node: Object3D) {
+  if (!state.composed.delete(node)) return false
+  state.dropped.add(node)
+  return true
+}
+
 /** The placements marked in `mesh` are written, or no longer to write: its marks cleared for the
  *  next write. */
 export function dropInstanceMarks(state: PoseState, mesh: Mesh) {

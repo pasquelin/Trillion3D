@@ -7,7 +7,7 @@ import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
-import { dropInstanceMarks, NONE, type PoseFrame, type PoseState } from './poseState.ts'
+import { dropInstanceMarks, dropLink, NONE, type PoseFrame, type PoseState } from './poseState.ts'
 import { writeInstances } from './poseSeat.ts'
 
 /**
@@ -49,7 +49,7 @@ function writeWhole(
   writeInstances(state, mesh, seat, shown, 0, last)
   const { composer } = frame
   if (!composer || last < 0) {
-    if (state.composed.delete(mesh)) state.dropped.add(mesh)
+    dropLink(state, mesh)
     return
   }
   composer.link(mesh, mesh.matrixWorld.elements, instanceLinks(mesh, seat, 0, last), true)

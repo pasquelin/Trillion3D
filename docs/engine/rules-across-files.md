@@ -5,7 +5,14 @@
   included (`world/models/modelJoin.ts`), and the cells of a model placed again too: their first
   view grows the rows they share with its other placements under the session's growth
   (`CellPrimeIo.running`), never behind its engines; one the device refuses is said once as `content-refused`
-  (`noticeRefused`) and the running cut kept. A session opens again for a lost device and for an
+  (`noticeRefused`) and the running cut kept. A placement destroyed — itself or a node above it, each node
+  told first (`Object3D._destroying`) — tells every world that lists it (`watchPlacement`,
+  `contents.ts` `createModelWatch`): its cells stand hidden at the world it stood at
+  (`placedWorld`), the world drops it from its members and hides its rows at once (`unplace`), then
+  forgets it at its next reconcile or opening, a session running or not, its cells closed — asked
+  again while a session refuses, gone with a session that closes —, never parked; its rank is given
+  back once every such world forgot it, no join of it runs and no cell of it is held
+  (`modelFates.ts`, `releasePlacement`), at its destroy when none lists it. A session opens again for a lost device and for an
   option, nothing else.
 
 - **One mechanism per concern**: one transform tree, one host boundary, one depth convention, one cut

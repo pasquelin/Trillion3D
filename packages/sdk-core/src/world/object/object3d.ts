@@ -238,7 +238,9 @@ export class Object3D extends TransformNode {
     readPose(child, this.state.tree)
     return this
   }
-  /** Frees it and all below it now, not when collected; off its world. */ override destroy() {
+  /** Frees it and all below it now, not when collected; off its world. Each node of it is told
+   *  first (`_destroying`), while it still stands where it stood. */ override destroy() {
+    this.traverse((node) => node._destroying())
     this.removeFromParent()
     this.traverse((node) => {
       uncollectSlot(node)
@@ -246,6 +248,9 @@ export class Object3D extends TransformNode {
     })
     super.destroy()
   }
+  /** This node, or one above it, is being destroyed: what it holds across frames is let go here,
+   *  its world still readable. Nothing by default. */
+  protected _destroying() {}
   /** Takes the node off its parent. */ removeFromParent() {
     this.parent?.remove(this)
     return this

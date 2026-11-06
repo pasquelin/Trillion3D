@@ -9,6 +9,7 @@ import { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 import { writeModelNode } from '../models/modelNodes.ts'
 import {
   dropInstanceMarks,
+  dropLink,
   NONE,
   touchRows,
   type PoseComposer,
@@ -20,7 +21,13 @@ import {
 import { writeSeat } from './poseSeat.ts'
 import { markInstances, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
-import { composeEnded, followParent, linkChildren, writeModel } from './poseLinks.ts'
+import {
+  composeEnded,
+  followParent,
+  linkChildren,
+  modelRowsWritten,
+  writeModel,
+} from './poseLinks.ts'
 
 /** The seats of a write outside a frame's walk: none read. */
 const NO_SEATS: ReadonlyMap<Mesh, Seat> = new Map()
@@ -84,6 +91,12 @@ export function createWorldPoses() {
       state.moved.add(model)
     },
     touchRange,
+    /** `model` destroyed: its rows hidden unread (`WorldModels.unplace`), sent before the next
+     *  frame; a link the session holds for them let go. */
+    forgetModel(models: WorldModels, model: LoadedModel) {
+      modelRowsWritten(state, model, models.unplace(model))
+      dropLink(state, model)
+    },
     writeSeat: (mesh: Mesh, seat: Seat, shown: boolean) => writeSeat(state, mesh, seat, shown),
     /** A node's pose, visibility or `castShadow` moved: it and its subtree are written before the
      *  next frame. */

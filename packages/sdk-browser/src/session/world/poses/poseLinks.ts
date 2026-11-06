@@ -3,8 +3,9 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { Seat } from '../batches.ts'
 import { placementIndex, type LoadedModel } from '../models/loadedModel.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
-import { NONE, touchRows, type PoseFrame, type PoseState } from './poseState.ts'
+import { dropLink, NONE, touchRows, type PoseFrame, type PoseState } from './poseState.ts'
 import { writeSeat } from './poseSeat.ts'
+import type { ModelDraws } from '../models/models.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 
 /**
@@ -31,7 +32,6 @@ export function writeModel(
   // Each placement of a record writes its own row of each source and of the world DAG's poses
   // (`WorldModels.place`).
   let accepted = false
-  const row = placementIndex(model)
   const draws = models.pose(
     model,
     shown,
@@ -48,10 +48,17 @@ export function writeModel(
         accepted = true
       }),
   )
+  modelRowsWritten(state, model, draws)
+  if (accepted) state.composed.set(model, shown)
+  else dropLink(state, model)
+}
+
+/** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were
+ *  written: noted for the session. */
+export function modelRowsWritten(state: PoseState, model: LoadedModel, draws?: ModelDraws) {
+  const row = placementIndex(model)
   for (const source of draws?.rowed ?? []) touchRows(state, source, row, row)
   if (draws?.world) touchRows(state, draws.world, row, row)
-  if (accepted) state.composed.set(model, shown)
-  else if (state.composed.delete(model)) state.dropped.add(model)
 }
 
 /**
@@ -111,7 +118,6 @@ export function followParent(state: PoseState, node: Object3D, drawn: boolean, f
       writeSeat(state, child as Mesh, seats.get(child as Mesh)!, drawn && child.visible)
     return true
   }
-  state.composed.delete(node)
-  state.dropped.add(node)
+  dropLink(state, node)
   return false
 }
