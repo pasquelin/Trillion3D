@@ -149,7 +149,9 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - Radiance cache read (`cacheReadWgsl.ts`), environment where it covers none, for the ray march left,
   distance = ray end; never for a ray march stopped. Of the eight probes round the point, those on
   the surface's side (`spCacheKeepFacing`): one behind stands in the wall, its rays inside it along
-  the wall. A probe the cell does not hold is left out, the others' weights renormalised.
+  the wall. Each read as standing in the surface's plane: parallax correction balances only between
+  probes on both sides of a point, and one side alone would brighten or darken by up to half. A
+  probe the cell does not hold is left out, the others' weights renormalised.
 - `screenProbeSceneTraces` turns march off: screen, then radiance cache alone. Stage asks for surface
   cache (`demandSurfaceCache`) as reflections do.
 
