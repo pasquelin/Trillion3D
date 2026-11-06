@@ -89,7 +89,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
 /** The scene's contents, lights, volumes and background, each fed by the one scene. */
 function worldServices(inputs: WorldRuntimeInputs) {
   const { scene } = inputs
-  const contents = createWorldContents(scene, inputs.diagnostic.notices),
+  const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock),
     lights = createWorldLights(scene, () => inputs.modules.sky),
     volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
       noticeRefused(

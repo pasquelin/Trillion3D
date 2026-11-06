@@ -25,6 +25,9 @@ export type Parts = {
   writeOwner: (owner: Mesh) => void
   hold: (cut: Cut, held: boolean) => void
   release: (cut: Cut) => void
+  /** The world's clock, in milliseconds, for a world on a fixed time step (`WorldOptions.fixedTimeStep`,
+   *  `frames/frames.ts`): what the assemblies wait on; unset, the wall clock. */
+  clock?: () => number
 }
 
 /** What the assemblies hold: the groups and their placements, the merged meshes, and what waits. */
@@ -64,9 +67,17 @@ export type AssemblyState = {
   wake: (seat: boolean) => void
 }
 
-/** A frame asked once `delay` passed (`QUIET_MS` by default): one timer at a time, the earliest. */
+/** The time the assemblies read, in milliseconds: the wall clock, or, for a world on a fixed time step,
+ *  the world's clock its frames advance — the reference's `-FixedTimeStep`: two runs of one sequence
+ *  of frames then begin merging the same cells at the same frames (a merge lands when its worker
+ *  answers). */
+export const assemblyNow = (state: AssemblyState) => state.parts.clock?.() ?? cpuNow()
+
+/** A frame asked once `delay` passed (`QUIET_MS` by default): one timer at a time, the earliest. On a
+ *  fixed time step the delay passes as the world's frames are drawn, and the timer, on the wall clock,
+ *  only asks one: a world that draws on demand lives one step a wake. */
 export function later(state: AssemblyState, delay = QUIET_MS) {
-  const at = cpuNow() + delay
+  const at = assemblyNow(state) + delay
   // The earliest frame asked stands: a later one is asked by the step it wakes.
   if (state.timer !== undefined && state.timerAt <= at) return
   clearTimeout(state.timer)
@@ -82,7 +93,7 @@ export function later(state: AssemblyState, delay = QUIET_MS) {
 
 /** `cell` changed: undone at once when merged, merged again once quiet. */
 export function changed(state: AssemblyState, cell: Cell) {
-  cell.changed = cpuNow()
+  cell.changed = assemblyNow(state)
   cell.version++
   undo(state, cell)
   state.pending.add(cell)

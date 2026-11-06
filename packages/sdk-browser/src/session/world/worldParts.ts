@@ -41,7 +41,8 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
   const invalidate = () => runtime.invalidate()
   const diagnostic = worldDiagnostic(() => runtime.explorer, options.debug, invalidate)
   // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
-  const frames = createWorldFrames(diagnostic.why, diagnostic.time.clock.startMs)
+  const { why, time } = diagnostic,
+    frames = createWorldFrames(why, time.clock.startMs, options.fixedTimeStep)
   const pools = worldPools()
   const state = startingState()
   const device = holdWorldDevice((lostAt) => runtime.renew('device-lost', lostAt))
@@ -81,19 +82,8 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     return runtime.explorer
   }
   return {
-    ...{
-      canvas,
-      releaseCanvas,
-      frames,
-      pools,
-      state,
-      device,
-      scene,
-      invalidate,
-      diagnostic,
-      views,
-    },
-    ...{ switches, modules, runtime, physics, adopt, controls, ahead, live },
+    ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
+    ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */

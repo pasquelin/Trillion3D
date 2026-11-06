@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { createWorldFrames, NOT_DRAWN } from './frames.ts'
+import { checkFixedTimeStep } from '../../interactiveOptions.ts'
 import { createExplorerMetrics } from '../../../diagnostic/world/metrics.ts'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
@@ -52,6 +53,39 @@ test('the world clock sums the seconds the steps integrated: a pause of the loop
   // A step read again within the display frame advances nothing.
   frames.advance()
   assert.equal(frames.clock(), 0.048)
+})
+
+test('a world on a fixed time step lives the step each frame, whatever the wall clock', (t) => {
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const frames = createWorldFrames(undefined, 1000, 20)
+  const seen: number[][] = []
+  frames.add((frame) => seen.push([frame.delta, frame.time]))
+  // A loop that runs late, a pause of five seconds, two frames in one display frame: each frame
+  // lives the step all the same.
+  for (const at of [1000, 1016, 1100, 6100, 6100]) {
+    now = at
+    frames.advance()
+    frames.dispatch({ ...NOT_DRAWN })
+  }
+  assert.deepEqual(seen, [
+    [0, 0],
+    [0.02, 0.02],
+    [0.02, 0.04],
+    [0.02, 0.06],
+    [0.02, 0.08],
+  ])
+  // The time is the steps counted times the step, never a sum that drifts: an hour of sixtieths is
+  // an hour, within the step's own rounding.
+  const sixtieths = createWorldFrames(undefined, 0, 1000 / 60)
+  for (let frame = 0; frame <= 60 * 3600; frame++) sixtieths.advance()
+  assert.ok(Math.abs(sixtieths.clock() - 3600) < 1e-9, `${sixtieths.clock()}`)
+})
+
+test('a fixed time step is a finite number of milliseconds above zero', () => {
+  for (const step of [0, -1, Number.NaN, Infinity])
+    assert.throws(() => checkFixedTimeStep(step), { code: 'INVALID_FIXED_TIME_STEP' })
+  for (const step of [undefined, 1000 / 60]) checkFixedTimeStep(step)
 })
 
 test('the controllers integrate from step to step, the render time included', (t) => {

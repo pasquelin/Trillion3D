@@ -143,6 +143,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
       if (state.animating) parts.invalidate()
     },
     drawn: () => frames.last !== null,
+    clock: options.fixedTimeStep === undefined ? undefined : () => frames.clock() * 1000,
     named: worldNamed(parts),
     display: () => worldDisplay(state, modules),
     modules,

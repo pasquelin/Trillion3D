@@ -39,6 +39,7 @@ import type { ExplorerPageSources } from './pageSources.ts'
 import type { ExplorerSession } from './session.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { drawingSize } from '../gpu/core/drawingSize.ts'
+import { checkFixedTimeStep } from './interactiveOptions.ts'
 
 type Inputs = {
   source: Object3D
@@ -101,6 +102,7 @@ function optionContext(session: ExplorerSession) {
   exposureCurveTable(options.exposureCurve) // refused at the opening when it is not a curve
   exposureCurveScaleTable(options.localExposureHighlightContrastCurve)
   exposureCurveScaleTable(options.localExposureShadowContrastCurve)
+  checkFixedTimeStep(options.fixedTimeStep) // refused at the opening when it is no step
   return {
     maxResidentPages: options.maxResidentPages,
     pixelError: options.pixelError,
@@ -139,6 +141,7 @@ function optionContext(session: ExplorerSession) {
     // Bounced light stays off unless asked: its step holds 1.1 to 1.3 ms on Emerald, above 1 ms.
     bounce: options.bounce,
     freezeTemporalSequences: options.freezeTemporalSequences === true,
+    fixedTimeStep: options.fixedTimeStep,
   }
 }
 

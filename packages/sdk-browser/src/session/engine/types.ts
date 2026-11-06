@@ -353,6 +353,9 @@ export interface EngineContext extends SettingOptions {
   bounce?: boolean
   /** The noise's image index and the temporal antialiasing's sample held where they are (`noiseFrame`, `beginTaaFrame`); off by default, set by tests. */
   freezeTemporalSequences?: boolean
+  /** The milliseconds each frame of a world on a fixed time step lives (`MeasuredWorldOptions.fixedTimeStep`), set by tests:
+   *  the updates the engine steps by its own image clock count the world's clock (`worldClock`) instead; unset, the wall clock. */
+  fixedTimeStep?: number
   stageProfile?: boolean // Off by default; the bench and harness time the frame steps.
   feedbackTargetAB?: boolean
   /** A still view's temporal pass drawn every frame once its history is whole, never held on the

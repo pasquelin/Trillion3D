@@ -30,3 +30,13 @@ export function interactiveOptions(canvas: HTMLCanvasElement, options: MeasuredW
     throw new EngineError('CANVAS_WINDOW_UNAVAILABLE', 'Interactive rendering requires a window')
   return { ...options, ...interactiveSize(canvas, options) }
 }
+
+/** Refuses a fixed time step (`WorldOptions.fixedTimeStep`) that is not a finite number of
+ *  milliseconds above zero: a world on it would never live a frame, or live it backwards. */
+export function checkFixedTimeStep(step: number | undefined) {
+  if (step !== undefined && !(Number.isFinite(step) && step > 0))
+    throw new EngineError(
+      'INVALID_FIXED_TIME_STEP',
+      'A fixed time step is a finite number of milliseconds above zero',
+    )
+}

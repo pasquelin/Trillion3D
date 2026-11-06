@@ -22,7 +22,7 @@ import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { askFramePipelines } from '../loop/framePipelines.ts'
 import { adoptGrownCut } from '../../placement/webgpuGrownCut.ts'
 import { startGrownCut } from '../../placement/growth/grownCutStart.ts'
-import { takeGraphClocks } from '../../materials/graph/clocks.ts'
+import { imageTimeMs, takeGraphClocks } from '../../materials/graph/clocks.ts'
 import { followShadowSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
 import { followOffsets } from './offsetReach.ts'
 import { beginTimingFrame } from '../prepare/timing.ts'
@@ -181,7 +181,7 @@ function resetFrameCounters(rt: WebgpuPagesRuntime) {
   run.blendPagedTriangles = 0
   run.blendSubmittedTriangles = 0
   run.blendDrawCalls = 0
-  takeGraphClocks(run.graphClocks, context.worldClock)
+  takeGraphClocks(run.graphClocks, context.worldClock, imageTimeMs(rt))
   // The masks that read a clock, and the offsets that move vertices, read the clocks and the camera
   // from the graph frame every raster binds (`graphFrameWgsl.ts`).
   const device = gpu.device

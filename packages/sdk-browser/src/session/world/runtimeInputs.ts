@@ -48,4 +48,7 @@ export type WorldRuntimeInputs = {
   named?: () => readonly Object3D[]
   /** Opens a session; stands for the engine's own. */
   open?: typeof openMeasuredWorld
+  /** The world's clock, in milliseconds, for a world on a fixed time step (`WorldOptions.fixedTimeStep`,
+   *  `frames/frames.ts`): what its cells wait on (`assemblies/`); unset, the wall clock. */
+  clock?: () => number
 }

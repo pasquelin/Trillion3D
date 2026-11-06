@@ -51,8 +51,9 @@ function member<T>(hooks: Set<(info: T) => void>, hook: (info: T) => void) {
 
 /** The per-frame hooks of a world, in the order they were added: `before` ones ahead of each
  *  drawn frame, the others after it. A clip or a body its steps moved is a cause of the image
- *  told to `why` (`world.diagnostic.why`). */
-export function createWorldFrames(why?: WhyRecord, start = frameStart()) {
+ *  told to `why` (`world.diagnostic.why`). A world on a fixed time step (`fixedStep`, ms,
+ *  `WorldOptions.fixedTimeStep`) lives that step each frame, whatever the wall clock. */
+export function createWorldFrames(why?: WhyRecord, start = frameStart(), fixedStep?: number) {
   // The world's time is its frames' (`frameStart`), on the display's grid while it holds one.
   const state: FramesState = {
     hooks: new Set(),
@@ -67,6 +68,8 @@ export function createWorldFrames(why?: WhyRecord, start = frameStart()) {
     ahead: { delta: 0, time: 0 },
     steps: { first: true, taken: false, since: 0 },
     why,
+    fixedStep,
+    lived: 0,
   }
   const { hooks, early } = state
   return {
@@ -76,11 +79,13 @@ export function createWorldFrames(why?: WhyRecord, start = frameStart()) {
     /** The world's time, in seconds: every interval the steps integrated since the world began,
      *  each bounded after a pause (`advance`) — the clock the clips and the controllers run on, so
      *  what reads its difference between two images sees the seconds the world lived, never a
-     *  pause or a hitch of the loop. 0 before the first step. */
+     *  pause or a hitch of the loop. On a fixed time step, the steps taken times the step. 0 before
+     *  the first step. */
     clock: () => state.seconds,
     /** Seconds since the last step ahead of a frame, on the display's grid while it holds one
      *  (`frameGrid.ts`), bounded after a pause: what a controller integrates; the step is
-     *  taken now. A display frame stepped again advances nothing. */
+     *  taken now. A display frame stepped again advances nothing — on a fixed time step, every step
+     *  lives the step. */
     advance: () => advance(state),
     /**
      * Adds a function to run after every drawn frame.
@@ -122,6 +127,10 @@ type FramesState = {
   steps: { first: boolean; taken: boolean; since: number }
   /** The record a clip advanced or a body moved is told to as a cause (`stampCause`). */
   why: WhyRecord | undefined
+  /** The milliseconds each frame lives on a fixed time step; `undefined` on the wall clock. */
+  fixedStep: number | undefined
+  /** The frames a fixed time step has lived. */
+  lived: number
 }
 
 /** The controllers integrate from one step to the next, so each frame's render time is lived. */
@@ -129,20 +138,34 @@ function advance(state: FramesState) {
   const { grid, pace, steps } = state
   grid.frame(frameStart())
   // The first frame of all spans nothing; one after a pause, one running interval (`loopPace.ts`):
-  // a held key, a cruising camera or a playing clip never leaps over the time the loop slept.
-  const seconds = steps.first ? 0 : pace.read(grid.delta / 1000)
+  // a held key, a cruising camera or a playing clip never leaps over the time the loop slept. On a
+  // fixed time step, each step spans the step, as the reference's `-FixedTimeStep` ticks: two runs of
+  // one sequence of frames live one sequence of times.
+  const seconds = steps.first ? 0 : stepSeconds(state)
   if (!steps.first && pace.paused) grid.restart()
   steps.first = false
   steps.taken = true
   steps.since += seconds
-  state.seconds += seconds
+  // On a fixed time step, the steps lived times the step: a count, never a sum that drifts.
+  if (state.fixedStep === undefined) state.seconds += seconds
+  else if (seconds > 0) state.seconds = (++state.lived * state.fixedStep) / 1000
   return seconds
 }
 
+/** The seconds a step after the first spans: the display's interval, bounded after a pause, or the
+ *  fixed time step, whatever the display's clock. */
+const stepSeconds = ({ fixedStep, grid, pace }: FramesState) =>
+  fixedStep === undefined ? pace.read(grid.delta / 1000) : fixedStep / 1000
+
+/** The world's time at the frame, in seconds: the display's grid, or on a fixed time step the steps lived. */
+const timeOf = (state: FramesState) =>
+  state.fixedStep === undefined ? (state.grid.time - state.start) / 1000 : state.seconds
+
 /** A frame is about to be drawn, `seconds` after the last: the early hooks run. */
-function prepare({ ahead, grid, start, early }: FramesState, seconds: number) {
+function prepare(state: FramesState, seconds: number) {
+  const { ahead, early } = state
   ahead.delta = seconds
-  ahead.time = (grid.time - start) / 1000
+  ahead.time = timeOf(state)
   for (const hook of early) hook(ahead)
 }
 
@@ -182,7 +205,7 @@ function dispatch(state: FramesState, metrics: FrameMetrics) {
   pace.ran(info.delta)
   steps.taken = false
   steps.since = 0
-  info.time = (grid.time - state.start) / 1000
+  info.time = timeOf(state)
   info.frame = state.frame++
   info.metrics = state.last = metrics
   grid.refreshed(metrics.displayRefreshMs)

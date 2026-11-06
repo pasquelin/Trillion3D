@@ -13,7 +13,7 @@ import { VIS_UNIFORM, SHADE_UNIFORM } from '../shader/uniformLayout.ts'
 import { createEngineCamera } from '../../camera/engineCamera.ts'
 import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { NO_VIEW_SET } from '../../../../sdk-core/src/world/camera/viewSet.ts'
-import { newGraphClocks, takeGraphClocks } from '../../materials/graph/clocks.ts'
+import { imageTimeMs, newGraphClocks, takeGraphClocks } from '../../materials/graph/clocks.ts'
 import { SHADING } from '../../materials/surface/pixelModel.ts'
 
 // Follow-up of `../../frame/backend/layersState.test.ts`: the per-image draw modules, where the coplanar-
@@ -111,6 +111,16 @@ test('the image takes its clocks once from the world’s: a paused world freezes
   // An engine with no world (a bench, a test) runs on the wall clock alone.
   takeGraphClocks(clocks, undefined, 12000)
   assert.deepEqual({ ...clocks }, { time: 12, realTime: 12 })
+})
+
+test('the image’s own clock is the wall clock, or a world’s on a fixed time step', (t) => {
+  t.mock.method(performance, 'now', () => 123_456)
+  let world = 2.5
+  const worldClock = () => world
+  assert.equal(imageTimeMs({ context: { worldClock } }), 123_456)
+  assert.equal(imageTimeMs({ context: { worldClock, fixedTimeStep: 1000 / 60 } }), 2500)
+  world = 2.75
+  assert.equal(imageTimeMs({ context: { worldClock, fixedTimeStep: 1000 / 60 } }), 2750)
 })
 
 test('the visibility uniform carries the view’s plane where the project switch is on, and whether the cut routes what reaches behind it', () => {
