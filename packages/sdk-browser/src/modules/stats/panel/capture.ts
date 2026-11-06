@@ -1,3 +1,4 @@
+import { drawingSize } from '../../../gpu/core/drawingSize.ts'
 import {
   HELD_FRAME_VERDICTS,
   type FrameMetrics,
@@ -48,9 +49,10 @@ const QUIET_STEP_MS = 1_000,
   NEXT_FRAME_WAIT_MS = 250,
   TELL_EVERY_MS = 100
 
-/** The size of a picture at `definition` of a canvas `width` × `height`: that height,
- *  the canvas's aspect kept, never past the canvas's own size. */
-export function pictureSize(definition: Definition, width: number, height: number) {
+/** The size of a picture of `canvas` at `definition`: that height, the aspect it is drawn at kept — a
+ *  buffer kept while it moves has another (`drawingSize`) —, never past its own size. */
+export function pictureOfCanvas(definition: Definition, canvas: HTMLCanvasElement) {
+  const { width, height } = drawingSize(canvas)
   if (definition === 'native' || definition >= height) return { width, height }
   return { width: Math.max(1, Math.round((width * definition) / height)), height: definition }
 }
@@ -134,7 +136,7 @@ function keptImage<T>(metrics: FrameMetrics, canvas: HTMLCanvasElement, made: T)
       return (read ??= JSON.parse(text) as FrameMetrics)
     },
     atMs: clockAt(metrics),
-    canvas: { width: canvas.width, height: canvas.height },
+    canvas: pictureOfCanvas('native', canvas),
     made,
   }
 }

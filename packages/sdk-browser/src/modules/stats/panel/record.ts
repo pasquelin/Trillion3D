@@ -1,6 +1,12 @@
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { StatsSource } from '../collect.ts'
-import { cadence, capture, pictureSize, type CaptureOptions, type CaptureRun } from './capture.ts'
+import {
+  cadence,
+  capture,
+  pictureOfCanvas,
+  type CaptureOptions,
+  type CaptureRun,
+} from './capture.ts'
 import { captureZip, pictured, pictureOf, stampOf } from './captureZip.ts'
 
 /** The video a record is encoded to, the first the browser offers (WebM; MP4 where it has no
@@ -34,9 +40,10 @@ function drawFrame(
   stamp: string,
 ) {
   const { width, height } = pen.canvas
-  const scale = Math.min(width / shown.width, height / shown.height)
-  const w = shown.width * scale,
-    h = shown.height * scale
+  const drawn = pictureOfCanvas('native', shown),
+    scale = Math.min(width / drawn.width, height / drawn.height)
+  const w = drawn.width * scale,
+    h = drawn.height * scale
   if (Math.round(w) < width || Math.round(h) < height) {
     pen.fillStyle = '#000'
     pen.fillRect(0, 0, width, height)
@@ -149,7 +156,7 @@ export async function record(
     world,
     pick,
     (metrics, shown) => {
-      video ??= videoOf(evenSize(pictureSize(options.definition, shown.width, shown.height)))
+      video ??= videoOf(evenSize(pictureOfCanvas(options.definition, shown)))
       video.frame(shown, metrics)
       picture ??= pictureOf(shown, options.definition)
     },

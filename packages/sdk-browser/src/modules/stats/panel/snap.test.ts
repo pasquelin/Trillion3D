@@ -7,14 +7,23 @@ import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics
 import type { TimeImage } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { StatsSource } from '../collect.ts'
 import { whyImage } from '../stats.fixture.ts'
-import { pictureSize } from './capture.ts'
+import { pictureOfCanvas } from './capture.ts'
 import { pictureStandIns } from './capture.fixture.ts'
 import { snap } from './snap.ts'
 
 test('a picture keeps the view’s aspect at its height, never past the canvas', () => {
-  assert.deepEqual(pictureSize(720, 3531, 2338), { width: 1087, height: 720 })
-  assert.deepEqual(pictureSize(1440, 1920, 1080), { width: 1920, height: 1080 })
-  assert.deepEqual(pictureSize('native', 3531, 2338), { width: 3531, height: 2338 })
+  assert.deepEqual(pictureOfCanvas(720, { width: 3531, height: 2338 } as HTMLCanvasElement), {
+    width: 1087,
+    height: 720,
+  })
+  assert.deepEqual(pictureOfCanvas(1440, { width: 1920, height: 1080 } as HTMLCanvasElement), {
+    width: 1920,
+    height: 1080,
+  })
+  assert.deepEqual(pictureOfCanvas('native', { width: 3531, height: 2338 } as HTMLCanvasElement), {
+    width: 3531,
+    height: 2338,
+  })
 })
 
 /** A world whose canvas is 3531 × 2338: asked a frame (`invalidate`), it files `frames` in turn

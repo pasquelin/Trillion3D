@@ -21,6 +21,7 @@ import {
 } from './backendApi.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampMainImage } from '../prepare/timing.ts'
+import type { ViewCamera } from '../../camera/world.ts'
 /** What the sky meshes' capture draws and gives up its faces' views with. */
 const persistentViews: PersistentViews = {
   render: renderWebgpuView,
@@ -34,6 +35,18 @@ const persistentViews: PersistentViews = {
 export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(context)) => {
   const { run } = rt
   const session: PagesSession = {}
+  /** A frame's image: the page's, or the one a capture asks at its exact size. */
+  const drawFrame = (camera: ViewCamera) => {
+    // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
+    stampMainImage(rt)
+    // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
+    renderPlanarReflections(rt, camera)
+    // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise.
+    renderSkyMeshes(rt, camera, persistentViews)
+    // The custom depth of the objects that ask for it, drawn aside likewise.
+    renderCustomDepth(rt, camera, persistentViews)
+    renderWebgpuPages(rt, camera)
+  }
   const backend: ReturnType<EngineFactory> = {
     id: WEBGPU_ENGINE_ID,
     capabilities: rt.capabilities,
@@ -69,18 +82,8 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     lighting: { shadows: true },
     ...backendSetters(rt),
     prepare: () => prepareSession(rt, context, session),
-    render(camera) {
-      // The frame's stamp, which the views drawn aside before the main one share (`ImageClock`).
-      stampMainImage(rt)
-      // The mirrored views of the planar reflections are drawn first: the main image reads the ones of its own camera.
-      renderPlanarReflections(rt, camera)
-      // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise.
-      renderSkyMeshes(rt, camera, persistentViews)
-      // The custom depth of the objects that ask for it, drawn aside likewise.
-      renderCustomDepth(rt, camera, persistentViews)
-      renderWebgpuPages(rt, camera)
-    },
-    ...backendHostApi(rt),
+    render: drawFrame,
+    ...backendHostApi(rt, drawFrame),
     ...backendTiming(rt),
     ...webgpuAudits(rt),
     dispose: () => disposeSession(rt, session),

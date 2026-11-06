@@ -89,7 +89,8 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
 }
 
 /** A view on a canvas of its own takes the size of its drawing buffer, `width × height`, from its
- *  next image; one placed on the main canvas, `rect`. */
+ *  next image, once that size rests while it moves (`../../prepare/displayMoving.ts`); one placed on
+ *  the main canvas, `rect`. */
 export function resizeWebgpuView(
   view: WebgpuView,
   width: number,

@@ -1,4 +1,5 @@
 import type { Engine, EngineContext } from '../../session/engine/types.ts'
+import type { ViewCamera } from '../../camera/world.ts'
 import type { WebgpuPagesRuntime } from './runtime.ts'
 import { prepareWebgpuBackend } from '../prepare/prepare.ts'
 import { setWebgpuBounce } from '../prepare/bounce.ts'
@@ -196,7 +197,7 @@ async function addHostView(rt: WebgpuPagesRuntime, options: Parameters<Engine['a
 }
 
 /** What the host reads and asks of the engine: frames, captures, views, pages, metrics. */
-export function backendHostApi(rt: WebgpuPagesRuntime) {
+export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera) => void) {
   const { run } = rt
   const heldMetrics: PublishedMetrics[] = []
   return {
@@ -225,7 +226,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime) {
     captureHdrViews: (job) => captureHdrViews(rt, job),
     addView: (options) => addHostView(rt, options),
     capture() {
-      return captureImage(rt)
+      return captureImage(rt, draw)
     },
     castRay: (ray, filter, bounds) => castWebgpuRay(rt, ray, filter, bounds),
     selectedPageIds: () => run.shown.map((rec) => rec.url),
