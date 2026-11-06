@@ -93,6 +93,11 @@ export const rewritesSurfaces = (o: ViewOverrides) => !!o.roughness || !!o.diffu
 
 const isZero = (v: readonly number[] | undefined) => !!v && v.every((x) => x === 0)
 
+/** Whether the view draws no light, whatever the scene's is doing: a face of the sky meshes' capture, the
+ *  custom depth's. It neither waits for that work nor is drawn again for it (`../../loop/unsettled.ts`,
+ *  `../../loop/everyImage.ts`). */
+export const drawsNoLight = (o: ViewOverrides) => !!o.skyMeshCapture || !!o.customDepthCapture
+
 /** Whether the view's surfaces reflect: it is lit, traces reflections, and its specular colour is
  *  not forced to zero. */
 export const reflects = (o: ViewOverrides) => o.lighting && o.reflections && !isZero(o.specular)

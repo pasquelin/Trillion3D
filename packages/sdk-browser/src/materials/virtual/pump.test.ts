@@ -73,7 +73,7 @@ function pumpOf(
     },
     onColorChanged: () => void said.colour++,
   } as unknown as Parameters<typeof createTilePump>[0])
-  return { pump, landed, said, failed, counters }
+  return { atlas, pump, landed, said, failed, counters }
 }
 
 test('a pass lands 32 tiles at most, the rest waiting for the next', () => {
@@ -98,6 +98,18 @@ test('a pass that landed colour tiles says so once, however many, and one that l
   assert.equal(said.colour, 2, 'the next pass landed 8 more')
   pump(3)
   assert.equal(said.colour, 2, 'nothing left to land: no signal')
+})
+
+test('a texture counts the tiles of its colour that landed: what a view that draws it alone follows', () => {
+  const { pump, atlas } = pumpOf(40)
+  const entry = atlas.textures[1] as { landed?: number }
+  assert.equal(entry.landed, undefined)
+  pump(1)
+  assert.equal(entry.landed, 32)
+  pump(2)
+  assert.equal(entry.landed, 40)
+  pump(3)
+  assert.equal(entry.landed, 40, 'nothing left to land')
 })
 
 test('a pass says the colour atlas changed when a write failed after its place was taken', () => {

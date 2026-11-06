@@ -2,7 +2,7 @@
 // same sky and owes the sky light's capture nothing; a sky that moved, on any of its words, does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSkyShown, skyMoved } from './skyShown.ts'
+import { createSkyShown, skyMoved, skyTilesLanded } from './skyShown.ts'
 
 const dome = () => ({
   matrix: { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) },
@@ -18,8 +18,12 @@ const dome = () => ({
   },
 })
 type Dome = ReturnType<typeof dome>
-const read = (shown: ReturnType<typeof createSkyShown>, items: readonly Dome[], placed = '0,0,0') =>
-  skyMoved(shown, items as never, placed)
+const read = (
+  shown: ReturnType<typeof createSkyShown>,
+  items: readonly Dome[],
+  placed = '0,0,0',
+  landed = 7,
+) => skyMoved(shown, items as never, placed, landed)
 
 test('the first read moves; the same sky read again does not', () => {
   const shown = createSkyShown(),
@@ -64,6 +68,15 @@ test('the plan written again holds the same sky; one more surface, or another pl
   assert.equal(read(shown, items, '0,1,0'), true, 'one less')
 })
 
+test('what landed in the pools moves it: a picture’s finer tiles are drawn by none of its words', () => {
+  const shown = createSkyShown(),
+    items = [dome()]
+  read(shown, items, '0,0,0', 7)
+  assert.equal(read(shown, items, '0,0,0', 7), false)
+  assert.equal(read(shown, items, '0,0,0', 8), true)
+  assert.equal(read(shown, items, '0,0,0', 8), false)
+})
+
 test('a surface a row places is posed and parked by its row, read in place', () => {
   const shown = createSkyShown(),
     item = dome(),
@@ -78,4 +91,28 @@ test('a surface a row places is posed and parked by its row, read in place', () 
   assert.equal(read(shown, [item]), false, 'another row')
   rows.live[1] = 0
   assert.equal(read(shown, [item]), true, 'its row parked')
+})
+
+test('the tiles landed of a sky picture count, those of any other do not, read when the resources moved', () => {
+  const map = { version: 1, sampling: 0, placement: 0 },
+    other = { version: 1, sampling: 0, placement: 0 }
+  const item = { ...dome(), surface: { ...dome().surface, map } }
+  const entries = [
+    { texture: other, landed: 5 },
+    { texture: map, landed: 2 },
+  ]
+  const revisions = { resources: 1 }
+  const rt = {
+    run: { gate: { revisions } },
+    vis: { textures: { color: { textures: entries } } },
+  } as never
+  const shown = createSkyShown()
+  assert.equal(skyTilesLanded(rt, shown, [item] as never), 2)
+  entries[1]!.landed = 3
+  assert.equal(skyTilesLanded(rt, shown, [item] as never), 2, 'the resources did not move')
+  revisions.resources = 2
+  assert.equal(skyTilesLanded(rt, shown, [item] as never), 3)
+  entries[0]!.landed = 9
+  revisions.resources = 3
+  assert.equal(skyTilesLanded(rt, shown, [item] as never), 3, 'another picture’s tiles')
 })

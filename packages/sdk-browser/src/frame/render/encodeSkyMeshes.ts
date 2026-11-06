@@ -3,9 +3,9 @@ import { skyLightCubeWidth, skyLightSource } from '../../../../sdk-core/src/modu
 import { createViewScale } from '../view/viewScale.ts'
 import { createViewGpuTiming } from '../prepare/timing.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
-import { breakMainHeld, createWebgpuView, type WebgpuView } from '../backend/state/view.ts'
+import { createWebgpuView, type WebgpuView } from '../backend/state/view.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { createSkyShown, skyMoved, type SkyShown } from './skyShown.ts'
+import { createSkyShown, skyMoved, skyTilesLanded, type SkyShown } from './skyShown.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
 import { faceViewCamera } from '../../modules/sky/skyLight/captureScene.ts'
@@ -13,7 +13,7 @@ import { createSkyMeshes, type SkyMeshes } from '../../modules/sky/skyLight/skyM
 import { SKY_MESH_NEAR } from '../../modules/sky/skyLight/skyMeshWgsl.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 import { skyNodes, skyOpen, sceneHasSkyMaterial } from './skyRoots.ts'
-import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
 /**
  * THE SKY MESHES IN THE REAL-TIME SKY CAPTURE: while the sky light captures in real time and the scene has a
@@ -27,7 +27,7 @@ import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
  * `skyLightFacesPerFrame` faces an image where the quality settings slice it (`skyLightTimeSlicing`), all six else; the first images draw
  * all six, so that the cube is whole when it is first read. Where the scene has no sky material, or no real-time sky light, the views and
  * the cube are given up; an image that cannot draw (a capture in progress, a device lost, no cache) draws no face and gives up nothing.
- * A face that changes what the main view reads of the cube (an image taken into it once it is whole, a face given up) breaks the main view's hold, as a mirrored view does (`encodePlanarReflection.ts`); a face still waiting for a program breaks nothing.
+ * A face that hands in a sky that moved owes the capture (`oweCubes`), which the main view draws on for (`skyCaptureOwed`).
  */
 
 /** What the caller that owns the persistent views lends to draw and give up the faces' views (this module cannot import it: the frame it belongs to reaches this one). */
@@ -196,8 +196,10 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
   aim.placed = aim.place.join()
   aim.nodes = nodes
   aim.width = width
-  // A sky that moved owes the capture each face that hands it in (`oweCubes`), and nothing else does.
-  if (skyMoved(at.shown, items, aim.placed)) at.stale = ALL_FACES
+  // A sky that moved owes the capture each face that hands it in (`oweCubes`); a face drawn again for
+  // anything else hands in the same sky, and owes nothing.
+  if (skyMoved(at.shown, items, aim.placed, skyTilesLanded(rt, at.shown, items)))
+    at.stale = ALL_FACES
   if (at.faces.length === 0)
     for (let face = 0; face < CUBE_FACES; face++)
       at.faces.push(createFace(rt, device, at.meshes, face, aim.place))
@@ -209,9 +211,10 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera, views:
 
 /**
  * Draws `count` faces of `at` from its next one; whether one handed in a sky that moved since it last
- * did, which the main view reads (`stale`): the capture owes it. The frame counts as held when every
- * view's is; a view's own answer is read alone, then joined back. A failure is said once, and the faces
- * are not drawn again until the plan's sky surfaces `items` are made again.
+ * did (`stale`), once the cube is whole: the capture owes it, and the main view, which reads the cube
+ * through the capture alone, draws on for it (`skyCaptureOwed`). A face's own answer on being held is
+ * read alone, and says nothing of the frame's. A failure is said once, and the faces are not drawn
+ * again until the plan's sky surfaces `items` are made again.
  */
 function drawFaces(
   rt: WebgpuPagesRuntime,
@@ -222,16 +225,13 @@ function drawFaces(
 ) {
   const { run } = rt
   const outer = run.frameHeld
-  let broke = false,
-    owes = false
+  let owes = false
   try {
     for (let k = 0; k < count; k++) {
       const face = (at.next + k) % CUBE_FACES,
         bit = 1 << face,
         revision = at.meshes.revision
-      // The main view reads the cube once it is whole: it is drawn again only when a face changed what it reads.
       const changed = drawFace(rt, views, at, face)
-      broke ||= breakMainHeld(rt, CAUSE.skyMeshesDrawn, changed)
       if (at.meshes.revision === revision || !(at.stale & bit)) continue
       at.stale &= ~bit
       owes ||= changed
@@ -240,7 +240,7 @@ function drawFaces(
     rt.diag.diagnosticFailure('sky-meshes-failed', error)
     at.failedFor = items
   } finally {
-    run.frameHeld = outer && !broke
+    run.frameHeld = outer
   }
   return owes
 }

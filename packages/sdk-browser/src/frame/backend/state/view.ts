@@ -331,14 +331,10 @@ export function breakHeldFrame(
   else if (view.hold) rt.run.gate.breakView(cause, view.hold)
 }
 
-/** After a view drawn aside rendered: breaks the main view's hold for `cause` when that view drew an image (not one held, nor one it waited for)
- *  and `composited` — the main view composites what it drew (a mirror, the cube of the sky meshes once it is read). Whether it did. */
-export function breakMainHeld(
-  rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>,
-  cause: number,
-  composited = true,
-) {
-  if (!composited || rt.run.frameHeld || rt.run.heldEmpty) return false
+/** After a view drawn aside rendered: breaks the main view's hold for `cause` when that view drew an image (not one held, nor one it waited for),
+ *  which the main view composites (a mirror). Whether it did. */
+export function breakMainHeld(rt: Pick<WebgpuPagesRuntime, 'run' | 'views'>, cause: number) {
+  if (rt.run.frameHeld || rt.run.heldEmpty) return false
   breakHeldFrame(rt, rt.views.main, cause)
   return true
 }

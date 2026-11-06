@@ -148,7 +148,6 @@ export const WHY_CAUSES = [
   'viewQuality',
   'simpleLights',
   'skyFaceWaiting',
-  'skyMeshesDrawn',
   'skyCaptureShown',
   'reflectionDrawn',
   'reflectionChanged',

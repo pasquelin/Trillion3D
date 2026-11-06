@@ -51,3 +51,21 @@ test('a sky material the page made is drawn as a sky, live', async () => {
   assert.ok(mr! > mg!, `under the magenta dome, the box leans to it: ${mr} red, ${mg} green`)
   assert.ok(gg! > gr!, `under the green dome, the box leans to it: ${gr} red, ${gg} green`)
 })
+
+// The faces of the capture drew again for the scene's own light (the surface cache's work, the histories), each
+// breaking the main view, whose histories began again: a dome and a real-time sky light never held, and the light
+// never reached the floor.
+test('a dome and a real-time sky light, on the default passes, hold, the floor lit by what the dome shows', async () => {
+  const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
+  const result = (await runPageProof(page, 'runtimeSky', 'runDefaults')) as PageProofResult & {
+    image: Image
+  }
+  assertSoundProof(result)
+  const { body, w, h } = result.image
+  // The camera looks down at the floor from above: the middle of the image.
+  const at = ((h >> 1) * w + (w >> 1)) * 4
+  const [r, g, b] = [body[at]!, body[at + 1]!, body[at + 2]!]
+  console.log(JSON.stringify({ floor: [r, g, b] }))
+  assert.ok(g > 20, `the floor is lit: ${[r, g, b]}`)
+  assert.ok(g > r && g > b, `by the green dome: ${[r, g, b]}`)
+})

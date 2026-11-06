@@ -1,16 +1,21 @@
 import type { BlendGpuItem } from '../../blend/state.ts'
 import { rowParked } from '../../placement/rows/rows.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**
  * WHAT THE SKY MESHES' FACES SHOW, as numbers (`encodeSkyMeshes.ts`): how many sky surfaces the plan
- * holds, the place they are drawn from, and each surface's words. A face drawn again for anything else (a
- * page landed, a light, a node elsewhere, the plan's records written again) hands in the same sky, which
- * owes the sky light's capture nothing.
+ * holds, the place they are drawn from, the tiles of its pictures that landed, and each surface's words. A face drawn
+ * again for anything else (a light, a node elsewhere, the plan's records written again) hands in the same
+ * sky, which owes neither the sky light's capture nor the main view anything.
  */
 export interface SkyShown {
   count: number
   placed: string
+  landed: number
+  /** The resources' revision `tiles` was summed at. */
+  resources: number
+  tiles: number
   words: Float64Array
 }
 
@@ -25,6 +30,9 @@ const SHOWN_WORDS = 31
 export const createSkyShown = (): SkyShown => ({
   count: -1,
   placed: '',
+  landed: -1,
+  resources: -1,
+  tiles: 0,
   words: new Float64Array(0),
 })
 
@@ -61,11 +69,17 @@ function keptItem(
 
 /**
  * Whether what the faces show moved since `shown` was last read, read anew: how many sky surfaces
- * `items` there are, the place `placed` they are drawn from, and each one's words. Allocates only when
- * the surfaces outgrow the words.
+ * `items` there are, the place `placed` they are drawn from, each one's words, and the tiles of its
+ * pictures that landed (`landed`, `skyTilesLanded`). Allocates only when the surfaces outgrow the words.
  */
-export function skyMoved(shown: SkyShown, items: readonly SkyItem[], placed: string) {
-  let moved = shown.count !== items.length || shown.placed !== placed
+export function skyMoved(
+  shown: SkyShown,
+  items: readonly SkyItem[],
+  placed: string,
+  landed: number,
+) {
+  let moved = shown.count !== items.length || shown.placed !== placed || shown.landed !== landed
+  shown.landed = landed
   shown.count = items.length
   shown.placed = placed
   if (shown.words.length < items.length * SHOWN_WORDS)
@@ -73,4 +87,24 @@ export function skyMoved(shown: SkyShown, items: readonly SkyItem[], placed: str
   for (let k = 0; k < items.length; k++)
     moved = keptItem(shown.words, k * SHOWN_WORDS, items[k]!) || moved
   return moved
+}
+
+/** The tiles landed of the pictures the sky surfaces `items` show, summed again only when the resources' revision moved:
+ *  a picture's finer tiles change what the faces show, a tile of any other picture does not. */
+export function skyTilesLanded(
+  rt: Pick<WebgpuPagesRuntime, 'run' | 'vis'>,
+  shown: SkyShown,
+  items: readonly SkyItem[],
+) {
+  const { resources } = rt.run.gate.revisions
+  if (shown.resources === resources) return shown.tiles
+  shown.resources = resources
+  shown.tiles = 0
+  for (const { landed, texture } of rt.vis.textures?.color.textures ?? [])
+    if (
+      landed &&
+      items.some(({ surface }) => surface.map === texture || surface.emissiveMap === texture)
+    )
+      shown.tiles += landed
+  return shown.tiles
 }

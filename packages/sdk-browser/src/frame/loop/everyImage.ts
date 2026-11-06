@@ -1,3 +1,4 @@
+import type { ViewOverrides } from '../backend/state/viewOverrides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { effectsMoved } from '../render/encodeEffects.ts'
 import { blendablesAnimated } from '../render/encodeBlendables.ts'
@@ -58,6 +59,15 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
 }
 /** The terms in the order they are asked (`EVERY_IMAGE_TERMS`). */
 const TERMS = EVERY_IMAGE_TERMS.map((name) => TESTS[name])
+/** The rank in `TERMS` of the one term a face of the sky meshes' capture answers to, and the custom depth's (`drawsNoLight`):
+ *  what it draws moving by itself, the sky surfaces' graphs and the opaque ones'. The others light or finish an image
+ *  it does not draw, and would draw it again for work that is not its own. */
+const FACE_TERM = EVERY_IMAGE_TERMS.indexOf('blendGraphsAnimated'),
+  CUSTOM_DEPTH_TERM = EVERY_IMAGE_TERMS.indexOf('graphsAnimated')
+
+/** The rank of the one term a view that draws no light answers to, -1 for a view that answers to them all. */
+const ownTerm = ({ skyMeshCapture, customDepthCapture }: ViewOverrides) =>
+  skyMeshCapture ? FACE_TERM : customDepthCapture ? CUSTOM_DEPTH_TERM : -1
 
 /** Whether the view's temporal pass still converges (`taaRuns`, `taaConverged`): its history not
  *  yet whole, so a quiet view is drawn again. Once whole, the image last drawn is the converged one
@@ -94,11 +104,15 @@ function taaConverging(rt: WebgpuPagesRuntime) {
  * allocates nothing.
  */
 export function drawsEveryImage(rt: WebgpuPagesRuntime) {
-  for (let at = 0; at < TERMS.length; at++) if (TERMS[at](rt)) return at
+  const own = ownTerm(rt.views.active.overrides)
+  if (own >= 0) return TERMS[own]!(rt) ? own : -1
+  for (let at = 0; at < TERMS.length; at++) if (TERMS[at]!(rt)) return at
   return -1
 }
 
 /** The names of every term that draws the view again, not the first alone (`drawsEveryImage`): a
  *  trace's, built only when one is asked (`traceDrawnFrame`). */
-export const everyImageTerms = (rt: WebgpuPagesRuntime) =>
-  EVERY_IMAGE_TERMS.filter((_, at) => TERMS[at](rt))
+export const everyImageTerms = (rt: WebgpuPagesRuntime) => {
+  const own = ownTerm(rt.views.active.overrides)
+  return EVERY_IMAGE_TERMS.filter((_, at) => (own < 0 || at === own) && TERMS[at]!(rt))
+}
