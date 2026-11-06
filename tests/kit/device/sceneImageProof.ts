@@ -3,11 +3,17 @@
 // (scene construction and mounting) to keep each file under the line gate.
 import type { Camera } from '../../../packages/sdk-core/src/world/camera/camera.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
-import { VIEWPORT, cameraFace, engine, release, type ScenePreparee } from './sharedSceneProof.ts'
+import {
+  VIEWPORT,
+  cameraFace,
+  engine,
+  compiledFrameOf,
+  release,
+  type ScenePreparee,
+} from './sharedSceneProof.ts'
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import { project } from './cameraRig.ts'
-import { animationFrame } from './frame.ts'
 import type {
   Engine,
   EngineContext,
@@ -15,14 +21,14 @@ import type {
 import type { SceneEnvironment } from '../../../packages/sdk-core/src/scene/core/environment.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
-/** Renders a frame in an animation frame of the page (`animationFrame`), as a page draws, and
- *  rereads its pixels and public counters. The frame bound is closed as a host does: that is what
- *  publishes the per-stage counters. */
+/** Renders a frame in an animation frame of the page, as a page draws, one at which no compile is in
+ *  flight (`compiledFrameOf`), and rereads its pixels and public counters. The frame
+ *  bound is closed as a host does: that is what publishes the per-stage counters. */
 export async function image(
   backend: Engine,
   camera: Camera,
 ): Promise<{ pixels: Uint8Array; metrics: ReturnType<Engine['metrics']> }> {
-  await animationFrame()
+  await compiledFrameOf(backend)
   backend.render(camera)
   backend.cpuFrameEnd()
   await backend.flush()
