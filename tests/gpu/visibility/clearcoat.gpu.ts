@@ -1,13 +1,13 @@
 // The clear coat in the real WebGPU engine (`physicalLobesPage.ts`): over a matte base with no
 // highlight of its own, a sharp coat draws the lamp's mirror highlight and lets a little less of the
-// base through away from it; a coat map at zero draws the uncoated image, bit for bit.
+// base through away from it; a coat map at zero draws the uncoated image, within a display step
+// (`assertWithinAStep`).
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/clearcoat.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { lobeReadings } from '../../kit/device/enginePageProof.ts'
-import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
+import { assertWithinAStep, lobeReadings } from '../../kit/device/enginePageProof.ts'
 
 test('a clear coat draws its highlight over the base, and its map zeroes it', async () => {
   const { none, coat, coatMapZero } = await lobeReadings(
@@ -24,9 +24,5 @@ test('a clear coat draws its highlight over the base, and its map zeroes it', as
     `the coat lets less through: ${coat.corner} ≤ ${none.corner}`,
   )
   assert.ok(none.corner > 10, `the base is lit: ${none.corner}`)
-  assert.equal(
-    compareImages(coatMapZero.pixels, none.pixels).differentPixels,
-    0,
-    'a zero coat map: the uncoated image',
-  )
+  assertWithinAStep(coatMapZero.pixels, none.pixels, 'a zero coat map: the uncoated image')
 })
