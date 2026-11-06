@@ -8,6 +8,7 @@ import { chainShown, rootedUnder } from '../../../scene/host/world/rooted.ts'
 import { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 import { writeModelNode } from '../models/modelNodes.ts'
 import {
+  dropInstanceMarks,
   NONE,
   touchRows,
   type PoseComposer,
@@ -17,6 +18,8 @@ import {
   type RowsOwner,
 } from './poseState.ts'
 import { writeSeat } from './poseSeat.ts'
+import { markInstances, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
+import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import { composeEnded, followParent, linkChildren, writeModel } from './poseLinks.ts'
 
 /** The seats of a write outside a frame's walk: none read. */
@@ -25,6 +28,26 @@ const NO_SEATS: ReadonlyMap<Mesh, Seat> = new Map()
 /** Whether `node` is a loaded model. */
 const isModel = (node: Object3D): node is LoadedModel =>
   (node as LoadedModel).isLoadedModel === true
+
+/** A change list with nothing moved, written or linked. */
+const newPoseState = (): PoseState => ({
+  moved: new NodeMarks(),
+  posedModels: new NodeMarks(),
+  ranges: new Map(),
+  marks: new WeakMap(),
+  composed: new Map(),
+  dropped: new Set(),
+  movedUnder: new Map(),
+  composedKey: undefined,
+  composedEpoch: -1,
+  instances: new Map(),
+  instanceMarks: new WeakMap(),
+  composedCasting: new WeakMap(),
+})
+
+/** A node whose rows the session composes under its own world, whose children it never composes:
+ *  a loaded model (`writeModel`), an instanced mesh (`writeInstanced`). */
+const composesOwn = (node: Object3D) => isModel(node) || isInstancedNode(node)
 
 /** The loaded model `node` is, or is a node of. */
 function modelOf(node: Object3D) {
@@ -48,17 +71,7 @@ function modelOf(node: Object3D) {
  * parks, takes or marks it from that write as it does every row.
  */
 export function createWorldPoses() {
-  const state: PoseState = {
-    moved: new NodeMarks(),
-    posedModels: new NodeMarks(),
-    ranges: new Map(),
-    marks: new WeakMap(),
-    composed: new Map(),
-    dropped: new Set(),
-    movedUnder: new Map(),
-    composedKey: undefined,
-    composedEpoch: -1,
-  }
+  const state = newPoseState()
   const touchRange = (owner: RowsOwner, from: number, to: number) =>
     touchRows(state, owner, from, to)
   return {
@@ -77,6 +90,9 @@ export function createWorldPoses() {
     moved(node: Object3D) {
       state.moved.add(node)
     },
+    /** Placements `from` to `to` of an instanced mesh were written: their rows are before the next
+     *  frame, each once, whatever order they were written in (`poseInstances.ts`). */
+    instances: (node: Object3D, from: number, to: number) => markInstances(state, node, from, to),
     /** `parent`'s children changed: a parent the session composes may no longer hold leaf meshes
      *  alone, and the children it gained or lost have rows nobody writes while it follows its
      *  link. It is dropped and written whole at the next frame, linked again if it still may be. */
@@ -86,7 +102,7 @@ export function createWorldPoses() {
       state.moved.add(parent)
     },
     get pending() {
-      return state.moved.count > 0 || state.ranges.size > 0
+      return state.moved.count > 0 || state.ranges.size > 0 || state.instances.size > 0
     },
     /** Writes what moved, then hands each batch's runs of rows written to `send`. */
     apply(
@@ -98,11 +114,13 @@ export function createWorldPoses() {
     ) {
       relink(state, composer)
       if (state.moved.count) writeMoved(state, scene, { seats, models, composer })
+      writeInstanceRuns(state, scene, { seats, models, composer })
       sendRanges(state, send, composer)
     },
     /** A session about to open reads every row as written: no row is left to send it. */
     settle() {
       state.ranges.clear()
+      for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
     },
   }
 }
@@ -118,16 +136,18 @@ function writeSubtree(
 ) {
   const drawn = shown && node.visible
   const seat = frame.seats.get(node as Mesh)
-  if (seat) writeSeat(state, node as Mesh, seat, drawn)
-  // A model's rows are linked under the model itself (`writeModel`); its children are written
-  // as any node's, no composition of theirs beside it.
-  const model = isModel(node)
-  if (model) writeModel(state, frame, node, drawn, true)
-  const linked = !model && state.composed.has(node)
+  if (seat && isInstancedNode(node)) writeInstanced(state, frame, node, seat, drawn)
+  else if (seat) writeSeat(state, node as Mesh, seat, drawn)
+  // A model's rows are linked under the model itself (`writeModel`), an instanced mesh's under
+  // its own world (`writeInstanced`); their children are written as any node's, no composition of
+  // theirs beside it.
+  if (isModel(node)) writeModel(state, frame, node, drawn, true)
+  const own = composesOwn(node)
+  const linked = !own && state.composed.has(node)
   if (linked && followParent(state, node, drawn, frame)) return
   const { children } = node
   for (let k = 0; k < children.length; k++) writeSubtree(state, children[k], drawn, frame, false)
-  if (!model && frame.composer && (link || linked)) linkChildren(state, node, drawn, frame)
+  if (!own && frame.composer && (link || linked)) linkChildren(state, node, drawn, frame)
 }
 
 /** Another session or another seating holds none of the links: the composed parents' rows are
@@ -141,7 +161,7 @@ function relink(state: PoseState, composer: PoseComposer | undefined) {
     for (const parent of composed.keys()) {
       state.moved.add(parent)
       state.dropped.add(parent)
-      if (!isModel(parent)) composeEnded(parent)
+      if (!composesOwn(parent)) composeEnded(parent)
     }
     composed.clear()
   }
@@ -159,7 +179,7 @@ function writeMoved(state: PoseState, scene: Object3D, frame: PoseFrame) {
     const node = moved.list[k]!
     const parent = node._alive ? node.parent : null
     // A model's rows are linked under it, its children's moves are no parent's (`writeModel`).
-    if (!parent || !composed.has(parent) || isModel(parent)) continue
+    if (!parent || !composed.has(parent) || composesOwn(parent)) continue
     const children = movedUnder.get(parent)
     if (children) children.push(node)
     else movedUnder.set(parent, [node])
@@ -203,7 +223,7 @@ function sendRanges(state: PoseState, send: RowRunsSend, composer: PoseComposer 
   for (const parent of state.dropped)
     if (!state.composed.has(parent)) {
       composer?.link(parent, NONE, NONE, true)
-      if (!isModel(parent)) composeEnded(parent)
+      if (!composesOwn(parent)) composeEnded(parent)
     }
   state.dropped.clear()
   for (const [batch, range] of state.ranges) {

@@ -11,6 +11,8 @@ import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
 import { loadedModel } from './models/models.fixture.ts'
 import { placeModel, type LoadedModel } from './models/loadedModel.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 
 test('a canvas point aims at the shape the frame is drawn at, not the CSS box', () => {
   const camera = new Camera('perspective', { fov: 50 })
@@ -129,6 +131,14 @@ test('a hit on a node of no loaded model names that node', async () => {
   const mesh = new Object3D()
   const { loaded } = loadedModel([{ meshes: 0 }])
   assert.equal((await answerOf(mesh, 0, [loaded]))?.object, mesh)
+})
+
+test('a hit on an instanced mesh names the mesh and the placement hit, its rank among the matrices', async () => {
+  const trees = object.instanced(geometry.box(1, 1, 1), undefined, 8)
+  const hit = await answerOf(trees, 5, [])
+  assert.equal(hit?.object, trees)
+  assert.equal(hit?.instanceId, 5)
+  assert.equal('instanceId' in (await answerOf(new Object3D(), 5, []))!, false, 'a node none')
 })
 
 test('a hit on a row a cell placed names the source node the cell places, or the placed model', async () => {

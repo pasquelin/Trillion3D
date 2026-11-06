@@ -6,7 +6,7 @@ Thirteen families describe the scene:
 | ------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `geometry`          | shape alone                                                                                     | `geometry.sphere(1, 64, 32)`, `geometry.tube(math.path(points), 64, 0.2)`                                            |
 | `material`          | matter alone                                                                                    | `material.meshStandard({ color: 0x8899aa, metalness: 0.9 })`, `material.meshPhysical({ transmission: 1, ior: 1.5 })` |
-| `object`            | shape and matter, placed                                                                        | `object.mesh(geometry.sphere(1), steel)`, `object.group()`                                                           |
+| `object`            | shape and matter, placed                                                                        | `object.mesh(geometry.sphere(1), steel)`, `object.instanced(trunk, bark, 1e4)`, `object.group()`                     |
 | `light`             | lights                                                                                          | `light.ambient({ intensity: 0.2 })`, `light.spot({ outerConeAngle: 0.4, innerConeAngle: 0.1, distance: 30 })`        |
 | `camera`            | cameras                                                                                         | `world.camera = camera.perspective({ fov: 55, near: 0.1, far: 500 })`                                                |
 | `math`              | vectors, quaternions, boxes, paths                                                              | `math.vector3(0, 1, 0)`, `math.box3().setFromObject(set)`                                                            |
@@ -35,8 +35,10 @@ Eight more, because geometry is **cut into pages** moved in and out of memory:
 (`cpuFrameMs`, `pageLoads`, `pageBytesRead`) at zero and every measure `null`.
 
 The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`, `controls`,
-`onFrame`, `render`, `invalidate` and `dispose`. There is no level-of-detail object and no
-instanced or batched mesh type: DAG cut, instancing and draw grouping are native.
+`onFrame`, `render`, `invalidate` and `dispose`. There is no level-of-detail object and no batched
+mesh type: DAG cut, instancing and draw grouping are native — meshes of one shape and material are
+one batch; `object.instanced` places one at many matrices with no node each
+([instanced meshes](canvas-camera-and-teardown/instanced-meshes.md)).
 
 In a compiled scene, moving a node or its parent moves the reach of the bounce's rays and restarts
 bounce probe convergence, with no invalidation call.

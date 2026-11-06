@@ -21,6 +21,13 @@ walk leaves alone, and the placement's compose slot is the parent's.
   (`composedWorld`, a product of the parent's and the local matrix kept by `state.version`), never a
   second multiply that is written back.
 - Models and partition rows link before their rows are written, so no matrix is written for them.
+- An instanced mesh holds a batch of its own, row `i` its placement `i` (`session/world/batches.ts`
+  `rowsOf`): the mesh's world times the placement's matrix (`poses/poseSeat.ts` `instanceWorld`),
+  live while among its `count`. Written whole, its rows are linked to its world at their
+  placements' matrices, as a model's rows to the model's (`poses/poseInstances.ts`): a move sends
+  its world alone; a write of placements names their runs (`SceneLink.instances`), written and
+  linked again alone at the next apply; a flip of whether it is drawn or how it casts writes and
+  links them whole. Its parent is never composed, its rows join no merged cell.
 - A link is never refused for what reads its row: waves, soft bodies and skeletons read the composed
   world of their root; rows no root reads (a blended surface's, or a root a growth has not built yet)
   are composed for their readers (`compose/composeReaders.ts`) and handed to the roots pass once their

@@ -17,6 +17,7 @@ import type { RootTriangles } from '../../../../../sdk-core/src/page/taskContrac
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { offsetSwitchesSet } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import type { Batch } from '../batches.ts'
+import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import type { Merged } from './merged.ts'
 import type { Waiting } from './waiting.ts'
 import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
@@ -114,6 +115,7 @@ export function assemblyGroup(
     batch.cut.dynamic ||
     mesh.waves ||
     mesh.skeleton ||
+    isInstancedNode(mesh) ||
     readsObject(batch)
   )
     return null

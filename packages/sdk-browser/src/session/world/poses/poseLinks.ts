@@ -5,6 +5,7 @@ import { placementIndex, type LoadedModel } from '../models/loadedModel.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { NONE, touchRows, type PoseFrame, type PoseState } from './poseState.ts'
 import { writeSeat } from './poseSeat.ts'
+import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 
 /**
  * `model`'s rows: the model's world times each mesh's, written and noted for the session — or,
@@ -63,7 +64,8 @@ function linksOf(children: readonly Object3D[], seats: ReadonlyMap<Mesh, Seat>) 
   for (const child of children) {
     const seat = seats.get(child as Mesh)
     if (!seat || !seat.batch.rows || seat.row < 0 || child.children.length) return null
-    if ((child as Mesh).primitive === 'sprite') return null
+    // A sprite's row is no product of a world, an instanced mesh's are its placements'.
+    if ((child as Mesh).primitive === 'sprite' || isInstancedNode(child)) return null
     // A leaf the session composes is not walked by the pass: its pose is brought to its local
     // matrix by this read, the one the link carries.
     void child.worldMatrix

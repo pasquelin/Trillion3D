@@ -41,6 +41,9 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices) {
       poses.moved(node)
       state.assemblies.moved(node)
     },
+    /** Placements `from` to `to` of an instanced mesh were written, or drawn or no longer as its
+     *  count moved: their rows are written again before the next frame. */
+    instances: poses.instances,
     /** The row each seated mesh holds. */
     seats: batches.seats,
     poses,
@@ -118,7 +121,7 @@ function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const worldModels = createWorldModels(ranks)
   const batches = createWorldBatches(
-    poses.touch,
+    poses.touchRange,
     (entry, cut, twoSided) => materials.surfaceOf(entry, cut.drawn, twoSided),
     ranks,
     refused,
@@ -267,10 +270,12 @@ function plan(state: ContentsState) {
   const kept = batches.reopen()
   state.assemblies.reopened()
   scene.updateMatrixWorld()
+  // Each wearer writes the rows it holds, once: an instanced mesh's every placement at once.
   for (const batch of kept)
-    batch.owners.forEach(
-      (mesh, row) => mesh && poses.writeSeat(mesh, { batch, row }, shownIn(state, mesh)),
-    )
+    for (const mesh of batch.wearers) {
+      const seat = batches.seats.get(mesh)
+      if (seat && seat.row >= 0) poses.writeSeat(mesh, seat, shownIn(state, mesh))
+    }
   for (const model of members.models) {
     state.models.rootsOf(model) // its draws, its world DAG's pose among them: written with them
     poses.writeModel(state.models, model, rootedUnder(model, scene, true))

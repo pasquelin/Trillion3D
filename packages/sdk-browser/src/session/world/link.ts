@@ -3,7 +3,7 @@ import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { createWorldLights } from './lights.ts'
-import { isLightNode } from '../../scene/host/graph/kinds.ts'
+import { isInstancedNode, isLightNode } from '../../scene/host/graph/kinds.ts'
 import type { createWorldContents } from './contents.ts'
 import type { WorldSceneLink } from './scene.ts'
 import type { Batch } from './batches.ts'
@@ -31,6 +31,8 @@ type Parts = {
  */
 export function createWorldLink(parts: Parts): WorldSceneLink {
   const { contents, lights, schedule } = parts
+  // Rows written by their owner: the bounds and the frame follow.
+  const rowsWritten = () => (lights.boundsMoved(), parts.invalidate())
   return {
     pose(node: Object3D) {
       contents.moved(node)
@@ -62,21 +64,21 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       contents.moved(node)
       parts.invalidate()
     },
+    instances(node: Object3D, from: number, to: number) {
+      contents.instances(node, from, to)
+      rowsWritten()
+    },
     content(node: Object3D) {
       if (isLightNode(node)) return parts.relight()
       contents.stale(node as Mesh)
       lights.boundsMoved()
       schedule()
     },
-    seat: (node) => {
-      const seat = contents.seats.get(node as Mesh)
-      return seat && seat.batch.rows && seat.row >= 0 ? seat : null
-    },
+    seat: (node) => handSeat(contents, node),
     seatEpoch: () => contents.seatEpoch,
     placed(batch, from, to) {
       contents.poses.touchRange(batch as Batch, from, to)
-      lights.boundsMoved()
-      parts.invalidate()
+      rowsWritten()
     },
     // The background is what a sky light gives a scene without an atmosphere: the lights follow it.
     background() {
@@ -85,6 +87,15 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
     },
     sky: parts.sky,
   }
+}
+
+/** The row `node` is drawn from, for an owner writing rows by hand (`SceneLink.seat`): none while
+ *  it holds none, nor for an instanced mesh, whose rows are its placements', written from its
+ *  matrices alone. */
+function handSeat(contents: Parts['contents'], node: Object3D) {
+  if (isInstancedNode(node)) return null
+  const seat = contents.seats.get(node as Mesh)
+  return seat && seat.batch.rows && seat.row >= 0 ? seat : null
 }
 
 /** The link of a camera outside the scene: a move asks for a frame, nothing else. */

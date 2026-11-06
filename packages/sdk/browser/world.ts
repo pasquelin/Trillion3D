@@ -76,6 +76,7 @@ export { math } from '../../sdk-core/src/world/math/index.ts'
 export { Matrix3 } from '../../sdk-core/src/world/math/matrix3.ts'
 export { Matrix4 } from '../../sdk-core/src/world/math/matrix4.ts'
 export { Mesh } from '../../sdk-core/src/world/object/mesh.ts'
+export { InstancedMesh } from '../../sdk-core/src/world/object/instancedMesh.ts'
 export type { Primitive } from '../../sdk-core/src/world/object/mesh.ts'
 export type {
   MipMode,

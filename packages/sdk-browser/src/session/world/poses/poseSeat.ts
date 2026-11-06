@@ -1,9 +1,12 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Seat } from '../batches.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
-import { touchRows, type PoseState } from './poseState.ts'
+import { dropInstanceMarks, touchRows, type PoseState } from './poseState.ts'
 import { writePlacementRow } from '../../../placement/rows/rows.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
+import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
+import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
+import type { PageInstancedMesh } from '../../../geometry/pages/pageMesh.ts'
 
 /** A sprite's row, rewritten at every write (`spriteRow`). */
 const spriteScratch = new Float64Array(16)
@@ -31,9 +34,55 @@ function spriteRow(world: ArrayLike<number>) {
   return spriteScratch
 }
 
-/** Writes one seated mesh's world matrix — a sprite's row (`spriteRow`) — and flags into its
- *  row: whether it is shown and how it casts (`nodeCasting`). */
+/** Scratch of `instanceWorld`, then of `writeInstances`. */
+const local = new Float64Array(16),
+  placed = new Float64Array(16)
+
+/** Placement `at` of an instanced mesh in the world, into `out`: the mesh's world times the
+ *  placement's matrix, the one product of a world and a local matrix (`multiplyMatrix4`). */
+export function instanceWorld(out: Float64Array, mesh: PageInstancedMesh, at: number) {
+  copyMatrix4(local, mesh.instanceMatrix.array, 0, at * 16)
+  return multiplyMatrix4(out, mesh.matrixWorld.elements, local)
+}
+
+/**
+ * Writes placements `from` to `to` of a seated instanced mesh into their rows: each at its world
+ * (`instanceWorld`), shown while the mesh is and the placement is among the `count` drawn, casting
+ * as the mesh does. The rows written are named once, as one run.
+ */
+export function writeInstances(
+  state: PoseState,
+  mesh: PageInstancedMesh,
+  seat: Seat,
+  shown: boolean,
+  from: number,
+  to: number,
+) {
+  const rows = seat.batch.rows
+  const last = Math.min(to, mesh.instanceMatrix.count - 1)
+  if (!rows || seat.row < 0 || last < from) return
+  const casting = nodeCasting(mesh),
+    drawn = mesh.count
+  for (let at = from; at <= last; at++)
+    writePlacementRow(
+      rows,
+      seat.row + at,
+      instanceWorld(placed, mesh, at),
+      shown && at < drawn,
+      casting,
+    )
+  touchRows(state, seat.batch, seat.row + from, seat.row + last)
+}
+
+/** Writes one seated mesh's world matrix — a sprite's row (`spriteRow`), an instanced mesh's
+ *  placements (`writeInstances`) — and flags into its row: whether it is shown and how it casts
+ *  (`nodeCasting`). */
 export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, shown: boolean) {
+  if (isInstancedNode(mesh)) {
+    // Every placement written: the runs written since are no longer to write.
+    dropInstanceMarks(state, mesh)
+    return writeInstances(state, mesh, seat, shown, 0, mesh.instanceMatrix.count - 1)
+  }
   const rows = seat.batch.rows
   if (!rows || seat.row < 0) return
   const world = mesh.matrixWorld.elements

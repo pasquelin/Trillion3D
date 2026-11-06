@@ -4,7 +4,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { SceneFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
 import { drawnCount } from '../../../../sdk-core/src/world/math/box3.ts'
-import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import { instanceWorld } from './poses/poseSeat.ts'
 import { isInstancedNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 
 /** The fog volume calls of a session (`api/fogVolumeApi.ts`) the world writes its objects through. */
@@ -22,8 +22,7 @@ function shown(node: Object3D | null): boolean {
 }
 
 /** The world matrix of each placement of an instanced mesh, `scratch` held between them. */
-const placed = new Float64Array(16),
-  composed = new Float64Array(16)
+const composed = new Float64Array(16)
 
 /** The records a mesh with a volume material is, one for the mesh and one for each placement of an
  *  instanced one, or none while its geometry holds no vertex or its material gives an output out
@@ -40,8 +39,7 @@ function recordsOf(mesh: Mesh, ids: string[], refused: (mesh: Mesh, error: unkno
     return ids.map((id, at) => {
       let matrix = mesh.matrixWorld.elements
       if (instanced) {
-        placed.set(mesh.instanceMatrix.array.subarray(16 * at, 16 * at + 16))
-        matrix = multiplyMatrix4(composed, matrix, placed)
+        matrix = instanceWorld(composed, mesh, at)
       }
       return {
         id,
