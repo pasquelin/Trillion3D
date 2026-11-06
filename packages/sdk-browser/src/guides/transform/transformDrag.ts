@@ -21,9 +21,9 @@ const moveRay = new Ray(),
   parentTurn = new Quaternion()
 /** The words of the view a hover was picked under: the camera's world matrix, then the handles'. */
 const VIEW_WORDS = 32
-/** The material a handle wears: its axis, the axis a plane square faces, or the centre's. */
-const colourOf = (h: TransformHandle): 'x' | 'y' | 'z' | 'xyz' =>
-  h.length !== 2 ? (h as 'x') : (['x', 'y', 'z'] as const).find((c) => !h.includes(c))!
+/** The materials lit with a handle: its own, and for a plane square the axes it acts along. */
+const litWith = (h: TransformHandle) =>
+  h.length === 2 ? [h, h[0] as TransformHandle, h[1] as TransformHandle] : [h]
 
 /** What the pointer reads of the control it drives. */
 type Control = {
@@ -78,8 +78,8 @@ function createHighlight(parts: Parts, control: Control) {
   return {
     set(next: TransformHandle | null) {
       if (next === lit) return
-      if (lit) parts.materials[colourOf(lit)].color.set(parts.colours[colourOf(lit)])
-      if (next) parts.materials[colourOf(next)].color.set(parts.colours.active)
+      if (lit) for (const h of litWith(lit)) parts.materials[h].color.set(parts.colours[h])
+      if (next) for (const h of litWith(next)) parts.materials[h].color.set(parts.colours.active)
       lit = next
       control.repaint()
     },
