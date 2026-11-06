@@ -27,10 +27,11 @@ type Resolved = { cut: Cut; entry: MaterialEntry } | null
  * a row of its batch (`seat`, synchronous, before a frame). What the scene gains after the session
  * opened joins it in place — full rows grown (`growHeld`), a resource it does not read handed to it
  * (`joinNew`), a model with its partitions (`models/modelJoin.ts`) —, and what the session cannot
- * take is said by name (`noticeRefused`): the scene never asks for an opening.
+ * take is said by name (`noticeRefused`): the scene never asks for an opening. Its cells merge once
+ * quiet on `clock`, a world's on a fixed time step (`assemblies/assemblyState.ts`), else the wall clock.
  */
-export function createWorldContents(scene: Object3D, notices: WorldNotices) {
-  const state = newContentsState(scene, notices)
+export function createWorldContents(scene: Object3D, notices: WorldNotices, clock?: () => number) {
+  const state = newContentsState(scene, notices, clock)
   const { cuts, materials, poses, batches, members, stale } = state
   return {
     cuts,
@@ -141,7 +142,11 @@ function createModelWatch() {
 
 /** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
  *  and joins built over them. */
-function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState {
+function newContentsState(
+  scene: Object3D,
+  notices: WorldNotices,
+  clock: (() => number) | undefined,
+): ContentsState {
   const cuts = createWorldCuts(notices),
     materials = createWorldMaterials(),
     poses = createWorldPoses()
@@ -164,6 +169,7 @@ function newContentsState(scene: Object3D, notices: WorldNotices): ContentsState
       writeOwner: (owner) => writeRow(state, owner),
       hold: (cut, held) => cuts.hold(cut, held),
       release: (cut) => cuts.release(cut),
+      clock,
     }),
     ...{ scene, notices, cuts, materials, poses, ranks },
     models: worldModels,

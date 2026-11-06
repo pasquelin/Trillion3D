@@ -8,6 +8,7 @@ import {
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { imageTimeMs } from '../../materials/graph/clocks.ts'
 import {
   occlusionDistances,
   sizeForTraces,
@@ -99,7 +100,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     ),
     settings: {} as GlobalDistanceFieldSettings,
     reflections: createReflectionSettingsReader(),
-    time: performance.now(),
+    time: imageTimeMs(rt),
     skyLight: undefined,
     occlusion: createSkyOcclusionState(),
     moving: (rank) => rt.lights.mobility.moves(rank),
@@ -118,7 +119,7 @@ export function encodeDistanceFields(
   if (rt.views.active !== rt.views.main) return
   const state = stateOf(rt, device)
   if (!state) return
-  const now = performance.now()
+  const now = imageTimeMs(rt)
   const delta = imageStep(now, state.time)
   state.time = now
   resolveSettingsInto(GLOBAL_DISTANCE_FIELD_RULES, rt.context, state.settings)

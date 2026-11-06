@@ -64,6 +64,14 @@ export interface WorldOptions extends SettingOptions {
    *  advance, so every image is drawn on one phase of the sequences and two worlds of one pose
    *  compare. Everything else keeps running. @defaultValue false */
   freezeTemporalSequences?: boolean
+  /** A test setting, the reference's fixed time step (`-FixedTimeStep`): each frame, the world lives
+   *  this many milliseconds, whatever the wall clock — its clips, controllers and physics, the
+   *  time its materials and its exposure read, how long a placement has stood still before its cell
+   *  is merged, the steps of the distance field's update —, so two runs of one
+   *  sequence of frames live one sequence of times. A finite number above zero
+   *  (`INVALID_FIXED_TIME_STEP` else).
+   *  @defaultValue undefined, the wall clock */
+  fixedTimeStep?: number
 }
 
 /**
@@ -83,5 +91,6 @@ export const sessionOptions = (
   signal: options.signal,
   importedLights: false,
   freezeTemporalSequences: options.freezeTemporalSequences,
+  fixedTimeStep: options.fixedTimeStep,
   ...held,
 })
