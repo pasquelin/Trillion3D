@@ -59,11 +59,16 @@ fn spCacheHeld(cover:CacheCoverage,P:vec3f){
 const cacheFacingWgsl = `/** A point of a surface of normal \`N\`, just under it: a floor that stands on the probes' lattice, as a ground at zero does, then keeps the probes in its plane, whichever way the depth rounds. */
 fn spCacheUnder(P:vec3f,N:vec3f)->vec3f{return P-N*0.02;}
 /** Of the probes gathered round \`P\`, under a surface of normal \`N\`, those on its side. One behind it stands in the wall the surface belongs to, and its rays, which
- *  start a cell's diagonal away, are still inside for every direction along the wall: it would answer black for the light that comes along the street. A point no probe faces keeps them all. */
+ *  start a cell's diagonal away, are still inside for every direction along the wall: it would answer black for the light that comes along the street. A point no probe faces keeps them all.
+ *  Each is read as if it stood in the surface's plane: from a probe the surface lies under, a ray of its side crosses more than half of the sphere of \`spCacheProbe\`, and the correction, which adds
+ *  to one over the whole sphere and balances only between the probes on both sides of the point, would brighten what lights the surface by up to half, or darken it by as much from those behind alone. */
 fn spCacheKeepFacing(P:vec3f,N:vec3f){
  var facing=0u;
  for(var lane=0u;lane<8u;lane++){
-  if(cacheNow.corner[lane]!=0u&&dot(cacheNow.place[lane]-P,N)>=0.0){facing|=1u<<lane;}
+  if(cacheNow.corner[lane]==0u){continue;}
+  let along=dot(cacheNow.place[lane]-P,N);
+  if(along>=0.0){facing|=1u<<lane;}
+  cacheNow.place[lane]-=N*along;
  }
  if(facing==0u){return;}
  for(var lane=0u;lane<8u;lane++){
