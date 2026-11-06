@@ -26,7 +26,9 @@ because the canvas cannot serve them (§ 21.2 and § 21.4 of the WebGPU specific
 - A still view filling the canvas draws nothing again: the buffer keeps its pixels, dither included,
   until a texture is taken (`presenter.holds`, `frame/loop/hold.ts`).
 - Sizing the canvas replaces its buffer too. So once it has shown an image, the presenter sizes it,
-  with the image drawn over it in the same task (`gpu/core/drawingSize.ts`): a resize keeps the last
-  image on screen, stretched to the canvas's box, while the device grants the targets of the new
-  size, and a held frame never presents targets granted meanwhile, which hold no image yet
-  (`gpu.composedDisplay`, read by `freshDisplay`, `frame/io/displayRead.ts`).
+  with the image drawn over it in the same task (`gpu/core/drawingSize.ts`), and a held frame never
+  presents targets granted meanwhile, which hold no image yet (`gpu.composedDisplay`, read by
+  `freshDisplay`, `frame/io/displayRead.ts`). The targets of a new size are made in the frame that
+  asks them. While the size keeps moving the session's own loop keeps them and the buffer, draws at
+  the box's shape and lets the browser scale the buffer to the box
+  (`frame/prepare/displayMoving.ts`).

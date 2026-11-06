@@ -106,6 +106,7 @@ function optionContext(session: ExplorerSession) {
   return {
     maxResidentPages: options.maxResidentPages,
     pixelError: options.pixelError,
+    ownLoop: explorerSwitch(options, 'interactive'),
     pixelRatio: () => pixelRatioOf(options),
     worldClock: options.worldClock,
     why: options.why,

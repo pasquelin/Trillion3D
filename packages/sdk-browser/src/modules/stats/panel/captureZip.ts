@@ -1,7 +1,7 @@
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { TimeImage } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { WhyImage } from '../../../diagnostic/why/types.ts'
-import { pictureSize, type Captured, type Definition, type KeptImage } from './capture.ts'
+import { pictureOfCanvas, type Captured, type Definition, type KeptImage } from './capture.ts'
 import { clockOf, clockText } from './dom.ts'
 import { zip } from './zip.ts'
 
@@ -16,7 +16,7 @@ import { zip } from './zip.ts'
  *  whole. The image presented, not `capture.surface`'s: that one draws the view again offscreen,
  *  a new image. */
 export function pictureOf(canvas: HTMLCanvasElement, definition: Definition) {
-  const size = pictureSize(definition, canvas.width, canvas.height)
+  const size = pictureOfCanvas(definition, canvas)
   const options = { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high' }
   const picture = { size, png: Promise.resolve<Blob | null>(null), error: null as unknown }
   picture.png = createImageBitmap(canvas, options as ImageBitmapOptions)

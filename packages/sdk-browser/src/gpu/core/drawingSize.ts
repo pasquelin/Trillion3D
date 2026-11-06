@@ -1,11 +1,11 @@
 /**
  * THE SIZE A CANVAS IS DRAWN AT, apart from the drawing buffer it has. Sizing a canvas blanks it,
- * and the targets of a new size are asked of the device, an answer that comes frames later: a
- * canvas sized as soon as its box moved would show nothing all that time. So while a canvas shows
- * an image, a new size is only asked (`askDrawingSize`): what the session draws at reads it
- * (`drawingSize`), and the canvas takes it with the first image presented at it
- * (`presentDrawingSize`, the presenter's), the image drawn over it in the same task — meanwhile it
- * keeps the last image, stretched to its CSS box. While it shows none, nothing is lost: it is
+ * and an image of a new size may come frames later: a canvas sized as soon as its box moved would
+ * show nothing all that time. So while a canvas shows an image, a new size is only asked
+ * (`askDrawingSize`): what the session draws at reads it (`drawingSize`), and the canvas takes it
+ * with the first image presented at it (`presentDrawingSize`, the presenter's), the image drawn over
+ * it in the same task — meanwhile its buffer stays, scaled to its CSS box, while the size moves too
+ * (`../../frame/prepare/displayMoving.ts`). While it shows none, nothing is lost: it is
  * sized at once, so the session's first measure still sees whether its box follows its buffer
  * (`../../session/interactiveResize.ts`). The views drawn on canvases of their own are sized by
  * their presenters the same way.
