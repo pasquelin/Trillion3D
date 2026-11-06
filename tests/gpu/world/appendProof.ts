@@ -1,12 +1,13 @@
 // What the append-in-place proofs share: a world opened on the proofs' canvas and lights, the image
 // it draws, and the comparison of a world a source joins while it runs with a world opened on all of
 // its sources at once.
+import { meanShift, windowShifts } from '../../kit/device/imageShift.ts'
+import { referenceDiff } from '../../../bench/runner/references/imageDiff.ts'
 import { createHash } from 'node:crypto'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import { gaps } from '../../kit/device/patternImage.ts'
 import { settleBy } from './proofWorld.ts'
 
 export type World = ReturnType<typeof createWorld>
@@ -57,6 +58,8 @@ export function open() {
     pixelRatio: 1,
     temporalAntialiasing: false,
     renderScale: 1,
+    // The reference's fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
+    fixedTimeStep: 1000 / 60,
   })
   world.exposure = 1
   world.scene.add(
@@ -84,18 +87,36 @@ export async function changed(world: World, before: string) {
 /** What a case adds to a world: meshes at once, models once they are loaded. */
 type Content = (world: World) => void | Promise<void>
 
-/** How far apart the images two worlds hold lie, channel by channel (`gaps`), and their sizes: what
- *  `appendCases` bounds by `ONE_STEP`. */
+/** How far apart the image `grown` holds lies from the one `opened` holds, its reference: the house
+ *  measures (`referenceDiff`: the pixels apart, the largest, mean and 99.9th-percentile channel
+ *  errors, the mean LDR-FLIP), the mean shift of each channel and the largest shift and error of a
+ *  window (`imageShift.ts`): what `appendCases` bounds. */
 export async function apartOf(grown: World, opened: World) {
   const grownPixels = new Uint8Array(await sessionOf(grown).capture()),
     openedPixels = new Uint8Array(await sessionOf(opened).capture())
-  return { ...gaps(grownPixels, openedPixels), sizes: [grownPixels.length, openedPixels.length] }
+  const capture = (body: Uint8Array, { canvas }: World) => {
+    if (body.length !== canvas.width * canvas.height * 4)
+      throw new Error(
+        `a capture of ${body.length} bytes for a canvas of ${canvas.width}×${canvas.height}`,
+      )
+    return { body: Buffer.from(body), w: canvas.width, h: canvas.height }
+  }
+  return {
+    diff: referenceDiff(
+      { name: 'the fresh open', capture: capture(openedPixels, opened) },
+      capture(grownPixels, grown),
+    ),
+    shift: meanShift(grownPixels, openedPixels),
+    window: windowShifts(grownPixels, openedPixels, grown.canvas.width),
+  }
 }
 
 /** A world opened on `held`, then `added` joining it while it runs, against a world opened on
  *  both — their models loaded in one burst, one session opened on them all —: the images, how far
- *  apart the two settled images lie channel by channel (`gaps`), and the sessions the first was
- *  opened with, before and after. */
+ *  apart the two settled images lie (`apartOf`), and the sessions the first was opened with, before
+ *  and after. The two worlds live different numbers of frames, so different times: their scenes hold
+ *  nothing that moves with time — no clip, no material driven by time, waves whose clock stands (no
+ *  physics water sets it), the exposure fixed —: what they draw is one image whatever its time. */
 export async function joined(held: Content, added: Content) {
   const grown = open()
   try {
