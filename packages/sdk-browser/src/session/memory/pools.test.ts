@@ -55,6 +55,29 @@ test('the pool shrinks to the scene or the page cap, the root cover always besid
   )
 })
 
+test('the pressure reads the slots the budget pays for, however few the scene takes', () => {
+  // A scene of ten pages asking for all of them fills its own pool, never the budget: the
+  // reference reads its pressure against its pool's pages, whatever the scene.
+  const at = (more: { uniquePages: number } & Partial<Parameters<typeof geometryPoolFor>[0]>) =>
+    geometryPoolFor({ budgetBytes: 512 * MIB, pageBytes: 1500, rootPages: 2, ...more })
+  const small = at({ uniquePages: 10 })
+  assert.deepEqual([small.slots, small.budgetSlots], [10, Math.floor((512 * MIB) / 1500) + 2])
+  const capped = at({ uniquePages: 10, maxResidentPages: 64 })
+  assert.deepEqual([capped.slots, capped.budgetSlots], [10, 66])
+  const limits = { maxBufferSize: 1 * MIB, maxStorageBufferBindingSize: 4 * MIB }
+  const device = at({ uniquePages: 10, limits })
+  assert.deepEqual([device.slots, device.budgetSlots], [10, 2 + Math.floor((MIB - 3000) / 1500)])
+  // A scene past the budget: the slots the pool holds.
+  const large = at({ uniquePages: 1_000_000 })
+  assert.equal(large.budgetSlots, large.slots)
+  const held = at({ uniquePages: 1_000_000, limits })
+  assert.deepEqual([held.budgetSlots, held.clamp], [held.slots, 'device-limit'])
+  // A catalogue held at its pages' own sizes, where the widest's slots would not fit the device:
+  // the pool holds it all, so the requests are read against it all.
+  const homes = at({ uniquePages: 2000, homeBytes: MIB / 2, limits })
+  assert.deepEqual([homes.slots, homes.budgetSlots, homes.clamp], [2000, 2000, 'scene'])
+})
+
 test('only the device limit bounds the pool, and it refuses only when even the roots do not fit', () => {
   const limits = { maxBufferSize: 1 * MIB, maxStorageBufferBindingSize: 4 * MIB }
   const pool = geometryPoolFor({

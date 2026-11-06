@@ -1,5 +1,6 @@
 import type { TexturePool } from '../../geometry/residency/memoryBudgets.ts'
 import type { RootSlots } from '../../geometry/pages/pool/placement.ts'
+import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 
 /**
  * Engine memory budgets: FIXED-size pools, set by the host and never read off
@@ -82,6 +83,11 @@ export type PoolClamp =
   /** Bytes requested by the host for the streaming slots: the root cover's are beside them. */
   budgetBytes: number
   /** Streaming page slots: the streaming slots and the root cover's grains. */ slots: number
+  /** The slots the pool holds for a scene of any size — the budget's streaming slots under the
+   *  page cap and the device, and the root cover's grains —, however few a scene takes, never under
+   *  `slots`: what the pool's pressure reads the requests against (`pressureSlots`,
+   *  `../../geometry/residency/poolPressure.ts`). */
+  budgetSlots: number
   /** Bytes per streaming slot: the widest streaming page's. */ pageBytes: number
   /** The root cover's grains among the slots, behind the streaming ones, and the bytes of each
    *  (`../../geometry/pages/pool/placement.ts`). */
@@ -155,9 +161,9 @@ export function geometryPoolFor(options: {
       ? homeBytes
       : (n - roots.slots) * pageBytes + rootBytes
   const deviceBytes = storageBufferCap(limits)
+  const deviceSlots =
+    deviceBytes < rootBytes ? 0 : roots.slots + Math.floor((deviceBytes - rootBytes) / pageBytes)
   if (held(slots) > deviceBytes) {
-    const deviceSlots =
-      deviceBytes < rootBytes ? 0 : roots.slots + Math.floor((deviceBytes - rootBytes) / pageBytes)
     if (deviceSlots >= floor) slots = deviceSlots
     else if (held(uniquePages) <= deviceBytes) slots = uniquePages
     else
@@ -166,7 +172,8 @@ export function geometryPoolFor(options: {
       )
     clamp = 'device-limit'
   }
-  return { budgetBytes, slots, pageBytes, roots, allocatedBytes: held(slots), clamp }
+  const budgetSlots = clampLowWins(floor + streaming, slots, deviceSlots)
+  return { budgetBytes, slots, budgetSlots, pageBytes, roots, allocatedBytes: held(slots), clamp }
 }
 
 /** What a host can change mid-session; a missing field keeps its value. */

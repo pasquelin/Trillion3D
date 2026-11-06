@@ -20,7 +20,7 @@ import { hostPages, paceFrame, pumpOn } from './queueInstalls.ts'
  *    depend on, one higher per group; the started or resident ones move to the end of the use order
  *    (`./streamedPages.ts`), the views' requests first, in their order.
  * 2. The pool's pressure on the quality (`./poolPressure.ts`): the unique requests against the
- *    streaming pool's slots.
+ *    streaming slots it reads them against (`pressureSlots`).
  * 3. The root cover's missing streaming pages a later holder brought are loaded, first
  *    (`loadCover`, `./queueStarts.ts`), a root page into a free root grain: those it finds none
  *    for (`rootsShort`) wait for the root region to grow (`../../frame/io/memory.ts`,

@@ -91,7 +91,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   already started or resident move to the use order's end, views' own first. `prefetch` (residency
   queue's third argument) asks pages at a caller priority, kept up to 0xffffffe0, none at 0; left
   out, asked ahead of every view's request, nearer deadline higher.
-- Unique requests, as percent of streaming pool slots, scale the cut's screen error (GPU cut divides
+- Unique requests, as percent of the streaming slots the budget pays for (`pressureSlots`), scale the cut's screen error (GPU cut divides
   its pixel threshold by it): over `streamingQualityMaxPoolPercent` (85) two updates running, scale
   falls 3 % an update to `streamingQualityMinScale` (0.3); under `streamingQualityMinPoolPercent`
   (70) thirty updates running, rises 1 % an update to 1.
