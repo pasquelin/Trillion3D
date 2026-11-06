@@ -3,7 +3,7 @@
 // its session runs (`append/webgpuAppend.ts`, `deformation/growth.ts`), and the image is the one of
 // a world opened on all of them at once. A generated scene: no file of the site.
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
-import { joined, row, type World } from './appendProof.ts'
+import { apartOfImages, joined, row, type Image, type World } from './appendProof.ts'
 import {
   ball,
   cloth,
@@ -131,7 +131,8 @@ function posedMorphs(world: World, weights: number[]) {
  *  draws its own pose, so the three differ, and each is stable (a fresh open and a grown world
  *  agree on it). */
 export async function runPoses() {
-  const images = []
+  const results = [],
+    fresh: Image[] = []
   for (const weights of [
     [0.2, 0.9],
     [0.9, 0.2],
@@ -140,12 +141,19 @@ export async function runPoses() {
     const result = await joined(
       held((world) => posedMorphs(world, weights)),
       (world) => row(world, ball, paint, -9, 1),
+      (_, opened) => void fresh.push(opened),
     )
-    images.push(result)
+    results.push(result)
   }
   return {
-    opened: images.map((image) => image.opened),
-    agree: images.map((image) => image.after === image.opened),
-    sessions: images.map((image) => image.sessions),
+    // Each joined image is its fresh open's, within the noise its feedback leaves; and each pose's
+    // image lies beyond those bounds from the others', what a row drawn in another's pose would show.
+    apart: results.map((result) => result.apart),
+    poses: [
+      apartOfImages(fresh[0], fresh[1]),
+      apartOfImages(fresh[0], fresh[2]),
+      apartOfImages(fresh[1], fresh[2]),
+    ],
+    sessions: results.map((result) => result.sessions),
   }
 }

@@ -11,7 +11,7 @@ import {
   assertSoundProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
-import { appendCases } from './appendCases.ts'
+import { appendCases, assertApart, type Apart } from './appendCases.ts'
 
 appendCases('appendDeformPage.ts', 'appendDeform', [
   ['a skinned geometry in a session that moves nothing', 'runSkinnedFirst'],
@@ -32,8 +32,9 @@ appendCases('appendDeformPage.ts', 'appendDeform', [
 ])
 
 interface PosesResult extends PageProofResult {
-  opened: string[]
-  agree: boolean[]
+  apart: Apart[]
+  poses: Apart[]
+  sessions: number[][]
 }
 
 test('rows of one batch posed differently draw each its own pose, stably', async () => {
@@ -43,10 +44,16 @@ test('rows of one batch posed differently draw each its own pose, stably', async
     'runPoses',
   )) as PosesResult
   assertSoundProof(result)
-  assert.equal(
-    new Set(result.opened).size,
-    3,
-    'two rows, either pose order, or alike: three images',
+  for (const sessions of result.sessions)
+    assert.deepEqual(sessions, [1, 1], 'the session was never opened again')
+  // Each joined image is its fresh open's (`assertApart`), and the three poses' images lie beyond
+  // those bounds from one another, pair by pair: the bounds see a row drawn in another's pose.
+  for (const apart of result.apart) assertApart(apart)
+  result.poses.forEach((poses, pair) =>
+    assert.throws(
+      () => assertApart(poses),
+      { name: 'AssertionError', message: /not the same image|shifted|moved/ },
+      `the poses of pair ${pair} lie beyond the bounds`,
+    ),
   )
-  assert.deepEqual(result.agree, [true, true, true])
 })
