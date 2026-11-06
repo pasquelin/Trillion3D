@@ -38,6 +38,7 @@ import {
   holdCatalogueCover,
 } from '../../frame/prepare/catalogueGrowth.ts'
 import { growWebgpuPagePool } from '../../frame/io/memory.ts'
+import { fetchHostPages } from '../../frame/io/hostPages.ts'
 import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
 import { blendRefusal, prepareBlendGrowth } from '../../blend/growth.ts'
 import { prepareDeformationGrowth } from '../../deformation/growth.ts'
@@ -81,6 +82,13 @@ export async function joinCatalogued(
   const { grown, cover } = growCatalogue(rt, into)
   if (!(await growWebgpuPagePool(rt, grown))) return 'the device refused the size of the page pool'
   if (closed(rt)) return CLOSED
+  // The cover's pages served from memory — a geometry cut at run time — are read from the host
+  // first, as the open's cover is (`../../frame/loop/bootstrap.ts`): the pool loads the cover at once,
+  // and a page it found without its bytes would be refused for good.
+  const unread = () => cover.filter((page) => !rt.services.hasBytes(page))
+  const read = await fetchHostPages(rt, unread()).catch(() => undefined)
+  if (closed(rt)) return CLOSED
+  if (read !== 0 || unread().length) return 'the host gave no bytes for the pages of its cover'
   holdCatalogueCover(rt, cover)
   rt.setup.blendCopies.push(...copies)
   joinGrownRoots(rt, into.roots, copies)

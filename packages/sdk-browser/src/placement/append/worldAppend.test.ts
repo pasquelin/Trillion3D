@@ -79,3 +79,19 @@ test('a primitive the session does not hold joins in the room the cut kept, what
     ),
   )
 })
+
+test('a joined primitive whose page is served from memory has its bytes read from the host before its cover is held', async () => {
+  const world = await session(1)
+  try {
+    const asked: string[] = []
+    world.rt.context.readPage = async (url) => (asked.push(url), new Uint32Array([0, 1, 2]))
+    assert.equal((await world.join(1, primitive(8, 'fresh'))).refused, undefined)
+    assert.deepEqual(asked, ['fresh'], 'its page asked of the host, once')
+    assert.ok(world.rt.setup.sourceBytes.has('fresh'), 'its bytes at hand for the pool')
+    // A page whose bytes the session holds already is asked of no one.
+    assert.equal((await world.join(1, primitive(9, 'other'))).refused, undefined)
+    assert.deepEqual(asked, ['fresh'])
+  } finally {
+    world.dispose()
+  }
+})
