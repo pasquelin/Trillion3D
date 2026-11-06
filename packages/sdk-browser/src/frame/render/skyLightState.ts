@@ -62,6 +62,17 @@ export function setSkyLightSource(rt: WebgpuPagesRuntime, source: SkyLightSource
   }
 }
 
+/** Whether this image makes the capture: the main view's, which is drawn first each frame. A view drawn
+ *  beside it, or a capture of the image aside, only reads the light: the capture is the scene's, made
+ *  once a frame, from the air and the clouds of the main view. */
+export const makesCapture = (rt: WebgpuPagesRuntime) =>
+  rt.views.active === rt.views.main && !rt.capture.capturing
+
+/** Whether the view that makes the sky light's capture (`makesCapture`) draws on for it to show what it
+ *  reads: the sky meshes moved (`oweCubes`). No other view advances it, nor waits on it. */
+export const skyCaptureOwed = (rt: WebgpuPagesRuntime) =>
+  makesCapture(rt) && skyLightStateOf(rt).capture?.owed === true
+
 /**
  * Whether the bounce probes must wait for the sky: the scene has a sky light that captures in real time and no
  * cube of it is ready yet — the probes would hold a sky of none, and the surfaces they answer be dark until

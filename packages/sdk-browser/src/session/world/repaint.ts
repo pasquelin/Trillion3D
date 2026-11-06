@@ -26,7 +26,8 @@ import type {
  *  and `depthWrite` its pipeline, `vertexColors` which surface its wearers take,
  *  `transparentShadow` the translucent object shadows' casters (`materials/surface/transparentShadow.ts`),
  *  `allowNegativeEmissive` the program of its graph (`compileGraph`), `cloudFog`
- *  the programs of the blended pass (`blend/cloudFogText.ts`), `contactShadows` those of the blended pass too
+ *  the programs of the blended pass (`blend/cloudFogText.ts`), `sky` the pass that draws it and the views
+ *  that read it (`blend/sceneRefresh.ts`), `contactShadows` those of the blended pass too
  *  (`materials/surface/blendLightSource.ts`: `contactShadowsOf`), `translucencyLighting` those of the
  *  blended pass too (`blend/pipelines.ts`: `translucencyVolumeOf`), `translucencyPass` the pass its
  *  items' records name (`blend/items.ts`), and the three `translucent…Shadow` ones
@@ -50,6 +51,7 @@ const LAYOUT = new Set([
   'transparentShadow',
   'allowNegativeEmissive',
   'cloudFog',
+  'sky',
   'contactShadows',
   'translucencyLighting',
   'translucencyPass',

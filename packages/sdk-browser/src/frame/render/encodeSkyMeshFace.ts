@@ -52,6 +52,9 @@ export function encodeSkyMeshFace(rt: WebgpuPagesRuntime, device: GPUDevice, cam
     capture = rt.views.active.overrides.skyMeshCapture
   const [width, height] = gpu.targetSize
   followTargets(rt)
+  // A face draws no opaque cluster: no cut of its reads a pyramid, and none is owed (`unsettled.ts`),
+  // whatever its targets just did (`invalidateOccluderHistory`).
+  rt.run.noOccluderHistory = false
   withRenderEncoder(rt, device, (encoder) => {
     // The pre-exposure of one the cube layer is kept at (`SkyMeshes.drawFace` multiplies it by the capture's), the tiles none.
     fillDirectParams(rt, cam, lights.store.environment)
