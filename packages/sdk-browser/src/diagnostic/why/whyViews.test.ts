@@ -37,9 +37,10 @@ test('a page view that alone moved names its move on its own image, never on the
   renderWebgpuView(rt, view, awayCamera(), 1)
   for (let i = 0; i < 2; i++) renderWebgpuPages(rt, camera())
   const images = reader.read()!.images
+  // Its targets made in the frame that draws it (`targetGrant.ts`, `askNow`): its own cause too.
   assert.deepEqual(
     images.filter(({ role }) => role === 'pageView').flatMap(({ causes }) => causes),
-    ['cameraCut', 'viewMoved'],
+    ['cameraCut', 'viewMoved', 'targetsMade'],
   )
   assert.deepEqual(
     images.filter(({ role }) => role === 'main').flatMap(({ causes }) => causes),

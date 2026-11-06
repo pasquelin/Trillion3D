@@ -27,6 +27,7 @@ import { followTessellation } from '../tessellation/follow.ts'
 import type { Tessellation } from '../tessellation/tessellation.ts'
 import type { TessellationCapacity } from '../tessellation/uniform.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
+import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
 import {
   RASTER_BINNING_PASS,
@@ -66,12 +67,12 @@ export function createGpuRaster(
   const wide = hasWideAtomics(device)
   const { targetBytes, work, lists } = rasterBuffers(device, width, height, capacity)
   const hardware = wide ? undefined : hardwareTarget(device, width, height)
-  const { layouts, ...pipelines } = rasterPipelines(device, rasters, wide)
+  const { layouts, ...pipelines } = rasterPipelines(device, rasters)
   // The lists are read live: a growth puts another buffer in place.
   const bindings = createRasterBindings(device, layouts, work, () => r.lists, wide)
   const r: Raster = {
     ...{ work, lists, capacity, targetBytes, wide, ...pipelines },
-    exported: createRasterExport(device, wide, work, width, height, hardware?.view),
+    exported: createRasterExport(device, work, width, height, hardware?.view),
     bindings,
     group: undefined,
     tessellation: undefined,
@@ -305,7 +306,12 @@ export function rasterLayoutEntries(): GPUBindGroupLayoutEntry[] {
   ]
 }
 
-function rasterPipelines(device: GPUDevice, rasters: GraphRasters, wide: boolean) {
+/** The raster's pipelines, made once a device and a set of graph outputs: of no size, they are
+ *  never compiled again for a raster made at another — a resize draws its first image at once. */
+const rasterPipelines = oncePerDeviceKey(rasterPipelinesOf)
+
+function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
+  const wide = hasWideAtomics(device)
   // The masks and the offsets the session's surfaces wear, held at its open.
   const wpo = visibilityWpo(rasters)
   const rasterLayout = device.createBindGroupLayout({ entries: rasterLayoutEntries() })

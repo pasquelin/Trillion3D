@@ -13,6 +13,8 @@ import { DEPTH_CLEAR } from '../../camera/depthConvention.ts'
 import { VIS_UNIFORM_BYTES } from '../../gpu/bind/bindLayout.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import {
   RASTER_DEPTH_EXPORT_PASS,
   RASTER_OCCLUDER_HIZ_PASS,
@@ -123,19 +125,19 @@ const RESOLVE_PASS: GPUComputePassDescriptor = { label: RASTER_RESOLVE_PASS }
  * `encodeDepth` writes level zero alone, for a build of a pyramid that reads it there (the primed
  * one's); the image's own builds read the buffer (`../hiz/gpu/workDepthSource.ts`). `encodeClose`
  * closes the image: the identifiers and the shading masks the surface passes classify by and, in a
- * render pass of its own, the scene's depth attachment (`depthExportShader`). `wide` is the
- * device with the 64-bit word; without it the hardware raster's depth and identifiers
- * (`hardware`) merge into what the buffer holds.
+ * render pass of its own, the scene's depth attachment (`depthExportShader`). On a device with
+ * the 64-bit word (`wide`, read off it) the buffer holds both; without it the hardware raster's
+ * depth and identifiers (`hardware`) merge into what the buffer holds.
  */
 export function createRasterExport(
   device: GPUDevice,
-  wide: boolean,
   work: GPUBuffer,
   width: number,
   height: number,
   hardware?: GPUTextureView,
 ) {
-  const z = exportPipelines(device, wide)
+  const z = exportPipelines(device),
+    wide = hasWideAtomics(device)
   // The shading masks, written with the identifiers at the image's allocated size.
   const maskTexture = device.createTexture({
     label: 'Trillion3D shading masks',
@@ -145,9 +147,8 @@ export function createRasterExport(
   })
   const maskView = maskTexture.createView()
   const identity = createWebgpuBindIdentity(),
-    depthIdentity = createWebgpuBindIdentity()
-  let group: GPUBindGroup | undefined, depthGroup: GPUBindGroup | undefined
-  let depthFor: GPUTextureView | undefined, depthPass: GPURenderPassDescriptor | undefined
+    sceneDepth = sceneDepthOf(device, z, work, wide)
+  let group: GPUBindGroup | undefined
   /** The export's group over the image's resources, made again when one moved. */
   const grouped = (input: GpuRasterInput) => {
     followExport(identity.next, input, wide, hardware)
@@ -178,38 +179,52 @@ export function createRasterExport(
       const compute = steps.pass(RESOLVE_PASS)
       compute.setBindGroup(0, grouped(input))
       dispatchExport(compute, z.ids, width, height)
-      // With the 64-bit word the scene's depth is the buffer's, else level zero's.
-      depthIdentity.next[0] = wide ? work : input.hizView
-      depthIdentity.next[1] = wide ? input.uniform : undefined
-      if (depthIdentity.moved())
-        depthGroup = device.createBindGroup({
-          layout: z.depthLayout,
-          entries: wide
-            ? sequentialEntries([
-                { buffer: work },
-                { buffer: input.uniform, size: VIS_UNIFORM_BYTES },
-              ])
-            : sequentialEntries([input.hizView]),
-        })
-      if (depthFor !== input.depthView) {
-        depthFor = input.depthView
-        depthPass = depthExportPass(input.depthView)
-      }
-      drawFullscreenTriangle(
-        steps.apart(),
-        depthPass!,
-        z.sceneDepth.get(),
-        depthGroup!,
-        viewportWidth,
-        viewportHeight,
-      )
+      sceneDepth(steps, input, viewportWidth, viewportHeight)
     },
   }
 }
 
-/** The export's layout and compute stages, and the scene depth's pipeline, asked now and compiled off
- *  the thread (as the raster's own, `raster.ts`). */
-function exportPipelines(device: GPUDevice, wide: boolean) {
+/** What draws the scene's depth attachment of a closed image over its viewport, in a render pass
+ *  of its own (`depthExportShader`): its group and its pass held, made again when the resources
+ *  they name moved. With the 64-bit word the depth is the buffer's, else level zero's. */
+function sceneDepthOf(
+  device: GPUDevice,
+  z: ReturnType<typeof exportPipelines>,
+  work: GPUBuffer,
+  wide: boolean,
+) {
+  const identity = createWebgpuBindIdentity()
+  let group: GPUBindGroup | undefined,
+    depthFor: GPUTextureView | undefined,
+    pass: GPURenderPassDescriptor | undefined
+  return (steps: ComputeRun, input: GpuRasterInput, width: number, height: number) => {
+    identity.next[0] = wide ? work : input.hizView
+    identity.next[1] = wide ? input.uniform : undefined
+    if (identity.moved())
+      group = device.createBindGroup({
+        layout: z.depthLayout,
+        entries: wide
+          ? sequentialEntries([
+              { buffer: work },
+              { buffer: input.uniform, size: VIS_UNIFORM_BYTES },
+            ])
+          : sequentialEntries([input.hizView]),
+      })
+    if (depthFor !== input.depthView) {
+      depthFor = input.depthView
+      pass = depthExportPass(input.depthView)
+    }
+    drawFullscreenTriangle(steps.apart(), pass!, z.sceneDepth.get(), group!, width, height)
+  }
+}
+
+/** The export's layout and compute stages, and the scene depth's pipeline, asked now and compiled
+ *  off the thread (as the raster's own, `raster.ts`), once a device: of no size, a raster made again
+ *  at another — a resize — finds them compiled. */
+const exportPipelines = oncePerDevice(exportPipelinesOf)
+
+function exportPipelinesOf(device: GPUDevice) {
+  const wide = hasWideAtomics(device)
   const b = EXPORT_BINDINGS
   const layout = device.createBindGroupLayout({
     entries: [

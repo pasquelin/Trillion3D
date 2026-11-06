@@ -37,7 +37,8 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
   // drawn, before it sends one: every view's main pass of the frame tests against them, and every
   // velocity measures from them (`../../geometry/dag/previousPoses.ts`).
   if (rt.views.active === rt.views.main) run.gpuSelection?.keepPoses()
-  // Targets that no longer fit the view are asked; the frame is held until granted.
+  // Targets that no longer fit the view are asked: made at once, the frame draws into them; asked
+  // the held way, it is held until granted.
   void requestFrameTargets(rt, gpuDevice)
   // A view that asks more detail (`ViewOverrides.lodScale`) cuts at a finer tolerance, one of 1 as is.
   const pixelError = run.gate.pixelError / rt.views.active.overrides.lodScale,
