@@ -123,6 +123,51 @@ test('a canvas whose box grows after start is resized and scheduled a frame', (t
   assert.equal(frames.size, 1, 'the grown box schedules a frame')
 })
 
+test('a box the page moved between frames is read at the next frame, before it draws', () => {
+  const frames = frameQueue()
+  const log: string[] = []
+  const { canvas } = start(
+    {
+      render: () => (log.push('render'), {}),
+      resize: (w: number, h: number) => log.push(`resize ${w}x${h}`),
+    },
+    queued(frames),
+    { width: 100, height: 50, config: { interactive: true } },
+  )
+  assert.ok(frames.run())
+  log.length = 0
+  // A panel dragged: the box moved, and no listener heard it yet — `ResizeObserver` answers after
+  // the frames of the display frame it moved in.
+  canvas.clientWidth = 120
+  assert.ok(frames.run())
+  assert.deepEqual(log, ['resize 120x50', 'render'], 'resized in the frame, before it draws')
+})
+
+test('a box the host’s prologue moves is read before the frame draws', () => {
+  const frames = frameQueue()
+  const log: string[] = []
+  // A splitter that follows the pointer, laid out in the host's own prologue.
+  const box = { width: 100, moved: 100 }
+  const { canvas } = start(
+    {
+      render: () => (log.push('render'), {}),
+      resize: (w: number, h: number) => log.push(`resize ${w}x${h}`),
+    },
+    queued(frames),
+    {
+      width: 100,
+      height: 50,
+      config: { interactive: true, beforeFrame: () => void (box.width = box.moved) },
+    },
+  )
+  Object.defineProperty(canvas, 'clientWidth', { get: () => box.width })
+  assert.ok(frames.run())
+  log.length = 0
+  box.moved = 140
+  assert.ok(frames.run())
+  assert.deepEqual(log, ['resize 140x50', 'render'])
+})
+
 test('a capture, colour or surface, leaves the loop drawing a frame every tick', async () => {
   const frames = frameQueue()
   let taken: Promise<Uint8Array> = Promise.resolve(new Uint8Array(4))

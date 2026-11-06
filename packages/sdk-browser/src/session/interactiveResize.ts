@@ -1,6 +1,7 @@
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import type { createExplorerFrameScheduler } from '../frame/schedule/frameScheduler.ts'
-import { interactiveSize } from './interactiveOptions.ts'
+import { interactiveSize, measuredAxis } from './interactiveOptions.ts'
+import { pixelRatioOf } from './engine/common.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import type { createExplorerApi } from '../api/api.ts'
 import type { SessionRuntime } from '../frame/schedule/sessionRuntime.ts'
@@ -20,6 +21,17 @@ export type ResizeWiring = {
  *  last image until the box becomes visible again. */
 const hidden = (canvas: HTMLCanvasElement, original: MeasuredWorldOptions) =>
   (!original.width && canvas.clientWidth < 1) || (!original.height && canvas.clientHeight < 1)
+
+/** Whether the box and the display's ratio are those measured `last`: read at every frame
+ *  (`interactive.ts`), so read without allocating. */
+const unmoved = (
+  canvas: HTMLCanvasElement,
+  original: MeasuredWorldOptions,
+  last: { width?: number; height?: number; pixelRatio?: number },
+) =>
+  measuredAxis(original.width, canvas.clientWidth) === last.width &&
+  measuredAxis(original.height, canvas.clientHeight) === last.height &&
+  pixelRatioOf(original, canvas.ownerDocument.defaultView) === last.pixelRatio
 
 /** Whether the box measured, `size`, is the buffer's own on every axis measured: a box that
  *  follows its buffer shows it at one CSS pixel a buffer pixel, whatever the ratio. */
@@ -63,15 +75,8 @@ export function canvasFollower(
   let last = { width: options.width, height: options.height, pixelRatio: options.pixelRatio },
     strikes = 0
   return () => {
-    if (state.disposed || hidden(canvas, original)) return false
-    const size = interactiveSize(canvas, original)
-    if (
-      size.width === last.width &&
-      size.height === last.height &&
-      size.pixelRatio === last.pixelRatio
-    )
-      return false
-    last = size
+    if (state.disposed || hidden(canvas, original) || unmoved(canvas, original, last)) return false
+    const size = (last = interactiveSize(canvas, original))
     strikes = boxIsBuffer(canvas, original, size) ? strikes + 1 : 0
     if (strikes > 2) throw layoutRefused()
     Object.assign(options, size)

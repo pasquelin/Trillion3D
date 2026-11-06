@@ -35,13 +35,18 @@ const held = (runtime: SessionRuntime, captures: Captures) =>
 
 /** One frame of the loop: the host's prologue, the draw, the host's epilogue. Drawn whether or not
  *  the host listens: `onFrame?.(render())` would skip the render itself. */
-function drawFrame({ explorer, original }: LoopWiring) {
+function drawFrame({ explorer, original }: LoopWiring, follow?: () => boolean) {
   original.beforeFrame?.()
+  // The canvas's box, read at each frame as a native viewport reads its window's at each tick,
+  // after the host's prologue: a box the page moved since the last frame — a panel dragged — is
+  // drawn at this frame, never one later, shown meanwhile stretched to it (`ResizeObserver`
+  // answers after it).
+  follow?.()
   const metrics = explorer.render()
   original.onFrame?.(metrics)
 }
 
-function loopScheduler(loop: LoopWiring, captures: Captures) {
+function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boolean) {
   const { view, runtime, fail } = loop
   return createExplorerFrameScheduler({
     request: view.requestAnimationFrame.bind(view),
@@ -49,7 +54,7 @@ function loopScheduler(loop: LoopWiring, captures: Captures) {
     render: () => {
       if (held(runtime, captures)) return
       // Before its first image, a frame the engine holds to measure the display draws nothing.
-      if (!runtime.engine.measureFrame()) drawFrame(loop)
+      if (!runtime.engine.measureFrame()) drawFrame(loop, follow)
     },
     // A display frame the engine's frame cap leaves out draws and counts nothing. A frame that
     // would not draw anyway — a capture, a family on its way — is not the engine's to leave out.
@@ -87,7 +92,7 @@ export function startInteractiveExplorer(
   const fail = (error: unknown) => reportFailure(view, events, error)
   const captures: Captures = { count: 0 }
   const loop: LoopWiring = { original, runtime, explorer, view, fail }
-  const scheduler = loopScheduler(loop, captures)
+  const scheduler = loopScheduler(loop, captures, follow)
   const invalidate = scheduler.invalidate
   const resizing = interactiveResize({ ...loop, scheduler }, follow)
   const abort = () => explorer.dispose()

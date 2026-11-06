@@ -3,7 +3,7 @@ import { sampleWebgpuFrame } from './signature.ts'
 import { CPU_STEP } from '../../diagnostic/time/stage/cpuStepTable.ts'
 import { beginTaaFrame } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { frameTargetsAwaited } from '../prepare/targetGrant.ts'
+import { frameTargetsAwaited, madePending } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
 import { freshDisplay } from '../io/displayRead.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
@@ -175,8 +175,9 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
     return drawImage(rt, drawnVerdict(rt, false), BECAUSE.forced, 0)
   // Held on an answer still in flight is not the still frame the page waits for (`frameHeld`):
   // that answer asks the next frame, and nothing it holds is this frame. Nor is one held while
-  // targets are made aside: the frame that swaps them in is drawn.
-  run.frameHeld = answered && !asidePending(rt)
+  // targets are made aside: the frame that swaps them in is drawn; nor while the device's verdict on
+  // targets made at once is in flight: refused, the next is drawn at another size.
+  run.frameHeld = answered && !asidePending(rt) && !madePending(rt.gpu)
   const verdict = !answered
     ? VERDICT.heldOnAnswer
     : awaited

@@ -84,9 +84,13 @@ export type AsideTargets = AskedTargets & {
   dropped: boolean
 }
 
+/** Targets made in the frame that asked them (`targetDevice.ts`, `makeTargetsNow`), drawn into at
+ *  once while the device's verdict on them comes, frames later: refused, they are released then. */
+export type MadeTargets = AskedTargets & { mode: 'made' }
+
 /** The one grant of frame targets a view has in flight, or refused, on its `gpu.targetGrant`:
- *  asked the held way or aside, `settled` once the device answered. */
-export type TargetGrant = (HeldTargets | AsideTargets) & DeviceGrant
+ *  asked the held way, aside, or made at once, `settled` once the device answered. */
+export type TargetGrant = (HeldTargets | AsideTargets | MadeTargets) & DeviceGrant
 
 /** Frees what `aside` made: refused, dropped, or never to be swapped in. */
 export function destroyAside(aside: AsideTargets) {

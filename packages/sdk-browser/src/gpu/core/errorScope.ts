@@ -177,11 +177,27 @@ export async function deviceMade<R extends { destroy(): void }>(
  * refuses it. The scope opens and closes before this returns, nested in any scope still open.
  */
 export function deviceMadeNow<R>(device: GPUDevice, make: () => R, refused: (made: R) => void): R {
+  const { made, granted } = madeNow(device, make)
+  void granted.then((kept) => kept || refused(made)).catch(none)
+  return made
+}
+
+/** What `make` allocates, at once, under the out-of-memory scope `deviceMadeNow` opens, and the
+ *  device's verdict on it, which comes later: false when refused. A verdict the device cannot give
+ *  — lost meanwhile — refuses nothing: the loss is said where it is heard. What is drawn with it
+ *  meanwhile names what the device may refuse: its errors, then, are the device's own, which
+ *  abandon the session as any uncaught one does (`../../frame/io/lost.ts`). */
+export function madeNow<R>(device: GPUDevice, make: () => R) {
   const { made, popped } = scopedNow(device, 'out-of-memory', () =>
     constructGpuResources(device, make),
   )
-  void popped.then((error) => error && refused(made)).catch(none)
-  return made
+  return {
+    made,
+    granted: popped.then(
+      (error) => !error,
+      () => true,
+    ),
+  }
 }
 
 /** What the device is asked under `deviceMade` — a pool, the frame targets —, `settled` once done. */

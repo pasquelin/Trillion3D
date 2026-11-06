@@ -4,10 +4,14 @@ import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import { devicePixels, pixelRatioOf } from './engine/common.ts'
 
+/** The canvas's size on one axis: the one the host set, else its CSS box's, whole pixels. Read
+ *  without allocating: the loop measures at every frame (`interactiveResize.ts`). */
+export const measuredAxis = (set: number | undefined, box: number) => set ?? Math.floor(box)
+
 /** CSS owns layout; drawing-buffer attributes must never resize the observed layout. */
 export function interactiveSize(canvas: HTMLCanvasElement, options: MeasuredWorldOptions) {
-  const width = options.width ?? Math.floor(canvas.clientWidth)
-  const height = options.height ?? Math.floor(canvas.clientHeight)
+  const width = measuredAxis(options.width, canvas.clientWidth)
+  const height = measuredAxis(options.height, canvas.clientHeight)
   const pixelRatio = pixelRatioOf(options, canvas.ownerDocument.defaultView)
   if (!isImageSize(width, height))
     throw new EngineError(
