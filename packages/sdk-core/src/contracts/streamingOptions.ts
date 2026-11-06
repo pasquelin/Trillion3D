@@ -49,8 +49,9 @@ const REQUESTS_RANGE: SettingRange = [4096, 1_048_576]
 /** The streaming's settings by field, in the order the streaming reads them: the 128 KiB streaming
  *  pages kept started at once — each update starts the new ones the views ask for while fewer are
  *  pending —, those a frame installs at most — never more than may be pending —, the pool's load
- *  in percent of its slots under which the quality rises again and over which it falls — read no
- *  lower than the low mark —, the lowest scale of the screen error the pool's load falls to, the
+ *  in percent of the slots its budget pays for under which the quality rises again and over which
+ *  it falls — read no lower than the low mark —, the lowest scale of the screen error the pool's
+ *  load falls to, the
  *  tries again of a failed read — after the last, its object is given up, no page of it asked for
  *  again; negative, never —, and the least and the most requests the camera cut's readout holds —
  *  a request is a leaf the cut keeps: it starts at the least, grows to a quarter over what the cut
