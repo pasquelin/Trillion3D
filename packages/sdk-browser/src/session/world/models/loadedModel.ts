@@ -10,6 +10,7 @@ import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geom
 import type { AssetScope } from '../../../../../sdk-core/src/contracts/base.ts'
 import type { JobProgress } from '../../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { loadClusterManifest } from '../../../scene/manifestRead.ts'
+import { resolveCameraWorld } from '../../../camera/world.ts'
 import { byteMeter, unmetered } from '../../../geometry/cluster/byteMeter.ts'
 import { loadPreparedScene } from '../../../scene/drive/loadScene.ts'
 import type { PageCache } from '../../../geometry/streaming/pageCache.ts'
@@ -62,6 +63,18 @@ let keepLights: (model: LoadedModel, lights: readonly SceneLight[]) => void
  * distance (`models.ts`).
  */
 export let placeModel: (model: LoadedModel) => LoadedModel
+/** A world that drew `model`, a placement destroyed since, forgot it: once every world that drew it
+ *  did (`watchPlacement`) — at its destroy, when none did —, its rank is the next placement's, so
+ *  that rows are never grown for placements no longer standing. The model its manifest was read
+ *  for keeps rank 0. */
+export let releasePlacement: (model: LoadedModel) => void
+/** A world draws `model`: told `gone(model)` when it, or a node above it, is destroyed, the world
+ *  then owing it the release of its rank (`releasePlacement`) — unless `gone` answers `false`: a
+ *  world disposed owes nothing. */
+export let watchPlacement: (model: LoadedModel, gone: (model: LoadedModel) => boolean) => void
+/** The world `model` stands at, its cells' (`models.ts`): its own, or — destroyed — the one it
+ *  stood at then, no node read. */
+export let placedWorld: (model: LoadedModel) => Float64Array
 /**
  * The scene node of `model`, a placement of its record, that a hit on the graph node `node` names:
  * the one standing for it, built with its missing ancestors on first ask (`nodeOf`, as
@@ -113,6 +126,14 @@ export class LoadedModel extends Object3D {
    *  (`placementIndex`). */
   #placements = 0
   #index = 0
+  /** The ranks placements gone for good gave back (`releasePlacement`), taken first. */
+  #freed: number[] = []
+  /** The worlds that draw it, told of its destroy (`watchPlacement`). */
+  #watchers = new Set<(model: LoadedModel) => boolean>()
+  /** How many of them still owe the release of its rank, once destroyed. */
+  #owed = 0
+  /** The world it stood at when destroyed (`placedWorld`). */
+  #frozen: Float64Array | undefined
   static {
     modelWorldRoots = (model) => model.#worldRoots
     keepWorldRoots = (model, roots) => {
@@ -131,12 +152,24 @@ export class LoadedModel extends Object3D {
       const first = model.#first ?? model,
         placed = new LoadedModel(first.record)
       placed.#first = first
-      placed.#index = ++first.#placements
+      placed.#index = first.#freed.pop() ?? ++first.#placements
       placed.#worldRoots = first.#worldRoots
       placed.#partitions = first.record.scene.partitions.map((cells) => cells.placement())
       keepLights(placed, first.#lights)
       return placed
     }
+    releasePlacement = (model) => {
+      const first = model.#first
+      // A placement standing — none destroying it yet (`_destroying`) — holds its rank, whatever
+      // asks it.
+      if (!model.#frozen || --model.#owed > 0 || !first || model.#index <= 0) return
+      first.#freed.push(model.#index)
+      // Given back once: a second release names no rank.
+      model.#index = -1
+    }
+    watchPlacement = (model, gone) => void model.#watchers.add(gone)
+    placedWorld = (model) =>
+      model.#frozen ?? (resolveCameraWorld(model).worldMatrix as Float64Array)
     placedNodeOf = (model, node, source) => {
       // A node a cell places has no graph node to stand for: its placed model names it.
       const graph = source === undefined ? node : model._graphNodeAt(source)
@@ -220,6 +253,17 @@ export class LoadedModel extends Object3D {
     const flat = hostWorldBounds(record.scene.source, emptyWorldBox())
     this.bounds = boxFromFlat(new Box3(), flat)
     record.scene.banks?.clock.own(this)
+  }
+  /** It, or a node above it, is destroyed: its cells stand hidden at the world it stood at, and
+   *  every world that draws it is told; none did, its rank is given back at once. */
+  protected override _destroying() {
+    this.#frozen = Float64Array.from(resolveCameraWorld(this).worldMatrix)
+    for (const cells of modelPartitions(this)) cells.show(false)
+    this.#owed = 0
+    for (const gone of this.#watchers) if (gone(this)) this.#owed++
+    // Told once: it holds no world's call any more.
+    this.#watchers.clear()
+    if (!this.#owed) releasePlacement(this)
   }
   /** Refused: a model is loaded again with `scene.load`, never cloned. */
   protected override blank(): this {

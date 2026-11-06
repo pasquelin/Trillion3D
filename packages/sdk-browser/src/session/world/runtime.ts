@@ -64,6 +64,8 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const resolution = worldResolution(parts, reopens, apply)
   const schedule = () => parts.resolves.request()
   if (inputs.named) contents.assemblies.named = inputs.named
+  // A model destroyed is forgotten by the next reconcile, asked now.
+  contents.watch.asked = schedule
   // A mesh whose resource was refined is read again, and seated on the refined pages.
   contents.cuts.reread = (mesh) => {
     contents.stale(mesh)
