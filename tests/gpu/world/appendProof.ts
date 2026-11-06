@@ -87,29 +87,31 @@ export async function changed(world: World, before: string) {
 /** What a case adds to a world: meshes at once, models once they are loaded. */
 type Content = (world: World) => void | Promise<void>
 
-/** How far apart the image `grown` holds lies from the one `opened` holds, its reference: the house
- *  measures (`referenceDiff`: the pixels apart, the largest, mean and 99.9th-percentile channel
- *  errors, the mean LDR-FLIP), the mean shift of each channel and the largest shift and error of a
- *  window (`imageShift.ts`): what `appendCases` bounds. */
-export async function apartOf(grown: World, opened: World) {
-  const grownPixels = new Uint8Array(await sessionOf(grown).capture()),
-    openedPixels = new Uint8Array(await sessionOf(opened).capture())
-  const capture = (body: Uint8Array, { canvas }: World) => {
-    if (body.length !== canvas.width * canvas.height * 4)
-      throw new Error(
-        `a capture of ${body.length} bytes for a canvas of ${canvas.width}×${canvas.height}`,
-      )
-    return { body: Buffer.from(body), w: canvas.width, h: canvas.height }
-  }
-  return {
-    diff: referenceDiff(
-      { name: 'the fresh open', capture: capture(openedPixels, opened) },
-      capture(grownPixels, grown),
-    ),
-    shift: meanShift(grownPixels, openedPixels),
-    window: windowShifts(grownPixels, openedPixels, grown.canvas.width),
-  }
+/** The image `world` holds now: its pixels and its size. */
+export async function imageOf(world: World) {
+  const body = new Uint8Array(await sessionOf(world).capture()),
+    { width: w, height: h } = world.canvas
+  if (body.length !== w * h * 4)
+    throw new Error(`a capture of ${body.length} bytes for a canvas of ${w}×${h}`)
+  return { body: Buffer.from(body), w, h }
 }
+
+/** How far image `grown` lies from `opened`, its reference: the house measures (`referenceDiff`:
+ *  the pixels apart, the largest, mean and 99.9th-percentile channel errors, the mean LDR-FLIP), the
+ *  mean shift of each channel and the largest shift and error of a window (`imageShift.ts`): what
+ *  `appendCases` bounds. */
+export const apartOfImages = (
+  grown: Awaited<ReturnType<typeof imageOf>>,
+  opened: Awaited<ReturnType<typeof imageOf>>,
+) => ({
+  diff: referenceDiff({ name: 'the fresh open', capture: opened }, grown),
+  shift: meanShift(grown.body, opened.body),
+  window: windowShifts(grown.body, opened.body, grown.w),
+})
+
+/** How far the image `grown` holds lies from the one `opened` holds (`apartOfImages`). */
+export const apartOf = async (grown: World, opened: World) =>
+  apartOfImages(await imageOf(grown), await imageOf(opened))
 
 /** A world opened on `held`, then `added` joining it while it runs, against a world opened on
  *  both — their models loaded in one burst, one session opened on them all —: the images, how far

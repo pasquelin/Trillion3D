@@ -28,8 +28,8 @@ interface RemovedResult extends PageProofResult {
   full?: string
   without?: string
   back?: string
-  bare?: string
   sessions?: number[]
+  apart?: { bare: Apart; back: Apart }
 }
 
 test('a model the scene loses is parked, drawn again where the scene takes it back, one session', async () => {
@@ -40,8 +40,10 @@ test('a model the scene loses is parked, drawn again where the scene takes it ba
   )) as RemovedResult
   assertSoundProof(result)
   assert.notEqual(result.without, result.full, 'the crowd left the image')
-  assert.equal(result.without, result.bare, 'the image is that of a world without it')
-  assert.equal(result.back, result.full, 'the crowd is drawn again, as it was')
+  // The image is that of a world without it, and the crowd is drawn again as it was: each within
+  // the bounds of the noise its feedback leaves.
+  assertApart(result.apart?.bare)
+  assertApart(result.apart?.back)
   assert.deepEqual(result.sessions, [1, 1], 'the session was never opened again')
 })
 
