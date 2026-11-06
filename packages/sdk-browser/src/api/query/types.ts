@@ -16,6 +16,8 @@ export interface Intersection {
   /** The drawn triangle hit: its cluster, times 256, plus its rank in the cluster — the triangle the
    *  image shows, at the finest detail the engine holds, stable while that cluster stays resident. */
   face: number
+  /** For an instanced mesh, the placement hit: its rank among the mesh's matrices. */
+  instanceId?: number
 }
 
 /** What the engine's ray query answers (`Engine.castRay`): the intersection, its `object`

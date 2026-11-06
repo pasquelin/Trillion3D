@@ -56,6 +56,13 @@ export type PoseState = {
   movedUnder: Map<Object3D, Object3D[]>
   composedKey: object | undefined
   composedEpoch: number
+  /** The placements written in each instanced mesh since the last frame — `null`: all of them —:
+   *  their rows written before the next one, unless the mesh's whole are (`poseInstances.ts`). */
+  instances: Map<Mesh, ChangedRuns | null>
+  /** Each instanced mesh's marks, kept from frame to frame: none made anew for a mesh written again. */
+  instanceMarks: WeakMap<Mesh, ChangedRuns>
+  /** How each instanced mesh the session composes cast when it was linked: a flip writes it whole. */
+  composedCasting: WeakMap<Object3D, number>
 }
 
 /** What one `apply` writes the moved subtrees with: the seats, the models, the session's composer. */
@@ -78,4 +85,11 @@ export function touchRows(state: PoseState, owner: RowsOwner, from: number, to: 
   }
   if (from === 0 && to === owner.rows.capacity - 1) range.whole = true
   else if (!range.whole) for (let row = from; row <= to; row++) range.marks.mark(row)
+}
+
+/** The placements marked in `mesh` are written, or no longer to write: its marks cleared for the
+ *  next write. */
+export function dropInstanceMarks(state: PoseState, mesh: Mesh) {
+  state.instances.get(mesh)?.clear()
+  state.instances.delete(mesh)
 }

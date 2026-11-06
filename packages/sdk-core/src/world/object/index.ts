@@ -1,5 +1,6 @@
 import { Group, type Object3D } from './object3d.ts'
 import { Mesh, type Primitive } from './mesh.ts'
+import { InstancedMesh } from './instancedMesh.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { Material } from '../material/material.ts'
 import { Sprite } from './sprite.ts'
@@ -21,6 +22,18 @@ export const object = {
    */
   mesh: (geometry: Geometry, material?: Material | Material[]) =>
     new Mesh(geometry, material ?? new Material('meshBasic')),
+  /**
+   * One shape and material drawn at many placements as one object, a forest or a field of rocks:
+   * each placement a matrix in the mesh's own frame, culled and its detail chosen on its own;
+   * one shadow and visibility for all. Its placements start at the mesh's own pose (identity) and
+   * all `capacity` are drawn until `count` says fewer.
+   * @param geometry - The shape every placement wears.
+   * @param material - The matter, or one per geometry group.
+   * @param capacity - How many placements it holds at most.
+   * @example const trees = object.instanced(trunk, bark, 10_000); trees.setMatrices(placed); trees.count = placed.length / 16;
+   */
+  instanced: (geometry: Geometry, material: Material | Material[] | undefined, capacity: number) =>
+    new InstancedMesh(geometry, material ?? new Material('meshBasic'), capacity),
   /** An empty node that holds other objects, so they move together. */
   group: () => new Group(),
   /**

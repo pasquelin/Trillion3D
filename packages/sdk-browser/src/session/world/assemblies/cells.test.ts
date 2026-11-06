@@ -4,6 +4,8 @@ import { assemblyGroup, cellGrid, cellOf, standsAt } from './cells.ts'
 import { fakeBatch, fakeMesh, fakeRoots } from './assemblies.fixture.ts'
 import { castAs } from './merged.ts'
 import { assignOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { object } from '../../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 
 /** The cell and root limits `cells.ts` sizes by. */
 const CELL_PLACEMENTS = 256,
@@ -48,6 +50,9 @@ test('a surface without its roots, one cut each frame, one moved after its cut o
   assert.equal(assemblyGroup(mesh(), batch({ dynamic: true })), null)
   assert.equal(assemblyGroup(mesh({ waves: {} }), batch()), null)
   assert.equal(assemblyGroup(mesh({ skeleton: {} }), batch()), null)
+  // An instanced mesh's rows are its placements', drawn as one object.
+  const trees = object.instanced(geometry.box(1, 1, 1), undefined, 2)
+  assert.equal(assemblyGroup(trees, batch()), null)
   // Roots of more than eight clusters' worth: 256 of them would make a request of whole meshes.
   const heavy = fakeRoots()
   heavy.drawn.indices = new Uint32Array((ROOT_TRIANGLES_MAX + 1) * 3)
