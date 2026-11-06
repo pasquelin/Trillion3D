@@ -4,6 +4,7 @@ import { registerWorld } from './session.ts'
 import type { WorldOptions } from './options.ts'
 import { noticeEffectBudget } from '../../diagnostic/world/worldNotices.ts'
 import { noVehicle } from './controls/controlTargets.ts'
+import { checkFixedTimeStep } from '../interactiveOptions.ts'
 import { worldParts } from './worldParts.ts'
 import { worldView, worldViewMethods } from './worldView.ts'
 import { worldSettings } from './worldSettings.ts'
@@ -17,6 +18,7 @@ import { worldMethods } from './worldMethods.ts'
  * await world.scene.load('/cache/city/manifest.json'); */
 export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
   if (options.controls === 'vehicle') throw noVehicle()
+  checkFixedTimeStep(options.fixedTimeStep)
   const parts = worldParts(target, options)
   const { canvas, frames, diagnostic, runtime, switches } = parts
   const world = joined(

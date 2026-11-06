@@ -18,8 +18,8 @@ import { assemblyGroup, type Joined } from './cells.ts'
 import { Waiting } from './waiting.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
-import { cpuNow } from '../../../diagnostic/time/stopwatch.ts'
 import {
+  assemblyNow,
   changed,
   goLive,
   later,
@@ -56,7 +56,7 @@ function join(
     mesh,
     group,
     batch,
-    at: cpuNow(),
+    at: assemblyNow(state),
     moved: false,
     cell: undefined,
     before: null,
@@ -127,7 +127,7 @@ function reseat(state: AssemblyState, mesh: Mesh) {
  *  group read once it is quiet (`reread`): under a parent that turns, all of them move each frame. */
 function moved(state: AssemblyState, node: Object3D) {
   if (!state.eligible) return
-  const t = cpuNow()
+  const t = assemblyNow(state)
   let waiting = false
   node.traverse((child) => {
     const mesh = child as Mesh
@@ -219,7 +219,7 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
   regroup(state)
   // Until a mesh may join, what the world names changes nothing.
   if (state.eligible) reapart(state)
-  const t = cpuNow(),
+  const t = assemblyNow(state),
     dt = Math.min(t - (state.stepped ?? t), STEP_MS_MAX)
   state.stepped = t
   for (const group of state.unplaced) {
