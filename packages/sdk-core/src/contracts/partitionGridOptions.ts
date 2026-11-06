@@ -13,11 +13,12 @@ import {
 } from './compilerAbi.ts'
 import { isFiniteNumber } from '../../../math/src/scalar/reals.ts'
 import { fieldsOf, refusal, type Refuse } from './nameMatch.ts'
-import { namedSetting, settingFits, settingTakes } from './settingRules.ts'
+import { namedSetting } from './settingRules.ts'
 import {
   GRID_RULES,
   PARTITION_GRID_SETTINGS,
   PARTITION_HLOD_GRID_SETTINGS,
+  PARTITION_HLOD_LAYER_GRID_SETTINGS,
   SPATIAL_HASH_GRID_SETTINGS,
   type PartitionStreamBounds,
 } from './partitionGridRules.ts'
@@ -30,6 +31,14 @@ export type PartitionHlodGrid = {
   cellSize?: number
   /** The distance from the view, metres, above 0, within which its cell loads. */
   loadingRange?: number
+}
+
+/** A grid of HLOD layers' own, the reference's HLOD setup of a partition: the layers it streams,
+ *  each on the grid at its level, then that grid's settings, each its level's grid's when left
+ *  out. */
+export type PartitionHlodLayerGrid = PartitionHlodGrid & {
+  /** The names of the layers (`hlod.layers`), at least one, none in another such grid. */
+  layers: readonly string[]
 }
 
 /** The main grid's settings, each its default when left out. */
@@ -61,6 +70,11 @@ export type PartitionGridSettings = {
    *  The actors of another layer are built all the same, always loaded, as those of a layer not
    *  spatially loaded. @defaultValue every layer of the job's HLOD */
   hlodLayers?: readonly string[]
+  /** `hashSet`: grids of HLOD layers' own, the reference's HLOD setups: each layer an entry
+   *  names streams on a grid of the entry's at its level, its settings the entry's, each else its
+   *  level's (`hlodGrids`); every other layer on its level's grid. A layer `hlodLayers` leaves
+   *  out, or not spatially loaded, is refused. @defaultValue none */
+  hlodLayerGrids?: readonly PartitionHlodLayerGrid[]
   /** `spatialHash`: whether each level's cells nest in the next one's. @defaultValue false */
   nestedLevels?: boolean
   /** `spatialHash`: whether a wished cell pulls in every coarser cell overlapping it, and those
@@ -86,6 +100,7 @@ export type PartitionGridSettingsWire = {
   flat?: boolean
   hlodGrids?: (PartitionHlodGrid | null)[]
   hlodLayers?: string[]
+  hlodLayerGrids?: (PartitionHlodGrid & { layers: string[] })[]
   nestedLevels?: boolean
   pullCoarser?: boolean
   smallByCentre?: boolean
@@ -98,20 +113,72 @@ export type PartitionGridWire = false | PartitionGridSettingsWire
 const isPoint = (value: unknown) =>
   Array.isArray(value) && [2, 3].includes(value.length) && value.every(isFiniteNumber)
 
-/** The grid of HLOD level `at` the job names, `null` for a level that streams none, refused by
- *  `refuse` when it holds a setting its rule does not take. */
-function readLevel(value: unknown, at: number, refuse: Refuse) {
-  if (value === null) return null
-  const fields = fieldsOf(value, PARTITION_HLOD_GRID_SETTINGS, `hlodGrids[${at}]`, refuse)
+/** The HLOD grid `what` names, of the settings `accepted`, refused by `refuse` when it holds a
+ *  setting it does not take or a size its rule does not. */
+function readSizes(value: unknown, accepted: readonly string[], what: string, refuse: Refuse) {
+  const fields = fieldsOf(value, accepted, what, refuse)
   for (const name of PARTITION_HLOD_GRID_SETTINGS)
-    if (fields[name] != null && !settingFits(GRID_RULES[name], fields[name]))
-      refuse(`hlodGrids[${at}].${name} must be ${settingTakes(GRID_RULES[name])}`)
-  return fields as PartitionHlodGrid
+    namedSetting(GRID_RULES[name], fields[name], `${what}.${name}`, refuse)
+  return fields
 }
 
 /** Whether `value` is a list of layer names, each a text that is not empty. */
 const isLayerNames = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((name) => typeof name === 'string' && name !== '')
+
+/** The grids of HLOD layers' own `value` names (`hlodLayerGrids`), refused by `refuse` when one
+ *  is not an object of `PARTITION_HLOD_LAYER_GRID_SETTINGS`, names no layer, or a layer another
+ *  names. */
+function readLayerGrids(
+  value: unknown,
+  refuse: Refuse,
+): NonNullable<PartitionGridSettingsWire['hlodLayerGrids']> {
+  if (!Array.isArray(value)) refuse(`hlodLayerGrids must be an array, got ${JSON.stringify(value)}`)
+  const named = new Set<string>()
+  return value.map((grid, at) => {
+    const what = `hlodLayerGrids[${at}]`
+    const fields = readSizes(grid, PARTITION_HLOD_LAYER_GRID_SETTINGS, what, refuse)
+    const layers = fields.layers
+    if (!isLayerNames(layers) || layers.length === 0) {
+      const got = layers === undefined ? 'nothing' : JSON.stringify(layers)
+      refuse(`${what}.layers must be an array of one layer name or more, got ${got}`)
+    }
+    for (const layer of layers) {
+      if (named.has(layer))
+        refuse(`${what}.layers names ${JSON.stringify(layer)}, which an entry names already`)
+      named.add(layer)
+    }
+    // A size left out or null is the level's: only a size named goes to the compiler.
+    const sizes = PARTITION_HLOD_GRID_SETTINGS.filter((name) => fields[name] != null)
+    return { layers: [...layers], ...Object.fromEntries(sizes.map((name) => [name, fields[name]])) }
+  })
+}
+
+/** The HLOD settings of a `hashSet` grid `named` names written into `wire`, refused by `refuse`
+ *  when one is not what it takes. */
+function readHlodSettings(
+  named: Record<string, unknown>,
+  wire: PartitionGridSettingsWire,
+  refuse: Refuse,
+) {
+  const levels = named.hlodGrids
+  if (levels != null) {
+    if (!Array.isArray(levels)) refuse(`hlodGrids must be an array, got ${JSON.stringify(levels)}`)
+    wire.hlodGrids = levels.map((level, at) =>
+      level === null
+        ? null
+        : readSizes(level, PARTITION_HLOD_GRID_SETTINGS, `hlodGrids[${at}]`, refuse),
+    )
+  }
+  const layers = named.hlodLayers
+  if (layers != null) {
+    if (!isLayerNames(layers))
+      refuse(`hlodLayers must be an array of layer names, got ${JSON.stringify(layers)}`)
+    wire.hlodLayers = [...layers]
+  }
+  if (named.hlodLayerGrids != null)
+    wire.hlodLayerGrids = readLayerGrids(named.hlodLayerGrids, refuse)
+}
 
 /** The grid `option` names, read from the job field `field`, which a refusal names. */
 function readGrid(
@@ -149,17 +216,7 @@ function readGrid(
   // scheme does not read.
   const streamBounds = read('streamBounds')
   if (streamBounds) wire.streamBounds = streamBounds
-  const levels = named.hlodGrids
-  if (levels != null) {
-    if (!Array.isArray(levels)) refuse(`hlodGrids must be an array, got ${JSON.stringify(levels)}`)
-    wire.hlodGrids = levels.map((level, at) => readLevel(level, at, refuse))
-  }
-  const layers = named.hlodLayers
-  if (layers != null) {
-    if (!isLayerNames(layers))
-      refuse(`hlodLayers must be an array of layer names, got ${JSON.stringify(layers)}`)
-    wire.hlodLayers = [...layers]
-  }
+  readHlodSettings(named, wire, refuse)
   // The settings that are true or false, written only where the job names them.
   for (const name of ['blockOnSlowStreaming', 'flat', ...SPATIAL_HASH_GRID_SETTINGS] as const) {
     const value = read(name)

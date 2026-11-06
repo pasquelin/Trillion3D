@@ -8,10 +8,12 @@
 //!   grid's origin, flat as it is, each finest cell streaming by its content clipped to its cell;
 //!   its cells loaded at priority 0. The chain has grids for the layers the main grid lists
 //!   (`hlodLayers`, every layer of the job's HLOD by default) and for those alone: an actor of
-//!   another is always loaded, as one of a layer not spatially loaded. A layer's own `cellSize`
-//!   and `loadingRange` set nothing, as the reference deprecates them. An actor lies in the cell
-//!   its loose grid gives it (`LooseGrid::place`): no actor of a layer with grids is always
-//!   loaded.
+//!   another is always loaded, as one of a layer not spatially loaded. A layer a grid of layers'
+//!   own names (`hlodLayerGrids`, the reference's HLOD setups) streams on that grid's grid at its
+//!   level instead, its cell side and loading range those the entry names, each else its level
+//!   grid's. A layer's own `cellSize` and `loadingRange` set nothing, as the reference deprecates
+//!   them. An actor lies in the cell its loose grid gives it (`LooseGrid::place`): no actor of a
+//!   layer with grids is always loaded.
 //! - `spatialHash`: the grid the layer names (`HlodLayer::cell_size`, `loading_range`), the layers
 //!   of one level, cell side and loading range sharing one whichever main grid their objects
 //!   stream on, each a square grid over the world centred on the world's origin, its cells loaded
@@ -95,7 +97,8 @@ impl Grids {
     }
 
     /// The loose grids of `hashSet`: each of the main grids `all`, then its own HLOD level grids,
-    /// for the layers it lists (`LooseSettings::lists`) when it owns an object (`owners`).
+    /// for the layers it lists (`LooseSettings::lists`) when it owns an object (`owners`): one per
+    /// level, and one per level of each grid of layers' own (`LooseSettings::own_grid`).
     fn loose(
         (hlod, levels): (&Hlod, &[Option<usize>]),
         all: &[GridSettings],
@@ -116,11 +119,14 @@ impl Grids {
             (hlod, levels),
             mains,
             |main, l| owners[main] && all[main].loose.lists(&l.name),
-            |main, _, level| (main, level),
-            |(main, level)| {
+            |main, l, level| (main, level, all[main].loose.own_grid(&l.name)),
+            |(main, level, own)| {
                 let g = &all[main];
                 let scale = 2f64.powi(level as i32 + 1);
                 let [cell, range] = (g.loose.hlod_grids.get(level).copied()).unwrap_or_default();
+                let [own_cell, own_range] =
+                    own.map_or([None, None], |own| g.loose.hlod_layer_grids[own].sizes);
+                let (cell, range) = (own_cell.or(cell), own_range.or(range));
                 GridSpec {
                     main: Some(main),
                     level,
@@ -229,52 +235,4 @@ impl Grids {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// The partition `job` names.
-    fn read(job: Value) -> std::result::Result<PartitionGrid, String> {
-        PartitionGrid::read(job.as_object().expect("a job"))
-    }
-
-    #[test]
-    fn a_main_grid_has_grids_for_the_layers_it_lists_and_for_those_alone() {
-        let hlod = crate::tests::fixtures::hlod_chain();
-        let job = json!({"partitionGrids": [{}, {"name": "far", "hlodLayers": ["hlod0"]}]});
-        let grid = read(job).expect("reads");
-        assert_eq!(grid.unknown_hlod_layer(&hlod), None);
-        let levels = hlod.levels([0]);
-        let grids = Grids::of((&hlod, &levels, &grid), &[0.0; 6], [0, 1].into_iter());
-        // The first grid lists every layer: hlod0 to hlod2 have grids, hlod3 is not spatially
-        // loaded. The second lists hlod0 alone.
-        assert_eq!(grids.list.len(), 2 + 3 + 1);
-        let on = |main, layer| {
-            grids
-                .place(main, layer, &[1.0, 0.0, 1.0, 2.0, 1.0, 2.0])
-                .is_some()
-        };
-        assert_eq!(
-            [0, 1, 2, 3].map(|layer| on(0, layer)),
-            [true, true, true, false]
-        );
-        assert_eq!(
-            [0, 1, 2, 3].map(|layer| on(1, layer)),
-            [true, false, false, false]
-        );
-    }
-
-    #[test]
-    fn a_layer_no_job_layer_bears_or_a_square_scheme_refuses_the_list() {
-        let hlod = crate::tests::fixtures::hlod_chain();
-        let wrong = read(json!({"partitionGrid": {"hlodLayers": ["nowhere"]}})).expect("reads");
-        let refusal = wrong.unknown_hlod_layer(&hlod).expect("refused");
-        assert!(
-            refusal.contains("partitionGrid") && refusal.contains("nowhere"),
-            "{refusal}"
-        );
-        let square = json!({"partitionScheme": "spatialHash", "partitionGrid": {"hlodLayers": []}});
-        assert!(read(square).expect_err("refused").contains("hashSet alone"));
-        assert!(read(json!({"partitionGrid": {"hlodLayers": [3]}})).is_err());
-    }
-}
+mod tests;

@@ -118,6 +118,7 @@ export type {
   PartitionGridsWire,
   PartitionGridWire,
   PartitionHlodGrid,
+  PartitionHlodLayerGrid,
 } from '../sdk-core/src/contracts/partitionGridOptions.ts'
 export { resolvePartitionScheme } from '../sdk-core/src/contracts/partitionOptions.ts'
 export type { PartitionSchemeOption } from '../sdk-core/src/contracts/partitionOptions.ts'
