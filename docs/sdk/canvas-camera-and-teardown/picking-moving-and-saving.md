@@ -39,13 +39,19 @@ step.
 - Handles = unlit `helper` meshes at a share of canvas height (`size`, a quarter default;
   `setSize(0.15)` fits them again at once, a drag under way included), as thick as asked
   (`thickness`), their tips and scale cubes (`tipScale`, below 5) and plane squares
-  (`squareScale`) as large as asked, each a share of the default, in the colours asked (`colors`:
-  `x`, `y`, `z`, `center`, `active`); a share that is none is refused
-  (`INVALID_TRANSFORM_HANDLES`). Drawn as guides of the foreground (`world.guides`), never in the
-  scene: whole over the image, an arrow inside a wall included, as Unreal's widget.
-- The handle under the pointer is picked on the handles alone, at once, and lit (`active`); a press
-  on one takes it before the camera controller hears it, whatever of the world stands in front, as
-  Unreal's widget wins before the world. A touch picks at its press.
+  (`squareScale`) as large as asked, each a share of the default, the tips' radius (`tipWidth`)
+  and the scale cubes (`cubeScale`, below 5 ÷ `tipScale`, each scale shaft ending where its cube
+  begins) a share of what `tipScale` gives, in the colours asked (`colors`: `x`, `y`, `z`,
+  `center`, `active`); a share or a flag that is none is refused (`INVALID_TRANSFORM_HANDLES`).
+  Unreal's look by default; as three.js draws them, if asked: each axis's arrow and scale arm on
+  its negative side too (`bothSides`), plane squares in scale mode, clear of the centre cube,
+  scaling along their two axes (`scalePlanes`). Drawn as guides of the foreground
+  (`world.guides`), never in the scene: whole over the image, an arrow inside a wall included, as
+  Unreal's widget.
+- The handle under the pointer is picked on the handles alone, at once, and lit (`active`), a
+  plane square with the two axes it moves along; a press on one takes it before the camera
+  controller hears it, whatever of the world stands in front, as Unreal's widget wins before the
+  world. A touch picks at its press.
 - In an orthographic view, the axis pointing at the camera is not drawn, nor the rings and plane
   squares seen edge on.
 - A drag writes the local pose through the parents; the centre cube scales uniformly, by e per

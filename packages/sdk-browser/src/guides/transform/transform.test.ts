@@ -1,52 +1,15 @@
-import { DEG2RAD, HALF_PI } from '../../../../math/src/constants.ts'
+import { HALF_PI } from '../../../../math/src/constants.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
-import { createOrbitCameraControls } from '../../camera/controls/orbitControls.ts'
 import { fixtureDrag, fixtureSurface } from '../../camera/controls/controls.fixture.ts'
-import { createGuideSet } from '../guideSet.ts'
-import { createTransformControls, type TransformControlsOptions } from './transform.ts'
-
-/**
- * A 400 px square canvas seen by a 50° camera ten units in front of `at`, an orbit on it, and the
- * world's guides the handles are drawn as. The scene holds the objects the test moves: the
- * handles are never in it.
- */
-function rig(at: { x: number; y: number; z: number }, options?: TransformControlsOptions) {
-  const surface = fixtureSurface(400)
-  const camera = new Camera('perspective', { fov: 50 })
-  camera.position.set(at.x, at.y, at.z + 10)
-  const orbit = createOrbitCameraControls(camera, surface.element)
-  orbit.target.set(at.x, at.y, at.z)
-  const scene = new Group()
-  const canvas = surface.element as HTMLCanvasElement
-  /** The frames the guides asked for (`world.invalidate`). */
-  const asked = { frames: 0 }
-  const guides = createGuideSet(() => asked.frames++)
-  /** The hook run after each frame the world draws (`host.onFrame`). */
-  let drawn = () => {}
-  const onFrame = (hook: () => void) => ((drawn = hook), () => {})
-  const gizmo = createTransformControls({ canvas, camera, guides, onFrame }, options)
-  /** The x arrow's shaft: the translate group's first part (`transformHandles.ts`). */
-  const xArrow = () => gizmo.handles.children[0].children[0] as Mesh
-  const frame = () => drawn()
-  return { surface, camera, orbit, scene, gizmo, guides, xArrow, frame, asked }
-}
-
-/** The colour the x arrow wears now. */
-const colourOf = (mesh: Mesh) => (mesh.material as Material).color.getHex()
-
-/** The pointer moved over `(x, y)`. */
-const hover = (surface: ReturnType<typeof rig>['surface'], x: number, y: number) =>
-  surface.fire('pointermove', { pointerId: 1, button: 0, clientX: x, clientY: y })
-/** World units per canvas pixel on the plane ten units ahead. */
-const unit = (2 * 10 * Math.tan(25 * DEG2RAD)) / 400
+import { createTransformControls } from './transform.ts'
+import { colourOf, extent, hover, near, radius, rig, unit } from './transform.fixture.ts'
 
 test('dragging an arrow moves the object and keeps the orbit still; beside it, the orbit turns', () => {
   const { surface, camera, scene, gizmo, guides } = rig({ x: 0, y: 0, z: 0 })
@@ -173,25 +136,13 @@ test('the handles wear the colours and the thickness asked', () => {
   )
   gizmo.attach(object.mesh(geometry.box(1, 1, 1)))
   assert.equal(colourOf(xArrow()), 0x336699)
-  // The shaft, built along y: its corners' distance to its axis.
-  const p = xArrow().geometry.attributes.position!
-  let radius = 0
-  for (let i = 0; i < p.count; i++)
-    radius = Math.max(radius, Math.hypot(p.getComponent(i, 0), p.getComponent(i, 2)))
-  assert.ok(Math.abs(radius - 0.08) < 1e-6, 'twice the default shaft')
+  assert.ok(near(radius(xArrow()), 0.08), 'twice the default shaft')
 })
-
-/** How far `mesh` reaches along `axis` of its own frame. */
-const extent = (mesh: Mesh, axis: 'x' | 'y' | 'z') => {
-  const { min, max } = mesh.geometry.computeBoundingBox()
-  return max[axis] - min[axis]
-}
 
 test('the tips, the scale cubes and the plane squares are the shares of the default asked', () => {
   const { gizmo } = rig({ x: 0, y: 0, z: 0 }, { tipScale: 2, squareScale: 0.5 })
   const [translate, , scale] = gizmo.handles.children as Object3D[]
   const [shaft, cone, square] = translate!.children as Mesh[]
-  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
   assert.ok(near(extent(cone!, 'y'), 0.4), 'the tip twice its default length')
   assert.ok(near(extent(shaft!, 'y'), 0.6), 'its shaft ends where the tip begins')
   assert.ok(near(extent(scale!.children[1] as Mesh, 'x'), 0.4), 'the scale cube twice its side')

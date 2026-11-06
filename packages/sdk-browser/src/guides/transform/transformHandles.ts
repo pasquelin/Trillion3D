@@ -31,19 +31,33 @@ export interface TransformStyle {
   /** The plane squares, side and distance from the centre, as a share of the default.
    *  @defaultValue 1 */
   squareScale?: number
+  /** The arrows' tips' radius alone, as a share of the one `tipScale` gives. @defaultValue 1 */
+  tipWidth?: number
+  /** The scale cubes alone, the centre one included, as a share of the ones `tipScale` gives;
+   *  a scale shaft ends where its cube begins, so a cube is shorter than the arm. @defaultValue 1 */
+  cubeScale?: number
+  /** Each axis's arms on its negative side too — an arrow to move, a shaft and cube to scale —, as
+   *  three.js draws them; Unreal's widget draws the positive side alone. @defaultValue false */
+  bothSides?: boolean
+  /** Plane squares in scale mode too, scaling along their two axes, as three.js draws them.
+   *  @defaultValue false */
+  scalePlanes?: boolean
   colors?: TransformColours
 }
 
 /** The axis colours of the `helper.axes` marks, and the plane handles' in the colour of the axis
  *  they face; the centre is white, the active handle yellow. */
 const COLOURS = { x: 0xff0000, y: 0x00ff00, z: 0x0000ff, xyz: 0xffffff, active: 0xffff00 }
+/** Every handle, each wearing its own material. */
+const HANDLES = ['x', 'y', 'z', 'yz', 'xz', 'xy', 'xyz'] as const
 /** The turn that lays a part built along `+y` (arrows, shafts) or around `+z` (rings) on each
  *  axis, as Euler angles. */
 const ALONG = { x: [0, 0, -HALF_PI], y: [0, 0, 0], z: [HALF_PI, 0, 0] } as const
 const AROUND = { x: [0, HALF_PI, 0], y: [HALF_PI, 0, 0], z: [0, 0, 0] } as const
 /** Proportions of the handles, in units of the gizmo's own size — its screen size is set by the
  *  control (`transform.ts`): a shaft's radius, a tip's length, a plane square's side, each times
- *  the share of it the style asks (`thickness`, `tipScale`, `squareScale`). */
+ *  the share of it the style asks (`thickness`, `tipScale`, `squareScale`), and a tip's radius and a
+ *  cube's side the shares of the tip asked (`tipWidth`, `cubeScale`; `handleLook`). */
 const SHAFT = 0.04,
   TIP = 0.2,
   SQUARE = 0.25
@@ -64,23 +78,32 @@ export interface TransformPart {
 export function handleShare(name: string, value: number | undefined, below = Infinity) {
   if (value === undefined) return 1
   if (value > 0 && value < below && Number.isFinite(value)) return value
+  const bound = below < Infinity ? ` and below ${Number(below.toPrecision(6))}` : ''
   throw new EngineError(
     'INVALID_TRANSFORM_HANDLES',
-    `The handles' ${name} is a share above 0${below < Infinity ? ` and below ${below}` : ''}`,
-    { [name]: value },
+    `The handles' ${name} is a share above 0${bound}`,
+    {
+      [name]: value,
+    },
   )
 }
 
-/** The colours of `style`, the defaults where it says none. */
+/** Whether `name` asks its parts, false when unset: true or false, `INVALID_TRANSFORM_HANDLES`
+ *  else. */
+function handleFlag(name: string, value: boolean | undefined) {
+  if (value === undefined || typeof value === 'boolean') return value === true
+  throw new EngineError('INVALID_TRANSFORM_HANDLES', `The handles' ${name} is true or false`, {
+    [name]: value,
+  })
+}
+
+/** The colours of `style`, the defaults where it says none: each handle's, a plane square's the
+ *  axis's it faces, and the active one's. */
 function coloursOf(style: TransformStyle) {
   const c = style.colors ?? {}
-  return {
-    x: c.x ?? COLOURS.x,
-    y: c.y ?? COLOURS.y,
-    z: c.z ?? COLOURS.z,
-    xyz: c.center ?? COLOURS.xyz,
-    active: c.active ?? COLOURS.active,
-  }
+  const [x, y, z] = [c.x ?? COLOURS.x, c.y ?? COLOURS.y, c.z ?? COLOURS.z]
+  const xyz = c.center ?? COLOURS.xyz
+  return { x, y, z, yz: x, xz: y, xy: z, xyz, active: c.active ?? COLOURS.active }
 }
 
 /**
@@ -95,50 +118,88 @@ function coloursOf(style: TransformStyle) {
 export function buildTransformHandles(style: TransformStyle = {}) {
   const root = new Group()
   const colours = coloursOf(style)
-  // A tip as long as the arrow would leave its shaft no length.
-  const shaftRadius = SHAFT * handleShare('thickness', style.thickness),
-    tip = TIP * handleShare('tipScale', style.tipScale, 1 / TIP),
-    side = SQUARE * handleShare('squareScale', style.squareScale)
-  const materials = {
-    x: new Material('meshBasic', { color: colours.x, side: 'double' }),
-    y: new Material('meshBasic', { color: colours.y, side: 'double' }),
-    z: new Material('meshBasic', { color: colours.z, side: 'double' }),
-    xyz: new Material('meshBasic', { color: colours.xyz, side: 'double' }),
-  }
+  const look = handleLook(style)
+  const materials = Object.fromEntries(
+    HANDLES.map((h) => [h, new Material('meshBasic', { color: colours[h], side: 'double' })]),
+  ) as Record<TransformHandle, Material>
   const parts: TransformPart[] = []
   const groups = { translate: new Group(), rotate: new Group(), scale: new Group() }
-  const part = (
-    at: Omit<TransformPart, 'mesh'>,
-    shape: Geometry,
-    colour: keyof typeof materials,
-    place: readonly number[],
-    turn: readonly number[] = [0, 0, 0],
-  ) => {
-    const mesh = new Mesh(shape, materials[colour])
+  const part: PartMaker = (at, shape, place, turn = [0, 0, 0]) => {
+    const mesh = new Mesh(shape, materials[at.handle])
     mesh.position.set(place[0], place[1], place[2])
     mesh.rotation.set(turn[0], turn[1], turn[2])
     parts.push({ ...at, mesh })
     groups[at.mode].add(mesh)
   }
-  const along = (axis: 'x' | 'y' | 'z', distance: number) =>
-    ['x', 'y', 'z'].map((c) => (c === axis ? distance : 0))
-  for (const axis of ['x', 'y', 'z'] as const) {
-    const shaft = cylinder(shaftRadius, shaftRadius, 1 - tip, 8)
-    const on = (mode: TransformMode) => ({ handle: axis, mode, axis, lies: 'along' as const })
-    part(on('translate'), shaft, axis, along(axis, (1 - tip) / 2), ALONG[axis])
-    part(on('translate'), cone(tip / 2, tip, 12), axis, along(axis, 1 - tip / 2), ALONG[axis])
-    part(on('scale'), shaft, axis, along(axis, (1 - tip) / 2), ALONG[axis])
-    part(on('scale'), box(tip, tip, tip), axis, along(axis, 1 - tip / 2))
-    const ring = torus(1, shaftRadius, 6, 48)
-    part({ handle: axis, mode: 'rotate', axis, lies: 'faces' }, ring, axis, [0, 0, 0], AROUND[axis])
-    // The plane square facing this axis moves in the plane of the two others.
-    const others = (['x', 'y', 'z'] as const).filter((c) => c !== axis)
-    const centre = ['x', 'y', 'z'].map((c) => (c === axis ? 0 : side))
-    const square = plane(side, side)
-    const handle = others.join('') as TransformHandle
-    part({ handle, mode: 'translate', axis, lies: 'faces' }, square, axis, centre, AROUND[axis])
-  }
-  part({ handle: 'xyz', mode: 'scale' }, box(tip * 1.5, tip * 1.5, tip * 1.5), 'xyz', [0, 0, 0])
+  for (const axis of ['x', 'y', 'z'] as const) axisParts(part, axis, look)
+  const centre = look.cube * 1.5
+  part({ handle: 'xyz', mode: 'scale' }, box(centre, centre, centre), [0, 0, 0])
   for (const group of Object.values(groups)) root.add(group)
   return { root, groups, parts, materials, colours }
+}
+
+/** Makes one part of the handles, in its handle's material: its handle, mode and axis, shape,
+ *  place and turn. */
+type PartMaker = (
+  at: Omit<TransformPart, 'mesh'>,
+  shape: Geometry,
+  place: readonly number[],
+  turn?: readonly number[],
+) => void
+
+/** The look `style` asks, each size or flag refused by name when it is none (`handleShare`,
+ *  `handleFlag`): the shapes every axis wears, built once and placed and turned per axis — one
+ *  shaft for both arms when as long —, and the parts it adds. A tip or a cube as long as the arm
+ *  would leave its shaft no length. */
+function handleLook(style: TransformStyle) {
+  const radius = SHAFT * handleShare('thickness', style.thickness)
+  const tip = TIP * handleShare('tipScale', style.tipScale, 1 / TIP)
+  const cube = tip * handleShare('cubeScale', style.cubeScale, 1 / tip)
+  const side = SQUARE * handleShare('squareScale', style.squareScale)
+  const shaft = (end: number) => cylinder(radius, radius, 1 - end, 8)
+  const arrowShaft = shaft(tip)
+  return {
+    tip,
+    cube,
+    side,
+    // A plane square in scale mode stands clear of the centre cube, which would hide it.
+    scaleSquareAt: Math.max(side, cube * 0.75 + side / 2),
+    arrowShaft,
+    scaleShaft: cube === tip ? arrowShaft : shaft(cube),
+    cone: cone((tip / 2) * handleShare('tipWidth', style.tipWidth), tip, 12),
+    box: box(cube, cube, cube),
+    ring: torus(1, radius, 6, 48),
+    square: plane(side, side),
+    bothSides: handleFlag('bothSides', style.bothSides),
+    scalePlanes: handleFlag('scalePlanes', style.scalePlanes),
+  }
+}
+
+/** The parts of `axis`: its arms — on its negative side too if asked —, its ring, and the plane
+ *  square facing it, in scale mode too if asked. */
+function axisParts(part: PartMaker, axis: 'x' | 'y' | 'z', look: ReturnType<typeof handleLook>) {
+  const along = (distance: number) => ['x', 'y', 'z'].map((c) => (c === axis ? distance : 0))
+  const on = (mode: TransformMode) => ({ handle: axis, mode, axis, lies: 'along' as const })
+  const [a, b, c] = ALONG[axis]
+  // An arrow and a scale arm, each a shaft from the centre to where its end begins; on the
+  // negative side, turned a half turn about the part's own z first.
+  const arms = (sign: 1 | -1) => {
+    const turn = sign > 0 ? ALONG[axis] : [a, b, c + Math.PI]
+    part(on('translate'), look.arrowShaft, along((sign * (1 - look.tip)) / 2), turn)
+    part(on('translate'), look.cone, along(sign * (1 - look.tip / 2)), turn)
+    part(on('scale'), look.scaleShaft, along((sign * (1 - look.cube)) / 2), turn)
+    part(on('scale'), look.box, along(sign * (1 - look.cube / 2)))
+  }
+  arms(1)
+  const ring = { handle: axis, mode: 'rotate', axis, lies: 'faces' } as const
+  part(ring, look.ring, [0, 0, 0], AROUND[axis])
+  // The plane square facing this axis moves — and scales, if asked — in the plane of the others.
+  const handle = (['x', 'y', 'z'] as const).filter((c) => c !== axis).join('') as TransformHandle
+  const facing = (mode: TransformMode, at: number) => {
+    const centre = ['x', 'y', 'z'].map((c) => (c === axis ? 0 : at))
+    part({ handle, mode, axis, lies: 'faces' }, look.square, centre, AROUND[axis])
+  }
+  facing('translate', look.side)
+  if (look.bothSides) arms(-1)
+  if (look.scalePlanes) facing('scale', look.scaleSquareAt)
 }
