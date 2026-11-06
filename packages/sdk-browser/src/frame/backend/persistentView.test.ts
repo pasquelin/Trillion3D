@@ -14,11 +14,41 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { addWebgpuView, removeWebgpuView, renderWebgpuView } from './state/persistentView.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { families } from '../../session/host/families.ts'
+import { raiseOutOfMemory } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
 
 const RECT = { x: 4, y: 4, width: 16, height: 8 }
+
+/** The width a texture descriptor names, whichever form the engine gave its size. */
+const widthOf = (size: GPUExtent3DStrict) =>
+  Array.isArray(size) ? size[0] : (size as GPUExtent3DDict).width
+
+test('targets a view made at once that the device refused are refused on that view, whichever is drawn', async (t) => {
+  const { rt, gpu } = await drawnQuad()
+  const { view: side } = await addWebgpuView(rt, { rect: RECT })
+  // The device refuses the side view's display colour, made at its size, in the scope it is made in.
+  const make = gpu.device.createTexture.bind(gpu.device)
+  gpu.device.createTexture = (descriptor: GPUTextureDescriptor) => {
+    const made = make(descriptor)
+    if (descriptor.label === 'Trillion3D display color' && widthOf(descriptor.size) === RECT.width)
+      raiseOutOfMemory(gpu.scopes, 'Out of memory')
+    return made
+  }
+  const main = t.mock.method(rt.views.main.scale, 'memoryRefused')
+  const own = t.mock.method(side.scale, 'memoryRefused')
+  renderWebgpuView(rt, side, awayCamera(), 0)
+  assert.equal(side.gpu.targetGrant?.mode, 'made', 'made in the frame that asked them')
+  await side.gpu.targetGrant?.done
+  assert.equal(rt.views.active, rt.views.main, 'the main view is drawn when the verdict comes')
+  assert.deepEqual(
+    [own.mock.callCount(), main.mock.callCount()],
+    [1, 0],
+    'refused on the view that asked, never the main one',
+  )
+  await removeWebgpuView(rt, side)
+})
 
 test('drawing another view every frame never resets the main view’s hold, nor asks the device', async () => {
   installGpuGlobals()

@@ -4,6 +4,7 @@ import { MODE_DEPTH, MODE_ID } from '../raster/contract.ts'
 import { tessLayoutEntries, type TessProgram } from './bindings.ts'
 import { diceSource } from './diceWgsl.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
+import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { diceMasks } from './diceMasks.ts'
 import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { diceWpo, tessellationWpo } from '../shader/wpoSets.ts'
@@ -44,13 +45,24 @@ function tessellationModules(
  * frame is held on, and compiled on a device only when a displaced surface is drawn.
  *
  * The dicing has one entry point a mode of the raster (`MODE_DEPTH`, `MODE_ID`), `dice` indexed by
- * it: a device with the 64-bit atomic maximum has the first alone.
+ * it: a device with the 64-bit atomic maximum has the first alone. Made once a device, a plane
+ * switch and a set of graph outputs (`programsOnce`).
  */
-export function createTessellationPrograms(
+export const createTessellationPrograms = (
   device: GPUDevice,
   clipping = false,
   rasters: GraphRasters = NO_RASTERS,
-) {
+) => programsOnce[clipping ? 1 : 0]!(device, rasters)
+
+/** The programs, made once a device, a plane switch and a set of graph outputs: of no size, a
+ *  tessellation made again with a raster of another size — a resize — finds them compiled. */
+const programsOnce = [false, true].map((clipping) =>
+  oncePerDeviceKey((device: GPUDevice, rasters: GraphRasters) =>
+    tessellationProgramsOf(device, clipping, rasters),
+  ),
+)
+
+function tessellationProgramsOf(device: GPUDevice, clipping: boolean, rasters: GraphRasters) {
   const layouts: Partial<Record<TessProgram, GPUBindGroupLayout>> = {}
   const stage = (
     program: TessProgram,

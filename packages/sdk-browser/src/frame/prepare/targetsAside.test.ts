@@ -126,10 +126,10 @@ test('targets refused aside fall back to the held grant, then drawn at the size 
   }
 })
 
-test('targets that do not fit beside those in place are asked the held way, those released first', async () => {
+test('targets that do not fit beside those in place are made in the frame, those released first', async () => {
   const s = await session()
   try {
-    // Room for an eighth more than what is held — the held way's peak: the targets made with the
+    // Room for an eighth more than what is held — the peak of targets made in the frame: them with the
     // temporal pass's analysis targets of the old render size, retired at the frame's submit and
     // counted until then, still beside them and the new ones (`ensureTaaTargets`; the pass's
     // analysis set is eleven targets of the render size and a ring of shading histories, which
@@ -140,7 +140,7 @@ test('targets that do not fit beside those in place are asked the held way, thos
     s.rt.views.main.scale.set({ min: 0.5, max: 0.75 })
     const asked: boolean[] = []
     await s.frames(3, (held) => asked.push(held))
-    assert.equal(asked[0], true, 'held at once: nothing is made aside')
+    assert.equal(asked[0], false, 'drawn at once: nothing is made aside, nothing held')
     assert.equal(s.rt.gpu.allocatedSize[0], ASKED)
     assert.equal(s.ledger.refusal, undefined)
   } finally {

@@ -274,6 +274,11 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
 export const heldTargetGrant = (gpu: Pick<WebgpuGpuState, 'targetGrant'>) =>
   gpu.targetGrant?.mode === 'held' ? gpu.targetGrant : undefined
 
+/** `gpu`'s grant whose answer a switch or a release of its view waits for: asked the held way, or
+ *  made at once (`../../prepare/targetGrant.ts`). Targets made aside answer at a frame's entry. */
+export const answeredTargetGrant = (gpu: Pick<WebgpuGpuState, 'targetGrant'>) =>
+  gpu.targetGrant?.mode === 'aside' ? undefined : gpu.targetGrant
+
 /** `gpu`'s surfaces `old` replaced by `next`, one target of theirs remade: its frame-target bytes
  *  follow. */
 export function swapSurfaces(

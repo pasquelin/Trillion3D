@@ -11,7 +11,7 @@ import {
   viewGpu,
   type WebgpuView,
 } from '../backend/state/view.ts'
-import { heldTargetGrant, taaWanted } from '../backend/state/gpu.ts'
+import { answeredTargetGrant, taaWanted } from '../backend/state/gpu.ts'
 import { NO_OVERRIDES, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { useWebgpuView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -76,7 +76,7 @@ export async function captureAside<T>(
     await rt.services.residency.pending
     await rt.gpu.device?.queue.onSubmittedWorkDone()
     // The main view's grant in flight settles before the switch, on the main view.
-    await grantPending(heldTargetGrant(rt.gpu))
+    await grantPending(answeredTargetGrant(rt.gpu))
     await poolFundingPending(rt)
     // A session closed meanwhile draws nothing.
     rt.context.signal?.throwIfAborted()
@@ -220,7 +220,7 @@ export async function drawResidentCut(
  * view, never against the restored main view's mutable GPU state. Cleanup holds on rejection. */
 export async function releaseSettledCapture(rt: WebgpuPagesRuntime, view: WebgpuView) {
   try {
-    await grantPending(heldTargetGrant(viewGpu(rt, view)))
+    await grantPending(answeredTargetGrant(viewGpu(rt, view)))
     await poolFundingPending(rt)
   } finally {
     releaseViewNow(rt, view)
