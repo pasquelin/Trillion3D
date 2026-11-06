@@ -2,6 +2,7 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import { createWebgpuResidencySets } from '../../geometry/residency/sets.ts'
 import { createGroupClosure } from '../../geometry/cut/groupClosure.ts'
 import { createImageRelevance } from '../../geometry/residency/imageRelevance.ts'
+import { pressureSlots } from '../../geometry/residency/poolPressure.ts'
 import { createWebgpuCutPublication } from '../../geometry/cut/adoption/publication.ts'
 import { createPageSource } from './readPage.ts'
 import { awaitsPageBytes, pageAddress } from '../../geometry/rows/page/pageSlots.ts'
@@ -36,12 +37,8 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     packedPages,
   })
   const bootstrapState = createBootstrapFor(rt, hasBytes)
-  /** The streaming pool's pages: the pool's slots past its root region's grains, or past the root
-   *  cover it holds now where it takes more (a pool holding the catalogue, no grain apart). */
-  const streamingSlots = () => {
-    const grains = rt.setup.geometryPool.roots.slots
-    return Math.max(0, rt.setup.slots - Math.max(grains, residencySets.coverSlots))
-  }
+  /** The streaming slots the pool's pressure reads the requests against (`pressureSlots`). */
+  const streamingSlots = () => pressureSlots(rt.setup.geometryPool, residencySets.coverSlots)
   /** Whether an arrival can change the image; the held frame survives one that cannot. */
   const affectsImage = createImageRelevance({
     tracking,

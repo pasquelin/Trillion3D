@@ -33,7 +33,7 @@ function overBudgetEngine(slots: number) {
     world.sets.applyDrawn(world.delta)
     cutPending.apply()
     admitGpuCut(rt)
-    // The streaming's slots, the pool's beyond the pinned cover (`streamingSlots`).
+    // The streaming's slots, the pool's beyond the pinned cover.
     world.stream(slots - 2)
   }
   /** The host serves every page the pool accepted, and nothing else. */
