@@ -1,5 +1,6 @@
 // What the "real engine" proofs share: load a page module on Dawn (`onDawn.ts`), run it with the
 // machine's WebGPU device, and return what the page answered, errors included.
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runOnDawn, loadPage } from './onDawn.ts'
@@ -92,3 +93,21 @@ export async function lobeReadings(page: string, name: string, method: string) {
 
 /** A lobe reading told in a failure: its spread along x and y, and its centre. */
 export const lobeSpread = (r: LobeReading) => `x ${r.alongX}, y ${r.alongY}, centre ${r.centre}`
+
+/** The rounding two images of one view drawn by two paths may differ by: the histories forget the
+ *  images before to under a display step (`imagesToForget`), which may tip a channel's 8-bit
+ *  rounding, never a whole step more. */
+const ONE_STEP = 1
+
+/** Two images of one view the engine drew by two programs — a surface with a zero map, drawn by the
+ *  class that reads it, and one without — lie within `ONE_STEP` of each other on every channel, on a
+ *  hundredth of the pixels at most: the two compute one lobe in another order of operations, which
+ *  tips a channel's 8-bit rounding on a few pixels (17 and 18 of the lobe proofs' 9216, every compile
+ *  waited for); a path that moves the image moves it farther, or everywhere. */
+export function assertWithinAStep(a: number[], b: number[], what: string) {
+  const { differentPixels, maxChannelError } = compareImages(a, b)
+  assert.ok(
+    maxChannelError <= ONE_STEP && differentPixels <= a.length / 4 / 100,
+    `${what}: ${differentPixels} pixels apart, by ${maxChannelError}`,
+  )
+}
