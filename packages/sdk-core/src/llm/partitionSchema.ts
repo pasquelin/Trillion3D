@@ -29,6 +29,57 @@ export const partitionScheme: JsonSchemaProperty = /* @__PURE__ */ (() =>
     `true ${DEFAULT_PARTITION_SCHEME}; false is refused: partitionGrid false turns the streaming off.`,
   ))()
 
+/** The sizes an HLOD grid names, a level's (`hlodGrids`) or layers' own (`hlodLayerGrids`). */
+const hlodGridSizes: Record<string, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
+  cellSize: num('Finest cell side, metres.', 0),
+  loadingRange: num('Distance from the view, metres, within which a cell loads.', 0),
+}))()
+
+/** A layer's name, as a grid lists it. */
+const layerName: JsonSchemaProperty = {
+  type: 'string',
+  description: "A layer's name in the job's hlod.layers.",
+}
+
+/** A `hashSet` main grid's HLOD settings: each level's grid, the layers with grids, and the grids
+ *  of layers' own. */
+const hlodGridSettings: Record<string, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
+  hlodGrids: {
+    type: 'array',
+    description:
+      "hashSet alone: each HLOD level's grid by level from 0; a level left out or null takes the main grid's cellSize and loadingRange times (2 << level).",
+    items: {
+      type: 'object',
+      description: "One level's grid, each setting left out its default; null, every default.",
+      properties: hlodGridSizes,
+    },
+  },
+  hlodLayers: {
+    type: 'array',
+    items: layerName,
+    description:
+      "hashSet alone: the HLOD layers that have grids on this main grid (default every layer of the job's HLOD); the actors of another layer are built all the same, always loaded, as those of a layer not spatially loaded.",
+  },
+  hlodLayerGrids: {
+    type: 'array',
+    description:
+      "hashSet alone: grids of HLOD layers' own, the reference's HLOD setups (default none): each layer an entry names streams on a grid of the entry's at its level, its cellSize and loadingRange those the entry names, each else its level's grid's (hlodGrids); every other layer on its level's grid.",
+    items: {
+      type: 'object',
+      description: "One grid of layers of its own, each size left out its level grid's.",
+      properties: {
+        layers: {
+          type: 'array',
+          items: layerName,
+          description: 'The layers it streams, at least one, none another entry names.',
+        },
+        ...hlodGridSizes,
+      },
+      required: ['layers'],
+    },
+  },
+}))()
+
 /** The settings of one grid, which `partitionGrid` and each entry of `partitionGrids` take. */
 const partitionGridSettings: Record<string, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
   cellSize: num('Finest cell side, metres, above 0.', 0),
@@ -51,25 +102,7 @@ const partitionGridSettings: Record<string, JsonSchemaProperty> = /* @__PURE__ *
   flat: flag(
     `hashSet alone: whether the grids lie flat on the ground; false, they cut height into cells too and a cell loads while the view comes within its range in 3D (default ${DEFAULT_PARTITION_FLAT}).`,
   ),
-  hlodGrids: {
-    type: 'array',
-    description:
-      "hashSet alone: each HLOD level's grid by level from 0; a level left out or null takes the main grid's cellSize and loadingRange times (2 << level).",
-    items: {
-      type: 'object',
-      description: "One level's grid, each setting left out its default; null, every default.",
-      properties: {
-        cellSize: num('Finest cell side, metres.', 0),
-        loadingRange: num('Distance from the view, metres, within which a cell loads.', 0),
-      },
-    },
-  },
-  hlodLayers: {
-    type: 'array',
-    items: { type: 'string', description: "A layer's name in the job's hlod.layers." },
-    description:
-      "hashSet alone: the HLOD layers that have grids on this main grid (default every layer of the job's HLOD); the actors of another layer are built all the same, always loaded, as those of a layer not spatially loaded.",
-  },
+  ...hlodGridSettings,
   nestedLevels: flag(
     `spatialHash alone: whether each level's cells nest in the next one's; false, each level below the top holds one cell more per side, its edges between those of the levels around it (default ${DEFAULT_PARTITION_NESTED_LEVELS}).`,
   ),

@@ -28,6 +28,12 @@ Scheme: `partitionScheme`, `--partition-scheme=`, `jobs[].partitionScheme`:
     `streamBounds`; coarser levels, content's box.
   - HLOD level `i`: loose grid with cell side and range from `hlodGrids`, else `2 << i` times main
     grid's, same origin and flatness, priority 0. A layer's `cellSize`/`loadingRange` set nothing.
+  - Only the layers `hlodLayers` lists have grids (default every layer); another layer's actors are
+    built, always loaded.
+  - A layer an `hlodLayerGrids` entry names streams on that entry's own grid at its level (Unreal's
+    HLOD setups of a partition): the entry's `cellSize`/`loadingRange`, each else its level's. An
+    entry whose layers lie at two levels has one grid per level; one naming no size still has
+    cells of its own, as each of Unreal's setups has its own partition.
 - `spatialHash` (older): square over the world centred on origin, `cellSize` cells a side, count =
   twice the farthest ground distance of object bounds from origin, rounded up to a power of two.
   - Each level doubles cell, halves cells per side, up to one cell over the square; each level below
@@ -69,6 +75,8 @@ or `'--partition-grid=false'` for a scene loaded whole.
 | `streamBounds` | `hashSet`: finest cell's streamed bounds, `"content"`, `"cell"` or `"clipped"` (content box clipped to cell's) | `"clipped"` |
 | `flat` | `hashSet`: flat on ground; `false`: cut height too, test in 3D | `true` |
 | `hlodGrids` | `hashSet`: per HLOD level from 0, `{ "cellSize", "loadingRange" }` or `null` (omitted: `2 << level` times main grid's) | none |
+| `hlodLayers` | `hashSet`: names of the HLOD layers with grids on this main grid | every layer |
+| `hlodLayerGrids` | `hashSet`: grids of layers' own, `[{ "layers": [names], "cellSize", "loadingRange" }]`, each layer in one entry at most, each size omitted its level's | none |
 | `nestedLevels` | `spatialHash`: each level's cells nest in next's | `false` |
 | `pullCoarser` | `spatialHash`: wished cell pulls in overlapping coarser cells, levels not nested | `false` |
 | `smallByCentre` | `spatialHash`: batch no larger than a finest cell goes to the one under its centre | `true` |
@@ -77,6 +85,12 @@ A loose grid off the ground with separately sized HLOD grids:
 
 ```ts
 partitionGrid: { flat: false, origin: [0, -50, 0], streamBounds: 'clipped', hlodGrids: [{ cellSize: 512 }, null, { loadingRange: 4096 }] }
+```
+
+a loose grid whose foliage layers stream on a grid of their own, seen from farther:
+
+```ts
+partitionGrid: { hlodLayerGrids: [{ layers: ['trees', 'rocks'], cellSize: 256, loadingRange: 2048 }] }
 ```
 
 and a square grid with nested levels, big objects placed by bounds alone:
@@ -95,7 +109,9 @@ Recorded in the partition root and cell files
 cache key. Refused (`INVALID_OPTIONS`): unknown scheme; grid of no known form; unknown field; other
 scheme's setting; size or range not above 0; priority out of range; unknown `streamBounds`; HLOD
 level grid neither a two-size object nor `null`; origin not two finite numbers (three under
-`hashSet`).
+`hashSet`); `hlodLayers` or `hlodLayerGrids` naming a layer the job's `hlod` has not;
+`hlodLayerGrids` entry not an object, with no layer, a layer another entry names, one
+`hlodLayers` leaves out, or one not spatially loaded.
 
 ## Several streaming grids (`partitionGrids`)
 

@@ -63,6 +63,30 @@ test('a job naming streaming grids writes them as the compiler reads them and re
     [{ partitionGrid: { hlodLayers: ['a', ''] } }, /hlodLayers must be an array of layer names/],
     [{ partitionGrid: { hlodLayers: 'a' } }, /hlodLayers must be an array of layer names/],
     [{ partitionScheme: 'spatialHash', partitionGrid: { hlodLayers: [] } }, /read by .* alone/],
+    // A grid of layers' own names one layer or more, none another names, and a level's sizes.
+    [{ partitionGrid: { hlodLayerGrids: {} } }, /hlodLayerGrids must be an array/],
+    [
+      { partitionGrid: { hlodLayerGrids: [null] } },
+      /hlodLayerGrids\[0\] must be an object of layers/,
+    ],
+    [{ partitionGrid: { hlodLayerGrids: [{ layers: [] }] } }, /one layer name or more, got \[\]/],
+    [
+      { partitionGrid: { hlodLayerGrids: [{ cellSize: 4 }] } },
+      /one layer name or more, got nothing/,
+    ],
+    [{ partitionGrid: { hlodLayerGrids: [{ layers: ['a'], size: 4 }] } }, /has no field size/],
+    [
+      { partitionGrid: { hlodLayerGrids: [{ layers: ['a'], cellSize: 0 }] } },
+      /hlodLayerGrids\[0\].cellSize must be a number of metres above 0/,
+    ],
+    [
+      { partitionGrid: { hlodLayerGrids: [{ layers: ['a'] }, { layers: ['b', 'a'] }] } },
+      /hlodLayerGrids\[1\].layers names "a", which an entry names already/,
+    ],
+    [
+      { partitionScheme: 'spatialHash', partitionGrid: { hlodLayerGrids: [{ layers: ['a'] }] } },
+      /read by .* alone/,
+    ],
   ]
   for (const [options, message] of refused)
     assert.throws(() => jobOptionFields(options), message, JSON.stringify(options))
@@ -72,6 +96,20 @@ test('a job naming streaming grids writes them as the compiler reads them and re
     jobOptionFields({ partitionGrids: layers }).partitionGrids?.map((grid) => grid.hlodLayers),
     [undefined, ['hlod0', 'hlod1']],
   )
+  // A grid of layers' own goes to the compiler as named, its layers copied.
+  const own = [{ layers: ['trees', 'rocks'], loadingRange: 900 }]
+  const nulled = [{ ...own[0], cellSize: null }] as unknown as typeof own
+  const wired = {
+    cellSize: 128,
+    loadingRange: 256,
+    priority: 0,
+    origin: [0, 0],
+    hlodLayerGrids: own,
+  }
+  assert.deepEqual(jobOptionFields({ partitionGrid: { hlodLayerGrids: own } }).partitionGrid, wired)
+  // A null size is left out, as the compiler reads it.
+  const read = jobOptionFields({ partitionGrid: { hlodLayerGrids: nulled } }).partitionGrid
+  assert.deepEqual(read, wired)
   // Flatness is each grid's own; a square setting a later grid names alike is the partition's.
   assert.ok(jobOptionFields({ partitionGrids: [{}, { name: 'x', flat: false }] }).partitionGrids)
   const alike = [{ nestedLevels: true }, { name: 'x', nestedLevels: true }]

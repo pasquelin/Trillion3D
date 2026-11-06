@@ -26,6 +26,7 @@ pub use settings::StreamBounds;
 use settings::{origin_of, refusal, scheme_settings, unknown_setting, LooseSettings};
 
 mod grids;
+mod hlod_settings;
 mod settings;
 
 pub(crate) use grids::grid_name_of;
