@@ -6,7 +6,16 @@
 // the site.
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { changed, frame, joined, open, row, type World } from './appendProof.ts'
+import {
+  apartOfImages,
+  changed,
+  frame,
+  imageOf,
+  joined,
+  open,
+  row,
+  type World,
+} from './appendProof.ts'
 import { coplanarModel, crowdModel } from './generatedModels.ts'
 
 const ball = geometry.sphere(0.6, 16, 12)
@@ -106,19 +115,29 @@ export async function runRemoved() {
   try {
     await grown.world.ready
     const [, people] = await held(grown.world)
-    const full = await frame(grown.world)
+    const full = await frame(grown.world),
+      fullImage = await imageOf(grown.world)
     const sessions = [grown.world.diagnostic.sessions]
     grown.world.scene.remove(people)
-    const without = await changed(grown.world, full)
+    const without = await changed(grown.world, full),
+      withoutImage = await imageOf(grown.world)
     grown.world.scene.add(people)
-    const back = await changed(grown.world, without)
+    const back = await changed(grown.world, without),
+      backImage = await imageOf(grown.world)
     sessions.push(grown.world.diagnostic.sessions)
     const bare = open()
     try {
       await bare.world.ready
       meshes(bare.world)
       await placed(bare.world, first, -3, 1)
-      return { full, without, back, bare: await changed(bare.world, ''), sessions }
+      const bareDigest = await changed(bare.world, '')
+      // The world without the crowd against one that never had it, and the crowd taken back against
+      // itself before: each within the noise its feedback leaves (`appendCases.ts`).
+      const apart = {
+        bare: apartOfImages(withoutImage, await imageOf(bare.world)),
+        back: apartOfImages(backImage, fullImage),
+      }
+      return { full, without, back, bare: bareDigest, sessions, apart }
     } finally {
       bare.close()
     }
