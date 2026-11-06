@@ -5,6 +5,7 @@
  * follow the camera through the session's streamer, the page worker pool and the engine
  * (`createPartitionFrame`), by the grids' loading ranges around its eye (`../../geometry/partition/plan.ts`).
  */
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { FrameBudget } from '../../geometry/integration/frameBudget.ts'
@@ -86,7 +87,6 @@ export async function primePartitions(
 }
 
 type Inputs = {
-  partitions: readonly PartitionCells[]
   streamer: PageStreaming
   camera: ViewCamera
   engine: Engine
@@ -100,25 +100,6 @@ type Inputs = {
   /** How the view streams the cells, the session's settings as they stand at each frame; absent,
    *  every setting's default. */
   streaming?: () => WorldStreaming
-}
-
-/** `cells` are followed from the next frame, placed for the view by `primePartitions` first. */
-function followCells(partitions: PartitionCells[], cells: readonly PartitionCells[]) {
-  for (const one of cells) if (!partitions.includes(one)) partitions.push(one)
-}
-
-/** `cells` are followed no more: each gives its rows and its holds back. */
-function leaveCells(
-  partitions: PartitionCells[],
-  cells: readonly PartitionCells[],
-  update: (...range: Parameters<Engine['updatePlacements']>) => void,
-) {
-  for (const one of cells) {
-    const at = partitions.indexOf(one)
-    if (at < 0) continue
-    partitions.splice(at, 1)
-    one.close({ update })
-  }
 }
 
 type CellIo = Parameters<PartitionCells['frame']>[1]
@@ -146,7 +127,8 @@ function cellIo(
     grow: backend,
     compose: (parent, world, links, whole) =>
       backend.composePlacements(parent, world, links, whole),
-    outgrown: renew,
+    // Told once the frame is over: the owner's reopen runs no world code inside a partition's frame.
+    outgrown: renew && (() => queueMicrotask(renew)),
     // While the cut packs this partition's world DAG, it draws each HLOD cell as the cells
     // tell it.
     get world() {
@@ -165,74 +147,234 @@ function cellIo(
   }
 }
 
+/** Each partition's io (`cellIo`), made once: its world cells read anew each frame, a cut made
+ *  again lending its own. */
+function cellIos(deps: Parameters<typeof cellIo>[1]) {
+  const ios = new WeakMap<PartitionCells, CellIo>()
+  const make = (cells: PartitionCells) => cellIo(cells, deps)
+  return (cells: PartitionCells) => entryOf(ios, cells, make)
+}
+
+/** What the frame's steps leave for its `pending`: the reads the last asked, and the partitions
+ *  still followed that left a page or cell for a later frame; and whether a partition's load
+ *  blocked on slow streaming at the last step, and as the engine was told
+ *  (`Engine.streamingBlocks`). */
+type FrameRun = {
+  reads: Promise<void>[]
+  later: Set<PartitionCells>
+  blocks: boolean
+  told: boolean
+}
+
+/** The reads the last step asked and each followed cell's own reads and decodes, settled: true
+ *  while one of them, or a cell waiting for a frame, may place a cell. */
+async function pendingOf(followed: ReturnType<typeof createFollowed>, run: FrameRun) {
+  const waits: Promise<unknown>[] = [...run.reads],
+    asked = waits.length
+  run.reads.length = 0
+  for (const cells of followed.cells) {
+    for (const read of cells.reads()) waits.push(read)
+    for (const decode of cells.decodes()) waits.push(decode)
+  }
+  // A cell's own read or decode landing may place it; the reads the step asked are waited on.
+  const turned = waits.length > asked
+  await Promise.all(waits)
+  return run.later.size > 0 || turned || followed.unsettled
+}
+
+/** Whether a partition followed blocks on slow streaming. */
+function blocking(followed: ReadonlySet<PartitionCells>) {
+  for (const cells of followed) if (cells.blocking) return true
+  return false
+}
+
+/** The partitions a frame follows, in the order they joined — the earlier spend the frame's budget
+ *  first; one left then followed again joins last. One followed while a step walks them joins once
+ *  the walk is over, one left then is reached no more and closed once it is over (`settle`): no
+ *  partition is closed inside a frame of its own. The walk says whether one was left. */
+function createFollowed() {
+  const cells = new Set<PartitionCells>(),
+    joining = new Set<PartitionCells>(),
+    leaving = new Set<PartitionCells>()
+  const state = { walking: false, left: false }
+  return {
+    cells: cells as ReadonlySet<PartitionCells>,
+    /** Whether `one` is followed from now on — not followed already —: during a walk, once it
+     *  joins. */
+    add(one: PartitionCells) {
+      if (cells.has(one) || joining.has(one)) return false
+      ;(state.walking ? joining : cells).add(one)
+      return true
+    },
+    /** `one` followed no more, closed by `close` — during a walk, once it is over; one whose close
+     *  throws stays followed. */
+    leave(one: PartitionCells, close: (one: PartitionCells) => void) {
+      if (state.walking) {
+        state.left ||= cells.has(one)
+        leaving.add(one)
+      } else close(one)
+      cells.delete(one)
+      joining.delete(one)
+    },
+    /** Visits each partition followed; whether one was left meanwhile. */
+    walk(visit: (one: PartitionCells) => void) {
+      state.walking = true
+      state.left = false
+      try {
+        for (const one of cells) visit(one)
+      } finally {
+        state.walking = false
+      }
+      return state.left
+    },
+    /** The walk is over: those left during it are closed by `close` — one whose close throws, and
+     *  those after it, closed at the next step's, followed no more —, then those followed during it
+     *  join. */
+    settle(close: (one: PartitionCells) => void) {
+      const left = leaving.size ? [...leaving] : NONE
+      leaving.clear()
+      try {
+        for (let at = 0; at < left.length; at++)
+          try {
+            close(left[at])
+          } catch (error) {
+            for (const one of left.slice(at)) leaving.add(one)
+            throw error
+          }
+      } finally {
+        for (const one of joining) cells.add(one)
+        joining.clear()
+      }
+    },
+    /** Whether a partition left waits for its close (`settle`): a step is drawn for it. */
+    get unsettled() {
+      return leaving.size > 0
+    },
+  }
+}
+const NONE: readonly PartitionCells[] = []
+
+/** What a step's end reads: the asker, the engine told whether a load blocks, a partition's close. */
+type StepEnd = {
+  asks: ReturnType<typeof createViewAsks>
+  backend: Engine
+  close: (one: PartitionCells) => void
+}
+
+/** The step is over, whatever it threw: the partitions left in it closed and those followed in it
+ *  joined (`createFollowed`, `settle`). A walk that went through (`walked`) lets go what no cell
+ *  followed asked — every read of a cell that left, the last one's included —, never during the
+ *  step, which a cell leaving inside it would cut short, and tells the engine whether a load
+ *  blocks as it moves; one cut short by a throw leaves both as they stood. */
+function endStep(
+  followed: ReturnType<typeof createFollowed>,
+  run: FrameRun,
+  { asks, backend, close }: StepEnd,
+  walked: boolean,
+) {
+  try {
+    followed.settle(close)
+  } finally {
+    if (walked) {
+      asks.end()
+      if (run.blocks !== run.told) backend.streamingBlocks((run.told = run.blocks))
+    }
+  }
+}
+
+/** `cells` followed no more (`createFollowed`, `leave`), each whatever another's close throws: the
+ *  first throw is said once all were. */
+function leaveAll(
+  followed: ReturnType<typeof createFollowed>,
+  run: FrameRun,
+  close: (one: PartitionCells) => void,
+  cells: readonly PartitionCells[],
+) {
+  let failed = false,
+    failure: unknown
+  for (const one of cells)
+    try {
+      followed.leave(one, close)
+      run.later.delete(one)
+    } catch (error) {
+      if (failed) continue
+      failed = true
+      failure = error
+    }
+  if (failed) throw failure
+}
+
+/** A step's visit of a partition followed: its frame run by `frame`, what it leaves for a later
+ *  frame and whether its load blocks kept in `run` — but by one its own frame left. */
+const visiting =
+  (
+    followed: ReadonlySet<PartitionCells>,
+    run: FrameRun,
+    frame: (cells: PartitionCells) => boolean,
+  ) =>
+  (cells: PartitionCells) => {
+    if (frame(cells) && followed.has(cells)) run.later.add(cells)
+    if (cells.blocking) run.blocks = true
+  }
+
 /**
  * The step a frame runs before it draws, over the partitions the session follows: those it was
- * opened with, and those that join it (`follow`) or leave it (`leave`) while it runs. Its
- * `pending` settles once the pages and cells the last frame asked for within reach are read, those
- * it handed to the page worker pool decoded, and the next of the cells' holds on its way landed,
- * true while one of them waits for a frame to place it, or a decode or a hold landed: a still
- * camera is drawn again until they all are. A read that failed and is asked again stays on its way
- * till it lands (`../../geometry/streaming/failures.ts`): nothing else wakes the loop for it. Whether
- * a partition's load blocks on slow streaming is told to the engine as it moves
- * (`Engine.streamingBlocks`).
+ * opened with and those that join it while it runs (`follow`), until they leave (`leave`). The
+ * frame alone holds them, and lends each its io for the length of a call (`PartitionCells.frame`,
+ * `close`): one left — its placement destroyed — is kept by none of its lists, and a partition
+ * keeps nothing of a frame gone (#1286). Its `pending` settles once the pages and cells the last frame asked for
+ * within reach are read, those it handed to the page worker pool decoded, and the next of the
+ * cells' holds on its way landed, true while one of them waits for a frame to place it, or a
+ * decode or a hold landed: a still camera is drawn again until they all are. A read that failed
+ * and is asked again stays on its way till it lands (`../../geometry/streaming/failures.ts`):
+ * nothing else wakes the loop for it. Whether a partition's load blocks on slow streaming is told
+ * to the engine as it moves (`Engine.streamingBlocks`).
  */
 export function createPartitionFrame(inputs: Inputs) {
   const { streamer, camera, engine: backend, budget } = inputs
-  const partitions = [...inputs.partitions]
+  const followed = createFollowed()
   const asks = createViewAsks(streamer)
-  let reads: Promise<void>[] = [],
-    later = false
+  const run: FrameRun = { reads: [], later: new Set(), blocks: false, told: false }
   const request = (urls: readonly string[], priority?: number) => {
     // A read that fails is said by the streamer's own diagnostics; the frames ask it while they
     // need it (`viewAsks.ts`), and wait on it.
-    for (const read of asks.ask(urls, undefined, priority)) reads.push(read)
-  }
-  const pending = async () => {
-    const asked = reads,
-      turned = [
-        ...partitions.flatMap((cells) => cells.reads()),
-        ...partitions.flatMap((cells) => cells.decodes()),
-      ]
-    reads = []
-    await Promise.all([...asked, ...turned])
-    return later || turned.length > 0
+    for (const read of asks.ask(urls, undefined, priority)) run.reads.push(read)
   }
   const update = (...range: Parameters<Engine['updatePlacements']>) =>
     backend.updatePlacements(...range)
-  /** Each partition's io, made once: its world cells read anew each frame, a cut made again lending
-   *  its own. */
-  const ios = new WeakMap<PartitionCells, CellIo>()
-  const io = (cells: PartitionCells) => {
-    let own = ios.get(cells)
-    if (!own) ios.set(cells, (own = cellIo(cells, { inputs, request, update })))
-    return own
-  }
+  const io = cellIos({ inputs, request, update })
+  // The view is written in place each step: the cells read it as it stands.
   const seen = viewOf(camera)
-  /** Whether a partition's load blocked on slow streaming at the last step, as the engine was told
-   *  (`Engine.streamingBlocks`). */
-  let blocked = false
+  const visit = visiting(followed.cells, run, (cells) =>
+    cells.frame(seen.eye, io(cells), budget, seen.axis, seen.up),
+  )
+  const ending: StepEnd = { asks, backend, close: (one) => one.close(io(one)) }
   const step = () => {
-    let blocks = false
-    if (partitions.length) {
-      const { eye, axis, up } = viewOf(camera, seen)
-      later = false
-      for (const cells of partitions) {
-        later = cells.frame(eye, io(cells), budget, axis, up) || later
-        if (cells.blocking) blocks = true
-      }
-      asks.end()
+    run.reads.length = 0
+    run.later.clear()
+    run.blocks = false
+    if (followed.cells.size) viewOf(camera, seen)
+    let walked = false
+    try {
+      // One stepped then left within the step blocks no more; none joining was weighed.
+      if (followed.walk(visit)) run.blocks = blocking(followed.cells)
+      walked = true
+    } finally {
+      endStep(followed, run, ending, walked)
     }
-    // The last partition left, nothing blocks.
-    if (blocks !== blocked) backend.streamingBlocks((blocked = blocks))
   }
   return Object.assign(step, {
-    pending,
+    pending: () => pendingOf(followed, run),
     /** What the cells of a model placed again prime under: the frames' growth and update. */
     running: { grow: backend, update } satisfies CellPrimeIo['running'],
-    follow: (cells: readonly PartitionCells[]) => followCells(partitions, cells),
-    leave(cells: readonly PartitionCells[]) {
-      leaveCells(partitions, cells, update)
-      asks.end()
+    /** `cells` are followed from the next frame, placed for the view by `primePartitions` first. */
+    follow(cells: readonly PartitionCells[]) {
+      // A frame is drawn for it, the camera still or not: its pages and cells are asked at a step.
+      for (const one of cells) if (followed.add(one)) run.later.add(one)
     },
+    /** `cells` are followed no more, and each gives its rows and its holds back, by its io — one a
+     *  join primed and no frame followed too —; their reads are let go at the next step's end — a
+     *  `pending` before it settles them still —, no frame drawn for them. */
+    leave: (cells: readonly PartitionCells[]) => leaveAll(followed, run, ending.close, cells),
   })
 }

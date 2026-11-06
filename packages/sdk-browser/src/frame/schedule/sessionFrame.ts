@@ -15,6 +15,8 @@ import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldS
 
 type Inputs = {
   prepared: PreparedExplorer
+  /** The partitions the session opened with: its frame follows them, as any that join after. */
+  partitions: readonly PartitionCells[]
   host: ReturnType<typeof createSessionState>
   engine: Engine
 }
@@ -54,12 +56,11 @@ function cellFrame(
   renew: ExplorerSession['options']['onPartitionOutgrown'],
   engine: Engine,
 ) {
-  const { camera, pageSources, partitions, frameBudget } = prepared
+  const { camera, pageSources, frameBudget } = prepared
   // The session's streaming settings as they stand, read by their resolvers at each frame into one
   // object, which each cell frame copies at once (`cells.ts`).
   const streamingNow = resolveWorldStreaming()
   return createPartitionFrame({
-    partitions,
     streamer: pageSources.streamer,
     camera,
     engine,
@@ -100,6 +101,9 @@ export function createSessionFrame(session: ExplorerSession, inputs: Inputs) {
     drawViews: options.drawViews,
   })
   const followCells = cellFrame(prepared, options.onPartitionOutgrown, engine)
+  // The partitions the session opened with are followed as any that join after: the frame alone
+  // holds them, and lets go of each once it leaves (#1286).
+  followCells.follow(inputs.partitions)
   const partitionsJoin = partitionJoins(session, prepared, followCells)
   const render = createExplorerRender(session, {
     check,

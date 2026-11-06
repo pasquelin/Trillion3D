@@ -12,7 +12,7 @@ import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../../packages/sdk-browser/src/session/engine/types.ts'
 import type { PlacementRows } from '../../packages/sdk-browser/src/placement/rows/rows.ts'
 import { createWorldPoses } from '../../packages/sdk-browser/src/session/world/poses/poses.ts'
-import { createPartitionFrame } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.ts'
+import { frameOn } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.fixture.ts'
 import { compiler, SPACING, world } from './world-partition.fixture.ts'
 import { assertNoneMissing, loadingMany, primed, served } from './world-partition-follow.fixture.ts'
 import { noModels } from '../../packages/sdk-browser/src/session/world/models/models.fixture.ts'
@@ -38,8 +38,7 @@ test(
 
     const drawn = new Set<PlacementRows>()
     let renewed = 0
-    const frame = createPartitionFrame({
-      partitions: [cells],
+    const frame = frameOn([cells], {
       streamer,
       camera,
       engine: {

@@ -41,8 +41,11 @@ export function createDecodes<Key, Decoded extends object>() {
     drop: decoded.delete,
     /** The frame is over: the files it did not plan are dropped. */
     end: decoded.end,
-    /** Every file dropped: the partition is let go. */
-    clear: decoded.clear,
+    /** Every file dropped, and the decodes asked: the partition is let go. */
+    clear() {
+      decoded.clear()
+      asked = []
+    },
     /** The decodes asked since the last call. */
     asked() {
       const out = asked

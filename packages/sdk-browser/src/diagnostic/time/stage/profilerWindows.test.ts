@@ -1,16 +1,13 @@
 // The bound windows: each reads, ranks and forgets the images filed since it opened or was reset.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
+import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { file, profilerOf } from './profiler.fixture.ts'
 import { createStepWindows } from './stepWindows.ts'
 import { createRowRing, float64Rows } from '../../rowRing.ts'
 import type { TimeStat } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 
 test('a window dropped unclosed is closed once collected: its slowest images are ranked no more', async () => {
-  setFlagsFromString('--expose-gc')
-  const gc = runInNewContext('gc') as () => void
   // The row the windows rank, each of its numbers read counted: a table of slowest images ranks
   // an image by copying it.
   let reads = 0
@@ -24,10 +21,7 @@ test('a window dropped unclosed is closed once collected: its slowest images are
   // A reader's window, over rows as a world's record of the frame's time holds them.
   const rows = { ring: createRowRing(float64Rows, 2, 4), at: 0 }
   ;(() => void windows.openWindow(rows))()
-  for (let turn = 0; turn < 20 && rows.ring.starts.length; turn++) {
-    gc()
-    await new Promise(setImmediate)
-  }
+  await collectUntil(() => !rows.ring.starts.length)
   assert.equal(rows.ring.starts.length, 0, 'its rows read no more')
   windows.record(1, 5, true)
   assert.equal(reads, 0, 'no table ranks the image')

@@ -1,7 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { createMaterialTable, materialWord } from './materialTable.ts'
 import { F, layers, lit, sentWords } from './materialTable.fixture.ts'
 import { MATERIAL_FLAG, MATERIAL_RECORD_TEXELS, MATERIAL_RECORD_WORDS } from './materialLayout.ts'
@@ -9,6 +7,7 @@ import { LOBE_RECORD_TEXELS } from './lobeRecord.ts'
 import { ROUGHNESS_FLOOR } from '../../lighting/shaderConstants.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { PIXEL_MODEL } from '../surface/pixelModel.ts'
 import {
   SURFACE_MODEL_MASK,
@@ -18,12 +17,6 @@ import {
   TRANSLUCENT_SHADOW_MODEL_SHIFT,
 } from '../surface/surfaceModelWord.ts'
 import { LIGHTLESS_MODEL, TRANSLUCENCY_LIGHTING_CODE } from '../surface/translucencyLighting.ts'
-
-/** The collector, called on demand: what the open world's churn waits for. */
-function gcOf() {
-  setFlagsFromString('--expose-gc')
-  return runInNewContext('gc') as (() => void) | undefined
-}
 
 test('every surface takes a rank; a lobed one names its lobe extension, two to a place', () => {
   const { device, textureWrites } = fakeDevice()
@@ -238,9 +231,8 @@ test('a surface that loses its lobe gives its extension to the next lobed one', 
   assert.equal(words[2 * MATERIAL_RECORD_WORDS + F.lobes], MATERIAL_RECORD_TEXELS + 1)
 })
 
-test('the rank of a surface the collector took goes to the next surface', async (t) => {
+test('the rank of a surface the collector took goes to the next surface', async () => {
   const collect = gcOf()
-  if (!collect) return t.skip('no collector to call')
   const table = createMaterialTable()
   const l = layers()
   assert.equal(materialWord(table.surface(lit(), l).rank, false), 0)

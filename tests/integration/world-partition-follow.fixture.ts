@@ -18,10 +18,8 @@ import {
   loadModel,
   type LoadedModel,
 } from '../../packages/sdk-browser/src/session/world/models/loadedModel.ts'
-import {
-  createPartitionFrame,
-  primePartitions,
-} from '../../packages/sdk-browser/src/scene/drive/partitionFrame.ts'
+import { primePartitions } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.ts'
+import { frameOn } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.fixture.ts'
 import { readCellPage } from '../../packages/sdk-core/src/scene/core/tablePartition.ts'
 import { DEFAULT_PARTITION_LOADING_RANGE } from '../../packages/sdk-core/src/contracts/compilerAbi.ts'
 import { resolveWorldStreaming } from '../../packages/sdk-core/src/contracts/worldStreamingOptions.ts'
@@ -89,8 +87,7 @@ export async function followed(model: LoadedModel, eye: readonly number[]) {
   )
   const engine = standIn(atOpen)
   const renewed = { count: 0 }
-  const frame = createPartitionFrame({
-    partitions: [cells],
+  const frame = frameOn([cells], {
     streamer,
     camera,
     engine: engine.backend,

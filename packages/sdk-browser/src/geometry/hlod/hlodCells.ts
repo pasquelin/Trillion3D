@@ -84,9 +84,11 @@ interface ChainState {
   toldDue: number[]
   loadDue: number[]
   landDue: number[]
-  /** What the cells were last followed under: the cut and the instance of the world DAG, and the
-   *  holds. */
-  toldTo: WorldCells | undefined
+  /** The cut the call under way lends (`lend`): what each cell is told, and read. */
+  cut: WorldCells | undefined
+  /** What the cells were last followed under: the cut — held weakly: gone with its session, every
+   *  cell is told again (`stale`) — and the instance of the world DAG, and the holds. */
+  toldTo: WeakRef<WorldCells> | undefined
   instance: number
   seenHolds: number
   /** Whether every cell was weighed since the last cut, instance or close. */
@@ -106,7 +108,7 @@ const countUnlanded = (s: ChainState) => {
     if (s.chain!.parent[cell] >= 0 && hasActor(s, cell)) s.unlanded[s.chain!.parent[cell]]++
 }
 
-const visibleCell = (s: ChainState, cell: number) => !!s.toldTo?.visible(s.instance, cell)
+const visibleCell = (s: ChainState, cell: number) => !!s.cut?.visible(s.instance, cell)
 
 /** Whether `cell`'s actor is loaded: none not built; one always loaded once its unit's turn has
  *  come (`hlodTops.ts`), else while its parent loads or has loaded — its turn come, while it
@@ -154,6 +156,20 @@ const load = (s: ChainState, cell: number) => {
   tell(s, cell)
 }
 
+/** No word a cell is told (`CELL_TOLD`'s flags): what `retell` leaves, so each cell is told. */
+const UNTOLD = 0xff
+
+/** The cut the cells were told, while its session lives, hears nothing of them any more at the
+ *  instance they were told under: what a retell to another cut or instance, and a close, leave. */
+function untell(s: ChainState) {
+  const told = s.toldTo?.deref()
+  if (!told) return
+  for (let cell = 0; cell < s.count; cell++) {
+    const word = s.toldWords[cell]
+    if (word && word !== UNTOLD) told.show(s.instance, cell, 0)
+  }
+}
+
 /** `cell` told what it is now. */
 const told = (s: ChainState, cell: number) => {
   let word = s.wished[cell] ? CELL_TOLD.wished : 0
@@ -163,7 +179,7 @@ const told = (s: ChainState, cell: number) => {
   if (s.actorRows?.seated(cell)) word |= CELL_TOLD.rows
   if (s.toldWords[cell] === word) return
   s.toldWords[cell] = word
-  s.toldTo?.show(s.instance, cell, word)
+  s.cut?.show(s.instance, cell, word)
 }
 
 /** Every cell due, settled — what a word told moves is read by the cut at once, never left for a
@@ -180,10 +196,19 @@ const settle = (s: ChainState) => {
   }
 }
 
+/** Whether the cells were told another cut than `cells` — or one gone with its session, whatever
+ *  the frame lends now —, or another instance, or never weighed. */
+const stale = (s: ChainState, cells: WorldCells | undefined, at: number) => {
+  const told = s.toldTo?.deref()
+  return !s.weighed || cells !== told || (s.toldTo !== undefined && !told) || at !== s.instance
+}
+
 /** Another cut or instance was told nothing yet: every cell is told and weighed anew. */
 const retell = (s: ChainState, cells: WorldCells | undefined, at: number) => {
-  s.toldWords.fill(0)
-  s.toldTo = cells
+  untell(s)
+  // Told nothing yet, whatever it holds: every word is told, nothing included.
+  s.toldWords.fill(UNTOLD)
+  s.toldTo = cells && new WeakRef(cells)
   s.instance = at
   s.weighed = true
   for (let cell = 0; cell < s.count; cell++) {
@@ -224,7 +249,7 @@ const followFrame = (
 ) => {
   const { chain, holds, actorRows } = s
   if (!chain) return
-  if (!s.weighed || cells !== s.toldTo || at !== s.instance) retell(s, cells, at)
+  if (stale(s, cells, at)) retell(s, cells, at)
   s.wishes!.measure(eye)
   readLeaves(s, leaves)
   // A cell whose visibility moved moves its children's loads.
@@ -263,11 +288,11 @@ const startCells = (s: ChainState) => {
 }
 
 /** Every cell let go: its roots, its actor's rows, and what it was told. */
-const closeAll = (s: ChainState, cells: WorldCells | undefined, at: number) => {
+const closeAll = (s: ChainState) => {
   const { holds, actorRows } = s
   for (const cell of holds.cells()) holds.release(cell)
   for (const cell of s.loadedCells) actorRows?.release(cell)
-  for (let cell = 0; cell < s.count; cell++) if (s.toldWords[cell]) cells?.show(at, cell, 0)
+  untell(s)
   for (const state of [
     s.wished,
     s.placed,
@@ -327,6 +352,7 @@ function createChainState(
     loadDue,
     landDue: [],
     toldTo: undefined,
+    cut: undefined,
     instance: 0,
     seenHolds: -1,
     weighed: false,
@@ -362,14 +388,10 @@ export function createHlodCells(
     })
   return {
     /** The frame from `eye` (in the cells' frame), with the HLOD 0 cells the plan met (`leaves`):
-     *  each cell that moved told to `cells`, as instance `at` of the world DAG; each loaded
+     *  each cell that moved told to the cut lent (`lend`), as instance `at` of the world DAG; each loaded
      *  actor's roots held, every other let go. */
-    follow: (
-      leaves: ReadonlyMap<number, LeafWish>,
-      eye: ArrayLike<number>,
-      cells: WorldCells | undefined,
-      at: number,
-    ) => followFrame(s, leaves, eye, cells, at),
+    follow: (leaves: ReadonlyMap<number, LeafWish>, eye: ArrayLike<number>, at: number) =>
+      followFrame(s, leaves, eye, s.cut, at),
     /** The cells above HLOD 0 wished whose children's actors are not all held and read, ranked on
      *  `ranker`'s records in the load order (`LoadingCell`), and the units of the actors always
      *  loaded not whole, onto `out`. */
@@ -379,7 +401,12 @@ export function createHlodCells(
     start: () => startCells(s),
     /** Whether HLOD cell `cell` was visible at the cut's last image. */
     visible: (cell: number) => visibleCell(s, cell),
-    /** Every cell let go: its roots, its actor's rows, and what it was told. */
-    close: (cells: WorldCells | undefined, at: number) => closeAll(s, cells, at),
+    /** Every cell let go: its roots, its actor's rows, and what the cut it told — while its
+     *  session lives — holds of the instance it told. */
+    close: () => closeAll(s),
+    /** The cut the call under way lends; none once it is over. */
+    lend(cut: WorldCells | undefined) {
+      s.cut = cut
+    },
   }
 }

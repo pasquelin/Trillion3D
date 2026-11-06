@@ -1,8 +1,7 @@
 // The clock of `measure`: one sample repeats the call until it lasts 50 µs, with no `await` inside
 // the timed window; warm-up by count AND by time; the witness and the calculation interleaved, in
 // an order that alternates every round, so neither always runs first on a cold cache.
-import v8 from 'node:v8'
-import vm from 'node:vm'
+import { gcOf } from '../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { quantileOf, summaryOf } from '../../packages/math/src/scalar/quantile.ts'
 import type { Stats } from '../kit/measureTypes.ts'
 import { ceilDiv } from '../../packages/math/src/scalar/integers.ts'
@@ -28,9 +27,8 @@ const REPS_MAX = 65_536
 const WARMUP_MAX = 2_000
 
 // A full collection before each timed series, outside every sample: the garbage one case leaves
-// is not billed to the next. `--expose-gc` set at run time, so no script has to pass it.
-v8.setFlagsFromString('--expose-gc')
-const collecte = vm.runInNewContext('gc') as () => void
+// is not billed to the next. `--expose-gc` set at run time, so no script has to pass it (`gcOf`).
+const collecte = gcOf()
 
 /** Where each call's result goes: a store the compiler cannot drop, so neither is the call. */
 const puits: { valeur?: unknown } = {}
