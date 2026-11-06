@@ -41,10 +41,10 @@ test('a sky material the page made is drawn as a sky, live', async () => {
   assert.ok(!near(middle(images.plain), GREEN, 40), 'the box in front of it')
   assert.ok(near(corner(images.rewritten), MAGENTA, 40), 'the picture followed')
   assert.ok(
-    near(corner(images.moduleMagenta), MAGENTA, 60),
-    'the atmosphere draws none of its own there',
+    near(corner(images.moduleMagenta), MAGENTA, 4),
+    'the atmosphere draws none of its own there, and its haze lies on no dome',
   )
-  assert.ok(near(corner(images.moduleGreen), GREEN, 60), 'the picture followed under the module')
+  assert.ok(near(corner(images.moduleGreen), GREEN, 4), 'the picture followed under the module')
   // The sky light reads the dome, whole once the world holds: the white box leans to the colour it shows.
   const [mr, mg] = middle(images.moduleMagenta),
     [gr, gg] = middle(images.moduleGreen)
