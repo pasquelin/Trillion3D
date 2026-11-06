@@ -8,8 +8,7 @@ import { openDefaultWorld } from '../../kit/device/defaultWorld.ts'
 import type { MeasuredWorld } from '../../../packages/sdk-browser/src/session/explorer.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import type { SceneLight } from '../../../packages/sdk-core/src/scene/light/contracts.ts'
-import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
-import { animationFrame } from '../../kit/device/frame.ts'
+import { compiledFrame, compilesFlushed } from '../../kit/device/frame.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 
 /** Frames a pose gets to be held before the proof gives up on it: the surface cache's light
@@ -32,37 +31,25 @@ export async function settle(world: MeasuredWorld, pose?: CameraPose) {
   return settleBy(world.gpuDevice, () => world.render(pose))
 }
 
-/** `settle` for a world that draws by its own `render` (`createWorld`): `draw` makes one frame and answers its metrics, `device` is the one whose compiles are waited for — or how to read it after each frame, for a world whose session opens on its first frames —, `holds` the frames held in a row the image waits for. */
+/** `settle` for a world that draws by its own `render` (`createWorld`): `draw` makes one frame and answers its metrics, `device` is the one whose compiles are waited for — or how to read it after each frame, for a world whose session opens on its first frames —, `holds` the frames held in a row the image waits for. No frame is drawn while a pipeline compiles (`compiledFrame`). */
 export async function settleBy<M extends { frameHeld?: boolean | null }>(
   device: GPUDevice | undefined | (() => GPUDevice | undefined),
   draw: () => M | null,
   holds = 1,
 ): Promise<M | null> {
-  for (let i = 0, held = 0; i < SETTLE_FRAMES;) {
-    await animationFrame()
+  for (let i = 0, held = 0; i < SETTLE_FRAMES; i++) {
+    await compiledFrame(typeof device === 'function' ? device() : device)
     const metrics = draw()
     // The engine's own metrics object, rewritten by every frame: copied while it is this one's. `holds` frames held in a row end the wait.
     held = metrics?.frameHeld ? held + 1 : 0
     if (metrics && held >= holds) return { ...metrics }
-    // A frame drawn while the preparation still compiles pipelines is no frame of the budget:
-    // the budget counts the frames of the prepared engine.
-    const compiling = pipelinesSettled(typeof device === 'function' ? device() : device)
-    if (compiling) await compiling
-    else i++
   }
   return null
 }
 
 /** Settles once every pipeline compile in flight on the world's device has: the preparation of
  *  the engine goes on after the session opens, and the frames a proof counts follow it. */
-export async function preparationSettled(world: MeasuredWorld) {
-  for (
-    let compiling = pipelinesSettled(world.gpuDevice);
-    compiling;
-    compiling = pipelinesSettled(world.gpuDevice)
-  )
-    await compiling
-}
+export const preparationSettled = (world: MeasuredWorld) => compilesFlushed(world.gpuDevice)
 
 /** The compiled full manifest of a bench scene (`.mesure/assets/<scene>-derived`, off git:
  *  `bench/runner/README.md` § Assets) as a file address; a scene not compiled there throws. */

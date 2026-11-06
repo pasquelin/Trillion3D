@@ -1,5 +1,7 @@
 // The page's next animation frame, wherever a proof's page runs: in Chrome, or on Dawn, whose page
-// browser (`onDawn.ts`) runs them sixty times a second as a browser does.
+// browser (`onDawn.ts`) runs them sixty times a second as a browser does; and the wait for the
+// device's compiles before one is drawn.
+import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 
 /**
  * The page's next animation frame, at its time: a proof draws each frame in one, as a page does.
@@ -8,3 +10,38 @@
  * lands meanwhile — and the document timeline the engine reads its frame time from is the frame's.
  */
 export const animationFrame = () => new Promise<number>((done) => requestAnimationFrame(done))
+
+/**
+ * Settles once no pipeline compile is in flight on `device`, those begun meanwhile included: a proof
+ * draws no image while a program compiles, as an automation test waits for every shader compile
+ * before it draws (the reference's `FinishAllCompilation`) — a program landing between two images at
+ * a wall-clock instant would draw another history in each run.
+ */
+export async function compilesFlushed(device: GPUDevice | undefined) {
+  const deadline = performance.now() + COMPILES_WITHIN_MS
+  for (let pending = pipelinesSettled(device); pending; pending = pipelinesSettled(device)) {
+    let late: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, refuse) => {
+      late = setTimeout(
+        () => refuse(new Error('A pipeline compile never settled')),
+        Math.max(0, deadline - performance.now()),
+      )
+    })
+    await Promise.race([pending, timeout]).finally(() => clearTimeout(late))
+  }
+}
+
+/** The page's next animation frame at which no pipeline compile is in flight on `device`
+ *  (`compilesFlushed`): one begun while the frame was awaited is waited for, and another frame is
+ *  taken — a proof draws no frame while a program compiles. */
+export async function compiledFrame(device: GPUDevice | undefined) {
+  for (;;) {
+    await compilesFlushed(device)
+    await animationFrame()
+    if (!pipelinesSettled(device)) return
+  }
+}
+
+/** How long the compiles a proof waits for may take, in all: a compile that never settles fails the
+ *  proof by name rather than holding it to the runner's timeout. */
+const COMPILES_WITHIN_MS = 60_000

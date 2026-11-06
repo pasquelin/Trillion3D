@@ -14,6 +14,7 @@ import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnos
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { DAG } from '../../../packages/sdk-browser/src/session/engine/pagesEngine.fixture.ts'
 import { webgpuPagesEngine } from '../../../packages/sdk-browser/src/frame/backend/pages.ts'
+import { compiledFrame } from './frame.ts'
 import type {
   ClusterManifest,
   ClusterStructure,
@@ -180,7 +181,21 @@ export function engine(
     onDiagnostic,
     ...options,
   })
+  engineDevices.set(backend, options.gpuDevice ?? device)
   return { backend, canvas }
+}
+
+/** The device each proof's engine draws on (`engine`). */
+const engineDevices = new WeakMap<Engine, GPUDevice>()
+
+/** The page's next animation frame at which no pipeline compile is in flight on `backend`'s device
+ *  (`compiledFrame`): what a proof's image is drawn in. An engine `engine` did not make has no device
+ *  known: refused. */
+export function compiledFrameOf(backend: Engine) {
+  const device = engineDevices.get(backend)
+  if (!device)
+    throw new Error('An engine not made by `engine()`: its compiles cannot be waited for')
+  return compiledFrame(device)
 }
 
 /** Releases the engine of a proof and its scene: geometries, materials and their textures; the
