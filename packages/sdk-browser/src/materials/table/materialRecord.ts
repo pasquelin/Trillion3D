@@ -28,11 +28,7 @@ import { frameNormalScaleY } from '../../visibility/frameNormal.ts'
 import { writeSpriteWords } from '../../visibility/shader/spriteWgsl.ts'
 import { volumeAttenuation } from '../../blend/transparent/volumeLaw.ts'
 import { layerSlot, type MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts'
-import {
-  MATERIAL_FLAG,
-  MATERIAL_RECORD,
-  MATERIAL_RECORD_WORDS,
-} from './materialLayout.ts'
+import { MATERIAL_FLAG, MATERIAL_RECORD, MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 
 /** The surface a record is written from: its shaded fields, its opacity, whether it is blended,
  *  and its version where it has one — none of its release, which a record never reads. */
@@ -94,7 +90,7 @@ function factors(mat: MaterialSurface, worn: boolean, clip: number | undefined) 
  *  subsurface rules. */
 const modelWord = (mat: MaterialSurface) =>
   laneModelOf(mat) |
-  (mat.fog === false ? FOG_FREE_MODEL_BIT : 0) |
+  (mat.fog === false || mat.sky === true ? FOG_FREE_MODEL_BIT : 0) |
   (mat.cloudFog && mat.fog !== false ? CLOUD_FOG_MODEL_BIT : 0) |
   (mat.ditherOpacityMask === true ? DITHER_MODEL_BIT : 0) |
   (mat.normalCurvatureToRoughness === true ? NORMAL_CURVATURE_MODEL_BIT : 0) |

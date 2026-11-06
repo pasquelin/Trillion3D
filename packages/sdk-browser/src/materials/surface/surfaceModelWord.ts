@@ -67,7 +67,8 @@ for (const { shift, bits } of Object.values(MODEL_WORD)) {
 /** The record's model word holds, last, that the surface's alpha mode is `mask` (`alphaModeOf`): what a
  *  transmissive glTF material is shaped by (`blend/transmission/transmitWgsl.ts`). */
 export const MASKED_MODEL_BIT = 1 << MODEL_WORD.masked.shift
-/** The forward item's model lane holds, after the three model bits, a material's fog opt-out... */
+/** The forward item's model lane holds, after the three model bits, a material's fog opt-out, a sky material's
+ *  too (the fog and the haze are laid over the image whole afterwards, `encodeSkyPass.ts`)... */
 export const FOG_FREE_MODEL_BIT = 8
 /** ...and, above it, that the clouds in front of its fogged, blended surface are laid over its fog
  *  (`VisMaterial.cloudFog`): the fragment reads it at bit `MODEL_SHIFT + 4` of its flags. */

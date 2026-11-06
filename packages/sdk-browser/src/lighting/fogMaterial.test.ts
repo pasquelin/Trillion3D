@@ -51,6 +51,17 @@ test('a fog-free material reaches both the opaque flag and transparent shader', 
   assert.equal(rowFlags(surfaceRow(surface, layers), undefined, undefined).flags & (1 << 20), 0)
 })
 
+test('a sky material takes no fog of its own in the pass that draws it, whatever its fog says: it is laid over it', () => {
+  const layers = { map: 0, metal: 0, rough: 0 }
+  const word = (own: object) => {
+    const record = new Uint32Array(MATERIAL_RECORD_WORDS)
+    writeMaterialRecord(record, 0, { ...surfaceOf(G.basicSurface()), ...own }, layers as never, 0)
+    return record[MATERIAL_RECORD.at.model]! & FOG_FREE_MODEL_BIT
+  }
+  assert.equal(word({ sky: false, fog: true }), 0)
+  assert.equal(word({ sky: true, fog: true }), FOG_FREE_MODEL_BIT)
+})
+
 test('a material that receives the clouds in its fog says so in its record, only with its fog', () => {
   const layers = { mapLayer: new Map(), dataLayer: new Map() }
   const modelOf = (options: G.SurfaceParameters) => {

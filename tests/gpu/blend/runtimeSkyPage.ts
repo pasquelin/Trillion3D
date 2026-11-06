@@ -28,7 +28,8 @@ export async function run() {
     fill(pixels, GREEN)
     const map = texture.data(pixels, SIDE, SIDE)
     const dome = object.mesh(
-      geometry.sphere(200, 32, 16),
+      // Far enough for the air's haze to show, were it laid on the dome.
+      geometry.sphere(100000, 32, 16),
       material.meshBasic({ sky: true, map, side: 'back', opacity: 0.25 }),
     )
     const box = object.mesh(geometry.box(2, 2, 2), material.meshStandard({ color: 0xffffff }))
