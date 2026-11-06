@@ -12,6 +12,8 @@ import { spCommon } from './screen/commonWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { cross } from '../../../../math/src/vector/vectorTuple.ts'
+import { GOLDEN_ANGLE } from '../../../../math/src/constants.ts'
 
 /** The cache's depth word and the light word, run on the shipped text. */
 function wordKits() {
@@ -47,6 +49,7 @@ function cacheScene(
   sky = 0,
   scope: CacheGatherScope = 'workgroup',
   preExposure = 1,
+  lightOf = (slot: number) => slot + 1,
 ) {
   const cache = { res: 16, side: 48 }
   // A probe not published is a hole in the list, which `cellProbes` skips: the slots of the others keep their rank.
@@ -64,7 +67,7 @@ function cacheScene(
     load: (at: number[], level: number) => (
       loads.push(level),
       slots.push(slotOf(at, finalSide(level))),
-      [light.packLight([(slotOf(at, finalSide(level)) + 1) * preExposure, 0, 0]), 0, 0, 0]
+      [light.packLight([lightOf(slotOf(at, finalSide(level))) * preExposure, 0, 0]), 0, 0, 0]
     ),
   }
   const rawMap = { load: () => [0, words.cacheDepthWord(20, true, sky, true, false), 0, 0] }
@@ -173,7 +176,14 @@ test('a ray reads the cache by the eight probes round its point, each at its tri
 
 test('a surface reads the probes on its own side: one behind stands in its wall, and answers black along it', () => {
   // The four corners past the point along +x are the odd ones, their slots their ranks.
-  const along = cacheScene(Array(8).fill(true), 1, 0, 'private').run(0, 16, false, 0, [0, 0, 1], [1, 0, 0])
+  const along = cacheScene(Array(8).fill(true), 1, 0, 'private').run(
+    0,
+    16,
+    false,
+    0,
+    [0, 0, 1],
+    [1, 0, 0],
+  )
   assert.deepEqual([...new Set(along.slots)].sort(), [1, 3, 5, 7])
   assert.ok(Math.abs(along.sample.distance - 20) < 1e-3, `${along.sample.distance}`)
   // A point no probe faces keeps them all: it has nothing better to read.
@@ -181,6 +191,49 @@ test('a surface reads the probes on its own side: one behind stands in its wall,
   const behind = none.run(0, 16, false, 0, [0, 0, 1], [1, 0, 0])
   assert.equal(new Set(behind.slots).size, 4)
   assert.ok(Math.abs(behind.sample.distance - 20) < 1e-3, `${behind.sample.distance}`)
+})
+
+// The parallax correction adds to one over the whole sphere, balanced by the probes on both sides of a point. Of a surface's side alone, it
+// brightened what lights the surface by up to half, by where the surface stands in the cell: under an even sky, a white floor was not the sky's colour.
+test('a surface under an even light reads it as it is, whichever probes it keeps', () => {
+  /** What a surface of normal `N` gathers of probes `valid`: the mean of the rays of its side, cosine-weighted. */
+  const gathered = (valid: boolean[], N: number[], facing?: number[]) => {
+    const even = cacheScene(valid, 1, 0, 'private', 1, () => 1)
+    const COUNT = 48,
+      tangent = N[2] ? [1, 0, 0] : [0, 0, 1],
+      other = cross(N, tangent)
+    let sum = 0
+    for (let k = 0; k < COUNT; k++) {
+      const u = (k + 0.5) / COUNT,
+        turn = k * GOLDEN_ANGLE,
+        side = Math.sqrt(u),
+        up = Math.sqrt(1 - u),
+        d = N.map(
+          (n, axis) =>
+            n * up + tangent[axis]! * side * Math.cos(turn) + other[axis]! * side * Math.sin(turn),
+        )
+      sum += even.run(0, 16, false, 0, d, facing).sample.radiance[0]!
+    }
+    return sum / COUNT
+  }
+  const near = (seen: number, what: string) =>
+    assert.ok(Math.abs(seen - 1) < 0.03, `${what}: ${seen}`)
+  const all = Array<boolean>(8).fill(true)
+  // The point stands a fifth of a cell above its lower probes: a floor keeps those above it, a ceiling those below, a wall one side.
+  for (const N of [
+    [0, 0, 1],
+    [0, 0, -1],
+    [1, 0, 0],
+    [0, -1, 0],
+  ]) {
+    near(gathered(all, N, N), `the probes of the side of ${N}`)
+    near(gathered(all, N), `the eight, for ${N}`)
+  }
+  // A floor whose probes above are not published keeps those below; one of those above missing leaves the others in its plane.
+  const lowerOnly = all.map((_, lane) => lane < 4)
+  near(gathered(lowerOnly, [0, 0, 1], [0, 0, 1]), 'no probe faces it')
+  const oneMissing = all.map((_, lane) => lane !== 5)
+  near(gathered(oneMissing, [0, 0, 1], [0, 0, 1]), 'one of its side missing')
 })
 
 test('a thread gathering the probes for its own ray (private scope) samples the same as the workgroup scope, and the whole-struct copy round-trips', () => {
