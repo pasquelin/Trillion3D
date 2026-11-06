@@ -38,3 +38,16 @@ test('a thin layer marks the responsiveness by an opacity of one, in the pass of
   )
   assert.ok(!/blendResponsive\(in,[ac]\)/.test(text))
 })
+
+test('a layer with a volume absorbs down to the opaque scene behind it, read only by the stages that bind its depth', () => {
+  assert.match(text, /tint=tint\*exp2\(m\.attenuation\*min\(m\.thickness,behind\)\);/)
+  assert.match(
+    text,
+    /if\(m\.thickness>0\.0&&any\(m\.attenuation!=vec3f\(0\.0\)\)\)\{behind=opaqueBehind\(in\.view,k\.s\.N\);\}/,
+  )
+  // The alpha holdout's stage binds no group but the blend's (`pipelines.ts`): it never reaches the depth.
+  const holdout = text.slice(text.indexOf('fn fsTransmitHoldout'))
+  const body = holdout.slice(0, holdout.indexOf('\n}\n'))
+  assert.match(body, /thinLayerUnbound\(in,t\)/)
+  assert.ok(!/thinLayer\(|opaqueBehind|hizOpaqueDepth/.test(body))
+})
