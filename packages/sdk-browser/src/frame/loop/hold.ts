@@ -5,6 +5,7 @@ import { beginTaaFrame } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameTargetsAwaited, madePending } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
+import { displayOwed } from '../prepare/displayMoving.ts'
 import { freshDisplay } from '../io/displayRead.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
 import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
@@ -129,6 +130,15 @@ const drawnVerdict = ({ run }: WebgpuPagesRuntime, swapped: boolean) =>
         ? VERDICT.noiseFinal
         : VERDICT.drawn
 
+/** Whether a frame held here, on no answer, is the still frame the page waits for (`frameHeld`). A
+ *  frame held on an answer still in flight is not: that answer asks the next frame, and nothing it
+ *  holds is this frame. Nor is one held while targets are made aside: the frame that swaps them in
+ *  is drawn; nor while the device's verdict on targets made at once is in flight: refused, the next
+ *  is drawn at another size; nor while the targets are kept for a display that moves: its exact size
+ *  is drawn once it rests. */
+const isStillFrame = (rt: WebgpuPagesRuntime) =>
+  !asidePending(rt) && !madePending(rt.gpu) && !displayOwed(rt)
+
 /**
  * A frame whose targets the device has not granted (`targetGrant.ts`) would be drawn without
  * them, an incomplete image (#483): it is held instead, showing the previous image or nothing yet,
@@ -173,11 +183,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // never forced: the hold draws it for its term (`capturing`), as with no measurement.
   if (drawsForced(rt) && answered && !awaited)
     return drawImage(rt, drawnVerdict(rt, false), BECAUSE.forced, 0)
-  // Held on an answer still in flight is not the still frame the page waits for (`frameHeld`):
-  // that answer asks the next frame, and nothing it holds is this frame. Nor is one held while
-  // targets are made aside: the frame that swaps them in is drawn; nor while the device's verdict on
-  // targets made at once is in flight: refused, the next is drawn at another size.
-  run.frameHeld = answered && !asidePending(rt) && !madePending(rt.gpu)
+  run.frameHeld = answered && isStillFrame(rt)
   const verdict = !answered
     ? VERDICT.heldOnAnswer
     : awaited

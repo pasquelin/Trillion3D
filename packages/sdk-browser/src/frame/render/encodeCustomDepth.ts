@@ -42,7 +42,6 @@ interface Held {
   /** The size the view was last resized to. */
   size?: readonly [number, number]
   /** No object asks: the view is kept but not drawn, its targets given back where the mode makes them on demand. */
-  parked: boolean
   /** The size of the main view's image about to be drawn, and the jitter the view was last drawn with (offset and grid width), for the next. */
   readonly ahead: number[]
   readonly seen: number[]
@@ -117,7 +116,6 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
     targets,
     jitter,
     projection: main.projection,
-    parked: false,
     ahead: [0, 0],
     seen: [NaN, NaN, NaN],
   }
@@ -163,7 +161,7 @@ function followMainImage(rt: WebgpuPagesRuntime, held: Held, viewport: readonly 
 export function customDepthOf(rt: WebgpuPagesRuntime) {
   const held = states.get(rt)
   const depth = held?.targets.depthView
-  return held && depth && !held.parked && held.failedAt === undefined
+  return held && depth && !held.view.parked && held.failedAt === undefined
     ? { depth, stencil: held.targets.stencilView, size: held.targets.size }
     : undefined
 }
@@ -188,7 +186,7 @@ export function renderCustomDepth(
   if (!wanted) {
     // No object asks: the view stays, parked. The modes that make the targets on demand give them back; the others keep them.
     if (held) {
-      held.parked = true
+      held.view.parked = true
       if (mode <= 1 && device) held.targets.release(device)
     }
     return
@@ -199,7 +197,7 @@ export function renderCustomDepth(
     states.set(rt, made)
     return made
   })()
-  held.parked = false
+  held.view.parked = false
   const revision = offsets.customDepthRevision()
   if (held.failedAt === revision) return
   held.failedAt = undefined

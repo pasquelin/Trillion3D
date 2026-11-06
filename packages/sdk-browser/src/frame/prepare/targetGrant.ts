@@ -18,6 +18,7 @@ import { fundFrameTargets, poolFundingPending, refreshTargetGrant } from './targ
 import { grantHiz, grantTargets, makeTargetsNow, refuseTargets } from './targetDevice.ts'
 import { stopped } from '../io/lost.ts'
 import { asideTargets, asksAside, makeTargetsAside } from './targetsAside.ts'
+import { keepsTargets } from './displayMoving.ts'
 import { dropAside, type HeldTargets, type MadeTargets } from './targetsSet.ts'
 
 /** True while no frame can be drawn: its targets are asked of the device the held way, or were
@@ -97,6 +98,9 @@ function grantBlocks(
  */
 export function requestFrameTargets(rt: WebgpuPagesRuntime, device: GPUDevice, held = false) {
   const { gpu } = rt
+  // The display moves: the targets in place stay till it rests, and the scale's bounds and history,
+  // which a size fitted restarts (`displayMoving.ts`).
+  if (!held && keepsTargets(rt)) return
   rt.views.active.scale.liftMemoryCap(refusalNow())
   const size = frameSizeOf(rt, wanted),
     { width, height } = size

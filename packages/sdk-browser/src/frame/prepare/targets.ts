@@ -46,21 +46,30 @@ import { BUDGET_EXCEEDED, GpuBudgetExceeded } from '../../gpu/core/ledgerBooks.t
 
 /** True when the drawn view's frame targets in place are those of `size`, both sizes alike. */
 export function targetsFit(rt: WebgpuPagesRuntime, size: FrameSize) {
+  const { gpu } = rt
+  return (
+    targetsHold(rt, size.apart) &&
+    gpu.allocatedSize[0] === size.renderWidth &&
+    gpu.allocatedSize[1] === size.renderHeight &&
+    gpu.displaySize[0] === size.width &&
+    gpu.displaySize[1] === size.height
+  )
+}
+
+/** True when the drawn view's frame targets in place hold all a frame asks of them, whatever their
+ *  sizes: a display colour of its own (`apart`) or none, what the session's surfaces draw into. */
+export function targetsHold(rt: WebgpuPagesRuntime, apart: boolean) {
   const { gpu, vis } = rt
   return (
     !!gpu.hdrTexture &&
-    !!gpu.colorTexture === makesDisplayColor(rt, size) &&
+    !!gpu.colorTexture === makesDisplayColor(rt, { apart }) &&
     // The distortion's targets are full-size while the session holds a refracting surface.
     !!gpu.backdrop?.active === holdsRefraction(rt) &&
     // The translucency targets are full-size once the session holds a blend or a pool (`drawsTranslucency`).
     !!gpu.translucency?.active === drawsTranslucency(rt) &&
     // The late set of them is made once the session holds a layer drawn after the motion blur.
     !!gpu.translucency?.late === drawsLateTranslucency(rt) &&
-    gpu.allocatedSize[0] === size.renderWidth &&
-    gpu.allocatedSize[1] === size.renderHeight &&
-    gpu.displaySize[0] === size.width &&
-    gpu.displaySize[1] === size.height &&
-    displayApart(gpu) === size.apart &&
+    displayApart(gpu) === apart &&
     !!gpu.surfaces &&
     gpu.surfaces.hasSubsurface === wantsSubsurface(rt) &&
     // The lobes target is remade alone when it flips (`followLobes`), never the whole set.

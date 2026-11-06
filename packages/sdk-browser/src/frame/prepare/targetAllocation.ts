@@ -83,7 +83,8 @@ export const lateImageSize = (size: FrameSize): [number, number] => [
  * display color`): drawn at the display's size, it is the display. Apart, the composition writes
  * the display and nothing reads that colour: none is made (`buildTargets`).
  */
-export const makesDisplayColor = (_rt: WebgpuPagesRuntime, size: FrameSize) => !size.apart
+export const makesDisplayColor = (_rt: WebgpuPagesRuntime, size: Pick<FrameSize, 'apart'>) =>
+  !size.apart
 
 /** Proposed image targets, passed to the existing global memory admission before allocation.
  * Device dimensions remain hard limits; streamable pools retain their coverage/tail minima.

@@ -270,6 +270,9 @@ export interface EngineContext extends SettingOptions {
   /** Summary suppresses per-frame trace records; trace is the default with an observer. */
   diagnosticDetail?: DiagnosticDetail
   viewport?: [number, number]
+  /** Whether the session's own loop draws each display frame: a frame is sure to come once the
+   *  canvas's size rests (`../../frame/prepare/displayMoving.ts`). A page that leads may draw none. */
+  ownLoop?: boolean
   /** Image pixels per CSS pixel, read each frame: the host's `pixelRatio`, which a resize may
    *  change. A line's `linewidth` counts CSS pixels, so a line keeps its look when the pixel ratio changes. */
   pixelRatio?: () => number

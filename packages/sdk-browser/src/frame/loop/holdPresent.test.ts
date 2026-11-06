@@ -7,6 +7,8 @@ import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
 import { drawFinalImage, settledRt } from './hold.fixture.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { captureImage } from '../io/hostApi.ts'
+import { renderWebgpuPages } from '../render/render.ts'
+import type { ViewCamera } from '../../camera/world.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 
@@ -102,12 +104,13 @@ test('S13: a capture copies the display image once, never presents nor takes the
   presenter.forget()
   // A frame was drawn: the camera it was drawn from is kept.
   Object.assign(rt.run, { lastCamera: {} })
-  const pixels = await captureImage(rt)
+  const draw = (camera: ViewCamera) => renderWebgpuPages(rt, camera)
+  const pixels = await captureImage(rt, draw)
   assert.equal(pixels.length, 4 * 4 * 4)
   assert.deepEqual(spent(), [1, 0], 'one copy encoded, no canvas texture taken')
-  assert.equal(await captureImage(rt), pixels, 'the same image is read once')
+  assert.equal(await captureImage(rt, draw), pixels, 'the same image is read once')
   assert.deepEqual(spent(), [0, 0])
   rt.run.imageRevision++
-  assert.notEqual(await captureImage(rt), pixels, 'a new image is read again')
+  assert.notEqual(await captureImage(rt, draw), pixels, 'a new image is read again')
   assert.deepEqual(spent(), [1, 0])
 })

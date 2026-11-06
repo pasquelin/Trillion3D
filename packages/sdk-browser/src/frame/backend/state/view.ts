@@ -169,6 +169,9 @@ export interface WebgpuView {
   timing: Pick<WebgpuTimingState, TimingKey>
   /** Its viewport's size as a key (`renderScale.ts`, `viewKey`), made when it changes. */
   sizeKey?: { width: number; height: number; text: string }
+  /** The size last asked, when it moved there, and whether the last frame asked moved it
+   *  (`../../prepare/displayMoving.ts`). */
+  displayMove?: { size: number[]; at: number; again: boolean }
   /** The scale it is drawn at, never traded: the main view's is the world's controller
    *  (`WebgpuViews.main`); the drawn view's is read through `views.active.scale`. */
   scale: ViewScale
