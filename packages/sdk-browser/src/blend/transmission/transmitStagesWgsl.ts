@@ -105,7 +105,8 @@ const holdoutStageText = (
 @fragment fn fsTransmitHoldout(in:VSOut,@builtin(front_facing) front:bool)->@location(0) vec4f{${shade.entry}
  let t=transmitSurface(in,front,blendGrads(in));
  if(!t.kept){discard;return vec4f(0.0,0.0,0.0,1.0);}
- let l=thinLayer(in,t);
+ // Its own groups bind no depth: its cover and fog are the layer's whatever its volume.
+ let l=thinLayerUnbound(in,t);
  let cover=saturate(l.coverage);
  return holdoutOut(select(0.0,cover,holdoutPrimitive(in)),1.0-cover,cover,l.fog.a);
 }
