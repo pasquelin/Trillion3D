@@ -1,5 +1,9 @@
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { growPlacementRows, seatRootParent, type PlacementRows } from '../../placement/rows/rows.ts'
+import {
+  clearRootParents,
+  growPlacementRows,
+  type PlacementRows,
+} from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import type { PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
@@ -8,6 +12,7 @@ import { drawnTwoSided } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { WorldRanks } from './ranks.ts'
+import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 /**
  * A drawn resource: one geometry resource worn with one material entry; it is what the session
  * draws it from (`DrawSource`), its rows the placements. Its placements are the
@@ -34,8 +39,28 @@ export type Batch = DrawSource & {
   /** Meshes that wear this resource now: those holding a row, and those waiting for one. */
   readonly wearers: Set<Mesh>
 }
-/** Where a mesh is drawn: its batch and, once it holds one, its row. */
+/** Where a mesh is drawn: its batch and, once it holds them, its rows — the one of a mesh, or the
+ *  first of an instanced mesh's, one per placement from it on (`rowsOf`). */
 export type Seat = { batch: Batch; row: number }
+
+/** How many rows `mesh` holds: one per placement of an instanced mesh, its capacity — one at
+ *  least, parked while it draws none —, one for any other. */
+const rowsOf = (mesh: Mesh) => (isInstancedNode(mesh) ? Math.max(1, mesh.instanceMatrix.count) : 1)
+
+/** The part of a batch's way that keeps an instanced mesh's rows its own, by its id; none for a
+ *  mesh. */
+const ownWay = (mesh: Mesh) => (isInstancedNode(mesh) ? `/instanced${mesh.id}` : '')
+
+/** Takes `mesh`'s rows in `batch`, if free: a mesh's one, or every row of the instanced mesh whose
+ *  own batch it is, from the first — none of its rows is ever free. Returns the first, -1 when
+ *  they are not. */
+function takeRows(batch: Batch, mesh: Mesh) {
+  if (!batch.rows) return -1
+  if (!isInstancedNode(mesh)) return batch.free.pop() ?? -1
+  if (batch.rows.capacity < rowsOf(mesh)) return -1
+  batch.free.length = 0
+  return 0
+}
 /**
  * The batches of a world and the rows their meshes hold. A mesh is SEATED when its batch is in
  * the open session and a row was free; one that is not waits, and the row it held in the batch it
@@ -44,7 +69,7 @@ export type Seat = { batch: Batch; row: number }
  * as large at least, the session is handed both (`placement/growth/growth.ts`), and the waiting meshes
  * take the new rows. A batch the session does not hold joins it (`join`); the next opening sizes every
  * batch by the same rule and drops the ones no mesh wears any more. `touched`
- * hears every row taken or parked.
+ * hears every run of rows taken or parked.
  */
 /** A session that grows no buffer in place: a held batch seats on its free rows alone. */
 const GROWS_NONE: PlacementGrowth = { growsInPlace: () => false, growPlacements() {} }
@@ -81,7 +106,7 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
 }
 
 export function createWorldBatches(
-  touched: (batch: Batch, row: number) => void,
+  touched: (batch: Batch, from: number, to: number) => void,
   wear: BatchWear,
   ranks: WorldRanks,
   refused: (what: string, reason: string) => void = () => {},
@@ -130,7 +155,7 @@ export function createWorldBatches(
 export type BatchWear = (entry: MaterialEntry, cut: Cut, twoSided: boolean) => PageSurface
 
 type BatchState = {
-  touched: (batch: Batch, row: number) => void
+  touched: (batch: Batch, from: number, to: number) => void
   wear: BatchWear
   ranks: WorldRanks
   /** Told, by name, when the session does not take a batch. */
@@ -153,7 +178,7 @@ type BatchState = {
 
 function batchOf(state: BatchState, cut: Cut, entry: MaterialEntry, mesh: Mesh) {
   const twoSided = drawnTwoSided(mesh.physics?.soft?.type)
-  const way = `${entry.id}/${mesh.skeleton?.bones.length ?? 0}/${mesh.waves?.waveModel.count ?? 0}/${+twoSided}`
+  const way = `${entry.id}/${mesh.skeleton?.bones.length ?? 0}/${mesh.waves?.waveModel.count ?? 0}/${+twoSided}${ownWay(mesh)}`
   const key = `${cut.key}/${way}`
   let ways = state.batches.get(cut)
   if (!ways) state.batches.set(cut, (ways = new Map()))
@@ -190,15 +215,22 @@ function batchOf(state: BatchState, cut: Cut, entry: MaterialEntry, mesh: Mesh) 
   return batch
 }
 
-/** Parks a row: it keeps its place in the session, its flag down. */
-function park(state: BatchState, { batch, row }: Seat) {
-  if (row < 0 || !batch.rows) return
-  batch.owners[row] = null
-  batch.rows.live[row] = 0
+/** Parks the rows of `mesh`'s seat: they keep their place in the session, their flag down. */
+function park(state: BatchState, mesh: Mesh, { batch, row: first }: Seat) {
+  if (first < 0 || !batch.rows) return
+  const end = first + rowsOf(mesh)
+  batch.owners.fill(null, first, end)
+  batch.rows.live.fill(0, first, end)
   // A row taken again names no group above its root: the mesh that takes it says its own.
-  seatRootParent(batch.rows, row, undefined)
-  batch.free.push(row)
-  state.touched(batch, row)
+  clearRootParents(batch.rows, first, end)
+  // An instanced mesh's rows are taken again whole, from the first (`takeRows`).
+  if (!isInstancedNode(mesh)) batch.free.push(first)
+  state.touched(batch, first, end - 1)
+}
+
+/** `mesh` holds the rows of `seat`. */
+function own(mesh: Mesh, seat: Seat) {
+  seat.batch.owners.fill(mesh, seat.row, seat.row + rowsOf(mesh))
 }
 
 /** `mesh`'s row `seat` drawn on while the mesh waits on a row of another batch: it names no group
@@ -206,13 +238,14 @@ function park(state: BatchState, { batch, row }: Seat) {
 function keepLeaving(state: BatchState, mesh: Mesh, seat: Seat) {
   state.leaving.set(mesh, seat)
   if (!seat.batch.rows) return
-  seatRootParent(seat.batch.rows, seat.row, undefined)
-  state.touched(seat.batch, seat.row)
+  const end = seat.row + rowsOf(mesh)
+  clearRootParents(seat.batch.rows, seat.row, end)
+  state.touched(seat.batch, seat.row, end - 1)
 }
 
 function parkLeaving(state: BatchState, mesh: Mesh) {
   const seat = state.leaving.get(mesh)
-  if (seat && state.leaving.delete(mesh)) park(state, seat)
+  if (seat && state.leaving.delete(mesh)) park(state, mesh, seat)
 }
 
 /** Takes `mesh` off its batch; returns the seat it left. A batch no session holds goes with its
@@ -243,7 +276,7 @@ function unseat(state: BatchState, mesh: Mesh) {
   parkLeaving(state, mesh)
   const seat = leave(state, mesh)
   if (!seat) return
-  park(state, seat)
+  park(state, mesh, seat)
 }
 
 /** The session does not take `batch`: said once, until the next opening. */
@@ -253,9 +286,10 @@ function refuse(state: BatchState, batch: Batch, reason: string) {
   state.refused(`the batch of ${batch.key}`, reason)
 }
 
+/** The rows `batch`'s waiting wearers need. */
 function waitingIn({ seats }: BatchState, batch: Batch) {
   let waiting = 0
-  for (const mesh of batch.wearers) if (seats.get(mesh)!.row < 0) waiting++
+  for (const mesh of batch.wearers) if (seats.get(mesh)!.row < 0) waiting += rowsOf(mesh)
   return waiting
 }
 
@@ -293,8 +327,8 @@ function fit(
   for (const mesh of batch.wearers) {
     const seat = state.seats.get(mesh)!
     if (seat.row >= 0) continue
-    seat.row = batch.free.pop()!
-    batch.owners[seat.row] = mesh
+    seat.row = takeRows(batch, mesh)
+    own(mesh, seat)
     parkLeaving(state, mesh)
     seated?.(mesh)
   }
@@ -314,14 +348,15 @@ function seat(state: BatchState, mesh: Mesh, cut: Cut, entry: MaterialEntry) {
   if (leaving.get(mesh)?.batch === batch) parkLeaving(state, mesh)
   if (held && leave(state, mesh) && held.row >= 0) keepLeaving(state, mesh, held)
   batch.wearers.add(mesh)
-  const row = batch.rows ? (batch.free.pop() ?? -1) : -1
-  seats.set(mesh, { batch, row })
+  const row = takeRows(batch, mesh)
+  const seated = { batch, row }
+  seats.set(mesh, seated)
   if (row < 0) {
     state.short.add(batch)
     return false
   }
-  batch.owners[row] = mesh
+  own(mesh, seated)
   parkLeaving(state, mesh)
-  state.touched(batch, row)
+  state.touched(batch, row, row + rowsOf(mesh) - 1)
   return true
 }

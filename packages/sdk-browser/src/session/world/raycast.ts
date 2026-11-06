@@ -5,6 +5,7 @@ import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
 import type { EngineHit, Intersection } from '../../api/query/types.ts'
 import { placedNodeOf, placementIndex, type LoadedModel } from './models/loadedModel.ts'
+import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
 import {
@@ -83,7 +84,10 @@ function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection 
     }
     placed = true
   }
-  return placed ? null : { object: hit.object, point, normal, distance, face }
+  if (placed) return null
+  // An instanced mesh's rows are its placements, in their order from the first (`takeRows`).
+  const instance = isInstancedNode(hit.object) ? { instanceId: placement } : {}
+  return { object: hit.object, point, normal, distance, face, ...instance }
 }
 
 /**

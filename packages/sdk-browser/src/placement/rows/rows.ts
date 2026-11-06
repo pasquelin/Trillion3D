@@ -221,6 +221,11 @@ export const sameRootParent = (a: RootParent | undefined, b: RootParent | undefi
   a === b ||
   (!!a && !!b && a.error === b.error && a.sphere.every((value, axis) => value === b.sphere[axis]))
 
+/** Rows `from` up to `to`, excluded, name no group above their root. */
+export function clearRootParents(rows: PlacementRows, from: number, to: number) {
+  rows.rootParent?.fill(0, ROOT_PARENT_STRIDE * from, ROOT_PARENT_STRIDE * to)
+}
+
 /** Row `row` of `rows` is an instance of an assembly whose root's group is `parent` from now on,
  *  none for any other row; the column is made by the first row that names one. */
 export function seatRootParent(rows: PlacementRows, row: number, parent: RootParent | undefined) {

@@ -13,6 +13,9 @@ export interface SceneLink {
   /** A node's shape or material changed. */ content(node: Object3D): void
   /** A node's `castShadow` or `castsShadowMaps` changed: nothing moved. */
   shadow?(node: Object3D): void
+  /** Placements `from` to `to` of an instanced mesh were written, or drawn or no longer drawn as
+   *  its `count` moved: their rows are written again before the next frame. */
+  instances?(node: Object3D, from: number, to: number): void
   /**
    * The row `node` is drawn from, or `null` when it holds none: sixteen column-major floats at
    * `row * 16` of `batch.rows.matrices`, read in place by the renderer. An owner placing nodes by

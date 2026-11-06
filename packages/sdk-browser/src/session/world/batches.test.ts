@@ -5,19 +5,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldBatches } from './batches.ts'
-import type { Cut } from './cuts.ts'
-import type { MaterialEntry } from './materials/materials.ts'
 import { createWorldRanks } from './ranks.ts'
+import { cutOf, entry, wear } from './batches.fixture.ts'
 
-const cutOf = (key: string) =>
-  ({ key, drawn: {}, runtime: { primitive: { key } } }) as unknown as Cut
-const entry = { id: 0, key: 'm', material: {} } as unknown as MaterialEntry
 const mesh = () => ({}) as Mesh
-const wear = () => ({}) as never
 
 test('a batch the session cannot be handed waits for the next opening, then is drawn', () => {
   const touched: number[] = []
-  const batches = createWorldBatches((_, row) => touched.push(row), wear, createWorldRanks())
+  const batches = createWorldBatches(
+    (_, from, to) => {
+      for (let row = from; row <= to; row++) touched.push(row)
+    },
+    wear,
+    createWorldRanks(),
+  )
   const first = mesh()
   batches.seat(first, cutOf('a'), entry)
   batches.reopen() // the first session opens on resource `a`
