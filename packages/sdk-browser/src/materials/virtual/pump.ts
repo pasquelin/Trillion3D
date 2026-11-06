@@ -3,6 +3,7 @@ import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import type { createTileSources } from './sources/sources.ts'
 import type { createTileRequests, TileRequest } from './requests.ts'
 import type { TileCounters } from './counters.ts'
+import type { TileTexture } from './tileTexture.ts'
 import type { createResidencyBias } from './residencyBias.ts'
 
 /** What a tile pass reads: the streamer's parts (`./streamer/streamer.ts`). */
@@ -60,6 +61,12 @@ function leavePending(
   }
 }
 
+/** A tile of `texture`'s colour landed: counted on it (`TileTexture.landed`). */
+const countLanded = (texture: TileTexture) => {
+  texture.landed = (texture.landed ?? 0) + 1
+  return true
+}
+
 /**
  * One pass: requested tiles — the feedback's in weight order, then those asked beside it
  * (`requests.ts`, `ask`) —, served until the tile count, the byte or the millisecond budget (the
@@ -95,7 +102,7 @@ export const createTilePump =
       // A place given up or taken changed the atlas's page table, whether or not the write after it
       // landed: the colour that follows it is told all the same.
       if (atlas === p.color && (atlas.evictions !== evicted || atlas.resides(key)))
-        colorLanded = true
+        colorLanded = countLanded(atlas.textures[key.slot]!)
       if (verdict === 'waiting') counters.leave(atlas.kind, key.slot, atCoarsestLevel(atlas, key))
       else if (verdict === 'served') {
         served++

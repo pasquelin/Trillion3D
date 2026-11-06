@@ -6,6 +6,7 @@ import { skyLightTracedSettling } from '../../lighting/skyLightTraced/skyLightTr
 import { screenProbesSettling } from '../../lighting/bounce/screen/frame.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
+import { drawsNoLight } from '../backend/state/viewOverrides.ts'
 import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
 import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
@@ -26,6 +27,19 @@ export const TEXTURES_PENDING = BIT.texturesPending,
  *  readback and the clusters' records (`viewLoading`). The finer pages the cut asks past the roots stream
  *  in after, image by image, as they would once shown. */
 const LOADING = BIT.bootstrap | BIT.metricsPending | BIT.clustersOwed
+/** What only lights a view, or finishes its image, which a view that draws no light (`drawsNoLight`) never waits for,
+ *  though the runtime's own state says it is under way. */
+const LIT_WORK =
+  BIT.shadowsPending |
+  BIT.casterSettling |
+  BIT.exposure |
+  BIT.bounceProbes |
+  BIT.fogVolume |
+  BIT.translucencyVolume |
+  BIT.translucencyGi |
+  BIT.screenProbes |
+  BIT.occlusion
+
 /** The run's own state: loss, capture, frame, cut and budget flags. */
 function runMask(rt: WebgpuPagesRuntime) {
   const { run, capture, timing, layout } = rt
@@ -111,6 +125,7 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
  */
 export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
   const other = runMask(rt) | loadMask(rt) | historyMask(rt, frame)
+  if (drawsNoLight(rt.views.active.overrides)) return other & ~LIT_WORK
   return keepsLitImage(rt) && reflectionsPending(rt.gpu.reflection)
     ? other | BIT.reflections
     : other

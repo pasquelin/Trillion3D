@@ -2635,7 +2635,6 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.viewQuality': word('view quality', "The view's depth range or quality changed."),
   'cause.simpleLights': word('simple lights', 'The simple lights changed.'),
   'cause.skyFaceWaiting': word('sky face waiting', 'A face of the sky cube waits to be drawn.'),
-  'cause.skyMeshesDrawn': word('sky meshes drawn', 'The sky meshes were drawn.'),
   'cause.skyCaptureShown': word(
     'sky capture shown',
     'The sky light now shows the sky meshes that moved.',
