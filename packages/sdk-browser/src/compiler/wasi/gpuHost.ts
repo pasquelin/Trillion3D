@@ -10,7 +10,9 @@
  * holds scopes runs inside the device's own three, and an error they catch goes to the innermost
  * scope of its kind the thread holds; a thread's pop waits until every call it made before is
  * filed. An error no scope of the thread catches — its call made outside any — is the device's
- * uncaught error and loses it, as an uncaught error ends a native compile.
+ * uncaught error and loses it, as an uncaught error ends a native compile. A pipeline compiles off
+ * the thread, as every pipeline of the engine does: its thread waits for the answer, and a refusal
+ * — which WebGPU gives the promise, not a scope — is filed as a scope would file it.
  */
 import { uint64FromWords } from '../../../../math/src/scalar/uint64.ts'
 import type { Answer } from './mailbox.ts'
@@ -37,7 +39,9 @@ const COPY_WORDS = 9
 /** A recorded pass: its kind, its pipeline, its bind group and its workgroups. */
 const DISPATCH_WORDS = 4
 
-/** The kind of scope that catches a refusal of the device's own (`guarded`). */
+/** The kinds of scope that catch an internal error and a refusal of the device's own (`guarded`),
+ *  their places in `FILTERS`. */
+const INTERNAL = 1
 const VALIDATION = 2
 
 /** The three scopes a thread pushes at once (`push_scopes`), one per filter in `FILTERS`' order:
@@ -74,7 +78,11 @@ export type GpuCall = (args: (number | bigint)[], thread: number) => Answer
 
 /** The kind of scope that catches `error`, its place in `FILTERS`. */
 const kindOf = (error: GPUError) =>
-  error instanceof GPUOutOfMemoryError ? 0 : error instanceof GPUInternalError ? 1 : VALIDATION
+  error instanceof GPUOutOfMemoryError
+    ? 0
+    : error instanceof GPUInternalError
+      ? INTERNAL
+      : VALIDATION
 
 const held = <T>(gpu: Gpu, handle: number | bigint) => gpu.handles.get(Number(handle)) as T
 
@@ -146,12 +154,30 @@ function guarded<T>(gpu: Gpu, thread: number, run: (device: GPUDevice) => T): T 
 
 /** What `run` makes for `thread`, inside the scopes, kept: its new handle, or 0 — no object — when
  *  the device refused it, its error filed. */
-function made(gpu: Gpu, thread: number, run: (device: GPUDevice) => unknown) {
-  const object = guarded(gpu, thread, run)
+const made = (gpu: Gpu, thread: number, run: (device: GPUDevice) => unknown) =>
+  handleOf(gpu, guarded(gpu, thread, run))
+
+/** `object` kept under a new handle; none, 0. */
+function handleOf(gpu: Gpu, object: unknown) {
   if (object === undefined) return 0
   const handle = gpu.next++
   gpu.handles.set(handle, object)
   return handle
+}
+
+/** What `run` makes for `thread` off the thread, as `made` makes it: a refusal its promise gives
+ *  (a `GPUPipelineError`, `internal` or else a validation one) filed in the group of scopes the
+ *  thread held at the call, before the thread is answered — its pop comes after. */
+async function madeLater(gpu: Gpu, thread: number, run: (device: GPUDevice) => Promise<unknown>) {
+  const group = scopesOf(gpu, thread).groups.at(-1)
+  try {
+    return handleOf(gpu, await guarded(gpu, thread, run))
+  } catch (error) {
+    const kind =
+      (error as { reason?: string } | null)?.reason === 'internal' ? INTERNAL : VALIDATION
+    file(gpu, group, kind, String(error))
+    return 0
+  }
 }
 
 /**
@@ -298,8 +324,8 @@ function objectCalls(gpu: Gpu): Record<string, GpuCall> {
         }),
       ),
     pipeline: ([layout, module, entry, length], thread) =>
-      made(gpu, thread, (device) =>
-        device.createComputePipeline({
+      madeLater(gpu, thread, (device) =>
+        device.createComputePipelineAsync({
           layout: device.createPipelineLayout({
             bindGroupLayouts: [held<GPUBindGroupLayout>(gpu, layout)],
           }),
