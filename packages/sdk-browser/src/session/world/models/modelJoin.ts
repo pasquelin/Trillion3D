@@ -41,6 +41,11 @@ type JoinContext = {
   /** The join of each record the session holds or takes: a later placement of it waits for it,
    *  then adds its rows alone. */
   records: Map<ModelRecord, Promise<boolean>>
+  /** The records whose cells the session primed, its join refused after or not: its engine reads
+   *  their rows. Held weakly: a record no model holds any more is let go. */
+  primed: WeakSet<ModelRecord>
+  /** How many sessions opened: what a join knows the session it primed for by. */
+  openings: number
   models: WorldModels
   refused: Inputs['refused']
   /** The model's rows written from the model as it stands. */
@@ -91,7 +96,7 @@ async function join(
   } catch (error) {
     refuse(String(error))
   } finally {
-    ctx.fates.ended(model, session)
+    ctx.fates.ended(model)
   }
 }
 
@@ -151,6 +156,7 @@ async function content(
   refuse: (reason: string) => void,
 ) {
   const { models, refused, write, settle } = ctx
+  const opening = ctx.openings
   try {
     const why = unfit(model, session)
     if (why) return (refuse(why), false)
@@ -160,7 +166,11 @@ async function content(
     // Its textures read the levels its own cache baked, as the open's read the session's.
     session.addTextureCaches?.(model.record.scene.textureCaches)
     const find = primitiveFinder(primitives)
-    if (partitions.length) await session.preparePartitions!(partitions, roots)
+    if (partitions.length) {
+      await session.preparePartitions!(partitions, roots)
+      // Primed for this session alone: one opened meanwhile holds the model by its own open.
+      if (ctx.openings === opening) ctx.primed.add(model.record)
+    }
     for (const source of draws) {
       const primitive = find({ meshes: source.mesh, primitives: source.primitives })
       const reason = !primitive
@@ -223,11 +233,13 @@ export function createModelJoins(inputs: Inputs) {
     /** A session opens on `members`: every one of them is in it, a model destroyed meanwhile
      *  forgotten first. */
     opened(members: Iterable<LoadedModel>) {
-      // The session before is gone, and the cells it held with it.
-      fates.closed()
+      // The session before is gone, and the cells it held with it; the next takes those owed since.
+      fates.closed(true)
       fates.forget()
       held.clear()
       records.clear()
+      ctx.primed = new WeakSet()
+      ctx.openings++
       for (const model of members) {
         held.set(model, { state: 'shown' })
         records.set(model.record, Promise.resolve(true))
@@ -261,22 +273,30 @@ export function createModelJoins(inputs: Inputs) {
  *  written from it as it stands, what it owes the models it draws, and what a join ends on. */
 function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
   const held = new Map<LoadedModel, Held>()
+  const records: JoinContext['records'] = new Map()
   const write = (model: LoadedModel) => {
     model.updateWorldMatrix(true, false)
     poses.writeModel(models, model, rootedUnder(model, scene, true))
   }
-  return {
+  const ctx: JoinContext = {
     held,
-    records: new Map(),
+    records,
+    primed: new WeakSet(),
+    openings: 0,
     models,
     refused,
     write,
-    fates: createModelFates((model) => held.delete(model)),
+    fates: createModelFates(
+      (model) => held.delete(model),
+      (model) => records.has(model.record) || ctx.primed.has(model.record),
+      refused,
+    ),
     settle: (model, entry, session, members) => {
       if (model._alive && held.get(model) === entry)
         setParked(write, model, entry, session, !members.has(model))
     },
   }
+  return ctx
 }
 
 /** `createModelJoins`'s `reconcile`: the models destroyed forgotten, a session running or not;

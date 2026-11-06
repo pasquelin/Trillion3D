@@ -12,7 +12,8 @@ import { createPartitionCells } from '../../geometry/partition/cells.ts'
 import { placedMesh } from '../../geometry/partition/rows.ts'
 import { paged, type CellRecord } from '../../geometry/partition/paged.fixture.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
-import { createPartitionFrame, primePartitions } from './partitionFrame.ts'
+import { primePartitions } from './partitionFrame.ts'
+import { frameOn } from './partitionFrame.fixture.ts'
 
 /** No arrival budget: what a test places never depends on the time the machine takes. */
 const budget = { admits: () => true, spend() {} }
@@ -82,8 +83,7 @@ test('on an engine that grows no buffer, a walk never leaves a cell waiting for 
   await primePartitions([partitioned], camera, port, true)
   assert.ok(partitioned.stats().held > 0, 'the first frame draws what the camera reaches')
   assert.ok(partitioned.stats().rows < 48 * 48 * 4, `${partitioned.stats().rows} rows`)
-  const frame = createPartitionFrame({
-    partitions: [partitioned],
+  const frame = frameOn([partitioned], {
     streamer: port,
     camera,
     // Every engine is handed the rows; this one refuses to grow any in place.

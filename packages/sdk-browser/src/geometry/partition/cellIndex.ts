@@ -92,14 +92,15 @@ const close = (s: Index, page: IndexPage) => {
     }
 }
 
-/** Every file the index names now — the root's pages, those its opened pages list, their cells'
- *  files —: what a session's catalogue holds at open, the index kept from a session before
- *  included, whose opened pages its prime walks no more. */
-const named = (s: Index) => {
+/** Every file the index names now — the root's pages (`roots`), those its opened pages list,
+ *  their cells' files —: what a session's catalogue holds at open, the index kept from a session
+ *  before included, whose opened pages its prime walks no more. */
+const named = (s: Index, roots = true) => {
   const out: StreamPage[] = [],
-    walk = [...s.top]
+    walk = [...s.top],
+    tops = roots ? undefined : new Set(s.top)
   for (let page = walk.pop(); page; page = walk.pop()) {
-    out.push(page.slot)
+    if (!tops?.has(page)) out.push(page.slot)
     if (!page.body) continue
     if ('pages' in page.body) walk.push(...page.body.pages)
     else for (const cell of page.body.cells) out.push(fileOf(s, cell))
@@ -182,6 +183,8 @@ export function createCellIndex(slots: readonly TableSlot[], base: string, boxes
   }
   return {
     named: () => named(s),
+    /** The files its opened pages list — what it handed the catalogue as it opened them (`open`). */
+    listed: () => named(s, false),
     /** The record of a cell the index holds. */
     cell: (cell: number): TableCell => s.cells.get(cell)!,
     /** Where the content of a cell the index holds lies now: the box around its nodes at the

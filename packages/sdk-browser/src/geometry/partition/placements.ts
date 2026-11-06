@@ -111,6 +111,8 @@ interface CellPlacements {
   write: ReturnType<typeof createPlacementWrites>['write']
   settle: ReturnType<typeof createPlacementWrites>['settle']
   follow: ReturnType<typeof createPlacementWrites>['follow']
+  close: ReturnType<typeof createPlacementWrites>['close']
+  composed: ReturnType<typeof createPlacementWrites>['composed']
   /** The placed cells whose rows draw as their HLOD 0 actor, and the source nodes the others draw
    *  as themselves (`cellDraws.ts`). */
   draws: ReturnType<typeof createCellDraws>
@@ -246,7 +248,7 @@ function createCellState(
   streamed?: StreamedMeshes,
 ): CellPlacements {
   const touched = createTouchedRows()
-  const { write, follow, settle } = createPlacementWrites(touched, frame)
+  const { write, follow, settle, close, composed } = createPlacementWrites(touched, frame)
   return {
     root,
     parents,
@@ -258,6 +260,8 @@ function createCellState(
     write,
     settle,
     follow,
+    close,
+    composed,
     draws: createCellDraws(),
   }
 }
@@ -275,7 +279,7 @@ export function createCellPlacements(
   streamed?: StreamedMeshes,
 ) {
   const p = createCellState(root, parents, meshes, frame, streamed)
-  const { held, actors, draws, touched, follow } = p
+  const { held, actors, draws, touched, follow, close, composed } = p
   return {
     /** The rows of each cell placed. */
     held: held as ReadonlyMap<number, readonly Placement[]>,
@@ -316,5 +320,9 @@ export function createCellPlacements(
      *  of a mesh whose host meshes' `castShadow` changed or one of whose source meshes was shown
      *  or hidden (`follow.ts`). */
     follow: () => follow(meshes.values(), allRows(p)),
+    /** Every row given back: the composition frees its slots (`createPlacementWrites`, `close`). */
+    close,
+    /** What a composition holds of the rows (`createPlacementWrites`, `composed`). */
+    composed,
   }
 }

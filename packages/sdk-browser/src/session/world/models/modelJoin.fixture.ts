@@ -52,11 +52,16 @@ export function joinWorld(refusal?: string) {
 
 /** A partition's cells as the world poses and shows them, each placement its own. */
 export function cells() {
-  const told = { shown: [] as boolean[], world: undefined as (() => Float64Array) | undefined }
+  const told = {
+    shown: [] as boolean[],
+    world: undefined as (() => Float64Array) | undefined,
+    closed: 0,
+  }
   const one = {
     told,
     pose: (world: () => Float64Array) => void (told.world = world),
     show: (shown: boolean) => void told.shown.push(shown),
+    close: () => void told.closed++,
     placement: () => cells(),
   }
   return one

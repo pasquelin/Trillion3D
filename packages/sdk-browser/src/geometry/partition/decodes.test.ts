@@ -85,3 +85,14 @@ test('a cell within reach whose read is on its way is asked again: its frame wai
   )
   assert.deepEqual([later, asked], [true, ['c7.json']])
 })
+
+test('a partition let go waits on none of the decodes it asked', () => {
+  const files = createDecodes<number, object>()
+  files.decoded(
+    0,
+    () => new Uint8Array(1),
+    () => new Promise(() => {}),
+  )
+  files.clear()
+  assert.deepEqual(files.asked(), [], 'its decodes dropped with their files')
+})

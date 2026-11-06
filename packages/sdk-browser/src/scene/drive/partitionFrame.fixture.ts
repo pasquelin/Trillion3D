@@ -2,6 +2,8 @@
 // streamer that records what it is asked, an engine whose cut packs no world DAG.
 import type { Engine } from '../../session/engine/types.ts'
 import type { PartitionCells } from '../../geometry/partition/cells.ts'
+import { createPartitionFrame } from './partitionFrame.ts'
+import { hostFramingCamera } from '../host/scan/graphObjects.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
 
 export type Io = Parameters<PartitionCells['frame']>[1]
@@ -11,21 +13,41 @@ export const budget = { admits: () => true, spend() {} }
 export const packsNoWorld = () =>
   ({ worldCells: () => undefined, initialLoad: () => false }) as unknown as Engine
 
+/** A partition stand-in that frames, reads and closes as `own` says, and does nothing otherwise. */
+export const standIn = (own: Partial<Record<keyof PartitionCells, unknown>> = {}) =>
+  ({
+    frame: () => false,
+    decodes: () => [],
+    reads: () => [],
+    close() {},
+    ...own,
+  }) as unknown as PartitionCells
+
 /** Cells that record what a frame hands them, and ask for one cell. */
 export function recording() {
   const seen: { eye: number[]; io: Io }[] = []
   const closed: PartitionCells[] = []
-  const cells = {
+  const cells: PartitionCells = standIn({
     frame(eye: number[], io: Io) {
       seen.push({ eye: [...eye], io })
       io.request(['near.json'])
+      return false
     },
-    decodes: () => [],
-    reads: () => [],
     close: () => void closed.push(cells),
-  } as unknown as PartitionCells
+  })
   return { cells, seen, closed }
 }
+
+/** A frame's inputs over a still square camera, no world DAG and no budget, as `own` overrides. */
+export const frameInputs = (
+  own: Partial<Parameters<typeof createPartitionFrame>[0]> = {},
+): Parameters<typeof createPartitionFrame>[0] => ({
+  streamer: streamer().port,
+  camera: hostFramingCamera(60, 1, 0.1, 100),
+  engine: packsNoWorld(),
+  budget,
+  ...own,
+})
 
 /** A streamer that holds `files` by name, and records what it is asked. */
 export function streamer(files: ReadonlyMap<string, Uint8Array> = new Map()) {
@@ -42,3 +64,28 @@ export function streamer(files: ReadonlyMap<string, Uint8Array> = new Map()) {
   } as unknown as PageStreaming
   return { port, asked }
 }
+
+/** A frame over `partitions`, followed as a session follows those it opened with
+ *  (`frame/schedule/sessionFrame.ts`). */
+export function frameOn(
+  partitions: readonly PartitionCells[],
+  inputs: Parameters<typeof createPartitionFrame>[0],
+) {
+  const frame = createPartitionFrame(inputs)
+  frame.follow(partitions)
+  return frame
+}
+
+/** An engine stand-in whose cut packs no world DAG, and that records whether a load blocks as it
+ *  is told (`Engine.streamingBlocks`). */
+export function blockingEngine() {
+  const told: boolean[] = []
+  const engine = {
+    ...packsNoWorld(),
+    streamingBlocks: (blocks: boolean) => void told.push(blocks),
+  } as unknown as Engine
+  return { engine, told }
+}
+
+/** Where a test holds the frame its stand-ins call back into, once made. */
+export const frameRef = () => ({}) as { step?: ReturnType<typeof createPartitionFrame> }

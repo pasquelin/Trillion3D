@@ -7,9 +7,13 @@ export function countBy<K>(counts: Map<K, number>, key: K, by: number) {
   return n
 }
 
-/** The value `map` holds at `key`, made by `make(key)` and held at its first ask. A `make` that
+/** The value `map` — a Map or a WeakMap — holds at `key`, made by `make(key)` and held at its first ask. A `make` that
  *  captures nothing is hoisted by its caller, so a hot path makes no closure per call. */
-export function entryOf<K, V>(map: Map<K, V>, key: K, make: (key: K) => V) {
+export function entryOf<K, V>(
+  map: { get(key: K): V | undefined; set(key: K, value: V): unknown },
+  key: K,
+  make: (key: K) => V,
+) {
   let value = map.get(key)
   if (value === undefined) map.set(key, (value = make(key)))
   return value

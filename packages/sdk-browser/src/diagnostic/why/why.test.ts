@@ -5,8 +5,7 @@
 // origins, the sky's clouds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import {
   deferredLightingHarness,
@@ -215,15 +214,10 @@ test('two readers keep windows of their own; the record stops with the last one 
 })
 
 test('a reader dropped unclosed is closed once collected: the frames stop recording', async () => {
-  setFlagsFromString('--expose-gc')
-  const gc = runInNewContext('gc') as () => void
   const why = createWhyRecord()
   ;(() => void openWhy(why))()
   assert.equal(why.ring.starts.length, 1)
-  for (let turn = 0; turn < 20 && why.ring.starts.length; turn++) {
-    gc()
-    await new Promise(setImmediate)
-  }
+  await collectUntil(() => !why.ring.starts.length)
   assert.equal(why.ring.starts.length, 0)
 })
 

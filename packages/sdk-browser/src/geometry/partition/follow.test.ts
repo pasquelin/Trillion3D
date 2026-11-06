@@ -106,6 +106,8 @@ test('a frame move reaches every slot even when a row is linked before the next 
     compose: (parent, world) => void sent.set(parent, Array.from(world)),
   }
   const writes = createPlacementWrites(createTouchedRows(), frame)
+  // Lent with its composition, as a partition's frame lends it (`cells.ts`, `lend`).
+  frame.composed = writes.composed(frame.compose!)
   const [a, b] = [object.group(), object.group()]
   const placement = (parent: Object3D): Placement => ({
     mesh: placedMesh([{}], [host]),

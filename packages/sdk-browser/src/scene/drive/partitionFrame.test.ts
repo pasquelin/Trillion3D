@@ -8,15 +8,14 @@ import { placedMesh } from '../../geometry/partition/rows.ts'
 import { paged } from '../../geometry/partition/paged.fixture.ts'
 import { cellPriority, PRIORITY_VISIBLE } from '../../geometry/streaming/priority.ts'
 import { createPartitionFrame } from './partitionFrame.ts'
-import { budget, packsNoWorld, recording, streamer } from './partitionFrame.fixture.ts'
+import { budget, packsNoWorld, recording, streamer, frameOn } from './partitionFrame.fixture.ts'
 
 test('a frame hands the plan its camera’s eye, and reads what it asks', () => {
   const { cells, seen } = recording()
   const { port, asked } = streamer()
   const camera = hostFramingCamera(60, 16 / 9, 0.1, 500)
   camera.position.set(3, 4, 5)
-  createPartitionFrame({
-    partitions: [cells],
+  frameOn([cells], {
     streamer: port,
     camera,
     engine: packsNoWorld(),
@@ -32,8 +31,8 @@ test('a cut that packs the world DAG lends the plan its world cells', () => {
   const camera = hostFramingCamera(60, 16 / 9, 0.1, 500)
   const world = {},
     worldCells = () => world
-  const frame = { partitions: [cells], streamer: streamer().port, camera, budget }
-  createPartitionFrame({ ...frame, engine: { worldCells } as unknown as Engine })()
+  const frame = { streamer: streamer().port, camera, budget }
+  frameOn([cells], { ...frame, engine: { worldCells } as unknown as Engine })()
   assert.equal(seen[0].io.world, world)
 })
 
@@ -56,8 +55,7 @@ async function asks(
   })
   const { port, asked } = streamer(files)
   const engine = packsNoWorld()
-  const frame = createPartitionFrame({
-    partitions: [cells],
+  const frame = frameOn([cells], {
     streamer: port,
     camera,
     engine,
@@ -80,18 +78,21 @@ test('a pebble far below any error target is read while its grid cell is in rang
   ])
 })
 
-test('a view past the rows sized at open asks the owner to open the session again', () => {
-  const renew = () => {}
+test('a view past the rows sized at open asks the owner to open the session again, once the frame is over', async () => {
+  let asked = 0
+  const renew = () => void asked++
   const { cells, seen } = recording()
-  createPartitionFrame({
-    partitions: [cells],
+  frameOn([cells], {
     streamer: streamer().port,
     camera: hostFramingCamera(60, 1, 0.1, 100),
     engine: packsNoWorld(),
     budget,
     renew,
-  })!()
-  assert.equal(seen[0].io.outgrown, renew)
+  })()
+  seen[0].io.outgrown!()
+  assert.equal(asked, 0, 'no owner code inside the frame')
+  await Promise.resolve()
+  assert.equal(asked, 1)
 })
 
 test('a page the page worker pool refuses keeps its code and names its file', async () => {
@@ -111,8 +112,7 @@ test('a page the page worker pool refuses keeps its code and names its file', as
   })
   const camera = hostFramingCamera(60, 16 / 9, 0.1, 300)
   const engine = packsNoWorld()
-  const frame = createPartitionFrame({
-    partitions: [cells],
+  const frame = frameOn([cells], {
     streamer: streamer(files).port,
     camera,
     engine,

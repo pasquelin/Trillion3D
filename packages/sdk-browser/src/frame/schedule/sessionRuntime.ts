@@ -7,9 +7,12 @@ import { frameWaits } from '../../session/familyUse.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import type { ExplorerResources, PreparedExplorer } from '../../session/prepare.ts'
 import type { ExplorerSession } from '../../session/session.ts'
+import type { PartitionCells } from '../../geometry/partition/cells.ts'
 
 type Inputs = {
   prepared: PreparedExplorer
+  /** The partitions the session opened with: its frame follows them (`createSessionFrame`). */
+  partitions: readonly PartitionCells[]
   resources: ExplorerResources
   engine: Engine
 }
@@ -46,7 +49,10 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
   const { gpuDevice } = resources
   const host = createSessionState(prepared, signal)
   const { state, ownedControls, lookAtTarget, check, setPose } = host
-  const frame = createSessionFrame(session, { prepared, host, engine })
+  const frame = createSessionFrame(session, {
+    ...{ prepared, host, engine },
+    partitions: inputs.partitions,
+  })
   const { render, profiler, streaming, partitionsJoin } = frame
   const { dispose, flush, awaitPages } = createExplorerLifecycle(session, {
     ...{ check, state, gpuDevice, profiler, ownedControls, streaming, engine, source, camera },

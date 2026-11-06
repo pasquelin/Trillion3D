@@ -97,19 +97,16 @@ export const opened = (
   owned = true,
   eye: ArrayLike<number> = [0, 0, 0],
   running?: CellPrimeIo['running'],
-) =>
-  cells.prime(
-    eye,
-    {
-      read: async (url) => bytes(url),
-      decode: decodeHere,
-      decodePage: async (read, url) => readCellPage(read, url),
-      admit() {},
-      forget() {},
-      running,
-    },
-    owned,
-  )
+) => cells.prime(eye, { ...primeIo(bytes), running }, owned)
+
+/** What a prime reads every file through: `bytes`, on this thread. */
+export const primeIo = (bytes: (url: string) => Uint8Array | Promise<Uint8Array>): CellPrimeIo => ({
+  read: async (url) => bytes(url),
+  decode: decodeHere,
+  decodePage: async (read, url) => readCellPage(read, url),
+  admit() {},
+  forget() {},
+})
 
 /** Frames of `cells` until one asks no decode and opens no page: each decode asked lands before the
  *  next frame, so the pages the view reaches are opened and the cells read placed; what the last

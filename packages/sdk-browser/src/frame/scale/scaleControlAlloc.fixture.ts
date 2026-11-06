@@ -1,5 +1,5 @@
 import v8 from 'node:v8'
-import vm from 'node:vm'
+import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { summaryOf } from '../../../../math/src/scalar/quantile.ts'
 
 /**
@@ -17,14 +17,14 @@ import { summaryOf } from '../../../../math/src/scalar/quantile.ts'
 // the test's own thread — its optimised code, its loops replaced while they run (OSR) and its
 // baseline code alike —, so no compile a loaded machine finished late lands in a measure. Set
 // before any step is compiled; each test file runs in its own process.
-v8.setFlagsFromString('--expose-gc')
 v8.setFlagsFromString('--no-turbo-escape')
 v8.setFlagsFromString('--no-maglev')
 v8.setFlagsFromString('--no-concurrent-recompilation')
 v8.setFlagsFromString('--no-concurrent-osr')
 v8.setFlagsFromString('--no-concurrent-sparkplug')
 v8.setFlagsFromString('--allow-natives-syntax')
-const gc = vm.runInNewContext('gc') as () => void
+// The collector, `--expose-gc` set by the one helper (`gcOf`).
+const gc = gcOf()
 const optimize = new Function(
   'f',
   '%PrepareFunctionForOptimization(f); f(0); f(1); %OptimizeFunctionOnNextCall(f); f(2);',

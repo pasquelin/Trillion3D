@@ -61,8 +61,9 @@ export type Inputs = {
   progress: (phase: string, completed: number, total: number, message: string) => void
 }
 
-/** What `prepareExplorer` resolves to: a session's prepared engine and streams. */
-export type PreparedExplorer = Awaited<ReturnType<typeof prepareExplorer>>
+/** A session's prepared engine and streams (`prepareExplorer`): not the partitions it opened with,
+ *  handed beside them to its frame alone (`createSessionFrame`). */
+export type PreparedExplorer = ReturnType<typeof preparedExplorer>['prepared']
 
 /** The scene the opening loaded (`sessionScene`). */
 type LoadedScene = Awaited<ReturnType<typeof sessionScene>>
@@ -88,8 +89,10 @@ async function frameFirstView(
   return cameraState
 }
 
-/** What the opening hands the session: the scene it loaded, the engine built over it, the
- *  capabilities of the machine and the camera the first view was framed by. */
+/** What the opening hands the session — the scene it loaded, the engine built over it, the
+ *  capabilities of the machine and the camera the first view was framed by —, and beside it the
+ *  partitions it opened with, which the session's frame takes and follows: no one else keeps the
+ *  list, nor a placement among them once its cells leave (#1286). */
 function preparedExplorer(
   loadedScene: LoadedScene,
   pageSources: Parameters<typeof prepareExplorerEngine>[1]['pageSources'],
@@ -102,9 +105,8 @@ function preparedExplorer(
   cameraState: Awaited<ReturnType<typeof frameFirstView>>,
 ) {
   const { viewport, context, engine, hostBytes } = built
-  return {
+  const prepared = {
     source: loadedScene.source,
-    partitions: loadedScene.partitions,
     pageSources,
     capabilities,
     viewport,
@@ -118,6 +120,7 @@ function preparedExplorer(
     hostBytes,
     ...cameraState,
   }
+  return { prepared, partitions: loadedScene.partitions }
 }
 
 /** The pages' sources, opened on the queue the opening owns; `retries` reads the streaming tries. */
