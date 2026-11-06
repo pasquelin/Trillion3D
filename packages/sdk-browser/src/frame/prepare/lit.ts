@@ -14,6 +14,15 @@ export function wantsContractLighting(rt: WebgpuPagesRuntime) {
   return !rt.lights.store.unlit
 }
 
+/** Whether the active view draws light: the contract's lighting, and the view's own switch. */
+export const litView = (rt: WebgpuPagesRuntime) =>
+  wantsContractLighting(rt) && rt.views.active.overrides.lighting
+
+/** The probes this image works, and the lighting reads: those a lamp rigged, the bounce on, in a view that draws light. Probes read and not
+ *  worked hold a light that was: a lamp's that went, none of a sky light that came. */
+export const litProbes = (rt: WebgpuPagesRuntime) =>
+  litView(rt) && rt.bounce.wanted ? rt.bounce.probes : undefined
+
 /** Whether this image is the beauty one, its whole chain kept: the diagnostic view off, or a view
  *  of the lit image that keeps it (`keepsBeautyChain`), and no second-camera capture. */
 export const beautyImage = (rt: Pick<WebgpuPagesRuntime, 'run' | 'capture'>) =>

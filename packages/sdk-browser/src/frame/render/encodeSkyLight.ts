@@ -155,7 +155,10 @@ export function encodeSkyCapture(
       capture.encode(encoder, input)
       // The cube shows the sky meshes that moved: what the light reaches forgets what it held of the last
       // one. The drawn view's alone: a face drawn for it would move the meshes again.
-      if (owed && !capture.owed) rt.run.gate.breakView(CAUSE.skyCaptureShown)
+      if (owed && !capture.owed) {
+        rt.run.gate.breakView(CAUSE.skyCaptureShown)
+        rt.bounce.skyShown = true
+      }
     }
   }
   writeSkyLightParams(rt, device)

@@ -6,6 +6,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { texture } from '../../../packages/sdk-browser/src/materials/live/index.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { changed, imageOf, flatWorld } from '../world/appendProof.ts'
+import type { ModuleOption } from '../../../packages/sdk-core/src/modules/descriptor.ts'
 
 /** The two pictures the dome shows, linear bytes. */
 export const GREEN = [40, 200, 60, 255],
@@ -64,11 +65,16 @@ export async function run() {
   }
 }
 
-/** The image a world of the default passes holds, its temporal pass and its bounce on, of a floor under a dome and a
- *  real-time sky light with no air: rows from the bottom, as a capture reads them. A world that never holds throws
+const NO_SKY = { sun: false, atmosphere: false, heightFog: false, clouds: false, skyLight: false }
+const SKY_LIGHT = { ...NO_SKY, skyLight: true }
+const SUN = { ...NO_SKY, sun: { intensity: 3 } }
+/** A step that rewrites the dome's picture, magenta. */
+const REPAINT = 'repaint'
+
+/** `steps` given to a world of the default passes in turn, its temporal pass and its bounce on, of a floor under a green
+ *  dome: the image it holds at the last, rows from the bottom, as a capture reads them. A world that never holds throws
  *  (`changed`). */
-export async function runDefaults() {
-  const errors: string[] = []
+async function heldAfter(...steps: (ModuleOption | typeof REPAINT)[]) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
@@ -82,28 +88,37 @@ export async function runDefaults() {
     world.bloom = { bloomQuality: 'off' }
     const pixels = new Uint8Array(SIDE * SIDE * 4)
     fill(pixels, GREEN)
+    const map = texture.data(pixels, SIDE, SIDE)
     const dome = object.mesh(
       geometry.sphere(1000, 32, 16),
-      material.meshBasic({ sky: true, map: texture.data(pixels, SIDE, SIDE), side: 'back' }),
+      material.meshBasic({ sky: true, map, side: 'back' }),
     )
     dome.castShadow = false
     world.scene.add(dome)
     const floor = object.mesh(geometry.box(40, 1, 40), material.meshStandard({ color: 0x808080 }))
     floor.position.set(0, -6.5, 0)
     world.scene.add(floor)
-    world.scene.sky = {
-      sun: false,
-      atmosphere: false,
-      heightFog: false,
-      clouds: false,
-      skyLight: true,
+    for (const step of steps) {
+      if (step === REPAINT) {
+        fill(pixels, MAGENTA)
+        map.needsUpdate = true
+      } else world.scene.sky = step
+      await changed(world, '')
     }
-    await changed(world, '')
-    return { image: await imageOf(world), errors }
-  } catch (error) {
-    return { error: error instanceof Error ? error.stack : String(error), errors }
+    return await imageOf(world)
   } finally {
     world.dispose()
     canvas.remove()
   }
 }
+
+/** The same floor by what came before: the sky light alone, after a sun, its dome repainted both ways, and all gone after a sun that shone with it. */
+export const runAfterLamp = async () => ({
+  images: {
+    alone: await heldAfter(SKY_LIGHT),
+    afterSun: await heldAfter(SUN, SKY_LIGHT),
+    repainted: await heldAfter(SKY_LIGHT, REPAINT),
+    repaintedAfterSun: await heldAfter(SUN, SKY_LIGHT, REPAINT),
+    allGone: await heldAfter(SUN, { ...SUN, skyLight: true }, NO_SKY),
+  },
+})

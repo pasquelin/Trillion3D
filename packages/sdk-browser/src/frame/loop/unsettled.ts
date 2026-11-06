@@ -14,6 +14,7 @@ import { exposureMoving } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
 import { UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
+import { litProbes } from '../prepare/lit.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -95,11 +96,12 @@ function loadMask(rt: WebgpuPagesRuntime) {
 function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   const { vis, bounce } = rt
   let mask = 0
-  // Closed probe series hold; a pending unrefused series still needs a frame. Switched off, nothing is waited for.
-  if (bounce.wanted && (bounce.probes ? bounce.probes.working : bounce.pending && !bounce.reason))
+  // Closed probe series hold; a pending unrefused series still needs a frame. Switched off, or in a view that does not work them, nothing is waited for.
+  const probes = litProbes(rt)
+  if (probes ? probes.working : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason)
     mask |= BIT.bounceProbes
   // The translucency volume's own cache closes its series the same way.
-  if (bounce.translucency?.probes?.working) mask |= BIT.bounceProbes
+  if (probes && bounce.translucency?.probes?.working) mask |= BIT.bounceProbes
   // Deformation advances its own temporal history; its answers serve `frame`'s update alone.
   if (vis.deformation?.frame.pending(frame)) mask |= BIT.deforming
   // The fog's volume blends its history in over images: a still view draws till it is whole.

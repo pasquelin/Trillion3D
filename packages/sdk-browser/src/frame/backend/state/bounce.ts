@@ -46,6 +46,8 @@ export interface WebgpuBounceState {
   lightEpoch: number
   /** The light functions' atlas as the bounce's lights read it (`lightFunctionRevision`) already seen: a change restarts it too. */
   lightFunctions: number
+  /** The sky light's cube now shows the sky meshes that moved, the probes not yet restarted for it (`encodeSkyCapture`, `restartOnLightChange`). */
+  skyShown: boolean
   /** Scene revision the probes last followed the placements at, -1 before any
    *  (`../../prepare/bounce.ts`, `syncBouncePlacements`). */
   sceneEpoch: number
@@ -105,6 +107,7 @@ export function createWebgpuBounceState(wanted: boolean): WebgpuBounceState {
     reason: null,
     lightEpoch: 0,
     lightFunctions: -1,
+    skyShown: false,
     sceneEpoch: -1,
     probesUpdated: 0,
     sunColour: 0,

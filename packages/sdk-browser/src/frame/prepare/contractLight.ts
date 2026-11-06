@@ -45,7 +45,7 @@ import { followToonProfiles } from '../../lighting/toon/follow.ts'
 import { capsuleIndirectPlanned, capsuleIndirectRead } from '../../lighting/capsuleShadows/host.ts'
 import { lobesHeld, rowsWearLobes } from './lobesTarget.ts'
 import { castsContactShadows } from '../../lighting/contactShadow/frame.ts'
-import { wantsContractLighting } from './lit.ts'
+import { litProbes, litView, wantsContractLighting } from './lit.ts'
 import { tracesFrontLayer } from '../../lighting/reflections/settings.ts'
 import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
@@ -105,7 +105,7 @@ export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
   precompile: wantsContractLighting(rt),
   bounce: rt.bounce.wanted,
   key: keyFor('opaque', rt),
-  toon: toonUnifiedOf(rt, wantsContractLighting(rt) && rt.views.active.overrides.lighting),
+  toon: toonUnifiedOf(rt, litView(rt)),
   onFailure: (error) => rt.diag.diagnosticFailure('direct-lighting-program-failed', error),
   localFog: rt.setup.localFog,
 })
@@ -330,9 +330,9 @@ function plannedInto(rt: WebgpuPagesRuntime, into: DirectLightResources, lit: bo
  */
 export function pickKeyOf(rt: WebgpuPagesRuntime) {
   const active = wantsContractLighting(rt),
-    lit = active && rt.views.active.overrides.lighting
+    lit = litView(rt)
   litKeyInto(rt, pickResources, active)
-  pickResources.bounceGrid = lit && rt.bounce.wanted ? rt.bounce.probes?.uniform : undefined
+  pickResources.bounceGrid = litProbes(rt)?.uniform
   plannedInto(rt, pickResources, lit)
   pickResources.toonUnified = toonUnifiedOf(rt, lit, pickResources)
   return pickResources
@@ -353,8 +353,7 @@ function bounceResources(rt: WebgpuPagesRuntime, lit: boolean) {
   contractResources.sunRanks = lit ? rt.lights.sunRanks : undefined
   // The grid is named only if it exists: without it, the deferred pass compiles and binds the
   // contract program alone, with no bounce.
-  const bounce = lit && rt.bounce.wanted ? rt.bounce.probes : undefined
-  contractResources.bounceGrid = bounce?.uniform
+  contractResources.bounceGrid = litProbes(rt)?.uniform
 }
 
 /** The sky light's cubes and harmonics, and the clouds' shade of the lights. */
@@ -433,7 +432,7 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
     active = wantsContractLighting(rt),
     // A view that is not lit (`ViewOverrides.lighting`) reads the light buffer cleared of its
     // lights, and no list, probe, reflection nor occlusion.
-    lit = active && rt.views.active.overrides.lighting
+    lit = litView(rt)
   contractResources.lights = active && !lit ? unlitLights(rt) : lights.buffer
   contractResources.tiles = lit ? lights.tiles?.buffer : undefined
   // The lights the sun's pass and the local lights' pass walk: none for a view whose light buffer is

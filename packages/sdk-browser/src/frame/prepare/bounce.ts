@@ -19,6 +19,7 @@ const BOUNCE_APPROXIMATIONS = [
   'a probe is traced again at every image the budget has room for, and the series closes, the frame holding, once every probe has been traced since the lights last changed',
   "the sky reaches the radiance cache through the sky light's cube alone: a scene with no sky light has none to give",
   "a pixel reads its indirect light from the screen probes, one a tile of pixels; where they cast none (level off, no lit image yet), it reads the sky light's irradiance",
+  'a lamp rigs the probes, and they stay when the last lamp goes: a world that never had one reads its sky light unoccluded, where one that had one reads it through them',
   'a screen probe ray the last lit image does not answer, and the scene trace does not, reads the radiance cache, traced over the frames at the budget of the level, so what is far is as the maps hold it, a few images late; and a surface that moved gives its pixel no history that image',
   "a probe's map is traced from the diagonal of its cell out, so what lies within it is the screen's and the scene trace's to give, never the map's",
 ]
@@ -48,8 +49,8 @@ function missingInput(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * Rigs bouncing light at the first image that carries a declared lamp, and records why when it cannot (`missingInput`). Nothing is made before: a scene without a lamp has
- * nothing to bounce. Everything is optional: a device that refuses the pass or a host that does not want it keep a correct image and a declared missing capability.
+ * Rigs bouncing light at the first image that carries a declared lamp, and records why when it cannot (`missingInput`). Nothing is made before: a scene that never had a lamp
+ * reads its sky light unoccluded (`BOUNCE_APPROXIMATIONS`). Everything is optional: a device that refuses the pass or a host that does not want it keep a correct image and a declared missing capability.
  */
 export function ensureBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
