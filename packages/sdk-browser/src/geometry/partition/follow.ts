@@ -18,6 +18,7 @@
  * world DAG's words hide them) every row is written parked, its place kept, and written again as
  * the frame says they draw.
  */
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { PlacementLink } from '../../placement/compose/gpuCompose.ts'
 import { writePlacementRow } from '../../placement/rows/rows.ts'
 import { nodeCasting } from '../../visibility/shader/castingMark.ts'
@@ -37,10 +38,15 @@ export type Placement = {
   local: Float64Array
 }
 
+/** What a composition holds of the rows: the parent of the composition each core parent is — its
+ *  rows linked to it —, and the links the rows a batch wrote are to take, by parent. */
+type Composed = { slots: Map<Object3D, object>; pending: Map<Object3D, PlacementLink[]> }
+
 /**
  * The world a partition's scene hangs in: its model's, when a world draws it (the scene's own
  * nodes stand in the model's frame, never in the world's, `session/world/models/models.ts`), and the
- * session's composition (`compose`, `Engine.composePlacements`) when it has one.
+ * session's composition (`compose`, `Engine.composePlacements`) when it has one, with what it holds
+ * of the rows (`composed`) — both lent for a call (`cells.ts`, `lend`).
  */
 export type CellFrame = {
   world?: () => Float64Array
@@ -53,6 +59,7 @@ export type CellFrame = {
     links: readonly PlacementLink[],
     whole: boolean,
   ) => void
+  composed?: Composed
 }
 
 /** Whether a host mesh of `mesh` changed how it casts (`castShadow`) since its rows were written. */
@@ -117,16 +124,15 @@ function linksByParent(held: Iterable<readonly Placement[]>, wanted: Set<Object3
   return groups
 }
 
-/** What the writes keep: the parents in use, their slots, and the links a batch is to take. */
+/** What the writes keep: the parents in use, what each composition holds of them. */
 interface Writes {
   touched: ReturnType<typeof createTouchedRows>
   frame: CellFrame
   /** The core parents in use: the rows hang under them. */
   parents: Set<Object3D>
-  /** The parent of the composition each core parent is: its rows are linked to it. */
-  slots: Map<Object3D, object>
-  /** The links the rows a batch wrote are to take, by parent. */
-  pending: Map<Object3D, PlacementLink[]>
+  /** By composition — a session's, lent by each frame (`CellFrame.compose`) —, what it holds:
+   *  gone with its session, the next makes its own slots, with every row held. */
+  composed: WeakMap<object, Composed>
   slotWorld: Float64Array
   product: Float64Array
   stale: Set<PlacedMesh>
@@ -141,13 +147,18 @@ const worldOf = (w: Writes, parent: Object3D) => {
   return outer ? multiplyMatrix4(w.slotWorld, outer, own) : own
 }
 
+const newComposed = (): Composed => ({ slots: new Map(), pending: new Map() })
+const newLinks = (): PlacementLink[] => []
+
 /** The slots of the parents of `opened`, each made with every row `held` holds under it. */
 const openSlots = (w: Writes, opened: Set<Object3D>, held: Iterable<readonly Placement[]>) => {
-  const groups = linksByParent(held, opened)
+  const groups = linksByParent(held, opened),
+    compose = w.frame.compose!
+  const { slots } = w.frame.composed!
   for (const parent of opened) {
     const made = {}
-    w.frame.compose!(made, worldOf(w, parent), groups.get(parent) ?? [], true)
-    w.slots.set(parent, made)
+    compose(made, worldOf(w, parent), groups.get(parent) ?? [], true)
+    slots.set(parent, made)
   }
 }
 
@@ -173,7 +184,8 @@ const write = (w: Writes, placement: Placement, linking = true) => {
   if (!w.frame.compose)
     return writeRow(w, placement, multiplyMatrix4(w.product, worldOf(w, parent), local))
   if (linking) {
-    const list = w.pending.get(parent) ?? w.pending.set(parent, []).get(parent)!
+    const { pending } = w.frame.composed!
+    const list = entryOf(pending, parent, newLinks)
     for (const link of mesh.links) list.push(linkOf(link, row, local))
   }
   writeRow(w, placement, null)
@@ -184,8 +196,9 @@ const settleWrites = (
   held: Iterable<readonly Placement[]>,
   asked: Iterable<Object3D>,
 ) => {
-  const { frame, slots, opening, pending } = w
+  const { frame, opening } = w
   if (!frame.compose) return
+  const { slots, pending } = frame.composed!
   opening.clear()
   for (const parent of asked) if (!slots.has(parent)) opening.add(parent)
   for (const [parent, added] of pending) {
@@ -202,8 +215,9 @@ const followWrites = (
   meshes: Iterable<PlacedMesh>,
   held: Iterable<readonly Placement[]>,
 ) => {
-  const { frame, slots, opening, stale } = w
+  const { frame, opening, stale } = w
   if (frame.compose) {
+    const { slots } = frame.composed!
     opening.clear()
     for (const parent of w.parents) {
       const slot = slots.get(parent)
@@ -226,8 +240,7 @@ export function createPlacementWrites(
     touched,
     frame,
     parents: new Set<Object3D>(),
-    slots: new Map<Object3D, object>(),
-    pending: new Map<Object3D, PlacementLink[]>(),
+    composed: new WeakMap(),
     slotWorld: new Float64Array(MATRIX_VALUES),
     product: new Float64Array(MATRIX_VALUES),
     stale: new Set<PlacedMesh>(),
@@ -246,5 +259,20 @@ export function createPlacementWrites(
      *  the frame hid the rows or stopped hiding them, have their flags written again. */
     follow: (meshes: Iterable<PlacedMesh>, held: Iterable<readonly Placement[]>) =>
       followWrites(w, meshes, held),
+    /** Every row given back (`leave`): each slot is given back to the composition lent now, which
+     *  frees it — whatever world it is handed —; a parent the rows hang under again is given one
+     *  anew, with every row it holds, at the next `follow`. */
+    close() {
+      const { compose, composed } = w.frame
+      if (compose && composed) {
+        for (const slot of composed.slots.values()) compose(slot, w.slotWorld, [], true)
+        w.composed.delete(compose)
+      }
+      w.parents.clear()
+    },
+    /** What composition `compose` holds of the rows — made at the first ask, unless not to `make`
+     *  —, which a call lends with it (`CellFrame.composed`). */
+    composed: (compose: object, make = true) =>
+      make ? entryOf(w.composed, compose, newComposed) : w.composed.get(compose),
   }
 }

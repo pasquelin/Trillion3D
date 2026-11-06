@@ -6,7 +6,7 @@ import type { PartitionCells } from '../../geometry/partition/cells.ts'
 import { createCellHolds } from '../../geometry/partition/cellHolds.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
 import { PRIORITY_VISIBLE } from '../../geometry/streaming/priority.ts'
-import { createPartitionFrame } from './partitionFrame.ts'
+import { frameOn } from './partitionFrame.fixture.ts'
 
 type Io = Parameters<PartitionCells['frame']>[1]
 
@@ -33,8 +33,7 @@ test('a still camera is drawn again until the cells it asked for within reach ar
     pin() {},
     unpin() {},
   } as unknown as PageStreaming
-  const frame = createPartitionFrame({
-    partitions: [cells],
+  const frame = frameOn([cells], {
     streamer,
     camera: hostFramingCamera(60, 1, 0.1, 100),
     engine: { worldCells: () => undefined } as unknown as Engine,
@@ -66,8 +65,7 @@ function stillFrame(holder: Parameters<typeof createCellHolds>[0]) {
     decodes: () => [],
     reads: holds.reads,
   } as unknown as PartitionCells
-  const frame = createPartitionFrame({
-    partitions: [cells],
+  const frame = frameOn([cells], {
     streamer: {} as PageStreaming,
     camera: hostFramingCamera(60, 1, 0.1, 100),
     engine: { worldCells: () => undefined } as unknown as Engine,

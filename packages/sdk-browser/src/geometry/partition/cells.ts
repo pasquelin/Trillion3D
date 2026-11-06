@@ -34,6 +34,7 @@
  * placement's index names it — and the world bundles, counted per cell by their holds. Each draws
  * its HLOD cells by its own instance of the world DAG (`pose`), at its own pose.
  */
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { TablePartition } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createCellBoxes } from './boxes.ts'
@@ -62,7 +63,6 @@ import { createActorRows } from '../hlod/hlodRows.ts'
 import type { WorldRootsHold } from '../hlod/worldRoots.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import { createSlowStreaming } from './slowStreaming.ts'
-import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { sharedCatalogue, type PartitionShare } from './cellShare.ts'
 
 type Inputs = {
@@ -114,7 +114,7 @@ interface CellsState extends ReturnType<typeof streamingParts> {
   /** Whether a load blocks on slow streaming (`slowStreaming.ts`): a file shows as its main cell —
    *  placed, without a world DAG — or is refused for good. */
   slow: ReturnType<typeof createSlowStreaming>
-  /** The cut's world cells the last frame told. */
+  /** The cut's world cells the frame under way tells — none between frames. */
   cells: WorldCells | undefined
   /** Cells waiting for rows. */
   waiting: number
@@ -122,8 +122,18 @@ interface CellsState extends ReturnType<typeof streamingParts> {
   view: ReturnType<typeof createCellView>
   /** The rows this placement asks of the meshes, its view's and its actors' (`sizing.ts`). */
   sizing: ReturnType<typeof createRowSizing>
-  /** The frame's io, its catalogue held through `share` — made once per io given — and budget. */
-  given: CellFrameIo | undefined
+  /** Each io's catalogue, held through `share`: made once per io (`catalogueOf`), and gone with
+   *  it. */
+  catalogues: WeakMap<object, ReturnType<typeof sharedCatalogue>>
+  catalogueOf: (io: CellFrameIo) => ReturnType<typeof sharedCatalogue>
+  /** The cut the last frame told whether this placement's load blocks, while its session lives. */
+  blockedIn: WeakRef<WorldCells> | undefined
+  /** Closed with pages opened: the files they name go back to the catalogue at the next frame. */
+  relist: boolean
+  /** Closed, and framed not since: a close again lets nothing go. */
+  closed: boolean
+  /** The io, catalogue and budget of the frame or close under way — a session's, lent for that
+   *  call alone (`lent`) —; `UNLENT` between them. */
   at: { io: CellFrameIo; catalogue: ReturnType<typeof sharedCatalogue>; budget: CellBudget }
   /** What a frame does with the cells its view wishes (`framePlanning.ts`). */
   planning: ReturnType<typeof createFramePlanning>
@@ -174,11 +184,7 @@ function createState(inputs: Inputs, share: PartitionShare, self: object): Cells
   const actors = createActorRows(world, rows)
   const hlod = createHlodCells(world, holds, grids, source, slots, pulled, actors)
   const plan = createCellPlan(index, source, pulls, pulled)
-  const at = {
-    io: undefined as unknown as CellFrameIo,
-    catalogue: undefined as unknown as ReturnType<typeof sharedCatalogue>,
-    budget: undefined as unknown as CellBudget,
-  }
+  const at = { ...UNLENT }
   const failed = (url: string) => at.io.failed(url)
   const s: CellsState = {
     ...streams,
@@ -205,7 +211,11 @@ function createState(inputs: Inputs, share: PartitionShare, self: object): Cells
     waiting: 0,
     view: createCellView(root, frame, boxes, partition, source, pulls),
     sizing: createRowSizing(partition, meshes, [share, self], actors),
-    given: undefined,
+    catalogues: new WeakMap(),
+    catalogueOf: (io) => sharedCatalogue(io, share, self),
+    blockedIn: undefined,
+    relist: false,
+    closed: false,
     at,
     self,
     takes: undefined as unknown as CellsState['takes'],
@@ -237,25 +247,25 @@ function planFrame(
   up?: ArrayLike<number>,
 ) {
   const { at, frame, streaming, planning, slow, slots, hlod } = s
-  if (io !== s.given) at.catalogue = sharedCatalogue((s.given = io), s.share, s.self)
-  at.io = io
-  at.budget = budget
-  frame.compose = io.compose
+  lend(s, io, budget)
+  // Framed, it holds what it places again: a close lets that go.
+  s.closed = false
+  if (s.relist) at.catalogue.admit(s.index.listed())
+  s.relist = false
   // Read once: the host resolves its settings at each read.
   const settings = io.streaming
   if (settings) Object.assign(streaming, settings)
   // A scene with no world DAG parks its rows while the view only loads; a world's words hide the rest.
   // A hidden placement parks them whatever the view.
-  frame.hidden = (!activatesCells(streaming) && !io.world) || !s.shown
+  frame.hidden = (!activatesCells(streaming) && !s.cells) || !s.shown
   s.rows.follow()
   const local = s.view(eye, axis, up, io.time)
   s.sizing.frame(local.rung, io)
   // The ranges are read in the cells' frame, the world DAG's at this placement's pose.
-  s.cells = io.world
   const planned = planning.run(local, eye, axis, s.cells, s.instance, !!io.initialLoad)
   const { hlodOn } = planning
   const waits = slow.weigh(planning.stood, planning.activated(planned.main), !!io.initialLoad)
-  s.cells?.blockingLoad(s.instance, waits)
+  tellBlocking(s, waits)
   // The cells wished and not loaded take their turn: so many load at once at most, none held
   // back during the initial load nor while a load blocks.
   if (hlodOn) hlod.waiting(planned.waiting, planned.ranker)
@@ -264,6 +274,24 @@ function planFrame(
   s.planned = planned
   s.waits = waits
 }
+
+/** Whether this placement's load blocks, told to the cut lent; one told before and lent no more
+ *  hears it blocks no more. */
+function tellBlocking(s: CellsState, waits: ReadonlySet<number>) {
+  if (s.blockedIn?.deref() !== s.cells) {
+    unblock(s)
+    s.blockedIn = s.cells && new WeakRef(s.cells)
+  }
+  s.cells?.blockingLoad(s.instance, waits)
+}
+
+/** The cut told last whether this placement's load blocks, while its session lives, hears it
+ *  blocks no more. */
+function unblock(s: CellsState) {
+  s.blockedIn?.deref()?.blockingLoad(s.instance, NO_WAITS)
+  s.blockedIn = undefined
+}
+const NO_WAITS: ReadonlySet<number> = new Set()
 
 /** The pages and files the plan lists, read and opened or placed within the frame's budget; true
  *  when a page or cell is left for a later frame. */
@@ -299,22 +327,78 @@ function takeFrame(s: CellsState) {
   return later
 }
 
-/** The partition is let go: see `PartitionCells.close`. */
-function closeCells(
-  s: CellsState,
-  io: { update(rows: PlacementRows, from: number, to: number): void },
-) {
-  const { slow, slots, rows } = s
-  s.hlod.close(s.cells, s.instance)
-  s.planning.reset()
-  slow.clear()
-  s.cells?.blockingLoad(s.instance, slow.waits)
-  slots.clear()
-  for (const cell of rows.held.keys()) rows.leave(cell)
-  s.sizing.clear()
-  s.pageDecodes.clear()
-  s.decodes.clear()
-  rows.touched.flush(io.update)
+/** The partition is let go: see `PartitionCells.close`. Never inside a frame of its own: a frame
+ *  that lets it go closes it once its walk is over (`partitionFrame.ts`). */
+function closeCells(s: CellsState, io: CellFrameIo) {
+  // Closed already: nothing is held, nothing told — its files are no more its to forget.
+  if (s.closed) return
+  try {
+    // What the close tells: the session's catalogue, and the composition its slots are freed in
+    // — none made for a partition it never composed.
+    s.at.catalogue = entryOf(s.catalogues, io, s.catalogueOf)
+    s.frame.compose = io.compose
+    s.frame.composed = io.compose && s.rows.composed(io.compose, false)
+    const { slow, slots, rows } = s
+    s.hlod.close()
+    s.planning.reset()
+    slow.clear()
+    unblock(s)
+    slots.clear()
+    for (const cell of rows.held.keys()) rows.leave(cell)
+    rows.close()
+    s.sizing.clear()
+    s.pageDecodes.clear()
+    s.decodes.clear()
+    rows.touched.flush(io.update)
+    // The files its opened pages name are let go of the session's catalogue, a placement gone
+    // holding none; followed anew, it takes them again (`planFrame`).
+    const listed = s.index.listed()
+    s.at.catalogue.forget([...s.index.forgotten(), ...listed.map((file) => file.url)])
+    s.relist = listed.length > 0
+    s.closed = true
+  } finally {
+    unlend(s)
+  }
+}
+
+/** The io of a partition no session lends to: it reads, asks and tells nothing, and its decodes
+ *  are refused. What a model's cells close by with no session open (`modelFates.ts`). */
+const NO_DECODE = () => Promise.reject(new Error('a partition no session lends to decodes nothing'))
+export const NO_SESSION: CellFrameIo = {
+  bytes: () => undefined,
+  ...{ decode: NO_DECODE, decodePage: NO_DECODE, failed: () => false },
+  ...{ request() {}, admit() {}, forget() {}, update() {} },
+}
+
+/** What a partition holds between the calls a session lends to: `NO_SESSION`, a catalogue of
+ *  nothing, a budget that admits nothing. */
+const UNLENT: CellsState['at'] = {
+  io: NO_SESSION,
+  catalogue: { admit() {}, forget() {} },
+  budget: { admits: () => false, spend() {} },
+}
+
+/** `io` and `budget` lent for the call under way: its catalogue — made once per io —, its
+ *  composition and what that holds of the rows, the cut's world cells. */
+function lend(s: CellsState, io: CellFrameIo, budget: CellBudget) {
+  const { at, frame } = s
+  at.io = io
+  at.catalogue = entryOf(s.catalogues, io, s.catalogueOf)
+  at.budget = budget
+  frame.compose = io.compose
+  frame.composed = io.compose && s.rows.composed(io.compose)
+  s.cells = io.world
+  s.hlod.lend(s.cells)
+}
+
+/** The call is over: the partition holds nothing a session lent it (#1286), whatever outlives the
+ *  call held weakly — the cut its HLOD cells told, the slots of a composition, a refused growth. */
+function unlend(s: CellsState) {
+  Object.assign(s.at, UNLENT)
+  s.frame.compose = undefined
+  s.frame.composed = undefined
+  s.cells = undefined
+  s.hlod.lend(undefined)
 }
 
 /** The frame, the prime and the close of a partition's cells. */
@@ -326,8 +410,12 @@ function cellsFlow(s: CellsState) {
     axis?: ArrayLike<number>,
     up?: ArrayLike<number>,
   ) => {
-    planFrame(s, eye, io, budget, axis, up)
-    return takeFrame(s)
+    try {
+      planFrame(s, eye, io, budget, axis, up)
+      return takeFrame(s)
+    } finally {
+      unlend(s)
+    }
   }
   return {
     /** Before a frame from `eye` looking along the unit `axis`, `up` above it: the plan's cells
@@ -349,10 +437,10 @@ function cellsFlow(s: CellsState) {
     },
     /** The partition is let go — the world left the scene it hung from —: every cell placed gives
      *  its rows back, parked, every HLOD cell its roots and what it was told, its decodes are
-     *  dropped (its reads, no longer asked, are let go by the asker); `update` is told the rows
-     *  written. The cells place again at the next `frame`, were it followed anew. */
-    close: (io: { update(rows: PlacementRows, from: number, to: number): void }) =>
-      closeCells(s, io),
+     *  dropped (its reads, no longer asked, are let go by the asker), its composition's slots
+     *  freed; `update` is told the rows written, `forget` the files no placement holds any more.
+     *  The cells place again at the next `frame`, were it followed anew. */
+    close: (io: CellFrameIo) => closeCells(s, io),
   }
 }
 

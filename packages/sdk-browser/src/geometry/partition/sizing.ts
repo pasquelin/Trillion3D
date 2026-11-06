@@ -77,6 +77,63 @@ const holdsEvery = (
     return !placed || capacityOf(placed) >= total * placements
   })
 
+/** What a placement's sizing holds: what it sizes, the rung its rows are sized for (`RUNGS`:
+ *  all), the widest a view asked, the actors' shortage they were last sized at, and the last
+ *  growth refused, until it is granted, and the session's growth that refused it — held weakly:
+ *  gone with its session, the next session asks at once. */
+type Sizing = {
+  partition: TablePartition
+  meshes: ReadonlyMap<number, PlacedMesh>
+  share: PartitionShare
+  self: object
+  actors: { readonly loaded: ReadonlyMap<number, number>; readonly shortage: number }
+  sized: number
+  wanted: number
+  short: number
+  refused?: Refusal
+  refusedBy?: WeakRef<PlacementGrowth>
+}
+
+/** Sizes the rows for `rung`, in place under `grow`; false, unsized, if refused. */
+function resize(z: Sizing, rung: number, grow?: PlacementGrowth) {
+  const { share, self, partition, actors, meshes } = z
+  const before = share.needs.get(self)
+  z.short = actors.shortage
+  share.needs.set(self, rowsAt(partition, rung, actors.loaded))
+  if (!sizeRows(meshes, summedNeeds(share.needs), grow)) {
+    if (before) share.needs.set(self, before)
+    else share.needs.delete(self)
+    return false
+  }
+  // Rows that hold every node for every placement hold any view: no wider rung asks for more.
+  const every = holdsEvery(rowsAt(partition, RUNGS, actors.loaded), meshes, share.needs.size)
+  z.sized = every ? RUNGS : Math.max(z.sized, rung)
+  return true
+}
+
+/** Before a frame whose view asks `rung`: the rows grown under `io` for it, or for the actors'
+ *  rows found short since. */
+function frameSizing(z: Sizing, rung: number, io: Pick<CellFrameIo, 'grow' | 'outgrown'>) {
+  // A refusal is the growth's that refused it: another session's asks at once.
+  const ours = io.grow && z.refusedBy?.deref() === io.grow ? z.refused : undefined
+  if (ours && refusalNow() < retryAt(ours)) return
+  const wider = rung > Math.max(z.sized, z.wanted)
+  if (!wider && z.actors.shortage === z.short) return
+  if (wider) z.wanted = rung
+  const next = wider ? clamp(z.sized + 2, rung, RUNGS) : Math.max(z.sized, 0)
+  if (io.grow && resize(z, next, io.grow)) {
+    z.refused = undefined
+    return
+  }
+  io.outgrown?.()
+  if (!io.grow) return
+  // Refused: the same rung and shortage are asked again once the wait is over.
+  z.refused = deviceRefusal(refusalNow(), ours)
+  z.refusedBy = new WeakRef(io.grow)
+  z.wanted = z.sized
+  z.short = -1
+}
+
 /**
  * The rows placement `self` of a partition asks of `meshes` in `share` — what its view's rung
  * holds (`rowsAt`) and the rows of the HLOD actors it read (`actors.loaded`) —, every placement's
@@ -94,59 +151,20 @@ export function createRowSizing(
   partition: TablePartition,
   meshes: ReadonlyMap<number, PlacedMesh>,
   [share, self]: readonly [PartitionShare, object],
-  actors: { readonly loaded: ReadonlyMap<number, number>; readonly shortage: number },
+  actors: Sizing['actors'],
 ) {
-  /** The rung the rows are sized for (`RUNGS`: all), the widest a view asked, and the actors'
-   *  shortage they were last sized at. */
-  let sized = -1,
-    wanted = -1,
-    short = 0
-  /** The last growth the session refused, until it is granted. */
-  let refused: Refusal | undefined
-  /** Sizes the rows for `rung`, in place under `grow`; false, unsized, if refused. */
-  const resize = (rung: number, grow?: PlacementGrowth) => {
-    const before = share.needs.get(self)
-    short = actors.shortage
-    share.needs.set(self, rowsAt(partition, rung, actors.loaded))
-    if (!sizeRows(meshes, summedNeeds(share.needs), grow)) {
-      if (before) share.needs.set(self, before)
-      else share.needs.delete(self)
-      return false
-    }
-    // Rows that hold every node for every placement hold any view: no wider rung asks for more.
-    const every = holdsEvery(rowsAt(partition, RUNGS, actors.loaded), meshes, share.needs.size)
-    sized = every ? RUNGS : Math.max(sized, rung)
-    return true
-  }
+  const z: Sizing = { partition, meshes, share, self, actors, sized: -1, wanted: -1, short: 0 }
   return {
-    /** Before a frame whose view asks `rung`: the rows grown under `io` for it, or for the actors'
-     *  rows found short since. */
-    frame(rung: number, io: Pick<CellFrameIo, 'grow' | 'outgrown'>) {
-      if (refused && refusalNow() < retryAt(refused)) return
-      const wider = rung > Math.max(sized, wanted)
-      if (!wider && actors.shortage === short) return
-      if (wider) wanted = rung
-      const next = wider ? clamp(sized + 2, rung, RUNGS) : Math.max(sized, 0)
-      if (io.grow && resize(next, io.grow)) {
-        refused = undefined
-        return
-      }
-      io.outgrown?.()
-      if (!io.grow) return
-      // Refused: the same rung and shortage are asked again once the wait is over.
-      refused = deviceRefusal(refusalNow(), refused)
-      wanted = sized
-      short = -1
-    },
+    frame: (rung: number, io: Pick<CellFrameIo, 'grow' | 'outgrown'>) => frameSizing(z, rung, io),
     /** Before the engines read the rows, or under `grow` once they do (`createRowSizing`). */
     prime(rung: number, owned: boolean, grow?: PlacementGrowth) {
-      if (sized < RUNGS) resize(owned ? Math.max(rung, wanted) : RUNGS, grow)
+      if (z.sized < RUNGS) resize(z, owned ? Math.max(rung, z.wanted) : RUNGS, grow)
     },
     /** Its rows given back, its view asks none: the other placements size for theirs alone. */
     clear() {
       share.needs.delete(self)
-      sized = wanted = -1
-      refused = undefined
+      z.sized = z.wanted = -1
+      z.refused = undefined
     },
   }
 }

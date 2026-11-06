@@ -46,8 +46,9 @@ export type ModelRecord = {
 export let modelWorldRoots: (model: LoadedModel) => readonly WorldRootsHold[]
 let keepWorldRoots: (model: LoadedModel, roots: readonly WorldRootsHold[]) => void
 /** The partitions `model` places its cells by: its record's for the model its manifest was read
- *  for, a placement of each for a model placed again (`placeModel`). */
-export let modelPartitions: (model: LoadedModel) => ExplorerScene['partitions']
+ *  for, a placement of each for a model placed again (`placeModel`). Read only: a session follows
+ *  cells in a list of its own, never in a model's (`scene/drive/partitionFrame.ts`). */
+export let modelPartitions: (model: LoadedModel) => Readonly<ExplorerScene['partitions']>
 /** `model`'s rank among the placements of its record: 0 for the model its manifest was read for,
  *  `k` for its `k`-th placement since (`placeModel`) — its row in the record's sources and the
  *  instance of the world DAG it is drawn by (`models.ts`). */
@@ -115,7 +116,7 @@ export class LoadedModel extends Object3D {
   /** The world roots its scene opened (`modelWorldRoots`), kept by its load. */
   #worldRoots: readonly WorldRootsHold[] = []
   /** Its partitions' placements, for a model placed again (`modelPartitions`). */
-  #partitions: ExplorerScene['partitions'] | undefined
+  #partitions: Readonly<ExplorerScene['partitions']> | undefined
   /** What its cells draw (`_cells`), made on first ask. */
   #cells: { readonly changes: number; holds(node: number): boolean } | null | undefined
   /** The model its record was read for, if it was placed from it (`placeModel`). */

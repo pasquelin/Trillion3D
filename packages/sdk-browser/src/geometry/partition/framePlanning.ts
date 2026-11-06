@@ -71,7 +71,7 @@ export function createFramePlanning(parts: Parts) {
       if (again) source.set((stood = local.eye), local.axis, local.heading, local.velocity)
       pulled.update()
       // The HLOD actors off, no HLOD cell is held nor told, every file streams on the main grid.
-      if (hlodOn && !streaming.hlod) hlod.close(cells, instance)
+      if (hlodOn && !streaming.hlod) hlod.close()
       hlodOn = streaming.hlod
       cells?.hlodEnabled(hlodOn)
       cells?.activated(activatesCells(streaming))
@@ -81,7 +81,7 @@ export function createFramePlanning(parts: Parts) {
       // A placed cell whose main grid cell is wished draws its source meshes, one past it its HLOD
       // 0 actor: the same rows, told apart in the HLOD view (`proxy`).
       if (again) for (const cell of held.keys()) rows.proxy(cell, !planned.main.has(cell))
-      if (hlodOn) hlod.follow(planned.leaves, stood, cells, instance)
+      if (hlodOn) hlod.follow(planned.leaves, stood, instance)
       return planned
     },
     /** Whether the HLOD actors were on at the last frame. */

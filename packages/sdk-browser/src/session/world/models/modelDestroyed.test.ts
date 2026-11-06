@@ -131,6 +131,40 @@ test('a session that opens forgets the models destroyed since the last reconcile
   assert.equal(placementIndex(placeModel(first)), 1, 'its rank given back')
 })
 
+test('a session that closes lets go of the cells it holds of a model destroyed, before the next reads the rows', async () => {
+  const { joins, session, members, add, first } = await joined()
+  const second = placeModel(first),
+    kept = placeModel(first)
+  ;[second, kept].forEach(add)
+  joins.reconcile(members, session)
+  await joins.flying
+  second.destroy()
+  members.delete(second)
+  const told = (model: typeof first) =>
+    (modelPartitions(model) as unknown as ReturnType<typeof cells>[]).map((one) => one.told.closed)
+  joins.opened(members)
+  assert.deepEqual([told(second), told(kept)], [[1], [0]], 'the destroyed alone')
+})
+
+test('a placement destroyed while a session opens on it is handed to that session, never parked untold', async () => {
+  const { joins, session, members, add, first, calls } = await joined()
+  const second = placeModel(first)
+  add(second)
+  joins.reconcile(members, session)
+  await joins.flying
+  // The plan of a session that opens on both; the placement is destroyed, and a frame runs
+  // before the session opened.
+  joins.opened(members)
+  second.destroy()
+  members.delete(second)
+  calls.length = 0
+  joins.reconcile(members)
+  const [own] = modelPartitions(second) as unknown as ReturnType<typeof cells>[]
+  assert.deepEqual([own.told.closed, calls], [0, []], 'kept for the session that follows them')
+  joins.reconcile(members, session)
+  assert.deepEqual(calls, ['leave'], 'its first reconcile takes them back')
+})
+
 test('a node above it destroyed tells its world as its own destroy does', async () => {
   const { joins, session, members, scene, first, calls, list } = await joined()
   const group = new Object3D(),

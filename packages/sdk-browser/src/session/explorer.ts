@@ -131,12 +131,15 @@ export async function openMeasuredWorld(
   }
   let runtime: SessionRuntime | undefined
   try {
-    const prepared = await prepareExplorer(session, {
+    const { prepared, partitions } = await prepareExplorer(session, {
       ...{ manifestUrl, metadataUrl, base, resources, progress },
       scene: source?.scene,
       placeCamera: source?.placeCamera,
     })
-    runtime = createSessionRuntime(session, { prepared, resources, engine: prepared.engine })
+    runtime = createSessionRuntime(session, {
+      ...{ prepared, partitions, resources },
+      engine: prepared.engine,
+    })
     if (lifetime) runtime.ownedControls.push({ dispose: () => lifetime.abort() })
     progress('ready', 1, 1, 'MeasuredWorld ready')
     exposeProfiler(runtime.profiler)
