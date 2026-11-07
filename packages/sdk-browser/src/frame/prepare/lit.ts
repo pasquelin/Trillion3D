@@ -18,6 +18,13 @@ export function wantsContractLighting(rt: WebgpuPagesRuntime) {
 export const litView = (rt: WebgpuPagesRuntime) =>
   wantsContractLighting(rt) && rt.views.active.overrides.lighting
 
+/** The lamps the world declares, the simple ones counted: a scene with only those is lit and builds its lists. */
+export const lampCount = ({ lights: { store } }: Pick<WebgpuPagesRuntime, 'lights'>) =>
+  store.count + store.simple.count
+
+/** Whether this image works the lamps: their lists and their shadows' plan, in a view that draws light. */
+export const litByLamps = (rt: WebgpuPagesRuntime) => lampCount(rt) > 0 && litView(rt)
+
 /** The probes this image works, and the lighting reads: those a lamp rigged, the bounce on, in a view that draws light. Probes read and not
  *  worked hold a light that was: a lamp's that went, none of a sky light that came. */
 export const litProbes = (rt: WebgpuPagesRuntime) =>

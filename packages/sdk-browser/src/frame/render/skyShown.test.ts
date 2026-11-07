@@ -77,14 +77,22 @@ test('what landed in the pools moves it: a picture’s finer tiles are drawn by 
   assert.equal(read(shown, items, '0,0,0', 8), false)
 })
 
-test('a surface a row places is posed and parked by its row, read in place', () => {
+// A row a parent composes is written the first time one of its views is read since the parent moved (`composeReaders.ts`): the buffer itself holds an old pose.
+test('a surface a row places is posed through the view on its row, and parked by its row', () => {
   const shown = createSkyShown(),
     item = dome(),
     rows = { matrices: new Float32Array(32), live: new Uint8Array([1, 1]) }
+  const view = rows.matrices.subarray(16, 32)
+  let reads = 0
   item.placement = { rows, index: 1 }
+  item.matrix = {
+    get elements() {
+      reads++
+      return view
+    },
+  } as unknown as typeof item.matrix
   read(shown, [item])
-  item.matrix.elements[12] = 9
-  assert.equal(read(shown, [item]), false, 'not its own matrix')
+  assert.ok(reads > 0, 'through its view')
   rows.matrices[16 + 12] = 3
   assert.equal(read(shown, [item]), true, 'its row moved')
   rows.matrices[12] = 3

@@ -14,7 +14,7 @@ import { exposureMoving } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
 import { UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
-import { litProbes } from '../prepare/lit.ts'
+import { litByLamps, litProbes } from '../prepare/lit.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -79,8 +79,14 @@ function loadMask(rt: WebgpuPagesRuntime) {
   if (shadowsUnsettled(lights)) mask |= BIT.shadowsPending
   // A caster that moved stays cached as dynamic until enough still frames are drawn (`mobility.settle`): a view held before shows other shadows.
   // The age advances in the shadows' plan, and turns a caster static only over a previous frame's maps (`acceptsInvalidations`, the
-  // reference's cache data and slots): with none, nothing is cached and nothing waits.
-  if (lights.mobility?.settling && shadowsOn(rt) && lights.vsm?.state.cache.acceptsInvalidations())
+  // reference's cache data and slots): with none, nothing is cached and nothing waits. An image that plans no shadow, no lamp left or a
+  // view of no light, ages no caster and shows no shadow of one: nothing waits either.
+  if (
+    lights.mobility?.settling &&
+    litByLamps(rt) &&
+    shadowsOn(rt) &&
+    lights.vsm?.state.cache.acceptsInvalidations()
+  )
     mask |= BIT.casterSettling
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
