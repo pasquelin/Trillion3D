@@ -45,7 +45,7 @@ import { followToonProfiles } from '../../lighting/toon/follow.ts'
 import { capsuleIndirectPlanned, capsuleIndirectRead } from '../../lighting/capsuleShadows/host.ts'
 import { lobesHeld, rowsWearLobes } from './lobesTarget.ts'
 import { castsContactShadows } from '../../lighting/contactShadow/frame.ts'
-import { litProbes, litView, wantsContractLighting } from './lit.ts'
+import { bounceRigOwed, litProbes, litView, wantsContractLighting } from './lit.ts'
 import { tracesFrontLayer } from '../../lighting/reflections/settings.ts'
 import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
@@ -248,15 +248,8 @@ export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!wantsContractLighting(rt)) return
   askLightFunctionPrograms(rt, device)
   const { deferred } = rt.gpu
-  // A bounce the host wants and a lamp to light: its lit program compiles now, beside the probes' rigging, not after it (the key follows what the bounce wants, not the grid it has).
-  const { bounce, lights } = rt
-  if (
-    bounce.wanted &&
-    !bounce.probes &&
-    !bounce.reason &&
-    !lights.store.unlit &&
-    lights.store.count
-  ) {
+  // A bounce the host wants and a world it lights (`bounceRigOwed`): its lit program compiles now, beside the probes' rigging, not after it (the key follows what the bounce wants, not the grid it has).
+  if (bounceRigOwed(rt)) {
     // The programs the image binds once the probes are there (`askBounce`): the one the bounced light's view reads, and the toon one where the decision says toon.
     deferred?.askBounce(pickKeyOf(rt))
   }

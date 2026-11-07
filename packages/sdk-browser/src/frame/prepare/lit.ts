@@ -1,5 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
+import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import { heldSkyLight } from '../render/skyLightHeld.ts'
 
 /**
  * True when the image must be lit by the declared lights. False in the only unlit view: `unlit`
@@ -25,10 +27,37 @@ export const lampCount = ({ lights: { store } }: Pick<WebgpuPagesRuntime, 'light
 /** Whether this image works the lamps: their lists and their shadows' plan, in a view that draws light. */
 export const litByLamps = (rt: WebgpuPagesRuntime) => lampCount(rt) > 0 && litView(rt)
 
-/** The probes this image works, and the lighting reads: those a lamp rigged, the bounce on, in a view that draws light. Probes read and not
- *  worked hold a light that was: a lamp's that went, none of a sky light that came. */
+/** A view that captures the scene lighting it, the world holding no lamp: no global illumination there, as the reference allows none in
+ *  such a view (`Lumen::IsLumenFeatureAllowedForView`): its cube would hold its own bounce, and its black sky would be traced into the probes. */
+const lamplessCapture = (rt: WebgpuPagesRuntime) =>
+  rt.views.active.overrides.reflectionCapture && lampCount(rt) === 0
+
+/** Whether a sky light lights this view: it gives light, will have a cube to read, and the view reads it. */
+const skyLightLights = (rt: WebgpuPagesRuntime) => {
+  const part = heldSkyLight(rt)
+  return (
+    !!part &&
+    rt.views.active.overrides.skyLighting &&
+    skyLightShines(part) &&
+    skyLightGetsCube(part)
+  )
+}
+
+/** Whether this image has what the bounce lights it with: a lamp or a sky light that lights it, the reference's global illumination having no lamp term, or the
+ *  probes one of them rigged, which stay. With none of them no probe is rigged, and no pixel would read one; nor where the rig was refused, for good. */
+export const bounceHasLight = (rt: WebgpuPagesRuntime) =>
+  !rt.bounce.reason &&
+  !lamplessCapture(rt) &&
+  (!!rt.bounce.probes || lampCount(rt) > 0 || skyLightLights(rt))
+
+/** Whether the probes the host wants are still to rig, in a view that draws light and has what they light it with. */
+export const bounceRigOwed = (rt: WebgpuPagesRuntime) =>
+  rt.bounce.wanted && !rt.bounce.probes && litView(rt) && bounceHasLight(rt)
+
+/** The probes this image works, and the lighting reads: those rigged (`bounceHasLight`), the bounce on, in a view that draws light. Probes read and not
+ *  worked hold a light that was. */
 export const litProbes = (rt: WebgpuPagesRuntime) =>
-  litView(rt) && rt.bounce.wanted ? rt.bounce.probes : undefined
+  litView(rt) && rt.bounce.wanted && !lamplessCapture(rt) ? rt.bounce.probes : undefined
 
 /** Whether this image is the beauty one, its whole chain kept: the diagnostic view off, or a view
  *  of the lit image that keeps it (`keepsBeautyChain`), and no second-camera capture. */

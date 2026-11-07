@@ -68,15 +68,78 @@ export async function run() {
 const NO_SKY = { sun: false, atmosphere: false, heightFog: false, clouds: false, skyLight: false }
 const SKY_LIGHT = { ...NO_SKY, skyLight: true }
 const SUN = { ...NO_SKY, sun: { intensity: 3 } }
+const DIM = { ...NO_SKY, skyLight: { intensity: 0.3 } }
+/** A cube of `size` 2, one colour a face, in the order the page gives them: +x, -x, +y, -y, +z, -z. */
+const faces = (...colours: (readonly number[])[]) => {
+  const texels = new Float32Array(6 * 4 * 3)
+  colours.forEach((colour, face) => {
+    for (let at = 0; at < 4; at++) texels.set(colour, (face * 4 + at) * 3)
+  })
+  return { size: 2, texels }
+}
+/** A sky light of a given cube. */
+const givenSky = (cubemap: ReturnType<typeof faces>) => ({
+  ...NO_SKY,
+  skyLight: { realTimeCapture: false, sourceType: 'specifiedCubemap' as const, cubemap },
+})
+/** A given cube of one colour all over, as bright as the dome's picture. */
+const evenSky = ([r, g, b]: readonly number[]) => {
+  const colour = [r! / 255, g! / 255, b! / 255]
+  return givenSky(faces(colour, colour, colour, colour, colour, colour))
+}
+const GIVEN_GREEN = evenSky(GREEN),
+  GIVEN_MAGENTA = evenSky(MAGENTA)
+/** A sky light that captures the scene: the dome, past its threshold, the floor this side of it. */
+const CAPTURED = {
+  ...NO_SKY,
+  skyLight: {
+    realTimeCapture: false,
+    sourceType: 'capturedScene' as const,
+    skyDistanceThreshold: 50000,
+  },
+}
+/** The same light, its lower hemisphere's colour, which it does not show, asking another capture of the scene. */
+const CAPTURED_AGAIN = {
+  ...CAPTURED,
+  skyLight: { ...CAPTURED.skyLight, lowerHemisphereColor: [0.5, 0.5, 0.5] },
+}
+/** What a step does to the world beside a sky word. */
+type Held = {
+  world: ReturnType<typeof createWorld>
+  floor: ReturnType<typeof object.mesh>
+  repaint: () => void
+}
+type Step = ModuleOption | ((held: Held) => void)
+/** A step that dims the sky light by the quality settings, which write no light. */
+const SCALE: Step = ({ world }) => void (world.skyQuality = { skyLightIntensityScale: 0.3 })
 /** A step that rewrites the dome's picture, magenta. */
-const REPAINT = 'repaint'
+const REPAINT: Step = ({ repaint }) => repaint()
 /** A step that moves the floor, in its own plane: a caster that moved. */
-const MOVE = 'move'
+const MOVE: Step = ({ floor }) => void (floor.position.x += 1)
+/** A step that lays a roof over the floor the image's middle shows, open toward the eye. */
+const ROOF: Step = ({ world }) => {
+  const roof = object.mesh(geometry.box(40, 0.5, 13), material.meshStandard({ color: 0x808080 }))
+  roof.position.set(0, -4.25, -13.5)
+  world.scene.add(roof)
+}
+
+/** The image the world holds (`changed`). An image a page asks while a captured scene's faces are drawn is refused by name, as
+ *  the interactive loop knows: asked again. */
+async function heldBetweenCaptures(world: Parameters<typeof changed>[0]) {
+  for (let refused = 0; ; refused++)
+    try {
+      return await changed(world, '')
+    } catch (error) {
+      if (refused >= 100 || !/^SURFACE_CAPTURE_BUSY/.test(String((error as Error).message)))
+        throw error
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+}
 
 /** `steps` given to a world of the default passes in turn, its temporal pass and its bounce on, of a floor under a green
  *  dome: the image it holds at the last, rows from the bottom, as a capture reads them. A world that never holds throws
  *  (`changed`). */
-async function heldAfter(...steps: (ModuleOption | typeof REPAINT | typeof MOVE)[]) {
+async function heldAfter(...steps: Step[]) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
@@ -100,13 +163,14 @@ async function heldAfter(...steps: (ModuleOption | typeof REPAINT | typeof MOVE)
     const floor = object.mesh(geometry.box(40, 1, 40), material.meshStandard({ color: 0x808080 }))
     floor.position.set(0, -6.5, 0)
     world.scene.add(floor)
+    const repaint = () => {
+      fill(pixels, MAGENTA)
+      map.needsUpdate = true
+    }
     for (const step of steps) {
-      if (step === REPAINT) {
-        fill(pixels, MAGENTA)
-        map.needsUpdate = true
-      } else if (step === MOVE) floor.position.x += 1
+      if (typeof step === 'function') step({ world, floor, repaint })
       else world.scene.sky = step
-      await changed(world, '')
+      await heldBetweenCaptures(world)
     }
     return await imageOf(world)
   } finally {
@@ -123,18 +187,24 @@ export const runAfterLamp = async () => ({
     repainted: await heldAfter(SKY_LIGHT, REPAINT),
     repaintedAfterSun: await heldAfter(SUN, SKY_LIGHT, REPAINT),
     movedAfterSun: await heldAfter(SUN, SKY_LIGHT, MOVE),
+    roofed: await heldAfter(ROOF, SKY_LIGHT),
+    roofedAfterSun: await heldAfter(ROOF, SUN, SKY_LIGHT),
     allGone: await heldAfter(SUN, { ...SUN, skyLight: true }, NO_SKY),
+    // The sky light's own changes, a floor seen under a roof, which only the probes bring light to.
+    dimmedLater: await heldAfter(ROOF, SKY_LIGHT, DIM),
+    dimmedAtOnce: await heldAfter(ROOF, DIM),
+    dimmedByQuality: await heldAfter(ROOF, SKY_LIGHT, SCALE),
+    roofGone: await heldAfter(ROOF, SKY_LIGHT, NO_SKY),
+    given: await heldAfter(GIVEN_GREEN),
+    roofedGiven: await heldAfter(ROOF, GIVEN_GREEN),
+    givenAgain: await heldAfter(ROOF, GIVEN_GREEN, GIVEN_MAGENTA),
+    givenAtOnce: await heldAfter(ROOF, GIVEN_MAGENTA),
+    captured: await heldAfter(CAPTURED),
+    roofedCaptured: await heldAfter(ROOF, CAPTURED),
+    capturedAgain: await heldAfter(ROOF, CAPTURED, REPAINT, CAPTURED_AGAIN),
+    capturedAtOnce: await heldAfter(ROOF, REPAINT, CAPTURED),
   },
 })
-
-/** A cube of `size` 2, one colour a face, in the order the page gives them: +x, -x, +y, -y, +z, -z. */
-const faces = (...colours: (readonly number[])[]) => {
-  const texels = new Float32Array(6 * 4 * 3)
-  colours.forEach((colour, face) => {
-    for (let at = 0; at < 4; at++) texels.set(colour, (face * 4 + at) * 3)
-  })
-  return { size: 2, texels }
-}
 
 /** A matte floor and a mirror floor under a given cube of `peak`, seen at an exposure that brings it to one: red up, green toward -z, the rest black.
  *  The matte floor looks up, the mirror one shows what lies toward -z of the view from `frame` (`changed`). Rows from the bottom, as a capture reads them. */
@@ -153,10 +223,7 @@ async function givenCube(peak: number) {
     }
     floor(-3.2, material.meshStandard({ color: 0xffffff, roughness: 1, metalness: 0 }))
     floor(3.2, material.meshStandard({ color: 0xffffff, roughness: 0.02, metalness: 1 }))
-    world.scene.sky = {
-      ...NO_SKY,
-      skyLight: { realTimeCapture: false, sourceType: 'specifiedCubemap', cubemap },
-    }
+    world.scene.sky = givenSky(cubemap)
     await changed(world, '')
     return { images: { given: await imageOf(world) }, errors }
   } catch (error) {

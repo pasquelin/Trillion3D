@@ -20,7 +20,7 @@ import { followSkinTable } from '../../lighting/direct/skinTableSource.ts'
 import { followSubsurfaceProfiles } from '../../lighting/subsurface/litRows.ts'
 import { ensureBounce, syncBouncePlacements } from '../prepare/bounce.ts'
 import { followGlobalLighting } from '../prepare/globalLighting.ts'
-import { lampCount, litByLamps, litProbes, litView } from '../prepare/lit.ts'
+import { bounceHasLight, lampCount, litByLamps, litProbes, litView } from '../prepare/lit.ts'
 import type { QueuedBounce } from '../backend/state/bounce.ts'
 import {
   createMarkSurface,
@@ -277,7 +277,7 @@ function encodeLightLists(
  * orders them), the virtual shadow maps' GPU work (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), the surface
  * cache's lighting, which reads the air, bounce, then
  * the parameters deferred resolve will reread. A scene with no declared light launches neither
- * shadows nor lists: it pays nothing but the probes a lamp once rigged, and the unlit view outputs its raw albedo. Returns whether the
+ * shadows nor lists: it pays nothing but the probes rigged (`bounceHasLight`), and the unlit view outputs its raw albedo. Returns whether the
  * atmosphere was encoded. `prepared`: the transparents were prepared this image (`prepareBlend`), which the radiance cache's mark draws.
  */
 export function encodeDirectLights(
@@ -315,9 +315,8 @@ export function encodeDirectLights(
   if (lit) encodeVsmFrame(rt, device, encoder, cam)
   // The light of the cards' texels, which the rays of the bounce and of the reflections read, brought up to date by the lights just pushed.
   lightSurfaceCards(rt, device, encoder, cam, viewProjection)
-  // A world whose last lamp went keeps its probes, which the screen probes, the lighting and the reflections go on reading: they follow
-  // what lights it now, the sky light's cube and the emissive surfaces, as the reference's do, and let go of the lamp's light.
-  if (!lit && !(lightable && rt.bounce.probes)) {
+  // The probes follow what lights the world now, the sky light's cube and the emissive surfaces, as the reference's do.
+  if (!lit && !(lightable && bounceHasLight(rt))) {
     // No marks of an image before outlive it.
     holdVolumeMarks(rt, device, undefined)
     return air
@@ -390,19 +389,15 @@ function restartOnLightChange(
   probes: NonNullable<WebgpuPagesRuntime['bounce']['probes']>,
 ) {
   const { bounce, lights } = rt
-  // The store revision rises as soon as a light is added, set or removed: that is the signal the
+  // The epoch rises as soon as a light is added, set or removed, or the sky light gives another light: that is the signal the
   // grid needs to restart, and it costs no read. A change of fog alone is not one.
   // The light functions the bounce's lights wear are light transport too: the atlas changed, or the bounce began or
-  // stopped reading it (`lightFunctionBounce`), and the probes are traced again. So is a sky light whose cube now shows the sky meshes that moved.
-  const functions = lightFunctionRevision(rt, 'lightFunctionBounce')
-  if (
-    bounce.lightEpoch !== lights.store.transportEpoch ||
-    bounce.lightFunctions !== functions ||
-    bounce.skyShown
-  ) {
-    bounce.lightEpoch = lights.store.transportEpoch
+  // stopped reading it (`lightFunctionBounce`), and the probes are traced again.
+  const functions = lightFunctionRevision(rt, 'lightFunctionBounce'),
+    epoch = lights.store.transportEpoch + bounce.skyEpoch
+  if (bounce.lightEpoch !== epoch || bounce.lightFunctions !== functions) {
+    bounce.lightEpoch = epoch
     bounce.lightFunctions = functions
-    bounce.skyShown = false
     probes.restart()
     restartTranslucencyCache(bounce)
     restartIrradianceField(bounce)
@@ -442,7 +437,7 @@ function encodeBounce(
   prepared: boolean,
 ) {
   const { bounce, lights } = rt
-  // A light exists: that is the signal that rigs the bounce, once.
+  // A lamp or a sky light exists: that is the signal that rigs the bounce, once.
   ensureBounce(rt, device)
   const probes = litProbes(rt)
   bounce.probesUpdated = 0

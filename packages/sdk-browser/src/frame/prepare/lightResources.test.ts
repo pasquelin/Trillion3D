@@ -218,7 +218,7 @@ test('a frame asks for the shadow read of the kinds its shadowed lights are, nev
 })
 
 test('the probes wait for the sky only while a real-time sky light has no cube ready', () => {
-  const rt = {} as unknown as WebgpuPagesRuntime
+  const rt = { bounce: { skyEpoch: 0 } } as unknown as WebgpuPagesRuntime
   assert.equal(skyLightPending(rt), false, 'no sky light: nothing to wait for')
   setSkyLightSource(rt, { part: resolveSkyLight({}, DEFAULT_SKY_QUALITY), position: [0, 0, 0] })
   assert.equal(skyLightPending(rt), true, 'a sky light, its capture not made')

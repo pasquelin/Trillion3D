@@ -7,6 +7,7 @@ import {
 import { airShapeKey, airShapeOf, type AirShape } from '../../lighting/atmosphere/shape.ts'
 import type { AirShadowMaps } from '../../lighting/atmosphere/bindings.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * WHAT THE AIR HOLDS PER RUNTIME, which the atmosphere's encoding (`encodeAtmosphere.ts`), the
@@ -38,6 +39,8 @@ interface AirState {
   mapsFrame?: number
   maps?: AirShadowMaps
   quality?: SkyQualityValues
+  /** The settings a still world was last woken for (`followSkyQuality`): a frame held on an answer reads them again, one write wakes it once. */
+  followed?: SkyQualityValues
   shape?: AirShape
   key?: string
 }
@@ -71,6 +74,16 @@ export function airStateOf(rt: WebgpuPagesRuntime) {
 /** What the clouds and the sky light ask of the air in `rt` (`AirRequests`): written by them each
  *  image, ahead of the encoding. */
 export const airRequests = (rt: WebgpuPagesRuntime) => airStateOf(rt).requests
+
+/** Follows the sky's quality settings at the frame's entry, before the frame is held: a setting written to a still world reaches the
+ *  image that follows, which only an image drawn reads (`followSkyModule`). Every view's: the entry that reads the settings is the frame's
+ *  first, a mirror or a face of the sky meshes where the scene has them. */
+export function followSkyQuality(rt: WebgpuPagesRuntime) {
+  const state = airStateOf(rt)
+  if (state.followed === state.quality) return
+  state.followed = state.quality
+  rt.run.gate.resourcesChanged(CAUSE.skyQuality)
+}
 
 /** Whether the scene has an atmosphere that is on: declared, and not turned off by the quality
  *  settings (`atmosphereOn`). Where it is not, the clouds stand on the planet of no atmosphere

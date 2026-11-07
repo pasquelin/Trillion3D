@@ -133,6 +133,11 @@ function captureOf(rt: WebgpuPagesRuntime, state: SkyLightState, device: GPUDevi
     device,
     (error) => rt.diag.diagnosticFailure('sky-light-capture-failed', error),
     shape,
+    // Between two images, for a captured scene: a still world draws for it.
+    () => {
+      rt.bounce.skyEpoch++
+      rt.run.gate.resourcesChanged(CAUSE.skyCubeLanded)
+    },
   ))
 }
 
@@ -157,7 +162,7 @@ export function encodeSkyCapture(
       // one. The drawn view's alone: a face drawn for it would move the meshes again.
       if (owed && !capture.owed) {
         rt.run.gate.breakView(CAUSE.skyCaptureShown)
-        rt.bounce.skyShown = true
+        rt.bounce.skyEpoch++
       }
     }
   }
