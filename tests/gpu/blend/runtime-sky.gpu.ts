@@ -61,15 +61,21 @@ test('a sky material the page made is drawn as a sky, live', async () => {
 test('a dome and a real-time sky light, on the default passes, hold, the floor lit by what the dome shows, whatever lit it before', async () => {
   const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
   const result = (await runPageProof(page, 'runtimeSky', 'runAfterLamp')) as PageProofResult & {
-    images: Record<'alone' | 'afterSun' | 'repainted' | 'repaintedAfterSun' | 'allGone', Image>
+    images: Record<
+      'alone' | 'afterSun' | 'repainted' | 'repaintedAfterSun' | 'movedAfterSun' | 'allGone',
+      Image
+    >
   }
   assertSoundProof(result)
   const alone = middle(result.images.alone),
     afterSun = middle(result.images.afterSun),
     repainted = middle(result.images.repainted),
     repaintedAfterSun = middle(result.images.repaintedAfterSun),
+    movedAfterSun = middle(result.images.movedAfterSun),
     allGone = middle(result.images.allGone)
-  console.log(JSON.stringify({ alone, afterSun, repainted, repaintedAfterSun, allGone }))
+  console.log(
+    JSON.stringify({ alone, afterSun, repainted, repaintedAfterSun, movedAfterSun, allGone }),
+  )
   const [r, g, b] = alone as [number, number, number]
   assert.ok(g > 20, `the floor is lit: ${alone}`)
   assert.ok(g > r && g > b, `by the green dome: ${alone}`)
@@ -78,5 +84,29 @@ test('a dome and a real-time sky light, on the default passes, hold, the floor l
     near(repaintedAfterSun, repainted, 4),
     `the probes follow the dome: ${repaintedAfterSun}, ${repainted}`,
   )
+  assert.ok(near(movedAfterSun, alone, 4), `moved, it holds as lit: ${movedAfterSun}, ${alone}`)
   assert.ok(Math.max(...allGone) <= 1, `no light, no floor: ${allGone}`)
+})
+
+// The page gives a cube by the scene's own direction, +y up; it was read in the cube's frame, whose third axis is up: a floor lit by the +z face,
+// a mirror facing the horizon showing the +y one.
+test('a given cube is read by the scene’s direction: a floor looks at its +y face, a mirror at the side it faces', async () => {
+  const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
+  const result = (await runPageProof(page, 'runtimeSky', 'runGivenCube')) as PageProofResult & {
+    images: Record<'held' | 'past', Image>
+  }
+  assertSoundProof(result)
+  for (const [name, given] of Object.entries(result.images)) {
+    const y = given.h >> 1
+    const matte = at(given, given.w >> 2, y),
+      mirror = at(given, (given.w * 3) >> 2, y)
+    console.log(JSON.stringify({ name, matte, mirror }))
+    const [r, g, b] = matte as [number, number, number]
+    assert.ok(r > 1.5 * g && r > 1.5 * b, `${name}: the matte floor looks up, at red: ${matte}`)
+    const [mr, mg, mb] = mirror as [number, number, number]
+    assert.ok(
+      mg > 1.5 * mr && mg > 1.5 * mb,
+      `${name}: the mirror looks toward -z, at green: ${mirror}`,
+    )
+  }
 })

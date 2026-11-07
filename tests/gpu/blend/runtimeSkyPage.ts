@@ -70,11 +70,13 @@ const SKY_LIGHT = { ...NO_SKY, skyLight: true }
 const SUN = { ...NO_SKY, sun: { intensity: 3 } }
 /** A step that rewrites the dome's picture, magenta. */
 const REPAINT = 'repaint'
+/** A step that moves the floor, in its own plane: a caster that moved. */
+const MOVE = 'move'
 
 /** `steps` given to a world of the default passes in turn, its temporal pass and its bounce on, of a floor under a green
  *  dome: the image it holds at the last, rows from the bottom, as a capture reads them. A world that never holds throws
  *  (`changed`). */
-async function heldAfter(...steps: (ModuleOption | typeof REPAINT)[]) {
+async function heldAfter(...steps: (ModuleOption | typeof REPAINT | typeof MOVE)[]) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
@@ -102,7 +104,8 @@ async function heldAfter(...steps: (ModuleOption | typeof REPAINT)[]) {
       if (step === REPAINT) {
         fill(pixels, MAGENTA)
         map.needsUpdate = true
-      } else world.scene.sky = step
+      } else if (step === MOVE) floor.position.x += 1
+      else world.scene.sky = step
       await changed(world, '')
     }
     return await imageOf(world)
@@ -112,13 +115,64 @@ async function heldAfter(...steps: (ModuleOption | typeof REPAINT)[]) {
   }
 }
 
-/** The same floor by what came before: the sky light alone, after a sun, its dome repainted both ways, and all gone after a sun that shone with it. */
+/** The same floor by what came before: the sky light alone, after a sun, its dome repainted both ways, moved after a sun, and all gone after a sun that shone with it. */
 export const runAfterLamp = async () => ({
   images: {
     alone: await heldAfter(SKY_LIGHT),
     afterSun: await heldAfter(SUN, SKY_LIGHT),
     repainted: await heldAfter(SKY_LIGHT, REPAINT),
     repaintedAfterSun: await heldAfter(SUN, SKY_LIGHT, REPAINT),
+    movedAfterSun: await heldAfter(SUN, SKY_LIGHT, MOVE),
     allGone: await heldAfter(SUN, { ...SUN, skyLight: true }, NO_SKY),
   },
 })
+
+/** A cube of `size` 2, one colour a face, in the order the page gives them: +x, -x, +y, -y, +z, -z. */
+const faces = (...colours: (readonly number[])[]) => {
+  const texels = new Float32Array(6 * 4 * 3)
+  colours.forEach((colour, face) => {
+    for (let at = 0; at < 4; at++) texels.set(colour, (face * 4 + at) * 3)
+  })
+  return { size: 2, texels }
+}
+
+/** A matte floor and a mirror floor under a given cube of `peak`, seen at an exposure that brings it to one: red up, green toward -z, the rest black.
+ *  The matte floor looks up, the mirror one shows what lies toward -z of the view from `frame` (`changed`). Rows from the bottom, as a capture reads them. */
+async function givenCube(peak: number) {
+  const errors: string[] = []
+  const { world, canvas, ready } = flatWorld('#000000')
+  try {
+    await ready
+    world.exposure = 1 / peak
+    const black = [0, 0, 0],
+      cubemap = faces(black, black, [peak, 0, 0], black, black, [0, peak, 0])
+    const floor = (x: number, paint: Parameters<typeof object.mesh>[1]) => {
+      const mesh = object.mesh(geometry.box(6, 1, 12), paint)
+      mesh.position.set(x, -0.5, 0)
+      world.scene.add(mesh)
+    }
+    floor(-3.2, material.meshStandard({ color: 0xffffff, roughness: 1, metalness: 0 }))
+    floor(3.2, material.meshStandard({ color: 0xffffff, roughness: 0.02, metalness: 1 }))
+    world.scene.sky = {
+      ...NO_SKY,
+      skyLight: { realTimeCapture: false, sourceType: 'specifiedCubemap', cubemap },
+    }
+    await changed(world, '')
+    return { images: { given: await imageOf(world) }, errors }
+  } catch (error) {
+    return { error: error instanceof Error ? error.stack : String(error), errors }
+  } finally {
+    world.dispose()
+    canvas.remove()
+  }
+}
+
+/** A cube a half float holds goes up from the CPU; one past it, a little, for the lit image to hold what it shows, is converted on the GPU, rescaled to fit (`cubeHalfWgsl.ts`). */
+export const runGivenCube = async () => {
+  const [held, past] = [await givenCube(1), await givenCube(7e4)]
+  const errors = [...held.errors, ...past.errors]
+  const error = held.error ?? past.error
+  return error
+    ? { error, errors }
+    : { images: { held: held.images?.given, past: past.images?.given }, errors }
+}

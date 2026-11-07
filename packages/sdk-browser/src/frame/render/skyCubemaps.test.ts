@@ -3,6 +3,8 @@
 // captures asked again by the lower hemisphere's colour and coverage.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { SCENE_CUBE_TURN } from '../../modules/sky/skyLight/cubeTurn.ts'
+import { toHalf } from '../../../../math/src/float/half.ts'
 import {
   mergeModuleParts,
   resolveModuleOption,
@@ -171,6 +173,17 @@ test('a big cube whose float cube is gone is written face by face over the image
   // Nothing more is written once whole.
   followSkyCubemaps(device, held, part)
   assert.equal(faces(), 6)
+})
+
+test('a cube written from the CPU goes up in the cube’s frame: each face the page’s that looks the same way', async () => {
+  const { device, written, follow } = recordingDevice()
+  const part = skyLightOf(2, (i) => Math.floor(i / 12) + 1)
+  await takeFloats(device, part.cubemap!)
+  await follow({}, part)
+  assert.deepEqual(
+    written.map((w) => w.copy[0]),
+    SCENE_CUBE_TURN.map(({ face }) => toHalf(face + 1)),
+  )
 })
 
 test('both cubes of a pair start their reduction in the same image, none waiting for the other', () => {

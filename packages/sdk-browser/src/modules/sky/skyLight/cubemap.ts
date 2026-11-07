@@ -7,6 +7,7 @@ import type { SkyLightCubemap } from '../../../../../sdk-core/src/modules/sky/sk
 import { abandonCubePeak, cubePeak, floatCubeOf } from './cubePeak.ts'
 import { CONVERT_BUDGET } from './cubeFloatUpload.ts'
 import { convertCubeHalf } from './cubeHalf.ts'
+import { sceneCubeFace } from './cubeTurn.ts'
 import { CUBE_FACES } from './layout.ts'
 
 /** `GPUTextureUsage`'s flags, written in the clear. */
@@ -30,6 +31,8 @@ export interface SkyCubemapUpload {
   written: number
   /** One face's texels, reused for every face while the upload is open. */
   rgba?: Uint16Array<ArrayBuffer>
+  /** One face in the cube's frame (`sceneCubeFace`), kept like `rgba` while the upload is open. */
+  turned?: Float32Array<ArrayBuffer>
 }
 
 /** The texture of `cube` with `mipLevelCount` levels, none of its faces written yet. */
@@ -80,11 +83,12 @@ export function writeSkyCubemapFaces(
   const { size, texels } = cube
   const faceTexels = size * size
   upload.rgba ??= new Uint16Array(faceTexels * 4)
-  const { rgba, fit, texture } = upload
+  upload.turned ??= new Float32Array(faceTexels * 3)
+  const { rgba, turned, fit, texture } = upload
   let budget = CONVERT_BUDGET
   while (upload.written < CUBE_FACES && (budget > 0 || upload.written === 0)) {
     const face = upload.written
-    rgbToHalfRgba(rgba, texels, face * faceTexels * 3, faceTexels, fit.cube)
+    rgbToHalfRgba(rgba, sceneCubeFace(turned, texels, size, face), 0, faceTexels, fit.cube)
     device.queue.writeTexture(
       { texture, origin: [0, 0, face] },
       rgba,
@@ -94,8 +98,10 @@ export function writeSkyCubemapFaces(
     upload.written++
     budget -= faceTexels * 3
   }
-  if (upload.written === CUBE_FACES) upload.rgba = undefined
-  return upload.written === CUBE_FACES
+  if (upload.written < CUBE_FACES) return false
+  upload.rgba = undefined
+  upload.turned = undefined
+  return true
 }
 
 /**
