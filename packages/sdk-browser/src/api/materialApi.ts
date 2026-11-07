@@ -41,11 +41,6 @@ function refuseClass(engine: Engine, id: string, alpha: AlphaChange) {
     )
 }
 
-/** The engine rereads its surfaces; false when it cannot for this change, and only a new
- *  session will draw it. */
-const refreshed = (engine: Engine, alpha?: AlphaChange) =>
-  engine.refreshMaterials(true, alpha) !== false
-
 /** The scene's materials by table rank: the surfaces built from each, the ranks each texture
  *  serves, the drawables by the primitive name a page gives, and the values the file carried. */
 function materialIndex(draws: readonly DrawSource[]) {
@@ -110,8 +105,7 @@ function wear({ wearing, wearers }: Writes, mesh: DrawSource, id: string) {
 }
 
 /**
- * Sets a material's values live, from the next frame; every check runs before any write. False
- * when the engine cannot take it in place, and only a new session will.
+ * Sets a material's values live, from the next frame; every check runs before any write.
  */
 function setMaterial(
   writes: Writes,
@@ -134,12 +128,12 @@ function setMaterial(
   const drawn = !created.has(id) || wearers.has(id)
   if (drawn && alpha && to !== from) refuseClass(engine, id, alpha)
   for (const surface of worn) write(surface, patch, cut ? to : undefined)
-  return drawn ? refreshed(engine, alpha) : true
+  if (drawn) engine.refreshMaterials(true, alpha)
 }
 
 /** Drawable `primitive` (`mesh/primitive`, as the manifest names it) wears created material `id`
  *  from the next frame, in its geometry's variant and its alpha mode's draw class (#846); refused
- *  by name before any write. False when the engine only draws it in a new session. */
+ *  by name before any write. */
 function assignMaterial(writes: Writes, primitive: string, id: string) {
   const { engine, scene, created } = writes
   const made = created.get(id)
@@ -158,7 +152,7 @@ function assignMaterial(writes: Writes, primitive: string, id: string) {
   for (const mesh of drawn) wear(writes, mesh, id)
   for (const [draw, surface] of alpha.meshes) draw.wear(surface)
   engine.wearSurface(alpha)
-  return refreshed(engine, alpha)
+  engine.refreshMaterials(true, alpha)
 }
 
 /**
@@ -214,7 +208,7 @@ export function createExplorerMaterialApi(inputs: Inputs) {
     setMaterial(id: string, patch: SceneMaterialPatch) {
       check()
       const { rank, worn } = required(id)
-      return setMaterial(writes, worn, rank, id, patch)
+      setMaterial(writes, worn, rank, id, patch)
     },
     createMaterial: runtime.createMaterial,
     /** Decoded map bytes admitted or pending, bounded by RUNTIME_MAP_BYTES_CEILING. */

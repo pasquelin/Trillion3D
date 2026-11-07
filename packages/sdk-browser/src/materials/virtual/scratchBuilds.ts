@@ -3,6 +3,7 @@ import { createTileScratch, type TileScratch } from './scratch.ts'
 import { generateMaterialMips } from '../texture/mipBatch.ts'
 import type { TileCounters } from './counters.ts'
 import { rgbaBytes } from '../texture/imageExtent.ts'
+import { pictureFills } from './live.ts'
 
 /** The working texture of host texture `slot` of `atlas`, built now — its picture up on the queue
  *  —, its mips and any turn of its raw texels with its first reduction (`TileScratch.settle` once
@@ -57,6 +58,12 @@ function buildAsked(
   let lost = 0
   for (const [id, entry] of entries) {
     if (entry.state !== 'asked') continue
+    // Its picture no longer fills the tiles that asked: a blank or a crop would land there as resident.
+    if (!pictureFills(entry.atlas.textures[entry.slot])) {
+      entries.delete(id)
+      lost++
+      continue
+    }
     try {
       const scratch = build(entry.atlas, entry.slot)
       entries.set(id, { state: 'built', scratch, frame: entry.frame, read: false })

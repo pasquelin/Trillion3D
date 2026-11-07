@@ -159,7 +159,7 @@ export function repaint(
 }
 
 /** How a session reads repainted surfaces again (`EngineSceneUpdates.refreshMaterials`). */
-export type Refresh = (values: boolean, alpha?: AlphaChange) => boolean
+export type Refresh = (values: boolean, alpha?: AlphaChange) => void
 
 /** Declares the surfaces of the entries whose values were written again, then has `refresh` read
  *  every repainted entry's surfaces again (`createWorldMaterials.repaint`). */
@@ -187,7 +187,8 @@ export function repaintSurfaces(painted: readonly RepaintedEntry[], refresh?: Re
     if (change) change.surfaces.push(...worn)
     else moved.set(way, { ...alpha, surfaces: worn })
   }
-  if (!refresh || !written) return true
+  if (!refresh || !written) return
   const [first, ...others] = moved.values()
-  return refresh(values, first) && others.every((alpha) => refresh(false, alpha))
+  refresh(values, first)
+  for (const alpha of others) refresh(false, alpha)
 }

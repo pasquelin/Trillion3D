@@ -9,7 +9,7 @@ materials through its `world`:
 | `world.materials()` | `SceneMaterial[]`, cache table order then the page's, as detached copies (`id`, `name`, `baseColor`, `opacity`, `metalness`, `roughness`, `emissive`, `side`, `alphaMode`, `alphaCutoff`, `tiling`, `null` without a map) |
 | `world.material(id)` | one by listed ID; an unknown ID raises `UNKNOWN_MATERIAL` |
 | `world.importedMaterials()` | the source file's values, whatever the page changed; created materials excluded |
-| `world.setMaterial(id, patch)` | every surface built from it, next frame; `true` if it was applied in place, `false` if one needs a new session |
+| `world.setMaterial(id, patch)` | every surface built from it, next frame |
 | `world.createMaterial(props?)` | a page-owned material, at most 256 per session (`MATERIAL_CEILING` past it, nothing created) |
 | `world.dropMaterial(id)` | releases an unused created material, its variants, map and accounted bytes |
 | `world.materialMapBytes()` | runtime map bytes held and pending, under the fixed 64 MiB ceiling |

@@ -20,6 +20,14 @@ import {
   PREVIEW_ATLAS_DATA,
 } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { pictureFills, pictureFits } from '../../materials/virtual/live.ts'
+import { sourceSize } from '../../materials/texture/pictureSize.ts'
+import { videoWithoutFrame } from '../../materials/texture/imageExtent.ts'
+import { restackWearers } from './restack.ts'
+
+/** The slots of an atlas's textures. */
+export const slotsOf = ({ vis }: WebgpuPagesRuntime, kind: 'color' | 'data') =>
+  kind === 'color' ? vis.mapLayer : vis.dataLayer
 
 /**
  * A texture taken by a live session's atlas after open, by the path the open ran: its catalogue
@@ -40,15 +48,19 @@ export function appendWebgpuTexture(
   return queueTableGrowth(rt, () => appendNow(rt, texture, kind))
 }
 
+/** `replacing`: the slot the texture holds, beside which it takes another (`reseatWebgpuTexture`);
+ *  that slot answered, nothing taken, when the texture let go of it during the awaits, or its
+ *  picture no longer fills the entry drawn before them. */
 async function appendNow(
   rt: WebgpuPagesRuntime,
   texture: Texture,
   kind: 'color' | 'data',
+  replacing?: number,
 ): Promise<number> {
   const { vis, setup, gpu, run } = rt
-  const slots = kind === 'color' ? vis.mapLayer : vis.dataLayer
+  const slots = slotsOf(rt, kind)
   const held = slots.get(texture)
-  if (held !== undefined) return held
+  if (held !== undefined && replacing === undefined) return held
   rt.signal.throwIfAborted()
   const pools = setup.texturePools,
     streamer = vis.textures,
@@ -69,11 +81,13 @@ async function appendNow(
     ...{ kind, slots, pools, streamer, device, entry, atlas, taken },
     ...{ tails: laneTails(taken), demand: laneDemand(taken) },
   }
-  if ((await growLane(rt, a)) === 'moved') return appendNow(rt, texture, kind)
+  if ((await growLane(rt, a)) === 'moved') return appendNow(rt, texture, kind, replacing)
   // A host texture's mips reduce on the device, its raw texels turned as their first step: what
   // they take compiled before its tail does.
   if (entry.source.kind === 'host') await prepareHostReductions(device, encoding, [kind])
   rt.signal.throwIfAborted()
+  if (replacing !== undefined && (slots.get(texture) !== replacing || !pictureFills(entry)))
+    return replacing
   return appendEntry(rt, texture, a)
 }
 
@@ -168,21 +182,59 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
   return slot
 }
 
-/** The texture is no longer worn: release its places and source, retaining reusable pool capacity. */
+/** A slot given back: its places and source, retaining reusable pool capacity. */
+function releaseSlot(rt: WebgpuPagesRuntime, kind: 'color' | 'data', slot: number) {
+  const streamer = rt.vis.textures,
+    pools = rt.setup.texturePools
+  if (!streamer || !pools) return
+  streamer.release(kind, slot)
+  rt.vis.materialTable.forget()
+  pools.tails[kind] = laneTails(streamer[kind].textures)
+  pools.demand[kind] = laneDemand(streamer[kind].textures)
+  rt.run.gate.resourcesChanged(CAUSE.textureReleased)
+}
+
+/** The texture is no longer worn: its slot given back. */
 export function releaseWebgpuTexture(
   rt: WebgpuPagesRuntime,
   texture: Texture,
   kind: 'color' | 'data',
 ) {
-  const slots = kind === 'color' ? rt.vis.mapLayer : rt.vis.dataLayer
-  const slot = slots.get(texture),
-    streamer = rt.vis.textures,
-    pools = rt.setup.texturePools
-  if (slot === undefined || !streamer || !pools) return
-  streamer.release(kind, slot)
+  const slots = slotsOf(rt, kind)
+  const slot = slots.get(texture)
+  if (slot === undefined) return
+  releaseSlot(rt, kind, slot)
   slots.delete(texture)
-  rt.vis.materialTable.forget()
-  pools.tails[kind] = laneTails(streamer[kind].textures)
-  pools.demand[kind] = laneDemand(streamer[kind].textures)
-  rt.run.gate.resourcesChanged(CAUSE.textureReleased)
+}
+
+/**
+ * A texture whose picture changed size, a canvas resized, a video that learned its own: the tiles
+ * of its slot were laid out at the old one (`pictureFits`). It takes a new slot by the append's own
+ * path, its surfaces read it from the next image, and the old one is given back: until then they
+ * draw the old picture, never nothing. A picture back at its size before its turn asks nothing, and
+ * one past what the device holds is refused before its slot moves.
+ * What its stacks list of it went with the old slot, and is listed again (`restackWearers`).
+ */
+export function reseatWebgpuTexture(
+  rt: WebgpuPagesRuntime,
+  texture: Texture,
+  kind: 'color' | 'data',
+) {
+  return queueTableGrowth(rt, async () => {
+    const atlas = rt.vis.textures?.[kind],
+      old = slotsOf(rt, kind).get(texture)
+    if (old === undefined || !atlas || pictureFits(atlas.textures[old])) return
+    if (videoWithoutFrame(texture.image)) return
+    const largest = Math.max(...sourceSize(texture)),
+      limit = rt.gpu.device?.limits.maxTextureDimension2D ?? largest
+    if (largest > limit)
+      throw new EngineError('TEXTURE_BUDGET', 'the picture is past what the device holds', {
+        kind,
+        largest,
+        limit,
+      })
+    if ((await appendNow(rt, texture, kind, old)) === old) return
+    releaseSlot(rt, kind, old)
+    restackWearers(rt, texture)
+  })
 }

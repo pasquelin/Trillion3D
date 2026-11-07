@@ -40,6 +40,7 @@ test('a block level of the wrong length is a failed read: said once, never held,
     poolOf: () => ({ texture: {} }),
   } as unknown as WebgpuTileAtlas
   const sources = createTileSources({
+    onPictureSize: () => {},
     device,
     encoding: poolEncoding('bc7'),
     counters: createTileCounters(),
@@ -104,6 +105,7 @@ test('a block tile is read by its Range; a whole-file answer serves the whole le
     // The source reads its levels through its cache's reader.
     Object.assign(source, { read: readLevel })
     const sources = createTileSources({
+      onPictureSize: () => {},
       device,
       encoding: poolEncoding('bc7'),
       counters: createTileCounters(),

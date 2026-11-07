@@ -2,6 +2,7 @@ import { previewLevelSize } from '../../../../sdk-core/src/texture/previewLevels
 import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import type { TileTexture } from './tileTexture.ts'
 import { sourceSize } from '../texture/pictureSize.ts'
+import { videoWithoutFrame } from '../texture/imageExtent.ts'
 import { tailSlotOf, tileKeyOf, tileSlotOf } from './ids.ts'
 import { copyTailFromTexture, copyTileFromTexture, tileRegion } from './write.ts'
 
@@ -11,6 +12,14 @@ export function pictureFits({ layout, source }: TileTexture) {
   if (source.kind !== 'host') return true
   const [width, height] = sourceSize(source.map)
   return width === layout.width && height === layout.height
+}
+
+/** Whether a texture's source can fill the tiles of its slot now: of the size they were laid out at, and no video with no frame. */
+export function pictureFills(texture: TileTexture) {
+  return (
+    pictureFits(texture) &&
+    !(texture.source.kind === 'host' && videoWithoutFrame(texture.source.map.image))
+  )
 }
 
 /**

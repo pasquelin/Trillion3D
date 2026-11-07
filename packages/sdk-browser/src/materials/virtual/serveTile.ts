@@ -1,3 +1,4 @@
+import { pictureFills } from './live.ts'
 import { previewLevelSize } from '../../../../sdk-core/src/texture/previewLevels.ts'
 import type { HeldLevels, LevelFailed } from '../texture/heldLevels.ts'
 import type { TextureLevelAddress } from '../texture/levelReader.ts'
@@ -109,6 +110,9 @@ export function serveHost(
 ): Served {
   const scratch = scratches.get(id)
   if (!scratch) {
+    // A picture of another size, or a video with no frame, fills no tile of this slot: nothing comes for it, so nothing keeps the view
+    // drawing, until its new slot or its frame.
+    if (!pictureFills(atlas.textures[key.slot])) return 'refused'
     scratches.ask(id, frame, atlas, key.slot)
     return 'waiting'
   }

@@ -15,14 +15,14 @@ test('a created material is worn by the drawable it is assigned to, every engine
   const made = api.createMaterial({ baseColor: [0, 0, 1] })
   const drawable = meshes(source)[1],
     floor = api.material('0')
-  assert.equal(api.assignMaterial('1/0', made.id), true, 'every engine took it')
+  api.assignMaterial('1/0', made.id)
   assert.deepEqual(
     (refreshes.at(-1) as SurfaceAssignment).meshes,
     new Map([[drawSourceOf(drawable), drawable.material]]),
     'the drawable alone wears it',
   )
   assert.deepEqual(api.material('0'), floor, 'the material it wore is left as it was')
-  assert.equal(api.setMaterial(made.id, { roughness: 0.25 }), true, 'then set as any other')
+  api.setMaterial(made.id, { roughness: 0.25 })
   assert.equal(refreshes.length, 2, 'worn now: the change reaches the engines')
 })
 
@@ -31,7 +31,7 @@ test('a vertex-coloured drawable wears the coloured variant of a created materia
   const drawable = meshes(source)[2]
   drawable.geometry.setAttribute('color', new BufferAttribute(new Float32Array(3), 3))
   const made = api.createMaterial({ baseColor: [0, 0, 1] })
-  assert.equal(api.assignMaterial('2/0', made.id), true)
+  api.assignMaterial('2/0', made.id)
   const worn = drawable.material as PageSurface
   assert.equal(worn.vertexColors, true, 'its colours kept, as the open kept them')
   api.setMaterial(made.id, { baseColor: [0, 1, 0] })
@@ -55,7 +55,7 @@ test('a created material its drawables left is written alone again', async () =>
   api.assignMaterial('1/0', second)
   const told = refreshes.length
   // Worn by nothing: WebGPU's blended layout is not asked, no engine told.
-  assert.equal(api.setMaterial(first, { alphaMode: 'blend', opacity: 0.5 }), true)
+  api.setMaterial(first, { alphaMode: 'blend', opacity: 0.5 })
   assert.equal(refreshes.length, told)
 })
 

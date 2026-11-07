@@ -4,23 +4,25 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { followVideoFrames } from './liveVideo.ts'
-import { pictureSize } from '../texture/imageExtent.ts'
+import { pictureSize, videoWithoutFrame } from '../texture/imageExtent.ts'
 
 /** A video element stand-in: its frame callbacks and `play` listeners, run by the test. */
 function video(options: { clock: boolean; paused: boolean }) {
   const frames: (() => void)[] = [],
-    plays: (() => void)[] = []
+    plays: (() => void)[] = [],
+    loads: (() => void)[] = []
   const element = {
     paused: options.paused,
     ended: false,
-    addEventListener: (_type: string, listener: () => void) => void plays.push(listener),
+    addEventListener: (type: string, listener: () => void) =>
+      void (type === 'play' ? plays : loads).push(listener),
     requestVideoFrameCallback: options.clock
       ? (callback: () => void) => frames.push(callback)
       : undefined,
   }
   /** Presents one frame: the callbacks registered so far, once each. */
   const present = () => frames.splice(0).forEach((callback) => callback())
-  return { element, frames, plays, present }
+  return { element, frames, plays, loads, present }
 }
 
 test('each frame the video presents moves the picture, one callback at a time', () => {
@@ -33,6 +35,16 @@ test('each frame the video presents moves the picture, one callback at a time', 
     assert.ok(map.version > before, `frame ${frame}: the picture moved`)
     assert.equal(frames.length, 1, 'one callback waits for the next frame')
   }
+})
+
+test('a video not played shows its first frame once loaded, with no frame clock to tell', () => {
+  const map = new Texture(null)
+  const { element, loads } = video({ clock: true, paused: true })
+  followVideoFrames(map, element as never)
+  const before = map.version
+  assert.equal(loads.length, 1)
+  loads[0]()
+  assert.ok(map.version > before, 'the picture moved')
 })
 
 test('without a frame clock, a paused video asks for nothing until it plays', () => {
@@ -62,4 +74,13 @@ test('a video is as large as its frames, not as its element box', () => {
   assert.deepEqual(pictureSize({ width: 16, height: 9 }), [16, 9])
   assert.deepEqual(pictureSize({ videoWidth: 0, videoHeight: 0 }), [1, 1], 'no frame yet')
   assert.deepEqual(pictureSize(null), [1, 1])
+})
+
+test('only a video can lack a frame: one with data for its position and a size holds one', () => {
+  assert.equal(videoWithoutFrame(null), false)
+  assert.equal(videoWithoutFrame(undefined), false)
+  assert.equal(videoWithoutFrame({ width: 4, height: 4 }), false)
+  assert.equal(videoWithoutFrame({ readyState: 2, videoWidth: 4 }), false)
+  assert.equal(videoWithoutFrame({ readyState: 1, videoWidth: 4 }), true)
+  assert.equal(videoWithoutFrame({ readyState: 2, videoWidth: 0 }), true)
 })

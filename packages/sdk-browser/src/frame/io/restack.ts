@@ -1,4 +1,5 @@
-import { stackedMapsOf } from '../../materials/classes/materialTextures.ts'
+import { forEachMaterialTexture, stackedMapsOf } from '../../materials/classes/materialTextures.ts'
+import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { noteStacks, siblingWords, type SiblingSets } from '../../materials/virtual/stacks.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -23,4 +24,16 @@ export function restackMaterial(rt: WebgpuPagesRuntime, surface: PageSurface) {
     }))
     .filter(({ words }) => words.length)
   if (joins.length) streamer.stack(joins)
+}
+
+/** The stacks of every surface that wears `texture`, which took another slot. */
+export function restackWearers(rt: WebgpuPagesRuntime, texture: Texture) {
+  const seen = new Set<PageSurface>()
+  const follow = (surface: PageSurface) => {
+    if (seen.has(surface)) return
+    seen.add(surface)
+    if (forEachMaterialTexture(surface, (map) => map === texture)) restackMaterial(rt, surface)
+  }
+  for (const rec of rt.setup.allPages) follow(rec.material)
+  for (const copy of rt.setup.blendCopies) follow(copy.surface)
 }

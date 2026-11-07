@@ -75,7 +75,7 @@ export function sessionStandIn() {
     /** Grows no buffer in place: a held batch seats on its free rows alone. */
     growsInPlace: () => false,
     growPlacements() {},
-    refreshMaterials: () => true,
+    refreshMaterials: () => {},
     updatePlacements() {},
     updatePlacementRuns() {},
     /** Composes no row on the GPU: the world writes them itself. */

@@ -75,7 +75,7 @@ test('WebGPU rows draw a drawable in the material the page created and assigned 
     const blended = api.createMaterial({ alphaMode: 'blend', opacity: 0.5 }).id
     assert.throws(() => api.assignMaterial('0/0', blended), refused)
     const made = api.createMaterial({ baseColor: [0, 0.5, 1] })
-    assert.equal(api.assignMaterial('0/0', made.id), true)
+    api.assignMaterial('0/0', made.id)
     assert.deepEqual(
       (await rows()).colours,
       new Set(['0,0.5,1']),
@@ -95,7 +95,7 @@ test('a vertex-coloured drawable keeps its colours on WebGPU with a created mate
     await backend.prepare()
     assert.equal((await rows()).coloured, true)
     const made = api.createMaterial({ baseColor: [0, 0.5, 1] })
-    assert.equal(api.assignMaterial('0/0', made.id), true)
+    api.assignMaterial('0/0', made.id)
     assert.equal((await rows()).coloured, true, 'its rows still read its colours')
     api.setMaterial(made.id, { baseColor: [0, 1, 0] })
     assert.deepEqual(

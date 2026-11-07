@@ -1,6 +1,7 @@
 import { msSince } from '../../diagnostic/time/stopwatch.ts'
 import { materialsAndTangentsCount } from '../io/catalogue.ts'
 import { tileCatalogue } from '../../materials/virtual/catalogue.ts'
+import { followPictureSize } from '../io/pictureSizes.ts'
 import { createWebgpuTileStreamer } from '../../materials/virtual/streamer/streamer.ts'
 import {
   chooseBlockFormat,
@@ -115,6 +116,7 @@ export function tileStreamerFor(
       budgetMs: rt.setup.textureUploadMs,
       clock: rt.clock,
       onFailure: rt.diag.diagnosticFailure,
+      onPictureSize: (texture, kind) => followPictureSize(rt, texture, kind),
       // Origin of the resource change: colour tiles have just reached the pool, a texture's
       // sampling moved, or the pool was resized — once per pump.
       onColorChanged: () => rt.run.gate.resourcesChanged(CAUSE.textureColor),

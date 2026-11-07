@@ -5,12 +5,13 @@ import type { WebgpuTileAtlas } from '../atlas/atlasTypes.ts'
 import { heldLevelsOf, type HeldLevels, type LevelFailed } from '../../texture/heldLevels.ts'
 import type { TileScratch } from '../scratch.ts'
 import { buildHostScratch, createScratches, type Build } from '../scratchBuilds.ts'
-import { copyLiveTexture, pictureFits } from '../live.ts'
+import { copyLiveTexture, pictureFills, pictureFits } from '../live.ts'
 import type { TileKey } from '../page/pageTable.ts'
 import type { TileCounters } from '../counters.ts'
 import { serveBaked, serveHost, type Served, type TileAsk } from '../serveTile.ts'
 import { copyTailFromTexture } from '../write.ts'
 import type { TileTexture } from '../tileTexture.ts'
+import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import type { TextureLevelStore } from '../../texture/levelReader.ts'
 
 type SourcesOptions = {
@@ -19,6 +20,8 @@ type SourcesOptions = {
   encoding: PoolEncoding
   counters: TileCounters
   onFailure: (phase: string, error: unknown) => void
+  /** A picture changed size (`refreshHost`). */
+  onPictureSize: (texture: Texture, kind: 'color' | 'data') => void
 }
 
 /** The pass's encoder, opened at the first copy that needs it. */
@@ -32,6 +35,7 @@ type Sources = {
   failed: LevelFailed
   build: Build
   scratches: ReturnType<typeof createScratches>
+  onPictureSize: SourcesOptions['onPictureSize']
 }
 
 /** A working texture's key: its slot and atlas as one number, nothing built per copy. */
@@ -131,9 +135,14 @@ function holdLevels(
 }
 
 /** A host texture's new picture, copied again from its working texture (`refresh`); false when its
- *  size moved. */
+ *  size moved, which its owner is told: its tiles were laid out at the old one. */
 function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
-  if (!pictureFits(atlas.textures[slot])) return false
+  const entry = atlas.textures[slot]
+  if (!pictureFills(entry)) {
+    // A video with no frame fills nothing, and its frame moves the picture again: what is in place stays.
+    if (entry.texture && !pictureFits(entry)) sources.onPictureSize(entry.texture, atlas.kind)
+    return false
+  }
   sources.scratches.refresh(atlas, slot, scratchId(atlas, slot), (encoder, texture) =>
     copyLiveTexture(encoder, atlas, slot, texture),
   )
@@ -156,7 +165,8 @@ export function createTileSources(options: SourcesOptions) {
   const failed = levelFailed(onFailure)
   const build: Build = (atlas, slot) => buildHostScratch(device, counters, atlas, slot)
   const scratches = createScratches(device, build, options.onFailure)
-  const sources: Sources = { device, encoding, failed, build, scratches }
+  const { onPictureSize } = options
+  const sources: Sources = { device, encoding, failed, build, scratches, onPictureSize }
   const counts = heldCounts(levels, stores)
   return {
     release: (atlas: WebgpuTileAtlas, slot: number) => scratches.release(scratchId(atlas, slot)),
@@ -178,8 +188,8 @@ export function createTileSources(options: SourcesOptions) {
      * A host texture's new picture (#362): the texture turns live — it keeps one working texture
      * of its own size, refilled in place from now on —, and its tail and resident tiles are
      * copied again from it: the picture's turn, its mips and the copies one submit. A texture
-     * whose picture never moves never gets here; one whose size moved is not copied — false —:
-     * only a new session lays its tiles out again.
+     * whose picture never moves never gets here; one whose size moved is not copied — false —: it
+     * takes a new slot (`onPictureSize`).
      */
     refresh: (atlas: WebgpuTileAtlas, slot: number) => refreshHost(sources, atlas, slot),
     /** Bytes the live textures' working textures hold, mips included, beside the pool. */

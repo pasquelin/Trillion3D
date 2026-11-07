@@ -55,6 +55,7 @@ function streamer(
   })
   const lossless = { lossless: 2, rgba: 0, 'two-channel': 0, hdr: 0 }
   const textures = createWebgpuTileStreamer({
+    onPictureSize: () => {},
     device,
     color: [whole(), ...colours.map(whole)],
     data: [whole(), whole(data)],
