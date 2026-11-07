@@ -142,10 +142,7 @@ test('one material worn with and without colours gets one surface per case, both
   paint.color.set(0xff0000)
   table.entryOf(paint)
   const refreshed: boolean[] = []
-  assert.equal(
-    table.repaint(table.takeRepainted(), (values) => refreshed.push(values) > 0),
-    true,
-  )
+  table.repaint(table.takeRepainted(), (values) => void refreshed.push(values))
   assert.deepEqual(refreshed, [true], 'the session reads them again once')
   for (const [i, surface] of [a, b].entries()) assert.ok(surface.version > versions[i]!)
 })

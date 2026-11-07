@@ -155,14 +155,12 @@ export function createExplorerSceneApi(inputs: Inputs) {
       check()
       engine.setClearColor(hex)
     },
-    /** Host surfaces rewritten in place are read again; false when the engine cannot for this
-     *  change — a picture that changed size —, and only a new session will draw them. `values`
-     *  false says only their textures moved, `alpha` that their alpha mode or cutoff did
-     *  (`Engine.refreshMaterials`). */
-    refreshMaterials: (values = true, alpha?: AlphaChange) => (
-      check(),
-      engine.refreshMaterials(values, alpha) !== false
-    ),
+    /** Host surfaces rewritten in place are read again. `values` false says only their textures
+     *  moved, `alpha` that their alpha mode or cutoff did (`Engine.refreshMaterials`). */
+    refreshMaterials: (values = true, alpha?: AlphaChange) => {
+      check()
+      engine.refreshMaterials(values, alpha)
+    },
     renderViews: viewRenderer(inputs),
   }
 }

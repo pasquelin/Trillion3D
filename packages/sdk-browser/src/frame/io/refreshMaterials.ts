@@ -1,4 +1,3 @@
-import { pictureFits } from '../../materials/virtual/live.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import {
   blendMoves,
@@ -40,9 +39,8 @@ const assignsBlended = (assignment: SurfaceAssignment, pages: readonly PageRec[]
  * then compiled before the image that draws it (`shadeCensus`). When only their textures moved
  * (`values` false) — a video's frame, a canvas redrawn, a sampling —, no record reads them: the
  * render follows the headers and copies a moved picture into the pool itself
- * (`../render/render.ts`, `../../materials/virtual/live.ts`), which releases a held image. A picture whose size
- * changed cannot be copied: its tiles were laid out at the old one, and false tells the owner, which
- * says it by name. Surfaces whose alpha moved (`alpha`) — between opaque and masked, or to another
+ * (`../render/render.ts`, `../../materials/virtual/live.ts`), which releases a held image; a picture
+ * whose size changed takes a new slot there (`pictureSizes.ts`). Surfaces whose alpha moved (`alpha`) — between opaque and masked, or to another
  * cutoff — cut their shadow otherwise. Their clusters' records, or those of the meshes given
  * another surface (an assignment), are written again at the next frame: a record names its surface.
  */
@@ -56,11 +54,6 @@ export function refreshWebgpuMaterials(rt: WebgpuPagesRuntime, values = true, al
   }
   // The scene revision moved: the next image follows the rewritten surfaces' records.
   if (values) rt.run.gate.movedInPlace(CAUSE.materialChanged)
-  const textures = rt.vis.textures
-  if (!textures) return true
-  return [textures.color, textures.data].every((atlas) =>
-    atlas.textures.every((entry) => pictureFits(entry)),
-  )
 }
 
 /** The records of the assigned meshes point to the surface each wears now (`wearSurface`),

@@ -11,6 +11,7 @@ import {
 import { TOON_PROFILE_BAKE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { textureRgba } from '../../visibility/types.ts'
 import { sourceSize } from '../../materials/texture/pictureSize.ts'
+import { videoWithoutFrame } from '../../materials/texture/imageExtent.ts'
 import { writeTexels } from '../../materials/virtual/write.ts'
 import type { ToonLayout } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import { TOON_BAKE_WGSL } from './bakeWgsl.ts'
@@ -88,13 +89,11 @@ export function imageState(texture: Texture): ImageState {
     naturalWidth?: number
     src?: string
     readyState?: number
-    videoWidth?: number
     width?: number
   } | null
   if (!picture) return 'absent'
   // A video holds a frame once it has data for the current position.
-  if (picture.readyState !== undefined)
-    return picture.readyState >= 2 && (picture.videoWidth ?? 0) > 0 ? 'decoded' : 'loading'
+  if (picture.readyState !== undefined) return videoWithoutFrame(picture) ? 'loading' : 'decoded'
   // A picture element completes with a width, or with none when it failed; one that has no source yet is complete with none too, and has nothing to wait for.
   if (picture.complete !== undefined) {
     if (!picture.complete) return 'loading'

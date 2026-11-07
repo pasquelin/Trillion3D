@@ -1,7 +1,7 @@
 // A map whose picture moves every frame — a canvas redrawn, a video — is copied into the
 // places its texture already holds in the pool, from one working texture of its own that it
 // keeps, its bytes deducted from the texture pool budget: no session reopened, no texture made
-// per frame. A new size is the one change the session cannot take in place.
+// per frame. A new size takes a new slot, in the same session (`pictureSize.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -48,7 +48,7 @@ test('a map redrawn for 120 frames is copied in place, one working texture kept'
       pixels[0] = frame
       map.needsUpdate = true
       surfaceWritten(surface)
-      assert.equal(backend.refreshMaterials?.(), true, `frame ${frame}: no session reopened`)
+      backend.refreshMaterials?.()
       const before = [writes.length, copies.length]
       backend.render(cam)
       const written = writes.slice(before[0])
@@ -79,10 +79,6 @@ test('a map redrawn for 120 frames is copied in place, one working texture kept'
     const still = writes.length
     backend.render(cam)
     assert.equal(writes.length, still, 'nothing moved: nothing sent')
-    // A new size: the tiles were laid out at the old one.
-    map.image = { data: new Uint8Array(16), width: 2, height: 2 }
-    map.needsUpdate = true
-    assert.equal(backend.refreshMaterials?.(), false, 'a new size asks for a new session')
   } finally {
     disposeQuadRun(backend, fixture)
   }
@@ -103,7 +99,7 @@ test('a picture alone leaves the rows and the records as they are; a value write
       if (values) surface.roughness = surface.roughness === 0.25 ? 0.75 : 0.25
       surfaceWritten(surface)
       const [buffers, textures] = [gpu.writes.length, writes.length]
-      assert.equal(backend.refreshMaterials?.(values), true)
+      backend.refreshMaterials?.(values)
       backend.render(cam)
       const table = gpu.writes
         .slice(buffers)

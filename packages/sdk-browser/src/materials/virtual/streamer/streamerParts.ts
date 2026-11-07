@@ -1,6 +1,7 @@
 import { createWebgpuTileAtlas } from '../atlas/atlas.ts'
 import type { AtlasLanes, PoolEncoding } from '../../texture/blockFormats.ts'
 import type { TileTexture } from '../tileTexture.ts'
+import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import type { FrameClock } from '../../../geometry/integration/frameBudget.ts'
 import type { WebgpuTileAtlas } from '../atlas/atlasTypes.ts'
 import { createTileSources } from '../sources/sources.ts'
@@ -35,6 +36,8 @@ export type TileStreamerOptions = {
    *  after the arrivals, and stops where the frame's share or its own ceiling is spent. */
   clock: FrameClock
   onFailure: (phase: string, error: unknown) => void
+  /** A picture changed size: its tiles were laid out at the old one (`../sources/sources.ts`). */
+  onPictureSize: (texture: Texture, kind: 'color' | 'data') => void
   /** Said when colour tiles arrived in a pump, a colour texture's sampling moved, or the pool was
    *  resized: the resources the image reads changed. */
   onColorChanged: () => void
@@ -80,6 +83,7 @@ export function createHeldSources(
     encoding: options.encoding,
     counters,
     onFailure: options.onFailure,
+    onPictureSize: options.onPictureSize,
   })
   for (const texture of [...options.color, ...options.data]) sources.hold(texture)
   return sources

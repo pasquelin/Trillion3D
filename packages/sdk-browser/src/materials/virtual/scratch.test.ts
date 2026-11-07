@@ -27,14 +27,14 @@ function upload(map: Texture, [width, height]: [number, number]) {
       copies.push({ source, destination }),
     writeTexture: (_to: unknown, data: Uint8Array) => rows.push(new Uint8Array(data)),
   })
-  createTileScratch(device, {
+  const scratch = createTileScratch(device, {
     map,
     width,
     height,
     format: 'rgba8unorm',
     errorCode: 'NONE',
   })
-  return { copies, rows }
+  return { copies, rows, scratch }
 }
 
 test('a canvas is copied with its rows flipped, its last row at v = 0', () => {
@@ -55,6 +55,26 @@ test('a video frame is copied with its rows flipped', () => {
   } as unknown as HTMLVideoElement
   const { copies } = upload(texture.video(video), [1, 1])
   assert.equal(copies[0].source.flipY, true)
+})
+
+// The device throws on a video that holds no frame: a dome worn with a film not loaded yet took the image down.
+test('a video with no frame copies nothing, its next picture does', () => {
+  const video = {
+    videoWidth: 1,
+    videoHeight: 1,
+    readyState: 1,
+    paused: true,
+    ended: false,
+    addEventListener() {},
+  }
+  const { copies, scratch } = upload(texture.video(video as unknown as HTMLVideoElement), [1, 1])
+  assert.equal(copies.length, 0, 'no frame yet')
+  video.readyState = 2
+  scratch.fill()
+  assert.equal(copies.length, 1, 'its frame')
+  video.readyState = 1
+  scratch.fill()
+  assert.equal(copies.length, 1, 'none while it seeks: what it holds stays')
 })
 
 test('a turned, tiled picture is flipped at upload, its placement left to the sampler', () => {

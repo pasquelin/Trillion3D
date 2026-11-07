@@ -156,7 +156,7 @@ function seatContents(
   reopens: WorldReopens,
   session: WorldRuntimeParts['state']['explorer'],
 ) {
-  const { inputs, state, contents } = parts
+  const { state, contents } = parts
   state.seatWanted = false
   contents.seat(session ?? undefined)
   // No session: this opens the first (or the one a failed opening left), never reopens one.
@@ -165,12 +165,7 @@ function seatContents(
   // meanwhile is new.
   const painted = contents.repainted(),
     open = state.explorer === session ? session : null
-  if (painted.length && !contents.repaint(painted, open?.refreshMaterials.bind(open)))
-    noticeRefused(
-      inputs.diagnostic.notices,
-      'a picture',
-      'it changed size where the atlas layout is fixed: it is not redrawn',
-    )
+  if (painted.length) contents.repaint(painted, open?.refreshMaterials.bind(open))
 }
 
 /** The change list, applied once before a frame: rows seated, poses written, lights stored. */

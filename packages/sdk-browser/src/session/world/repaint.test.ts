@@ -51,10 +51,7 @@ test('a picture alone declares no surface again, and the session reads it with n
   map.needsUpdate = true
   assert.equal(table.entryOf(paint), entry)
   const refreshed: boolean[] = []
-  assert.equal(
-    table.repaint(table.takeRepainted(), (values) => refreshed.push(values) > 0),
-    true,
-  )
+  table.repaint(table.takeRepainted(), (values) => void refreshed.push(values))
   assert.deepEqual(refreshed, [false], 'read again, no value')
   assert.equal(surface.version, version, 'the surface is not declared again')
 })

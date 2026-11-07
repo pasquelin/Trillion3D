@@ -26,9 +26,9 @@ test('public material methods use the current drawing session and invalidate aft
   assert.equal(api.materials(), imported)
   assert.equal(api.material('0'), imported[0])
   assert.equal(api.importedMaterials(), imported)
-  assert.equal(api.setMaterial('0', { opacity: 0.5 }), true)
+  api.setMaterial('0', { opacity: 0.5 })
   assert.equal(api.createMaterial({ name: 'page' }), created)
-  assert.equal(api.assignMaterial('1/2', created.id), false)
+  api.assignMaterial('1/2', created.id)
   assert.deepEqual(calls, [
     'materials',
     'material:0',

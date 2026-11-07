@@ -26,6 +26,7 @@ test('a live texture keeps its raw texels between pictures, let go with it', () 
     poolOf: () => ({ texture: { format: 'rgba8unorm' }, occupied: () => [] }),
   } as unknown as WebgpuTileAtlas
   const sources = createTileSources({
+    onPictureSize: () => {},
     device,
     encoding,
     counters: createTileCounters(),
