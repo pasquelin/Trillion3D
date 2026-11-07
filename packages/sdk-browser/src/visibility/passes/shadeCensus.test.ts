@@ -55,11 +55,21 @@ test('a surface turned opaque takes, at the retake, the class its rows will carr
 test('a surface made to emit is heard by the census, before any row shows it', () => {
   const { census, cutout } = opened()
   assert.equal(census.emits, false)
+  assert.equal(census.lights, false)
   cutout.emissive = [0.5, 0, 0]
   surfaceWritten(cutout)
   census.moved()
   census.retake()
   assert.equal(census.emits, true)
+  // It gives light: the bounce lights a world with no lamp by it.
+  assert.equal(census.lights, true)
+  // A negative factor still marks the layer, and gives no light.
+  cutout.emissive = [-0.5, 0, 0]
+  surfaceWritten(cutout)
+  census.moved()
+  census.retake()
+  assert.equal(census.emits, true)
+  assert.equal(census.lights, false)
 })
 
 test('drawables that wear another surface are walked again, and only then', () => {

@@ -12,6 +12,8 @@ import { hardwareRayTracing } from '../rays/hardwareRayTracing.ts'
 import { rootsRevision } from '../../geometry/selection/rootsRevision.ts'
 import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import type { VisMaterial } from '../../visibility/materialType.ts'
+import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -54,7 +56,7 @@ interface Worn {
   readonly version: number
   readonly transparent: boolean
   readonly emissive: readonly number[]
-  readonly emissiveMap?: unknown
+  readonly graph?: VisMaterial['graph']
 }
 
 /** A placement held: its number, the root it follows, every root of the list that stands as it does (the roots of
@@ -79,10 +81,6 @@ interface Held {
 
 /** The matrix of `root`, by column. */
 const worldOf = (root: CardRoot) => root.world.elements
-
-/** Whether `surface` emits light: its colour factor or a map of it. */
-const emits = (surface: Worn) =>
-  surface.emissiveMap !== undefined || Math.max(...surface.emissive) > 0
 
 /** What the placements of a scene keep between two syncs. */
 interface PlacementState {
@@ -171,7 +169,7 @@ function tell(state: PlacementState, cache: SurfaceCache, entry: Held, channels:
     world,
     cards: entry.cards,
     shareId: shareOf(state, entry.cards, shown),
-    emissive: shown.some((root) => root.worn && emits(root.worn.surface)),
+    emissive: shown.some((root) => root.worn && surfaceEmitsLight(root.worn.surface)),
     opaqueOrMasked: shown.some((root) => !root.worn?.surface.transparent),
     lightingChannels: channels,
   })

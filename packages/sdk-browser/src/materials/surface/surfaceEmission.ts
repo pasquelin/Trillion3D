@@ -64,6 +64,20 @@ export function surfaceEmitsOrOccludes(
   )
 }
 
+/**
+ * Whether a surface gives light to the scene it lies in: an emission factor above zero, the one a map
+ * is scaled by, or a graph that wires an emission. What the bounce lights a world with that holds no
+ * lamp and no sky light (`../../frame/prepare/lit.ts`, `bounceHasLight`), and a placement whose cards the surface cache keeps
+ * however small (`../../lighting/surfaceCache/placements.ts`).
+ */
+export function surfaceEmitsLight(mat: {
+  readonly emissive: readonly number[]
+  readonly graph?: VisMaterial['graph']
+}) {
+  const [r, g, b] = mat.emissive
+  return r > 0 || g > 0 || b > 0 || (!!mat.graph && wiresOutput(mat.graph, 'emissive'))
+}
+
 /** The pixel's emission and occlusion: the texel under the bit, `(0, 0, 0, 1)` without it. Needs
  *  the pass's `emissiveAo` binding. */
 export const SURFACE_EMISSIVE_AO_WGSL = wgslBlock(

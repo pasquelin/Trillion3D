@@ -11,6 +11,7 @@ import { flushWebgpuPages } from './flush.ts'
 import { disposeWebgpuPages } from '../io/metrics.ts'
 import { askBounce, setWebgpuBounce } from '../prepare/bounce.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { applySkyToRuntime } from './encodeCloudsSky.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
@@ -67,7 +68,7 @@ async function world(t: TestContext) {
     assert.equal(rt.bounce.pending, undefined)
   }
   const asked = () => rt.run.gate.resourcesChanged(CAUSE.bounceSwitched)
-  return { rt, images, rigged, rigsNothing, asked }
+  return { rt, scene, images, rigged, rigsNothing, asked }
 }
 
 test('a world that loses its last lamp goes on working its probes: they restart, and let go of the lamp', async (t) => {
@@ -112,6 +113,18 @@ test('a world with neither lamp nor sky light makes no probes and casts no scree
     false,
     'nor what reads them: the vectors, the translucency volume',
   )
+})
+
+// The census hears a surface that comes to give light where it marked the emission layer already (a negative factor gives none).
+test('a surface that comes to give light rigs the probes as a lamp does', async (t) => {
+  const { rt, scene, rigsNothing, rigged } = await world(t)
+  scene.material.emissive = [-0.5, 0, 0]
+  surfaceWritten(scene.material)
+  await rigsNothing()
+  assert.equal(rt.vis.shadeCensus?.emits, true, 'it marks the layer')
+  scene.material.emissive = [0.5, 0.5, 0.5]
+  surfaceWritten(scene.material)
+  await rigged()
 })
 
 // Lumen has no lamp term: a sky light alone lit every pixel unoccluded, and a world's image hung on whether it had once a lamp.

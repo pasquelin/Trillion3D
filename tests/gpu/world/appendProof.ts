@@ -46,11 +46,11 @@ export async function frame(world: World) {
   return createHash('sha256').update(pixels).digest('hex')
 }
 
-/** A world on the proofs' canvas and lights, at an exposure of one: the subject is the session a
+/** A world on the proofs' canvas and lights (none where not `lit`), at an exposure of one: the subject is the session a
  *  source joins, not the meter — an automatic exposure settles within 1/256 of a stop of the image's
  *  mean, so two worlds that reach the same mean from two sides keep exposures a hair apart and every
  *  pixel one or two steps apart. */
-export function open() {
+export function open(lit = true) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
   document.body.append(canvas)
@@ -63,10 +63,11 @@ export function open() {
     fixedTimeStep: 1000 / 60,
   })
   world.exposure = 1
-  world.scene.add(
-    light.ambient({ intensity: 0.6 }),
-    light.directional({ intensity: 2, position: [4, 9, 6] }),
-  )
+  if (lit)
+    world.scene.add(
+      light.ambient({ intensity: 0.6 }),
+      light.directional({ intensity: 2, position: [4, 9, 6] }),
+    )
   return { world, close: () => (world.dispose(), canvas.remove()) }
 }
 
