@@ -20,7 +20,7 @@ import { followSkinTable } from '../../lighting/direct/skinTableSource.ts'
 import { followSubsurfaceProfiles } from '../../lighting/subsurface/litRows.ts'
 import { ensureBounce, syncBouncePlacements } from '../prepare/bounce.ts'
 import { followGlobalLighting } from '../prepare/globalLighting.ts'
-import { litProbes, litView } from '../prepare/lit.ts'
+import { lampCount, litByLamps, litProbes, litView } from '../prepare/lit.ts'
 import type { QueuedBounce } from '../backend/state/bounce.ts'
 import {
   createMarkSurface,
@@ -291,8 +291,7 @@ export function encodeDirectLights(
 ) {
   const { lights } = rt,
     { store } = lights
-  // The simple lights count: a scene with only those is lit and builds its lists.
-  const active = store.count + store.simple.count
+  const active = lampCount(rt)
   lights.lightsActive = active
   // The meshes' distance fields and the global field, before any pass that reads them.
   encodeDistanceFields(rt, device, encoder, cam, heldSkyLight(rt))
@@ -301,7 +300,7 @@ export function encodeDirectLights(
   // The world's change boxes wait: the first lit frame's invalidation stales its pages.
   // A view that is not lit (`ViewOverrides.lighting`) lists none either.
   const lightable = litView(rt)
-  const lit = !!active && lightable
+  const lit = litByLamps(rt)
   // The per-tile light lists come before the surface cache's update, as the reference builds its light grid before the scene's update.
   const listed = lit && encodeLightLists(rt, device, encoder, cam, viewProjection)
   if (!lit) followUnlitLights(rt, device)
