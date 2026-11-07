@@ -1,5 +1,6 @@
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import {
+  withoutBindings,
   COMPUTE,
   computeBufferEntry,
   computeStorageTextureEntry,
@@ -40,7 +41,7 @@ const descentGroup = () => [
 ]
 
 /** The cut's group 0 as the descent and the cull read it: every table but the clusters' edges. */
-const cutGroup = () => dagBindEntries().filter((entry) => entry.binding !== DAG_BINDING.edges)
+const cutGroup = () => withoutBindings(dagBindEntries(), [DAG_BINDING.edges])
 
 const LABEL = 'Trillion3D card capture'
 

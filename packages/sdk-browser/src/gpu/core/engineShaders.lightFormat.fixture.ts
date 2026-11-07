@@ -123,11 +123,7 @@ export const LIGHT_FORMAT_SHADERS: Record<string, string> = Object.fromEntries([
       `SCREEN_PROBE_TRACE_SCENE_FILTERED_MIP_${format}`,
       traceSceneShader(8, [4, 4], false, [], format, true),
     ],
-    [`SCREEN_PROBE_TRACE_MESHES_${format}`, traceMeshShader(8, [4, 4], false, format, false)],
-    [
-      `SCREEN_PROBE_TRACE_MESHES_FILTERED_MIP_${format}`,
-      traceMeshShader(8, [4, 4], false, format, true),
-    ],
+    [`SCREEN_PROBE_TRACE_MESHES_${format}`, traceMeshShader(8, [4, 4], false, format)],
     [`TRANSLUCENCY_GI_TRACE_${format}`, traceGiProgram('rgba16float', format, false)],
     [`TRANSLUCENCY_GI_TRACE_FILTERED_MIP_${format}`, traceGiProgram('rgba16float', format, true)],
     [`CACHE_TRACE_${format}`, cacheTraceProgramOf(format, false)],

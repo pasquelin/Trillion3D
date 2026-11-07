@@ -118,7 +118,7 @@ export function reflectionMeshesOf(
   viewProjection: ArrayLike<number>,
   rays: GPUBuffer | undefined,
 ): MeshStageRun | undefined {
-  const trace = meshTraceSettingsOf(rt)
+  const trace = meshTraceSettingsOf(rt, device)
   if (!rays || !wantsReflectionMeshes(trace, settings.sceneTraces)) return undefined
   // The view's one grid: the screen probes' (where they keep one), so the meshes are culled once for both.
   if (rt.bounce.screen) state.grid = rt.bounce.screen.meshes.grid

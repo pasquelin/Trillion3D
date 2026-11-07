@@ -399,18 +399,10 @@ function meshesOf(
   viewProjection: ArrayLike<number>,
   rays: GPUBuffer,
 ) {
-  const trace = meshTraceSettingsOf(rt)
+  const trace = meshTraceSettingsOf(rt, device)
   if (!wantsMeshStage(trace, settings.values.screenProbeSceneTraces, traced)) return undefined
-  return meshStageOf(
-    rt,
-    device,
-    encoder,
-    store.meshes,
-    store.meshesFor(device, settings, kernels),
-    trace,
-    viewProjection,
-    rays,
-  )
+  const kernel = store.meshesFor(device, settings, kernels)
+  return meshStageOf(rt, device, encoder, store.meshes, kernel, trace, viewProjection, rays)
 }
 
 /** Whether the history of the probes is read: the last image of the view left one, drawn with the view-projection the last lit image holds and at the same size. It is

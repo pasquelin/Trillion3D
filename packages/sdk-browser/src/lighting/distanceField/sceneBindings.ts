@@ -17,10 +17,13 @@ import type { ObjectBuffers } from './objectBuffers.ts'
  * (`sceneLayoutEntries`, `sceneBindEntries`).
  */
 
+/** Where, from the first binding, the placements' bounds lie: what culls the meshes reads them, a ray the culling listed them for does not. */
+export const MESH_FIELD_BOUNDS = 1
+
 /** The layout entries of the bindings from `first`, read by the stages `stage` (the compute stage by default). */
 export const sceneLayoutEntries = (first = 0, stage = COMPUTE): GPUBindGroupLayoutEntry[] => [
   computeUniformEntry(first, {}, stage),
-  computeBufferEntry(first + 1, 'read-only-storage', stage),
+  computeBufferEntry(first + MESH_FIELD_BOUNDS, 'read-only-storage', stage),
   computeBufferEntry(first + 2, 'read-only-storage', stage),
   computeBufferEntry(first + 3, 'read-only-storage', stage),
   computeBufferEntry(first + 4, 'read-only-storage', stage),
@@ -46,7 +49,7 @@ export const sceneBindEntries = (
   objects: ObjectBuffers,
 ): GPUBindGroupEntry[] => [
   { binding: first, resource: { buffer: atlas.sceneBuffer } },
-  { binding: first + 1, resource: { buffer: objects.bounds } },
+  { binding: first + MESH_FIELD_BOUNDS, resource: { buffer: objects.bounds } },
   { binding: first + 2, resource: { buffer: objects.data } },
   { binding: first + 3, resource: { buffer: atlas.records.assets } },
   { binding: first + 4, resource: { buffer: atlas.records.table } },
