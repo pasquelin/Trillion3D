@@ -26,6 +26,7 @@ export function census(keys: number[], emits = false) {
   return {
     keys,
     emits,
+    lights: false,
     surfaces: [] as GraphSurface[],
     revision: 0,
     moved: () => void (stale = true),

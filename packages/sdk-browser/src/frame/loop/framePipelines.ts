@@ -105,7 +105,7 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * entries' pass once a transparent table is made, the kernels
  * composing placements once a parent links placements, the roots' boxes and the tree's leaves — these
  * five once the session's cut is adopted, never queued ahead of its compiles —, the
- * lobe code of a lobed surface (`askLobedPrograms`), the bounce's probes once a lamp or a sky light rigs them (`askBounce`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
+ * lobe code of a lobed surface (`askLobedPrograms`), the bounce's probes once a lamp, a sky light or a surface that gives light rigs them (`askBounce`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
  * declares one (`askAtmosphere`), the fog's volume once the scene turns it on
  * (`askFogVolume`), the translucency lighting volume's once a blended surface is lit from it

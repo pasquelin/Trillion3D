@@ -9,6 +9,7 @@ import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
 
 /** The placements each test made: each stops hearing the surfaces' writes once its test ends. */
 const made: ReturnType<typeof createCardPlacements>[] = []
@@ -103,19 +104,26 @@ test('a placement follows the surfaces of all its primitives', () => {
     cards: [],
   } satisfies MeshCards
   const glass = { version: 0, transparent: true, emissive: [0, 0, 0] }
-  const lamp = { version: 0, transparent: false, emissive: [1, 1, 1] }
+  const lamp = { ...glass, transparent: false, emissive: [1, 1, 1] }
   const wearing = (surface: typeof glass): CardRoot => ({
     ...root(0, false),
     mesh: 7,
     worn: { surface },
   })
-  const roots = [wearing(glass), wearing(lamp)]
-  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
-  const placements = placementsOf([cards])
-  placements.sync(cache, roots, 0, () => 1, false, 0)
-  const [held] = cache.placements.values()
-  assert.equal(held!.opaqueOrMasked, true)
-  assert.equal(held!.emissive, true)
+  /** What the placement of a mesh whose primitives wear `surfaces` is told. */
+  const told = (...surfaces: (typeof glass)[]) => {
+    const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
+    placementsOf([cards]).sync(cache, surfaces.map(wearing), 0, () => 1, false, 0)
+    return [...cache.placements.values()][0]!
+  }
+  const held = told(glass, lamp)
+  assert.equal(held.opaqueOrMasked, true)
+  assert.equal(held.emissive, true)
+  // It emits as the bounce hears a light (`surfaceEmitsLight`): a graph that wires an emission does, a map scaled by nothing does not.
+  const graph = material.graph('surface')
+  graph.output('emissive', graph.constant(1, 0.5, 0))
+  assert.equal(told({ ...glass, transparent: false, graph } as typeof glass).emissive, true)
+  assert.equal(told({ ...glass, emissiveMap: {} } as typeof glass).emissive, false)
 })
 
 test('a primitive that joins a placement later changes what it is told', () => {
