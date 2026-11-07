@@ -32,7 +32,7 @@ const part = resolveSkyLight({
   skyDistanceThreshold: 150000, // centimetres: the near plane of the faces
   captureEmissiveOnly: false,
 })
-const capture = createSkyLightCapture(device, report)
+const capture = createSkyLightCapture(device, report, shape, landed)
 const input = {
   part,
   width: skyLightCubeWidth(part, maxCubeSide),

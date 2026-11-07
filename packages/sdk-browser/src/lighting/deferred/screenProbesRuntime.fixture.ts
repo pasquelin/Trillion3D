@@ -35,7 +35,7 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       screenProbes: undefined,
     },
     vis: { gpuHiz: await createGpuHiz(h.device, 64, 64), reflectionPipelines: {} },
-    lights: { buffer: {} as GPUBuffer, store: { unlit: false } },
+    lights: { buffer: {} as GPUBuffer, store: { unlit: false, count: 1, simple: { count: 0 } } },
     blendState: createWebgpuBlendState(),
     run: {
       depthDrawn: true,

@@ -127,6 +127,8 @@ interface SceneHolds extends CopyHolds {
   readonly stage: FilterStage
   readonly targets: () => SkyLightTargets | undefined
   readonly state: ReturnType<typeof newSceneCaptureState>
+  /** Told when a capture reached the cube (`createSkyLightCapture`). */
+  readonly landed: () => void
 }
 
 /** The mips, the harmonics summed from them and the filter of the captured cube, in one submit. */
@@ -161,6 +163,7 @@ async function drawScene(h: SceneHolds, host: SceneCaptureHost, input: SkyLightI
     if (h.targets() === t) {
       finish(h, t)
       state.done = true
+      h.landed()
     }
   } catch (error) {
     state.due = retryable(error)
@@ -180,6 +183,7 @@ export function createSceneCapture(
   stage: FilterStage,
   pipelines: () => CubemapPipelines,
   targets: () => SkyLightTargets | undefined,
+  landed: () => void,
 ) {
   const h: SceneHolds = {
     device,
@@ -189,6 +193,7 @@ export function createSceneCapture(
     targets,
     state: newSceneCaptureState(),
     words: createCopyWords(),
+    landed,
   }
   return {
     /** Looks at this frame's light: whether a capture is due now. */

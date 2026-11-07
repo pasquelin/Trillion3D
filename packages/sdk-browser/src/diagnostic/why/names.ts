@@ -157,6 +157,8 @@ export const WHY_CAUSES = [
   'captureAccumulation',
   'targetsMade',
   // The resources revision.
+  'skyQuality',
+  'skyCubeLanded',
   'taaLevel',
   'taaRigged',
   'vertexPoolGrown',

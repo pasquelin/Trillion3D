@@ -113,8 +113,15 @@ below, black default), only where a sky light gives it (sky module's `skyLight` 
   light's own unoccluded irradiance (`bounce/applyWgsl.ts`).
 - Scene with no sky light: environment (ambient, hemisphere) is the pixel's own term.
 - Sky light capturing in real time: probes wait for its first capture.
-- Bounce off, or no lamp yet to rig it: sky light lights with unoccluded irradiance everywhere. Last
-  lamp gone: rigged probes keep working, on sky light and emissive surfaces, and lamp's light leaves.
+- A lamp or a sky light that lights the world rigs the probes, as Lumen has no lamp term. Bounce off,
+  or the sky's first capture not there yet: sky light lights with unoccluded irradiance everywhere.
+- Last lamp gone: rigged probes keep working, on sky light and emissive surfaces, and lamp's light
+  leaves. A world with neither lamp nor sky light rigs none, casts no screen probe, and its emissive
+  surfaces bounce no light.
+- A capture of the scene that lights it, no lamp in the world: no global illumination in its view,
+  as Lumen allows none there. With a lamp it still reads the probes and its eye moves them.
+- Sky light's colour changes, or a cube it was given or captured lands: probes restart, as for a
+  lamp. The same colour given again at a relight changes nothing.
 
 A cell no probe holds, or probe never traced for it, answers "not yet": next level reads and, past
 last, sky light. A surface hit by a probe ray, screen probe ray or reflection is read in surface

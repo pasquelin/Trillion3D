@@ -42,12 +42,12 @@ export interface WebgpuBounceState {
   passMs: number | null
   /** Why bounce does not exist, when it does not. */
   reason: string | null
-  /** Light-store revision already seen: a change restarts convergence. */
+  /** The light's transport as already seen, the store's revision plus the sky light's (`skyEpoch`): a change restarts convergence. */
   lightEpoch: number
   /** The light functions' atlas as the bounce's lights read it (`lightFunctionRevision`) already seen: a change restarts it too. */
   lightFunctions: number
-  /** The sky light's cube now shows the sky meshes that moved, the probes not yet restarted for it (`encodeSkyCapture`, `restartOnLightChange`). */
-  skyShown: boolean
+  /** How many times the sky light's own light changed, its colour or its cube, which no light table holds (`restartOnLightChange`). */
+  skyEpoch: number
   /** Scene revision the probes last followed the placements at, -1 before any
    *  (`../../prepare/bounce.ts`, `syncBouncePlacements`). */
   sceneEpoch: number
@@ -107,7 +107,7 @@ export function createWebgpuBounceState(wanted: boolean): WebgpuBounceState {
     reason: null,
     lightEpoch: 0,
     lightFunctions: -1,
-    skyShown: false,
+    skyEpoch: 0,
     sceneEpoch: -1,
     probesUpdated: 0,
     sunColour: 0,

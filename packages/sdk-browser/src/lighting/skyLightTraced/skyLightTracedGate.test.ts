@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { setSkyLightSource } from '../../frame/render/skyLightState.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import {
   skyLightHairVoxels,
   skyLightTracedCounts,
@@ -21,6 +23,7 @@ const device = (storageBuffers = 10, binding = 16) =>
 
 const runtime = (frame = 1, hair?: object) =>
   ({
+    bounce: { skyEpoch: 0 },
     gpu: { viewKey: {}, hair },
     run: { frame },
     context: {},
@@ -34,7 +37,11 @@ const hairOf = (jitterMode: number) => ({
 
 test('the rays a pixel casts are held to the directions’ buffer only where the generation is decoupled', () => {
   const rt = runtime()
-  setSkyLightSource(rt, { part: { light: { samplesPerPixel: 4 } } } as never)
+  const part = resolveSkyLight({}, DEFAULT_SKY_QUALITY)
+  setSkyLightSource(rt, {
+    part: { ...part, light: { ...part.light, samplesPerPixel: 4 } },
+    position: [0, 0, 0],
+  })
   const settings = (decoupled: boolean) =>
     ({
       rayTracedSkyLightSamplesPerPixel: -1,

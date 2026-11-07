@@ -10,7 +10,12 @@ import { skyLightInput } from './skyLightInput.fixture.ts'
 
 test('a capture its programs do not let step owes no frame', () => {
   const { device } = fakeDevice()
-  const capture = createSkyLightCapture(device, () => {}, DEFAULT_AIR_SHAPE)
+  const capture = createSkyLightCapture(
+    device,
+    () => {},
+    DEFAULT_AIR_SHAPE,
+    () => {},
+  )
   const base = skyLightInput(device, {})
   const input = {
     ...base,

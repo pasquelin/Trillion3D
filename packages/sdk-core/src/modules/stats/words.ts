@@ -2639,6 +2639,8 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'sky capture shown',
     'The sky light now shows the sky meshes that moved.',
   ),
+  'cause.skyQuality': word('sky quality', "The sky's quality settings changed."),
+  'cause.skyCubeLanded': word('sky cube landed', "A sky light's given or captured cube is made."),
   'cause.reflectionDrawn': word('mirror drawn', 'A planar reflection was drawn.'),
   'cause.reflectionChanged': word('mirror changed', "A planar reflection's settings changed."),
   'cause.customDepthMoved': word('custom depth jitter', "The custom depth's jitter moved."),

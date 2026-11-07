@@ -6,6 +6,7 @@ import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { computeBufferEntry, sequentialEntries } from '../gpu/core/computeBindings.ts'
 import type { ResourceAllocator } from '../gpu/core/resourceAllocator.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { litProbes } from '../frame/prepare/lit.ts'
 import { skyLightReadOf } from '../frame/render/skyLightState.ts'
 import type { ScreenProbeStage } from '../lighting/bounce/screen/stage.ts'
 import { reflectionGroup } from '../lighting/reflections/group.ts'
@@ -177,7 +178,7 @@ export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, vi
   f[10] = SCREEN_TRACE_LENGTH
   writeChanged(device, env.params, u, 0, HAIR_ENV_PARAM_WORDS)
   // The stage runs only where the table of the fibre and the cache are there to read.
-  if (view.lut && rt.bounce.probes?.cache)
+  if (view.lut && litProbes(rt)?.cache)
     rt.bounce.stage = env.stages[env.mode] ??= {
       key: `hair-environment-${env.mode}`,
       entry: HAIR_ENV_ENTRY,
