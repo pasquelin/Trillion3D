@@ -3,7 +3,7 @@ import { runCameraPath } from '../camera/path.ts'
 import type { CameraPose as EnginePose } from '../../../sdk-core/src/contracts/base.ts'
 import type { Box3 } from '../../../sdk-core/src/world/math/box3.ts'
 import { Vector3, readVec3, type Vec3Input } from '../../../sdk-core/src/world/math/vector3.ts'
-import type { CameraPose } from '../../../sdk-core/src/world/camera/camera.ts'
+import { DEFAULT_CAMERA_FOV, type CameraPose } from '../../../sdk-core/src/world/camera/camera.ts'
 import { sessionOf } from '../session/world/session.ts'
 
 /** What a path is replayed through: a world and its camera. */
@@ -15,7 +15,9 @@ export type PosedWorld = {
 /** The `pose` family: framing a box, naming a view, replaying a path. */
 export const pose = {
   /**
-   * The view that frames `box` (`frameBounds`), from `direction` (the default diagonal).
+   * The view that frames `box` whole (`frameBounds`), from `direction` (the default diagonal), at the
+   * distance its sphere fits from in the field of view — a camera's own by default — and the picture's
+   * shape: give the camera's when it has another.
    * @param box - The box to frame.
    * @param p - The field of view, the direction to look from, and the picture's shape.
    */
@@ -25,7 +27,12 @@ export const pose = {
   ): CameraPose {
     const { min, max } = box
     const flat = Float64Array.of(min.x, min.y, min.z, max.x, max.y, max.z)
-    const framed = frameBounds(flat, p.aspect ?? 1, p.direction && readVec3(p.direction))
+    const framed = frameBounds(
+      flat,
+      p.aspect ?? 1,
+      p.fov ?? DEFAULT_CAMERA_FOV,
+      p.direction && readVec3(p.direction),
+    )
     return {
       position: framed.position,
       target: framed.centre,
