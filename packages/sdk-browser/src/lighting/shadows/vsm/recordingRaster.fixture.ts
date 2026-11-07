@@ -20,6 +20,7 @@ export const descentScene = (table: GPUTextureView): VsmRenderScene['descent'] =
     entries: 1,
     blockCount: 1,
     listCap: 16,
+    caps: { nodes: 1024, candidates: 1024, visible: 1024 },
   },
 })
 

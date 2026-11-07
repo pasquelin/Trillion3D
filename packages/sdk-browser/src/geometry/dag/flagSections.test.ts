@@ -3,7 +3,13 @@
 // (`cut/cutTables.ts`), its sections the kernel's, word for word.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dagFlagShape, flagSectionStart, flagShapeWords } from './flagSections.ts'
+import {
+  dagFlagShape,
+  flagSectionStart,
+  flagShapeWords,
+  VIEWS_NODE_ROOM,
+  viewsNodeBudget,
+} from './flagSections.ts'
 
 const packed = { entryCount: 1811, pageCount: 1800, worldCount: 4 }
 
@@ -30,4 +36,16 @@ test("the sections are the kernel's: the descent array, the candidates, the held
   assert.equal(flagSectionStart(2, shape), 14 + 2 * 100, 'the held items, behind them')
   // Seven held items of three words each close the flags.
   assert.equal(flagShapeWords(shape), 14 + 2 * 100 + 7 * 3)
+})
+
+test('a descent over views has what they can open, within its room, and what it must hold at least', () => {
+  assert.equal(viewsNodeBudget(28, 4, 1 << 21), 28)
+  // Past the room, what is held at least: a pass's nodes a light, or what its peak asked.
+  assert.equal(viewsNodeBudget(2_400_000, 120_000, 1 << 21), 120_000)
+  assert.equal(viewsNodeBudget(400_000, 20_000, 1 << 21), VIEWS_NODE_ROOM)
+  // The cap holds what is asked, not what the budget held before, and a descent has room for one node.
+  assert.equal(viewsNodeBudget(2800, 400, 1024), 1024)
+  assert.equal(viewsNodeBudget(2800, 3000, 1024), 3000)
+  assert.equal(viewsNodeBudget(0, 0, 1024), 1)
+  assert.equal(viewsNodeBudget(28, 0, 0), 1)
 })

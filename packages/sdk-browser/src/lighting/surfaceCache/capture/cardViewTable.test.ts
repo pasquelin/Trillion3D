@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CARD_TABLE_HEAD, CARD_VIEW, cardTableWords, writeCardViews } from './cardViewTable.ts'
+import {
+  CARD_TABLE_HEAD,
+  CARD_VIEW,
+  cardTableWords,
+  nodesOfViews,
+  writeCardViews,
+} from './cardViewTable.ts'
 import type { CardView } from '../../../../../sdk-core/src/lighting/surfaceCache/cardViews.ts'
 
 // The table's views are in the frame of the rows the decode gives the raster: a world whose
@@ -69,4 +75,13 @@ test('a card view’s pixels to a metre follow the picture’s height alone, as 
   const image = { u: words, f: new Float32Array(words.buffer) }
   writeCardViews(image, [{ view, place: 0 }], [])
   assert.ok(Math.abs(image.f[CARD_TABLE_HEAD + CARD_VIEW.at.lod]! - 6.4) < 1e-5)
+})
+
+test('the views of a capture may open the nodes of their own primitives, each its own', () => {
+  const root = (nodes: number) => ({ culling: { nodes: new Float64Array(nodes * 4), stride: 4 } })
+  const roots = [root(3), root(10), {}]
+  const views = (...places: number[]) => places.map((place) => ({ place }))
+  assert.equal(nodesOfViews(roots, views(0, 0, 0, 1)), 19)
+  // A root with no hierarchy or past the list opens none.
+  assert.equal(nodesOfViews(roots, views(2, 7)), 0)
 })

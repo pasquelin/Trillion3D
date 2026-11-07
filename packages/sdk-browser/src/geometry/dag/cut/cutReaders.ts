@@ -1,3 +1,4 @@
+import type { CutListCaps } from '../lists/cutListCaps.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import type { DagCutLinks } from '../types.ts'
 import type { DagReadTables } from '../shader/bindings.ts'
@@ -38,7 +39,7 @@ export type CutTables = {
    *  it (`../viewLayout.ts`), the levels its descent dispatches (`../encode.ts`), the entries of
    *  queue 0 a view opens and those no node budget bounds (`../flagSections.ts`,
    *  `queueZeroEntries`, `instanceEntries`), the blocks of its pages' masks
-   *  (`../shader/blendMaskWgsl.ts`) and the ranks its readout holds. */
+   *  (`../shader/blendMaskWgsl.ts`), the ranks its readout holds and the caps its lists hold (`cutMaxNodes`, ...). */
   descent: {
     block: Uint32Array
     levels: number
@@ -46,6 +47,7 @@ export type CutTables = {
     entries: number
     blockCount: number
     listCap: number
+    caps: CutListCaps
   }
 }
 
@@ -77,6 +79,7 @@ const cutTablesOf = (resources: DagResources): CutTables => {
       entries: instanceEntries(packed),
       blockCount: resources.blockCount,
       listCap: resources.listCap,
+      caps: resources.listCaps,
     },
   }
 }

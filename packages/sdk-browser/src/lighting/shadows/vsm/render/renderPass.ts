@@ -73,11 +73,16 @@ import {
   releaseVsmDescent,
   vsmDescentBytes,
   vsmDescentGrowth,
+  type DescentSizes,
   type VsmDescentScene,
 } from '../traversal/traversalPass.ts'
-import { encodeVsmDescentRequests, releaseVsmDescentRequests } from '../traversal/requests.ts'
+import {
+  encodeVsmDescentRequests,
+  releaseVsmDescentRequests,
+  vsmDescentPeakNodes,
+} from '../traversal/requests.ts'
 import type { VsmThrottleState } from '../throttle.ts'
-import { flagSectionStart } from '../../../../geometry/dag/flagSections.ts'
+import { flagSectionStart, viewsNodeBudget } from '../../../../geometry/dag/flagSections.ts'
 import { viewWord } from '../../../../geometry/dag/viewLayout.ts'
 
 /**
@@ -309,17 +314,23 @@ function sizeLists(
       frame.throttle?.feedbackWords,
       vsmViewsLaid(ctx.device),
     )
-  const descentSizes = descentSizesOf(res, scene, lights, passes)
-  const within = recordsWithinRoom(
-    ctx,
-    scene,
-    (records) =>
-      vsmListGrowth(ctx.buffers, sized(records)) +
-      vsmDescentGrowth(res, scene.descent, descentSizes),
-  )
+  const fits = (descentSizes: DescentSizes) => {
+    const within = recordsWithinRoom(
+      ctx,
+      scene,
+      (records) =>
+        vsmListGrowth(ctx.buffers, sized(records)) +
+        vsmDescentGrowth(res, scene.descent, descentSizes),
+    )
+    return within && { ...within, descentSizes }
+  }
+  // A device with no room for the nodes the views may open, or their peak asks, keeps a light's.
+  const within =
+    fits(descentSizesOf(res, scene, lights, passes, true)) ??
+    fits(descentSizesOf(res, scene, lights, passes, false))
   if (!within) return undefined
   sized(within.records)
-  return { ...within, descentSizes }
+  return within
 }
 
 /** The frame's lists grown and written — the lights, the parameters —, its groups, the descent
@@ -368,22 +379,29 @@ function bindFrame(
 }
 
 /** The descent's lists for `lights` lights: every view's queue 0, a view a map and a mip of it that
- *  may have a page to draw (the view `passes`' `mips`), the nodes of the cut's cap, each packed
- *  page once — the main view's node budget a light, the cut's own cap (`cutMaxNodes`). */
+ *  may have a page to draw (the view `passes`' `mips`), the nodes they may open, `grown` (`viewsNodeBudget`:
+ *  the main view's budget a view within the room, a light at least, twice what its peak asked past its
+ *  budget within the cut's own cap, `cutMaxNodes`) or a light's alone, each packed page once. */
 function descentSizesOf(
   res: VsmResources,
   scene: VsmRenderScene,
   lights: number,
   passes: readonly Pick<VsmViewPass, 'mips'>[],
-) {
-  const firstNodes = scene.descent.info.block[viewWord('nodeBudget')]! * lights
+  grown: boolean,
+): DescentSizes {
+  const { block, caps } = scene.descent.info
+  const nodes = block[viewWord('nodeBudget')]!
+  const views = Math.max(
+    1,
+    passes.reduce((sum, pass) => sum + pass.mips, 0),
+  )
+  const peak = Math.min(2 * vsmDescentPeakNodes(res), caps.nodes)
   return {
-    views: Math.max(
-      1,
-      passes.reduce((sum, pass) => sum + pass.mips, 0),
-    ),
+    views,
     lights,
-    nodeBudget: Math.max(1, firstNodes),
+    nodeBudget: grown
+      ? viewsNodeBudget(nodes * views, Math.max(nodes * lights, peak), caps.nodes)
+      : Math.max(1, nodes * lights),
     candCap: Math.max(1, scene.packedPages),
   }
 }

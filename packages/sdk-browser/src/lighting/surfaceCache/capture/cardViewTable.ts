@@ -55,6 +55,20 @@ export interface CardViewSource {
   readonly place: number
 }
 
+/** The nodes the views `sources` may open: a view walks the hierarchy of its one primitive, of the
+ *  cut's roots `roots`, each node once at most. */
+export function nodesOfViews(
+  roots: readonly { culling?: { nodes: ArrayLike<number>; stride: number } }[],
+  sources: readonly Pick<CardViewSource, 'place'>[],
+) {
+  let nodes = 0
+  for (const { place } of sources) {
+    const culling = roots[place]?.culling
+    if (culling) nodes += culling.nodes.length / culling.stride
+  }
+  return nodes
+}
+
 /** The table's words, as integers and as floats. */
 interface CardTableImage {
   readonly u: Uint32Array

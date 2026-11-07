@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { PAGE_SIZE } from '../../../../../sdk-core/src/lighting/surfaceCache/cardResolution.ts'
-import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { createRecordTexture, type RecordTexture } from '../../../gpu/core/recordTexture.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -15,10 +15,13 @@ import { dagDescentEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { DAG_UNIFORM_BYTES } from '../../../geometry/dag/shader/viewsWgsl.ts'
 import { BLOCK_MASK_WORDS, FRAME_COUNTERS } from '../../../geometry/dag/shader/floorWgsl.ts'
 import { entryWords } from '../../../geometry/dag/shader/descentShape.ts'
-import { flagShapeWords } from '../../../geometry/dag/flagSections.ts'
+import {
+  flagShapeWords,
+  VIEWS_NODE_ROOM,
+  viewsNodeBudget,
+} from '../../../geometry/dag/flagSections.ts'
 import { stagedOutputBytes } from '../../../geometry/dag/layout.ts'
 import { viewWord } from '../../../geometry/dag/viewLayout.ts'
-import { cutListCaps } from '../../../geometry/dag/lists/cutListCaps.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
 import { createGpuDecode, type DecodeInputs } from '../../../visibility/decode/decode.ts'
 import { DECODE_ARGS_BYTES, DEFORM } from '../../../visibility/decode/contract.ts'
@@ -37,7 +40,12 @@ import {
 } from './cardDescentWgsl.ts'
 import { chainReady } from '../../deferred/fullscreen.ts'
 import { askCardPipes, cardDescentPipes, cardEndPipes, cardRasterPipes } from './cardPipes.ts'
-import { cardTableWords, writeCardViews, type CardViewSource } from './cardViewTable.ts'
+import {
+  cardTableWords,
+  nodesOfViews,
+  writeCardViews,
+  type CardViewSource,
+} from './cardViewTable.ts'
 import {
   cardsAsking,
   CARD_REQUEST_BYTES,
@@ -80,7 +88,7 @@ const ROWS_PER_VIEW = 128
 const MOST_ROWS = 1 << 16
 const LEAST_ROWS = 1024
 /** The views an image holds records of at most, one for each primitive of each page, the rows of the capture atlas past its image; and the
- *  pages and nodes a view may list at most, for the descent's mask of pages and its budgets. */
+ *  pages and nodes the views may list at most, each its share of them, for the descent's mask of pages and its budgets. */
 export const MOST_VIEWS = 2048
 
 /** The side of the export's workgroups, in texels (`cardRasterWgsl.ts`: 8 × 8 a view). */
@@ -97,7 +105,7 @@ const storage = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 const rowsFor = (views: number) => clamp(views * ROWS_PER_VIEW, LEAST_ROWS, MOST_ROWS)
 
 /** The bytes the capture holds beside the atlases for a capture atlas of `side` texels and `views`
- *  views a frame: the visibility buffer, the table of views and the rows. */
+ *  views a frame: the visibility buffer, the table of views, the rows and the descent's room of nodes. */
 export function cardRasterBytes(side: number, views: number) {
   const rows = rowsFor(views)
   return (
@@ -106,7 +114,13 @@ export function cardRasterBytes(side: number, views: number) {
     visibleBytes(rows) +
     rows * PAGE_BYTES +
     4 * (DEFORM.at + DEFORM.list + rows) +
-    CARD_REQUEST_BYTES
+    CARD_REQUEST_BYTES +
+    4 *
+      flagShapeWords({
+        queueWords: entryWords(CARD_DESCENT_SHAPE) * (views + VIEWS_NODE_ROOM),
+        candCap: 0,
+        nodeBudget: VIEWS_NODE_ROOM,
+      })
   )
 }
 
@@ -273,21 +287,23 @@ function armDescent(
   pass.setBindGroup(0, g.cut)
 }
 
-/** The descent's lists grown for the cut `tables`, its uniform block written. */
+/** The descent's lists grown for a capture over the cut `tables` whose views may open `nodes` nodes, its uniform block written. */
 function prepareDescent(
-  rt: WebgpuPagesRuntime,
   device: GPUDevice,
   d: Descent,
   b: Buffers,
   tables: CutTables,
   pageCount: number,
+  nodes: number,
 ) {
   const { descent: info } = tables
-  const nodeBudget = clampLowWins(info.block[viewWord('nodeBudget')]!, 1, b.views * MOST_VIEWS)
-  const candCap = Math.max(
-    1,
-    Math.min(cutListCaps(rt.context).candidates, pageCount, b.views * MOST_VIEWS),
+  const most = b.views * MOST_VIEWS
+  const nodeBudget = viewsNodeBudget(
+    nodes,
+    Math.min(info.block[viewWord('nodeBudget')]!, most),
+    Math.min(info.caps.nodes, most),
   )
+  const candCap = Math.max(1, Math.min(info.caps.candidates, pageCount, most))
   const queueCap = entryWords(CARD_DESCENT_SHAPE) * (b.views + nodeBudget)
   const flagWords = flagShapeWords({ queueWords: queueCap, candCap, nodeBudget })
   const listCap = cardRequestRanks(info.listCap)
@@ -614,7 +630,14 @@ function encodeViews(
   params32.u[CARD_PARAMS.at.rowCap] = b.rows
   params32.f[CARD_PARAMS.at.threshold] = cardPixelError(rt)
   device.queue.writeBuffer(b.params, 0, params32.bytes)
-  const listCap = prepareDescent(rt, device, d, b, tables, s.cut.pageCount)
+  const listCap = prepareDescent(
+    device,
+    d,
+    b,
+    tables,
+    s.cut.pageCount,
+    nodesOfViews(rt.layout.selectionRoots, sources),
+  )
   encodeClear(device, encoder, d, b, targets, n)
   encodeCull(device, encoder, d, b, s, tables, n)
   encodeCardRequests(rt.run, device, encoder, d.out!, listCap)
