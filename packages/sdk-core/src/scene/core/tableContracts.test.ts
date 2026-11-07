@@ -2,31 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertSceneTables } from './tableContracts.ts'
 import { assertCellNodes } from './tableCell.ts'
-import { readCellPage, RUNGS, tablePartition } from './tablePartition.ts'
-
-const hasCode =
-  (code: string, text = '') =>
-  (error: unknown) =>
-    (error as { code?: string }).code === code && (error as Error).message.includes(text)
-
-/** Tables at the versions this runtime reads, every table empty. */
-const tables = () => ({
-  version: 9,
-  nodeTableVersion: 7,
-  materialTableVersion: 6,
-  geometryTableVersion: 1,
-  scene: { name: null, nodes: [] },
-  nodes: [],
-  meshPages: [],
-  cameras: [],
-  skins: [],
-  animations: [],
-  materials: [],
-  textures: [],
-  hlodMaterials: [],
-  document: { buffer: 'source.bin', views: [], accessors: [], meshes: [], images: [] },
-  partition: null,
-})
+import { assertTablePartition, readCellPage, tablePartition } from './tablePartition.ts'
+import {
+  cells,
+  CONTENT,
+  CUBE,
+  EMPTY,
+  hasCode,
+  HLOD,
+  mesh,
+  slot,
+  tables,
+} from './tableContracts.fixture.ts'
 
 test('tables of an unknown version are refused rather than half-read', () => {
   assert.doesNotThrow(() => assertSceneTables(tables()))
@@ -50,6 +37,7 @@ test('tables of an unknown version are refused rather than half-read', () => {
     () => assertSceneTables({ ...tables(), version: 7, nodeTableVersion: 5 }),
     hasCode('UNSUPPORTED_SCENE_TABLES', 'version 7'),
   )
+  assert.equal(assertSceneTables({ ...tables(), version: 9 }).version, 9)
   assert.throws(
     () => assertSceneTables({ ...tables(), geometryTableVersion: 99 }),
     hasCode('UNSUPPORTED_SCENE_TABLES', 'geometryTableVersion 99'),
@@ -76,38 +64,6 @@ test('tables that lay out no document are refused by name', () => {
   )
 })
 
-/** A slot naming the page whose digest ends in `digest`, boxed by `box`, as the compiler writes it. */
-function slot(digest: string, box: number[]) {
-  const bits = new DataView(new ArrayBuffer(8))
-  const hex = (value: number) => (bits.setFloat64(0, value), bits.getBigUint64(0).toString(16))
-  return `${digest.padStart(64, '0')}00000001${box.map((v) => hex(v).padStart(16, '0')).join('')}`
-}
-const EMPTY = '0'.repeat(168)
-/** A mesh entry of the root: its rank and total, then its rows at each rung. */
-const mesh = (rank: number, total: number, rows: (rung: number) => number) =>
-  [rank, total, ...Array.from({ length: RUNGS }, (_, rung) => rows(rung))]
-    .map((value) => value.toString(16).padStart(8, '0'))
-    .join('')
-/** The first rung's side, 16 m, as the bits of its `f64`. */
-const CUBE = '4030000000000000'
-/** The grids, the main one then two HLOD ones: cell sides of 128, 256 and 512 m and loading ranges
- *  of 256, 512 and 1024 m, as the bits of their `f64`s, every priority 0, HLOD levels 0, 0 and 1,
- *  none blocking; over no HLOD 0 cell. */
-const HLOD = {
-  grids: [
-    '4060000000000000' + '4070000000000000' + '00000000' + '00000000' + '00000000',
-    '4070000000000000' + '4080000000000000' + '00000000' + '00000000' + '00000000',
-    '4080000000000000' + '4090000000000000' + '00000000' + '00000001' + '00000000',
-  ],
-  coarser: [null, null, null],
-  cells: '00000000',
-}
-const cells = (...ranks: number[]) =>
-  ranks.map((at) => ({
-    ...{ url: `${at}`, parents: [], meshes: [[at, 1]], grid: [0, at, 0] },
-    ...{ bounds: [at, 0, 0, at + 1, 1, 1], hlod: [0, [0, 0, 0, 1, 1, 1], 1, 0] },
-  }))
-
 test('a partition root of another version or shape is refused, and a cell is read only at its own', () => {
   const partition = {
     version: 13,
@@ -115,11 +71,22 @@ test('a partition root of another version or shape is refused, and a cell is rea
     parents: Array(8).fill(''),
     meshes: [],
     cube: CUBE,
+    content: CONTENT,
     scheme: 'hashSet' as const,
     flat: true,
     hlod: HLOD,
   }
   assert.deepEqual(assertSceneTables({ ...tables(), partition }).partition, partition)
+  // Tables of this version name the box of what their cells hold; those of the version before name none.
+  const { content: _content, ...unboxed } = partition
+  assert.throws(
+    () => assertSceneTables({ ...tables(), partition: unboxed }),
+    hasCode('INVALID_SCENE_TABLES', 'the box of what their cells hold'),
+  )
+  assert.deepEqual(
+    assertSceneTables({ ...tables(), version: 9, partition: unboxed }).partition,
+    unboxed,
+  )
   assert.throws(
     () => assertSceneTables({ ...tables(), partition: { ...partition, version: 4 } }),
     hasCode('UNSUPPORTED_SCENE_TABLES', 'partition version 4'),
@@ -149,7 +116,6 @@ test('a partition root of another version or shape is refused, and a cell is rea
       hasCode('INVALID_SCENE_TABLES', 'a cell names a node whose sourceNode'),
     )
 })
-
 test('the root gives its slots, box, rows and parents; a page is read alone, checked', () => {
   // The root names an index page `a` and a region page `b`; `a` names the region pages `c`, `d`.
   const [m, n] = [slot('e', [0, 0, 0, 0, 0, 0]), slot('f', [0, 0, 0, 0, 0, 0])]
@@ -167,6 +133,9 @@ test('the root gives its slots, box, rows and parents; a page is read alone, che
   }
   const partition = tablePartition(root)
   assert.deepEqual(partition.bounds, [-3, 0, 0, 2, 5, 1])
+  const content = slot('c', [-4, 0, -1, 2, 6, 1]).slice(72)
+  assert.deepEqual(tablePartition({ ...root, content }).bounds, [-4, 0, -1, 2, 6, 1])
+  assert.throws(() => assertTablePartition({ ...root, content: 'ff' }), /misses its root/)
   assert.deepEqual(
     [partition.meshes, [...partition.totals]],
     [
@@ -234,7 +203,7 @@ test('the root gives its slots, box, rows and parents; a page is read alone, che
 test('a root counts its main grids and says which grid lies flat unlike the first, a cell names its main grid', () => {
   const root = {
     ...{ version: 13, pages: Array(8).fill(EMPTY), parents: Array(8).fill('') },
-    ...{ meshes: [], cube: CUBE, scheme: 'hashSet' as const, flat: true },
+    ...{ meshes: [], cube: CUBE, content: CONTENT, scheme: 'hashSet' as const, flat: true },
   }
   const grids = (hlod: object, flat = true) =>
     tablePartition({ ...root, flat, hlod: { ...HLOD, ...hlod } }).hlod.grids

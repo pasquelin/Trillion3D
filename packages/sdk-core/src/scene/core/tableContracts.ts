@@ -25,8 +25,12 @@ export const SCENE_TABLES_FILE = 'scene-tables.json'
  *  manifest pages the node table needs (`meshPages`, #751), 6 carries the skins and the clips
  *  (#357), 7 lays out the one published document (`document`), not a map of them (#1483), 8
  *  carries no `lights`: `lights.json` is the one reading of a lamp, 9 names the table rank of each
- *  flattened material the world's HLOD actors wear (`hlodMaterials`). */
-const SCENE_TABLES_VERSION = 9
+ *  flattened material the world's HLOD actors wear (`hlodMaterials`), 10 adds to the partition's root
+ *  the box around what its cells hold (`TablePartitionRoot.content`). */
+const SCENE_TABLES_VERSION = 10
+/** The version before it, read too: nothing else changed, a model it wrote keeps the box around its
+ *  cells' bounds until it is compiled again. */
+const SCENE_TABLES_PREVIOUS = 9
 /** The version of the node table this runtime reads: every node but those a cell places, with its
  *  local pose, whether it is visible and the skin it bends its mesh by. 6 names no light, 7 says
  *  which animated node a cell draws (`streamed`) and which node plays a track of the scene's
@@ -162,16 +166,16 @@ export function assertSceneTables(value: unknown): SceneTablesFile {
   const tables = value as SceneTablesFile | null
   if (!tables || typeof tables !== 'object' || Array.isArray(tables))
     throw new EngineError('INVALID_SCENE_TABLES', 'scene tables are not a JSON object', {})
-  for (const [field, expected] of [
-    ['version', SCENE_TABLES_VERSION],
+  for (const [field, ...read] of [
+    ['version', SCENE_TABLES_VERSION, SCENE_TABLES_PREVIOUS],
     ['nodeTableVersion', NODE_TABLE_VERSION],
     ['materialTableVersion', MATERIAL_TABLE_VERSION],
     ['geometryTableVersion', GEOMETRY_TABLE_VERSION],
   ] as const)
-    if (tables[field] !== expected)
+    if (!(read as readonly unknown[]).includes(tables[field]))
       throw new EngineError(
         'UNSUPPORTED_SCENE_TABLES',
-        `scene tables ${field} ${String(tables[field])} is not the ${expected} this runtime reads: ` +
+        `scene tables ${field} ${String(tables[field])} is not the ${read.join(' or ')} this runtime reads: ` +
           `the cache was written by another compiler — recompile it with this one ` +
           `(pnpm run build:native, then trillion3d-compiler <source> <cache> …)`,
         { [field]: tables[field] ?? null },
@@ -193,5 +197,11 @@ export function assertSceneTables(value: unknown): SceneTablesFile {
       missing: [...missing, ...(tables.scene ? [] : ['scene']), ...(laidOut ? [] : ['document'])],
     })
   tables.partition = assertTablePartition(tables.partition)
+  if (tables.partition && tables.version !== SCENE_TABLES_PREVIOUS && !tables.partition.content)
+    throw new EngineError(
+      'INVALID_SCENE_TABLES',
+      'scene tables miss the box of what their cells hold',
+      {},
+    )
   return tables
 }
