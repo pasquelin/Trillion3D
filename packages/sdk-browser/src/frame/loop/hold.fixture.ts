@@ -25,6 +25,9 @@ import { taaForgettingImages } from '../../post/taa/landing.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
 
+/** No simple light: a store's own, which a test may fill. */
+const noSimpleLights = () => ({ capacity: 0, count: 0 })
+
 /**
  * An `rt` reduced to the strict necessary read by `frameSettled`/`holdWebgpuFrame`/`keepWebgpuFrame`:
  * every `frameSettled` condition is true there by construction. `gpu.presenter` and
@@ -98,7 +101,7 @@ export function settledRt() {
     },
     lights: {
       // A manual exposure: the lit image asks no exposure meter (`../../post/exposure/frame.ts`).
-      store: { count: 0, epoch: 1, environment: { exposure: 1 }, simple: { capacity: 0 } },
+      store: { count: 0, epoch: 1, environment: { exposure: 1 }, simple: noSimpleLights() },
       // The declared-light buffer prepare makes before any frame (`preparePages.ts`): the one the
       // lit program binds (`directLightResources`).
       buffer: {} as GPUBuffer,

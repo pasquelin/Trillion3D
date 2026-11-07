@@ -6,6 +6,28 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
+import { createVsmSettle } from '../backend/state/vsmSettle.ts'
+
+/** Shadow maps of a previous frame, all drawn: their cache takes the invalidations that turn a caster static. */
+const mapsHeld = () => ({
+  settle: { ...createVsmSettle(), landedFrame: 0 },
+  countersOn: true,
+  state: { cache: { acceptsInvalidations: () => true } },
+})
+
+/** A settled world of one lamp, over the shadow maps of a frame before, one caster standing; `moved` moves it. */
+function casterRt() {
+  const rt = settledRt()
+  const mobility = createShadowMobility()
+  const world = new Float64Array(16)
+  mobility.ensure(1, () => world)
+  ;(rt.lights as { mobility: typeof mobility }).mobility = mobility
+  ;(rt.lights as { vsm?: unknown }).vsm = mapsHeld()
+  ;(rt.lights.store as { count: number }).count = 1
+  const place = new Float64Array(16)
+  place[12] = 3
+  return { rt, mobility, moved: () => mobility.move(0, place) }
+}
 
 test('probes still converging keep the frame drawn, a closed series lets it hold', () => {
   const rt = settledRt()
@@ -103,17 +125,9 @@ test('screen probes follow a change by blending: a view changed (a tile landed) 
 })
 
 test('a caster that moved keeps the frame drawn until the frames without a move have turned it static', () => {
-  const rt = settledRt()
-  const mobility = createShadowMobility()
-  const world = new Float64Array(16)
-  mobility.ensure(1, () => world)
-  ;(rt.lights as { mobility: typeof mobility }).mobility = mobility
-  // The shadow maps' cache holds a previous frame's maps: it takes the invalidations that turn a caster static.
-  ;(rt.lights as { vsm?: unknown }).vsm = { state: { cache: { acceptsInvalidations: () => true } } }
+  const { rt, mobility, moved } = casterRt()
   assert.equal(unsettledMask(rt), 0, 'a scene that never moved holds')
-  const moved = new Float64Array(16)
-  moved[12] = 3
-  mobility.move(0, moved)
+  moved()
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['casterSettling'])
   for (let frame = 0; frame < 100; frame++) mobility.settle(100)
   assert.deepEqual(
@@ -124,4 +138,22 @@ test('a caster that moved keeps the frame drawn until the frames without a move 
   mobility.settle(100)
   mobility.settle(100)
   assert.equal(unsettledMask(rt), 0, 'static again: the view may hold')
+})
+
+test('a caster that moved keeps only an image that ages it: no lamp left or a view of no light plans no shadow, and would never end', () => {
+  const { rt, moved } = casterRt()
+  const store = rt.lights.store as { count: number; simple: { count: number } }
+  moved()
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['casterSettling'], 'its shadows follow')
+  store.count = 0
+  assert.equal(unsettledMask(rt), 0, 'the last lamp gone')
+  store.simple.count = 1
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['casterSettling'], 'a simple lamp plans')
+  store.simple.count = 0
+  store.count = 1
+  rt.views.active = {
+    ...rt.views.active,
+    overrides: { ...rt.views.active.overrides, lighting: false },
+  }
+  assert.equal(unsettledMask(rt), 0, 'a view of no light')
 })

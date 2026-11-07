@@ -48,8 +48,8 @@ function keptPicture(words: Float64Array, at: number, texture: Texture | undefin
   return kept(words, at + 2, texture?.placement ?? -1) || picture || sampling
 }
 
-/** Writes the words of `item` from `at`; whether one differed. Its pose is its row's where a row places
- *  it, read in place. */
+/** Writes the words of `item` from `at`; whether one differed. Its pose is read through its view, which composes a row a parent moved
+ *  (`../../placement/compose/composeReaders.ts`). */
 function keptItem(
   words: Float64Array,
   at: number,
@@ -57,9 +57,8 @@ function keptItem(
 ) {
   let moved = false,
     w = at
-  const pose = placement ? placement.rows.matrices : matrix.elements,
-    from = placement ? placement.index * 16 : 0
-  for (let i = 0; i < 16; i++) moved = kept(words, w++, pose[from + i]!) || moved
+  const pose = matrix.elements
+  for (let i = 0; i < 16; i++) moved = kept(words, w++, pose[i]!) || moved
   moved = kept(words, w++, hidden || rowParked(placement) ? 1 : 0) || moved
   for (let c = 0; c < 3; c++) moved = kept(words, w++, surface.baseColor[c]!) || moved
   for (let c = 0; c < 3; c++) moved = kept(words, w++, surface.emissive[c]!) || moved
