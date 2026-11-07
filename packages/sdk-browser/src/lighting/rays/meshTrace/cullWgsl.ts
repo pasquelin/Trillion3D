@@ -15,6 +15,7 @@ import {
 import { meshGridCommonWgsl } from './commonWgsl.ts'
 import {
   CELL_WORDS,
+  MESH_GRID_LISTS_AT,
   MESH_GRID_BINDING as B,
   MESH_GRID_GROUP,
   SCATTER_ENTRY_WORDS,
@@ -198,20 +199,21 @@ fn msdfStartOffsets(@builtin(global_invocation_id) id:vec3u){
 
 /**
  * THE MESHES COMPACTED BY THEIR CELL (`msdfCompact`), a thread an entry the scatter kept: the mesh takes the next place of its cell's run
- * of the list (the cell's count, which the start offsets reset), written in the list at the run's start.
+ * of the list (the cell's count, which the start offsets reset), written in the list at the run's start: the list follows
+ * the cells in their buffer (`MESH_TRACE_BINDING`).
  */
 export const MESH_GRID_COMPACT_WGSL = wgslProgram(
   `@group(0) @binding(${B.scatterCount}) var<storage,read> scatterCount:array<u32>;
 @group(0) @binding(${B.scatterEntries}) var<storage,read> scatterEntries:array<u32>;
 @group(0) @binding(${B.cells}) var<storage,read_write> cells:array<atomic<u32>>;
-@group(0) @binding(${B.indices}) var<storage,read_write> indices:array<u32>;
 @compute @workgroup_size(${MESH_GRID_GROUP})
 fn msdfCompact(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=min(msdf.limits.x,scatterCount[0])){return;}
  let object=scatterEntries[id.x*${SCATTER_ENTRY_WORDS}u];
  let cell=scatterEntries[id.x*${SCATTER_ENTRY_WORDS}u+1u];
- let place=atomicAdd(&cells[cell*${CELL_WORDS}u],1u);
- indices[atomicLoad(&cells[cell*${CELL_WORDS}u+1u])+place]=object;
+ let place=atomicLoad(&cells[cell*${CELL_WORDS}u+1u])+atomicAdd(&cells[cell*${CELL_WORDS}u],1u);
+ // The scatter counts what it had no room for: a run may pass the lists' end, as the rays' reading knows.
+ if(place<msdf.limits.x){atomicStore(&cells[${MESH_GRID_LISTS_AT}+place],object);}
 }`,
   [COMMON],
 )

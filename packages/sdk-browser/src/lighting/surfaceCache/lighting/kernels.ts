@@ -3,6 +3,7 @@ import {
   computeBufferEntry,
   computeStorageTextureEntry,
   computeTextureEntry,
+  withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
@@ -232,8 +233,9 @@ function contextKernels(device: GPUDevice, constants: GroupWidthConstants) {
 
 /** The layout entries of the cards' tables at `tables` and the atlas's layers a program reads, those in `unread` left out, the light stored in `light`. */
 const cardLayoutEntries = (tables: number, unread: readonly number[], light: LightAtlasFormat) =>
-  surfaceCacheReadLayoutEntries(tables, { feedback: false, compressed: false, light }).filter(
-    ({ binding }) => !unread.includes(binding),
+  withoutBindings(
+    surfaceCacheReadLayoutEntries(tables, { feedback: false, compressed: false, light }),
+    unread,
   )
 
 /** The radiosity's program that builds the rays. */

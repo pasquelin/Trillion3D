@@ -7,6 +7,7 @@ import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.t
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 import { listenToWorldDevices } from '../../kit/device/worldErrors.ts'
+import { CAUSE } from '../../../packages/sdk-browser/src/diagnostic/why/names.ts'
 import { settle } from '../world/proofWorld.ts'
 import { meshProbesManifest } from './meshProbesScene.ts'
 
@@ -24,13 +25,15 @@ export const POSE: CameraPose = {
 
 /** A world of the scene: its meshes built with their distance fields or not (`fields`), the screen probes tracing them or not (`trace`: `meshDistanceFieldTrace` and
  *  `screenProbeMeshDistanceFieldTrace` both). */
-export type MeshProbesCase = { fields: boolean; trace: boolean }
+export type MeshProbesCase = { fields: boolean; trace: boolean; turn?: boolean }
 
 /** What a case read: its image (RGBA, bottom row first), the rays the screen left to the scene stage and those the meshes' fields stage traced,
  *  the devices' errors and why the world was not ready for the counts. */
 export type MeshProbesReading = {
   held: boolean
   pixels: number[]
+  /** Its image once the setting is turned off under the still view (`MeshProbesCase.turn`). */
+  turnedOff?: number[]
   sceneRays: number
   meshRays: number
   errors: string[]
@@ -72,7 +75,11 @@ async function wordOf(device: GPUDevice, buffer: GPUBuffer, index: number) {
 }
 
 /** The world of `kind` opened, held at `POSE` and read. */
-export async function drawCase({ fields, trace }: MeshProbesCase): Promise<MeshProbesReading> {
+export async function drawCase({
+  fields,
+  trace,
+  turn,
+}: MeshProbesCase): Promise<MeshProbesReading> {
   const sink = listenToWorldDevices()
   const { openMeasuredWorld } = await measurementSdk()
   const { factory, runtime } = runtimeKeepingEngine()
@@ -90,6 +97,7 @@ export async function drawCase({ fields, trace }: MeshProbesCase): Promise<MeshP
     engine: factory,
     meshDistanceFieldTrace: trace,
     screenProbeMeshDistanceFieldTrace: trace,
+    freezeTemporalSequences: !!turn,
   })
   try {
     world.addLight(SUN)
@@ -114,6 +122,12 @@ export async function drawCase({ fields, trace }: MeshProbesCase): Promise<MeshP
     // The head of a list is its indirect arguments (three words), then its count.
     reading.sceneRays = await wordOf(device, probes.resources.sceneRays, 3)
     reading.meshRays = await wordOf(device, probes.resources.meshRays, 3)
+    if (turn) {
+      world.setMeshDistanceFieldTrace('meshDistanceFieldTrace', false)
+      rt!.run.gate.resourcesChanged(CAUSE.invalidate)
+      reading.held = (await settle(world, POSE)) !== null
+      reading.turnedOff = Array.from(new Uint8Array(await world.capture()))
+    }
     return reading
   } finally {
     world.dispose()

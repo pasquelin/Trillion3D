@@ -144,6 +144,19 @@ export function renderPass(
         ...stage(),
       })
     },
+    drawIndexedIndirect(buffer: { data?: Uint8Array }, offset: number) {
+      scope.indirect(buffer, stage().entryPoint)
+      const words = new Uint32Array(buffer.data!.buffer, buffer.data!.byteOffset + offset, 5)
+      draws.push({
+        vertexCount: words[0],
+        instanceCount: words[1],
+        firstInstance: words[4],
+        indirect: true,
+        buffer,
+        offset,
+        ...stage(),
+      })
+    },
     executeBundles: (bundles: GPURenderBundle[]): void => replayBundles(pass, bundles),
     end: () => scope.end(),
   }

@@ -86,7 +86,7 @@ test('the word format writes the text the passes held before the setting existed
     rays: digest(raysShader(8, 8, [4, 4])),
     scene: digest(traceSceneShader(8, [4, 4], false, [], undefined, false)),
     sceneFog: digest(traceSceneShader(8, [4, 4], true, [], undefined, false)),
-    mesh: digest(traceMeshShader(8, [4, 4], false, undefined, false)),
+    mesh: digest(traceMeshShader(8, [4, 4], false, undefined)),
     stage: digest(
       screenStageShader(
         { side: 8, samples: [4, 4], light: WORD_LIGHT_FORMAT },
@@ -141,10 +141,10 @@ test('the word format writes the text the passes held before the setting existed
     rays: '7bbc385e77e0480d',
     scene: '0e2a934cebb0d121',
     sceneFog: '4dc3d8b0eb859d86',
-    mesh: 'd431b8c24322d92b',
+    mesh: 'beacbcc833c4f08f',
     stage: '83742f13574c26dd',
     gi: 'a66501ebd9a6d09e',
-    entries: '7398b779b1621dda',
+    entries: '3f5f33300a071b40',
     formats: '1f3697191cf3afc0',
   })
 })

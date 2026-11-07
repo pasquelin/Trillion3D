@@ -22,6 +22,7 @@ import {
   TRACE_SCENE_HIT,
   TRACE_SCENE_POSES,
   TRACE_SCENE_PROBES,
+  traceMeshSceneLayout,
 } from './traceSceneWgsl.ts'
 import {
   TRACE_TRACED_BINDINGS,
@@ -86,13 +87,39 @@ function tracedSceneBinder(g: GroupParts) {
   }
 }
 
+/** What the scene stage and the meshes' trace both read of group 0: all but the rays the scene stage marches and how a hit is found. */
+const sharedSceneEntries = ({
+  r,
+  inputs,
+  features,
+  common,
+  probe,
+}: GroupParts): GPUBindGroupEntry[] => [
+  ...namedEntries(TRACE_SCENE_BINDINGS.at, {
+    ...common,
+    ...probe,
+    ray: r.ray,
+    radiance: r.radiance,
+    hit: r.hit,
+    blue: inputs.blue,
+    cacheFinal: inputs.cacheFinal,
+    cacheRaw: inputs.cacheRaw,
+    cacheSky: inputs.cacheSky,
+    ...buffers({ bounceGrid: inputs.bounceGrid, pixels: r.pixels, lights: inputs.lights }),
+  }),
+  { binding: TRACE_SCENE_PROBES, resource: inputs.probes },
+  ...rayFogBindEntries(TRACE_SCENE_FOG, features.heightFog, inputs.fog),
+  { binding: TRACE_SCENE_POSES.worlds, resource: inputs.worlds },
+  { binding: TRACE_SCENE_POSES.previous, resource: inputs.previous },
+]
+
 /** The trace of the rays: the screen's stage and the scene's, which marches the rays through the global distance field, reads the surface cache at
  *  their hits and the radiance cache for the rays it leaves, or, where the image casts them through the scene's triangles, the binder of that
  *  stage's groups (`tracedScene`; the radiance cache's answer is `traceScene`'s second entry). */
 export function traceGroups(g: GroupParts, kernels: CastKernels) {
-  const { device, r, inputs, features, last, common, probe, records } = g
-  const field = { bounceGrid: inputs.bounceGrid }
+  const { device, r, inputs, features, last, common, records } = g
   const trace = { ray: r.ray, radiance: r.radiance, hit: r.hit }
+  let meshScene: GPUBindGroup | undefined
   return {
     tracedScene: tracedSceneBinder(g),
     hitLit: hitLitBinder(g),
@@ -111,27 +138,16 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
       }),
     ),
     traceScene: groupOf(device, kernels.traceScene, [
-      ...namedEntries(TRACE_SCENE_BINDINGS.at, {
-        ...common,
-        ...probe,
-        ...trace,
-        blue: inputs.blue,
-        cacheFinal: inputs.cacheFinal,
-        cacheRaw: inputs.cacheRaw,
-        cacheSky: inputs.cacheSky,
-        ...buffers({
-          ...field,
-          pixels: r.pixels,
-          lights: inputs.lights,
-          sceneRays: r.sceneRays,
-        }),
-      }),
-      { binding: TRACE_SCENE_PROBES, resource: inputs.probes },
+      ...sharedSceneEntries(g),
+      { binding: TRACE_SCENE_BINDINGS.at.sceneRays, resource: { buffer: r.sceneRays } },
       ...surfaceHitEntries(TRACE_SCENE_HIT, inputs.field, inputs.hit),
-      ...rayFogBindEntries(TRACE_SCENE_FOG, features.heightFog, inputs.fog),
-      { binding: TRACE_SCENE_POSES.worlds, resource: inputs.worlds },
-      { binding: TRACE_SCENE_POSES.previous, resource: inputs.previous },
     ]),
+    /** The group 0 of the meshes' trace, made where one is traced. */
+    traceMeshScene: () =>
+      (meshScene ??= device.createBindGroup({
+        layout: traceMeshSceneLayout(device, features.heightFog, features.light),
+        entries: [...sharedSceneEntries(g), ...surfaceHitCardsEntries(TRACE_SCENE_HIT, inputs.hit)],
+      })),
   }
 }
 

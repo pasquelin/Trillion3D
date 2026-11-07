@@ -5,7 +5,11 @@ import type { FrontLayer } from '../frontLayer.ts'
 import type { ReflectionCensus } from '../census.ts'
 import type { ReflectionGrids } from '../grids.ts'
 import type { ClosureSides } from '../closureSides.ts'
-import { surfaceHitEntries, type SurfaceHitResources } from '../../surfaceCache/hitWgsl.ts'
+import {
+  surfaceHitCardsEntries,
+  surfaceHitEntries,
+  type SurfaceHitResources,
+} from '../../surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../surfaceCache/lighting/surfaceLighting.ts'
 import type { LightProfileResources } from '../../lightProfile/profileBindings.ts'
 import { createHardwareTraceGroups } from './traceHardwareGroups.ts'
@@ -66,6 +70,9 @@ export type TraceLayouts = ReturnType<typeof traceLayouts>
 
 /** Resources by their names in the table (`REFLECTION_TRACE_BINDINGS`). */
 type Named = Partial<Record<keyof typeof REFLECTION_TRACE_BINDINGS, GPUBindingResource>>
+
+/** What a ray reads of the scene: the scene stage's whole, and the meshes' trace's, which finds its hit without the global field. */
+type SceneEntries = { all: GPUBindGroupEntry[]; meshes: GPUBindGroupEntry[] }
 
 /** A surface's groups, the classification's and each kernel's, for each parity of the history's turn
  *  about. */
@@ -154,7 +161,7 @@ const shared = (group: GPUBindGroup) => [group, group]
 
 /** The groups of the classification and of the kernels that trace: the ray generation, the screen stage, the clear of the
  *  unused tracing tiles and the scene stage. */
-function tracingGroups(kit: SurfaceKit, sceneEntries: GPUBindGroupEntry[]) {
+function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
   const { device, layouts, scene, surface, grids, field, past, group } = kit
   const { rays } = grids
   return {
@@ -194,7 +201,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: GPUBindGroupEntry[]) {
           pendingIn: list(grids.pending),
           refinedOut: list(grids.refined),
         },
-        sceneEntries,
+        sceneEntries.all,
       ),
     ),
     // The meshes' fields stage (`meshes.ts`): the list of the rays the screen missed, bound to write, and what its trace writes and reads.
@@ -203,7 +210,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: GPUBindGroupEntry[]) {
       group(
         layouts.meshTrace,
         { lights: scene.lights, rays, traceOut: grids.fresh, pendingMesh: list(grids.pending) },
-        sceneEntries,
+        sceneEntries.meshes,
       ),
     ),
   }
@@ -258,19 +265,24 @@ function resolvingGroups(
   }
 }
 
+/** What every surface's groups are made over. */
+type SurfacesShare = {
+  device: GPUDevice
+  layouts: TraceLayouts
+  scene: Named
+  sceneEntries: SceneEntries
+  vectors: GPUTextureView
+  depth: GPUTextureView
+}
+
 /** The groups of one surface — its targets `surface`, its grids `grids` — over the resolved pixels
  *  `resolved`, for both parities: the classification's and each kernel's, the last pass and its clear
  *  writing `out` through their layouts `last`. */
 function surfaceGroups(
-  device: GPUDevice,
-  layouts: TraceLayouts,
-  scene: Named,
-  sceneEntries: GPUBindGroupEntry[],
+  { device, layouts, scene, sceneEntries, vectors, depth }: SurfacesShare,
   surface: { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView },
   grids: ReflectionGrids,
   resolved: GPUTextureView,
-  vectors: GPUTextureView,
-  depth: GPUTextureView,
   last: { bilateral: GPUBindGroupLayout; clear: GPUBindGroupLayout; out: Named },
 ): SurfaceGroups {
   const { flags, normals, lobes } = surface
@@ -346,64 +358,45 @@ export function traceGroups(
     blue: inputs.blue,
     ...(census.buffer && { census: { buffer: census.buffer } }),
   }
-  const sceneEntries = [
-    ...surfaceHitEntries(REFLECTION_HIT_BINDINGS, inputs.field, inputs.hit),
-    ...rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog),
-  ]
+  const fog = rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog)
+  const share: SurfacesShare = {
+    device,
+    layouts,
+    scene,
+    sceneEntries: {
+      all: [...surfaceHitEntries(REFLECTION_HIT_BINDINGS, inputs.field, inputs.hit), ...fog],
+      meshes: [...surfaceHitCardsEntries(REFLECTION_HIT_BINDINGS, inputs.hit), ...fog],
+    },
+    vectors: inputs.vectors,
+    depth: depthView,
+  }
   return (trace.groups = {
     // The kernel that keeps this image's depth for the next image's hits (`../past.ts`).
     keepDepth: device.createBindGroup({
       layout: layouts.keepDepth,
       entries: [{ binding: REFLECTION_TRACE_BINDINGS.depthKeep, resource: depthView }],
     }),
-    opaque: surfaceGroups(
-      device,
-      layouts,
-      scene,
-      sceneEntries,
-      inputs,
-      grids,
-      resolvedView,
-      inputs.vectors,
-      depthView,
-      {
-        bilateral: layouts.bilateral,
-        clear: layouts.clear,
-        out: { target: targetView },
-      },
-    ),
-    front: surfaceGroups(
-      device,
-      layouts,
-      scene,
-      sceneEntries,
-      front.views,
-      front.grids,
-      // Its own resolved pixels once it reflects: the accumulation of the opaque surface reads its own after the front's resolve ran, in another pass.
-      front.views.resolved ?? resolvedView,
-      inputs.vectors,
-      depthView,
-      {
-        bilateral: layouts.bilateralFront,
-        clear: layouts.clearFront,
-        out: { frontTarget: front.views.traced },
-      },
-    ),
-    // A closure past the first is traced as the opaque surface is, the kernels the same, over the textures of its own: its flags, its normals and roughness, its grids, its resolved pixels,
+    opaque: surfaceGroups(share, inputs, grids, resolvedView, {
+      bilateral: layouts.bilateral,
+      clear: layouts.clear,
+      out: { target: targetView },
+    }),
+    // Its own resolved pixels once it reflects: the accumulation of the opaque surface reads its own after the front's resolve ran, in another pass.
+    front: surfaceGroups(share, front.views, front.grids, front.views.resolved ?? resolvedView, {
+      bilateral: layouts.bilateralFront,
+      clear: layouts.clearFront,
+      out: { frontTarget: front.views.traced },
+    }),
+    // A closure past the first is traced as the opaque surface is, the kernels the same, over the textures of its own
     // and its two layers of the reflection target.
     closures: (reflection.closureSides?.sides ?? []).map((side) => {
       const normals = inputs.closureNormals?.[side.closure - 1]
       if (!normals) return undefined
       return surfaceGroups(
-        device,
-        layouts,
-        scene,
-        sceneEntries,
+        share,
         { flags: side.flagsView, normals, lobes: side.lobesView },
         side.grids,
         side.resolvedView,
-        inputs.vectors,
-        depthView,
         { bilateral: layouts.bilateral, clear: layouts.clear, out: { target: side.targetView } },
       )
     }),

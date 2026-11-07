@@ -1,3 +1,6 @@
+import { withoutBindings } from '../../../gpu/core/computeBindings.ts'
+import { MESH_FIELD_BOUNDS } from '../../distanceField/sceneBindings.ts'
+import { grantsStageStorage } from '../../../gpu/core/stageStorage.ts'
 import {
   MESH_DISTANCE_FIELD_TRACE_RULES,
   resolveMeshDistanceFieldTrace,
@@ -20,9 +23,11 @@ import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
 import { startedTracedKernel } from '../cache/cacheKernels.ts'
 import { raysKey, type CastKernels, type KernelShape } from './kernels.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
-import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
+import { traceMeshSceneLayout } from './traceSceneWgsl.ts'
 import {
   compactMeshShader,
+  REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
+  SCREEN_MESH_TRACE_STORAGE_BUFFERS,
   traceMeshEntries,
   traceMeshListEntries,
   traceMeshParamsEntries,
@@ -33,14 +38,25 @@ import {
 const values = resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {})
 
 /** The settings of the meshes' fields trace of the view (`meshDistanceFieldTrace*`, off by default as the reference's project setting is). */
-export function meshTraceSettingsOf(rt: WebgpuPagesRuntime): MeshDistanceFieldTraceSettings {
+export function meshTraceSettingsOf(
+  rt: Pick<WebgpuPagesRuntime, 'context'>,
+  device: Pick<GPUDevice, 'limits'>,
+): MeshDistanceFieldTraceSettings {
   resolveSettingsStamped(MESH_DISTANCE_FIELD_TRACE_RULES, rt.context, values)
-  return resolveMeshDistanceFieldTrace(values)
+  const settings = resolveMeshDistanceFieldTrace(values)
+  // A device that binds less than a stage leaves its rays to the global field, as its setting off does.
+  settings.screenProbes &&= grantsStageStorage(device, 'compute', SCREEN_MESH_TRACE_STORAGE_BUFFERS)
+  settings.reflections &&= grantsStageStorage(
+    device,
+    'compute',
+    REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
+  )
+  return settings
 }
 
 /**
  * THE KERNELS OF THE MESHES' FIELDS STAGE for the rays a side of a probe, the samples of a tile and the fog of `shape` (`traceMeshesBlock`, `compactMeshesBlock`): the first compaction (`compact`) and the trace
- * (`trace`), each over the scene stage's group 0, the reflection group the scene stages read, the group 2 they share and the list of the rays traced in a group 3 of its own (written by the first, read by the
+ * (`trace`), the first over the scene stage's group 0, the second over its own (`traceMeshSceneEntries`), each over the reflection group the scene stages read, the group 2 they share and the list of the rays traced in a group 3 of its own (written by the first, read by the
  * second). Compiled off the frame and not waited for (the store keeps it, `ScreenProbeStore.meshesFor`): until they are `ready` the rays are marched through the global distance field alone, as they are where
  * the meshes' fields are not traced.
  */
@@ -56,6 +72,8 @@ export function meshStageKernel(
     label: `${label} grid`,
     entries: traceMeshParamsEntries(),
   })
+  // The group 0 of the trace: the scene stage's less what it does not read.
+  const sceneLayout = traceMeshSceneLayout(device, shape.heightFog, shape.light)
   const compaction = hasSubgroups(device) ? 'native' : 'polyfill'
   // Each stage keeps the started kernel itself: what it holds is read live (`ready` turns true once it is compiled), never copied.
   const stage = (write: boolean) => {
@@ -66,16 +84,15 @@ export function meshStageKernel(
     const started = startedTracedKernel(
       device,
       `${label} ${write ? 'compaction' : 'trace'}`,
-      [kernels.traceScene.layout, reflectionSceneLayout(device), write ? paramsGroup : group, list],
+      [
+        write ? kernels.traceScene.layout : sceneLayout,
+        reflectionSceneLayout(device),
+        write ? paramsGroup : group,
+        list,
+      ],
       write
         ? compactMeshShader(shape.side, shape.samples, compaction)
-        : traceMeshShader(
-            shape.side,
-            shape.samples,
-            shape.heightFog,
-            shape.light,
-            hasFloat32Filterable(device.features),
-          ),
+        : traceMeshShader(shape.side, shape.samples, shape.heightFog, shape.light),
       write ? 'compactMeshRays' : 'traceMeshes',
     )
     return {
@@ -99,7 +116,7 @@ export function meshStageKernel(
   }
 }
 
-/** The compiled kernel of the meshes' stage (`meshStageKernel`). */
+/** What the stage of either caller is drawn with (`meshStageOf`). */
 export type MeshStageKernel = ReturnType<typeof meshStageKernel>
 
 /** What the stage dispatches with: the pipelines of its first compaction and its trace, each with its group 2 (`TRACE_MESH_GROUP`) and the group of the list of the rays traced
@@ -137,26 +154,16 @@ export const wantsMeshStage = (
   traced: boolean,
 ) => sceneTraces && !traced && trace.enabled && trace.screenProbes
 
-/**
- * THE MESHES' FIELDS STAGE OF THIS IMAGE: the scene's meshes culled to the view's grid (`encodeMeshGrid`) and the stage's pipeline and group 2, or none where the scene has no meshes' fields or the
- * grid's or the stage's resources are not ready (the rays then go to the global field alone).
- */
-export function meshStageOf(
+/** What the grid is told of this image. */
+function gridInputsOf(
   rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  state: MeshStageState,
-  kernel: MeshStageKernel,
-  settings: MeshDistanceFieldTraceSettings,
   viewProjection: ArrayLike<number>,
-  rays: GPUBuffer,
-): MeshStageRun | undefined {
-  const scene = rt.distanceFields?.scene
-  const depth = rt.vis.gpuHiz?.depth()
-  if (!scene || !depth || !kernel.ready) return undefined
+  depth: MeshGridInputs['depth'],
+  objects: MeshGridInputs['objects'],
+  settings: MeshDistanceFieldTraceSettings,
+): MeshGridInputs {
   const { cam } = rt.run.gate
-  const objects = scene.meshes
-  const inputs: MeshGridInputs = {
+  return {
     depth,
     objects,
     image: {
@@ -176,15 +183,35 @@ export function meshStageOf(
     // The view's scene detail (the radius threshold is divided by it): the full detail.
     sceneDetail: 1,
   }
+}
+
+/**
+ * THE MESHES' FIELDS STAGE OF THIS IMAGE: the scene's meshes culled to the view's grid (`encodeMeshGrid`) and the stage's pipeline and group 2, or none where the scene has no meshes' fields or the
+ * grid's or the stage's resources are not ready (the rays then go to the global field alone).
+ */
+export function meshStageOf(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  state: MeshStageState,
+  kernel: MeshStageKernel,
+  settings: MeshDistanceFieldTraceSettings,
+  viewProjection: ArrayLike<number>,
+  rays: GPUBuffer,
+): MeshStageRun | undefined {
+  const scene = rt.distanceFields?.scene
+  const depth = rt.vis.gpuHiz?.depth()
+  if (!scene || !depth || !kernel.ready) return undefined
+  const objects = scene.meshes
+  const inputs = gridInputsOf(rt, viewProjection, depth, objects, settings)
   const lists = encodeMeshGrid(device, encoder, state.grid, inputs)
   if (!lists) return undefined
   const { next } = state.identity
   next[0] = objects.generation
   next[1] = lists.params
   next[2] = lists.cells
-  next[3] = lists.indices
-  next[4] = kernel.group
-  next[5] = rays
+  next[3] = kernel.group
+  next[4] = rays
   if (state.identity.moved() || !state.group || !state.paramsGroup || !state.lists) {
     state.paramsGroup = device.createBindGroup({
       layout: kernel.paramsGroup,
@@ -199,10 +226,9 @@ export function meshStageOf(
     state.group = device.createBindGroup({
       layout: kernel.group,
       entries: [
-        ...objects.bindEntries(0),
+        ...withoutBindings(objects.bindEntries(0), [MESH_FIELD_BOUNDS]),
         { binding: MESH_TRACE_BINDING.params, resource: { buffer: lists.params } },
-        { binding: MESH_TRACE_BINDING.cells, resource: { buffer: lists.cells } },
-        { binding: MESH_TRACE_BINDING.indices, resource: { buffer: lists.indices } },
+        { binding: MESH_TRACE_BINDING.grid, resource: { buffer: lists.cells } },
       ],
     })
   }

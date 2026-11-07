@@ -296,7 +296,9 @@ function rayLayouts(
     meshCompact: layout([computeBufferEntry(B.pendingMesh, 'read-only-storage')], rays(), false),
     meshTrace: layout(
       [
-        ...scene(light, filterableMip),
+        ...field(),
+        ...fog(),
+        ...surfaceHitCardsLayoutEntries(REFLECTION_HIT_BINDINGS, light),
         storageEntry(B.traceOut),
         computeBufferEntry(B.pendingMesh, 'storage'),
       ],

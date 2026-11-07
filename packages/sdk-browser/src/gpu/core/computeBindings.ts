@@ -91,6 +91,13 @@ export const computeStorageTextureEntry = (
 /** A binding of the whole of `buffer`: how a bind group names a buffer. */
 export const wholeBuffer = (buffer: GPUBuffer): GPUBufferBinding => ({ buffer })
 
+/** The layout or bind group entries `entries` less those at `left`: what a stage reads of a group it shares the bindings of, for a stage
+ *  binds as many as a device allows, unread or not. */
+export const withoutBindings = <Entry extends { binding: number }>(
+  entries: readonly Entry[],
+  left: readonly number[],
+) => entries.filter(({ binding }) => !left.includes(binding))
+
 /**
  * Bind-group entries of a group whose bindings are named by `bindings` (name → binding): each
  * resource — a buffer, a view, a sampler — lands at the binding of its shader name, whatever order
