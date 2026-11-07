@@ -11,7 +11,7 @@ import {
   putScaledRows,
   putWorldToView,
 } from '../../distanceField/viewParams.ts'
-import { MESH_GRID_FLAG, MESH_GRID_PARAMS } from './layout.ts'
+import { MESH_GRID_FLAG, MESH_GRID_PARAMS, gridCellBytes } from './layout.ts'
 
 const CM = CENTIMETRES_PER_METRE
 
@@ -76,7 +76,13 @@ export const gridEntryCapacity = (
   cells: number,
   settings: MeshDistanceFieldTraceSettings,
   maxBindingBytes: number,
-) => Math.min(cells * settings.averageCulledCount, Math.floor(maxBindingBytes / 8))
+) =>
+  Math.min(
+    cells * settings.averageCulledCount,
+    Math.floor(maxBindingBytes / 8),
+    // The lists follow the cells in one buffer (`MESH_TRACE_BINDING`).
+    Math.floor((maxBindingBytes - gridCellBytes(cells)) / 4),
+  )
 
 const inverse = new Float64Array(16)
 const current = new Float64Array(16)

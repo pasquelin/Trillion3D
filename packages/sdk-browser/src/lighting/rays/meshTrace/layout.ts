@@ -54,6 +54,10 @@ export const MESH_GRID_GROUP = 64
 export const SCATTER_ENTRY_WORDS = 2
 /** The words a cell of the grid holds: the meshes it lists, then where its run starts in the list. */
 export const CELL_WORDS = 2
+/** Where the compacted lists start in the grid's buffer, in words, as the programs that write and read them say it: past the grid's cells. */
+export const MESH_GRID_LISTS_AT = `msdf.limits.y*${CELL_WORDS}u`
+/** The bytes `cells` cells take at the start of the grid's buffer, the compacted lists after them. */
+export const gridCellBytes = (cells: number) => cells * CELL_WORDS * 4
 
 /** The format of the stand-in target of the scatter's draw: the passes write no colour to it. */
 export const MESH_GRID_STAND_IN_FORMAT: GPUTextureFormat = 'rgba8unorm'
@@ -61,7 +65,7 @@ export const MESH_GRID_STAND_IN_FORMAT: GPUTextureFormat = 'rgba8unorm'
 /**
  * The bindings, one table for every pass, so a resource has one number. The depth pyramid takes three, from `depth`
  * (`hizDepthWgsl`); the meshes' fields seven, from `objects` (`meshFieldWgsl`). A ray that traces the meshes binds
- * `params`, `cells` and `indices` beside the fields (`meshTraceWgsl`), at the offsets its program gives.
+ * `params` and the cells' buffer beside the fields (`meshTraceWgsl`), at the offsets its program gives.
  */
 export const MESH_GRID_BINDING = {
   params: 0,
@@ -73,9 +77,8 @@ export const MESH_GRID_BINDING = {
   /** The entries the scatter lists before they are compacted: their count, then the mesh and cell of each. */
   scatterCount: 13,
   scatterEntries: 14,
-  /** A cell's count and start (`CELL_WORDS`), the compacted lists, the compaction's dispatch, the allocator. */
+  /** A cell's count and start (`CELL_WORDS`), the compacted lists after them in one buffer, the compaction's dispatch, the allocator. */
   cells: 15,
-  indices: 16,
   compactArgs: 17,
   allocator: 18,
 } as const

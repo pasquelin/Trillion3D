@@ -8,6 +8,7 @@ import {
   namedEntries,
   storageEntries,
   wholeBuffer,
+  withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { shapeView } from '../../../gpu/core/shapeView.ts'
@@ -18,7 +19,7 @@ import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
 import { sphereBuffers } from '../../distanceField/ao/sphere.ts'
 import { encodeTileScatter, tileScatterPipeline } from '../../distanceField/tileScatter.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
-import { sceneObjectEntries } from '../../distanceField/sceneBindings.ts'
+import { MESH_FIELD_BOUNDS, sceneObjectEntries } from '../../distanceField/sceneBindings.ts'
 import { viewResources, type ViewTexture } from '../../distanceField/viewResources.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
@@ -35,8 +36,8 @@ import {
   type MeshGridShape,
 } from './gridParams.ts'
 import {
-  CELL_WORDS,
   MESH_GRID_BINDING as B,
+  gridCellBytes,
   MESH_GRID_GROUP,
   MESH_GRID_PARAMS,
   MESH_GRID_PARAMS_BYTES,
@@ -69,9 +70,9 @@ const LAYOUTS = {
     write('scatterCount', FRAGMENT),
     write('scatterEntries', FRAGMENT),
     write('cells', FRAGMENT),
-    ...sceneObjectEntries(B.objects, true, FRAGMENT).filter(
-      (entry) => entry.binding !== B.objects + 1,
-    ),
+    ...withoutBindings(sceneObjectEntries(B.objects, true, FRAGMENT), [
+      B.objects + MESH_FIELD_BOUNDS,
+    ]),
     ...hizDepthEntries(B.depth, FRAGMENT),
   ],
   startOffsets: [
@@ -81,13 +82,7 @@ const LAYOUTS = {
     write('allocator'),
     write('compactArgs'),
   ],
-  compact: [
-    params(),
-    read('scatterCount'),
-    read('scatterEntries'),
-    write('cells'),
-    write('indices'),
-  ],
+  compact: [params(), read('scatterCount'), read('scatterEntries'), write('cells')],
 } as const satisfies Record<string, readonly GPUBindGroupLayoutEntry[]>
 
 type Program = keyof typeof LAYOUTS
@@ -175,7 +170,6 @@ interface MeshGridView {
   readonly scatterCount: GPUBuffer
   readonly scatterEntries: GPUBuffer
   readonly cells: GPUBuffer
-  readonly indices: GPUBuffer
   readonly compactArgs: GPUBuffer
   readonly allocator: GPUBuffer
   readonly standIn: ViewTexture
@@ -194,8 +188,8 @@ function sizesOf(key: MeshGridShapeKey) {
     objectArgs: 20,
     scatterCount: 4,
     scatterEntries: key.entries * SCATTER_ENTRY_WORDS * 4,
-    cells: key.cells * CELL_WORDS * 4,
-    indices: key.entries * 4,
+    // The compacted lists follow the cells (`MESH_TRACE_BINDING`).
+    cells: gridCellBytes(key.cells) + key.entries * 4,
     compactArgs: 12,
     allocator: 4,
   }
@@ -213,7 +207,6 @@ function makeView(device: GPUDevice, key: MeshGridShapeKey, bytes: number): Mesh
     scatterCount: buffer('scatterCount', STORAGE),
     scatterEntries: buffer('scatterEntries', STORAGE),
     cells: buffer('cells', STORAGE),
-    indices: buffer('indices', STORAGE),
     compactArgs: buffer('compactArgs', STORAGE | GPUBufferUsage.INDIRECT),
     allocator: buffer('allocator', STORAGE),
     standIn: texture(
@@ -267,7 +260,6 @@ export interface MeshGridInputs {
 export interface MeshGridLists {
   params: GPUBuffer
   cells: GPUBuffer
-  indices: GPUBuffer
   shape: MeshGridShape
 }
 
@@ -325,7 +317,6 @@ function groupsOf(
         scatterCount: wholeBuffer(view.scatterCount),
         scatterEntries: wholeBuffer(view.scatterEntries),
         cells: wholeBuffer(view.cells),
-        indices: wholeBuffer(view.indices),
       }),
     ),
   }
@@ -384,7 +375,6 @@ export interface MeshGridHeld {
   why: string | undefined
   encoded?: {
     encoder: GPUCommandEncoder
-    settings: MeshDistanceFieldTraceSettings
     key: number[]
     lists: MeshGridLists
   }
@@ -402,6 +392,33 @@ const gridKey = ({ image, objects, endDistance, traceDistance, sceneDetail }: Me
   sceneDetail,
 ]
 
+/** The resources of a grid of `widest` cells, none where they do not fit, `held` told why. */
+function viewOfGrid(
+  device: GPUDevice,
+  held: MeshGridHeld,
+  { objects, settings }: MeshGridInputs,
+  widest: MeshGridShape['cells'],
+) {
+  const cells = gridCellCount(widest)
+  const binding = device.limits.maxStorageBufferBindingSize
+  // Cells that fill a binding leave no room for a list: the rays go to the global field.
+  if (gridCellBytes(cells) + 4 > binding) {
+    held.view?.dispose()
+    held.view = undefined
+    held.why = 'the meshes field trace: its cells do not fit a binding'
+    return undefined
+  }
+  const { view, why } = ensureMeshGridView(held.view, device, {
+    cells,
+    entries: Math.max(1, gridEntryCapacity(cells, settings, binding)),
+    objects: objectCapacity(objects.count),
+    size: [widest[0], widest[1]],
+  })
+  held.view = view
+  held.why = why
+  return view
+}
+
 /**
  * THE MESHES CULLED TO THE VIEW'S GRID, encoded: the buffers cleared, the meshes culled to the view, scattered by the draw of
  * their bounding spheres to the cells they reach, the runs of the cells allocated, the meshes compacted into them. Returns
@@ -416,13 +433,9 @@ export function encodeMeshGrid(
 ): MeshGridLists | undefined {
   const { objects, image, settings } = inputs
   if (objects.count === 0) return undefined
-  // One cull per view and image: the stage that comes second (the screen probes' and the reflections') reads the lists the first encoded.
+  // One cull per view and image, whose settings no page can write while it is encoded: the stage that comes second (the screen probes' and the reflections') reads the lists the first encoded.
   const key = gridKey(inputs)
-  if (
-    held.encoded?.encoder === encoder &&
-    held.encoded.settings === settings &&
-    sameValues(held.encoded.key, key)
-  )
+  if (held.encoded?.encoder === encoder && sameValues(held.encoded.key, key))
     return held.encoded.lists
   held.encoded = undefined
   const programs = meshGridPrograms(device)
@@ -439,18 +452,7 @@ export function encodeMeshGrid(
     inputs.endDistance,
     settings,
   )
-  const cells = gridCellCount(widest.cells)
-  const { view, why } = ensureMeshGridView(held.view, device, {
-    cells,
-    entries: Math.max(
-      1,
-      gridEntryCapacity(cells, settings, device.limits.maxStorageBufferBindingSize),
-    ),
-    objects: objectCapacity(objects.count),
-    size: [widest.cells[0], widest.cells[1]],
-  })
-  held.view = view
-  held.why = why
+  const view = viewOfGrid(device, held, inputs, widest.cells)
   if (!view) return undefined
   writeMeshGridParams(floats, words, {
     image,
@@ -466,11 +468,13 @@ export function encodeMeshGrid(
     },
   })
   device.queue.writeBuffer(view.params, 0, floats)
-  for (const buffer of [view.objectArgs, view.scatterCount, view.allocator, view.cells])
+  for (const buffer of [view.objectArgs, view.scatterCount, view.allocator])
     encoder.clearBuffer(buffer)
+  // This image's cells alone: what follows them is the lists, written before they are read.
+  encoder.clearBuffer(view.cells, 0, gridCellBytes(gridCellCount(shape.cells)))
   const groups = groupsOf(device, programs, view, inputs)
   if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count)) return undefined
-  const lists = { params: view.params, cells: view.cells, indices: view.indices, shape }
-  held.encoded = { encoder, settings, key, lists }
+  const lists = { params: view.params, cells: view.cells, shape }
+  held.encoded = { encoder, key, lists }
   return lists
 }

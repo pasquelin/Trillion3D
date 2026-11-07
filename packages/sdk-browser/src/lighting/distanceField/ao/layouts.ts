@@ -4,9 +4,10 @@ import {
   computeTextureEntry,
   computeUniformEntry,
   storageEntries,
+  withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { globalReadLayoutEntries } from '../view.ts'
-import { sceneObjectEntries } from '../sceneBindings.ts'
+import { MESH_FIELD_BOUNDS, sceneObjectEntries } from '../sceneBindings.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { DFAO_BENT_FORMAT, DFAO_BINDING as B, DFAO_PARAMS_BYTES } from './layout.ts'
 
@@ -26,6 +27,21 @@ const texture = (
   stage = COMPUTE,
 ) => computeTextureEntry(B[name], sample, '2d', stage)
 const store = (name: Name) => computeStorageTextureEntry(B[name], DFAO_BENT_FORMAT)
+
+/** The layout of the scatter's draw, `dfaoLayouts`'s: the meshes' boxes read by its vertex stage alone. */
+const scatterLayout = () => [
+  params(VERTEX | FRAGMENT),
+  read('culledObjects', VERTEX),
+  ...sceneObjectEntries(B.objects, false, VERTEX).slice(0, 1),
+  read('tileAxis', FRAGMENT),
+  read('tileRanges', FRAGMENT),
+  write('tileCounts', FRAGMENT),
+  read('tileOffsets', FRAGMENT),
+  write('tileData', FRAGMENT),
+  ...withoutBindings(sceneObjectEntries(B.objects, true, FRAGMENT), [
+    B.objects + MESH_FIELD_BOUNDS,
+  ]),
+]
 
 /**
  * THE LAYOUTS OF THE OCCLUSION'S PROGRAMS' GROUP 0, one per program (`DFAO_PROGRAMS`), each the bindings the program
@@ -83,19 +99,7 @@ const dfaoLayouts = (filterableMip: boolean) =>
       write('tileData'),
       write('tileArgs'),
     ],
-    scatter: [
-      params(VERTEX | FRAGMENT),
-      read('culledObjects', VERTEX),
-      ...sceneObjectEntries(B.objects, false, VERTEX).slice(0, 1),
-      read('tileAxis', FRAGMENT),
-      read('tileRanges', FRAGMENT),
-      write('tileCounts', FRAGMENT),
-      read('tileOffsets', FRAGMENT),
-      write('tileData', FRAGMENT),
-      ...sceneObjectEntries(B.objects, true, FRAGMENT).filter(
-        (entry) => entry.binding !== B.objects + 1,
-      ),
-    ],
+    scatter: scatterLayout(),
   }) as const satisfies Record<string, readonly GPUBindGroupLayoutEntry[]>
 
 const layoutsHeld = new Map<boolean, ReturnType<typeof dfaoLayouts>>()

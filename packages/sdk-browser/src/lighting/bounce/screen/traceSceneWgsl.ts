@@ -1,3 +1,5 @@
+import { withoutBindings } from '../../../gpu/core/computeBindings.ts'
+import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
@@ -7,6 +9,7 @@ import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import {
   surfaceHitBindingsFrom,
+  surfaceHitCardsLayoutEntries,
   surfaceHitLayoutEntries,
   surfaceHitWgsl,
 } from '../../surfaceCache/hitWgsl.ts'
@@ -55,20 +58,56 @@ export const TRACE_SCENE_PROBES = 9
 export const TRACE_SCENE_HIT = surfaceHitBindingsFrom(0, 22)
 /** Where the stage reads the fog's cubemap and its sampler, where the height fog is laid over the light of its rays (`screenProbeHeightFogOnGI`). */
 export const TRACE_SCENE_FOG: RayFogBindings = { cubemap: 38, sampler: 39 }
-/** The layout of the scene stage's group 0, with the fog's reads where `fog` says, the field's coarse mip read through the hardware's filter
+/** The layout of group 0 of the scene stage and of the meshes' trace: all but the bindings `left` out, what a hit is
+ *  read with being `hit`. */
+const sceneStageEntries = (
+  fog: boolean,
+  light: LightAtlasFormat,
+  left: readonly number[],
+  hit: readonly GPUBindGroupLayoutEntry[],
+) => [
+  ...withoutBindings(
+    withLightAtlasEntry(TRACE_SCENE_BINDINGS.entries, TRACE_SCENE_BINDINGS.at.cacheFinal, light),
+    left,
+  ),
+  atlasEntry(TRACE_SCENE_PROBES),
+  ...hit,
+  ...rayFogLayoutEntries(TRACE_SCENE_FOG, fog),
+  poseTableEntry(TRACE_SCENE_POSES.worlds),
+  poseTableEntry(TRACE_SCENE_POSES.previous),
+]
+
+/** The layout of the scene stage's group 0, with the fog's reads where `fog` says, the field's coarse mip read filtered
  *  where `filterableMip` (`spMarchWgsl`). */
 export const traceSceneEntries = (
   fog: boolean,
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
   filterableMip: boolean,
-) => [
-  ...withLightAtlasEntry(TRACE_SCENE_BINDINGS.entries, TRACE_SCENE_BINDINGS.at.cacheFinal, light),
-  atlasEntry(TRACE_SCENE_PROBES),
-  ...surfaceHitLayoutEntries(TRACE_SCENE_HIT, light, filterableMip),
-  ...rayFogLayoutEntries(TRACE_SCENE_FOG, fog),
-  poseTableEntry(TRACE_SCENE_POSES.worlds),
-  poseTableEntry(TRACE_SCENE_POSES.previous),
-]
+) =>
+  sceneStageEntries(fog, light, [], surfaceHitLayoutEntries(TRACE_SCENE_HIT, light, filterableMip))
+
+/** @internal The layout of the meshes' trace's group 0, read by `meshTraceLimits.test.ts`: the scene stage's but the rays it marches and the global field its hit
+ *  reads, the rays of the meshes finding their hit without it (`surfaceHitCardsLayoutEntries`): a stage binds as many
+ *  storage buffers as a device grants. */
+export const traceMeshSceneEntries = (fog: boolean, light: LightAtlasFormat) =>
+  sceneStageEntries(
+    fog,
+    light,
+    [TRACE_SCENE_BINDINGS.at.sceneRays],
+    surfaceHitCardsLayoutEntries(TRACE_SCENE_HIT, light),
+  )
+
+const meshSceneLayouts = [false, true].map((fog) =>
+  oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
+    device.createBindGroupLayout({
+      label: 'Trillion3D SCREEN_PROBE_MESHES scene',
+      entries: traceMeshSceneEntries(fog, light),
+    }),
+  ),
+)
+/** That layout, once a device, a fog and a light: what the kernel is compiled over and its group is made on. */
+export const traceMeshSceneLayout = (device: GPUDevice, fog: boolean, light: LightAtlasFormat) =>
+  meshSceneLayouts[+fog](device, light)
 
 const C = TRACE_SCENE_BINDINGS.at
 

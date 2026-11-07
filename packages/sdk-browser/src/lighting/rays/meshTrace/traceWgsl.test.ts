@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { MESH_GRID_COMPACT_WGSL } from './cullWgsl.ts'
 import { meshTraceWgsl } from './traceWgsl.ts'
 
 const len = (v: number[]) => Math.hypot(...v)
@@ -34,12 +35,11 @@ function tracing(cells: number[], indices: number[], limit = 8) {
   }>(meshTraceWgsl(0, 0), ['msdfTraceCell', 'msdfTraceDerived', 'msdfCellIndex'], {
     msdf: {
       trace: [0.6, 32, 0.1, 0],
-      limits: [limit, 0, 0, 0],
+      limits: [limit, cells.length / 2, 0, 0],
       grid: [4, 3, 20, 6],
       zParams: [0.01, 1, 4, 0],
     },
-    msdfCells: cells,
-    msdfIndices: indices,
+    msdfGrid: [...cells, ...indices],
     loadDfObjectData: () => mesh,
     dfWorldToVolume: (_: unknown, world: { hi: number[]; lo: number[] }) =>
       world.hi.map((x, k) => (x + world.lo[k]) / 100),
@@ -92,4 +92,55 @@ test('a pixel at a depth falls in the cell of its column and its depth slice', (
   assert.equal(msdfCellIndex([130, 70], 1000), (13 * 3 + 1) * 4 + 2)
   // Past the last slice the depth is held to it.
   assert.equal(msdfCellIndex([0, 0], 1e9), 19 * 3 * 4)
+})
+
+// One buffer holds the cells and, after them, the lists: a scene of few meshes reads the same image with its lists
+// written over its cells, its first mesh answering for many, whichever side forgets the offset.
+test('the meshes the compaction lists are those the trace reads of their cell', () => {
+  const entries = 3
+  const grid = [0, 0, 0, 1, 0, 0, 0]
+  const scope = {
+    msdf: { limits: [entries, 2, 0, 0] },
+    scatterCount: [entries],
+    scatterEntries: [3, 1, 5, 0, 7, 1],
+    cells: grid,
+  }
+  const { msdfCompact } = shaderRun<{ msdfCompact: (id: number[]) => void }>(
+    MESH_GRID_COMPACT_WGSL,
+    ['msdfCompact'],
+    scope,
+  )
+  for (let id = 0; id <= entries; id++) msdfCompact([id, 0, 0])
+  assert.deepEqual(grid, [1, 0, 2, 1, 5, 3, 7])
+  const { msdfTraceCell } = tracing(grid.slice(0, 4), grid.slice(4))
+  assert.equal(msdfTraceCell(rayAt(0), 0).object, 5)
+  assert.equal(msdfTraceCell(rayAt(0), 1).object, 3)
+})
+
+test('what passes the lists is not written over a cell: the scatter counted it, it found no room', () => {
+  // Two entries of room, a third the scatter counted in the first cell.
+  const grid = [0, 0, 0, 3, 0, 0]
+  const { msdfCompact } = shaderRun<{ msdfCompact: (id: number[]) => void }>(
+    MESH_GRID_COMPACT_WGSL,
+    ['msdfCompact'],
+    {
+      msdf: { limits: [2, 2, 0, 0] },
+      scatterCount: [3],
+      scatterEntries: [3, 1, 5, 0],
+      cells: new Proxy(grid, {
+        set(target, at, value) {
+          assert.ok(Number(at) < target.length, `word ${String(at)} is past the buffer`)
+          target[Number(at)] = value
+          return true
+        },
+      }),
+    },
+  )
+  for (const id of [0, 1]) msdfCompact([id, 0, 0])
+  assert.deepEqual(grid, [1, 0, 1, 3, 5, 0])
+})
+
+test('a cell past the grid holds no mesh: its words are the lists, not a count and a start', () => {
+  const missed = tracing([0, 0], [4, 0]).msdfTraceCell(rayAt(0), 1)
+  assert.equal(missed.distance, rayAt(0).maxTrace)
 })

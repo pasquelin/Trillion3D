@@ -17,6 +17,7 @@ import { VSM_SUN_MASK_FORMAT } from '../shadows/vsm/projection/maskFormat.ts'
 import { REFLECTION_TARGET } from '../reflections/weight.ts'
 import { SCREEN_PROBE_FORMATS } from '../bounce/screen/screenProbeLayout.ts'
 import {
+  withoutBindings,
   computeBufferEntry,
   computeSamplerEntry,
   computeStorageTextureEntry,
@@ -100,14 +101,14 @@ const lightsEntry = () =>
 /** The surface colour pass: the surface's layers, the view, and the ambient occlusion its emission
  *  goes under. */
 export const colourLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
-  ...pixelEntries().filter((entry) => entry.binding !== DEFERRED_BINDINGS.depth),
+  ...withoutBindings(pixelEntries(), [DEFERRED_BINDINGS.depth]),
   computeBufferEntry(DEFERRED_BINDINGS.view, 'uniform', fragment),
   occlusionEntry(),
 ]
 
 /** The unlit view's pass: the surface's layers and the view. */
 export const unlitLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
-  ...pixelEntries().filter((entry) => entry.binding !== DEFERRED_BINDINGS.depth),
+  ...withoutBindings(pixelEntries(), [DEFERRED_BINDINGS.depth]),
   computeBufferEntry(DEFERRED_BINDINGS.view, 'uniform', fragment),
 ]
 

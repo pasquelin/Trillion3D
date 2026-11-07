@@ -54,6 +54,8 @@ test('a cell is 64 pixels and the slices number the doublings of the span to the
 test('the lists have the room the average count gives, held to a binding', () => {
   assert.equal(gridEntryCapacity(100, settings(), 1 << 30), 100 * 512)
   assert.equal(gridEntryCapacity(1e6, settings(), 128 << 20), (128 << 20) / 8)
+  // The lists follow the cells in one buffer: a binding the cells fill leaves them what it has left.
+  assert.equal(gridEntryCapacity(100, { averageCulledCount: 1e6 } as never, 1000), 50)
 })
 
 test('the uniform holds the grid, the distances and the trace settings', () => {

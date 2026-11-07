@@ -132,16 +132,22 @@ function chooseRays(pass: GPUComputePassEncoder, run: CastRun) {
 /** The meshes' fields stage: the first compaction over the list of the rays the screen left, then the trace over the list it made. */
 function traceMeshes(pass: GPUComputePassEncoder, run: CastRun, meshes: MeshStageRun) {
   const { groups, resources } = run
-  pass.setBindGroup(0, groups.traceScene)
-  for (const [stage, rays] of [
-    [meshes.compact, resources.sceneRays],
-    [meshes.trace, resources.meshRays],
-  ] as const) {
-    pass.setPipeline(stage.pipeline)
-    pass.setBindGroup(TRACE_MESH_GROUP, stage.group)
-    pass.setBindGroup(TRACE_MESH_LIST, stage.list)
-    pass.dispatchWorkgroupsIndirect(rays, 0)
-  }
+  dispatchMeshStage(pass, meshes.compact, groups.traceScene, resources.sceneRays)
+  dispatchMeshStage(pass, meshes.trace, groups.traceMeshScene(), resources.meshRays)
+}
+
+/** A half of the meshes' stage, over its group 0 `scene`, dispatched over the list `rays` holds. */
+function dispatchMeshStage(
+  pass: GPUComputePassEncoder,
+  stage: MeshStageRun['trace'],
+  scene: GPUBindGroup,
+  rays: GPUBuffer,
+) {
+  pass.setPipeline(stage.pipeline)
+  pass.setBindGroup(0, scene)
+  pass.setBindGroup(TRACE_MESH_GROUP, stage.group)
+  pass.setBindGroup(TRACE_MESH_LIST, stage.list)
+  pass.dispatchWorkgroupsIndirect(rays, 0)
 }
 
 /** The scene's stage over the list of the rays the screen left: the march through the global distance field, the radiance cache answering

@@ -17,7 +17,9 @@ import {
  * `meshDistanceFieldTraceDistance`. Each setting is the reference's console variable of the name in the parentheses,
  * with its default; lengths are in the reference's unit, the centimetre.
  * - `meshDistanceFieldTrace` (`r.…TraceMeshSDFs`, off) and `meshDistanceFieldTraceAllow`
- *   (`r.…TraceMeshSDFs.Allow`, on, the quality's): whether the rays trace the meshes' fields; both must hold.
+ *   (`r.…TraceMeshSDFs.Allow`, on, the quality's): whether the rays trace the meshes' fields; both must hold,
+ *   and the device must grant the storage buffers a stage binds (nine the screen probes', ten the reflections'), else its
+ *   rays go to the global field.
  *   `meshDistanceFieldDetailTraces` (the show flag of the detail traces, on) is the view's own switch;
  * - `screenProbeMeshDistanceFieldTrace` (`r.…ScreenProbeGather.TraceMeshSDFs`, on),
  *   `reflectionMeshDistanceFieldTrace` (`r.…Reflections.TraceMeshSDFs`, on, the opaque rays only) and

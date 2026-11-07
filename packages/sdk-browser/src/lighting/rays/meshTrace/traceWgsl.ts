@@ -4,21 +4,22 @@ import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.
 import { UNIQUE_BRICK } from '../../distanceField/layout.ts'
 import { meshFieldWgsl } from '../../distanceField/meshFieldWgsl.ts'
 import { meshGridCommonWgsl } from './commonWgsl.ts'
+import { CELL_WORDS, MESH_GRID_LISTS_AT } from './layout.ts'
 
 /** The steps a ray takes in one mesh's field at most, and the least step in a share of the volume (1 over 16 a step). */
 const MESH_TRACE_STEPS = 64
 const MIN_STEP = 1 / (16 * MESH_TRACE_STEPS)
 
-/** The bindings a ray that traces the meshes takes from `first`: the meshes' fields (seven, `meshFieldWgsl`), the
- *  uniform (`MESH_GRID_PARAMS`), the grid's cells and the compacted lists. */
-export const MESH_TRACE_BINDING = { params: 7, cells: 8, indices: 9 } as const
+/** The bindings a ray that traces the meshes takes from `first`: the meshes' fields (six, `meshFieldWgsl`, less their boxes), the
+ *  uniform (`MESH_GRID_PARAMS`) and the grid: its cells, then the compacted lists they start in, one buffer, for a stage
+ *  that traces the meshes binds as many as a device allows. */
+export const MESH_TRACE_BINDING = { params: 7, grid: 8 } as const
 
 /** The declarations of the trace: the cells and the lists, the ray, the hit and the derived values. */
 const meshTraceDeclarations = (
   group: number,
   first: number,
-) => `@group(${group}) @binding(${first + MESH_TRACE_BINDING.cells}) var<storage,read> msdfCells:array<u32>;
-@group(${group}) @binding(${first + MESH_TRACE_BINDING.indices}) var<storage,read> msdfIndices:array<u32>;
+) => `@group(${group}) @binding(${first + MESH_TRACE_BINDING.grid}) var<storage,read> msdfGrid:array<u32>;
 struct MsdfRay{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,expandByTime:bool,initialMax:f32,dithered:bool,ditherCoord:vec2f}
 struct MsdfHit{distance:f32,object:u32}
 struct MsdfDerived{normal:vec3f,instance:u32}`
@@ -75,10 +76,12 @@ const MESH_TRACE_MARCH_WGSL = `fn msdfTraceMesh(ray:MsdfRay,object:u32,current:M
 /** The march through the meshes of a cell, and the normal and instance of the mesh a ray hit. */
 const MESH_TRACE_CELL_WGSL = `fn msdfTraceCell(ray:MsdfRay,cell:u32)->MsdfHit{
  var hit=MsdfHit(ray.maxTrace,0u);
- let count=msdfCells[cell*2u];
- let start=msdfCells[cell*2u+1u];
+ if(cell>=msdf.limits.y){return hit;}
+ let count=msdfGrid[cell*${CELL_WORDS}u];
+ let start=msdfGrid[cell*${CELL_WORDS}u+1u];
+ let lists=${MESH_GRID_LISTS_AT};
  for(var k=0u;k<count&&start+k<msdf.limits.x;k++){
-  hit=msdfTraceMesh(ray,msdfIndices[start+k],hit);
+  hit=msdfTraceMesh(ray,msdfGrid[lists+start+k],hit);
  }
  return hit;
 }

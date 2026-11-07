@@ -3,11 +3,12 @@
 // (`meshProbesScene.ts`), compiled with the native compiler, lit by the sun and held at a pose that sees the ground under the block, in five worlds:
 //   0. the meshes' fields built, the probes tracing them;      1. the same, the probes not tracing them;
 //   2. the same world as 1 again — the witness of how much two identical worlds differ (the probes' noise follows the frames drawn before the view is held);
-//   3, 4. the scene built with no distance field for its meshes, with the setting on and off.
+//   3, 4. the scene with its fields and built with none, the setting on, then turned off in the same world, its temporal
+//   sequences frozen.
 // Asserted: no error of the devices, every world held; the first compaction listed rays in world 0 and none in the others (so the stage traced, and only where it should); no pixel that
 // world 1 lights is black in world 0 (a ray lost, an unwritten texel, a NaN, would be); the probes' light differs between 0 and 1 by more than 2 and 1 differ, on the pixels the block
-// occults, and not toward more light (the global field is coarse near a surface, so a ray passes the block it cannot see; the meshes' fields see it); worlds 3 and 4 give the same image,
-// to the witness's own difference. The thresholds are not tuned to a measurement: each is stated where it is used.
+// occults, and not toward more light (the global field is coarse near a surface, so a ray passes the block it cannot see; the meshes' fields see it);
+// turning the setting off moves no pixel in the scene with no field, and does in the scene with. The thresholds are not tuned to a measurement: each is stated where it is used.
 //
 //   node bench/dawn/proofs.ts tests/gpu/bounce/mesh-probes.gpu.ts
 import test from 'node:test'
@@ -21,10 +22,9 @@ const WORLDS: MeshProbesCase[] = [
   { fields: true, trace: true },
   { fields: true, trace: false },
   { fields: true, trace: false },
-  { fields: false, trace: true },
-  { fields: false, trace: false },
+  { fields: true, trace: true, turn: true },
+  { fields: false, trace: true, turn: true },
 ]
-
 /** The luminance, in the levels of the capture, of the pixel at byte `i`. */
 const luminance = (p: readonly number[], i: number) =>
   0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]
@@ -57,7 +57,7 @@ test('the screen probes trace the meshes’ distance fields: the first compactio
   const errors: string[] = []
   const readings: MeshProbesReading[] = await runOnDawn(page.run, WORLDS, errors)
   assert.deepEqual(errors, [])
-  const [traced, plain, again, fieldless, fieldlessOff] = readings
+  const [traced, plain, again, traced2, fieldless] = readings
   readings.forEach((reading, k) => {
     assert.deepEqual(reading.errors, [], `world ${k}: the devices raised errors`)
     assert.ok(reading.held, `world ${k}: the view is held`)
@@ -71,7 +71,13 @@ test('the screen probes trace the meshes’ distance fields: the first compactio
     traced.meshRays <= traced.sceneRays,
     `world 0: ${traced.meshRays} of ${traced.sceneRays} rays`,
   )
-  for (const [k, reading] of [plain, again, fieldless, fieldlessOff].entries())
+  assert.ok(traced2.meshRays > 0, `world 3: ${traced2.meshRays} rays listed for the meshes`)
+  assert.equal(
+    fieldless.meshRays,
+    0,
+    'world 4: the setting on lists no ray where no mesh has a field',
+  )
+  for (const [k, reading] of [plain, again].entries())
     assert.equal(reading.meshRays, 0, `world ${k + 1}: the meshes are not traced`)
 
   // No hole.
@@ -93,10 +99,15 @@ test('the screen probes trace the meshes’ distance fields: the first compactio
   // A mean change of half a level or more toward more light is not an occluder the meshes see and the global field misses.
   assert.ok(meshes.change <= 0.5, `the light changes by ${meshes.change} levels on average`)
 
-  // Without fields the setting changes nothing, to the witness's own difference.
-  const fieldlessChange = compare(fieldlessOff.pixels, fieldless.pixels)
+  // Without fields the setting changes nothing: in one world with its temporal sequences frozen, turned off under a still
+  // view. Two worlds cannot tell: of one setting, they differ by some hundreds of pixels (which image a world holds is settled
+  // by when it first holds). That the reading sees a change where one is: the same turn in the scene with fields.
+  const turn = compare(traced2.pixels, traced2.turnedOff!)
+  const fieldlessTurn = compare(fieldless.pixels, fieldless.turnedOff!)
+  console.log(JSON.stringify({ fieldlessTurn, turn }))
   assert.ok(
-    fieldlessChange.differing <= witness.differing,
-    `${fieldlessChange.differing} pixels differ with the setting where the meshes have no field, ${witness.differing} between two identical worlds`,
+    turn.differing > TILE,
+    `the turn moves ${turn.differing} pixels in the scene with fields`,
   )
+  assert.equal(fieldlessTurn.differing, 0, 'the setting moves pixels where no mesh has a field')
 })

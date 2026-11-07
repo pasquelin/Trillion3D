@@ -25,6 +25,7 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`. The traces' and the passes' texts moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census of steps and screen ends, the traced volumetric fog); `layoutsShadow` and `layoutsRadiosityTraced` with the distance field's control block, one word longer, which they bind.
 // Re-pinned 04/11: the lobe traced takes its widths where it is read, so that it keeps its shape under `reflectionSmoothBias` (`reflectionTopLobe`): the rays' lobe alone, not the surface cache's word format.
 // Re-pinned 29/10 for the march's hit, which names the object of the grid whose cards lit it (`ScHitSurface.instance`): every trace that reads a hit of the field.
+// Re-pinned 7/11 for the translucency volume's trace: the probes it reads of the radiance cache stand in the surface's plane (`spCacheRead`, 4198c8631d).
 // Re-pinned 29/10 (diff of the generated programs against HEAD): the scene trace's geometry in one buffer and its any-hit test (`stMaskKeeps`, `rays/sceneTrace/sceneMaskWgsl.ts`) changed only the programs that list the scene trace — SURFACE_CACHE_SHADOW_TRACE*, SURFACE_CACHE_RADIOSITY_TRACED, REFLECTION_TRACE_HARDWARE_SHADER and CACHE_TRACED_PROGRAM; the others changed for the hit read's `hiRes` argument of `scEvaluate` (every program that lists the surface cache's hit: SURFACE_CACHE_RESAMPLE*, TRANSLUCENCY_GI_TRACE*, CACHE_TRACE_PROGRAM), the lobes' `coatSampleAlpha2` (every REFLECTION_TRACE_* shader) and the radiosity trace's comments (SURFACE_CACHE_RADIOSITY_TRACE_WGSL).
 // Re-pinned 01/11, none of it the surface cache's word format: a box of a walk is tested from where its ray starts (`rayBoxFrom`), in every program that walks the scene's trees; the reflections' scene stage lists its mirror rays for the triangles (`trace/trace.ts`).
 const WORD_PROGRAMS = {
@@ -68,8 +69,8 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_LIGHT_TILE_COMPACT: '3f284a690974065a',
   SURFACE_CACHE_COMBINE: 'ea6e1e372eb3d0e2',
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
-  TRANSLUCENCY_GI_TRACE: 'c8613fa9ef241786',
-  TRANSLUCENCY_GI_TRACE_PACKED: 'd01685bd3b4ea5b9',
+  TRANSLUCENCY_GI_TRACE: 'a66501ebd9a6d09e',
+  TRANSLUCENCY_GI_TRACE_PACKED: '5d225e698d000810',
   REFLECTION_TRACE_HARDWARE_SHADER: 'e520aa870298079b',
   REFLECTION_TRACE_NATIVE_SHADER: '4934b1f64260adad',
   REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '1adf67e4de88c1a9',

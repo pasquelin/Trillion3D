@@ -1,3 +1,4 @@
+import { withoutBindings } from '../../../gpu/core/computeBindings.ts'
 import { grantsVertexTextures } from '../../../gpu/core/vertexTextures.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { VIS_BINDINGS } from '../../../gpu/bind/bindLayout.ts'
@@ -9,12 +10,12 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 /** Group 0's entries the shadow raster never reads: the raster's camera uniform and slot lists.
  *  A vertex stage then reads four storage buffers there, within the eight any device holds. */
-const UNREAD = new Set([VIS_BINDINGS.uniform, VIS_BINDINGS.instances, VIS_BINDINGS.slotOffsets])
+const UNREAD = [VIS_BINDINGS.uniform, VIS_BINDINGS.instances, VIS_BINDINGS.slotOffsets]
 
 /** Group 0's entries of the shadow raster (`../vsm/render/renderRasterWgsl.ts`): the visibility
  *  layout, less what it never reads. */
 const shadowPageEntries = (device: GPUDevice): GPUBindGroupLayoutEntry[] =>
-  visLayoutEntries(grantsVertexTextures(device)).filter((entry) => !UNREAD.has(entry.binding))
+  withoutBindings(visLayoutEntries(grantsVertexTextures(device)), UNREAD)
 
 /** Group 0's layout of the shadow raster (`shadowPageEntries`): one a device, every session's, so
  *  the raster pipelines made on it serve them all (`vsmRasterPipe`). */
@@ -40,13 +41,11 @@ export const shadowPageComputeLayout = oncePerDevice((device: GPUDevice) =>
  *  binds its own: the raster draws the clusters the candidates listed, not the ones the camera cut
  *  drew. Read live: the casters' buffers are made again when the clusters that may cast outgrow them. */
 const pageRowEntries = (rt: WebgpuPagesRuntime) =>
-  visibilityEntries(rt)
-    .filter(({ binding }) => !UNREAD.has(binding))
-    .map((entry) =>
-      entry.binding === VIS_BINDINGS.pageTable
-        ? bufferEntry(entry.binding, () => rt.lights.casters?.pages)
-        : entry,
-    )
+  withoutBindings(visibilityEntries(rt), UNREAD).map((entry) =>
+    entry.binding === VIS_BINDINGS.pageTable
+      ? bufferEntry(entry.binding, () => rt.lights.casters?.pages)
+      : entry,
+  )
 
 /** Each session's page rows group: its live entries and what they named, and the group made —
  *  the raster's, and its compute twin's. */
