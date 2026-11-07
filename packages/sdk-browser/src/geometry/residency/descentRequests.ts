@@ -7,7 +7,7 @@
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.ts'
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
-import { countWord, priorityWord } from '../dag/readoutWords.ts'
+import { countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
 import { parseDagOutput } from '../dag/uniforms.ts'
 import type { ViewReadbacks } from './queueState.ts'
 
@@ -34,8 +34,9 @@ function landedCut(mapped: ArrayBuffer, listCap: number): GpuCut {
   }
 }
 
-/** What an owner's descent has brought back: the cut it asks for now, with the image of its copy. */
-type Landed = { cut?: GpuCut; at: number }
+/** What an owner's descent has brought back: the cut it asks for now, with the image of its copy, and the most nodes it asked past its
+ *  budget where it writes them (`PEAK_NODES`), with the mark its owner last followed. */
+type Landed = { cut?: GpuCut; at: number; peak: number; followed: number }
 
 /** What a copy is tagged with: the ranks of its readout and the image it was taken at. */
 type Copy = { readonly listCap: number; readonly frame: number }
@@ -48,8 +49,9 @@ type Copy = { readonly listCap: number; readonly frame: number }
 export function descentRequests(label: string, holdImages = 0) {
   const rings = ownedReadbacks<Landed, Copy>(
     { label, bytes: 4, count: REQUESTS_IN_FLIGHT },
-    () => ({ at: 0 }),
+    () => ({ at: 0, peak: 0, followed: 0 }),
     (own, mapped, { listCap, frame }) => {
+      own.peak = Math.max(own.peak, new Uint32Array(mapped)[listWords(listCap) + PEAK_NODES] ?? 0)
       if (holdImages && !new Uint32Array(mapped, 0, 1)[OUT_COUNT]) return
       own.cut = landedCut(mapped, listCap)
       own.at = frame
@@ -76,6 +78,16 @@ export function descentRequests(label: string, holdImages = 0) {
     /** Whether a copy of the owner's is on its way. */
     flying: (owner: object) => (rings.peek(owner)?.ring.held() ?? 0) > 0,
     release: (owner: object) => void rings.dispose(owner),
+    /** The most nodes the owner's descent asked past its budget. */
+    peakNodes: (owner: object) => rings.peek(owner)?.peak ?? 0,
+    /** That mark where it rose since the last call, and the mark before. */
+    peakRise(owner: object) {
+      const own = rings.peek(owner)
+      if (!own || own.peak <= own.followed) return undefined
+      const from = own.followed
+      own.followed = own.peak
+      return { from, to: own.peak }
+    },
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
     landed(owner: object, frame = 0) {
       const own = rings.peek(owner)

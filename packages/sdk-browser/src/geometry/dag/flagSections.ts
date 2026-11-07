@@ -97,6 +97,21 @@ export function dagFlagShape(
   }
 }
 
+/** The nodes a descent over views has room for at once, up to what they can open (`viewsNodeBudget`). */
+export const VIEWS_NODE_ROOM = 65536
+
+/**
+ * The nodes a descent over views may open: what they can open at most, `asked`, each opening its
+ * nodes once, within the room and `cap`; `least` at least. A budget of one view's drops the last
+ * nodes walked, and the clusters under them from every view: what a small hierarchy asks, opening
+ * whole in each. A large one opens what the pages on the screen hold, whatever its size (of 20 views
+ * together, 8679 nodes of 10485 for a mesh of a million triangles filling the view, 8062 of 42027 on
+ * Bistro), where `asked` would hold flags of up to 60 MB unread. A crowd of small ones asks about its
+ * nodes: past the room, the peak the descent reads back raises `least`.
+ */
+export const viewsNodeBudget = (asked: number, least: number, cap: number) =>
+  Math.max(1, least, Math.min(asked, VIEWS_NODE_ROOM, cap))
+
 /** Whether two shapes lay the flags out alike and hold the same budget. */
 export const sameFlagShape = (a: FlagShape, b: FlagShape) =>
   a.queueWords === b.queueWords && a.candCap === b.candCap && a.nodeBudget === b.nodeBudget

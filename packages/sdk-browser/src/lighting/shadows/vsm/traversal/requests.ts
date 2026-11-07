@@ -8,6 +8,12 @@
 import { descentRequests, withRequests } from '../../../../geometry/residency/descentRequests.ts'
 import type { ViewReadbacks } from '../../../../geometry/residency/queueState.ts'
 import type { VsmResources } from '../resources.ts'
+import type { CutListCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
+import {
+  createListFeedback,
+  type ListFeedback,
+  type ListOverflow,
+} from '../../../../geometry/dag/lists/listFeedback.ts'
 
 const requests = descentRequests('vsm.descent.requests')
 /** The set each session's shadows draw with: what the streaming reads their requests from. */
@@ -30,6 +36,42 @@ export function vsmDescentRequestsSubmitted(res: VsmResources | undefined) {
 }
 
 export const releaseVsmDescentRequests = (res: VsmResources) => requests.release(res)
+
+/** The most nodes the descent of `res` asked past its budget, a few frames late: what its next budget holds. */
+export const vsmDescentPeakNodes = (res: VsmResources) => requests.peakNodes(res)
+
+/** The overflows of each set's descent said, as the cut's lists' are (`createListFeedback`). */
+const feedbacks = new WeakMap<VsmResources, ListFeedback>()
+
+/** The descent of `res` asked more nodes past its budget than it had: what it dropped is missing from
+ *  the pages it drew, kept as cached. They are drawn again (`redraw`) where the budget now grows to
+ *  hold it, within the cut's caps `caps`; a mark past the cap is said as the cut's lists say theirs
+ *  (`say`). */
+export function followVsmDescentPeak(
+  res: VsmResources,
+  caps: CutListCaps,
+  redraw: () => void,
+  say: (overflow: ListOverflow) => void,
+) {
+  let feedback = feedbacks.get(res)
+  if (!feedback) feedbacks.set(res, (feedback = createListFeedback(say)))
+  followPeak(requests.peakRise(res), caps, redraw, feedback)
+}
+
+/** @internal The rise of a descent's mark of nodes past its budget, `from` the mark before, `to` the
+ *  mark now (none: it did not rise), followed against the caps `caps`: its pages drawn again where
+ *  the budget grows past twice the mark before — a mark that budget holds came from images drawn
+ *  before it, which the rise to it drew again —, its overflow noted on `feedback`. */
+export function followPeak(
+  risen: { from: number; to: number } | undefined,
+  caps: CutListCaps,
+  redraw: () => void,
+  feedback: ListFeedback,
+) {
+  if (!risen) return
+  if (risen.to > 2 * risen.from && 2 * risen.from < caps.nodes) redraw()
+  feedback({ nodes: risen.to, candidates: 0, visible: 0 }, caps)
+}
 
 /** Session `session` draws its shadows with the set `res`: the streaming reads its requests. */
 export const noteVsmRequestSet = (session: object, res: VsmResources) => void sets.set(session, res)
