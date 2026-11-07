@@ -39,5 +39,10 @@ export function followVideoFrames(
     }
   }
   video.addEventListener('play', watch)
+  // Its first frame, which a video not played shows with no frame clock.
+  video.addEventListener('loadeddata', () => {
+    const live = held.deref()
+    if (live) live.needsUpdate = true
+  })
   watch()
 }

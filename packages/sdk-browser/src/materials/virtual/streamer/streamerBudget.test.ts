@@ -68,6 +68,7 @@ function streamer(budgetMs: number) {
   )
   const lossless = { lossless: 1, rgba: 0, 'two-channel': 0, hdr: 0 }
   const textures = createWebgpuTileStreamer({
+    onPictureSize: () => {},
     device,
     color: [
       fill,

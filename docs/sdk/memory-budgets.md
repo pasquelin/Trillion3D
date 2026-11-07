@@ -66,5 +66,5 @@ frame waiting on a shadow pool or frame targets is held. `gpu-out-of-memory` nam
 A lost device is recovered without a reload. Each reopen is said once as
 `session-reopen`: `cause` (`device-lost` or `option`), `durationMs`, `framesWithoutImage`,
 `keptPages`. Scene content gained joins in place; lost, it is parked. What
-cannot (a pool or pass the device refuses, a picture resized where the atlas layout is fixed) is
+cannot (a pool or pass the device refuses, a picture resized past the texture budget) is
 said once as `content-refused` (`kind: 'error'`, `what`, `reason`).

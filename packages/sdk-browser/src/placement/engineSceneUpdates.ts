@@ -131,14 +131,13 @@ export interface EngineSceneUpdates extends PlacementGrowth {
   setMaxFrameRate(rate: number): void
   /** The host surfaces the session was opened with had their values rewritten in place, their
    *  version bumped (`session/world/materials/surface.ts`, `repaintHostSurface`): what reads them is read
-   *  again at the next frame, no table rebuilt. False for this change — a map whose picture
-   *  changed size where its layout is fixed (#362) —, the owner says it by name: it is not redrawn.
+   *  again at the next frame, no table rebuilt.
    *  `values` false when only their textures moved — a picture, a sampling, a placement —: the
    *  frame follows those itself, and nothing a value feeds, a page-table row, is written again.
    *  `alpha` when surfaces changed alpha mode or cutoff, a class change the engine said it takes
    *  (`materialClassRefusal`): their drawables go to the family the open would give them, and
    *  what their cutout shadowed is drawn again. */
-  refreshMaterials(values?: boolean, alpha?: AlphaChange): boolean | void
+  refreshMaterials(values?: boolean, alpha?: AlphaChange): void
   /** Why the engine cannot move these surfaces from `from` to `to` inside the session, `undefined`
    *  when it can; asked before any write. */
   materialClassRefusal(alpha: AlphaChange): string | undefined

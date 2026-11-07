@@ -43,7 +43,7 @@ test('a created material is refused by name before anything is built, then set a
   // A created material is set as a scene material is, its values checked the same way.
   const made = api.createMaterial().id
   assert.throws(() => api.setMaterial(made, { roughness: 2 }), refusal('INVALID_MATERIAL'))
-  assert.equal(api.setMaterial(made, { roughness: 0.25, alphaMode: 'blend' }), true)
+  api.setMaterial(made, { roughness: 0.25, alphaMode: 'blend' })
   assert.deepEqual([api.material(made).roughness, api.material(made).alphaMode], [0.25, 'blend'])
   assert.equal(refreshes.length, 0, 'worn by nothing: no engine repaints, none refuses it')
   api.setMaterial(made, { alphaMode: 'mask' })

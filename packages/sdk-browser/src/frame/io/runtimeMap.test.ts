@@ -54,12 +54,8 @@ test('a bitmap after open uses the same source, texel extent and upload flags as
     assert.deepEqual(runtime.copies, [
       { source: { source: image, flipY: false }, premultipliedAlpha: false, size: [4, 2] },
     ])
-    assert.equal(runtime.api.assignMaterial('0/0', made.id), true)
-    assert.equal(
-      runtime.api.setMaterial(made.id, { tiling: [2, 3] }),
-      true,
-      'runtime ownership is indexed safely',
-    )
+    runtime.api.assignMaterial('0/0', made.id)
+    runtime.api.setMaterial(made.id, { tiling: [2, 3] })
     runtime.backend.render(camera())
     const uploaded = runtime.diagnostics.find((d) => d.phase === 'material-texture-appended')!
     assert.equal(uploaded.context.uploadedBytes, 32)
@@ -103,7 +99,7 @@ test('a failed bitmap upload releases its pinned place and a later admission suc
     assert.equal(backend.metrics().textureResidentBytes, before + tileBytes(4))
     device.queue.copyExternalImageToTexture = copy
     const made = await api.createMaterial({ map: bitmap() })
-    assert.equal(api.assignMaterial('0/0', made.id), true)
+    api.assignMaterial('0/0', made.id)
   } finally {
     await backend.dispose()
   }

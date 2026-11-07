@@ -1,7 +1,7 @@
 // A map that joins a material after open lists the stack it joins to the maps already in the atlases (`restack.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { restackMaterial } from './restack.ts'
+import { restackMaterial, restackWearers } from './restack.ts'
 import { siblingRef, siblingWord } from '../../materials/virtual/page/pageTable.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { TileTexture } from '../../materials/virtual/tileTexture.ts'
@@ -57,4 +57,47 @@ test('a material whose maps lie alone in the atlases lists nothing', () => {
   } as unknown as WebgpuPagesRuntime
   restackMaterial(rt, { map } as never)
   assert.equal(calls.length, 0)
+})
+
+test('a map that took another slot lists its stacks again, on each surface that wears it, once', () => {
+  const map = texture(),
+    normal = texture(),
+    otherMap = texture(),
+    otherNormal = texture()
+  const joined: { slot: number; kind: string }[] = []
+  const worn = { map, normalMap: normal },
+    blended = { map, normalMap: normal },
+    other = { map: otherMap, normalMap: otherNormal }
+  const rt = {
+    setup: {
+      allPages: [{ material: worn }, { material: other }, { material: worn }],
+      blendCopies: [{ surface: blended }],
+    },
+    vis: {
+      mapLayer: new Map([
+        [map, 1],
+        [otherMap, 2],
+      ]),
+      dataLayer: new Map([
+        [normal, 1],
+        [otherNormal, 2],
+      ]),
+      textures: {
+        color: { textures: [sized(1), sized(512), sized(512)] },
+        data: { textures: [sized(1), sized(512), sized(512)] },
+        stack: (joins: { slot: number; kind: string }[]) => joined.push(...joins),
+      },
+    },
+  } as unknown as WebgpuPagesRuntime
+  restackWearers(rt, map)
+  assert.deepEqual(
+    joined.map(({ kind, slot }) => [kind, slot]),
+    [
+      ['color', 1],
+      ['data', 1],
+      ['color', 1],
+      ['data', 1],
+    ],
+    'its surface, one record of several, and its blended copy; none of the other',
+  )
 })

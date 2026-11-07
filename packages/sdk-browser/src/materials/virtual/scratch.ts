@@ -5,6 +5,7 @@ import type { MipChain } from '../texture/mipGroups.ts'
 import { materialMipTexture, turnFlags } from '../texture/mips.ts'
 import { mipLevelCountFor } from '../texture/tiles.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
+import { videoWithoutFrame } from '../texture/imageExtent.ts'
 import { writeTexels } from './write.ts'
 
 /**
@@ -107,6 +108,9 @@ function uploadPicture(
   } else {
     const image = map.image as GPUCopyExternalImageSource | undefined
     if (!image) throw new Error(errorCode)
+    // A video with no frame yet, or none while it seeks, has nothing to copy, and the device throws:
+    // the texture keeps what it holds until the frame's `needsUpdate`.
+    if (videoWithoutFrame(image)) return
     device.queue.copyExternalImageToTexture(
       { source: image, flipY: map.flipY },
       { texture, premultipliedAlpha: map.premultiplyAlpha },

@@ -120,11 +120,11 @@ test('an alpha move is taken in place under a casting light, the shadow over its
     run: { gate: { movedInPlace() {} } },
   }) as unknown as WebgpuPagesRuntime
   const alpha = { surfaces: [bark], from: 'mask', to: 'mask' } as const
-  assert.equal(refreshWebgpuMaterials(runtime, true, alpha as never), true, 'no new session')
+  refreshWebgpuMaterials(runtime, true, alpha as never)
   assert.equal(boxes.length, 1, 'the shadow pages over the cutout drawn again')
   assert.ok(boxes[0].box[0] <= 0 && boxes[0].box[3] >= 1)
   assert.equal(runtime.layout.clusters.infoEpoch, 2, 'and its clusters’ records written again')
-  assert.equal(refreshWebgpuMaterials(runtime, true), true, 'values alone stay in place')
+  refreshWebgpuMaterials(runtime, true)
   assert.equal(boxes.length, 1, 'and stale no shadow')
 })
 
