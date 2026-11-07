@@ -46,8 +46,9 @@ use textures::texture_table;
 /// carries no `lights`: they were a second, raw reading of `KHR_lights_punctual` that failed the
 /// compile on a type `lights.json` counts as rejected; `lights.json` is now their only product.
 /// Version 9 names the table rank of each flattened material the world's HLOD actors wear
-/// (`hlodMaterials`, `../hlod/flatten`).
-const SCENE_TABLES_VERSION: u32 = 9;
+/// (`hlodMaterials`, `../hlod/flatten`). Version 10 adds to the partition's root the box around what
+/// its cells hold (`content`, `partition/write.rs`).
+const SCENE_TABLES_VERSION: u32 = 10;
 /// The node table's version: 4 says whether each node declares itself visible
 /// (`KHR_node_visibility`), 5 names the skin a node bends its mesh by, 6 names no light, 7 says
 /// which animated nodes stream — their mesh drawn only by their cell's row, their own host mesh

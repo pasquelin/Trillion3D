@@ -32,13 +32,18 @@ pub(crate) fn write_page(
         &directory.join(format!("{}{sha256}.json", kind.prefix)),
         &bytes,
     )?;
+    Ok(format!("{sha256}{:08x}{}", bytes.len(), box_bits(boxes)))
+}
+
+/// The box around `boxes` as the core writes it: six `f64` bit patterns, sixteen hexadecimal
+/// digits each.
+pub(crate) fn box_bits<'a>(boxes: impl IntoIterator<Item = &'a Box6>) -> String {
     let mut bounds = EMPTY_FLAT;
     for record in boxes {
         grow_flat(&mut bounds, record);
     }
-    let mut slot = format!("{sha256}{:08x}", bytes.len());
-    for value in bounds {
-        write!(slot, "{:016x}", value.to_bits()).expect("a string takes any write");
-    }
-    Ok(slot)
+    let words = bounds
+        .iter()
+        .map(|value| format!("{:016x}", value.to_bits()));
+    words.collect()
 }

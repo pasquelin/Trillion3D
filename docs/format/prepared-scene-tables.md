@@ -19,8 +19,11 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
 - A material's `sky` ([A sky material](../compiler/a-sky-material.md#a-sky-material)): only a sky
   material has it, `true` (from the job's `materials` and the material's `extras`); an unaware reader
   reads a plain material.
-- Versions: `SCENE_TABLES_VERSION` 9, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
+- Versions: `SCENE_TABLES_VERSION` 10, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
   `GEOMETRY_TABLE_VERSION` (`rust/compiler/tables.rs`, `core/scene/core/tableContracts.ts`).
+  - Tables 10: the partition's root adds `content`, the box around what its cells hold (six `f64` bit
+    patterns, sixteen hexadecimal digits each): a cell streams by a box its content may pass. Tables 9
+    are read too: their root names none and reads the box around its slots'.
   - Material table 6 names the level in `responsive` (4 and 5: `responsive: true` and a
     `temporalAntialiasing` number). Tables 8 / node table 6 dropped `lights` and each node's `light`.
   - Node table 7: an animated node that streams carries `"streamed": true` (its mesh is drawn only by a
@@ -129,6 +132,7 @@ by, its grid and level, and its main grid when not the first (`rust/hlod/cells.r
 
 HLOD chains of the layers a job names (`rust/hlod/options.rs`, `rust/hlod/cells.rs`), over objects a
 mark or a rule assigns a layer.
+
 - HLOD 0: an instanced layer's is the placed objects' own pages instanced, any other's is built per
   main cell of its objects.
 - Each level above is, per cell of the level below, the closed shell, merge, voxels or instances of the
@@ -143,6 +147,7 @@ mark or a rule assigns a layer.
   `rust/hlod/chain/builds.rs:build`).
 
 The flattened material is a material of `source.gltf`:
+
 - a base colour and the maps its layer bakes: by default a normal map, roughness 0.5 and metallic 0 as
   the material's factors, or a metal-roughness map where the layer bakes either; baked specular is in
   the red channel;

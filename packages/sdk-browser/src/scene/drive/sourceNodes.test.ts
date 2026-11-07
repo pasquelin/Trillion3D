@@ -20,7 +20,7 @@ const node = (name: string, sourceNode: string, children: number[]) => ({
 })
 /** The flag's core, as its cook writes it: no mesh here, what the node lookup reads alone. */
 const flagTables = {
-  ...{ version: 9, nodeTableVersion: 7, materialTableVersion: 6, geometryTableVersion: 1 },
+  ...{ version: 10, nodeTableVersion: 7, materialTableVersion: 6, geometryTableVersion: 1 },
   scene: { name: null, nodes: [1] },
   nodes: [node('flag', '00000002', []), node('flag on a pole', '00000003', [0])],
   ...{ meshPages: [], cameras: [], skins: [], animations: [], materials: [], textures: [] },
@@ -28,7 +28,8 @@ const flagTables = {
   document: { buffer: 'source.bin', views: [], accessors: [], meshes: [], images: [] },
   partition: {
     ...{ version: 13, pages: Array(8).fill('0'.repeat(168)), parents: Array(8).fill('') },
-    ...{ meshes: [], cube: '4030000000000000', scheme: 'hashSet', flat: true },
+    ...{ meshes: [], cube: '4030000000000000', content: '0'.repeat(96) },
+    ...{ scheme: 'hashSet', flat: true },
     hlod: {
       grids: ['4060000000000000' + '4070000000000000' + '0'.repeat(24)],
       coarser: [null],
