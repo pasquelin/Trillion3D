@@ -1,7 +1,7 @@
 import type { MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts'
 import { rowFlags, surfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { neverCulled } from '../../visibility/shader/spriteWgsl.ts'
-import { surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
+import { surfaceEmitsLight, surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
 import { hasPhysicalLobes } from '../surface/physicalLobes.ts'
 import { writesSubsurfaceTarget } from '../surface/subsurface.ts'
 import type { MaterialSurface } from './materialRecord.ts'
@@ -9,10 +9,18 @@ import type { SurfaceSeen } from './materialState.ts'
 
 /** The facts a frame derives from its rows' surfaces beside their flags, a bit each: the vertex
  *  colours a row reads where its geometry has some, a sprite no cut culls (`neverCulled`), the
- *  emission-and-occlusion layer (`surfaceEmitsOrOccludes`), the thin transmission target (a sheet's
+ *  emission-and-occlusion layer (`surfaceEmitsOrOccludes`), the light it gives the bounce (`surfaceEmitsLight`, the census's `lights`), the thin transmission target (a sheet's
  *  colour or a pixel model's data, `writesSubsurfaceTarget`), the lobes target (`hasPhysicalLobes`),
  *  the back and the face drawn as two plan entries (`twoSidedPasses`: the transparent plan's room). */
-const FACT = { vertexColors: 1, neverCulled: 2, emits: 4, sheet: 8, lobed: 16, twoPasses: 32 }
+const FACT = {
+  vertexColors: 1,
+  neverCulled: 2,
+  emits: 4,
+  sheet: 8,
+  lobed: 16,
+  twoPasses: 32,
+  lights: 64,
+}
 
 /** `mat`'s facts (`FACT`). */
 function factsOf(mat: MaterialSurface) {
@@ -20,6 +28,7 @@ function factsOf(mat: MaterialSurface) {
   if (mat.vertexColors) facts |= FACT.vertexColors
   if (neverCulled(mat)) facts |= FACT.neverCulled
   if (surfaceEmitsOrOccludes(mat)) facts |= FACT.emits
+  if (surfaceEmitsLight(mat)) facts |= FACT.lights
   if (writesSubsurfaceTarget(mat)) facts |= FACT.sheet
   if (hasPhysicalLobes(mat)) facts |= FACT.lobed
   if (mat.twoSidedPasses === true) facts |= FACT.twoPasses

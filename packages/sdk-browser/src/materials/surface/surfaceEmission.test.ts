@@ -13,6 +13,7 @@ import {
   EMISSIVE_AO_FLAG_WGSL,
   SURFACE_EMISSIVE_AO_WGSL,
   surfaceEmitsOrOccludes,
+  surfaceEmitsLight,
 } from './surfaceEmission.ts'
 import { SURFACE_MODEL_MASK } from './surfaceModelWord.ts'
 import { EMISSIVE_AO_SURFACE_FLAG, FOG_FREE_SURFACE_FLAG } from './surfaceModel.ts'
@@ -141,4 +142,19 @@ test('a surface whose emission or occlusion lives on a slab of a closure tree em
   }
   assert.ok(surfaceEmitsOrOccludes(tree({ emissive: material.graph('surface').constant(1, 1, 1) })))
   assert.ok(!surfaceEmitsOrOccludes(tree({ roughness: material.graph('surface').constant(0.5) })))
+})
+
+test('a surface gives light by an emission above zero or a graph that wires one, not by a map scaled to none', () => {
+  const plain = { emissive: [0, 0, 0] as [number, number, number], graph: undefined }
+  assert.equal(surfaceEmitsLight(plain), false)
+  assert.equal(surfaceEmitsLight({ ...plain, emissive: [0, 0, 0.01] }), true)
+  // A negative zero or a negative factor gives none: it emits nothing a probe could carry.
+  assert.equal(surfaceEmitsLight({ ...plain, emissive: [-0, -1, 0] }), false)
+  // A graph gives light where it wires an emission, whatever its factor.
+  const lit = material.graph('surface')
+  lit.output('emissive', lit.constant(1, 0.5, 0))
+  assert.equal(surfaceEmitsLight({ ...plain, graph: lit }), true)
+  const rough = material.graph('surface')
+  rough.output('roughness', rough.constant(0.5))
+  assert.equal(surfaceEmitsLight({ ...plain, graph: rough }), false)
 })

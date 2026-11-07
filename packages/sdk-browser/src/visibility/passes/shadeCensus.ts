@@ -1,6 +1,9 @@
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
-import { surfaceEmitsOrOccludes } from '../../materials/surface/surfaceEmission.ts'
+import {
+  surfaceEmitsLight,
+  surfaceEmitsOrOccludes,
+} from '../../materials/surface/surfaceEmission.ts'
 import {
   emptyGeometryBlock,
   rowGeometry,
@@ -71,9 +74,9 @@ function classKeys(
   return keys.sort((a, b) => a - b)
 }
 
-/** Whether a worn surface can emit or occlude (`surfaceEmitsOrOccludes`). */
-function emitting(worn: ReadonlyMap<PageSurface, number>) {
-  for (const surface of worn.keys()) if (surfaceEmitsOrOccludes(surface)) return true
+/** Whether a worn surface passes `test`: can emit or occlude (`surfaceEmitsOrOccludes`), gives light (`surfaceEmitsLight`). */
+function someWorn(worn: ReadonlyMap<PageSurface, number>, test: (surface: PageSurface) => boolean) {
+  for (const surface of worn.keys()) if (test(surface)) return true
   return false
 }
 
@@ -95,7 +98,8 @@ export function createShadeCensus(
   const seen = new Set<number>(),
     keys: number[] = []
   let worn = wornSurfaces(allPages, geometryBlocks),
-    emits = emitting(worn),
+    emits = someWorn(worn, surfaceEmitsOrOccludes),
+    lights: boolean | undefined,
     counted = false,
     stale = false,
     rewear = false,
@@ -115,6 +119,11 @@ export function createShadeCensus(
     get emits() {
       return emits
     },
+    /** Whether a surface of the last census gives light: what the bounce lights a world with that has no lamp (`bounceHasLight`),
+     *  which a world with a lamp or probes never asks: walked at its first read after a census, where a surface can emit, as one that gives light can. */
+    get lights() {
+      return (lights ??= emits && someWorn(worn, surfaceEmitsLight))
+    },
     /** The surfaces the last census counted as worn: what their graphs' cutouts and offsets are read
      *  from (`graphRastersOf`). */
     get surfaces(): Iterable<GraphSurface> {
@@ -131,7 +140,8 @@ export function createShadeCensus(
       if (!stale) return false
       if (rewear) worn = wornSurfaces(allPages, geometryBlocks)
       stale = rewear = false
-      emits = emitting(worn)
+      emits = someWorn(worn, surfaceEmitsOrOccludes)
+      lights = undefined
       classKeys(worn, layers, seen, keys)
       counted = true
       revision++

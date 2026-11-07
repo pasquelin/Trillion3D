@@ -437,7 +437,7 @@ function encodeBounce(
   prepared: boolean,
 ) {
   const { bounce, lights } = rt
-  // A lamp or a sky light exists: that is the signal that rigs the bounce, once.
+  // A lamp, a sky light or a surface that gives light exists: that is the signal that rigs the bounce, once.
   ensureBounce(rt, device)
   const probes = litProbes(rt)
   bounce.probesUpdated = 0
