@@ -17,16 +17,13 @@ export function createExplorerCamera(
   const flat = emptyWorldBox()
   hostWorldBounds(source, flat, lot)
   // A scene with no node to frame — the page poses the camera itself — frames the unit box.
-  const framed = frameBounds(flat, drawnAspect(canvas))
+  const fov = options.fov ?? DEFAULT_FOV,
+    aspect = drawnAspect(canvas)
+  const framed = frameBounds(flat, aspect, fov)
   // The box and the centre go back to the host — `explorer.bounds` and `explorer.center` are its
   // API, and its controls want a target. The host objects are built at the boundary
   // (`../../scene/host/scan/graphObjects.ts`); no computation is done there, everything comes from the core as numbers.
-  const camera = hostFramingCamera(
-    options.fov ?? DEFAULT_FOV,
-    drawnAspect(canvas),
-    framed.near,
-    framed.far,
-  )
+  const camera = hostFramingCamera(fov, aspect, framed.near, framed.far)
   const bounds = hostBox(flat)
   const center = hostPoint(...framed.centre)
   camera.position.set(...framed.position)

@@ -11,9 +11,12 @@ the size rests. So read a shape from the CSS box, never from `canvas.width`. A w
 its frames (`interactive: false`) draws each new size exactly.
 
 `world.pixelError`: DAG cut's screen error in pixels (`1` default; `0` keeps the exact leaves; larger
-selects coarser pages when cached). `pose.fromBounds(box)` frames a box, `pose.pointOfInterest(name,
-pose)` names one, `pose.runPath(world, poses, { images })` replays a path, one display frame per pose,
-and answers the frames drawn, their CPU time summarized and the display cadence.
+selects coarser pages when cached). `pose.fromBounds(box, { fov, aspect })` frames a box whole: the
+eye where its sphere fits the narrower side of a view of that field and shape — a camera's own
+field, 50°, and a square picture when none is given: give the camera's field and the canvas's shape.
+`pose.pointOfInterest(name, pose)` names one, `pose.runPath(world, poses, { images })` replays a
+path, one display frame per pose, and answers the frames drawn, their CPU time summarized and the
+display cadence.
 
 Render settings and effects:
 

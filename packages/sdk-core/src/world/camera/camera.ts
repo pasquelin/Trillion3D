@@ -69,6 +69,10 @@ export interface CameraParameters {
 const OPTICS = ['fov', 'near', 'far', 'aspect', 'zoom', 'left', 'right', 'top', 'bottom'] as const
 type Optic = (typeof OPTICS)[number]
 
+/** The vertical field of view, in degrees, of a camera none was given: what a box is framed for by
+ *  default (`pose.fromBounds`). */
+export const DEFAULT_CAMERA_FOV = 50
+
 /**
  * The eye a world draws from: a node of the scene, looking down its `-z`, and the optics the
  * engine composes its own projection from (`engineCamera.ts`). A write reaches the world's frame.
@@ -118,7 +122,7 @@ export class Camera extends Object3D {
     this.projection = projection
     this.type = projection === 'perspective' ? 'PerspectiveCamera' : 'OrthographicCamera'
     this._optics = {
-      fov: p.fov ?? 50,
+      fov: p.fov ?? DEFAULT_CAMERA_FOV,
       near: p.near ?? DEFAULT_NEAR,
       far: p.far ?? 2000,
       aspect: p.aspect ?? 1,
