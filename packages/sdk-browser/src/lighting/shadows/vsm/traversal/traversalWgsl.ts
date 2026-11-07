@@ -66,6 +66,7 @@
  * stage is sure to hold. Group 2: the occlusion's (`VSM_OCCLUSION_TEST_WGSL`), the previous frame's
  * pyramid and tables in the main pass, this frame's in the post pass.
  */
+import { PEAK_NODES } from '../../../../geometry/dag/readoutWords.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { FLOAT32_MAX } from '../../../../../../math/src/wgsl/constants.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
@@ -496,6 +497,7 @@ const descentKernelsText = () => /* wgsl */ `
  if(i==0u){
   atomicStore(&out.count,0u);atomicStore(&out.overflow,0u);atomicStore(&out.occluded,0u);atomicStore(&out.postHidden,0u);
   atomicStore(&out.frustumRejected,0u);atomicStore(&out.lodLevel,0u);resetCounters();
+  out.pages[cutView.listCap+${PEAK_NODES}u]=0u;
  }
  if(i<blockCount()){for(var k=0u;k<BLOCK_MASK_WORDS;k++){atomicStore(&work[drawMaskBase()+BLOCK_MASK_WORDS*i+k],0u);}}
  let slots=rootSlots();
@@ -511,6 +513,11 @@ const descentKernelsText = () => /* wgsl */ `
  atomicStore(&counts[VSM_RENDER_COUNT_LISTED_FIRST],atomicLoad(&work[candFirstWord()]));
  atomicStore(&counts[VSM_RENDER_COUNT_LISTED],min(atomicLoad(&work[candCounter()]),cutView.candCap));
  atomicStore(&counts[VSM_RENDER_COUNT_CAST_FIRST],atomicLoad(&counts[0]));
+ // The most nodes a pass of the image asked where they passed its budget, none within it, kept over the
+ // view passes' post passes (\`vsmDescentPeakNodes\`).
+ let asked=max(atomicLoad(&work[nodeTotalWord(CUT_MAIN)]),atomicLoad(&work[nodeTotalWord(CUT_POST)]));
+ let peak=cutView.listCap+${PEAK_NODES}u;
+ out.pages[peak]=max(out.pages[peak],select(0u,asked,asked>cutView.nodeBudget));
 }`
 
 /** The shadow views' descent over `layout`'s VSM tables (above). */

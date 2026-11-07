@@ -2682,6 +2682,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.worldCells': word('world cells', "The world's cells changed."),
   'cause.blendPipelines': word('blend pipelines', 'Blend pipelines were made.'),
   'cause.shadowSetLost': word('shadow set lost', 'A set of shadow pages was lost.'),
+  'cause.shadowNodes': word(
+    'shadow nodes',
+    'The shadow maps asked more nodes than their budget: their pages are drawn again under a larger one.',
+  ),
   'cause.skinTable': word('skin table', 'The skinning table changed.'),
   'cause.volumePrograms': word('volume programs', 'Volume programs changed.'),
   'cause.volumeGrid': word('volume grid', 'A volume grid changed.'),

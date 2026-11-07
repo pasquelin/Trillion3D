@@ -48,7 +48,9 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      where kept and the layer is not static), the subtree's error at the view's mip, and the
      map's pyramid (below) while kept.
    - A kept leaf requests its pages per view (`requestPage`, `traversal/requests.ts`, below the
-     camera's category) and lists resident ones. Node room `cutMaxNodes`, fixed.
+     camera's category) and lists resident ones. Node room: a view's for each view within a
+     fixed room, a light's at least, then twice the peak it reads back, its pages drawn again;
+     past `cutMaxNodes` it says so.
    - Candidates (`render/renderCandidatesWgsl.ts`) keep what may cast: cut tables, the HLOD
      switch (`geometry/dag/shader/worldGateWgsl.ts`, `worldDraws`: an HLOD actor or cell objects
      the view does not draw cast nothing), the main view's filter, draw distances. The decode

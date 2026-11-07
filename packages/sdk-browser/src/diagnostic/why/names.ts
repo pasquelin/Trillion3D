@@ -193,6 +193,7 @@ export const WHY_CAUSES = [
   'worldCells',
   'blendPipelines',
   'shadowSetLost',
+  'shadowNodes',
   'skinTable',
   'volumePrograms',
   'volumeGrid',

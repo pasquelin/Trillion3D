@@ -74,7 +74,7 @@ export interface VsmDescentScene {
 
 /** The descent's sizes for a frame: queue 0's entries a view, the views at most (a map and a mip of
  *  it with a page to draw), the lights of the frame, the nodes it may open, the pages it may list. */
-interface DescentSizes {
+export interface DescentSizes {
   views: number
   lights: number
   nodeBudget: number
