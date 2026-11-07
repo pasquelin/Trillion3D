@@ -200,6 +200,21 @@ export const lowerHemisphereOf = (light: SkyLightSettings) => [
   light.lowerHemisphereCoverage,
 ]
 
+/** Whether the light's sky is a scene the engine draws into its cube: that is its source, it
+ *  affects the world, and it is not static, whose scene is baked. */
+export const capturesScene = (part: SkyLightPart) =>
+  skyLightSource(part) === 'capturedScene' &&
+  part.light.affectsWorld &&
+  part.light.mobility !== 'static'
+
+/** Whether the light can ever have a cube to read: a specified cubemap needs one given, a scene needs capturing. */
+export function skyLightGetsCube(part: SkyLightPart) {
+  const source = skyLightSource(part)
+  return (
+    source === 'realTime' || (source === 'specifiedCubemap' ? !!part.cubemap : capturesScene(part))
+  )
+}
+
 /** Whether the sky light captures the sky in real time: the flag on, the light movable or
  *  stationary, and the platform allowing it. */
 const isSkyLightCapturing = (part: SkyLightPart) =>
@@ -263,6 +278,14 @@ export const skyLightMipCount = (width: number) => Math.ceil(Math.log2(width)) +
 export const skyLightCloudWidth = (width: number, part: SkyLightPart) =>
   Math.floor(width / part.quality.skyLightCloudDivider)
 
+/** The factor on the light's colour: its intensity, and the quality's scale. */
+const skyLightFactor = ({ light, quality }: SkyLightPart) =>
+  light.intensity * quality.skyLightIntensityScale
+
+/** Whether the light gives any light: what its colour (`skyLightColor`) would read, without making it. */
+export const skyLightShines = (part: SkyLightPart) =>
+  skyLightFactor(part) > 0 && part.light.color.some((channel) => channel > 0)
+
 /**
  * The colour the sky light gives what it lights: the light's colour times its intensity, times
  * the quality's `skyLightIntensityScale`. A real-time capture is written multiplied by
@@ -278,10 +301,8 @@ export function skyLightColor(
   cubemapScale = 1,
   capturePreExposure = 1,
 ): [number, number, number] {
-  const { color, intensity } = part.light
+  const { color } = part.light
   const written = skyLightSource(part) === 'realTime' ? capturePreExposure : 1
-  const scale = skyLighting
-    ? (intensity * part.quality.skyLightIntensityScale * cubemapScale) / written
-    : 0
+  const scale = skyLighting ? (skyLightFactor(part) * cubemapScale) / written : 0
   return [color[0] * scale, color[1] * scale, color[2] * scale]
 }

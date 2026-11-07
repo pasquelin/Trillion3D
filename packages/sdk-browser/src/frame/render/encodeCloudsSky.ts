@@ -20,6 +20,8 @@ import {
   type SkyCubes,
 } from './skyCubemaps.ts'
 import { applySkyModule } from './skyModuleGate.ts'
+import { skyLightInScene } from './skyModuleSources.ts'
+import { holdSkyLight } from './skyLightHeld.ts'
 import { skyLightReadOf, type SkyLightSource } from './skyLightState.ts'
 import { type CaptureClouds, WHITE, noiseOf, captureCloudsOf } from './captureCloudsState.ts'
 
@@ -123,8 +125,10 @@ export function applySkyToRuntime(
   state.dirty = true
   if (!sky) {
     state.sky = undefined
-    dropSky(rt, state)
+    return dropSky(rt, state)
   }
+  // Held from now on, at the live quality settings, for the frame's entry to ask what it rigs (`askBounce`).
+  holdSkyLight(rt, skyLightInScene(followQuality(rt, state)))
 }
 
 /** The sky of `state` under the live quality settings, made again where they moved since it was

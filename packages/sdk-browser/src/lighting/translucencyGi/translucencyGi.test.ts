@@ -251,9 +251,12 @@ test('the volume is made where it is enabled, the lit image shown, the screen pr
       lights: {
         store: {
           unlit: more.unlit ?? false,
+          count: 1,
+          simple: { count: 0 },
           environment: more.fog ? { fog: { volumetric: {} } } : undefined,
         },
       },
+      views: { active: { overrides: { reflectionCapture: false } } },
       run: { diagnostic: 'beauty' },
     }) as unknown as WebgpuPagesRuntime
   assert.equal(wanted(scene({}), values), true, 'a blended surface reads it')

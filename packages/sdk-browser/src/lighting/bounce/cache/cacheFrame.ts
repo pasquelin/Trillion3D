@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { litProbes } from '../../../frame/prepare/lit.ts'
 import { screenProbeSettingsOf } from '../screen/settingsOf.ts'
 import { flushTranslucencyCache } from '../../translucencyGi/cache.ts'
 import { flushIrradianceField } from '../irradianceField/cache.ts'
@@ -9,8 +10,7 @@ import { flushIrradianceField } from '../irradianceField/cache.ts'
 export function radianceCacheTraced(rt: WebgpuPagesRuntime) {
   const now = screenProbeSettingsOf(rt)
   return (
-    rt.bounce.wanted &&
-    rt.bounce.probes !== undefined &&
+    litProbes(rt) !== undefined &&
     now.radianceCache &&
     now.values.screenProbeRadianceCacheHardwareRayTracing
   )

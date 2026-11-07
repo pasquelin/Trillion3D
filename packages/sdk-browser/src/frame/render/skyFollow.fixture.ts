@@ -2,6 +2,7 @@
 import {
   mergeModuleParts,
   resolveModuleOption,
+  type ModuleParts,
 } from '../../../../sdk-core/src/modules/descriptor.ts'
 import { resolveSky, SKY_MODULE } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import {
@@ -13,7 +14,7 @@ import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.t
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The sky module's word with the parts `option` names, resolved. */
-export const word = (option: Record<string, boolean>) =>
+export const word = (option: ModuleParts) =>
   resolveSky(
     mergeModuleParts(SKY_MODULE, [resolveModuleOption(SKY_MODULE, option) as never]),
     DEFAULT_SKY_QUALITY,
@@ -26,6 +27,7 @@ export const runtime = (context: SkyQualityOptions) =>
     setup: { localFog: true },
     context,
     gpu: {},
+    bounce: { skyEpoch: 0 },
     lights: { store: createSceneLightStore() },
   }) as unknown as WebgpuPagesRuntime
 

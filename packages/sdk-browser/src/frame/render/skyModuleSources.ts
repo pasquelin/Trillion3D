@@ -42,6 +42,12 @@ export function cloudShadowSourceOf(
   }
 }
 
+/** The sky light part of `sky` where it is part of the scene: a light that does not affect the world makes no proxy, so no capture. */
+export const skyLightInScene = (sky: ResolvedSky | undefined) => {
+  const part = sky?.skyLight
+  return part?.light.affectsWorld ? part : undefined
+}
+
 /** The sky light's source: the sky light part where it affects the world, its clouds only where the clouds part is on. */
 export function skyLightSourceOf(
   sky: ResolvedSky | undefined,
@@ -50,9 +56,8 @@ export function skyLightSourceOf(
     'position' | 'cubemap' | 'cubemapScale' | 'blend' | 'captureClouds' | 'scene'
   >,
 ): SkyLightSource | undefined {
-  const part = sky?.skyLight
-  // A light that does not affect the world is no part of the scene: it makes no proxy, so no capture.
-  if (!part?.light.affectsWorld) return undefined
+  const part = skyLightInScene(sky)
+  if (!part) return undefined
   return {
     part,
     position: extras.position,

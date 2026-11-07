@@ -1,4 +1,9 @@
-import { skyLightSource, type SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import {
+  lowerHemisphereOf,
+  skyLightColor,
+  skyLightSource,
+  type SkyLightPart,
+} from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import type { SkyLightCapture, SkyLightInputs } from '../../modules/sky/skyLight/capture.ts'
 import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
@@ -50,9 +55,26 @@ export interface SkyLightState {
 export const skyLightStateOf = (rt: WebgpuPagesRuntime) =>
   (rt.skyLight ??= { uniform: new Float32Array(SKY_LIGHT_READ_WORDS) })
 
+/** What the rays read of `source`, as a word, none for no light: its colour, where its cube comes from and whether it has one, its lower
+ *  hemisphere and its clouds, the share of the cube it blends to. A cube made again says so as it lands (`createSkyLightCapture`). */
+const lightOf = (source: SkyLightSource | undefined) =>
+  source
+    ? [
+        ...skyLightColor(source.part, true),
+        skyLightSource(source.part),
+        !source.cubemap,
+        ...lowerHemisphereOf(source.part.light),
+        source.part.light.lowerHemisphereIsSolidColor,
+        !source.clouds,
+        source.blend?.fraction ?? 0,
+      ].join()
+    : ''
+
 /** The sky light of `rt` is `source`, or none (`undefined`). */
 export function setSkyLightSource(rt: WebgpuPagesRuntime, source: SkyLightSource | undefined) {
   const state = skyLightStateOf(rt)
+  // Given again at each relight, as the exposure moves: the same light is no change.
+  if (lightOf(state.source) !== lightOf(source)) rt.bounce.skyEpoch++
   state.source = source
   holdSkyLight(rt, source?.part)
   // No light: the capture and its textures are released, nothing of it is encoded again.

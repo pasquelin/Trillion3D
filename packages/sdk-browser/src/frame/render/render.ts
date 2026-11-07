@@ -24,6 +24,7 @@ import { adoptGrownCut } from '../../placement/webgpuGrownCut.ts'
 import { startGrownCut } from '../../placement/growth/grownCutStart.ts'
 import { imageTimeMs, takeGraphClocks } from '../../materials/graph/clocks.ts'
 import { followShadowSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
+import { followSkyQuality } from './airState.ts'
 import { followOffsets } from './offsetReach.ts'
 import { beginTimingFrame } from '../prepare/timing.ts'
 
@@ -123,6 +124,7 @@ function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   followLiveTextures(rt)
   // The shadow settings are the view's quality: a change moves the view's revision before the hold.
   followShadowSettings(rt)
+  followSkyQuality(rt)
   // The lights' contact shadows folded with them, before the hold asks the lit program their key.
   followContactShadows(rt)
   // The simple lights take the run's settings, before the view's lit state and the program's key read their count.

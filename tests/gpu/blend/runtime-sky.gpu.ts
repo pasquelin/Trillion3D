@@ -11,7 +11,7 @@ import {
   runPageProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
-import { GREEN, MAGENTA } from './runtimeSkyPage.ts'
+import { GREEN, MAGENTA, type runAfterLamp } from './runtimeSkyPage.ts'
 
 type Image = { body: Uint8Array; w: number; h: number }
 type Images = Record<'plain' | 'rewritten' | 'moduleMagenta' | 'moduleGreen', Image>
@@ -20,6 +20,11 @@ const at = ({ body, w }: Image, x: number, y: number) => [
   ...body.subarray((y * w + x) * 4, (y * w + x) * 4 + 3),
 ]
 const middle = (image: Image) => at(image, image.w >> 1, image.h >> 1)
+/** A floor under the roof reads `what`, less than in the open: it reaches it through the probes. */
+const throughProbes = (roofed: number[], open: number[], what: string) => {
+  assert.ok(roofed[1]! > 0.4 * open[1]!, `${what} reaches it: ${roofed}, ${open}`)
+  assert.ok(roofed[1]! < 0.85 * open[1]!, `through the probes: ${roofed}, ${open}`)
+}
 const near = (seen: number[], want: readonly number[], slack: number) =>
   seen.every((value, c) => Math.abs(value - want[c]!) <= slack)
 
@@ -61,21 +66,35 @@ test('a sky material the page made is drawn as a sky, live', async () => {
 test('a dome and a real-time sky light, on the default passes, hold, the floor lit by what the dome shows, whatever lit it before', async () => {
   const page = resolve(import.meta.dirname, 'runtimeSkyPage.ts')
   const result = (await runPageProof(page, 'runtimeSky', 'runAfterLamp')) as PageProofResult & {
-    images: Record<
-      'alone' | 'afterSun' | 'repainted' | 'repaintedAfterSun' | 'movedAfterSun' | 'allGone',
-      Image
-    >
+    images: Record<keyof Awaited<ReturnType<typeof runAfterLamp>>['images'], Image>
   }
   assertSoundProof(result)
-  const alone = middle(result.images.alone),
-    afterSun = middle(result.images.afterSun),
-    repainted = middle(result.images.repainted),
-    repaintedAfterSun = middle(result.images.repaintedAfterSun),
-    movedAfterSun = middle(result.images.movedAfterSun),
-    allGone = middle(result.images.allGone)
-  console.log(
-    JSON.stringify({ alone, afterSun, repainted, repaintedAfterSun, movedAfterSun, allGone }),
-  )
+  const floors = Object.fromEntries(
+    Object.entries(result.images).map(([name, image]) => [name, middle(image)]),
+  ) as Record<keyof typeof result.images, number[]>
+  console.log(JSON.stringify(floors))
+  const {
+    alone,
+    afterSun,
+    repainted,
+    repaintedAfterSun,
+    movedAfterSun,
+    roofed,
+    roofedAfterSun,
+    allGone,
+    dimmedLater,
+    dimmedAtOnce,
+    dimmedByQuality,
+    roofGone,
+    given,
+    roofedGiven,
+    givenAgain,
+    givenAtOnce,
+    captured,
+    roofedCaptured,
+    capturedAgain,
+    capturedAtOnce,
+  } = floors
   const [r, g, b] = alone as [number, number, number]
   assert.ok(g > 20, `the floor is lit: ${alone}`)
   assert.ok(g > r && g > b, `by the green dome: ${alone}`)
@@ -85,7 +104,27 @@ test('a dome and a real-time sky light, on the default passes, hold, the floor l
     `the probes follow the dome: ${repaintedAfterSun}, ${repainted}`,
   )
   assert.ok(near(movedAfterSun, alone, 4), `moved, it holds as lit: ${movedAfterSun}, ${alone}`)
+  // A sky light rigs the probes as a lamp does: the sky reaches a floor under a roof through them, whatever lit it before.
+  assert.ok(roofed[1]! < 0.75 * alone[1]!, `the roof hides the sky: ${roofed}, ${alone}`)
+  assert.ok(near(roofedAfterSun, roofed, 6), `as after a sun: ${roofedAfterSun}, ${roofed}`)
   assert.ok(Math.max(...allGone) <= 1, `no light, no floor: ${allGone}`)
+  // The sky light's own changes reach the probes: its intensity, under the four times that discards them, its going, a
+  // cube that lands after they began, another given, and a captured scene.
+  assert.ok(near(dimmedLater, dimmedAtOnce, 2), `dimmed: ${dimmedLater}, ${dimmedAtOnce}`)
+  assert.ok(dimmedLater[1]! < 0.9 * roofed[1]!, `it did dim: ${dimmedLater}, ${roofed}`)
+  assert.ok(
+    near(dimmedByQuality, dimmedAtOnce, 2),
+    `by quality: ${dimmedByQuality}, ${dimmedAtOnce}`,
+  )
+  assert.ok(Math.max(...roofGone) <= 1, `gone, it lights nothing: ${roofGone}`)
+  throughProbes(roofedGiven, given, 'a given cube')
+  assert.ok(near(givenAgain, givenAtOnce, 4), `another cube: ${givenAgain}, ${givenAtOnce}`)
+  assert.ok(captured[1]! > 40 && captured[1]! > captured[2]!, `of the green dome: ${captured}`)
+  throughProbes(roofedCaptured, captured, 'a captured scene')
+  assert.ok(
+    near(capturedAgain, capturedAtOnce, 2),
+    `a capture that lands on a still world: ${capturedAgain}, ${capturedAtOnce}`,
+  )
 })
 
 // The page gives a cube by the scene's own direction, +y up; it was read in the cube's frame, whose third axis is up: a floor lit by the +z face,

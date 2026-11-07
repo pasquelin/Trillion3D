@@ -1,3 +1,4 @@
+import { bounceRigOwed } from './lit.ts'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { createGpuBounceProbes } from '../../lighting/bounce/probes/probes.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
@@ -19,7 +20,8 @@ const BOUNCE_APPROXIMATIONS = [
   'a probe is traced again at every image the budget has room for, and the series closes, the frame holding, once every probe has been traced since the lights last changed',
   "the sky reaches the radiance cache through the sky light's cube alone: a scene with no sky light has none to give",
   "a pixel reads its indirect light from the screen probes, one a tile of pixels; where they cast none (level off, no lit image yet), it reads the sky light's irradiance",
-  'a lamp rigs the probes, and they stay when the last lamp goes: a world that never had one reads its sky light unoccluded, where one that had one reads it through them',
+  'a lamp or a sky light rigs the probes, and they stay when the last goes: a world that never had one, lit by its emissive surfaces alone, bounces none of it',
+  'a capture of the scene that lights it has no global illumination in a world with no lamp, as the reference allows none in such a view; in a world with a lamp it still reads the probes, and its eye moves them',
   'a screen probe ray the last lit image does not answer, and the scene trace does not, reads the radiance cache, traced over the frames at the budget of the level, so what is far is as the maps hold it, a few images late; and a surface that moved gives its pixel no history that image',
   "a probe's map is traced from the diagonal of its cell out, so what lies within it is the screen's and the scene trace's to give, never the map's",
 ]
@@ -29,7 +31,7 @@ const BOUNCE_OFF = 'the bounce is switched off; create the explorer with bounce:
 
 /**
  * Turns bouncing light on or off during the session. Off, the pool stops being traced and read,
- * and is kept; on again, it is rigged at the next image that carries a lamp (`ensureBounce`) or
+ * and is kept; on again, it is rigged at the next image that carries a lamp or a sky light (`ensureBounce`) or
  * read again as it stands — no program, table or pool is rebuilt either way.
  */
 export function setWebgpuBounce(rt: WebgpuPagesRuntime, on: boolean) {
@@ -49,8 +51,8 @@ function missingInput(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * Rigs bouncing light at the first image that carries a declared lamp, and records why when it cannot (`missingInput`). Nothing is made before: a scene that never had a lamp
- * reads its sky light unoccluded (`BOUNCE_APPROXIMATIONS`). Everything is optional: a device that refuses the pass or a host that does not want it keep a correct image and a declared missing capability.
+ * Rigs bouncing light at the first image that carries a declared lamp or a sky light that lights the world (`bounceHasLight`), and records why when it cannot
+ * (`missingInput`). Nothing is made before: a scene with neither bounces nothing (`BOUNCE_APPROXIMATIONS`). Everything is optional: a device that refuses the pass or a host that does not want it keep a correct image and a declared missing capability.
  */
 export function ensureBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { bounce } = rt
@@ -101,14 +103,11 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /**
- * At a frame's entry, the bounce rigged as soon as its inputs exist: a lamp in the light buffer on the GPU, the deferred lighting, the cut. Asked before the image that carries
- * the lamp is encoded, so that no image is drawn while the probes are made. It records no refusal: what is missing now arrives with a later image.
+ * At a frame's entry, the bounce rigged as soon as its inputs exist: a lamp in the light buffer on the GPU or a sky light (`bounceHasLight`), the deferred lighting, the cut. Asked before the image that carries
+ * what rigs it is encoded, so that no image is drawn while the probes are made. It records no refusal: what is missing now arrives with a later image.
  */
 export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const { bounce, lights } = rt
-  if (lights.store.unlit || !lights.store.count) return
-  if (bounce.probes || bounce.pending || bounce.reason || missingInput(rt)) return
-  rig(rt, device)
+  if (bounceRigOwed(rt) && !rt.bounce.pending && !missingInput(rt)) rig(rt, device)
 }
 
 /** What the bounce actually obtained: placements, grid, budget. Never an estimate. */

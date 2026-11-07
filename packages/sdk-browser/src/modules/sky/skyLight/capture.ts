@@ -18,7 +18,12 @@ const isReady = (pipeline: { readonly ready: boolean }) => pipeline.ready
 
 /** What every frame of the capture draws with: its pipelines, its filter, its faces' drawer, the
  *  specified cubemap's capture, and whether every pipeline is compiled (`ready`, its list made once). */
-function captureParts(device: GPUDevice, failed: (error: unknown) => void, shape: AirShape) {
+function captureParts(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  shape: AirShape,
+  landed: () => void,
+) {
   const made = createSkyLightPipelines(device, failed, shape)
   const stage = createFilterStage(device, made.pipelines)
   const listed = Object.values(made.pipelines)
@@ -26,7 +31,7 @@ function captureParts(device: GPUDevice, failed: (error: unknown) => void, shape
     made,
     stage,
     faces: createFaceDrawer(device, made),
-    cubemap: createCubemapCapture(device, failed, stage),
+    cubemap: createCubemapCapture(device, failed, stage, landed),
     ready: () => listed.every(isReady),
   }
 }
@@ -67,17 +72,21 @@ function encodeFrame(
  * frame and, when it is, awaits `captureScene` after the frame is submitted (`captureScene.ts`);
  * `recapture` asks one. Nothing is wired into a frame: the owner calls `encode` once a frame,
  * before the passes that read the light, and reads the ready cube and the harmonics through `read`.
+ * `landed` is told when a specified cubemap's or a captured scene's cube is made: a light the rays have not read. A
+ * real-time capture's cubes follow the same sky, and say what moved by `owed`.
  */
 export function createSkyLightCapture(
   device: GPUDevice,
   failed: (error: unknown) => void,
   shape: AirShape,
+  landed: () => void,
 ) {
-  const parts = captureParts(device, failed, shape),
+  const parts = captureParts(device, failed, shape, landed),
     { made, stage, cubemap, ready } = parts
   let state = newCaptureState()
   const followed = createFollower(device, made, restart)
-  const scene = createSceneCapture(device, failed, stage, cubemap.pipelines, () => followed.targets)
+  const targets = () => followed.targets
+  const scene = createSceneCapture(device, failed, stage, cubemap.pipelines, targets, landed)
   // Whether the last frame that encoded the capture stepped it: a program refused may not let it (`owed`).
   let stepped = true
 
@@ -120,12 +129,8 @@ export function createSkyLightCapture(
      *  the rescale of a cubemap written to fit the half float that goes into the light's colour
      *  (`skyLightColor`'s `cubemapScale`, 1 for the rest); none before the first frame, and none
      *  while a specified cubemap or a scene is not captured yet. */
-    read() {
-      return readCaptured(followed.targets, followed.source, state, cubemap, scene)
-    },
-    dispose() {
-      followed.destroy()
-    },
+    read: () => readCaptured(followed.targets, followed.source, state, cubemap, scene),
+    dispose: () => followed.destroy(),
   }
 }
 

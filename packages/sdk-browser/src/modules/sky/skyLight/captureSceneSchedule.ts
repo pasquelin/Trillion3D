@@ -1,7 +1,6 @@
 import {
+  capturesScene,
   lowerHemisphereOf,
-  skyLightSource,
-  type SkyLightPart,
 } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { sameHeld, type Held, type SkyLightInputs } from './captureInputs.ts'
 
@@ -31,13 +30,6 @@ export const newSceneCaptureState = (): SceneCaptureState => ({
   running: false,
   done: false,
 })
-
-/** Whether the light's sky is a scene the engine draws into its cube: that is its source, it
- *  affects the world, and it is not static. */
-const capturesScene = (part: SkyLightPart) =>
-  skyLightSource(part) === 'capturedScene' &&
-  part.light.affectsWorld &&
-  part.light.mobility !== 'static'
 
 /** What a change of asks a capture: whether the light captures a scene, its real-time flag, its
  *  cube and the angle of its cube (`SetCubemap`, `SetSourceCubemapAngle`), and the colour and

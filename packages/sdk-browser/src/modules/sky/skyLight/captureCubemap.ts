@@ -23,6 +23,8 @@ interface CubemapShared {
   copyBlock?: { for: SkyLightTargets; group: GPUBindGroup }
   sampler?: GPUSampler
   readonly words: ReturnType<typeof createCopyWords>
+  /** Told when a cube is made (`createSkyLightCapture`). */
+  readonly landed: () => void
 }
 
 /** The capture of one cube: the source (`w` 0) or the blend's destination (`w` 1, `SetCubemapBlend`), each its own
@@ -112,6 +114,7 @@ function encodeCubemap(
   copyFaces(h, encoder, t, input, cubemap, made)
   finishCapture(shared.filters, encoder, t, h.w)
   h.done = true
+  shared.landed()
 }
 
 /** A cube's capture state, none yet. */
@@ -132,8 +135,9 @@ export function createCubemapCapture(
   device: GPUDevice,
   failed: (error: unknown) => void,
   filters: FilterStage,
+  landed: () => void,
 ) {
-  const shared: CubemapShared = { device, failed, filters, words: createCopyWords() }
+  const shared: CubemapShared = { device, failed, filters, words: createCopyWords(), landed }
   const [source, destination] = [newHolds(0, shared), newHolds(1, shared)]
   /** The fraction of the destination the lighting reads, clamped to 0 .. 1: `blend` of an unfinished or absent destination is 0. */
   let fraction = 0

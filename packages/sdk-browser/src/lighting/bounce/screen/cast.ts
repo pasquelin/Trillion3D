@@ -10,7 +10,7 @@ import {
   resolveSettingsStamped,
 } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { wantsContractLighting } from '../../../frame/prepare/lit.ts'
+import { bounceHasLight, wantsContractLighting } from '../../../frame/prepare/lit.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 
 /** Whether the level draws anything: a level that casts probes does. */
@@ -45,12 +45,16 @@ export function indirectSourceOf(rt: WebgpuPagesRuntime): IndirectSource {
 }
 
 /**
- * Whether the bounce lights this image's pixels, by whatever gathers them (`indirectSourceOf`): the bounce asked, the indirect light lit by declared lamps, a view of the lit image (not a raw
+ * Whether the bounce lights this image's pixels, by whatever gathers them (`indirectSourceOf`): the bounce asked, the world holding what it lights with (`bounceHasLight`), a view of the lit image (not a raw
  * diagnostic one), and a level that draws (`levelDraws`). The rule of what does not depend on the final gather: the vectors the velocity stage draws and the translucency volume are made by it, as the reference's
  * are whichever method gathers the opaque surfaces' light.
  */
 export const bounceLitImage = (rt: WebgpuPagesRuntime) =>
-  rt.bounce.wanted && wantsContractLighting(rt) && drawsLit(rt.run.diagnostic) && levelDraws(rt)
+  rt.bounce.wanted &&
+  bounceHasLight(rt) &&
+  wantsContractLighting(rt) &&
+  drawsLit(rt.run.diagnostic) &&
+  levelDraws(rt)
 
 /**
  * Whether the screen probes' pass runs this image: the bounce lights the image (`bounceLitImage`) and its pixels are gathered by the probes (`indirectSourceOf`). The one reading of that rule: the probes' own pass asks its
