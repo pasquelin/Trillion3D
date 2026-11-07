@@ -76,6 +76,9 @@ export const float64 = (hex: string) => (
   bits.setBigUint64(0, BigInt(`0x${hex}`)),
   bits.getFloat64(0)
 )
+/** The box six `f64` bit patterns of sixteen hexadecimal digits write: the minimum corner, then the maximum. */
+export const boxOfWords = (hex: string) =>
+  [0, 1, 2, 3, 4, 5].map((at) => float64(hex.slice(16 * at, 16 * (at + 1))))
 /** Whether `slot` is 168 hexadecimal digits. */
 export const isSlot = (slot: unknown): slot is string =>
   typeof slot === 'string' && /^[0-9a-f]{168}$/.test(slot)
@@ -94,7 +97,7 @@ function slotPage(kind: PageKind, slot: unknown, parents = ''): TableSlot | null
   const bytes = parseInt(slot.slice(64, 72), 16)
   if (bytes === 0) return null
   const sha256 = slot.slice(0, 64)
-  const bounds = [0, 1, 2, 3, 4, 5].map((at) => float64(slot.slice(72 + 16 * at, 88 + 16 * at)))
+  const bounds = boxOfWords(slot.slice(72))
   const page = { url: `${kind.prefix}${sha256}.json`, bytes, sha256 }
   return { page, bounds, parents: eights(parents) }
 }

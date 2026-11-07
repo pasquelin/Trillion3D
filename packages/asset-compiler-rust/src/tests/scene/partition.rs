@@ -202,6 +202,30 @@ fn compiled_job(nodes: Vec<Value>, job: Value) -> (Options, Value, PathBuf) {
 }
 
 #[test]
+fn the_root_boxes_the_content_whole_where_a_cell_streams_by_a_box_it_passes() {
+    // A triangle whose centre lies in the cell past the origin, a quarter of it before: its cell's
+    // bounds stop at the cell, as a model centred on the origin's do, the object drawn whole.
+    let across = json!({"name": "across", "mesh": 0, "translation": [-0.25, 0.0, -0.25]});
+    let (_root, tables, _directory) = compiled(vec![across], false);
+    let root = &tables["partition"];
+    let at = |text: &str, rank: usize| {
+        let word = &text[rank * 16..(rank + 1) * 16];
+        f64::from_bits(u64::from_str_radix(word, 16).expect("hex"))
+    };
+    let content = root["content"].as_str().expect("content");
+    let whole: Vec<f64> = (0..6).map(|rank| at(content, rank)).collect();
+    assert_eq!(whole, [-0.25, 0.0, -0.25, 0.75, 1.0, -0.25]);
+    // A slot is its page's fingerprint and size, then its box.
+    let slots = root["pages"].as_array().expect("slots").iter();
+    let streamed = slots
+        .map(|slot| &slot.as_str().expect("slot")[72..])
+        .filter(|bounds| *bounds != "0".repeat(96))
+        .map(|bounds| at(bounds, 0))
+        .fold(f64::INFINITY, f64::min);
+    assert_eq!(streamed, 0.0, "the cells stream by a box the object passes");
+}
+
+#[test]
 fn objects_streaming_on_another_grid_have_cells_of_its_own() {
     // Sixteen placements on a row, 100 m apart, the odd ones named "far": on the default grid, 128
     // m cells, the even ones take a cell each; the far ones stream on a grid of 1024 m cells, which

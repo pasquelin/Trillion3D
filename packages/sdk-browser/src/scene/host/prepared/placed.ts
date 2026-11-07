@@ -2,8 +2,8 @@
  * The host meshes a partitioned scene draws its cells' nodes with: for each mesh the cells
  * place, one copy of each of its primitive meshes, hung on the scene root and placed by rows — its
  * association carries the instance buffer the cells write (`../../../geometry/partition/rows.ts`), so
- * its own pose is never read. It bounds itself by the box around every cell: the framing and the
- * bounds of a loaded model take the whole world, whichever cells are read.
+ * its own pose is never read. It bounds itself by the box around what the cells hold: the framing
+ * and the bounds of a loaded model take the whole world, whichever cells are read.
  *
  * Every row stands in the frame of the scene's graph, as a loaded model's mesh does
  * (`PlacementRows.local`): a palette it reads is read there. The rows carry the scene's animation

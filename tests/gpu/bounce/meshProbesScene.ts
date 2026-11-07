@@ -9,39 +9,12 @@ import { pathToFileURL } from 'node:url'
 import { measureOutput } from '../../../bench/core/paths.ts'
 import { compileFullCache } from '../../../scripts/native/native-compiler.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
-import { colour, packShapes, quad, type Shape, type Vec } from '../world/generatedShapes.ts'
+import { box, colour, packShapes, quad, type Vec } from '../world/generatedShapes.ts'
 
 /** Half the side of the ground, which lies in the plane `y = 0`. */
 const GROUND_HALF = 20
 /** The overhanging block: its corners. */
 const BLOCK = { low: [-2.5, 1, -2.5] as Vec, high: [2.5, 2, 2.5] as Vec }
-
-/** The box from `low` to `high`, six quads with their normals out: on each axis `a`, the face looks along `a`, its corners go round in the
- *  order of the axes `a + 1` then `a + 2`, whose cross product is `a`, and are reversed for the low face. */
-function box(low: Vec, high: Vec) {
-  const shape: Shape = { positions: [], normals: [], indices: [] }
-  for (let a = 0; a < 3; a++)
-    for (const side of [1, -1]) {
-      const [u, v] = [(a + 1) % 3, (a + 2) % 3]
-      const at = side > 0 ? high[a] : low[a]
-      const corners = [
-        [low[u], low[v]],
-        [high[u], low[v]],
-        [high[u], high[v]],
-        [low[u], high[v]],
-      ].map(([cu, cv]) => {
-        const point: Vec = [0, 0, 0]
-        point[a] = at
-        point[u] = cu
-        point[v] = cv
-        return point
-      })
-      const normal: Vec = [0, 0, 0]
-      normal[a] = side
-      quad(side > 0 ? corners : corners.reverse(), normal, shape)
-    }
-  return shape
-}
 
 /** The glTF of the ground and the block, and its binary, written in `directory`. */
 function writeSource(directory: string) {

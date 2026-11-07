@@ -86,11 +86,11 @@ fn the_root_has_one_size_whatever_the_world_and_every_page_its_limit() {
         fs::remove_dir_all(options.source.parent().expect("root")).expect("cleanup");
     }
     // Sixteen times the area at the same density: the whole tables keep their bytes, the root's
-    // lists with them: 1 885 bytes, one mesh placed under the scene and no HLOD named — the
-    // scheme's name and the main grid alone (FORMAT.md).
+    // lists with them: 1 994 bytes, one mesh placed under the scene and no HLOD named — the
+    // scheme's name, the main grid and the box of the content alone (FORMAT.md).
     let (small, large) = (size(&worlds[0].1), size(&worlds[1].1));
     assert_eq!(small, large, "the core does not grow with the world");
-    assert_eq!(size(&worlds[0].1["partition"]), 1_885, "the grids' root");
+    assert_eq!(size(&worlds[0].1["partition"]), 1_994, "the grids' root");
 }
 
 #[test]

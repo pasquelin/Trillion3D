@@ -1,7 +1,7 @@
 //! What the partition writes: one file per cell file, the pages of their records (`pages.rs`), and
 //! the root the core carries — its region pages, the partition's scheme, which the runtime tests
 //! and ranks its cells by, and every grid.
-use super::pages::{write_pages, MeshSlots, CELL_PAGES, GRIDS_CELL_PAGES};
+use super::pages::{box_bits, write_pages, MeshSlots, CELL_PAGES, GRIDS_CELL_PAGES};
 use super::*;
 
 /// The bit of a grid's flags in the root saying a load blocks on its slow streaming
@@ -24,7 +24,8 @@ const GRID_FLAT_UNLIKE: u32 = 4;
 /// does not lie flat — and the world bounds that cell streams by, the rank of the main grid it
 /// lies on when that is not the first (`main`), and its HLOD 0 cell with the bounds that cell
 /// streams by, its grid and the level of its cell there (`HlodNode`), or none for objects in no
-/// layer; the index pages it by the bounds holding both. The root adds whether the first grid
+/// layer; the index pages it by the bounds holding both. The root adds the box around the cells'
+/// content (`content`, six `f64` bit patterns), whether the first grid
 /// lies flat, every grid — the main ones first, how many they are (`mains`) when more than one,
 /// the pages then of the next version —, what each square grid whose wished cells pull in the
 /// coarser ones overlapping them finds those by (`CellGrid::coarser`), and the HLOD 0 cells'
@@ -63,6 +64,9 @@ pub(super) fn write_cells(
     // The HLOD 0 cells' count, in eight hexadecimal digits too.
     let leaves = hlod.iter().filter(|node| node.level == 0).count();
     let (listed, coarser) = grid_words(cells, hlod, grids);
+    // The box around what the cells hold, whole: a cell streams by a box its content may pass
+    // (`LooseGrid::streamed`, clipped by default), and a node is drawn whole.
+    root["content"] = json!(box_bits(cells.iter().map(|cell| &cell.content)));
     root["scheme"] = json!(partition.scheme.name());
     root["flat"] = json!(grids.main(0).grid.flat());
     root["hlod"] = json!({"grids": listed, "cells": format!("{:08x}", leaves), "coarser": coarser});

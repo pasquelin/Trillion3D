@@ -15,6 +15,7 @@ import { EngineError } from '../../contracts/cache.ts'
 import { PARTITION_SCHEMES, type PartitionScheme } from '../../contracts/partitionOptions.ts'
 import {
   eights,
+  boxOfWords,
   float64,
   hexes,
   isSlot,
@@ -121,7 +122,7 @@ export type CoarserGrid = { x: number; z: number; cells: number }
 
 /** The partition of a scene as its root gives it, before any page is read. */
 export interface TablePartition {
-  /** The box around every cell, at the poses the file declares. */
+  /** The box around what the cells hold, whole, at the poses the file declares (`TablePartitionRoot.content`). */
   bounds: readonly number[]
   /** The mesh ranks the cells place: each is drawn from rows, whatever cell brings it. */
   meshes: readonly number[]
@@ -163,6 +164,9 @@ export type TablePartitionRoot = {
   parents: readonly string[]
   meshes: readonly string[]
   cube: string
+  /** The box around what the cells hold, six `f64` bit patterns of sixteen hexadecimal digits. A cell streams by a box its
+   *  content may pass, so the slots' do not tell it. Tables of version 9 name none: the box around the slots' is read. */
+  content?: string
   /** The partition's scheme, one of `PARTITION_SCHEMES`. */
   scheme: PartitionScheme
   /** Whether the first grid lies flat on the ground. */
@@ -208,6 +212,7 @@ export function assertTablePartition(value: unknown): TablePartitionRoot | null 
     hexes(root.meshes, 16 + 8 * RUNGS) &&
     rankLists(root.parents, FAN_OUT) &&
     hexes([root.cube], 16) &&
+    (root.content === undefined || hexes([root.content], 6 * 16)) &&
     (PARTITION_SCHEMES as readonly unknown[]).includes(root.scheme) &&
     typeof root.flat === 'boolean' &&
     hlodShaped(root)
@@ -216,13 +221,16 @@ export function assertTablePartition(value: unknown): TablePartitionRoot | null 
   return root as TablePartitionRoot
 }
 
-/** The partition `root` gives before any page is read: its slots, the union of their boxes, the
+/** The partition `root` gives before any page is read: its slots, the box around what the cells hold, the
  *  meshes placed, their node counts and rows, the parents followed. */
 export function tablePartition(root: TablePartitionRoot): TablePartition {
   const pages = named(CELL_PAGES, root.pages, root.parents)
-  const bounds = [0, 1, 2, 3, 4, 5].map((axis) =>
-    (axis < 3 ? Math.min : Math.max)(...pages.map((slot) => slot.bounds[axis])),
-  )
+  const bounds =
+    root.content !== undefined
+      ? boxOfWords(root.content)
+      : [0, 1, 2, 3, 4, 5].map((axis) =>
+          (axis < 3 ? Math.min : Math.max)(...pages.map((slot) => slot.bounds[axis])),
+        )
   const listed = root.meshes.map(eights)
   const totals = new Map(listed.map(([mesh, total]) => [mesh, total]))
   const rows = new Map(listed.map(([mesh, , ...rungs]) => [mesh, rungs]))
