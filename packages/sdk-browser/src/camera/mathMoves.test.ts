@@ -84,6 +84,7 @@ test('writeEngineCamera: the orthographic view point keeps its float32', () => {
 
 test('framingFromBounds: its fixed direction has the same length', () => {
   assert.ok(Object.is(length3(0.85, 0.65, 1), hypot3(0.85, 0.65, 1)))
-  const framed = framingFromBounds(3, 1.5)
-  assert.ok(Object.is(framed.offset[2], (3 * 1.9) / hypot3(0.85, 0.65, 1)))
+  // 3 / sin(27.5°): the sphere fits whole at 55°.
+  const framed = framingFromBounds(3, 1.5, 55)
+  assert.ok(Math.abs(framed.offset[2] - 6.497041710600601 / hypot3(0.85, 0.65, 1)) < 1e-12)
 })
