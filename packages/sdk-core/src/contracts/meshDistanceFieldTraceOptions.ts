@@ -19,7 +19,8 @@ import {
  * - `meshDistanceFieldTrace` (`r.…TraceMeshSDFs`, off) and `meshDistanceFieldTraceAllow`
  *   (`r.…TraceMeshSDFs.Allow`, on, the quality's): whether the rays trace the meshes' fields; both must hold,
  *   and the device must grant the storage buffers a stage binds (nine the screen probes', ten the reflections'), else its
- *   rays go to the global field.
+ *   rays go to the global field, and the session is told once (a `mesh-trace-refused` warning), as it is of a grid whose
+ *   cells do not fit a binding.
  *   `meshDistanceFieldDetailTraces` (the show flag of the detail traces, on) is the view's own switch;
  * - `screenProbeMeshDistanceFieldTrace` (`r.…ScreenProbeGather.TraceMeshSDFs`, on),
  *   `reflectionMeshDistanceFieldTrace` (`r.…Reflections.TraceMeshSDFs`, on, the opaque rays only) and

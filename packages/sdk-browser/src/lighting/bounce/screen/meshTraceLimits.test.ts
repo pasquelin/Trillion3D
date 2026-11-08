@@ -11,7 +11,14 @@ import { reflectionMeshKernel } from '../../reflections/trace/meshes.ts'
 import { reflectionTraceShader } from '../../reflections/trace/trace.ts'
 import { traceLayouts } from '../../reflections/trace/traceBindings.ts'
 import { reflectionLayout, reflectionSceneLayout } from '../../reflections/reflectionPipelines.ts'
-import { meshStageKernel, meshTraceSettingsOf } from './meshStage.ts'
+import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
+import { sceneLayoutEntries } from '../../distanceField/sceneBindings.ts'
+import {
+  meshStageKernel,
+  meshStageOf,
+  meshTraceSettingsOf,
+  newMeshStageState,
+} from './meshStage.ts'
 import {
   REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
@@ -76,8 +83,13 @@ test("the reflections' trace of the meshes fits a device's storage buffers and h
   assert.deepEqual(layoutProblems(text, groups, 'traceReflectionMeshes'), [])
 })
 
-test('a device that grants less than a stage leaves its rays to the global field: no stage, no refusal', () => {
-  const rt = { context: { meshDistanceFieldTrace: true } } as never
+test('a device that grants less than a stage leaves its rays to the global field: no stage, no refusal, and it says so once', () => {
+  const told: { message: string; details: Record<string, unknown> }[] = []
+  const diag = {
+    engineDiagnostic: (_: string, message: string, details: Record<string, unknown>) =>
+      told.push({ message, details }),
+  }
+  const rt = { context: { meshDistanceFieldTrace: true }, diag } as never
   const stages = (maxStorageBuffersPerShaderStage: number) => {
     const device = { limits: { maxStorageBuffersPerShaderStage } } as never
     const { screenProbes, reflections } = meshTraceSettingsOf(rt, device)
@@ -95,4 +107,88 @@ test('a device that grants less than a stage leaves its rays to the global field
     screenProbes: false,
     reflections: false,
   })
+  stages(SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1)
+  assert.deepEqual(
+    told.map(({ details }) => [details.stage, details.wanted, details.granted]),
+    [
+      ['reflections', REFLECTION_MESH_TRACE_STORAGE_BUFFERS, SCREEN_MESH_TRACE_STORAGE_BUFFERS],
+      ['screenProbes', SCREEN_MESH_TRACE_STORAGE_BUFFERS, SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1],
+      ['reflections', REFLECTION_MESH_TRACE_STORAGE_BUFFERS, SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1],
+    ],
+    'each refusal once, a warning',
+  )
+  assert.ok(told.every(({ details }) => details.kind === 'warning'))
+  // Not asked, nothing refused is said.
+  const quiet = { context: {}, diag } as never
+  meshTraceSettingsOf(quiet, { limits: { maxStorageBuffersPerShaderStage: 4 } } as never)
+  assert.equal(told.length, 3)
+})
+
+test('a grid whose cells fill a binding leaves the rays to the global field and says so once', async () => {
+  const { device } = fakeDevice({
+    limits: { maxStorageBuffersPerShaderStage: 16, maxStorageBufferBindingSize: 100_000 },
+  })
+  const texture = device.createTexture({ size: [64, 64], format: 'rgba8unorm', usage: 4 })
+  const resources = (entries: GPUBindGroupLayoutEntry[]) =>
+    entries.map(({ binding, buffer, sampler }) => ({
+      binding,
+      resource: buffer
+        ? { buffer: device.createBuffer({ size: 256, usage: 64 | 128 }) }
+        : sampler
+          ? device.createSampler()
+          : texture.createView(),
+    }))
+  const told: string[] = []
+  const matrix = new Float32Array(16)
+  const rt = {
+    context: { freezeTemporalSequences: true },
+    diag: { engineDiagnostic: (_: string, message: string) => told.push(message) },
+    distanceFields: {
+      scene: {
+        meshes: {
+          count: 1,
+          generation: 1,
+          bindEntries: (first: number) => resources(sceneLayoutEntries(first)),
+        },
+      },
+    },
+    vis: {
+      gpuHiz: {
+        depth: () => ({ resources: resources(hizDepthEntries(0, 2)).map((e) => e.resource) }),
+      },
+    },
+    run: {
+      gate: { cam: { world: matrix, projection: matrix, near: 0.1, far: 100, perspective: 1 } },
+    },
+    gpu: { targetSize: [4096, 4096], allocatedSize: [4096, 4096] },
+  } as never
+  const state = newMeshStageState()
+  const kernel = { ready: true } as never
+  const settings = meshTraceSettingsOf({ context: {}, diag: {} } as never, device)
+  for (let turn = 0; turn < 40 && !told.length; turn++) {
+    const stage = meshStageOf(
+      rt,
+      device,
+      device.createCommandEncoder(),
+      state,
+      kernel,
+      settings,
+      matrix,
+      {} as never,
+    )
+    assert.equal(stage, undefined)
+    await new Promise((done) => setImmediate(done))
+  }
+  meshStageOf(
+    rt,
+    device,
+    device.createCommandEncoder(),
+    state,
+    kernel,
+    settings,
+    matrix,
+    {} as never,
+  )
+  assert.equal(told.length, 1, 'once')
+  assert.match(told[0]!, /do not fit a binding: the rays march the global field alone/)
 })
