@@ -18,22 +18,22 @@
 //! yielding: a model's cameras and lights.
 use super::*;
 use crate::plugins::scene::convert::SceneTables;
-use crate::plugins::scene::pour::{array, index, pour, Poured, Unpoured};
-use crate::{hash_file, CompilerError};
+use crate::plugins::scene::pour::{array, pour, retarget, Poured, Rule, Unpoured};
+use crate::CompilerError;
 use std::{collections::HashMap, fs, time::Instant};
 
 mod read;
+mod walk;
 
 use read::{read_world, Actor};
+use walk::{count_left_out, walk, Model, KEPT_EXTENSIONS};
 
 pub(super) static WORLD: World = World;
 pub(super) struct World;
 /// Format name, as it travels in the manifest and in the cache key.
-const NAME: &str = "world";
+pub(super) const NAME: &str = "world";
 /// The file extension of a world.
 const EXTENSION: &str = "t3dworld";
-/// The `extras` key every node an actor pours carries its id under.
-pub(crate) const ACTOR_EXTRA: &str = "actor";
 
 impl Plugin for World {
     fn name(&self) -> &'static str {
@@ -66,11 +66,7 @@ impl ScenePlugin for World {
 }
 
 /// The refusal of `actor`'s, its message naming it first.
-pub(crate) fn refused(
-    code: &'static str,
-    actor: &str,
-    why: impl std::fmt::Display,
-) -> CompilerError {
+fn refused(code: &'static str, actor: &str, why: impl std::fmt::Display) -> CompilerError {
     CompilerError::new(code, format!("world actor \"{actor}\": {why}"))
 }
 
@@ -80,28 +76,16 @@ fn is_world(path: &Path) -> bool {
         .is_some_and(|kind| kind.eq_ignore_ascii_case(EXTENSION))
 }
 
-/// A model as actors place it: poured once, then the nodes its scene reaches, in its order, and
-/// its roots.
-struct Model {
-    poured: Poured,
-    kept: Vec<usize>,
-    roots: Vec<usize>,
-}
-
 /// Reads the world and writes its conversion into the cache. Nothing is written beside it.
 fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Result<PathBuf> {
     let started = Instant::now();
-    let worlds: Vec<_> = request
-        .inputs
-        .iter()
-        .filter(|input| is_world(input))
-        .collect();
-    let file = *single_input(&worlds, NAME, ".t3dworld world")?;
+    // The router hands a world its world files alone, the source's or its folder's top's.
+    let file = single_input(request.inputs, NAME, ".t3dworld world")?;
     let root = crate::compiler::source::safe_path::parent_or_dot(file).to_path_buf();
     let bytes = fs::read(file)?;
     let actors = read_world(&bytes, &root)?;
     let mut scene = SceneTables::new(plugin);
-    scene.read_source(file, bytes.len(), &hash_file(file)?);
+    scene.read_source(file, bytes.len(), &crate::hash(&bytes));
     let mut models: HashMap<PathBuf, Model> = HashMap::new();
     for actor in &actors {
         cancel::check(request.cancelled)?;
@@ -124,73 +108,50 @@ fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Result<PathB
 
 /// The model `actor` places, poured and walked once: refused, naming the actor, when no driver
 /// reads it, its images lie outside the world's directory, its hierarchy does not compose, or it
-/// holds what the world cannot place yet (`unsupported`).
+/// holds what the world cannot place yet (`unsupported`). A cancelled job is refused as such.
 fn model(
     actor: &Actor,
     request: &SceneRequest<'_>,
     scene: &mut SceneTables,
     root: &Path,
 ) -> Result<Model> {
-    let poured = pour(&actor.model, request, scene, root, NAME)
-        .map_err(|unpoured| unpoured_refusal(actor, unpoured))?;
+    let poured = match pour(&actor.model, request, scene, root) {
+        Ok(poured) => poured,
+        Err(unpoured) => {
+            cancel::check(request.cancelled)?;
+            return Err(unpoured_refusal(actor, unpoured));
+        }
+    };
     if !poured.served {
         let why = "its model's images lie outside the world's directory (a model in an archive)";
         return Err(refused("IMPORT_ERROR", &actor.id, why));
     }
-    unsupported(actor, &poured.gltf)?;
-    let invalid = |e: CompilerError| {
-        let why = format!("its model's hierarchy does not compose ({})", e.message);
-        refused("IMPORT_ERROR", &actor.id, why)
-    };
-    let nodes = array(&poured.gltf, "nodes");
-    let roots =
-        crate::compiler::source::nodes::scene_roots(&poured.gltf, nodes).map_err(invalid)?;
-    let (reached, _) =
-        crate::compiler::source::nodes::scene_nodes(&poured.gltf).map_err(invalid)?;
-    Ok(Model {
-        poured,
-        kept: reached.into_iter().collect(),
-        roots,
-    })
+    let model = walk(actor, poured)?;
+    count_left_out(&model, scene);
+    Ok(model)
 }
 
 /// The refusal of a model the actor places that did not pour.
-fn unpoured_refusal(actor: &Actor, Unpoured { code, note }: Unpoured) -> CompilerError {
+fn unpoured_refusal(actor: &Actor, unpoured: Unpoured) -> CompilerError {
     let model = actor.model.display();
-    let why = note.unwrap_or_else(|| format!("{model}: {code}"));
-    refused(
-        "IMPORT_ERROR",
-        &actor.id,
-        format!("its model is not read ({why})"),
-    )
-}
-
-/// The node extensions a placed node keeps as they are: they name no table of the model.
-const KEPT_EXTENSIONS: [&str; 1] = ["KHR_node_visibility"];
-/// The node extensions a placed node leaves out, counted: the cells never hold lights.
-const LIGHTS: &str = "KHR_lights_punctual";
-
-/// A model that skins, animates, or whose nodes carry an extension the world does not place yet
-/// (instances, strands, bodies: they name tables of the model the pour does not shift) is
-/// refused: its bones, clips, copies or strands would be lost, so it stays an object of its own.
-fn unsupported(actor: &Actor, gltf: &Value) -> Result<()> {
-    let extension = array(gltf, "nodes").iter().find_map(|node| {
-        (node["extensions"].as_object().into_iter().flatten())
-            .map(|(name, _)| name.as_str())
-            .find(|name| *name != LIGHTS && !KEPT_EXTENSIONS.contains(name))
-    });
-    let what = if !array(gltf, "skins").is_empty() {
-        "skins".to_string()
-    } else if !array(gltf, "animations").is_empty() {
-        "animates".to_string()
-    } else if let Some(extension) = extension {
-        format!("carries {extension} on a node")
-    } else {
-        return Ok(());
+    // What the model's driver or reading refuses keeps its code: the budget, a required extension.
+    let (code, why) = match unpoured {
+        Unpoured::NestedScene => (
+            "IMPORT_ERROR",
+            format!(
+                "{model} places models itself (a world, a Unity scene), and a world places none"
+            ),
+        ),
+        Unpoured::ImportFailed(code, note) => (code, note),
+        Unpoured::Refused(error) => (error.code, error.message),
+        other => (
+            "IMPORT_ERROR",
+            other
+                .note()
+                .unwrap_or_else(|| format!("{model} does not read back")),
+        ),
     };
-    let why =
-        format!("its model {what}; such a model stays an object of its own, outside the world");
-    Err(refused("WORLD_ACTOR_UNSUPPORTED", &actor.id, why))
+    refused(code, &actor.id, format!("its model is not read ({why})"))
 }
 
 /// Copies the model's nodes its scene reaches under a node named by the actor's id, each its own
@@ -199,64 +160,52 @@ fn unsupported(actor: &Actor, gltf: &Value) -> Result<()> {
 fn place(actor: &Actor, model: &Model, scene: &mut SceneTables) {
     let nodes = array(&model.poured.gltf, "nodes");
     let base = scene.nodes.len();
-    let mut ranks = vec![None; nodes.len()];
-    for (at, rank) in model.kept.iter().enumerate() {
-        ranks[*rank] = Some(base + at);
-    }
+    let ranks: Vec<usize> = model.at.iter().map(|at| base + at).collect();
     for rank in &model.kept {
-        let node = &nodes[*rank];
-        let mut copy = serde_json::Map::new();
-        for key in [
-            "name",
-            "matrix",
-            "translation",
-            "rotation",
-            "scale",
-            "weights",
-        ] {
-            if let Some(value) = node.get(key) {
-                copy.insert(key.into(), value.clone());
-            }
-        }
-        let mesh = index(&node["mesh"], &model.poured.meshes);
-        if let Some(mesh) = mesh {
-            copy.insert("mesh".into(), json!(mesh));
-        }
-        let children: Vec<usize> = (node["children"].as_array().into_iter().flatten())
-            .filter_map(|child| ranks.get(child.as_u64()? as usize).copied().flatten())
-            .collect();
-        if !children.is_empty() {
-            copy.insert("children".into(), json!(children));
-        }
-        if node.get("camera").is_some() {
-            scene.report.add("world-model-camera");
-        }
-        let extensions = node["extensions"].as_object();
-        if extensions.is_some_and(|e| e.contains_key(LIGHTS)) {
-            scene.report.add("world-model-light");
-        }
-        let kept: serde_json::Map<String, Value> = (extensions.into_iter().flatten())
-            .filter(|(name, _)| KEPT_EXTENSIONS.contains(&name.as_str()))
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect();
-        if !kept.is_empty() {
-            copy.insert("extensions".into(), Value::Object(kept));
-        }
-        copy.insert(
-            "extras".into(),
-            actor.extras(node.get("extras"), mesh.is_some()),
-        );
-        scene.node(Value::Object(copy));
+        let mut node = copy_node(&nodes[*rank], model, &ranks);
+        let drawn = node.get("mesh").is_some() && model.still[*rank];
+        node["extras"] = actor.extras(nodes[*rank].get("extras"), drawn);
+        scene.node(node);
     }
-    let mut roots: Vec<usize> = Vec::new();
-    for root in model.roots.iter().filter_map(|root| ranks[*root]) {
-        if !roots.contains(&root) {
-            roots.push(root);
-        }
-    }
+    let roots: Vec<usize> = model.roots.iter().map(|root| ranks[*root]).collect();
     let mut node = actor.transform.clone();
     node.insert("name".into(), json!(actor.id));
     node.insert("children".into(), json!(roots));
     node.insert("extras".into(), actor.extras(None, false));
     scene.node(Value::Object(node));
+}
+
+/// A model node as the world places it: its name, transform, weights and kept extensions, its
+/// mesh and children shifted to their scene ranks (`ranks`, by model rank).
+fn copy_node(node: &Value, model: &Model, ranks: &[usize]) -> Value {
+    let mut copy = serde_json::Map::new();
+    for key in [
+        "name",
+        "matrix",
+        "translation",
+        "rotation",
+        "scale",
+        "weights",
+        "mesh",
+        "children",
+    ] {
+        if let Some(value) = node.get(key) {
+            copy.insert(key.into(), value.clone());
+        }
+    }
+    let kept: serde_json::Map<String, Value> =
+        (node["extensions"].as_object().into_iter().flatten())
+            .filter(|(name, _)| KEPT_EXTENSIONS.contains(&name.as_str()))
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect();
+    if !kept.is_empty() {
+        copy.insert("extensions".into(), Value::Object(kept));
+    }
+    let mut copy = Value::Object(copy);
+    let rules = [
+        Rule::key("mesh", &model.poured.meshes),
+        Rule::list("children", ranks),
+    ];
+    retarget(&mut copy, &rules);
+    copy
 }

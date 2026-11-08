@@ -75,5 +75,7 @@ fn traverse(world: &mut World<'_>, file: &Path) -> Result<()> {
     for root in roots {
         builder.transform(&document, root, &dropped, &changes, 0);
     }
-    Ok(())
+    // A cancellation is said as every driver says it (`cancel`), whatever model it stopped.
+    crate::plugins::scene::cancel::check(builder.world.request.cancelled)?;
+    builder.models.refused.take().map_or(Ok(()), Err)
 }

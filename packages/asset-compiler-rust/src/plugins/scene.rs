@@ -49,6 +49,10 @@ pub use route::{prepare_source, route, Routed, RoutedSource};
 /// Version of the scene driver contract. Changing it requires rereading every driver.
 pub const VERSION: &str = "scene-plugin-2";
 
+/// The `extras` key every node a world's actor pours carries the actor's id under (`world`): a
+/// refusal of the node names the actor by it.
+pub(crate) const ACTOR_EXTRA: &str = "actor";
+
 /// The registry: one driver per format. Adding a format means a module and a line here.
 pub static PLUGINS: &[&dyn ScenePlugin] = &[
     &gltf::GLTF,

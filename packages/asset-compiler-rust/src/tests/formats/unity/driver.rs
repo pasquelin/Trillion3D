@@ -1,25 +1,11 @@
 //! What the Unity driver recognises and what it refuses. The golden scene is in
 //! `golden.rs`: here only the inputs that yield no scene are fixed.
 use super::*;
-use plugins::scene::{route, PreparedScene, Routed, SceneRequest};
+use plugins::scene::{route, PreparedScene, Routed};
 
-/// Passes the source through the router then the driver it picks, as the compiler does.
+/// The Unity `source` converted, its intermediate scene's directory.
 fn prepare(source: &Path, cache: &Path) -> std::result::Result<PathBuf, (&'static str, String)> {
-    let prepared = match route(source).map_err(|error| (error.code, error.message))? {
-        Routed::Driver(plugin, inputs) => {
-            assert_eq!(plugin.name(), "unity", "{}", source.display());
-            plugin.prepare(&SceneRequest {
-                source,
-                inputs: &inputs,
-                cache,
-                cancelled: &AtomicBool::new(false),
-                progress: &|_| {},
-                ram_budget: crate::tests::RAM_BUDGET,
-            })
-        }
-        Routed::Manifest => panic!("routed to the manifest"),
-    };
-    match prepared.map_err(|error| (error.code, error.message))? {
+    match crate::tests::formats::prepared_by("unity", source, cache)? {
         PreparedScene::Converted { directory, .. } => Ok(directory),
         _ => panic!("the unity plugin always converts"),
     }

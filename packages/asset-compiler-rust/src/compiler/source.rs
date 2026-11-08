@@ -26,8 +26,8 @@ mod tests;
 /// A glTF document, `.gltf` with its sidecars or GLB, as every reader takes it: its JSON, its
 /// buffers as one binary (`concat_gltf_buffers`), each buffer's offset in it, the digest of each
 /// sidecar, and the bytes the JSON itself weighs. The compiler decodes compression before it
-/// flattens the views (`load_model_file`); a reader that decodes none flattens at once
-/// (`flat_document`).
+/// flattens the views (`load_model_file`, `decoded_document`); a reader that decodes none flattens
+/// at once (`flat_document`).
 pub(crate) struct Document {
     pub(crate) g: Value,
     pub(crate) binary: Binary,
@@ -60,13 +60,31 @@ pub(crate) fn read_document(
 }
 
 /// The document at `path` with every view on buffer 0, for a reader that decodes no compression:
-/// the reference tracer (`oracle`) and a Unity model's tables.
+/// the reference tracer (`oracle`) and tests.
+#[cfg(any(test, feature = "oracle"))]
 pub(crate) fn flat_document(path: &Path) -> Result<(Value, Binary)> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let mut document = read_document(dir, map_source(path)?, None)?;
     let length = document.binary.bytes().len();
     flatten_buffer_views(&mut document.g, &document.offsets, length)?;
     Ok((document.g, document.binary))
+}
+
+/// The document at `path` read as a compiled model's is (`load::decode`): what a scene pours of a
+/// model names its own bytes, never a codec's. Yields it, its binary, and the extensions skipped.
+pub(crate) fn decoded_document(
+    path: &Path,
+    budget: &load::compressed::Budget<'_>,
+) -> Result<(Value, Binary, usize)> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let Document {
+        mut g,
+        binary,
+        mut offsets,
+        ..
+    } = read_document(dir, map_source(path)?, None)?;
+    let (binary, skipped) = load::decode(&mut g, binary, &mut offsets, budget)?;
+    Ok((g, binary, skipped))
 }
 
 pub(crate) fn is_glb(bytes: &[u8]) -> bool {

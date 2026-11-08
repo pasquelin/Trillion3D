@@ -2,7 +2,7 @@
 //! skinned object stays a plain one, and where the cell of each draws it — the row it takes
 //! (`Row`), its world box, its box in the frame of the core node its row hangs under, and whether it
 //! may take an HLOD layer.
-use super::boxes::{carried, mesh_boxes, morphing};
+use super::boxes::{self, carried, mesh_boxes, morphing, moves};
 use super::candidates::Row;
 use super::scene::{named, still_nodes};
 use super::*;
@@ -11,7 +11,7 @@ use crate::compiler::tables::motion::{
     bank::{animated_bounds, Banked},
     moved,
 };
-use crate::physics_cook::{declared_motion, declared_soft};
+use crate::physics_cook::declared_motion;
 use trillion3d_math::geometry::box_transform::box_transform;
 use trillion3d_math::matrix::IDENTITY;
 
@@ -23,8 +23,8 @@ fn simulated(source: &Value) -> (BTreeSet<usize>, BTreeSet<usize>) {
     let moving: BTreeSet<usize> = (0..nodes.len())
         .filter(|&id| declared_motion(&nodes[id]))
         .collect();
-    let soft = (0..nodes.len()).filter(|&id| declared_soft(&nodes[id]).is_some());
-    (soft.chain(moving.iter().copied()).collect(), moving)
+    let simulated = (0..nodes.len()).filter(|&id| boxes::simulated(&nodes[id]));
+    (simulated.collect(), moving)
 }
 
 /// A candidate placed: its row, its world box, its local box, and whether it may take an HLOD layer.
@@ -168,9 +168,7 @@ impl<'a> Placing<'a> {
         let (table, mesh) = (self.table, self.mesh_of(id));
         let node = &table[id];
         let mesh_box = self.boxes.get(mesh).copied().flatten();
-        let animated = !node["skin"].is_null()
-            || self.morphs.get(mesh) == Some(&true)
-            || !node["weights"].is_null()
+        let animated = moves(node, &self.morphs)
             || self.moved.contains(&id)
             || self.simulated.contains(&id)
             || self.named.contains(&id);

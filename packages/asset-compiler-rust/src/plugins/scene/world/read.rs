@@ -1,6 +1,5 @@
 //! Reading a world file: its actors, each checked, a refusal naming the actor that does not read.
 use super::*;
-use crate::compiler::args::objects::ObjectSettings;
 use crate::compiler::source::safe_path::safe_relative;
 use crate::compiler::validate::Fields;
 use serde_json::Map;
@@ -11,7 +10,7 @@ const WORLD: Fields = Fields("INVALID_WORLD");
 /// The fields a world file holds.
 const WORLD_FIELDS: [&str; 2] = ["format", "actors"];
 /// The `format` a world file names.
-pub(crate) const WORLD_FORMAT: &str = "trillion3d-world-1";
+const WORLD_FORMAT: &str = "trillion3d-world-1";
 /// The fields an actor holds.
 const ACTOR_FIELDS: [&str; 7] = [
     "id",
@@ -84,14 +83,10 @@ pub(super) fn read_world(bytes: &[u8], root: &Path) -> Result<Vec<Actor>> {
 /// Actor `at` of the list.
 fn read_actor(value: &Value, at: usize, root: &Path) -> Result<Actor> {
     let what = format!("actors[{at}]");
-    let id = (value
-        .get("id")
-        .map(|id| WORLD.text(Some(id), &format!("{what}.id"))))
-    .unwrap_or_else(|| Err(WORLD.bad(format!("{what}.id is not a string"))))
-    .ok()
-    .filter(|id| !id.is_empty())
-    .ok_or_else(|| WORLD.bad(format!("world: {what}.id must be a text, not empty")))?
-    .to_string();
+    let id = (WORLD.text(value.get("id"), "id").ok())
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| WORLD.bad(format!("world: {what}.id must be a text, not empty")))?
+        .to_string();
     let bad = |why: String| refused("INVALID_WORLD", &id, why);
     let map = WORLD
         .known(value, &ACTOR_FIELDS, "the actor")
@@ -110,12 +105,16 @@ fn read_actor(value: &Value, at: usize, root: &Path) -> Result<Actor> {
         return Err(bad(format!("source {relative} names no file")));
     }
     let transform = transform(map).map_err(|e| bad(e.message))?;
+    let names: Vec<&str> = [crate::HLOD_MARK]
+        .into_iter()
+        .chain(crate::OBJECT_SETTINGS)
+        .collect();
     let mut settings = match map.get("settings") {
         None | Some(Value::Null) => Map::new(),
-        Some(settings) => WORLD
-            .object(settings, "settings")
-            .map_err(|e| bad(e.message))?
-            .clone(),
+        Some(settings) => (WORLD
+            .known(settings, &names, "settings")
+            .map_err(|e| bad(e.message))?)
+        .clone(),
     };
     let layer = settings.remove(crate::HLOD_MARK);
     if let Some(layer) = &layer {
@@ -123,11 +122,12 @@ fn read_actor(value: &Value, at: usize, root: &Path) -> Result<Actor> {
             .text(Some(layer), "settings.hlod")
             .map_err(|e| bad(e.message))?;
     }
-    // The settings read as `objectSettings` reads its own: a key or a value it refuses is the
-    // actor's refusal, here, rather than a node's at the compile.
-    ObjectSettings::read(Some(&Value::Object(settings.clone()))).map_err(bad)?;
+    // The values read as a node's own settings are read at the compile: one that does not read is
+    // the actor's refusal, here.
+    crate::compiler::args::objects::ObjectSettings::check_own(&settings, "settings.")
+        .map_err(|e| bad(e.message))?;
     let mut extras = settings;
-    extras.insert(ACTOR_EXTRA.into(), json!(id));
+    extras.insert(crate::plugins::scene::ACTOR_EXTRA.into(), json!(id));
     Ok(Actor {
         id,
         model,
@@ -147,29 +147,24 @@ fn transform(map: &Map<String, Value>) -> Result<Map<String, Value>> {
         );
     }
     let mut out = Map::new();
-    if let Some(matrix) = map.get("matrix") {
-        out.insert(
-            "matrix".into(),
-            json!(WORLD.numbers::<16>(Some(matrix), "matrix")?),
-        );
-    }
-    if let Some(value) = map.get("translation") {
-        out.insert(
-            "translation".into(),
-            json!(WORLD.numbers::<3>(Some(value), "translation")?),
-        );
-    }
-    if let Some(value) = map.get("rotation") {
-        out.insert(
-            "rotation".into(),
-            json!(WORLD.numbers::<4>(Some(value), "rotation")?),
-        );
-    }
-    if let Some(value) = map.get("scale") {
-        out.insert(
-            "scale".into(),
-            json!(WORLD.numbers::<3>(Some(value), "scale")?),
-        );
-    }
+    put::<16>(map, &mut out, "matrix")?;
+    put::<3>(map, &mut out, "translation")?;
+    put::<4>(map, &mut out, "rotation")?;
+    put::<3>(map, &mut out, "scale")?;
     Ok(out)
+}
+
+/// `map`'s `key`, `N` finite numbers, into `out`, when `map` holds it.
+fn put<const N: usize>(
+    map: &Map<String, Value>,
+    out: &mut Map<String, Value>,
+    key: &str,
+) -> Result<()> {
+    if let Some(value) = map.get(key) {
+        out.insert(
+            key.into(),
+            json!(WORLD.numbers::<N>(Some(value), key)?.to_vec()),
+        );
+    }
+    Ok(())
 }
