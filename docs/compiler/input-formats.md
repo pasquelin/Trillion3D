@@ -50,14 +50,18 @@ Given as the source file, or as the folder whose top holds it (the models under 
   world; `matrix` (16 numbers) or `translation`, `rotation` (x, y, z, w), `scale`.
 - `settings`: the HLOD layer under `hlod` (the node mark), then the object settings by their
   `objectSettings` names (`spatiallyLoaded`, `drawDistance`, `runtimeGrid`, `farField`,
-  `hlodInclude`, `hlodInstance`, `skinnedInstance`). A job's `objectSettings` rule still wins over
-  them.
+  `hlodInclude`, `hlodInstance`, `skinnedInstance`), checked when the world is read. A job's
+  `objectSettings`, its rules and its scene-wide settings, win over them. The layer marks the nodes
+  that draw.
 - A model placed by several actors is read once, its meshes shared. Its whole hierarchy is copied
   under a node named by the actor's id; every node an actor pours carries `extras.actor`, its id,
   and its settings. A rule names an actor by `{"extras": {"actor": "chair-1"}}`, a node of a placed
   model by that and its name (`{"node": "Chair", "extras": {"actor": "chair-1"}}`): two models that
   each hold a `Chair` never mix. At run time the actor is the node named by its id, a hit's node
   under it.
+- A model's geometry comes in metres from its driver; its node extensions other than
+  `KHR_node_visibility` and its lights refuse it (`WORLD_ACTOR_UNSUPPORTED`); a model in an
+  archive, whose images lie outside the world's folder, is refused.
 - A model's own compile options (its `.compile.json`) are not read: the world's job and the actors'
   settings name everything.
 - Refused, naming the actor (`world actor "<id>": …`): `INVALID_WORLD` (a file or an actor that
