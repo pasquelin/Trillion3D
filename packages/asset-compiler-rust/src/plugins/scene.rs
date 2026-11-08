@@ -28,6 +28,7 @@ mod ngon;
 mod normals;
 mod obj;
 mod output;
+mod pour;
 mod prepared;
 mod request;
 mod route;
@@ -37,6 +38,7 @@ mod unity;
 mod unitypackage;
 mod usd;
 mod usdz;
+mod world;
 mod zip;
 
 pub(crate) use output::{scene_output_fields, SceneOutput};
@@ -60,6 +62,7 @@ pub static PLUGINS: &[&dyn ScenePlugin] = &[
     &usd::USD,
     &usdz::USDZ,
     &ma::MA,
+    &world::WORLD,
 ];
 
 /// Directory against which relative image URIs of a source resolve: the source itself when it

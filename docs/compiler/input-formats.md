@@ -21,6 +21,7 @@ document carrying a YAML anchor or alias, which Unity never writes, is unreadabl
 | `.blend` | `blend` | Documented SDNA, no GPL imposed; reader written here | All but Blender 2.8–5.x meshes, UVs, instances, Principled BSDF |
 | Maya ASCII | `ma` | Public MEL command docs; no script executed | Commands outside the read subset |
 | Unity `.unity`, `.prefab`, `.mat`, `.meta` | `unity` | Documented YAML subset; data only | Scripts |
+| World `.t3dworld` | `world` | JSON written here; each actor's model read by its own driver | Skinned, animated or node-instanced models refused; models' cameras and lights |
 | `.unitypackage`, ZIP | `unitypackage`, `zip` | tar.gz and ZIP; each file keeps its license | Encrypted archives refused |
 | PNG, JPEG, TGA, TIFF, BMP, GIF | one each | Open specifications | Animated GIF, BMP masks above 8 bits |
 | OpenEXR, Radiance HDR | `exr`, `hdr` | BSD-3 `exr` crate; HDR reader written here; held in half-float | As a metal-roughness, normal, occlusion or height map |
@@ -30,6 +31,39 @@ document carrying a YAML anchor or alias, which Unity never writes, is unreadabl
 
 Not read: `.uasset` / `.umap`, `.max`, `.mb`, native SpeedTree, Substance `.sbsar`, CAD (`.step`,
 `.3dm`), point clouds, HEIC. Export to one of the formats above.
+
+## World files
+
+A world (`.t3dworld`) places models as actors, and compiles as one model: its cells, its HLOD and
+its partition built over all of them (`hlod`, `partitionGrids`, `objectSettings`, as for any model).
+Given as the source file, or as the folder whose top holds it (the models under it are its inputs).
+
+```json
+{ "format": "trillion3d-world-1",
+  "actors": [
+    { "id": "chair-1", "source": "Models/Chair/chair.glb",
+      "translation": [5, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1],
+      "settings": { "hlod": "Far", "spatiallyLoaded": true, "hlodInclude": true } } ] }
+```
+
+- `id`: a text, unique; `source`: a model file under the world's folder, in any format above but a
+  world; `matrix` (16 numbers) or `translation`, `rotation` (x, y, z, w), `scale`.
+- `settings`: the HLOD layer under `hlod` (the node mark), then the object settings by their
+  `objectSettings` names (`spatiallyLoaded`, `drawDistance`, `runtimeGrid`, `farField`,
+  `hlodInclude`, `hlodInstance`, `skinnedInstance`). A job's `objectSettings` rule still wins over
+  them.
+- A model placed by several actors is read once, its meshes shared. Its whole hierarchy is copied
+  under a node named by the actor's id; every node an actor pours carries `extras.actor`, its id,
+  and its settings. A rule names an actor by `{"extras": {"actor": "chair-1"}}`, a node of a placed
+  model by that and its name (`{"node": "Chair", "extras": {"actor": "chair-1"}}`): two models that
+  each hold a `Chair` never mix. At run time the actor is the node named by its id, a hit's node
+  under it.
+- A model's own compile options (its `.compile.json`) are not read: the world's job and the actors'
+  settings name everything.
+- Refused, naming the actor (`world actor "<id>": …`): `INVALID_WORLD` (a file or an actor that
+  does not read), `IMPORT_ERROR` (a model no driver reads), `WORLD_ACTOR_UNSUPPORTED` (a model
+  that skins, animates or instances its nodes: it stays an object of its own). A model's cameras
+  and lights are left out, counted (`world-model-camera`, `world-model-light`).
 
 ## glTF buffers, primitive modes and required extensions
 

@@ -2535,6 +2535,38 @@
       "message": "A masked material reads its base map at a texture set past the eighth, so the rays cut it by the first set.",
       "cause": "The `texCoord` of the material's base colour texture (or of its `KHR_texture_transform`) is 8 or more, while a vertex carries at most the sets TEXCOORD_0 to TEXCOORD_7; the set is not carried, the report names the material and the model compiles",
       "action": "Export the model again with the material's base colour texture on one of the sets 0 to 7."
+    },
+    {
+      "id": "T3D-E109",
+      "code": "INVALID_WORLD",
+      "level": "error",
+      "message": "A world file does not read.",
+      "cause": "A `.t3dworld` file that is not the JSON of a world (`format` `trillion3d-world-1`, a list of `actors`), or an actor in it with an id empty or given twice, a source outside the world's folder or naming no file, a transform that is not finite, or a setting the engine does not name; the message names the actor",
+      "action": "Fix the actor the message names in the world file."
+    },
+    {
+      "id": "T3D-E110",
+      "code": "WORLD_ACTOR_UNSUPPORTED",
+      "level": "error",
+      "message": "A world's actor places a model the world cannot hold.",
+      "cause": "An actor whose model skins, animates or instances its nodes (`EXT_mesh_gpu_instancing`): its bones, clips or copies would be lost in the world; the message names the actor",
+      "action": "Place that model as an object of its own, outside the world."
+    },
+    {
+      "id": "T3D-W237",
+      "code": "world-model-camera",
+      "level": "warn",
+      "message": "A camera of a model a world places was left out.",
+      "cause": "A node of a model an actor places carries a camera; the world keeps the node, not its camera",
+      "action": "Place the camera in the scene, outside the world."
+    },
+    {
+      "id": "T3D-W238",
+      "code": "world-model-light",
+      "level": "warn",
+      "message": "A light of a model a world places was left out.",
+      "cause": "A node of a model an actor places carries a punctual light; the world keeps the node, not its light, and the cells never hold lights",
+      "action": "Place the light in the scene, outside the world."
     }
   ]
 }

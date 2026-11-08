@@ -1,14 +1,15 @@
 //! Pouring an already converted model into the scene under construction.
 //!
-//! A model referenced by the Unity scene is read by the driver of its format — never by this
-//! one — and yields a complete glTF. Pouring it here is copying its tables while shifting each
+//! A model a scene places (a Unity scene's, a world's actor) is read by the driver of its format
+//! and yields a complete glTF. Pouring it here is copying its tables while shifting each
 //! rank, once per model: later instances reuse the same meshes. No vertex is retouched, no
 //! image is re-encoded; only image URIs change, to stay relative to the served directory.
 use super::*;
 
 /// Copies the model's tables into the scene. `prefix` is the path of the model's directory,
 /// relative to the served directory: the model's images are named there.
-pub(super) fn merge(gltf: &Value, bin: &[u8], prefix: &str, scene: &mut SceneTables) -> Parts {
+/// Yields the scene rank of each model mesh.
+pub(super) fn merge(gltf: &Value, bin: &[u8], prefix: &str, scene: &mut SceneTables) -> Vec<usize> {
     let views = merge_views(gltf, bin, scene);
     let accessors = merge_table(
         gltf,
@@ -40,10 +41,10 @@ pub(super) fn merge(gltf: &Value, bin: &[u8], prefix: &str, scene: &mut SceneTab
     merge_meshes(gltf, &accessors, &materials, scene)
 }
 
-pub(super) fn array<'a>(gltf: &'a Value, name: &str) -> &'a [Value] {
+pub(crate) fn array<'a>(gltf: &'a Value, name: &str) -> &'a [Value] {
     gltf[name].as_array().map_or(&[][..], Vec::as_slice)
 }
-pub(super) fn index(value: &Value, map: &[usize]) -> Option<usize> {
+pub(crate) fn index(value: &Value, map: &[usize]) -> Option<usize> {
     map.get(value.as_u64()? as usize).copied()
 }
 
@@ -108,7 +109,7 @@ fn merge_images(
     )
 }
 
-/// Model meshes, and the triangle count of each. A primitive's accessor ranks are its
+/// Model meshes, and the triangle count of each, their scene ranks yielded. A primitive's accessor ranks are its
 /// attributes, its indices and those of each morph target; its material comes from the other
 /// table.
 fn merge_meshes(
@@ -116,7 +117,7 @@ fn merge_meshes(
     accessors: &[usize],
     materials: &[usize],
     scene: &mut SceneTables,
-) -> Parts {
+) -> Vec<usize> {
     let rules = [
         Rule::members("attributes", accessors),
         Rule::members("targets", accessors),
@@ -136,7 +137,5 @@ fn merge_meshes(
         }
         scene.mesh_triangles.push(triangles);
     }
-    Parts {
-        nodes: mesh_nodes(gltf, &map, &model_matrices(gltf, scene)),
-    }
+    map
 }

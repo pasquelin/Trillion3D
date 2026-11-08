@@ -17,4 +17,5 @@ pub(in crate::tests) mod obj_golden;
 pub(in crate::tests) mod obj_mtl;
 pub(in crate::tests) mod unity;
 pub(in crate::tests) mod usd;
+mod world;
 pub(in crate::tests) mod zip_golden;

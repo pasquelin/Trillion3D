@@ -45,11 +45,13 @@ const NOT_MESSAGES = new Set([
   'texture-candidate',
   'usd-double-sided',
   'usd-root',
+  // The world driver's version (`plugins/scene/world.rs`).
+  'world-1',
 ])
 /** The families of the compiler's report codes, by their first word: a driver's own codes, then the
  * causes several drivers share (`plugins/scene/codes.rs`). */
 const FAMILIES =
-  'alembic|blend|bmp|dds|eac|exr|hdr|image|ktx2|light|ma|material|node|psd|texture|unity|usd|' +
+  'alembic|blend|bmp|dds|eac|exr|hdr|image|ktx2|light|ma|material|node|psd|texture|unity|usd|world|' +
   'camera|curves|degenerate|emission|file|hierarchy|ior|mesh|ngon|normals|size|transform|uv'
 const CODE_LITERAL = new RegExp(
   `"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|CANCELLED|(?:${FAMILIES})-[a-z0-9-]+)(?=[":])`,

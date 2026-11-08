@@ -1,11 +1,7 @@
-//! Models referenced by the scene, imported by the driver of their format.
-//!
-//! The Unity driver reads no mesh: it asks the registry which driver recognises the file the
-//! GUID names, has it produce its intermediate scene, then pours that into its own. A model is
-//! imported only once, whatever the number of instances that cite it, and a model that would
-//! itself be a Unity scene is refused: a driver does not call itself.
+//! Models referenced by the scene, imported by the driver of their format (`pour`), once each,
+//! by the file the GUID names; each keeps its mesh-bearing nodes, scaled by its import settings.
 use super::*;
-use crate::plugins::scene::convert::tables::media::relative_under;
+use crate::plugins::scene::pour::{pour, Unpoured};
 use std::collections::HashMap;
 
 #[derive(Default)]
@@ -34,100 +30,24 @@ impl Models {
 }
 
 fn import(asset: &Path, world: &mut World<'_>, meta: &ModelImport) -> Option<Parts> {
-    let name = asset.file_name()?.to_string_lossy().to_string();
-    let Ok(Routed::Driver(plugin, inputs)) = route(asset) else {
-        world.scene.report.add("unity-model-format-unknown");
-        world
-            .scene
-            .report
-            .notes
-            .push(format!("model not read: {name}"));
-        return None;
-    };
-    if plugin.name() == NAME {
-        world.scene.report.add("unity-model-nested-scene");
-        return None;
+    let source_dir = &world.project.source_dir;
+    match pour(asset, world.request, world.scene, source_dir, NAME) {
+        Ok(poured) => {
+            let matrices = model_matrices(&poured.gltf, world.scene);
+            let nodes = mesh_nodes(&poured.gltf, &poured.meshes, &matrices);
+            Some(scaled(Parts { nodes }, meta.scale(poured.unit)))
+        }
+        Err(Unpoured { code, note }) => {
+            world.scene.report.add(match code {
+                "format-unknown" => "unity-model-format-unknown",
+                "nested-scene" => "unity-model-nested-scene",
+                "import-failed" => "unity-model-import-failed",
+                _ => "unity-model-buffer-unreadable",
+            });
+            world.scene.report.notes.extend(note);
+            None
+        }
     }
-    let request = world.request.nested(asset, &inputs);
-    let prepared = match plugin.prepare(&request) {
-        Ok(prepared) => prepared,
-        Err(error) => {
-            world.scene.report.add("unity-model-import-failed");
-            world
-                .scene
-                .report
-                .notes
-                .push(format!("{name}: {} {}", error.code, error.message));
-            return None;
-        }
-    };
-    let (directory, file, key) = match &prepared {
-        PreparedScene::Converted { directory, .. } => (
-            directory.clone(),
-            "model.gltf".to_string(),
-            directory.file_name()?.to_string_lossy().to_string(),
-        ),
-        PreparedScene::InPlace(file) => (
-            asset.parent()?.to_path_buf(),
-            file.clone(),
-            hash_file(asset).ok()?,
-        ),
-        PreparedScene::Extracted { directory, file } => {
-            (directory.clone(), file.clone(), hash_file(asset).ok()?)
-        }
-        PreparedScene::Manifest => return None,
-    };
-    // The manifest the model's driver wrote carries the file unit and its report. A model read
-    // in place writes none: its directory is the source's, not a conversion.
-    let manifest = match prepared {
-        PreparedScene::Converted { .. } => read_manifest(&directory),
-        _ => None,
-    };
-    let unit = manifest.as_ref().map_or(1.0, unit_meters);
-    if let Some(manifest) = &manifest {
-        // What the model's driver could not yield also belongs to the scene that cites it: its
-        // codes come up under their own name — two models missing the same thing add up — and
-        // its notes take the model's name, otherwise one would not know which they speak of.
-        let counts = manifest["unsupported"].as_object().into_iter().flatten();
-        let notes = manifest["notes"].as_array().into_iter().flatten();
-        world.scene.report.merge(
-            counts.filter_map(|(code, count)| Some((code.as_str(), count.as_u64()? as usize))),
-            notes.filter_map(|note| Some(format!("{name}: {}", note.as_str()?))),
-        );
-    }
-    let (gltf, binary) = match crate::compiler::source::flat_document(&directory.join(&file)) {
-        Ok(loaded) => loaded,
-        Err(_) => {
-            world.scene.report.add("unity-model-buffer-unreadable");
-            return None;
-        }
-    };
-    // The model's images are named relative to its own directory; the scene serves them from
-    // the root given to the compiler, so they must be prefixed with that path.
-    let prefix = asset
-        .parent()
-        .and_then(|parent| relative_under(&world.project.source_dir, parent))
-        .map(|relative| crate::support::uri::encode_relative(Path::new(&relative)))
-        .unwrap_or_default();
-    let parts = merge::merge(&gltf, binary.bytes(), &prefix, world.scene);
-    world.scene.read_model(&name, plugin.name(), &key);
-    world.scene.count("models", 1);
-    Some(scaled(parts, meta.scale(unit)))
-}
-
-/// Manifest a scene driver wrote beside its conversion.
-fn read_manifest(directory: &Path) -> Option<Value> {
-    let bytes = fs::read(directory.join(crate::MANIFEST_POINTER)).ok()?;
-    serde_json::from_slice(&bytes).ok()
-}
-
-/// Unit declared by the model file, as its driver recorded it. A model whose manifest does not
-/// say it is in metres, like glTF.
-fn unit_meters(manifest: &Value) -> f64 {
-    manifest["source"]["files"][0]["originalUnitMeters"]
-        .as_f64()
-        .filter(|unit| unit.is_finite() && *unit > 0.0)
-        .unwrap_or(1.0)
 }
 
 /// Applies the model's import scale factor: geometry stays exactly that its driver yielded,
