@@ -8,16 +8,28 @@ use std::collections::HashMap;
 pub(super) struct Models {
     imported: HashMap<PathBuf, Option<Parts>>,
     metas: HashMap<PathBuf, Rc<ModelImport>>,
+    /// The first model whose reading refuses the job (a required extension, the budget): left
+    /// out, it would be an image lost, so the scene is refused once its walk ends.
+    pub(super) refused: Option<CompilerError>,
 }
 
 impl Models {
     /// Mesh-bearing nodes of this model, poured into the scene on first request.
     pub(super) fn parts(&mut self, asset: &Path, world: &mut World<'_>) -> Option<Parts> {
+        if let Some(parts) = self.imported.get(asset) {
+            return parts.clone();
+        }
+        // A scene already refused reads no more model: the walk ends on its refusal.
+        if self.refused.is_some() {
+            return None;
+        }
         let meta = self.meta(asset);
-        self.imported
-            .entry(asset.to_path_buf())
-            .or_insert_with(|| import(asset, world, &meta))
-            .clone()
+        let parts = import(asset, world, &meta).unwrap_or_else(|refusal| {
+            self.refused.get_or_insert(refusal);
+            None
+        });
+        self.imported.insert(asset.to_path_buf(), parts.clone());
+        parts
     }
 
     /// Import settings declared by this model's `.meta`, read once.
@@ -29,23 +41,30 @@ impl Models {
     }
 }
 
-fn import(asset: &Path, world: &mut World<'_>, meta: &ModelImport) -> Option<Parts> {
+/// The model's parts, none when it is not read (counted), `Err` when its reading refuses the job.
+fn import(
+    asset: &Path,
+    world: &mut World<'_>,
+    meta: &ModelImport,
+) -> std::result::Result<Option<Parts>, CompilerError> {
     let source_dir = &world.project.source_dir;
-    match pour(asset, world.request, world.scene, source_dir, NAME) {
+    match pour(asset, world.request, world.scene, source_dir) {
         Ok(poured) => {
             let matrices = model_matrices(&poured.gltf, world.scene);
             let nodes = mesh_nodes(&poured.gltf, &poured.meshes, &matrices);
-            Some(scaled(Parts { nodes }, meta.scale(poured.unit)))
+            Ok(Some(scaled(Parts { nodes }, meta.scale(poured.unit))))
         }
-        Err(Unpoured { code, note }) => {
-            world.scene.report.add(match code {
-                "format-unknown" => "unity-model-format-unknown",
-                "nested-scene" => "unity-model-nested-scene",
-                "import-failed" => "unity-model-import-failed",
-                _ => "unity-model-buffer-unreadable",
+        Err(Unpoured::Refused(refusal)) => Err(refusal),
+        Err(unpoured) => {
+            world.scene.report.add(match unpoured {
+                Unpoured::FormatUnknown(_) => "unity-model-format-unknown",
+                Unpoured::NestedScene => "unity-model-nested-scene",
+                Unpoured::ImportFailed(..) => "unity-model-import-failed",
+                Unpoured::BufferUnreadable(_) => "unity-model-buffer-unreadable",
+                Unpoured::Refused(_) => unreachable!("a refusal is returned above"),
             });
-            world.scene.report.notes.extend(note);
-            None
+            world.scene.report.notes.extend(unpoured.note());
+            Ok(None)
         }
     }
 }

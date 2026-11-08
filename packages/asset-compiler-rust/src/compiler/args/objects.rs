@@ -153,6 +153,12 @@ impl ObjectSettings {
         self.rules.identity()
     }
 
+    /// Whether `map`, an object's own settings as a node's `extras` holds them, reads as `node`
+    /// reads them; `what` prefixes a refusal.
+    pub(crate) fn check_own(map: &Map<String, Value>, what: &str) -> Result<()> {
+        Named::of(map, what).map(|_| ())
+    }
+
     /// The settings of published node `node` of `g`, by the precedence the module states; `Err`
     /// when the node's own `extras` setting does not read.
     pub(crate) fn node(&self, g: &Value, node: usize) -> Result<ObjectSetting> {
