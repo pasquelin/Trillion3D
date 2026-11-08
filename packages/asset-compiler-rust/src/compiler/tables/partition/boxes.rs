@@ -58,6 +58,21 @@ pub(crate) fn morphing(g: &Value) -> Vec<bool> {
         .collect()
 }
 
+/// Whether `node` is simulated: a soft body, or a body its physics moves (`declared_motion`).
+/// Such an object is drawn by its cell, never stood for still.
+pub(crate) fn simulated(node: &Value) -> bool {
+    crate::physics_cook::declared_motion(node) || crate::physics_cook::declared_soft(node).is_some()
+}
+
+/// Whether `node` moves its surface by itself: a skin, morph weights, or a mesh that morphs
+/// (`morphs`, by `morphing`). Such an object is drawn by its cell, never stood for still.
+pub(crate) fn moves(node: &Value, morphs: &[bool]) -> bool {
+    let morphed =
+        (node["mesh"].as_u64()).is_some_and(|mesh| morphs.get(mesh as usize) == Some(&true));
+    // The node tables write an absent skin or weights as `null` (`moves_by_itself` reads a source).
+    !node["skin"].is_null() || morphed || !node["weights"].is_null()
+}
+
 /// `bounds`, a box in the frame `from` places, in the frame `world` places: under
 /// `world⁻¹ · from`. The inverse's linear part has, as its rows, the cross products of `world`'s
 /// columns over its determinant, and as its translation that part applied to minus `world`'s.

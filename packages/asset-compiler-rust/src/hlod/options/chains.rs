@@ -4,6 +4,7 @@ use super::*;
 use super::{Assigned, Hlod, HlodBuilder};
 use crate::compiler::args::name_match::{name_of, NodeNames};
 use crate::compiler::validate::OPTIONS;
+use crate::plugins::scene::ACTOR_EXTRA;
 use std::cell::LazyCell;
 
 #[cfg(test)]
@@ -207,7 +208,12 @@ impl Hlod {
         let mark = mark_of(entry);
         let marked = mark
             .map(|mark| {
-                let label = name_of(entry).map_or(format!("node {node}"), |n| format!("node {n}"));
+                let mut label =
+                    name_of(entry).map_or(format!("node {node}"), |n| format!("node {n}"));
+                let actor = entry.and_then(|n| n.pointer(&format!("/extras/{ACTOR_EXTRA}")));
+                if let Some(actor) = actor.and_then(Value::as_str) {
+                    label.push_str(&format!(" (world actor \"{actor}\")"));
+                }
                 let what = format!("{label}: extras.{HLOD_MARK}");
                 let word = OPTIONS.text(Some(mark), &what)?;
                 if self.layers.is_empty() {

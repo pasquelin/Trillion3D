@@ -88,6 +88,7 @@ fn the_registry_fingerprint_names_every_plugin_and_both_contracts() {
         "usd=",
         "usdz=",
         "ma=",
+        "world=",
         "png=",
         "jpeg=",
         "tga=",
@@ -103,6 +104,6 @@ fn the_registry_fingerprint_names_every_plugin_and_both_contracts() {
     ] {
         assert!(print.contains(expected), "{print}");
     }
-    assert_eq!(descriptor()["scene"].as_array().map(Vec::len), Some(11));
+    assert_eq!(descriptor()["scene"].as_array().map(Vec::len), Some(12));
     assert_eq!(descriptor()["image"].as_array().map(Vec::len), Some(12));
 }

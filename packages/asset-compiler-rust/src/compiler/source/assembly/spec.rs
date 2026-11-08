@@ -23,7 +23,7 @@ use std::collections::BTreeSet;
 /// The readers of an assembly's data: every refusal of it is `INVALID_ASSEMBLY`.
 pub(super) const ASSEMBLY: Fields = Fields("INVALID_ASSEMBLY");
 /// The key of a mesh's `extras` that names an assembly.
-const ASSEMBLY_EXTRA: &str = "assembly";
+pub(crate) const ASSEMBLY_EXTRA: &str = "assembly";
 /// The most nodes an assembly holds: the reference's hierarchy numbers a transform in 16 bits.
 const MAX_NODES: usize = 65_535;
 

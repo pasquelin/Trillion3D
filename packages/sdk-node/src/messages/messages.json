@@ -2549,7 +2549,7 @@
       "code": "WORLD_ACTOR_UNSUPPORTED",
       "level": "error",
       "message": "A world's actor places a model the world cannot hold.",
-      "cause": "An actor whose model skins, animates or instances its nodes (`EXT_mesh_gpu_instancing`): its bones, clips or copies would be lost in the world; the message names the actor",
+      "cause": "An actor whose model skins, animates, or whose nodes carry an extension other than `KHR_node_visibility` and lights (instances, strands, bodies): its bones, clips, copies or strands would be lost in the world; the message names the actor",
       "action": "Place that model as an object of its own, outside the world."
     },
     {

@@ -111,7 +111,7 @@ fn project(source: &Path) -> Result<Option<Routed>> {
     // an asset pack) is one of its models, not a competing source.
     if let Some(world) = claimed
         .iter()
-        .position(|(plugin, _)| plugin.name() == "world")
+        .position(|(plugin, _)| plugin.name() == super::world::NAME)
     {
         claimed = vec![claimed.swap_remove(world)];
     }

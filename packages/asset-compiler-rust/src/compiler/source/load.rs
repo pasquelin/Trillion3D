@@ -89,7 +89,7 @@ fn unimplemented_extensions<'a>(g: &'a Value, key: &str) -> Vec<&'a str> {
 }
 
 /// The reason an extension used and not implemented is counted under in the import report.
-const EXTENSION_NOT_IMPLEMENTED: &str = "extension-not-implemented";
+pub(crate) const EXTENSION_NOT_IMPLEMENTED: &str = "extension-not-implemented";
 
 /// A version number as glTF writes it, a string or a number.
 fn version_of(value: Option<&Value>) -> Option<f64> {
@@ -129,11 +129,31 @@ fn check_requirements(g: &Value) -> Result<usize> {
     Ok(unimplemented_extensions(g, "extensionsUsed").len())
 }
 
+/// Refuses document `g` when it requires what the compiler does not read, then decodes its
+/// transport compression (meshopt views, then Draco primitives) and flattens its views: the one
+/// reading a compiled model and a model a scene pours share. Its primitives keep their modes and
+/// ranks, a scene binding materials by a primitive's rank (`unity/attach.rs`). Yields the binary
+/// and the extensions it uses that the compiler skips.
+pub(crate) fn decode(
+    g: &mut Value,
+    binary: crate::Binary,
+    offsets: &mut Vec<usize>,
+    budget: &compressed::Budget<'_>,
+) -> Result<(crate::Binary, usize)> {
+    let skipped_extensions = check_requirements(g)?;
+    let binary = compressed::meshopt_views(g, binary, offsets, budget)?;
+    flatten_buffer_views(g, offsets, binary.bytes().len())?;
+    Ok((
+        compressed::draco_primitives(g, binary, budget)?,
+        skipped_extensions,
+    ))
+}
+
 pub(crate) fn load_model_file(
     dir: &Path,
     name: &str,
     declared: Option<Value>,
-    budget: &crate::compiler::source::load::compressed::Budget<'_>,
+    budget: &compressed::Budget<'_>,
 ) -> Result<RuntimeSource> {
     if !is_safe_source_name(name) {
         return Err(invalid("manifest.runtime.file is required"));
@@ -154,16 +174,7 @@ pub(crate) fn load_model_file(
         sidecars,
         json_bytes: g_bytes_len,
     } = read_document(dir, file_bytes, declared.as_ref())?;
-    let skipped_extensions = check_requirements(&g)?;
-    let binary = crate::compiler::source::load::compressed::meshopt_views(
-        &mut g,
-        binary,
-        &mut offsets,
-        budget,
-    )?;
-    flatten_buffer_views(&mut g, &offsets, binary.bytes().len())?;
-    let binary =
-        crate::compiler::source::load::compressed::draco_primitives(&mut g, binary, budget)?;
+    let (binary, skipped_extensions) = decode(&mut g, binary, &mut offsets, budget)?;
     let (binary, left_out) =
         crate::compiler::source::primitive_modes::triangulate_primitives(&mut g, binary, budget)?;
     expand_gpu_instances(&mut g, binary.bytes())?;

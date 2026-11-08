@@ -34,7 +34,7 @@ pub(crate) mod plan;
 mod spec;
 
 use plan::NOT_MERGED;
-pub(crate) use spec::names_assembly;
+pub(crate) use spec::{names_assembly, ASSEMBLY_EXTRA};
 
 /// The reason an assembly left unbuilt is counted under in the import report.
 const NOT_BUILT: &str = "assembly-not-built";
