@@ -101,7 +101,8 @@ fn merge_images(
         &[Rule::key("bufferView", views)],
         |copy| {
             if let Some(uri) = copy["uri"].as_str() {
-                if !prefix.is_empty() {
+                // A `data:` or absolute URI names its image wherever the scene is served.
+                if !prefix.is_empty() && crate::compiler::materials::relative_image_uri(uri) {
                     copy["uri"] = json!(format!("{prefix}/{uri}"));
                 }
             }

@@ -1,5 +1,4 @@
-//! What the world driver yields from actors placing models of several formats, and what it
-//! refuses, naming the actor.
+//! What the world driver yields from actors placing models, and what it refuses, naming the actor.
 use super::*;
 use crate::tests::fixture_shapes::{triangle_bin, triangle_gltf};
 use plugins::scene::{route, PreparedScene, Routed, SceneRequest};
@@ -66,7 +65,11 @@ fn models(dir: &Path) {
     );
 }
 
-/// The node named `name`.
+fn clean(dirs: [PathBuf; 2]) {
+    dirs.iter()
+        .for_each(|dir| fs::remove_dir_all(dir).expect("cleanup"));
+}
+
 fn named<'g>(gltf: &'g Value, name: &str) -> &'g Value {
     let nodes = gltf["nodes"].as_array().expect("nodes");
     nodes
@@ -75,7 +78,6 @@ fn named<'g>(gltf: &'g Value, name: &str) -> &'g Value {
         .unwrap_or_else(|| panic!("no node {name}"))
 }
 
-/// The nodes whose `extras.actor` is `actor`.
 fn of_actor<'g>(gltf: &'g Value, actor: &str) -> Vec<&'g Value> {
     let nodes = gltf["nodes"].as_array().expect("nodes");
     nodes
@@ -111,9 +113,10 @@ fn actors_of_several_formats_pour_their_hierarchy_under_their_id() {
     let gltf = prepare(&source, &cache).expect("the world converts");
     let one = named(&gltf, "chair-1");
     assert_eq!(one["translation"], json!([5.0, 0.0, 0.0]));
+    // The layer marks the nodes that draw, never the actor's group: it would be told unplaced.
     assert_eq!(
         one["extras"],
-        json!({"hlod":"Far","spatiallyLoaded":true,"actor":"chair-1"})
+        json!({"spatiallyLoaded":true,"actor":"chair-1"})
     );
     assert_eq!(named(&gltf, "chair-2")["matrix"][14], json!(9.0));
     let nodes = gltf["nodes"].as_array().expect("nodes");
@@ -150,8 +153,7 @@ fn actors_of_several_formats_pour_their_hierarchy_under_their_id() {
         .map(|r| nodes[r.as_u64().expect("rank") as usize]["name"].clone())
         .collect();
     assert_eq!(names, ["chair-1", "chair-2", "table", "tiny"]);
-    fs::remove_dir_all(dir).expect("cleanup");
-    fs::remove_dir_all(cache).expect("cleanup");
+    clean([dir, cache]);
 }
 
 // Behaviour: a directory whose top holds a world is the world's, the models under it its inputs,
@@ -165,8 +167,7 @@ fn a_directory_holding_a_world_is_the_worlds() {
     let cache = scratch("world", "directory-cache");
     let gltf = prepare(&dir, &cache).expect("the directory converts as a world");
     assert_eq!(of_actor(&gltf, "a").len(), 2);
-    fs::remove_dir_all(dir).expect("cleanup");
-    fs::remove_dir_all(cache).expect("cleanup");
+    clean([dir, cache]);
 }
 
 // Behaviour: what a world cannot place is refused with a stable code, naming the actor.
@@ -183,6 +184,8 @@ fn a_world_refuses_what_it_cannot_place_naming_the_actor() {
     );
     let grass = json!([{"mesh":0,"extensions":{"EXT_mesh_gpu_instancing":{"attributes":{}}}}]);
     model(&dir, "Models/Grass/grass.gltf", grass, json!({}));
+    let hair = json!([{"mesh":0,"extensions":{"TRILLION3D_hair_strands":{}}}]);
+    model(&dir, "Models/Hair/hair.gltf", hair, json!({}));
     let chair = "Models/Chair/chair.gltf";
     let cases = [
         (
@@ -226,6 +229,21 @@ fn a_world_refuses_what_it_cannot_place_naming_the_actor() {
             "\"h\"",
         ),
         (json!([{"source":chair}]), "INVALID_WORLD", "actors[0].id"),
+        (
+            json!([{"id":"i","source":chair,"settings":{"spatiallyLoaded":"yes"}}]),
+            "INVALID_WORLD",
+            "\"i\"",
+        ),
+        (
+            json!([{"id":"j","source":chair,"settings":{"hlod":3}}]),
+            "INVALID_WORLD",
+            "\"j\"",
+        ),
+        (
+            json!([{"id":"k","source":"Models/Hair/hair.gltf"}]),
+            "WORLD_ACTOR_UNSUPPORTED",
+            "TRILLION3D_hair_strands",
+        ),
     ];
     let cache = scratch("world", "refused-cache");
     for (actors, code, named) in cases {
@@ -234,6 +252,49 @@ fn a_world_refuses_what_it_cannot_place_naming_the_actor() {
         assert_eq!(got, code, "{actors}: {message}");
         assert!(message.contains(named), "{actors}: {message}");
     }
-    fs::remove_dir_all(dir).expect("cleanup");
-    fs::remove_dir_all(cache).expect("cleanup");
+    clean([dir, cache]);
+}
+
+// Behaviour: a node keeps the extensions that name no table of its model (a hidden node stays
+// hidden), a model's embedded image keeps its `data:` URI while its files take the model's
+// folder, a world's extension reads in any case, and a world holding a Unity scene among its
+// models routes as the world.
+#[test]
+fn a_placed_model_keeps_its_hidden_nodes_and_embedded_images() {
+    let dir = scratch("world", "kept");
+    let hidden = json!([{"name":"Shown","mesh":0,"children":[1]},
+        {"name":"Hidden","mesh":0,"extensions":{"KHR_node_visibility":{"visible":false}}}]);
+    let images = json!({"images":[{"uri":"data:image/png;base64,AAAA"},{"uri":"wood.png"}]});
+    model(&dir, "Models/Lamp/lamp.gltf", hidden, images);
+    fs::create_dir_all(dir.join("Pack")).expect("directory");
+    fs::write(
+        dir.join("Pack/Demo.unity"),
+        b"%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n",
+    )
+    .expect("scene");
+    let path = dir.join("Level.T3DWORLD");
+    let world = json!({"format":"trillion3d-world-1","actors":[{"id":"lamp","source":"Models/Lamp/lamp.gltf"}]});
+    fs::write(&path, serde_json::to_vec(&world).expect("json")).expect("world");
+    let cache = scratch("world", "kept-cache");
+    for source in [path.clone(), dir.clone()] {
+        let gltf = prepare(&source, &cache).expect("the world converts");
+        assert_eq!(
+            named(&gltf, "Hidden")["extensions"]["KHR_node_visibility"]["visible"],
+            json!(false)
+        );
+        let uris: Vec<_> = gltf["images"]
+            .as_array()
+            .expect("images")
+            .iter()
+            .map(|i| i["uri"].clone())
+            .collect();
+        assert_eq!(
+            uris,
+            [
+                json!("data:image/png;base64,AAAA"),
+                json!("Models/Lamp/wood.png")
+            ]
+        );
+    }
+    clean([dir, cache]);
 }

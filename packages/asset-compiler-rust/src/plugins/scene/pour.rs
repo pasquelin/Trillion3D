@@ -16,12 +16,14 @@ mod tables;
 use retarget::{retarget, Rule};
 pub(crate) use tables::{array, index};
 
-/// A poured model: its glTF as its driver yielded it, the scene rank of each of its meshes, and
-/// the unit its file declares, in metres.
+/// A poured model: its glTF as its driver yielded it, the scene rank of each of its meshes, the
+/// unit its file declares, in metres (its geometry is already in metres: a record), and whether
+/// its images lie under the scene's served root (an archive's extracted ones do not).
 pub(crate) struct Poured {
     pub(crate) gltf: Value,
     pub(crate) meshes: Vec<usize>,
     pub(crate) unit: f64,
+    pub(crate) served: bool,
 }
 
 /// Why a model was not poured: the suffix of its code (`format-unknown`, `nested-scene`,
@@ -63,6 +65,7 @@ pub(crate) fn pour(
         let note = format!("{name}: {} {}", error.code, error.message);
         Unpoured::new("import-failed", Some(note))
     })?;
+    let images = prepared.images(asset);
     let unread = || Unpoured::new("buffer-unreadable", None);
     let parent = || asset.parent().map(Path::to_path_buf).ok_or_else(unread);
     let (directory, file, key) = match &prepared {
@@ -105,15 +108,20 @@ pub(crate) fn pour(
         crate::compiler::source::flat_document(&directory.join(&file)).map_err(|_| unread())?;
     // The model's images are named relative to its own directory; the scene serves them from
     // the root given to the compiler, so they must be prefixed with that path.
-    let prefix = asset
-        .parent()
-        .and_then(|parent| relative_under(source_dir, parent))
+    let relative = relative_under(source_dir, &images);
+    let served = relative.is_some();
+    let prefix = relative
         .map(|relative| crate::support::uri::encode_relative(Path::new(&relative)))
         .unwrap_or_default();
     let meshes = tables::merge(&gltf, binary.bytes(), &prefix, scene);
     scene.read_model(&name, plugin.name(), &key);
     scene.count("models", 1);
-    Ok(Poured { gltf, meshes, unit })
+    Ok(Poured {
+        gltf,
+        meshes,
+        unit,
+        served,
+    })
 }
 
 /// Manifest a scene driver wrote beside its conversion.

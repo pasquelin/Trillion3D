@@ -107,6 +107,14 @@ fn project(source: &Path) -> Result<Option<Routed>> {
                 .map(|inputs| (*plugin, inputs))
         })
         .collect();
+    // A world at the directory's top names what it places: a project below it (a Unity scene in
+    // an asset pack) is one of its models, not a competing source.
+    if let Some(world) = claimed
+        .iter()
+        .position(|(plugin, _)| plugin.name() == "world")
+    {
+        claimed = vec![claimed.swap_remove(world)];
+    }
     if claimed.len() > 1 {
         let names: Vec<&str> = claimed.iter().map(|(plugin, _)| plugin.name()).collect();
         return Err(ambiguous(&names));
