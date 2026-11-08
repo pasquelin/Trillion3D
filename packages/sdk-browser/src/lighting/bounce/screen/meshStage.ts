@@ -1,6 +1,6 @@
 import { withoutBindings } from '../../../gpu/core/computeBindings.ts'
 import { MESH_FIELD_BOUNDS } from '../../distanceField/sceneBindings.ts'
-import { grantsStageStorage } from '../../../gpu/core/stageStorage.ts'
+import { stageStorageGranted } from '../../../gpu/core/stageStorage.ts'
 import {
   MESH_DISTANCE_FIELD_TRACE_RULES,
   resolveMeshDistanceFieldTrace,
@@ -37,20 +37,47 @@ import {
 /** The meshes' fields trace's settings, read by the stamped reader into this one object. */
 const values = resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {})
 
+/** The stages that trace the meshes' fields: their setting, the storage buffers their widest kernel binds, and their name. */
+const MESH_TRACE_STAGES = [
+  ['screenProbes', SCREEN_MESH_TRACE_STORAGE_BUFFERS, 'screen probes'],
+  ['reflections', REFLECTION_MESH_TRACE_STORAGE_BUFFERS, 'reflections'],
+] as const
+
+/** What each session's channel was told of the meshes' fields trace: each reason once. */
+const said = new WeakMap<object, Set<string>>()
+
+/** Tells the session once why the meshes' fields are not traced where they were asked (`why`): the rays then march the global field alone. */
+function sayMeshTraceRefused(
+  rt: Pick<WebgpuPagesRuntime, 'diag'>,
+  why: string,
+  details: Record<string, unknown> = {},
+) {
+  let known = said.get(rt.diag)
+  if (!known) said.set(rt.diag, (known = new Set()))
+  if (known.has(why)) return
+  known.add(why)
+  rt.diag.engineDiagnostic('mesh-trace-refused', why, { kind: 'warning', ...details })
+}
+
 /** The settings of the meshes' fields trace of the view (`meshDistanceFieldTrace*`, off by default as the reference's project setting is). */
 export function meshTraceSettingsOf(
-  rt: Pick<WebgpuPagesRuntime, 'context'>,
+  rt: Pick<WebgpuPagesRuntime, 'context' | 'diag'>,
   device: Pick<GPUDevice, 'limits'>,
 ): MeshDistanceFieldTraceSettings {
   resolveSettingsStamped(MESH_DISTANCE_FIELD_TRACE_RULES, rt.context, values)
   const settings = resolveMeshDistanceFieldTrace(values)
-  // A device that binds less than a stage leaves its rays to the global field, as its setting off does.
-  settings.screenProbes &&= grantsStageStorage(device, 'compute', SCREEN_MESH_TRACE_STORAGE_BUFFERS)
-  settings.reflections &&= grantsStageStorage(
-    device,
-    'compute',
-    REFLECTION_MESH_TRACE_STORAGE_BUFFERS,
-  )
+  // A device that binds less than a stage leaves its rays to the global field, as its setting off does, and says so where the trace was asked.
+  const granted = stageStorageGranted(device, 'compute')
+  for (const [stage, wanted, name] of MESH_TRACE_STAGES) {
+    if (!settings[stage] || granted >= wanted) continue
+    settings[stage] = false
+    if (settings.enabled)
+      sayMeshTraceRefused(
+        rt,
+        `The meshes' fields trace of the ${name} binds ${wanted} storage buffers in a compute stage and the device grants ${granted}: their rays march the global field alone`,
+        { stage, wanted, granted },
+      )
+  }
   return settings
 }
 
@@ -205,7 +232,11 @@ export function meshStageOf(
   const objects = scene.meshes
   const inputs = gridInputsOf(rt, viewProjection, depth, objects, settings)
   const lists = encodeMeshGrid(device, encoder, state.grid, inputs)
-  if (!lists) return undefined
+  if (!lists) {
+    if (state.grid.why)
+      sayMeshTraceRefused(rt, `${state.grid.why}: the rays march the global field alone`)
+    return undefined
+  }
   const { next } = state.identity
   next[0] = objects.generation
   next[1] = lists.params
