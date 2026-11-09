@@ -64,15 +64,18 @@ const browserOnly = rows.filter(
   (row) => row.entries.includes('browser') && !row.entries.includes('core'),
 )
 // The browser facade is split like the common one, by area — the session's page words, the
-// diagnostics, the geometry's and the world's classes apart from the engine's other browser exports — so no generated
-// file outgrows the line limit. A page word that shadows a common contract of the same name is
-// named explicitly in `installed-package/browser.ts`: two star exports of one name would cancel
-// each other, an explicit one wins.
+// diagnostics, the geometry's and the world's classes, and the core's contracts (the compile job's
+// options, events and result `prepareInBrowser` takes and gives, the settings' options) apart from
+// the engine's other browser exports — so no generated file outgrows the line limit. A page word
+// that shadows a common contract of the same name is named explicitly in
+// `installed-package/browser.ts`: two star exports of one name would cancel each other, an
+// explicit one wins.
 const AREAS: readonly (readonly [string, RegExp])[] = [
   ['session', /\/sdk-browser\/src\/session\//],
   ['diagnostic', /\/diagnostic\//],
   ['geometry', /\/sdk-browser\/src\/geometry\//],
   ['world', /\/sdk-core\/src\/world\//],
+  ['contracts', /\/sdk-core\/src\/contracts\//],
 ]
 const browserArea = (row: ExportRow) =>
   AREAS.find(([, pattern]) => pattern.test(row.module))?.[0] ?? 'engine'

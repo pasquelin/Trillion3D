@@ -12,6 +12,7 @@ export type {
   CompilationSummary,
   CompiledNode,
   CompiledNodeList,
+  CompiledNodeSettings,
   CompilerEvent,
   PrepareOptions,
   ProgressPointer,
