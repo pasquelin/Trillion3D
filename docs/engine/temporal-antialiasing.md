@@ -192,7 +192,7 @@ upscaler (spatial upscale in the composition where off); frame cadence in `frame
 
 ## Dynamic resolution
 
-Where the render scale is `'auto'` — the default —, one heuristic fits it, and the cut's edge scale
+Where the render scale is `'auto'` or `{ min, max }`, one heuristic fits it, and the cut's edge scale
 (`cutEdgeScaleBudgetMs`), to a GPU time budget. From the last `dynamicResolutionHistorySize` GPU times,
 newest first, each suggests `fraction · target / time` (square root of the ratio for the render
 scale); they are weighed by `dynamicResolutionFrameWeightExponent` per frame back, cut after
@@ -205,9 +205,13 @@ percent unless it reaches a bound, and a rise goes `dynamicResolutionIncreaseAmo
 Bounds: the page's `renderScale`. Absent, the scale is the display's default fraction
 (`displayResolutionFraction`), fixed, as the reference's screen percentage, whose dynamic resolution
 is off by default: the controller runs only where the page asks `'auto'` (from the controller's floor
-to that default) or `{ min, max }`; the floor is the lesser of 50 % and half the default's pixels
-(`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160 on, whose default is 50 %);
-`dynamicResolutionThrottlingMaxPercent` lowers the upper bound.
+to that default; `AUTO_RESOLUTION` in `world.quality.resolution`) or `{ min, max }` (a resolution
+mode made dynamic: half its share to its share, the native mode 50 % to 100 %); the floor is the
+lesser of 50 % and half the default's pixels (`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160
+on, whose default is 50 %); `dynamicResolutionThrottlingMaxPercent` lowers the upper bound. A page's
+bounds and fixed scales are kept within 33 % and 100 % (`MIN_RENDER_SCALE`, the coarsest resolution
+mode's, the upscalers' Ultra Performance): every mode draws at its own share. The jitter cycle
+grows with the ratio (`upscalePhases`: 73 phases at a third), so the resolve rebuilds it.
 
 With no budget named (0, the default; the reference fixes 33.3 ms), the budget is the page's frame
 cap interval: the display's refresh unless the page caps its frames.

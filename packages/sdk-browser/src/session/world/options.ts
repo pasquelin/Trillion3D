@@ -43,8 +43,8 @@ export interface WorldOptions extends SettingOptions {
    *  percentage: the image is drawn at the same scale whether the camera moves or stands, so
    *  stopping it changes nothing. `'auto'` lets the frame budget choose it between `min` and `max`
    *  (`{ min, max }`; by default the controller's floor, `autoFloor`, and that default), a number
-   *  fixes it, 1 the display's own size. Changed later by `world.renderScale`. @defaultValue the
-   *  display's default fraction */
+   *  fixes it, 1 the display's own size; a third of the display at least (`MIN_RENDER_SCALE`).
+   *  Changed later by `world.renderScale`. @defaultValue the display's default fraction */
   renderScale?: RenderScale
   /** The most frames a second the world draws, even while its scene moves: a frame is drawn on a
    *  whole number of display refreshes, the fastest such rate at or under it (12 on a 60 Hz
@@ -53,7 +53,8 @@ export interface WorldOptions extends SettingOptions {
    *  `world.maxFrameRate`. @defaultValue Infinity, the display's rate */
   maxFrameRate?: number
   /** The quality: a preset, groups at levels of their own, the resolution (`world.quality`).
-   *  @defaultValue every group at `'max'`, today's defaults; the native resolution, dynamic */
+   *  @defaultValue the preset `'auto'`; the engine's own resolution, the display's default
+   *  fraction, fixed */
   quality?: WorldQualityOptions
   /** Debug mode, a development build's tools against a shipping build: the frames are filed
    *  into the CPU step profile (`world.cpuSteps`) and the frame report only in it. It is the
