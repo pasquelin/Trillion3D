@@ -243,7 +243,8 @@ test('generated inventory and explicit facade files are current', async () => {
   // (SoundAttenuation, SoundConcurrency, SoundReverb, SoundAmbientZone, SoundShape, SoundCurve,
   // NaturalFalloff, ConcurrencyRule) and its listener (WorldListener, SoundClassMix, SoundTraceHit,
   // TracePoint), browser only: its code a family of its own.
-  assert.equal(inventory.exports.length, 1102)
+  // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
+  assert.equal(inventory.exports.length, 1104)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with
