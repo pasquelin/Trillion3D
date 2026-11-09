@@ -119,21 +119,27 @@ function holdMotion(
 }
 
 const local = new Float64Array(BOX_VALUES)
-/** The ranks of the roots drawing each attributes rewritten, found by a pass over the first `length`
- *  roots: a root's pages and their attributes are written once, when the root is made, and `roots`
- *  only grows (`adoptGrownCut`), so only the roots since are read. */
-const rootsRewritten = new WeakMap<
-  readonly object[],
-  WeakMap<object, { length: number; ranks: number[] }>
->()
+/** What a session holds of each attributes rewritten: the ranks of the roots drawing them, found by
+ *  a pass over the first `length` roots — a root's pages and their attributes are written once,
+ *  when the root is made, and `roots` only grows (`adoptGrownCut`), so only the roots since are
+ *  read —, and the last rewrite's `reach` and page `boxes`, which roots joining later take
+ *  (`replayRewrites`). */
+type Rewritten = { length: number; ranks: number[]; reach: number; boxes?: Float64Array }
+const rootsRewritten = new WeakMap<readonly object[], WeakMap<object, Rewritten>>()
 
-/** The ranks of the roots of `rt` drawing `attributes`, increasing. */
-function rootsDrawing(rt: WebgpuPagesRuntime, attributes: object): readonly number[] {
+/** What the session of `rt` holds of `attributes` rewritten, made at their first rewrite. */
+function rewrittenOf(rt: WebgpuPagesRuntime, attributes: object) {
   const roots = rt.layout.selectionRoots
   let rewritten = rootsRewritten.get(roots)
   if (!rewritten) rootsRewritten.set(roots, (rewritten = new WeakMap()))
   let held = rewritten.get(attributes)
-  if (!held) rewritten.set(attributes, (held = { length: 0, ranks: [] }))
+  if (!held) rewritten.set(attributes, (held = { length: 0, ranks: [], reach: 0 }))
+  return held
+}
+
+/** The ranks of the roots of `rt` drawing what `held` names, increasing. */
+function rootsDrawing(rt: WebgpuPagesRuntime, attributes: object, held: Rewritten) {
+  const roots = rt.layout.selectionRoots
   for (; held.length < roots.length; held.length++)
     if (roots[held.length].pages[0]?.attributes === attributes) held.ranks.push(held.length)
   return held.ranks
@@ -151,8 +157,13 @@ export function noteRewritten(
   boxes?: Float64Array,
 ) {
   const roots = rt.layout.selectionRoots,
-    drawing = rootsDrawing(rt, attributes),
+    held = rewrittenOf(rt, attributes),
+    drawing = rootsDrawing(rt, attributes, held),
     still = boxIsEmpty(box, 0)
+  // Kept for the roots that join later (`replayRewrites`): `boxes` is the host's own list, which
+  // each rewrite measures again in place.
+  held.reach = reach
+  held.boxes = boxes
   let promoted = false
   span.from = Infinity
   span.to = -1
@@ -170,6 +181,26 @@ export function noteRewritten(
     to = boxes ? span.to : -1
   for (const rank of drawing) holdMotion(rt, rank, reach, from, to, !!boxes)
   declare(rt, promoted)
+}
+
+const STILL = new Float64Array(BOX_VALUES)
+boxEmpty(STILL, 0)
+
+/** The roots `added`, which joined the session (`adoptGrownCut`), hold the last rewrite of the
+ *  vertices they draw — its reach and its pages' boxes — as the roots there before them: they were
+ *  bounded where those vertices rested when they were cut, and a rewrite the session heard before
+ *  they joined found no root of theirs. A rewrite moved nothing anew: no shadow is staled. */
+export function replayRewrites(rt: WebgpuPagesRuntime, added: readonly ClusterRoot<PageRec>[]) {
+  const rewritten = rootsRewritten.get(rt.layout.selectionRoots)
+  if (!rewritten) return
+  const told = new Set<object>()
+  for (const root of added) {
+    const attributes = root.pages[0]?.attributes
+    const held = attributes && !told.has(attributes) && rewritten.get(attributes)
+    if (!held) continue
+    told.add(attributes)
+    noteRewritten(rt, attributes, STILL, held.reach, held.boxes)
+  }
 }
 
 /** Roots `ranks`, the placements of one record set, hold those pages' boxes of `boxes`
