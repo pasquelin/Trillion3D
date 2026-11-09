@@ -2548,7 +2548,7 @@
       "code": "world-actor-setting-dropped",
       "level": "warn",
       "message": "A setting an actor gives, or a node of its model, is not followed; the note names the actor and the setting.",
-      "cause": "A field or setting the engine does not name, a value that does not read as a node's own setting, an HLOD layer that is no text, or a clip choice naming no animation of the model",
+      "cause": "A field or setting the engine does not name, a value that does not read as a node's own setting, an HLOD layer that is no text or that the job's `hlod` does not name (its nodes take the layer the job's rules or default give them), or a clip choice naming no animation of the model",
       "action": "Fix or remove the setting the note names."
     },
     {
@@ -2582,6 +2582,14 @@
       "message": "An HLOD actor's atlas was baked at a lower side than its layer asked; the report names its cell and both sides.",
       "cause": "At the side asked, the atlas (its images, fills and cooks) would hold more than the 2 GiB an atlas may, half of the browser compiler's 4 GiB: the side is halved until it fits, the same on every machine; an approximate layer's supersampling is lowered first, to the largest that fits, and is never told alone",
       "action": "Name a smaller textureSize, or fewer maps or multiSampling, for that layer; an automatic sizing stays at 1024 and never meets it."
+    },
+    {
+      "id": "T3D-W243",
+      "code": "hlod-mark-dropped",
+      "level": "warn",
+      "message": "A node's HLOD mark names no layer of the job and is not followed; the note names the node and the mark.",
+      "cause": "A node's `extras.hlod` that is no text, names none of the job's `hlod` layers, or is given in a job naming no HLOD: the node takes the layer the job's rules, its world actor or the default give it, and the job goes on",
+      "action": "Name one of the job's layers in the mark, add that layer to the job's `hlod`, or remove the mark."
     },
     {
       "id": "T3D-E109",

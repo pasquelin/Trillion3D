@@ -142,6 +142,24 @@ fn the_list_says_what_each_node_is_and_the_settings_it_compiles_with() {
     );
 }
 
+// Behaviour: a mesh or material rank past what a 32-bit word holds names none on every machine —
+// the browser's module never cuts 2³² to rank 0 —: the node drawing it lists no mesh's name, the
+// primitive wearing it no material's.
+#[test]
+fn a_rank_past_the_word_names_nothing() {
+    let wide = 1u64 << 32;
+    let g = json!({"materials": [{"name": "Wood"}],
+        "meshes": [{"name": "Chair", "primitives": [{"material": wide}, {"material": 0}]}],
+        "nodes": [{"mesh": wide}, {"mesh": 0}]});
+    let listed = tree_under(&g, Value::Null, Value::Null).expect("lists");
+    let named = |node: usize| {
+        let entry = &listed["nodes"][node];
+        json!([entry["meshName"], entry["materials"]])
+    };
+    assert_eq!(named(0), json!([null, []]));
+    assert_eq!(named(1), json!(["Chair", [null, "Wood"]]));
+}
+
 // Behaviour: the list a job runs reads the job's own `objectSettings` and `hlod`, as its compile
 // does: a rule naming a material and the default layer reach the node that draws.
 #[test]

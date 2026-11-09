@@ -1,11 +1,12 @@
 //! The chains of layers, each layer's level, voxelization and what a node is assigned.
-use super::parse::{extra, mark_of, node_of};
+use super::parse::{mark_of, node_of};
 use super::*;
 use super::{Assigned, Hlod, HlodBuilder};
-use crate::compiler::args::name_match::{name_of, NodeNames};
+use crate::compiler::args::name_match::NodeNames;
 use crate::compiler::validate::OPTIONS;
 use std::cell::LazyCell;
 
+mod named;
 #[cfg(test)]
 mod tests;
 
@@ -187,15 +188,14 @@ impl Hlod {
     }
 
     /// Node `node` of `g`'s assignment as every stage and the node list read it: `assigned`'s; a
-    /// node that draws no mesh and carries no mark, which no stage reads, holds the default, its
-    /// actor's layer checked all the same: an actor whose nodes draw nothing names a layer of the
-    /// job too. `Err` as `assigned` is.
+    /// node that draws no mesh and carries no mark, which no stage reads, holds the default.
+    /// `Err` as `assigned` is.
     pub fn assignment(&self, g: &Value, node: usize, objects: &ObjectSettings) -> Result<Assigned> {
         let entry = node_of(g, node);
         let drawn = entry.is_some_and(|n| n.get("mesh").is_some_and(Value::is_u64));
         match drawn || mark_of(entry).is_some() {
             true => self.assigned(g, node, objects),
-            false => (self.actor_layer(entry, node)).map(|_| Assigned::default()),
+            false => Ok(Assigned::default()),
         }
     }
 
@@ -204,19 +204,22 @@ impl Hlod {
     /// primitives' materials' or its `extras` match, else its world actor's layer
     /// (`ACTOR_LAYER_EXTRA`, the actor's `settings.hlod`), else the default; none for no layer —
     /// its object enters no HLOD actor —, which a node whose object settings (`objects`) say
-    /// `hlodInclude: false` has whatever the rest gives it. A job naming no HLOD gives none, an
-    /// actor's layer naming nothing there. `Err` when the mark or the actor's layer is not a text
-    /// or names no layer, or the mark marks an object of a job naming no HLOD, or when the node's
-    /// object settings, read under an HLOD alone, do not read.
+    /// `hlodInclude: false` has whatever the rest gives it. A job naming no HLOD gives none. A mark
+    /// or an actor's layer naming no layer of the job — or no text — is none, as loading at best
+    /// leaves out what does not read: dropped, told when the job opens (`dropped_layers`). `Err`
+    /// when the node's object settings, read under an HLOD alone, do not read.
     pub fn assigned(&self, g: &Value, node: usize, objects: &ObjectSettings) -> Result<Assigned> {
         let entry = node_of(g, node);
-        let at = || named_at(entry, node, HLOD_MARK);
-        let marked = (mark_of(entry).map(|mark| self.layer_of(mark, at, "marks"))).transpose()?;
-        // A job naming no HLOD gives no object a layer: a mark was refused above.
+        let marked = self
+            .mark_layer(entry, node)
+            .and_then(std::result::Result::ok);
+        // A job naming no HLOD gives no object a layer.
         if self.layers.is_empty() {
             return Ok(Assigned::default());
         }
-        let actor = self.actor_layer(entry, node)?;
+        let actor = self
+            .actor_layer(entry, node)
+            .and_then(std::result::Result::ok);
         let names = LazyCell::new(|| NodeNames::of(g, node));
         let (included, instanced) = objects.hlod(g, node, &names)?;
         let ruled = (self.assign.iter())
@@ -239,56 +242,5 @@ impl Hlod {
                 instanced,
             },
         })
-    }
-
-    /// The layer the world actor that poured `entry`, node `node`, names (`ACTOR_LAYER_EXTRA`): one
-    /// of the job's, as a mark names, whatever decides the node; none for a node no actor with a
-    /// layer poured, or in a job naming no HLOD, where it names nothing.
-    fn actor_layer(&self, entry: Option<&Value>, node: usize) -> Result<Option<usize>> {
-        let layer = extra(entry, ACTOR_LAYER_EXTRA).filter(|_| !self.layers.is_empty());
-        let at = || named_at(entry, node, ACTOR_LAYER_EXTRA);
-        layer
-            .map(|layer| self.layer_of(layer, at, "names"))
-            .transpose()
-    }
-
-    /// The rank of the layer `named` names (`does` it, a mark marking, an actor naming), refused,
-    /// as `at` names where it was read, when it is not a text, names no layer of the job, or is a
-    /// mark in a job naming no HLOD. The label is built for a refusal alone.
-    fn layer_of(&self, named: &Value, at: impl Fn() -> String, does: &str) -> Result<usize> {
-        let word = match named.as_str() {
-            Some(word) => word,
-            None => OPTIONS.text(Some(named), &at())?,
-        };
-        if self.layers.is_empty() {
-            return Err(OPTIONS.bad(format!(
-                "{} {does} {word}, but the job names no {HLOD_FIELD}: name one, its levels at least",
-                at()
-            )));
-        }
-        (self.layers.iter().position(|l| l.name == word)).ok_or_else(|| {
-            let names: Vec<&str> = self.layers.iter().map(|l| l.name.as_str()).collect();
-            OPTIONS.bad(format!(
-                "{} {does} {word}, which is none of {}",
-                at(),
-                names.join(", ")
-            ))
-        })
-    }
-}
-
-/// Where node `node` (`entry`) names a layer under `key`, for a refusal: its world actor's
-/// `settings.hlod` for the actor's layer, else the node, its actor beside it, and its `extras` key.
-fn named_at(entry: Option<&Value>, node: usize, key: &str) -> String {
-    let actor = extra(entry, ACTOR_EXTRA).and_then(Value::as_str);
-    match actor {
-        Some(actor) if key == ACTOR_LAYER_EXTRA => {
-            format!("world actor \"{actor}\": settings.{HLOD_MARK}")
-        }
-        _ => {
-            let label = name_of(entry).map_or(format!("node {node}"), |n| format!("node {n}"));
-            let actor = actor.map(|actor| format!(" (world actor \"{actor}\")"));
-            format!("{label}{}: extras.{key}", actor.unwrap_or_default())
-        }
     }
 }

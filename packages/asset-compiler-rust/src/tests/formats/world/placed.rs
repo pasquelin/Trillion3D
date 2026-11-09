@@ -188,6 +188,41 @@ fn a_model_naming_what_it_lacks_leaves_its_actor_out() {
     clean([dir, cache]);
 }
 
+// Behaviour: a model left out once poured — its hierarchy does not compose, or its first placing
+// names a row it lacks after its lights joined the world's — leaves nothing of it: its bytes, rows
+// and lights taken back, the world written byte for byte as without it.
+#[test]
+fn a_model_left_out_once_poured_leaves_nothing_in_the_world() {
+    let dir = scratch("world", "taken-back");
+    let cache = scratch("world", "taken-back-cache");
+    model(&dir, "Models/Ok/ok.gltf", json!([{"mesh":0}]), json!({}));
+    let ok = json!({"id":"ok","source":"Models/Ok/ok.gltf"});
+    let written = |actors: Value| {
+        let source = world(&dir, actors);
+        let directory = converted_by("world", &source, &cache).expect("the world converts");
+        ["model.gltf", "model.bin"].map(|file| fs::read(directory.join(file)).expect("written"))
+    };
+    let alone = written(json!([ok]));
+    let lights = json!({"KHR_lights_punctual":{"lights":[{"type":"point"}]}});
+    let lamp = json!({"mesh":7,"extensions":{"KHR_lights_punctual":{"light":0}}});
+    let cases = [
+        (
+            json!([{"mesh":0,"children":[1]},{"children":[0]}]),
+            json!({}),
+        ),
+        (json!([lamp]), json!({"extensions": lights})),
+    ];
+    let kept: Vec<String> = (cases.into_iter())
+        .filter_map(|(nodes, more)| {
+            model(&dir, "Models/Odd/odd.gltf", nodes.clone(), more);
+            let both = written(json!([{"id":"o","source":"Models/Odd/odd.gltf"}, ok]));
+            (both != alone).then(|| nodes.to_string())
+        })
+        .collect();
+    assert!(kept.is_empty(), "the world holds something of {kept:?}");
+    clean([dir, cache]);
+}
+
 // Behaviour: a model declaring that its clips write materials' factors, over no material blending
 // an image, is placed: nothing of it fades, the declaration keeping no blend the world would lose.
 #[test]

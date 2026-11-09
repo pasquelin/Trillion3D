@@ -84,9 +84,10 @@ pub(super) fn read_world(bytes: &[u8], root: &Path) -> Result<(Vec<Actor>, PathB
     };
     let (mut actors, mut told) = (Vec::new(), Vec::new());
     for (at, value) in listed.map_err(invalid)?.iter().enumerate() {
-        // An id given twice is told first, whatever else its second actor gets wrong.
+        // An id given twice is told first, whatever else its second actor gets wrong; an empty id
+        // is none, its actor left out as one without (`read_actor`).
         let id = value.get("id").and_then(Value::as_str);
-        if let Some(id) = id.filter(|id| !ids.insert(id)) {
+        if let Some(id) = id.filter(|id| !id.is_empty() && !ids.insert(id)) {
             let why = "this id is given to two actors";
             return Err(refused("INVALID_WORLD", id, why));
         }

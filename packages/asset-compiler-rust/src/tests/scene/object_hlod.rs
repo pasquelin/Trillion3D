@@ -9,10 +9,17 @@ use super::world_roots::grid_gltf;
 use super::*;
 use crate::hlod::chain::{WORLD_ROOTS_BIN, WORLD_ROOTS_FILE};
 
+/// The world's HLOD table and payload, by their hashes, and its import report's counts by code.
+type Told = ([String; 2], Value);
+
 /// The grid world, node 0's `extras` set to `extras`, compiled whole under two levels of HLOD with
-/// the object settings `objects`: the world's HLOD table and payload, by their hashes, or the
-/// compile's refusal.
+/// the object settings `objects`: the world's HLOD by its hashes, or the compile's refusal.
 fn world_hlod(extras: Value, objects: Option<Value>) -> std::result::Result<[String; 2], String> {
+    told_hlod(extras, objects).map(|(hashes, _)| hashes)
+}
+
+/// `world_hlod`, with what the import report the job tells counts (`unsupported`).
+fn told_hlod(extras: Value, objects: Option<Value>) -> std::result::Result<Told, String> {
     let (_root, mut options) = fixture();
     let mut gltf = grid_gltf(&options, 6);
     gltf["nodes"][0]["extras"] = extras;
@@ -20,10 +27,17 @@ fn world_hlod(extras: Value, objects: Option<Value>) -> std::result::Result<[Str
     options.scope = "full".into();
     options.hlod = crate::Hlod::read(Some(&json!({"levels": 2})));
     options.object_settings = crate::ObjectSettings::read(objects.as_ref());
-    let result = compile(&options, |_| {}).map_err(|e| e.message)?;
+    let told = std::sync::Mutex::new(Value::Null);
+    let import = |event: Value| {
+        if event["phase"] == "import" {
+            *told.lock().expect("the report") = event["unsupported"].clone();
+        }
+    };
+    let result = compile(&options, import).map_err(|e| e.message)?;
     let directory = options.key_directory(result["key"].as_str().expect("key"));
-    Ok([WORLD_ROOTS_FILE, WORLD_ROOTS_BIN]
-        .map(|file| hash(&fs::read(directory.join(file)).expect(file))))
+    let hashes = [WORLD_ROOTS_FILE, WORLD_ROOTS_BIN]
+        .map(|file| hash(&fs::read(directory.join(file)).expect(file)));
+    Ok((hashes, told.into_inner().expect("the report")))
 }
 
 /// The object settings that set `setting` for node 0 alone, by its rank.
@@ -67,4 +81,15 @@ fn a_rule_wins_over_the_mark_and_the_scene_setting_reaches_every_object() {
         refusal.contains("assigns no placed object a layer"),
         "{refusal}"
     );
+}
+
+// Behaviour: a mark naming no layer of the job stops nothing: its object takes the layer the rest
+// gives it, the default here, building the HLOD it builds unmarked, and the import report tells
+// the mark dropped.
+#[test]
+fn a_mark_naming_no_layer_is_dropped_and_told() {
+    let (plain, _) = told_hlod(json!({}), None).expect("compiles");
+    let (marked, told) = told_hlod(json!({ HLOD_MARK: "nowhere" }), None).expect("compiles");
+    assert_eq!(marked, plain, "the default layer's HLOD");
+    assert_eq!(told["hlod-mark-dropped"], json!(1), "{told}");
 }

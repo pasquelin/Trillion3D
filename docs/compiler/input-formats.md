@@ -57,7 +57,8 @@ through it, never compiled as sources of their own).
   their own marks and under the job's `hlod.assign` rules: the partition places it where an object
   can stand in a layer (still, shown, an instanced skinned one whose mobility and frame hold it
   still), never telling a node that moves; it names nothing in a job naming no HLOD, and a layer
-  the job does not name refuses it, naming the actor's `settings.hlod`.
+  the job does not name is dropped, its nodes taking the layer the rest gives them, told once
+  (`world-actor-setting-dropped`, naming the actor's `settings.hlod`).
 - A model placed by several actors is read once, its meshes shared, a file reached by two spellings
   or a link under the folder among them. A null setting is none: it hides no node's own value. Its whole hierarchy is copied
   under a node named by the actor's id; every node an actor pours carries `extras.actor`, its id,
@@ -92,8 +93,11 @@ through it, never compiled as sources of their own).
   world's folder or naming no file, a transform that is not one — or its model does not: no driver
   reads it, its driver or its reading refuses it (`UNSUPPORTED_EXTENSION`…), it names a row it does
   not hold (a node's mesh, a skin's binds, a primitive's attribute…, as compiling it alone refuses
-  it, its rows taken back), its hierarchy does not compose, it places models itself (a world or a
-  Unity scene, given or held in an archive). A light a model lacks names none of the world's, the
+  it), its hierarchy does not compose, it places models itself (a world or a Unity scene, given or
+  held in an archive); whatever it poured — bytes, rows, lights — is taken back, the world written
+  as without it. A texture's sampler or image and a material's texture past their tables name none,
+  as compiling the model alone reads them. Two actors with an empty id are each left out, never
+  one id given twice. A light a model lacks names none of the world's, the
   compile counting it (`light-index-out-of-bounds`) as alone. Its models' binaries stay under the
   job's RAM budget, each model's driver converting and its binary decoding within what the
   binaries before it leave; the JSON rows the world copies for each actor (its nodes, skins and
@@ -104,10 +108,10 @@ through it, never compiled as sources of their own).
 - A model's own compile options (its `.compile.json`) are not read: the world's job and the actors'
   settings name everything.
 - The job stops only for a world file that does not read or gives one id to two actors
-  (`INVALID_WORLD`), the job's budget (`RAM_ADMISSION_BUDGET_EXCEEDED`, naming the actor whose
-  model takes it over), a cancellation. A model's cameras are left out, counted for each actor
-  (`camera-unsupported`, the host placing its own); its punctual lights come with it, defined
-  once, every actor's light node citing them.
+  (`INVALID_WORLD`), the job's budget (`RAM_ADMISSION_BUDGET_EXCEEDED`, or `blend-too-large` for a
+  `.blend` model, naming the actor whose model takes it over), a cancellation. A model's cameras
+  are left out, counted for each actor (`camera-unsupported`, the host placing its own); its
+  punctual lights come with it, defined once, every actor's light node citing them.
 
 ## glTF buffers, primitive modes and required extensions
 

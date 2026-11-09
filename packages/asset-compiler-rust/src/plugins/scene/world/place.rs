@@ -21,7 +21,8 @@ pub(super) const KEPT_EXTENSIONS: [&str; 5] = [
 /// layer over its own; then its skins and clips, naming the actor's nodes. A driver's geometry is
 /// already in metres: no unit scale is added. What of it the actor leaves out is told (`tell`).
 /// Yields why its model does not read when it names a row it does not hold, as compiling it alone
-/// refuses it: what the actor placed is taken back, the actor left out.
+/// refuses it: what the actor placed is taken back, the actor left out — and what its model
+/// poured with it, by the world (`convert`).
 pub(super) fn place(
     actor: &Actor,
     model: &Model,

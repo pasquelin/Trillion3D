@@ -23,10 +23,12 @@ enum Slot<'a> {
     List(&'a str),
 }
 
-/// Where to read a rank, and the scene table it must point to.
+/// Where to read a rank, the scene table it must point to, and whether a rank past the model's
+/// table is dropped (`lenient`).
 pub(crate) struct Rule<'a> {
     slot: Slot<'a>,
     map: &'a [usize],
+    lenient: bool,
 }
 
 impl<'a> Rule<'a> {
@@ -34,37 +36,50 @@ impl<'a> Rule<'a> {
         Rule {
             slot: Slot::Key(name),
             map,
+            lenient: false,
         }
     }
     pub(crate) fn suffix(name: &'a str, map: &'a [usize]) -> Rule<'a> {
         Rule {
             slot: Slot::Suffix(name),
             map,
+            lenient: false,
         }
     }
     pub(crate) fn members(name: &'a str, map: &'a [usize]) -> Rule<'a> {
         Rule {
             slot: Slot::Members(name),
             map,
+            lenient: false,
         }
     }
     pub(crate) fn list(name: &'a str, map: &'a [usize]) -> Rule<'a> {
         Rule {
             slot: Slot::List(name),
             map,
+            lenient: false,
+        }
+    }
+    /// The rule where a rank past the model's table, or a value that is no rank, is dropped as an
+    /// unmapped one, never refused: a reference compiling the model alone reads as none — a
+    /// texture's sampler (the default sampling) or image, a material's texture (left out, counted).
+    pub(crate) fn lenient(self) -> Rule<'a> {
+        Rule {
+            lenient: true,
+            ..self
         }
     }
 }
 
-/// Shifts, in the whole subtree, every rank these rules name: `false` when one names a row its
-/// model's table does not hold — a model naming what it lacks, which compiling it alone refuses —,
-/// as a rank the map leaves out (`UNMAPPED`) does not.
 /// Whether `test` holds for every item, each one visited: none is skipped once one fails, as
 /// `all` would skip it, since each test rewrites its item.
 fn every<T>(items: impl Iterator<Item = T>, mut test: impl FnMut(T) -> bool) -> bool {
     items.fold(true, |whole, item| test(item) & whole)
 }
 
+/// Shifts, in the whole subtree, every rank these rules name: `false` when one names a row its
+/// model's table does not hold — a model naming what it lacks, which compiling it alone refuses —,
+/// as a rank the map leaves out (`UNMAPPED`) or a lenient rule's (`Rule::lenient`) does not.
 #[must_use]
 pub(crate) fn retarget(value: &mut Value, rules: &[Rule<'_>]) -> bool {
     // No rule names anything: the subtree is not walked.
@@ -89,8 +104,14 @@ fn held(item: &Value, map: &[usize]) -> bool {
     item.is_null() || as_usize(item).is_some_and(|rank| rank < map.len())
 }
 
-/// A rule on the fields of this object: a key looked up, a suffix's keys alone named.
+/// A rule on the fields of this object: a key looked up, a suffix's keys alone named; `false` when
+/// a rank names a row its model's table does not hold, but under a lenient rule.
 fn apply(fields: &mut serde_json::Map<String, Value>, rule: &Rule<'_>) -> bool {
+    shifted(fields, rule) || rule.lenient
+}
+
+/// `apply` whatever the rule's leniency: whether every rank it shifted names a row of its table.
+fn shifted(fields: &mut serde_json::Map<String, Value>, rule: &Rule<'_>) -> bool {
     match rule.slot {
         Slot::Key(key) => shift(fields, key, rule.map),
         Slot::Suffix(suffix) => {

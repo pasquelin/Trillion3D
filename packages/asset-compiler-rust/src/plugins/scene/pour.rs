@@ -48,24 +48,30 @@ pub(super) enum Unpoured {
     NestedScene(CompilerError),
     /// Its driver refused it, or it names a row it does not hold: a note naming it and why.
     ImportFailed(String),
-    /// Its reading stops the job — the job's budget, a cancellation —: what the job refuses,
-    /// whatever model meets it. Any other model that does not read is left out, told.
+    /// Its reading stops the job — the job's budget, a `.blend`'s among it, a cancellation —: what
+    /// the job refuses, whatever model meets it. Any other model that does not read is left out,
+    /// told.
     Refused(CompilerError),
     /// Its conversion does not read back; the note names why, when known.
     BufferUnreadable(String),
 }
 
 impl Unpoured {
-    /// The refusal of model `name`'s reading, or of its driver (`driver`): the job's budget and a
-    /// cancellation stop the job; any other leaves the model out, told — a driver's refusal with its
-    /// code, a reading's as one that does not read back, its code in the note.
+    /// The refusal of model `name`'s reading, or of its driver (`driver`): the job's budget — the
+    /// admission's, a `.blend`'s (`blend-too-large`) — and a cancellation stop the job, so a world
+    /// never holds a model or not by its budget and its actors' order; any other leaves the model
+    /// out, told — a driver's refusal with its code, a reading's as one that does not read back,
+    /// its code in the note.
     fn of(name: &str, error: CompilerError, driver: bool) -> Self {
         let note = format!("{name}: {} {}", error.code, error.message);
         match error.code {
             NESTED_SCENE => Self::NestedScene(error),
-            "RAM_ADMISSION_BUDGET_EXCEEDED" | crate::CANCELLED => Self::Refused(
-                CompilerError::new(error.code, format!("{name}: {}", error.message)),
-            ),
+            "RAM_ADMISSION_BUDGET_EXCEEDED" | "blend-too-large" | crate::CANCELLED => {
+                Self::Refused(CompilerError::new(
+                    error.code,
+                    format!("{name}: {}", error.message),
+                ))
+            }
             _ if driver => Self::ImportFailed(note),
             _ => Self::BufferUnreadable(note),
         }

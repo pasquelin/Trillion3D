@@ -45,6 +45,7 @@ pub(crate) use output::{scene_output_fields, SceneOutput};
 pub use prepared::PreparedScene;
 pub use request::SceneRequest;
 pub use route::{prepare_source, route, Routed, RoutedSource};
+pub(crate) use world::SETTING_DROPPED as WORLD_SETTING_DROPPED;
 
 /// Version of the scene driver contract. Changing it requires rereading every driver.
 pub const VERSION: &str = "scene-plugin-2";
