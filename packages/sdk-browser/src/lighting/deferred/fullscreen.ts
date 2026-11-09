@@ -24,17 +24,26 @@ const refusedForGood = (error: unknown) =>
   isPipelineError(error) ? error.reason === 'validation' : !(error instanceof DOMException)
 
 /** Builds a render pipeline — the one its device made already, or the build in flight, whichever
- *  session asked it (`cachedBuild`) —, asynchronously when the device offers it; else at the call,
- *  on a scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
-export const buildRenderPipeline = (device: GPUDevice, descriptor: GPURenderPipelineDescriptor) =>
-  cachedBuild(sharedGpuDevice(device), descriptor, () =>
-    device.createRenderPipelineAsync
-      ? device.createRenderPipelineAsync(descriptor)
-      : madeChecked(
-          device,
-          () => device.createRenderPipeline(descriptor),
-          (pipeline) => Promise.resolve(pipeline),
-        ),
+ *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
+ *  the device offers it; else at the call, on a scope of its own (`madeChecked`), a refusal of the
+ *  device rejecting the promise. */
+export const buildRenderPipeline = (
+  device: GPUDevice,
+  descriptor: GPURenderPipelineDescriptor,
+  owner?: object,
+) =>
+  cachedBuild(
+    sharedGpuDevice(device),
+    descriptor,
+    () =>
+      device.createRenderPipelineAsync
+        ? device.createRenderPipelineAsync(descriptor)
+        : madeChecked(
+            device,
+            () => device.createRenderPipeline(descriptor),
+            (pipeline) => Promise.resolve(pipeline),
+          ),
+    owner,
   )
 
 /** Builds a compute pipeline — the one its device made already, or the build in flight, whichever
@@ -197,9 +206,13 @@ function prepared<D, P>(
   return pipeline
 }
 
-/** A render pipeline prepared off the frame (`prepared`). */
-export const preparedPipeline = (device: GPUDevice, descriptor: GPURenderPipelineDescriptor) =>
-  prepared(device, descriptor, (d) => buildRenderPipeline(device, d))
+/** A render pipeline prepared off the frame (`prepared`), kept by its device for `owner` where
+ *  one is named (`releasePipelines`). */
+export const preparedPipeline = (
+  device: GPUDevice,
+  descriptor: GPURenderPipelineDescriptor,
+  owner?: object,
+) => prepared(device, descriptor, (d) => buildRenderPipeline(device, d, owner))
 
 /** A compute pipeline prepared off the frame (`prepared`), kept by its device for `owner` where
  *  one is named (`releasePipelines`). */

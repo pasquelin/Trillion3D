@@ -30,7 +30,7 @@ import { DECAL_GIVEN, DECAL_VIEW } from './decalWgsl.ts'
  * frustum costs a test of its eight corners; a scene without decals costs nothing. A decal whose
  * program compiles, whose texture has not joined the colour atlas or whose graph reads the time
  * leaves the image to be drawn again (`decalsWaiting`). A view whose resolve paints a diagnostic
- * draws none.
+ * draws none. A program no decal of the scene wears any more is let go, its pipelines with it.
  */
 
 /** How a texture of a decal the colour atlas refused is named (`engineDiagnostic`). */
@@ -153,15 +153,15 @@ function writeGiven(rt: WebgpuPagesRuntime, draw: DecalDraw, decal: ResolvedDeca
   return filled
 }
 
-/** The draw of `decal` this image, none where it is outside the view, refused, or not ready;
- *  `pending` hears what waits. */
+/** The draw of `decal`, which wears `program`, this image, none where it is outside the view,
+ *  refused, or not ready; `pending` hears what waits. */
 function drawOf(
   rt: WebgpuPagesRuntime,
   gpu: DecalGpu,
   decal: ResolvedDecal,
+  program: DecalProgram | undefined,
   pending: () => void,
 ): DecalDraw | undefined {
-  const program = usableDecalProgram(decal)
   if (!program) return undefined
   decalToWorld(toWorld, decal.matrix, decal.boundsMin, decal.boundsMax)
   const pixels = decalScreenExtent(viewProj, toWorld, rt.gpu.targetSize[0], rt.gpu.targetSize[1])
@@ -191,18 +191,22 @@ export function encodeDecals(
   emitting.delete(rt)
   waiting.delete(rt)
   const { surfaces, depthView } = rt.gpu
-  // A scene that held decals and holds none lets their uniforms go.
-  if (store && !store.count) states.get(device)?.get(store)?.keep(NONE)
+  // A scene that held decals and holds none lets their uniforms and programs go.
+  if (store && !store.count) states.get(device)?.get(store)?.keep(NONE, NONE)
   if (!store?.count || !surfaces || !depthView || !drawsLit(rt.run.diagnostic)) return 0
   const gpu = gpuOf(device, store)
   writeView(rt, gpu, cam)
   const scene: DecalScene = { depth: depthView, size: [rt.gpu.targetSize[0], rt.gpu.targetSize[1]] }
   const decals = [...store.values].sort((a, b) => a.sortOrder - b.sortOrder)
-  gpu.keep(new Set(decals.map((decal) => decal.id)))
+  // Each decal's program, seen or not: one no decal wears any more is let go.
+  const programs = decals.map(usableDecalProgram)
+  const worn = new Set<string>()
+  for (const program of programs) if (program) worn.add(program.key)
+  gpu.keep(new Set(decals.map((decal) => decal.id)), worn)
   const laid: DecalDraw[] = [],
     lit: DecalDraw[] = []
-  for (const decal of decals) {
-    const draw = drawOf(rt, gpu, decal, () => waiting.add(rt))
+  for (const [at, decal] of decals.entries()) {
+    const draw = drawOf(rt, gpu, decal, programs[at], () => waiting.add(rt))
     if (!draw) continue
     if (lays(draw.program)) laid.push(draw)
     if (emits(draw.program, decal)) lit.push(draw)
