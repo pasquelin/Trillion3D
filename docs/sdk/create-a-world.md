@@ -61,7 +61,9 @@ the frames, captures and rays going on without it. A node of a placement's file 
 (`model.getObjectByName('Arm').visible = false`) hides what it and its subtree place — its meshes
 and the objects its cells hang under it, shadows and rays included — in that placement alone; a
 node its file hides is drawn in the placement whose page shows it. The HLOD stand-ins draw the
-placement as it was cooked, as Unreal's HLOD proxies do.
+placement as it was cooked, as Unreal's HLOD proxies do. Thousands of copies of a model are one
+object, `object.instances(model, { capacity })`, one row per copy and mesh rather than one
+placement each ([instanced meshes](canvas-camera-and-teardown/instanced-meshes.md)).
 
 **Progress.** `scene.load(url, { onProgress })` reports `createJob`'s `JobProgress`:
 

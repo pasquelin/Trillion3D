@@ -20,11 +20,14 @@ import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import {
   modelPartitions,
   placementIndex,
+  placementRows,
   modelWorldRoots,
   placedWorld,
   type LoadedModel,
   type ModelRecord,
 } from './loadedModel.ts'
+import { isModelInstances, type ModelInstances } from './modelInstances.ts'
+import { parkInstanceRows, writeInstanceRows } from './modelInstanceRows.ts'
 import type { WorldRanks } from '../ranks.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
 import { placementHides } from './nodeRows.ts'
@@ -151,8 +154,9 @@ function placeRow(
   const { record } = model
   let draws = held.get(record)
   if (!draws) held.set(record, (draws = recordDraws(record, ranks)))
+  // A model's instances hold a run of rows, one per copy.
   const row = placementIndex(model),
-    needed = row + 1,
+    needed = row + placementRows(model),
     sources = grownOf(draws),
     froms = sources.map((source) => source.rows)
   if (froms.some((rows) => rows.capacity < needed)) {
@@ -186,6 +190,12 @@ function writePose(
     row = placementIndex(model)
   // The graph's worlds are its own, brought up to date where they changed.
   updateTransformTree(Object3D._treeOf(model.record.scene.source))
+  // A model's instances: every copy's rows, the CPU's (`modelInstanceRows.ts`).
+  if (isModelInstances(model)) {
+    const shows = (source: ModelMeshSource) => source.shows(dress)
+    writeInstanceRows(draws, model, shown, shows, 0, model.instanceMatrix.count - 1)
+    return draws
+  }
   const world = model.matrixWorld.elements,
     // A matrix is written only where no session exists to compose it: the pose it opens on.
     matrices = !composes
@@ -239,7 +249,8 @@ export function createWorldModels(ranks: WorldRanks) {
       if (!draws || !placed.delete(model)) return undefined
       const row = placementIndex(model)
       // Its flags alone: no world is read, none written.
-      for (const source of grownOf(draws)) source.write(row, null, false, false)
+      if (isModelInstances(model)) parkInstanceRows(draws, model)
+      else for (const source of grownOf(draws)) source.write(row, null, false, false)
       return draws as ModelDraws
     },
     drawsOf: drawsOf as (model: LoadedModel) => ModelDraws,
@@ -261,9 +272,30 @@ export function createWorldModels(ranks: WorldRanks) {
       if (!placed.has(model)) return undefined
       return writePose(held, model, shown, dresses.get(model), composes)
     },
+    /** Copies `from` to `to` of `model`, a model's instances, written alone, shown as `shown`
+     *  says (`modelInstanceRows.ts`); its record's draws, or nothing for one never placed. */
+    copies: (model: ModelInstances, shown: boolean, from: number, to: number) =>
+      placed.has(model) ? writeCopies(held, dresses, model, shown, from, to) : undefined,
     ...dressMethods(held, dresses, drawsOf),
   }
   return models
+}
+
+/** Copies `from` to `to` of `model`, a placed model's instances, written from its graph brought
+ *  up to date, each in the source its dress shows it in (`WorldModels.copies`). */
+function writeCopies(
+  held: WeakMap<ModelRecord, RecordDraws>,
+  dresses: WeakMap<LoadedModel, ModelDress>,
+  model: ModelInstances,
+  shown: boolean,
+  from: number,
+  to: number,
+): ModelDraws {
+  const draws = held.get(model.record)!,
+    dress = dresses.get(model)
+  updateTransformTree(Object3D._treeOf(model.record.scene.source))
+  writeInstanceRows(draws, model, shown, (source) => source.shows(dress), from, to)
+  return draws
 }
 
 /** `model`'s world roots, each drawn at the rows of `draws`, its record's (`WorldModels.rootsOf`). */

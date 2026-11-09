@@ -8,7 +8,13 @@ import type {
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
 import type { EngineHit, Intersection } from '../../api/query/types.ts'
-import { placedNodeOf, placementIndex, type LoadedModel } from './models/loadedModel.ts'
+import {
+  placedNodeOf,
+  placementIndex,
+  placementRows,
+  type LoadedModel,
+} from './models/loadedModel.ts'
+import { isModelInstances } from './models/modelInstances.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
@@ -75,8 +81,9 @@ function topOf(node: Object3D) {
 
 /** The intersection a page reads of the engine's `hit`: a node of a loaded model's graph named as
  *  the placement of it the hit drew holds it (`placedNodeOf`), among the `models` the scene holds —
- *  under the model the page placed, never the graph its placements share —, none when the scene
- *  holds that placement no more; any other node as the engine named it. */
+ *  under the model the page placed, never the graph its placements share —, a model's instances
+ *  with the copy hit as `instanceId`, its rank in their run; none when the scene holds that
+ *  placement no more; any other node as the engine named it. */
 function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection | null {
   const { placement, source, point, normal, distance, face } = hit
   const hlod = hit.hlod && { hlod: hit.hlod }
@@ -84,7 +91,10 @@ function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection 
   let placed = false
   for (const model of models) {
     if (model.record.scene.source !== graph) continue
-    if (placementIndex(model) === placement) {
+    const copy = placement - placementIndex(model)
+    if (copy >= 0 && copy < placementRows(model)) {
+      if (isModelInstances(model))
+        return { object: model, point, normal, distance, face, instanceId: copy, ...hlod }
       const object = placedNodeOf(model, hit.object, source)
       return { object, point, normal, distance, face, ...hlod }
     }

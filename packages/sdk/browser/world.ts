@@ -67,6 +67,8 @@ export type {
 } from '../../sdk-core/src/world/material/graph/graph.ts'
 export { Group, Object3D } from '../../sdk-core/src/world/object/object3d.ts'
 export { InstancedMesh } from '../../sdk-core/src/world/object/instancedMesh.ts'
+export type { InstancedModel, InstancesOptions } from '../../sdk-core/src/world/object/instances.ts'
+export type { InstancePlacements } from '../../sdk-core/src/world/object/instancePlacements.ts'
 export { light, Light } from '../../sdk-core/src/world/light/light.ts'
 export type { LightParameters } from '../../sdk-core/src/world/light/lightParameters.ts'
 export { Material } from '../../sdk-core/src/world/material/material.ts'

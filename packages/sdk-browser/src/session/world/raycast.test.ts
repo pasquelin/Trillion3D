@@ -10,6 +10,7 @@ import type { Engine } from '../engine/types.ts'
 import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
 import { loadedModel } from './models/models.fixture.ts'
 import { placeModel, type LoadedModel } from './models/loadedModel.ts'
+import { ModelInstances } from './models/modelInstances.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -139,6 +140,31 @@ test('a hit on an instanced mesh names the mesh and the placement hit, its rank 
   assert.equal(hit?.object, trees)
   assert.equal(hit?.instanceId, 5)
   assert.equal('instanceId' in (await answerOf(new Object3D(), 5, []))!, false, 'a node none')
+})
+
+test('a hit on a model’s copies names the object and the copy hit, its rank in their run', async () => {
+  // A model, its copies at ranks 1 to 4, and a placement of it past them at rank 5.
+  const { loaded, drawn } = loadedModel([{ meshes: 0 }])
+  const grass = new ModelInstances(loaded, 4),
+    again = placeModel(loaded),
+    all = [loaded, grass, again]
+  const hit = await answerOf(drawn[0]!, 3, all)
+  // Compared, never inspected: a model's graph printed whole is no failure message.
+  assert.ok(hit?.object === grass, 'the copies themselves')
+  assert.equal(hit?.instanceId, 2)
+  assert.equal(
+    (await answerOf(drawn[0]!, 1, all))?.instanceId,
+    0,
+    'the first copy at its run’s start',
+  )
+  const past = await answerOf(drawn[0]!, 5, all)
+  assert.ok(past && rootedUnder(past.object, again), 'past the run, the next placement')
+  assert.equal('instanceId' in past, false)
+  assert.equal(
+    await answerOf(drawn[0]!, 2, [loaded, again]),
+    null,
+    'copies the scene holds no more',
+  )
 })
 
 test('a hit on a row a cell placed names the source node the cell places, or the placed model', async () => {

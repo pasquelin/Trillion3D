@@ -14,6 +14,7 @@ import {
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import type { PageMesh } from '../../../geometry/pages/pageMesh.ts'
 import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
+import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 
 /** A placement's world times a mesh's, made here before its row takes it. */
 const composed = new Float64Array(MATRIX_VALUES)
@@ -108,6 +109,19 @@ export class ModelMeshSource implements DrawSource {
   /** The mesh's world within its graph: the local matrix the model's composition links its row by. */
   get local(): ArrayLike<number> {
     return this.drawn.matrixWorld.elements
+  }
+  /** What every row of it a model's instances write carries, read once for all of them
+   *  (`modelInstanceRows.ts`): the mesh's world within its graph (`local`), whether it is shown —
+   *  none of `hides`, what the instances hide of their graph (`placementHides`) —, how it casts,
+   *  and the distance it is drawn within (0: none). */
+  copied(hides: ReadonlySet<Object3D>) {
+    const { drawn } = this
+    return {
+      local: drawn.matrixWorld.elements,
+      shown: !hides.has(drawn),
+      casting: nodeCasting(drawn),
+      distance: offsetSwitchesOf(drawn).maxDrawDistance,
+    }
   }
   /** A larger buffer of `capacity` rows, each new one parked and drawn from the same mesh. */
   grown(capacity: number) {
