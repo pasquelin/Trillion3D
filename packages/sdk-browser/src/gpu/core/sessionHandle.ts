@@ -17,6 +17,8 @@
  * What holds back work that a later submit must follow arms the handle's queue (`armQueue`): armed,
  * it goes ahead of every submit and every wait of the session; with nothing armed, one test.
  */
+import { noteCreated } from './pipelineCache.ts'
+
 const TAG = /@t3d:(\d+)/g
 const TAGGED = /@t3d:\d+$/
 
@@ -217,7 +219,11 @@ export function sessionHandle(device: GPUDevice, tag: string) {
         const label = descriptor.label
         descriptor.label = label ? tagged(label) : tag
         try {
-          return target[name](descriptor)
+          const made = target[name](descriptor)
+          // What a pipeline can name is noted by its content: the device keeps its pipelines
+          // across sessions (`pipelineCache.ts`).
+          noteCreated(device, name, descriptor, made)
+          return made
         } finally {
           if (label === undefined) delete descriptor.label
           else descriptor.label = label

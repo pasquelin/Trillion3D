@@ -7,7 +7,7 @@ import type { PlacementRows } from '../placement/rows/rows.ts'
 import type { PlacementLink } from '../placement/compose/gpuCompose.ts'
 import type { AlphaChange } from '../placement/engineSceneUpdates.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
-import type { Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
+import type { ClusterManifest, Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { SessionRuntime } from '../frame/schedule/sessionRuntime.ts'
 
 type Inputs = {
@@ -83,6 +83,10 @@ function placementUpdates(check: () => void, engine: Engine) {
       engine.addPlacements?.(source, primitive) ??
         Promise.resolve('the engine takes no source in place')
     ),
+    /** A model's manifest was read, its sources to join later (`Engine.foreseeManifest`): never
+     *  refused — a session closed meanwhile asks nothing —, a model's read never failing on it. */
+    foreseeManifest: (metadata: Pick<ClusterManifest, 'primitives'>) =>
+      engine.foreseeManifest?.(metadata),
     /** Whether a source joined in place draws with all its pages (`Engine.sourceResident`); none
      *  on an engine that cannot tell, which merges nothing (`session/world/assemblies`). */
     sourceResident:

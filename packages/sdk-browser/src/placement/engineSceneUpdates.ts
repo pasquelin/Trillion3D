@@ -3,7 +3,7 @@ import type { AlphaMode } from '../../../sdk-core/src/contracts/material.ts'
 import type { PlacementRows } from './rows/rows.ts'
 import type { PlacementLink } from './compose/gpuCompose.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
-import type { Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
+import type { ClusterManifest, Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { WorldCells } from '../geometry/dag/worlds/worldCells.ts'
 import type { TextureCache } from '../materials/texture/textureCaches.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
@@ -55,6 +55,9 @@ export type PlacementGrowth = {
    *  atlas, no table rebuilt. `undefined` once joined; else the refusal, by name — a catalogue
    *  past its keys, a device that refuses the pool or a pass —, nothing joined: the owner says it. */
   addPlacements?(source: DrawSource, primitive: Primitive): Promise<string | undefined>
+  /** A model's manifest was read, its sources to join later (`addPlacements`): what its content
+   *  will draw with is asked now, nothing awaiting it — the join finds it ready or on its way. */
+  foreseeManifest?(metadata: Pick<ClusterManifest, 'primitives'>): void
   /** The caches a model joining brings — its textures' chains and the folder their levels are
    *  read from —, handed before its sources: each texture it draws reads its own cache's levels,
    *  as the open's do (`materials/texture/textureCaches.ts`). */

@@ -290,6 +290,19 @@ const progressMeter = (onProgress?: (event: JobProgress) => void) =>
       )
     : unmetered
 
+/** How a world reads a model (`loadModel`). */
+type ModelReading = {
+  scope?: AssetScope
+  signal?: AbortSignal
+  onProgress?: (event: JobProgress) => void
+  /** The world's page cache: the model's world roots are read through it, as every session's
+   *  pages are. */
+  pageCache: PageCache
+  /** Told the manifest once read, before the scene it names: the world's running session asks
+   *  what the model will draw with (`Engine.foreseeManifest`). */
+  onManifest?: (metadata: ClusterManifest) => void
+}
+
 /**
  * Reads a compiled model — its manifest, then its source graph (`loadPreparedScene`) — for a world.
  * The images whose levels its cache baked whole are left unread: every session that draws the model
@@ -297,17 +310,7 @@ const progressMeter = (onProgress?: (event: JobProgress) => void) =>
  * against the files it reads (`plannedFiles`) as each chunk lands (`byteMeter`), the manifest read,
  * the scene tables read, then each resource the scene reads (`loadPreparedScene`).
  */
-export async function loadModel(
-  manifestUrl: string,
-  options: {
-    scope?: AssetScope
-    signal?: AbortSignal
-    onProgress?: (event: JobProgress) => void
-    /** The world's page cache: the model's world roots are read through it, as every session's
-     *  pages are. */
-    pageCache: PageCache
-  },
-): Promise<LoadedModel> {
+export async function loadModel(manifestUrl: string, options: ModelReading): Promise<LoadedModel> {
   const { signal, onProgress } = options
   const meter = progressMeter(onProgress)
   // A scope the page named is enforced; none named, the model is read at the one its pointer
@@ -315,6 +318,7 @@ export async function loadModel(
   const loaded = await loadClusterManifest(manifestUrl, options.scope, signal, meter)
   const { metadata, metadataUrl, base, declared } = loaded,
     scope = metadata.scope
+  options.onManifest?.(metadata)
   onProgress?.({ phase: 'manifest', completed: 1, total: 1, message: `Read ${metadataUrl}` })
   // The model reads its world roots through a queue of its own over the world's page cache, as a
   // session reads through its own: let go once the model is read.
