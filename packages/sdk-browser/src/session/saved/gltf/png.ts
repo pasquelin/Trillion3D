@@ -13,7 +13,7 @@
  * turned, so glTF's top-left origin samples the same texel at the same coordinates.
  */
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
-import { crc32 } from '../../../modules/stats/panel/zip.ts'
+import { crc32 } from '../../../../../sdk-core/src/runtime/crc32.ts'
 
 /** A picture's 8-bit pixels, top row first, `channels` bytes each. */
 interface Pixels {

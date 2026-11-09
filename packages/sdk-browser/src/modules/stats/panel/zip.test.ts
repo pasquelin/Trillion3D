@@ -3,7 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { crc32 as zlibCrc32 } from 'node:zlib'
-import { crc32, zip } from './zip.ts'
+import { crc32 } from '../../../../../sdk-core/src/runtime/crc32.ts'
+import { zip } from './zip.ts'
 
 test('the CRC-32 is the IEEE one', () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926)
