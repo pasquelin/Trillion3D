@@ -9,6 +9,7 @@ import { worldNoticeListeners } from '../../../diagnostic/world/worldNotices.ts'
 import { createWorldDynamic } from './dynamic.ts'
 import type { Cut } from '../cuts.ts'
 import { dynamicWorld } from './dynamic.fixture.ts'
+import { memoryCutStore, withCutStore } from '../../../geometry/runtime/cutStore.fixture.ts'
 
 test('a geometry rewritten 300 frames is never cut again nor reopened, and uploads its changed bytes alone', async () => {
   const world = dynamicWorld()
@@ -172,6 +173,22 @@ test('past the frame budget an upload waits for the next frame, in order, and is
   assert.equal(frame(), 12, 'the one deferred goes next')
   assert.deepEqual(new Set(written), new Set(made)) // `made` in the order the cuts ended
   assert.equal(frame(), 0, 'nothing left')
+})
+
+test("a dynamic geometry's cuts, at first sight and once it outgrows its pages, ask no store", () => {
+  const store = memoryCutStore()
+  return withCutStore(store, async () => {
+    const counts = { cuts: 0 },
+      plane = geometry.plane(1, 1, 2, 2),
+      read = reader(createWorldDynamic(undefined, counts), plane)
+    await read()
+    const grown = geometry.plane(1, 1, 4, 4)
+    for (const [name, list] of Object.entries(grown.attributes)) plane.setAttribute(name, list)
+    plane.setIndex(grown.index)
+    await read()
+    assert.equal(counts.cuts, 2, 'cut again, its corners changed')
+    assert.deepEqual([store.size, store.gets], [0, 0], 'nothing asked, nothing kept')
+  })
 })
 
 test('vertices that leave the held box serve the same pages in a larger one, nothing cut', async () => {

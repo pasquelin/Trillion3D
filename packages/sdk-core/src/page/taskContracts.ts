@@ -104,6 +104,9 @@ export interface PageTaskRequest {
   field?: PageTaskField
   /** `rayTracing`: what the manifest says of the file in `source`. */
   sidecar?: PageTaskSidecar
+  /** `cut`: geometry rewritten as it is drawn — a dynamic one's, cut again whenever its corners
+   *  outgrow its pages —, whose cut no store keeps nor is asked for (`cutStore.ts`). */
+  transient?: boolean
 }
 /** A sidecar file's fingerprint and format, as its manifest announces them. */
 export type PageTaskSidecar = {

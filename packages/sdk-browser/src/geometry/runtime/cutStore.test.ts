@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
@@ -41,21 +41,43 @@ test('a second cut of the same triangles is the one kept, not cut again', async 
   assert.equal(store.size, 3)
 })
 
-test('a kept cut whose bytes no longer match their digests is cut again', async () => {
+test('a kept cut is handed back with no digest of its pages: the source is hashed once, for its key', async () => {
+  const made = { count: 0 },
+    source = sphere(24)
+  const store = memoryCutStore()
+  const cut = await cutThrough(store, made, source)
+  assert.ok(cut.pages.length > 1)
+  const digests = mock.method(crypto.subtle, 'digest')
+  try {
+    assert.deepEqual(await cutThrough(store, made, source), cut)
+    assert.equal(made.count, 1, 'read back, not cut again')
+    assert.equal(digests.mock.callCount(), 1, 'the key alone')
+  } finally {
+    digests.mock.restore()
+  }
+})
+
+test('a kept value that does not read as a cut is cut again', async () => {
   const made = { count: 0 },
     source = sphere(24)
   const cut = await cutThrough(memoryCutStore(), made, source)
-  const corrupt: CutStore = {
+  const keeping = (spoil: (kept: PageCutPayload) => void): CutStore => ({
     async get() {
       const kept: PageCutPayload = structuredClone(cut)
-      const last = kept.pages[kept.pages.length - 1].geometry
-      last[last.length - 1] ^= 1
+      spoil(kept)
       return kept
     },
     put: async () => {},
-  }
-  assert.deepEqual(await cutThrough(corrupt, made, source), cut)
-  assert.equal(made.count, 2)
+  })
+  const last = (kept: PageCutPayload) => kept.pages[kept.pages.length - 1]
+  const spoiled: ((kept: PageCutPayload) => void)[] = [
+    (kept) => void (last(kept).geometry = [] as unknown as Uint8Array<ArrayBuffer>),
+    (kept) => void (last(kept).index = new Uint16Array(3) as unknown as Uint32Array<ArrayBuffer>),
+    (kept) => void (kept.groups = undefined as unknown as PageCutPayload['groups']),
+    (kept) => void (kept.culling = undefined as unknown as PageCutPayload['culling']),
+  ]
+  for (const spoil of spoiled) assert.deepEqual(await cutThrough(keeping(spoil), made, source), cut)
+  assert.equal(made.count, 1 + spoiled.length)
 })
 
 test('a store that fails keeps nothing and never fails the cut', async () => {
