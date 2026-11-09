@@ -7,13 +7,13 @@ import type { Constant } from './printer.ts'
 import { REPOSITORY_ROOT } from '../../git/repository-files.ts'
 
 /** The module at `path`, parsed. */
-function moduleOf(path: string) {
+export function moduleOf(path: string) {
   const text = readFileSync(join(REPOSITORY_ROOT, path), 'utf8')
   return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
 }
 
 /** The documentation leading `node`, line by line. */
-function docOf(node: ts.Node) {
+export function docOf(node: ts.Node) {
   const text = node.getSourceFile().text
   const comment = ts.getLeadingCommentRanges(text, node.getFullStart())?.at(-1)
   return comment
