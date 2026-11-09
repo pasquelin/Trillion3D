@@ -21,7 +21,11 @@ reflections, occlusion; diffuse and specular zero (`lighting/deferred/surfaceOve
 
 Drawn after frame submit; `read()` = last cube made. Asked when: light created; cubemap or
 cubemap angle changes; `realTimeCapture` switches; cube remade; `recapture()`; not on colour, intensity, lower
-hemisphere, threshold or move. Static light or `affectsWorld` off: not captured.
+hemisphere, threshold or move. Static light or `affectsWorld` off: not captured. While the faces are
+drawn aside the interactive loop holds its frames (`Engine.holdsFrame`, `holdsWebgpuFrame`): an
+image of its own would be refused (`SURFACE_CAPTURE_BUSY`), and a light written into a running
+world once stopped the loop so; it draws again once the capture gave the view back. A page's own
+`world.render()` meanwhile is still refused by name. Reflection captures draw aside the same way.
 
 ```ts
 const part = resolveSkyLight({
