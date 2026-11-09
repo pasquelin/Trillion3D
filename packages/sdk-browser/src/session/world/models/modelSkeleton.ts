@@ -59,6 +59,8 @@ type Rest = { ranks: Int32Array; parents: Int32Array; poses: Float64Array }
 
 const rests = new WeakMap<ModelRecord, Rest>()
 const skeletons = new WeakMap<ModelRecord, ModelSkeleton>()
+/** Each record's bones by name, the first by rank for a name several bear (`boneRank`). */
+const ranksByName = new WeakMap<ModelRecord, ReadonlyMap<string, number>>()
 
 /** The pose `graph` stands at in its parent's frame, into `out` from `at`: its fields, or its
  *  matrix where the matrix is its pose (`modelNode` reads it the same way). */
@@ -141,4 +143,17 @@ export function modelSkeleton(record: ModelRecord): ModelSkeleton {
   })
   skeletons.set(record, skeleton)
   return skeleton
+}
+
+/** The rank of the first bone of `record`'s skeleton named `name`, by rank; -1 for a name none
+ *  bears. O(1) once the names are indexed: one pass over the skeleton, once a record. */
+export function boneRank(record: ModelRecord, name: string) {
+  let ranks = ranksByName.get(record)
+  if (!ranks) {
+    const byName = new Map<string, number>()
+    for (const { name: named, index } of modelSkeleton(record).bones)
+      if (!byName.has(named)) byName.set(named, index)
+    ranksByName.set(record, (ranks = byName))
+  }
+  return ranks.get(name) ?? -1
 }

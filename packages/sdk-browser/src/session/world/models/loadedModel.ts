@@ -21,7 +21,7 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { graphSubtree, modelNode } from './modelNodes.ts'
 import { findNode } from '../../../scene/host/world/nameIndex.ts'
-import { holdRest, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
+import { boneRank, holdRest, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
 import {
   PlacementMaterials,
   recordSlots,
@@ -124,10 +124,25 @@ export class LoadedModel extends Object3D {
     return this.record.scene.clips ?? []
   }
   /** Its file's nodes at rest — rank, name, parent, pose — and the skins its meshes bend by, as
-   *  read before anything moved them: what a pose resets to and a socket hangs from (a node's
-   *  `getObjectByName`, which follows the animation). One for every placement of its record. */
+   *  read before anything moved them: what a pose resets to and a socket hangs from (`bone`,
+   *  which follows the animation). One for every placement of its record. */
   get skeleton(): ModelSkeleton {
     return modelSkeleton(this.record)
+  }
+  /**
+   * The node of its file of rank `bone` — a `skeleton.bones` entry's `index` — or the first by rank
+   * named `bone`, as this placement poses it: the socket an object added under it hangs from,
+   * following its clips, its page and its bodies, as Unreal attaches a component to a bone's
+   * socket (`USkinnedMeshComponent::GetSocketTransform` falls back on the bone of that name). The
+   * same node at every call, `getObjectByName`'s for a name its file gives one node, built with
+   * its missing ancestors on first ask; hiding it hides the rows it places (`nodeRows.ts`). `null`
+   * for a rank or a name its skeleton lacks: a node a partition's cell places is none of its
+   * bones. Cost: O(1), the record's names indexed once (`boneRank`), its ancestors made once.
+   */
+  bone(bone: number | string): Object3D | null {
+    const rank = typeof bone === 'number' ? bone : boneRank(this.record, bone)
+    const graph = Number.isInteger(rank) && rank >= 0 ? this._graphNodeAt(rank) : null
+    return graph ? this.nodeOf(graph) : null
   }
   /** Its material slots by rank — each table material one of its meshes wears, with its name —
    *  and what this placement wears in each (`setMaterial`), `null` for its file's. */
