@@ -97,7 +97,9 @@ const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
     flag('surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs', false),
     nonNegative('surfaceCacheDirectLightingMeshSdfShadowRayBias', 2),
     flag('surfaceCacheDirectLightingCloudTransmittance', true),
-    gatedFlag('surfaceCacheDirectLightingHardwareRayTracing', true, 'rayTracingEnable'),
+    // Off, where the reference's is on: WebGPU traces the triangles by a tree walked in compute,
+    // many times the field's march, which a project asks for (as the reflections' mirror rays).
+    gatedFlag('surfaceCacheDirectLightingHardwareRayTracing', false, 'rayTracingEnable'),
     nonNegative('surfaceCacheDirectLightingHardwareRayTracingShadowRayBias', 1),
     nonNegative('surfaceCacheDirectLightingHardwareRayTracingEndBias', 1),
     flag('surfaceCacheDirectLightingHardwareRayTracingAdaptiveShadowTracing', true),
@@ -138,7 +140,8 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
     number('surfaceCacheRadiosityMaxRayIntensity', 40, [0, 1000000]),
     number('surfaceCacheRadiosityDistanceFieldSurfaceBias', 10, [0, 1000]),
     number('surfaceCacheRadiosityDistanceFieldSurfaceSlopeBias', 5, [0, 1000]),
-    gatedFlag('surfaceCacheRadiosityHardwareRayTracing', true, 'rayTracingEnable'),
+    // Off, where the reference's is on: the triangles' walk in compute, asked for by a project.
+    gatedFlag('surfaceCacheRadiosityHardwareRayTracing', false, 'rayTracingEnable'),
     nonNegative('surfaceCacheRadiosityHardwareRayTracingBias', 0.1),
     nonNegative('surfaceCacheRadiosityHardwareRayTracingNormalBias', 0.1),
     integer('surfaceCacheHardwareRayTracingAvoidSelfIntersections', 3, [0, 3]),

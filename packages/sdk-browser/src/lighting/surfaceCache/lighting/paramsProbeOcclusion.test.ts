@@ -7,7 +7,13 @@ import { shapeOf, sizesOf, writeLightingParams } from './params.ts'
 import { lightingImage, lightingSettings as settings } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
-const on = { ...settings, surfaceCacheRadiosityProbeOcclusion: true }
+// The occlusion reads the radiosity's rays through the triangles, which a project asks for: off by
+// default (the walk in compute on WebGPU).
+const on = {
+  ...settings,
+  surfaceCacheRadiosityHardwareRayTracing: true,
+  surfaceCacheRadiosityProbeOcclusion: true,
+}
 
 test('the probe occlusion is off by default at a strength of 0.5, and kept as a hit-distance atlas of 1 × 1 while off', () => {
   assert.equal(settings.surfaceCacheRadiosityProbeOcclusion, false)

@@ -13,18 +13,14 @@ import {
  *
  * `customDepth` picks the feature: 0 off, 1 on with the targets made when an object asks and let go after, 2 on with the targets kept
  * once made, 3 as 2 with the stencil written too (each object's `customDepthStencilValue`, 0 to 255, through its
- * `customDepthStencilWriteMask`). `customDepthOrder` says when it is drawn: 0 ahead of the opaque surfaces, 1 after them, 2 (the
- * default) ahead of them only where the view holds decals that read the depth, else after; the custom depth is a view of its own, drawn
- * before the main view's whatever this says, so on WebGPU it has no effect. `customDepthTemporalAAJitter` (true) keeps the
- * temporal jitter of the view in its projection; off, the custom depth is drawn without it, steady. `customDepthEnableFastClear` (false)
- * lets the depth target be cleared by the fast path of the device; WebGPU exposes none, so it has no effect.
+ * `customDepthStencilWriteMask`). `customDepthTemporalAAJitter` (true) keeps the temporal jitter of the view in its
+ * projection; off, the custom depth is drawn without it, steady. The reference's order of the pass and its fast clear have no
+ * setting here: the custom depth is a view of its own, drawn before the main view's, and WebGPU clears by no fast path.
  */
 export const CUSTOM_DEPTH_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     integer('customDepth', 1, [0, 3]),
-    integer('customDepthOrder', 2, [0, 2]),
     flag('customDepthTemporalAAJitter', true),
-    flag('customDepthEnableFastClear', false),
   ] as const))()
 
 /** The custom depth setting `field` of a runtime's context (`contextReader`): its default where the context holds none. */
