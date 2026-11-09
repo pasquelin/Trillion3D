@@ -35,18 +35,56 @@ function texelsOf(bytes: Uint8Array) {
   return texels
 }
 
+/** The columns the stand-in's frame `z` is turned by: `z` times this, modulo the width. Odd, so that
+ *  the 64 frames take 64 columns apart, near the width over the golden ratio, so that they spread. */
+const STAND_IN_TURN = 79
+
 /**
- * The texels the texture holds until the file's land (`blueNoiseNow`): white noise, three bytes a
- * texel from the engine's seeded generator, the alpha opaque. The same on every run, and unbiased
- * where a pass draws its samples from it, where a uniform value would draw every sample alike.
- * The words are little-endian: red is their low byte, alpha their high one.
+ * The texels of one frame of white noise, three bytes a texel from the engine's seeded generator,
+ * the alpha opaque, each row written twice side by side — `2 · width × height` texels. The same on
+ * every run, and unbiased where a pass draws its samples from it, where a uniform value would draw
+ * every sample alike. The words are little-endian: red is their low byte, alpha their high one.
  */
-function standInTexels() {
-  const words = new Uint32Array(BLUE_NOISE_PIXELS)
+function standInFrame() {
+  const { width, height } = BLUE_NOISE_VOLUME
+  const words = new Uint32Array(2 * width * height)
   const random = mulberry32(NOISE_SEED)
-  for (let pixel = 0; pixel < BLUE_NOISE_PIXELS; pixel++)
-    words[pixel] = (random() * 0x1000000) | 0xff000000
+  for (let row = 0; row < words.length; row += 2 * width)
+    for (let x = 0; x < width; x++)
+      words[row + x] = words[row + width + x] = (random() * 0x1000000) | 0xff000000
   return new Uint8Array(words.buffer)
+}
+
+/**
+ * The noise `texture` holds until the file's lands (`blueNoiseNow`): one frame of white noise
+ * (`standInFrame`) written once, then copied on the device into each of the 64 frames, the frame
+ * `z` turned by `z · STAND_IN_TURN` columns — the frame 0 as drawn. A pixel's 64 frames are then 64
+ * texels of the noise, as independent as 64 drawn apart: the passes that read several frames of a
+ * pixel at once (a ray each, a sample each) draw as many numbers. Every frame is written before
+ * any pass reads one: the copies are submitted now, ahead of every image.
+ */
+function writeStandIn(device: GPUDevice, texture: GPUTexture) {
+  const { width, height, depth } = BLUE_NOISE_VOLUME
+  const frame = device.createTexture({
+    label: 'Trillion3D blue noise stand-in',
+    size: [2 * width, height],
+    format: BLUE_NOISE_FORMAT,
+    usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+  })
+  device.queue.writeTexture({ texture: frame }, standInFrame(), { bytesPerRow: 2 * width * 4 }, [
+    2 * width,
+    height,
+  ])
+  const encoder = device.createCommandEncoder({ label: 'Trillion3D blue noise stand-in' })
+  for (let z = 0; z < depth; z++)
+    encoder.copyTextureToTexture(
+      { texture: frame, origin: [(z * STAND_IN_TURN) % width, 0] },
+      { texture, origin: [0, z * height] },
+      [width, height],
+    )
+  device.queue.submit([encoder.finish()])
+  // Freed once the copies submitted are done.
+  frame.destroy()
 }
 
 /** Writes `texels` over the whole of the noise `texture`. */
@@ -60,8 +98,8 @@ function writeTexels(device: GPUDevice, texture: GPUTexture, texels: Uint8Array)
   )
 }
 
-/** The blue noise texture made on `device`, holding `texels`. */
-function createBlueNoiseTextures(device: GPUDevice, texels: Uint8Array): BlueNoiseTextures {
+/** The blue noise texture made on `device`, holding `texels`, else the stand-in (`writeStandIn`). */
+function createBlueNoiseTextures(device: GPUDevice, texels?: Uint8Array): BlueNoiseTextures {
   const { width, height, depth } = BLUE_NOISE_VOLUME
   const texture = device.createTexture({
     label: 'Trillion3D blue noise',
@@ -70,7 +108,8 @@ function createBlueNoiseTextures(device: GPUDevice, texels: Uint8Array): BlueNoi
     usage:
       GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_DST,
   })
-  writeTexels(device, texture, texels)
+  if (texels) writeTexels(device, texture, texels)
+  else writeStandIn(device, texture)
   return { texture, view: texture.createView() }
 }
 
@@ -100,7 +139,7 @@ async function landing(device: GPUDevice, entry: DeviceNoise, textures: BlueNois
 
 /**
  * The blue noise of `device`, made at its first ask: its one texture at once, holding the file's
- * noise where the file was read, else the stand-in (`standInTexels`) that the file's is written
+ * noise where the file was read, else the stand-in (`writeStandIn`) that the file's is written
  * over once read. A refusal (the budget, the file missing) is the device's answer and is not asked
  * again; where the file alone was refused, the stand-in stays.
  */
@@ -111,7 +150,7 @@ function deviceNoise(device: GPUDevice) {
   noises.set(device, entry)
   const bytes = loadedBlueNoiseBytes()
   try {
-    const textures = createBlueNoiseTextures(device, bytes ? texelsOf(bytes) : standInTexels())
+    const textures = createBlueNoiseTextures(device, bytes && texelsOf(bytes))
     entry.textures = textures
     entry.landed = !!bytes
     entry.promise = bytes ? Promise.resolve(textures) : landing(device, entry, textures)
