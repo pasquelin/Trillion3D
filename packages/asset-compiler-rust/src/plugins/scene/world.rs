@@ -53,8 +53,9 @@ pub(super) const NAME: &str = "world";
 const EXTENSION: &str = "t3dworld";
 /// An actor left out: its entry or its model does not read.
 const LEFT_OUT: &str = "world-actor-left-out";
-/// A field or setting an actor gives, or a node of its model, that is not followed.
-const SETTING_DROPPED: &str = "world-actor-setting-dropped";
+/// A field or setting an actor gives, or a node of its model, that is not followed: its layer the
+/// job does not name among them, told when the job opens (`Hlod::dropped_layers`).
+pub(crate) const SETTING_DROPPED: &str = "world-actor-setting-dropped";
 /// What of an actor's model the world does not place yet (`walk::dropped`).
 const CONTENT_DROPPED: &str = "world-actor-content-dropped";
 /// The files an actor's model names that the scene does not serve.
@@ -130,9 +131,12 @@ fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Result<PathB
     let mut placed = 0;
     for actor in &actors {
         cancel::check(request.cancelled)?;
-        let model = match models.entry(actor.key.as_path()) {
-            Entry::Occupied(known) => known.into_mut(),
-            Entry::Vacant(first) => first.insert(model(actor, request, &mut scene, &real)?),
+        // What a model poured before its hierarchy or its first placing failed is taken back: its
+        // bytes, rows and lights stay neither in the world nor in the next models' budget.
+        let before = (scene.mark(), scene.lights.len());
+        let (model, first) = match models.entry(actor.key.as_path()) {
+            Entry::Occupied(known) => (known.into_mut(), false),
+            Entry::Vacant(at) => (at.insert(model(actor, request, &mut scene, &real)?), true),
         };
         let done = match model {
             Ok(read) => place(actor, read, &mut scene),
@@ -141,6 +145,10 @@ fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Result<PathB
         match done {
             Ok(()) => placed += 1,
             Err(why) => {
+                if first {
+                    scene.roll_back(before.0);
+                    scene.lights.truncate(before.1);
+                }
                 scene.report.add(LEFT_OUT);
                 let note = format!(
                     "world actor \"{}\": its model is not read ({why})",

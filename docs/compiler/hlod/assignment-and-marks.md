@@ -6,12 +6,15 @@ the world actor that placed it (`extras.actorLayer`, its `settings.hlod`,
 [World files](../input-formats.md#world-files)), else the `default` layer (the simple form's
 `hlod0`). An object none names has no HLOD: streamed and drawn in its cell. An actor's layer is
 every node's of the actor, replacing their own marks, and no mark: it is taken where an object can
-stand in a layer, never told where one cannot (a moving node, a group), names nothing in a job
-naming no HLOD, and a layer the job does not name refuses it, naming the actor's `settings.hlod`.
+stand in a layer, never told where one cannot (a moving node, a group), and names nothing in a job
+naming no HLOD. A mark or an actor's layer that names no layer of the job (a typo, no text, a mark
+in a job naming no HLOD) is dropped, the job going on: its node takes the layer the rest gives it,
+and the import report tells it (`hlod-mark-dropped` naming the node, `world-actor-setting-dropped`
+once per actor naming its `settings.hlod`).
 Where a mark and a rule differ, the mark wins and the report says so
 (`worldRoots.assignmentWarnings`), as for each marked object no HLOD takes (it moves, stays in the
-core, or fails its layer's size filter) and each instanced skinned object that stays plain. A mark naming no layer, a mark in a job naming no
-HLOD, and an HLOD assigning a layer to no placed object that may take one refuse the job.
+core, or fails its layer's size filter) and each instanced skinned object that stays plain. An HLOD
+assigning a layer to no placed object that may take one refuses the job.
 
 `hlodInstance` and `hlodInclude` below are object settings: a node's `extras` names them, and so
 do `objectSettings` and its rules (`{ "hlodInclude": false }` for the scene, `{ "objects": [{

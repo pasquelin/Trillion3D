@@ -22,7 +22,7 @@ fn an_object_standing_as_itself_is_no_merged_source() {
 
 // Behaviour: a world actor's layer assigns its node below the node's own mark and the job's rules,
 // over the default; it is no mark — a node no HLOD takes is never told for it —; an object out of
-// the HLOD takes none, and a layer the job does not name refuses it, naming the actor's setting.
+// the HLOD takes none; a layer the job does not name is none (`a_layer_the_job_lacks_is_dropped`).
 #[test]
 fn an_actors_layer_assigns_as_a_mark_but_is_never_told_unplaced() {
     let chain = json!({"layers": [
@@ -48,31 +48,69 @@ fn an_actors_layer_assigns_as_a_mark_but_is_never_told_unplaced() {
         "the rule wins"
     );
     assert_eq!(assigned(3).layer, None, "out of the HLOD");
-    let refused = hlod.assigned(&g, 4, &objects).expect_err("no such layer");
-    let named = "world actor \"a\": settings.hlod names nowhere";
-    assert!(refused.message.contains(named), "{}", refused.message);
-    // A layer the job does not name refuses the actor whatever decides its node: a rule's too.
-    let mut typo = g.clone();
-    typo["nodes"][2]["extras"][layer] = json!("nowhere");
-    assert!(
-        hlod.assigned(&typo, 2, &objects).is_err(),
-        "a typo under a rule"
-    );
-    // An actor whose nodes draw nothing names a layer of the job too.
-    let bare = json!({"nodes": [{"extras": {"actor": "b", layer: "nowhere"}}]});
-    assert!(
-        hlod.assignments(&bare, &objects).is_err(),
-        "a node drawing nothing"
-    );
     let marked: Vec<bool> = (0..5)
         .map(|node| crate::compiler::args::marked(&g, node))
         .collect();
     assert_eq!(marked, [false, true, false, false, false]);
-    // A job naming no HLOD builds none: the actor's layer names nothing, a mark refuses it.
+    // A job naming no HLOD builds none: the actor's layer names nothing, told nothing.
     let none = Hlod::default();
-    let nothing = none
-        .assigned(&g, 0, &objects)
-        .expect("an actor's layer is no refusal");
+    let nothing = none.assigned(&g, 0, &objects).expect("assigned");
     assert_eq!(nothing.layer, None);
-    assert!(none.assigned(&g, 1, &objects).is_err(), "a mark is");
+    let actor = json!({"nodes": [g["nodes"][0].clone()]});
+    assert!(none.dropped_layers(&actor).is_empty());
+}
+
+// Behaviour: a mark or a world actor's layer naming no layer of the job — a typo, no text, a mark
+// in a job naming no HLOD — stops nothing: the node takes the layer the rest gives it, a rule's or
+// the default, and the drop is told once under its code — an actor's once whatever its nodes,
+// those drawing nothing among them —, naming the node or the actor's setting.
+#[test]
+fn a_layer_the_job_lacks_is_dropped() {
+    let chain = json!({"layers": [
+        {"name": "near", "builder": "instanced", "parent": "far"},
+        {"name": "far", "builder": "instanced"}],
+        "assign": [{"match": {"node": "ruled"}, "layer": "near"}], "default": "far"});
+    let hlod = Hlod::read(Some(&chain)).expect("reads");
+    let layer = crate::ACTOR_LAYER_EXTRA;
+    let g = json!({"nodes": [
+        {"mesh": 0, "extras": {"actor": "a", layer: "nowhere"}},
+        {"extras": {"actor": "a", layer: "nowhere"}},
+        {"mesh": 0, "name": "ruled", "extras": {HLOD_MARK: "nowhere"}},
+        {"mesh": 0, "name": "Odd", "extras": {HLOD_MARK: 5}}]});
+    let objects = ObjectSettings::default();
+    let layers: Vec<Option<usize>> = (hlod.assignments(&g, &objects).expect("assigned").iter())
+        .map(|assigned| assigned.layer)
+        .collect();
+    assert_eq!(
+        layers,
+        [Some(1), None, Some(0), Some(1)],
+        "the default, a rule"
+    );
+    let told = [
+        (
+            "world-actor-setting-dropped",
+            "world actor \"a\": settings.hlod names nowhere, which is none of near, far: ignored",
+        ),
+        (
+            "hlod-mark-dropped",
+            "node ruled: extras.hlod marks nowhere, which is none of near, far: ignored",
+        ),
+        (
+            "hlod-mark-dropped",
+            "node Odd: extras.hlod marks 5, which is no text: ignored",
+        ),
+    ];
+    let told = told.map(|(code, why)| (code, why.to_string()));
+    assert_eq!(hlod.dropped_layers(&g), told);
+    let none = Hlod::default();
+    let marked = json!({"nodes": [{"mesh": 0, "name": "Lamp", "extras": {HLOD_MARK: "near"}}]});
+    assert_eq!(
+        none.assigned(&marked, 0, &objects).expect("assigned").layer,
+        None
+    );
+    let why = "node Lamp: extras.hlod marks near, but the job names no hlod: ignored";
+    assert_eq!(
+        none.dropped_layers(&marked),
+        [("hlod-mark-dropped", why.to_string())]
+    );
 }

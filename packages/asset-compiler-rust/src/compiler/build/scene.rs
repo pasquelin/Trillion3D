@@ -56,12 +56,31 @@ fn rooted<'a>(o: &'a Options, scene: &PreparedScene) -> Cow<'a, Options> {
     }
 }
 
-/// The source of `scene` loaded, the assemblies the job allows laid out before anything reads the
+/// The source of `scene` loaded, the layers its nodes name that the job drops told
+/// (`tell_dropped_layers`), the assemblies the job allows laid out before anything reads the
 /// meshes.
 fn load_scene(o: &Options, scene: &PreparedScene) -> Result<RuntimeSource> {
     let mut loaded = load_runtime(o, scene)?;
+    tell_dropped_layers(o, &mut loaded)?;
     crate::compiler::source::assembly::expand_assemblies(o, &mut loaded)?;
     Ok(loaded)
+}
+
+/// Each layer the nodes of `loaded` name — a mark, a world actor's layer — that names none of the
+/// job's (`Hlod::dropped_layers`), told in its import report as a world tells what it leaves out:
+/// counted under its code, why among the notes. The node takes the layer the rest gives it, the
+/// job goes on.
+fn tell_dropped_layers(o: &Options, loaded: &mut RuntimeSource) -> Result<()> {
+    let manifest = &mut loaded.manifest;
+    for (code, why) in o.hlod()?.dropped_layers(&loaded.g) {
+        let count = manifest["unsupported"][code].as_u64().unwrap_or(0);
+        manifest["unsupported"][code] = json!(count + 1);
+        match manifest["notes"].as_array_mut() {
+            Some(notes) => notes.push(json!(why)),
+            None => manifest["notes"] = json!([why]),
+        }
+    }
+    Ok(())
 }
 
 /// The scene of a job, opened (`open`).

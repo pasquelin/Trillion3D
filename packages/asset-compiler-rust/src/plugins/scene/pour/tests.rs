@@ -9,13 +9,18 @@ fn an_unmapped_rank_names_nothing() {
     assert_eq!(ranks, [Some(5), None, Some(7), None]);
 }
 
-// Behaviour: only the job's budget and a cancellation stop the job, from the driver or the
-// reading; any other refusal leaves the model out, told — a driver's with its code, a reading's
-// as a file that does not read back —: a required extension, a `.blend`'s or an archive's own
-// limits among them.
+// Behaviour: only the job's budget — the admission's, a `.blend`'s — and a cancellation stop the
+// job, from the driver or the reading; any other refusal leaves the model out, told — a driver's
+// with its code, a reading's as a file that does not read back —: a required extension, an
+// archive's own limits among them.
 #[test]
 fn only_the_budget_and_a_cancellation_stop_the_job() {
-    for code in ["RAM_ADMISSION_BUDGET_EXCEEDED", crate::CANCELLED] {
+    let stopping = [
+        "RAM_ADMISSION_BUDGET_EXCEEDED",
+        "blend-too-large",
+        crate::CANCELLED,
+    ];
+    for code in stopping {
         for driver in [true, false] {
             let of = Unpoured::of("m.glb", CompilerError::new(code, "why"), driver);
             assert!(
@@ -24,11 +29,7 @@ fn only_the_budget_and_a_cancellation_stop_the_job() {
             );
         }
     }
-    let left_out = [
-        "UNSUPPORTED_EXTENSION",
-        "blend-too-large",
-        super::super::archive::TOO_LARGE,
-    ];
+    let left_out = ["UNSUPPORTED_EXTENSION", super::super::archive::TOO_LARGE];
     for code in left_out {
         let of = Unpoured::of("m.fbx", CompilerError::new(code, "why"), true);
         assert!(
@@ -79,6 +80,34 @@ fn a_cited_view_outside_the_binary_is_refused() {
     });
     let refused = tables::cited(&gltf, (&[0; 16], 0)).map(|cited| cited.bytes);
     assert!(refused.is_err_and(|why| why.contains("bufferViews[0]")));
+}
+
+// Behaviour: a texture's sampler or image and a material's texture past their tables, or no rank,
+// name nothing, their key dropped, as compiling the model alone reads them — the default sampling,
+// no image, no texture —; a primitive's accessor past its table still refuses the pour.
+#[test]
+fn a_reference_the_model_alone_reads_as_none_is_dropped() {
+    let mut gltf = serde_json::json!({
+        "samplers": [{}], "images": [{"uri": "a.png"}],
+        "textures": [{"source": 9, "sampler": 7}, {"source": 0, "sampler": "x"}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 5}},
+            "normalTexture": {"index": 1}}],
+    });
+    let mut scene = SceneTables::default();
+    let cited = tables::cited(&gltf, (&[], 0)).expect("cited");
+    tables::merge(&mut gltf, cited, &mut scene).expect("poured");
+    let none = serde_json::json!({});
+    assert_eq!(
+        scene.textures,
+        [none.clone(), serde_json::json!({"source": 0})]
+    );
+    let material = &scene.materials[0];
+    assert_eq!(material["pbrMetallicRoughness"]["baseColorTexture"], none);
+    assert_eq!(material["normalTexture"], serde_json::json!({"index": 1}));
+    let mut broken =
+        serde_json::json!({"meshes": [{"primitives": [{"attributes": {"POSITION": 9}}]}]});
+    let cited = tables::cited(&broken, (&[], 0)).expect("cited");
+    assert!(tables::merge(&mut broken, cited, &mut scene).is_err());
 }
 
 // Behaviour: a rank given as `null` names nothing, its key removed, as compiling the model alone
