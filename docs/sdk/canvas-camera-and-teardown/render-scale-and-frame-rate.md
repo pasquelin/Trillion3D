@@ -34,7 +34,8 @@ by name, and reads back what it wrote:
 | `{ mode, dynamic: true }` | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1 |
 | `{ mode, scale }`, `{ mode, scale, dynamic: true }` | `scale` in place of the share | alike |
 
-`world.quality.levels().resolution` gives each mode's share, the one it is drawn at. `standard`
+`world.quality.levels().resolution` gives each mode's share, the one it is drawn at; its `families`
+name the family each setting a group writes belongs to (`antialiasing` the temporal pass's). `standard`
 reads as not enumerable, so a copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks it.
 
 `world.dynamicResolution`: the eleven settings tuning that fit. Fields, ranges, defaults and how to

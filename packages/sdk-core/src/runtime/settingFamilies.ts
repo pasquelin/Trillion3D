@@ -189,6 +189,34 @@ export type AllFamilyValues = UnionToIntersection<
   { [N in FamilyName]: FamilyValues<N> }[FamilyName]
 >
 
+/** Where a setting of the world's registry stands: the family it belongs to, and the quality
+ *  group whose levels write it. */
+export interface SettingPlace {
+  /** The family of `SETTING_FAMILIES` it belongs to. */
+  readonly family: FamilyName
+  /** The quality group whose levels write it. */
+  readonly group: QualityGroup
+}
+
+/** The registry's settings declared outside the families (`WORLD_SETTINGS`,
+ *  `session/world/settings.ts`), each with its place: the geometric error the cut reads, the
+ *  temporal anti-aliasing's level, the bounced light. The one source of their groups. */
+export const WORLD_SETTING_PLACES = {
+  pixelError: { family: 'cut', group: 'viewDistance' },
+  antialiasing: { family: 'temporal', group: 'edgeSmoothing' },
+  bounce: { family: 'indirectLight', group: 'indirectLight' },
+} as const satisfies Readonly<Record<string, SettingPlace>>
+
+/** The family the registry's setting `name` belongs to: the family whose rules hold it, else the
+ *  one `WORLD_SETTING_PLACES` gives it; none for a name the registry does not hold. */
+export function familyOfSetting(name: string): FamilyName | undefined {
+  for (const [family, { rules }] of Object.entries(SETTING_FAMILIES))
+    if (Object.hasOwn(rules, name)) return family as FamilyName
+  return Object.hasOwn(WORLD_SETTING_PLACES, name)
+    ? WORLD_SETTING_PLACES[name as keyof typeof WORLD_SETTING_PLACES].family
+    : undefined
+}
+
 /** The name of the family `name`'s accessor on the world. */
 export const memberOf = (name: string, table: FamilyTable = SETTING_FAMILIES) =>
   table[name].member ?? name
