@@ -15,7 +15,7 @@ import { DEFORM } from '../visibility/decode/contract.ts'
 import { uniformSlots } from '../session/memory/pools.ts'
 import { bufferEntries, sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { heldGroup } from '../gpu/bind/bindIdentity.ts'
-import { buildDeformationStages, deformationLayouts } from './stages.ts'
+import { deformationStages } from './stages.ts'
 import type { SessionDeformation } from './session.ts'
 
 /** The stage's image records, one per dispatch at its own aligned offset (`slot`): the image
@@ -256,9 +256,8 @@ function deformationDispatches(
 /** Builds once; binding identities follow cache relocation and table growth, never a steady frame.
  *  The stage's pipeline and the bank pass's are built together. */
 export async function createDeformationCompute(device: GPUDevice) {
-  const layouts = deformationLayouts(device),
-    { layout, bankLayout } = layouts
-  const [pipeline, listedPipeline, bankPipeline] = await buildDeformationStages(device, layouts)
+  const { layout, bankLayout, pipeline, listedPipeline, bankPipeline } =
+    await deformationStages(device)
   const banks = animationBankPass(device, bankLayout, bankPipeline)
   const dispatches = deformationDispatches(device, layout, [pipeline, listedPipeline])
   /** The animation banks' tracks posed and the float-pool blocks deformed: once an image, before
