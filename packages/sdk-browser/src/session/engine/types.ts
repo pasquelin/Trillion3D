@@ -370,6 +370,9 @@ export interface EngineContext extends SettingOptions {
   /** Catalogues the pages of a primitive added to the manifest after the open, before they are
    *  read (`PageQueue.admit`). */
   admitPages?: (pages: readonly StreamPage[]) => void
+  /** The pages of a primitive no source draws any more leave the catalogue, their cached bytes
+   *  with them (`PageQueue.forget`). */
+  forgetPages?: (urls: readonly string[]) => void
   /** What the session running cannot take of the content it was handed, found after the hand-over
    *  (`MeasuredWorldOptions.onContentRefused`): the engine keeps the cut it runs. */
   onContentRefused?: (what: string, reason: string) => void

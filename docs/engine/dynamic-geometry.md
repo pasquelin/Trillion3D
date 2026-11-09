@@ -9,4 +9,10 @@ while the cut runs is read once it is made, never taken as read (`make`). Roots 
 after a rewrite take its reach and its pages' boxes at the join, as a new session's roots do at its
 open (`frame/render/movedGeometry.ts`, `replayRewrites`). A static geometry written is cut again
 and keeps drawing its old pages until the new ones are resident (`session/world/seats.ts`,
-`handOver`).
+`handOver`), the old resource then let go, its pages too (`releasePlacements`).
+
+`maxBounds` decides what a rewrite costs, not what is culled: a rewrite whose vertices stay within
+the held box — the first vertices joined to `maxBounds` when declared, else grown by half their
+size — is written in place; one past it serves the same pages again in a larger box, nothing cut
+(`dynamicRead.ts`, `heldBox`). Culling bounds each page by its own vertices where they are, measured
+at each rewrite, grown by the farthest any moved from where its page was cut (`pageMotion.ts`).

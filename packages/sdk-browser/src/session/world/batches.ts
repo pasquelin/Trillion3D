@@ -26,6 +26,7 @@ import {
   rowsOf,
   seatIn,
   seatOn,
+  takeEmptied,
   takeRows,
   unseat,
   type Batch,
@@ -68,10 +69,20 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
       (error: unknown) => refuse(state, batch, String(error)),
     )
     state.flights.add(done)
-    void done.finally(() => state.flights.delete(done))
+    state.joining.add(batch)
+    void done.finally(() => (state.flights.delete(done), state.joining.delete(batch)))
   }
   return joined
 }
+
+/** What a world's batches hold before any mesh is seated (`createWorldBatches`). */
+const newBatchState = (
+  ...[touched, wear, ranks, refused]: Parameters<typeof createWorldBatches>
+): BatchState => ({
+  ...{ touched, wear, ranks, refused: refused ?? (() => {}) },
+  ...{ refusals: new Set(), flights: new Set(), made: 0, batches: new Map(), seats: new Map() },
+  ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
+})
 
 /** The batches of a world and the seats of its meshes, each run of rows taken or parked told to
  *  `touched`, each batch the session refuses said by `refused`. */
@@ -79,21 +90,9 @@ export function createWorldBatches(
   touched: (batch: Batch, from: number, to: number) => void,
   wear: BatchWear,
   ranks: WorldRanks,
-  refused: (what: string, reason: string) => void = () => {},
+  refused?: (what: string, reason: string) => void,
 ) {
-  const state: BatchState = {
-    touched,
-    wear,
-    ranks,
-    refused,
-    refusals: new Set(),
-    flights: new Set(),
-    made: 0,
-    batches: new Map(),
-    seats: new Map(),
-    next: new Map(),
-    short: new Set(),
-  }
+  const state = newBatchState(touched, wear, ranks, refused)
   const { seats } = state
   return {
     seats,
@@ -111,6 +110,13 @@ export function createWorldBatches(
       resident: PlacementGrowth['sourceResident'],
       dt: number,
     ) => handOver(state, seated, resident, dt),
+    /** The batches a hand-over emptied, their join settled, leave the table, each handed to
+     *  `released` with whether it was its resource's last (`seats.ts`, `takeEmptied`). */
+    takeEmptied: (released: (batch: Batch, last: boolean) => void) => takeEmptied(state, released),
+    /** Whether a hand-over emptied a batch the session holds. */
+    get emptied() {
+      return state.emptied.size > 0
+    },
     /** Whether a mesh moves to a row that does not draw yet, drawn meanwhile from the one it holds. */
     get moving() {
       return state.next.size > 0

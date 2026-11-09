@@ -55,7 +55,9 @@ export class Geometry extends Releasable {
   version = 0
   /** `'dynamic'`: uploaded in place, never cut again; so is one changed every frame. */
   usage: 'static' | 'dynamic' = 'static'
-  /** The box a dynamic geometry never leaves, when declared: what culls it. */
+  /** The box a dynamic geometry's vertices move in, when declared: a rewrite within it is written in
+   *  place, one past it serves the same pages in a larger box. Culling reads each page's own
+   *  vertices, never this box. */
   maxBounds: Box3 | null = null
   /** Who draws this geometry: every mesh holding it hears its changes. */
   readonly _listeners = createListeners()

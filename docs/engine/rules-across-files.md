@@ -19,7 +19,11 @@
   `transparent` written — draws from the row it holds while the row it moves to is taken hidden and
   joins the session; it is handed over to the newest such row that draws with every page resident
   (`sourceResident`), the row it leaves parked in the same write (`session/world/seats.ts`,
-  `handOver`): no image draws it nowhere or twice. A mesh whose new batch the session refuses draws
+  `handOver`): no image draws it nowhere or twice. The batch a hand-over empties then leaves the
+  table, and the last of a resource leaves the session with its pages — out of the cover, the pool
+  and the catalogue, their bytes with them (`releasePlacements`, `append/webgpuRelease.ts`) —, the
+  resource let go as a mesh leaving it lets it go (`cuts.ts`, `release`): a chunk cut again at each
+  stroke holds one resource. A mesh whose new batch the session refuses draws
   as it was, the refusal said, until the next opening, which opens on the rows it moved to. A merged
   cell's mesh waits the same way before its placements give way (`assemblies/`), both at most
   `LIVE_MS` of frames (`session/world/residentWait.ts`).

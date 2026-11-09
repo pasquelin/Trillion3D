@@ -314,11 +314,40 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with every
+ * page resident (`handMovesOver`), and the batches the hand-overs emptied leave it
+ * (`letGoEmptied`). True while a mesh waits on a frame.
+ */
+function handOver(state: ContentsState, session?: ModelSession) {
+  const waiting = handMovesOver(state, session)
+  letGoEmptied(state, session)
+  return waiting
+}
+
+/**
+ * The batches a hand-over emptied, their join settled, leave the table (`seats.ts`,
+ * `takeEmptied`); the last of each resource leaves `session` with its pages
+ * (`PlacementGrowth.releasePlacements`), and the resource, which no session reads any more, is let
+ * go as a mesh leaving it lets it go (`cuts.ts`, `release`): its pages' bytes and its triangles. A
+ * session that cannot let go of a source keeps them all until the next opening (`plan`).
+ */
+function letGoEmptied(state: ContentsState, session?: ModelSession) {
+  const { batches, held, cuts } = state
+  if (!session?.releasePlacements || !batches.emptied) return
+  batches.takeEmptied((batch, last) => {
+    if (!last) return
+    session.releasePlacements!(batch)
+    held.delete(batch.cut)
+    cuts.hold(batch.cut, false)
+  })
+}
+
+/**
+ * Each mesh given another batch is handed over to its new row once `session` draws it with every
  * page resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
  * the same write, its assemblies told the batch it now draws from. Counted on the world's clock
  * (`stepSpan`). True while one waits on a frame.
  */
-function handOver(state: ContentsState, session?: ModelSession) {
+function handMovesOver(state: ContentsState, session?: ModelSession) {
   const { batches } = state
   if (!batches.moving) return ((state.handed = undefined), false)
   const t = state.clock?.() ?? cpuNow(),
