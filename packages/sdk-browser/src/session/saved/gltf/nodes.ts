@@ -14,9 +14,10 @@ import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { isSkinIndex } from '../../../../../sdk-core/src/world/geometry/skin.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
+import { sameElements } from '../../../../../math/src/matrix/matrixElements.ts'
 import { jsonCopy } from '../../../../../sdk-core/src/runtime/jsonCopy.ts'
-import { isHelper } from '../../world/helperMark.ts'
 import type { GltfNode } from './document.ts'
+import { writtenChildren } from '../write.ts'
 import { skip, type ExportContext } from './context.ts'
 import { instancesOf, meshOf, writeSkins } from './meshes.ts'
 import { skinAccessors } from './attributes.ts'
@@ -24,20 +25,10 @@ import { nodeWeights } from './morphs.ts'
 import { writeLight } from './lights.ts'
 import { cameraNode, cameraOf } from './cameras.ts'
 
-/** A loaded model as the walk reads it: its address, and which of its children its file carried. */
-type Model = Object3D & {
-  isLoadedModel?: boolean
-  record: { manifestUrl: string }
-  _fromFile(node: Object3D): boolean
-}
+/** A loaded model as the walk reads it: its address. */
+type Model = Object3D & { isLoadedModel?: boolean; record: { manifestUrl: string } }
 
-const isIdentity = (m: ArrayLike<number>) => IDENTITY_MATRIX4.every((value, i) => m[i] === value)
-
-/** The children of `o` an export writes: no `helper` mark, nothing a loaded model's file holds. */
-export function exportedChildren(o: Object3D) {
-  const model = o as Model
-  return o.children.filter((c) => !isHelper(c) && !(model.isLoadedModel && model._fromFile(c)))
-}
+const isIdentity = (m: ArrayLike<number>) => sameElements(IDENTITY_MATRIX4, m)
 
 /** `o`'s pose from its parent: its parts where its matrix follows them, each left out at rest. */
 function localPose(o: Object3D): GltfNode {
@@ -111,7 +102,7 @@ function writeNode(context: ExportContext, o: Object3D, top: boolean): number {
   const rank = nodes.push(node) - 1
   context.nodes.set(o, rank)
   writeContent(context, o, node)
-  const below = exportedChildren(o)
+  const below = writtenChildren(o)
   const aimed = (o as Light).isLight
     ? writeLight(context, o as Light, node, below.length)
     : undefined
