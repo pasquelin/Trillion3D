@@ -29,10 +29,13 @@ world.invalidate()
 `bones` lists each node the model holds by rank (`index`, the node list's), with the `name`
 `getObjectByName` finds it by, its `parent` rank (-1 at the top) and its rest `position`,
 `quaternion` and `scale`, as read before any clip, page or body moved it; `skins` gives each skin's
-`joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends. A pose is reset by
-writing the rest into the nodes `getObjectByName` returns; that node is the socket: the same object
-at every lookup, it carries what a page adds under it with the animation. `helper.skeleton(model,
-color?)` draws a line from each node to its parent, posed again at each `update()`.
+`joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends. `model.bone(rank)`
+or `model.bone(name)` (the first of that name by rank) is the bone as this placement poses it,
+`null` for one the skeleton lacks: the socket, as Unreal attaches to a bone by name. The same
+object at every call, `getObjectByName`'s for a name the file gives once, it carries what a page
+adds under it with the animation (`model.bone('hand').add(sword)`); a pose is reset by writing the
+rest into it. `helper.skeleton(model, color?)` draws a line from each node to its parent, posed
+again at each `update()`.
 
 A page-created mesh uses `mesh.skeleton = animation.skeleton(bones, inverseBindMatrices)` with
 four-component `skinIndex` / `skinWeight` attributes; morph targets go in

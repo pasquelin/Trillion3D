@@ -158,13 +158,14 @@ test('a skin gives its joints by rank, their inverse bind matrices and the nodes
   assert.equal(skin.skeleton!.boneInverses[12], 0, 'a copy: writing it bends nothing')
 })
 
-test('a node a socket hangs from is found once and carries it with the animation', () => {
+test('a bone a socket hangs from is found once and carries it with the animation', () => {
   const { model } = character()
-  const hand = model.getObjectByName('hand')!
-  assert.ok(model.getObjectByName('hand') === hand, 'the same node at every lookup')
+  const hand = model.bone('hand')!
+  assert.ok(model.bone('hand') === hand, 'the same node at every call')
+  assert.ok(model.bone(3) === hand && model.getObjectByName('hand') === hand, 'by rank, by name')
   const sword = new Object3D()
   hand.add(sword)
-  const spine = model.getObjectByName('spine')!
+  const spine = model.bone('spine')!
   spine.rotation.set(0, 0, 0)
   poseFrame(model, spine)
   model.updateMatrixWorld(true)
@@ -172,6 +173,17 @@ test('a node a socket hangs from is found once and carries it with the animation
   // Filed, the spine turns the arm up (the hand at 0, 2.05); straightened, the arm goes along x.
   assert.ok(near([at.x, at.y, at.z], [0.55, 1.5, 0]), `the sword follows the hand: ${at.toArray()}`)
   assert.deepEqual(model.skeleton.bones[3].position, [0.25, 0, 0], 'the rest is not the pose')
+})
+
+test('a bone is named by its rank, or by a name as the first of its rank bearing it; none else', () => {
+  const { model, arm, skin } = character()
+  // Two nodes of the file named alike, the hips (rank 0) and the arm (rank 2): the first by rank,
+  // as its skeleton lists them. A failure prints a flag, never a whole node.
+  arm.name = 'hips'
+  const hips = model.bone('hips')
+  assert.ok(hips === model.bone(0) && hips !== model.bone(2), 'the hips, not the arm')
+  for (const missing of ['nothing', 'Scene', skin.name, 5, -1, 1.5, Number.NaN])
+    assert.ok(model.bone(missing) === null, `no bone ${String(missing)}`)
 })
 
 test('a skeleton helper draws a line from each node to its parent, following the animation', () => {
