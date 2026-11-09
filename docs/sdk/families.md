@@ -35,7 +35,9 @@ Eight more, because geometry is **cut into pages** moved in and out of memory:
 (`cpuFrameMs`, `pageLoads`, `pageBytesRead`) at zero and every measure `null`.
 
 The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`, `controls`,
-`onFrame`, `render`, `invalidate` and `dispose`. There is no level-of-detail object and no batched
+`listener` (its ears: [Sound](sound.md)), `onFrame`, `render`, `invalidate` and `dispose`. The
+`object` family also places sounds and rooms of sound: `object.sound(await loader.sound(url))`,
+`object.audioVolume(reverb, zone)`. There is no level-of-detail object and no batched
 mesh type: DAG cut, instancing and draw grouping are native — meshes of one shape and material are
 one batch; `object.instanced` places one at many matrices with no node each, and
 `object.instances(source, { capacity })` a mesh or a whole compiled model, one row per copy in the

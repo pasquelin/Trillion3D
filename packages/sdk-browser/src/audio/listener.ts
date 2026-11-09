@@ -1,0 +1,188 @@
+import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { Sound, SoundPlayer } from '../../../sdk-core/src/world/object/sound.ts'
+import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume.ts'
+import { families } from '../session/host/families.ts'
+import type { AudioNeeds, ListenerState, WorldAudio } from './runtime.ts'
+import type { SoundClassMix } from './mix.ts'
+import type { SoundTraceHit, TracePoint } from './trace.ts'
+
+/** What the world's listener is made with: its camera, frames, physics and engine. */
+export type ListenerNeeds = Omit<AudioNeeds, 'context' | 'state' | 'volumes'>
+
+/** Checks `value` is a finite number of at least `least`, by `field`'s name. */
+function counted(field: string, value: number, least: number) {
+  if (!(value >= least) || !Number.isFinite(value))
+    throw new RangeError(`listener.${field} must be a finite number ≥ ${least}, not ${value}.`)
+  return value
+}
+
+/**
+ * THE WORLD'S EARS (`world.listener`): where the world is heard from, how loud, at what pace, with
+ * how many voices; and the clock and the classes its sounds play by. Carried by the world's camera
+ * unless it names a node. It is also the player its scene's sounds and audio volumes ask
+ * (`SoundPlayer`): it keeps which volumes stand in the world and, once a sound has to sound, fetches
+ * the audio family (`audio/audioCode.ts`), makes the page's one `AudioContext` and hands everything
+ * to the world's sound (`WorldAudio`), every ask made meanwhile replayed in its order. Nothing of
+ * the sound runs before a world plays a sound.
+ */
+export class WorldListener {
+  private readonly state: ListenerState = {
+    node: null,
+    volume: 1,
+    paused: false,
+    timeScale: 1,
+    maxVoices: 32,
+    occlusionTraces: 8,
+    hrtf: false,
+  }
+  private readonly volumes: AudioVolume[] = []
+  private readonly classes = new Map<string, SoundClassMix>()
+  private audio: WorldAudio | null = null
+  private asked: ((audio: WorldAudio) => void)[] | null = null
+  private disposed = false
+  private readonly needs: ListenerNeeds
+  constructor(needs: ListenerNeeds) {
+    this.needs = needs
+  }
+
+  /** The node whose place and turn the sounds are heard from — a character's head while the camera
+   *  follows it from behind —, `null` for the world's camera. Its `-z` is ahead, its `+y` up.
+   *  @defaultValue null, the world's camera */
+  get node() {
+    return this.state.node
+  }
+  set node(node: Object3D | null) {
+    this.write('node', node)
+  }
+  /** The level of everything the world plays, 0 or more. @defaultValue 1 */
+  get volume() {
+    return this.state.volume
+  }
+  set volume(volume: number) {
+    this.write('volume', counted('volume', volume, 0))
+  }
+  /** Whether every sound of the world is held where it stands in its buffer, to go on from there
+   *  once set back, the sounds marked `ui` excepted: a game's pause. @defaultValue false */
+  get paused() {
+    return this.state.paused
+  }
+  set paused(paused: boolean) {
+    this.write('paused', paused)
+  }
+  /** The pace of every sound of the world but the `ui` ones, its pitch with it: 0.5 is a slow
+   *  motion an octave down, 0 stands still like `paused`. @defaultValue 1 */
+  get timeScale() {
+    return this.state.timeScale
+  }
+  set timeScale(scale: number) {
+    this.write('timeScale', counted('timeScale', scale, 0))
+  }
+  /** How many sounds the world plays at once: past it, the quietest of the lowest priority are held
+   *  silent, their time running on, and come back where they would be once they rank again.
+   *  @defaultValue 32 */
+  get maxVoices() {
+    return this.state.maxVoices
+  }
+  set maxVoices(count: number) {
+    this.write('maxVoices', Math.floor(counted('maxVoices', count, 0)))
+  }
+  /** How many occlusion traces the world asks a frame at most, the sounds due taken in turn.
+   *  @defaultValue 8 */
+  get occlusionTraces() {
+    return this.state.occlusionTraces
+  }
+  set occlusionTraces(count: number) {
+    this.write('occlusionTraces', Math.floor(counted('occlusionTraces', count, 0)))
+  }
+  /** Whether the sounds are placed round the head by its response (HRTF), finer and dearer, rather
+   *  than by equal power. @defaultValue false */
+  get hrtf() {
+    return this.state.hrtf
+  }
+  set hrtf(on: boolean) {
+    this.write('hrtf', on)
+  }
+  /** The world's sound clock, in seconds: the audio hardware's time since the world's first sound,
+   *  times `timeScale`, still while `paused`. A sequence's head may run on it. Read only.
+   *  @defaultValue 0, before any sound */
+  get time() {
+    return this.audio?.time() ?? 0
+  }
+  /**
+   * Mixes a class of sounds (`sound.soundClass`): every sound of the class at `volume`, eased over
+   * `fadeTime` seconds, and at `pitch`; a field left out keeps the class's.
+   * @param name - The class, as the sounds name it. @param mix - Its level, pitch and fade.
+   */
+  mixClass(name: string, mix: SoundClassMix) {
+    this.classes.set(name, { ...this.classes.get(name), ...mix })
+    this.audio?.mixClass(name, mix)
+  }
+  /**
+   * What first blocks the line from `from` to `to` on the visibility channel, or `null` when it is
+   * clear: on the physics' bodies while the physics runs — a body that overlaps or ignores
+   * visibility, a pane of glass set so, lets the line through —, else on what the world draws,
+   * where a blended, transmissive or cut-out surface lets it through. Every line asked in one tick
+   * goes in one batch, answered a frame or so later; the sounds' occlusion asks its own the same way.
+   * @param from - The line's start. @param to - Its end.
+   */
+  trace(from: TracePoint, to: TracePoint): Promise<SoundTraceHit | null> {
+    return new Promise((answer) => {
+      if (this.disposed) return answer(null)
+      this.sounding((world) => void world.trace(from, to).then(answer))
+    })
+  }
+
+  /** A field of the listener written: the world's sound takes it now. */
+  private write<K extends keyof ListenerState>(key: K, value: ListenerState[K]) {
+    this.state[key] = value
+    this.audio?.listenerChanged()
+  }
+  /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived. */
+  private sounding(task: (audio: WorldAudio) => void) {
+    if (this.disposed) return
+    if (this.audio) return task(this.audio)
+    if (this.asked) return void this.asked.push(task)
+    this.asked = [task]
+    void families.audio.load().then(
+      ({ WorldAudio, pageAudioContext }) =>
+        this.arrived(new WorldAudio(this.needsOf(pageAudioContext()))),
+      () => (this.asked = null), // refused: told on the world's error channel (`familyRefusals`)
+    )
+  }
+  private needsOf(context: BaseAudioContext): AudioNeeds {
+    return { ...this.needs, context, state: this.state, volumes: this.volumes }
+  }
+  /** The family arrived: the world's sound made, the classes mixed, the asks replayed. */
+  private arrived(audio: WorldAudio) {
+    if (this.disposed) return audio.dispose()
+    this.audio = audio
+    for (const [name, mix] of this.classes) audio.mixClass(name, mix)
+    for (const run of this.asked ?? []) run(audio)
+    this.asked = null
+  }
+  /** What the scene's sounds and audio volumes ask. */
+  readonly _player: SoundPlayer = {
+    entered: (node) => {
+      if ((node as AudioVolume).isAudioVolume) this.volumes.push(node as AudioVolume)
+      const sound = node as Sound
+      if (this.audio || (sound.isSound && (sound.autoplay || sound._start)))
+        this.sounding((world) => world.entered(node))
+    },
+    left: (node) => {
+      const at = this.volumes.indexOf(node as AudioVolume)
+      if (at >= 0) this.volumes.splice(at, 1)
+      this.audio?.left(node)
+    },
+    asked: (sound) => this.sounding((world) => world.play(sound)),
+    stop: (sound) => this.audio?.stop(sound),
+    seek: (sound, offset) => !!this.audio?.seek(sound, offset),
+    fade: (sound, seconds, level, stop) => !!this.audio?.fade(sound, seconds, level, stop),
+    changed: (node) => this.audio?.changed(node),
+  }
+  /** The world's sound stopped and taken off the speakers; nothing is asked of it any more. */
+  _dispose() {
+    this.disposed = true
+    this.audio?.dispose()
+    this.audio = null
+  }
+}
