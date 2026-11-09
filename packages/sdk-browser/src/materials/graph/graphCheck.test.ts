@@ -108,13 +108,10 @@ test('what a check finds follows how the surface reads the graph: its blend, its
   const painted = material.graph('surface')
   painted.output('baseColor', painted.channel(painted.vertexColor(), 'rgb'))
   assert.deepEqual(checkGraph(painted, {}), [], 'the opaque resolve carries the vertex colour')
-  assert.deepEqual(checkGraph(painted, { blend: 'blend' }), [
-    {
-      node: 0,
-      output: 'baseColor',
-      message: 'Material graph: vertexColor is not carried by this pass',
-    },
-  ])
+  assert.deepEqual(checkGraph(painted, { blend: 'blend' }), [], 'the transparent pass carries it')
+  const fog = material.graph('volume')
+  fog.output('baseColor', fog.channel(fog.vertexColor(), 'rgb'))
+  assert.equal(checkGraph(fog, {})[0]?.node, 0, 'a volume has no vertex colour')
 })
 
 test('a check notes refusals naming their node and throws any other failure', () => {

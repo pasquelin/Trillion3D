@@ -319,6 +319,20 @@ function encodeOverImage(
   encodeSceneDebug(rt, device, encoder, cam)
 }
 
+/** Whether the display colour is written beside the canvas: where something reads it, a filter
+ *  or an overlay drawn over it (`shown` none), else the canvas alone, which holds the image
+ *  (`composed`) for the held frames. A reader of the display colour composes it again from what is
+ *  kept (`freshDisplay`). */
+const writesDisplayOf = (
+  rt: WebgpuPagesRuntime,
+  shown: GPUTextureView | undefined,
+  filter: ReturnType<typeof beginDisplayFilter>,
+) =>
+  !shown ||
+  !!filter ||
+  !!rt.context.effects?.stage('after-tone-mapping').length ||
+  displayBlendablesDrawn(rt)
+
 /** The display image composed from the image the chain left (`image`), and what follows it: the display filter,
  *  the chain's passes after tone mapping, the canvas, the guides, the transparents' maps swapped, the lit image
  *  adopted as the view's lit image. Returns whether it landed on the presented swap-chain view. */
@@ -344,25 +358,11 @@ function composeImage(
   const atlas = !!presentation && atlasViewReady(rt)
   const shown = difference || atlas ? undefined : presentation
   run.gpuDrawCalls++
-  // The display colour is written beside the canvas where something reads it: a filter or an
-  // overlay drawn over it; else the canvas alone, and the canvas holds the image (`composed`
-  // below) for the held frames. A reader of the display colour composes it again from what is kept
-  // (`freshDisplay`).
-  const writesDisplay =
-    !shown ||
-    !!filter ||
-    !!rt.context.effects?.stage('after-tone-mapping').length ||
-    displayBlendablesDrawn(rt)
+  const writesDisplay = writesDisplayOf(rt, shown, filter)
   gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source }
   gpu.composedDisplay = gpu.displayTexture
-  // The linear image the composition reads, which the post-process materials in the place of the
-  // tone mapper read.
-  noteToneSource(
-    rt,
-    composed?.color ?? gpu.hdrView!,
-    source.drawn,
-    accumulated ? gpu.displaySize : gpu.allocatedSize,
-  )
+  // The linear image the materials in the place of the tone mapper read.
+  noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
   gpu.deferred!.compose(
     encoder,
     gpu.displayView!,
@@ -385,8 +385,7 @@ function composeImage(
   encodeOverImage(rt, device, encoder, cam, guided)
   // The transparents read this frame's maps: the frame's buffers swap only now.
   finishVsmFrame(rt, encoder)
-  // The post-process materials over the lit image the next image's reflections read, once every
-  // pass of this image read it.
+  // The materials over the lit image the next image's reflections read, once every pass read it.
   run.gpuDrawCalls += encodeSsrInputBlendables(rt, device, encoder)
   // Every pass of the image that reads or writes the HDR target is encoded: the lit image becomes
   // the view's lit image, and the HDR target the next image lights is the other one.
@@ -423,6 +422,80 @@ function encodeVolumeAndScattering(
   encodeSubsurfaceScattering(rt, encoder, cam)
 }
 
+/** What the lights of the image are prepared with, before the surfaces are lit: the tone table and
+ *  the hair, the transparents selected and ordered, the lights' power and their direct lights, the
+ *  local fog volumes, the transparents bound and their front pass drawn, the heterogeneous volumes'
+ *  shadows and the passes before the lighting. Returns the air the direct lights leave, their tiles
+ *  and the transparents' key. */
+function prepareLighting(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  overrides: ViewOverrides,
+) {
+  invertMatrix4(inverseViewProj, viewProj)
+  encodeToneAndHair(rt, device, encoder, cam)
+  // The transparents are selected and ordered first; light lists encode before resolve, its inputs —
+  // every lighting resource the blend group names made with them.
+  const blendRuns = prepareBlend(rt, encoder, cam)
+  // What the sun's page marking reads of the transparents, in the lights (`encodeDirectLights`): the
+  // water's depth, and the front layer where no image before left one.
+  // The change of each light's power since the image before, measured at the head of the lighting for every sampling that follows.
+  encodeLightPower(rt, encoder, cam.eye, preExposureOf(rt))
+  encodeMarkedLayers(rt, device, encoder, blendRuns)
+  const air = encodeDirectLights(rt, device, encoder, cam, viewProj, inverseViewProj, blendRuns)
+  const direct = directTiles()
+  // The local fog volumes of the view in the light buffer just pushed, and the buffer of their lists,
+  // made before any group binds the fog's resources.
+  prepareLocalFog(rt, device, cam)
+  for (let i = 0; i < 4; i++) cameraWorldArray[i] = cam.viewPoint[i]
+  // The transparents bound for the image, and their front pass drawn: their nearest depth and the
+  // surface the trace reads.
+  const blendKey = blendRuns ? bindBlend(rt, device) : undefined
+  if (blendKey) encodeFrontPass(rt, device, encoder)
+  // The shadows the heterogeneous volumes cast, built before any light is applied.
+  encodeHeterogeneousVolumes(rt, device, encoder, cam, 'shadows')
+  encodePreLight(rt, device, encoder, cam, direct, overrides)
+  return { air, direct, blendKey }
+}
+
+/** The transparents drawn over the lit image (`drawOverLit`, `over` what it reads besides) and the
+ *  heterogeneous volumes in the order their composition says: what `drawOverLit` returns. */
+function drawVolumesAndOverLit(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  over: {
+    overrides: ViewOverrides
+    clear: ReturnType<typeof clearValueOf>
+    air: boolean
+    blendKey: ReturnType<typeof bindBlend> | undefined
+  },
+) {
+  // Composited with the translucency (`Translucency` on), the volumes go before the transparents, which are then drawn over them, or after
+  // them as `Composition` says; else after (`GetHeterogeneousVolumesComposition`, `HeterogeneousVolumes.cpp:403`).
+  const volumesFirst =
+    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesTranslucency') &&
+    readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesComposition') === 0
+  const { overrides, clear, air, blendKey } = over
+  const drawn = drawOverLit(
+    rt,
+    device,
+    encoder,
+    cam,
+    overrides,
+    clear,
+    air,
+    blendKey,
+    volumesFirst ? () => encodeHeterogeneousVolumes(rt, device, encoder, cam) : undefined,
+  )
+  // The heterogeneous volumes, over the lit image once the sky, the fog and the transparents are on it (the default composition: after the translucency).
+  if (!volumesFirst) encodeHeterogeneousVolumes(rt, device, encoder, cam)
+  return drawn
+}
+
 /** Lights the surfaces into the HDR target, draws the forward transparents over it, and composes the
  *  display image at its size; returns whether it landed on the presented swap-chain view. */
 export function encodeSurfaceLighting(
@@ -449,29 +522,7 @@ export function encodeSurfaceLighting(
   // A view the resolve paints, and a lit view that measures, are shown in raw values; a view of
   // the lit image otherwise goes through the display chain as the lit image does (`showsRaw`).
   const raw = showsRaw(run.diagnostic)
-  invertMatrix4(inverseViewProj, viewProj)
-  encodeToneAndHair(rt, device, encoder, cam)
-  // The transparents are selected and ordered first; light lists encode before resolve, its inputs —
-  // every lighting resource the blend group names made with them.
-  const blendRuns = prepareBlend(rt, encoder, cam)
-  // What the sun's page marking reads of the transparents, in the lights (`encodeDirectLights`): the
-  // water's depth, and the front layer where no image before left one.
-  // The change of each light's power since the image before, measured at the head of the lighting for every sampling that follows.
-  encodeLightPower(rt, encoder, cam.eye, preExposureOf(rt))
-  encodeMarkedLayers(rt, device, encoder, blendRuns)
-  const air = encodeDirectLights(rt, device, encoder, cam, viewProj, inverseViewProj, blendRuns)
-  const direct = directTiles()
-  // The local fog volumes of the view in the light buffer just pushed, and the buffer of their lists,
-  // made before any group binds the fog's resources.
-  prepareLocalFog(rt, device, cam)
-  for (let i = 0; i < 4; i++) cameraWorldArray[i] = cam.viewPoint[i]
-  // The transparents bound for the image, and their front pass drawn: their nearest depth and the
-  // surface the trace reads.
-  const blendKey = blendRuns ? bindBlend(rt, device) : undefined
-  if (blendKey) encodeFrontPass(rt, device, encoder)
-  // The shadows the heterogeneous volumes cast, built before any light is applied.
-  encodeHeterogeneousVolumes(rt, device, encoder, cam, 'shadows')
-  encodePreLight(rt, device, encoder, cam, direct, overrides)
+  const { air, direct, blendKey } = prepareLighting(rt, device, encoder, cam, overrides)
   // A path-traced view draws its own lit image: the lighting is set up all the same, and drawn first only where the tracer draws beside it (the wiper).
   const traced = preparePathTracing(rt, device, encoder, cam)
   lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)
@@ -483,24 +534,8 @@ export function encodeSurfaceLighting(
   // The hair strands are lit with the lights; they are laid on the image where `hairStrandsComposition` says (`encodeBlend`).
   encodeHairLighting(rt, device, encoder, cam)
   encodeVolumeAndScattering(rt, device, encoder, cam)
-  // Composited with the translucency (`Translucency` on), the volumes go before the transparents, which are then drawn over them, or after
-  // them as `Composition` says; else after (`GetHeterogeneousVolumesComposition`, `HeterogeneousVolumes.cpp:403`).
-  const volumesFirst =
-    !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesTranslucency') &&
-    readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesComposition') === 0
-  const { responsive, filter } = drawOverLit(
-    rt,
-    device,
-    encoder,
-    cam,
-    overrides,
-    clear,
-    air,
-    blendKey,
-    volumesFirst ? () => encodeHeterogeneousVolumes(rt, device, encoder, cam) : undefined,
-  )
-  // The heterogeneous volumes, over the lit image once the sky, the fog and the transparents are on it (the default composition: after the translucency).
-  if (!volumesFirst) encodeHeterogeneousVolumes(rt, device, encoder, cam)
+  const over = { overrides, clear, air, blendKey }
+  const { responsive, filter } = drawVolumesAndOverLit(rt, device, encoder, cam, over)
   // The translucency volume's spheres, over the lit image once the transparents, the volumes and the clouds are on it, just before the resolve (`translucencyVolumeVisualize`).
   encodeTranslucencyVolumeSpheres(rt, device, encoder, cam)
   // The light shapes are laid over the lit image once the scene is on it, and the shading furnace test replaces it after them.
