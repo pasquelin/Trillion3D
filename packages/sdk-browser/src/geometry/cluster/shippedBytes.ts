@@ -9,9 +9,10 @@ import { checked } from './checked.ts'
 export type ByteSource = BufferSource | (() => Promise<BufferSource>)
 
 /** The file at `url` as a page fetches it: beside the module, by its URL (`new URL('./x.bin', import.meta.url).href`,
- *  written where the file lies, for the bundler to find it). */
-export async function shippedBytes(url: string): Promise<BufferSource> {
-  const response = await checked(url)
+ *  written where the file lies, for the bundler to find it), at the fetch `priority` (`low` for a
+ *  file no image waits for, which leaves the network to those that one does). */
+export async function shippedBytes(url: string, priority?: RequestPriority): Promise<BufferSource> {
+  const response = await checked(url, undefined, undefined, { priority })
   return await response.arrayBuffer()
 }
 

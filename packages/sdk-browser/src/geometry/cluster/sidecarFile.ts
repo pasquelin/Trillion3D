@@ -76,7 +76,9 @@ export async function readBase(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
 ) {
-  const response = await checked(url, signal, undefined, { Range: `bytes=0-${bytes - 1}` })
+  const response = await checked(url, signal, undefined, {
+    headers: { Range: `bytes=0-${bytes - 1}` },
+  })
   const buffer = await meter.read(response, url).arrayBuffer()
   signal?.throwIfAborted()
   return buffer.byteLength === bytes ? buffer : buffer.slice(0, bytes)

@@ -95,7 +95,10 @@ server's `Retry-After`; a page past its last try fails for good, its object inva
 levels follow the same count, asked again by each frame that wants them. What still fails is
 `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network). `lights.json` and
 `physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable
-`kernels.wasm` leaves the batch kernels to their JavaScript twins.
+`kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise (`blueNoise.bin`,
+3 MB) is asked at a low priority when a lit session opens, and no image waits for it: until it
+lands the images read a white noise of the same size, and the light's histories (surface cache,
+screen probes, temporal antialiasing) begin once it is in. Unreadable, the white noise stays.
 
 Optional families ([README](../../README.md#public-sdk)), the world stream and each renderer are
 chunks imported on first use, a failed import tried once more at once; what still fails is

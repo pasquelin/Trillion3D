@@ -40,7 +40,8 @@ export type TraceInputs = {
   /** The surfaces' vectors of the image, which the accumulation reprojects a moving surface's history by
    *  (`../../bounce/screen/vectorSource.ts`); the view's stand-in of none where the velocity stage drew none. */
   vectors: GPUTextureView
-  /** The blue noise the ray generation draws a ray's direction from (`noiseViewOn`: the engine's, a stand-in until it is made). */
+  /** The blue noise the ray generation draws a ray's direction from (`noiseViewOn`: the engine's
+   *  once asked, a neutral texel before). */
   blue: GPUTextureView
   /** The atlas of the light functions and the one of the light profiles the hit lighting's first pass reads (`litDirect`): the stand-ins while the scene has none. */
   lightFunction: GPUTextureView

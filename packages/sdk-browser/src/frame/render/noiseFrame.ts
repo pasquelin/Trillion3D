@@ -2,6 +2,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { dropTaaHistory } from '../../post/taa/landing.ts'
 import { stochasticCycle, stochasticPhase } from '../../post/taa/frameState.ts'
 import { isFinalImage } from './finalImage.ts'
+import { blueNoisePending } from '../../gpu/noise/blueNoiseTextures.ts'
 
 /**
  * THE NOISE'S CLOCK: the image number the per-image noise is indexed by, counted from an anchor so that two worlds that reach the same view by other histories meet the same noise on the
@@ -9,7 +10,7 @@ import { isFinalImage } from './finalImage.ts'
  * breaks), and the final image of the establishment is drawn at zero. `beginNoiseImage` advances it once an image; `noiseFrame` only reads.
  */
 export function noiseFrame(
-  rt: Pick<WebgpuPagesRuntime, 'run' | 'surfaceCache' | 'lights' | 'context'>,
+  rt: Pick<WebgpuPagesRuntime, 'run' | 'surfaceCache' | 'lights' | 'context' | 'gpu'>,
 ) {
   // A session that freezes its temporal sequences draws every image on the final image's phase.
   if (rt.context.freezeTemporalSequences === true) return 0
@@ -21,7 +22,10 @@ export function noiseFrame(
 }
 
 /** The image the surface cache's light began on: zero with no cache or no light to begin, `undefined` while it can begin and has not. */
-function lightStart(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'lights'>) {
+function lightStart(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'lights' | 'gpu'>) {
+  // The blue noise's file is an input of the light, cache or none (`lightInputsReady`): until
+  // it lands the light has not begun, so that its beginning drops the stand-in's history.
+  if (lightCanBegin(rt) && blueNoisePending(rt.gpu.device)) return undefined
   const cache = rt.surfaceCache
   if (!cache) return 0
   const begunAt = cache.lighting?.begunAt

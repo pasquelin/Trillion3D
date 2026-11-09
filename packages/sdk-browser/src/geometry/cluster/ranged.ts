@@ -73,7 +73,7 @@ const request = async (
   signal?.throwIfAborted()
   const leave = followSignal(stop, signal)
   const answer = checked(url, stop.signal, attempts, {
-    Range: `bytes=${offset}-${offset + length - 1}`,
+    headers: { Range: `bytes=${offset}-${offset + length - 1}` },
   })
   if (!ranged.has(origin)) file.asking = answer
   try {

@@ -130,12 +130,12 @@ function neededOf(rt: WebgpuPagesRuntime) {
   )
 }
 
-/** Why the blue noise is not there to read, or nothing where it is. */
+/** Why the blue noise is not there to read, or nothing where it is: its texture is made at the
+ *  first ask, holding a stand-in until its file lands, and is missing only where it was refused.
+ *  Asks nothing. */
 const noiseWhy = (device: GPUDevice | undefined) =>
-  device && !blueNoiseNow(device)
-    ? blueNoiseRefused(device)
-      ? 'the blue noise was refused'
-      : 'the blue noise is loading'
+  device && blueNoiseRefused(device) && !blueNoiseNow(device)
+    ? 'the blue noise was refused'
     : undefined
 
 /** The frame's resources the probes read, handed to `placeProbes`. */

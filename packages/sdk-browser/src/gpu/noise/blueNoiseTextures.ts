@@ -1,3 +1,5 @@
+import { NOISE_SEED } from '../../../../math/src/sequence/noiseEnergy.ts'
+import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { oncePerDevice } from '../core/oncePerDevice.ts'
 import { standInTexture } from '../core/standIns.ts'
 import {
@@ -33,91 +35,129 @@ function texelsOf(bytes: Uint8Array) {
   return texels
 }
 
-/** The blue noise made on `device` from the file's bytes. */
-function createBlueNoiseTextures(device: GPUDevice, bytes: Uint8Array): BlueNoiseTextures {
+/**
+ * The texels the texture holds until the file's land (`blueNoiseNow`): white noise, three bytes a
+ * texel from the engine's seeded generator, the alpha opaque. The same on every run, and unbiased
+ * where a pass draws its samples from it, where a uniform value would draw every sample alike.
+ * The words are little-endian: red is their low byte, alpha their high one.
+ */
+function standInTexels() {
+  const words = new Uint32Array(BLUE_NOISE_PIXELS)
+  const random = mulberry32(NOISE_SEED)
+  for (let pixel = 0; pixel < BLUE_NOISE_PIXELS; pixel++)
+    words[pixel] = (random() * 0x1000000) | 0xff000000
+  return new Uint8Array(words.buffer)
+}
+
+/** Writes `texels` over the whole of the noise `texture`. */
+function writeTexels(device: GPUDevice, texture: GPUTexture, texels: Uint8Array) {
   const { width, height, depth } = BLUE_NOISE_VOLUME
-  const size = [width, height * depth] as const
+  device.queue.writeTexture(
+    { texture },
+    texels as Uint8Array<ArrayBuffer>,
+    { bytesPerRow: width * 4 },
+    [width, height * depth],
+  )
+}
+
+/** The blue noise texture made on `device`, holding `texels`. */
+function createBlueNoiseTextures(device: GPUDevice, texels: Uint8Array): BlueNoiseTextures {
+  const { width, height, depth } = BLUE_NOISE_VOLUME
   const texture = device.createTexture({
     label: 'Trillion3D blue noise',
-    size,
+    size: [width, height * depth],
     format: BLUE_NOISE_FORMAT,
     usage:
       GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_DST,
   })
-  device.queue.writeTexture(
-    { texture },
-    texelsOf(bytes) as Uint8Array<ArrayBuffer>,
-    { bytesPerRow: width * 4 },
-    size,
-  )
+  writeTexels(device, texture, texels)
   return { texture, view: texture.createView() }
 }
 
-/** What a device holds of its blue noise: the making, its textures once made, and whether it was refused. */
+/** What a device holds of its blue noise: its texture, whether the file's noise is in it, whether
+ *  it was refused, and the promise that settles once it landed or was refused. */
 interface DeviceNoise {
-  promise: Promise<BlueNoiseTextures>
   textures?: BlueNoiseTextures
-  refused?: boolean
+  landed: boolean
+  refused: boolean
+  promise: Promise<BlueNoiseTextures>
 }
 
 const noises = new WeakMap<GPUDevice, DeviceNoise>()
 
-/** The textures of `device` from the file's bytes, or the refusal (the budget) as the device's answer. */
-function makeFrom(
-  device: GPUDevice,
-  entry: { textures?: BlueNoiseTextures; refused?: boolean },
-  bytes: Uint8Array,
-) {
+/** The file's noise written into the texture of `entry` once read (`blueNoiseBytes`, once for
+ *  every device); a refused read refuses the device. */
+async function landing(device: GPUDevice, entry: DeviceNoise, textures: BlueNoiseTextures) {
   try {
-    return (entry.textures = createBlueNoiseTextures(device, bytes))
+    writeTexels(device, textures.texture, texelsOf(await blueNoiseBytes()))
   } catch (error) {
     entry.refused = true
     throw error
   }
+  entry.landed = true
+  return textures
 }
 
-/** The blue noise of `device`, read from the file and made once, when first asked — at once where another device has read the file —:
- *  what resolves is every pass's. A refusal (the file missing, the budget) is the device's answer: it is not asked again. */
-export function blueNoiseTextures(device: GPUDevice) {
-  let noise = noises.get(device)
-  if (!noise) {
-    const entry: Pick<DeviceNoise, 'textures' | 'refused'> = {}
-    const bytes = loadedBlueNoiseBytes()
-    const promise = (async () =>
-      makeFrom(
-        device,
-        entry,
-        bytes ??
-          (await blueNoiseBytes().catch((error: unknown) => {
-            entry.refused = true
-            throw error
-          })),
-      ))()
-    noises.set(device, (noise = Object.assign(entry, { promise })))
+/**
+ * The blue noise of `device`, made at its first ask: its one texture at once, holding the file's
+ * noise where the file was read, else the stand-in (`standInTexels`) that the file's is written
+ * over once read. A refusal (the budget, the file missing) is the device's answer and is not asked
+ * again; where the file alone was refused, the stand-in stays.
+ */
+function deviceNoise(device: GPUDevice) {
+  const known = noises.get(device)
+  if (known) return known
+  const entry = { landed: false, refused: false } as DeviceNoise
+  noises.set(device, entry)
+  const bytes = loadedBlueNoiseBytes()
+  try {
+    const textures = createBlueNoiseTextures(device, bytes ? texelsOf(bytes) : standInTexels())
+    entry.textures = textures
+    entry.landed = !!bytes
+    entry.promise = bytes ? Promise.resolve(textures) : landing(device, entry, textures)
+  } catch (error) {
+    entry.refused = true
+    entry.promise = Promise.reject(error)
   }
-  return noise.promise
+  // A refusal is answered by `blueNoiseRefused`: no caller has to catch it.
+  entry.promise.catch(() => undefined)
+  return entry
 }
+
+/** The blue noise of `device` once the file's is in its texture: what a reading of the file's
+ *  noise itself waits for. It rejects where the noise was refused. No image waits for it. */
+export const blueNoiseTextures = (device: GPUDevice): Promise<BlueNoiseTextures> =>
+  deviceNoise(device).promise
 
 /** Whether `device` was refused its blue noise: the file could not be read, or the budget had no room. */
 export const blueNoiseRefused = (device: GPUDevice) => noises.get(device)?.refused === true
 
-/** The blue noise of `device` if it is made, else none — and, the first time, its making begun: for the pass that builds
- *  synchronously and does without it a frame or two (`blueNoiseTextures` is what a frame waits on). */
-export function blueNoiseNow(device: GPUDevice) {
-  blueNoiseTextures(device).catch(() => undefined)
-  return noises.get(device)?.textures
+/** The blue noise of `device`, made at its first ask, none where the budget refused it: the one
+ *  texture every pass binds, holding the stand-in until the file's lands in it. No image waits
+ *  for the file; the light does (`blueNoisePending`), so that no history keeps the stand-in. */
+export const blueNoiseNow = (device: GPUDevice): BlueNoiseTextures | undefined =>
+  deviceNoise(device).textures
+
+/** Whether the file's noise is in the texture of `device`: what the graph frame tells the dithered
+ *  cutouts. Asks nothing. */
+export const blueNoiseLanded = (device: GPUDevice) => noises.get(device)?.landed === true
+
+/** Whether the blue noise of `device` was asked and its file is still on its way, neither landed
+ *  nor refused: the light waits for it (`lighting/lightInputsReady.ts`). Asks nothing. */
+export function blueNoisePending(device: GPUDevice | undefined) {
+  const noise = device && noises.get(device)
+  return !!noise && !noise.landed && !noise.refused
 }
 
-/** The blue noise of `device` if it is made, else none: asks nothing of the file (`blueNoiseNow` does). */
-export const blueNoiseMade = (device: GPUDevice) => noises.get(device)?.textures
-
-/** The one texel a pass that has no blue noise yet binds in its place (`noiseViewOn`): a single texel the
- *  passes do not read, the graph frame saying whether the noise is there (`frame/render/graphFrame.ts`). */
+/** The one texel a pass bound before its device asked the blue noise binds in its place
+ *  (`noiseViewOn`): a single texel the passes do not read, the graph frame saying whether the
+ *  noise is there (`frame/render/graphFrame.ts`). */
 const neutral = oncePerDevice((device: GPUDevice) =>
   standInTexture(device, 'Trillion3D neutral noise', BLUE_NOISE_FORMAT, {
     storage: true,
   }).createView(),
 )
 
-/** The blue noise view a pass binds on `device`: the engine's where it is made, else the stand-in. */
-export const noiseViewOn = (device: GPUDevice) => blueNoiseMade(device)?.view ?? neutral(device)
+/** The blue noise view a pass binds on `device`: the engine's once asked, else the neutral one. */
+export const noiseViewOn = (device: GPUDevice) =>
+  noises.get(device)?.textures?.view ?? neutral(device)

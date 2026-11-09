@@ -29,7 +29,8 @@ export interface VsmProjectionState {
   words: ViewWords
   /** The collection number of the toon extinctions the view uniform holds (`registeredToonProfiles`), none before they were uploaded. */
   toonRevision?: number
-  /** The engine's blue noise view (`blueNoiseNow`), once the device has made it. */
+  /** The engine's blue noise view (`blueNoiseNow`), made at the device's first ask; none where the
+   *  budget refused it. */
   blueNoiseView?: GPUTextureView
   /** The shadowed lights' grid (`lightGridWgsl.ts`) the local lights' pass writes and the lighting
    *  reads, as long as the light grid's view part at least. */
@@ -90,8 +91,8 @@ export const vsmProjectionBytesToMake = (res: VsmResources | undefined) =>
   res?.projection?.uniform ? 0 : VSM_PROJECTION_VIEW_BYTES
 
 /** Makes the projection view uniform of `res`, where it holds none, and takes the device's blue noise
- *  once it is made (`blueNoiseView` is none before it: `projectionReady`): before the frame's lists,
- *  so that they never take the room they need. */
+ *  (`blueNoiseView`, none where it was refused: `projectionReady`): before the frame's lists, so
+ *  that they never take the room they need. */
 export function vsmProjectionReserve(device: GPUDevice, res: VsmResources) {
   const state = projectionState(res)
   state.uniform ??= uniformBuffer(device, 'vsm.projection.view', VSM_PROJECTION_VIEW_BYTES)
@@ -110,7 +111,8 @@ export const vsmLightGridFor = (device: GPUDevice, state: VsmProjectionState, wo
     'vsm.projection.lightGrid',
   ))
 
-/** Whether the projection of `state` can run: the engine's blue noise is made. */
+/** Whether the projection of `state` can run: the engine's blue noise texture is made (it holds
+ *  the stand-in until its file lands). */
 export const projectionReady = (state: VsmProjectionState) => !!state.blueNoiseView
 
 /** The view uniform and the blue noise the projection of `res` reads: what a blended surface's

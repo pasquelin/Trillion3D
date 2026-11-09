@@ -1,4 +1,4 @@
-import { blueNoiseMade } from '../../gpu/noise/blueNoiseTextures.ts'
+import { blueNoiseLanded } from '../../gpu/noise/blueNoiseTextures.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
@@ -192,7 +192,7 @@ function resetFrameCounters(rt: WebgpuPagesRuntime) {
     device,
     run.graphClocks,
     run.gate.cam.eye,
-    !!device && !!blueNoiseMade(device),
+    !!device && blueNoiseLanded(device),
     lightingPhase(rt),
     // The noise walks the image only where a temporal pass averages it and the sequences run.
     taaRuns(rt) && context.freezeTemporalSequences !== true,
