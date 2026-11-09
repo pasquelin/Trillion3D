@@ -430,8 +430,9 @@ const heldKernels = <
   make: (programs: SceneMaskPrograms) => K,
 ) => compiled(hold.use(id, key, make, kernelsCompiled, kernelsPending)?.kernel)
 
-/** Which of the traced shadows and the traced radiosity the settings ask for. */
-function tracedWanted(settings: SurfaceCacheSettings, shape: LightingShape) {
+/** @internal Which of the traced shadows and the traced radiosity the settings ask for: as they
+ *  say, whatever the device's hardware (`hardwareRayTracing`), the triangles walked in compute. */
+export function tracedWanted(settings: SurfaceCacheSettings, shape: LightingShape) {
   return {
     shadows:
       settings.surfaceCacheDirectLighting && settings.surfaceCacheDirectLightingHardwareRayTracing,

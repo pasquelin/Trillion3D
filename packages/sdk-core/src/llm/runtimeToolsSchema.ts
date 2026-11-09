@@ -562,7 +562,7 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_custom_depth',
-    'Changes from the next frame the custom depth: a second depth of the view, and a stencil, that holds only the objects which set renderCustomDepth, whatever stands in front of them, for an outline or a post-process material to read. Whether it is drawn and keeps its targets or writes the stencil (customDepth), when in the frame it is drawn (customDepthOrder), whether it keeps the temporal jitter and whether its target is cleared by the fast path.',
+    'Changes from the next frame the custom depth: a second depth of the view, and a stencil, that holds only the objects which set renderCustomDepth, whatever stands in front of them, for an outline or a post-process material to read. Whether it is drawn and keeps its targets or writes the stencil (customDepth), and whether it keeps the temporal jitter.',
     CUSTOM_DEPTH_RULES,
   ),
   /* @__PURE__ */ settingTool(

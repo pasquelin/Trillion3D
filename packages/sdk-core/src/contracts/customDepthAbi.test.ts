@@ -16,9 +16,10 @@ const RENDER = 1 << 16
 test('the settings default to the reference values', () => {
   const settings = resolveSettings(CUSTOM_DEPTH_RULES, {})
   assert.equal(settings.customDepth, 1)
-  assert.equal(settings.customDepthOrder, 2)
   assert.equal(settings.customDepthTemporalAAJitter, true)
-  assert.equal(settings.customDepthEnableFastClear, false)
+  // The reference's order and fast clear could change no pixel here: the family has neither.
+  assert.equal('customDepthOrder' in settings, false)
+  assert.equal('customDepthEnableFastClear' in settings, false)
 })
 
 test('an object that does not ask has no word; one that asks carries value, mask and request', () => {

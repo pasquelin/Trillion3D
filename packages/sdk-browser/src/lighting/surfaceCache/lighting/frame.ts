@@ -12,7 +12,7 @@ import { translucencyGiTraced } from '../../translucencyGi/frame.ts'
 import { tracedTranslucencyTraced } from '../../reflections/translucency/stage.ts'
 import { sceneVisualizeTraced } from '../sceneDebug/hardware/wants.ts'
 import { reflectionsTraced } from '../../reflections/hardware.ts'
-import { hardwareRayTracing, surfaceCacheRaysOf } from '../../rays/hardwareRayTracing.ts'
+import { hardwareRayTracing } from '../../rays/hardwareRayTracing.ts'
 import { pathTracingOn } from '../../pathTracing/enabled.ts'
 import { castersTraced } from '../../manyLightsSampled/debug/casters/casters.ts'
 import { rayTracedAoTraced } from '../../ao/rayTraced/rayTracedAoGate.ts'
@@ -91,7 +91,7 @@ export function lightSurfaceCache(
     device,
     encoder,
     state.cache,
-    surfaceCacheRaysOf(state.settings),
+    state.settings,
     state.atlases,
     state.tables,
     {

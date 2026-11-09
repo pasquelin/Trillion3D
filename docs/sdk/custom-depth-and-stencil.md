@@ -19,9 +19,7 @@ The view's settings (`world.customDepth`, `world.setCustomDepth(field, value)`) 
 | Setting | Default | Meaning |
 | - | - | - |
 | `customDepth` | `1` | `0` off; `1` on, targets made when an object asks and given back after; `2` on, targets kept once made; `3` as `2` with the stencil written too |
-| `customDepthOrder` | `2` | `0` before the opaque surfaces, `1` after them, `2` before them only where the view reads decals, else after; no effect here: the custom depth is a view of its own, drawn before the main view's |
 | `customDepthTemporalAAJitter` | `true` | drawn with the jitter the main view's image takes (same sample of the same phases), so its edges meet the image's; `false` draws it steady |
-| `customDepthEnableFastClear` | `false` | lets the device clear the depth target by its fast path; no effect in WebGPU, which exposes none |
 
 ```js
 // An outline target: the statue is drawn into the custom depth and stencil with the value 7, written to the third bit only.
