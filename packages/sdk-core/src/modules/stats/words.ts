@@ -413,6 +413,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'x-ray',
     'The edges of every triangle the engine submitted, seen through walls: what culling dropped is gone. Freeze culling, then step aside to check.',
   ),
+  'view.wireframe': word(
+    'wireframe',
+    'The edges of every visible triangle, in its surface colour, over the background: no surface shaded.',
+  ),
   'view.triangles': word('coloured triangles', 'One solid colour per triangle drawn.'),
   'view.clusters': word(
     'clusters',
@@ -1361,6 +1365,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'pass.x ray': word(
     'x ray',
     'Draws the edges of the x-ray view over the lit image; rises with the render size.',
+  ),
+  'pass.mesh edges': word(
+    'mesh edges',
+    'Draws the edges of the triangles the image shows over it, the wireframe view’s or those laid over the view; rises with the triangles drawn and the display size.',
   ),
   'pass.frame difference': word(
     'frame difference',

@@ -79,7 +79,8 @@ const HALVES = [false, true] as const
  */
 export function encodeXray(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: GPUCommandEncoder) {
   const { gpu, vis, run } = rt
-  if (!seeThrough(rt) || !run.depthDrawn || !gpu.hdrView || !vis.visBindGroupLayout) return
+  if (run.diagnostic !== 'xray' || !run.depthDrawn || !gpu.hdrView || !vis.visBindGroupLayout)
+    return
   const pipeline = xrayPipeline(device, vis.visBindGroupLayout, rt.setup.clipping)
   const program = pipeline.get()
   if (!program) return

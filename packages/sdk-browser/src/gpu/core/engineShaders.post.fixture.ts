@@ -23,6 +23,7 @@ import { BASIC_SETUP_WGSL } from '../../post/exposure/basicWgsl.ts'
 import { ADAPT_WGSL, MEASURE_WGSL } from '../../post/exposure/meterWgsl.ts'
 import { toneBakeShader } from '../../lighting/toneBakeWgsl.ts'
 import { visSelectionShader } from '../../visibility/passes/selectionMaskWgsl.ts'
+import { visEdgesShader } from '../../visibility/passes/meshEdgesWgsl.ts'
 import {
   SELECTION_HEAD_WGSL,
   SELECTION_ROWS_WGSL,
@@ -70,4 +71,9 @@ export const POST_SHADERS: Record<string, string> = {
   VIS_SELECTION: visSelectionShader(),
   VIS_SELECTION_CLIP: visSelectionShader('distance'),
   VIS_SELECTION_CLIP_PIXEL: visSelectionShader('pixel'),
+  // The mesh edges, the wireframe view's and those laid over a view
+  // (`../../visibility/passes/meshEdges.ts`), at each way to cut at the plane.
+  VIS_EDGES: visEdgesShader(),
+  VIS_EDGES_CLIP: visEdgesShader('distance'),
+  VIS_EDGES_CLIP_PIXEL: visEdgesShader('pixel'),
 }

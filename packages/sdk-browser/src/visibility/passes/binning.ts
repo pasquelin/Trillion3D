@@ -5,6 +5,8 @@ import type { BinningSteps } from '../raster/raster.ts'
 import type { DecodeInputs } from '../decode/decode.ts'
 import type { BinInputs } from '../bins/bins.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** What the steps of a pass's binning read, set before each binning and read only by its steps:
  *  nothing allocated on a replayed frame. */
@@ -47,14 +49,33 @@ const steps: BinningSteps = {
   },
 }
 
-/** Whether the image is the see-through view's (`xray`), which draws every cluster by the
- *  hardware raster too (`./xray.ts`): the software raster's clusters are binned to the hardware slots
- *  as well. */
-export const seeThrough = (rt: WebgpuPagesRuntime) => rt.run.diagnostic === 'xray'
+/** Whether the image is a see-through view's — the x-ray's (`./xray.ts`) or the wireframe's
+ *  (`./meshEdges.ts`) —, whose surfaces are the background its edges are drawn over. */
+export const seeThrough = ({ run }: WebgpuPagesRuntime) =>
+  run.diagnostic === 'xray' || run.diagnostic === 'wireframe'
 
-/** Sends the image's options to the bins (`GpuBins.write`), once before its passes. */
+/** The wireframe view's edges: each surface's colour, opaque (`'wireframe'`). */
+const SURFACE_EDGES: MeshEdges = { color: null, opacity: 1 }
+
+/** The edges the image lays over its view (`./meshEdges.ts`): the page's (`run.meshEdges`), else
+ *  the wireframe view's own; none otherwise — then no pass is made, compiled or encoded. */
+export const meshEdgesOf = ({ run }: WebgpuPagesRuntime): MeshEdges | null =>
+  run.meshEdges ?? (run.diagnostic === 'wireframe' ? SURFACE_EDGES : null)
+
+/** The page's edges (`Engine.setMeshEdges`), from the next image: the software raster's rows go to
+ *  the slots the edges walk (`writeBinOptions`), so a held image is drawn again — its temporal
+ *  history kept, the edges lying after it. */
+export function setWebgpuMeshEdges(rt: WebgpuPagesRuntime, edges: MeshEdges | null) {
+  if (edges === rt.run.meshEdges) return
+  rt.run.meshEdges = edges
+  rt.run.gate.sceneChanged(CAUSE.diagnosticView)
+}
+
+/** Sends the image's options to the bins (`GpuBins.write`), once before its passes: an image that
+ *  draws every cluster again by the hardware raster — the x-ray's edges, the mesh edges
+ *  (`meshEdgesOf`) — has the software raster's clusters binned to the hardware slots as well. */
 export function writeBinOptions(rt: WebgpuPagesRuntime) {
-  rt.vis.gpuBins!.write({ softwareSlots: seeThrough(rt) })
+  rt.vis.gpuBins!.write({ softwareSlots: rt.run.diagnostic === 'xray' || !!meshEdgesOf(rt) })
 }
 
 /**

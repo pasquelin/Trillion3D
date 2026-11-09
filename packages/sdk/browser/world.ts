@@ -171,6 +171,7 @@ export type {
   SplinePoint,
 } from '../../sdk-core/src/world/spline/splineTypes.ts'
 export { Sprite } from '../../sdk-core/src/world/object/sprite.ts'
+export type { SurfaceFamily } from '../../sdk-core/src/world/material/surfaceFamily.ts'
 export { Texture } from '../../sdk-core/src/world/texture/texture.ts'
 export { TransformNode } from '../../sdk-core/src/world/object/transformNode.ts'
 export { Vector3 } from '../../sdk-core/src/world/math/vector3.ts'
