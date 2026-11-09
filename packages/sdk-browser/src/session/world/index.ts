@@ -33,6 +33,8 @@ export type { TemporalAntialiasingOption } from '../../../../sdk-core/src/contra
 export { Scene } from './scene.ts'
 export { LoadedModel } from './models/loadedModel.ts'
 export type { ModelRecord, ModelScene } from './models/loadedModel.ts'
+export type { ModelBone, ModelSkeleton, ModelSkin } from './models/modelSkeleton.ts'
+export type { ModelMaterialSlot } from './models/modelMaterials.ts'
 export type { WorldControls } from './camera.ts'
 export type { ControlSettings } from './controls/controlsAccessors.ts'
 export type { CharacterSettings } from './characterAccessors.ts'
