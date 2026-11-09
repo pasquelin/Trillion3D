@@ -218,7 +218,7 @@ fn read(g: &Value, bin: &[u8], groom: &Value) -> Result<Description> {
             .ok_or_else(|| invalid("hair strands: `names` holds text"))?,
     };
     let required = |key: &str| {
-        cites(groom, key)?.ok_or_else(|| invalid(&format!("hair strands: `{key}` is required")))
+        cites(groom, key)?.ok_or_else(|| invalid(format!("hair strands: `{key}` is required")))
     };
     let (counts, positions) = (required(COUNTS)?, required(POSITIONS)?);
     let description = Description {

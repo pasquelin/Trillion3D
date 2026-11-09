@@ -96,11 +96,14 @@ const VIEWED: [(&str, &str); 2] = [
     ("images", "image.bufferView"),
 ];
 
+/// One view cited: its rank, its bytes in the model's binary, its target and its stride.
+type Span<'b> = (usize, &'b [u8], Option<u32>, Option<Value>);
+
 /// The views a model's accessors and images cite, each its rank, its bytes in the model's binary,
 /// its target and stride, and what copying them into the scene's binary takes, each view padded to
 /// four bytes there first (`append_view`).
 pub(super) struct Cited<'b> {
-    spans: Vec<(usize, &'b [u8], Option<u32>, Option<Value>)>,
+    spans: Vec<Span<'b>>,
     pub(super) bytes: usize,
 }
 
