@@ -1,8 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { tileDeclarations } from '../../../materials/virtual/wgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL, tileDeclarations } from '../../../materials/virtual/wgsl.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { MAP_BINDINGS, MAP_SAMPLER_BINDING } from '../../lightFunction/mapBindings.ts'
-import { COLOR_SAMPLE } from '../../lightFunction/renderWgsl.ts'
 import { LIGHT_FUNCTION_KINDS_WGSL } from '../../lightFunction/readWgsl.ts'
 import {
   LIGHT_FUNCTION_UV,
@@ -53,7 +52,7 @@ fn sunTexelPoint(at:vec2f)->vec3f{
       FULLSCREEN_VERTEX,
       LIGHT_FUNCTION_KINDS_WGSL,
       SUN_FOG_VIEW_WGSL,
-      ...(p.graph ? [p.graph.compiled.wgsl] : mapped ? [COLOR_SAMPLE] : []),
+      ...(p.graph ? [p.graph.compiled.wgsl] : mapped ? [SHADOW_COLOR_SAMPLE_WGSL] : []),
     ],
   )
 }

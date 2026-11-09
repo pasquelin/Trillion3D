@@ -170,8 +170,15 @@ function seatContents(
   contents.seat(session ?? undefined)
   // No session: this opens the first (or the one a failed opening left), never reopens one.
   if (!session && !reopens.running) reopens.request()
-  // Values or pictures alone repaint the built surface (#335, #362, #572); a session opened
-  // meanwhile is new.
+  repaintContents(parts, session)
+}
+
+/** Values or pictures alone repaint the built surface (#335, #362, #572) — a graph's values written
+ *  in place too, with no seat (`contents.writeValues`); a session opened meanwhile is new. */
+function repaintContents(
+  { state, contents }: WorldRuntimeParts,
+  session: WorldRuntimeParts['state']['explorer'],
+) {
   const painted = contents.repainted(),
     open = state.explorer === session ? session : null
   if (painted.length) contents.repaint(painted, open?.refreshMaterials.bind(open))
@@ -193,6 +200,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
   return () => {
     const session = state.explorer
     if (state.seatWanted) seatContents(parts, reopens, session)
+    else if (contents.repaintPending) repaintContents(parts, session)
     // A mesh given another batch draws from the row it holds until its new one draws: one waiting
     // on its pages asks the next frame.
     if (contents.handOver(session ?? undefined)) invalidate()

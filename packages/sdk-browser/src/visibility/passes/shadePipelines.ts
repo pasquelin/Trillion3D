@@ -178,13 +178,23 @@ function classSetsOf(
   let cardSet: ShadeClasses | undefined
   const classSet = (layer: boolean, cards = false, stage = 0): ShadeClasses => {
     // A key a class released is taken by another: its pipelines are those of the class it stands for.
+    // A class of a graph owns its pipelines: the device lets them go with it (`releasePipelines`).
     const set = preparedPipelines(
-      (key: number) => preparedComputePipeline(device, shadeDescriptor(key, layer, cards, stage)),
+      (key: number) =>
+        preparedComputePipeline(
+          device,
+          shadeDescriptor(key, layer, cards, stage),
+          graphClassOf(key),
+        ),
       classIdentity,
     )
     const displaced = preparedPipelines(
       (key: number) =>
-        preparedComputePipeline(device, shadeDescriptor(key, layer, cards, stage, true)),
+        preparedComputePipeline(
+          device,
+          shadeDescriptor(key, layer, cards, stage, true),
+          graphClassOf(key),
+        ),
       classIdentity,
     )
     let layered: ShadeClasses | undefined

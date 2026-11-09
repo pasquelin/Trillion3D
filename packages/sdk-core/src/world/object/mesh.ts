@@ -50,7 +50,7 @@ export class Mesh<M extends object = Material> extends Object3D {
   declare waterBody?: WaterBodyOptions | null
   declare private _physics?: ObjectPhysics | null
   /** What the geometry and materials call while the mesh is in a world; made on its first entry. */
-  declare private _heard?: () => void
+  declare private _heard?: (values?: boolean) => void
   private _geometry: Geometry
   private _material: M | M[]
 
@@ -69,13 +69,16 @@ export class Mesh<M extends object = Material> extends Object3D {
     this._material = material
     this.updateMorphTargets()
   }
-  /** Tells the world this mesh is in that its content changed. */
-  private heard() {
-    this._link?.content(this)
+  /** Tells the world this mesh is in that its content changed: only the values of its material's
+   *  graph where `values` (`SceneLink.values`). */
+  private heard(values = false) {
+    const link = this._link
+    if (values && link?.values) link.values(this)
+    else link?.content(this)
   }
   /** Its geometry and materials start telling it their changes (`on`), or stop. */
   private hear(on: boolean) {
-    const heard = (this._heard ??= () => this.heard())
+    const heard = (this._heard ??= (values?: boolean) => this.heard(values))
     const materials = Array.isArray(this._material) ? this._material : [this._material]
     for (const holder of [this._geometry, ...materials] as Heard[])
       if (on) holder._listeners?.subscribe(heard)

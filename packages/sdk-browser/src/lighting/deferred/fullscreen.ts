@@ -38,17 +38,26 @@ export const buildRenderPipeline = (device: GPUDevice, descriptor: GPURenderPipe
   )
 
 /** Builds a compute pipeline — the one its device made already, or the build in flight, whichever
- *  session asked it (`cachedBuild`) —, asynchronously when the device offers it; else at the call,
- *  on a scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
-export const buildComputePipeline = (device: GPUDevice, descriptor: GPUComputePipelineDescriptor) =>
-  cachedBuild(sharedGpuDevice(device), descriptor, () =>
-    device.createComputePipelineAsync
-      ? device.createComputePipelineAsync(descriptor)
-      : madeChecked(
-          device,
-          () => device.createComputePipeline(descriptor),
-          (pipeline) => Promise.resolve(pipeline),
-        ),
+ *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
+ *  the device offers it; else at the call, on a scope of its own (`madeChecked`), a refusal of the
+ *  device rejecting the promise. */
+export const buildComputePipeline = (
+  device: GPUDevice,
+  descriptor: GPUComputePipelineDescriptor,
+  owner?: object,
+) =>
+  cachedBuild(
+    sharedGpuDevice(device),
+    descriptor,
+    () =>
+      device.createComputePipelineAsync
+        ? device.createComputePipelineAsync(descriptor)
+        : madeChecked(
+            device,
+            () => device.createComputePipeline(descriptor),
+            (pipeline) => Promise.resolve(pipeline),
+          ),
+    owner,
   )
 
 /** A pipeline compiled off the frame, once. */
@@ -192,11 +201,13 @@ function prepared<D, P>(
 export const preparedPipeline = (device: GPUDevice, descriptor: GPURenderPipelineDescriptor) =>
   prepared(device, descriptor, (d) => buildRenderPipeline(device, d))
 
-/** A compute pipeline prepared off the frame (`prepared`). */
+/** A compute pipeline prepared off the frame (`prepared`), kept by its device for `owner` where
+ *  one is named (`releasePipelines`). */
 export const preparedComputePipeline = (
   device: GPUDevice,
   descriptor: GPUComputePipelineDescriptor,
-) => prepared(device, descriptor, (d) => buildComputePipeline(device, d))
+  owner?: object,
+) => prepared(device, descriptor, (d) => buildComputePipeline(device, d, owner))
 
 /** Whether every pipeline of a chain is compiled, each not yet asked now — the frames wait for
  *  them (`pipelinesCompiling`): a chain whose steps write what the next read runs none of them

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph } from '../../materials/graph/compile.ts'
-import { COLOR_SAMPLE } from '../../lighting/lightFunction/renderWgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { isRefusal } from '../../materials/graph/kept.ts'
 import { POST_GIVEN } from './postLayout.ts'
 import { postProgramOf } from './postProgram.ts'
@@ -58,7 +58,7 @@ test('a texture read, a world position and a scene texture of another domain are
   const surface = material.graph('surface')
   surface.output('emissive', surface.channel(surface.sceneTexture('sceneColor'), 'rgb'))
   assert.throws(
-    () => compileGraph(surface, { sample: COLOR_SAMPLE, derivatives: 'screen' }),
+    () => compileGraph(surface, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives: 'screen' }),
     /sceneTexture has no value in the surface domain/,
   )
 })

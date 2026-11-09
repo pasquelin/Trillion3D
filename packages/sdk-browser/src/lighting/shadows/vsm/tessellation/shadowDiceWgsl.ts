@@ -3,11 +3,11 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatc
 import { VIS_BINDINGS } from '../../../../gpu/bind/bindLayout.ts'
 import {
   SHADOW_TILE_POOL_WGSL,
-  colorSampleWgsl,
   dataSampleWgsl,
   maskAlphaWgsl,
   materialDeclarations,
   tileDeclarations,
+  SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../../materials/virtual/wgsl.ts'
 import { NO_MASKS, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
@@ -197,7 +197,7 @@ ${diceKernelText(shadowTarget(wpo.programs.length > 0))}
       VSM_CONSTANTS_WGSL,
       SHADOW_TILE_POOL_WGSL,
       dataSampleWgsl(SHADOW_TILE_POOL_WGSL),
-      colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
+      SHADOW_COLOR_SAMPLE_WGSL,
       maskKeepWgsl(maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL), masks, true),
       vsmBindingsWgsl(VSM_TESS_DICE_POOL_GROUP, VSM_TESS_DICE_SPECS, layout),
       TESS_READ_PLAIN_WGSL,

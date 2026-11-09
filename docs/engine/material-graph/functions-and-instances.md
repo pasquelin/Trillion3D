@@ -1,10 +1,12 @@
 # Functions, instances, collections and previews
 
-**One compile a program** (`materials/graph/compileOnce.ts`): `compileGraph` keeps what it gives —
-the compiled graph, or the refusal thrown again unchanged — by the graph's whole program text
-(`GraphStore.signature`: domain, nodes, outputs, textures by identity, closures, functions) and
-every option given, by name (a declaration — the sample, the request — by its structure: its name,
-text and dependencies, whichever object holds them). A compile reads no parameter value: the host fills
+**One compile a program** (`materials/graph/compileOnce.ts`): `compileGraph` keeps the compiled graph
+by the graph's whole program text (`GraphStore.signature`: domain, nodes, outputs, textures by
+identity, closures, functions — kept by the graph while its `shape` stands, carried by a copy) and
+every option given, by name (a declaration — the sample, the request — by the object, which a pass
+makes once at its module's load: `SHADOW_COLOR_SAMPLE_WGSL`). A refusal is thrown as it comes and
+kept here by none: the pass that asked keeps it for the graph's shape (`compileKept`). A compile
+reads no parameter value: the host fills
 them per graph (`Slots.fill`), so one compiled program serves every graph of one text — an instance,
 a copy, the session's own copy of a page's material. The last 256 asked are kept; `graphCompiles`
 counts real compiles (what a test proves sharing by). A check (`CompileOptions.check`,
@@ -38,13 +40,20 @@ writes plus the parent's, `_listeners` a relay that hears the parent only while 
 written throws. Its `clone` is a plain material with a plain graph holding its values — what a world
 keys and keeps as its entry, so a parent's later write changes the page's material, never the
 entry under the session's feet. An instance writing nothing has its parent's `materialKey`: one
-entry for both.
+entry for both. A world's table keeps an instance's copy as an instance over one copy of its
+parent (`heldMaterialCopy`, `heldCopy`): taken once while the parent's version stands, its signature
+carried, and shared by every instance of it, so a thousand instances add the parent's nodes once.
 
 **Collections** (`graph/collections.ts`): a `collectionParameter` node compiles to a vector slot named
 `@collection/name` (`collectionSlot`). A graph that reads one (its functions' reads among them) is
 written, as `set` writes, the collection's value at once and at each write, through a channel by
-collection name holding each graph weakly (`followCollection`): a write repaints the materials that
-read it once an image, as any value, and compiles nothing. A copy (`clone`) follows nothing. The
+collection name holding each graph weakly (`followCollection`): a write compiles nothing. A graph
+tells a write of its values alone apart (`GraphStore.set`), and so does the material wearing it, to
+its meshes (`SceneLink.values`): the world writes them into the material's entry in place
+(`writeValues`) — no key built, no mesh read again —, the entry let go of the key of the values it
+held, and the next frame hands the entry to the session, which rewrites its record. An entry two
+materials share, a mesh of several materials, a volume's or a decal's, or a material written
+otherwise since its last read is read again as any write. A copy (`clone`) follows nothing. The
 reference keeps the collections in one uniform buffer a scene binds (`FMaterialParameterCollectionInstanceResource`):
 here each reading graph's record holds the value.
 
@@ -53,9 +62,11 @@ whose `emissive` is the node — a texture object read through a `textureSample`
 the previews' own colour read (`colorSample` over eight texture bindings, each with its sampler and
 its mips: `createTileScratch`, `prepareHostReductions`) and wraps it in a compute program that fills
 `MgContext` for each pixel of a unit square and its two neighbours (footprints by neighbours).
-`previewRun.ts` runs it on a device opened once (`requestAdapter`), or the one given, its pipeline
-once a device and text (`buildComputePipeline`), and reads the pixels back; the run is part of the
-renderer's family (`webgpuCode.ts`), so `capture.graphNode` downloads it on first use.
+`previewRun.ts` runs it on a device opened once (`gpuOf`, `requestAdapter`), or the one given, its
+pipeline the one the device keeps for its text (`noteCreated`, `cachedBuild`), and reads the pixels
+back through the device's capture ring (`readGpuBuffer`); the run is a family of its own
+(`graphPreview`), so `capture.graphNode` downloads it on first use, and no page before its first
+image.
 
 **Readiness:** a graph's resolve class is asked at the frame entry (`askShadeClasses`) and compiled
 off the frame; `deviceAnswer` holds the frame on it, and a capture (`captureAside`) and

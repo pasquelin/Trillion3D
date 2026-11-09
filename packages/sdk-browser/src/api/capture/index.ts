@@ -63,7 +63,8 @@ export const capture = {
    * A preview of one node of a material graph or function, with no world: the node's value at each
    * pixel of a unit square — its texture coordinates the pixel's place, u right and v down —, as
    * display bytes (sRGB) and as the values computed (`previewGraphNode`). Its program is compiled
-   * once a node and shape; it runs on a device of the previews' own, opened once, or `device`.
+   * once a node and shape; it runs on a device of the previews' own, opened once, or `device`. Its
+   * code is a family of its own (`graphPreview`), fetched by the first preview.
    * @param graph - The graph, or the material function, that holds the node.
    * @param pin - The node's output (the wire a node call gave).
    * @param options - The width and height (64), the time (0) and the device.
@@ -73,7 +74,7 @@ export const capture = {
     pin: Pin,
     options?: GraphNodePreviewOptions,
   ): Promise<GraphNodePreview> {
-    const code = await families.webgpu.load()
+    const code = await families.graphPreview.load()
     return code.previewGraphNode(graph, pin, options)
   },
 }

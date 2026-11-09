@@ -1,9 +1,5 @@
 import { VIS_BINDINGS } from '../../gpu/bind/bindLayout.ts'
-import {
-  colorSampleWgsl,
-  COLOR_SAMPLE_WGSL,
-  SHADOW_TILE_POOL_WGSL,
-} from '../../materials/virtual/wgsl.ts'
+import { COLOR_SAMPLE_WGSL, SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { maskSetOf, type MaskSet } from '../../materials/graph/maskProgram.ts'
 
@@ -29,7 +25,7 @@ export const shadowMasks = (rasters: GraphRasters, dither = true): MaskSet =>
   maskSetOf(
     rasters.pixelPrograms,
     VIS_BINDINGS.frame,
-    colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
+    SHADOW_COLOR_SAMPLE_WGSL,
     '1.0',
     dither ? VIS_BINDINGS.noise : undefined,
   )

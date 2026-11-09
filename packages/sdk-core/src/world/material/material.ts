@@ -161,13 +161,14 @@ export class Material {
   declare graph?: MaterialGraph
   /** Bumped by every write: what the world compares to repaint. @defaultValue 0 */
   version = 0
-  /** Who wears this material: every mesh holding it hears its writes. */
-  readonly _listeners = createListeners();
+  /** Who wears this material: every mesh holding it hears its writes, told whether only the values
+   *  written to its graph's parameters moved (`GraphStore.set`). */
+  readonly _listeners = createListeners<[values?: boolean]>();
   [param: string]: unknown
-  /** Tells every wearer this material changed. */
-  private readonly heard = () => {
+  /** Tells every wearer this material changed: `values` where its graph tells only its values moved. */
+  private readonly heard = (values = false) => {
     this.version++
-    this._listeners.emit()
+    this._listeners.emit(values)
   }
 
   /** The kind the material was made as: `'meshStandard'`, `'meshBasic'`… */
@@ -284,10 +285,7 @@ export class Material {
   }
   /** A new material of the same kind, with the same values. */
   clone() {
-    const parameters: MaterialParameters = {}
-    for (const [key, value] of Object.entries(this))
-      if (key !== 'kind' && !MATERIAL_BOOKKEEPING.has(key)) parameters[key] = ownCopy(value)
-    return new Material(this.kind, parameters)
+    return copyMaterial(this)
   }
   /** Forgets the wearers: a disposed material repaints nobody. */
   dispose() {
@@ -295,4 +293,13 @@ export class Material {
     this.graph?._listeners.unsubscribe(this.heard)
     this._listeners.clear()
   }
+}
+
+/** A new material of the kind of `material`, each of its parameters made its own by
+ *  `copy` (`ownCopy`: what `clone` gives). */
+export function copyMaterial(material: Material, copy: (value: unknown) => unknown = ownCopy) {
+  const parameters: MaterialParameters = {}
+  for (const [key, value] of Object.entries(material))
+    if (key !== 'kind' && !MATERIAL_BOOKKEEPING.has(key)) parameters[key] = copy(value)
+  return new Material(material.kind, parameters)
 }

@@ -83,7 +83,8 @@ export class GraphStore {
   shape = 0
   private signed: { shape: number; text: string } | undefined
   private valued: { version: number; text: string } | undefined
-  readonly _listeners = createListeners()
+  /** Who hears its writes, told whether only the values written to its parameters moved. */
+  readonly _listeners = createListeners<[values: boolean]>()
   /** What the textures the graph reads tell: one function, so a texture holds it once. */
   private readonly heard = () => this.changed()
 
@@ -92,10 +93,11 @@ export class GraphStore {
     this.domain = domain
   }
 
-  /** Tells the material holding this graph that it changed. */
-  protected changed() {
+  /** Tells the material holding this graph that it changed: `values` when only the values written
+   *  to its parameters did (`set`), its program and its textures as they were. */
+  protected changed(values = false) {
     this.version++
-    this._listeners.emit()
+    this._listeners.emit(values)
   }
 
   /** Adds a node with the properties and wires given over its kind's defaults; returns its
@@ -169,17 +171,27 @@ export class GraphStore {
     texture._listeners?.subscribe(this.heard)
   }
 
-  /** The program of the graph as text: its nodes, their wires, its outputs and the textures of its
-   *  nodes by identity. Two graphs with the same text compile alike; kept while no node or output is
-   *  written. */
+  /** The program of the graph as text (`signatureText`). Two graphs with the same text compile
+   *  alike; kept while no node or output is written. */
   signature() {
-    if (this.signed?.shape === this.shape) return this.signed.text
+    if (this.signed?.shape !== this.shape)
+      this.signed = { shape: this.shape, text: this.signatureText() }
+    return this.signed.text
+  }
+
+  /** The program as text, made again: its nodes, their wires, its outputs and the textures of its
+   *  nodes by identity — and what a kind of graph adds to them (its functions, its name). */
+  protected signatureText() {
     const nodes = this.nodes.map(({ kind, props, inputs }) => [kind, props, inputs])
     const held = [...this.textures].map(([node, texture]) => `${node}:${texture.id}`)
     const tree = this.closureRoot === undefined ? [] : [this.closureNodes, this.closureRoot]
-    const text = JSON.stringify([this.domain, nodes, this.outputs, held, ...tree])
-    this.signed = { shape: this.shape, text }
-    return text
+    return JSON.stringify([this.domain, nodes, this.outputs, held, ...tree])
+  }
+
+  /** Takes the signature of `source`, of which this graph is a copy node for node: a copy signs
+   *  nothing again. */
+  protected signedAs(source: { signature(): string }) {
+    this.signed = { shape: this.shape, text: source.signature() }
   }
 
   /** The values written to parameters as text, a texture by identity: what a repaint in place
@@ -225,6 +237,6 @@ export class GraphStore {
     this.values.set(name, value)
     if ((was as Texture | undefined)?.isTexture && was !== value && !this.reads(was as Texture))
       (was as Texture)._listeners?.unsubscribe(this.heard)
-    this.changed()
+    this.changed(true)
   }
 }

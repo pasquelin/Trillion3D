@@ -1,6 +1,7 @@
 // A pipeline a device compiled for one session is the one a later session on it binds: found by
 // what it is made of, never compiled twice; one still building is shared; a refused one is asked
-// again; one naming an object no session made is built as asked.
+// again; one naming an object no session made is built as asked; one built for an owner is let go
+// with it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -9,6 +10,7 @@ import {
   buildComputePipeline,
   preparedComputePipeline,
 } from '../../lighting/deferred/fullscreen.ts'
+import { releasePipelines } from './pipelineCache.ts'
 
 const CODE = '@compute @workgroup_size(1) fn main() {}'
 
@@ -59,4 +61,20 @@ test('a build in flight shared, a refusal asked again, an unnoted one never kept
   await buildComputePipeline(device, describe(device))
   await buildComputePipeline(device, describe(device))
   assert.equal(computePipelines.length, 3)
+})
+
+test('a pipeline built for an owner is let go with it, the engine’s own kept', async () => {
+  const { device, computePipelines } = fakeDevice()
+  const { device: handle } = sessionHandle(device, '@t3d:4')
+  const owner = {}
+  const graphClass = () => describe(handle, `${CODE}\n// a graph's class`)
+  await buildComputePipeline(handle, graphClass(), owner)
+  await buildComputePipeline(handle, describe(handle))
+  await buildComputePipeline(handle, graphClass(), owner)
+  await buildComputePipeline(handle, describe(handle))
+  assert.equal(computePipelines.length, 2, 'each kept while its owner stands')
+  releasePipelines(owner)
+  await buildComputePipeline(handle, graphClass(), owner)
+  await buildComputePipeline(handle, describe(handle))
+  assert.equal(computePipelines.length, 3, 'the owner’s compiled again, the engine’s found')
 })

@@ -11,6 +11,10 @@ export interface SceneLink {
    *  out of the world included. A node the world never knew is read with its parent. */
   entered?(node: Object3D): void
   /** A node's shape or material changed. */ content(node: Object3D): void
+  /** Only the values written to the parameters of the graph a node's material wears changed
+   *  (`GraphStore.set`, a parameter collection's write): no program, no field. A link without it
+   *  is told `content`. */
+  values?(node: Object3D): void
   /** A node's `castShadow` or `castsShadowMaps` changed: nothing moved. */
   shadow?(node: Object3D): void
   /** A compiled model's `collision` changed: nothing drawn changes, the physics reads it again. */

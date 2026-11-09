@@ -13,7 +13,7 @@ interface Reader {
 /** The collection of a name, if one is made, and the graphs that read that name. */
 interface Channel {
   collection?: ParameterCollection
-  readers: Reader[]
+  readonly readers: Reader[]
 }
 
 /** The channels by collection name: a graph may read a collection made after it. */
@@ -128,13 +128,17 @@ export class ParameterCollection {
   }
 
   /** Writes `name` (every parameter where none is given) to every graph that reads it, the graphs
-   *  nobody holds any more dropped. */
+   *  nobody holds any more dropped in place: nothing is made by a write. */
   private tell(name?: string) {
-    const channel = channelOf(this.name)
-    channel.readers = channel.readers.filter((reader) => reader.graph.deref())
-    for (const reader of channel.readers)
-      for (const read of reader.names)
-        if (name === undefined || read === name) give(reader, this, read)
+    const held = channelOf(this.name).readers
+    let kept = 0
+    for (const reader of held) {
+      if (!reader.graph.deref()) continue
+      held[kept++] = reader
+      if (name === undefined) for (const read of reader.names) give(reader, this, read)
+      else if (reader.names.has(name)) give(reader, this, name)
+    }
+    held.length = kept
   }
 }
 

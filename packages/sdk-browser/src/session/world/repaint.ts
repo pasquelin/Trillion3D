@@ -125,12 +125,17 @@ function repaintValues({ sources }: MaterialsState, material: Material, entry: M
 }
 
 /** The values written to the parameters of `from`'s graph, written to the graph `into` holds: its
- *  program is the same (`materialKey`), its numbers may not be. */
-function writeGraphValues(into: Material, from: Material) {
+ *  program is the same (`materialKey`), its numbers may not be. Whether one was written. */
+export function writeGraphValues(into: Material, from: Material) {
   const target = into.graph
-  if (!target) return
+  let wrote = false
+  if (!target) return wrote
   for (const [name, value] of from.graph?.values ?? [])
-    if (target.values.get(name) !== value) target.set(name, value)
+    if (target.values.get(name) !== value) {
+      target.set(name, value)
+      wrote = true
+    }
+  return wrote
 }
 
 /** Keeps `material` on its entry under its new key, when only values changed, or only the

@@ -18,7 +18,8 @@ red and green, a texture object the texture read. It reads the graph's own param
 function's inputs read their previews. Its program is compiled once a node and shape, its pipeline
 once a device; it runs on a device the previews open once (64 × 64 pixels by default, 2048 at
 most), or on `device`. A preview has no scene: a scene texture, a sparse volume or more than eight
-textures are refused (`INVALID_MATERIAL`).
+textures are refused (`INVALID_MATERIAL`). Its code is a family of its own, fetched by the first
+preview: a page that previews nothing downloads none of it.
 
 **When a graph is ready.** A graph material placed in a world is compiled while the world shows its
 previous image. `world.awaitPages()` and every capture (`capture.buffer`, `capture.surface`) wait

@@ -1,6 +1,5 @@
-import { EngineError } from '../../../contracts/cache.ts'
 import type { GraphNode, Pin } from './graph.ts'
-import { CallGraph } from './calls.ts'
+import { CallGraph, assertSavable } from './calls.ts'
 import { graphError } from './valueType.ts'
 
 /** The type a function input is cast to (Unreal's `EFunctionInputType`): one to four numbers, or a
@@ -61,7 +60,6 @@ export class MaterialFunction extends CallGraph {
   readonly name: string
   /** Its outputs, in the order a call gives them. */
   readonly results: FunctionOutput[] = []
-  private listed: { shape: number; text: string } | undefined
 
   constructor(name: string) {
     super('surface')
@@ -119,22 +117,14 @@ export class MaterialFunction extends CallGraph {
   /** A function reads no collection by itself: the graphs that call it do. */
   protected override followCollections() {}
 
-  /** The program as text (`CallGraph.signature`), with its name and its outputs. */
-  override signature(): string {
-    if (this.listed?.shape !== this.shape)
-      this.listed = {
-        shape: this.shape,
-        text: `${super.signature()}|${JSON.stringify([this.name, this.results])}`,
-      }
-    return this.listed.text
+  /** The program as text (`CallGraph.signatureText`), with its name and its outputs. */
+  protected override signatureText(): string {
+    return `${super.signatureText()}|${JSON.stringify([this.name, this.results])}`
   }
 
   /** The function as a saved world holds it; one holding a texture is refused, as a graph is. */
   toJSON(): FunctionData {
-    if (this.textures.size)
-      throw new EngineError('SCENE_NOT_SAVABLE', 'A saved scene cannot store a texture', {
-        parameter: 'function',
-      })
+    assertSavable(this, 'function')
     return {
       name: this.name,
       nodes: this.nodes.map((node) => structuredClone(node)),
@@ -148,23 +138,22 @@ export class MaterialFunction extends CallGraph {
     if (!data || typeof data !== 'object' || !Array.isArray(data.nodes))
       throw graphError('not a saved material function')
     const fn = new MaterialFunction(data.name)
-    for (const held of functionsFromJSON(data.functions)) fn.holdFunction(held)
-    for (const node of data.nodes) {
-      if (node.id !== fn.nodes.length)
-        throw graphError('a saved function lists its nodes out of order', { node: fn.nodes.length })
-      fn.addNode(node.kind, node.props, node.inputs)
-    }
+    fn.replay(functionsFromJSON(data.functions), data.nodes)
     for (const [name, pin] of data.outputs ?? []) fn.output(name, pin)
     return fn
   }
 
-  /** A copy: the same nodes, textures and outputs, and copies of the functions it calls. */
+  /** A copy: the same nodes, textures and outputs, and copies of the functions it calls; its
+   *  signature taken, not made again. */
   clone(): MaterialFunction {
     const fn = new MaterialFunction(this.name)
-    for (const held of this.functions.values()) fn.holdFunction(held.clone())
-    for (const node of this.nodes)
-      fn.addNode(node.kind, node.props, node.inputs, this.textures.get(node.id))
+    fn.replay(
+      [...this.functions.values()].map((held) => held.clone()),
+      this.nodes,
+      this.textures,
+    )
     for (const { name, pin } of this.results) fn.output(name, pin)
+    fn.signedAs(this)
     return fn
   }
 }

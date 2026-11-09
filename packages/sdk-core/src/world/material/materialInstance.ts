@@ -1,8 +1,8 @@
 import { createListeners } from '../../runtime/listeners.ts'
-import type { Material } from './material.ts'
-import type { MaterialGraph } from './graph/api.ts'
+import { copyMaterial, ownCopy, type Material } from './material.ts'
+import { MaterialGraph } from './graph/api.ts'
 import type { ParameterValue } from './graph/graph.ts'
-import { GraphInstance } from './graph/instance.ts'
+import { GraphInstance, heldCopy } from './graph/instance.ts'
 import { graphError } from './graph/valueType.ts'
 
 /** A material instance (`materialInstance`): a material, its parent named. */
@@ -20,8 +20,8 @@ type Heard = Material['_listeners']
 /** Listeners that hear `source` only while one of them listens: an instance nobody hears is held
  *  by nothing of its parent. */
 function relayListeners(source: () => Heard): Heard {
-  const own = createListeners()
-  const relay = () => own.emit()
+  const own = createListeners<[values?: boolean]>()
+  const relay = (values?: boolean) => own.emit(values)
   const heard: Heard = {
     get size() {
       return own.size
@@ -36,7 +36,7 @@ function relayListeners(source: () => Heard): Heard {
       own.unsubscribe(listener)
       if (own.size === 0) source().unsubscribe(relay)
     },
-    emit: () => own.emit(),
+    emit: (values?: boolean) => own.emit(values),
     clear() {
       own.clear()
       source().unsubscribe(relay)
@@ -76,9 +76,9 @@ export function materialInstance(
   let graph: GraphInstance | undefined
   let writes = 0
   const listeners = relayListeners(() => parent._listeners)
-  const heard = () => {
+  const heard = (values: boolean) => {
     writes++
-    listeners.emit()
+    listeners.emit(values)
   }
   /** The instance of the parent's graph as it stands, made again over a graph the parent took
    *  since, the values written kept. */
@@ -135,3 +135,11 @@ function instanceTraps(own: Record<string, () => unknown>): ProxyHandler<Materia
     },
   }
 }
+
+/** The copy a world's material table keeps of `material` (`createWorldMaterials`): its
+ *  copy (`clone`), its graph as the table holds it (`heldCopy`) — an instance's over one copy of
+ *  its parent, shared by every instance of it. */
+export const heldMaterialCopy = (material: Material) =>
+  copyMaterial(material, (value) =>
+    value instanceof MaterialGraph ? heldCopy(value) : ownCopy(value),
+  )

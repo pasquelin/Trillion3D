@@ -65,6 +65,20 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
       members.retype(mesh)
       stale.add(mesh)
     },
+    /** Only the values of the graph `mesh`'s material wears moved (`SceneLink.values`): written in
+     *  place into the entry it resolved to (`MaterialsTable.writeValues`), the mesh neither read
+     *  again nor seated. False where it must be read again (`stale`): a mesh of several materials,
+     *  a volume's or a decal's — no surface of theirs draws it —, or a material its entry cannot
+     *  take in place. */
+    writeValues: (mesh: Mesh) =>
+      !Array.isArray(mesh.material) &&
+      !members.volumes.has(mesh) &&
+      !members.decals.has(mesh) &&
+      materials.writeValues(mesh.material),
+    /** Whether an entry was repainted since the last take (`repainted`). */
+    get repaintPending() {
+      return materials.repaintPending
+    },
     /** A material a placement of a model wears was set or written: read at the next seat. */
     restyle: (model: LoadedModel) => state.dressing.restyle(model),
     /** The meshes wearing a volume material: no surface of theirs is drawn. */

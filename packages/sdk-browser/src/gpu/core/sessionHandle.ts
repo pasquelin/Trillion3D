@@ -222,7 +222,7 @@ export function sessionHandle(device: GPUDevice, tag: string) {
           const made = target[name](descriptor)
           // What a pipeline can name is noted by its content: the device keeps its pipelines
           // across sessions (`pipelineCache.ts`).
-          noteCreated(device, name, descriptor, made)
+          noteCreated(name, descriptor, made)
           return made
         } finally {
           if (label === undefined) delete descriptor.label

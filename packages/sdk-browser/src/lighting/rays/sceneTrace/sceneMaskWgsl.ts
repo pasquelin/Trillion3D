@@ -21,10 +21,10 @@ import { PREVIEW_LAYOUT_NAMES } from '../../../../../sdk-core/src/texture/previe
 import { maskSetOf } from '../../../materials/graph/maskProgram.ts'
 import { materialTableWgsl } from '../../../materials/table/materialWgsl.ts'
 import {
-  colorSampleWgsl,
   maskAlphaWgsl,
   SHADOW_TILE_POOL_WGSL,
   tileDeclarations,
+  SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../materials/virtual/wgsl.ts'
 import { graphFrameEntry } from '../../../visibility/shader/graphFrameWgsl.ts'
 import { maskGraphWgsl } from '../../../visibility/shader/maskGraphWgsl.ts'
@@ -135,14 +135,10 @@ fn stMaskCorner(triangle:u32,record:u32,flags:u32,bary:vec2f,uvSet:u32,coloured:
 /** The mask functions of `programs` at the bindings of the any-hit test from `first` in `group`: the graphs' `opacityMask` read as the rasters read it (`maskGraphWgsl`), at the finest level, with the records and the frame of the image bound beside. */
 const sceneGraphMasks = (group: number, first: number, programs: SceneMaskPrograms) => {
   const b = sceneMaskBindings(first)
-  const masks = maskSetOf(
-    programs,
-    b.frame,
-    colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
-    '1.0',
-    undefined,
-    { group, table: b.table },
-  )
+  const masks = maskSetOf(programs, b.frame, SHADOW_COLOR_SAMPLE_WGSL, '1.0', undefined, {
+    group,
+    table: b.table,
+  })
   return [materialTableWgsl(b.table, group), maskGraphWgsl(masks)]
 }
 

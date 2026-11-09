@@ -42,7 +42,7 @@ import {
 } from './program.ts'
 import { mergeUses, noUses, type Derivatives, type SampleRead, type Uses } from './state.ts'
 import { compileOnce } from './compileOnce.ts'
-import { FNV1A_BASIS, fnv1aStep } from '../../../../math/src/scalar/textHash.ts'
+import { textWord } from '../../../../math/src/scalar/textHash.ts'
 
 /** What the host gives to compile a graph. */
 export interface CompileOptions {
@@ -136,21 +136,6 @@ export interface CompiledGraph {
   readonly closures?: CompiledClosures
 }
 
-/** A word naming `text`, sixty-four bits: two sums of its characters that mix them differently —
- *  the engine's text hash (`fnv1a`) and a second lane —, in base 36, seven digits each. */
-function hashOf(text: string) {
-  let a = FNV1A_BASIS,
-    b = 0x9747b28c
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i)
-    a = fnv1aStep(a, c)
-    b = Math.imul(b ^ c, 0x5bd1e995)
-    b ^= b >>> 13
-  }
-  const word = (h: number) => (h >>> 0).toString(36).padStart(7, '0')
-  return `${word(a)}${word(b)}`
-}
-
 /** What a reading of a surface adds to the key of its program, each flag as the compile resolves it. */
 export const readingKey = (
   reading: Required<
@@ -208,7 +193,7 @@ function compileFlat(graph: MaterialGraph, options: CompileOptions): CompiledGra
   const negativeEmissive = options.negativeEmissive === true
   const tree = closures ? `|${JSON.stringify(closures.flat.closures)}` : ''
   const key = `${text}|${slots.vectors.length}|${slots.textures.length}|${readingKey({ negativeEmissive, lit, translucent, modelFromGraph: options.modelFromGraph !== false })}${tree}`
-  const hash = hashOf(key)
+  const hash = textWord(key)
   const suffix = options.suffix ?? (options.named ? `_${hash}` : '')
   const block = programBlock({
     hash,

@@ -63,8 +63,8 @@ test('the display bytes of a preview are its values encoded sRGB, held to [0, 1]
   assert.deepEqual([...bytes], [0, 188, 255, 255, 0, 255, 10, 255])
 })
 
-test('a preview runs on the device it is given, its pipeline once a program, its buffers let go', async () => {
-  const { device, computePipelines, destroyed, dispatches } = fakeDevice()
+test('a preview runs on the device it is given, its pipeline once a program, its buffers let go, read back through the capture ring', async () => {
+  const { device, computePipelines, destroyed, dispatches, buffers } = fakeDevice()
   const g = material.graph('surface')
   const uv = g.texCoord(0)
   const first = await previewGraphNode(g, uv, { device, width: 3, height: 2 })
@@ -78,7 +78,9 @@ test('a preview runs on the device it is given, its pipeline once a program, its
     dispatches.map((d) => d.entryPoint),
     ['previewMain', 'previewMain'],
   )
-  assert.equal(destroyed.length, 8, 'four buffers a preview')
+  assert.equal(destroyed.length, 6, 'three buffers a preview')
+  const staging = buffers.filter((made) => made.usage & GPUBufferUsage.MAP_READ)
+  assert.equal(staging.length, 1, 'one staging buffer, the device capture ring’s, for both')
   await assert.rejects(previewGraphNode(g, uv, { device, width: 0 }), /1 to 2048 pixels/)
 })
 

@@ -25,8 +25,9 @@ type Parts = {
 
 /**
  * What a world's scene tells its runtime: a pose moved (the row is written before the next
- * frame, the lights again when one it holds moved), a parent's children changed, or a mesh's
- * geometry or material was written (both resolved again, off the frame). A background change is
+ * frame, the lights again when one it holds moved), a parent's children changed, a mesh's
+ * geometry or material was written (both resolved again, off the frame), or only the values of
+ * its material's graph (written in place, the next frame drawing them). A background change is
  * no change of structure: a frame is asked, which writes it (`background.ts`); a sky word is
  * applied by the world's modules (`worldModules.ts`), which write the lights again.
  */
@@ -70,6 +71,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       rowsWritten()
     },
     content: (node: Object3D) => writtenContent(parts, node),
+    values: (node: Object3D) => writtenValues(parts, node),
     seat: (node) => handSeat(contents, node),
     seatEpoch: () => contents.seatEpoch,
     placed(batch, from, to) {
@@ -97,6 +99,14 @@ function writtenContent(parts: Parts, node: Object3D) {
     lights.boundsMoved()
   }
   schedule()
+}
+
+/** Only the values of the graph `node`'s material wears were written: written in place into its
+ *  entry, drawn at the next frame (`contents.writeValues`); read again as any content where they
+ *  cannot be. */
+function writtenValues(parts: Parts, node: Object3D) {
+  if ((node as Mesh).isMesh && parts.contents.writeValues(node as Mesh)) parts.invalidate()
+  else writtenContent(parts, node)
 }
 
 /** The row `node` is drawn from, for an owner writing rows by hand (`SceneLink.seat`): none while

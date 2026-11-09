@@ -2,4 +2,3 @@
 // every pass it draws with, one module so that the CDN bundle makes one chunk of it, downloaded
 // once a page draws.
 export { webgpuPagesEngine } from './pages.ts'
-export { previewGraphNode } from '../../materials/graph/preview/previewRun.ts'

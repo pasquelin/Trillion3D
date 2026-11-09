@@ -5,12 +5,10 @@ import { flattenCalls } from '../../../../sdk-core/src/world/material/graph/flat
 import type { CompileOptions, CompiledGraph } from './compile.ts'
 import { GraphCheck, type GraphProblem } from './graphCheck.ts'
 
-/** What compiling a program gave: the compiled graph, or what it threw. */
-type Made = { readonly compiled: CompiledGraph } | { readonly error: unknown }
-
 /** The programs kept, by options and text, the last asked last: past the bound, the one asked
- *  longest ago is compiled again at its next ask. */
-const kept = new Map<string, Made>()
+ *  longest ago is compiled again at its next ask. A refusal is not kept: what asks a graph keeps
+ *  its answer, refusal included, for the graph's shape (`compileKept`). */
+const kept = new Map<string, CompiledGraph>()
 const KEPT = 256
 
 /** The compiles made since the page opened: what proves a program shared (`compileOnce`). */
@@ -20,23 +18,19 @@ let compiles = 0
  *  @internal */
 export const graphCompiles = () => compiles
 
-/** Each declaration's key, and the structure each key stands for: two declarations of one name,
- *  one text and the same dependencies are one, whichever object holds them. */
+/** Each declaration's key, by the object: a pass compiles with declarations made once, at its
+ *  module's load (`SHADOW_COLOR_SAMPLE_WGSL`), and a declaration nobody holds takes its key with it.
+ *  Two objects of one text are two keys: a program compiled twice, never one served for another. */
 const declKeys = new WeakMap<WgslDecl, string>()
-const structures = new Map<string, string>()
+let declared = 0
 
 function declKey(decl: WgslDecl): string {
   let key = declKeys.get(decl)
-  if (key === undefined) {
-    const structure = `${decl.kind} ${decl.name}\n${decl.text}\n${decl.deps.map(declKey).join()}`
-    key = structures.get(structure)
-    if (key === undefined) structures.set(structure, (key = `#${structures.size}`))
-    declKeys.set(decl, key)
-  }
+  if (key === undefined) declKeys.set(decl, (key = `#${declared++}`))
   return key
 }
 
-/** Whether an option is a declaration (`sample`, `request`), keyed by its structure. */
+/** Whether an option is a declaration (`sample`, `request`), keyed by the object. */
 const isDecl = (value: unknown): value is WgslDecl =>
   !!value && typeof value === 'object' && 'deps' in value && 'text' in value
 
@@ -89,23 +83,15 @@ function compiled(graph: MaterialGraph, options: CompileOptions, compile: Compil
   }
 }
 
-/** What compiling `graph` gives, or what it throws (`compiled`). */
-function made(graph: MaterialGraph, options: CompileOptions, compile: Compile): Made {
-  try {
-    return { compiled: compiled(graph, options, compile) }
-  } catch (error) {
-    return { error }
-  }
-}
-
 /**
  * ONE COMPILE A PROGRAM: what `compile` gives of `graph` under `options`, kept by the program's
  * whole text (`graph.signature()`) and the options, so that every graph of one text — an instance
- * of a graph (`GraphInstance`), a copy, two materials wearing one graph — is compiled once, the
- * refusal of one that does not compile thrown again unchanged. A compile reads no value written to
- * a parameter, which the host writes per graph (`Slots.fill`): one compiled program serves each.
- * A check (`material.check`) is compiled every time and kept by none: what it finds is written to
- * its own `GraphCheck` as it goes, which a kept program would not write again.
+ * of a graph (`GraphInstance`), a copy, two materials wearing one graph — is compiled once. A
+ * refusal is thrown as it comes and kept by none here: the pass that asked keeps it for the graph's
+ * shape (`compileKept`). A compile reads no value written to a parameter, which the host writes per
+ * graph (`Slots.fill`): one compiled program serves each. A check (`material.check`) is compiled
+ * every time and kept by none: what it finds is written to its own `GraphCheck` as it goes, which a
+ * kept program would not write again.
  */
 export function compileOnce(
   graph: MaterialGraph,
@@ -117,9 +103,8 @@ export function compileOnce(
   const key = `${optionsKey(options)}\n${graph.signature()}`
   let held = kept.get(key)
   if (held) kept.delete(key)
-  else held = made(graph, options, compile)
+  else held = compiled(graph, options, compile)
   kept.set(key, held)
   if (kept.size > KEPT) kept.delete(kept.keys().next().value!)
-  if ('error' in held) throw held.error
-  return held.compiled
+  return held
 }

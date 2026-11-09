@@ -34,7 +34,7 @@ export class GraphInstance extends MaterialGraph {
   /** Its own writes, the parent's version added to make its version. */
   private writes = 0
   private merged: { version: number; values: Map<string, ParameterValue> } | undefined
-  /** What a texture it overrides with tells: its values changed. */
+  /** What a texture it overrides with tells: it changed. */
   private readonly retold = () => this.changed()
 
   constructor(parent: MaterialGraph, values: Readonly<Record<string, ParameterValue>> = {}) {
@@ -45,12 +45,15 @@ export class GraphInstance extends MaterialGraph {
       Object.defineProperty(this, key, { value: parent[key] })
     Object.defineProperty(this, 'shape', { get: () => parent.shape })
     Object.defineProperty(this, 'closureRoot', { get: () => parent.closureRoot })
-    Object.defineProperty(this, 'version', {
-      get: () => this.writes + parent.version,
-      set: (version: number) => void (this.writes = version - parent.version),
-    })
+    Object.defineProperty(this, 'version', { get: () => this.writes + parent.version })
     Object.defineProperty(this, 'values', { get: () => this.mergedValues() })
     for (const [name, value] of Object.entries(values)) this.set(name, value)
+  }
+
+  /** A write of its own: its version is its writes and its parent's. */
+  protected override changed(values = false) {
+    this.writes++
+    this._listeners.emit(values)
   }
 
   /** The parent's values, then its own over them; made again only once one of them moved. */
@@ -70,7 +73,7 @@ export class GraphInstance extends MaterialGraph {
     if (isTexture(value)) value._listeners?.subscribe(this.retold)
     this.overrides.set(name, value)
     this.release(was, value)
-    this.changed()
+    this.changed(true)
   }
 
   /** Drops the value written over the parameter `name`: it reads the parent's again. */
@@ -78,7 +81,7 @@ export class GraphInstance extends MaterialGraph {
     const was = this.overrides.get(name)
     if (!this.overrides.delete(name)) return
     this.release(was)
-    this.changed()
+    this.changed(true)
   }
 
   /** Stops hearing the texture `was`, unless it is `now` or another override holds it. */
@@ -107,4 +110,24 @@ export class GraphInstance extends MaterialGraph {
   /** An instance follows no collection itself: its parent does, and it reads the parent's
    *  values. */
   protected override followCollections() {}
+}
+
+/** The copy of each parent the held copies of its instances stand over, at the version it was
+ *  taken (`heldCopy`). */
+const frozen = new WeakMap<MaterialGraph, { version: number; copy: MaterialGraph }>()
+
+/**
+ * A copy of `graph` as a world's material table keeps it (`heldMaterialCopy`): its copy (`clone`),
+ * but an instance's an instance over one copy of its parent — taken once while the parent's version
+ * stands, its signature carried (`clone`), and shared by every instance of the parent — holding the
+ * instance's own values: a thousand instances add no node and sign nothing again. Nothing writes
+ * that copy of the parent: it stands for the parent as it was.
+ */
+export function heldCopy(graph: MaterialGraph): MaterialGraph {
+  if (!(graph instanceof GraphInstance)) return graph.clone()
+  const { parent } = graph
+  let held = frozen.get(parent)
+  if (held?.version !== parent.version)
+    frozen.set(parent, (held = { version: parent.version, copy: parent.clone() }))
+  return new GraphInstance(held.copy, Object.fromEntries(graph.overrides))
 }

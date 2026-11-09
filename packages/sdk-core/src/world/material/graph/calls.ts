@@ -1,4 +1,6 @@
-import type { Pin } from './graph.ts'
+import { EngineError } from '../../../contracts/cache.ts'
+import type { Texture } from '../../texture/texture.ts'
+import type { GraphNode, ParameterValue, Pin } from './graph.ts'
 import { InputGraph } from './inputs.ts'
 import type { MaterialFunction } from './functions.ts'
 import { followCollection, type ParameterCollection } from './collections.ts'
@@ -24,7 +26,6 @@ function collectionReads(graph: CallGraph, into: [string, string][] = []) {
 export class CallGraph extends InputGraph {
   /** The material functions the graph's calls run, by name. */
   readonly functions = new Map<string, MaterialFunction>()
-  private called: { shape: number; text: string } | undefined
   /** What a write of a function tells: the graph's program changed. */
   private readonly reshaped = () => {
     this.shape++
@@ -105,18 +106,47 @@ export class CallGraph extends InputGraph {
     for (const [collection, name] of collectionReads(this)) followCollection(this, collection, name)
   }
 
-  /** The program as text (`GraphStore.signature`), the functions' own after it: a function changed
-   *  is another program. */
-  override signature(): string {
-    const own = super.signature()
+  /** The program as text (`GraphStore.signatureText`), the functions' own after it: a function
+   *  changed is another program. */
+  protected override signatureText(): string {
+    const own = super.signatureText()
     if (!this.functions.size) return own
-    if (this.called?.shape !== this.shape) {
-      const held: [string, string][] = [...this.functions].map(([name, fn]) => [
-        name,
-        fn.signature(),
-      ])
-      this.called = { shape: this.shape, text: `${own}|${JSON.stringify(held)}` }
-    }
-    return this.called.text
+    const held = [...this.functions].map(([name, fn]) => [name, fn.signature()])
+    return `${own}|${JSON.stringify(held)}`
   }
+
+  /**
+   * Makes the graph again from `functions` and `nodes`, each checked as when it was made: what a
+   * copy (`clone`, with the `textures` of its nodes by rank) and a saved graph read back
+   * (`fromJSON`, which holds none) share. A graph read back reads the collections its functions
+   * read as it takes them; a copy follows none. A node out of its rank is refused, naming the first.
+   */
+  protected replay(
+    functions: Iterable<MaterialFunction>,
+    nodes: readonly GraphNode[],
+    textures?: ReadonlyMap<number, Texture>,
+  ) {
+    for (const fn of functions) this.holdFunction(fn, !textures)
+    const what = (this as Partial<MaterialFunction>).isMaterialFunction ? 'function' : 'graph'
+    for (const node of nodes) {
+      if (node.id !== this.nodes.length)
+        throw graphError(`a saved ${what} lists its nodes out of order`, {
+          node: this.nodes.length,
+        })
+      this.addNode(node.kind, node.props, node.inputs, textures?.get(node.id))
+    }
+  }
+}
+
+/** Refuses to save `graph` where it holds a texture — a node's, or one of `written` —: a saved
+ *  scene stores none. `parameter` names what is saved. */
+export function assertSavable(
+  graph: CallGraph,
+  parameter: 'graph' | 'function',
+  written: readonly ParameterValue[] = [],
+) {
+  if (graph.textures.size || written.some((value) => (value as Texture).isTexture))
+    throw new EngineError('SCENE_NOT_SAVABLE', 'A saved scene cannot store a texture', {
+      parameter,
+    })
 }

@@ -5,6 +5,9 @@ import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph
 import { graphError } from '../../../../../sdk-core/src/world/material/graph/valueType.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { buildComputePipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { noteCreated } from '../../../gpu/core/pipelineCache.ts'
+import { readGpuBuffer } from '../../../gpu/core/readback.ts'
+import { gpuOf } from '../../../api/capability/capabilities.ts'
 import { createTileScratch, type TileScratch } from '../../virtual/scratch.ts'
 import { prepareHostReductions } from '../../texture/mips.ts'
 import type { PoolEncoding } from '../../texture/blockFormats.ts'
@@ -38,10 +41,10 @@ export interface GraphNodePreviewOptions {
 const PREVIEW_SIDE = 64
 const PREVIEW_MOST = 2048
 
-/** The device the previews open, once: one adapter, no world. */
+/** The device the previews open, once: one adapter of the page's WebGPU (`gpuOf`), no world. */
 let opened: Promise<GPUDevice> | undefined
 async function openDevice() {
-  const gpu = (globalThis.navigator as Navigator | undefined)?.gpu
+  const gpu = gpuOf({})
   if (!gpu) throw new Error('WEBGPU_UNAVAILABLE: this page offers no WebGPU')
   const adapter = await gpu.requestAdapter()
   if (!adapter) throw new Error('WEBGPU_UNAVAILABLE: no GPU adapter was found')
@@ -58,22 +61,16 @@ const deviceOf = (given?: GPUDevice) =>
         throw error
       }))
 
-/** Each device's pipelines, by program text: a node previewed again compiles nothing. */
-const pipelines = new WeakMap<GPUDevice, Map<string, Promise<GPUComputePipeline>>>()
+/** The pipeline of `code` on `device`: its module noted by its content, the pipeline the device
+ *  keeps for it found, or built once (`cachedBuild`) — a node previewed again compiles nothing. */
 function pipelineOf(device: GPUDevice, code: string) {
-  let held = pipelines.get(device)
-  if (!held) pipelines.set(device, (held = new Map()))
-  let made = held.get(code)
-  if (!made) {
-    const module = device.createShaderModule({ label: 'Trillion3D graph preview', code })
-    made = buildComputePipeline(device, {
-      layout: 'auto',
-      compute: { module, entryPoint: 'previewMain' },
-    })
-    made.catch(() => held.delete(code))
-    held.set(code, made)
-  }
-  return made
+  const descriptor = { label: 'Trillion3D graph preview', code }
+  const module = device.createShaderModule(descriptor)
+  noteCreated('createShaderModule', descriptor, module)
+  return buildComputePipeline(device, {
+    layout: 'auto',
+    compute: { module, entryPoint: 'previewMain' },
+  })
 }
 
 /** The format a texture is read in: its colours decoded from sRGB, a data texture as stored. */
@@ -165,9 +162,11 @@ function sideOf(side: number | undefined) {
 /**
  * A PREVIEW OF ONE NODE OF A GRAPH, with no world (`previewProgram`): the node's value at each
  * pixel of a unit square, computed on a device of the previews' own — one adapter opened once, or
- * the one given — in one compute pass, and read back. Its program is compiled once a node and shape
- * (`compileGraph`), its pipeline once a device and program; its textures are sent with their mips
- * for the preview alone and let go once it is read, as are its buffers.
+ * the one given — in one compute pass, and read back through the device's capture ring
+ * (`readGpuBuffer`). Its program is compiled once a node and shape (`compileGraph`), its pipeline
+ * once a device and program (`cachedBuild`); its textures are sent with their mips for the preview
+ * alone and let go once it is read, as are its buffers. The code of the `graphPreview` family
+ * (`../../../session/host/families.ts`), fetched by the first preview.
  */
 export async function previewGraphNode(
   graph: CallGraph,
@@ -183,7 +182,6 @@ export async function previewGraphNode(
   const usage = GPUBufferUsage
   const buffer = (size: number, use: number) => device.createBuffer({ size, usage: use })
   const out = buffer(bytes, usage.STORAGE | usage.COPY_SRC)
-  const read = buffer(bytes, usage.MAP_READ | usage.COPY_DST)
   const frame = buffer(16, usage.UNIFORM | usage.COPY_DST)
   const values = buffer(program.values.byteLength, usage.STORAGE | usage.COPY_DST)
   const time = options.time ?? 0
@@ -208,15 +206,14 @@ export async function previewGraphNode(
   pass.setBindGroup(0, group)
   pass.dispatchWorkgroups(ceilDiv(width, 8), ceilDiv(height, 8))
   pass.end()
-  encoder.copyBufferToBuffer(out, 0, read, 0, bytes)
   device.queue.submit([encoder.finish()])
   try {
-    await read.mapAsync(GPUMapMode.READ)
-    const computed = new Float32Array(read.getMappedRange().slice(0))
-    read.unmap()
+    // Read back through the device's capture ring (`readGpuBuffer`): no staging buffer of its own.
+    const read = (await readGpuBuffer(device, out, bytes))!
+    const computed = new Float32Array(read.buffer, read.byteOffset, bytes / 4)
     return { width, height, values: computed, data: displayBytes(computed) }
   } finally {
-    for (const held of [out, read, frame, values]) held.destroy()
+    for (const held of [out, frame, values]) held.destroy()
     textures.release()
   }
 }

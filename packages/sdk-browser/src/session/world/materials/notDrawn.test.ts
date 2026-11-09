@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { createWorldMaterials } from './materials.ts'
-import { NOT_DRAWN, notDrawnOf } from './notDrawn.ts'
+import { NOT_DRAWN, sayNotDrawnOnce } from './notDrawn.ts'
 import { hostSurface } from './surface.ts'
 import { noticeNotDrawn } from '../../../diagnostic/world/worldNotices.ts'
 import { EXTENSION_MAPS } from '../../saved/gltf/materialExtensions.ts'
@@ -42,12 +42,24 @@ test('every parameter of the table is one a surface record never carries', () =>
   for (const name of Object.keys(NOT_DRAWN)) {
     const value = name.endsWith('Map') ? new Texture({ width: 2, height: 2 }) : 0.5
     const paint = material.meshPhysical({ [name]: name === 'specularColor' ? 0xff0000 : value })
-    assert.deepEqual(
-      notDrawnOf(paint).map(([held]) => held),
-      [name],
-    )
+    const told: string[] = []
+    sayNotDrawnOnce(paint, new Set(), (held) => void told.push(held))
+    assert.deepEqual(told, [name])
     assert.equal(name in hostSurface(paint), false, `${name} reaches no surface`)
   }
+})
+
+test('once every parameter of the table is said, a material write reads none of them', () => {
+  const said = new Set(Object.keys(NOT_DRAWN))
+  const read: string[] = []
+  const watched = new Proxy(material.meshPhysical({ iridescence: 1 }), {
+    get: (target, key, receiver) => (read.push(String(key)), Reflect.get(target, key, receiver)),
+  })
+  sayNotDrawnOnce(watched, said, () => assert.fail('said twice'))
+  assert.deepEqual(read, [], 'nothing read')
+  said.delete('dispersion')
+  sayNotDrawnOnce(watched, said, () => assert.fail('dispersion is silent'))
+  assert.deepEqual(read, ['dispersion'], 'only what is left to say is read')
 })
 
 test('every map a glTF export writes, and the alpha map, reaches a surface or is named', () => {
