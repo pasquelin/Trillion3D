@@ -28,6 +28,18 @@ import type { LinearRgb } from '../../contracts/material.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { colourOf, refusal } from './fogChecks.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
+import {
+  ANY_NUMBER,
+  atLeast,
+  colourSetting,
+  flagSetting,
+  nonNegativeSetting,
+  numberSetting,
+  positiveSetting,
+  resolveSettings,
+  rulesOf,
+  vectorSetting,
+} from '../../contracts/settingRules.ts'
 
 /** The ozone layer: a tent of absorbing gas, `peak` of its density at `altitude`, down to none
  *  `width` below and above it. */
@@ -105,36 +117,58 @@ export interface SceneAtmosphere {
 /** An atmosphere with every field set. */
 export type ResolvedAtmosphere = Required<SceneAtmosphere> & { ozoneLayer: SceneOzoneLayer }
 
-/** The atmosphere of a scene that sets none of a field: an Earth-like planet. */
-export const ATMOSPHERE_DEFAULTS: ResolvedAtmosphere = /* @__PURE__ */ (() =>
-  Object.freeze({
-    planetRadius: 6360,
-    height: 60,
-    groundHeight: 0,
-    groundPosition: Object.freeze([0, 0]) as readonly [number, number],
-    groundAlbedo: Object.freeze([0.402, 0.402, 0.402]) as LinearRgb,
-    rayleighScattering: Object.freeze([0.005802, 0.013558, 0.0331]) as LinearRgb,
-    rayleighScaleHeight: 8,
-    mieScattering: Object.freeze([0.003996, 0.003996, 0.003996]) as LinearRgb,
-    mieAbsorption: Object.freeze([0.000444, 0.000444, 0.000444]) as LinearRgb,
-    mieAnisotropy: 0.8,
-    mieScaleHeight: 1.2,
-    ozoneAbsorption: Object.freeze([0.00065, 0.001881, 0.000085]) as LinearRgb,
-    ozoneLayer: Object.freeze({ altitude: 25, width: 15, peak: 1 }),
-    multiScatteringFactor: 1,
-    skyLuminanceFactor: Object.freeze([1, 1, 1]) as LinearRgb,
-    skyAndAerialPerspectiveLuminanceFactor: Object.freeze([1, 1, 1]) as LinearRgb,
-    aerialPerspectiveDistanceScale: 1,
-    aerialPerspectiveStartDepth: 0.1,
-    heightFogContribution: 1,
-    minSunElevation: -90,
-    sampleCountScale: 1,
-    inMainView: true,
-    holdout: false,
-  }))()
-
 /** The least scale of the march's samples. */
 const LEAST_SAMPLE_SCALE = 0.25
+
+/**
+ * The atmosphere's fields by rule (`../../contracts/settingRules.ts`), the ozone layer's apart
+ * (`OZONE_LAYER_RULES`): each its kind — a per-channel linear quantity a colour (`colourSetting`),
+ * the planet's place two plain numbers —, its default, an Earth-like planet, and the range
+ * `validateSceneAtmosphere` holds it to. The anisotropy's open `(−1, 1)` is held off its ends by the
+ * 0.999 the reference's slider stops at: no value the rule takes is refused. The one source of the
+ * defaults (`ATMOSPHERE_DEFAULTS`) and of the kinds the schema publishes (`../../llm/skySchema.ts`).
+ */
+export const ATMOSPHERE_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    positiveSetting('planetRadius', 6360),
+    positiveSetting('height', 60),
+    numberSetting('groundHeight', 0, ANY_NUMBER),
+    vectorSetting('groundPosition', [0, 0]),
+    colourSetting('groundAlbedo', [0.402, 0.402, 0.402]),
+    colourSetting('rayleighScattering', [0.005802, 0.013558, 0.0331]),
+    positiveSetting('rayleighScaleHeight', 8),
+    colourSetting('mieScattering', [0.003996, 0.003996, 0.003996]),
+    colourSetting('mieAbsorption', [0.000444, 0.000444, 0.000444]),
+    numberSetting('mieAnisotropy', 0.8, [-0.999, 0.999]),
+    positiveSetting('mieScaleHeight', 1.2),
+    colourSetting('ozoneAbsorption', [0.00065, 0.001881, 0.000085]),
+    numberSetting('multiScatteringFactor', 1, [0, 100]),
+    colourSetting('skyLuminanceFactor', [1, 1, 1]),
+    colourSetting('skyAndAerialPerspectiveLuminanceFactor', [1, 1, 1]),
+    nonNegativeSetting('aerialPerspectiveDistanceScale', 1),
+    nonNegativeSetting('aerialPerspectiveStartDepth', 0.1),
+    nonNegativeSetting('heightFogContribution', 1),
+    numberSetting('minSunElevation', -90, [-90, 90]),
+    numberSetting('sampleCountScale', 1, atLeast(LEAST_SAMPLE_SCALE)),
+    flagSetting('inMainView', true),
+    flagSetting('holdout', false),
+  ] as const))()
+
+/** The ozone layer's fields by rule, each a number of at least 0. */
+export const OZONE_LAYER_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    nonNegativeSetting('altitude', 25),
+    nonNegativeSetting('width', 15),
+    nonNegativeSetting('peak', 1),
+  ] as const))()
+
+/** The atmosphere of a scene that sets none of a field: its rules' defaults. */
+const ATMOSPHERE_DEFAULTS: ResolvedAtmosphere = /* @__PURE__ */ (() =>
+  Object.freeze({
+    ...resolveSettings(ATMOSPHERE_RULES, {}),
+    ozoneLayer: Object.freeze(resolveSettings(OZONE_LAYER_RULES, {})),
+  }) as unknown as ResolvedAtmosphere)()
+
 const refuse = /* @__PURE__ */ refusal('atmosphere')
 
 /** The numeric fields a limit applies to. */

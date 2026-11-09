@@ -42,6 +42,16 @@
  * `heightFogOf` maps exactly to the numbers the GPU reads.
  */
 import type { LinearRgb } from '../../contracts/material.ts'
+import {
+  ANY_NUMBER,
+  colourSetting,
+  flagSetting,
+  nonNegativeSetting,
+  numberSetting,
+  positiveSetting,
+  resolveSettings,
+  rulesOf,
+} from '../../contracts/settingRules.ts'
 import type { SceneExponentialFog } from './fog.ts'
 import { resolveFogCubemap, type ResolvedFogCubemap, type SceneFogCubemap } from './fogCubemap.ts'
 import {
@@ -167,28 +177,54 @@ export interface ResolvedHeightFog {
   skyLightScattering: Required<SceneSkyLightScattering>
 }
 
-/** The defaults of a height fog, the converted ones of the engines that fixed them: those of the fog
- *  component, whose density 0.02 and falloff 0.2 are `baseDensity` 0.002 and `falloff` 0.02 here, at
- *  the origin. The fog of the sky module's level is another object, placed lower and denser
- *  (`modules/sky/descriptor.ts`); this one is the default of every fog a scene declares itself. */
-export const HEIGHT_FOG_DEFAULTS: ResolvedHeightFog = {
-  color: [0, 0, 0],
-  baseDensity: 0.002,
-  falloff: 0.02,
-  baseHeight: 0,
-  maxOpacity: 1,
-  startDistance: 0,
-  cutoffDistance: 0,
-  directional: { exponent: 4, startDistance: 100, color: [0, 0, 0] },
-  skyContribution: [1, 1, 1],
-  second: SECOND_FOG_DEFAULTS,
-  horizontalLimit: 0,
-  inMainView: true,
-  inSkyCapture: true,
-  inReflectionCaptures: true,
-  holdout: false,
-  skyLightScattering: { strength: 0, roughness: 0.15 },
-}
+/**
+ * A height fog's own fields by rule (`../../contracts/settingRules.ts`), its sun lobe's and its sky
+ * light scattering's apart (`FOG_DIRECTIONAL_RULES`, `FOG_SKY_LIGHT_RULES`): each its kind — a
+ * per-channel linear quantity a colour (`colourSetting`) —, its default and the range
+ * `validateSceneFog` holds it to. The defaults are the converted ones of the engines that fixed
+ * them: those of the fog component, whose density 0.02 and falloff 0.2 are `baseDensity` 0.002 and
+ * `falloff` 0.02 here, at the origin. The one source of the defaults (`HEIGHT_FOG_DEFAULTS`) and of
+ * the kinds the schema publishes (`../../llm/skySchema.ts`).
+ */
+export const HEIGHT_FOG_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    colourSetting('color', [0, 0, 0]),
+    nonNegativeSetting('baseDensity', 0.002),
+    nonNegativeSetting('falloff', 0.02),
+    numberSetting('baseHeight', 0, ANY_NUMBER),
+    numberSetting('maxOpacity', 1, [0, 1]),
+    nonNegativeSetting('startDistance', 0),
+    nonNegativeSetting('cutoffDistance', 0),
+    colourSetting('skyContribution', [1, 1, 1]),
+    nonNegativeSetting('horizontalLimit', 0),
+    flagSetting('inMainView', true),
+    flagSetting('inSkyCapture', true),
+    flagSetting('inReflectionCaptures', true),
+    flagSetting('holdout', false),
+  ] as const))()
+
+/** The fog's sun lobe by rule (`SceneFogDirectional`). */
+export const FOG_DIRECTIONAL_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    positiveSetting('exponent', 4),
+    nonNegativeSetting('startDistance', 100),
+    colourSetting('color', [0, 0, 0]),
+  ] as const))()
+
+/** The fog's sky light scattering by rule (`SceneSkyLightScattering`). */
+export const FOG_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
+  rulesOf([nonNegativeSetting('strength', 0), numberSetting('roughness', 0.15, [0, 1])] as const))()
+
+/** The defaults of a height fog: its rules', and no second layer. The fog of the sky module's level
+ *  is another object, placed lower and denser (`modules/sky/descriptor.ts`); this one is the default
+ *  of every fog a scene declares itself. */
+export const HEIGHT_FOG_DEFAULTS: ResolvedHeightFog = /* @__PURE__ */ (() =>
+  ({
+    ...resolveSettings(HEIGHT_FOG_RULES, {}),
+    directional: resolveSettings(FOG_DIRECTIONAL_RULES, {}),
+    second: SECOND_FOG_DEFAULTS,
+    skyLightScattering: resolveSettings(FOG_SKY_LIGHT_RULES, {}),
+  }) as unknown as ResolvedHeightFog)()
 
 /** The extinction a density of 1 gives a uniform medium: `(ln 2)²` per metre, written as the
  *  literal of `Math.LN2 * Math.LN2`, so a bundle that reads none keeps none. */
