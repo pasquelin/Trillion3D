@@ -1,6 +1,7 @@
 // Every field a form can draw of the engine's objects — a material, a light, a mesh, a spline mesh,
-// a physics body and the physics world — says its default (`@defaultValue`), read from the declarations as the
-// editor's schema reads them: a field with none would show empty until written.
+// a physics body, the physics world, a sound, its settings, an audio volume and the listener — says
+// its default (`@defaultValue`), read from the declarations as the editor's schema reads them: a
+// field with none would show empty until written.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
@@ -15,6 +16,14 @@ const OBJECTS: Readonly<Record<string, string>> = {
   SplineMesh: 'packages/sdk-core/src/world/spline/splineMesh.ts',
   PhysicsBodyOptions: 'packages/sdk-core/src/physics/options.ts',
   WorldPhysicsOptions: 'packages/sdk-browser/src/physics/worldPhysicsOptions.ts',
+  Sound: 'packages/sdk-core/src/world/object/sound.ts',
+  SoundAttenuation: 'packages/sdk-core/src/world/object/soundSettings.ts',
+  SoundConcurrency: 'packages/sdk-core/src/world/object/soundSettings.ts',
+  SoundReverb: 'packages/sdk-core/src/world/object/soundSettings.ts',
+  SoundAmbientZone: 'packages/sdk-core/src/world/object/soundSettings.ts',
+  AudioVolume: 'packages/sdk-core/src/world/object/audioVolume.ts',
+  WorldListener: 'packages/sdk-browser/src/audio/listener.ts',
+  SoundClassMix: 'packages/sdk-browser/src/audio/mix.ts',
 }
 
 /** Whether a field's type is one a form draws: a colour, or a writable switch, number or word. */
@@ -61,7 +70,7 @@ function defaultsOf(program: ts.Program, file: string, name: string) {
   return fields
 }
 
-test('every field a form draws of a material, a light, a mesh, a spline mesh and the physics says its default', () => {
+test('every field a form draws of a material, a light, a mesh, a spline mesh, the physics and the sound says its default', () => {
   const files = Object.values(OBJECTS).map((file) => join(REPOSITORY_ROOT, file))
   const program = ts.createProgram(files, {
     allowImportingTsExtensions: true,

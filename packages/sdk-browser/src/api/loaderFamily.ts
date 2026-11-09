@@ -1,6 +1,7 @@
 import { checked } from '../geometry/cluster/checked.ts'
 import { fetchDecoded } from '../materials/texture/decode.ts'
 import { texture } from '../materials/live/index.ts'
+import { families } from '../session/host/families.ts'
 
 /** The picture at `url`, fetched and decoded by the engine's one decoder (`fetchDecoded`). */
 const rawBitmap = (url: string) => fetchDecoded(url, undefined)
@@ -40,6 +41,17 @@ export const loader = {
       : as === 'arraybuffer'
         ? response.arrayBuffer()
         : response.text()
+  },
+  /**
+   * Fetches an audio file (WAV, Ogg, MP3: what the browser reads) and decodes its samples for
+   * `object.sound`, on the page's one `AudioContext`: the audio family and the context are fetched
+   * and made by the first one.
+   * @param url - Where the file is.
+   * @example const steps = await loader.sound('steps.ogg'); hero.add(object.sound(steps, { loop: true }));
+   */
+  async sound(url: string): Promise<AudioBuffer> {
+    const bytes = await (await checked(url)).arrayBuffer()
+    return (await families.audio.load()).decodeSound(bytes)
   },
   /**
    * An image file read as linear RGBA numbers: a data texture. Its picture is the bitmap the

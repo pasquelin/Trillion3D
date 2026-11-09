@@ -81,6 +81,10 @@ export const families = {
   /** The sequencer and the cine camera (`../../cinematics/cinematicsCode.ts`), behind
    *  `animation.sequence`, `animation.curve` and `camera.cine`, fetched by the first of them. */
   cinematics: family('cinematics', () => import('../../cinematics/cinematicsCode.ts')),
+  /** The worlds' sound (`../../audio/audioCode.ts`): the page's one `AudioContext`, the voices,
+   *  their attenuation, occlusion and rooms, fetched by the first sound a world plays or the first
+   *  file `loader.sound` decodes. */
+  audio: family('audio', () => import('../../audio/audioCode.ts')),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),

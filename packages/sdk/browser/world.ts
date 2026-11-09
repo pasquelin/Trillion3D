@@ -27,6 +27,7 @@ export type {
   SequenceView,
   TransformTrack,
 } from '../../sdk-core/src/world/sequence/sequenceTypes.ts'
+export { AudioVolume } from '../../sdk-core/src/world/object/audioVolume.ts'
 export type { BankClock } from '../../sdk-core/src/world/animation/bankClock.ts'
 export { Blendables } from '../../sdk-core/src/world/effect/blendables.ts'
 export type {
@@ -78,6 +79,16 @@ export type {
 export { ParameterCollection } from '../../sdk-core/src/world/material/graph/collections.ts'
 export type { CollectionValue } from '../../sdk-core/src/world/material/graph/collections.ts'
 export { Color } from '../../sdk-core/src/world/math/color.ts'
+export type {
+  ConcurrencyRule,
+  NaturalFalloff,
+  SoundAmbientZone,
+  SoundAttenuation,
+  SoundConcurrency,
+  SoundCurve,
+  SoundReverb,
+  SoundShape,
+} from '../../sdk-core/src/world/object/soundSettings.ts'
 export { Curve, Path, Shape, SplineCurve } from '../../sdk-core/src/world/math/curves.ts'
 export type {
   CurveKey,
@@ -143,6 +154,15 @@ export { Quaternion } from '../../sdk-core/src/world/math/quaternion.ts'
 export type { SceneLink } from '../../sdk-core/src/world/object/sceneLink.ts'
 export type { SequenceCurve } from '../../sdk-core/src/world/sequence/curve.ts'
 export { Skeleton } from '../../sdk-core/src/world/animation/skeleton.ts'
+export { Sound } from '../../sdk-core/src/world/object/sound.ts'
+export type {
+  SoundBuffer,
+  SoundFields,
+  SoundOptions,
+  SoundPlayer,
+  SoundStart,
+  SoundVoiceState,
+} from '../../sdk-core/src/world/object/sound.ts'
 export { Spherical, Vector4 } from '../../sdk-core/src/world/math/vector2.ts'
 export type {
   SplineAxis,

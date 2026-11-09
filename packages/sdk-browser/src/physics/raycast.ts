@@ -155,7 +155,7 @@ const DEFAULT_CAST_CHANNEL = channelWords(
 /** Writes into a cast query (`CAST_WORDS`) the channel it traces in and its answers to channels,
  *  from `CAST_AT.channel`: the visibility channel, every channel blocked, unless `channel` says
  *  otherwise. */
-function writeCastChannel(
+export function writeCastChannel(
   words: Uint32Array,
   channel?: Pick<CollisionOptions, 'objectType' | 'responses'>,
 ) {
