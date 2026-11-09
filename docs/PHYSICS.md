@@ -266,6 +266,23 @@ triangle's glTF `material`), body on its shape.
 - `objectTypes: [...]`: stops at bodies of those types, whatever they answer
   (`{ exact: true, objectTypes: ['worldStatic', 'worldDynamic'] }`: level and movable bodies,
   triggers included).
+- The `'character'` controls' capsule is named by `world.camera`: a hit on it names the camera,
+  `ignore: world.camera` passes through it.
+
+**Between steps.** A physics raycast or overlap reads the bodies where the last step left them and
+holds back no step, at any rate: a move written since waits for the frame's step, as the frame
+sends it. **Spring arm**: sweep a sphere back from the pivot each frame, in the camera channel,
+through the character, and stop the camera at the hit:
+
+```js
+const hit = await world.raycast(new Ray(pivot, back), {
+  shape: { type: 'sphere', radius: 0.2 },
+  channel: { objectType: 'camera' },
+  ignore: world.camera,
+  maxDistance: armLength,
+})
+const length = hit ? hit.distance : armLength
+```
 
 Without `exact` or `shape`, `world.raycast` uses the GPU ray query on drawn triangles
 ([Picking](sdk/canvas-camera-and-teardown/picking-moving-and-saving.md#picking-moving-and-saving)).
