@@ -61,14 +61,36 @@ const IGNORED: Readonly<Record<VehicleKind, Partial<Record<keyof VehicleSpec, st
   },
 }
 
+/** The sizes a vehicle may be given (`VehicleSpec`): `null`, or a finite number above 0. */
+const SIZES = ['maxTorque', 'wheelRadius', 'wheelWidth'] as const
+
+/** Throws through `fail` on a size not above 0, on `maxTorque` given beside `torquePerKg` (two
+ *  engines), and on a wheel without bounds where a size must be read from them. */
+function refuseSizes(
+  { wheels, spec }: Vehicle,
+  options: Partial<VehicleSpec>,
+  fail: (why: string) => void,
+) {
+  for (const name of SIZES) {
+    const value = spec[name]
+    if (value !== null && !(value > 0 && value < Infinity)) fail(`a ${name} above 0, or null`)
+  }
+  if (spec.maxTorque !== null && options.torquePerKg !== undefined)
+    fail('torquePerKg or maxTorque, not both')
+  const unread = spec.wheelRadius === null || spec.wheelWidth === null
+  if (unread && wheels.some((wheel) => wheel.localBounds()?.isEmpty() ?? true))
+    fail('a wheel has no bounds: give wheelRadius and wheelWidth, or a wheel with a geometry')
+}
+
 /** Throws `RangeError` on what no vehicle of its kind can be made of, or an option it would
  *  ignore (`options`, as given; `IGNORED`). */
-function refuse({ kind, body, wheels, spec }: Vehicle, options: Partial<VehicleSpec>) {
+function refuse(vehicle: Vehicle, options: Partial<VehicleSpec>) {
+  const { kind, body, wheels, spec } = vehicle
   const fail = (why: string) => {
     throw new RangeError(`A ${kind}: ${why}.`)
   }
   if (wheels.some((wheel) => wheel.parent !== body)) fail('its wheels are children of its body')
-  if (wheels.some((wheel) => wheel.localBounds()?.isEmpty() ?? true)) fail('a wheel has no bounds')
+  refuseSizes(vehicle, options, fail)
   const side = (left: boolean) => wheels.filter((wheel) => wheel.position.x < 0 === left).length
   if (kind === 'tracked' && (side(true) < 2 || side(false) < 2))
     fail('two wheels or more on each side')

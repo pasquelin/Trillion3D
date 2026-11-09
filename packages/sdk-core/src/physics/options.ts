@@ -70,6 +70,26 @@ export interface PhysicsBodyOptions {
    *  `dv/dt = −c·v`, 0 and up, linear and angular apart; 0 keeps every bit. Set when the body is
    *  made: set `obj.physics` again to change it. @defaultValue { linear: 0.01, angular: 0 } */
   damping?: { linear?: number; angular?: number }
+  /** Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the
+   *  body is made. @defaultValue 20π, ten turns a second (Unreal's 3,600°/s) */
+  maxAngularVelocity?: number
+  /**
+   * A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the
+   * object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine.
+   * The body turns about it, its inertia taken there by the parallel-axis theorem (Unreal's
+   * `COMNudge`). Set when the body is made. @defaultValue [0, 0, 0]
+   */
+  centerOfMassOffset?: readonly [number, number, number]
+  /**
+   * A dynamic body's inertia as if its shape were stretched by `[x, y, z]` along the object's axes
+   * at the same mass (Unreal's `InertiaTensorScale`): above 1 the body is harder to turn about the
+   * other two axes, below 1 easier; each above 0. Set when the body is made. @defaultValue [1, 1, 1]
+   */
+  inertiaScale?: readonly [number, number, number]
+  /** Whether a dynamic body is simulated from the start; `false` makes it asleep, still in the air
+   *  until a body touches it, a push or a spin reaches it or `wake()` is called. Set when the body
+   *  is made. @defaultValue true */
+  startAwake?: boolean
 }
 
 /** What `obj.physics` may be set to: a rigid body, or a soft one (`SoftBodyOptions`). */

@@ -8,6 +8,7 @@
 #include "words.h"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 
 using namespace JPH;
 
@@ -26,6 +27,29 @@ bool namesBody(uint32_t op) {
 }
 /** Adds in one batch past which the broad phase is rebuilt after it. */
 constexpr uint32_t BULK_ADDS = 256;
+
+/// A dynamic body's mass modifiers, as Unreal's `BodyInstance` gives them (`BodyUtils.cpp`
+/// ApplyMassPropertiesModifiers): its inertia as if its shape were stretched by `scale` along the
+/// body's axes at the same mass (Chaos `ScaleInertia`, mass not scaled); then its centre of mass
+/// moved by `offset`, the body's frame, and its inertia taken about it by the parallel-axis theorem
+/// (`MassProperties::Translate`, what Unreal's nudge means to do). Scales of 1 and no offset leave
+/// the module's own.
+void modifyMass(BodyCreationSettings &settings, Vec3Arg offset, Vec3Arg scale) {
+  if (offset == Vec3::sZero() && scale == Vec3::sReplicate(1.0f)) return;
+  MassProperties properties = settings.GetMassProperties();
+  Mat44 &inertia = properties.mInertia;
+  Vec3 diagonal(inertia(0, 0), inertia(1, 1), inertia(2, 2));
+  Vec3 squared = (Vec3::sReplicate(0.5f * (diagonal.GetX() + diagonal.GetY() + diagonal.GetZ())) - diagonal) * scale * scale;
+  for (uint32_t axis = 0; axis < 3; ++axis) {
+    uint32_t a = (axis + 1) % 3, b = (axis + 2) % 3;
+    inertia(axis, axis) = squared[a] + squared[b];
+    inertia(a, b) = inertia(b, a) = inertia(a, b) * scale[a] * scale[b];
+  }
+  properties.Translate(offset);
+  if (offset != Vec3::sZero()) settings.SetShape(new OffsetCenterOfMassShape(settings.GetShape(), offset));
+  settings.mOverrideMassProperties = EOverrideMassProperties::MassAndInertiaProvided;
+  settings.mMassPropertiesOverride = properties;
+}
 
 bool add(const uint32_t *w) {
   World &world = trillion::world();
@@ -54,8 +78,7 @@ bool add(const uint32_t *w) {
   settings.mGravityFactor = f32(w + 20);
   settings.mLinearDamping = f32(w + 21);
   settings.mAngularDamping = f32(w + 22);
-  // Ten turns a second at most.
-  settings.mMaxAngularVelocity = 20.0f * JPH_PI;
+  settings.mMaxAngularVelocity = f32(w + ADD_AT_MAX_ANGULAR_VELOCITY);
   if (type == EMotionType::Dynamic) {
     float mass = f32(w + 16);
     if (mass <= 0) mass = f32(w + 17) * shape->GetMassProperties().mMass / SHAPE_DENSITY;
@@ -69,6 +92,7 @@ bool add(const uint32_t *w) {
       settings.mMassPropertiesOverride.mInertia =
           Mat44(Vec4(vec3(i), 0), Vec4(vec3(i + 3), 0), Vec4(vec3(i + 6), 0), Vec4(0, 0, 0, 1));
     }
+    modifyMass(settings, vec3(w + ADD_AT_CENTER_OF_MASS_OFFSET), vec3(w + ADD_AT_INERTIA_SCALE));
   }
   Body *body = world.system->GetBodyInterfaceNoLock().CreateBody(settings);
   if (!body) return (world.error = BODY_LIMIT, false);

@@ -81,7 +81,10 @@ int partnerOf(const std::vector<const uint32_t *> &wheels, size_t i, uint32_t wa
 /// The engine and gearbox of the spec at `s` (the VEHICLE words after the header), for a body of
 /// `mass` kilograms.
 void powertrainOf(VehicleEngineSettings &engine, VehicleTransmissionSettings &gearbox, const uint32_t *s, float mass) {
-  engine.mMaxTorque = f32(s) * mass;
+  // The absolute torque, the spec's last word (past the header's five), where it is given; else
+  // per kilogram of the body.
+  float absolute = f32(s + (VEHICLE_WORDS - 5 - 1));
+  engine.mMaxTorque = absolute > 0 ? absolute : f32(s) * mass;
   // The physics module's default engine is 0.5 kg·m² for 500 N·m; an engine's inertia, and the friction its
   // damping stands for, grow with its size (vehicleSpec.ts ENGINE).
   engine.mInertia = 0.5f * engine.mMaxTorque / 500.0f;
@@ -114,7 +117,7 @@ VehicleConstraintSettings settingsOf(const uint32_t *w, const Body &body) {
   std::vector<const uint32_t *> wheels;
   std::vector<float> felts;
   for (uint32_t i = 0; i < count; ++i) {
-    const uint32_t *p = w + 5 + 33 + i * WHEEL_WORDS;
+    const uint32_t *p = w + VEHICLE_WORDS + i * WHEEL_WORDS;
     wheels.push_back(p);
     float radius = f32(p + 3);
     uint32_t role = uint32_t(f32(p + 5));

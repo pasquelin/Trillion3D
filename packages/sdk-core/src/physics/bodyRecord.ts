@@ -28,6 +28,12 @@ export interface BodyRecord {
   gravityScale: number
   /** Speed lost per second, linear then angular; left out, `LINEAR_DAMPING` and `ANGULAR_DAMPING`. */
   damping?: readonly [number, number]
+  /** Fastest spin, rad/s; left out, `MAX_ANGULAR_VELOCITY`. */ maxAngularVelocity?: number
+  /** A dynamic body's centre of mass moved off its shape's, metres in the body's frame at its
+   *  scale; left out, none. */
+  centerOfMassOffset?: readonly [number, number, number]
+  /** A dynamic body's inertia scaled along its axes (`commands.cpp` modifyMass); left out, 1. */
+  inertiaScale?: readonly [number, number, number]
   vertices?: ArrayLike<number>
   indices?: ArrayLike<number>
   /** A compound's parts (shape `SHAPE.compound`). */

@@ -11,7 +11,18 @@
  */
 
 /** The masks a write may take, `'default'` first. */
-const CUSTOM_DEPTH_STENCIL_WRITE_MASKS = ['default', 255, 1, 2, 4, 8, 16, 32, 64, 128] as const
+export const CUSTOM_DEPTH_STENCIL_WRITE_MASKS = [
+  'default',
+  255,
+  1,
+  2,
+  4,
+  8,
+  16,
+  32,
+  64,
+  128,
+] as const
 /** A mask an object may set. */
 export type CustomDepthStencilWriteMask = (typeof CUSTOM_DEPTH_STENCIL_WRITE_MASKS)[number]
 

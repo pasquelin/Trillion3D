@@ -4,7 +4,7 @@
  * event records the module writes back. Every word is 32 bits, read as `uint32` or `float32` in
  * place. A change to any layout below bumps `PHYSICS_LAYOUT_VERSION` and the module with it.
  */
-export const PHYSICS_LAYOUT_VERSION = 22
+export const PHYSICS_LAYOUT_VERSION = 23
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -222,15 +222,22 @@ export const engineId = (index: number, generation: number) =>
 /**
  * Words of the fixed part of ADD: `op, engine id, motion, filter, shape, flags, px, py, pz, qx, qy,
  * qz, qw, a, b, c, mass, density, friction, restitution, gravityScale, linearDamping,
- * angularDamping, vertexCount, indexCount`, then `vertexCount × 3` floats and `indexCount` words.
+ * angularDamping, vertexCount, indexCount, maxAngularVelocity, centre of mass offset x, y, z,
+ * inertia scale x, y, z`, then `vertexCount × 3` floats and `indexCount` words.
  * `a, b, c` are a box's half extents; a sphere's radius; a capsule's or cylinder's half height,
  * radius and a tapered cylinder's bottom radius (0: none). A mass of 0 takes `density × volume`.
  * A primitive's 3 or 12 data words, a cooked shape's past its handle, are its mass frame: the
  * centre of mass it turns about, then a dynamic body's inertia about it (nine, column-major).
+ * A dynamic body's centre of mass is then moved by the offset (body frame, metres) and its inertia
+ * scaled per body axis, as Unreal's `BodyInstance` does (`commands.cpp` massOf); an offset of 0
+ * and scales of 1 leave the mass properties the module computes.
  */
-export const ADD_WORDS = 25
-/** The simulation's own damping, per second: what ADD carries for a body that sets none (the
- *  module's). Air costs a body a little of its speed; nothing slows its spin. */
+export const ADD_WORDS = 32
+/** The word each field ADD carries past its counts is at (`commands.cpp` reads `w + n`): the
+ *  fastest spin, then the first of the centre of mass offset's and the inertia scale's three. */
+export const ADD_AT = { maxAngularVelocity: 25, centerOfMassOffset: 26, inertiaScale: 29 } as const
+/** Fastest a body spins, rad/s, when it sets none: ten turns a second, Unreal's 3,600°/s. */
+export const MAX_ANGULAR_VELOCITY = 20 * Math.PI
 export const LINEAR_DAMPING = 0.01
 export const ANGULAR_DAMPING = 0
 

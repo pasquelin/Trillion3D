@@ -52,9 +52,11 @@ function addCommand(
 ) {
   const p = mesh.physics
   const matter = physicsMatterOf(mesh.material)
-  const { position, quaternion } = pose
+  const { position, quaternion, scale } = pose
+  const asleep = type === 'dynamic' && !p.startAwake ? FLAG.asleep : 0
+  const [x, y, z] = p.centerOfMassOffset
   return {
-    ...{ id, motion: MOTION[type], filter, flags: flagsOf(mesh), position, quaternion },
+    ...{ id, motion: MOTION[type], filter, flags: flagsOf(mesh) | asleep, position, quaternion },
     ...{ shape: shape.shape, size: shape.size, mass: p.mass ?? 0, density: matter.density },
     ...{
       friction: p.friction ?? matter.friction,
@@ -64,6 +66,9 @@ function addCommand(
       gravityScale: p.gravityScale,
       damping: [p.damping.linear, p.damping.angular] as [number, number],
     },
+    // The offset is the object's before its scale, as the shape's sizes: the body is at its scale.
+    ...{ maxAngularVelocity: p.maxAngularVelocity, inertiaScale: p.inertiaScale },
+    centerOfMassOffset: [x * scale.x, y * scale.y, z * scale.z] as [number, number, number],
     ...{ vertices: shape.vertices, indices: shape.indices, parts: shape.parts },
   }
 }
@@ -77,10 +82,12 @@ function createBodyClaims(
 ) {
   const { slots, ledger, softMaps } = parts
   const { count } = ledger
-  /** A slot's body made: the mesh that holds it. */
+  /** A slot's body made: the mesh that holds it, asleep from the start where it asks
+   *  (`startAwake`), awake otherwise, whatever the slot's last body was. */
   const hold = (mesh: Bodied, index: number) => {
     const p = mesh.physics
     if (p.decorative) count.decorative++
+    state.asleep[index] = p.type === 'dynamic' && !p.startAwake ? 1 : 0
     p._attach(host, index, state)
   }
   /** A slot held by `owner`, its engine id: `bytes` of collision, `softVertices` counted too. A

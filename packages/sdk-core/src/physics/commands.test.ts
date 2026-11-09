@@ -2,9 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CommandWriter } from './commands.ts'
 import {
+  ADD_AT as PAST_COUNTS,
   ADD_WORDS,
   ANGULAR_DAMPING,
   LINEAR_DAMPING,
+  MAX_ANGULAR_VELOCITY,
   JOINT_WORDS,
   OP,
   PART_WORDS,
@@ -15,8 +17,12 @@ import {
 import { body, read } from './commands.fixture.ts'
 import { alignUp } from '../../../math/src/scalar/integers.ts'
 
-/** Each ADD field's word, as `commands.cpp` reads it (`w + n`). */
-const ADD_AT = { position: 6, quaternion: 9, size: 13, matter: 16, damping: 21, counts: 23 }
+/** Each ADD field's word, as `commands.cpp` reads it (`w + n`): the counts, then the fields past
+ *  them (`layout.ts` ADD_AT). */
+const ADD_AT = {
+  ...{ position: 6, quaternion: 9, size: 13, matter: 16, damping: 21, counts: 23 },
+  ...PAST_COUNTS,
+}
 
 test('ADD carries its fixed words at their layout offsets, then the mesh', () => {
   const writer = new CommandWriter()
@@ -34,7 +40,7 @@ test('ADD carries its fixed words at their layout offsets, then the mesh', () =>
     [...floats.subarray(ADD_AT.size, ADD_AT.counts)],
     [0.5, 0.25, 0.125, 80, 600, 0.25, 0.75, 0.5, 0, 0.125],
   )
-  assert.deepEqual([...words.subarray(ADD_AT.counts, ADD_WORDS)], [3, 3])
+  assert.deepEqual([...words.subarray(ADD_AT.counts, ADD_AT.counts + 2)], [3, 3])
   assert.deepEqual([...floats.subarray(ADD_WORDS, ADD_WORDS + 9)], [0, 0, 0, 1, 0, 0, 0, 1, 0])
   assert.deepEqual([...words.subarray(ADD_WORDS + 9)], [0, 1, 2])
   assert.equal(writer.length, 0)
@@ -50,6 +56,20 @@ test('ADD of a body that sets no damping carries the simulation’s own', () => 
   )
 })
 
+test('ADD carries the fastest spin, the centre of mass offset and the inertia scale, or the module’s own', () => {
+  const writer = new CommandWriter()
+  writer.add(body)
+  const instance = { centerOfMassOffset: [0.5, -0.25, 2], inertiaScale: [2, 0.5, 4] } as const
+  writer.add({ ...body, maxAngularVelocity: 3, ...instance })
+  const { floats } = read(writer.take())
+  const fields = (at: number) => [
+    ...floats.subarray(at + ADD_AT.maxAngularVelocity, at + ADD_WORDS),
+  ]
+  assert.deepEqual(fields(0), [Math.fround(MAX_ANGULAR_VELOCITY), 0, 0, 0, 1, 1, 1])
+  assert.deepEqual(fields(ADD_WORDS), [3, 0.5, -0.25, 2, 2, 0.5, 4])
+  assert.equal(ADD_AT.inertiaScale + 3, ADD_WORDS, 'the last fixed words')
+})
+
 test('ADD of a compound carries its parts, then its mass frame, then the next command', () => {
   const writer = new CommandWriter()
   const parts = [
@@ -60,7 +80,7 @@ test('ADD of a compound carries its parts, then its mass frame, then the next co
   writer.wake(19)
   const { words, floats } = read(writer.take())
   const data = parts.length * PART_WORDS
-  assert.deepEqual([...words.subarray(ADD_AT.counts, ADD_WORDS)], [0, data + 3])
+  assert.deepEqual([...words.subarray(ADD_AT.counts, ADD_AT.counts + 2)], [0, data + 3])
   parts.forEach((part, i) => {
     const at = ADD_WORDS + i * PART_WORDS
     assert.equal(words[at], part.shape)
@@ -81,7 +101,7 @@ test('ADD of a large mesh carries every vertex and index, then its mass frame', 
   writer.wake(19)
   const { words, floats } = read(writer.take())
   const end = ADD_WORDS + vertices.length + indices.length
-  assert.deepEqual([...words.subarray(ADD_AT.counts, ADD_WORDS)], [400, indices.length + 3])
+  assert.deepEqual([...words.subarray(ADD_AT.counts, ADD_AT.counts + 2)], [400, indices.length + 3])
   assert.deepEqual(floats.slice(ADD_WORDS, ADD_WORDS + vertices.length), vertices)
   assert.deepEqual(words.slice(ADD_WORDS + vertices.length, end), indices)
   assert.deepEqual([...floats.subarray(end, end + 3)], [21, 22, 23])

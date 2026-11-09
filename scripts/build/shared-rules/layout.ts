@@ -42,6 +42,7 @@ const atTable = (prefix: string, table: Record<string, number>) =>
 /** Every word count and table size of the layouts, by the name the module reads it under. */
 const COUNTS = {
   ADD_WORDS: layout.ADD_WORDS,
+  ...atTable('ADD_AT_', layout.ADD_AT),
   PART_WORDS: layout.PART_WORDS,
   FILTER_WORDS: layout.FILTER_WORDS,
   MAX_FILTERS: layout.MAX_FILTERS,
