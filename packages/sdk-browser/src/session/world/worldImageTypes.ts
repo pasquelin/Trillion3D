@@ -377,7 +377,7 @@ export interface WorldImageSettings {
   get hairStrands(): FamilyValues<'hairStrands'>
   set hairStrands(options: HairStrandsOptions)
   /** The custom depth's settings, each by its field (`WorldOptions`), resolved over the page: `customDepth` (1: on, its targets made when an object
-   *  asks; 0 off, 2 kept, 3 kept with the stencil), `customDepthOrder` (2), `customDepthTemporalAAJitter` (true) and `customDepthEnableFastClear` (false).
+   *  asks; 0 off, 2 kept, 3 kept with the stencil), and `customDepthTemporalAAJitter` (true).
    *  Written, the settings named apply from the next frame — one `null` gives it back its default, one left out stays —; one a setting does not take is refused. */
   get customDepth(): FamilyValues<'customDepth'>
   set customDepth(options: CustomDepthOptions)
