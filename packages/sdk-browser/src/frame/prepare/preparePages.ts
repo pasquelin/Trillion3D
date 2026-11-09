@@ -17,6 +17,8 @@ import {
   type PrepareStep,
 } from './preparePhases.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { deformationAhead } from '../../deformation/prepare.ts'
+import { deformsAny } from '../../deformation/session.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -27,6 +29,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
     return work()
   }
   holdGraphRasters(rt, gpuDevice)
+  // The deformation stage's pipelines compile from now on, beside the lighting programs and every
+  // step below, for roots that deform: the step that makes its compute finds them on the device.
+  deformationAhead(gpuDevice, deformsAny(rt.layout.selectionRoots))
   await preparePrograms(rt, gpuDevice, step)
   preparePresenter(rt, gpuDevice)
   await prepareGeometryAndBlend(rt, gpuDevice, step)

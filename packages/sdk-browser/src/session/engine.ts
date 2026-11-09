@@ -245,32 +245,22 @@ async function prepareEngine(session: ExplorerSession, engine: Engine) {
 /** Builds and prepares the session's one engine on the context `engineContext` makes. */
 export async function prepareExplorerEngine(session: ExplorerSession, inputs: Inputs) {
   const { indices, streamer, preload } = inputs.pageSources
-  const lights = await sessionLights(session, inputs.base)
-  // The sidecars the cache carries, read together: the meshes' distance fields and cards, none for a cache whose meshes built
-  // none. One that fails stops the other's read.
+  const { readRange } = inputs.pageSources.pageCache
+  // The lights the source declared, the sidecars the cache carries — the meshes' distance fields
+  // and cards, none for a cache whose meshes built none — and the scene's baked indirect light,
+  // none for a cache whose job baked none: read together, none waiting on another. One that fails
+  // stops the others' reads.
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
-  const [distanceFields, meshCards] = await Promise.all([
-    readDistanceFields(
-      session.metadata,
-      inputs.base,
-      reading,
-      unmetered,
-      inputs.pageSources.pageCache.readRange,
-    ),
+  const [lights, distanceFields, meshCards, volumetricLightmap] = await Promise.all([
+    sessionLights(session, inputs.base),
+    readDistanceFields(session.metadata, inputs.base, reading, unmetered, readRange),
     readMeshCards(session.metadata, inputs.base, reading, unmetered),
+    readVolumetricLightmap(session.metadata, inputs.base, reading, unmetered, readRange),
   ]).catch((error) => {
     failed.abort(error)
     throw error
   })
-  // The scene's baked indirect light, none for a cache whose job baked none.
-  const volumetricLightmap = await readVolumetricLightmap(
-    session.metadata,
-    inputs.base,
-    session.signal,
-    unmetered,
-    inputs.pageSources.pageCache.readRange,
-  )
   const context = engineContext(
     session,
     inputs,

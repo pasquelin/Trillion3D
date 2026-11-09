@@ -120,8 +120,9 @@ export const pipelinesCompiling = (device: GPUDevice | undefined) =>
   !!device && (ledgers.get(device)?.held ?? 0) > 0
 
 /** Settles once every compile in flight on `device` has, refused ones included — those its frames
- *  wait for alone when `held` —; `undefined` when none is. Prepare waits for all, so the first
- *  frame compiles nothing; a held frame for those it waits for. */
+ *  wait for alone when `held` —; `undefined` when none is. Prepare's end and a held frame wait for
+ *  those the frames wait for, so the first frame compiles none of what it binds and a candidate
+ *  compiles on behind it; a capture's barrier waits for all. */
 export function pipelinesSettled(device: GPUDevice | undefined, held = false) {
   const compiles = device && ledgers.get(device)?.compiles
   if (!compiles?.size) return undefined

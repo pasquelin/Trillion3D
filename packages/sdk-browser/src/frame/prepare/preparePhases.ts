@@ -91,23 +91,33 @@ export async function prepareMaterials(
   vis.shadeCensus = createShadeCensus(allPages, vis.geometryBlocks, vis)
   vis.writesEmissiveAo = wantsEmissiveAo(rt)
   await grantFrameTargets(rt, gpuDevice)
-  // A refused deformation import is a geometry failure, told below: no compute without its code.
-  await prepareDeformationCompute(rt, gpuDevice)
+  // The deformation stage's compute, its pipelines asked at the prepare's start
+  // (`deformationAhead`), is made beside the material steps and awaited after them. A refused
+  // import is a geometry failure, told below: no compute without its code; a refused compile fails
+  // the prepare, though no material step failed.
+  const deformation = prepareDeformationCompute(rt, gpuDevice).then(
+    () => undefined,
+    (error: unknown) => ({ error }),
+  )
   try {
     if (geometryFailure) throw geometryFailure.error
     await step('textures', () => prepareWebgpuTextures(rt, gpuDevice, census))
     await step('blend resources', () => prepareBlendResources(rt, gpuDevice))
     await step('visibility programs', () => prepareWebgpuVisibility(rt, gpuDevice))
   } catch (error) {
+    await deformation // a compute made meanwhile is the runtime's, released with the rest
     throwIfStopped(rt) // A close or a loss is no material failure.
     diag.diagnosticFailure('material-pipeline-failed', error)
     throw error
   }
+  const deformationRefused = await deformation
+  if (deformationRefused) throw deformationRefused.error
   if (blendState.blendGpu.length && !vis.blendPipelines)
     throw new Error('WEBGPU_BLEND_PIPELINE_UNAVAILABLE')
 }
 
-/** The frame's pipelines asked, the lights, the cut, the cover, then every compile settled. */
+/** The frame's pipelines asked, the lights, the cut, the cover, then the compiles the first frame
+ *  binds settled. */
 export async function finishPreparation(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
@@ -130,8 +140,10 @@ export async function finishPreparation(
   ])
   // Last, the lit program of the first step; one that failed is said, and lets the unlit view by.
   await gpu.deferred?.litReady
-  // And every compile the steps above started or asked: no first frame compiles one, nor is held.
-  await pipelinesSettled(gpuDevice)
+  // And the compiles the first frame binds, those asked (`held`): it compiles none, nor is held.
+  // A candidate only started (`started`) holds neither prepare nor a frame: it compiles on behind
+  // the first images, and the pass that binds it draws once it landed.
+  await pipelinesSettled(gpuDevice, true)
   diag.engineDiagnostic('render-capabilities', 'Render paths ready', {
     surfaceVersion: gpu.surfaces?.version ?? null,
     deferredLighting: !!gpu.deferred,

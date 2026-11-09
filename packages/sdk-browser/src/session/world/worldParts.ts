@@ -57,11 +57,15 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     options.signal,
     pools.pageCache,
     () => runtime.holdsSession,
-    // A model's manifest naming its scene's temporal anti-aliasing level: the `scene` setting, the
-    // first such model deciding.
-    (model) => {
-      const level = model.metadata.temporalAntialiasing
-      if (level !== undefined) switches.sceneTemporalAntialiasing(level)
+    {
+      // A model's manifest naming its scene's temporal anti-aliasing level: the `scene` setting,
+      // the first such model deciding.
+      added: (model) => {
+        const level = model.metadata.temporalAntialiasing
+        if (level !== undefined) switches.sceneTemporalAntialiasing(level)
+      },
+      // A manifest read while a session runs: what the model will draw with is asked of it now.
+      foreseen: (metadata) => runtime.explorer?.foreseeManifest(metadata),
     },
   )
   const scene = new Scene(loader)

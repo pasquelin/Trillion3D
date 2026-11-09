@@ -3,9 +3,11 @@
 // before it (`compute.ts`, their WGSL), its per-image records and tracks (`webgpuFrame.ts`) and
 // encoding — the bank pass and the float-pool blocks before the cut, the visible clusters and the
 // shadow casters after their decode, the transparent clusters before their draw —, and the float-pool blocks' rows — one module, so that the CDN bundle makes one chunk of
-// it. A session that deforms awaits it at prepare (`prepare.ts`). The records and tracks a session
-// keeps (`session.ts`, `bankTracks.ts`) stay in the core.
+// it. A session that deforms awaits it at prepare (`prepare.ts`), and asks the stage's pipelines
+// as soon as its need is known (`stages.ts`). The records and tracks a session keeps (`session.ts`,
+// `bankTracks.ts`) stay in the core.
 export { createDeformationCompute } from './compute.ts'
+export { deformationStagesAhead } from './stages.ts'
 export { updateWebgpuDeformation } from './webgpuFrame.ts'
 export {
   encodeDeformation,

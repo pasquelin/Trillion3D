@@ -31,7 +31,11 @@ import { disposeWebgpuPages, metricsOf, type PublishedMetrics } from '../io/metr
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
 import { hostTableBytesOf } from '../io/besidePools.ts'
 import { runtimeMaterialApi } from '../io/runtimeMaterialApi.ts'
-import { addWebgpuPlacements, webgpuSourceResident } from '../../placement/append/webgpuAppend.ts'
+import {
+  addWebgpuPlacements,
+  foreseeWebgpuManifest,
+  webgpuSourceResident,
+} from '../../placement/append/webgpuAppend.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { addWebgpuWorldRoots } from '../../placement/append/webgpuAppendWorld.ts'
 import { setWebgpuClearColor } from '../io/clearColor.ts'
@@ -127,6 +131,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     wearSurface: (assignment) => materials.wearWebgpuSurface(rt, assignment),
     setMemoryBudgets: (budgets) => setWebgpuMemoryBudgets(rt, budgets),
     addPlacements: (source, primitive) => addWebgpuPlacements(rt, source, primitive),
+    foreseeManifest: (metadata) => foreseeWebgpuManifest(rt, metadata),
     addTextureCaches: (caches) => rt.context.textureCaches.add(...caches),
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),
     sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),

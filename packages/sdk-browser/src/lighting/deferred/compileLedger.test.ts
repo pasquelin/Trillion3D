@@ -12,14 +12,14 @@ const turns = async () => {
   for (let i = 0; i < 3; i++) await Promise.resolve()
 }
 
-test('a compile the frames wait for holds them and is named; one prepared beside them does not, but prepare waits for it', async () => {
+test('a compile the frames wait for holds them and is named; one prepared beside them does not, but a barrier waits for it', async () => {
   const device = {} as GPUDevice
   const prepared = deferred(),
     asked = deferred()
   track(device, prepared.promise, false)
   assert.equal(pipelinesCompiling(device), false, 'prepared: no frame waits')
   assert.equal(pipelinesSettled(device, true), undefined, 'the frames wait for nothing')
-  assert.ok(pipelinesSettled(device), 'prepare waits for every compile')
+  assert.ok(pipelinesSettled(device), "a capture's barrier waits for every compile")
   track(device, asked.promise, true, 'pass')
   assert.equal(pipelinesCompiling(device), true)
   assert.deepEqual(heldCompiles(device), ['pass'], 'named, the prepared one not among them')
