@@ -11,11 +11,12 @@ import {
   SHADOW_COLOR_SAMPLE_WGSL,
   SHADOW_TILE_POOL_WGSL,
   colorSampleWgsl,
+  tilePoolWgsl,
 } from '../virtual/wgsl.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph } from './compile.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { graphCompiles } from './compileOnce.ts'
+import { graphCompiles, internedDeclarations } from './compileOnce.ts'
 import { compileKept, isRefusal } from './kept.ts'
 import { graphClassKey } from './surfaceClasses.ts'
 import { isProgram, programOf, type SurfaceProgram } from './surfaceProgram.ts'
@@ -106,10 +107,42 @@ test('the atlas read a pass compiles with is another program, the same declarati
   const compiles = graphCompiles()
   assert.equal(read(SHADOW_COLOR_SAMPLE_WGSL), shadow, 'the declaration again: the same')
   assert.equal(graphCompiles(), compiles, 'compiled once')
-  // A declaration made again is another object: its own program, never one served for another.
-  const again = read(colorSampleWgsl(SHADOW_TILE_POOL_WGSL))
-  assert.notEqual(again, shadow)
-  assert.equal(again.key, shadow.key, 'of the same text')
+  // Was: a declaration made again, another object, compiled the program again, silently, and
+  // pushed a program in use out of the bound. Its structure is the same: the same program.
+  assert.equal(read(colorSampleWgsl(SHADOW_TILE_POOL_WGSL)), shadow, 'a declaration made again')
+  assert.equal(graphCompiles(), compiles, 'still compiled once')
+  assert.notEqual(read(colorSampleWgsl(tilePoolWgsl('0.5'))), shadow, 'another structure')
+})
+
+test('a declaration is interned while a program kept names it, and let go with the last', () => {
+  const g = material.graph('volume')
+  g.output('emissive', g.channel(g.textureSample(new Texture()), 'rgb'))
+  const read = (bias: string) =>
+    compileGraph(g, { sample: colorSampleWgsl(tilePoolWgsl(bias)), derivatives: 'neighbours' })
+  /** Programs past the bound, each over the camera's declaration, made once: the kept ones. */
+  const fill = () => {
+    for (let at = 0; at < 300; at++) {
+      const plain = material.graph('surface')
+      plain.output('baseColor', plain.constant(at / 300, 0, 0))
+      compileGraph(plain, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' })
+    }
+  }
+  fill()
+  const interned = internedDeclarations()
+  for (let at = 0; at < 40; at++) read(`${at}.25`)
+  assert.ok(internedDeclarations() >= interned + 40, 'each structure interned')
+  fill()
+  assert.equal(internedDeclarations(), interned, 'gone with the programs that named them')
+  // A refused compile keeps no program, and interns nothing.
+  const refused = material.graph('surface')
+  refused.output('baseColor', refused.sqrt(refused.constant(-1)))
+  assert.throws(() =>
+    compileGraph(refused, {
+      sample: colorSampleWgsl(tilePoolWgsl('0.75')),
+      derivatives: 'neighbours',
+    }),
+  )
+  assert.equal(internedDeclarations(), interned)
 })
 
 test('a refusal is thrown as it comes, kept by none: the pass that asked keeps it for the shape', () => {

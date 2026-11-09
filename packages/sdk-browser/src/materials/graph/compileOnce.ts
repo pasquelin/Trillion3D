@@ -5,10 +5,13 @@ import { flattenCalls } from '../../../../sdk-core/src/world/material/graph/flat
 import type { CompileOptions, CompiledGraph } from './compile.ts'
 import { GraphCheck, type GraphProblem } from './graphCheck.ts'
 
+/** A program kept, and the keys of the declarations its options name (`declKey`). */
+type Kept = { readonly program: CompiledGraph; readonly decls: readonly string[] }
+
 /** The programs kept, by options and text, the last asked last: past the bound, the one asked
  *  longest ago is compiled again at its next ask. A refusal is not kept: what asks a graph keeps
  *  its answer, refusal included, for the graph's shape (`compileKept`). */
-const kept = new Map<string, CompiledGraph>()
+const kept = new Map<string, Kept>()
 const KEPT = 256
 
 /** The compiles made since the page opened: what proves a program shared (`compileOnce`). */
@@ -18,30 +21,84 @@ let compiles = 0
  *  @internal */
 export const graphCompiles = () => compiles
 
-/** Each declaration's key, by the object: a pass compiles with declarations made once, at its
- *  module's load (`SHADOW_COLOR_SAMPLE_WGSL`), and a declaration nobody holds takes its key with it.
- *  Two objects of one text are two keys: a program compiled twice, never one served for another. */
+/** A declaration interned by its structure (`declKey`): that structure, the keys of its
+ *  dependencies, and how many kept programs and interned declarations name it. */
+type Interned = { readonly structure: string; readonly deps: readonly string[]; uses: number }
+
+/** Each declaration's key, by the object: the fast path — a pass compiles with declarations made
+ *  once, at its module's load (`SHADOW_COLOR_SAMPLE_WGSL`) —, read while its key is interned. */
 const declKeys = new WeakMap<WgslDecl, string>()
+/** The keys interned, and each key by its structure. */
+const interned = new Map<string, Interned>()
+const byStructure = new Map<string, string>()
 let declared = 0
 
-function declKey(decl: WgslDecl): string {
-  let key = declKeys.get(decl)
-  if (key === undefined) declKeys.set(decl, (key = `#${declared++}`))
+/** How many declarations are interned: as many as the programs kept name, with their dependencies.
+ *  @internal */
+export const internedDeclarations = () => interned.size
+
+/** `key` named once more: by a program kept or a declaration interned. */
+function hold(key: string) {
+  const entry = interned.get(key)
+  if (entry) entry.uses++
+}
+
+/** `key`, which nothing names any more, let go: the structure it stood for, and its dependencies
+ *  with it where they are named by nothing else. */
+function drop(key: string, entry: Interned) {
+  interned.delete(key)
+  byStructure.delete(entry.structure)
+  for (const dep of entry.deps) release(dep)
+}
+
+/** `key` named once less. */
+function release(key: string) {
+  const entry = interned.get(key)
+  if (entry && --entry.uses <= 0) drop(key, entry)
+}
+
+/**
+ * The key of `decl`: its object's, while that key is interned; else the key of its structure — its
+ * kind, name, default flag, dependencies by their keys and text —, made at its first ask (noted in
+ * `fresh`). Two objects of one structure are one declaration: a pass that builds its declaration
+ * at each call (`colorSampleWgsl(pool)` inside a build) finds the programs of the last, and an
+ * object never stands for a structure another key took. A key is never given twice: one let go is
+ * never another structure's.
+ */
+function declKey(decl: WgslDecl, fresh: string[]): string {
+  const known = declKeys.get(decl)
+  if (known !== undefined && interned.has(known)) return known
+  const deps = decl.deps.map((dep) => declKey(dep, fresh))
+  const structure = JSON.stringify([decl.kind, decl.name, decl.weak === true, deps, decl.text])
+  let key = byStructure.get(structure)
+  if (key === undefined) {
+    key = `#${declared++}`
+    byStructure.set(structure, key)
+    interned.set(key, { structure, deps, uses: 0 })
+    for (const dep of deps) hold(dep)
+    fresh.push(key)
+  }
+  declKeys.set(decl, key)
   return key
 }
 
-/** Whether an option is a declaration (`sample`, `request`), keyed by the object. */
+/** Whether an option is a declaration (`sample`, `request`), keyed by its structure. */
 const isDecl = (value: unknown): value is WgslDecl =>
   !!value && typeof value === 'object' && 'deps' in value && 'text' in value
 
 /** The options as text, every one by name — one added to `CompileOptions` included —, a
- *  declaration by its key: what changes a compile changes the text. */
-const optionsKey = (o: CompileOptions) =>
+ *  declaration by its key, listed in `decls`: what changes a compile changes the text. */
+const optionsKey = (o: CompileOptions, decls: string[], fresh: string[]) =>
   JSON.stringify(
     Object.entries(o)
       .filter(([, value]) => value !== undefined)
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([name, value]) => [name, isDecl(value) ? declKey(value) : value]),
+      .map(([name, value]) => {
+        if (!isDecl(value)) return [name, value]
+        const key = declKey(value, fresh)
+        decls.push(key)
+        return [name, key]
+      }),
   )
 
 /** `error` naming the node of the graph a node of its flattened graph stands for (`origin`). */
@@ -87,11 +144,13 @@ function compiled(graph: MaterialGraph, options: CompileOptions, compile: Compil
  * ONE COMPILE A PROGRAM: what `compile` gives of `graph` under `options`, kept by the program's
  * whole text (`graph.signature()`) and the options, so that every graph of one text — an instance
  * of a graph (`GraphInstance`), a copy, two materials wearing one graph — is compiled once. A
- * refusal is thrown as it comes and kept by none here: the pass that asked keeps it for the graph's
- * shape (`compileKept`). A compile reads no value written to a parameter, which the host writes per
- * graph (`Slots.fill`): one compiled program serves each. A check (`material.check`) is compiled
- * every time and kept by none: what it finds is written to its own `GraphCheck` as it goes, which a
- * kept program would not write again.
+ * declaration among the options is read by its structure (`declKey`), so one built at each call is
+ * the same; it is interned while a program kept names it, and let go with the last. A refusal is
+ * thrown as it comes and kept by none here: the pass that asked keeps it for the graph's shape
+ * (`compileKept`). A compile reads no value written to a parameter, which the host writes per graph
+ * (`Slots.fill`): one compiled program serves each. A check (`material.check`) is compiled every
+ * time and kept by none: what it finds is written to its own `GraphCheck` as it goes, which a kept
+ * program would not write again.
  */
 export function compileOnce(
   graph: MaterialGraph,
@@ -100,11 +159,28 @@ export function compileOnce(
 ): CompiledGraph {
   // A check writes what it finds to its own object as the compile goes: never kept, never served.
   if (options.check) return compiled(graph, options, compile)
-  const key = `${optionsKey(options)}\n${graph.signature()}`
-  let held = kept.get(key)
-  if (held) kept.delete(key)
-  else held = compiled(graph, options, compile)
-  kept.set(key, held)
-  if (kept.size > KEPT) kept.delete(kept.keys().next().value!)
-  return held
+  const decls: string[] = [],
+    fresh: string[] = []
+  try {
+    const key = `${optionsKey(options, decls, fresh)}\n${graph.signature()}`
+    let held = kept.get(key)
+    if (held) kept.delete(key)
+    else {
+      held = { program: compiled(graph, options, compile), decls }
+      for (const decl of decls) hold(decl)
+    }
+    kept.set(key, held)
+    if (kept.size > KEPT) {
+      const [oldest, gone] = kept.entries().next().value!
+      kept.delete(oldest)
+      for (const decl of gone.decls) release(decl)
+    }
+    return held.program
+  } finally {
+    // What this ask interned and no program kept names — a refusal's — goes, the latest first.
+    for (const key of fresh.reverse()) {
+      const entry = interned.get(key)
+      if (entry && !entry.uses) drop(key, entry)
+    }
+  }
 }
