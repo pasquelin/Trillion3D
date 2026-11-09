@@ -17,8 +17,9 @@ export function fnv1a(text: string) {
 
 /** A word naming `text`, sixty-four bits, where 32 would let two texts meet: two sums of its
  *  characters that mix them differently — FNV-1a (`fnv1aStep`) and a second lane —, in base 36,
- *  seven digits each. What names a material program (`compileGraph`) and what a device keeps a
- *  pipeline's shader and layouts by (`pipelineCache.ts`), never their text. */
+ *  seven digits each. What names a material program (`compileGraph`) and what a device's key names
+ *  a pipeline's shader and layouts by (`pipelineCache.ts`), which compares their texts where a key
+ *  is found: two texts may share a word (`pipelineCache.test.ts` holds two). */
 export function textWord(text: string) {
   let a = FNV1A_BASIS,
     b = 0x9747b28c

@@ -21,9 +21,11 @@ Metal's, and lasts seconds for the large programs. So:
 - **Built once a device**: every build goes through the device's cache, keyed by what the
   pipeline is made of (`gpu/core/pipelineCache.ts`): a later session on the same device — reopened
   on another setting, after a failure — binds the pipeline the first one compiled. What it is made
-  of is held by the hash of its text; a pipeline of a graph's class is let go with the class
-  (`releasePipelines`). A world holds one device ([The engine](the-engine.md)); two worlds share
-  pipelines only where they share a device.
+  of is named by the hash of its text, the texts compared where a key is found, so two texts of
+  one hash are never one pipeline; a pipeline of a graph's class or a decal's program is let go,
+  its texts with it, once the last owner that asked it lets it go (`releasePipelines`), never one
+  the engine asked for itself. A world holds one device ([The engine](the-engine.md)); two worlds
+  share pipelines only where they share a device.
 - **The first frame waits only for what it binds** (`held`, asked); a candidate compiled ahead of
   the pass that will bind it (`started`) holds neither the prepare nor a frame: its pass draws once
   it lands, as a texture streams in.
