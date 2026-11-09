@@ -106,7 +106,7 @@ export interface SceneAtmosphere {
 export type ResolvedAtmosphere = Required<SceneAtmosphere> & { ozoneLayer: SceneOzoneLayer }
 
 /** The atmosphere of a scene that sets none of a field: an Earth-like planet. */
-const ATMOSPHERE_DEFAULTS: ResolvedAtmosphere = /* @__PURE__ */ (() =>
+export const ATMOSPHERE_DEFAULTS: ResolvedAtmosphere = /* @__PURE__ */ (() =>
   Object.freeze({
     planetRadius: 6360,
     height: 60,

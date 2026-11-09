@@ -7,6 +7,7 @@ import {
   rulesOf,
   type SettingValues,
   vectorSetting as vector,
+  colourSetting as colour,
 } from '../../contracts/settingRules.ts'
 
 /**
@@ -82,10 +83,10 @@ export const CLOUD_MATERIAL_RULES = /* @__PURE__ */ (() =>
     vector('noiseBias', [0.5, 0.8, 0.5]),
     vector('noiseStrength', [0.8, 0.08, 0.03, 2.5]),
     number('densityPerMetre', 0.008, ANY),
-    vector('albedo', [0.98, 0.98, 0.98]),
+    colour('albedo', [0.98, 0.98, 0.98]),
     number('ambientOcclusion', 0.5, ANY),
     number('stormAmount', 0, ANY),
-    vector('stormAlbedo', [0.3, 0.3375, 0.375]),
+    colour('stormAlbedo', [0.3, 0.3375, 0.375]),
     number('stormOcclusionFactor', 0.333333, ANY),
     number('lightningTextureScale', 6, ANY),
     vector('lightningColor', [2, 1.8, 2, 10]),

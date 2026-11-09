@@ -10,7 +10,8 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
  * (`./shadingOptions.ts`), the automatic and the local exposure (`./exposureOptions.ts`), the
  * temporal pass (`./temporalOptions.ts`). Each setting is a rule (`SettingRule`) — its kind, its
  * field, its default, the reference's, and, a number, its range, a choice, the names it takes —
- * built by `flagSetting`, `numberSetting`, `integerSetting`, `vectorSetting`, `positiveSetting`, `nonNegativeSetting`,
+ * built by `flagSetting`, `numberSetting`, `integerSetting`, `vectorSetting`, `colourSetting`,
+ * `positiveSetting`, `nonNegativeSetting`,
  * `countSetting` or `choiceSetting`, so its default's type is its value's: a switch a boolean, a
  * number a number, a choice one of its names. The compiler's mesh build (`./meshBuildAbi.ts`)
  * declares its settings the same way, its refusals naming what a rule takes (`settingFits`,
@@ -68,7 +69,14 @@ export type SettingRule =
       readonly default: string
       readonly choices: readonly string[]
     }
-  | { readonly kind: 'vector'; readonly field: string; readonly default: readonly number[] }
+  | {
+      readonly kind: 'vector'
+      readonly field: string
+      readonly default: readonly number[]
+      /** A colour of three channels, linear: what a form draws as a colour picker
+       *  (`colourSetting`); absent, plain numbers. */
+      readonly colour?: 'linear'
+    }
   | { readonly kind: 'text'; readonly field: string; readonly default: string }
 /** Settings by a name: the one their reader gives them, or their field. */
 export type SettingRules = Readonly<Record<string, SettingRule>>
@@ -185,10 +193,17 @@ export const choiceSetting = <F extends string, const C extends readonly string[
   choices: C,
 ) => ({ kind: 'choice', field, default: value, choices }) as const
 
-/** A vector of field `field` whose default `value` fixes its length: finite numbers, a linear
- *  colour (three) as well as a set of coefficients. */
+/** A vector of field `field` whose default `value` fixes its length: finite numbers, a set of
+ *  coefficients; a colour is `colourSetting`'s. */
 export const vectorSetting = <F extends string>(field: F, value: readonly number[]) =>
   ({ kind: 'vector', field, default: Object.freeze([...value]) }) as const
+
+/** A linear RGB colour of field `field` and default `value`: a vector of three finite numbers
+ *  marked a colour (`colour`), so a schema says it is one and a form draws a picker. */
+export const colourSetting = <F extends string>(
+  field: F,
+  value: readonly [number, number, number],
+) => ({ ...vectorSetting(field, value), colour: 'linear' }) as const
 
 /** A text of field `field` and default `value`: any string, a name to match (empty: none named). */
 export const textSetting = <F extends string>(field: F, value: string) =>
