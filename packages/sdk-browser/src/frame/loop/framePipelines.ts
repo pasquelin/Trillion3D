@@ -49,13 +49,13 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     classes = vis.shadeClasses
   if (!census || !classes) return
   const retaken = census.retake()
-  // The classes of the graphs no worn surface needs any more give their keys back.
+  // The classes of the graphs no surface of any session wears any more give their keys back: this
+  // session's are its own, by its visibility state, whatever another world's census says.
   if (retaken) {
-    releaseGraphClasses([
-      ...census.keys,
-      ...vis.pathTracedClasses,
-      ...presentClassKeys(vis.cardClasses),
-    ])
+    releaseGraphClasses(
+      [...census.keys, ...vis.pathTracedClasses, ...presentClassKeys(vis.cardClasses)],
+      vis,
+    )
     classes.prune()
     // A graph that joined the session joins the set its modules hold before its classes are asked.
     followGraphRasters(rt, device, census)

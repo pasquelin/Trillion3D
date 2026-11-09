@@ -3,6 +3,7 @@ import type { WebgpuRunState } from '../backend/state/run.ts'
 import { disposeEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { forgetGraphClassWearer } from '../../materials/graph/surfaceClasses.ts'
 
 /** The previous image's occluders no longer describe this one. */
 export function invalidateOccluderHistory(run: WebgpuRunState) {
@@ -74,6 +75,8 @@ export function disposeVis(rt: WebgpuPagesRuntime) {
   for (const bundles of vis.visBundles) bundles.clear()
   vis.shadeClasses = undefined
   vis.shadeCensus = undefined
+  // The graph classes this session alone wore give their keys back to the page's other sessions.
+  forgetGraphClassWearer(vis)
   vis.closures = undefined
   vis.shadeBins?.dispose()
   vis.shadeBins = undefined

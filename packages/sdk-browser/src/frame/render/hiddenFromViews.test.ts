@@ -2,7 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hiddenFromViews, worldSpaceRanks } from './hiddenFromViews.ts'
 import { HIDDEN_SHADOW_ROOT, WORLD_SPACE_ROOT } from '../../visibility/shader/castingMark.ts'
-import { OBJECT_ONLY_OWNER_SEE, OBJECT_OWNER_NO_SEE } from '../../geometry/rows/page/offsetRow.ts'
+import {
+  OBJECT_NOT_IN_CAPTURES,
+  OBJECT_ONLY_OWNER_SEE,
+  OBJECT_OWNER_NO_SEE,
+} from '../../geometry/rows/page/offsetRow.ts'
 import { createViewHidden } from './viewHidden.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -16,7 +20,9 @@ const box = () => object.mesh(geometry.box(1, 1, 1))
 
 /** The view bits of a node's row, as the offsets' reader writes them. */
 const viewBitsOf = (node: Object3D) =>
-  (node.ownerNoSee ? OBJECT_OWNER_NO_SEE : 0) | (node.onlyOwnerSee ? OBJECT_ONLY_OWNER_SEE : 0)
+  (node.ownerNoSee ? OBJECT_OWNER_NO_SEE : 0) |
+  (node.onlyOwnerSee ? OBJECT_ONLY_OWNER_SEE : 0) |
+  (node.visibleInReflections ? 0 : OBJECT_NOT_IN_CAPTURES)
 
 /** A runtime of one root a node, its rows holding the view bits the nodes' switches name. */
 function runtimeOf(nodes: Object3D[], marks: (number | undefined)[] = []) {
@@ -95,6 +101,27 @@ test('the stand-in of a first-person object keeps the main view’s rule until a
     'a view that owns it, as ownerNoSee forced',
   )
   assert.deepEqual(hiddenFromViews(rt, true, other), [], 'a main view owned by another node')
+})
+
+test('an object not visible in reflections is left out of the captures of the scene alone', () => {
+  const player = box(),
+    bright = box(),
+    wall = box()
+  player.add(bright)
+  bright.visibleInReflections = false
+  const rt = runtimeOf([bright, wall])
+  const drawn = (reflectionCapture: boolean) =>
+    Object.assign(rt, { views: { active: { overrides: { reflectionCapture } } } })
+  drawn(false)
+  for (const main of [true, false])
+    assert.deepEqual(hiddenFromViews(rt, main, null), [], 'a view of the page draws it')
+  const page = hiddenFromViews(rt, false, null)
+  drawn(true)
+  assert.deepEqual(hiddenFromViews(rt, false, null), [0], 'a capture of the scene does not')
+  assert.deepEqual(hiddenFromViews(rt, false, player), [0], 'whoever owns the capture')
+  assert.notEqual(hiddenFromViews(rt, false, null), page, 'a list of its own')
+  drawn(false)
+  assert.deepEqual(hiddenFromViews(rt, false, player), [], 'the owner’s own view draws it')
 })
 
 test('a hidden object that casts its shadow is drawn by no view', () => {
