@@ -1,4 +1,5 @@
 import { createPivotControls, trackPivotGestures } from './pivot.ts'
+import { SLIDE_GESTURES } from './gestures.ts'
 import type { ControlCamera, PivotCameraControls } from './types.ts'
 import { trackKeys } from './input.ts'
 
@@ -31,7 +32,10 @@ export function createPanZoomCameraControls(
 ): PanZoomCameraControls {
   const core = createPivotControls(camera, surface)
   const api = Object.assign(core.api, { keyPanPixels: 24 })
-  trackPivotGestures(surface, core.base, core.panBy, core.panBy, core.dolly)
+  trackPivotGestures(surface, core.base, api, SLIDE_GESTURES, {
+    pan: core.panBy,
+    dolly: core.dolly,
+  })
   // Keys are acted on as they arrive, never polled: a held arrow repeats through the
   // platform's own auto-repeat, and a still view is never woken by a key nobody pressed. The one
   // key tracker hears them (`trackKeys`): a key typed into a field is the field's.

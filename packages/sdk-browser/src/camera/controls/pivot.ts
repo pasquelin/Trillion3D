@@ -1,7 +1,8 @@
 import { createChangeGate, createControlBase, surfaceHeight, type ControlBase } from './base.ts'
 import { controlPose, writeVector, type ControlPose } from './pose.ts'
 import { loadXyz } from '../../../../sdk-core/src/world/math/likes.ts'
-import { trackPointers, trackWheel, type DragHandlers } from './input.ts'
+import { trackPointers, trackWheel } from './input.ts'
+import { DOLLY_DRAG_NOTCHES, gestureOf, type PivotGesture, type PivotGestures } from './gestures.ts'
 import { dollyDistance, panOffset, WHEEL_STEP } from './math.ts'
 import { RADIUS_EPSILON } from '../../../../math/src/vector/spherical.ts'
 import { clampCompare } from '../../../../math/src/scalar/reals.ts'
@@ -163,6 +164,8 @@ export const PIVOT_DEFAULTS = {
   // makes (`CONTROL_SETTINGS`), so a page that turns one off keeps it off.
   enableZoom: true,
   enablePan: true,
+  // The controller's own table of gestures (`gestures.ts`) until a page names one.
+  gestures: null as PivotGestures | null,
 }
 
 /** The pivot contract at its defaults: unbounded distance, both gestures on, unit speeds. */
@@ -180,25 +183,53 @@ function pivotControlsApi(
   }
 }
 
+/** What the gestures of a pivot controller do: a drag's turn and slide, by `(dx, dy)` pixels; a dolly by notches of the wheel; and, for
+ *  the orbit, a held flight — its press, its drag and its release. */
+export interface GestureActions {
+  rotate?(dx: number, dy: number): void
+  pan(dx: number, dy: number): void
+  dolly(steps: number): void
+  fly?: { press(): void; drag(dx: number, dy: number): void; release(): void }
+}
+
 /**
- * The zoom gestures every pivot controller shares: a pinch pans by its midpoint and dollies by
- * its ratio, a wheel notch dollies — down pushes the camera away, as every viewer expects.
+ * The gestures every pivot controller shares: a press starts the gesture of the table it matches (`gestureOf`, the controller's `gestures`,
+ * else its `own` table) and its drag does it till the button is let go — a dolly by drag at `DOLLY_DRAG_NOTCHES` a surface's height; a
+ * pinch pans by its midpoint and dollies by its ratio, a wheel notch dollies — down pushes the camera away, as every viewer expects.
  */
 export function trackPivotGestures(
   surface: HTMLElement,
   base: ControlBase,
-  drag: DragHandlers['drag'],
-  panBy: (dx: number, dy: number) => void,
-  dolly: (steps: number) => void,
+  api: { gestures: PivotGestures | null },
+  own: PivotGestures,
+  actions: GestureActions,
 ) {
+  let held: PivotGesture | null = null
+  const drags: Record<PivotGesture, (dx: number, dy: number) => void> = {
+    rotate: (dx, dy) => actions.rotate?.(dx, dy),
+    pan: (dx, dy) => actions.pan(dx, dy),
+    dolly: (dx, dy) => actions.dolly(((dx - dy) * DOLLY_DRAG_NOTCHES) / surfaceHeight(surface)),
+    fly: (dx, dy) => actions.fly?.drag(dx, dy),
+  }
   trackPointers(surface, base, {
-    drag,
+    down: (event, first) => {
+      if (!first) return
+      held = gestureOf(api.gestures ?? own, event)
+      if (held === 'fly') actions.fly?.press()
+    },
+    drag: (dx, dy) => {
+      if (held) drags[held](dx, dy)
+    },
+    up: () => {
+      if (held === 'fly') actions.fly?.release()
+      held = null
+    },
     pinch: (ratio, dx, dy) => {
-      panBy(dx, dy)
-      dolly(pinchSteps(ratio))
+      actions.pan(dx, dy)
+      actions.dolly(pinchSteps(ratio))
     },
   })
-  trackWheel(surface, base, (steps) => dolly(-steps))
+  trackWheel(surface, base, (steps) => actions.dolly(-steps))
 }
 
 /** Notches a pinch is worth: fingers apart zoom in, exactly as a wheel turned backwards. */

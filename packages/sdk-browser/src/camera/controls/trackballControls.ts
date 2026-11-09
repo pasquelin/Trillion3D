@@ -1,5 +1,6 @@
 import { TAU } from '../../../../math/src/constants.ts'
 import { createPivotControls, trackPivotGestures } from './pivot.ts'
+import { TURN_GESTURES } from './gestures.ts'
 import {
   axisAngleQuaternion,
   multiplyQuaternion,
@@ -13,7 +14,7 @@ import type { ControlCamera, PivotCameraControls } from './types.ts'
  * A drag spins it about the two axes of the SCREEN — the camera's own up and right — so the
  * gesture never stalls at a pole and the horizon is free to tilt, which is the difference
  * from the orbit controller, whose world up is fixed and whose elevation stops short of the
- * poles. Secondary drag or two fingers pan, wheel and pinch dolly, both bounded.
+ * poles. Secondary drag or two fingers pan, wheel and pinch dolly, both bounded; `gestures` binds the drags to other presses.
  *
  * `turntable` swaps the horizontal axis for world up: the spin then stays level and no roll
  * accumulates, the vertical drag keeping the free tilt. For a turntable that also clamps its
@@ -54,13 +55,10 @@ export function createTrackballCameraControls(
     core.apply()
   }
   const api = Object.assign(core.api, { turntable: false })
-  trackPivotGestures(
-    surface,
-    core.base,
-    (dx, dy, button, event) =>
-      button === 0 && !event.shiftKey ? rotate(dx, dy) : core.panBy(dx, dy),
-    core.panBy,
-    core.dolly,
-  )
+  trackPivotGestures(surface, core.base, api, TURN_GESTURES, {
+    rotate,
+    pan: core.panBy,
+    dolly: core.dolly,
+  })
   return api
 }

@@ -86,6 +86,7 @@ export type { GpuCapabilities } from '../../sdk-browser/src/api/capability/capab
 export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/controls/firstPersonControls.ts'
 export type { FlyCameraControls } from '../../sdk-browser/src/camera/controls/flyControls.ts'
 export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
+export type { GestureChord, PivotGestures } from '../../sdk-browser/src/camera/controls/gestures.ts'
 export { gpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type { GpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type {
