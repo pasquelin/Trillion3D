@@ -14,9 +14,10 @@ import { drawFinalImage, settledRt } from '../../frame/loop/hold.fixture.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from '../../frame/loop/hold.ts'
 import { selectionClip } from './selectionMask.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { resolveMeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
+import { resolveMeshEdges } from '../../session/world/meshEdgesOption.ts'
 import { MESH_EDGES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeXray } from './xray.ts'
+import { linearToSrgb } from '../../../../math/src/color/color.ts'
 
 // The x-ray's pipeline writes three channels: the flags WebGPU names them by.
 ;(globalThis as { GPUColorWrite?: object }).GPUColorWrite ??= { RED: 1, GREEN: 2, BLUE: 4 }
@@ -82,7 +83,7 @@ test('the edges’ colour, opacity and placement reach the uniform where its str
     display = [1280, 720]
   writeMeshEdgesView(
     held,
-    resolveMeshEdges({ color: [1, 0, 0], opacity: 0.25 })!,
+    resolveMeshEdges({ color: [0.5, 0, 1], opacity: 0.25 })!,
     jitter,
     scene,
     display,
@@ -92,7 +93,11 @@ test('the edges’ colour, opacity and placement reach the uniform where its str
   assert.deepEqual([...f.subarray(0, 4)], [...clip], 'the jitter taken off, onto the whole display')
   assert.deepEqual([...f.subarray(4, 10)], [0.25, -0.5, 640, 360, 0.5, 0.5])
   assert.equal(u[10], 0, 'its own colour, not the surface’s')
-  assert.deepEqual([...f.subarray(12, 16)], [1, 0, 0, 0.25], 'sRGB of linear red, its opacity')
+  assert.deepEqual(
+    [...f.subarray(12, 16)],
+    [Math.fround(linearToSrgb(0.5)), 0, 1, 0.25],
+    'as the display shows it, its opacity',
+  )
   writeMeshEdgesView(held, resolveMeshEdges(true)!, jitter, scene, display)
   assert.equal(u[10], 1, 'each surface’s colour')
   assert.equal(f[15], 1)

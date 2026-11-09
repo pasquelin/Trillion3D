@@ -50,3 +50,4 @@ export type {
   TimeWindow,
 } from '../../sdk-core/src/diagnostic/frameTime.ts'
 export { frameStatistics, summarize } from '../../sdk-core/src/diagnostic/frameStatistics.ts'
+export type { MeshEdges, MeshEdgesOptions } from '../../sdk-core/src/diagnostic/meshEdges.ts'

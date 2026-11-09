@@ -51,6 +51,7 @@ export type {
   SlimPrimitiveBinary,
 } from './manifest/binaryTypes.ts'
 export * from './diagnostic/views.ts'
+export type { MeshEdges, MeshEdgesOptions } from './diagnostic/meshEdges.ts'
 export { dagWarningsDiagnostic } from './contracts/dagWarnings.ts'
 export { LOD_QUALITY, lodQuality } from './lod/policy.ts'
 export type { LodQualityId } from './lod/policy.ts'
