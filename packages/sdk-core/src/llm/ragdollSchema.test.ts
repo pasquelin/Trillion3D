@@ -9,6 +9,9 @@ import {
 } from '../physics/ragdoll/ragdollSpec.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 
+/** A skeleton of one bone, the root. */
+const ROOT = (rank: number) => rank === 0
+
 /** A part of every field: the contract's whole shape. */
 const PART: RagdollPart = {
   bone: 0,
@@ -63,16 +66,16 @@ test('the schema gives the bounds the runtime refuses past, and the defaults it 
           : bound.minimum - 1
     const joint = name in PART.joint ? { ...PART.joint, [name]: past } : PART.joint
     const part = { ...PART, ...(name in PART.joint ? {} : { [name]: past }), joint }
-    assert.throws(() => checkRagdollAsset({ parts: [part] }, 1), RangeError, name)
+    assert.throws(() => checkRagdollAsset({ parts: [part] }, ROOT), RangeError, name)
   }
-  assert.doesNotThrow(() => checkRagdollAsset({ parts: [PART] }, 1))
+  assert.doesNotThrow(() => checkRagdollAsset({ parts: [PART] }, ROOT))
   // At the bounds: no mass, no radius refused; a capsule of no cylinder is a sphere.
   for (const [field, refused] of [
     ['mass', true],
     ['radius', true],
     ['halfHeight', false],
   ] as const) {
-    const check = () => checkRagdollAsset({ parts: [{ ...PART, [field]: 0 }] }, 1)
+    const check = () => checkRagdollAsset({ parts: [{ ...PART, [field]: 0 }] }, ROOT)
     if (refused) assert.throws(check, RangeError, field)
     else assert.doesNotThrow(check, field)
   }
