@@ -3,7 +3,8 @@
 The compiler runs in a page too: the same Rust compiler built for WebAssembly (WASI preview 1 with
 threads, `trillion3d-compiler.wasm`), with the same options, events, answer and folder as the
 native one. `prepareInBrowser` (`trillion3d`, browser entry) takes the model's files as bytes and
-returns `prepare`'s result and the compiled folder, file by file:
+returns `prepare`'s result and the compiled folder, file by file. Its run is the `browserCompiler`
+family, fetched by the first call: a page that compiles nothing downloads none of it.
 
 ```ts
 import { prepareInBrowser } from 'trillion3d'
