@@ -15,11 +15,14 @@ export type WebgpuBindIdentity = {
   /** Writes the family's layout then every list of `entries` into `next`, and returns `moved()`. */
   entriesMoved(layout: unknown): boolean
   /** Where the identity `next` named at the last `moved()` is held, below `depth`: the family keeps
-   *  the groups it made for it at that rank, and makes them again when `moved()` was true. */
+   *  the groups it made for it at that rank, and makes them again when `moved()` was true. A new
+   *  identity takes the first slot holding none before it gives one up: the slots fill from 0,
+   *  and what a family keeps by slot is a list without a hole. */
   readonly slot: number
-  /** The identity held at `slot` is forgotten: the next `moved()` naming it is true again. */
+  /** The identity held at `slot` is forgotten: the next `moved()` naming it is true again, and a
+   *  new identity takes the slot before one still held. */
   forget(): void
-  /** Every identity held is forgotten. */
+  /** Every identity held is forgotten: the next ones fill the slots from 0 again. */
   clear(): void
 }
 
@@ -43,6 +46,14 @@ export function createWebgpuBindIdentity(depth = 1): WebgpuBindIdentity {
     next: unknown[] = [],
     entries: GPUBindGroupEntry[][] = []
   let clock = 0
+  /** Where a new identity is held: the first slot holding none — never filled, cleared or
+   *  forgotten —, else the one named longest ago. */
+  const freeSlot = () => {
+    for (let at = 0; at < depth; at++) if (!held[at]?.length) return at
+    let at = 0
+    for (let k = 1; k < depth; k++) if (named[k] < named[at]) at = k
+    return at
+  }
   const identity = {
     next,
     entries,
@@ -55,11 +66,7 @@ export function createWebgpuBindIdentity(depth = 1): WebgpuBindIdentity {
           named[at] = clock
           return false
         }
-      let at = held.length
-      if (at === depth) {
-        at = 0
-        for (let k = 1; k < depth; k++) if (named[k] < named[at]) at = k
-      }
+      const at = freeSlot()
       adoptEntries((held[at] ??= []), next)
       identity.slot = at
       named[at] = clock

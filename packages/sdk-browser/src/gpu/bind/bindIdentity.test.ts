@@ -51,6 +51,31 @@ test('a family holding two identities finds both again when its resources take t
   assert.equal(name(odd), true, 'the set given up is new again')
 })
 
+test('a new identity takes the first slot holding none: the slots fill from 0, after a clear too', () => {
+  const identity = createWebgpuBindIdentity(3)
+  const name = (resource: object) => {
+    identity.next.length = 0
+    identity.next.push(resource)
+    return identity.moved()
+  }
+  const [a, b, c, d] = [{}, {}, {}, {}]
+  name(a)
+  assert.equal(identity.slot, 0, 'the first identity named at the first slot')
+  name(b)
+  assert.equal(identity.slot, 1)
+  identity.clear()
+  name(c)
+  assert.equal(identity.slot, 0, 'all forgotten, the slots fill from 0 again')
+  name(d)
+  name(a)
+  assert.deepEqual([name(c), name(a), name(d)], [false, false, false], 'all three held')
+  assert.equal(identity.slot, 1)
+  identity.forget()
+  assert.equal(name(b), true)
+  assert.equal(identity.slot, 1, 'the slot forgotten, before the one named longest ago')
+  assert.equal(name(c), false, 'which is still held')
+})
+
 test('entry membership, binding numbers and buffer ranges all invalidate without a second resource list', () => {
   const identity = createWebgpuBindIdentity()
   const binding = { buffer: {} as GPUBuffer, offset: 0, size: 16 }
