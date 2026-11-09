@@ -10,6 +10,8 @@ import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 import { LoadedModel, placeModel, type ModelRecord } from './loadedModel.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { noModels } from './models.fixture.ts'
+import { helper } from '../../../api/helperFamily.ts'
+import { isHelper } from '../helperMark.ts'
 
 /** A character's graph as its loader builds it: a hips node at the top, a spine, a hand at the
  *  end of an arm whose pose is its matrix, and a body mesh that bends by hips, spine and hand. The
@@ -170,4 +172,22 @@ test('a node a socket hangs from is found once and carries it with the animation
   // Filed, the spine turns the arm up (the hand at 0, 2.05); straightened, the arm goes along x.
   assert.ok(near([at.x, at.y, at.z], [0.55, 1.5, 0]), `the sword follows the hand: ${at.toArray()}`)
   assert.deepEqual(model.skeleton.bones[3].position, [0.25, 0, 0], 'the rest is not the pose')
+})
+
+test('a skeleton helper draws a line from each node to its parent, following the animation', () => {
+  const { model } = character()
+  model.position.set(10, 0, 0)
+  const lines = helper.skeleton(model)
+  // The spine, the arm and the hand hang from a node of the file; the hips and the body do not.
+  assert.equal(lines.children.length, 3)
+  assert.equal(isHelper(lines), true, 'a mark a pick and a saved scene pass by')
+  const [, arm] = lines.children
+  const direction = () => new Vector3(0, 0, 1).applyQuaternion(arm.quaternion).toArray()
+  assert.ok(near(arm.position.toArray(), [0, 1.5, 0]), 'from the spine, in the model’s frame')
+  assert.ok(near(direction(), [0, 1, 0]) && near([arm.scale.z], [0.3]), 'up to the arm, as filed')
+  assert.ok(near(lines.position.toArray(), [10, 0, 0]), 'where the model stands')
+  // A clip writes the spine's pose, no frame between: the next update reads it.
+  model.getObjectByName('spine')!.rotation.set(0, 0, 0)
+  lines.update()
+  assert.ok(near(direction(), [1, 0, 0]), `along x once the spine is straight: ${direction()}`)
 })
