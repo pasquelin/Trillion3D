@@ -21,7 +21,6 @@ import {
   shadowsFogOf,
   transmitsOf,
   sunDiskTintOf,
-  DEFAULT_CLASSIC_CASCADES as CLASSIC,
 } from './fields.ts'
 import { sameSceneFog } from '../core/fog.ts'
 import { sameSceneAtmosphere } from '../core/atmosphere.ts'
@@ -82,7 +81,7 @@ export const sameLightRecord = (a: SceneLight, b: SceneLight) =>
 
 /** Two lights of the same kind, as strong, in the same unit, scattering and casting alike. */
 function sameStrength(a: SceneLight, b: SceneLight) {
-  return sameKindAndShares(a, b) && sameShadowing(a, b) && sameCascades(a, b)
+  return sameKindAndShares(a, b) && sameShadowing(a, b)
 }
 
 /** Two lights of the same kind, unit, scattering and shares of the surface response. */
@@ -116,19 +115,6 @@ function sameShadowing(a: SceneLight, b: SceneLight) {
     (a.hairDeepShadowLayerDistribution ?? 0.5) === (b.hairDeepShadowLayerDistribution ?? 0.5) &&
     (a.shadowBias ?? 0.5) === (b.shadowBias ?? 0.5) &&
     (a.shadowSlopeBias ?? 0.5) === (b.shadowSlopeBias ?? 0.5)
-  )
-}
-
-/** Two lights whose directional shadow cascades are cut alike. */
-function sameCascades(a: SceneLight, b: SceneLight) {
-  return (
-    (a.dynamicShadowCascades ?? CLASSIC.cascades) ===
-      (b.dynamicShadowCascades ?? CLASSIC.cascades) &&
-    (a.cascadeDistributionExponent ?? CLASSIC.exponent) ===
-      (b.cascadeDistributionExponent ?? CLASSIC.exponent) &&
-    (a.cascadeTransitionFraction ?? CLASSIC.transitionFraction) ===
-      (b.cascadeTransitionFraction ?? CLASSIC.transitionFraction) &&
-    (a.dynamicShadowDistance ?? CLASSIC.distance) === (b.dynamicShadowDistance ?? CLASSIC.distance)
   )
 }
 

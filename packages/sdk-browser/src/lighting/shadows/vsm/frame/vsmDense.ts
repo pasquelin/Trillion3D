@@ -1,11 +1,8 @@
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
+import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import { VSM_CM_PER_UNIT } from '../constants.ts'
-import {
-  DEFAULT_SUN_CASCADES,
-  cascadeCount,
-  type SunCascadeSettings,
-} from '../../classic/cascadeSplits.ts'
+import { cascadeCount, type SunCascadeSettings } from '../../classic/cascadeSplits.ts'
 import { viewCascadesOf } from '../../classic/classicView.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -34,16 +31,17 @@ import { vsmLocalShadowResolution, type VsmGateView } from '../localGate.ts'
 const data = new ArrayBuffer(DENSE_MAX_ENTRIES * DENSE_ENTRY_WORDS * 4)
 const words = new Uint32Array(data)
 const floats = new Float32Array(data)
-/** A sun's cascade settings: its own fields, the default of a sun for those it names none (`DEFAULT_SUN_CASCADES`), its distance in centimetres. */
-export const sunCascadesOf = (light: SceneLight): SunCascadeSettings => ({
-  cascades: light.dynamicShadowCascades ?? DEFAULT_SUN_CASCADES.cascades,
-  exponent: light.cascadeDistributionExponent ?? DEFAULT_SUN_CASCADES.exponent,
-  transitionFraction: light.cascadeTransitionFraction ?? DEFAULT_SUN_CASCADES.transitionFraction,
-  distance:
-    light.dynamicShadowDistance === undefined
-      ? DEFAULT_SUN_CASCADES.distance
-      : light.dynamicShadowDistance * VSM_CM_PER_UNIT,
-})
+/** A sun's cascade settings: its own near levels (`shadowOfLight`, each its default where the
+ *  record names none), its distance in centimetres. */
+export const sunCascadesOf = (light: SceneLight): SunCascadeSettings => {
+  const own = shadowOfLight(light)
+  return {
+    cascades: own.shadowCascades,
+    exponent: own.shadowCascadeExponent,
+    transitionFraction: own.shadowCascadeTransition,
+    distance: own.shadowDistance * VSM_CM_PER_UNIT,
+  }
+}
 
 /** The maps a classic sun's entry holds past its clipmap's levels: one for each cascade its light and the view give it (`vsmClipmapCascadeMap`); none in a virtual frame or an orthographic view, which draws no cascade. */
 export const cascadeMapCount = (light: SceneLight, shadows: ShadowValues, perspective: boolean) =>

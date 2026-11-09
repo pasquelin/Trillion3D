@@ -9,31 +9,32 @@ export type LightShadowParameters = LightShadowOptions
 declare module './light.ts' {
   interface Light {
     /** Directional only: how far from the eye, in metres, its shadow maps are asked to reach, scaled
-     *  by the view's `shadowDistanceScale`; 400. The edge of its near levels lies a little farther
-     *  (427.0 at the defaults), where the distance-field cascade begins; the shadow maps take every
-     *  cluster caster at any distance. A write reaches the world at once, and makes the light's
-     *  shadows again. */
+     *  by the view's `shadowDistanceScale`: a classic shadow (`shadowVirtualEnable` off) draws its
+     *  cascades that far. The edge of its near levels lies a little farther (427.0 at the
+     *  defaults), where the distance-field cascade begins. A write reaches the world at once, and
+     *  makes the light's shadows again. @defaultValue 400 */
     shadowDistance: number
     /** Directional only: the near levels its shadows are cut into, at most the view's
-     *  `shadowNearLevels`; 4. */
+     *  `shadowNearLevels`, a classic shadow's cascades at most `shadowCsmMaxCascades`.
+     *  @defaultValue 4 */
     shadowCascades: number
-    /** Directional only: how many times the span of the one before each near level takes; 3. */
+    /** Directional only: how many times the span of the one before each near level takes, from
+     *  1. @defaultValue 3 */
     shadowCascadeExponent: number
-    /** Directional only: the share of its span a near level overlaps into the next; 0.1. */
+    /** Directional only: the share of its span a near level overlaps into the next, a classic
+     *  cascade's fade into the next, 0 to 1. @defaultValue 0.1 */
     shadowCascadeTransition: number
-    /** Directional only: the far levels between its shadow distance and `farShadowDistance`; 0. */
-    farShadowCascades: number
-    /** Directional only: where its far levels end, in metres; 3000. */
-    farShadowDistance: number
     /** Directional only: whether the cascade of the distance fields follows its near levels, where
-     *  the scene has distance fields; on. */
+     *  the scene has distance fields. @defaultValue true */
     distanceFieldShadows: boolean
     /** Directional only: where that cascade ends, in metres, scaled by the view's
-     *  `distanceFieldDistanceScale`; 512. */
+     *  `distanceFieldDistanceScale`. @defaultValue 512 */
     distanceFieldShadowDistance: number
-    /** Directional only: how far, in metres, a ray of that cascade goes toward the light; 100. */
+    /** Directional only: how far, in metres, a ray of that cascade goes toward the light.
+     *  @defaultValue 100 */
     distanceFieldShadowTraceDistance: number
-    /** Directional only: the share of a pixel's depth a ray of that cascade starts off the surface by, over a fixed 2 cm; 0.003. */
+    /** Directional only: the share of a pixel's depth a ray of that cascade starts off the
+     *  surface by, over a fixed 2 cm. @defaultValue 0.003 */
     distanceFieldShadowRayStartOffsetDepthScale: number
   }
 }

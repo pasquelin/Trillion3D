@@ -186,9 +186,7 @@ traces through the tile's meshes. Meshes are tracked beside the cut's roots
 (`lighting/distanceField/objectTracker.ts`): placements of compiled meshes with a field, and the
 fields of the world DAG's HLOD cells (`lighting/distanceField/hlodObjects.ts`: a stand-in per cell
 and instance, placed only while the cut draws the cell's actor; the layer's `allowDistanceField` asks
-the compiler for them). No far level is drawn: the levels a light's `farShadowCascades` ask for are
-only counted (a light with some ends its near levels with the overlap and fades the cascade out by
-it). Settings: `shadowNearLevels`, `shadowOverlapScale`, `shadowFarField`
+the compiler for them). No far level is drawn, so a light has none to ask for. Settings: `shadowNearLevels`, `shadowOverlapScale`, `shadowFarField`
 (`packages/sdk-core/src/contracts/shadowOptions.ts`, `sunShadowOptions.ts`); growth, overlap's tenth
 and the 512 m are the light's (`packages/sdk-core/src/contracts/lightShadowOptions.ts`).
 

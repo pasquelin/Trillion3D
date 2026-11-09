@@ -4,7 +4,10 @@ A directional light's shadows follow the eye. A sun has a **shadow distance**: `
 metres, `400` by default, `true` the same, `false` or `0` none; scaled by the view
 (`shadowDistanceScale`). It lays the sun's shadow levels and the **edge** where its distance-field
 cascade begins; it does not leave a caster out of the shadow maps (every caster is cluster geometry
-and the maps take it at any distance). No distance-field shadow replaces it on the view.
+and the maps take it at any distance). No distance-field shadow replaces it on the view. A classic
+shadow (`shadowVirtualEnable` off) draws its cascades from these settings: `shadowCascades` of them
+(at most the view's `shadowCsmMaxCascades`) out to the distance, each `shadowCascadeExponent` times
+the one before, fading into the next over `shadowCascadeTransition` of its length.
 
 `farShadowCulling` decides whether the sun has a near edge and the distance-field cascade after it.
 Difference from the reference (UE 5.8): no switch for its far-shadow test, none per object.
@@ -15,10 +18,8 @@ level's overlap into the next when another follows. Levels are the sun's own set
 | Light option | Default | Meaning |
 | - | - | - |
 | `shadowCascades` | `4` | near levels the distance is cut into (at most the view's `shadowNearLevels`) |
-| `shadowCascadeExponent` | `3` | times the span of the previous level each takes |
-| `shadowCascadeTransition` | `0.1` | share of its span a level overlaps into the next |
-| `farShadowCascades` | `0` | far levels between the distance and `farShadowDistance`, while that is over a metre farther: counted, never drawn; a light with some ends its near levels with the overlap |
-| `farShadowDistance` | `3000` m | where those levels end |
+| `shadowCascadeExponent` | `3` (from 1) | times the span of the previous level each takes |
+| `shadowCascadeTransition` | `0.1` (0 to 1) | share of its span a level overlaps into the next |
 | `distanceFieldShadows` | `true` | whether the distance-field cascade follows the near levels |
 | `distanceFieldShadowDistance` | `512` m | where that cascade ends (`true` default, `false` none) |
 | `distanceFieldShadowTraceDistance` | `100` m | how far a ray of that cascade goes toward the light |
@@ -44,9 +45,9 @@ View settings, each also a `createWorld` option, resolved over the quality prese
 | `shadowNearLevels` | `10` (0 to 10) | most near levels; `0` leaves no edge: nothing is culled |
 | `shadowOverlapScale` | `1` (0 to 2) | factor on the overlap |
 | `shadowFarField` | `true` | whether the distance-field cascade follows the near levels, where the scene has distance fields |
-| `shadowMaxFarCascades` | `10` | most far levels a light may count (`farShadowCascades`) |
-| `shadowFarDistanceOverride` | `0` | metres, where far levels end for every light when above 0; no visible effect |
 | `distanceFieldDistanceScale` | `1` (0.0001 to 10000) | factor on every light's distance-field distance |
+
+No far level past the distance is drawn, by either shadow: a light has none to set.
 
 A distance-field cascade also needs the sun's `distanceFieldShadows` and meshes with distance fields
 (mesh build's `distanceField`, on by default). Without fields the edge is the distance (400 m).

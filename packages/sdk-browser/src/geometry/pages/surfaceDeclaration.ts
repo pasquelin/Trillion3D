@@ -168,8 +168,6 @@ export type SurfaceDeclaration = {
   readonly blending?: Blending
   readonly twoSidedPasses?: boolean
   readonly vertexColors?: boolean
-  readonly depthTest?: boolean
-  readonly depthWrite?: boolean
   readonly flatShading?: boolean
   /** The graph that computes the outputs in place of the parameters and maps; read by the families
    *  that draw the material's colour (`GRAPH_FAMILIES`, `surfaceRecord.ts`). */

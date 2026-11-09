@@ -12,15 +12,7 @@ test('a sky material a page makes declares the surface a compiled one does', () 
   const paint = material.meshBasic({ sky: true, color: 0x204060 })
   const made = hostSurface(paint),
     compiled = declareSurface({ family: 'basic', sky: true, color: paint.color })
-  const fields = [
-    'sky',
-    'lit',
-    'transparent',
-    'opacity',
-    'blending',
-    'depthTest',
-    'baseColor',
-  ] as const
+  const fields = ['sky', 'lit', 'transparent', 'opacity', 'blending', 'baseColor'] as const
   for (const field of fields) assert.deepEqual(made[field], compiled[field], field)
   assert.equal(made.sky, true)
   assert.equal(made.transparent, true, 'in the plan of what is blended, which the sky pass draws')

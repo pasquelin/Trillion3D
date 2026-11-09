@@ -231,7 +231,7 @@ fn cloudSampleStep(rel:vec3f,t:f32,norm:f32,spot:CloudSample,lights:CloudLights,
  let scattering=spot.albedo*spot.extinction;
  let air=cloudAirToLights(planetKm,lights);
  var shade=CloudEach(vec3f(1.0),vec3f(1.0));
- var sky=lights.sky*select(saturate(cloudTrace.sky.y+norm),spot.ambientOcclusion,cloudTrace.sky.z==1.0);
+ var sky=lights.sky*spot.ambientOcclusion;
  if(any(scattering>vec3f(0.0))){
   let seen=(*march).seen.transmittance;
   if(cloudMaterial.ground.x>0.5&&max(max(seen.x,seen.y),seen.z)>0.01){sky+=cloudGroundLight(rel,air,lights);}
@@ -306,8 +306,8 @@ const LIGHTS = wgslVariants((fromMap) =>
  *   light's own illuminance and a transmittance of one.
  * - The sky light, where the distant sky light lights the cloud, is the mean radiance of the sky
  *   the air keeps for the haze (with no air, the sky light's own diffuse light: `cloudDistantSky`,
- *   `traceExtraWgsl.ts`), times the material's occlusion, or, where the material gives none, the
- *   gradient of the cloud's underside (`undersideSkyLoss`).
+ *   `traceExtraWgsl.ts`), times the material's occlusion (`ambientOcclusion`), which the cloud
+ *   material always gives.
  * - Multiple scattering takes `count` orders; the order after another has its scattering, its
  *   extinction and its phase's share of the lobe each squared once more than the one before.
  * - The shadow toward a light is marched through the material from the point, its samples spread

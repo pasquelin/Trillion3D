@@ -33,9 +33,9 @@ world.modules.set('sky', { clouds: { rayMarchVolumeShadow: false } })
 world.skyQuality = { cloudShadowMap: true }
 ```
 
-**The sky light on the underside.** `undersideSkyLoss` (0.5, 0 to 1): share of the distant sky
-light a cloud's underside loses where its material gives no occlusion. The built-in material gives
-one (`ambientOcclusion`, 0.5), so it ignores the setting.
+**The sky light on the underside.** The cloud keeps its material's share of the distant sky light
+(`ambientOcclusion`, 0.5): the one cloud material always gives it, so the layer has no underside
+loss of its own (the reference's bottom occlusion, read only for a material that gives none).
 
 **The sun's shadow in the opaque scene.** `skyLightShadowFromOpaque` (off) acts on the capture's
 clouds as well as its sky: the clouds read the sun's shadow map where `cloudSampleLightShadowMap`

@@ -17,8 +17,6 @@ export const CLOUD_MEANINGS: Readonly<Record<keyof typeof CLOUD_RULES, string>> 
   groundAlbedo: "Colour of the ground's light the clouds bounce.",
   sunTintPerSample:
     "Whether the sun's colour through the air is taken at each sample of a ray, not once per ray.",
-  undersideSkyLoss:
-    "How much sky light the cloud's underside loses, 0 to 1, where the material gives no occlusion of its own.",
   viewSamplesScale:
     'Factor on the samples a view ray takes (96 at 1, at most the quality cap), from 0.05.',
   reflectionSamplesScale: 'Factor on the samples of a ray in a reflection, from 0.05.',

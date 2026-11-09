@@ -13,10 +13,8 @@ import type { ShadowValues } from './shadowOptions.ts'
  * distance is 0. A level's far end is extended by its span times `shadowCascadeTransition` times
  * `shadowOverlapScale`, its overlap into the next, unless it is the last of all.
  *
- * The edge is the far end of the last near level, extended when a cascade follows it: a far level
- * (the light's `farShadowCascades` while its `farShadowDistance` is more than a metre past its
- * shadow distance, at most the view's `shadowMaxFarCascades`) or the distance-field cascade. Where
- * the view's `farShadowCulling` is off there is none.
+ * The edge is the far end of the last near level, extended when the distance-field cascade follows
+ * it. Where the view's `farShadowCulling` is off there is none.
  *
  * The distance-field cascade is no longer traced on the view (the shadow maps draw every cluster at
  * any distance); it only counts for the edge. It is counted where the view's `shadowFarField` and
@@ -45,9 +43,6 @@ export function accumulatedScale(exponent: number, index: number, count: number)
   return before / total
 }
 
-/** The least a far cascade's span may be, in metres, for the light to have far levels. */
-const FAR_CASCADE_MIN_SPAN = 1
-
 /**
  * The cascades of a sun with the settings `light`, seen from a view whose near plane is `near`, under
  * the view's settings `view`; `distanceFields` is whether the scene has distance fields.
@@ -60,11 +55,6 @@ export function sunCascades(
 ): SunCascades {
   const reach = view.shadowNearLevels > 0 ? light.shadowDistance * view.shadowDistanceScale : 0
   const nearCount = reach > 0 ? Math.min(light.shadowCascades, view.shadowNearLevels) : 0
-  const farCount =
-    light.farShadowCascades > 0 &&
-    light.farShadowDistance - light.shadowDistance > FAR_CASCADE_MIN_SPAN
-      ? Math.min(view.shadowMaxFarCascades, light.farShadowCascades)
-      : 0
   const fieldReach =
     distanceFields && light.distanceFieldShadows
       ? light.distanceFieldShadowDistance * view.distanceFieldDistanceScale
@@ -74,7 +64,7 @@ export function sunCascades(
     view.distanceFieldShadowing &&
     view.distanceFieldShadowQuality > 0 &&
     (nearCount > 0 ? fieldReach > reach : fieldReach > 0)
-  const total = Math.max(nearCount + farCount, nearCount + (hasField ? 1 : 0))
+  const total = nearCount + (hasField ? 1 : 0)
   const overlap = light.shadowCascadeTransition * view.shadowOverlapScale
   const lastNear =
     near + accumulatedScale(light.shadowCascadeExponent, nearCount - 1, nearCount) * (reach - near)

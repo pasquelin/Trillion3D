@@ -33,11 +33,10 @@ type Slot = (slot: TableTextureSlot, colour: boolean) => Promise<Texture | null>
 type Params = Record<string, unknown>
 
 /** How a surface draws its alpha mode, at open and when a page changes it
- *  (`../../../api/materialValues.ts`): blended, it composes and writes no depth; masked, it cuts
- *  at `cutoff`; opaque, neither. */
+ *  (`../../../api/materialValues.ts`): blended, it composes; masked, it cuts at `cutoff`; opaque,
+ *  neither. */
 export const alphaModeFields = (mode: AlphaMode, cutoff: number) => ({
   transparent: mode === 'blend',
-  depthWrite: mode !== 'blend',
   alphaTest: mode === 'mask' ? cutoff : 0,
 })
 

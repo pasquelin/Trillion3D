@@ -49,27 +49,27 @@ test('two lights differ by a field and agree by its default', () => {
   assert.ok(!sameSceneLight(a, validateSceneLight(sun({ hairDeepShadowLayerDistribution: 0.9 }))))
 })
 
-test("a sun's classic cascade fields are kept when valid, refused when not, and count as part of the light", () => {
+test("a sun's classic cascades are its near levels, kept when valid, refused when not, and count as part of the light", () => {
   const plain = validateSceneLight(sun())
-  assert.equal(plain.dynamicShadowCascades, undefined)
+  assert.equal(plain.shadowCascades, undefined)
   const named = validateSceneLight(
     sun({
-      dynamicShadowCascades: 3,
-      cascadeDistributionExponent: 2,
-      cascadeTransitionFraction: 0.2,
-      dynamicShadowDistance: 100,
+      shadowCascades: 3,
+      shadowCascadeExponent: 2,
+      shadowCascadeTransition: 0.2,
+      shadowDistance: 100,
     }),
   )
-  assert.equal(named.dynamicShadowCascades, 3)
-  assert.equal(named.cascadeDistributionExponent, 2)
-  assert.equal(named.cascadeTransitionFraction, 0.2)
-  assert.equal(named.dynamicShadowDistance, 100)
-  assert.throws(() => validateSceneLight(sun({ dynamicShadowCascades: 2.5 })))
-  assert.throws(() => validateSceneLight(sun({ cascadeDistributionExponent: 0.5 })))
-  assert.throws(() => validateSceneLight(sun({ cascadeTransitionFraction: 1.5 })))
+  assert.equal(named.shadowCascades, 3)
+  assert.equal(named.shadowCascadeExponent, 2)
+  assert.equal(named.shadowCascadeTransition, 0.2)
+  assert.equal(named.shadowDistance, 100)
+  assert.throws(() => validateSceneLight(sun({ shadowCascades: 2.5 })))
+  assert.throws(() => validateSceneLight(sun({ shadowCascadeExponent: 0.5 })))
+  assert.throws(() => validateSceneLight(sun({ shadowCascadeTransition: 1.5 })))
   assert.equal(validateSceneLight(sun({ shadowBias: 1, shadowSlopeBias: 2 })).shadowSlopeBias, 2)
   assert.throws(() => validateSceneLight(sun({ shadowBias: 5 })))
   assert.ok(sameSceneLight(sun({ shadowBias: 0.5 }), sun()))
-  assert.ok(sameSceneLight(sun({ dynamicShadowCascades: 4 }), sun()))
-  assert.ok(!sameSceneLight(sun({ dynamicShadowCascades: 2 }), sun()))
+  assert.ok(sameSceneLight(sun({ shadowCascades: 4 }), sun()))
+  assert.ok(!sameSceneLight(sun({ shadowCascades: 2 }), sun()))
 })

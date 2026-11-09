@@ -79,8 +79,6 @@ export class Light extends Object3D {
   declare intensityUnits: LightUnits
   /** How far a point or spot light reaches; 0 means no limit. */
   declare distance: number
-  /** How fast the light fades with distance. */
-  declare decay: number
   /** Half the opening of a spot light's inner cone, in radians, where the light is whole; 0 by
    *  default, the light fades across the whole cone. Held a milliradian short of the outer cone. */
   declare innerConeAngle: number

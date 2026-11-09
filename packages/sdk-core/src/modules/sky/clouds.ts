@@ -36,9 +36,6 @@ const TRACING_MODES = ['layerEntry', 'eye'] as const
  * - `groundAlbedo` (0.4019778 linear grey): the ground's light the clouds bounce;
  * - `sunTintPerSample` (false): the sun's colour at each sample, not once
  *   per ray;
- * - `undersideSkyLoss` (0.5, 0 to 1): how much sky light the cloud's underside loses, where the
- *   material gives no occlusion of its own; the built-in material always gives one
- *   (`ambientOcclusion`), so no cloud of it reads the setting;
  * - `viewSamplesScale` (1), `reflectionSamplesScale` (1), `shadowSamplesScale` (1),
  *   `reflectionShadowSamplesScale` (1), each at least 0.05: the samples of a ray, of one in a
  *   reflection, of a shadow ray, of one in a reflection (at a scale of 1: 96, at most the quality's
@@ -62,7 +59,6 @@ export const CLOUD_RULES = /* @__PURE__ */ (() =>
     number('planetRadiusKm', 6360, [0.1, 10000]),
     colour('groundAlbedo', [0.4019778, 0.4019778, 0.4019778]),
     flag('sunTintPerSample', false),
-    number('undersideSkyLoss', 0.5, [0, 1]),
     number('viewSamplesScale', 1, atLeast(0.05)),
     number('reflectionSamplesScale', 1, atLeast(0.05)),
     number('shadowSamplesScale', 1, atLeast(0.05)),
@@ -101,12 +97,11 @@ export interface CloudPart {
 }
 
 /** The settings as the marcher is given them, in the order it reads them: distances in
- *  centimetres, sample counts, the sky light's bottom visibility, the air's fades inverted; and the
+ *  centimetres, sample counts, the air's fades inverted; and the
  *  quality's sample rules as the marcher reads them: the fewest and the clamped count, the inverse
  *  of the distance over which the count grows, the step over empty air. */
 function gpuValues(layer: SettingValues<typeof CLOUD_RULES>, quality: SkyQualityValues) {
   return {
-    undersideSkyKept: 1 - layer.undersideSkyLoss,
     farthestEntryCm: Math.max(0, CM_PER_KM * layer.farthestEntryKm),
     nearestStartCm: Math.max(0, CM_PER_KM * layer.nearestStartKm),
     nearestStartKm: Math.max(0, layer.nearestStartKm),

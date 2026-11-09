@@ -176,7 +176,7 @@ test('the shadow distance of a directional light is a finite number of metres, a
   for (const patch of [
     { shadowCascades: 2 },
     { distanceFieldShadows: false },
-    { farShadowCascades: 1 },
+    { shadowCascadeExponent: 2 },
   ])
     assert.equal(sameSceneLight(sun, { ...sun, ...patch }), false, JSON.stringify(patch))
   assert.equal(sameSceneLight(sun, { ...sun, shadowCascades: 4, shadowDistance: 400 }), true)

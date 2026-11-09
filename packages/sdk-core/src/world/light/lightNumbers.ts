@@ -16,7 +16,6 @@ import type { LightParameters } from './lightParameters.ts'
 export const NUMBERS = [
   'intensity',
   'distance',
-  'decay',
   'innerConeAngle',
   'outerConeAngle',
   'width',
@@ -74,7 +73,6 @@ function initialIntensity(kind: string, p: LightParameters) {
  *  weighed. The one table of them; a number of `LightNumber` left out of it is refused by the type. */
 const NUMBER_DEFAULTS: Record<Exclude<LightNumber, 'intensity'>, (kind: string) => number> = {
   distance: () => 0,
-  decay: () => 2,
   innerConeAngle: () => DEFAULT_INNER_CONE_ANGLE,
   outerConeAngle: () => DEFAULT_OUTER_CONE_ANGLE,
   width: () => RECT_SIDE,

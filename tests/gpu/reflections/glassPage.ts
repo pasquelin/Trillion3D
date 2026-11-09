@@ -46,7 +46,7 @@ export type GlassKind = 'blend' | 'transmission' | 'water'
 
 const glass = (color: number, kind: GlassKind) => {
   const surface = {
-    ...{ color, metalness: 1, roughness: 0.04, transparent: true, depthWrite: false },
+    ...{ color, metalness: 1, roughness: 0.04, transparent: true },
     side: G.DOUBLE_SIDE,
   }
   if (kind === 'blend') return G.standardSurface({ ...surface, opacity: 0.5 })

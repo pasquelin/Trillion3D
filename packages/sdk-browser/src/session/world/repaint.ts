@@ -24,8 +24,8 @@ import type {
 } from './materials/materials.ts'
 
 /** The parameters a session lays out when it opens, and so the only ones never written in place:
- *  `kind` its family, `transparent`, `blending` and `transmission` its pass, `side`, `depthTest`
- *  and `depthWrite` its pipeline, `vertexColors` which surface its wearers take,
+ *  `kind` its family, `transparent`, `blending` and `transmission` its pass, `side` its
+ *  pipeline, `vertexColors` which surface its wearers take,
  *  `transparentShadow` the translucent object shadows' casters (`materials/surface/transparentShadow.ts`),
  *  `allowNegativeEmissive` the program of its graph (`compileGraph`), `cloudFog`
  *  the programs of the blended pass (`blend/cloudFogText.ts`), `sky` the pass that draws it and the views
@@ -47,8 +47,6 @@ const LAYOUT = new Set([
   'blending',
   'transmission',
   'side',
-  'depthTest',
-  'depthWrite',
   'vertexColors',
   'transparentShadow',
   'allowNegativeEmissive',

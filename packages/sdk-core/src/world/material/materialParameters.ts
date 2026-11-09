@@ -159,9 +159,6 @@ export interface MaterialParameters {
   scale?: number
   /** Whether the geometry's per-vertex `color` tints the surface. */
   vertexColors?: boolean
-  /** Whether the surface writes its depth, hiding what is drawn after it. */
-  depthWrite?: boolean
-  /** Whether the surface hides behind what is already closer. */ depthTest?: boolean
   /** Whether the `emissive` output of the material's graph may be negative, taking light away: by default it is held at zero, as the other outputs are held to their range. @defaultValue false */ allowNegativeEmissive?: boolean
   /** The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn (the pixel is kept where the output is not below it). Left out, the material's own `alphaTest` where above 0 (a glTF material keeps its `alphaCutoff`), else 0.3333. @defaultValue 0.3333 */ opacityMaskClipValue?: number
   /** Whether the `opacityMask` output of the material's graph cuts by a dither of the output instead of a hard threshold, so that the temporal pass averages it into a limited translucency. @defaultValue false */ ditherOpacityMask?: boolean

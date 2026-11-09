@@ -40,7 +40,7 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
   })
   assert.deepEqual(resolveLightShadow({}), {
     ...{ shadowDistance: 400, shadowCascades: 4, shadowCascadeExponent: 3 },
-    ...{ shadowCascadeTransition: 0.1, farShadowCascades: 0, farShadowDistance: 3000 },
+    ...{ shadowCascadeTransition: 0.1 },
     ...{ distanceFieldShadows: true, distanceFieldShadowDistance: 512 },
     ...{
       distanceFieldShadowTraceDistance: 100,
@@ -69,7 +69,6 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
     'distanceFieldShadowTraceDistance',
   )
   refuses('distanceFieldShadowFullResolution', 'yes', /true or false/)
-  refuses('shadowMaxFarCascades', -1, /at least 0/)
   refuses('distanceFieldShadowObjectsPerTile', 0, /at least 1/)
   refuses('distanceFieldShadowCompactTiles', 'yes', /true or false/)
   refuses('distanceFieldShadowSnapResolution', 31, /from 32 to/)
@@ -84,7 +83,8 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
   for (const bad of [-1, NaN, Infinity, '400', {}])
     assert.throws(() => light({ shadowDistance: bad as never }), /shadowDistance: must be a finite/)
   assert.throws(() => light({ shadowCascades: 1.5 }), /shadowCascades: must be a whole number/)
-  assert.throws(() => light({ shadowCascadeExponent: -1 }), /at least 0/)
+  assert.throws(() => light({ shadowCascadeExponent: 0.5 }), /at least 1/)
+  assert.throws(() => light({ shadowCascadeTransition: 1.5 }), /from 0 to 1/)
   assert.throws(() => resolveLightShadow({ shadowDistanse: 1 }), /no field shadowDistanse/)
   assert.equal(LIGHT_SHADOW_RULES.shadowDistance.distance, true)
 })

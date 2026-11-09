@@ -35,8 +35,6 @@ export interface LightParameters
   castShadow?: boolean
   /** How far a point or spot light reaches; 0 means no limit. */
   distance?: number
-  /** How fast the light fades with distance; 2 is how real light fades. */
-  decay?: number
   /** Half the opening of a spot light's inner cone, in radians: the light is whole inside it; 0 by
    *  default, full on the axis only. */
   innerConeAngle?: number

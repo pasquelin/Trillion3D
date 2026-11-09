@@ -3,9 +3,11 @@
 // (`sunCascadesOf`), and moves no cached page.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_MAP_UNCACHED } from './constants.ts'
+import { VSM_CM_PER_UNIT, VSM_MAP_UNCACHED } from './constants.ts'
 import { createVsmClipmap } from './clipmap.ts'
 import { sunCascadesOf } from './frame/vsmFarShadow.ts'
+import { cascadeMapCount, sunCascadesOf as classicCascadesOf } from './frame/vsmDense.ts'
+import { DEFAULT_SUN_CASCADES } from '../classic/cascadeSplits.ts'
 import {
   resolveLightShadow,
   type LightShadowOptions,
@@ -97,4 +99,28 @@ test("a sun's far-shadow distance is the edge of its shadow distance, its settin
   assert.equal(edge({}, { ...sun, shadowDistance: 0 }), 0, 'a light of none')
   const lamp: SceneLight = { ...sun, kind: 'point', position: [0, 3, 0], range: 8 }
   assert.equal(edge({}, lamp), 0, 'a local light has no far-shadow distance')
+})
+
+test("a classic sun's cascades are its light's near levels: their count, growth, fade and distance", () => {
+  const sun: SceneLight = {
+    id: 'sun',
+    kind: 'directional',
+    direction: [0, -1, 0],
+    color: [1, 1, 1],
+    intensity: 1,
+    castsShadow: true,
+  }
+  assert.deepEqual(classicCascadesOf(sun), DEFAULT_SUN_CASCADES, 'none named: the defaults')
+  const own = {
+    ...sun,
+    ...{ shadowCascades: 2, shadowCascadeExponent: 2, shadowCascadeTransition: 0.2 },
+    shadowDistance: 100,
+  }
+  assert.deepEqual(classicCascadesOf(own), {
+    ...{ cascades: 2, exponent: 2, transitionFraction: 0.2 },
+    distance: 100 * VSM_CM_PER_UNIT,
+  })
+  const classic = resolveSettings(SHADOW_RULES, { shadowVirtualEnable: false })
+  assert.equal(cascadeMapCount(own, classic, true), 2, 'a map for each of its cascades')
+  assert.equal(cascadeMapCount({ ...own, shadowDistance: 0 }, classic, true), 0, 'none reached')
 })

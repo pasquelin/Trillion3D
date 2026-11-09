@@ -1,9 +1,11 @@
 import { fieldsOf, refusal } from './nameMatch.ts'
 import {
+  atLeast,
   countSetting as count,
   distanceSetting as distance,
   flagSetting as flag,
   nonNegativeSetting as nonNegative,
+  numberSetting as number,
   positiveSetting as positive,
   resolveSettings,
   rulesOf,
@@ -18,15 +20,17 @@ import {
  * directional light's alone. A light whose any of them changes is made again, its cached shadow
  * pages dropped, as the light a new `shadowDistance` makes (`lightCache.ts`). The view's settings
  * that shape the same shadows are `shadowOptions.ts`'; what they make of them, the far-shadow edge
- * and the distance-field cascade, `sunCascades.ts`.
+ * and the distance-field cascade, `sunCascades.ts`. The first four lay the cascades a classic
+ * shadow (`shadowVirtualEnable` off) draws the sun in (`cascadeSplits.ts`), as the reference's
+ * dynamic shadow distance, cascade count, distribution exponent and transition fraction do:
  *
  * - `shadowDistance` (400 metres): how far from the eye the light's shadow maps are asked to
  *   reach; `true` is the default, `false` none;
- * - `shadowCascades` (4): the near levels it is cut into, at most the view's `shadowNearLevels`;
- *   `shadowCascadeExponent` (3): how many times the span of the one before each takes;
- *   `shadowCascadeTransition` (0.1): the share of its span a level overlaps into the next;
- * - `farShadowCascades` (0) and `farShadowDistance` (3000 metres): the levels between its distance
- *   and this one, valid while the far distance is past the shadow distance by more than a metre;
+ * - `shadowCascades` (4): the near levels it is cut into, at most the view's `shadowNearLevels`
+ *   (a classic shadow's, `shadowCsmMaxCascades`); `shadowCascadeExponent` (3, from 1): how many
+ *   times the span of the one before each takes; `shadowCascadeTransition` (0.1, 0 to 1): the
+ *   share of its span a level overlaps into the next. No far level is drawn by either shadow, so
+ *   the light has none;
  * - `distanceFieldShadows` (on): whether the distance-field cascade is made, from the near levels'
  *   end to `distanceFieldShadowDistance` (512 metres), `true` the default, `false` none;
  * - `distanceFieldShadowTraceDistance` (100 metres): how far a ray of that cascade goes toward the light;
@@ -36,10 +40,8 @@ export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     distance('shadowDistance', 400),
     count('shadowCascades', 4, 0),
-    nonNegative('shadowCascadeExponent', 3),
-    nonNegative('shadowCascadeTransition', 0.1),
-    count('farShadowCascades', 0, 0),
-    distance('farShadowDistance', 3000),
+    { ...number('shadowCascadeExponent', 3, atLeast(1)), takes: 'a finite number of at least 1' },
+    number('shadowCascadeTransition', 0.1, [0, 1]),
     flag('distanceFieldShadows', true),
     distance('distanceFieldShadowDistance', 512),
     positive('distanceFieldShadowTraceDistance', 100, 'a finite number of metres above 0'),

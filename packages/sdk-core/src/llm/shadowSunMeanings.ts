@@ -31,10 +31,6 @@ export const SHADOW_SUN_MEANINGS: Readonly<Record<ShadowSunField, string>> = {
     "Factor from 0 to 2 on the share of its span a near level overlaps into the next (the light's shadowCascadeTransition, 0.1): it moves the edge of the far-shadow test past the shadow distance, where a cascade follows, and the length of the distance-field cascade's fades. The quality levels write 0, 0.25 and 0.8 below the top one and 1 at 'cinematic'.",
   shadowFarField:
     "Whether the cascade of the distance fields follows the near levels: where it does, the edge of the far-shadow test lies past the distance by the overlap of the last near level. With virtual shadow maps no sun shadow is traced against the distance fields of the view (the shadow maps draw the clusters, which every mesh of the engine is made of, at any distance); with classic ones (shadowVirtualEnable off) the cascade is traced. It needs the scene's meshes to have distance fields and the light's distanceFieldShadows. The quality levels turn it off at the two coarser ones and on at 'cinematic'.",
-  shadowMaxFarCascades:
-    'The most far levels a directional light may have, whatever its farShadowCascades: 10 by default, 0 gives it none. Far levels are counted, not drawn (the shadow maps take every cluster caster at any distance): a light with some ends its near levels with the overlap and lets the distance-field cascade fade out by it.',
-  shadowFarDistanceOverride:
-    'The far distance, in meters, of every directional light when above 0 (its farShadowDistance is read otherwise); 0, the default, none. It only moves where far levels end, and the engine draws none, so it has no visible effect.',
   distanceFieldDistanceScale:
     'Factor from 0.0001 to 10000 on the distanceFieldShadowDistance of every directional light: below 1 shortens the distance-field cascade, above 1 lengthens it.',
   distanceFieldShadowing:
