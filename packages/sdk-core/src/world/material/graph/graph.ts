@@ -16,6 +16,7 @@ import {
   type ClosureNodeInput,
 } from './closures.ts'
 import { graphError } from './valueType.ts'
+import type { FunctionData } from './functions.ts'
 
 /** A wire's source: the output `output` of the node `node`. */
 export interface Pin {
@@ -41,6 +42,8 @@ export interface GraphData {
   readonly values?: Record<string, number | readonly number[]>
   /** The closure tree (`closures.ts`), none for a surface of one closure wired on `outputs`. */
   readonly closures?: { readonly nodes: readonly ClosureNode[]; readonly root: number }
+  /** The material functions its call nodes run, by name (`functions.ts`). */
+  readonly functions?: Readonly<Record<string, FunctionData>>
 }
 
 /** The graphs made so far: each one's identity, which what keys a material by its graph reads. */
@@ -111,7 +114,8 @@ export class GraphStore {
       if (!(name in spec.props) || !sameKind(value, spec.props[name]))
         throw graphError(`${kind} has no property '${name}' of that kind`, { node: id, kind, name })
     for (const [name, pin] of Object.entries(inputs)) {
-      if (!spec.inputs.includes(name))
+      // A call's inputs are its function's (`calls.ts`), checked where it is made and flattened.
+      if (kind !== 'call' && !spec.inputs.includes(name))
         throw graphError(`${kind} has no input '${name}'`, { node: id, kind, name })
       this.assertPin(pin, id)
     }
@@ -145,7 +149,7 @@ export class GraphStore {
 
   /** Refuses a wire to a node or an output that does not exist, naming the node `reader` that
    *  reads it where one does. */
-  private assertPin(pin: Pin, reader?: number) {
+  protected assertPin(pin: Pin, reader?: number) {
     const node = this.nodes[pin?.node]
     if (
       !node ||

@@ -6,6 +6,7 @@ import { NOISE_HANDLERS } from './nodesNoise.ts'
 import { SCENE_HANDLERS } from './nodesScene.ts'
 import { SPARSE_VOLUME_HANDLERS } from './nodesSparseVolume.ts'
 import { TEXTURE_HANDLERS } from './nodesTexture.ts'
+import { FUNCTION_HANDLERS } from './nodesFunction.ts'
 import type { State } from './state.ts'
 import type { Value } from './value.ts'
 
@@ -16,6 +17,7 @@ const HANDLERS = {
   ...SCENE_HANDLERS,
   ...TEXTURE_HANDLERS,
   ...SPARSE_VOLUME_HANDLERS,
+  ...FUNCTION_HANDLERS,
 }
 
 /** The value of `node` before its output's component mask: the handler of its kind. */

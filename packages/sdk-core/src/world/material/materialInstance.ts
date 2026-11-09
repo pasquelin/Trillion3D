@@ -1,0 +1,137 @@
+import { createListeners } from '../../runtime/listeners.ts'
+import type { Material } from './material.ts'
+import type { MaterialGraph } from './graph/api.ts'
+import type { ParameterValue } from './graph/graph.ts'
+import { GraphInstance } from './graph/instance.ts'
+import { graphError } from './graph/valueType.ts'
+
+/** A material instance (`materialInstance`): a material, its parent named. */
+export type MaterialInstance = Material & {
+  /** The material it is an instance of: a material, or another instance. */
+  readonly parent: Material
+  /** Always `true`: tells an instance apart from a material of its own. */
+  readonly isMaterialInstance: true
+  /** Its graph: an instance of its parent's (`GraphInstance`), none while the parent wears none. */
+  readonly graph: GraphInstance | undefined
+}
+
+type Heard = Material['_listeners']
+
+/** Listeners that hear `source` only while one of them listens: an instance nobody hears is held
+ *  by nothing of its parent. */
+function relayListeners(source: () => Heard): Heard {
+  const own = createListeners()
+  const relay = () => own.emit()
+  const heard: Heard = {
+    get size() {
+      return own.size
+    },
+    subscribe(listener) {
+      const first = own.size === 0
+      own.subscribe(listener)
+      if (first) source().subscribe(relay)
+      return () => heard.unsubscribe(listener)
+    },
+    unsubscribe(listener) {
+      own.unsubscribe(listener)
+      if (own.size === 0) source().unsubscribe(relay)
+    },
+    emit: () => own.emit(),
+    clear() {
+      own.clear()
+      source().unsubscribe(relay)
+    },
+  }
+  return heard
+}
+
+/** The refusal of a field written to an instance: every field but its parameters is its
+ *  parent's. */
+const fieldRefused = (field: string) =>
+  graphError(
+    `an instance changes only its parameters (instance.graph.set): '${field}' is its parent’s`,
+    { field },
+  )
+
+/**
+ * AN INSTANCE OF A MATERIAL (Unreal's Material Instance): every field of `parent`, read where the
+ * parent holds it — a write to the parent is the instance's too —, and a graph that is an instance
+ * of the parent's (`GraphInstance`), its parameter values `values` written over the parent's. Its
+ * program is the parent's: it costs no compile and no pipeline; a value written to its graph
+ * (`instance.graph.set`) is written in place, as any parameter is. A field written to it is refused
+ * (`INVALID_MATERIAL`): what changes the program — a blend, a side, a graph — is the parent's to
+ * change.
+ *
+ * Nothing of the parent holds it while no mesh of a world wears it: its version is its own writes
+ * and the parent's, read when asked, and it hears the parent only while it is heard itself. Its
+ * copy (`clone`) is a material of its own holding its values.
+ */
+export function materialInstance(
+  parent: Material,
+  values: Readonly<Record<string, ParameterValue>> = {},
+): MaterialInstance {
+  if (!parent?.isMaterial) throw graphError('an instance needs a parent material')
+  if (!parent.graph && Object.keys(values).length)
+    throw graphError('an instance writes the parameters of its parent’s graph: it wears none')
+  let graph: GraphInstance | undefined
+  let writes = 0
+  const listeners = relayListeners(() => parent._listeners)
+  const heard = () => {
+    writes++
+    listeners.emit()
+  }
+  /** The instance of the parent's graph as it stands, made again over a graph the parent took
+   *  since, the values written kept. */
+  const graphOf = () => {
+    const from = parent.graph as MaterialGraph | undefined
+    if (graph?.parent === from) return graph
+    const kept = graph ? Object.fromEntries(graph.overrides) : values
+    graph?._listeners.unsubscribe(heard)
+    graph = from ? new GraphInstance(from, kept) : undefined
+    graph?._listeners.subscribe(heard)
+    return graph
+  }
+  graphOf()
+  const own: Record<string, () => unknown> = {
+    graph: graphOf,
+    version: () => writes + parent.version,
+    _listeners: () => listeners,
+    parent: () => parent,
+    isMaterialInstance: () => true,
+    dispose: () => () => {
+      graph?._listeners.unsubscribe(heard)
+      listeners.clear()
+    },
+  }
+  return new Proxy(parent, instanceTraps(own)) as unknown as MaterialInstance
+}
+
+/** The traps of an instance: a field `own` names read from it — its graph, its version, its
+ *  listeners —, any other from the parent; a write refused. */
+function instanceTraps(own: Record<string, () => unknown>): ProxyHandler<Material> {
+  const owned = (key: string | symbol): key is string =>
+    typeof key === 'string' && Object.hasOwn(own, key)
+  return {
+    get: (target, key, receiver) => (owned(key) ? own[key]() : Reflect.get(target, key, receiver)),
+    set: (_, key) => {
+      if (key === 'needsUpdate') return true
+      throw fieldRefused(String(key))
+    },
+    defineProperty: (_, key) => {
+      throw fieldRefused(String(key))
+    },
+    deleteProperty: (_, key) => {
+      throw fieldRefused(String(key))
+    },
+    ownKeys: (target) => {
+      const keys = Reflect.ownKeys(target)
+      return own.graph() && !keys.includes('graph') ? [...keys, 'graph'] : keys
+    },
+    getOwnPropertyDescriptor: (target, key) => {
+      if (key !== 'graph' && key !== 'version') return Reflect.getOwnPropertyDescriptor(target, key)
+      const value = own[key]()
+      if (value === undefined) return undefined
+      return { value, writable: true, enumerable: true, configurable: true }
+    },
+  }
+}

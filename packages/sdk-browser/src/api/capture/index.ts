@@ -1,4 +1,12 @@
 import { readySessionOf } from '../../session/world/session.ts'
+import { families } from '../../session/host/families.ts'
+import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
+import type { MaterialFunction } from '../../../../sdk-core/src/world/material/graph/functions.ts'
+import type { Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
+import type {
+  GraphNodePreview,
+  GraphNodePreviewOptions,
+} from '../../materials/graph/preview/previewRun.ts'
 
 /** The size of a capture, in pixels. */
 export type CaptureSize = {
@@ -50,5 +58,22 @@ export const capture = {
       .getContext('2d')!
       .putImageData(new ImageData(new Uint8ClampedArray(data.buffer), width, height), 0, 0)
     return page.convertToBlob({ type: p.type ?? 'image/png' })
+  },
+  /**
+   * A preview of one node of a material graph or function, with no world: the node's value at each
+   * pixel of a unit square — its texture coordinates the pixel's place, u right and v down —, as
+   * display bytes (sRGB) and as the values computed (`previewGraphNode`). Its program is compiled
+   * once a node and shape; it runs on a device of the previews' own, opened once, or `device`.
+   * @param graph - The graph, or the material function, that holds the node.
+   * @param pin - The node's output (the wire a node call gave).
+   * @param options - The width and height (64), the time (0) and the device.
+   */
+  async graphNode(
+    graph: MaterialGraph | MaterialFunction,
+    pin: Pin,
+    options?: GraphNodePreviewOptions,
+  ): Promise<GraphNodePreview> {
+    const code = await families.webgpu.load()
+    return code.previewGraphNode(graph, pin, options)
   },
 }
