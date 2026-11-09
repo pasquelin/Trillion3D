@@ -9,7 +9,6 @@
  * is. Lines, points and sprites are unlit: they wear a basic surface.
  */
 import { MATERIAL_COLOURS, Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import { isLightFunctionMaterial } from '../../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { composesWithBackground } from '../../../materials/surface/materialBlending.ts'
 import { physicalDeclaration, shadingFields } from './physicalSurface.ts'
@@ -117,18 +116,19 @@ function readingFields(material: Material, reading: SurfaceReading) {
  *  double-sided surface is unless its material asks two (`twoSidedPasses`). */
 export type SurfaceReading = 'faces' | 'lines' | 'sprite' | 'sheet'
 
-/** What a mesh draws with a material of a domain that has no surface — a light function's —: the
+/** What a mesh draws with a material of a domain its surface does not draw — a light function's, a
+ *  post-process material's, a volume or a decal past its first material (`domainNotDrawn.ts`) —: the
  *  default material, white and unlit, which a mesh made with no material wears. */
 const DEFAULT_MATERIAL = new Material('meshBasic')
 
 /** What a world material declares, with its maps and raster state, for what the mesh wearing it
- *  draws: a material of the light function domain is drawn as the default material. */
+ *  draws: a material of another domain than the surface is drawn as the default material. */
 function worldDeclaration(
   worn: Material,
   vertexColors: boolean,
   reading: SurfaceReading,
 ): SurfaceDeclaration {
-  const material = isLightFunctionMaterial(worn) ? DEFAULT_MATERIAL : worn
+  const material = worn.domain === 'surface' ? worn : DEFAULT_MATERIAL
   const family = KIND_FAMILIES[material.kind]
   const declared: Record<string, unknown> = family
     ? familyDeclaration(family, material, vertexColors)
