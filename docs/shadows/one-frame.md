@@ -21,6 +21,7 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    CPU boxes of what no placement says (a cell's objects and HLOD actor, a surface whose alpha
    changed, a deforming geometry) are same-format records in their own buffer
    (`invalidation/castBoxes.ts`, `invalidation/castInvalidation.ts`, `invalidation/castStale.ts`).
+
 2. The plan: clipmaps, local lights, map ids, projection data (`vsm/frameSetup.ts`,
    `vsm/clipmap.ts`, `vsm/localLight.ts`, `vsm/cacheManager.ts`). A local light takes maps only
    if it passes the gates of [Local lights' shadow gates](local-lights-shadow-gates-and-distant-lights.md#local-lights-shadow-gates-and-distant-lights).
@@ -54,7 +55,12 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    - Candidates (`render/renderCandidatesWgsl.ts`) keep what may cast: cut tables, the HLOD
      switch (`geometry/dag/shader/worldGateWgsl.ts`, `worldDraws`: an HLOD actor or cell objects
      the view does not draw cast nothing), the main view's filter, draw distances. The decode
-     makes their pages (`casters/casterFeed.ts`, `visibility/decode/`).
+     makes their pages (`casters/casterFeed.ts`, `visibility/decode/`), and the casters a
+     deformation moves are deformed right after it, in the same pass, to this image's pose
+     (`deformation/encode.ts`, `encodeDeformedCasters`): each view picks its own level of detail,
+     which the camera's passes, deforming only the clusters they draw, may never have deformed;
+     a cluster they deformed this image is not deformed again
+     ([GPU deformation](../engine/gpu-deformation.md#gpu-deformation)).
    - Cull (`render/renderCullWgsl.ts`, a thread a caster and a light), per map and mip view: cut
      rule on the cluster's errors projected by that view (`vsmRenderLodAt`, threshold times two to
      `shadowGeometryLodBias`, 0.5 by default); frustum (cluster's oriented box in the map's shifted
@@ -98,10 +104,10 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      where the map is redrawn whole; every held page with `shadowOcclusionFullUpdate`; between a
      view pass's halves and after the last pass.
    - Post pass: `dagPostNodes` (view-pass views only) tests held nodes against this frame's
-     pyramid; a node seen enters queue 0 and every level reruns. Their casters are made and
-     decoded (`vsmRenderCandidatesPostDone`); `vsmRenderCullPost` takes them through the level of
-     detail and this frame's pyramid; the second cull tests what the first held back and draws
-     what is visible.
+     pyramid; a node seen enters queue 0 and every level reruns. Their casters are made,
+     decoded and deformed (`vsmRenderCandidatesPostDone`); `vsmRenderCullPost` takes them
+     through the level of detail and this frame's pyramid; the second cull tests what the first
+     held back and draws what is visible.
    - Tests (`occlusionTestWgsl.ts`): pyramid level where the rect spans four texels, per page; a
      page unmapped at that mip hides it.
    - Without a previous frame each view pass culls once, no test. Toggling the setting redraws.
