@@ -14,6 +14,7 @@ import type { createSoftVertices } from '../soft/softVertices.ts'
 import type { createStepClock } from '../step/stepClock.ts'
 import type { createTileStreamer } from '../tiles/tiles.ts'
 import type { createPhysicsVehicles } from '../vehicles/vehicles.ts'
+import type { createPendingPushes } from './sessionPushes.ts'
 import type { createPhysicsView } from '../view.ts'
 
 /** The joints and vehicles `world.physics.add` holds: made once their bodies are simulated. */
@@ -34,6 +35,8 @@ export interface SessionParts {
   poses: ReturnType<typeof createPhysicsPoses>
   bodies: ReturnType<typeof createPhysicsBodies>
   joints: ReturnType<typeof createPhysicsJoints>
+  /** The forces and torques the page applied, sent by the next frame. */
+  pushes: ReturnType<typeof createPendingPushes>
   vehicles: ReturnType<typeof createPhysicsVehicles>
   soft: ReturnType<typeof createSoftVertices>
   view: ReturnType<typeof createPhysicsView>

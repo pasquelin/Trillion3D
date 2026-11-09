@@ -1,6 +1,7 @@
 // The command buffer: body creation with its shape, cooked shapes restored and released, removal
-// (its joints and vehicles first), teleport, kinematic moves, velocity, impulses, wake/freeze,
-// gravity; joints are `joints.cpp`'s, vehicles `vehicles.cpp`'s. Word layouts: `packages/sdk-core/src/physics/layout.ts`.
+// (its joints and vehicles first), teleport, kinematic moves, velocities, impulses (at the centre
+// of mass, at a point, angular), wake/freeze, gravity; joints are `joints.cpp`'s, vehicles
+// `vehicles.cpp`'s. Word layouts: `packages/sdk-core/src/physics/layout.ts`.
 #include "binding.h"
 #include "filters.h"
 #include "restore.h"
@@ -14,8 +15,15 @@ namespace trillion {
 
 namespace {
 
-/// Words of each fixed-size command, by opcode (layout.ts).
-constexpr uint32_t SIZES[] = {0, 0, 2, 9, 9, 5, 5, 2, 4, 3, 9, 3, 4};
+/// Words of each fixed-size command, by opcode (layout.ts); 0 for those read elsewhere.
+constexpr uint32_t SIZES[] = {0, 0, 2, 9, 9, 5, 5, 2, 4, 3, 9, 3, 4, 0, 0,
+                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 8};
+static_assert(sizeof(SIZES) / sizeof(SIZES[0]) == IMPULSE_AT + 1, "a size for every opcode");
+
+/// Whether `op` names one body by its slot, in a command of a fixed size.
+bool namesBody(uint32_t op) {
+  return (op >= REMOVE && op <= MATERIAL) || (op >= ANGULAR_VELOCITY && op <= IMPULSE_AT);
+}
 /** Adds in one batch past which the broad phase is rebuilt after it. */
 constexpr uint32_t BULK_ADDS = 256;
 
@@ -76,11 +84,103 @@ bool add(const uint32_t *w) {
   return true;
 }
 
+/// Runs command `w` on the body of slot `index`, held and of a kind the command moves.
+void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
+  World &world = trillion::world();
+  BodyInterface &bodies = world.system->GetBodyInterfaceNoLock();
+  switch (w[0]) {
+    case REMOVE:
+      removeBody(index);
+      break;
+    case TELEPORT:
+      if (slot.soft) teleportSoft(slot, vec3(w + 2), quat(w + 5));
+      else bodies.SetPositionAndRotation(slot.id, RVec3(vec3(w + 2)), quat(w + 5), EActivation::Activate);
+      break;
+    // Driven there over one of the page's fixed steps, the only step a body is ever moved by;
+    // in a run without a step it gets there over the next one.
+    case MOVE_KINEMATIC:
+      bodies.MoveKinematic(slot.id, RVec3(vec3(w + 2)), quat(w + 5), world.fixedStep);
+      break;
+    case VELOCITY:
+      bodies.SetLinearVelocity(slot.id, vec3(w + 2));
+      break;
+    case IMPULSE:
+      bodies.AddImpulse(slot.id, vec3(w + 2));
+      break;
+    case ANGULAR_VELOCITY:
+      bodies.SetAngularVelocity(slot.id, vec3(w + 2));
+      break;
+    case ANGULAR_IMPULSE:
+      bodies.AddAngularImpulse(slot.id, vec3(w + 2));
+      break;
+    case IMPULSE_AT:
+      bodies.AddImpulse(slot.id, vec3(w + 2), RVec3(vec3(w + 5)));
+      break;
+    case WAKE:
+      bodies.ActivateBody(slot.id);
+      break;
+    case GRAVITY_SCALE:
+      bodies.SetGravityFactor(slot.id, f32(w + 2));
+      if (slot.soft) holdSoft(slot);
+      break;
+    case FLAGS: {
+      // The continuous-collision bit moves a moving rigid body's motion quality at once.
+      bool ccd = ((slot.flags ^ w[2]) & CCD) != 0;
+      slot.flags = w[2];
+      if (ccd && !slot.soft && bodies.GetMotionType(slot.id) != EMotionType::Static)
+        bodies.SetMotionQuality(slot.id, (slot.flags & CCD) ? EMotionQuality::LinearCast : EMotionQuality::Discrete);
+      break;
+    }
+    default:  // MATERIAL
+      bodies.SetFriction(slot.id, f32(w + 2));
+      bodies.SetRestitution(slot.id, f32(w + 3));
+  }
+}
+
+/// Runs a command on the world rather than on one body — gravity, a shape let go of, the water's
+/// push, the view —: the words it takes, 0 when `w` is none of them.
+uint32_t worldCommand(const uint32_t *w) {
+  switch (w[0]) {
+    case GRAVITY:
+      trillion::world().system->SetGravity(vec3(w + 1));
+      holdSofts();
+      return 4;
+    case RELEASE:
+      releaseShape(w);
+      return RELEASE_WORDS;
+    case BUOYANCY:
+      return runBuoyancy(w);
+    case VIEW:
+      setView({vec3(w + 1), vec3(w + 4).NormalizedOr(Vec3(0, 0, -1)), f32(w + 7), f32(w + 8)});
+      return VIEW_WORDS;
+    default:
+      return 0;
+  }
+}
+
+/// Runs a command that names one body by its slot (`namesBody`): false on an error, set.
+bool bodyCommand(const uint32_t *w) {
+  World &world = trillion::world();
+  uint32_t op = w[0], index = w[1];
+  if (!namesBody(op)) return (world.error = BAD_COMMAND, false);
+  if (index >= world.slots.size()) return (world.error = UNKNOWN_BODY, false);
+  Slot &slot = world.slots[index];
+  // Commands the page wrote before it heard of a refused shape.
+  if (slot.refused) {
+    if (op == REMOVE) slot = Slot{};
+    return true;
+  }
+  if (!slot.used) return (world.error = UNKNOWN_BODY, false);
+  // A soft body is moved by its vertices alone, but for a teleport that carries them.
+  bool moves = op == MOVE_KINEMATIC || op == VELOCITY || op == IMPULSE || op >= ANGULAR_VELOCITY;
+  if (!(slot.soft && moves)) runOnBody(w, slot, index);
+  return true;
+}
+
 }  // namespace
 
 bool runCommands(const uint32_t *w, uint32_t count) {
   World &world = trillion::world();
-  BodyInterface &bodies = world.system->GetBodyInterfaceNoLock();
   const uint32_t *end = w + count;
   uint32_t added = 0;
   while (w < end) {
@@ -114,85 +214,16 @@ bool runCommands(const uint32_t *w, uint32_t count) {
       w += characterCommand(w);
       continue;
     }
-    if (op == GRAVITY) {
-      world.system->SetGravity(vec3(w + 1));
-      holdSofts();
-      w += 4;
-      continue;
-    }
     if (op == RESTORE) {
       if (!restoreShape(w)) return false;
       w += RESTORE_WORDS + (w[2] + 3) / 4;
       continue;
     }
-    if (op == RELEASE) {
-      releaseShape(w);
-      w += RELEASE_WORDS;
+    if (uint32_t words = worldCommand(w)) {
+      w += words;
       continue;
     }
-    if (op == BUOYANCY) {
-      w += runBuoyancy(w);
-      continue;
-    }
-    if (op == VIEW) {
-      setView({vec3(w + 1), vec3(w + 4).NormalizedOr(Vec3(0, 0, -1)), f32(w + 7), f32(w + 8)});
-      w += VIEW_WORDS;
-      continue;
-    }
-    uint32_t index = w[1];
-    if (op < REMOVE || op > MATERIAL) return (world.error = BAD_COMMAND, false);
-    if (index >= world.slots.size()) return (world.error = UNKNOWN_BODY, false);
-    Slot &slot = world.slots[index];
-    // Commands the page wrote before it heard of a refused shape.
-    if (slot.refused) {
-      if (op == REMOVE) slot = Slot{};
-      w += SIZES[op];
-      continue;
-    }
-    if (!slot.used) return (world.error = UNKNOWN_BODY, false);
-    // A soft body is moved by its vertices alone, but for a teleport that carries them.
-    if (slot.soft && (op == MOVE_KINEMATIC || op == VELOCITY || op == IMPULSE)) {
-      w += SIZES[op];
-      continue;
-    }
-    switch (op) {
-      case REMOVE:
-        removeBody(index);
-        break;
-      case TELEPORT:
-        if (slot.soft) teleportSoft(slot, vec3(w + 2), quat(w + 5));
-        else bodies.SetPositionAndRotation(slot.id, RVec3(vec3(w + 2)), quat(w + 5), EActivation::Activate);
-        break;
-      // Driven there over one of the page's fixed steps, the only step a body is ever moved by;
-      // in a run without a step it gets there over the next one.
-      case MOVE_KINEMATIC:
-        bodies.MoveKinematic(slot.id, RVec3(vec3(w + 2)), quat(w + 5), world.fixedStep);
-        break;
-      case VELOCITY:
-        bodies.SetLinearVelocity(slot.id, vec3(w + 2));
-        break;
-      case IMPULSE:
-        bodies.AddImpulse(slot.id, vec3(w + 2));
-        break;
-      case WAKE:
-        bodies.ActivateBody(slot.id);
-        break;
-      case GRAVITY_SCALE:
-        bodies.SetGravityFactor(slot.id, f32(w + 2));
-        if (slot.soft) holdSoft(slot);
-        break;
-      case FLAGS: {
-        // The continuous-collision bit moves a moving rigid body's motion quality at once.
-        bool ccd = ((slot.flags ^ w[2]) & CCD) != 0;
-        slot.flags = w[2];
-        if (ccd && !slot.soft && bodies.GetMotionType(slot.id) != EMotionType::Static)
-          bodies.SetMotionQuality(slot.id, (slot.flags & CCD) ? EMotionQuality::LinearCast : EMotionQuality::Discrete);
-        break;
-      }
-      default:  // MATERIAL
-        bodies.SetFriction(slot.id, f32(w + 2));
-        bodies.SetRestitution(slot.id, f32(w + 3));
-    }
+    if (!bodyCommand(w)) return false;
     w += SIZES[op];
   }
   // Bodies added in bulk leave the broad phase tree unbalanced: rebuilt once, after the batch.

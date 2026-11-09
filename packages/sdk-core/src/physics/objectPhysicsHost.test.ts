@@ -7,10 +7,10 @@ import { ObjectPhysics, type ContactEvent, type PhysicsHost } from './objectPhys
 function host() {
   const calls: unknown[][] = []
   const value = Object.fromEntries(
-    ['rebuild', 'tune', 'velocity', 'impulse', 'wake', 'flagged'].map((name) => [
-      name,
-      (...args: unknown[]) => calls.push([name, ...args]),
-    ]),
+    [
+      ...['rebuild', 'tune', 'velocity', 'impulse', 'wake', 'flagged'],
+      ...['angularVelocity', 'force', 'torque'],
+    ].map((name) => [name, (...args: unknown[]) => calls.push([name, ...args])]),
   ) as unknown as PhysicsHost
   return { calls, value }
 }
@@ -69,6 +69,53 @@ test('an impulse reaches the simulation as three numbers, given so or as a vecto
   body.velocity.set(2, 3, 4)
   assert.ok(calls.length > 0)
   assert.ok(calls.every(([name, of]) => name === 'velocity' && of === body))
+})
+
+test('a force, a torque and a written spin reach the host; detached, they reach nothing', () => {
+  const body = new ObjectPhysics('dynamic'),
+    { calls, value } = host()
+  body._host = value
+  const [force, point, torque] = [
+    { x: 1, y: 0, z: 0 },
+    { x: 0, y: 2, z: 0 },
+    { x: 0, y: 3, z: 0 },
+  ]
+  body.applyForce(force)
+  body.applyForce(force, point)
+  body.applyTorque(torque)
+  assert.deepEqual(calls, [
+    ['force', body, force, null],
+    ['force', body, force, point],
+    ['torque', body, torque],
+  ])
+  calls.length = 0
+  body.angularVelocity.set(0, 2, 0)
+  assert.ok(calls.length > 0)
+  assert.ok(calls.every(([name, of]) => name === 'angularVelocity' && of === body))
+  const detached = new ObjectPhysics('dynamic')
+  detached.applyForce(force, point)
+  detached.applyTorque(torque)
+  detached.angularVelocity.set(1, 2, 3)
+  assert.deepEqual([...detached.angularVelocity.elements], [1, 2, 3], 'kept')
+})
+
+test('the spin is read beside the velocity from the last step of its slot: its last three numbers', () => {
+  const body = new ObjectPhysics('dynamic'),
+    { value } = host()
+  const state = {
+    asleep: new Uint8Array(1),
+    stamp: new Uint32Array([1]),
+    velocity: new Float32Array([1, 2, 3, 4, 5, 6]),
+  }
+  body._attach(value, 0, state)
+  assert.deepEqual([...body.angularVelocity.elements], [0, 0, 0], 'no step since it was attached')
+  state.stamp[0]++
+  assert.deepEqual([...body.angularVelocity.elements], [4, 5, 6])
+  assert.deepEqual([...body.velocity.elements], [1, 2, 3])
+  state.velocity.set([7, 8, 9], 3)
+  state.stamp[0]++
+  body._detach()
+  assert.deepEqual([...body.angularVelocity.elements], [7, 8, 9], 'the last step, read on leaving')
 })
 
 test('the velocity is read from the last step that wrote the slot; detached, the last read is kept', () => {

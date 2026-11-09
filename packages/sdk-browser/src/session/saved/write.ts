@@ -207,7 +207,11 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
   if ((o as { isGroup?: boolean }).isGroup) saved.kind = 'group'
   if (mesh.isMesh) saveMesh(saved, mesh, tables)
   if (lamp.isLight) saved.light = saveLight(lamp, tables)
-  if (model.isLoadedModel) saved.model = { url: model.record.manifestUrl }
+  if (model.isLoadedModel)
+    saved.model = {
+      url: model.record.manifestUrl,
+      ...(model.collision === false && { collision: false as const }),
+    }
   if (volume.isWaterExclusionVolume) {
     saved.waterExclusion = { mode: volume.mode, bodies: [] }
     tables.volumes.push([saved, volume])

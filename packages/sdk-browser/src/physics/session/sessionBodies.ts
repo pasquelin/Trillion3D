@@ -5,11 +5,13 @@ import { createPhysicsBodies } from '../bodies/bodies.ts'
 import { createPhysicsJoints } from '../joints/joints.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { createSessionHost } from './sessionHost.ts'
+import { createPendingPushes } from './sessionPushes.ts'
 import type { SessionState } from './sessionLink.ts'
 import type { WantedPhysics } from './sessionParts.ts'
 
-/** The drawn poses, the simulated bodies and their joints: a body the host reports changed goes
- *  to `stale`, and the scene is reconciled before the next frame. */
+/** The drawn poses, the simulated bodies and their joints, and the forces the page applied, for the
+ *  next frame: a body the host reports changed goes to `stale`, and the scene is reconciled before
+ *  the next frame. */
 export function createSessionBodies(
   parts: {
     writer: CommandWriter
@@ -23,6 +25,7 @@ export function createSessionBodies(
   wanted: WantedPhysics,
 ) {
   const { writer, budget, root, step, stale, s, invalidate } = parts
+  const pushes = createPendingPushes()
   const host = createSessionHost(
     writer,
     () => bodies.meshes,
@@ -31,6 +34,7 @@ export function createSessionBodies(
       s.dirty = true
     },
     invalidate,
+    pushes,
   )
   const poses = createPhysicsPoses(budget.bodies, root, step)
   const bodies = createPhysicsBodies(writer, budget, host, root, poses.state, step)
@@ -41,5 +45,5 @@ export function createSessionBodies(
     bodies.retire(index)
     s.dirty = true
   }
-  return { poses, bodies, joints, retire }
+  return { poses, bodies, joints, retire, pushes }
 }

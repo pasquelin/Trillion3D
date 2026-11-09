@@ -3,17 +3,21 @@ import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
 import { flagsOf } from '../bodies/bodies.ts'
 import type { Bodied } from '../bodies/bodied.ts'
+import type { createPendingPushes } from './sessionPushes.ts'
 
 /**
  * What a session's bodies call when the page changes one (`mesh.physics`): each change becomes a
- * command for the next frame, and the frame is asked for. `meshes` are the session's bodies;
- * `rebuild` marks one to be rebuilt (`null`: the body is gone, the scene is reconciled all the same).
+ * command for the next frame, and the frame is asked for; a force or a torque waits in `pushes`
+ * for the frame that sends it, which knows the time it acts over. `meshes` are the session's
+ * bodies; `rebuild` marks one to be rebuilt (`null`: the body is gone, the scene is reconciled all
+ * the same).
  */
 export function createSessionHost(
   writer: CommandWriter,
   meshes: () => readonly (Bodied | null)[],
   rebuild: (mesh: Bodied | null) => void,
   invalidate: () => void,
+  pushes: ReturnType<typeof createPendingPushes>,
 ): PhysicsHost {
   return {
     rebuild(body) {
@@ -38,6 +42,18 @@ export function createSessionHost(
     },
     impulse(body, x, y, z) {
       writer.impulse(body._index, [x, y, z])
+      invalidate()
+    },
+    angularVelocity(body) {
+      writer.angularVelocity(body._index, body.angularVelocity.elements)
+      invalidate()
+    },
+    force(body, force, point) {
+      pushes.force(body, force, point)
+      invalidate()
+    },
+    torque(body, torque) {
+      pushes.torque(body, torque)
       invalidate()
     },
     wake(body) {

@@ -29,17 +29,23 @@ export function createStepClock(step: number) {
       return steps
     },
     drawn: drawn as DrawnTime,
+    /** The simulated seconds the last frame moved the clock by, the time dropped not counted: what
+     *  a force the page applied acts over (`../session/sessionPushes.ts`). */
+    advanced: 0,
     /** A frame `seconds` after the last: it is drawn where the clock stood, and its simulated time
      *  is owed, the clock never past the page's step `limit`: there it waits, the time beyond
      *  dropped. Returns the steps it adds. */
     frame(seconds: number, limit = Infinity) {
       ;[drawn.step, drawn.owed] = [steps - 1, owed]
+      clock.advanced = 0
       if (clock.paused || !(seconds > 0) || steps >= limit) return 0
+      const before = owed
       owed = Math.min(owed + seconds * clock.timeScale, MAX_CATCH_UP_STEPS * step)
       let taken = 0
       for (; owed >= step; taken++) owed -= step
       if (steps + taken >= limit) [taken, owed] = [limit - steps, 0]
       steps += taken
+      clock.advanced = taken * step + owed - before
       return taken
     },
     /** Simulated seconds from the page's step `from` to the time drawn, 0 before it. */
