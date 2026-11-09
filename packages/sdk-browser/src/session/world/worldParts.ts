@@ -69,7 +69,10 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     },
   )
   const scene = new Scene(loader)
-  const views = createWorldViews({ canvas, pixelRatio: options.pixelRatio, invalidate })
+  const views = createWorldViews({
+    ...{ canvas, pixelRatio: options.pixelRatio, invalidate },
+    guides: () => switches.guides,
+  })
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmarkOf(device))
   const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
   const runtime = worldRuntimeOf({

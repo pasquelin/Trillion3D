@@ -9,11 +9,32 @@ import { canvasRay } from './raycast.ts'
 const box = { left: -1, right: 3, top: 3, bottom: -1 }
 const drawn = (camera: Camera, width: number, height: number) => {
   const session = hostFramingCamera(50, 1, 0.1, 100)
-  followPageCamera(() => camera, { width, height } as HTMLCanvasElement)(session)
+  followPageCamera(
+    () => camera,
+    { width, height } as HTMLCanvasElement,
+    () => undefined,
+  )(session)
   // The box is handed on as declared and fitted where a projection is composed.
   const [x, y, w, h] = drawnView(session.orthographic!, session.aspect, 1)
   return { left: x - w, right: x + w, top: y + h, bottom: y - h }
 }
+
+test('the main view over a rectangle of its canvas draws its camera at the rectangle’s shape', () => {
+  const session = hostFramingCamera(50, 1, 0.1, 100)
+  const canvas = {
+    width: 800,
+    height: 400,
+    clientWidth: 400,
+    clientHeight: 200,
+  } as HTMLCanvasElement
+  const left = { x: 0, y: 0, width: 100, height: 200 }
+  followPageCamera(
+    () => new Camera('perspective'),
+    canvas,
+    () => left,
+  )(session)
+  assert.equal(session.aspect, 0.5)
+})
 
 test('an orthographic camera fitted to the aspect keeps its height and centre at any canvas shape', () => {
   const camera = new Camera('orthographic', { ...box, fitAspect: true })

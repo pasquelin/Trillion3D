@@ -15,13 +15,15 @@ import type { GuideEntry } from './guidePack.ts'
 /** Segments of one colour and width, two ends of three numbers each; a point is a segment whose
  *  two ends are the same. `vertices` is what the ceiling counts: two per segment, one per point.
  *  A piece of `faces` holds triangles instead, three corners each, in its colour, `width` unread,
- *  three vertices a triangle. */
+ *  three vertices a triangle, as opaque as `opacity` says (1 unset): below 1, blended over what is
+ *  drawn. */
 export interface GuidePiece {
   ends: Float64Array
   color: number
   width: number
   vertices: number
   faces?: boolean
+  opacity?: number
 }
 
 const inverse = new Float64Array(16),
@@ -55,8 +57,9 @@ export function meshTriangles(mesh: Mesh, frame: Float64Array) {
 }
 
 /** The piece of `mesh`, its positions in the frame `local` takes them to: its corners read as its
- *  primitive reads them — segments, dots (two equal ends), or triangles when `faces` is asked —,
- *  none for a mesh of no position or a primitive not drawn so. */
+ *  primitive reads them — segments, dots (two equal ends), or triangles when `faces` is asked, as
+ *  opaque as a `transparent` material's `opacity` —, none for a mesh of no position or a primitive
+ *  not drawn so. */
 function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
   const solid = mesh.primitive === 'triangles'
   if (mesh.primitive === 'sprite' || (solid && !faces)) return undefined
@@ -64,8 +67,17 @@ function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
   if (!position?.count) return undefined
   if (solid) {
     const ends = meshTriangles(mesh, local)
-    const color = (firstMaterial(mesh.material) as Material).color.getHex()
-    return { ends, color, width: 0, vertices: ends.length / 3, faces: true }
+    const material = firstMaterial(mesh.material) as Material
+    // A see-through material is blended at its opacity, as the scene would draw it.
+    const opacity = material.transparent ? material.opacity : 1
+    return {
+      ends,
+      color: material.color.getHex(),
+      width: 0,
+      vertices: ends.length / 3,
+      faces: true,
+      opacity,
+    }
   }
   const corners = cornersOf(mesh, position.count)
   const points = mesh.primitive === 'points'

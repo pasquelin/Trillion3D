@@ -42,6 +42,33 @@ test('public resize sizes the page canvas the engine presents into, once it show
   drawingWithdrawn(canvas)
 })
 
+test('the main view over a rectangle of its canvas is drawn at its size and shape, and placed there', () => {
+  const canvas = { width: 0, height: 0, clientWidth: 20, clientHeight: 10 } as HTMLCanvasElement
+  const viewport: [number, number] = [0, 0]
+  const camera = { aspect: 0, updateProjectionMatrix: () => {} }
+  const placed: unknown[] = []
+  const api = createExplorerViewportApi({
+    check: () => {},
+    engine: { placeMain: (rect: unknown) => placed.push(rect) } as never,
+    setCapturingSurface: () => {},
+    camera: camera as never,
+    canvas,
+    viewport,
+    options: { manifestUrl: '', pixelRatio: 2 },
+  })
+  api.resize(20, 10)
+  assert.deepEqual([viewport, placed.at(-1)], [[40, 20], undefined], 'the whole canvas')
+  api.placeMain({ x: 10, y: 0, width: 10, height: 10 })
+  assert.deepEqual(viewport, [20, 20], 'its rectangle’s pixels')
+  assert.equal(camera.aspect, 1, 'its camera at the rectangle’s shape')
+  assert.deepEqual(placed.at(-1), { x: 20, y: 0, width: 20, height: 20 }, 'presented there')
+  Object.assign(canvas, { clientWidth: 40 })
+  api.resize(40, 10)
+  assert.deepEqual(viewport, [20, 20], 'a resized canvas keeps the rectangle')
+  api.placeMain(undefined)
+  assert.deepEqual([viewport, placed.at(-1), camera.aspect], [[80, 20], undefined, 4])
+})
+
 // THE CAPTURE VIEW IS AIMED AT A REAL HOST POINT.
 //
 // `captureSurfaceView` clones the live camera and aims it at the pose's target. A host's vector

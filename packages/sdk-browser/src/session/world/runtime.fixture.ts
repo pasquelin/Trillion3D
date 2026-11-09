@@ -48,6 +48,7 @@ export const runtimeOf = (
     ready: () => ready,
     open,
     camera: () => new Camera('perspective'),
+    viewport: () => undefined,
     options: () => ({ manifestUrl: '' }),
     opened: () => {},
     frame: () => {},

@@ -5,6 +5,7 @@ import { poseNamed } from '../../scene/host/world/moveByName.ts'
 import { createWorldRaycast } from './raycast.ts'
 import type { Engine } from '../engine/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
+import type { ViewRect } from './views.ts'
 
 /**
  * A world's moves by name, and the methods it exposes over the nodes of its scene.
@@ -50,6 +51,8 @@ export function worldSceneMethods(
     /** Whether the world holds a live session once its opening is through. */
     opened(): Promise<boolean>
   },
+  /** The rectangle of the canvas the main view is drawn over (`world.viewport`). */
+  viewport: () => ViewRect | undefined,
 ) {
   return {
     /** A promise of the nearest object under a canvas point (CSS pixels) or along a world ray, or
@@ -62,6 +65,7 @@ export function worldSceneMethods(
       () => runtime.explorer?.engine,
       () => runtime.models,
       () => runtime.opened(),
+      viewport,
     ),
     /**
      * Moves the node `nodeName` so that its world pose is `matrix`: a node the page does not keep

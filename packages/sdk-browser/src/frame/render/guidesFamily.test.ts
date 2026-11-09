@@ -9,6 +9,7 @@ test("a WebGPU world that shows no guide never fetches the guides' code", async 
   const guides = createGuideSet()
   const rt = {
     gpu: { displayView: {}, depthView: {} },
+    run: {},
     context: { guides },
   } as unknown as WebgpuPagesRuntime
   const noGpu = {} as never

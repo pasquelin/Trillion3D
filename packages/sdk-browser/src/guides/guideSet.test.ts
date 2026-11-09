@@ -63,13 +63,17 @@ test('a handle hides, moves and leaves; every change asks for a frame', () => {
 test('packing is rebuilt only when the set changed', () => {
   const guides = createGuideSet()
   guides.points({ positions: [1, 2, 3], size: 6 })
-  const first = guides.pack()
-  assert.equal(guides.pack(), first)
+  const first = guides.pack(),
+    { stamp, data } = first
+  assert.equal(guides.pack().stamp, stamp, 'not packed again')
   assert.deepEqual([...first.data.subarray(0, 6)], [1, 2, 3, 1, 2, 3], 'a point: both ends alike')
   assert.equal(first.data[7], 6, 'its size is its width')
   guides.clear()
-  assert.notEqual(guides.pack(), first)
+  assert.notEqual(guides.pack().stamp, stamp)
   assert.equal(guides.pack().count, 0)
+  guides.points({ positions: [4, 5, 6] })
+  assert.equal(guides.pack(), first, 'packed in place, nothing allocated')
+  assert.equal(guides.pack().data, data, 'into the arrays it holds while they fit')
 })
 
 test('a helper is read as guides: its segments in its colour, placed where it stands', () => {
@@ -98,10 +102,10 @@ test('re-placing a guide at the pose it holds moves nothing, so a held frame sta
   const pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1]
   const line = guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setTransform(pose)
   const revision = guides.revision,
-    packed = guides.pack()
+    packed = guides.pack().stamp
   line.setTransform(pose).setTransform({ elements: Float32Array.from(pose) })
   assert.equal(guides.revision, revision, 'the same matrix, as numbers or as a matrix')
-  assert.equal(guides.pack(), packed, 'nothing packed again')
+  assert.equal(guides.pack().stamp, packed, 'nothing packed again')
   line.setTransform([...pose.slice(0, 12), 5, 6, 8, 1])
   assert.equal(guides.revision, revision + 1, 'a moved guide still moves the revision')
   assert.equal(asked, 3)
@@ -117,11 +121,11 @@ test('a guide added from a node follows it, and moves nothing while it stands st
   parent.position.set(2, 0, 0)
   parent.add(box)
   guides.add(box)
-  const first = guides.pack(),
+  const first = guides.pack().stamp,
     revision = guides.revision
-  assert.deepEqual([...first.anchor], [2, 0, 0], 'placed where the node stands when added')
+  assert.deepEqual([...guides.pack().anchor], [2, 0, 0], 'placed where the node stands when added')
   guides.follow()
-  assert.equal(guides.pack(), first, 'a node standing still packs nothing again')
+  assert.equal(guides.pack().stamp, first, 'a node standing still packs nothing again')
   assert.equal(guides.revision, revision)
   parent.position.set(4, 0, 0)
   assert.equal(guides.revision, revision, 'reading the set moves nothing: the frame follows')
@@ -179,9 +183,10 @@ test('a mesh read with its faces, in the foreground, packs its triangles after t
   assert.deepEqual([inScene.count, inScene.corners], [1, 0], 'the scene’s segment')
   assert.deepEqual([inFront.count, inFront.corners], [0, 36], 'twelve triangles in front')
   assert.equal(guides.vertexCount, 2 + 36)
+  const front = inFront.stamp
   scene.setVisible(false)
   assert.equal(guides.pack().count, 0)
-  assert.equal(guides.pack(true), inFront, 'the foreground, apart, not packed again')
+  assert.equal(guides.pack(true).stamp, front, 'the foreground, apart, not packed again')
   // Read without its faces, a triangle mesh draws nothing, as before.
   guides.clear()
   guides.add(group)
@@ -194,11 +199,11 @@ test('a guide of the foreground that follows its node repacks its layer alone: t
   const node = new Group()
   node.add(object.mesh(geometry.box(1, 1, 1)))
   guides.add(node, { faces: true, foreground: true })
-  const grid = guides.pack(),
-    front = guides.pack(true)
+  const grid = guides.pack().stamp,
+    front = guides.pack(true).stamp
   node.position.set(3, 0, 0)
   guides.follow()
-  assert.equal(guides.pack(), grid, 'the scene’s layer not packed again')
-  assert.notEqual(guides.pack(true), front)
+  assert.equal(guides.pack().stamp, grid, 'the scene’s layer not packed again')
+  assert.notEqual(guides.pack(true).stamp, front)
   assert.deepEqual([...guides.pack(true).anchor], [3, 0, 0], 'the foreground at its own anchor')
 })

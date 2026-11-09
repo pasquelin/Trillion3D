@@ -4,6 +4,7 @@ import type { ResolvedAtmosphere } from '../../../../sdk-core/src/scene/core/atm
 import type { SceneToneMapping } from '../../../../sdk-core/src/scene/core/environment.ts'
 import type { SceneExposure } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import type { ViewRect } from './views.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { openMeasuredWorld, MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
@@ -17,6 +18,9 @@ export type WorldRuntimeInputs = {
   canvas: HTMLCanvasElement
   scene: Scene
   camera: () => Camera
+  /** The rectangle of the canvas the main view is drawn over (`world.viewport`), none for the
+   *  whole: the shape its camera is drawn at. */
+  viewport: () => ViewRect | undefined
   /** The session options of the moment: pools, loop and hooks. */
   options: () => MeasuredWorldOptions
   /** Runs on every new session, before its first frame: diagnostic mode, pools, the switches

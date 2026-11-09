@@ -43,7 +43,11 @@ test('an engine drawing a capture aside reads a fitted box at the capture shape,
   const follow = (fitAspect: boolean, width: number) => {
     const session = hostFramingCamera(50, 1, 0.1, 100)
     const page = new Camera('orthographic', { top: 2, bottom: -2, far: 50, fitAspect })
-    followPageCamera(() => page, { width, height: 400 } as HTMLCanvasElement)(session)
+    followPageCamera(
+      () => page,
+      { width, height: 400 } as HTMLCanvasElement,
+      () => undefined,
+    )(session)
     return session
   }
   const projection = (camera: ViewCamera, aspect?: number) =>
