@@ -117,6 +117,47 @@ export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement)
   }
 }
 
+/** What presents an image on `hold`'s canvas with `program`: over the whole canvas, sized to it;
+ *  at `at`, a persistent view's rectangle of the canvas, which keeps its size and what else it
+ *  shows this frame — or the canvas's own view's (`owns`, the main view at `world.viewport`),
+ *  which takes the canvas this frame at the size it is asked, clears it and places its image, the
+ *  views placed after it drawn over the rest. Whether it presented. */
+const presentOn =
+  (
+    canvas: HTMLCanvasElement,
+    context: GPUCanvasContext,
+    hold: ReturnType<typeof canvasHold>,
+    program: ReturnType<typeof createPresent>,
+  ) =>
+  (
+    encoder: GPUCommandEncoder,
+    image: GPUTexture,
+    width: number,
+    height: number,
+    at?: PresentRect,
+    owns = false,
+  ) => {
+    if (at && owns) {
+      const asked = drawingSize(canvas)
+      const view = hold.targetView(asked.width, asked.height)
+      return program.at(encoder, view, image, at, canvas, true)
+    }
+    if (at) {
+      // Not this frame's whole image (its targets still asked, say): the canvas keeps the
+      // last frame it showed, never a blank one with this view alone on it. Either way the
+      // canvas no longer holds one image whole.
+      hold.forget()
+      if (!hold.configured) return false
+      const current = context.getCurrentTexture()
+      if (current === hold.shown) program.at(encoder, current.createView(), image, at, canvas)
+      return true
+    }
+    // The canvas holds the image once drawn only: a program not compiled leaves it to the next frame.
+    if (!program.whole(encoder, hold.targetView(width, height), image)) return false
+    hold.composed(image, width, height)
+    return true
+  }
+
 /** The presenter of `hold`'s canvas, its program built (`createGpuPresenter`): one present
  *  program, the whole canvas and a view's rectangle alike (`presentAt.ts`). */
 function presenterOf(
@@ -137,45 +178,7 @@ function presenterOf(
     /** Compiles off the frame what presents a view placed at a rectangle of the canvas: asked
      *  when the first one is added, before it presents. */
     preparePlaced: program.prepare,
-    /** The image over the whole canvas, sized to it; at `at`, a persistent view's rectangle of
-     *  the canvas, which keeps its size and what else it shows this frame — or the canvas's own
-     *  view's (`owns`, the main view at `world.viewport`), which takes the canvas this frame at the
-     *  size it is asked, clears it and places its image, the views placed after it drawn over the
-     *  rest. Whether it presented. */
-    present(
-      encoder: GPUCommandEncoder,
-      image: GPUTexture,
-      width: number,
-      height: number,
-      at?: PresentRect,
-      owns = false,
-    ) {
-      if (at && owns) {
-        const { width: canvasWidth, height: canvasHeight } = drawingSize(canvas)
-        return program.at(
-          encoder,
-          hold.targetView(canvasWidth, canvasHeight),
-          image,
-          at,
-          canvas,
-          true,
-        )
-      }
-      if (at) {
-        // Not this frame's whole image (its targets still asked, say): the canvas keeps the
-        // last frame it showed, never a blank one with this view alone on it. Either way the
-        // canvas no longer holds one image whole.
-        hold.forget()
-        if (!hold.configured) return false
-        const current = context.getCurrentTexture()
-        if (current === hold.shown) program.at(encoder, current.createView(), image, at, canvas)
-        return true
-      }
-      // The canvas holds the image once drawn only: a program not compiled leaves it to the next frame.
-      if (!program.whole(encoder, hold.targetView(width, height), image)) return false
-      hold.composed(image, width, height)
-      return true
-    },
+    present: presentOn(canvas, context, hold, program),
     /** Withdraws the image: nothing that samples the canvas afterwards reads a frame of this
      *  device — at once, or once no session follows on a kept canvas (`closeCanvasImage`). */
     dispose() {

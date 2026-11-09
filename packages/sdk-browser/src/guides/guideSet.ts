@@ -188,14 +188,31 @@ function newEntry(
 function createGuideGroups() {
   const shared = groupPair()
   const byCamera = new WeakMap<object, GroupPair>()
+  /** The pair of `camera`, made if `make`; every view's without one. */
+  const of = (camera: object | undefined, make = false) => {
+    if (!camera) return shared
+    let pair = byCamera.get(camera)
+    if (!pair && make) byCamera.set(camera, (pair = groupPair()))
+    return pair
+  }
   return {
-    shared,
-    /** The pair of `camera`, made if `make`; every view's without one. */
-    of(camera: object | undefined, make = false) {
-      if (!camera) return shared
-      let pair = byCamera.get(camera)
-      if (!pair && make) byCamera.set(camera, (pair = groupPair()))
-      return pair
+    of,
+    /** The change the views through `camera` last saw moved: their groups' and every view's. */
+    revisionFor(camera?: object) {
+      const own = of(camera)
+      const seen = Math.max(shared[0].stamp, shared[1].stamp)
+      return own && own !== shared ? Math.max(seen, own[0].stamp, own[1].stamp) : seen
+    },
+    /** The visible guides of the scene, or of the `foreground`, every view's or those of `camera`
+     *  alone, as instances and corners (`packGuides`), packed again only when that group moved. */
+    pack(foreground = false, camera?: object) {
+      const group = of(camera)?.[Number(foreground)]
+      if (!group) return NONE
+      if (group.packing.stamp !== group.stamp) {
+        packGuides(group.entries, group.packing)
+        group.packing.stamp = group.stamp
+      }
+      return group.packing
     },
   }
 }
@@ -222,13 +239,7 @@ function createGuideStore(onChange: () => void) {
     entries,
     vertices: () => vertices,
     revision: () => revision,
-    /** The change the views through `camera` last saw moved: their groups' and every view's. */
-    revisionFor(camera?: object) {
-      const [scene, front] = groups.shared,
-        own = groups.of(camera)
-      const shared = Math.max(scene.stamp, front.stamp)
-      return own && own !== groups.shared ? Math.max(shared, own[0].stamp, own[1].stamp) : shared
-    },
+    revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
       const foreground = layer.foreground === true
       const group = groups.of(layer.camera, true)![Number(foreground)]
@@ -260,17 +271,7 @@ function createGuideStore(onChange: () => void) {
       vertices = 0
       onChange()
     },
-    /** The visible guides of the scene, or of the `foreground`, every view's or those of `camera`
-     *  alone, as instances and corners (`packGuides`), packed again only when that group moved. */
-    pack(foreground = false, camera?: object) {
-      const group = groups.of(camera)?.[Number(foreground)]
-      if (!group) return NONE
-      if (group.packing.stamp !== group.stamp) {
-        packGuides(group.entries, group.packing)
-        group.packing.stamp = group.stamp
-      }
-      return group.packing
-    },
+    pack: groups.pack,
   }
 }
 

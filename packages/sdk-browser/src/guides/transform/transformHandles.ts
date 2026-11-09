@@ -114,7 +114,7 @@ const OCTAHEDRON = {
 /** How a part turns with the view, if it does (`transform.ts`): `'camera'` faces it (a ring of the
  *  screen), `'half'` turns its half ring toward it about its axis, `'whole'` is the whole ring
  *  drawn in that half's stead while the view looks down its axis. */
-export type TransformFacing = 'camera' | 'half' | 'whole'
+type TransformFacing = 'camera' | 'half' | 'whole'
 
 /** What a part of the handles is to the control: the handle it drags, its mode, the axis it lies
  *  `along` (an arrow, a shaft, a scale cube) or `faces` (a ring, a plane square) — none for the
