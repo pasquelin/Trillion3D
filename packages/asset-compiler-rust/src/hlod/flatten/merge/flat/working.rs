@@ -69,9 +69,43 @@ const FLAT_VERTEX_BYTES: usize = (3 + 3 + 2) * size_of::<f32>();
 /// floats (`resize::resized`).
 const RESIZED_TEXEL_BYTES: usize = size_of::<[f64; 4]>();
 
+/// The bytes of each stage of a merged actor's making (module doc) that its atlas alone holds,
+/// `side` texels square, baking `maps` beside the base colour, its images cooked for `families`
+/// block families: its images, an entry's beside them, the texels' coverage, filters and fills,
+/// and its images cooked; the mesh's and the device's apart — the same on every machine.
+fn atlas_stages(side: usize, (families, maps): (usize, Maps)) -> [usize; 5] {
+    let each = |bytes: usize, count: usize| bytes.saturating_mul(count);
+    let (texels, images) = (side.saturating_mul(side), maps.images());
+    let emitted = if maps.emissive {
+        size_of::<[f32; 3]>()
+    } else {
+        0
+    };
+    // The atlas's images, and an entry's own beside them.
+    let both = 2 * IMAGE_TEXEL_BYTES * images;
+    [
+        each(both + emitted + size_of::<[u32; 4]>(), texels),
+        each(both + INFILL_HOLE_BYTES.max(RESIZED_TEXEL_BYTES), texels),
+        each(
+            IMAGE_TEXEL_BYTES * images + INFILL_HOLE_BYTES + size_of::<u32>(),
+            texels,
+        ),
+        // Its images are the atlas's at their own sides, the largest at most.
+        each(IMAGE_TEXEL_BYTES * images, texels),
+        each(cook_bytes(side as u32, families), images),
+    ]
+}
+
+/// The most bytes a merged actor's atlas holds at one stage of its making (`atlas_stages`): what
+/// its side is lowered by (`sizing::bounded`).
+pub(in crate::hlod) fn atlas_bytes(side: usize, cooked: (usize, Maps)) -> usize {
+    atlas_stages(side, cooked).into_iter().max().unwrap_or(0)
+}
+
 /// The bytes a merged actor holds while it is made from the cut `pieces` — their vertices and
 /// corners, each placed copy counted (`cut_counts`) —, its materials merged as `flattened` says,
-/// or kept (module doc).
+/// or kept (module doc): at each stage, its atlas's (`atlas_stages`) beside its mesh's and its
+/// bake's on the device.
 pub(in crate::hlod) fn working_bytes(
     pieces: (usize, usize),
     flattened: Option<Flattened>,
@@ -80,30 +114,22 @@ pub(in crate::hlod) fn working_bytes(
     let triangles = corners / 3;
     let parts = mesh_bytes(vertices, corners);
     let dag = dag_bytes(triangles, vertices).unwrap_or(usize::MAX);
-    let Some(Flattened {
-        side,
-        families,
-        maps,
-        behind,
-    }) = flattened
-    else {
+    let Some(flattened) = flattened else {
         return parts.saturating_mul(2).max(parts.saturating_add(dag));
     };
     let held = |terms: &[usize]| terms.iter().fold(0, |sum: usize, &t| sum.saturating_add(t));
     let each = |bytes: usize, count: usize| bytes.saturating_mul(count);
-    let (texels, images) = (side.saturating_mul(side), maps.images());
+    let Flattened {
+        side,
+        families,
+        maps,
+        behind,
+    } = flattened;
     let lying = if behind {
         each(BEHIND_TRIANGLE_BYTES, triangles)
     } else {
         0
     };
-    let emitted = if maps.emissive {
-        size_of::<[f32; 3]>()
-    } else {
-        0
-    };
-    // The atlas's images, and an entry's own beside them.
-    let both = 2 * IMAGE_TEXEL_BYTES * images;
     let flat = held(&[
         each(FLAT_VERTEX_BYTES, vertices),
         each(size_of::<[u32; 3]>(), triangles),
@@ -115,32 +141,16 @@ pub(in crate::hlod) fn working_bytes(
             TRACED_TRIANGLE_BYTES + TRIANGLE_WORD_BYTES + LAID_TRIANGLE_BYTES,
             triangles,
         ),
-        each(both + emitted + size_of::<[u32; 4]>(), texels),
-        tiled_device_bytes(triangles, texels),
+        tiled_device_bytes(triangles, side.saturating_mul(side)),
     ]);
-    let placing = held(&[
-        parts,
-        lying,
-        each(both + INFILL_HOLE_BYTES.max(RESIZED_TEXEL_BYTES), texels),
-    ]);
-    let finishing = held(&[
-        parts,
-        lying,
-        flat,
-        each(
-            IMAGE_TEXEL_BYTES * images + INFILL_HOLE_BYTES + size_of::<u32>(),
-            texels,
-        ),
-    ]);
-    // Its images are the atlas's at their own sides, the largest at most.
-    let building = held(&[flat, dag, each(IMAGE_TEXEL_BYTES * images, texels)]);
+    let placing = held(&[parts, lying]);
+    let finishing = held(&[parts, lying, flat]);
+    let building = held(&[flat, dag]);
     // The DAG made: its vertices and, about as many, those its solves place.
-    let cooking = held(&[
-        each(2 * FLAT_VERTEX_BYTES, vertices),
-        each(cook_bytes(side as u32, families), images),
-    ]);
-    [baking, placing, finishing, building, cooking]
-        .into_iter()
+    let cooking = each(2 * FLAT_VERTEX_BYTES, vertices);
+    let meshes = [baking, placing, finishing, building, cooking];
+    (meshes.into_iter().zip(atlas_stages(side, (families, maps))))
+        .map(|(mesh, atlas)| mesh.saturating_add(atlas))
         .max()
         .unwrap_or(0)
 }

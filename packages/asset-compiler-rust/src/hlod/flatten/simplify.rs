@@ -77,30 +77,39 @@ const RAY_VOXELS: f64 = 6.0;
 /// (`transfer`).
 const TRANSFER_TEXEL_BYTES: usize = 192;
 
-/// The bytes a simplified actor holds while it is made from `triangles` source triangles into an
-/// atlas of `side` texels cooked for `families` block families: its sources, placed, flattened and
-/// read by the method (`flatten::SOURCE_TRIANGLE_BYTES`), the transfer's grid at least 64 texels a
-/// side (`TRANSFER_TEXEL_BYTES`), the atlas's three images cooked side by side, and what the bake
-/// of a flattened entry holds on the device where the footprint counts it
-/// (`bake::gpu::tiled_device_bytes`).
-pub(crate) fn working_bytes(triangles: usize, side: usize, families: usize) -> usize {
+/// The bytes a simplified actor's atlas of `side` texels holds while it is made, its images cooked
+/// for `families` block families: the transfer's grid at least 64 texels a side
+/// (`TRANSFER_TEXEL_BYTES`) and the atlas's three images cooked side by side — what its side is
+/// lowered by (`merge::bounded`).
+pub(crate) fn atlas_bytes(side: usize, families: usize) -> usize {
     let grid = side.max(LEAST_GRID);
     let cooked = crate::texture::admission::cook_bytes(side as u32, families);
-    (triangles.saturating_mul(super::SOURCE_TRIANGLE_BYTES))
-        .saturating_add((grid * grid).saturating_mul(TRANSFER_TEXEL_BYTES))
+    (grid * grid)
+        .saturating_mul(TRANSFER_TEXEL_BYTES)
         .saturating_add(cooked.saturating_mul(3))
+}
+
+/// The bytes a simplified actor holds while it is made from `triangles` source triangles into an
+/// atlas of `side` texels cooked for `families` block families: its sources, placed, flattened and
+/// read by the method (`flatten::SOURCE_TRIANGLE_BYTES`), its atlas (`atlas_bytes`), and what the
+/// bake of a flattened entry holds on the device where the footprint counts it
+/// (`bake::gpu::tiled_device_bytes`).
+pub(crate) fn working_bytes(triangles: usize, side: usize, families: usize) -> usize {
+    (triangles.saturating_mul(super::SOURCE_TRIANGLE_BYTES))
+        .saturating_add(atlas_bytes(side, families))
         .saturating_add(super::bake::gpu::tiled_device_bytes(triangles, side * side))
 }
 
 /// Simplified layer `layer`'s actor of the cell whose original objects are `members` of
-/// `instances`, first drawn `seen` metres away, its materials from `library` (module doc);
-/// `Ok(Err)` with the reason it could not be made and the triangles of its steps done; `Err` when
-/// the job was cancelled.
+/// `instances`, first drawn `seen` metres away, its materials from `library`, its images cooked for
+/// `families` block families (module doc), its sides lowered to hold its atlas's bytes
+/// (`atlas_bytes`); `Ok(Err)` with the reason it could not be made and the triangles of its steps
+/// done; `Err` when the job was cancelled.
 pub(crate) fn simplified(
     layer: &HlodLayer,
     (instances, members): (&[Instance], &[usize]),
     seen: f64,
-    library: &Library,
+    (library, families): (&Library, usize),
 ) -> crate::Result<Built> {
     let settings = &layer.simplifying;
     let cancelled = &library.cancelled;
@@ -123,12 +132,15 @@ pub(crate) fn simplified(
     // is sized: the biased sizes' floors the sources' (8, 4) and the atlas's (32, 16).
     let sizing = (settings.sizing, layer.texture_size);
     let own = |sizes: &HlodMapSides| Sides::of_baked(sizes, maps);
+    let bytes = |side: usize| atlas_bytes(side, families);
     let source_area = area(&parts);
-    let (bake_side, _) = atlas_sides(
+    let bake_side = atlas_sides(
         sizing,
         || (1.0 / source_area.sqrt(), radius, seen),
         (MERGE_FLOORS, own),
-    );
+        bytes,
+    )
+    .side;
     let flattening = flattened::flattened(
         (&parts, &homes),
         (library, maps),
@@ -173,12 +185,13 @@ pub(crate) fn simplified(
     // The mesh's own area and sphere, square metres and metres, size its atlas.
     let mesh_area = proxy.area() / SQUARE_CENTIMETRES;
     let mesh_radius = f64::from(proxy.radius()) / CENTIMETRES;
-    let (atlas_side, sides) = atlas_sides(
+    let atlas = atlas_sides(
         sizing,
         || (1.0 / mesh_area.sqrt(), mesh_radius, seen),
         (APPROXIMATION_FLOORS, own),
+        bytes,
     );
-    let grid = atlas_side.max(LEAST_GRID);
+    let (grid, sides) = (atlas.side.max(LEAST_GRID), atlas.sides);
     if !charts::charted(&mut proxy, grid, settings.gutter as f32) {
         return Ok(Err(("the simplified mesh could not be charted", stages)));
     }
@@ -223,5 +236,6 @@ pub(crate) fn simplified(
         atlas: output::atlas(transferred, (sides, maps, strength), double_sided),
         stages,
         stage_ms: ms,
+        lowered: atlas.lowered(),
     }))
 }

@@ -50,6 +50,10 @@ pub(crate) fn merged_lods(o: &Options) -> Option<Taken> {
     (calculate.is_some() || lowest).then_some(Taken { calculate, lowest })
 }
 
+/// An HLOD actor's atlas baked at a lower side than its layer's sizing asked: at that side it would
+/// hold more bytes than an atlas may (`merge::MAX_HLOD_ATLAS_BYTES`).
+const ATLAS_LOWERED: &str = "hlod-atlas-lowered";
+
 /// The HLOD bundles end to end, and the table and the DAG records that describe them
 /// (`records.rs`), with the cook report.
 pub(crate) struct Cooked {
@@ -104,6 +108,13 @@ pub(crate) fn cook(
     cooked.report["actorFailures"] = json!(failures
         .iter()
         .map(|&(layer, cell, reason)| json!({"layer": layer, "cell": cell, "reason": reason}))
+        .collect::<Vec<_>>());
+    // Every cell whose atlas its bytes lowered, the side asked and the side baked: the job went on.
+    cooked.report["atlasLowered"] = json!((measures.lowered.iter())
+        .map(
+            |&(layer, cell, [asked, baked])| json!({"code": ATLAS_LOWERED, "layer": layer,
+            "cell": cell, "asked": asked, "baked": baked})
+        )
         .collect::<Vec<_>>());
     // What the run measured of itself — per level each step's milliseconds and its shells'
     // triangles after each step, over the whole the cores it kept busy, the jobs the room made

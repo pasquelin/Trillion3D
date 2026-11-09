@@ -54,9 +54,11 @@ mod legacy;
 mod remap;
 use remap::{remapped, Laid};
 mod sizing;
-pub(in crate::hlod) use sizing::{area, atlas_sides, cut_counts, sphere};
+#[cfg(test)]
+pub(crate) use sizing::MAX_HLOD_ATLAS_BYTES;
+pub(in crate::hlod) use sizing::{area, atlas_sides, bounded, cut_counts, sphere, AtlasSides};
 mod working;
-pub(in crate::hlod) use working::{working_bytes, Flattened};
+pub(in crate::hlod) use working::{atlas_bytes, working_bytes, Flattened};
 
 /// How a merged layer flattens its materials: the atlas's side (`side`), each cell's gutter in
 /// texels (`atlasGutter`), whether the cells are binned by their materials' texture sizes
@@ -245,6 +247,7 @@ pub(in crate::hlod) fn merged_flat(
         atlas,
         stages,
         stage_ms: ms,
+        lowered: None,
     })
 }
 

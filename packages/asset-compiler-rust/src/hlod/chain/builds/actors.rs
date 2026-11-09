@@ -28,6 +28,7 @@ fn flattened_actor(
     };
     (builder.checkpoint)()?;
     spent.stages = made.stages;
+    spent.lowered = made.lowered;
     spent.ms[..step::COUNT]
         .iter_mut()
         .zip(made.stage_ms)
@@ -89,7 +90,8 @@ pub(super) fn approximated_actor(
     builder: &Builder,
 ) -> Result<Job> {
     let scene = (placements(instances, members), objects(instances, members));
-    let made = crate::hlod::flatten::approximated(hlod, scene, (builder.library, seen))?;
+    let families = builder.o.texture_formats.len();
+    let made = crate::hlod::flatten::approximated(hlod, scene, (builder.library, seen, families))?;
     let sky = all_sky(builder.sky, instances, members);
     flattened_actor((hlod, cell, sky), made, (builder, Spent::default()))
 }
@@ -106,7 +108,8 @@ pub(super) fn simplified_actor(
     members: &[usize],
     builder: &Builder,
 ) -> Result<Job> {
-    let made = crate::hlod::flatten::simplified(hlod, (instances, members), seen, builder.library)?;
+    let library = (builder.library, builder.o.texture_formats.len());
+    let made = crate::hlod::flatten::simplified(hlod, (instances, members), seen, library)?;
     let sky = all_sky(builder.sky, instances, members);
     flattened_actor((hlod, cell, sky), made, (builder, Spent::default()))
 }
@@ -114,25 +117,64 @@ pub(super) fn simplified_actor(
 /// The bytes simplified layer `hlod`'s actor holds while it is made from the objects `members`
 /// (`flatten::simplified_bytes`), its atlas cooked for `families` block families — its side the
 /// layer's, or, sized automatically, the largest it may reach: that side is known once the
-/// simplified mesh is.
+/// simplified mesh is —, lowered as its atlas's bytes lower it (`merge::bounded`).
 pub(super) fn simplified_bytes(
     instances: &[Instance],
     (hlod, families): (&HlodLayer, usize),
     members: &[usize],
 ) -> usize {
+    use crate::hlod::flatten::{simplified_atlas_bytes, simplified_bytes};
     let maps = hlod.simplifying.maps;
     let largest = |sizes: &HlodMapSides| Sides::of_baked(sizes, maps).0;
     let side = (hlod.simplifying.sizing).baked_side(hlod.texture_size, largest);
-    crate::hlod::flatten::simplified_bytes(triangles(instances, members), side, families)
+    let side = merge::bounded(side, |side| simplified_atlas_bytes(side, families));
+    simplified_bytes(triangles(instances, members), side, families)
 }
 
 /// The instances of the cell's layer and the ranks among them of the cell's original objects.
 type MergeSource<'a, 'b> = (&'a [Instance<'b>], &'a [usize]);
 
+/// The bytes merged layer `hlod`'s atlas holds at a side, its images cooked for `families` block
+/// families (`merge::atlas_bytes`): what its side is lowered by (`merge::bounded`).
+fn merged_atlas_bytes(hlod: &HlodLayer, families: usize) -> impl Fn(usize) -> usize {
+    let maps = hlod.merging.maps;
+    move |side| merge::atlas_bytes(side, (families, maps))
+}
+
+/// The sides merged layer `hlod`'s atlas of the cut `parts` of the cell's original objects is
+/// baked at, as the layer sizes it (`merge::atlas_sides`, `seen` the distance a `drawDistance`
+/// sizing reads), lowered to hold its bytes, its images cooked for `families` block families
+/// (`merged_atlas_bytes`).
+pub(super) fn merged_sides(
+    parts: &[merge::Part],
+    ((instances, members), seen): (MergeSource<'_, '_>, f64),
+    (hlod, families): (&HlodLayer, usize),
+) -> merge::AtlasSides {
+    let merging = &hlod.merging;
+    let placed = (members.iter()).map(|&i| (instances[i].cover.lods.bounds, &instances[i].matrix));
+    let (area, radius) = (merge::area(parts), merge::sphere(placed).1);
+    // Its texels a metre per texel of side, if its coordinates filled the square.
+    let reach = || (1.0 / area.sqrt(), radius, seen);
+    let own = |sizes: &HlodMapSides| Sides::of_baked(sizes, merging.maps);
+    let sizing = (merging.sizing, hlod.texture_size);
+    let bytes = merged_atlas_bytes(hlod, families);
+    merge::atlas_sides(sizing, reach, (MERGE_FLOORS, own), bytes)
+}
+
+/// The largest side merged layer `hlod`'s atlas is baked at — its side the layer's, or, sized
+/// automatically, the largest it may reach: that side is known once the merged mesh is —, lowered
+/// as its bytes lower it, its images cooked for `families` block families (`merged_sides`).
+pub(super) fn merged_side(hlod: &HlodLayer, families: usize) -> usize {
+    let maps = hlod.merging.maps;
+    let largest = |sizes: &HlodMapSides| Sides::of_baked(sizes, maps).0;
+    let side = hlod.merging.sizing.baked_side(hlod.texture_size, largest);
+    merge::bounded(side, merged_atlas_bytes(hlod, families))
+}
+
 /// The actor of cell `cell` of the merged layer `hlod` wearing its own flattened material, its
 /// materials merged: the cut `parts` of the cell's original objects `members`, an atlas sized as
-/// the layer says (`merge::atlas_sides`, `seen` the distance a `drawDistance` sizing reads), each of
-/// the materials baked into its own cell (`merge::merged_flat`).
+/// the layer says and its bytes allow (`merged_sides`), each of the materials baked into its own
+/// cell (`merge::merged_flat`).
 fn flat_merge(
     parts: Vec<merge::Part>,
     (source, (seen, cell)): (MergeSource<'_, '_>, (f64, usize)),
@@ -140,16 +182,11 @@ fn flat_merge(
 ) -> Result<Job> {
     let (instances, members) = source;
     let merging = &hlod.merging;
-    let placed = (members.iter()).map(|&i| (instances[i].cover.lods.bounds, &instances[i].matrix));
-    let (area, radius) = (merge::area(&parts), merge::sphere(placed).1);
-    // Its texels a metre per texel of side, if its coordinates filled the square.
-    let reach = || (1.0 / area.sqrt(), radius, seen);
-    let own = |sizes: &HlodMapSides| Sides::of_baked(sizes, merging.maps);
-    let sizing = (merging.sizing, hlod.texture_size);
-    let (side, sides) = merge::atlas_sides(sizing, reach, (MERGE_FLOORS, own));
+    let families = builder.o.texture_formats.len();
+    let atlas = merged_sides(&parts, (source, seen), (hlod, families));
     let flattening = merge::Flattening {
-        side,
-        sides,
+        side: atlas.side,
+        sides: atlas.sides,
         gutter: merging.gutter,
         binned: merging.binned,
         on_mesh: merging.on_mesh,
@@ -157,7 +194,8 @@ fn flat_merge(
         double_sided: merging.double_sided,
         maps: merging.maps,
     };
-    let made = merge::merged_flat(&parts, (builder.library, builder.checkpoint), &flattening)?;
+    let mut made = merge::merged_flat(&parts, (builder.library, builder.checkpoint), &flattening)?;
+    made.lowered = atlas.lowered();
     drop(parts);
     let sky = all_sky(builder.sky, instances, members);
     flattened_actor((hlod, cell, sky), Ok(made), (builder, spent))
@@ -228,10 +266,9 @@ pub(super) fn merged_actors(
 
 /// The bytes merged layer `hlod`'s actors hold while they are made (`merge::working_bytes`): the
 /// cuts the layer takes of the objects `members`, and when their materials are merged their atlas
-/// cooked for `families` block families — its side the layer's, or, sized automatically, the
-/// largest it may reach: that side is known once the merged mesh is —, a translucent material
-/// among them of `library` read over what lies behind it where the layer sees through
-/// (`Maps::seen_through`).
+/// cooked for `families` block families at the largest side it may be baked at (`merged_side`), a
+/// translucent material among them of `library` read over what lies behind it where the layer
+/// sees through (`Maps::seen_through`).
 pub(super) fn merged_bytes(
     instances: &[Instance],
     (hlod, families, library): (&HlodLayer, usize, &Library),
@@ -240,8 +277,7 @@ pub(super) fn merged_bytes(
     let cut = (hlod.lod_selection, hlod.merging.lod_screen_size);
     let pieces = merge::cut_counts(instances, members, Some(cut));
     let maps = hlod.merging.maps;
-    let largest = |sizes: &HlodMapSides| Sides::of_baked(sizes, maps).0;
-    let side = hlod.merging.sizing.baked_side(hlod.texture_size, largest);
+    let side = merged_side(hlod, families);
     let flattened = hlod.merge_materials.then(|| {
         let materials: BTreeSet<Option<u64>> =
             members.iter().map(|&i| instances[i].material).collect();

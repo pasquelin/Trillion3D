@@ -2576,6 +2576,14 @@
       "action": "Compile the Unity project's folder, or extract the archive into it."
     },
     {
+      "id": "T3D-W242",
+      "code": "hlod-atlas-lowered",
+      "level": "warn",
+      "message": "An HLOD actor's atlas was baked at a lower side than its layer asked; the report names its cell and both sides.",
+      "cause": "At the side asked, the atlas (its images, fills and cooks, an approximate layer's supersampled capture too) would hold more than the 2 GiB an atlas may, half of the browser compiler's 4 GiB: the side, its supersampling first, is halved until it fits, the same on every machine",
+      "action": "Name a smaller textureSize, or fewer maps or multiSampling, for that layer; an automatic sizing stays at 1024 and never meets it."
+    },
+    {
       "id": "T3D-E109",
       "code": "INVALID_WORLD",
       "level": "error",

@@ -75,7 +75,7 @@ fn settings(g: &Value, at: usize, (objects, hlod): Rules<'_>) -> Result<Value> {
 /// compile tells it; `Err` as the compile's opening refuses the source. The grooms a node carries
 /// stay in the scene: taking them out (`hair_strands::take`) moves no node.
 pub fn list_nodes(o: &Options, progress: impl Fn(Value) + Sync) -> Result<Value> {
-    let opened = open(o, &with_ratio(progress))?;
+    let opened = open(o, &with_ratio(progress, false))?;
     let rules = (opened.o.object_settings()?, opened.o.hlod()?);
     node_tree(&opened.loaded.g, rules)
 }

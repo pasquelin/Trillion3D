@@ -193,7 +193,8 @@ impl Default for HlodAtlasSizing {
 impl HlodAtlasSizing {
     /// The largest side an atlas of a layer whose `textureSize` is `texture_size` is baked at:
     /// `texture_size` where the sizing names it or biases from it, the largest side a density may
-    /// give, the largest of a manual sizing's own sides `largest` picks.
+    /// give (`MAX_AUTO_HLOD_TEXTURE_SIZE`), the largest of a manual sizing's own sides `largest`
+    /// picks.
     pub fn baked_side(
         self,
         texture_size: usize,
@@ -201,7 +202,7 @@ impl HlodAtlasSizing {
     ) -> usize {
         match self {
             Self::Uniform(HlodTextureSizing::Fixed) | Self::Biased => texture_size,
-            Self::Uniform(_) => crate::MAX_HLOD_TEXTURE_SIZE,
+            Self::Uniform(_) => crate::MAX_AUTO_HLOD_TEXTURE_SIZE,
             Self::Manual(sides) => largest(&sides),
         }
     }

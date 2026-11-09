@@ -13,6 +13,7 @@ import {
   HLOD_SIZE_FILTERS,
   HLOD_TEXTURE_SIZINGS,
   HLOD_TRANSLUCENCIES,
+  MAX_AUTO_HLOD_TEXTURE_SIZE,
   MAX_HLOD_TEXTURE_SIZE,
   MIN_HLOD_TEXTURE_SIZE,
 } from '../contracts/compilerAbi.ts'
@@ -73,8 +74,7 @@ const LAYER_ATLAS_PROPERTIES = /* @__PURE__ */ (() =>
     textureSizing: {
       type: 'string',
       enum: [...HLOD_TEXTURE_SIZINGS],
-      description:
-        "How an approximate layer, a merge layer merging its materials, or a simplify layer, sizes its atlas: fixed, textureSize; texelDensity, the power of two whose texels a metre over its mesh come nearest texelsPerMetre; screenSize, nearest those its bounding sphere spans filling atlasScreenSize of a 1920-texel view; drawDistance, where its actor is first drawn. Every layer also takes biased (the normal map at textureSize, the base colour at half, 32 at least for an approximate or simplify layer and 8 for a merge layer, which also puts its tangent map at half, its other maps at a quarter, 16 at least and 4) and manual (each map at its mapSizes side); an approximate layer's textureSize still sizes its views and packing, a merge or simplify layer's sizes only a fixed or biased atlas (default fixed).",
+      description: `How an approximate layer, a merge layer merging its materials, or a simplify layer, sizes its atlas: fixed, textureSize; texelDensity, the power of two whose texels a metre over its mesh come nearest texelsPerMetre; screenSize, nearest those its bounding sphere spans filling atlasScreenSize of a 1920-texel view; drawDistance, where its actor is first drawn; these three ${MAX_AUTO_HLOD_TEXTURE_SIZE} texels at most. Every layer also takes biased (the normal map at textureSize, the base colour at half, 32 at least for an approximate or simplify layer and 8 for a merge layer, which also puts its tangent map at half, its other maps at a quarter, 16 at least and 4) and manual (each map at its mapSizes side); an approximate layer's textureSize still sizes its views and packing, a merge or simplify layer's sizes only a fixed or biased atlas (default fixed).`,
     },
     mapSizes,
     texelsPerMetre: num('The texels a metre a texelDensity atlas aims for (default 5).', 0.1, 1024),

@@ -14,7 +14,8 @@ use crate::compiler::budget::admission::{alone, run_admitted, Done, Room};
 use crate::compiler::tables::partition::HlodNode;
 use crate::hlod::flatten::Recipe;
 use crate::HlodLayer;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::Instant;
 
 /// The bytes the job making the actors of a cell holds: its recipe's, and, where its layer allows
 /// one, the field of its actors, built with them from their triangles (`fields::working_bytes`).
@@ -52,7 +53,7 @@ pub(crate) fn world_dag(
     tree: &[HlodNode],
     builder: &Builder,
 ) -> Result<WorldBuild> {
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     let cpu = crate::support::perf::rss::cpu_ms();
     let layers = &builder.hlod.layers;
     // The job layer that builds the actor of cell `cell`; none for a cell of a chain's last grid.
@@ -106,23 +107,39 @@ pub(crate) fn world_dag(
         .unwrap_or(0);
     let mut level_jobs = vec![0usize; levels];
     (0..jobs.len()).for_each(|job| level_jobs[level_of(job)] += 1);
+    // Each job's rank on the critical path: its own work — no job reads another's, so no work
+    // waits on it —, its objects' triangles, a shell's weighing more (`SHELL_WEIGHT`): the longest
+    // starts first, and the last to end is never a long one started late.
+    let rank: Vec<u64> = (0..jobs.len())
+        .map(|job| {
+            let weight = match jobs[job].1 {
+                Recipe::Shell | Recipe::Simplified => SHELL_WEIGHT,
+                Recipe::Merge | Recipe::Voxel => 1,
+            };
+            triangles(instances, &jobs[job].2) as u64 * weight
+        })
+        .collect();
     let level_ended: Vec<AtomicUsize> = (0..levels).map(|_| AtomicUsize::new(0)).collect();
     let ended = AtomicUsize::new(0);
+    // The work of the jobs ended, each its rank, of the work of all: the share of the HLOD done.
+    let (worked, work) = (AtomicU64::new(0), rank.iter().sum::<u64>());
     // A job ended: its level, cell, builder and wall milliseconds with the counts.
-    let told = |(level, cell): (usize, usize), name: &str, started: std::time::Instant| {
+    let told = |job: usize, (level, cell): (usize, usize), name: &str, started: Instant| {
         let level_completed = level_ended[level].fetch_add(1, Ordering::Relaxed) + 1;
         let completed = ended.fetch_add(1, Ordering::Relaxed) + 1;
+        let done = worked.fetch_add(rank[job], Ordering::Relaxed) + rank[job];
         (builder.progress)(
             json!({"phase": "hlod", "completed": completed, "total": jobs.len(),
+            "workCompleted": done, "workTotal": work,
             "level": level, "levelCompleted": level_completed, "cell": cell, "builder": name,
             "ms": crate::shared_math::elapsed_ms(started)}),
         );
     };
     (builder.progress)(json!({"phase": "hlod", "completed": 0, "total": jobs.len(),
-        "levelTotals": level_jobs}));
+        "workCompleted": 0, "workTotal": work, "levelTotals": level_jobs}));
     // A job: its cell's actors, made of its original objects alone, whatever its level.
     let make = |job: usize, _: &Done<Job>| -> Result<Job> {
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         (builder.checkpoint)()?;
         let (cell, recipe, members) = (jobs[job].0, jobs[job].1, jobs[job].2.as_slice());
         let (hlod, level, seen) = (hlod_of(job), level_of(job), seen_of(job));
@@ -145,21 +162,9 @@ pub(crate) fn world_dag(
                 simplified_actor(instances, (seen, cell), hlod, members, builder)?
             }
         };
-        told((level, cell), hlod.builder.name(), started);
+        told(job, (level, cell), hlod.builder.name(), started);
         Ok(made)
     };
-    // Each job's rank on the critical path: its own work — no job reads another's, so no work
-    // waits on it —, its objects' triangles, a shell's weighing more (`SHELL_WEIGHT`): the longest
-    // starts first, and the last to end is never a long one started late.
-    let rank: Vec<u64> = (0..jobs.len())
-        .map(|job| {
-            let weight = match jobs[job].1 {
-                Recipe::Shell | Recipe::Simplified => SHELL_WEIGHT,
-                Recipe::Merge | Recipe::Voxel => 1,
-            };
-            triangles(instances, &jobs[job].2) as u64 * weight
-        })
-        .collect();
     let room = (Room::Measured(builder.room), Some(rank.as_slice()));
     let (made, admitted) = run_admitted(&alone(jobs.len()), room, estimate, make)?;
     let placed = |job: usize| (jobs[job].0, level_of(job));

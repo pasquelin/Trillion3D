@@ -107,6 +107,8 @@ pub const HLOD_TRANSFER_RAYS: [&str; 2] = ["nearest", "facing"];
 /// The atlas sides, in texels, an approximated layer may name, and its side when it names none.
 pub const MIN_HLOD_TEXTURE_SIZE: usize = 16;
 pub const MAX_HLOD_TEXTURE_SIZE: usize = 8192;
+/// The largest side an atlas sized by density, screen size or draw distance is given.
+pub const MAX_AUTO_HLOD_TEXTURE_SIZE: usize = 1024;
 pub const DEFAULT_HLOD_TEXTURE_SIZE: usize = 1024;
 /// An approximated layer's voxel and geometric deviation, metres, when it names none.
 pub const DEFAULT_HLOD_ACCURACY: f64 = 1.0;

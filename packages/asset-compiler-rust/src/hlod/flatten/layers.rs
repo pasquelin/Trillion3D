@@ -6,8 +6,7 @@ use super::{
     Sides, StageMs, Stages,
 };
 use crate::hlod::options::{
-    HlodApproximation, HlodAtlasSizing, HlodMapSides, HlodPatches, HlodUvMethod,
-    APPROXIMATION_FLOORS,
+    HlodApproximation, HlodMapSides, HlodPatches, HlodUvMethod, APPROXIMATION_FLOORS,
 };
 use crate::HlodLayer;
 use trillion3d_math::geometry::triangle::triangle_area;
@@ -188,13 +187,13 @@ fn framed(placements: &Placements) -> ([f64; 3], f64) {
 /// other settings name its steps (`HlodLayer::approximation`), given unique texture coordinates
 /// and those same objects, placed in world space (`objects`), in their materials of `library`
 /// read onto it through views framing their bounding sphere (`framed`, `baked`), its atlas sized
-/// as the layer says, the actor first drawn `seen` metres away (`atlas_sides`). `Ok(Err)` with
-/// the reason the shell could not be made and the triangles of its steps done; `Err` when the GPU
-/// failed its shell or its atlas.
+/// as the layer says, the actor first drawn `seen` metres away (`atlas_sides`), its images cooked
+/// for `families` block families. `Ok(Err)` with the reason the shell could not be made and the
+/// triangles of its steps done; `Err` when the GPU failed its shell or its atlas.
 pub(crate) fn approximated(
     layer: &HlodLayer,
     (placements, objects): (Placements, Vec<Object>),
-    (library, seen): (&Library, f64),
+    (library, seen, families): (&Library, f64, usize),
 ) -> crate::Result<Built> {
     let settings = layer_settings(layer);
     let sphere = framed(&placements);
@@ -212,7 +211,7 @@ pub(crate) fn approximated(
     baked(
         (shell.positions, shell.indices, shell.normals),
         (objects, (sphere, seen), library),
-        (settings.texture_size, &layer.approximation),
+        (layer, families),
         (shell.stages, shell.ms),
     )
     .map(Ok)
@@ -236,30 +235,40 @@ fn texel_ratio(flat: &Flat) -> f64 {
 /// power of two the density its sizing asks for gives the shell `flat`, its texels a metre over
 /// its charts' share of the square (`texel_ratio`), the sources' bounding sphere `radius` and the
 /// distance `seen` the actor is first drawn from —; or each image its own, the bake at the largest
-/// of the six a sizing names (`HlodMapSides::largest`).
+/// of the six a sizing names (`HlodMapSides::largest`). Lowered with its capture while the atlas,
+/// cooked for `families` block families, would hold more than an atlas may (`captured_sides`):
+/// each image's side, and the sides its capture asks and is baked at.
 fn atlas_sides(
     flat: &Flat,
-    (texture_size, sizing): (usize, HlodAtlasSizing),
+    (layer, families): (&HlodLayer, usize),
     (radius, seen): (f64, f64),
-) -> (usize, Sides) {
+) -> (Sides, [usize; 2]) {
     let own = |maps: &HlodMapSides| (maps.largest(), Sides::of(maps));
     let reach = || (texel_ratio(flat), radius, seen);
-    merge::atlas_sides((sizing, texture_size), reach, (APPROXIMATION_FLOORS, own))
+    let sizing = (layer.approximation.sizing, layer.texture_size);
+    let bytes = super::shell_atlas_bytes(layer, families);
+    let square = |side| bytes(side, side);
+    let sides = merge::atlas_sides(sizing, reach, (APPROXIMATION_FLOORS, own), square);
+    let (side, captured) = super::captured_sides(layer, sides.asked, families);
+    debug_assert_eq!(side, sides.side, "the capture's ladder holds the atlas's");
+    (sides.sides, captured)
 }
 
 /// A shell's actor: `positions` and `indices`, one normal per corner, given unique texture
-/// coordinates of a `texture_size` atlas as `approximation` names their method (`charted`), and the
-/// `objects` it stands for, each wearing its material of `library`, read onto it through the views
-/// of them `approximation` sets around their bounding sphere `framed` (`bake::captured`), dropped
-/// once traced, its atlas sized as the layer says, the actor first drawn `seen` metres away
+/// coordinates of an atlas of layer `layer`'s `textureSize` as its approximation names their
+/// method (`charted`), and the `objects` it stands for, each wearing its material of `library`,
+/// read onto it through the views of them the approximation sets around their bounding sphere
+/// `framed` (`bake::captured`), dropped once traced, its atlas sized as the layer says, the actor
+/// first drawn `seen` metres away, its images cooked for `families` block families
 /// (`atlas_sides`). `stages` its triangles after each step, `ms` the milliseconds of the steps
 /// before, given the unwrap's and the bake's here. `Err` when its atlas could not be baked.
 fn baked(
     (positions, indices, normals): (Vec<f32>, Vec<u32>, Vec<[f32; 3]>),
     (objects, (framed, seen), library): (Vec<Object>, Framing, &Library),
-    (texture_size, approximation): (usize, &HlodApproximation),
+    (layer, families): (&HlodLayer, usize),
     (stages, mut ms): (Stages, StageMs),
 ) -> crate::Result<Made> {
+    let (texture_size, approximation) = (layer.texture_size, &layer.approximation);
     let flat = timed(&mut ms[step::UNWRAP], || {
         let (points, triangles) = (tree::points_of(&positions), tree::triangles_of(&indices));
         charted(
@@ -273,22 +282,18 @@ fn baked(
     let mut sources = sources::Sources::of(&traced, library);
     drop(traced);
     drop(objects);
+    let (sides, [wanted, captured]) = atlas_sides(&flat, (layer, families), (framed.1, seen));
     let atlas = timed(&mut ms[step::BAKE], || {
         let (nodes, _) = tree::order_sources(&mut sources.mesh);
         let read = (&nodes[..], &views);
-        let maps = (
-            approximation.maps,
-            approximation.capture.multisampling,
-            approximation.empty_texels,
-        );
-        let sized = (texture_size, approximation.sizing);
-        let sides = atlas_sides(&flat, sized, (framed.1, seen));
-        bake::captured(&flat, sides, (&sources, library), read, maps)
+        let maps = (approximation.maps, approximation.empty_texels);
+        bake::captured(&flat, (captured, sides), (&sources, library), read, maps)
     })?;
     Ok(Made {
         flat,
         atlas,
         stages,
         stage_ms: ms,
+        lowered: (captured < wanted).then_some([wanted, captured]),
     })
 }
