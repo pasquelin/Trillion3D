@@ -9,6 +9,7 @@
     <script type="module">
       import {
         buffer,
+        camera,
         createWorld,
         geometry,
         light,
@@ -29,6 +30,7 @@
       // A key given twice reads its last value: a sweep's own switches come after a point's.
       //   gloss=1               a glossy floor and metal balls before the camera
       //   far=<m>               the camera's far plane (the engine's default when absent)
+      //   views=4               four views on one canvas, as an editor shows them (below)
       const asked = new URLSearchParams(location.search)
       const last = (key) => asked.getAll(key).at(-1)
       const number = (key, fallback) => (asked.has(key) ? Number(last(key)) : fallback)
@@ -129,18 +131,34 @@
         world.scene.add(lamp)
       }
 
+      // views=4: four views on one canvas, as an editor's: the world's own camera over the canvas's
+      // top-left quarter (`world.viewport`), a camera of its own over each other quarter, each a
+      // quarter turn further round from the same eye and swaying with it, so every view draws every
+      // image — what one canvas of four views costs against one.
+      const cameras = [world.camera]
+      if (number('views', 1) === 4) {
+        const [w, h] = [world.canvas.clientWidth / 2, world.canvas.clientHeight / 2]
+        world.viewport = { x: 0, y: 0, width: w, height: h }
+        for (const [x, y] of [[w, 0], [0, h], [w, h]]) {
+          const own = camera.perspective({ fov: world.camera.fov })
+          cameras.push(world.addView({ viewport: { x, y, width: w, height: h }, camera: own }).camera)
+        }
+      }
+
       let frame = 0
       world.onFrame(() => {
         const phase = (2 * Math.PI * ++frame) / 240
-        const turn = sway * Math.sin(phase),
-          side = walk * Math.sin(phase)
+        const side = walk * Math.sin(phase)
         const [dx, dz] = [look[0] - eye[0], look[2] - eye[2]]
-        world.camera.position.set(eye[0] + side, eye[1], eye[2])
-        world.camera.lookAt(
-          eye[0] + side + dx * Math.cos(turn) - dz * Math.sin(turn),
-          look[1],
-          eye[2] + dx * Math.sin(turn) + dz * Math.cos(turn),
-        )
+        cameras.forEach((seeing, k) => {
+          const turn = sway * Math.sin(phase) + (k * Math.PI) / 2
+          seeing.position.set(eye[0] + side, eye[1], eye[2])
+          seeing.lookAt(
+            eye[0] + side + dx * Math.cos(turn) - dz * Math.sin(turn),
+            look[1],
+            eye[2] + dx * Math.sin(turn) + dz * Math.cos(turn),
+          )
+        })
       })
       world.invalidate()
     </script>
