@@ -55,7 +55,10 @@ keeps a cell out of range only if the session culls square cells by height
 
 Main grid: `partitionGrid`, `--partition-grid=`, `jobs[].partitionGrid`; omitted settings take
 defaults; `partitionGrid: false`: streaming off (no cells, no HLOD). Several main grids:
-[below](#several-streaming-grids-partitiongrids).
+[below](#several-streaming-grids-partitiongrids). A small model compiled with the defaults is one
+cell, which `object.instances` copies whole; a model whose objects lie in several cells streams by
+cells and is copied only once compiled with `partitionGrid: false`
+([instanced meshes](../sdk/canvas-camera-and-teardown/instanced-meshes.md)).
 
 ```ts
 await prepare(source, cache, 'full', 150000, {

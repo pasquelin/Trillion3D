@@ -9,7 +9,7 @@ import {
 } from './keyLayout.ts'
 import { notDrawn } from '../placement/hidden.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
-import { placementCell, type RowCell } from '../geometry/partition/rowCells.ts'
+import { filedCell, placementCell, type RowCell } from '../geometry/partition/rowCells.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { ACTOR_ROW } from '../geometry/dag/worlds/worldLinks.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
@@ -32,7 +32,8 @@ export type FileSlots = (instance: number, file: number) => number
  * A row of an instance the cut does not pack — `instance` at `instances` or past — has no state
  * word to read: its instance is `NO_INDEX`. As the descent links it (`setLink`), a row of the
  * placements stands unlinked — no cell, no file, not filed: drawn —, a row of a cell's actor keeps
- * its cell and draws nothing.
+ * its cell and draws nothing. A copy of a model's one cell lies in no file (`filedCell`): unlinked,
+ * drawn.
  */
 function writeKeyRecord(
   blendState: WebgpuBlendState,
@@ -44,7 +45,7 @@ function writeKeyRecord(
     words = blendState.keyWords,
     base = i * KEY_RECORD_WORDS,
     placement = item.placement,
-    cell = placementCell(placement)
+    cell = filedCell(placementCell(placement))
   writeKeyBounds(blendState.keyPacked, i * RECORD_DOUBLES, item)
   const unpacked = !!cell && cell.instance >= instances,
     unlinked = unpacked && cell.actor === undefined

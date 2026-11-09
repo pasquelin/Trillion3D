@@ -47,6 +47,7 @@ export type {
   ModelSkeleton,
   ModelSkin,
 } from '../../sdk-browser/src/session/world/models/modelSkeleton.ts'
+export type { ModelCell } from '../../sdk-browser/src/session/world/models/modelCellRead.ts'
 export { ModelInstances } from '../../sdk-browser/src/session/world/models/modelInstances.ts'
 export type { ModelMaterialSlot } from '../../sdk-browser/src/session/world/models/modelMaterials.ts'
 export type { ModuleName } from '../../sdk-browser/src/session/world/worldModules.ts'

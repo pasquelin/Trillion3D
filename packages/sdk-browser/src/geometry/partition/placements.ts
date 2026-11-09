@@ -50,7 +50,7 @@ const NO_SOURCES = new Uint32Array(0)
  *  primitive. The track column is made at the rows' capacity, every row -1, by the first row that
  *  plays one; the distances' by the first row that names one, the parents' by the first that names
  *  one. */
-function seatRow(
+export function seatRow(
   mesh: PlacedMesh,
   row: number,
   track: number,
@@ -76,7 +76,7 @@ function seatRow(
 /** What the row of node `node` of `cell` on `mesh` plays and is drawn from: its track, and —
  *  drawn from its core parent's own mesh (`sources`) — that parent's host meshes. A track the
  *  scene's banks do not hold, or a parent that streams no mesh, is refused by name. */
-const rowSource = (
+export const rowSource = (
   cell: CellRows,
   node: number,
   mesh: PlacedMesh,
@@ -187,15 +187,19 @@ function seat(
   return true
 }
 
+/** Parks row `row` of `mesh` and frees it, its track, source and distances cleared, lying in no
+ *  cell any more. */
+export function parkRow(mesh: PlacedMesh, row: number) {
+  releaseRow(mesh, row)
+  seatRow(mesh, row, -1)
+  for (const link of mesh.links) setRowCell(link.placements!, row, undefined)
+}
+
 /** Parks `placements`' rows, their tracks, sources and distances cleared. */
 function park(p: CellPlacements, placements: readonly Placement[]) {
   for (const { mesh, row } of placements) {
-    releaseRow(mesh, row)
-    seatRow(mesh, row, -1)
-    for (const link of mesh.links) {
-      setRowCell(link.placements!, row, undefined)
-      p.touched.touch(link, row)
-    }
+    parkRow(mesh, row)
+    for (const link of mesh.links) p.touched.touch(link, row)
   }
 }
 

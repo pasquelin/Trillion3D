@@ -66,15 +66,17 @@ const rowsAt = (partition: TablePartition, rung: number, actors: ReadonlyMap<num
   )
 
 /** Whether the rows of `meshes` hold `needs` — the rows each mesh asks at the last rung
- *  (`rowsAt`) — for each of `placements` placements: no wider rung asks for more. */
+ *  (`rowsAt`) — for each of `placements` placements, beside the rows the copies of the cell hold
+ *  (`copied`): no wider rung asks for more. */
 const holdsEvery = (
   needs: ReadonlyMap<number, number>,
   meshes: ReadonlyMap<number, PlacedMesh>,
   placements: number,
+  copied: ReadonlyMap<number, number>,
 ) =>
   [...needs].every(([mesh, total]) => {
     const placed = meshes.get(mesh)
-    return !placed || capacityOf(placed) >= total * placements
+    return !placed || capacityOf(placed) >= total * placements + (copied.get(mesh) ?? 0)
   })
 
 /** What a placement's sizing holds: what it sizes, the rung its rows are sized for (`RUNGS`:
@@ -100,13 +102,19 @@ function resize(z: Sizing, rung: number, grow?: PlacementGrowth) {
   const before = share.needs.get(self)
   z.short = actors.shortage
   share.needs.set(self, rowsAt(partition, rung, actors.loaded))
-  if (!sizeRows(meshes, summedNeeds(share.needs), grow)) {
+  if (!sizeRows(meshes, summedNeeds(share), grow)) {
     if (before) share.needs.set(self, before)
     else share.needs.delete(self)
     return false
   }
   // Rows that hold every node for every placement hold any view: no wider rung asks for more.
-  const every = holdsEvery(rowsAt(partition, RUNGS, actors.loaded), meshes, share.needs.size)
+  const copied = summedNeeds({ needs: new Map(), copies: share.copies })
+  const every = holdsEvery(
+    rowsAt(partition, RUNGS, actors.loaded),
+    meshes,
+    share.needs.size,
+    copied,
+  )
   z.sized = every ? RUNGS : Math.max(z.sized, rung)
   return true
 }

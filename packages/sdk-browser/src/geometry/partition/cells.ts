@@ -65,6 +65,7 @@ import type { WorldRootsHold } from '../hlod/worldRoots.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import { createSlowStreaming } from './slowStreaming.ts'
 import { sharedCatalogue, type PartitionShare } from './cellShare.ts'
+import { lendCopyParts } from './cellCopyKit.ts'
 
 type Inputs = {
   partition: TablePartition
@@ -469,7 +470,7 @@ const poser =
 
 export function createPartitionCells(
   inputs: Inputs,
-  share: PartitionShare = { needs: new Map(), admitted: new Map() },
+  share: PartitionShare = { needs: new Map(), copies: new Map(), admitted: new Map() },
 ) {
   const { world, meshes } = inputs
   const s = createState(inputs, share, {})
@@ -522,6 +523,9 @@ export function createPartitionCells(
     /** The decodes asked since the last call: a still camera is drawn again once one lands. */
     decodes: () => decodesAsked(s),
   }
+  // The copies of its one cell, if a model's instances make any, place it on the same meshes and
+  // share (`cellCopyKit.ts`).
+  lendCopyParts(partitionCells, { inputs, share })
   return Object.assign(partitionCells, cellsFlow(s))
 }
 

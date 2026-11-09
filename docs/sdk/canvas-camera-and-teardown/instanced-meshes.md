@@ -50,7 +50,7 @@ says) and a material set in a slot (`setMaterial`) are one for all. A ray that m
 the object and the copy's rank as `instanceId`; an outline or a ray filter naming the object names
 every copy.
 
-| What                                 | Cost, `S` the meshes of the model                                                 |
+| What                                 | Cost, `S` the meshes of the model, its one cell's nodes among them                |
 | ------------------------------------ | --------------------------------------------------------------------------------- |
 | a frame where nothing is written     | none on the CPU: the rows are read in place, each copy `S` roots of the cut       |
 | `setMatrices` of `k` copies          | `k` matrices copied, then `k · (S + 1)` matrix products and `k · S` rows sent     |
@@ -58,10 +58,21 @@ every copy.
 | a move, show, shadow, distance, slot | every copy's rows written again on the CPU: `capacity · (S + 1)` products         |
 | memory per copy                      | one row in each of the `S` batches (sixteen numbers and its flags), and its roots |
 
-The copies are decoration: `collision` is `false` and a `true` is refused, as is a model its cells
-place (a partitioned model is a world: load it with `scene.load`). A saved scene (`toJSON`) keeps no
-copy's matrix, as for an instanced mesh: it reads the object back as one placement of the model.
-Destroyed, the object's rows are parked and its ranks are the next placement's.
+A full-scope compile partitions a model by default: a small one is a single cell of the main grid,
+its whole content, which every copy draws whatever the view, beside the meshes the model keeps out
+of its cells — the nodes of that cell hidden with the node they hang under, a hit naming the copy;
+a slot's material does not reach them, as for any placement's cells (`setMaterial` says so). That
+cell is read by the first copies of the model, with the code that copies it: a model never copied
+reads nothing more, and the cell's rows join a copies' world once read. A model whose objects lie in
+several cells, or for which HLOD actors stand far away, streams by cells: it is refused by name
+(`INVALID_INSTANCES`, "source streams by cells") — at once where its partition's root says so, else
+by its world once the first copies read its page —; compile it with `partitionGrid: false`
+([the partition's grids](../../compiler/the-partitions-grids.md)) to copy it, or place it again with
+`scene.load`.
+
+The copies are decoration: `collision` is `false` and a `true` is refused. A saved scene (`toJSON`)
+keeps no copy's matrix, as for an instanced mesh: it reads the object back as one placement of the
+model. Destroyed, the object's rows are parked and its ranks are the next placement's.
 
 ```js
 const fern = await world.scene.load('assets/fern/manifest.json')

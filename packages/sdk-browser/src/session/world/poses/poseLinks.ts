@@ -3,6 +3,7 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { Seat } from '../batches.ts'
 import { placementIndex, placementRows, type LoadedModel } from '../models/loadedModel.ts'
 import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
+import { families } from '../../host/families.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
@@ -116,7 +117,8 @@ function writeCopiesWhole(
 
 /** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were
  *  written: noted for the session — of a model's instances, those of copies `from` to `to`, every
- *  copy by default. */
+ *  copy by default, with the rows they took of their model's one cell (`eachCellRow`, the copies'
+ *  family, fetched with that cell). */
 export function modelRowsWritten(
   state: PoseState,
   model: LoadedModel,
@@ -128,6 +130,8 @@ export function modelRowsWritten(
   if (to < from) return
   for (const source of draws?.rowed ?? []) touchRows(state, source, row + from, row + to)
   if (draws?.world) touchRows(state, draws.world, row + from, row + to)
+  const copies = draws && families.modelCopies.get()
+  copies?.eachCellRow(model, from, to, (owner, at) => touchRows(state, owner, at, at))
 }
 
 /**
