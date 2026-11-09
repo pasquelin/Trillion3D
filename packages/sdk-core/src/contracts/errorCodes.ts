@@ -66,6 +66,20 @@ const ENGINE_ERROR_CODES: readonly (readonly string[])[] = [
   ['INVALID_MODULE_OPTION', 'MODULE_MISSING'],
   ['INVALID_FIXED_TIME_STEP'],
   ['INVALID_SEQUENCE'],
+  // Thrown by the engine, with codes of their own.
+  ['INVALID_VIEW'],
+  ['COLLISION_CHANNEL', 'COLLISION_RESPONSE', 'COLLISION_PROFILE'],
+  ['PHYSICS_FILTERS'],
+  ['INTERNAL'],
+  [
+    'CANCELLED',
+    'COMPILER_EXECUTABLE_MISSING',
+    'COMPILER_EXECUTABLE_NOT_EXECUTABLE',
+    'COMPILER_PLATFORM_UNSUPPORTED',
+    'COMPILER_EXIT',
+    'COMPILER_NO_POINTER',
+    'INVALID_OPTIONS',
+  ],
 ]
 
 const documented: ReadonlySet<string> = new Set(ENGINE_ERROR_CODES.flat())
