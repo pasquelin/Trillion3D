@@ -97,9 +97,9 @@ Without a bundler, a page imports the browser entry built as one module, `trilli
 (`dist/trillion3d.module.js`), with its workers, WebAssembly modules and source map beside it. A
 CDN serving the package's files (jsDelivr, unpkg) needs one `importmap` line; the workers start
 across origins. Each optional family — physics, particles, WebGPU transmission and deformation, the
-effect chain, guides, diagnostic views, the CPU page decoder of `page.decode` — is a chunk of its
-own, fetched with the scene or the call that uses it before any frame is drawn; a plain scene
-fetches none.
+effect chain, guides, diagnostic views, the CPU page decoder of `page.decode`, the spline meshes of
+`object.splineMesh` — is a chunk of its own, fetched with the scene or the call that uses it before
+any frame is drawn; a plain scene fetches none.
 
 ```html
 <script type="importmap">

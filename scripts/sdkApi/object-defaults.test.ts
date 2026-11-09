@@ -1,5 +1,5 @@
-// Every field a form can draw of the engine's objects — a material, a light, a mesh, a physics body
-// and the physics world — says its default (`@defaultValue`), read from the declarations as the
+// Every field a form can draw of the engine's objects — a material, a light, a mesh, a spline mesh,
+// a physics body and the physics world — says its default (`@defaultValue`), read from the declarations as the
 // editor's schema reads them: a field with none would show empty until written.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,6 +12,7 @@ const OBJECTS: Readonly<Record<string, string>> = {
   Material: 'packages/sdk-core/src/world/material/material.ts',
   Light: 'packages/sdk-core/src/world/light/light.ts',
   Mesh: 'packages/sdk-core/src/world/object/mesh.ts',
+  SplineMesh: 'packages/sdk-core/src/world/spline/splineMesh.ts',
   PhysicsBodyOptions: 'packages/sdk-core/src/physics/options.ts',
   WorldPhysicsOptions: 'packages/sdk-browser/src/physics/worldPhysicsOptions.ts',
 }
@@ -60,7 +61,7 @@ function defaultsOf(program: ts.Program, file: string, name: string) {
   return fields
 }
 
-test('every field a form draws of a material, a light, a mesh and the physics says its default', () => {
+test('every field a form draws of a material, a light, a mesh, a spline mesh and the physics says its default', () => {
   const files = Object.values(OBJECTS).map((file) => join(REPOSITORY_ROOT, file))
   const program = ts.createProgram(files, {
     allowImportingTsExtensions: true,

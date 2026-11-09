@@ -36,6 +36,7 @@ export const FAMILY_MODULES = {
   browserCompiler: ['sdk-browser/src/compiler/pageCompile.js'],
   materialGraph: ['sdk-browser/src/materials/graph/graphCode.js'],
   graphPreview: ['sdk-browser/src/materials/graph/preview/previewRun.js'],
+  splineMesh: ['sdk-browser/src/api/splineMeshCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

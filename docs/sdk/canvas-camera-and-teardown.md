@@ -45,5 +45,6 @@ Camera and scene interaction:
 - [Live material values](canvas-camera-and-teardown/live-material-values.md)
 - [Geometry rewritten every frame](canvas-camera-and-teardown/geometry-rewritten-every-frame.md)
 - [Instanced meshes](canvas-camera-and-teardown/instanced-meshes.md)
+- [Spline meshes](canvas-camera-and-teardown/spline-meshes.md)
 - [Particles: emitters spawning with the world's frames](canvas-camera-and-teardown/particles-emitters-spawning-with-the-worlds-frames.md)
 - [Guides: lines, points and helpers over the image](canvas-camera-and-teardown/guides-lines-points-and-helpers-over-the-image.md)
