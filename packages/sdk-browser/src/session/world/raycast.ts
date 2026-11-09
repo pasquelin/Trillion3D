@@ -1,6 +1,10 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type {
+  CollisionChannel,
+  CollisionOptions,
+} from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
 import type { EngineHit, Intersection } from '../../api/query/types.ts'
@@ -103,7 +107,9 @@ function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection 
  * (`RAYCAST_NO_VIEW`). Asked `{ exact: true }` or `{ shape }` (a sphere, box or
  * capsule swept along the ray; `maxDistance` defaults to the camera's `far`), the physics answers
  * instead, on its collision shapes and cooked triangles, the hit then naming the glTF `material` of
- * a cooked triangle. The type is spelled out: the physics' option types stay inside the engine.
+ * a cooked triangle: against the bodies of the last step, holding back none, however often it is
+ * asked (`physicsRaycast`). The type is spelled out: the physics' option types stay inside the
+ * engine.
  */
 export const createWorldRaycast = (
   camera: () => Camera,
@@ -140,6 +146,8 @@ export const createWorldRaycast = (
         shape?: OverlapShape
         maxDistance?: number
         ignore?: Object3D
+        channel?: Pick<CollisionOptions, 'objectType' | 'responses'>
+        objectTypes?: readonly (CollisionChannel | number)[]
       },
     ): Promise<(Intersection & { material: number }) | null>
   }

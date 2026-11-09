@@ -6,8 +6,10 @@ import type { SessionParts } from './sessionParts.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { drawnBySoft } from '../soft/softVertices.ts'
 
-/** The query `query` posted to the worker as a `type` message after the frame's commands, its hits
- *  given to `answer`; handed over (`transfer`), or copied, which leaves `query` to its owner. */
+/** The query `query` posted to the worker as a `type` message, its hits given to `answer`; handed
+ *  over (`transfer`), or copied, which leaves `query` to its owner. It reads the bodies of the last
+ *  step the worker took and sends nothing else: the commands written since wait for the frame's
+ *  flush, sent with the steps they are for, however many queries a frame asks. */
 function ask(
   c: SessionParts,
   type: 'cast' | 'overlap',
@@ -19,7 +21,6 @@ function ask(
     const held = transfer ? query : query.slice()
     return void c.started.then(() => ask(c, type, held, transfer, answer))
   }
-  c.link.flush()
   const id = ++c.s.asked
   c.casts.set(id, answer)
   c.worker.postMessage({ type, id, query }, transfer ? [query.buffer] : [])
@@ -59,22 +60,27 @@ export function createSessionControls(c: SessionParts) {
     pose(node: Object3D) {
       followNode(node, bodies, writer, tiles, c.poses.follow, c.failed)
     },
-    /** Scene queries (`CAST_WORDS` each), answered after the frame's commands: hits in order. */
+    /** Scene queries (`CAST_WORDS` each), answered against the last step: hits in order. */
     cast: (queries: Uint32Array) =>
       new Promise<Uint32Array>((resolve) => ask(c, 'cast', queries, true, resolve)),
     /** One scene query (`CAST_WORDS`) like `cast`, posted copied — the caller may write it again —
      *  and answered to `answer`, with no promise made: for the query asked again and again. */
     castTo: (query: Uint32Array, answer: (hits: Uint32Array) => void) =>
       ask(c, 'cast', query, false, answer),
-    /** An overlap query (`OVERLAP_WORDS`), answered after the frame's commands: the bodies it meets. */
+    /** An overlap query (`OVERLAP_WORDS`), answered against the last step: the bodies it meets. */
     overlap: (query: Uint32Array) =>
       new Promise<Uint32Array>((resolve) => ask(c, 'overlap', query, true, resolve)),
     /** The world's revision: it moves when what a scene query tells could (`SessionState.revision`). */
     revision: () => s.revision,
-    /** The model a tile body's engine id belongs to, or the mesh a body's names, or `null`. */
-    objectOf: bodies.slots.objectOf,
-    /** The engine id of `node`'s body; -1 while it is not simulated. */
-    engineIdOf: (node: Object3D) => engineIdOf(bodies, node),
+    /** The node an engine id names — the model of a tile body, the mesh of a body, the character's
+     *  camera for its inner capsule, as its contacts name it —, or `null`. */
+    objectOf: (id: number) => (id === c.touched.id ? c.touched.eye : bodies.slots.objectOf(id)),
+    /** The engine id of `node`'s body, the character's inner capsule for the camera it carries; -1
+     *  while it is not simulated. */
+    engineIdOf(node: Object3D) {
+      const id = engineIdOf(bodies, node)
+      return id < 0 && node === c.touched.eye && c.character.hear ? c.touched.id : id
+    },
     /** The glTF material of a tile body's triangles, `-1` for any other body. */
     materialOf: tiles.materialOf,
     dispose() {

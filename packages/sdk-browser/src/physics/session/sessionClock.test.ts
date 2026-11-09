@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { CAST_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { MAX_CATCH_UP_STEPS, PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
@@ -27,7 +28,7 @@ async function world() {
   const told = () =>
     sent
       .splice(0)
-      .filter((m) => m.type === 'commands' || m.type === 'advance' || m.type === 'water')
+      .filter((m) => ['commands', 'advance', 'water', 'cast'].includes(m.type))
       .map((m) =>
         m.type === 'advance'
           ? `advance ${m.to}/${m.steps}`
@@ -46,7 +47,7 @@ async function world() {
   }
   /** A frame `seconds` after the last: its time set, then run (`frames/frames.ts`). */
   const frame = (seconds: number) => (physics.time(seconds), physics.frame())
-  return { physics, worker, told, tick, frame, restore }
+  return { physics, crate, worker, told, tick, frame, restore }
 }
 
 test('a frame sends its commands, then the steps it owes; a world at rest is sent nothing', async () => {
@@ -86,6 +87,40 @@ test('a word of rest from before the page woke the world again keeps it stepping
     worker.onmessage({ data: { type: 'rest', step: 3, heard: 2 } })
     frame(PHYSICS_STEP)
     assert.deepEqual(told(), [])
+  } finally {
+    restore()
+  }
+})
+
+test('a query goes alone: the commands before it leave with the frame’s steps', async () => {
+  const { physics, crate, told, tick, frame, restore } = await world()
+  try {
+    frame(PHYSICS_STEP)
+    tick(1, 4.9, false)
+    told()
+    // The page moves the crate, then asks a query, between two frames.
+    crate.position.x = 2
+    void physics.session()!.cast(new Uint32Array(CAST_WORDS))
+    assert.deepEqual(told(), ['cast'], 'the query reads the last step and sends nothing else')
+    frame(PHYSICS_STEP)
+    assert.deepEqual(told(), ['commands', 'advance 2/1'], 'the move goes with the step it is for')
+  } finally {
+    restore()
+  }
+})
+
+test('the world a query tells moves with a tick that ran the page’s commands', async () => {
+  const { physics, worker, frame, restore } = await world()
+  try {
+    frame(PHYSICS_STEP)
+    const session = physics.session()!
+    const before = session.revision()
+    // A tick that moved nothing and ran nothing, then one that ran the commands sent.
+    const still = { ...idleTick, steps: 1, step: 1, active: 1 }
+    worker.onmessage({ data: still })
+    assert.equal(session.revision(), before)
+    worker.onmessage({ data: { ...still, step: 2, spent: [new ArrayBuffer(8)] } })
+    assert.equal(session.revision(), before + 1, 'a query asked before they ran is asked again')
   } finally {
     restore()
   }

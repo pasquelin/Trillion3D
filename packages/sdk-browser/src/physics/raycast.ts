@@ -36,7 +36,8 @@ export interface PhysicsRaycastOptions {
   shape?: OverlapShape
   /** How far the ray reaches, world units. @defaultValue the camera's `far` */
   maxDistance?: number
-  /** A body the ray or shape passes through: the asker's own, looking round itself. */
+  /** A body the ray or shape passes through: the asker's own, looking round itself — the camera
+   *  of the `character` controls names the character's capsule, as a hit on it does. */
   ignore?: Object3D
   /** The channel the trace is in and the answers it gives to channels, as a body has them
    *  (`PhysicsBodyOptions.collision`): the trace stops at what blocks its channel and passes
@@ -108,7 +109,9 @@ const hitVector = (hit: Uint32Array, at: number) =>
 
 /**
  * One query against the simulation, between two steps (`jolt_cast`): the nearest hit along the
- * ray, or `null`. The physics must be on: the tiles it tests are the ones it streams.
+ * ray, or the first that blocks the swept `shape`, or `null`. It reads the bodies where the last
+ * step left them and holds back no step, whatever the rate it is asked at: a spring arm's sweep
+ * each frame. The physics must be on: the tiles it tests are the ones it streams.
  */
 export async function physicsRaycast(
   session: PhysicsSession | null,
