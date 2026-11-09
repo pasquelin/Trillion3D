@@ -40,8 +40,18 @@ const done = <T>(request: IDBRequest<T>) =>
     request.onerror = () => reject(request.error)
   })
 
-/** The database, its stores made anew where it is older: what it kept is only a cache. */
-function open() {
+/** What an open waits on: a page of an older version holds the database and does not let it go. */
+const blocked = () =>
+  new DOMException('the cut store is held open by a page of an older version', 'InvalidStateError')
+
+/**
+ * The database, its stores made anew where it is older: what it kept is only a cache. Where a page
+ * of an older version holds it open and does not let it go, the open is blocked: the promise
+ * rejects then — the cuts go on without the store —, and the connection the open gives once that
+ * page lets go is handed to `late`. An open connection closes as soon as a newer version asks
+ * (`onversionchange`), so it never blocks it; `closed` hears it closed, by that or by the browser.
+ */
+function open(late: (db: IDBDatabase) => void, closed: () => void) {
   const request = indexedDB.open(NAME, VERSION)
   request.onupgradeneeded = () => {
     const db = request.result
@@ -50,7 +60,24 @@ function open() {
     db.createObjectStore(USES).createIndex(BY_USE, 'used')
     db.createObjectStore(TOTAL)
   }
-  return done(request)
+  let refused = false
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    request.onblocked = () => {
+      refused = true
+      reject(blocked())
+    }
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = () => {
+        db.close()
+        closed()
+      }
+      db.onclose = closed
+      if (refused) late(db)
+      else resolve(db)
+    }
+  })
 }
 
 /** The least recently used cuts dropped, oldest first, until `total` bytes fit the budget — never
@@ -101,25 +128,54 @@ async function touch(db: IDBDatabase, key: string) {
  * and evicts the least recently used past `CUT_STORE_BYTES` in the same transaction, oldest first by
  * the index of uses; a cut heavier than the whole budget is not kept. `put` hands IndexedDB the cut,
  * which copies it then and there, and returns without waiting for the disk. A database the platform
- * refuses (an opaque origin, a full disk) rejects, and the cutter then keeps nothing.
+ * refuses (an opaque origin, a full disk) or that a page of an older version holds (`open`)
+ * rejects, and the cutter then keeps nothing: a blocked open is asked once, its refusal answering
+ * every ask until it opens. A connection closed — by a newer version, or by the browser — is
+ * dropped, and the next ask opens the database again.
  */
 export function indexedDbCutStore(): CutStore {
   let db: Promise<IDBDatabase> | undefined
-  const opened = () => (db ??= open())
+  const opened = () => {
+    if (db) return db
+    // What this open stands for while it is the store's: its promise, then the connection it
+    // gave late.
+    let mine: Promise<IDBDatabase> = open(
+      (late) => {
+        if (db === mine) db = mine = Promise.resolve(late)
+        else late.close()
+      },
+      () => {
+        if (db === mine) db = undefined
+      },
+    )
+    // The refusal is the cutter's to hear, ask by ask: an open nobody awaits is no unhandled one.
+    mine.catch(() => {})
+    return (db = mine)
+  }
+  /** The connection and a transaction of it over `stores`: a connection that can no longer make
+   *  one — closed with no word heard — is dropped, the next ask opening the database again. */
+  const transaction = async (stores: string | string[], mode: IDBTransactionMode) => {
+    const held = opened()
+    const database = await held
+    try {
+      return { database, tx: database.transaction(stores, mode) }
+    } catch (error) {
+      if (db === held) db = undefined
+      throw error
+    }
+  }
   return {
     async get(key) {
-      const database = await opened()
-      const cut: unknown = await done(
-        database.transaction(CUTS, 'readonly').objectStore(CUTS).get(key),
-      )
+      const { database, tx } = await transaction(CUTS, 'readonly')
+      const cut: unknown = await done(tx.objectStore(CUTS).get(key))
       if (cut !== undefined) void touch(database, key).catch(() => {})
       return cut
     },
-    async put(key, cut) {
-      const bytes = weight(cut)
+    async put(key, kept) {
+      const bytes = weight(kept.cut)
       if (bytes > CUT_STORE_BYTES) return
-      const tx = (await opened()).transaction([CUTS, USES, TOTAL], 'readwrite')
-      tx.objectStore(CUTS).put(cut, key)
+      const { tx } = await transaction([CUTS, USES, TOTAL], 'readwrite')
+      tx.objectStore(CUTS).put(kept, key)
       void account(tx, key, bytes).catch(() => {})
     },
   }

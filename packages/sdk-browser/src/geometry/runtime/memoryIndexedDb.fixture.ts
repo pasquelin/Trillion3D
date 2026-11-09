@@ -7,6 +7,10 @@
  * made and while a request's answer is heard, and a request asked once it is not throws, as a
  * browser's does: a store that awaits anything else inside one fails here. Values are kept as
  * handed, never copied. `log` lists every transaction: its mode, its stores and the records it read.
+ * A connection is held until closed: an open of a newer version tells each other one
+ * (`onversionchange`), is blocked (`onblocked`) while one stays, and goes on once the last closes;
+ * an open of an older version fails (`VersionError`); `closeConnections` closes them as a browser
+ * does when the site's data is cleared (`onclose`); a closed connection makes no transaction.
  */
 type Key = string
 type Row = { at: number; key: Key }
@@ -14,7 +18,20 @@ type Index = { field: string; rows: Row[] }
 type Store = { records: Map<Key, unknown>; indexes: Map<string, Index> }
 /** A transaction not through: its stores, its mode, and what starts it once those before it are. */
 type Open = { scope: string[]; mode: IDBTransactionMode; done: boolean; pump: () => void }
-type Database = { version: number; stores: Map<string, Store>; open: Open[] }
+/** An open connection: who hears a newer version asked, or its closing by the browser. */
+type Connection = {
+  onversionchange: ((event: { oldVersion: number; newVersion: number }) => void) | null
+  onclose: (() => void) | null
+  close(): void
+}
+type Database = {
+  version: number
+  stores: Map<string, Store>
+  open: Open[]
+  connections: Set<Connection>
+  /** The opens waiting for the connections to close. */
+  waiting: (() => void)[]
+}
 
 /** What a transaction did: its mode, its stores, and the records it read. */
 export type TransactionLog = { mode: IDBTransactionMode; stores: string[]; read: number }
@@ -26,6 +43,7 @@ class Request {
   onsuccess: (() => void) | null = null
   onerror: (() => void) | null = null
   onupgradeneeded: ((event: { oldVersion: number }) => void) | null = null
+  onblocked: (() => void) | null = null
 }
 
 /** `work` at a later turn, after the microtasks of this one: one answer a turn. */
@@ -158,7 +176,16 @@ function transaction(
 /** The handle a database is opened by: its stores' names, its transactions, and, while it is
  *  upgraded, the making and dropping of stores. */
 function handleOf(db: Database, log: TransactionLog[]) {
-  return {
+  let closed = false
+  const connection = {
+    onversionchange: null,
+    onclose: null,
+    close() {
+      if (closed) return
+      closed = true
+      db.connections.delete(connection)
+      for (const go of db.waiting.splice(0)) go()
+    },
     get objectStoreNames() {
       const names = [...db.stores.keys()]
       return Object.assign(names, { contains: (name: string) => names.includes(name) })
@@ -173,29 +200,68 @@ function handleOf(db: Database, log: TransactionLog[]) {
       }
     },
     deleteObjectStore: (name: string) => void db.stores.delete(name),
-    transaction: (names: string | string[], mode: IDBTransactionMode = 'readonly') =>
-      transaction(db, log, names, mode),
+    transaction(names: string | string[], mode: IDBTransactionMode = 'readonly') {
+      if (closed) throw new DOMException('the connection is closed', 'InvalidStateError')
+      return transaction(db, log, names, mode)
+    },
   }
+  db.connections.add(connection)
+  return connection
+}
+
+/** `request` answered on `db` at `version`: the connection made, the database upgraded first where
+ *  it is older. */
+function answer(request: Request, db: Database, log: TransactionLog[], version: number) {
+  request.result = handleOf(db, log)
+  if (db.version < version) {
+    const oldVersion = db.version
+    db.version = version
+    request.onupgradeneeded?.({ oldVersion })
+  }
+  request.onsuccess?.()
 }
 
 /** An IndexedDB of its own, empty, and what it logged. `records(name, store)` reads a store as it
- *  stands; `settled()` waits until every transaction made is through. */
+ *  stands; `settled()` waits until every open not blocked is answered, and every transaction made
+ *  is through. */
 export function memoryIndexedDb() {
   const databases = new Map<string, Database>()
   const log: TransactionLog[] = []
+  /** The opens asked, and those on their way to an answer — not those blocked. */
+  let opens = 0,
+    flying = 0
   const factory = {
     open(name: string, version = 1) {
       const request = new Request()
+      opens++
+      flying++
       later(() => {
         let db = databases.get(name)
-        if (!db) databases.set(name, (db = { version: 0, stores: new Map(), open: [] }))
-        request.result = handleOf(db, log)
-        if (db.version < version) {
-          const oldVersion = db.version
-          db.version = version
-          request.onupgradeneeded?.({ oldVersion })
+        if (!db)
+          databases.set(
+            name,
+            (db = { version: 0, stores: new Map(), open: [], connections: new Set(), waiting: [] }),
+          )
+        const held = db
+        const answered = () => (flying--, answer(request, held, log, version))
+        if (version < held.version) {
+          flying--
+          request.error = new DOMException(`${name} is at ${held.version}`, 'VersionError')
+          return request.onerror?.()
         }
-        request.onsuccess?.()
+        if (version === held.version || !held.connections.size) return answered()
+        for (const other of [...held.connections])
+          other.onversionchange?.({ oldVersion: held.version, newVersion: version })
+        if (!held.connections.size) return answered()
+        // Blocked: no longer in flight until the last connection closes.
+        flying--
+        request.onblocked?.()
+        const retry = () => {
+          if (held.connections.size) return void held.waiting.push(retry)
+          flying++
+          later(answered)
+        }
+        held.waiting.push(retry)
       })
       return request
     },
@@ -204,8 +270,18 @@ export function memoryIndexedDb() {
     indexedDB: factory as unknown as IDBFactory,
     log,
     records: (name: string, store: string) => databases.get(name)?.stores.get(store)?.records,
+    /** How many opens were asked. */
+    opens: () => opens,
+    /** Every connection to `name` closed, as a browser closes them: each told (`onclose`) where
+     *  `told`. */
+    closeConnections(name: string, told: boolean) {
+      for (const connection of [...(databases.get(name)?.connections ?? [])]) {
+        connection.close()
+        if (told) connection.onclose?.()
+      }
+    },
     async settled() {
-      while ([...databases.values()].some((db) => db.open.length))
+      while (flying || [...databases.values()].some((db) => db.open.length))
         await new Promise((resolve) => later(() => resolve(undefined)))
     },
   }
