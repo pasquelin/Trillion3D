@@ -53,6 +53,11 @@ export const perspectiveNear = (near: number) => (near > 0 ? near : DEFAULT_NEAR
  *  `MIN_FIELD` where it is smaller (or NaN). */
 export const perspectiveField = (fov: number) => (fov >= MIN_FIELD ? fov : MIN_FIELD)
 
+/** The zoom a camera of `zoom` draws at once its overscan widens its frustum (`Camera.overscan`, held from 0 to 1): the zoom over one plus
+ *  the overscan, so that each half side of its picture grows by that factor — a perspective's slope as an orthographic box's. */
+export const overscannedZoom = (zoom: number, overscan: number) =>
+  zoom / (1 + clampCompare(overscan, 0, 1))
+
 /** Half the height a perspective camera of vertical field `fov` degrees (`perspectiveField`),
  *  zoomed by `zoom`, sees one unit ahead: `tan(fov / 2) / zoom`. Its projection, its rays and a
  *  pixel's size read it. */

@@ -4,7 +4,7 @@ import {
   rotateByQuaternion,
   yawPitchQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
-import { perspectiveSlope } from '../../../../math/src/projection/camera.ts'
+import { overscannedZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
 /**
  * The arithmetic every camera controller shares, on flat numbers alone: no DOM, no host
@@ -45,11 +45,13 @@ export function clampAzimuth(theta: number, min: number, max: number) {
 }
 
 /** The optics a screen length is measured through: a perspective field of `fov` degrees, or an
- *  orthographic box's `top` and `bottom`; `zoom` 1 when the camera has none. */
+ *  orthographic box's `top` and `bottom`; `zoom` 1 when the camera has none, widened by its
+ *  `overscan` (`overscannedZoom`, 0 when it has none). */
 export type ScreenLens = {
   projection?: string
   fov: number
   zoom?: number
+  overscan?: number
   top?: number
   bottom?: number
 }
@@ -61,7 +63,7 @@ export type ScreenLens = {
  * surface's height) and a handle's screen size both read it.
  */
 export function screenWorldLength(lens: ScreenLens, depth: number, share: number) {
-  const zoom = lens.zoom ?? 1
+  const zoom = overscannedZoom(lens.zoom ?? 1, lens.overscan ?? 0)
   if (lens.projection === 'orthographic') return ((lens.top! - lens.bottom!) / zoom) * share
   return 2 * depth * perspectiveSlope(lens.fov, zoom) * share
 }

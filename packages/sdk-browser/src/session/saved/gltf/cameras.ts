@@ -1,19 +1,21 @@
 /**
  * A camera as glTF's: a perspective one by the vertical field it draws (`perspectiveSlope`: its
- * declared one, at least the engine's least, narrowed by its zoom), its near plane
+ * declared one, at least the engine's least, narrowed by its zoom and widened by its overscan), its near plane
  * and its picture's shape, and no far plane — the engine draws to infinity, which a glTF camera
- * without `zfar` says; an orthographic one by its box's half width and half height over its zoom
+ * without `zfar` says; an orthographic one by its box's half width and half height over its zoom (its overscan in it)
  * and its two planes. Both look down their node's `-z`, as the engine's do.
  */
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { perspectiveSlope } from '../../../../../math/src/projection/camera.ts'
+import { overscannedZoom, perspectiveSlope } from '../../../../../math/src/projection/camera.ts'
 import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
 import type { GltfNode } from './document.ts'
 import type { ExportContext } from './context.ts'
 
 /** The rank of `camera`'s glTF camera. */
 export function cameraOf(context: ExportContext, camera: Camera) {
-  const { fov, near, far, aspect, zoom, left, right, top, bottom } = camera._optics
+  const { fov, near, far, aspect, left, right, top, bottom } = camera._optics
+  // The frustum it draws: its zoom widened by its overscan.
+  const zoom = overscannedZoom(camera.zoom, camera.overscan)
   const entry =
     camera.projection === 'perspective'
       ? {
