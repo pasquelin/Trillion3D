@@ -4,28 +4,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.ts'
 import type { SceneDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
-import { createWorldMembers } from './members.ts'
 import { createWorldDecals } from './decals.ts'
-import { Scene } from './scene.ts'
+import { linkedScene } from './linkedScene.fixture.ts'
 
-function world() {
-  const scene = new Scene(),
-    members = createWorldMembers(scene, () => {})
-  scene._link = {
-    pose: () => {},
-    posed: () => {},
-    structure: (parent: Object3D) => members.changed(parent),
-    entered: (node: Object3D) => members.entered(node),
-    content: () => {},
-  } as SceneLink
-  return { scene, members }
-}
+const world = linkedScene
 
 /** A session's decal calls over a real store. */
 function session() {

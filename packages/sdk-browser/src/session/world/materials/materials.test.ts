@@ -127,6 +127,21 @@ test('a world surface tints by vertex colours only when its material asks', () =
   assert.equal(surface(false, false), false)
 })
 
+// A graph that reads the vertex colour has its geometry's colours carried, whatever its material's
+// switch says.
+test('a surface whose graph reads the vertex colour carries the colours its geometry has', () => {
+  const surface = (reads: boolean, colors: boolean) => {
+    const g = material.graph('surface')
+    g.output('baseColor', reads ? g.channel(g.vertexColor(), 'rgb') : g.constant(1, 1, 1))
+    const table = createWorldMaterials()
+    const entry = table.entryOf(material.meshStandard({ graph: g }))
+    return table.surfaceOf(entry, triangle(colors), false).vertexColors
+  }
+  assert.equal(surface(true, true), true, 'the graph reads them, the geometry has them')
+  assert.equal(surface(true, false), false, 'no colour to carry')
+  assert.equal(surface(false, true), false, 'the graph reads none, the material asks none')
+})
+
 test('one material worn with and without colours gets one surface per case, both repainted', () => {
   const table = createWorldMaterials()
   const paint = material.meshStandard({ color: 0x3c8ce0, vertexColors: true })
