@@ -2,6 +2,15 @@ import type { MeasuredWorld } from '../explorer.ts'
 import { pageHidden } from './pageLeave.ts'
 import type { WorldReopens, WorldRuntimeParts } from './runtimeParts.ts'
 
+/** What is on its way to the session first: an opening, else a pass of the scene's resolution,
+ *  else what `then` names — none when nothing is. Every wait of the world reads it, each naming
+ *  what it waits for past those two. */
+const ahead = <T>(
+  { resolves }: Pick<WorldRuntimeParts, 'resolves'>,
+  reopens: Pick<WorldReopens, 'running'>,
+  then: () => T,
+) => reopens.running ?? resolves.running ?? then()
+
 /**
  * Whether the world holds a live session once its opening is through: waited for while one is on
  * its way — a model asked before it opens loading, the scene resolving, the session opening —,
@@ -14,14 +23,14 @@ export async function openedOf(
   parts: Pick<WorldRuntimeParts, 'resolves' | 'state' | 'inputs'>,
   reopens: Pick<WorldReopens, 'running'>,
 ) {
-  const { resolves, state, inputs } = parts
+  const { state, inputs } = parts
   for (;;) {
     if (state.disposed) return false
     if (state.explorer) return true
     if (pageHidden()) return false
     // Each step clears itself once through (`requestLoop.ts`, `loader.ts`): none left, none on
     // its way.
-    const under = reopens.running ?? resolves.running ?? inputs.loading?.()
+    const under = ahead(parts, reopens, () => inputs.loading?.())
     if (!under) return false
     await under.catch(() => {})
   }
@@ -29,9 +38,9 @@ export async function openedOf(
 
 /** Settles once the session reflects every change made so far. */
 export async function settledOf(parts: WorldRuntimeParts, reopens: WorldReopens) {
-  const { resolves, state, contents } = parts
-  while (resolves.running || reopens.running || contents.joining)
-    await (resolves.running ?? reopens.running ?? contents.joining)
+  const { state, contents } = parts
+  const next = () => ahead(parts, reopens, () => contents.joining)
+  for (let under = next(); under; under = next()) await under
   await state.explorer?.familiesPending() // a family on its way: a change not drawn yet
 }
 
@@ -51,8 +60,8 @@ export function firstOpening({ state }: WorldRuntimeParts, reopens: WorldReopens
 
 /** What the world's scene still has on its way to its session: an opening, a pass of its
  *  resolution, a model joining it, a model loading; none when nothing is. */
-const onItsWay = ({ resolves, contents, inputs }: WorldRuntimeParts, reopens: WorldReopens) =>
-  reopens.running ?? resolves.running ?? contents.joining ?? inputs.flying?.()
+const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens) =>
+  ahead(parts, reopens, () => parts.contents.joining ?? parts.inputs.flying?.())
 
 /**
  * THE WORLD'S READINESS, which every wait for its image goes through (`world.awaitPages`, and
