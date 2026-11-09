@@ -18,6 +18,10 @@ import {
 } from '../../../../sdk-core/src/contracts/materialOptions.ts'
 import { worldFamilies } from './ruledSwitches.ts'
 import { rasterAccessors, ruledAccessors } from './ruledAccessors.ts'
+import {
+  resolveAmbientCubemap,
+  type AmbientCubemapOptions,
+} from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 
 /** What of the world's runtime the switches reach: its open session and a frame. */
 interface SwitchedRuntime {
@@ -48,6 +52,9 @@ function heldSwitches(options: WorldOptions, settings: WorldSettings, invalidate
     // with the bloom a view draws by default.
     effects: createWorldEffects(invalidate),
     guides: createGuideSet(invalidate),
+    // The ambient cubemap's cube as the page last gave it, at creation or since
+    // (`ambientCubemapAccessors`): what every session opens with.
+    ambientCubemap: options.ambientCubemap ?? undefined,
     // The particle pools the world's emitters attach (`world.particles`); none by default.
     particles: [] as ParticlePool[],
   }
@@ -108,6 +115,8 @@ function applyHeld(
     opened.setTemporalAntialiasing(held.temporalAntialiasing)
   if (held.pixelError !== given.pixelError) opened.setPixelError(held.pixelError)
   for (const family of Object.values(families)) family.apply(opened, given)
+  if (held.ambientCubemap !== given.ambientCubemap)
+    opened.setAmbientCubemapCube(held.ambientCubemap)
   if (held.renderScale !== given.renderScale) opened.setRenderScale(held.renderScale)
   if (held.maxFrameRate !== given.maxFrameRate) opened.setMaxFrameRate(held.maxFrameRate)
 }
@@ -178,6 +187,38 @@ function qualityScale(
     asked: () => held.renderScale,
     ask: (next: RenderScale | undefined) => writeRenderScale(held, runtime, invalidate, next),
     drawn: () => frames.last,
+  }
+}
+
+/**
+ * The ambient cubemap whole (`world.ambientCubemap`): its settings by rule (`ruledSwitches`), and its
+ * cube, held by the world — given to every session it opens — and written into the open one in place
+ * (`setAmbientCubemapCube`), a light a studio view swaps while the world runs, as the reference's
+ * post-process volume swaps its own. Read, the settings resolved and the cube held, `null` for none.
+ * A cube that is not one is refused with a `TypeError` naming it, a setting out of range by its own,
+ * and nothing changes.
+ */
+function ambientCubemapAccessors(
+  held: Held,
+  families: ReturnType<typeof worldFamilies>,
+  runtime: () => SwitchedRuntime,
+  invalidate: () => void,
+) {
+  return {
+    get ambientCubemap() {
+      return { ...families.ambientCubemap.values(), ambientCubemap: held.ambientCubemap ?? null }
+    },
+    set ambientCubemap(options: AmbientCubemapOptions) {
+      const { ambientCubemap: cube, ...settings } = options
+      const given = 'ambientCubemap' in options
+      // Refused before anything is written: the cube, then the settings.
+      if (given) resolveAmbientCubemap({ ambientCubemap: cube })
+      families.ambientCubemap.set(settings)
+      if (!given || (cube ?? undefined) === held.ambientCubemap) return
+      held.ambientCubemap = cube ?? undefined
+      runtime().explorer?.setAmbientCubemapCube(held.ambientCubemap)
+      invalidate()
+    },
   }
 }
 
@@ -279,6 +320,7 @@ export function worldSwitches(
     pageAccessors(held, settings),
     rasterAccessors(families),
     ruledAccessors(families),
+    ambientCubemapAccessors(held, families, runtime, invalidate),
     sessionAccessors(held, runtime, invalidate),
   )
 }
@@ -288,4 +330,5 @@ export type WorldSwitches = WorldBase &
   ReturnType<typeof pageAccessors> &
   ReturnType<typeof rasterAccessors> &
   ReturnType<typeof ruledAccessors> &
+  ReturnType<typeof ambientCubemapAccessors> &
   ReturnType<typeof sessionAccessors>
