@@ -156,7 +156,10 @@ const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef
 // Retaken when the `wireframe` view, the x-ray's image under a second name, went: the edges are the x-ray's alone.
 // Retaken when a light of no ray, the default, took the filtered read of its map (`traceFilteredWgsl.ts`) in place of one tap.
 // Retaken when the lobe traced took its widths where it is read (`reflectionTopLobe`, `reflectionLobe` gone), to keep its shape under `reflectionSmoothBias`: at the material's own roughness the same widths, but where `lobeAxis` floored one.
-const BLEND = '4e238866dade178acd4837775234a2ba1637bfa93c91fe4aa4fc2e8f954d34cd'
+// Retaken when a normal map came to bend in the frame of its UV transform (`dataMapFrame`,
+// `materials/texture/mapFrameWgsl.ts`): the base map's and the coat's, stored or rebuilt; an
+// untransformed map's frame is the one it was, bit for bit.
+const BLEND = 'ba25825892fcd10cfb0a348ab5f49d79bbf5090f5668a0186e2bedee9b08f2c5'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

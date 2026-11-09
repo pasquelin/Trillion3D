@@ -6,9 +6,9 @@ import { type WgslDecl, wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 
 /** The footprint read of atlas `k` through the texture's filter rule, and through its UV
  *  transform when it has one, whose words the transform flag alone fetches (`${k}UvTransform`, the
- *  one read of them, which the physical lobes' frame also calls): `${k}Footprint`, the
- *  filter rule through the affine 2 × 3 matrix (`Texture.transform`), on the coordinate and on its
- *  derivatives — a zero filter word reads as the default read does —, then the taps, on the
+ *  one read of them, which a normal map's frame also calls, `mapFrameWgsl.ts`): `${k}Footprint`,
+ *  the filter rule through the affine 2 × 3 matrix (`Texture.transform`), on the coordinate and on
+ *  its derivatives — a zero filter word reads as the default read does —, then the taps, on the
  *  textures of `pool` (`tilePoolWgsl`), which provides the footprint rule `tileRead` at its level
  *  offset. */
 export const samplingReadWgsl = (k: string, pool: WgslDecl) =>

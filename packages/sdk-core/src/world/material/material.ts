@@ -8,7 +8,8 @@ import {
   type VolumeMaterial,
 } from '../../contracts/volumeMaterial.ts'
 import { Color, type ColorInput } from '../math/color.ts'
-import { listen, unlisten } from '../observed.ts'
+import { listen, Observed, unlisten } from '../observed.ts'
+import { Vector2 } from '../math/vector2.ts'
 import { createListeners, type Listeners } from '../../runtime/listeners.ts'
 import {
   DEFAULT_TRANSLUCENCY_LIGHTING,
@@ -53,6 +54,12 @@ export const COLOUR_MAPS: ReadonlySet<string> = new Set([
   'sheenColorMap',
   'specularColorMap',
 ])
+/** A value a material holds, as another material holds it: a colour, a vector or a graph copied,
+ *  so that a write in place of the one is never a write of the other; anything else as it is. */
+export const ownCopy = (value: unknown) =>
+  value instanceof Color || value instanceof Vector2 || value instanceof MaterialGraph
+    ? value.clone()
+    : value
 /** A value that may be heard: a texture keeps its hearers in `_listeners`. */
 type Heard = { isTexture?: boolean; _listeners?: Listeners }
 /** The fields that are a material's bookkeeping, never one of its parameters. */
@@ -123,8 +130,14 @@ export class Material {
   /** Whether the roughness is raised to at least the one the change of the vertex normal across the pixel gives it. */ normalCurvatureToRoughness = false
   /** The greatest distance in metres along each axis the `worldPositionOffset` output may move a vertex, which also grows the bounds of the surface's clusters; 0 holds nothing and grows nothing. */ maxWorldPositionOffset = 0
   /** Whether the `worldPositionOffset` output is evaluated whatever the object's switch (`Object3D.evaluateWorldPositionOffset`) and its distance (`worldPositionOffsetDisableDistance`) say. */ alwaysEvaluateWorldPositionOffset = false
-  /** How far, in metres, the `displacement` output of the material's graph moves a surface along its normal where it is 1 above where it is `displacementCenter`: the displaced height is `(output - displacementCenter) * displacementMagnitude`. */ displacementMagnitude = 4
-  /** The value of the `displacement` output that leaves the surface where it is, from 0 to 1. */ displacementCenter = 0.5
+  /** How far, in metres, the height of the surface — its graph's `displacement` output, or its
+   *  `displacementMap` — moves it along its normal where it is 1 above where it is
+   *  `displacementCenter`: the displaced height is `(height - displacementCenter) *
+   *  displacementMagnitude`. */
+  displacementMagnitude = 4
+  /** The height (`displacement` output or `displacementMap`) that leaves the surface where it is,
+   *  from 0 to 1. */
+  displacementCenter = 0.5
   /** Where the displacement of the surface fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd` (which is the smaller). Both unset, it never fades. */ declare displacementFadeStart?: number
   /** See `displacementFadeStart`. */ declare displacementFadeEnd?: number
   /** Whether the surface is a sky, the dome a picture or a video is shown on: drawn after the opaque surfaces and before the atmosphere, the fog and the clouds, which lie over it, as its base colour and its map whatever its kind (no light reaches it, and it casts no shadow), and shown by the sky light's real-time capture. @example material.meshBasic({ sky: true, map, side: 'back' }) */ sky = false
@@ -193,8 +206,9 @@ export class Material {
     }
     if (current !== value) this.release(key, current)
     this[key] = value
-    // A colour or a texture this material holds is heard like the material itself.
-    if (MATERIAL_COLOURS.has(key)) listen(value as Color, this.heard)
+    // A colour, a vector (a normal map's `normalScale`) or a texture this material holds is heard
+    // like the material itself: a write in place is a write of the material.
+    if (value instanceof Observed) listen(value, this.heard)
     const sampled = value as Heard | null
     if (sampled?.isTexture) sampled._listeners?.subscribe(this.heard)
   }
@@ -217,9 +231,9 @@ export class Material {
   /** Stops hearing what `key` held, unless another field of this material still holds it. */
   private release(key: string, held: unknown) {
     const texture = (held as Heard | null)?.isTexture
-    if (!(held instanceof Color) && !texture) return
+    if (!(held instanceof Observed) && !texture) return
     for (const other in this) if (other !== key && this[other] === held) return
-    if (held instanceof Color) unlisten(held, this.heard)
+    if (held instanceof Observed) unlisten(held, this.heard)
     else (held as Heard)._listeners?.unsubscribe(this.heard)
   }
   /** `material.needsUpdate = true`: the meshes wearing it are repainted. */
@@ -269,9 +283,7 @@ export class Material {
   clone() {
     const parameters: MaterialParameters = {}
     for (const [key, value] of Object.entries(this))
-      if (key !== 'kind' && !MATERIAL_BOOKKEEPING.has(key))
-        parameters[key] =
-          value instanceof Color || value instanceof MaterialGraph ? value.clone() : value
+      if (key !== 'kind' && !MATERIAL_BOOKKEEPING.has(key)) parameters[key] = ownCopy(value)
     return new Material(this.kind, parameters)
   }
   /** Forgets the wearers: a disposed material repaints nobody. */

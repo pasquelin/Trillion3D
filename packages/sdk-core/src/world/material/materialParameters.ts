@@ -6,6 +6,7 @@ import type { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
 import type { PhysicsMaterialPreset } from '../../physics/options.ts'
 import type { ColorInput } from '../math/color.ts'
+import type { XYLike } from '../math/likes.ts'
 import type { Blending, Side, TranslucencyLighting, TranslucencyPass } from '../constants/index.ts'
 import type { BlendableLocation, StencilCompare } from './postProcessMaterial.ts'
 
@@ -97,9 +98,11 @@ export interface MaterialParameters {
   ior?: number
   /** How thick a see-through surface is, in the mesh's own units: a scaled placement scales it. */
   thickness?: number
-  /** Declared anisotropy strength, 0 to 1; not rendered yet. */
+  /** How far a physical surface's highlight stretches along its tangent (an anisotropic GGX lobe),
+   *  0 to 1, times the blue channel of `anisotropyMap`. @defaultValue 0 */
   anisotropy?: number
-  /** Declared anisotropy direction, in radians; not rendered yet. */
+  /** The direction of the anisotropy, in radians from the tangent toward the bitangent; the red and
+   *  green of `anisotropyMap` turn it further. @defaultValue 0 */
   anisotropyRotation?: number
   /** A clear varnish on top: 0 to 1. */
   clearcoat?: number
@@ -119,8 +122,24 @@ export interface MaterialParameters {
   specularIntensity?: number
   /** Multiplies `specularIntensity` by the alpha channel of an image. */
   specularIntensityMap?: Texture | null
-  /** Declared rainbow colours that change with the angle, like a soap bubble; not drawn, the engine has no thin-film model. */
+  /** Declared rainbow colours that change with the angle, like a soap bubble, kept for a glTF
+   *  export; not drawn, the engine has no thin-film model. A world that draws a surface holding
+   *  it above 0 says so once, by name (`material-not-drawn`), as for `specularColor`,
+   *  `dispersion`, `bumpMap`, `alphaMap`, and the iridescence, specular colour, transmission and
+   *  thickness maps. */
   iridescence?: number
+  /** How strongly the normal map bends the surface: one number for both of its axes, or the two
+   *  (`new Vector2(x, y)`, written in place too, or `[x, y]`); 0 leaves the surface flat. Read by
+   *  the lit kinds. @defaultValue 1 */
+  normalScale?: number | XYLike | readonly [number, number]
+  /** How strongly the occlusion map (`aoMap`, its red channel) darkens the indirect light, 0 to 1.
+   *  Read by the lit kinds. @defaultValue 1 */
+  aoMapIntensity?: number
+  /** A height map, its red channel read as linear data at the map's own UV set (`channel`): the
+   *  tessellation moves the surface along its normal by `(height - displacementCenter) *
+   *  displacementMagnitude` metres, faded by `displacementFadeStart` and `displacementFadeEnd`, as
+   *  the project's `tessellation` settings allow. A graph that wires `displacement` replaces it. */
+  displacementMap?: Texture | null
   /** Draws only the edges of the triangles. */
   wireframe?: boolean
   /** Gives each triangle one flat shade, showing its facets. */
@@ -162,8 +181,14 @@ export interface MaterialParameters {
   /** Whether the roughness is raised to at least the one the change of the vertex normal across the pixel gives it (a curved surface far away reads rougher, so its highlight does not flicker). @defaultValue false */ normalCurvatureToRoughness?: boolean
   /** The greatest distance, in metres along each axis, the `worldPositionOffset` output may move a vertex: the offset is held to it, and the bounds of the surface's clusters grow by it where the view and the shadows decide what is seen. 0 holds nothing and grows nothing. @defaultValue 0 */ maxWorldPositionOffset?: number
   /** Whether the `worldPositionOffset` output is evaluated whatever the object's switch (`Object3D.evaluateWorldPositionOffset`) and its distance (`Object3D.worldPositionOffsetDisableDistance`) say. @defaultValue false */ alwaysEvaluateWorldPositionOffset?: boolean
-  /** How far, in metres, the `displacement` output of the material's graph moves a surface along its normal where it is 1 above where it is `displacementCenter`: the displaced height is `(output - displacementCenter) * displacementMagnitude`. @defaultValue 4 */ displacementMagnitude?: number
-  /** The value of the `displacement` output that leaves the surface where it is, from 0 to 1. @defaultValue 0.5 */ displacementCenter?: number
+  /** How far, in metres, the height of the surface — its graph's `displacement` output, or its
+   *  `displacementMap` — moves it along its normal where it is 1 above where it is
+   *  `displacementCenter`: the displaced height is `(height - displacementCenter) *
+   *  displacementMagnitude`. @defaultValue 4 */
+  displacementMagnitude?: number
+  /** The height (`displacement` output or `displacementMap`) that leaves the surface where it is,
+   *  from 0 to 1. @defaultValue 0.5 */
+  displacementCenter?: number
   /** Where the displacement fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd`, which must be the smaller; both left out, it never fades. */ displacementFadeStart?: number
   /** See `displacementFadeStart`. */ displacementFadeEnd?: number
   /** How the lights light a see-through surface: `'forward'`, each light evaluated for the pixel; `'volume'`, `'volumetric'` or `'volumetricNonDirectional'`, read from the translucency lighting volume (`translucencyVolume`), as a surface, as a medium, or as a medium with no direction. @defaultValue 'volumetricNonDirectional' */ translucencyLighting?: TranslucencyLighting
