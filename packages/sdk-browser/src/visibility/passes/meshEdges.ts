@@ -7,6 +7,7 @@ import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
+import { linearToSrgb } from '../../../../math/src/color/color.ts'
 import { walkSlots } from './slotWalk.ts'
 import { meshEdgesOf } from './binning.ts'
 import { selectionClip } from './selectionMask.ts'
@@ -123,13 +124,12 @@ export function writeMeshEdgesView(
   f[7] = scene[1]!
   f[8] = scene[0]! / display[0]!
   f[9] = scene[1]! / display[1]!
-  u[10] = edges.color ? 0 : 1
-  f.set(edges.color ?? WHITE, 12)
+  const { color } = edges
+  u[10] = color ? 0 : 1
+  // As the display shows it: the edges are laid on display values.
+  for (let c = 0; c < 3; c++) f[12 + c] = color ? linearToSrgb(color[c]!) : 1
   f[15] = edges.opacity
 }
-
-/** The colour written where each surface's own is drawn instead: never read. */
-const WHITE = [1, 1, 1] as const
 
 /** Frees what the runtime holds of its edges, its uniform: the session closed. */
 export function disposeMeshEdges(rt: WebgpuPagesRuntime) {

@@ -7,7 +7,8 @@ import { worldDiagnostic } from './handles.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import { createExplorerDiagnosticApi } from '../../api/diagnosticApi.ts'
 import type { Engine } from '../engine/types.ts'
-import { resolveMeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
+import { resolveMeshEdges } from './meshEdgesOption.ts'
+import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 
 /** A session that records the edges put on it. */
 function session() {
@@ -24,10 +25,11 @@ test('edges are each surface’s colour by default, or one colour at an opacity;
     [half.color!.map((c) => Math.round(c * 255)), half.opacity],
     [[255, 255, 255], 0.5],
   )
+  const grey = new Color('#808080')
   assert.deepEqual(
-    resolveMeshEdges({ color: '#808080' })!.color!.map((c) => Math.round(c * 255)),
-    [128, 128, 128],
-    'as the display shows it',
+    resolveMeshEdges({ color: '#808080' })!.color,
+    [grey.r, grey.g, grey.b],
+    'linear, as a colour holds it',
   )
   assert.deepEqual(resolveMeshEdges({ opacity: 0 }), { color: null, opacity: 0 })
   for (const opacity of [-0.1, 1.5, Number.NaN, '1' as never])

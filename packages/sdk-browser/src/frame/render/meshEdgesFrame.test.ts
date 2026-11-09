@@ -7,7 +7,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { camera, disposeQuadRun, quadBackend } from '../backend/testScenes.fixture.ts'
-import { resolveMeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
+import { resolveMeshEdges } from '../../session/world/meshEdgesOption.ts'
 import {
   MESH_EDGES_PASS,
   SEE_THROUGH_BACKGROUND_PASS,
