@@ -31,6 +31,27 @@ test('a page of the index holds its cells wherever the parents moved since the d
   assert.deepEqual([...boxes.around(page)], [5000, 0, 0, 5001, 1, 1], 'back where declared')
 })
 
+test('a page holds its cells where a placement poses their parent, the graph’s left as filed', () => {
+  const { root, core } = world()
+  const posed: { core?: Float64Array } = {}
+  const boxes = createCellBoxes([0], root, [core], (parent) =>
+    parent === core ? posed.core : undefined,
+  )
+  const page = {
+    declared: [5000, 0, 0, 5001, 1, 1],
+    parents: [0],
+    box: new Float64Array(6),
+    written: -1,
+  }
+  boxes.refresh()
+  assert.deepEqual([...boxes.around(page)], [5000, 0, 0, 5001, 1, 1], 'as declared')
+  // The placement moves the core node 5 km back; the graph's node stands where its file put it.
+  posed.core = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -5000, 0, 0, 1])
+  boxes.refresh()
+  assert.deepEqual([...boxes.around(page)], [0, 0, 0, 5001, 1, 1], 'where the placement poses it')
+  assert.equal(core.position.x, 0)
+})
+
 test('a page under a parent declared flat is read wherever that parent grows', () => {
   const { root, core } = world()
   core.scale.set(0, 0, 0)

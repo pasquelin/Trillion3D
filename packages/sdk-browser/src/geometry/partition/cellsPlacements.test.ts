@@ -6,6 +6,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { between, cellUrl, io, noBudget, opened, settled, world } from './cells.fixture.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 
 /** The rows of `links` placed now. */
 const live = (links: ReturnType<typeof world>['links']) =>
@@ -147,4 +150,33 @@ test('a placement told the nodes it hides parks the rows hung under them, and dr
   cells.show(true, new Set())
   await settled(cells, between, port, noBudget)
   assert.deepEqual(live(links), [3, 3], 'drawn again once shown')
+})
+
+test('a placement’s rows drawn from a streamed core node’s mesh read that placement’s own object of it', async () => {
+  const meshes = [0, 1].map(() => object.mesh(geometry.box(1, 1, 1)))
+  const partition = world(0, 0, [], undefined, [], new Map([[0, meshes]])),
+    { cells: first, links, bytes } = partition
+  const second = first.placement()
+  // The second placement draws its own object of each streamed mesh (`CellFrame.objects`).
+  const own = new Map(meshes.map((mesh) => [mesh, object.mesh(geometry.box(1, 1, 1))]))
+  const back = new Map([...own].map(([mesh, made]) => [made, mesh]))
+  const objects = { object: (mesh: Mesh) => own.get(mesh)!, mesh: (made: Mesh) => back.get(made)! }
+  const identity = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+  second.pose(() => identity, 1, undefined, objects)
+  await opened(first, bytes, false)
+  await opened(second, bytes, false)
+  const { port, held } = io(bytes)
+  for (const name of ['near.json', 'far.json']) held.add(cellUrl(name))
+  await settled(first, between, port, noBudget)
+  await settled(second, between, port, noBudget)
+  const drawnFrom = (at: number) => new Set(links[at].placements!.sources!.filter(Boolean))
+  assert.deepEqual(
+    [0, 1].map((at) => drawnFrom(at)),
+    [0, 1].map((at) => new Set([meshes[at], own.get(meshes[at])])),
+    'the first placement’s rows draw the file’s meshes, the second’s its own objects',
+  )
+  // Hidden in the second placement, the file's mesh parks its rows there alone.
+  second.show(true, new Set([meshes[0], meshes[1]]))
+  await settled(second, between, port, noBudget)
+  assert.deepEqual(live(links), [3, 3], 'the first placement’s three rows a primitive drawn')
 })

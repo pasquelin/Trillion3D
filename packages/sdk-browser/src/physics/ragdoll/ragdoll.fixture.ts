@@ -14,7 +14,11 @@ import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { LoadedModel, type ModelRecord } from '../../session/world/models/loadedModel.ts'
+import {
+  LoadedModel,
+  placeModel,
+  type ModelRecord,
+} from '../../session/world/models/loadedModel.ts'
 import { createPhysicsBodies } from '../bodies/bodies.ts'
 import { startModule } from '../module.fixture.ts'
 import { physicsLink } from '../physicsLink.ts'
@@ -170,9 +174,12 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
     jolt,
     bodies,
     view,
-    /** A humanoid placed at `x, z`, and its ragdoll (`asset`, its own by default). */
-    place(x = 0, z = 0) {
-      const { model, asset } = humanoid()
+    /** A humanoid placed at `x, z` — another placement of `of`'s model, when given —, and its
+     *  ragdoll (`asset`, its own by default). */
+    place(x = 0, z = 0, of?: LoadedModel) {
+      const { model, asset } = of
+        ? { model: placeModel(of), asset: of.record.ragdoll! }
+        : humanoid()
       model.position.set(x, 0, z)
       scene.add(model)
       return { model, asset, ragdoll: makeRagdoll(model) as Ragdoll }

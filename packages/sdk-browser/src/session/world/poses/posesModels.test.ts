@@ -1,12 +1,11 @@
 // A model's rows follow its world on the GPU once the session composes them: the first walk that
 // moves it writes its rows whole and links them to the model's world, each at its mesh's own in
-// the graph; the next moves of the model send its world alone, no row written. A graph node that
-// moves, or the model shown or hidden, writes the rows whole again; a model written outside a
-// walk is unlinked and linked anew at the next.
+// the placement's pose; the next moves of the model send its world alone, no row written. A node
+// of it that moves, or the model shown or hidden, writes the rows whole again; a model written
+// outside a walk is unlinked and linked anew at the next.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { modelNode } from '../models/modelNodes.ts'
 import { createWorldModels } from '../models/models.ts'
 import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from './poses.ts'
@@ -92,9 +91,9 @@ test('a node of the graph that moves, or the model hidden, writes the rows whole
   loaded.position.set(1, 0, 0)
   poses.moved(loaded)
   frame()
-  // A node the page looked up stands for a graph node: its move is written into the graph.
-  const node = modelNode(drawn[0], {})
-  loaded.add(node)
+  // A node the page looked up stands for a graph node: its move is the placement's pose.
+  drawn[0].name = 'first'
+  const node = loaded.getObjectByName('first')!
   node.position.set(0, 3, 0)
   poses.moved(node)
   frame()
@@ -104,8 +103,9 @@ test('a node of the graph that moves, or the model hidden, writes the rows whole
     'a node moved: whole',
   )
   // The session composes the rows: no matrix is written, the link carries the mesh's world in the
-  // graph as it stands — the node moved.
+  // graph as this placement poses it — the node moved —, the graph left at its file's.
   assert.deepEqual(links.at(-1)!.locals[0].slice(12, 15), [0, 3, 0])
+  assert.deepEqual(drawn[0].position.toArray(), [0, 0, 0], 'the graph is the file’s')
   assert.deepEqual([...draws.rowed[0].rows.matrices.slice(12, 15)], [0, 0, 0], 'none written')
   loaded.visible = false
   poses.moved(loaded)
