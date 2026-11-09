@@ -7,9 +7,9 @@ import type { readCellPage } from '../scene/core/tablePartition.ts'
 import type { DrawnTriangles } from '../world/geometry/drawn.ts'
 
 /**
- * Off-main-thread page-task contract, version 17: `cut` turns drawn triangles into pages, which
- * come back as bytes with their descriptors, in the order of the culling hierarchy that comes back
- * with them (version 10), each with the bytes it takes in the pool once installed (version 13);
+ * Off-main-thread page-task contract, version 18: `cut` turns drawn triangles into pages, which
+ * come back as views on the one buffer they were cut in (version 18) with their descriptors, in the
+ * order of the culling hierarchy that comes back with them (version 10), each with the bytes it takes in the pool once installed (version 13);
  * `cells` reads a partition's cell file into the rows it places, each naming the source node it
  * draws (version 14), `cellPage` a page of its cell index (#575), `fieldPlan` and `fieldFinish` the two CPU halves of a run-time mesh's
  * distance field, the device measuring the voxels between them (version 15), a level cut hands back
@@ -28,7 +28,7 @@ import type { DrawnTriangles } from '../world/geometry/drawn.ts'
  * synchronous fallback) returns exactly the same values: the contract does not say how the work
  * travels, only what it returns.
  */
-export const PAGE_TASK_PROTOCOL = 17
+export const PAGE_TASK_PROTOCOL = 18
 
 /** `assemble`: the roots of parts and the placements of them (`packAssembly`), merged into the
  *  levels above them. `cut`: drawn triangles, packed as five lengths, whether they are faces, whether a blended
@@ -43,8 +43,8 @@ export type PageTaskOp =
 /** One page a `cut` wrote: its index and geometry bytes, their digests, and its descriptor — its
  *  cluster's level, errors, balls and groups as the compiler records a page's (`Page`). */
 export interface PageCutPage {
-  /** The triangle indices. */ index: ArrayBuffer
-  /** The vertex bytes. */ geometry: ArrayBuffer
+  /** The triangle indices, a view on the cut's one buffer. */ index: Uint32Array<ArrayBuffer>
+  /** The vertex bytes, a view on the same buffer. */ geometry: Uint8Array<ArrayBuffer>
   /** Fingerprint of the indices. */ indexSha256: string
   /** Fingerprint of the vertices. */ geometrySha256: string
   /** Triangles in the page. */ count: number
@@ -138,7 +138,7 @@ export type PageTaskBlocks = {
   /** Message format version. */ protocol: number
   /** The request answered. */ id: number
   /** Always `true`. */ ok: true
-  /** `cut`: the pages, their bytes transferred. Absent otherwise. */
+  /** `cut`: the pages, their one buffer transferred. Absent otherwise. */
   cut?: PageCutPayload
   /** `cells`: per node, its core parent's rank (`-1`: the scene root) and its mesh's in `ranks`,
    *  two 32-bit integers, the local matrix the engine composes for its pose in `locals`, sixteen

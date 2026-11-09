@@ -1,4 +1,5 @@
 import { shippedBytes, type ByteSource } from '../geometry/cluster/shippedBytes.ts'
+import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 
 /**
  * Loader of the SDK WebAssembly module (`packages/page-codec-wasm`). There is only one module,
@@ -69,6 +70,9 @@ export type SdkWasm = {
 
 let pending: Promise<SdkWasm | null> | null = null
 let ready: SdkWasm | null = null
+/** The bytes the module was instantiated from, and their digest once asked (`sdkWasmIdentity`). */
+let instantiated: BufferSource | null = null,
+  identity: Promise<string> | null = null
 
 /** Resource shipped next to the module: the browser takes it by URL, not from disk. */
 const resource = () => shippedBytes(new URL('./kernels.wasm', import.meta.url).href)
@@ -77,6 +81,7 @@ async function instantiate(source: ByteSource): Promise<SdkWasm | null> {
   try {
     if (typeof WebAssembly === 'undefined') return null
     const bytes = typeof source === 'function' ? await source() : source
+    instantiated = bytes
     const { instance } = await WebAssembly.instantiate(bytes, {})
     return (ready = instance.exports as unknown as SdkWasm)
   } catch {
@@ -93,6 +98,14 @@ export async function requireSdkWasm(source: ByteSource = resource): Promise<Sdk
   const module = await (pending ??= instantiate(source))
   if (!module || typeof module.encode_page !== 'function') throw new Error('SDK_WASM_UNAVAILABLE')
   return module
+}
+
+/** The digest of the module's bytes (`requireSdkWasm`), taken at the first ask: what a result it
+ *  made is kept under, so that another build of it never reads one
+ *  (`../geometry/runtime/cutStore.ts`). */
+export async function sdkWasmIdentity() {
+  await requireSdkWasm()
+  return (identity ??= sha256Hex(instantiated!))
 }
 
 /** The module once `requireSdkWasm` has resolved, for the code that runs after its family has

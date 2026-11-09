@@ -5,6 +5,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { createWorldCuts } from './cuts.ts'
+import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
@@ -96,4 +97,26 @@ test('a resource no mesh draws by its refinement’s turn, a session holding it,
   await cuts.refined()
   assert.deepEqual(reread, [mesh], 'refined once worn again')
   cuts.dispose()
+})
+
+// A world opened again on triangles that did not change — a terrain reopened — reads the pages its
+// last opening cut, its one level and its coarser levels, from the store that kept them.
+test('an unchanged mesh opened again takes its pages from the store, not from a cut', () => {
+  const store = memoryCutStore()
+  return withCutStore(store, async () => {
+    const opening = async () => {
+      const cuts = createWorldCuts()
+      const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+      const first = await cuts.of(mesh)
+      await cuts.refined()
+      const refined = await cuts.of(mesh)
+      cuts.dispose()
+      return [first, refined].map((cut) => cut!.runtime.primitive.pages.map((page) => page.sha256))
+    }
+    const first = await opening()
+    assert.equal(store.size, 2, 'its one level and its levels, each kept')
+    assert.deepEqual(await opening(), first)
+    assert.equal(store.gets, 2, 'both read back')
+    assert.equal(store.size, 2)
+  })
 })

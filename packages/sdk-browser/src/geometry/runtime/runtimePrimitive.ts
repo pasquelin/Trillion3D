@@ -13,8 +13,9 @@ import { sphereFromBoundsBatch } from '../../../../math/src/batch/culling.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { drawnBounds, type DrawnShape } from '../../../../sdk-core/src/world/geometry/drawnKind.ts'
 
-/** A runtime primitive, the addresses its pages are served from until it is released, and, for a
- *  level cut, the triangles its roots draw (`RootTriangles`), what an assembly climbs from. */
+/** A runtime primitive, the addresses its pages are held at until `served.release` lets them go,
+ *  and, for a level cut, the triangles its roots draw (`RootTriangles`), what an assembly climbs
+ *  from. */
 export type RuntimePrimitive = { primitive: Primitive; urls: string[]; roots?: RootTriangles }
 
 /** A dynamic primitive's held box: six numbers, the least corner then the greatest. */
@@ -55,7 +56,7 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
   const sprite = !boxes && drawnBounds(kind)
   const pages: Page[] = cut.pages.map((page, id) => ({
     id,
-    ...served(page.index, page.indexSha256, urls),
+    ...served.page(page.index, page.indexSha256, urls),
     count: page.count,
     ...(boxes
       ? restBounds(boxes, id)
@@ -71,7 +72,7 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
     ...(kind.lines && { depthLayer: LINE_DEPTH_LAYER }),
     ...(!held && {
       geometry: {
-        ...served(page.geometry, page.geometrySha256, urls),
+        ...served.page(page.geometry, page.geometrySha256, urls),
         vertexCount: page.vertexCount,
         indexCount: page.indexCount,
         flags: page.flags,
@@ -103,10 +104,12 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
 }
 
 /**
- * Cuts drawn triangles, packed by `packDrawn` and yielded, into engine pages at run time — in the page worker, where one lives, by
- * the same function on the main thread otherwise (`runtimeCut.ts`) — and serves them. The pages
- * then enter the session like a compiled model's: read by the streamer at their address, held
- * in the same pools under the same budgets, evicted by the same rules.
+ * Cuts drawn triangles, packed by `packDrawn` and yielded, into engine pages at run time — in the
+ * page worker, where one lives, by the same function on the main thread otherwise
+ * (`runtimeCut.ts`), or recalled from the store that kept the same triangles' cut
+ * (`cutStore.ts`) — and holds them in memory (`served.ts`). The pages then enter the session like
+ * a compiled model's: read by the streamer at their address, held in the same pools under the
+ * same budgets, evicted by the same rules; only their bytes come from memory, never the network.
  */
 export async function cutRuntimePrimitive(
   packed: ArrayBuffer,

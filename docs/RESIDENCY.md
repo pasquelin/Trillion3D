@@ -123,6 +123,19 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   explorer.setStreaming('streamingBandwidthLimit', -1) // unlimited again, from the next update
   ```
 - `DEFAULT_PAGE_WORKERS` 128 reads; `DEFAULT_PAGE_TRANSFER_BYTES` 16 MiB (`session/engine/common.ts`).
+- A page made at run time (a mesh's cut, a merged cell, a voxel level's bundle) is no file: the
+  worker answers a cut as views on the one buffer it was cut in, transferred, and the pages stay
+  there at `held:` addresses — no `Blob`, no object URL, no `fetch`, no digest check, since no byte
+  travelled (`geometry/streaming/served.ts`). The streamer reads them in slices of the main thread:
+  each slice admits its first read, then reads while `MAIN_THREAD_FRAME_MS` (2 ms) is not spent,
+  the work the reads woke counted; the next waits a task (`servedTurns.ts`). Released with the last
+  mesh and session that read them (`session/world/cuts.ts`).
+- A cut or a merged cell is kept from one opening to the next under the digests of the module that
+  cut it and of its packed triangles, in the task's own thread: unchanged triangles — a terrain
+  reopened — are read back, their pages' digests checked, never cut again
+  (`geometry/runtime/cutStore.ts`). In a browser the store is the origin's IndexedDB, the least
+  recently used out past `CUT_STORE_BYTES` (512 MiB, declared: a smaller store only cuts again
+  sooner; `cutStoreIndexedDb.ts`); a thread without IndexedDB keeps nothing.
 - A streaming page is never a victim while a started or resident page depends on it. Visible-cluster
   list: 12 bytes a cluster.
 - The nine settings are world, session and render options; `explorer.setStreaming` changes them

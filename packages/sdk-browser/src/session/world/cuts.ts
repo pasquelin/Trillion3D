@@ -17,7 +17,7 @@ import { composesWithBackground } from '../../materials/surface/materialBlending
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldDynamic, type DynamicHeld } from './dynamic/dynamic.ts'
 import { behind } from '../../gpu/core/behind.ts'
-import { revokeUrls } from '../../geometry/streaming/served.ts'
+import { served } from '../../geometry/streaming/served.ts'
 import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 
 /**
@@ -189,7 +189,7 @@ type CutsState = {
 
 function release(state: CutsState, cut: Cut) {
   if (cut.users.size || cut.held) return
-  revokeUrls(cut.runtime.urls)
+  served.release(cut.runtime.urls)
   cut.geometry.dispose()
   if (!state.superseded.delete(cut)) state.byKey.delete(cut.content ?? cut.key)
   state.dynamic.forget(cut)
@@ -248,7 +248,7 @@ function refine(state: CutsState, first: Cut, pending: Promise<Cut | null>) {
     if (!runtime) return
     const stale = !current() || !first.users.size
     if (stale || !runtime.primitive.structure?.groups.length) {
-      revokeUrls(runtime.urls)
+      served.release(runtime.urls)
       if (stale) return wait()
       if (!runtime.roots) return
       first.runtime.roots = runtime.roots

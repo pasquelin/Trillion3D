@@ -78,13 +78,13 @@ async function runRayTracing(request: PageTaskRequest, started: number) {
   return done(request, started, { rayTracing: { file } }, transfer)
 }
 
-/** The cut of the drawn triangles `request` carries. */
-async function runCut(request: PageTaskRequest, started: number) {
+/** The drawn triangles `source` packs, cut, with the tree rays walk over them. */
+async function cutOf(source: ArrayBuffer) {
   // Loaded on the first cut alone: a worker that only reads cells never loads the cutter.
   const cutting = import('../runtime/runtimeCut.ts')
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
   const { cutDrawnTriangles } = await cutting
-  const { drawn, faces, blended, levels } = unpackDrawn(request.source)
+  const { drawn, faces, blended, levels } = unpackDrawn(source)
   const cut = await cutDrawnTriangles(drawn, faces, blended, levels)
   // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform.
   // A cut with levels refines one already made, which made the tree (`session/world/cuts.ts`).
@@ -93,29 +93,40 @@ async function runCut(request: PageTaskRequest, started: number) {
       ? rayTracingTreeOf(drawn.positions, drawn.indices)
       : undefined
   if (tree) cut.rayTracing = tree
-  const transfer = cutTransfer(cut)
-  if (tree) transfer.push(tree.nodes.buffer as ArrayBuffer, tree.triangles.buffer as ArrayBuffer)
-  return done(request, started, { cut }, transfer)
+  return cut
 }
 
-/** The buffers a cut's answer hands over: its pages', its roots' and its parents'. */
-function cutTransfer({ pages, roots, parents }: PageCutPayload) {
-  const transfer = pages.flatMap((page) => [page.index, page.geometry])
-  if (roots) {
-    const { positions, normals, uvs, colors, indices } = roots.drawn
-    for (const array of [positions, normals, uvs, colors, indices])
-      if (array?.length) transfer.push(array.buffer as ArrayBuffer)
-  }
-  if (parents) transfer.push(parents.buffer as ArrayBuffer)
-  return transfer
-}
-
-/** The assembly of the roots and placements `request` carries (`packAssembly`). */
-async function runAssemble(request: PageTaskRequest, started: number) {
+/** The roots and placements `source` packs (`packAssembly`), assembled. */
+async function assemblyOf(source: ArrayBuffer) {
   const { assembleRoots } = await import('../runtime/runtimeCut.ts')
   const { unpackAssembly } = await import('../runtime/runtimePack.ts')
-  const { roots, parts, instances } = unpackAssembly(request.source)
-  const cut = await assembleRoots(roots, parts, instances)
+  const { roots, parts, instances } = unpackAssembly(source)
+  return assembleRoots(roots, parts, instances)
+}
+
+/** The buffers a cut's answer hands over, each once: the one its pages are views on, its roots',
+ *  its parents' and its tree's. */
+function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
+  const buffers = new Set<ArrayBufferLike>()
+  for (const page of pages) buffers.add(page.index.buffer).add(page.geometry.buffer)
+  const { positions, normals, uvs, colors, indices } = roots?.drawn ?? {}
+  const owned = [positions, normals, uvs, colors, indices, parents]
+  for (const array of [...owned, rayTracing?.nodes, rayTracing?.triangles])
+    if (array?.length) buffers.add(array.buffer)
+  return [...buffers] as ArrayBuffer[]
+}
+
+/** The cut (`cut`) or the assembly (`assemble`) `request` carries, or the one the store kept for
+ *  the same source (`cutStore.ts`). */
+async function runCut(request: PageTaskRequest, started: number) {
+  const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
+  const make = request.op === 'cut' ? cutOf : assemblyOf
+  const cut = await keptOrMade(
+    request.op,
+    request.source,
+    () => make(request.source),
+    cutStores.thread(),
+  )
   return done(request, started, { cut }, cutTransfer(cut))
 }
 
@@ -208,8 +219,7 @@ export async function runPageTask(
 ): Promise<{ answer: PageTaskAnswer; transfer: ArrayBuffer[] }> {
   const started = cpuNow()
   try {
-    if (request.op === 'cut') return await runCut(request, started)
-    if (request.op === 'assemble') return await runAssemble(request, started)
+    if (request.op === 'cut' || request.op === 'assemble') return await runCut(request, started)
     if (request.op === 'cells') return await runCells(request, started)
     if (request.op === 'blocks') return await runBlocks(request, started)
     if (request.op === 'fieldPlan') return await runFieldPlan(request, started)

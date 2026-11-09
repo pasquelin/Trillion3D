@@ -4,8 +4,10 @@ import type { ExplorerSource } from '../../prepare.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { Scene } from '../scene.ts'
-import { resolveObjectURL } from 'node:buffer'
+import { mock } from 'node:test'
 import { collectClusterPages } from '../../../geometry/selection/collect.ts'
+import { served as held } from '../../../geometry/streaming/served.ts'
+import { asIndices } from '../../../geometry/streaming/indexView.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { runtimeOf, sessionStandIn, type Open } from '../runtime.fixture.ts'
 import '../../../wasm/sdkWasm.fixture.ts'
@@ -46,9 +48,13 @@ export function dynamicWorld() {
   )) as unknown as Open
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
   const runtime = runtimeOf(scene, Promise.resolve(), (error) => assert.fail(String(error)), open)
-  const serve = URL.createObjectURL.bind(URL)
-  const served = { count: 0 }
-  URL.createObjectURL = (blob: Blob) => (served.count++, serve(blob))
+  // Every page held in memory is counted: a page cut is a page served.
+  const page = mock.method(held, 'page')
+  const served = {
+    get count() {
+      return page.mock.callCount()
+    },
+  }
   const frame = async () => (await runtime.settled(), runtime.render())
   const loop = async () => {
     await runtime.settled()
@@ -57,7 +63,7 @@ export function dynamicWorld() {
     runtime.afterDraw(metrics)
     return metrics
   }
-  const end = () => ((URL.createObjectURL = serve), runtime.dispose())
+  const end = () => (page.mock.restore(), runtime.dispose())
   return { scene, runtime, rewrites, reaches, boxes, sources, served, placed, frame, loop, end }
 }
 
@@ -71,7 +77,6 @@ export async function collectedPages(source: ExplorerSource) {
     new Map(),
     { allowMissing: true },
   )
-  for (const rec of allPages)
-    rec.array = new Uint32Array(await resolveObjectURL(rec.url)!.arrayBuffer())
+  for (const rec of allPages) rec.array = asIndices(await held.read(rec.url))
   return { roots, records: allPages as (PageRec & { array: Uint32Array })[] }
 }

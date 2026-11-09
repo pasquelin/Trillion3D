@@ -6,7 +6,7 @@ import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { assembleRuntimePrimitive } from '../../../geometry/runtime/runtimePrimitive.ts'
 
 import { newResource, type Cut } from '../cuts.ts'
-import { revokeUrls } from '../../../geometry/streaming/served.ts'
+import { served } from '../../../geometry/streaming/served.ts'
 import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import { cellGrid, cellOf, standsAt } from './cells.ts'
 import type { Cell, Group, Joined } from './cells.ts'
@@ -63,7 +63,7 @@ type Build = {
  *  meanwhile or the world is gone. */
 function land(state: AssemblyState, cell: Cell, build: Build, built: AssembledPrimitive) {
   const { parents: placed, ...runtime } = built
-  if (state.disposed || cell.version !== build.version) return (revokeUrls(runtime.urls), false)
+  if (state.disposed || cell.version !== build.version) return (served.release(runtime.urls), false)
   const { order, origin } = build
   const first = state.joined.get(order[0])!.batch
   let cut: Cut | undefined, owner: Mesh
@@ -73,7 +73,7 @@ function land(state: AssemblyState, cell: Cell, build: Build, built: AssembledPr
     owner = new Mesh(cut.geometry, first.entry.material)
   } catch (error) {
     if (cut) state.parts.hold(cut, false)
-    else revokeUrls(runtime.urls)
+    else served.release(runtime.urls)
     throw error
   }
   cut.users.add(owner)
