@@ -25,6 +25,14 @@ walk.stop().seek(0.5)
 world.invalidate()
 ```
 
+`model.skeleton` is the file's reference skeleton, one per manifest whatever the placements:
+`bones` lists each node the model holds by rank (`index`, the node list's), with the `name`
+`getObjectByName` finds it by, its `parent` rank (-1 at the top) and its rest `position`,
+`quaternion` and `scale`, as read before any clip, page or body moved it; `skins` gives each skin's
+`joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends. A pose is reset by
+writing the rest into the nodes `getObjectByName` returns; that node is the socket: the same object
+at every lookup, it carries what a page adds under it with the animation.
+
 A page-created mesh uses `mesh.skeleton = animation.skeleton(bones, inverseBindMatrices)` with
 four-component `skinIndex` / `skinWeight` attributes; morph targets go in
 `geometry.morphAttributes.position` (optionally `.normal`), then `mesh.updateMorphTargets()`;
