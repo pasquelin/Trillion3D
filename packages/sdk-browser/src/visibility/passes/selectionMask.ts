@@ -59,7 +59,7 @@ const SELECTION_BATCHES = 1 << 20
 const ROWS_ARGS_BYTES = 16
 
 /**
- * @internal The clip transform of the selection's vertices into `out` (`Selection.clip`): the image's jitter
+ * The clip transform of the selection's vertices into `out` (`Selection.clip`): the image's jitter
  * `jitter`, in the pixels of the target `target` the matrix was shifted for (`jitterViewProjection`:
  * `x += 2·jx/w·w`, `y += 2·jy/h·w`), taken off, then the display `display` cropped to the rectangle
  * `rect` (`x0, y0, x1, y1` in display pixels, y down): a clip position `p` lands at

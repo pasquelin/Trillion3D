@@ -102,10 +102,11 @@ function programOf(device: GPUDevice, held: Held, vis: GPUBindGroupLayout, clipp
 }
 
 /**
- * Writes the edges' uniform (`MeshEdgesView`) into `held`'s words: the clip transform that takes
- * the jitter `jitter` off — the scene drawn into the top-left `scene` texels of its target —, onto
- * the whole `display` (`selectionClip`), the jitter, the scene's size and its texels per display
- * pixel, whether each surface's colour is drawn, the colour and the opacity of `edges`.
+ * @internal Writes the edges' uniform (`MeshEdgesView`) into `held`'s words: the clip transform
+ * that takes the jitter `jitter` off — the scene drawn into the top-left `scene` texels of its
+ * target —, onto the whole `display` (`selectionClip`), the jitter, the scene's size and its
+ * texels per display pixel, whether each surface's colour is drawn, the colour and the opacity of
+ * `edges`.
  */
 export function writeMeshEdgesView(
   held: Pick<Held, 'block' | 'rect'>,

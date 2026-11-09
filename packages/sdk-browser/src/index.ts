@@ -37,15 +37,8 @@ export * from '../../sdk-core/src/world/constants/index.ts'
 export * from './materials/live/index.ts'
 export * from './api/loaderFamily.ts'
 export * from './api/helperFamily.ts'
-export {
-  GUIDE_VERTEX_CEILING,
-  type GuideAddOptions,
-  type Guides,
-  type GuideHandle,
-  type GuideLines,
-  type GuidePoints,
-  type GuideShapeHandle,
-} from './guides/guideSet.ts'
+export { GUIDE_VERTEX_CEILING, type Guides, type GuideAddOptions } from './guides/guideSet.ts'
+export type { GuideHandle, GuideShapeHandle, GuideLines, GuidePoints } from './guides/guideSet.ts'
 export * from './guides/transform/index.ts'
 export * from './geometry/runtime/index.ts'
 export * from './api/budgetFamily.ts'
