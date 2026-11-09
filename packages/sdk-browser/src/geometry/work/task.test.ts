@@ -50,6 +50,12 @@ test("a cut's answer carries the tree of its rays, its buffers transferred with 
   assert.ok(tree, 'a cut of faces holds a tree')
   assert.ok(transfer.includes(tree.nodes.buffer as ArrayBuffer))
   assert.ok(transfer.includes(tree.triangles.buffer as ArrayBuffer))
+  // Its pages cross as views on one buffer, transferred once, never a buffer a page.
+  const pages = answer.ok ? answer.cut!.pages : []
+  const buffers = new Set(pages.flatMap((page) => [page.index.buffer, page.geometry.buffer]))
+  assert.ok(pages.length > 1)
+  assert.equal(buffers.size, 1)
+  assert.deepEqual(transfer, [...buffers, tree.nodes.buffer, tree.triangles.buffer])
 })
 
 test('a distance field is built in two worker tasks with the device between them, and is the field the one thread builds', async () => {

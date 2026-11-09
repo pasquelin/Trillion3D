@@ -2,11 +2,12 @@
 // an opaque wall, and — each page bounded by its corners grown by the reach — never culled in front.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { resolveObjectURL } from 'node:buffer'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { collectClusterPages } from '../../../geometry/selection/collect.ts'
+import { served } from '../../../geometry/streaming/served.ts'
+import { asIndices } from '../../../geometry/streaming/indexView.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { postPackedBases, type PageLocations } from '../../../geometry/selection/placements.ts'
 import { buildHizPyramid } from '../../../../../../bench/oracles/browser/hizPyramid.ts'
@@ -28,8 +29,7 @@ async function recordsOf(source: ExplorerSource) {
   const { allPages, roots } = collectClusterPages(scene.source, scene.draws, metadata, new Map(), {
     allowMissing: true,
   })
-  for (const rec of allPages)
-    rec.array = new Uint32Array(await resolveObjectURL(rec.url)!.arrayBuffer())
+  for (const rec of allPages) rec.array = asIndices(await served.read(rec.url))
   // Each record's placement, by its first packed rank: one record may serve several.
   const placement = postPackedBases(roots),
     first = new Map<PageRec, number>()
