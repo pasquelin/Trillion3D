@@ -1,8 +1,9 @@
 import { ComputeRun } from '../gpu/core/lazyComputePass.ts'
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createDeformationCompute } from './compute.ts'
+import { deformationStages, deformationStagesAhead } from './stages.ts'
 
 test('float-pool and cluster deformation are passes of their own and reuse stable bindings', async () => {
   const gpu = fakeDevice()
@@ -47,4 +48,24 @@ test('float-pool and cluster deformation are passes of their own and reuse stabl
   compute.encode(encoder, buffers, 3, pooled)
   assert.equal(gpu.bindGroups.length, count + 1)
   compute.dispose()
+})
+
+test('the stage asked ahead twice, then its compute made, makes its layouts and modules once a device', async () => {
+  const gpu = fakeDevice()
+  const layouts = mock.method(gpu.device, 'createBindGroupLayout')
+  const modules = mock.method(gpu.device, 'createShaderModule')
+  deformationStagesAhead(gpu.device)
+  deformationStagesAhead(gpu.device)
+  const compute = await createDeformationCompute(gpu.device)
+  assert.equal(layouts.mock.callCount(), 2, "the stage's group and the bank pass's")
+  assert.equal(modules.mock.callCount(), 2, 'the deformation and the bank')
+  const stages = await deformationStages(gpu.device)
+  assert.equal(
+    stages.layout,
+    layouts.mock.calls[0].result,
+    'the compute binds the layout asked ahead',
+  )
+  compute.dispose()
+  const other = fakeDevice()
+  assert.notEqual((await deformationStages(other.device)).layout, stages.layout, 'a device its own')
 })
