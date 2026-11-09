@@ -44,7 +44,7 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     () => runtime.explorer,
     options.debug,
     invalidate,
-    () => runtime.models,
+    () => runtime,
   )
   // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
   const { why, time } = diagnostic,

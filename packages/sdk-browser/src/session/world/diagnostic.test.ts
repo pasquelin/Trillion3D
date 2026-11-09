@@ -8,6 +8,7 @@ import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 import { DIAGNOSTICS, type DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import { createExplorerDiagnosticApi, diagnosticRefusal } from '../../api/diagnosticApi.ts'
 import type { Engine } from '../engine/types.ts'
+import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 
 /** A session that records the modes put on it and refuses the ones in `refused`. */
 function session(refused: string[] = []) {
@@ -164,7 +165,7 @@ test('an inspection or a freeze asked before the session opens waits for it; a d
   assert.equal(await closed.handle.inspect(), null)
 })
 
-test('an HLOD cell shown is put on the session and every one the world opens; a malformed one is refused', () => {
+test('an HLOD cell shown is put on the session and every one the world opens; a malformed one is refused', async () => {
   const shown: unknown[] = []
   const opened = {
     ...session().opened,
@@ -189,5 +190,38 @@ test('an HLOD cell shown is put on the session and every one the world opens; a 
   const live = worldDiagnostic(() => opened)
   live.handle.hlodCell = null
   assert.deepEqual(shown, [{ cell: 3, over: true }, null])
-  assert.equal(live.handle.hlodCellInfo(0), null, 'a world drawing no chain')
+  assert.equal(await live.handle.hlodCellInfo(0), null, 'a world drawing no chain')
+  assert.equal(live.handle.hlodChain, false)
+})
+
+test('the HLOD chain is the one the world’s session draws, read in O(1); its cells read with the diagnostics', async () => {
+  const chain = {
+    parent: Int32Array.of(1, -1),
+    level: Uint8Array.of(0, 1),
+    actorLevel: Uint16Array.of(1, 2),
+    actor: Uint8Array.of(1, 1),
+  }
+  const objects = {
+    nodeStart: Uint32Array.of(0, 0, 0),
+    nodes: Uint32Array.of(),
+    actorStart: Uint32Array.of(0, 1, 1),
+    actors: Uint32Array.of(0),
+  }
+  let drawn: WorldRootsHold | undefined
+  const { handle } = worldDiagnostic(
+    () => null,
+    false,
+    () => {},
+    () => ({ models: [], chain: () => drawn }),
+  )
+  assert.equal(handle.hlodChain, false, 'no session: no chain')
+  drawn = { dag: {}, table: { chain, objects, worldActors: ['house'] } } as never
+  assert.equal(handle.hlodChain, true)
+  // Its HLOD 0 cell at level 0 — its own rows — and at its actor's, and the cell above.
+  assert.deepEqual(await handle.hlodCellsOf('house'), [
+    { cell: 0, level: 0 },
+    { cell: 0, level: 1 },
+    { cell: 1, level: 2 },
+  ])
+  assert.deepEqual((await handle.hlodCellInfo(1))?.leaves, [0])
 })

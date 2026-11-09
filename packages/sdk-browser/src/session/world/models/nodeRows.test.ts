@@ -9,6 +9,7 @@ import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { PlacementOf } from '../../../placement/rows/rows.ts'
+import type { RowsUnder } from '../../../api/query/types.ts'
 import type { RowCell } from '../../../geometry/partition/rowCells.ts'
 import { LoadedModel, placeModel, type ModelRecord } from './loadedModel.ts'
 import { nodeRows, placementHides, rowAnchor } from './nodeRows.ts'
@@ -59,6 +60,15 @@ const cellRow = (cell: number) =>
     index: 0,
   }) as unknown as PlacementOf
 
+/** Whether `keeps` keeps a row: its anchor under the node it names. */
+const kept =
+  (keeps: RowsUnder) =>
+  (at: PlacementOf): boolean => {
+    for (let up = keeps.anchor(at); up; up = up.parent ?? undefined)
+      if (up === keeps.node) return true
+    return false
+  }
+
 /** The names of `nodes`, sorted: what a failure prints, never a whole node. */
 const names = (nodes: Iterable<Object3D | undefined>) =>
   [...nodes].map((node) => node?.name ?? '-').sort()
@@ -76,10 +86,10 @@ test('a node of the file places the rows hung under it: its meshes’ and its ce
   )
   const rows = [meshRow(armMesh), meshRow(leg), cellRow(3), cellRow(4)]
   for (const name of ['arm', 'body']) {
-    const keeps = nodeRows(model, model.getObjectByName(name)!)!
+    const keeps = kept(nodeRows(model, model.getObjectByName(name)!)!)
     assert.deepEqual(rows.map(keeps), [true, false, true, false], `${name}: its subtree’s rows`)
   }
-  const keeps = nodeRows(model, model.getObjectByName('leg')!)!
+  const keeps = kept(nodeRows(model, model.getObjectByName('leg')!)!)
   assert.deepEqual(rows.map(keeps), [false, true, false, false])
   assert.ok(nodeRows(model, new Object3D()) === undefined, 'a node a page added names none')
 })
@@ -91,7 +101,7 @@ test('a ray names a node inside a placement as that placement’s rows under it,
   const [, target] = placedTargets([model, again], [arm])
   assert.ok(target && !('isObject3D' in target))
   assert.ok(target.graph === root && target.placement === 1, 'the second placement’s graph')
-  assert.deepEqual([meshRow(armMesh, 1), cellRow(4)].map(target.keeps!), [true, false])
+  assert.deepEqual([meshRow(armMesh, 1), cellRow(4)].map(kept(target.keeps!)), [true, false])
   const whole = placedTargets([model, again], [again, arm])
   assert.equal(whole.length, 3, 'the model named whole, the node not again')
   assert.ok(!('isObject3D' in whole[2]) && whole[2].placement === 1 && !whole[2].keeps)
@@ -115,4 +125,24 @@ test('a hidden node hides its subtree in its own placement alone, read again onl
   assert.equal(leg.visible, false, 'the graph keeps its file’s visibility')
   model.getObjectByName('arm')!.visible = true
   assert.deepEqual(names(placementHides(model)), ['leg'], 'shown again')
+})
+
+test('a placement’s hidden graph is read at its nodes’ revision, the same objects kept as one set', () => {
+  const { model } = compiled(true)
+  const arm = model.getObjectByName('arm')!
+  arm.visible = false
+  const hidden = placementHides(model)
+  // Every read of a node's visibility counted: none while no node was shown or hidden.
+  let read = 0
+  const own = Object.getPrototypeOf(arm) as object
+  Object.defineProperty(arm, 'visible', {
+    configurable: true,
+    get: () => (read++, Reflect.get(own, 'visible', arm)),
+  })
+  placementHides(model)
+  model.getObjectByName('leg')
+  assert.ok(placementHides(model) === hidden && read === 0, 'nothing read: no node shown or hidden')
+  delete (arm as { visible?: boolean }).visible
+  model.getObjectByName('armMesh')!.visible = false
+  assert.ok(placementHides(model) === hidden, 'a node under a hidden one hidden: the same set')
 })

@@ -193,6 +193,7 @@ function runtimeHandle(
     get explorer() {
       return state.explorer
     },
+    /** The chain its session draws (`WorldRuntimeState.chain`). */ chain: () => state.chain,
     /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
     models: contents.loaded,
     /** Settles once the session reflects every change made so far. */

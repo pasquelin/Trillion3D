@@ -7,6 +7,8 @@ import type { WorldModels } from '../models/models.ts'
 import { chainShown, rootedUnder } from '../../../scene/host/world/rooted.ts'
 import { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 import { writeModelNode } from '../models/modelNodes.ts'
+import { modelAbove } from '../models/nodeRows.ts'
+import { isLoadedModel } from '../../../../../sdk-core/src/world/object/instances.ts'
 import {
   dropInstanceMarks,
   dropLink,
@@ -32,9 +34,8 @@ import {
 /** The seats of a write outside a frame's walk: none read. */
 const NO_SEATS: ReadonlyMap<Mesh, Seat> = new Map()
 
-/** Whether `node` is a loaded model. */
-const isModel = (node: Object3D): node is LoadedModel =>
-  (node as LoadedModel).isLoadedModel === true
+/** Whether `node` is a loaded model (`isLoadedModel`). */
+const isModel: (node: Object3D) => node is LoadedModel = isLoadedModel
 
 /** A change list with nothing moved, written or linked. */
 const newPoseState = (): PoseState => ({
@@ -56,12 +57,6 @@ const newPoseState = (): PoseState => ({
 /** A node whose rows the session composes under its own world, whose children it never composes:
  *  a loaded model (`writeModel`), an instanced mesh (`writeInstanced`). */
 const composesOwn = (node: Object3D) => isModel(node) || isInstancedNode(node)
-
-/** The loaded model `node` is, or is a node of. */
-function modelOf(node: Object3D) {
-  for (let walk: Object3D | null = node; walk; walk = walk.parent) if (isModel(walk)) return walk
-  return undefined
-}
 
 /**
  * The per-frame change list of a world: the nodes whose pose or visibility moved since the last
@@ -215,8 +210,9 @@ function writeMovedNodes(state: PoseState, scene: Object3D, frame: PoseFrame) {
     // A node of a loaded model is drawn from its graph node, which holds its local pose:
     // each moved node is written there, its subtree follows in the graph.
     writeModelNode(node)
-    const model = modelOf(node)
-    if (model && model !== node) posed.add(model)
+    // A node of a model, not a model itself: the nearest model above it.
+    const model = isModel(node) ? undefined : modelAbove(node)
+    if (model) posed.add(model)
     const shown = chainShown(node, scene, moved)
     if (shown === null) continue
     writeSubtree(state, node, shown, frame, node !== scene)

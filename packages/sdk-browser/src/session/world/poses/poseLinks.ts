@@ -2,8 +2,11 @@ import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Seat } from '../batches.ts'
 import { placementIndex, placementRows, type LoadedModel } from '../models/loadedModel.ts'
-import { isModelInstances } from '../models/modelInstances.ts'
+import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
+import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
+import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
+import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import {
   dropInstanceMarks,
   dropLink,
@@ -21,8 +24,7 @@ import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
  * the model only moved (`moved`) while it stands linked under the session's composition, its world
  * sent alone, no row written. Written whole, the rows are then linked to the model's world, each
  * at its mesh's own in the graph (`PoseComposer`): the session composes them from then on. A
- * model's instances are never linked: their pose writes every row of theirs, the CPU's
- * (`modelInstanceRows.ts`), and asks no link.
+ * model's instances link a row per copy and mesh (`writeCopiesWhole`).
  */
 export function writeModel(
   state: PoseState,
@@ -32,8 +34,7 @@ export function writeModel(
   moved: boolean,
 ) {
   const { models, composer } = frame
-  // Every copy written below: the runs written since are no longer to write.
-  if (isModelInstances(model)) dropInstanceMarks(state, model)
+  if (isModelInstances(model)) return writeCopiesWhole(state, frame, model, shown, moved)
   if (moved && composer && state.composed.get(model) === shown) {
     composer.link(model, model.matrixWorld.elements, NONE, false)
     return
@@ -63,6 +64,47 @@ export function writeModel(
   modelRowsWritten(state, model, draws)
   if (accepted) state.composed.set(model, shown)
   else dropLink(state, model)
+}
+
+/**
+ * `model`, a model's instances, moved (`moved`) while linked under the session's composition and
+ * drawn, casting and drawn within a distance as when linked: its world sent alone — copies written
+ * meanwhile are written after every move (`writeInstanceRuns`) —, whatever the number of copies.
+ * Otherwise every copy that may be drawn is written (`WorldModels.copies`) and, where the session
+ * composes, linked at its matrix times each mesh's world within the graph: the session composes
+ * their matrices from then on, a move sending one.
+ */
+function writeCopiesWhole(
+  state: PoseState,
+  frame: PoseFrame,
+  model: ModelInstances,
+  shown: boolean,
+  moved: boolean,
+) {
+  const { models, composer } = frame
+  const switches = offsetSwitchesOf(model),
+    casting = nodeCasting(model, switches),
+    distance = switches.maxDrawDistance
+  const still =
+    moved &&
+    composer &&
+    state.composed.get(model) === shown &&
+    state.composedCasting.get(model) === casting &&
+    state.composedDistance.get(model) === distance
+  if (still) return void composer.link(model, model.matrixWorld.elements, NONE, false)
+  // Every copy written below: the runs written since are no longer to write.
+  dropInstanceMarks(state, model)
+  const links: PlacementLink[] | undefined = composer && []
+  const copies = models.copies(model, shown, links)
+  if (copies) {
+    const last = copies.write(0, model.instanceMatrix.count - 1)
+    modelRowsWritten(state, model, copies.draws, 0, last)
+  }
+  if (!composer || !links?.length) return void dropLink(state, model)
+  composer.link(model, model.matrixWorld.elements, links, true)
+  state.composed.set(model, shown)
+  state.composedCasting.set(model, casting)
+  state.composedDistance.set(model, distance)
 }
 
 /** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were

@@ -110,3 +110,47 @@ export class InstanceMatrices {
     this.matrices.clearUpdateRanges()
   }
 }
+
+/** An object drawn at many that holds its placements (`InstanceMatrices`): what the members
+ *  `defineInstancePlacements` installs forward to. */
+type HoldsPlacements = { readonly _placements: InstanceMatrices }
+
+/**
+ * Installs on `proto`, the prototype of an object drawn at many, the members of
+ * `InstancePlacements`, each a forward to the placements it holds (`_placements`), as
+ * `defineOffsetSwitches` installs a node's switches: an instanced mesh and a model's instances
+ * answer them by one definition.
+ */
+export function defineInstancePlacements(proto: object) {
+  const method = (value: (this: HoldsPlacements, ...args: never[]) => unknown) => ({
+    configurable: true,
+    writable: true,
+    value,
+  })
+  Object.defineProperties(proto, {
+    instanceMatrix: {
+      configurable: true,
+      get(this: HoldsPlacements) {
+        return this._placements.matrices
+      },
+    },
+    count: {
+      configurable: true,
+      get(this: HoldsPlacements) {
+        return this._placements.count
+      },
+      set(this: HoldsPlacements, value: number) {
+        this._placements.count = value
+      },
+    },
+    setMatrixAt: method(function (index: number, matrix: Matrix4) {
+      this._placements.setMatrixAt(index, matrix)
+    }),
+    getMatrixAt: method(function (index: number, target: Matrix4) {
+      return this._placements.getMatrixAt(index, target)
+    }),
+    setMatrices: method(function (matrices: ArrayLike<number>, start?: number) {
+      this._placements.setMatrices(matrices, start)
+    }),
+  })
+}

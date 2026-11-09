@@ -16,10 +16,13 @@ import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
 import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { pageHidden, pageShown } from './pageLeave.ts'
+import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import { drawnWorldRoots } from '../../geometry/hlod/drawnChain.ts'
 
 /** The state a world runtime starts in: no session, its scene not read yet, its lights owed. */
 export const startingRuntimeState = (): WorldRuntimeState => ({
   explorer: null,
+  chain: undefined,
   seatWanted: false,
   lightsChanged: true,
   disposed: false,
@@ -31,6 +34,9 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
  *  the next frame or opening owes the scene. */
 export type WorldRuntimeState = {
   explorer: MeasuredWorld | null
+  /** The chain of HLOD cells its session draws (`drawnWorldRoots`), published as it opens: what
+   *  every reader of it reads (`world.diagnostic.hlodChain`); none without a session. */
+  chain: WorldRootsHold | undefined
   seatWanted: boolean
   lightsChanged: boolean
   disposed: boolean
@@ -82,6 +88,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
   track.closing(state.explorer)
   state.explorer?.dispose()
   state.explorer = null
+  state.chain = undefined
   plan.release()
   lights.reset()
   volumes.reset()
@@ -125,6 +132,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       placeCamera,
       moveNamed,
     }))
+    state.chain = drawnWorldRoots(built.source.scene.worldRoots)
     return { explorer, options }
   } catch (error) {
     state.closed = 'its session failed to open'

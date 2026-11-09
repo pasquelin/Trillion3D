@@ -14,9 +14,8 @@
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
-import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
 import { isDrawnNode } from '../../../scene/host/graph/kinds.ts'
-import { sourceIndexOf } from './modelNodes.ts'
+import { localPose, POSE_VALUES, sourceIndexOf } from './modelNodes.ts'
 import type { ModelRecord } from './loadedModel.ts'
 
 /** One node of a compiled model's file, as it stood when the model was read. */
@@ -52,7 +51,7 @@ export interface ModelSkeleton {
 }
 
 /** Numbers of a rest pose: position, quaternion and scale. */
-const REST_VALUES = 10
+const REST_VALUES = POSE_VALUES
 
 /** What a record keeps of its file's pose: the rank, the parent's and the pose of each node. */
 type Rest = { ranks: Int32Array; parents: Int32Array; poses: Float64Array }
@@ -61,17 +60,6 @@ const rests = new WeakMap<ModelRecord, Rest>()
 const skeletons = new WeakMap<ModelRecord, ModelSkeleton>()
 /** Each record's bones by name, the first by rank for a name several bear (`boneRank`). */
 const ranksByName = new WeakMap<ModelRecord, ReadonlyMap<string, number>>()
-
-/** The pose `graph` stands at in its parent's frame, into `out` from `at`: its fields, or its
- *  matrix where the matrix is its pose (`modelNode` reads it the same way). */
-function restOf(graph: Object3D, out: Float64Array, at: number) {
-  if (!graph.matrixAutoUpdate) {
-    const part = (from: number, to: number) => out.subarray(at + from, at + to)
-    return void decomposeMatrix4(graph.matrix.elements, part(0, 3), part(3, 7), part(7, 10))
-  }
-  const { position: p, quaternion: q, scale: s } = graph
-  out.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z], at)
-}
 
 /** Keeps the pose of every node of `record`'s graph, once a record, before a write reaches it. */
 export function holdRest(record: ModelRecord) {
@@ -84,7 +72,7 @@ export function holdRest(record: ModelRecord) {
   ranks.forEach((rank, k) => {
     const graph = nodes[rank]
     parents[k] = graph.parent ? (indexOf.get(graph.parent) ?? -1) : -1
-    restOf(graph, poses, k * REST_VALUES)
+    localPose(graph, poses, k * REST_VALUES)
   })
   rests.set(record, { ranks, parents, poses })
 }

@@ -68,8 +68,6 @@ export function slotRank(record: ModelRecord, slot: number | string) {
 export class PlacementMaterials {
   /** The material worn in each slot dressed, by rank. */
   readonly worn = new Map<number, Material>()
-  /** Moves at every dress or undress: what a world compares against what it drew. */
-  version = 0
   private readonly tell: () => void
   private hearing = false
   constructor(tell: () => void) {
@@ -84,7 +82,6 @@ export class PlacementMaterials {
     if (material) this.worn.set(slot, material)
     else this.worn.delete(slot)
     this.hear(hearing)
-    this.version++
     this.tell()
   }
   /** Its materials are heard (`on`), or no longer: only a placement in a world is. */
