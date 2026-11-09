@@ -1,19 +1,9 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import {
-  blendableOf,
-  UNDRAWN_LOCATIONS,
-  type BlendableLocation,
-} from '../../../../sdk-core/src/world/material/postProcessMaterial.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
-import {
-  compileKept,
-  isRefusal,
-  refuseGraph,
-  type GraphRefusal,
-} from '../../materials/graph/kept.ts'
+import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { GRAPH_CONTEXT, outputCall } from '../../materials/graph/program.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { COLOR_SAMPLE } from '../../lighting/lightFunction/renderWgsl.ts'
@@ -41,15 +31,16 @@ function bodyOf(graph: CompiledGraph | undefined) {
 }
 
 /** The module of a post-process material: the frame's scene reads and the fragment stage, which draws the pixel the material gives where
- *  its stencil test passes (the pixel it replaces where it does not) and meets it by the blend the material's flags say. */
+ *  its stencil test passes (the pixel it replaces where it does not) and meets it by the blend the material's flags say. The pixel's place
+ *  is across the image written (`view.custom.zw` where it is not the image read, `PostViewInput.output`), the pixel it replaces the one
+ *  of the image read at that place. */
 function moduleOf(graph: CompiledGraph | undefined) {
   const values = graph ? `,values:${graph.values}` : ''
   const text = `struct PpGiven{head:vec4f,plain:vec4f,flags:vec4u${values},}
 @group(0) @binding(${B.given}) var<uniform> given:PpGiven;
 @fragment fn ${POST_MATERIAL_ENTRY}(@builtin(position) at:vec4f)->@location(0) vec4f{
- let pixel=vec2i(at.xy);
- let uv=at.xy/view.image.xy;
- let before=textureLoad(ppInput,pixel,0);
+ let uv=at.xy/select(view.image.xy,view.custom.zw,view.custom.z>0.0);
+ let before=textureLoad(ppInput,vec2i(ppUv(uv,view.image)*view.image.zw),0);
  if(given.flags.y!=0u){
   let held=textureLoad(ppCustomStencil,vec2i(ppUv(uv,ppCustomArea())*view.custom.xy),0).g;
   if(!ppStencilPasses(held,given.flags.z,given.flags.w)){return before;}
@@ -117,19 +108,4 @@ export function postProgramOf(material: Material): PostProgram | GraphRefusal {
 export function usablePostProgram(material: Material) {
   const made = postProgramOf(material)
   return isRefusal(made) ? undefined : made
-}
-
-/** The location each material was last named for, so a refused place is said once, not at each image. */
-const named = new WeakMap<Material, BlendableLocation>()
-
-/** Names, once each, the materials that join the image at a place it does not offer (`UNDRAWN_LOCATIONS`): they are never drawn. */
-export function nameUndrawnBlendables(entries: readonly { readonly material: Material }[]) {
-  for (const { material } of entries) {
-    const { location } = blendableOf(material)
-    if (!UNDRAWN_LOCATIONS.includes(location)) named.delete(material)
-    else if (named.get(material) !== location) {
-      named.set(material, location)
-      refuseGraph(new Error(`BLENDABLE_LOCATION_NOT_DRAWN:${location}`))
-    }
-  }
 }
