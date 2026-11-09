@@ -27,7 +27,7 @@ export function createCharacterBuffers() {
     /** The eye the arm hangs from, and the pose at the arm's end, as the last update put them: flat
      *  numbers, written to the camera through `pose.write` alone (`pose.ts`). */
     pivot: new Float64Array(3),
-    armEnd: { position: new Float64Array(3), orientation: new Float64Array(4), onArm: false },
+    armEnd: { position: new Float64Array(3), orientation: new Float64Array(4) },
   }
 }
 
@@ -52,7 +52,7 @@ function readUpdateInput(rig: CharacterRig, yaw: number) {
     given.jumped = false
     return readInput(input, rig.wish, keys, orientation, slot.body.mode, yaw)
   }
-  readGivenInput(input, api.input, orientation, slot.body.mode, yaw)
+  readGivenInput(input, rig.wish, api.input, orientation, slot.body.mode, yaw)
   if (input.jump && !given.jumped) slot.body.pressJump()
   given.jumped = input.jump
 }
@@ -81,8 +81,6 @@ function writePose(
  *  held pitch is not taken for a host's turn. */
 function onArm(rig: CharacterRig, yaw: number, delta: number) {
   const { arm, armEnd, pivot, orientation, slot } = rig
-  if (!armEnd.onArm) arm.snap()
-  armEnd.onArm = true
   pivot.set(rig.feet)
   pivot[1] += standOf(rig)
   arm.pose(pivot, orientation, yaw, delta, slot.body, armEnd)
@@ -104,7 +102,8 @@ export function updateCharacter(rig: CharacterRig, delta: number) {
   rig.feet.set(slot.body.advance(delta, input, rig.events))
   const offset = eye.offset(delta, slot.body.velocity, slot.body.onGround)
   if (api.armLength > 0) return onArm(rig, yaw, delta)
-  rig.armEnd.onArm = false
+  // At the eye the arm has no pivot to lag: once it stretches, its lag starts there.
+  rig.arm.snap()
   rig.pivot.set(rig.feet)
   rig.pivot[1] += standOf(rig) + offset
   return writePose(rig, rig.pivot, orientation)

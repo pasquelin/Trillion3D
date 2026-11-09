@@ -113,6 +113,23 @@ test('the pivot lags the eye by `armLagSpeed`, at most `armLagMaxDistance`, and 
   controls.dispose()
 })
 
+test('an arm stretched again after the eye lags from the eye, not from where it last stood', () => {
+  const { camera, surface, controls, live } = standing()
+  Object.assign(controls, { armCollision: false, armLength: 3, armLagSpeed: 4 })
+  live(1 / 60)
+  controls.armLength = 0
+  surface.key('keydown', { code: 'KeyW' })
+  live(1)
+  surface.key('keyup', { code: 'KeyW' })
+  live(1)
+  assert.ok(controls.feet.z < -2, `walked to ${controls.feet.z}`)
+  controls.armLength = 3
+  live(1 / 60)
+  const behind = camera.position.z - controls.feet.z - 3
+  assert.ok(Math.abs(behind) < 1e-9, `the arm's first frame lags ${behind} m`)
+  controls.dispose()
+})
+
 test('with physics the arm sweeps from the eye to the camera and stops where the sweep is blocked', () => {
   const { camera, controls, live, asked, redraws } = standing()
   controls.armLength = 4
