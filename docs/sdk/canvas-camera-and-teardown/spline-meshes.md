@@ -41,7 +41,7 @@ segment that runs faster at one end stretches no copy more than another.
 | `tile` | copies laid end to end along each segment, as many as its length holds (the nearest whole number, 20 at most, Unreal's), each stretched a little to fit; `false`: one copy stretched over each segment, as Unreal's spline mesh component | `true` |
 | `scaleHeight` | whether a width scales the height too (`false`: Unreal's No Z Scaling) | `true` |
 | `collision` | each segment a static body of its own triangles | `true` |
-| `ground` | `{ heightAt(x, z) }`, a terrain's heights in the spline's frame: each slice of the curve stands on it, its slope following it | `null` |
+| `ground` | `{ heightAt(x, z) }`, a terrain's heights in the spline's frame: each slice of the curve stands on it, its slope following it; where it gives no finite height, the points' alone | `null` |
 | `segments` | read only: each segment's mesh, in order | — |
 
 `setPoint(index, point)` moves one point. `groundChanged(minX, minZ, maxX, maxZ)` says the ground
@@ -61,9 +61,11 @@ rewritten on two frames in a row is uploaded in place from then on
 segment again.
 
 **Refusals.** A point whose position or tangent is not three finite numbers, whose width is not
-above 0 or whose roll is not finite, the same forward and up axes, or a source with no length along
-its forward axis: `RangeError`. Points that are not a list, a source that is not triangles or wears an engine surface:
-`TypeError`. Nothing is laid.
+above 0 or whose roll is not finite, an axis other than `'x'`, `'y'` and `'z'`, the same forward
+and up axes, or a source with no length along its forward axis: `RangeError`. Points that are not a
+list, a ground with no `heightAt`, a source that is not triangles, bends by bones or morph targets
+or wears an engine surface: `TypeError`. Nothing is laid.
 
-**Saving.** `scene.toJSON()` keeps each segment as the mesh it is, not the curve; a page keeps its
-points itself.
+**Saving and copies.** `scene.toJSON()` keeps each segment as the mesh it is, not the curve; a page
+keeps its points itself. `spline.clone()` lays a copy of its own on the same source; `object.clone`
+leaves a spline mesh out, as it leaves a loaded model.

@@ -47,7 +47,9 @@ test('a core over its gzip budget fails the gate and says by how much it weighs'
   try {
     const { bytes, fits, line } = coreSize(dist)
     assert.ok(fits)
-    assert.match(line, /; webgpu, physics, particles, transmission, deformation, effects, /)
+    // Every family, read from the table: one added is listed with no test written again.
+    const families = Object.keys(FAMILY_MODULES).join(', ')
+    assert.ok(line.endsWith(`; ${families} load on first use`), line)
     const over = coreSize(dist, bytes - 1)
     assert.equal(over.fits, false)
     assert.match(over.line, new RegExp(`${bytes} bytes gzip in 4 files, OVER its budget`))
