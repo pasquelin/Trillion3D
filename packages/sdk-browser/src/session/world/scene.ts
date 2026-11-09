@@ -11,6 +11,7 @@ import { readScene } from '../saved/read.ts'
 import type { SavedScene } from '../saved/format.ts'
 import type { GlbExport, GltfExport, GltfExportOptions } from '../saved/gltf/export.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
+import { families } from '../host/families.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 
@@ -145,7 +146,7 @@ export class Scene extends Object3D {
    *  @param root - The subtree to write, placed where the scene shows it; the whole scene unset.
    *  @param options - A camera to write beside it (`world.camera`). */
   async exportGlb(root: Object3D = this, options?: GltfExportOptions): Promise<GlbExport> {
-    const gltf = await import('../saved/gltf/export.ts')
+    const gltf = await families.gltfExport.load()
     return gltf.exportGlb(root, options)
   }
   /** `exportGlb`'s content as a glTF 2.0 document (`.gltf`) and the bytes of its one buffer, named
@@ -153,7 +154,7 @@ export class Scene extends Object3D {
    *  @param root - The subtree to write; the whole scene unset.
    *  @param options - A camera to write beside it, the buffer's address. */
   async exportGltf(root: Object3D = this, options?: GltfExportOptions): Promise<GltfExport> {
-    const gltf = await import('../saved/gltf/export.ts')
+    const gltf = await families.gltfExport.load()
     return gltf.exportGltf(root, options)
   }
   /** Replaces what the scene holds with a scene `toJSON` saved, its `helper` marks kept;

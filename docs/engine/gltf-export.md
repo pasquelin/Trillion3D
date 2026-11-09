@@ -3,7 +3,8 @@
 `scene.exportGlb(root?, options?)` and `scene.exportGltf(root?, options?)` write a scene, or the
 subtree `root`, as a glTF 2.0 file another tool reads back: the editor's `Models/<stem>.glb`, which
 the compiler compiles, or any viewer. The writer is `session/saved/gltf/`, loaded on first call
-(a dynamic import: none of it is in the core bundle). The API is in
+(the `gltfExport` family, `session/host/families.ts`: none of it is in the core bundle; a plain
+dynamic import would be folded into it, `scripts/build/bundle-fold.ts`). The API is in
 [Picking, moving and saving](../sdk/canvas-camera-and-teardown/picking-moving-and-saving.md#exporting-gltf).
 
 ## The file

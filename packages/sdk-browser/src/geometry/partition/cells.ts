@@ -58,6 +58,7 @@ import { capacityOf, type PlacedMesh, type StreamedMeshes } from './rows.ts'
 import { createRowSizing } from './sizing.ts'
 import { createCellPlacements } from './placements.ts'
 import { createCellHolds } from './cellHolds.ts'
+import { NO_SESSION } from './noSession.ts'
 import { createHlodCells } from '../hlod/hlodCells.ts'
 import { createActorRows } from '../hlod/hlodRows.ts'
 import type { WorldRootsHold } from '../hlod/worldRoots.ts'
@@ -364,15 +365,6 @@ function closeCells(s: CellsState, io: CellFrameIo) {
   } finally {
     unlend(s)
   }
-}
-
-/** The io of a partition no session lends to: it reads, asks and tells nothing, and its decodes
- *  are refused. What a model's cells close by with no session open (`modelFates.ts`). */
-const NO_DECODE = () => Promise.reject(new Error('a partition no session lends to decodes nothing'))
-export const NO_SESSION: CellFrameIo = {
-  bytes: () => undefined,
-  ...{ decode: NO_DECODE, decodePage: NO_DECODE, failed: () => false },
-  ...{ request() {}, admit() {}, forget() {}, update() {} },
 }
 
 /** What a partition holds between the calls a session lends to: `NO_SESSION`, a catalogue of

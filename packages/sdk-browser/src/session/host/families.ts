@@ -63,6 +63,12 @@ export const families = {
   }),
   /** The manifest's read, its pages' checks and the voxel levels (`../../scene/manifestRead.ts`), fetched by the first model or session that reads one. */
   manifestLoad: family('manifest load', () => import('../../scene/manifestLoad.ts')),
+  /** The glTF 2.0 writer behind `scene.exportGlb` and `scene.exportGltf`
+   *  (`../saved/gltf/export.ts`), fetched by the first export. */
+  gltfExport: family('glTF export', () => import('../../session/saved/gltf/export.ts')),
+  /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
+   *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
+  browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),
   /** The geometry page install passes' WGSL (`../../geometry/pages/install/installPasses.ts`), fetched with the page cache and awaited before its first page is staged. */
   pageInstall: family(
     'page install',

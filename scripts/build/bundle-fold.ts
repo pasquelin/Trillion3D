@@ -31,6 +31,8 @@ export const FAMILY_MODULES = {
   session: ['sdk-browser/src/session/explorer.js'],
   manifestLoad: ['sdk-browser/src/scene/manifestLoad.js'],
   pageInstall: ['sdk-browser/src/geometry/pages/install/transcodeWgsl.js'],
+  gltfExport: ['sdk-browser/src/session/saved/gltf/export.js'],
+  browserCompiler: ['sdk-browser/src/compiler/pageCompile.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 
