@@ -55,6 +55,6 @@ export function wheelsOf({ kind, body, wheels, spec }: Vehicle) {
     width,
     roleOf(x, z),
   ])
-  const maxSteer = Math.asin(Math.min(1, (rear - front) / spec.turnRadius))
+  const maxSteer = spec.maxSteerAngle ?? Math.asin(Math.min(1, (rear - front) / spec.turnRadius))
   return { words, maxSteer }
 }

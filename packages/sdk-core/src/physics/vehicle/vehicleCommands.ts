@@ -16,7 +16,15 @@ export function writeVehicle(writer: CommandWriter, id: number, body: number, ve
   writer.put(
     [OP.vehicle, id, VEHICLE[vehicle.kind], body, vehicle.wheels.length],
     [
-      ...[s.torquePerKg, s.idleRPM, s.maxRPM, ...curve, s.shiftUpRPM, s.shiftDownRPM, s.clutch],
+      ...[
+        s.maxTorque === 0 ? 0 : s.torquePerKg,
+        s.idleRPM,
+        s.maxRPM,
+        ...curve,
+        s.shiftUpRPM,
+        s.shiftDownRPM,
+        s.clutch,
+      ],
       ...[...padded(s.gears, MAX_GEARS, 0), s.reverse, s.finalDrive],
       ...[s.suspensionFrequency, s.suspensionDamping, s.suspensionTravel, s.antiRoll],
       ...[maxSteer, s.steerTime, s.brakeGrip, s.trackTurn, s.maxLean, s.maxTorque ?? 0],

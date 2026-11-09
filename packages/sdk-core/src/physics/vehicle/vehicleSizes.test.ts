@@ -57,11 +57,24 @@ test('a wheel with no geometry is a wheel once both its sizes are given', () => 
 test('a size not above 0, and an absolute torque beside a torque per kilogram, are refused', () => {
   const { body, wheels } = rig(FOUR)
   const make = (options: Partial<VehicleOptions>) => () => vehicle.car(body, { wheels, ...options })
+  for (const bad of [-1, NaN, Infinity]) {
+    assert.throws(make({ maxTorque: bad }), /maxTorque of 0 or above/)
+  }
   for (const bad of [0, -1, NaN, Infinity]) {
-    assert.throws(make({ maxTorque: bad }), /maxTorque above 0/)
     assert.throws(make({ wheelRadius: bad }), /wheelRadius above 0/)
     assert.throws(make({ wheelWidth: bad }), /wheelWidth above 0/)
   }
   assert.throws(make({ maxTorque: 400, torquePerKg: 0.3 }), /torquePerKg or maxTorque, not both/)
   assert.doesNotThrow(make({ maxTorque: 400, wheelRadius: null, wheelWidth: null }))
+})
+
+test('maxTorque 0 is no drive: the very words of torquePerKg 0', () => {
+  const none = carWords({ maxTorque: 0 })
+  assert.deepEqual(none, carWords({ torquePerKg: 0 }))
+  assert.equal(none[VEHICLE_WORDS - 1], 0)
+  assert.notDeepEqual(none, carWords(), 'the car drives otherwise')
+  assert.throws(
+    () => carWords({ maxTorque: 0, torquePerKg: 0.3 }),
+    /torquePerKg or maxTorque, not both/,
+  )
 })

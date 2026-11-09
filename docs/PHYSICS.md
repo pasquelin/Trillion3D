@@ -182,11 +182,14 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 - **Specs.** Defaults `VEHICLE_SPECS` (`packages/sdk-core/src/physics/vehicle/vehicleSpec.ts`); every
   number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...). The
   engine's peak is `torquePerKg` × body mass, or `maxTorque` in N·m whatever the mass (Unreal's
-  `MaxTorque`; not both) (`vehicleSizes.test.ts`).
+  `MaxTorque`; not both; `maxTorque: 0` is no drive, the very command of `torquePerKg: 0`)
+  (`vehicleSizes.test.ts`). The steered wheels' lock is read from `turnRadius` and the wheelbase,
+  or is `maxSteerAngle` in radians, in (0, π/2), as ADS and Unreal give it (not both)
+  (`vehicleWheels.test.ts`).
 - **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, `maxTorque`
-  beside `torquePerKg`, a size not above 0, a wheel without bounds whose size is read, option its
+  below 0 or beside `torquePerKg`, `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
   kind ignores (car: `trackTurn`, `maxLean`; motorcycle: `drive`, `trackTurn`, `antiRoll`; tracked:
-  `clutch`, `drive`, `turnRadius`, `antiRoll`, `maxLean`), `suspensionTravel` not longer than sag
+  `clutch`, `drive`, `turnRadius`, `maxSteerAngle`, `antiRoll`, `maxLean`), `suspensionTravel` not longer than sag
   `9.81 / (2π suspensionFrequency)²`.
 
 ## Ragdolls
