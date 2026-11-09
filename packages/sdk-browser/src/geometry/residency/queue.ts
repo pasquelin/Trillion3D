@@ -1,4 +1,5 @@
 import type { GpuPageCache } from '../pages/pool/pages.ts'
+import type { PageRec } from '../selection/types.ts'
 import {
   createQueueState,
   limitsOf,
@@ -69,6 +70,13 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
     /** The pages the started streaming pages wait on that only the host can give: no read serves
      *  them (`./queueInstalls.ts`). */
     hostPages: () => hostPages(s),
+    /** `pages` given up for good — the root cover's that its opening could not read
+     *  (`../../frame/loop/bootstrap.ts`): their streaming pages are never started, as one whose
+     *  bytes failed for good is not, so no image waits for them. */
+    refuse(pages: readonly PageRec[]) {
+      const { tracking } = s.o
+      for (const page of pages) s.refused.add(tracking.units.of(tracking.keyOf(page)))
+    },
     quietPending: () => void s.pump?.catch(() => {}),
     /** True while a page is started and not installed, or the last update left pages to start:
      *  residency can still change. */

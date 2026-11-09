@@ -24,7 +24,8 @@ test('trace failure diagnostics retain bounded stack and cause context', async (
     onDiagnostic: (event: EngineDiagnostic) => events.push(event),
   } as never)
   try {
-    await assert.rejects(backend.prepare(), /PAGE_STREAM_FAILED/)
+    // The cover page left out, the preparation goes on (`../loop/bootstrap.ts`): its failure said.
+    await backend.prepare()
     await Promise.resolve()
     const failure = events.find((event) => event.phase === 'coverage-bootstrap-failed')
     assert.ok(failure)

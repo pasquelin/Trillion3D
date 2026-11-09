@@ -63,7 +63,9 @@ test('the draw ceiling is the catalogue largest corner count, not the slot width
 })
 
 // Page words go into the pool unread and are decoded in place by the shaders, so a forged page
-// would never be noticed downstream. The format's own gate runs at admission instead.
+// would never be noticed downstream. The format's own gate runs at admission instead. Load at best:
+// the cover page refused leaves its geometry out, said, and the preparation goes on
+// (`../loop/bootstrap.ts`).
 test('a page whose header is forged is refused instead of poured into the pool', async () => {
   installGpuGlobals()
   const forgeries: Record<string, (view: DataView) => void> = {
@@ -71,15 +73,23 @@ test('a page whose header is forged is refused instead of poured into the pool',
     version: (view) => view.setUint32(4, GEOMETRY_PAGE_FORMAT_VERSION + 1, true),
     counts: (view) => view.setUint32(8, view.getUint32(8, true) + 16, true),
   }
-  for (const forge of Object.values(forgeries)) {
+  for (const [name, forge] of Object.entries(forgeries)) {
+    const events: EngineDiagnostic[] = []
     const fixture = pagedQuad([{ corners: FIRST }, { corners: SECOND }])
-    const { backend } = pagedQuadBackend(fixture, [], async (url: string) => {
+    const { gpu, backend } = pagedQuadBackend(fixture, events, async (url: string) => {
       const bytes = fixture.bytes.get(url)!.slice()
       forge(new DataView(bytes.buffer))
       return bytes
     })
     try {
-      await assert.rejects(backend.prepare(), /GEOMETRY_PAGE_/)
+      await backend.prepare()
+      const failed = events.find(({ phase }) => phase === 'coverage-bootstrap-failed')
+      assert.match(String(failed?.context.error), /GEOMETRY_PAGE_/, `${name}: refused by name`)
+      const ready = events.filter(({ phase }) => phase === 'coverage-bootstrap-ready')
+      assert.ok(ready.length, `${name}: the preparation goes on`)
+      for (const { context } of ready) assert.equal(context.pages, 0, `${name}: left out`)
+      const pool = gpu.buffers.find((buffer) => buffer.label === 'Trillion3D geometry page cache')
+      assert.ok(!pool || pool.data.every((byte) => byte === 0), `${name}: nothing poured`)
     } finally {
       await disposePagedQuad(backend, fixture)
     }

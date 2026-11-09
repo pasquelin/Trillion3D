@@ -51,6 +51,22 @@ export function rootCoverOf(roots: readonly ClusterRoot<PageRec>[], tracking: We
   return { bootstrap, coverUrls, bootstrapKey, rootUrls }
 }
 
+/** The open's cover `pages` the bootstrap could not read or load leave it (`../loop/bootstrap.ts`):
+ *  the holder their open gave them let go (`holdCover`) — no longer pinned, kept nor awaited, as a
+ *  released source's (`../../placement/append/webgpuRelease.ts`) —, and out of the cover's list
+ *  (`bootstrap`), what the host retains and the cover is counted by. */
+export function leaveRootCover(
+  setup: { bootstrap: PageRec[] },
+  sets: { holdCover(pages: readonly PageRec[], held: boolean): void },
+  pages: readonly PageRec[],
+) {
+  sets.holdCover(pages, false)
+  const gone = new Set(pages)
+  let kept = 0
+  for (const page of setup.bootstrap) if (!gone.has(page)) setup.bootstrap[kept++] = page
+  setup.bootstrap.length = kept
+}
+
 /** `into`, the address of each page of `roots` an HLOD cell holds (`PageRec.holder`) added: the
  *  root pages its cell holds while its actor is loaded, which the pool's root region holds beside
  *  the root cover's (`../../geometry/pages/pool/placement.ts`). Placements sharing their records

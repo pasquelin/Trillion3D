@@ -36,7 +36,6 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     bootstrapKey,
     packedPages,
   })
-  const bootstrapState = createBootstrapFor(rt, hasBytes)
   /** The streaming slots the pool's pressure reads the requests against (`pressureSlots`). */
   const streamingSlots = () => pressureSlots(rt.setup.geometryPool, residencySets.coverSlots)
   /** Whether an arrival can change the image; the held frame survives one that cannot. */
@@ -49,6 +48,7 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
   // The roots the world's held cells add to the cover, followed for the backend's life.
   coverHeldRoots(rt, residencySets)
   const residency = createResidencyFor(rt, { residencySets, closure, hasBytes, streamingSlots })
+  const bootstrapState = createBootstrapFor(rt, hasBytes, residencySets, residency)
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
   return {
     /** The clusters' records brought level with the pool's pages (`../../geometry/clusters/clusterResidency.ts`);

@@ -83,9 +83,17 @@ test('a page read that keeps failing reaches the host at its first failure and w
   )
 })
 
-test('a page read given up is fatal while no cover is resident, degraded while one is; a first failure is degraded', () => {
+// Load at best: a page given up leaves its geometry out — a root page dropped from what the opening
+// waits for (`../frame/loop/bootstrap.ts`) — and the session draws the rest: never fatal.
+test('a page read is degraded at its first failure and given up, cover resident or not: never fatal', () => {
   const events: { type: string; code?: string }[] = []
-  const session = { scope: 'slice', emit: (event: never) => void events.push(event), diagnose() {} }
+  const said: Record<string, unknown>[] = []
+  const session = {
+    scope: 'slice',
+    emit: (event: never) => void events.push(event),
+    diagnose: (_phase: string, _message: string, context: Record<string, unknown>) =>
+      void said.push(context),
+  }
   // Its first failure is asked again at once and may pass: nothing is lost yet, cover or not.
   streamFailed(session as never, undefined, { failedPages: 1, givenUp: false }, 'a.bin: HTTP 503')
   streamFailed(session as never, undefined, { failedPages: 1, givenUp: true }, 'a.bin: HTTP 503')
@@ -93,10 +101,14 @@ test('a page read given up is fatal while no cover is resident, degraded while o
   streamFailed(session as never, covered, { failedPages: 1, givenUp: true }, 'a.bin: HTTP 503')
   assert.deepEqual(
     events.map(({ type, code }) => [type, code]),
+    Array(3).fill(['degraded', 'PAGE_STREAM_FAILED']),
+  )
+  assert.deepEqual(
+    said.map(({ givenUp, coverageReady }) => [givenUp, coverageReady]),
     [
-      ['degraded', 'PAGE_STREAM_FAILED'],
-      ['fatal', 'PAGE_STREAM_FAILED'],
-      ['degraded', 'PAGE_STREAM_FAILED'],
+      [false, null],
+      [true, null],
+      [true, true],
     ],
   )
 })

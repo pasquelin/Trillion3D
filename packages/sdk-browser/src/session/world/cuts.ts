@@ -36,6 +36,9 @@ export type Cut = {
   readonly doubleSided?: boolean
   readonly users: Set<Mesh>
   held: boolean
+  /** Let go (`release`): its pages are served no more, and no mesh wears it again — a read that
+   *  awaited it meanwhile cuts its content anew (`cutOf`). */
+  released?: true
   /** A dynamic geometry's resource: its vertices are rewritten in place (`dynamic/dynamic.ts`). */
   readonly dynamic?: DynamicHeld
   /** The content key the table holds it under, where it is not its own: a refined resource's, whose
@@ -191,8 +194,11 @@ type CutsState = {
   dynamic: ReturnType<typeof createWorldDynamic>
 }
 
+/** `cut` let go once no mesh draws it and no session reads it — once: its key may name a newer
+ *  resource by then. */
 function release(state: CutsState, cut: Cut) {
-  if (cut.users.size || cut.held) return
+  if (cut.users.size || cut.held || cut.released) return
+  cut.released = true
   served.release(cut.runtime.urls)
   cut.geometry.dispose()
   if (!state.superseded.delete(cut)) state.byKey.delete(cut.content ?? cut.key)
@@ -327,12 +333,24 @@ function wear(state: CutsState, mesh: Mesh, cut: Cut | null) {
   return cut
 }
 
-/** The resource `mesh` draws (`createWorldCuts.of`); `made` hears each dynamic one made. */
+/**
+ * The resource `mesh` draws (`createWorldCuts.of`), worn; `made` hears each dynamic one made. Never
+ * one let go while this read awaited it — its last mesh moved on meanwhile, another read of the
+ * burst wearing the content it left —, whose pages no session can read: that content is read
+ * again, and cut anew where no live resource holds it, its pages streamed as new ones.
+ */
 async function cutOf(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
+  let cut: Cut | null
+  do cut = await resourceFor(state, mesh, made)
+  while (cut?.released)
+  return wear(state, mesh, cut)
+}
+
+/** The resource `mesh`'s geometry, read as it reads it, is cut into now (`cutOf`). */
+async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   const { dynamic, readings } = state
   const { key: way, options, blended, doubleSided, carried } = readingOf(mesh)
-  if (dynamic.wants(mesh))
-    return wear(state, mesh, await dynamic.of(mesh, way, options, blended, made))
+  if (dynamic.wants(mesh)) return dynamic.of(mesh, way, options, blended, made)
   const ways = readings.get(mesh.geometry) ?? new Map<string, Reading>()
   readings.set(mesh.geometry, ways)
   let reading = ways.get(way)
@@ -350,5 +368,5 @@ async function cutOf(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   // A resource its refinement replaced while this read awaited it: the refined one is worn.
   const refined =
     resource && state.superseded.has(resource) && (await state.byKey.get(resource.key))
-  return wear(state, mesh, refined || resource)
+  return refined || resource
 }
