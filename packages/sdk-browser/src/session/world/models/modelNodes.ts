@@ -57,9 +57,21 @@ export function writeModelNode(node: Object3D) {
   if (!graph.matrixAutoUpdate) graph.matrix.fromArray(node._matrixElements)
 }
 
-/** Each table of a model's nodes by source index (`graphSubtree`), the index of each node. */
+/** Each table of a model's nodes by source index, the index of each node (`sourceIndexOf`). */
 const indexOfs = new WeakMap<readonly Object3D[], Map<Object3D, number>>()
 const sphere = new Float64Array(4)
+
+/** The source index of each graph node of `nodes` (by source index, a hole where a partition's
+ *  cell places a node in its stead), made once a table. */
+export function sourceIndexOf(nodes: readonly Object3D[]) {
+  let indexOf = indexOfs.get(nodes)
+  if (!indexOf)
+    indexOfs.set(
+      nodes,
+      (indexOf = new Map(nodes.flatMap((node, i): [Object3D, number][] => [[node, i]]))),
+    )
+  return indexOf
+}
 
 /**
  * The subtree of the graph node of source node `index` (`nodes`, by source index, a hole where a
@@ -67,12 +79,7 @@ const sphere = new Float64Array(4)
  * included, and the radius of the box they draw in its parent's frame (0 for none).
  */
 export function graphSubtree(nodes: readonly Object3D[], index: number) {
-  let indexOf = indexOfs.get(nodes)
-  if (!indexOf)
-    indexOfs.set(
-      nodes,
-      (indexOf = new Map(nodes.flatMap((node, i): [Object3D, number][] => [[node, i]]))),
-    )
+  const indexOf = sourceIndexOf(nodes)
   const indices: number[] = []
   nodes[index].traverse((node) => {
     const at = indexOf.get(node)
