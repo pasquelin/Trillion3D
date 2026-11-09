@@ -182,8 +182,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // ListNodesOptions, listNodesInBrowser, BrowserListOptions, CompiledNode, CompiledNodeList).
   // A grid of HLOD layers' own is named by its shape on a machine (PartitionHlodLayerGrid), and
   // the instanced mesh `object.instanced` makes is public in the browser entry (InstancedMesh).
+  // A scene written as glTF (`scene.exportGlb`, `scene.exportGltf`) names its results, options and
+  // skips (GlbExport, GltfExport, GltfExportOptions, GltfSkipped, GltfSkipReason) and the document
+  // it hands (GltfDocument, GltfNode, GltfPrimitive, GltfAccessor, GltfImage), browser only.
   // The LLM kit is counted under its own entry (`trillion3d/llm`).
-  assert.equal(inventory.exports.length, 947)
+  assert.equal(inventory.exports.length, 957)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

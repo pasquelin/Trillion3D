@@ -43,7 +43,7 @@ function crcOn(c: number, bytes: Uint8Array) {
   return c
 }
 
-/** @internal The CRC-32 of `bytes`. */
+/** The CRC-32 of `bytes`: a zip entry's, a PNG chunk's (`../../../session/saved/gltf/png.ts`). */
 export const crc32 = (bytes: Uint8Array) => (crcOn(0xffffffff, bytes) ^ 0xffffffff) >>> 0
 
 /** The CRC-32 of `blob`, read through its stream. */
