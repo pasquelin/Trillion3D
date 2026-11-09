@@ -2,7 +2,9 @@
 //! uploads its own scene while others run, only its submissions and read-backs take the device's
 //! turn. A bake is one compute pass over the texels the CPU rasterized, each read from the
 //! sources by the one program of `shade.wgsl` — each texture filtered over a footprint, wrapped as
-//! its sampler wraps it —, a translucent source seen through or not (`../seen.rs`):
+//! its sampler wraps it, a normal map bent in the engine's frame turned by its UV transform
+//! (`frame.wgsl`, printed from the engine's WGSL by `scripts/build/generate-shared-rules.ts`) —,
+//! a translucent source seen through or not (`../seen.rs`):
 //! - an approximated shell's atlas, its interior texels read through the views of the sources
 //!   (`capture.wgsl`, `../capture.rs`); the CPU rasterizes the shell in atlas space first — which
 //!   texel a triangle covers, the gutter around each chart (`uv::raster`) — and fills the holes
@@ -70,6 +72,7 @@ fn source() -> Source {
         include_str!("gpu/tile.wgsl"),
         include_str!("gpu/walk.wgsl"),
         include_str!("gpu/shade.wgsl"),
+        include_str!("gpu/frame.wgsl"),
         include_str!("gpu/texture.wgsl"),
     ]
     .concat();

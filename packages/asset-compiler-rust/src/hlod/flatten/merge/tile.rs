@@ -36,6 +36,8 @@ use trillion3d_page_codec::proxy::bvh::Node;
 mod behind;
 mod frame;
 mod targets;
+#[cfg(test)]
+mod tests;
 pub(in crate::hlod) use behind::Behind;
 pub(in crate::hlod) use frame::cotangent;
 pub(in crate::hlod) use targets::Targets;

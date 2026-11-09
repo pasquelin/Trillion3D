@@ -43,6 +43,19 @@ fn slot_set(s: u32, slot: u32) -> u32 {
     return materials[s + SURFACE_EXTRA][slot - 3u];
 }
 
+// Slot `slot`'s transform of surface `s` (`surfaces.rs`'s two rows): its linear part, by columns,
+// and its offset.
+struct Transform {
+    linear: mat2x2f,
+    offset: vec2f,
+}
+
+fn slot_transform(s: u32, slot: u32) -> Transform {
+    let r0 = bitcast<vec4f>(materials[s + SURFACE_TRANSFORMS + slot * 2u]);
+    let r1 = bitcast<vec4f>(materials[s + SURFACE_TRANSFORMS + slot * 2u + 1u]);
+    return Transform(mat2x2f(vec2f(r0.x, r1.x), vec2f(r0.y, r1.y)), vec2f(r0.z, r1.z));
+}
+
 // The coordinates slot `slot` reads at `at` of `t` — its set, under its transform —, and their
 // steps across the footprint whose barycentric steps are `steps`.
 fn read_uv(t: u32, at: vec2f, s: u32, slot: u32, steps: Footprint) -> Read {
@@ -52,12 +65,10 @@ fn read_uv(t: u32, at: vec2f, s: u32, slot: u32, steps: Footprint) -> Read {
     let c2 = corner_uv(t, uv_set, 2u);
     let w = weights(at);
     let uv = c0 * w.x + c1 * w.y + c2 * w.z;
-    let r0 = bitcast<vec4f>(materials[s + SURFACE_TRANSFORMS + slot * 2u]);
-    let r1 = bitcast<vec4f>(materials[s + SURFACE_TRANSFORMS + slot * 2u + 1u]);
     let da = steps.a.x * (c1 - c0) + steps.a.y * (c2 - c0);
     let db = steps.b.x * (c1 - c0) + steps.b.y * (c2 - c0);
-    let turn = mat2x2f(vec2f(r0.x, r1.x), vec2f(r0.y, r1.y));
-    return Read(turn * uv + vec2f(r0.z, r1.z), Footprint(turn * da, turn * db));
+    let turn = slot_transform(s, slot);
+    return Read(turn.linear * uv + turn.offset, Footprint(turn.linear * da, turn.linear * db));
 }
 
 fn vertex_colour(t: u32, at: vec2f) -> vec4f {
@@ -110,18 +121,6 @@ fn drawn(t: u32, at: vec2f, ray: vec3f) -> bool {
         alpha = filtered(map, wraps(s, 0u), r.uv, r.across).w;
     }
     return f32(unit_byte(alpha)) / 255.0 * (cut.y * vertex_colour(t, at).w) >= cut.x;
-}
-
-// The cotangent frame about `n` of a triangle of edges `e1`, `e2` and texture deltas `d1`, `d2`:
-// `T` along `u`, `B` along `v`, the longer unit — the frame the engine rebuilds for a triangle
-// without tangents (sdk-browser `geometry/cluster/cotangentFrameWgsl.ts`).
-fn cotangent(n: vec3f, e1: vec3f, e2: vec3f, d1: vec2f, d2: vec2f) -> mat2x3f {
-    let p = cross(e2, n);
-    let q = cross(n, e1);
-    let t = p * d1.x + q * d2.x;
-    let b = p * d1.y + q * d2.y;
-    let s = 1.0 / sqrt(max(max(dot(t, t), dot(b, b)), 1e-30));
-    return mat2x3f(t * s, b * s);
 }
 
 // What a surface shows at a point: its linear base colour, shading normal, roughness and metallic,
@@ -195,11 +194,15 @@ fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
         let r = read_uv(t, at, s, 2u, steps);
         let tex = filtered(maps.z, wraps(s, 2u), r.uv, r.across).xyz * 2.0 - 1.0;
         let m = vec3f(tex.xy * misc.z, tex.z);
+        // The frame of the map's texels: the triangle's, turned by the map's transform as the
+        // engine turns it (`frame.wgsl`'s `uvCotangentFrame`).
         let uv_set = min(materials[s + 3u].z, 1u);
         let base = corner_uv(t, uv_set, 0u);
         let d1 = corner_uv(t, uv_set, 1u) - base;
-        let frame = cotangent(normal, e1, e2, d1, corner_uv(t, uv_set, 2u) - base);
-        normal = normalized_or(frame[0] * m.x - frame[1] * m.y + normal * m.z, normal);
+        let d2 = corner_uv(t, uv_set, 2u) - base;
+        let turn = slot_transform(s, 2u).linear;
+        let frame = uvCotangentFrame(normal, e1, e2, d1, d2, turn[0], turn[1]);
+        normal = normalized_or(frame.T * m.x - frame.B * m.y + normal * m.z, normal);
     }
     var rough_metal = misc.xy;
     if maps.y != NONE {
