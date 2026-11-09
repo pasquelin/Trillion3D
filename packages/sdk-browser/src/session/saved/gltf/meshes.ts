@@ -60,11 +60,16 @@ function indicesOf(context: ExportContext, geometry: Geometry, { start, end }: R
   const key = `indices ${rankOf(context, geometry)} ${start} ${end}`
   const known = context.meshes.get(key)
   if (known !== undefined) return known
-  const values = index
-    ? Uint32Array.from(index.array.subarray(start, end))
-    : Uint32Array.from({ length: end - start }, (_, i) => start + i)
-  const widest = values.reduce((a, b) => (b > a ? b : a), 0)
-  const stored = widest < SHORT_INDEX_LIMIT ? Uint16Array.from(values) : values
+  // One pass sizes the list, then one copy writes it: the indices held, or the run of vertices.
+  const read = index?.array.subarray(start, end)
+  let widest = end - 1
+  if (read) {
+    widest = 0
+    for (let i = 0; i < read.length; i++) if (read[i] > widest) widest = read[i]
+  }
+  const Words = widest < SHORT_INDEX_LIMIT ? Uint16Array : Uint32Array
+  const stored = read ? new Words(read) : new Words(end - start)
+  if (!read) for (let i = 0; i < stored.length; i++) stored[i] = start + i
   const rank = context.writer.accessor(stored, 1, ELEMENT_ARRAY_BUFFER)
   context.meshes.set(key, rank)
   return rank

@@ -7,6 +7,7 @@
  * its texture is met and its bytes, encoded off the walk, are laid at `finish`, after the
  * geometry: the document's ranks never wait for an encoder.
  */
+import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 
 /** One node of the document: its name, local transform and what it carries. */
 export interface GltfNode {
@@ -141,7 +142,7 @@ export class GltfWriter {
     const views = this.json.bufferViews!
     views.push({ buffer: 0, byteOffset: this.length, byteLength: bytes.byteLength, target })
     this.parts.push(bytes)
-    const padding = (4 - (bytes.byteLength % 4)) % 4
+    const padding = alignUp(bytes.byteLength, 4) - bytes.byteLength
     if (padding) this.parts.push(new Uint8Array(padding))
     this.length += bytes.byteLength + padding
     return views.length - 1

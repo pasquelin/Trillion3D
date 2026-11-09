@@ -15,7 +15,7 @@ import { metalRoughFamily, shininessRoughness } from '../../../materials/surface
 import type { SurfaceFamily } from '../../../geometry/pages/surface.ts'
 import { skip, type ExportContext } from './context.ts'
 import { textureInfo } from './textures.ts'
-import { EXTENSION_MAPS, physicalExtensions } from './materialExtensions.ts'
+import { EXTENSION_MAPS, physicalExtensions, scaleOf } from './materialExtensions.ts'
 
 /** The map fields of the core material. */
 const CORE_MAPS = new Set([
@@ -75,10 +75,7 @@ function litFields(context: ExportContext, m: Material) {
   const normal = textureInfo(context, m.normalMap),
     occlusion = textureInfo(context, m.aoMap),
     emissive = textureInfo(context, m.emissiveMap)
-  const scale =
-    typeof m.normalScale === 'number'
-      ? m.normalScale
-      : (m.normalScale as { x?: number } | undefined)?.x
+  const scale = scaleOf(m.normalScale)
   const strength = m.aoMapIntensity as number | undefined
   const { factor, strength: glow } = emission(m)
   if (glow !== undefined) context.writer.use('KHR_materials_emissive_strength')

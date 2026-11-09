@@ -103,6 +103,30 @@ test('lines and points keep their mode, an unindexed range is given its indices'
   assert.deepEqual(accessorValues(json, bin, lines.indices!), [1, 2])
 })
 
+test('a range reaching index 65 535 is written on 32 bits, those beside it below on 16, each as the list holds it', async () => {
+  const scene = new Scene()
+  const g = new Geometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(3 * 65536), 3))
+  g.setIndex([2, 65534, 3, 0, 65535, 1, 4, 5, 6])
+  for (let group = 0; group < 3; group++) g.addGroup(3 * group, 3, group)
+  scene.add(object.mesh(g, [material.meshBasic(), material.meshBasic(), material.meshBasic()]))
+  const { json, bin } = readGlb((await scene.exportGlb()).glb)
+  const ranges = json.meshes![0].primitives.map((p) => p.indices!)
+  assert.deepEqual(
+    ranges.map((rank) => accessorValues(json, bin, rank)),
+    [
+      [2, 65534, 3],
+      [0, 65535, 1],
+      [4, 5, 6],
+    ],
+  )
+  assert.deepEqual(
+    ranges.map((rank) => json.accessors![rank].componentType),
+    [5123, 5125, 5123],
+    '32-bit where 65 535, which restarts a strip, is read: its range alone',
+  )
+})
+
 test('the hierarchy keeps poses, names, data and hidden nodes; helpers are left out', async () => {
   const scene = new Scene()
   const group = object.group()

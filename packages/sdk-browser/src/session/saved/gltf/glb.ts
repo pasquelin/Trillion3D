@@ -1,3 +1,4 @@
+import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import type { GltfDocument } from './document.ts'
 
 /** The GLB header's magic (`glTF`), its version, and its two chunks' types (`JSON`, `BIN`). */
@@ -10,7 +11,7 @@ const SPACE = 0x20
 
 /** `bytes` padded to a 4-byte boundary with `fill`. */
 function padded(bytes: Uint8Array, fill: number) {
-  const length = (bytes.byteLength + 3) & ~3
+  const length = alignUp(bytes.byteLength, 4)
   if (length === bytes.byteLength) return bytes
   const out = new Uint8Array(length).fill(fill)
   out.set(bytes)

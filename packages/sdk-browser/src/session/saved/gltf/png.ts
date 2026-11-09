@@ -10,17 +10,20 @@
  *   see-through one's colour to the precision its alpha leaves, a fully transparent one's not at
  *   all.
  * A texture the engine samples flipped (`flipY`, a page's pictures) is written with its rows
- * turned, so glTF's top-left origin samples the same texel at the same coordinates.
+ * turned, so glTF's top-left origin samples the same texel at the same coordinates: the rows are
+ * read bottom first by the pass that filters them, never copied turned.
  */
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { crc32 } from '../../../../../sdk-core/src/runtime/crc32.ts'
 
-/** A picture's 8-bit pixels, top row first, `channels` bytes each. */
+/** A picture's 8-bit pixels, `channels` bytes each, top row first — bottom row first where
+ *  `bottomUp`, which the encoding turns. */
 interface Pixels {
   data: Uint8Array
   width: number
   height: number
   channels: 1 | 3 | 4
+  bottomUp?: boolean
 }
 
 /** The bytes a pixel takes in memory for each texture format the `texture` family writes. */
@@ -39,7 +42,10 @@ function memoryPixels(image: { data: unknown; width: number; height: number }, f
   const bytes = new Uint8Array(data.buffer, data.byteOffset, width * height * stored)
   if (stored !== 2) return { data: bytes, width, height, channels: stored as 1 | 3 | 4 }
   const rgb = new Uint8Array(width * height * 3)
-  for (let i = 0; i < width * height; i++) rgb.set(bytes.subarray(i * 2, i * 2 + 2), i * 3)
+  for (let i = 0; i < width * height; i++) {
+    rgb[i * 3] = bytes[i * 2]
+    rgb[i * 3 + 1] = bytes[i * 2 + 1]
+  }
   return { data: rgb, width, height, channels: 3 as const }
 }
 
@@ -53,8 +59,9 @@ function drawnPixels(image: CanvasImageSource, width: number, height: number): P
   return { data: new Uint8Array(read.buffer), width, height, channels: 4 }
 }
 
-/** `texture`'s pixels as glTF reads them, top row first, or `null` when they cannot be read here:
- *  a cube, a stack, depth, compressed or floating point texels, a video. */
+/** `texture`'s pixels as glTF reads them — bottom row first for one sampled flipped, which the
+ *  encoding turns —, or `null` when they cannot be read here: a cube, a stack, depth, compressed or
+ *  floating point texels, a video. */
 export function texturePixels(texture: Texture): Pixels | null {
   if (texture.layout !== '2d' && texture.layout !== 'data') return null
   const image = texture.image as { data?: unknown; width?: number; height?: number } | null
@@ -66,17 +73,7 @@ export function texturePixels(texture: Texture): Pixels | null {
     'data' in image
       ? memoryPixels({ data: image.data, width, height }, texture.format)
       : drawnPixels(image as CanvasImageSource, width, height)
-  return pixels && texture.flipY ? flipped(pixels) : pixels
-}
-
-/** `pixels` with their rows in the other order. */
-function flipped(pixels: Pixels): Pixels {
-  const { data, width, height, channels } = pixels
-  const row = width * channels,
-    out = new Uint8Array(data.length)
-  for (let y = 0; y < height; y++)
-    out.set(data.subarray(y * row, (y + 1) * row), (height - 1 - y) * row)
-  return { ...pixels, data: out }
+  return pixels && texture.flipY ? { ...pixels, bottomUp: true } : pixels
 }
 
 /** One PNG chunk: its length, its type, its data and the CRC-32 of type and data. */
@@ -90,17 +87,23 @@ function chunk(type: string, data: Uint8Array) {
   return out
 }
 
-/** The rows of `pixels`, each led by its filter byte: the first row as it is (0), every other
- *  one less the row above it (2, "up"), which a picture's smooth rows compress well under. */
-function filteredRows({ data, width, height, channels }: Pixels) {
+/** The rows of `pixels`, top first — read from the bottom where they are held `bottomUp` —, each
+ *  led by its filter byte: the first row as it is (0), every other one less the row above it (2,
+ *  "up"), which a picture's smooth rows compress well under. */
+function filteredRows({ data, width, height, channels, bottomUp }: Pixels) {
   const row = width * channels,
     out = new Uint8Array(height * (row + 1))
+  const start = (y: number) => (bottomUp ? height - 1 - y : y) * row
   for (let y = 0; y < height; y++) {
     const at = y * (row + 1),
-      from = y * row
-    out[at] = y ? 2 : 0
-    for (let x = 0; x < row; x++)
-      out[at + 1 + x] = y ? data[from + x] - data[from - row + x] : data[from + x]
+      from = start(y)
+    if (!y) {
+      out.set(data.subarray(from, from + row), at + 1)
+      continue
+    }
+    const above = start(y - 1)
+    out[at] = 2
+    for (let x = 0; x < row; x++) out[at + 1 + x] = data[from + x] - data[above + x]
   }
   return out
 }

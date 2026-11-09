@@ -22,7 +22,7 @@ const above = (m: Material, field: string) => (numberOf(m, field) ?? 0) > 0
 const holds = (m: Material, field: string) =>
   (m[field] as { isTexture?: boolean } | null)?.isTexture === true
 /** A scale written as a number or as the `x` of a vector. */
-const scaleOf = (value: unknown) =>
+export const scaleOf = (value: unknown) =>
   typeof value === 'number' ? value : ((value as { x?: number } | null)?.x ?? undefined)
 
 /** The object of the entries `entries` defines, the others left out. */

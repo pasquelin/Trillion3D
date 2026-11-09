@@ -124,7 +124,7 @@ export function saveScene(scene: SceneLike, camera?: Camera): SavedScene {
     ranks: new Map(),
     volumes: [],
   }
-  const children = scene.children.filter((c) => !isHelper(c)).map((c) => saveNode(c, tables))
+  const children = writtenChildren(scene).map((c) => saveNode(c, tables))
   // The bodies a volume names are found in the tree just saved: each stays in its place in the list, whatever it is.
   for (const [saved, volume] of tables.volumes)
     saved.waterExclusion!.bodies = volume.bodies.map((body) => savedWaterBody(body, tables.ranks))
@@ -171,6 +171,14 @@ const rank = <T>(table: Map<T, number>, item: T) => {
   return table.get(item)!
 }
 
+/** The children of `o` a save or an export writes: no `helper` mark, nothing a loaded model's file
+ *  carried — it comes back with the model —; what the page placed under a model is written like
+ *  any child. */
+export function writtenChildren(o: Object3D) {
+  const model = o as LoadedModel
+  return o.children.filter((c) => !isHelper(c) && !(model.isLoadedModel && model._fromFile(c)))
+}
+
 /** One node and its subtree, `helper` marks left out. */
 function saveNode(o: Object3D, tables: Tables): SavedNode {
   const mesh = o as Mesh,
@@ -198,11 +206,7 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
     ...offsetSwitchesSet(o),
     renderOrder: o.renderOrder,
     userData: plain(o.userData),
-    // What a model's file carried comes back with the model; what the page placed under it
-    // is saved like any child.
-    children: o.children
-      .filter((c) => !isHelper(c) && !(model.isLoadedModel && model._fromFile(c)))
-      .map((c) => saveNode(c, tables)),
+    children: writtenChildren(o).map((c) => saveNode(c, tables)),
   }
   if ((o as { isGroup?: boolean }).isGroup) saved.kind = 'group'
   if (mesh.isMesh) saveMesh(saved, mesh, tables)

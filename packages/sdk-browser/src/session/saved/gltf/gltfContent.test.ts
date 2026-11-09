@@ -98,6 +98,18 @@ test('a camera in the scene, and the one given beside it, are glTF cameras', asy
   assert.equal(json.nodes![1].camera, 1)
 })
 
+test('a perspective camera is written at the field it draws: narrowed by its zoom, never under the least', async () => {
+  const scene = new Scene()
+  const zoomed = camera.perspective({ fov: 60, zoom: 2 }),
+    shut = camera.perspective({ fov: 0 })
+  scene.add(zoomed, shut)
+  const { json } = await scene.exportGltf()
+  const [near, least] = (json.cameras! as { perspective: { yfov: number } }[]).map(
+    (view) => view.perspective.yfov,
+  )
+  close([near, least], [2 * Math.atan(Math.tan(30 * DEG2RAD) / 2), 0.001 * DEG2RAD], 'yfov')
+})
+
 test('a loaded model is skipped, its address kept, what the page put in it written', async () => {
   const scene = sceneWithLoads([])
   const model = await scene.load('https://example.test/model/manifest.json')
