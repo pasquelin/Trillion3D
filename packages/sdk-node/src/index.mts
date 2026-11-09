@@ -39,18 +39,15 @@ export type {
   CompilationJob,
   CompilationJobOptions,
   CompilationPointer,
-  CompilationResult,
   CompilationSummary,
   CompiledNode,
   CompiledNodeList,
-  CompilerEvent,
-  PrepareOptions,
-  ProgressPointer,
+  CompiledNodeSettings,
   ProgressStream,
-  ReusedFolder,
   TerminalProgress,
   TerminalProgressOptions,
 } from '../../sdk-core/src/contracts/compilerJob.ts'
+export type * from '../../sdk-core/src/contracts/prepareTypes.ts'
 import {
   DEFAULT_RAM_BUDGET_MB,
   DEFAULT_TRIANGLE_BUDGET,
@@ -58,62 +55,30 @@ import {
 import { resolveHlod } from '../../sdk-core/src/contracts/hlodOptions.ts'
 import { jobOptionFields } from '../../sdk-core/src/contracts/jobOptions.ts'
 export { resolveVoxelize } from '../../sdk-core/src/contracts/voxelizeOptions.ts'
-export type { VoxelizeOption } from '../../sdk-core/src/contracts/voxelizeOptions.ts'
 export {
   resolvePartitionGrid,
   resolvePartitionGrids,
   resolvePartitionScheme,
 } from '../../sdk-core/src/contracts/partitionOptions.ts'
 export type {
-  PartitionGridEntry,
-  PartitionGridOption,
-  PartitionGridSettings,
   PartitionGridSettingsWire,
-  PartitionGridsOption,
   PartitionGridsWire,
   PartitionGridWire,
-  PartitionHlodGrid,
-  PartitionHlodLayerGrid,
-  PartitionSchemeOption,
 } from '../../sdk-core/src/contracts/partitionOptions.ts'
 export { resolveMeshBuild } from '../../sdk-core/src/contracts/meshBuildOptions.ts'
-export type {
-  MeshBuildOption,
-  MeshBuildRule,
-  MeshBuildSettings,
-} from '../../sdk-core/src/contracts/meshBuildOptions.ts'
 export { resolveObjectSettings } from '../../sdk-core/src/contracts/objectOptions.ts'
-export type {
-  ObjectRule,
-  ObjectSettings,
-  ObjectSettingsOption,
-  SkinnedInstanceOption,
-  SkinnedInstanceSettings,
-} from '../../sdk-core/src/contracts/objectOptions.ts'
 export {
   resolveMaterials,
   resolveResponsive,
   resolveTemporalAntialiasing,
   responsiveLevel,
 } from '../../sdk-core/src/contracts/materialOptions.ts'
-export type {
-  MaterialSettings,
-  MaterialsOption,
-  ResponsiveOption,
-  ResponsiveSetting,
-  TemporalAntialiasingOption,
-} from '../../sdk-core/src/contracts/materialOptions.ts'
+export type { TemporalAntialiasingOption } from '../../sdk-core/src/contracts/materialOptions.ts'
 export type { TemporalAntialiasingLevel } from '../../sdk-core/src/contracts/compilerAbi.ts'
 export { resolveHlod } from '../../sdk-core/src/contracts/hlodOptions.ts'
-export type {
-  HlodExpert,
-  HlodOptions,
-  HlodPattern,
-  HlodSimple,
-} from '../../sdk-core/src/contracts/hlodOptions.ts'
-export type { HlodBuilder, HlodLayer } from '../../sdk-core/src/contracts/compilerAbi.ts'
+export type { HlodPattern } from '../../sdk-core/src/contracts/hlodOptions.ts'
+export type { HlodBuilder } from '../../sdk-core/src/contracts/compilerAbi.ts'
 export type * from './wireForms.mts'
-export type { NameMatch, NamePattern } from '../../sdk-core/src/contracts/nameMatch.ts'
 export { createTerminalProgress, createBatchProgress } from './cli/progress.mts'
 /**
  * Compiles a source model into the cache a page loads. Native is the production path: the host

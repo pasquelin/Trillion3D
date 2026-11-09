@@ -37,7 +37,7 @@ export interface GltfPrimitive {
 }
 
 /** One mesh: its primitives, its morph weights, its targets' names (`extras.targetNames`). */
-interface GltfMesh {
+export interface GltfMesh {
   name?: string
   primitives: GltfPrimitive[]
   weights?: number[]

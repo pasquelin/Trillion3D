@@ -11,7 +11,7 @@ import type { TransformHandle, TransformMode } from './transformMath.ts'
 
 /** The colours of a transform control's handles: each axis's, the centre's, and the handle's
  *  under the pointer or being dragged. */
-interface TransformColours {
+export interface TransformColours {
   x?: ColorInput
   y?: ColorInput
   z?: ColorInput

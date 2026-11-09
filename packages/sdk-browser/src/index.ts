@@ -17,6 +17,7 @@ export * from '../../sdk-core/src/world/material/index.ts'
 export {
   material,
   type GraphBudget,
+  type GraphCalls,
   type GraphCost,
   type GraphProblem,
   type GraphReadingOptions,
@@ -41,6 +42,7 @@ export * from './api/loaderFamily.ts'
 export * from './api/helperFamily.ts'
 export {
   GUIDE_VERTEX_CEILING,
+  type GuideAddOptions,
   type Guides,
   type GuideHandle,
   type GuideLines,
@@ -93,6 +95,7 @@ export type { PlacementLink } from './placement/compose/gpuCompose.ts'
 export type { DrawAssociations, DrawRanks, DrawSource } from './geometry/selection/drawSource.ts'
 export type { CellRows } from './geometry/partition/cellDecode.ts'
 export type { CellBudget, CellFrameIo, CellPrimeIo } from './geometry/partition/cellsPrime.ts'
+export type { HlodCellView } from './geometry/hlod/hlodSolo.ts'
 export type { PlacementGrowth } from './placement/engineSceneUpdates.ts'
 /** The meshes a page draws, wearing the engine's surface records (`geometry/pages/pageMesh.ts`). */
 export type { PageMaterials, PageMesh } from './geometry/pages/pageMesh.ts'
@@ -262,7 +265,8 @@ export type { Wire } from '../../sdk-core/src/world/material/graph/wired.ts'
 export type { TexelKind } from './materials/texture/floatTexels.ts'
 
 /** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events
- *  and result, and the node list of a source (`docs/compiler/in-a-browser.md`). */
+ *  and result with every type they name, and the node list of a source
+ *  (`docs/compiler/in-a-browser.md`). */
 export {
   BROWSER_RAM_BUDGET_MB,
   listNodesInBrowser,
@@ -274,4 +278,9 @@ export type {
   BrowserPrepareOptions,
   BrowserSource,
 } from './compiler/browserCompile.ts'
-export type { CompiledNode, CompiledNodeList } from '../../sdk-core/src/contracts/compilerJob.ts'
+export type {
+  CompiledNode,
+  CompiledNodeList,
+  CompiledNodeSettings,
+} from '../../sdk-core/src/contracts/compilerJob.ts'
+export type * from '../../sdk-core/src/contracts/prepareTypes.ts'

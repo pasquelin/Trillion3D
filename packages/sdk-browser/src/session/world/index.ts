@@ -7,7 +7,7 @@ export type { ViewOptions, ViewRect, ViewFrameInfo, WorldView } from './views.ts
 export type { LoadOptions } from './scene.ts'
 export { canvasRay } from './raycast.ts'
 export type { CanvasPoint, RaycastOptions } from './raycast.ts'
-export type { Intersection } from '../../api/query/types.ts'
+export type { HlodHit, Intersection } from '../../api/query/types.ts'
 export type {
   SavedScene,
   SavedNode,
@@ -22,6 +22,7 @@ export type {
   GltfAccessor,
   GltfDocument,
   GltfImage,
+  GltfMesh,
   GltfNode,
   GltfPrimitive,
 } from '../saved/gltf/document.ts'
@@ -40,3 +41,4 @@ export type { WorldControls } from './camera.ts'
 export type { ControlSettings } from './controls/controlsAccessors.ts'
 export type { CharacterSettings } from './characterAccessors.ts'
 export type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
+export type { HlodCellInfo } from './hlodCellInfo.ts'

@@ -10,7 +10,7 @@ export type { GraphBudget, GraphStageCost } from '../materials/graph/graphCost.t
 
 /** What the page's `material` family adds to the kinds and the graph of the matter: a graph
  *  checked and costed by the compiler the passes run, fetched on first use (`materialGraph`). */
-interface GraphCalls {
+export interface GraphCalls {
   /**
    * Every refusal compiling `graph` meets, as the pass of its domain compiles it (a surface for
    * `options`), each node once and in the order of the nodes: an input left unwired, a property, a

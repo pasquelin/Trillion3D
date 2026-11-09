@@ -13,24 +13,6 @@ export type {
 } from '../../sdk-browser/src/materials/texture/blockFormats.ts'
 export { batch } from '../../sdk-browser/src/api/batchFamily.ts'
 export type { FloatBatch } from '../../sdk-browser/src/api/batchFamily.ts'
-export type {
-  BloomConvolutionOptions,
-  BloomKernelImage,
-  ResolvedBloomConvolution,
-} from '../../sdk-core/src/contracts/bloomConvolutionOptions.ts'
-export type {
-  BloomDirtImage,
-  BloomDirtMaskOptions,
-  ResolvedBloomDirtMask,
-} from '../../sdk-core/src/contracts/bloomDirtOptions.ts'
-export type {
-  BloomLevelOptions,
-  BloomMethod,
-  BloomOptions,
-  ResolvedBloom,
-  ResolvedBloomLevel,
-} from '../../sdk-core/src/contracts/bloomOptions.ts'
-export type { BloomTint } from '../../sdk-core/src/contracts/bloomFields.ts'
 export {
   BROWSER_RAM_BUDGET_MB,
   listNodesInBrowser,
@@ -68,7 +50,6 @@ export type {
 export type { CharacterArmSettings } from '../../sdk-browser/src/camera/controls/characterArm.ts'
 export type { CharacterCameraControls } from '../../sdk-browser/src/camera/controls/characterControls.ts'
 export type { CharacterControlInput } from '../../sdk-browser/src/camera/controls/characterGiven.ts'
-export type { CompiledNode, CompiledNodeList } from '../../sdk-core/src/contracts/compilerJob.ts'
 export { ObjectPhysics } from '../../sdk-core/src/physics/objectPhysics.ts'
 export type {
   ContactEvent,
@@ -94,12 +75,6 @@ export type {
   PhysicsShape,
   PhysicsType,
 } from '../../sdk-core/src/physics/options.ts'
-export type {
-  DepthOfFieldOptions,
-  MatteBoxFlag,
-  ResolvedDepthOfField,
-  ResolvedMatteBoxFlag,
-} from '../../sdk-core/src/contracts/depthOfFieldOptions.ts'
 export { detectCapabilities } from '../../sdk-browser/src/api/capability/capabilities.ts'
 export type { GpuCapabilities } from '../../sdk-browser/src/api/capability/capabilities.ts'
 export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/controls/firstPersonControls.ts'
@@ -112,6 +87,8 @@ export type {
   GraphCost,
   GraphStageCost,
 } from '../../sdk-browser/src/materials/graph/graphCost.ts'
+export { material } from '../../sdk-browser/src/api/materialFamily.ts'
+export type { GraphCalls } from '../../sdk-browser/src/api/materialFamily.ts'
 export type { GraphProblem } from '../../sdk-browser/src/materials/graph/graphCheck.ts'
 export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/graphCode.ts'
 export type {
@@ -120,6 +97,7 @@ export type {
 } from '../../sdk-browser/src/physics/worldPhysicsOptions.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/guides/guideSet.ts'
 export type {
+  GuideAddOptions,
   GuideHandle,
   GuideLines,
   GuidePoints,
@@ -127,7 +105,7 @@ export type {
 } from '../../sdk-browser/src/guides/guideSet.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
 export { helper } from '../../sdk-browser/src/api/helperFamily.ts'
-export type { Intersection } from '../../sdk-browser/src/api/query/types.ts'
+export type { HlodHit, Intersection } from '../../sdk-browser/src/api/query/types.ts'
 export { joint, Joint } from '../../sdk-core/src/physics/joint/joint.ts'
 export type {
   JointKind,
@@ -136,23 +114,8 @@ export type {
   JointOptions,
   SixDofAxis,
 } from '../../sdk-core/src/physics/joint/jointOptions.ts'
-export { LIGHT_CONTACT_SHADOW_RULES } from '../../sdk-core/src/contracts/lightContactShadowOptions.ts'
-export type { LightContactShadowOptions } from '../../sdk-core/src/contracts/lightContactShadowOptions.ts'
-export {
-  LIGHT_SHADOW_RULES,
-  SHADOW_DISTANCE_DEFAULT,
-} from '../../sdk-core/src/contracts/lightShadowOptions.ts'
-export type {
-  LightShadowOptions,
-  ShadowDistanceOption,
-} from '../../sdk-core/src/contracts/lightShadowOptions.ts'
 export { loader } from '../../sdk-browser/src/api/loaderFamily.ts'
-export { material } from '../../sdk-browser/src/api/materialFamily.ts'
 export { metric } from '../../sdk-browser/src/api/metricFamily.ts'
-export type {
-  MotionBlurOptions,
-  ResolvedMotionBlur,
-} from '../../sdk-core/src/contracts/motionBlurOptions.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
 export type {
   OverlapHit,
@@ -180,15 +143,7 @@ export type { PosedWorld } from '../../sdk-browser/src/api/poseFamily.ts'
 export { probeWorldDevice } from '../../sdk-browser/src/api/capability/worldReady.ts'
 export { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
-export type {
-  RulesByField,
-  SettingOptions,
-  SettingRange,
-  SettingValues,
-} from '../../sdk-core/src/contracts/settingRules.ts'
 export type { SceneMaterial, SceneMaterialPatch } from '../../sdk-browser/src/api/materialValues.ts'
-export { SHADOW_RULES } from '../../sdk-core/src/contracts/shadowOptions.ts'
-export type { ShadowOptions } from '../../sdk-core/src/contracts/shadowOptions.ts'
 export {
   SOFT_AREAL_DENSITY,
   SOFT_FOOTPRINT,
@@ -208,7 +163,6 @@ export type {
   SurfaceDisplacement,
   VisMaterial,
 } from '../../sdk-browser/src/visibility/materialType.ts'
-export type { TemporalAntialiasingOption } from '../../sdk-core/src/contracts/materialOptions.ts'
 export type { TexelKind } from '../../sdk-browser/src/materials/texture/floatTexels.ts'
 export type { TextureCache } from '../../sdk-browser/src/materials/texture/textureCaches.ts'
 export type {
@@ -219,6 +173,7 @@ export type {
   TextureLevelStore,
 } from '../../sdk-browser/src/materials/texture/levelReader.ts'
 export type { TrackballCameraControls } from '../../sdk-browser/src/camera/controls/trackballControls.ts'
+export type { TransformColours } from '../../sdk-browser/src/guides/transform/transformHandles.ts'
 export type {
   TransformControls,
   TransformControlsOptions,
