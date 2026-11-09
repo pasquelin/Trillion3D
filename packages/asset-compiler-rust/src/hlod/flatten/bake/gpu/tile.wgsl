@@ -31,10 +31,10 @@ fn laid_of(t: u32) -> Laid {
 
 // The tangent-space value whose bend of `n` over the frame `frame` gives `goal`, unit: the frame
 // is the engine's, rebuilt for a triangle without tangents from its texture coordinates
-// (`cotangent`), and the value the normal map of the merged mesh holds.
-fn tangent_space(goal: vec3f, n: vec3f, frame: mat2x3f) -> vec3f {
-    let t = frame[0];
-    let b = frame[1];
+// (`frame.wgsl`'s `cotangentFrame`), and the value the normal map of the merged mesh holds.
+fn tangent_space(goal: vec3f, n: vec3f, frame: CotangentFrame) -> vec3f {
+    let t = frame.T;
+    let b = frame.B;
     let z = dot(goal, n);
     let plane = goal - n * z;
     let tt = dot(t, t);
@@ -180,7 +180,7 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
     if dot(bent, n) < 0.0 {
         bent = -bent;
     }
-    let frame = cotangent(n, tri.e0, tri.e1, laid.d1, laid.d2);
+    let frame = cotangentFrame(n, tri.e0, tri.e1, laid.d1, laid.d2);
     let m = tangent_space(normalized_or(bent, n), n, frame) * 0.5 + 0.5;
     let normal_word = pack4xU8(vec4u(unit_byte(m.x), unit_byte(m.y), unit_byte(m.z), 255u));
     let metal_rough_word = pack4xU8(vec4u(unit_byte(own.specular), unit_byte(rough_metal.x),

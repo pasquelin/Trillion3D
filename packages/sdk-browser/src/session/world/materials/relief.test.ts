@@ -83,7 +83,7 @@ test('a height map displaces a page surface by the material’s numbers, a graph
     fade: { start: 40, end: 10 },
   })
   // The map lies in the data atlas and the tessellation's record names its slot.
-  const data: Texture[] = []
+  const data: object[] = []
   forEachMaterialTexture(surface, (texture, kind) => void (kind === 'data' && data.push(texture)))
   assert.deepEqual(data, [displacementMap])
   const records = createDisplacementRecords()

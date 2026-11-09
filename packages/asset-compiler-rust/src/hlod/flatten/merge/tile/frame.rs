@@ -1,7 +1,8 @@
 //! The frame a merged mesh's normal map is written in: the frame the engine rebuilds for a
 //! triangle without tangents from its texture coordinates (`cluster/cotangentFrameWgsl.ts`), which
 //! a simplified layer's transfer reads its sources' normals over (`simplify/transfer/read.rs`);
-//! the GPU bake writes a tile's normals in it (`gpu/tile.wgsl`'s `cotangent`).
+//! the GPU bake writes a tile's normals in it (`gpu/frame.wgsl`'s `cotangentFrame`, the engine's
+//! WGSL printed whole).
 use trillion3d_math::vector::vec3::cross;
 use trillion3d_math::vector::vecn::{add, dot, scale};
 

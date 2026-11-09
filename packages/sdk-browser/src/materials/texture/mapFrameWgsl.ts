@@ -4,6 +4,23 @@ import { COTANGENT_FRAME_WGSL } from '../../geometry/cluster/cotangentFrameWgsl.
 import { SAMPLE_TRANSFORMED } from './sampling.ts'
 
 /**
+ * The frame rebuilt from a triangle of a map read through a UV transform: the cotangent frame of
+ * the deltas the transform's linear part, columns `c0`, `c1`, makes of the coordinate's — what the
+ * triangle gives once its coordinates are written transformed; the identity's deltas, bit for bit
+ * the untransformed frame. No atlas read: the one rule the HLOD bake prints for its own sources'
+ * maps (`scripts/build/shared-rules/bakeFrame.ts`).
+ */
+export const UV_COTANGENT_FRAME_WGSL = wgslBlock(
+  'UV_COTANGENT_FRAME_WGSL',
+  [COTANGENT_FRAME_WGSL],
+  `/** The cotangent frame about \`N\` of the deltas \`duv1\`, \`duv2\` along \`e1\`, \`e2\` of a
+ *  coordinate read through the linear part of columns \`c0\`, \`c1\`. */
+fn uvCotangentFrame(N:vec3f,e1:vec3f,e2:vec3f,duv1:vec2f,duv2:vec2f,c0:vec2f,c1:vec2f)->CotangentFrame{
+ return cotangentFrame(N,e1,e2,c0*duv1.x+c1*duv1.y,c0*duv2.x+c1*duv2.y);
+}`,
+)
+
+/**
  * THE FRAME A MAP OF TANGENT-SPACE NORMALS BENDS IN, THROUGH ITS UV TRANSFORM. A map read through
  * a transform (`Texture.transform`: repeat, offset, rotation, glTF's `KHR_texture_transform`) holds
  * its texels in the frame of the transformed coordinate, not of the one the geometry carries:
@@ -23,7 +40,7 @@ import { SAMPLE_TRANSFORMED } from './sampling.ts'
  */
 export const MAP_FRAME_WGSL = wgslBlock(
   'MAP_FRAME_WGSL',
-  [COTANGENT_FRAME_WGSL, unitOrZero],
+  [UV_COTANGENT_FRAME_WGSL, unitOrZero],
   `/** A stored frame \`f\` turned into the frame of the coordinate transformed by the linear part
  *  of columns \`c0\`, \`c1\`. \`e1\`, \`e2\` are two displacements of the point, \`duv1\`, \`duv2\`
  *  the coordinate's deltas along them: whether the frame turns as the coordinate does, its
@@ -45,6 +62,6 @@ fn dataMapFrame(slot:u32,sampled:bool,N:vec3f,e1:vec3f,e2:vec3f,duv1:vec2f,duv2:
  }
  let x=dataUvTransform(slot);
  if(stored){return storedUvFrame(tangents,x[0],x[1],e1,e2,duv1,duv2);}
- return cotangentFrame(N,e1,e2,x[0]*duv1.x+x[1]*duv1.y,x[0]*duv2.x+x[1]*duv2.y);
+ return uvCotangentFrame(N,e1,e2,duv1,duv2,x[0],x[1]);
 }`,
 )

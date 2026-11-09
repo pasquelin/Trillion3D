@@ -35,7 +35,11 @@ texture's alpha, 0.5 where none); no material reads it yet. Baked emission
 (`maps.emissive`) is the sources' `emissiveFactor`, strength and emissive texture, held as an sRGB
 map of the emission over its largest channel, that channel being the emission factor
 (`KHR_materials_emissive_strength` past one). The atlas is sized by `textureSizing`, baked at its largest side, then averaged
-down per map. The normal map is in the shell's own tangents, which the pages store.
+down per map. The normal map is in the shell's own tangents, which the pages store. A source's
+normal map is read in the frame the engine bends it in: the frame rebuilt from its triangle,
+turned by the map's `KHR_texture_transform` as the engine turns it (the engine's WGSL printed into
+the bake, `bake/gpu/frame.wgsl`), so a turned map bakes as the same map on coordinates written
+turned.
 
 With the default `emptyTexels: 'nearestChart'`, every texel holding no chart's value
 (outside every chart, or a gutter copying a hole) takes the nearest chart's on every map, normal

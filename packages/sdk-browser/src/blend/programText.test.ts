@@ -159,7 +159,9 @@ const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef
 // Retaken when a normal map came to bend in the frame of its UV transform (`dataMapFrame`,
 // `materials/texture/mapFrameWgsl.ts`): the base map's and the coat's, stored or rebuilt; an
 // untransformed map's frame is the one it was, bit for bit.
-const BLEND = 'ba25825892fcd10cfb0a348ab5f49d79bbf5090f5668a0186e2bedee9b08f2c5'
+// Retaken when the transformed deltas' frame became a function of its own, the HLOD bake's too
+// (`uvCotangentFrame`): the same operations.
+const BLEND = '805e6eff42e6b65fce4b33fc52fdebd701c57a647522bdf15d228457e70b30f9'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */
