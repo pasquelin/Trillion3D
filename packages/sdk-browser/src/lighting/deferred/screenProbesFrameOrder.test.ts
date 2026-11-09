@@ -42,11 +42,21 @@ test('the frame builds the translucency lighting volume once the surfaces are li
   const frame = read('../../frame/render/surfaceLighting.ts')
   const inFrame = (call: string) =>
     frame.indexOf(call, frame.indexOf('export function encodeSurfaceLighting'))
+  // The frame's steps, split under the function bound (0e3d228b60): the pre-light step in the
+  // lighting's preparation, the transparents in the step that draws them with the volumes.
+  const body = (name: string) => {
+    const from = frame.indexOf(`function ${name}(`)
+    return frame.slice(from, frame.indexOf('\n}\n', from))
+  }
+  assert.ok(
+    body('prepareLighting').includes('encodePreLight(rt, device, encoder, cam, direct, overrides)'),
+  )
+  assert.ok(body('drawVolumesAndOverLit').includes('drawOverLit('))
   const order = [
-    'encodePreLight(rt, device, encoder, cam, direct, overrides)',
+    'prepareLighting(rt, device, encoder, cam, overrides)',
     'lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)',
     'encodeVolumeAndScattering(rt, device, encoder, cam)',
-    'drawOverLit(',
+    'drawVolumesAndOverLit(',
   ].map(inFrame)
   assert.ok(
     order.every((at) => at >= 0),
