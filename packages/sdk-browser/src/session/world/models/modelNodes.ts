@@ -37,20 +37,35 @@ export const shownRevision = (owner: object) => shownRevisions.get(owner) ?? 0
 export const POSE_VALUES = 10
 /** Scratch of `modelNode`'s pose. */
 const pose = new Float64Array(POSE_VALUES)
+/** Scratch of a matrix decomposed (`localPose`), and its position, rotation and scale, views made
+ *  once. */
+const decomposed = new Float64Array(POSE_VALUES)
+const position = decomposed.subarray(0, 3),
+  rotation = decomposed.subarray(3, 7),
+  scale = decomposed.subarray(7, 10)
 
 /** The pose `graph` stands at in its parent's frame, into `out` from `at` — its position, rotation
  *  and scale (`POSE_VALUES`) —: its fields, or its matrix decomposed where the matrix is its pose;
  *  read, never written (`_matrixElements`). The one read of a graph node's pose: a node built for
- *  it (`modelNode`) and a record's rest (`modelSkeleton.ts`). */
+ *  it (`modelNode`) and a record's rest (`modelSkeleton.ts`). Written in place, nothing allocated:
+ *  neither a list of the ten nor a view of `out`, nor a closure over it. */
 export function localPose(graph: Object3D, out: Float64Array, at = 0) {
   if (!graph.matrixAutoUpdate) {
-    const part = (from: number, to: number) => out.subarray(at + from, at + to)
-    decomposeMatrix4(graph._matrixElements, part(0, 3), part(3, 7), part(7, 10))
+    decomposeMatrix4(graph._matrixElements, position, rotation, scale)
+    out.set(decomposed, at)
     return out
   }
   const { position: p, quaternion: q, scale: s } = graph
-  const values = [p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z]
-  for (let k = 0; k < POSE_VALUES; k++) out[at + k] = values[k]
+  out[at] = p.x
+  out[at + 1] = p.y
+  out[at + 2] = p.z
+  out[at + 3] = q.x
+  out[at + 4] = q.y
+  out[at + 5] = q.z
+  out[at + 6] = q.w
+  out[at + 7] = s.x
+  out[at + 8] = s.y
+  out[at + 9] = s.z
   return out
 }
 
