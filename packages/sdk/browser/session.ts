@@ -38,6 +38,11 @@ export type {
   ModelRecord,
   ModelScene,
 } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
+export type {
+  ModelBone,
+  ModelSkeleton,
+  ModelSkin,
+} from '../../sdk-browser/src/session/world/models/modelSkeleton.ts'
 export { Scene } from '../../sdk-browser/src/session/world/scene.ts'
 export type { LoadOptions } from '../../sdk-browser/src/session/world/scene.ts'
 export type { MatrixElements } from '../../sdk-browser/src/session/host/matrixElements.ts'

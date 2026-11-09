@@ -21,6 +21,7 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { graphSubtree, modelNode } from './modelNodes.ts'
 import { findNode } from '../../../scene/host/world/nameIndex.ts'
+import { holdRest, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions. */
@@ -108,6 +109,12 @@ export class LoadedModel extends Object3D {
    *  on the model (`animation.createMixer(model).clipAction(model.animations[0]).play()`). */
   get animations(): Clip[] {
     return this.record.scene.clips ?? []
+  }
+  /** Its file's nodes at rest — rank, name, parent, pose — and the skins its meshes bend by, as
+   *  read before anything moved them: what a pose resets to and a socket hangs from (a node's
+   *  `getObjectByName`, which follows the animation). One for every placement of its record. */
+  get skeleton(): ModelSkeleton {
+    return modelSkeleton(this.record)
   }
   /** Everything the world keeps about this model: its addresses, manifest and graph. */
   readonly record: ModelRecord
@@ -204,6 +211,8 @@ export class LoadedModel extends Object3D {
   private nodeOf(graph: Object3D): Object3D {
     let node = this.looked.get(graph)
     if (node) return node
+    // Its pose may be written into the graph from now on: the file's is kept first.
+    holdRest(this.record)
     node = modelNode(graph)
     this.looked.set(graph, node)
     if (graph === this.record.scene.source || !graph.parent) this._addFromFile(node)
