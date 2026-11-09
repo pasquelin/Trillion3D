@@ -1,48 +1,55 @@
 // The engine's one way to a pipeline: compiled off the thread (`buildRenderPipeline`,
-// `buildComputePipeline`) and, for one a frame binds, prepared before any frame needs it
-// (`preparedPipeline`, `preparedComputePipeline`, by key in `../../gpu/core/preparedPipelines.ts`):
-// asked at preparation or when what needs it enters the scene (`PreparedPipeline.ask`), it is
-// waited for there — the frame is held on it (`pipelinesCompiling`,
-// `../../frame/loop/deviceAnswer.ts`) — and a frame finds it compiled; one only started
-// (`started`) holds no frame, and prepare's end waits for it. The deferred lighting and
-// composition, the temporal resolve, the distortion and the blend stages build theirs here
-// too; compute stages by entry point are built on it in `../../gpu/core/computeStages.ts`. The
-// compiles in flight are held in `compileLedger.ts`.
+// `buildComputePipeline`), once a device whichever session asks it
+// (`../../gpu/core/pipelineCache.ts`), and, for one a frame binds, prepared before any frame needs
+// it (`preparedPipeline`, `preparedComputePipeline`, by key in
+// `../../gpu/core/preparedPipelines.ts`): asked at preparation or when what needs it enters the
+// scene (`PreparedPipeline.ask`), it is waited for there — the frame is held on it
+// (`pipelinesCompiling`, `../../frame/loop/deviceAnswer.ts`) — and a frame finds it compiled; one
+// only started (`started`) holds no frame, nor prepare's end: it compiles on behind the first
+// images, its pass drawn once it landed. The deferred lighting and composition, the temporal
+// resolve, the distortion and the blend stages build theirs here too; compute stages by entry point
+// are built on it in `../../gpu/core/computeStages.ts`. The compiles in flight are held in
+// `compileLedger.ts`.
 
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { isPipelineError, madeChecked } from '../../gpu/core/errorScope.ts'
 import { backoffMs } from '../../gpu/core/backoff.ts'
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
+import { cachedBuild } from '../../gpu/core/pipelineCache.ts'
+import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 import { pipelineLabel, refuse, retryAfter, retryLanded, track } from './compileLedger.ts'
 
 /** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). */
 const refusedForGood = (error: unknown) =>
   isPipelineError(error) ? error.reason === 'validation' : !(error instanceof DOMException)
 
-/** Builds a render pipeline, asynchronously when the device offers it; else at the call, on a
- *  scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
+/** Builds a render pipeline — the one its device made already, or the build in flight, whichever
+ *  session asked it (`cachedBuild`) —, asynchronously when the device offers it; else at the call,
+ *  on a scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
 export const buildRenderPipeline = (device: GPUDevice, descriptor: GPURenderPipelineDescriptor) =>
-  device.createRenderPipelineAsync
-    ? device.createRenderPipelineAsync(descriptor)
-    : madeChecked(
-        device,
-        () => device.createRenderPipeline(descriptor),
-        (pipeline) => Promise.resolve(pipeline),
-      )
+  cachedBuild(sharedGpuDevice(device), descriptor, () =>
+    device.createRenderPipelineAsync
+      ? device.createRenderPipelineAsync(descriptor)
+      : madeChecked(
+          device,
+          () => device.createRenderPipeline(descriptor),
+          (pipeline) => Promise.resolve(pipeline),
+        ),
+  )
 
-/** Builds a compute pipeline, asynchronously when the device offers it; else at the call, on a
- *  scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
-export const buildComputePipeline = (
-  device: GPUDevice,
-  descriptor: GPUComputePipelineDescriptor,
-) =>
-  device.createComputePipelineAsync
-    ? device.createComputePipelineAsync(descriptor)
-    : madeChecked(
-        device,
-        () => device.createComputePipeline(descriptor),
-        (pipeline) => Promise.resolve(pipeline),
-      )
+/** Builds a compute pipeline — the one its device made already, or the build in flight, whichever
+ *  session asked it (`cachedBuild`) —, asynchronously when the device offers it; else at the call,
+ *  on a scope of its own (`madeChecked`), a refusal of the device rejecting the promise. */
+export const buildComputePipeline = (device: GPUDevice, descriptor: GPUComputePipelineDescriptor) =>
+  cachedBuild(sharedGpuDevice(device), descriptor, () =>
+    device.createComputePipelineAsync
+      ? device.createComputePipelineAsync(descriptor)
+      : madeChecked(
+          device,
+          () => device.createComputePipeline(descriptor),
+          (pipeline) => Promise.resolve(pipeline),
+        ),
+  )
 
 /** A pipeline compiled off the frame, once. */
 export type PreparedPipeline<P> = {
@@ -215,8 +222,8 @@ export function chainCompiled(...chain: readonly (PreparedPipeline<unknown> | un
 export const chainPending = (...chain: readonly (PreparedPipeline<unknown> | undefined)[]) =>
   chain.some((stage) => stage?.pending)
 
-/** `pipeline`, its compile started now off the thread with nothing awaiting it but
- *  prepare's end (`pipelinesSettled`): no frame is held on it, and a use before it lands asks it
+/** `pipeline`, its compile started now off the thread with nothing awaiting it — neither a frame
+ *  nor prepare's end (`pipelinesSettled` of the held alone) —; a use before it lands asks it
  *  (`PreparedPipeline.get`). */
 export const started = <P>(pipeline: PreparedPipeline<P>) => pipeline.start()
 

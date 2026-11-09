@@ -28,6 +28,22 @@ export async function loadDeformationCode(vis: WebgpuPagesRuntime['vis'], deform
   return vis.deformationCode
 }
 
+/**
+ * The stage's pipelines asked of `device` as soon as a need of them is known, `deforms` saying it:
+ * its code fetched (`families.deformation`), then its pipelines built on the device
+ * (`deformationStagesAhead`), nothing awaiting either — the prepare's steps and a joining source's
+ * await the code and the compute where they need them (`loadDeformationCode`,
+ * `prepareDeformationCompute`), and find the pipelines built or building on the device. A refusal
+ * is theirs to say.
+ */
+export function deformationAhead(device: GPUDevice, deforms: boolean) {
+  if (!deforms) return
+  families.deformation
+    .load()
+    .then((code) => code.deformationStagesAhead(device))
+    .catch(() => undefined)
+}
+
 /** The stage's compute, made once for a session whose code is loaded: the code is loaded only for
  *  work to deform (`deformsAny`). */
 export async function prepareDeformationCompute(rt: WebgpuPagesRuntime, device: GPUDevice) {

@@ -16,6 +16,9 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## The frame, in order
 [engine/the-frame-in-order.md](engine/the-frame-in-order.md)
 
+## Loading a model, to its first image
+[engine/loading-a-model.md](engine/loading-a-model.md)
+
 ## Views
 [engine/views.md](engine/views.md)
 

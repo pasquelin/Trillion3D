@@ -1,10 +1,6 @@
 import { retire } from '../gpu/core/frameRetire.ts'
 import { ComputeRun } from '../gpu/core/lazyComputePass.ts'
-import {
-  DEFORMATION_BINDING,
-  DEFORMATION_COMPUTE_WGSL,
-  deformationBindings,
-} from './computeWgsl.ts'
+import { DEFORMATION_BINDING } from './computeWgsl.ts'
 
 /** A binding of the stage: a buffer, or the normal atlas's view (`DEFORMATION_BINDING.normals`). */
 type DeformationResource = GPUBuffer | GPUTextureView
@@ -15,12 +11,11 @@ const BANK_PASS: GPUComputePassDescriptor = { label: ANIMATION_BANK_PASS }
 const DEFORM_PASS: GPUComputePassDescriptor = { label: DEFORMATION_PASS }
 /** The bank pass and the float-pool blocks' pass, one compute pass but on a frame timed per pass. */
 const poolRun = new ComputeRun()
-import { buildComputeStage } from '../gpu/core/computeStages.ts'
 import { DEFORM } from '../visibility/decode/contract.ts'
 import { uniformSlots } from '../session/memory/pools.ts'
 import { bufferEntries, sequentialEntries } from '../gpu/core/computeBindings.ts'
 import { heldGroup } from '../gpu/bind/bindIdentity.ts'
-import { ANIMATION_BANK_WGSL, animationBankBindings } from './bankWgsl.ts'
+import { buildDeformationStages, deformationLayouts } from './stages.ts'
 import type { SessionDeformation } from './session.ts'
 
 /** The stage's image records, one per dispatch at its own aligned offset (`slot`): the image
@@ -151,27 +146,6 @@ function animationBankPass(
   }
 }
 
-/** The stage's two pipelines and the bank pass's, built together. */
-function buildDeformationStages(
-  device: GPUDevice,
-  layout: GPUBindGroupLayout,
-  bankLayout: GPUBindGroupLayout,
-) {
-  const module = device.createShaderModule({ code: DEFORMATION_COMPUTE_WGSL })
-  return Promise.all([
-    buildComputeStage(device, [layout], module, 'deform', undefined, DEFORMATION_PASS),
-    buildComputeStage(device, [layout], module, 'deformListed', undefined, DEFORMATION_PASS),
-    buildComputeStage(
-      device,
-      [bankLayout],
-      device.createShaderModule({ code: ANIMATION_BANK_WGSL }),
-      'poseTracks',
-      undefined,
-      ANIMATION_BANK_PASS,
-    ),
-  ])
-}
-
 /** The group of the stage's resources `buffers` for dispatch `slot`, made again when a resource it
  *  names moved. */
 function bindDeformation(
@@ -282,13 +256,9 @@ function deformationDispatches(
 /** Builds once; binding identities follow cache relocation and table growth, never a steady frame.
  *  The stage's pipeline and the bank pass's are built together. */
 export async function createDeformationCompute(device: GPUDevice) {
-  const layout = device.createBindGroupLayout({ entries: deformationBindings() })
-  const bankLayout = device.createBindGroupLayout({ entries: animationBankBindings() })
-  const [pipeline, listedPipeline, bankPipeline] = await buildDeformationStages(
-    device,
-    layout,
-    bankLayout,
-  )
+  const layouts = deformationLayouts(device),
+    { layout, bankLayout } = layouts
+  const [pipeline, listedPipeline, bankPipeline] = await buildDeformationStages(device, layouts)
   const banks = animationBankPass(device, bankLayout, bankPipeline)
   const dispatches = deformationDispatches(device, layout, [pipeline, listedPipeline])
   /** The animation banks' tracks posed and the float-pool blocks deformed: once an image, before

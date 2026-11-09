@@ -3,6 +3,25 @@ import { loadModel, placeModel, type LoadedModel } from './models/loadedModel.ts
 import { loadModelOfAnyFormat } from './models/modelFormat.ts'
 import type { PageCache } from '../../geometry/streaming/pageCache.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
+
+/** Who hears the models a world reads. */
+type Hears = {
+  /** Each model the scene adds, once it holds it: the world reads its scene settings. */
+  added?: (model: LoadedModel) => void
+  /** Each manifest once read, before its scene: a session running asks what the model will draw
+   *  with (`Engine.foreseeManifest`). */
+  foreseen?: (metadata: ClusterManifest) => void
+}
+
+/** The scope a model is asked at, and the key the world reads it once by: that scope and its
+ *  address. */
+function askOf(url: string, options: LoadOptions) {
+  const scope =
+    options.scope === undefined ? undefined : options.scope === 'full' ? 'full' : 'slice'
+  const at = new URL(url, globalThis.document?.baseURI ?? 'http://localhost/').href
+  return { scope, key: `${scope ?? ''} ${at}` } as const
+}
 
 /**
  * The one door for every model a world's scene loads: its format is read from its content, then
@@ -14,7 +33,8 @@ import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
  * A manifest the world read already — the same address at the same scope — is never read again:
  * its load resolves to another placement of the model read first (`placeModel`), its own world
  * over the same manifest, graph, images, pages and buffers, which the world draws as one more row
- * of the same sources.
+ * of the same sources. A manifest read is told at once (`foreseen`), before the scene it names is
+ * read: a session already running asks the pipelines the model will draw with beside that read.
  */
 export function worldModelLoader(
   ready: Promise<unknown>,
@@ -23,8 +43,8 @@ export function worldModelLoader(
   pageCache: PageCache,
   /** Whether a session is open or opening: it can no more be based on a model not yet loaded. */
   held: () => boolean = () => false,
-  /** Hears each model the scene adds, once it holds it: the world reads its scene settings. */
-  heard: (model: LoadedModel) => void = () => {},
+  /** Who hears the models the world reads (`Hears`). */
+  hears: Hears = {},
 ) {
   /** The load of each manifest the world read, by its address: a manifest asked again is placed
    *  again (`placeModel`), never read again. */
@@ -35,9 +55,7 @@ export function worldModelLoader(
   const holding = new Map<LoadedModel, () => void>()
   /** The model `url` names at `scope`: read once per world, placed again for every later ask. */
   const modelAt = (url: string, options: LoadOptions) => {
-    const scope =
-      options.scope === undefined ? undefined : options.scope === 'full' ? 'full' : 'slice'
-    const key = `${scope ?? ''} ${new URL(url, globalThis.document?.baseURI ?? 'http://localhost/').href}`
+    const { scope, key } = askOf(url, options)
     const first = read.get(key)
     if (first) return first.then(placeModel)
     const reading = {
@@ -45,6 +63,7 @@ export function worldModelLoader(
       signal: options.signal ?? signal,
       onProgress: options.onProgress,
       pageCache,
+      onManifest: hears.foreseen,
     } as const
     const loading = ready.then(() => loadModelOfAnyFormat(url, reading, { manifest: loadModel }))
     read.set(key, loading)
@@ -70,7 +89,7 @@ export function worldModelLoader(
     /** The scene holds `model` (`Scene.load`): the world hears it, a session waiting for it may
      *  open. */
     added(model: LoadedModel) {
-      heard(model)
+      hears.added?.(model)
       holding.get(model)?.()
       holding.delete(model)
     },

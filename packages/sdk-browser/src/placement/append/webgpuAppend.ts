@@ -18,7 +18,7 @@
  */
 import { REQUEST_PRIORITY_MIN } from '../../geometry/dag/request/request.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
-import type { Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
+import type { ClusterManifest, Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { collectedSink, type Collected } from '../../geometry/selection/collect.ts'
 import { pagesBlend } from '../../geometry/selection/collectBlend.ts'
 import type { BlendCopy } from '../../geometry/cluster/blendCopyContract.ts'
@@ -42,6 +42,7 @@ import { fetchHostPages } from '../../frame/io/hostPages.ts'
 import { grantDepthLayers } from '../../frame/prepare/layerGrowth.ts'
 import { blendRefusal, prepareBlendGrowth } from '../../blend/growth.ts'
 import { prepareDeformationGrowth } from '../../deformation/growth.ts'
+import { deformationAhead } from '../../deformation/prepare.ts'
 import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
@@ -140,6 +141,23 @@ export async function addWebgpuPlacements(
     return 'the deformation stage or the float pool was refused'
   if (closed(rt)) return CLOSED
   return joinCatalogued(rt, into, copies)
+}
+
+/** A model's manifest was read for a world whose session runs: what its content will need is asked
+ *  of the device now, beside the reads of its scene and before any of its sources joins
+ *  (`addWebgpuPlacements`) — the deformation stage's pipelines, for a primitive that deforms and a
+ *  session that made none yet (`deformationAhead`). Nothing awaits them: the join finds them built
+ *  or building on the device. */
+export function foreseeWebgpuManifest(
+  rt: WebgpuPagesRuntime,
+  metadata: Pick<ClusterManifest, 'primitives'>,
+) {
+  const { gpu, vis } = rt
+  if (shut(rt) || !gpu.device || vis.deformationCompute) return
+  deformationAhead(
+    gpu.device,
+    metadata.primitives.some((primitive) => !!primitive.deformation),
+  )
 }
 
 /** Each root's last ask for its missing pages: one at a time, whatever the frames between two
