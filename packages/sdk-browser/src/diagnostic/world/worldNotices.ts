@@ -87,9 +87,10 @@ export function noticeNotDrawn(
 }
 
 /**
- * A material of a domain a mesh's surface does not draw (`../../session/world/materials/domainNotDrawn.ts`),
- * said by name on `material-domain-not-drawn` the first time the world draws a surface with one: its
- * `domain` and the `reason`, what draws that domain instead. The surface is drawn as the default material.
+ * A material of a domain a mesh's surface does not draw
+ * (`../../session/world/materials/domainNotDrawn.ts`), said by name on `material-domain-not-drawn`
+ * the first time the world draws a surface with one: its `domain` and the `reason`, what draws that
+ * domain instead. The surface is drawn as the default material.
  */
 export function noticeDomainNotDrawn(
   notices: Pick<WorldNotices, 'say'>,

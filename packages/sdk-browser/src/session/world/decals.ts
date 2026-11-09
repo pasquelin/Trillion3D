@@ -17,8 +17,8 @@ type DecalApi = {
 /** The world matrix of each placement of an instanced mesh. */
 const composed = new Float64Array(16)
 
-/** The fields of a decal `worn` gives, where it has no graph its plain ones: its colour, its opacity,
- *  its emission (`emissive` times `emissiveIntensity`) and its blend. */
+/** The fields of a decal `worn` gives, where it has no graph its plain ones: its colour, its
+ *  opacity, its emission (`emissive` times `emissiveIntensity`) and its blend. */
 function decalFields(worn: Material) {
   const emissive = worn.emissive.toArray().map((c) => c * worn.emissiveIntensity)
   return {
@@ -51,13 +51,13 @@ function recordsOf(mesh: Mesh, ids: string[]) {
 
 /**
  * Keeps a session's store of decals equal to the meshes of a scene that wear a decal material
- * (`material.deferredDecal`): each mesh that is shown is one decal, an instanced mesh one a placement
- * it draws, its box the bounds of its geometry placed by its world matrix (and its placement's),
- * laid last over another the greater its `renderOrder`. A mesh that is hidden, loses its material or
- * leaves the scene is removed, as is a placement an instanced mesh draws no more; one whose decal is
- * refused (a flat box) is said once through `refused`. `meshes` is the set the world keeps
- * (`members.decals`); the store compares what it is given with what it holds, so a frame in which
- * nothing moved changes nothing.
+ * (`material.deferredDecal`): each mesh that is shown is one decal, an instanced mesh one a
+ * placement it draws, its box the bounds of its geometry placed by its world matrix (and its
+ * placement's), laid last over another the greater its `renderOrder`. A mesh that is hidden, loses
+ * its material or leaves the scene is removed, as is a placement an instanced mesh draws no more;
+ * one whose decal is refused (a flat box) is said once through `refused`. `meshes` is the set the
+ * world keeps (`members.decals`); the store compares what it is given with what it holds, so a
+ * frame in which nothing moved changes nothing.
  */
 export function createWorldDecals(
   meshes: ReadonlySet<Mesh>,

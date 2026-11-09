@@ -26,15 +26,19 @@ import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporal
 import { EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/names.ts'
 
 /**
- * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides and effects that
- * may still require drawing this quiet source; a surface cache that has captures left (`surfaceCacheBusy`); a path-traced view with samples left to gather
- * or a denoiser to run (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
- * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved (`skyCaptureOwed`);
- * an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that drift or have not settled (`cloudsMoved`); and a view
- * whose film grain is drawn: its pattern follows the image's number (`finishAnimated`); a post-process material whose graph reads the time; a decal
- * whose program compiles, whose textures are not read at full detail or whose graph reads the time (`decalsWaiting`). The temporal pass running
- * (`taaConverging`) and the frame-difference view are terms of the list too: `drawsEveryImage` names each by its index
- * among `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
+ * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides
+ * and effects that may still require drawing this quiet source; a surface cache that has captures
+ * left (`surfaceCacheBusy`); a path-traced view with samples left to gather or a denoiser to run
+ * (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
+ * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still
+ * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
+ * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
+ * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
+ * follows the image's number (`finishAnimated`); a post-process material whose graph reads the
+ * time; a decal whose program compiles, whose textures are not read at full detail or whose graph
+ * reads the time (`decalsWaiting`). The temporal pass running (`taaConverging`) and the
+ * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
+ * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
 const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefined> = {
   taaConverging: (rt) => taaConverging(rt),

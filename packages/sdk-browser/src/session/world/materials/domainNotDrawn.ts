@@ -16,7 +16,8 @@ export const DOMAIN_NOT_DRAWN: Readonly<Record<Exclude<MaterialDomain, 'surface'
   deferredDecal: 'a decal is projected from the box of the mesh it is the first material of',
 }
 
-/** The domain of `material` and what draws it, where a mesh's surface does not: none for a surface. */
+/** The domain of `material` and what draws it, where a mesh's surface does not: none for a
+ *  surface. */
 export function domainNotDrawnOf(material: Material) {
   const { domain } = material
   return domain === 'surface' ? undefined : { domain, reason: DOMAIN_NOT_DRAWN[domain] }

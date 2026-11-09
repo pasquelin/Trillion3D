@@ -1,5 +1,5 @@
-// A decal as a host declares it: its defaults, its refusals by field, and the store that tells the frame when
-// to read the decals again.
+// A decal as a host declares it: its defaults, its refusals by field, and the store that tells the
+// frame when to read the decals again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../world/material/index.ts'

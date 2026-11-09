@@ -77,8 +77,8 @@ export type RepaintedEntry = { entry: MaterialEntry } & Repaint
  * entry keeps its place under its new key and `takeRepainted` names it, for the session to rewrite
  * what reads it. `counts.duplicates` says how often the table folded one material onto an entry
  * another material had made. A parameter a material holds that no surface draws is told to
- * `notDrawn` by name, once a table (`notDrawn.ts`): the surface is drawn without it. A material of a
- * domain a mesh's surface does not draw is told to `domainNotDrawn`, once a domain
+ * `notDrawn` by name, once a table (`notDrawn.ts`): the surface is drawn without it. A material of
+ * a domain a mesh's surface does not draw is told to `domainNotDrawn`, once a domain
  * (`domainNotDrawn.ts`): the surface is drawn as the default material.
  */
 export function createWorldMaterials(

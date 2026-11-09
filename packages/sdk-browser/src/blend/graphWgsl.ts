@@ -38,12 +38,12 @@ import { WORDS } from './vertexReadsWgsl.ts'
  * a primitive, so the derivatives the switch takes are those of its own pixels; the functions that
  * take them say so (`derivative_uniformity` off), no other.
  *
- * The context a fragment gives its graph: the first texture set (`in.uv.xy`), the set past it a lobed
- * program carries (`in.uv.zw`, the one the record names: `channelsOfGraph`) at the sets the graph
- * reads past the first, the world position, the camera, the interpolated normal — the pixel's normal
- * is the vertex normal; the graph's own normal bends it in `blendSurface` —, the vertex colour, which
- * the colour lane of an item that wears a graph carries alone (`vertexWgsl.ts`), and the time. The
- * position of the object is zero: its varying is not there (the stage's sixteen).
+ * The context a fragment gives its graph: the first texture set (`in.uv.xy`), the set past it a
+ * lobed program carries (`in.uv.zw`, the one the record names: `channelsOfGraph`) at the sets the
+ * graph reads past the first, the world position, the camera, the interpolated normal — the pixel's
+ * normal is the vertex normal; the graph's own normal bends it in `blendSurface` —, the vertex
+ * colour, which the colour lane of an item that wears a graph carries alone (`vertexWgsl.ts`), and
+ * the time. The position of the object is zero: its varying is not there (the stage's sixteen).
  */
 export interface BlendGraphs {
   /** The declarations: the functions of the programs, the evaluation and the item's values. */

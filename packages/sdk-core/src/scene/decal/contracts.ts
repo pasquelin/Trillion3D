@@ -8,11 +8,11 @@ import {
 } from '../volume/objectFields.ts'
 
 /**
- * A DECAL OF THE SCENE (`SceneDecal`, Unreal's deferred decal): a placed box projected along its own
- * `-z` onto the opaque surfaces inside it, its outputs laid over theirs before they are lit
+ * A DECAL OF THE SCENE (`SceneDecal`, Unreal's deferred decal): a placed box projected along its
+ * own `-z` onto the opaque surfaces inside it, its outputs laid over theirs before they are lit
  * (`../../world/material/decalMaterial.ts`). A mesh whose material is of the decal domain is one
- * (`material.deferredDecal`); a host declares one too (`addDecal`). It costs only the pixels its box
- * covers on the screen, and a scene without one pays nothing.
+ * (`material.deferredDecal`); a host declares one too (`addDecal`). It costs only the pixels its
+ * box covers on the screen, and a scene without one pays nothing.
  */
 
 /** What a vector of three numbers is. */
@@ -40,8 +40,9 @@ export interface SceneDecal {
   /** Which of two decals over one pixel is laid last, over the other: the greater; 0 by default,
    *  ties in the order they were added (the reference's `SortOrder`). */
   sortOrder?: number
-  /** A graph of the decal domain (`material.graph('deferredDecal')`) that computes, at each pixel
-   *  of a surface inside the box, the outputs it lays (`DECAL_OUTPUTS`) in place of the plain ones. */
+  /** A graph of the decal domain (`material.graph('deferredDecal')`) that computes, at each
+   *  pixel of a surface inside the box, the outputs it lays (`DECAL_OUTPUTS`) in place of the
+   *  plain ones. */
   graph?: MaterialGraph
 }
 

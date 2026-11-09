@@ -59,10 +59,11 @@ export interface CompileOptions {
   /** Whether the emission may be negative (a material's `allowNegativeEmissive`): the passes that hold
    *  it at zero (`emissiveOf`) do not. A graph that differs in it is another program. */
   readonly negativeEmissive?: boolean
-  /** Whether the pass fills the context's `vertexColor`, which a graph that reads the vertex colour
-   *  needs: it is refused where the pass says it does not. True by default: every pass of a domain
-   *  that has the node fills it (a surface's resolve and transparent pass, the post-process pass); a
-   *  domain without it refuses the node whatever this says (`nodesInput.ts`). */
+  /** Whether the pass fills the context's `vertexColor`, which a graph that reads the vertex
+   *  colour needs: it is refused where the pass says it does not. True by default: every pass of
+   *  a domain that has the node fills it (a surface's resolve and transparent pass, the
+   *  post-process pass); a domain without it refuses the node whatever this says
+   *  (`nodesInput.ts`). */
   readonly vertexColor?: boolean
   /** The declarations of the tile requests (`RequestPick`, `colorRequestIndex`) of a pass that
    *  streams the textures it reads: the graph then holds `ask`, the function that asks the tile of

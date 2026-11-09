@@ -15,13 +15,17 @@ import { customDepthOf } from './encodeCustomDepth.ts'
 export const COMPILING = -1
 
 /**
- * THE POST-PROCESS MATERIALS IN THE FRAME (`world.effects.blendables`, `material.postProcess`): at each place the image offers them, the
- * materials the chain holds for that location (`Blendables.chainAt`) are drawn over the image there, in the order of their priority, each
- * over what the one before wrote, unless the settings turn them off (`postProcessMaterials`, `postProcessDisableMaterials`). The places are
- * the ones of the image's making, in its order: the lit image ahead of the depth of field and after it (`sceneColorBeforeDof`,
- * `sceneColorAfterDof`), the resolved image after the temporal pass and the motion blur, ahead of the bloom (`sceneColorBeforeBloom`), and
- * the display image after the tone mapping (`sceneColorAfterTonemapping`); the other places are drawn where their image is made
- * (`encodeLocations.ts`). A chain with no blendable at a place draws nothing, makes nothing and returns the image it was given.
+ * THE POST-PROCESS MATERIALS IN THE FRAME (`world.effects.blendables`, `material.postProcess`): at
+ * each place the image offers them, the materials the chain holds for that location
+ * (`Blendables.chainAt`) are drawn over the image there, in the order of their priority, each over
+ * what the one before wrote, unless the settings turn them off (`postProcessMaterials`,
+ * `postProcessDisableMaterials`). The places are the ones of the image's making, in its order: the
+ * lit image ahead of the depth of field and after it (`sceneColorBeforeDof`, `sceneColorAfterDof`),
+ * the resolved image after the temporal pass and the motion blur, ahead of the bloom
+ * (`sceneColorBeforeBloom`), and the display image after the tone mapping
+ * (`sceneColorAfterTonemapping`); the other places are drawn where their image is made
+ * (`encodeLocations.ts`). A chain with no blendable at a place draws nothing, makes nothing and
+ * returns the image it was given.
  */
 
 /** Whether the settings let the materials draw. */
@@ -29,8 +33,9 @@ const materialsOn = (rt: WebgpuPagesRuntime) =>
   readPostProcessMaterialSetting(rt, 'postProcessMaterials') &&
   !readPostProcessMaterialSetting(rt, 'postProcessDisableMaterials')
 
-/** The call for the materials of `location` on `input`, `size` pixels in textures of `extent`, written into an image of `output`
- *  pixels where it is not `size`; the encoder is set by the caller. */
+/** The call for the materials of `location` on `input`, `size` pixels in textures of `extent`,
+ *  written into an image of `output` pixels where it is not `size`; the encoder is set by the
+ *  caller. */
 export function callOf(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
@@ -132,17 +137,19 @@ export const displayBlendablesDrawn = (rt: WebgpuPagesRuntime) => {
   )
 }
 
-/** The places whose materials write the display image: in the place of the tone mapper, then after it. */
+/** The places whose materials write the display image: in the place of the tone mapper, then after
+ *  it. */
 const DISPLAY_LOCATIONS = ['replacingTonemapper', 'sceneColorAfterTonemapping'] as const
 
-/** The linear image each runtime's composition read this image, the one the materials in the place of the
- *  tone mapper read (`noteToneSource`): its view, its drawn size and its texture's. */
+/** The linear image each runtime's composition read this image, the one the materials in the place
+ *  of the tone mapper read (`noteToneSource`): its view, its drawn size and its texture's. */
 const toneSources = new WeakMap<
   object,
   { view: GPUTextureView; size: readonly number[]; extent: readonly number[] }
 >()
 
-/** Notes the linear image `view` the composition reads this image, of `size` pixels in a texture of `extent`. */
+/** Notes the linear image `view` the composition reads this image, of `size` pixels in a texture of
+ *  `extent`. */
 export function noteToneSource(
   rt: WebgpuPagesRuntime,
   view: GPUTextureView,
@@ -152,8 +159,9 @@ export function noteToneSource(
   toneSources.set(rt, { view, size, extent })
 }
 
-/** The materials in the place of the tone mapper (`replacingTonemapper`): they read the linear image the composition read, the one
- *  `noteToneSource` noted, and write the display colour, at the display's size; the image they leave, none where none drew. */
+/** The materials in the place of the tone mapper (`replacingTonemapper`): they read the linear
+ *  image the composition read, the one `noteToneSource` noted, and write the display colour, at the
+ *  display's size; the image they leave, none where none drew. */
 function encodeReplacingTonemapper(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -180,9 +188,10 @@ function encodeReplacingTonemapper(
 }
 
 /**
- * The materials that write the display image — in the place of the tone mapper, over what the composition wrote, then after it, over
- * the image as it stands —, drawn into images of their own, the last copied back over the display image `display` and the canvas it was
- * presented to (`presentation`). Returns the render passes encoded.
+ * The materials that write the display image — in the place of the tone mapper, over what the
+ * composition wrote, then after it, over the image as it stands —, drawn into images of their own,
+ * the last copied back over the display image `display` and the canvas it was presented to
+ * (`presentation`). Returns the render passes encoded.
  */
 export function encodeDisplayBlendables(
   rt: WebgpuPagesRuntime,
