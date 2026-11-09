@@ -2124,9 +2124,9 @@
       "id": "T3D-W205",
       "code": "unity-model-nested-scene",
       "level": "warn",
-      "message": "A referenced model is itself a Unity scene, which is not nested.",
-      "cause": "A referenced model that is itself a Unity scene: a driver does not call itself",
-      "action": "Reference the scene's content as a prefab instead."
+      "message": "A referenced model is itself a scene that places models, which is not nested.",
+      "cause": "A referenced model that is a Unity scene or a world, given directly or held in an archive (a `.unitypackage`, a zip): each places models, and they would place each other",
+      "action": "Reference the scene's content (its models, a prefab) instead."
     },
     {
       "id": "T3D-W206",
@@ -2537,36 +2537,60 @@
       "action": "Export the model again with the material's base colour texture on one of the sets 0 to 7."
     },
     {
+      "id": "T3D-W237",
+      "code": "world-actor-left-out",
+      "level": "warn",
+      "message": "An actor of the world was left out; the note names it and why.",
+      "cause": "Its entry does not read (an id empty, a source outside the world's folder or naming no file, a transform that is not one), or its model does not (no driver reads it, its driver or its reading refuses it, it names a row it does not hold, its hierarchy does not compose, it places models itself)",
+      "action": "Fix the actor or its model as the note says, then compile again."
+    },
+    {
+      "id": "T3D-W238",
+      "code": "world-actor-setting-dropped",
+      "level": "warn",
+      "message": "A setting an actor gives, or a node of its model, is not followed; the note names the actor and the setting.",
+      "cause": "A field or setting the engine does not name, a value that does not read as a node's own setting, an HLOD layer that is no text, or a clip choice naming no animation of the model",
+      "action": "Fix or remove the setting the note names."
+    },
+    {
+      "id": "T3D-W239",
+      "code": "world-actor-content-dropped",
+      "level": "warn",
+      "message": "Part of an actor's model is not placed by the world yet; the note names the actor and what.",
+      "cause": "Bodies (`KHR_physics_rigid_bodies`), channels animating through `KHR_animation_pointer`, a declared factor animation over a material blending an image (which may be cut), a skin bending by a node its scene does not reach (its nodes drawn unbent), or motion above a root the world holds still",
+      "action": "Place that model as an object of its own if that part matters, until the world places it."
+    },
+    {
+      "id": "T3D-W240",
+      "code": "world-actor-files-unserved",
+      "level": "warn",
+      "message": "Files an actor's model names are left out: they lie outside the served directory.",
+      "cause": "A model held in an archive (a `.zip`, a `.usdz`) whose images, light profiles or volumes are files of the archive, extracted in the cache",
+      "action": "Extract the archive under the world's folder and place its model from there."
+    },
+    {
+      "id": "T3D-W241",
+      "code": "unity-model-files-unserved",
+      "level": "warn",
+      "message": "Files a referenced model names are left out: they lie outside the served directory.",
+      "cause": "A model held in an archive whose images, light profiles or volumes are files of the archive, extracted in the cache, or a model outside the folder a lone scene is served from",
+      "action": "Compile the Unity project's folder, or extract the archive into it."
+    },
+    {
       "id": "T3D-E109",
       "code": "INVALID_WORLD",
       "level": "error",
       "message": "A world file does not read.",
-      "cause": "A `.t3dworld` file that is not the JSON of a world (`format` `trillion3d-world-1`, a list of `actors`), or an actor in it with an id empty or given twice, a source outside the world's folder or naming no file, a transform that is not finite, or a setting the engine does not name; the message names the actor",
-      "action": "Fix the actor the message names in the world file."
+      "cause": "A `.t3dworld` file that is not the JSON of a world (`format` `trillion3d-world-1`, a list of `actors`), or that gives one id to two actors; the message names the actor",
+      "action": "Fix the world file as the message says."
     },
     {
-      "id": "T3D-E110",
-      "code": "WORLD_ACTOR_UNSUPPORTED",
+      "id": "T3D-E111",
+      "code": "NESTED_SCENE",
       "level": "error",
-      "message": "A world's actor places a model the world cannot hold.",
-      "cause": "An actor whose model skins, animates, or whose nodes carry an extension other than `KHR_node_visibility` and lights (instances, strands, bodies): its bones, clips, copies or strands would be lost in the world; the message names the actor",
-      "action": "Place that model as an object of its own, outside the world."
-    },
-    {
-      "id": "T3D-W237",
-      "code": "world-model-camera",
-      "level": "warn",
-      "message": "A camera of a model a world places was left out.",
-      "cause": "A node of a model an actor places carries a camera; the world keeps the node, not its camera",
-      "action": "Place the camera in the scene, outside the world."
-    },
-    {
-      "id": "T3D-W238",
-      "code": "world-model-light",
-      "level": "warn",
-      "message": "A light of a model a world places was left out.",
-      "cause": "A node of a model an actor places carries a punctual light; the world keeps the node, not its light, and the cells never hold lights",
-      "action": "Place the light in the scene, outside the world."
+      "message": "A scene that places models is placed as a model of another.",
+      "cause": "A world or a Unity scene, given directly or held in an archive (a `.unitypackage`, a zip), is a model of a world or a Unity scene: each places models, and they would place each other",
+      "action": "Place its models themselves, or compile that scene on its own."
     }
   ]
 }

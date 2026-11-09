@@ -4,9 +4,10 @@
 //! pose, so the stages after it — selection, tables, physics, lights — place it by the one
 //! world walk (`node_transform.rs`, `world_matrices`) and none of them reads the extension.
 use crate::compiler::source::nodes::{append_children, child_name};
+use crate::support::json::picked;
 use crate::*;
 
-const EXTENSION: &str = "EXT_mesh_gpu_instancing";
+pub(crate) const EXTENSION: &str = "EXT_mesh_gpu_instancing";
 /// The instance attributes, the node field each one fills, and its width.
 const POSES: [(&str, &str, usize); 3] = [
     ("TRANSLATION", "translation", 3),
@@ -15,14 +16,20 @@ const POSES: [(&str, &str, usize); 3] = [
 ];
 /// What an instance takes from its node: the mesh and what binds to that mesh.
 const CARRIED: [&str; 3] = ["mesh", "skin", "weights"];
+/// The keys of a node's `extras` beside its object settings that say what its object is: its HLOD
+/// mark, its world actor and the actor's layer.
+const OBJECT_EXTRAS: [&str; 3] = [HLOD_MARK, ACTOR_EXTRA, ACTOR_LAYER_EXTRA];
 
-/// One child node per instance, carrying the node's mesh, skin and morph weights.
+/// One child node per instance, carrying the node's mesh, skin and morph weights, and what its
+/// `extras` say of the object it drew (`OBJECT_EXTRAS`): each instance is that object, its HLOD
+/// mark, its object settings and its world actor its own. The node's other `extras` stay on it.
 fn instances(g: &Value, bin: &[u8], node: &Value, attributes: &Value) -> Result<Vec<Value>> {
-    let mut template = serde_json::Map::new();
-    for field in CARRIED {
-        if let Some(value) = node.get(field) {
-            template.insert(field.into(), value.clone());
-        }
+    let mut template = picked(node.as_object(), &CARRIED);
+    let extras = node["extras"].as_object();
+    let mut object = picked(extras, &OBJECT_EXTRAS);
+    object.extend(picked(extras, &OBJECT_SETTINGS));
+    if !object.is_empty() {
+        template.insert("extras".into(), Value::Object(object));
     }
     let mut out: Option<Vec<Value>> = None;
     for (attribute, field, width) in POSES {
@@ -64,7 +71,8 @@ fn instances(g: &Value, bin: &[u8], node: &Value, attributes: &Value) -> Result<
 
 /// Replaces each instanced mesh of `g` by child nodes, one per instance, appended after every
 /// existing node so no index the document already holds moves. The instanced node keeps its own
-/// transform, children, light and camera; its mesh leaves it for its instances.
+/// transform, children, light, camera and `extras`; its mesh leaves it for its instances, and its
+/// HLOD mark with it: a group draws nothing a layer could take.
 pub(crate) fn expand_gpu_instances(g: &mut Value, bin: &[u8]) -> Result<()> {
     let Some(nodes) = g.get("nodes").and_then(Value::as_array) else {
         return Ok(());
@@ -93,6 +101,9 @@ pub(crate) fn expand_gpu_instances(g: &mut Value, bin: &[u8]) -> Result<()> {
             .expect("an instanced node is an object");
         for field in CARRIED {
             node.remove(field);
+        }
+        if let Some(extras) = node.get_mut("extras").and_then(Value::as_object_mut) {
+            extras.remove(crate::HLOD_MARK);
         }
         if let Some(extensions) = node.get_mut("extensions").and_then(Value::as_object_mut) {
             extensions.remove(EXTENSION);

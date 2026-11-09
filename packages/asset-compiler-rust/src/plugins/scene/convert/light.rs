@@ -12,6 +12,8 @@
 //! the rest of the scene.
 use super::*;
 
+use crate::compiler::lights::LIGHTS_EXTENSION;
+
 /// A light read from a source, before it becomes glTF.
 pub(crate) struct LightSource {
     pub(crate) name: String,
@@ -69,7 +71,7 @@ pub(crate) fn cone_angles(outer: f64, softness: f64) -> (f64, f64) {
 /// What a node carries to cite the light of rank `light`: the glTF extension
 /// shape, written once for drivers that build their node themselves as for `light_node`.
 pub(crate) fn light_extension(light: usize) -> Value {
-    json!({"KHR_lights_punctual": {"light": light}})
+    json!({LIGHTS_EXTENSION: {"light": light}})
 }
 
 /// The node that instantiates the light of rank `light`, at the given matrix.
@@ -83,6 +85,6 @@ pub(crate) fn attach_lights(gltf: &mut Value, lights: &[Value]) {
     if lights.is_empty() {
         return;
     }
-    gltf["extensions"] = json!({"KHR_lights_punctual": {"lights": lights}});
-    gltf["extensionsUsed"] = json!(["KHR_lights_punctual"]);
+    gltf["extensions"] = json!({LIGHTS_EXTENSION: {"lights": lights}});
+    gltf["extensionsUsed"] = json!([LIGHTS_EXTENSION]);
 }

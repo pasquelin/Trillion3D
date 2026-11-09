@@ -37,6 +37,7 @@ fn outcome(tag: &str, plugin: &dyn ScenePlugin, name: &str, bytes: &[u8]) -> Out
         cancelled: &cancelled,
         progress: &|report| reports.lock().expect("reports").push(report),
         ram_budget: crate::tests::RAM_BUDGET,
+        placed: false,
     }) {
         Ok(_) => "accepted".to_string(),
         Err(error) => error.code.to_string(),
@@ -68,7 +69,7 @@ fn cleanup(dir: PathBuf) {
 }
 
 /// An entry of a ZIP archive written here.
-struct Entry<'a> {
+pub(crate) struct Entry<'a> {
     name: &'a str,
     /// The bytes as they enter the archive.
     data: &'a [u8],
@@ -80,7 +81,7 @@ struct Entry<'a> {
 
 impl<'a> Entry<'a> {
     /// An entry stored as-is, the only one the USDZ layout admits.
-    fn stored(name: &'a str, data: &'a [u8]) -> Entry<'a> {
+    pub(crate) fn stored(name: &'a str, data: &'a [u8]) -> Entry<'a> {
         Entry {
             name,
             data,
@@ -93,7 +94,7 @@ impl<'a> Entry<'a> {
 /// A ZIP archive written byte by byte: local header, payload, central directory,
 /// end of directory. `aligned` pads each entry's "extra" field so its payload starts on a multiple
 /// of sixty-four bytes, as the USDZ layout requires.
-fn zip_bytes(entries: &[Entry<'_>], aligned: bool) -> Vec<u8> {
+pub(crate) fn zip_bytes(entries: &[Entry<'_>], aligned: bool) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
     let mut central: Vec<u8> = Vec::new();
     for entry in entries {

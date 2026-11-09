@@ -49,10 +49,6 @@ pub use route::{prepare_source, route, Routed, RoutedSource};
 /// Version of the scene driver contract. Changing it requires rereading every driver.
 pub const VERSION: &str = "scene-plugin-2";
 
-/// The `extras` key every node a world's actor pours carries the actor's id under (`world`): a
-/// refusal of the node names the actor by it.
-pub(crate) const ACTOR_EXTRA: &str = "actor";
-
 /// The registry: one driver per format. Adding a format means a module and a line here.
 pub static PLUGINS: &[&dyn ScenePlugin] = &[
     &gltf::GLTF,
@@ -193,5 +189,18 @@ pub trait ScenePlugin: Plugin + Sync {
     /// the ordinary case, returns `None` and lets the router look at the files.
     fn project_inputs(&self, _directory: &Path) -> Option<Vec<PathBuf>> {
         None
+    }
+    /// Whether the driver places models, each read by its own driver (`pour`): a world, a Unity
+    /// scene. Such a scene is never a model of another (`NESTED_SCENE`): they would place each
+    /// other.
+    fn places_models(&self) -> bool {
+        false
+    }
+    /// How a project this driver claims ranks among others claiming the same directory: those of
+    /// the highest that claim it are its candidates, the others never asked. A world at the
+    /// directory's top is the source — a Unity project beside it only files, never a model the
+    /// world may place (`NESTED_SCENE`).
+    fn project_precedence(&self) -> u8 {
+        0
     }
 }

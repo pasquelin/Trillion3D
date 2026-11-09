@@ -52,7 +52,8 @@ mod textures;
 mod transform;
 mod yaml;
 
-use crate::plugins::scene::pour::{array, index};
+use crate::plugins::scene::pour::index;
+use crate::support::json::array;
 use build::*;
 use builtin::*;
 use convert::convert;
@@ -79,7 +80,7 @@ impl Plugin for Unity {
     /// The version names the YAML reader and the conversion generation: changing it invalidates
     /// caches, so every already compiled Unity scene is reread.
     fn version(&self) -> &'static str {
-        "unity-yaml-rust2-0.13-gltf-6"
+        "unity-yaml-rust2-0.13-gltf-7"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &["unity"]
@@ -94,6 +95,9 @@ impl ScenePlugin for Unity {
     }
     fn convert(&self, request: &SceneRequest<'_>) -> Result<PathBuf> {
         convert(request, self)
+    }
+    fn places_models(&self) -> bool {
+        true
     }
     /// A Unity project is recognised at directory level: as soon as a scene lives under it, the
     /// whole tree is the source, and models stored in it are its inputs, never competing

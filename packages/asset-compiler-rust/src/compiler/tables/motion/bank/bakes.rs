@@ -25,11 +25,12 @@ use trillion3d_math::vector::vecn::dot;
 /// as dot products, for it to be rigid.
 const RIGID_TOLERANCE: f64 = 1e-3;
 
-/// A skin as its bakes read it: the nodes its joints are posed through, its joints, and its
-/// inverse binds — sixteen floats a joint, column-major —, none for identities.
+/// A skin as its bakes read it: the nodes its joints are posed through, as a chain and as a set
+/// (`Chain::posed`), and its inverse binds — sixteen floats a joint, column-major —, none for
+/// identities.
 pub(super) struct Skin {
     pub(super) chain: Chain,
-    pub(super) joints: BTreeSet<usize>,
+    pub(super) posed: BTreeSet<usize>,
     inverse: Option<Vec<f32>>,
 }
 
@@ -44,9 +45,10 @@ impl Skin {
         let declared = item(values(g, "skins")?, skin, "skin")?;
         let joints = super::joints(declared, parents.len())?;
         let inverse = super::inverse_binds(g, bin, declared, joints.len())?;
+        let chain = Chain::of(parents, &joints);
         Ok(Self {
-            chain: Chain::of(parents, &joints),
-            joints: joints.into_iter().collect(),
+            posed: chain.posed(),
+            chain,
             inverse,
         })
     }

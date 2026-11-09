@@ -3,6 +3,7 @@
 //! (`box_transform`, in `partition`), and a box carried from one frame into another's (`carried`).
 use super::*;
 use crate::compiler::source::assembly::plan::{extra, TOP_EXTRA};
+use crate::support::json::array;
 use trillion3d_math::geometry::aabb::EMPTY_FLAT;
 use trillion3d_math::geometry::box_transform::box_transform;
 use trillion3d_math::matrix::linear::{determinant, linear_columns};
@@ -14,14 +15,6 @@ use trillion3d_math::vector::vecn::dot;
 /// one.
 pub(crate) fn grown<K: Ord>(boxes: &mut BTreeMap<K, Box6>, key: K, bounds: &Box6) {
     grow_flat(boxes.entry(key).or_insert(EMPTY_FLAT), bounds);
-}
-
-/// The array `field` of `owner`, empty when it has none.
-fn listed<'a>(owner: &'a Value, field: &str) -> &'a [Value] {
-    owner
-        .get(field)
-        .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice)
 }
 
 /// The box a primitive declares with its positions, grown by each of its morph targets' position
@@ -40,7 +33,7 @@ fn primitive_box(accessors: &[Value], primitive: &Value) -> Option<[f64; 6]> {
     };
     let attributes = primitive.get("attributes")?;
     let (mut min, mut max) = (side(attributes, "min")?, side(attributes, "max")?);
-    let targets = listed(primitive, "targets").iter();
+    let targets = array(primitive, "targets").iter();
     for target in targets.filter(|t| t.get("POSITION").is_some()) {
         let (low, high) = (side(target, "min")?, side(target, "max")?);
         min = std::array::from_fn(|axis| min[axis] + low[axis].min(0.0));
@@ -52,25 +45,10 @@ fn primitive_box(accessors: &[Value], primitive: &Value) -> Option<[f64; 6]> {
 /// Whether each mesh morphs: one of its primitives declares a morph target. A node drawing it is
 /// an animated object (`partition`), never an instanced skinned one (`motion/bank.rs`).
 pub(crate) fn morphing(g: &Value) -> Vec<bool> {
-    let meshes = listed(g, "meshes").iter();
+    let meshes = array(g, "meshes").iter();
     meshes
-        .map(|mesh| (listed(mesh, "primitives").iter()).any(|p| !listed(p, "targets").is_empty()))
+        .map(|mesh| (array(mesh, "primitives").iter()).any(|p| !array(p, "targets").is_empty()))
         .collect()
-}
-
-/// Whether `node` is simulated: a soft body, or a body its physics moves (`declared_motion`).
-/// Such an object is drawn by its cell, never stood for still.
-pub(crate) fn simulated(node: &Value) -> bool {
-    crate::physics_cook::declared_motion(node) || crate::physics_cook::declared_soft(node).is_some()
-}
-
-/// Whether `node` moves its surface by itself: a skin, morph weights, or a mesh that morphs
-/// (`morphs`, by `morphing`). Such an object is drawn by its cell, never stood for still.
-pub(crate) fn moves(node: &Value, morphs: &[bool]) -> bool {
-    let morphed =
-        (node["mesh"].as_u64()).is_some_and(|mesh| morphs.get(mesh as usize) == Some(&true));
-    // The node tables write an absent skin or weights as `null` (`moves_by_itself` reads a source).
-    !node["skin"].is_null() || morphed || !node["weights"].is_null()
 }
 
 /// `bounds`, a box in the frame `from` places, in the frame `world` places: under
@@ -102,8 +80,8 @@ pub(super) fn carried(bounds: &Box6, from: &Mat4, world: &Mat4) -> Option<Box6> 
 /// core, read at once. A placeholder an assembly's load added to carry its levels holds no
 /// geometry: no point of it bounds the mesh, and a mesh of placeholders alone has no box.
 pub(crate) fn mesh_boxes(g: &Value) -> Vec<Option<[f64; 6]>> {
-    let accessors = listed(g, "accessors");
-    listed(g, "meshes")
+    let accessors = array(g, "accessors");
+    array(g, "meshes")
         .iter()
         .map(|mesh| {
             let primitives = mesh.get("primitives")?.as_array()?;

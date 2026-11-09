@@ -15,7 +15,7 @@ impl Budget<'_> {
         if bytes > self.limit {
             return Err(CompilerError::new(
                 "RAM_ADMISSION_BUDGET_EXCEEDED",
-                "Compressed glTF expansion exceeds the import budget",
+                "glTF decoded bytes exceed the import budget",
             ));
         }
         Ok(())

@@ -171,12 +171,12 @@ impl ObjectSettings {
                 .filter(|(matcher, _)| matcher.matches(&names))
                 .fold(Named::default(), |named, (_, rule)| named.or(rule))
         };
-        // A node that names no extras names no setting there: nothing to read, nothing to name.
+        // A node whose extras name no setting has none to read: no label is made for it.
         let own = match entry
             .and_then(|n| n.get("extras"))
             .and_then(Value::as_object)
         {
-            Some(extras) if !extras.is_empty() => {
+            Some(extras) if OBJECT_SETTINGS.iter().any(|key| extras.contains_key(*key)) => {
                 Named::of(extras, &format!("nodes[{node}].extras."))?
             }
             _ => Named::default(),

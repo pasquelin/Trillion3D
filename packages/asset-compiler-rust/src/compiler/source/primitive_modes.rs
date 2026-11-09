@@ -7,12 +7,33 @@ use crate::compiler::primitive::triangles::{primitive_mode, TRIANGLES};
 use crate::compiler::source::assembly::plan::material_of;
 use crate::compiler::source::load::compressed::Budget;
 use crate::compiler::source::synth::{index_accessor, seal};
+use crate::support::json::as_usize;
 use crate::*;
 
 const TRIANGLE_STRIP: usize = 5;
+const TRIANGLE_FAN: usize = 6;
 
 /// The reason a primitive left out is counted under in the import report.
 pub(crate) const NOT_IMPORTED: &str = "primitive-mode-not-imported";
+
+/// The triangles primitive `primitive` draws, its document's accessors `accessors`: its corners —
+/// its indices' count, else its positions' — as its mode draws them, a list's a third of them, a
+/// strip's or a fan's two fewer, none for points and lines.
+pub(crate) fn drawn_triangles(primitive: &Value, accessors: &[Value]) -> usize {
+    let cited = primitive
+        .get("indices")
+        .or_else(|| primitive.pointer("/attributes/POSITION"));
+    let corners = (cited.and_then(as_usize))
+        .and_then(|id| accessors.get(id))
+        .and_then(|accessor| as_usize(&accessor["count"]))
+        .unwrap_or(0);
+    // A mode that is no index counts as a list of triangles, as the distance field counted it.
+    match primitive_mode(primitive).unwrap_or(TRIANGLES) {
+        TRIANGLES => corners / 3,
+        TRIANGLE_STRIP | TRIANGLE_FAN => corners.saturating_sub(2),
+        _ => 0,
+    }
+}
 
 /// The triangle list of `indices` drawn as a strip (`fan` false) or a fan; whole triangles, none
 /// when there are fewer than three indices.
@@ -75,7 +96,9 @@ pub(crate) fn triangulate_primitives(
         let p = &g["meshes"][mi]["primitives"][pi];
         let mode = primitive_mode(p)?;
         let list = match mode {
-            TRIANGLE_STRIP | 6 => list_of(&vertex_order(g, &out, p)?, mode == 6),
+            TRIANGLE_STRIP | TRIANGLE_FAN => {
+                list_of(&vertex_order(g, &out, p)?, mode == TRIANGLE_FAN)
+            }
             _ => Vec::new(),
         };
         if list.is_empty() {

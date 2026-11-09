@@ -1,32 +1,49 @@
 //! World driver: a scene of placed models, each an actor, becomes one glTF intermediate scene,
 //! which the compiler cuts into cells and builds the HLOD of as it does any model's.
 //!
-//! A world file (`.t3dworld`, JSON) lists actors: an id, the model file it places, relative to
-//! the world's directory, its transform, and its object settings under the engine's names (the
-//! HLOD layer under `hlod`, then `hlodInclude`, `spatiallyLoaded`… as `objectSettings` names
-//! them). Each model is read by its own driver once, whatever the number of actors placing it
-//! (`pour`), then its whole hierarchy is copied under a node named by the actor's id. Every node
-//! an actor pours carries the actor's id in its `extras` (`ACTOR_EXTRA`) and its settings, so an
-//! option's rule names an actor by `{"extras": {"actor": id}}`, and a node of a placed model by
-//! that and its name: two models that each hold a `Chair` never mix.
+//! A world file (`.t3dworld`, JSON) lists actors: an id, the model file it places, relative to the
+//! world's directory, its transform, and its object settings under the engine's names (the HLOD
+//! layer under `hlod`, then `hlodInclude`, `spatiallyLoaded`… as `objectSettings` names them). Each
+//! model is read by its own driver once, whatever the number of actors placing it (`pour`), then
+//! its whole hierarchy is copied under a node named by the actor's id. Every node an actor pours
+//! carries the actor's id in its `extras` (`ACTOR_EXTRA`) and its settings, so an option's rule
+//! names an actor by `{"extras": {"actor": id}}`, and a node of a placed model by that and its
+//! name: two models that each hold a `Chair` never mix.
 //!
-//! What it refuses, naming the actor: a world file that does not read, an id empty or given
-//! twice, a model path that leaves the world's directory or names no file, a transform that is
-//! not finite, a setting the engine refuses, a model no driver reads or whose images lie outside
-//! the world's directory, and a model that skins, animates or whose nodes carry an extension it
-//! does not place yet (it stays an object of its own, outside the world). What it counts without
-//! yielding: a model's cameras and lights.
+//! A model's skins, clips, morphs, instances, strands and lights come with it, once per actor,
+//! naming the actor's own nodes and the model's own accessors and lights (`place`), its images,
+//! its lights' profiles and its nodes' volumes named from its folder; a skin no node its scene
+//! reaches bends by is left out, a clip's channel moving a node it does not reach names none.
+//!
+//! It loads every actor it can, at best, telling what it leaves out under a code naming the actor
+//! in a note. An actor is left out (`LEFT_OUT`) when its entry does not read — an id empty, a
+//! model path that leaves the world's directory or names no file, a transform that is not one — or
+//! its model does not: no driver reads it, its driver or its reading refuses it, it names a row it
+//! does not hold, its hierarchy does not compose, it places models itself. An actor is placed
+//! without what does not read: a field or setting the engine does not read, a clip choice naming
+//! no animation (`SETTING_DROPPED`); what the world does not place yet — bodies, pointer channels,
+//! a skin bending by a node the scene does not reach, motion above a root (`CONTENT_DROPPED`,
+//! `walk::dropped`); the files an archived model names, outside the served directory
+//! (`FILES_UNSERVED`); its cameras, the world drawing through its own. The job stops only for a
+//! world file that does not read, an id given to two actors, the job's budget, a cancellation.
 use super::*;
 use crate::plugins::scene::convert::SceneTables;
-use crate::plugins::scene::pour::{array, pour, retarget, Poured, Rule, Unpoured};
+use crate::plugins::scene::pour::{
+    index, lacks, merge_entries, merged, pour, retarget, Poured, Rule, Unpoured, UNMAPPED,
+};
 use crate::CompilerError;
-use std::{collections::HashMap, fs, time::Instant};
+use std::collections::{hash_map::Entry, HashMap};
+use std::{fs, time::Instant};
 
+mod clip;
+mod place;
 mod read;
 mod walk;
 
+use crate::support::json::{array, picked};
+use place::place;
 use read::{read_world, Actor};
-use walk::{count_left_out, walk, Model, KEPT_EXTENSIONS};
+use walk::{walk, Model};
 
 pub(super) static WORLD: World = World;
 pub(super) struct World;
@@ -34,13 +51,21 @@ pub(super) struct World;
 pub(super) const NAME: &str = "world";
 /// The file extension of a world.
 const EXTENSION: &str = "t3dworld";
+/// An actor left out: its entry or its model does not read.
+const LEFT_OUT: &str = "world-actor-left-out";
+/// A field or setting an actor gives, or a node of its model, that is not followed.
+const SETTING_DROPPED: &str = "world-actor-setting-dropped";
+/// What of an actor's model the world does not place yet (`walk::dropped`).
+const CONTENT_DROPPED: &str = "world-actor-content-dropped";
+/// The files an actor's model names that the scene does not serve.
+const FILES_UNSERVED: &str = "world-actor-files-unserved";
 
 impl Plugin for World {
     fn name(&self) -> &'static str {
         NAME
     }
     fn version(&self) -> &'static str {
-        "world-1"
+        "world-2"
     }
     fn extensions(&self) -> &'static [&'static str] {
         &[EXTENSION]
@@ -54,14 +79,24 @@ impl ScenePlugin for World {
     fn convert(&self, request: &SceneRequest<'_>) -> Result<PathBuf> {
         convert(request, self)
     }
-    /// A directory whose top holds a world is the world's: the models under it are its inputs,
-    /// never competing sources.
+    fn places_models(&self) -> bool {
+        true
+    }
+    fn project_precedence(&self) -> u8 {
+        1
+    }
+    /// A directory whose top holds a world is the world's: its world files are the job's entries,
+    /// the models under it read through them, never competing sources.
     fn project_inputs(&self, directory: &Path) -> Option<Vec<PathBuf>> {
-        let worlds: Vec<PathBuf> = (fs::read_dir(directory).ok()?.flatten())
+        // A world file is named as the router names a source: one it would skip claims nothing.
+        let safe = |path: &PathBuf| {
+            (path.file_name().and_then(|name| name.to_str()))
+                .is_some_and(crate::is_safe_source_name)
+        };
+        let worlds = (fs::read_dir(directory).ok()?.flatten())
             .map(|entry| entry.path())
-            .filter(|path| path.is_file() && is_world(path))
-            .collect();
-        Some(worlds).filter(|worlds| !worlds.is_empty())
+            .filter(|path| safe(path) && is_world(path) && path.is_file());
+        Some(worlds.collect())
     }
 }
 
@@ -70,10 +105,10 @@ fn refused(code: &'static str, actor: &str, why: impl std::fmt::Display) -> Comp
     CompilerError::new(code, format!("world actor \"{actor}\": {why}"))
 }
 
-/// Whether `path` names a world file, its extension in any case as the router reads it.
+/// Whether `path` names a world file, its extension read as the router reads it.
 fn is_world(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|kind| kind.eq_ignore_ascii_case(EXTENSION))
+    let name = path.file_name().and_then(|name| name.to_str());
+    name.and_then(crate::plugins::extension_of).as_deref() == Some(EXTENSION)
 }
 
 /// Reads the world and writes its conversion into the cache. Nothing is written beside it.
@@ -83,19 +118,42 @@ fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Result<PathB
     let file = single_input(request.inputs, NAME, ".t3dworld world")?;
     let root = crate::compiler::source::safe_path::parent_or_dot(file).to_path_buf();
     let bytes = fs::read(file)?;
-    let actors = read_world(&bytes, &root)?;
+    let (actors, real, told) = read_world(&bytes, &root)?;
     let mut scene = SceneTables::new(plugin);
     scene.read_source(file, bytes.len(), &crate::hash(&bytes));
-    let mut models: HashMap<PathBuf, Model> = HashMap::new();
+    for (code, why) in told {
+        scene.report.add(code);
+        scene.report.notes.push(why);
+    }
+    // A model that does not read leaves out every actor placing it, told for each.
+    let mut models: HashMap<&Path, std::result::Result<Model, String>> = HashMap::new();
+    let mut placed = 0;
     for actor in &actors {
         cancel::check(request.cancelled)?;
-        if !models.contains_key(&actor.model) {
-            let model = model(actor, request, &mut scene, &root)?;
-            models.insert(actor.model.clone(), model);
+        let model = match models.entry(actor.key.as_path()) {
+            Entry::Occupied(known) => known.into_mut(),
+            Entry::Vacant(first) => first.insert(model(actor, request, &mut scene, &real)?),
+        };
+        let done = match model {
+            Ok(read) => place(actor, read, &mut scene),
+            Err(why) => Err(why.clone()),
+        };
+        match done {
+            Ok(()) => placed += 1,
+            Err(why) => {
+                scene.report.add(LEFT_OUT);
+                let note = format!(
+                    "world actor \"{}\": its model is not read ({why})",
+                    actor.id
+                );
+                scene.report.notes.push(note);
+                *model = Err(why);
+            }
         }
-        place(actor, &models[&actor.model], &mut scene);
-        scene.count("actors", 1);
     }
+    scene.count("actors", placed);
+    // What the models held of their own is the scene's now: freed before the scene is written.
+    drop(models);
     super::finish(
         scene,
         request,
@@ -106,106 +164,51 @@ fn convert(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Result<PathB
     )
 }
 
-/// The model `actor` places, poured and walked once: refused, naming the actor, when no driver
-/// reads it, its images lie outside the world's directory, its hierarchy does not compose, or it
-/// holds what the world cannot place yet (`unsupported`). A cancelled job is refused as such.
+/// The model `actor` places, poured and walked once, what of it the world does not place yet told
+/// once for the model, naming the actor (`walk::dropped`, `Poured::unserved`); why it does not
+/// read when no driver reads it, its driver or its reading refuses it, or its hierarchy does not
+/// compose (`walk`). The job's budget and a cancellation stop the job.
 fn model(
     actor: &Actor,
     request: &SceneRequest<'_>,
     scene: &mut SceneTables,
     root: &Path,
-) -> Result<Model> {
-    let poured = match pour(&actor.model, request, scene, root) {
+) -> Result<std::result::Result<Model, String>> {
+    // Read where it really lies, its files beside it, whatever the spelling or link naming it.
+    let poured = match pour(&actor.key, request, scene, root) {
         Ok(poured) => poured,
+        Err(Unpoured::Refused(refusal)) => {
+            let why = format!("its model is not read ({})", refusal.message);
+            return Err(refused(refusal.code, &actor.id, why));
+        }
         Err(unpoured) => {
             cancel::check(request.cancelled)?;
-            return Err(unpoured_refusal(actor, unpoured));
+            return Ok(Err(unread(unpoured)));
         }
     };
-    if !poured.served {
-        let why = "its model's images lie outside the world's directory (a model in an archive)";
-        return Err(refused("IMPORT_ERROR", &actor.id, why));
+    let model = walk(poured, &mut scene.lights);
+    if let Ok(model) = &model {
+        let whose = format!(
+            "world actor \"{}\" (and every actor placing its model)",
+            actor.id
+        );
+        let files = (model.poured.unserved > 0).then(|| {
+            let count = model.poured.unserved;
+            format!("{count} files its model names lie outside the served directory: left out")
+        });
+        for why in model.dropped.iter().cloned().chain(files) {
+            scene.report.notes.push(format!("{whose}: {why}"));
+        }
     }
-    let model = walk(actor, poured)?;
-    count_left_out(&model, scene);
     Ok(model)
 }
 
-/// The refusal of a model the actor places that did not pour.
-fn unpoured_refusal(actor: &Actor, unpoured: Unpoured) -> CompilerError {
-    let model = actor.model.display();
-    // What the model's driver or reading refuses keeps its code: the budget, a required extension.
-    let (code, why) = match unpoured {
-        Unpoured::NestedScene => (
-            "IMPORT_ERROR",
-            format!(
-                "{model} places models itself (a world, a Unity scene), and a world places none"
-            ),
-        ),
-        Unpoured::ImportFailed(code, note) => (code, note),
-        Unpoured::Refused(error) => (error.code, error.message),
-        other => (
-            "IMPORT_ERROR",
-            other
-                .note()
-                .unwrap_or_else(|| format!("{model} does not read back")),
-        ),
-    };
-    refused(code, &actor.id, format!("its model is not read ({why})"))
-}
-
-/// Copies the model's nodes its scene reaches under a node named by the actor's id, each its own
-/// transform, mesh and kept extensions, its `extras` holding the actor's id and settings over its
-/// own. A driver's geometry is already in metres: no unit scale is added.
-fn place(actor: &Actor, model: &Model, scene: &mut SceneTables) {
-    let nodes = array(&model.poured.gltf, "nodes");
-    let base = scene.nodes.len();
-    let ranks: Vec<usize> = model.at.iter().map(|at| base + at).collect();
-    for rank in &model.kept {
-        let mut node = copy_node(&nodes[*rank], model, &ranks);
-        let drawn = node.get("mesh").is_some() && model.still[*rank];
-        node["extras"] = actor.extras(nodes[*rank].get("extras"), drawn);
-        scene.node(node);
+/// Why a model the actor places did not pour, as the note telling the actor left out says it.
+fn unread(unpoured: Unpoured) -> String {
+    match unpoured {
+        Unpoured::NestedScene(refusal) | Unpoured::Refused(refusal) => refusal.message,
+        Unpoured::ImportFailed(note)
+        | Unpoured::FormatUnknown(note)
+        | Unpoured::BufferUnreadable(note) => note,
     }
-    let roots: Vec<usize> = model.roots.iter().map(|root| ranks[*root]).collect();
-    let mut node = actor.transform.clone();
-    node.insert("name".into(), json!(actor.id));
-    node.insert("children".into(), json!(roots));
-    node.insert("extras".into(), actor.extras(None, false));
-    scene.node(Value::Object(node));
-}
-
-/// A model node as the world places it: its name, transform, weights and kept extensions, its
-/// mesh and children shifted to their scene ranks (`ranks`, by model rank).
-fn copy_node(node: &Value, model: &Model, ranks: &[usize]) -> Value {
-    let mut copy = serde_json::Map::new();
-    for key in [
-        "name",
-        "matrix",
-        "translation",
-        "rotation",
-        "scale",
-        "weights",
-        "mesh",
-        "children",
-    ] {
-        if let Some(value) = node.get(key) {
-            copy.insert(key.into(), value.clone());
-        }
-    }
-    let kept: serde_json::Map<String, Value> =
-        (node["extensions"].as_object().into_iter().flatten())
-            .filter(|(name, _)| KEPT_EXTENSIONS.contains(&name.as_str()))
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect();
-    if !kept.is_empty() {
-        copy.insert("extensions".into(), Value::Object(kept));
-    }
-    let mut copy = Value::Object(copy);
-    let rules = [
-        Rule::key("mesh", &model.poured.meshes),
-        Rule::list("children", ranks),
-    ];
-    retarget(&mut copy, &rules);
-    copy
 }

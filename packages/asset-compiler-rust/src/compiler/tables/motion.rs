@@ -211,8 +211,12 @@ fn required<'a>(owner: &'a Value, field: &str) -> Result<&'a Value> {
 pub(crate) fn moved(g: &Value) -> BTreeSet<usize> {
     let animations = g["animations"].as_array().into_iter().flatten();
     let channels = animations.flat_map(|a| a["channels"].as_array().into_iter().flatten());
-    let node = |c: &Value| Some(c.pointer("/target/node")?.as_u64()? as usize);
-    channels.filter_map(node).collect()
+    channels.filter_map(channel_node).collect()
+}
+
+/// The node animation channel `channel` targets, none for one that targets no node.
+pub(crate) fn channel_node(channel: &Value) -> Option<usize> {
+    crate::support::json::as_usize(channel.pointer("/target/node")?)
 }
 
 /// The node ranks a skin or an animation names, renumbered through `rank` — the node table's

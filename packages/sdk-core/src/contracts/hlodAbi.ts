@@ -205,6 +205,15 @@ export const HLOD_INSTANCE_MARK = 'hlodInstance'
  *  it streams in its cell and draws while that cell is loaded, nothing standing for it beyond.
  *  On when absent. */
 export const HLOD_INCLUDE_MARK = 'hlodInclude'
+/** The key of a glTF node's `extras` naming the world actor that placed it (a `.t3dworld`'s actor
+ *  id): every node an actor pours carries it, so a rule names an actor by
+ *  `{ "extras": { "actor": "chair-1" } }`, and a refusal of the node names the actor. */
+export const ACTOR_EXTRA = 'actor'
+/** The key of a glTF node's `extras` holding its world actor's HLOD layer (the actor's
+ *  `settings.hlod`), every node the actor pours carrying it in place of its own mark: below the
+ *  job's rules, above the default; taken where its object can stand in a layer, never told where it
+ *  cannot; nothing in a job naming no HLOD. */
+export const ACTOR_LAYER_EXTRA = 'actorLayer'
 
 /** The job field naming the HLOD (`HlodWire`): a batch job's field, the command line's `--hlod=`
  *  flag (`HLOD_OPTION`) holding it as JSON — never a positional field. */
