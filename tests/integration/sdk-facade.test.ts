@@ -194,7 +194,9 @@ test('generated inventory and explicit facade files are current', async () => {
   // The character's settings name its spring arm and the input a game hands it in place of the
   // keys (CharacterArmSettings, CharacterControlInput), browser only.
   // The page's `material` checks and costs a graph by the calls it adds to the matter's
-  // (GraphCalls, GraphBudget, GraphCost, GraphStageCost, GraphProblem, GraphReadingOptions).
+  // (GraphCalls, GraphBudget, GraphCost, GraphStageCost, GraphProblem, GraphReadingOptions), and
+  // the blend a graph is read under, the reference's two composited modes beside the alpha modes
+  // (GraphBlend), browser only.
   // A material's instance, a graph's material functions and parameter collections are public
   // (GraphInstance, MaterialInstance, MaterialFunction, FunctionData, FunctionInputOptions,
   // FunctionInputType, FunctionOutput, ParameterCollection, CollectionValue), and a node's preview
@@ -211,7 +213,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // the world's options, its settings, the sky and the material graph (WORLD_OPTIONS_SCHEMA,
   // WORLD_SETTINGS_SCHEMA, WorldSettingSchema, SKY_SCHEMA, MATERIAL_GRAPH_SCHEMA,
   // MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema).
-  assert.equal(inventory.exports.length, 1000)
+  assert.equal(inventory.exports.length, 1001)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

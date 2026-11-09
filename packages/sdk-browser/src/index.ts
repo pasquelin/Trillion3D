@@ -16,6 +16,7 @@ export * from '../../sdk-core/src/world/material/index.ts'
 // The page's `material`: the matter's, with a graph's check and cost, over the one exported above.
 export {
   material,
+  type GraphBlend,
   type GraphBudget,
   type GraphCalls,
   type GraphCost,

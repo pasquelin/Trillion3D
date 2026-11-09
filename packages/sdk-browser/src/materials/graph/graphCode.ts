@@ -15,9 +15,11 @@ import { graphCost, type GraphCost } from './graphCost.ts'
 
 /** How a graph is read where a surface wears it: how the surface blends and whether it is lit. */
 export interface GraphReadingOptions {
-  /** How the surface blends: `'opaque'` (the default), `'mask'` (cut by its `opacityMask`) or
-   *  `'blend'`, which the transparent pass draws, reading its `opacity`. Read by a surface
-   *  alone. */
+  /** How the surface blends: `'opaque'` (the default), `'mask'` (cut by its `opacityMask`), or
+   *  one of the modes the transparent pass draws: `'blend'`, reading its `opacity`,
+   *  `'alphaComposite'`, which reads what `'blend'` reads, and `'alphaHoldout'`, which reads its
+   *  opacity alone. A decal reads it as `'alphaComposite'` (no normal) or else `'blend'`; the
+   *  other domains do not read it. */
   readonly blend?: GraphBlend
   /** Whether the surface is lit: an unlit one reads its emission, its opacity or mask and its
    *  offsets alone. True by default; read by a surface alone. */
@@ -25,22 +27,24 @@ export interface GraphReadingOptions {
 }
 
 /** The domains whose pass reads a texture's footprint from the screen's derivatives: the light
- *  function's atlas (`graphSlot.ts`) and the image's pass (`postProgram.ts`). */
-const SCREEN_DOMAINS: readonly MaterialDomain[] = ['lightFunction', 'postProcess']
+ *  function's atlas (`graphSlot.ts`), the image's pass (`postProgram.ts`) and the decals' pass
+ *  (`decalProgram.ts`). */
+const SCREEN_DOMAINS: readonly MaterialDomain[] = ['lightFunction', 'postProcess', 'deferredDecal']
 
 /** What the pass of `domain` compiles a graph with, for `reading`: a surface as `programOf` does
- *  (`surfaceProgram.ts`: the transparent pass for a blended surface, which carries no vertex
- *  colour; the opaque resolve otherwise, which does), the image's pass with the vertex colour
- *  (`postProgram.ts`), a light function and a volume without (`graphSlot.ts`, `voxelGraph.ts`). */
+ *  (`surfaceProgram.ts`: the transparent pass for a surface of a blended mode, the opaque resolve
+ *  otherwise, both carrying the vertex colour), a decal as its pass does (`decalProgram.ts`), the
+ *  image's pass with the vertex colour (`postProgram.ts`), a light function and a volume without
+ *  (`graphSlot.ts`, `voxelGraph.ts`). */
 function passOptions(domain: MaterialDomain, reading: GraphReadingOptions): CompileOptions {
-  const translucent = domain === 'surface' && reading.blend === 'blend'
+  const blend = reading.blend ?? 'opaque'
   return {
     sample: COLOR_SAMPLE_WGSL,
     derivatives: SCREEN_DOMAINS.includes(domain) ? 'screen' : 'neighbours',
-    blend: reading.blend ?? 'opaque',
+    blend,
     lit: reading.lit !== false,
-    translucent,
-    vertexColor: domain === 'postProcess' || (domain === 'surface' && !translucent),
+    translucent: domain === 'surface' && blend !== 'opaque' && blend !== 'mask',
+    vertexColor: domain === 'postProcess' || domain === 'surface',
   }
 }
 

@@ -148,15 +148,16 @@ const toneSources = new WeakMap<
   { view: GPUTextureView; size: readonly number[]; extent: readonly number[] }
 >()
 
-/** Notes the linear image `view` the composition reads this image, of `size` pixels in a texture of
- *  `extent`. */
-export function noteToneSource(
-  rt: WebgpuPagesRuntime,
-  view: GPUTextureView,
-  size: readonly number[],
-  extent: readonly number[],
-) {
-  toneSources.set(rt, { view, size, extent })
+/** Notes the linear image `view` the composition reads this image: at the display's size where
+ *  the temporal pass resolved it (`accumulated`), else at the size drawn in the lit image's
+ *  textures. */
+export function noteToneSource(rt: WebgpuPagesRuntime, view: GPUTextureView, accumulated: boolean) {
+  const { displaySize, targetSize, allocatedSize } = rt.gpu
+  let noted = toneSources.get(rt)
+  if (!noted) toneSources.set(rt, (noted = { view, size: targetSize, extent: allocatedSize }))
+  noted.view = view
+  noted.size = accumulated ? displaySize : targetSize
+  noted.extent = accumulated ? displaySize : allocatedSize
 }
 
 /** The materials in the place of the tone mapper (`replacingTonemapper`): they read the linear

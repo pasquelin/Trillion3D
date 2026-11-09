@@ -86,10 +86,7 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
     entered: members.entered,
     /** Settles once the batches and models handed to the session have been taken or refused. */
     get joining() {
-      const flying = [batches.flying, state.joins.flying, state.dressing.flying].filter(
-        (flight) => !!flight,
-      )
-      return flying.length ? Promise.all(flying) : undefined
+      return joining(state)
     },
     plan: () => plan(state),
     /** The models' graphs and their rows (`models/models.ts`). */
@@ -164,10 +161,7 @@ function newContentsState(
   clock: (() => number) | undefined,
 ): ContentsState {
   const cuts = createWorldCuts(notices),
-    materials = createWorldMaterials(
-      (parameter, reason) => noticeNotDrawn(notices, parameter, reason),
-      (domain, reason) => noticeDomainNotDrawn(notices, domain, reason),
-    ),
+    materials = materialsTelling(notices),
     poses = createWorldPoses()
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
@@ -388,6 +382,22 @@ function handMovesOver(state: ContentsState, session?: ModelSession) {
   }
   return waiting
 }
+
+/** What settles once the batches and models handed to the session have been taken or refused:
+ *  none where nothing flies. */
+function joining(state: ContentsState) {
+  const { batches, joins, dressing } = state
+  const flying = [batches.flying, joins.flying, dressing.flying].filter((flight) => !!flight)
+  return flying.length ? Promise.all(flying) : undefined
+}
+
+/** The world's materials, telling `notices` what of them a surface does not draw: a parameter
+ *  (`noticeNotDrawn`) or a material's domain (`noticeDomainNotDrawn`). */
+const materialsTelling = (notices: WorldNotices) =>
+  createWorldMaterials(
+    (parameter, reason) => noticeNotDrawn(notices, parameter, reason),
+    (domain, reason) => noticeDomainNotDrawn(notices, domain, reason),
+  )
 
 /** Sizes the batches and gathers what the next session opens on; marks it opened. Holds the
  *  resources it reads; `release` lets go of those only the session before read, once closed. */

@@ -76,10 +76,6 @@ export type GraphOutput = keyof typeof GRAPH_OUTPUTS
  *  `'alphaComposite'` (`decalOutputActive`). */
 export type GraphBlend = AlphaMode | 'alphaComposite' | 'alphaHoldout'
 
-/** Whether a surface of `blend` mixes with what is behind it by its opacity: drawn by the
- *  transparent pass, its mask never read. */
-const blendsByOpacity = (blend: GraphBlend) => blend !== 'opaque' && blend !== 'mask'
-
 /** The outputs each domain reads: a surface all of them; a light function its emission alone; a
  *  volume its albedo (`baseColor`), its extinction (`subsurfaceColor`) and its
  *  emission; a post-process material the colour of its pixel (`emissive`) and, where it outputs alpha,
@@ -187,15 +183,16 @@ export interface GraphReading {
  *  refraction only where the transparent pass draws it, the opacity of an opaque lit surface
  *  only where its graph wires the shading model, and — where the surface is not lit — nothing
  *  but the emission, the opacity, the mask, the offset and the pixel depth offset; one that
- *  holds out (`'alphaHoldout'`) nothing but `HOLDOUT_OUTPUTS`; an inactive output takes its
- *  fallback. A decal reads what its blend lets it (`decalOutputActive`); the other domains read
- *  what they list. */
+ *  holds out (`'alphaHoldout'`) nothing but `HOLDOUT_OUTPUTS`, one that composites
+ *  (`'alphaComposite'`) what a blended one reads; an inactive output takes its fallback. A decal
+ *  reads what its blend lets it (`decalOutputActive`); the other domains read what they list. */
 export function outputActive(domain: MaterialDomain, name: GraphOutput, reading: GraphReading) {
   if (!DOMAIN_OUTPUTS[domain].includes(name)) return false
   if (domain === 'deferredDecal') return decalOutputActive(name, reading.blend)
   if (domain !== 'surface') return true
   if (reading.blend === 'alphaHoldout') return HOLDOUT_OUTPUTS.includes(name)
-  return surfaceOutputActive(name, reading)
+  if (reading.blend !== 'alphaComposite') return surfaceOutputActive(name, reading)
+  return surfaceOutputActive(name, { ...reading, blend: 'blend' })
 }
 
 /** `outputActive` on a surface. */
@@ -210,7 +207,6 @@ function surfaceOutputActive(
     thin = false,
   }: GraphReading,
 ) {
-  const blended = blendsByOpacity(blend)
   if ((WATER_OUTPUTS as readonly string[]).includes(name)) return water && lit
   if ((THIN_TRANSLUCENT_OUTPUTS as readonly string[]).includes(name)) return thin && lit
   if (!lit && !UNLIT_OUTPUTS.includes(name)) return false
@@ -221,13 +217,14 @@ function surfaceOutputActive(
   // transparent pass writes none), the cloth model's amount (the lobes are the opaque resolve's; the
   // fuzz colour is the `subsurfaceColor` output, as the cloth model reads it) and the height the
   // tessellation pushes a surface's points by (the dicing draws them).
-  if (OPAQUE_PASS_OUTPUTS.includes(name)) return !translucent && !blended
+  if (OPAQUE_PASS_OUTPUTS.includes(name)) return !translucent && blend !== 'blend'
   // The shading model a pixel picks: the opaque passes shade by it and the transparent pass lights and reflects by it (unlit, hair,
   // the models the translucency lighting volume lights).
-  if (name === 'shadingModel') return translucent || !blended
+  if (name === 'shadingModel') return translucent || blend !== 'blend'
   if (name === 'refraction') return translucent || water
   // The opacity of an opaque lit surface is read where its shading model may be another than the
   // default lit one: the skin reads it.
-  if (name === 'opacity') return blended || water || thin || (models && lit && !translucent)
+  if (name === 'opacity')
+    return blend === 'blend' || water || thin || (models && lit && !translucent)
   return name !== 'opacityMask' || blend === 'mask'
 }
