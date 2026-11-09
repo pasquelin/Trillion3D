@@ -40,15 +40,15 @@ test('a control over a view’s rectangle hears the pointer there alone, and cas
   const box = object.mesh(geometry.box(1, 1, 1))
   box.position.set(1, 0, 0)
   gizmo.attach(box)
+  // The shaft at x = 2, inside the view: 186 px across a view 2.33 units wide on each side.
+  hover(surface, 186, 200)
+  assert.equal(colourOf(xArrow()), 0xffff00, 'in the view: lit')
   // The x shaft at x = 2.6, past the view's right edge at 2.33: drawn into the right half's pixels.
   hover(surface, 212, 200)
   assert.equal(colourOf(xArrow()), 0xff0000, 'past the view: nothing lit')
   surface.fire('pointerdown', { pointerId: 1, button: 0, clientX: 212, clientY: 200 })
   assert.equal(gizmo.dragging, false, 'a press on the next view is that view’s')
   surface.fire('pointerup', { pointerId: 1, button: 0, clientX: 212, clientY: 200 })
-  // The shaft at x = 2, inside the view: 186 px across a view 2.33 units wide on each side.
-  hover(surface, 186, 200)
-  assert.equal(colourOf(xArrow()), 0xffff00, 'in the view: lit')
   fixtureDrag(surface, 40, 0, { clientX: 186, clientY: 200 })
   assert.ok(Math.abs(box.position.x - 1 - 40 * unit) < 1e-9, `${box.position.x}: moved as shown`)
 })
