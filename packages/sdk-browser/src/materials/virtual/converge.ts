@@ -8,7 +8,7 @@ import {
 import { taaPhaseCount } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { followTexturePressure } from '../../frame/io/memory.ts'
-import { shadowsUnsettled } from '../../frame/backend/state/lights.ts'
+import { shadowsAwaited } from '../../frame/backend/state/lights.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { rayTracingLanding } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { convergeBound, texturesConverged, drainsAgain } from './convergeRules.ts'
@@ -92,18 +92,20 @@ async function landRayTracing(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
 }
 
 /**
- * Drains shadow maps: images are rendered until the virtual shadow maps settle
- * (`shadowsUnsettled`), whatever staled their pages: a moving camera, a placement that moved, a
- * surface that changed. Each image's loads are awaited, and a page made resident
- * after the last image draws one more, so its arrivals reach the maps here and not in the first
- * still frame after the barrier. Returns the number of frames drained.
+ * Drains shadow maps: images are rendered until the virtual shadow maps settle at a capture's
+ * barrier (`pictured`), whatever staled their pages: a moving camera, a placement that moved, a
+ * surface that changed; until they arrive at a wait for pages alone, which a caster moving on
+ * every image would otherwise hold to the bound (`shadowsAwaited`). Each image's loads are
+ * awaited, and a page made resident after the last image draws one more, so its arrivals reach the
+ * maps here and not in the first still frame after the barrier. Returns the number of frames
+ * drained.
  */
-async function drainShadows(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
+async function drainShadows(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, pictured: boolean) {
   const { lights, services } = rt
   const revision = () => rt.gpu.cache?.residencyRevision
   let drains = 0,
     seen = revision()
-  const again = () => drainsAgain(seen, revision(), () => shadowsUnsettled(lights))
+  const again = () => drainsAgain(seen, revision(), () => shadowsAwaited(lights, pictured))
   for (; drains < SHADOW_DRAIN_LIMIT && again(); drains++) {
     renderWebgpuPages(rt, rt.run.lastCamera!)
     seen = revision()
@@ -147,7 +149,7 @@ export async function settlePose(
       }
       for (let round = 0; round < POSE_ROUNDS; round++, rounds++) {
         if (vis.textures) served += await convergeTextures(rt, gpuDevice, pictured)
-        const drained = await drainShadows(rt, gpuDevice)
+        const drained = await drainShadows(rt, gpuDevice, pictured)
         drains += drained
         if (!drained) break
       }
