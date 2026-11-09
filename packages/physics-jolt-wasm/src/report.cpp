@@ -192,3 +192,7 @@ uint32_t writePoses() {
 
 /// The bodies placed against the view since the module started: the tests' measure of its cost.
 extern "C" uint32_t jolt_place_visits() { return trillion::placeVisits; }
+
+/// The digest of the word layouts the module was built from (layout.h `LAYOUT_DIGEST`): the page
+/// refuses a module whose digest is not its own.
+extern "C" uint32_t jolt_layout_digest() { return trillion::LAYOUT_DIGEST; }

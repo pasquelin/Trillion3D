@@ -18,6 +18,7 @@ import {
   WHEEL_STATE_WORDS,
   WHEEL_WORDS,
 } from '../../../packages/sdk-core/src/physics/vehicle/vehicleLayout.ts'
+import { PHYSICS_LAYOUT_DIGEST } from '../../../packages/sdk-core/src/physics/layoutDigest.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
 
@@ -26,6 +27,7 @@ const SOURCES = [
   'packages/sdk-core/src/physics/options.ts',
   'packages/sdk-core/src/physics/soft/softLayout.ts',
   'packages/sdk-core/src/physics/vehicle/vehicleLayout.ts',
+  'packages/sdk-core/src/physics/layoutDigest.ts',
 ]
 
 /** The entries of `group` named for the module: `prefix` and the entry's name in capitals, with its value. */
@@ -135,6 +137,10 @@ constexpr uint32_t INDEX_MASK = ${layout.BODY_INDEX}u;
 
 /// A query's miss and the id of no body (math constants.ts NO_INDEX).
 constexpr uint32_t MISS = ${NO_INDEX}u;
+
+/// The digest of the layouts this header is printed from (layoutDigest.ts), which
+/// \`jolt_layout_digest\` answers: the page refuses a module built from another layout.
+constexpr uint32_t LAYOUT_DIGEST = ${PHYSICS_LAYOUT_DIGEST}u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts).
