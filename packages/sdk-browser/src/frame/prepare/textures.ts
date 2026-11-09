@@ -15,6 +15,7 @@ import {
   tileStreamerFor,
 } from './textureSteps.ts'
 import type { TileTexture } from '../../materials/virtual/tileTexture.ts'
+import { joinedTextures, sharePages } from './joinTextures.ts'
 
 /** The atlases among `catalogues` holding a host texture: those whose mips the device reduces. */
 const hostKinds = (catalogues: Record<'color' | 'data', readonly TileTexture[]>) =>
@@ -53,6 +54,8 @@ export async function prepareWebgpuTextures(
   reportTextureNeeds(rt, census)
   const textureStarted = cpuNow()
   const catalogues = textureCatalogues(rt, gpuDevice, census)
+  // The pages another world on the device holds are this one's too: it sits on them.
+  if (await joinedTextures(rt, gpuDevice, census, catalogues, textureStarted)) return
   const { choice, encoding, color, data } = catalogues
   // The previews' RGBA8 tails lying in their own file load beside the reductions below, and are
   // awaited before the grant, whose streamer pins the tails.
@@ -94,9 +97,16 @@ export async function prepareWebgpuTextures(
   // The budget recorded is the one granted, not the one asked.
   rt.setup.texturePoolBudget = granted.pool.budgetBytes
   const textures = granted.made
-  await reductions
+  // The pages are the device's, which no session's sweep destroys: a prepare stopped before they
+  // are the session's gives them back itself.
+  await reductions.catch((error: unknown) => {
+    textures.destroy()
+    throw error
+  })
   textures.prepare()
   vis.textures = textures
+  // Granted and pinned: the device's pages, which a later world on it sits on.
+  sharePages(textures, rt.setup.texturePools)
   reportTexturesReady(rt, catalogues, granted.pool, textureStarted)
   vis.mapsSampler = gpuDevice.createSampler({
     magFilter: 'linear',

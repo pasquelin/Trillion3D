@@ -20,7 +20,7 @@ import { textureBudgetBeside, textureBytesBeside } from './besidePools.ts'
 import { ledgerReplacing } from '../../gpu/core/deviceLedger.ts'
 import { queueTableGrowth } from '../prepare/growthQueue.ts'
 import { deviceRefusal, refusalNow, retryAt } from '../../gpu/core/refusal.ts'
-import type { AtlasLanes, PoolLane } from '../../materials/texture/blockFormats.ts'
+import { POOL_LANES, type AtlasLanes, type PoolLane } from '../../materials/texture/blockFormats.ts'
 import { stopped } from './lost.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import { roundUpToSignificantBits } from '../../../../math/src/scalar/integers.ts'
@@ -84,6 +84,15 @@ const residentTiles = ({ vis }: WebgpuPagesRuntime) =>
     : 0
 const residentPages = ({ gpu }: WebgpuPagesRuntime) => gpu.cache?.stats().residentPages ?? 0
 
+/** Whether `pool` takes a layer off a lane of pages another world's session also sits on. */
+function shrinksShared({ setup, vis }: WebgpuPagesRuntime, pool: TexturePool) {
+  const held = setup.texturePools?.pool.layers
+  if (!held || (vis.textures?.residency?.seats ?? 1) < 2) return false
+  return (['color', 'data'] as const).some((kind) =>
+    POOL_LANES.some((lane) => pool.layers[kind][lane] < held[kind][lane]),
+  )
+}
+
 /** The texture pool drawn again for `budget`, its lanes no larger than they are — the budget is
  *  room to grow into (`followTexturePressure`) —; the tiles it evicted. */
 async function setTextureBudget(rt: WebgpuPagesRuntime, device: Device, budget: number) {
@@ -102,6 +111,12 @@ async function setTextureBudget(rt: WebgpuPagesRuntime, device: Device, budget: 
   const held = pools.pool.layers,
     drawn = { poolFor: (budgetBytes: number) => pools.poolFor(budgetBytes, held) }
   let pool: TexturePool | undefined = drawn.poolFor(bytes)
+  // Pages other worlds sit on (`../prepare/joinTextures.ts`) never shrink for one world's budget:
+  // they keep the tiles the others read, the budget recorded is the one declared.
+  if (shrinksShared(rt, pool)) {
+    setup.texturePoolBudget = budget
+    return 0
+  }
   if (!sameLayers(pool, pools.pool) && vis.textures && device && !run.lost) {
     const probe = textureProbe(device, pools.encoding)
     pool = await probed(grantedTexturePool(device, bytes, drawn, diag.engineDiagnostic, probe))

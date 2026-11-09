@@ -17,11 +17,14 @@ type PumpParts = {
   requests: ReturnType<typeof createTileRequests>
   counters: TileCounters
   /** The textures' residency bias, followed once a bounded pass: a barrier reads the bias it found. */
-  residency: ReturnType<typeof createResidencyBias>
+  residency: Pick<ReturnType<typeof createResidencyBias>, 'follow'>
   flushAll: () => void
   onFailure: (phase: string, error: unknown) => void
   /** Said once by a pass that landed a colour tile. */
   onColorChanged: () => void
+  /** The seat whose passes these are, on pages several sessions read (`./streamer/residency.ts`):
+   *  its feedback frames are its own clock. */
+  seat?: object
 }
 
 /** The most tiles a pass lands, whatever their format: a fixed count a frame, the byte and the
@@ -41,7 +44,7 @@ function serveOrRefuse(
   open: () => GPUCommandEncoder,
 ): ReturnType<PumpParts['sources']['serve']> {
   try {
-    return p.sources.serve(request.atlas, request.key, at, open)
+    return p.sources.serve(request.atlas, request.key, at, open, p.seat)
   } catch (error) {
     p.onFailure('texture-tile-failed', error)
     return 'refused'
@@ -124,7 +127,9 @@ export const createTilePump =
     const index = serveFrom(wanted.list, wanted.from, wanted.to)
     serveFrom(requests.asked, 0, requests.askedCount)
     requests.clearAsked()
-    sources.endPass(encoder, at)
+    // Submitted on the session's own queue: what it holds back goes ahead (`armQueue`).
+    if (encoder) p.device.queue.submit([encoder.finish()])
+    sources.endPass(undefined, at, p.seat)
     p.flushAll()
     requests.defer(index)
     counters.served += served

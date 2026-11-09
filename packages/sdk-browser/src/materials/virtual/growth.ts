@@ -16,7 +16,7 @@ export function createTileGrowth(
   parts: {
     color: WebgpuTileAtlas
     data: WebgpuTileAtlas
-    feedback: WebgpuTileFeedback
+    feedback: Pick<WebgpuTileFeedback, 'grow'>
     sources: ReturnType<typeof createTileSources>
     flushAll: () => void
     followHeaders: (force: boolean) => number

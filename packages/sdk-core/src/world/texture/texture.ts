@@ -3,7 +3,7 @@ import { listen, unlisten } from '../observed.ts'
 import { createListeners } from '../../runtime/listeners.ts'
 import type { ColorSpace, Filter, Wrap } from '../constants/index.ts'
 import type { Texture as TextureRecord } from '../../texture/contract.ts'
-import { textureJournals } from '../../texture/writes.ts'
+import { textureDisposals, textureJournals } from '../../texture/writes.ts'
 import { composeAffine2 } from '../../../../math/src/matrix/matrix3.ts'
 
 let nextTexture = 1
@@ -149,8 +149,10 @@ export class Texture implements TextureRecord {
     copy.offset.copy(this.offset)
     return copy
   }
-  /** Forgets the materials sampling it. */
+  /** Forgets the materials sampling it, and gives back what holds its picture on the device, in
+   *  every world: a world still wearing it draws its material without it. */
   dispose() {
     this._listeners.clear()
+    textureDisposals.written(this.record)
   }
 }

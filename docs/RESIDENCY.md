@@ -211,6 +211,9 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 
 - Only layer count follows budget. Every texture's tail is resident from `prepare()`; a missing tile
   uses its finest resident ancestor.
+- The worlds on one device read one set of pages (`materials/virtual/streamer/residency.ts`): a
+  texture worn in two worlds is one slot, sent once; each world keeps its own feedback, pump and
+  bindings ([the internal session](engine/the-internal-session.md#one-set-of-texture-pages-for-every-world)).
 - Each lane's pool starts at its floor (tails + one tile). A lane whose arriving tiles find no place
   grows one layer per image while short, within its budget share (`texture-pool-grown`); `flush()`
   waits for the growth. A refused growth keeps the pool, asked again after a wait.

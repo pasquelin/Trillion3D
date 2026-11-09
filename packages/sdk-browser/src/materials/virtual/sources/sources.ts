@@ -179,8 +179,13 @@ export function createTileSources(options: SourcesOptions) {
     /** Who hears a level read of theirs fail. */
     failed,
     /** Serves a tile from its source (`Served`). */
-    serve: (atlas: WebgpuTileAtlas, key: TileKey, frame: number, encoder: OpenEncoder) =>
-      serveTile(sources, { atlas, key, frame }, encoder),
+    serve: (
+      atlas: WebgpuTileAtlas,
+      key: TileKey,
+      frame: number,
+      encoder: OpenEncoder,
+      by?: object,
+    ) => serveTile(sources, { atlas, key, frame, by }, encoder),
     /** Queue of a host texture, copied from its working texture and submitted. */
     tail: (atlas: WebgpuTileAtlas, slot: number, place: TilePlace) =>
       copyTail(sources, atlas, slot, place),
@@ -198,9 +203,9 @@ export function createTileSources(options: SourcesOptions) {
     },
     /** End of pass: its copies submitted, its working textures freed — all but those built for
      *  tiles whose feedback, `frame`, has not come round since they were asked. */
-    endPass(encoder?: GPUCommandEncoder, frame?: number) {
+    endPass(encoder?: GPUCommandEncoder, frame?: number, by?: object) {
       if (encoder) device.queue.submit([encoder.finish()])
-      scratches.drop(frame)
+      scratches.drop(frame, by)
     },
     get reading() {
       return counts.inFlight > 0 || scratches.building !== undefined

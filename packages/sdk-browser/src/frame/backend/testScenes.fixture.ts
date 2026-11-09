@@ -29,8 +29,8 @@ export const withDraws = <S extends { source: Object3D; associations: DrawAssoci
   scene: S,
 ) => ({ ...scene, draws: graphDraws(scene.source, scene.associations) })
 
-export function quadScene() {
-  const { geometry, material, mesh, source } = quadMesh(G.basicSurface({ color: 0xff0000 }))
+export function quadScene(surface: PageSurface = G.basicSurface({ color: 0xff0000 })) {
+  const { geometry, material, mesh, source } = quadMesh(surface)
   const roots = dagRoots(
     [0, 1].map((id) => ({
       id,
@@ -69,14 +69,16 @@ export function backendOf(
 }
 
 /**
- * The WebGPU backend mounted on the red quad as the tests want it: two resident pages, a 32 px
- * viewport, and whatever the test adds. The fixture comes back for the test to dispose.
+ * The WebGPU backend mounted on the red quad — or the quad wearing `surface` — as the tests want
+ * it: two resident pages, a 32 px viewport, and whatever the test adds. The fixture comes back for
+ * the test to dispose.
  */
 export function quadBackend(
   gpuDevice: EngineContext['gpuDevice'],
   options: Partial<Omit<EngineContext, 'source' | 'metadata' | 'indices' | 'draws'>> = {},
+  surface?: PageSurface,
 ) {
-  const fixture = quadScene()
+  const fixture = quadScene(surface)
   const backend = backendOf({ ...fixture, gpuDevice, ...options })
   return { fixture, backend }
 }
