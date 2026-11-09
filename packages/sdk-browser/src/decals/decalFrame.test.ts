@@ -1,7 +1,7 @@
 // The decals in a frame, on the tests' device: each decal the view holds faded then laid over the
 // surfaces' base and normal layers, in the order of its sortOrder, one outside the view never
 // drawn, the emission added to the lit image once lit, and an image whose programs compile drawn
-// again.
+// again; a program no decal wears let go, and a uniform made again let go with its group.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -9,7 +9,12 @@ import { createSceneDecalStore } from '../../../sdk-core/src/scene/decal/store.t
 import { viewProj } from '../frame/backend/helpers.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
+import { collectUntil } from '../../../sdk-core/src/runtime/collect.fixture.ts'
+import { sessionHandle } from '../gpu/core/sessionHandle.ts'
+import type { UniformBlock } from '../gpu/core/uniformBlock.ts'
 import { decalsWaiting, encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import { createDecalGpu } from './decalGpu.ts'
+import { usableDecalProgram } from './decalProgram.ts'
 
 /** A frame of `store` on the tests' device: its runtime, its camera and its encoder's records. */
 function frame(store: ReturnType<typeof createSceneDecalStore>) {
@@ -37,6 +42,8 @@ function frame(store: ReturnType<typeof createSceneDecalStore>) {
 }
 
 const placed = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
+/** The compiles of the pipelines asked land. */
+const landed = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 test('the decals the view holds are faded then laid in their order, the emission added once lit', async () => {
   const store = createSceneDecalStore()
@@ -51,7 +58,7 @@ test('the decals the view holds are faded then laid in their order, the emission
   }
   assert.equal(encode(), 0, 'nothing drawn while the programs compile')
   assert.equal(decalsWaiting(rt), true, 'the image is drawn again')
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await landed()
   draws.length = 0
   assert.equal(encode(), 5)
   assert.equal(decalsWaiting(rt), false)
@@ -75,4 +82,60 @@ test('the decals the view holds are faded then laid in their order, the emission
   // A view whose resolve paints a diagnostic lays none.
   ;(rt.run as { diagnostic: string }).diagnostic = 'xray'
   assert.equal(encode(), 0)
+})
+
+test('a program no decal wears any more is let go, here and on the device; one still worn is kept', async () => {
+  const store = createSceneDecalStore()
+  store.add({ id: 'plain', matrix: placed(-1) })
+  store.add({ id: 'twin', matrix: placed(1) })
+  store.add({ id: 'over', matrix: placed(3), blend: 'alphaComposite' })
+  const made = frame(store)
+  // Through a session's handle, as the engine draws: the device keeps the pipelines it compiled.
+  const { device } = sessionHandle(made.device, '@t3d:decals')
+  const { rt, cam, renderPipelines } = made
+  const encode = async () => {
+    encodeDecals(rt, device, device.createCommandEncoder(), cam)
+    await landed()
+  }
+  await encode()
+  const compiled = renderPipelines.length
+  assert.equal(compiled, 4, 'two programs, each faded then laid')
+  store.remove('twin')
+  await encode()
+  store.add({ id: 'twin', matrix: placed(1) })
+  await encode()
+  assert.equal(renderPipelines.length, compiled, 'the program another decal wears is kept')
+  // Was: every program a decal ever wore stayed, its module and pipelines, on the device too.
+  store.remove('over')
+  await encode()
+  store.add({ id: 'over', matrix: placed(3), blend: 'alphaComposite' })
+  await encode()
+  assert.equal(renderPipelines.length, compiled + 2, 'the one none wore was let go: compiled again')
+})
+
+test('a decal whose uniform changes size lets go of the old uniform and of its group', async () => {
+  const { device, rt } = frame(createSceneDecalStore())
+  const gpu = createDecalGpu(device)
+  const program = usableDecalProgram({ blend: 'normal' })!
+  const scene = { depth: rt.gpu.depthView!, size: [4, 4] as const }
+  const [base, normal] = [0, 1].map((layer) =>
+    rt.gpu.surfaces!.colours.createView({
+      dimension: '2d',
+      baseArrayLayer: layer,
+      arrayLayerCount: 1,
+    }),
+  )
+  const lay = (given: UniformBlock) =>
+    gpu.lay(device.createCommandEncoder(), base, normal, scene, [{ program, given }])
+  gpu.ready(program, ['fade', 'lay'])
+  await landed()
+  let old: UniformBlock | undefined = gpu.given('d', program.bytes)
+  assert.equal(lay(old), 2, 'drawn: its group made')
+  const gone = new WeakRef(old)
+  const grown = gpu.given('d', program.bytes + 16)
+  assert.notEqual(grown, old)
+  old = undefined
+  assert.equal(lay(grown), 2)
+  // Was: the old uniform's group and its key stayed held, one set at each such edit.
+  assert.ok(await collectUntil(() => gone.deref() === undefined), 'the old uniform let go')
 })
