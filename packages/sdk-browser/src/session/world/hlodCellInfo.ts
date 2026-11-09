@@ -58,7 +58,7 @@ function leavesOf(chain: Pick<WorldRoots['chain'], 'parent' | 'level'>, cell: nu
   return leaves.sort((a, b) => a - b)
 }
 
-/**
+/** @internal
  * Cell `cell` of `chain` as its stand-in replaces it, the objects named under each placement of
  * `placed` — a model drawing the chain, with its partitions following it —; `null` for a cell the
  * chain lacks.
@@ -89,7 +89,7 @@ export function cellInfo(
 const drawnRoots = (models: readonly LoadedModel[]) =>
   models.flatMap(modelWorldRoots).find((roots) => roots.dag)
 
-/**
+/** @internal
  * The cells of `roots`' chain that stand for world actor `actor` (its `extras.actor`), each as
  * `world.diagnostic.hlodCell` shows it (`HlodHit`): the HLOD 0 cells whose objects it poured and
  * every cell above them, at the level their actor draws as — none for a cell whose actor is not
