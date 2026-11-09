@@ -28,7 +28,8 @@ export type WorldPlan = {
  * geometry resource, and the sources that are drawn by it — the batches, then each model's
  * meshes: no node stands for any of them. Each model's textures read the levels its own cache
  * baked. The first model lends the
- * session its base — its declared lights. Null when nothing is drawn.
+ * session its base — its declared lights. A plan of nothing is a scene of no primitive and no draw:
+ * the session opened on it draws the background and the sky, and what the scene gains joins it.
  */
 export function buildWorldSource(plan: WorldPlan) {
   const { batches, models, ranks, worldModels } = plan
@@ -46,7 +47,6 @@ export function buildWorldSource(plan: WorldPlan) {
       ranked.add(cut)
       primitives.push(ranks.primitive(cut))
     }
-  if (!primitives.length && !placed.length && !batches.length) return null
   const { first, metadata, base } = worldManifest(models, primitives)
   // The root of the nodes the session reads: it holds none, no light and no bound.
   const root = new Group()

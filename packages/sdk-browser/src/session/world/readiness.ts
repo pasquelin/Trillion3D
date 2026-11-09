@@ -1,0 +1,96 @@
+import type { MeasuredWorld } from '../explorer.ts'
+import { pageHidden } from './pageLeave.ts'
+import type { WorldReopens, WorldRuntimeParts } from './runtimeParts.ts'
+
+/**
+ * Whether the world holds a live session once its opening is through: waited for while one is on
+ * its way — a model asked before it opens loading, the scene resolving, the session opening —,
+ * never failing (an opening that throws ends the wait), answered at once when the world holds one,
+ * has none on its way, is disposed, or its page is hidden (it opens none until shown). What a ray
+ * cast before the world opens waits for (`world.raycast`): never the families a frame draws with,
+ * nor the joins of a session closed, and it asks no opening.
+ */
+export async function openedOf(
+  parts: Pick<WorldRuntimeParts, 'resolves' | 'state' | 'inputs'>,
+  reopens: Pick<WorldReopens, 'running'>,
+) {
+  const { resolves, state, inputs } = parts
+  for (;;) {
+    if (state.disposed) return false
+    if (state.explorer) return true
+    if (pageHidden()) return false
+    // Each step clears itself once through (`requestLoop.ts`, `loader.ts`): none left, none on
+    // its way.
+    const under = reopens.running ?? resolves.running ?? inputs.loading?.()
+    if (!under) return false
+    await under.catch(() => {})
+  }
+}
+
+/** Settles once the session reflects every change made so far. */
+export async function settledOf(parts: WorldRuntimeParts, reopens: WorldReopens) {
+  const { resolves, state, contents } = parts
+  while (resolves.running || reopens.running || contents.joining)
+    await (resolves.running ?? reopens.running ?? contents.joining)
+  await state.explorer?.familiesPending() // a family on its way: a change not drawn yet
+}
+
+/**
+ * The opening a frame the page asks starts (`world.invalidate`, `world.render`) where the world
+ * holds no session and opens none: its first alone, on whatever its scene holds — nothing included,
+ * whose session draws the background and the sky. One that failed is asked again by a change of
+ * the scene or a wait for the image (`drawableOf`), never by a frame: a page that leads asks one
+ * every display frame. A frame the world asks itself — a camera that moves, a light — opens
+ * nothing: a model loaded right after would join a session opened without it. Returns the opening
+ * on its way, if any.
+ */
+export function firstOpening({ state }: WorldRuntimeParts, reopens: WorldReopens) {
+  if (!state.explorer && !reopens.running && !state.asked && !state.disposed) reopens.request()
+  return reopens.running
+}
+
+/** What the world's scene still has on its way to its session: an opening, a pass of its
+ *  resolution, a model joining it, a model loading; none when nothing is. */
+const onItsWay = ({ resolves, contents, inputs }: WorldRuntimeParts, reopens: WorldReopens) =>
+  reopens.running ?? resolves.running ?? contents.joining ?? inputs.flying?.()
+
+/**
+ * THE WORLD'S READINESS, which every wait for its image goes through (`world.awaitPages`, and
+ * `capture` by it): settles on the session once it reflects every change made so far; null when
+ * none can open — the world disposed, its opening failed. What is on its way is waited for first —
+ * the opening, the scene's resolution, the joins, every model load in flight —, again while one
+ * starts another. A world left with no session then is asked one, once a wait: a scene that holds
+ * nothing opens on its emptiness and draws its background and sky; an opening that fails is said
+ * (`diagnostic.failed`) and ends the wait. Then the families its frame draws with arrive, and
+ * `apply` — the frame's prologue, nothing stepped — hands the session the world's change list: the
+ * wait reads the scene and the camera as they stand, not as the last frame left them. A hidden page
+ * opens no session until it is shown: the wait lasts until then.
+ */
+export async function drawableOf(
+  parts: WorldRuntimeParts,
+  reopens: WorldReopens,
+  apply: () => void,
+): Promise<MeasuredWorld | null> {
+  const { state } = parts
+  let asked = false
+  for (;;) {
+    if (state.disposed) return null
+    const under = onItsWay(parts, reopens)
+    if (under) {
+      await under.catch(() => {})
+      continue
+    }
+    const session = state.explorer
+    if (!session) {
+      if (asked) return null
+      asked = true
+      reopens.request()
+      continue
+    }
+    await session.familiesPending()
+    if (state.explorer !== session) continue
+    apply()
+    // What the change list started — a model joining, a resource read again — is waited for too.
+    if (!onItsWay(parts, reopens)) return session
+  }
+}

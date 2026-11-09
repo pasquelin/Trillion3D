@@ -1,4 +1,4 @@
-import { sessionOf } from '../../session/world/session.ts'
+import { readySessionOf } from '../../session/world/session.ts'
 
 /** The size of a capture, in pixels. */
 export type CaptureSize = {
@@ -10,10 +10,12 @@ export type CaptureSize = {
 
 /**
  * The view's pixels at `width × height`, top row first, drawn offscreen at that size
- * (`captureView`): the page's canvas keeps its size and what it shows.
+ * (`captureView`): the page's canvas keeps its size and what it shows. A capture waits for what the
+ * world will draw (`readySessionOf`, `world.awaitPages`): asked as the world opens, as a model
+ * loads or as its scene changes, it draws them, never the image before them nor an empty one.
  */
 async function pixels(world: object, size: CaptureSize) {
-  const session = sessionOf(world)
+  const session = await readySessionOf(world)
   const { width, height } = size
   // A family the view draws with, still on its way, arrives first (`familyUse.ts`); then the
   // scene's latest writes reach the session with a frame of the view, as the world draws it.

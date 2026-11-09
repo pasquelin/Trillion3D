@@ -28,6 +28,7 @@ import { forEachMaterialTexture } from '../../materials/classes/materialTextures
 import { appendWebgpuTexture } from '../../frame/io/appendTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { joinGrownRoots } from '../growth/webgpuGrowth.ts'
+import { shut } from '../growth/growthOf.ts'
 import { rootRankOfRow } from '../update.ts'
 import type { PlacementRows } from '../rows/rows.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
@@ -54,11 +55,7 @@ export async function appendSurfaceTextures(rt: WebgpuPagesRuntime, surface: Pag
 }
 
 /** Why content cannot join, said by name; the session is the owner's still, nothing of it lost. */
-export const CLOSED = 'the session holds no GPU cut: it is closing or its device is lost'
-
-/** True when the session takes nothing any more: no device, a lost one, or no cut. */
-export const shut = ({ gpu, run }: WebgpuPagesRuntime) =>
-  !gpu.device || run.lost || !run.gpuSelection
+export const CLOSED = 'the session is closing or its device is lost'
 
 /** The check after each await of a join: an aborted session throws, a shut one is `CLOSED`. */
 export function closed(rt: WebgpuPagesRuntime) {

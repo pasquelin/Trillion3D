@@ -6,8 +6,13 @@ import type { World } from './world.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
 import { families } from '../host/families.ts'
 
-/** What the families that read a world's engine reach it by, without the page holding it. */
-type Access = { session: () => MeasuredWorld | null; last: () => FrameMetrics | null }
+/** What the families that read a world's engine reach it by, without the page holding it: its
+ *  session, its last frame, and its wait for what it will draw (`world.awaitPages`). */
+type Access = {
+  session: () => MeasuredWorld | null
+  last: () => FrameMetrics | null
+  awaitPages: () => Promise<void>
+}
 /** What the world holds for every session it opens (`switches.ts`). */
 type Held = { particles: ParticlePool[] }
 const worlds = new WeakMap<object, Access & Held>()
@@ -25,6 +30,14 @@ export function drawing(session: MeasuredWorld | null | undefined): MeasuredWorl
 
 /** The session drawing `world` now (`drawing`). */
 export const sessionOf = (world: object) => drawing(worlds.get(world)?.session())
+
+/** The session drawing `world` once the world has drawn what it will draw (`world.awaitPages`):
+ *  its opening through — one asked if need be, an empty scene's included —, every change and load
+ *  asked so far in it, the pages its view reads resident. What a capture reads (`capture`). */
+export async function readySessionOf(world: object) {
+  await worlds.get(world)?.awaitPages()
+  return sessionOf(world)
+}
 
 /** The hooks of a world a pool is stepped by: its frame hooks and its request for a frame. */
 export interface PoolHooks {
@@ -64,7 +77,10 @@ export function attachParticles(world: World, pool: ParticlePool) {
 export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
 
 /**
- * `world.awaitPages`: resolves once the pages the current view reads are resident. It takes no
+ * `world.awaitPages`: resolves once the world has drawn what it will draw. The world's readiness
+ * first (`readiness.ts`, `drawableOf`): its session opened on what its scene holds — one asked if
+ * none is open nor on its way, an empty scene's included —, every change and model load asked so
+ * far in it, the change list applied. Then the pages the current view reads, resident. It takes no
  * picture (`image: false`): a world whose loop redraws every frame — a large world streaming, an
  * animated scene — never holds an image still long enough to read one back, and a wait that asked
  * for it never settled. Its shadows are waited for until they arrive, not until they settle
@@ -76,14 +92,14 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  * session, until one has its pages resident.
  */
 export async function awaitViewPages(
-  runtime: { settled(): Promise<void>; ended(session: MeasuredWorld): Promise<void> },
+  runtime: { drawable(): Promise<unknown>; ended(session: MeasuredWorld): Promise<void> },
   session: () => MeasuredWorld | null,
   onProgress?: (event: JobProgress) => void,
 ) {
   // The session that draws the view opens — or opens again — before the pages it reads are known.
   onProgress?.({ phase: 'session', completed: 0, total: 1, message: 'The view opens' })
   for (;;) {
-    await runtime.settled()
+    await runtime.drawable()
     const current = session()
     if (!current) return
     const pages = current.awaitPages({ image: false, onProgress })
