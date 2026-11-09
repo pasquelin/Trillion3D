@@ -12,7 +12,7 @@
  * them (`partition/pages.rs`), which the runtime reads as its view reaches them (`readCellPage`).
  */
 import { EngineError } from '../../contracts/cache.ts'
-import { PARTITION_SCHEMES, type PartitionScheme } from '../../contracts/partitionOptions.ts'
+import { PARTITION_SCHEMES, type PartitionScheme } from '../../contracts/partitionAbi.ts'
 import {
   eights,
   boxOfWords,

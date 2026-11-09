@@ -41,7 +41,7 @@ import {
   type MaterialSettingsWire,
   type ResponsiveLevel,
   type TemporalAntialiasingLevel,
-} from './compilerAbi.ts'
+} from './materialAbi.ts'
 import {
   fieldsOf,
   isRecord,
