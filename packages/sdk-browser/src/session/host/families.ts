@@ -66,6 +66,9 @@ export const families = {
   /** The glTF 2.0 writer behind `scene.exportGlb` and `scene.exportGltf`
    *  (`../saved/gltf/export.ts`), fetched by the first export. */
   gltfExport: family('glTF export', () => import('../../session/saved/gltf/export.ts')),
+  /** The material graph's check and cost (`../../materials/graph/graphCode.ts`), behind
+   *  `material.check` and `material.cost`, fetched by the first of them. */
+  materialGraph: family('material graph', () => import('../../materials/graph/graphCode.ts')),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),

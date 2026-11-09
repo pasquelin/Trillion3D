@@ -7,6 +7,7 @@ import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/
 import { outputMasks } from '../../../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { Emitter } from './emitter.ts'
+import { isGraphError, namedAt, type GraphCheck } from './graphCheck.ts'
 import type { Slots } from './layout.ts'
 import { mask } from './vector.ts'
 import { constantOf, type Value } from './value.ts'
@@ -107,6 +108,9 @@ export interface StateInit {
   readonly shared?: Pick<State, 'e' | 'uses' | 'samples' | 'footprints'>
   /** The state this one reads another point for: set on the states `State.at` makes. */
   readonly centre?: State
+  /** The check the compile runs for (`CompileOptions.check`), none for a compile that stops at
+   *  its first refusal. */
+  readonly check?: GraphCheck
 }
 
 /** The compilation of one output: the graph, the lines being written, the slots, what is used. */
@@ -130,6 +134,9 @@ export class State {
   readonly derivatives: Derivatives
   readonly vertexColor: boolean
   private readonly memo = new Map<number, Value>()
+  /** The refusal of each node that did not compile, by rank: thrown again to each of its
+   *  readers. */
+  private readonly failed = new Map<number, unknown>()
   private readonly beside = new Map<string, State>()
 
   private readonly init: StateInit
@@ -167,9 +174,35 @@ export class State {
   value(pin: Pin): Value {
     const node = this.graph.nodes[pin.node]
     let whole = this.memo.get(node.id)
-    if (!whole) this.memo.set(node.id, (whole = this.init.translate(this, node)))
+    if (!whole) this.memo.set(node.id, (whole = this.translated(node)))
     const letters = outputMasks(node.kind, node.props)[pin.output]
     return letters ? mask(this.e, whole, letters) : whole
+  }
+
+  /** The value of `node` before its output's mask. A refusal names the node where it names none
+   *  (`namedAt`) and is kept, every reader of the node refused by it; in a check it is noted, a
+   *  node the validation refused is not compiled, and the node's inputs are compiled, so that a
+   *  node beside the one refused is found too. */
+  private translated(node: GraphNode): Value {
+    if (this.failed.has(node.id)) throw this.failed.get(node.id)
+    const { check } = this.init
+    try {
+      const refusal = check?.refusalOf(node.id)
+      if (refusal) throw refusal
+      return this.init.translate(this, node)
+    } catch (error) {
+      this.failed.set(node.id, namedAt(error, node.id))
+      if (check) {
+        check.found(error, this.output)
+        for (const pin of Object.values(node.inputs))
+          try {
+            this.value(pin)
+          } catch (beside) {
+            if (!isGraphError(beside)) throw beside
+          }
+      }
+      throw error
+    }
   }
 
   /** The value wired to the input `name` of `node`, if any. */

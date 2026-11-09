@@ -41,6 +41,34 @@ one function `mg<Output>(ctx: MgContext, g: MgValues)` each. A node is translate
   graph reading it is refused
   (`CompileOptions.vertexColor`). Errors are `INVALID_MATERIAL` with the node.
 
+**The node of a refusal.** `State.value` names the node it translates on a refusal that names none
+(`namedAt`, `graphCheck.ts`), as the reference names the expression on top of its stack
+(`FHLSLMaterialTranslator::Error`): the innermost node whose own translation fails, since a reader
+rethrows its input's refusal named already. The refusal is kept by node (`State.failed`), so each
+reader of a refused node is refused at once. A cast to an output's type (`compileOutput`) names the
+node wired to the output; a node refused as it is added (`GraphStore.addNode`) the rank it would
+have taken.
+
+**The check** (`CompileOptions.check`, a `GraphCheck`) runs the same compile to its end: each node
+is validated apart (`validateNode`, the validator `validateGraph` loops), a refused node is not
+translated, a refusal is noted once by node and words, and an output that does not compile takes its
+fallback (`guarded`), so that the next output, slab or operand is compiled too. A node whose
+translation fails has its other inputs translated (`State.translated`), so that a refusal beside the
+first is found too; a reader of a refused node is refused by it, silently. A failure that is not
+`INVALID_MATERIAL` is the engine's, and thrown. `checkGraph` (`graphCode.ts`) compiles as the pass
+of the domain does (`passOptions`: a blended surface by the transparent pass, without vertex colour,
+any other by the opaque resolve, with it; the image's pass with it; a light function and a volume
+without) and sorts the refusals by node.
+
+**The cost** (`graphCost.ts`) reads the functions a compile wrote: `wgslCount.ts` counts each
+operator, conversion and call of a body (a constructor, a literal, its sign, a field none; template
+arguments are no comparisons), every branch once; a call of `colorSample`, `mgSampleLevel` or
+`svtSample` is a texture read. The world position offset and the displacement are the vertex stage,
+the other functions the pixel stage. Samplers: the colour atlas's one where a texture is read, of a
+stage's sixteen; textures: the colour slots of `Slots`, of the atlas's `MAX_TILE_SLOTS`. Both
+`material.check` and `material.cost` load the `materialGraph` family (`graphCode.ts`), so the
+compiler stays out of the CDN core.
+
 **The values** a compiled function reads are one uniform `MgValues`: `v`, a `vec4f` per parameter
 name (a scalar reads `.x`), then `t`, the colour-atlas slot of each texture, four to a `vec4u`
 (`materials/graph/layout.ts`, `Slots`). `Slots.fill(graph, buffer, offset, slotOf)` writes them;

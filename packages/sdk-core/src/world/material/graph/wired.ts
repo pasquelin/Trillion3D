@@ -34,7 +34,7 @@ export class WiredGraph extends GraphStore {
   /** A constant of one to four numbers. */
   constant(...value: number[]) {
     if (value.length < 1 || value.length > 4)
-      throw graphError('a constant holds one to four numbers')
+      throw graphError('a constant holds one to four numbers', { node: this.nodes.length })
     return this.addNode('constant', { value })
   }
 
