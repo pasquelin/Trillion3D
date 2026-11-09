@@ -5,6 +5,14 @@ import type { WorldPhysicsOptions } from '../../physics/worldPhysicsOptions.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { WorldQualityOptions } from './quality.ts'
 
+/** The explorer's options a world hands every session it opens as the page gave them
+ *  (`sessionOptions`): the texture copy's budget, the preloading, the stage profile and the
+ *  diagnostics' detail, each as `MeasuredWorldOptions` documents it. */
+type SessionOptionsGiven = Pick<
+  MeasuredWorldOptions,
+  'maxTextureUploadMsPerFrame' | 'preload' | 'stageProfile' | 'diagnosticDetail'
+>
+
 /** What a page may set when it creates a world; saying nothing is the normal case. Beside the
  *  options below, every setting of the engine's families — the streaming of a partitioned scene's
  *  cells, the HLOD warm-up, the cut, the dynamic resolution, the animation, the shading, the
@@ -12,7 +20,15 @@ import type { WorldQualityOptions } from './quality.ts'
  *  quality preset; its name, default and range are documented by its own contract
  *  (`../settingOptions.ts`), and `world.<family>` changes it later, from the next frame. A value a
  *  setting does not take is refused. */
-export interface WorldOptions extends SettingOptions {
+export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
+  /** The geometry pool the world starts with, in bytes: what `world.budget.geometryPool` reads
+   *  until the page sets it, held to what the GPU total leaves it. @defaultValue the share the
+   *  GPU total gives it */
+  geometryPoolBytes?: number
+  /** The texture pool the world starts with, in bytes: what `world.budget.texturePool` reads
+   *  until the page sets it, held to what the GPU total leaves it. @defaultValue the share the
+   *  GPU total gives it */
+  texturePoolBytes?: number
   /**
    * Whether the world runs its own loop: it draws when something changes and rests after 120
    * frames with nothing new. `false` lets the page call `world.render()` itself.
@@ -83,10 +99,12 @@ export interface WorldOptions extends SettingOptions {
 }
 
 /**
- * The options of every session a world opens: what the page set at creation, and what the world
- * holds at the moment — its device, its settings, its hooks. No imported light and no controller
- * of the session's own: a model's lights are nodes of the scene (`LoadedModel.lights`) and the
- * camera's controller is the world's, both written by the world itself.
+ * The options of every session a world opens: what the page set at creation — the session's own
+ * options it names (`SessionOptionsGiven`) and the exposure's curves among them —, and what the
+ * world holds at the moment — its device, its settings, its pools, its hooks. No imported light and
+ * no controller of the session's own: a model's lights are nodes of the scene
+ * (`LoadedModel.lights`) and the camera's controller is the world's, both written by the world
+ * itself.
  */
 export const sessionOptions = (
   options: WorldOptions,
@@ -100,5 +118,12 @@ export const sessionOptions = (
   importedLights: false,
   freezeTemporalSequences: options.freezeTemporalSequences,
   fixedTimeStep: options.fixedTimeStep,
+  maxTextureUploadMsPerFrame: options.maxTextureUploadMsPerFrame,
+  preload: options.preload,
+  stageProfile: options.stageProfile,
+  diagnosticDetail: options.diagnosticDetail,
+  exposureCurve: options.exposureCurve,
+  localExposureHighlightContrastCurve: options.localExposureHighlightContrastCurve,
+  localExposureShadowContrastCurve: options.localExposureShadowContrastCurve,
   ...held,
 })
