@@ -6,7 +6,7 @@ use super::measures::gathered;
 use super::*;
 use crate::hlod::chain::tests::{built, merged_covers, world};
 use crate::hlod::flatten::merge::{self, MAX_HLOD_ATLAS_BYTES};
-use crate::hlod::flatten::{captured_sides, Sides};
+use crate::hlod::flatten::{captured_side, Sides};
 
 /// The layer `top` reads as above an instanced HLOD 0, streamed on no grid.
 fn top(layer: Value) -> crate::HlodLayer {
@@ -108,13 +108,9 @@ fn approximated_and_simplified_atlases_are_estimated_at_their_lowered_sides() {
         let capture = json!({"multiSampling": multisampling});
         top(json!({"builder": "approximate", "textureSize": side, "approximation": capture}))
     };
-    // The fixtures' one block family.
-    assert_eq!(
-        captured_sides(&shell(1024, 2), 1024, 1),
-        (1024, [2048, 2048])
-    );
-    let (side, [wanted, captured]) = captured_sides(&shell(8192, 2), 8192, 1);
-    assert_eq!((wanted, captured, side), (16384, 4096, 4096));
+    // The fixtures' one block family; 8192 is baked at 4096 (`layers::atlas_sides`).
+    assert_eq!(captured_side(&shell(1024, 2), 1024, 1), 2048);
+    assert_eq!(captured_side(&shell(8192, 2), 4096, 1), 4096);
     let estimate = |layer| {
         crate::hlod::flatten::working_bytes((1000, 10.0), ([0.0; 3], [1.0; 3]), (&layer, 1))
     };
