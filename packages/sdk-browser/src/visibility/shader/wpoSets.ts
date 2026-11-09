@@ -5,11 +5,7 @@ import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { BLEND_KEY, type RasterProgram } from '../../materials/graph/outputProgram.ts'
 import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
 import type { WpoAtlas, WpoSet } from '../../materials/graph/wpoProgram.ts'
-import {
-  COLOR_SAMPLE_WGSL,
-  colorSampleWgsl,
-  SHADOW_TILE_POOL_WGSL,
-} from '../../materials/virtual/wgsl.ts'
+import { COLOR_SAMPLE_WGSL, SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 
 /** The offset the session holds of `program`, none if it holds none (`GraphRasters.offsets`). */
 const heldOf = (rasters: GraphRasters, { id, kind }: Pick<SurfaceProgram, 'id' | 'kind'>) =>
@@ -28,7 +24,7 @@ const offsetsOn = (
 
 /** The colour read of a pass that has no view uniform to take a level bias from: the atlas's finest
  *  level, which a vertex reads whatever. */
-const FINEST_SAMPLE = colorSampleWgsl(SHADOW_TILE_POOL_WGSL)
+const FINEST_SAMPLE = SHADOW_COLOR_SAMPLE_WGSL
 
 const VIS_WHERE = {
   table: VIS_BINDINGS.material,

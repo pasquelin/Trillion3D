@@ -13,9 +13,9 @@ import { VIS_BINDINGS } from '../../../../gpu/bind/bindLayout.ts'
 import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
 import {
-  colorSampleWgsl,
   maskAlphaWgsl,
   SHADOW_TILE_POOL_WGSL,
+  SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../../materials/virtual/wgsl.ts'
 import { PAGE_GEOMETRY_WGSL } from '../../../../visibility/shader/pageGeometryWgsl.ts'
 import { maskUvWgsl } from '../../../../visibility/shader/pageUvSetWgsl.ts'
@@ -108,7 +108,7 @@ ${renderRasterVertex(wpo, ATLAS_PLACE)}${atlasFragment(masks)}
       PAGE_INFO_WGSL,
       VSM_CASTER_PROJECTION_WGSL,
       SHADOW_TILE_POOL_WGSL,
-      colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
+      SHADOW_COLOR_SAMPLE_WGSL,
       maskKeepWgsl(maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL), masks),
       VSM_CONSTANTS_WGSL,
       VSM_PROJECTION_DATA_WGSL,

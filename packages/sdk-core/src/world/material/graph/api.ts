@@ -1,6 +1,4 @@
-import { EngineError } from '../../../contracts/cache.ts'
-import type { Texture } from '../../texture/texture.ts'
-import { CallGraph } from './calls.ts'
+import { CallGraph, assertSavable } from './calls.ts'
 import { functionsFromJSON, functionsToJSON } from './functions.ts'
 import type { GraphData, Pin } from './graph.ts'
 import { flattenClosures } from './closureFlatten.ts'
@@ -53,10 +51,7 @@ export class MaterialGraph extends CallGraph {
   /** The graph as a saved world holds it; a graph holding a texture is refused. */
   toJSON(): GraphData {
     const written = [...this.values]
-    if (this.textures.size || written.some(([, value]) => (value as Texture).isTexture))
-      throw new EngineError('SCENE_NOT_SAVABLE', 'A saved scene cannot store a texture', {
-        parameter: 'graph',
-      })
+    assertSavable(this, 'graph', [...this.values.values()])
     return {
       domain: this.domain,
       nodes: this.nodes.map((node) => structuredClone(node)),
@@ -74,12 +69,7 @@ export class MaterialGraph extends CallGraph {
     if (!data || !isGraphDomain(data.domain) || !Array.isArray(data.nodes))
       throw graphError('not a saved graph')
     const graph = new MaterialGraph(data.domain)
-    for (const fn of functionsFromJSON(data.functions)) graph.holdFunction(fn)
-    for (const node of data.nodes) {
-      if (node.id !== graph.nodes.length)
-        throw graphError('a saved graph lists its nodes out of order', { node: graph.nodes.length })
-      graph.addNode(node.kind, node.props, node.inputs)
-    }
+    graph.replay(functionsFromJSON(data.functions), data.nodes)
     for (const [name, pin] of Object.entries(data.outputs ?? {})) graph.output(name, pin)
     if (data.closures) graph.restoreClosures(data.closures)
     for (const [name, value] of Object.entries(data.values ?? {})) graph.set(name, value)
@@ -87,17 +77,21 @@ export class MaterialGraph extends CallGraph {
     return graph
   }
 
-  /** A copy: the same nodes, wires, textures and parameter values, and copies of its functions. It
-   *  holds the values it was copied with: it follows no collection. */
+  /** A copy: the same nodes, wires, textures and parameter values, and copies of its functions; its
+   *  signature taken, not made again. It holds the values it was copied with: it follows no
+   *  collection. */
   clone() {
     const graph = new MaterialGraph(this.domain)
-    for (const fn of this.functions.values()) graph.holdFunction(fn.clone(), false)
-    for (const node of this.nodes)
-      graph.addNode(node.kind, node.props, node.inputs, this.textures.get(node.id))
+    graph.replay(
+      [...this.functions.values()].map((fn) => fn.clone()),
+      this.nodes,
+      this.textures,
+    )
     for (const [name, pin] of Object.entries(this.outputs)) graph.output(name, pin)
     if (this.closureRoot !== undefined)
       graph.restoreClosures({ nodes: this.closureNodes, root: this.closureRoot })
     for (const [name, value] of this.values) graph.set(name, value)
+    graph.signedAs(this)
     return graph
   }
 

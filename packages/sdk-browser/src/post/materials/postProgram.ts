@@ -6,7 +6,7 @@ import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { GRAPH_CONTEXT, outputCall } from '../../materials/graph/program.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { COLOR_SAMPLE } from '../../lighting/lightFunction/renderWgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { POST_BINDINGS as B, POST_GIVEN } from './postLayout.ts'
 import { POST_MATERIAL_ENTRY, POST_SCENE_WGSL } from './postWgsl.ts'
 
@@ -82,7 +82,7 @@ const PLAIN: PostProgram = (() => {
  *  texture needs the material atlas, which this pass does not bind. */
 function programOfGraph(graph: MaterialGraph): PostProgram {
   const compiled = compileGraph(graph, {
-    sample: COLOR_SAMPLE,
+    sample: SHADOW_COLOR_SAMPLE_WGSL,
     derivatives: 'screen',
     vertexColor: true,
   })

@@ -1,9 +1,9 @@
 import { fallbackOf } from '../../../materials/graph/program.ts'
-import { tileDeclarations } from '../../../materials/virtual/wgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL, tileDeclarations } from '../../../materials/virtual/wgsl.ts'
 import { MAP_BINDINGS, MAP_SAMPLER_BINDING } from '../../lightFunction/mapBindings.ts'
 import { STANDALONE_LIGHT_BYTES } from '../../lightFunction/entries.ts'
 import type { GraphSlot } from '../../lightFunction/graphSlot.ts'
-import { COLOR_SAMPLE, type AtlasFormat } from '../../lightFunction/renderWgsl.ts'
+import type { AtlasFormat } from '../../lightFunction/renderWgsl.ts'
 import { standaloneMaskProgramOf, type StandaloneMaskMaterial } from './shadowMaskWgsl.ts'
 
 /**
@@ -149,7 +149,7 @@ ${LIGHT_FUNCTION_UV}
 ${material.colour}
 ${LIGHT_FUNCTION_SHARE}
 ${standaloneShareText(mapped)}`,
-    declarations: p.graph ? [p.graph.compiled.wgsl] : mapped ? [COLOR_SAMPLE] : [],
+    declarations: p.graph ? [p.graph.compiled.wgsl] : mapped ? [SHADOW_COLOR_SAMPLE_WGSL] : [],
   }
 }
 

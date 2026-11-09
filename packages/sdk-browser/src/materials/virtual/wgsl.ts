@@ -143,6 +143,10 @@ export const colorSampleWgsl = (pool: WgslDecl) =>
   wgslBlock('COLOR_SAMPLE_WGSL', [atlasSampleWgsl('color', pool).decl], '')
 /** The colour sample of the camera's passes (`TILE_POOL_WGSL`). */
 export const COLOR_SAMPLE_WGSL = colorSampleWgsl(TILE_POOL_WGSL)
+/** The colour atlas read at the pass's own footprint, no level offset (`SHADOW_TILE_POOL_WGSL`):
+ *  the shadow passes', the light functions', the volumes' and the image's. One object, made once:
+ *  a compile is kept by the declaration it reads (`compileOnce`). */
+export const SHADOW_COLOR_SAMPLE_WGSL = colorSampleWgsl(SHADOW_TILE_POOL_WGSL)
 
 /**
  * Cutout of a masked material: `maskAlpha(slot, uv, ddx, ddy, sampled, pixel)`, the base-map alpha

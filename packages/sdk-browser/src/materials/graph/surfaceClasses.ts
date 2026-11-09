@@ -1,5 +1,6 @@
 import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
 import { refuseGraph } from './kept.ts'
+import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
 
 /**
@@ -15,8 +16,9 @@ import type { SurfaceProgram } from './surfaceProgram.ts'
  * it wears (`visibility/passes/shadeCensus.ts`) gives the classes it uses (`releaseGraphClasses`,
  * by the session's wearer), kept until its next census or its end (`forgetGraphClassWearer`). A
  * class no session wears goes back to the keys to take, after two censuses — a row written from
- * the surface before it changed may be read until then — and its pipelines are dropped
- * (`classIdentity`); one a session wears again is in use once more, whoever released it.
+ * the surface before it changed may be read until then — and its pipelines are dropped, by the
+ * sessions (`classIdentity`) and by the device that kept them (`releasePipelines`); one a session
+ * wears again is in use once more, whoever released it.
  *
  * The keys of the graphs are as many as the features' (`FEATURE_CLASS_KEYS`): the shading bins
  * are sized by the key space, a record of a fixed place in the bins' head
@@ -98,6 +100,8 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
     return undefined
   }
   if (reused) {
+    // The class gone: the device lets its pipelines go (`releasePipelines`).
+    releasePipelines(reused)
     const reusedText = reused.program.compiled.key
     const inner = byProgram.get(reusedText)
     inner?.delete(reused.features)

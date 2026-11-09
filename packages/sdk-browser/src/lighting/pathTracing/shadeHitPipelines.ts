@@ -92,10 +92,11 @@ const hitShadePipelinesMade = (device: GPUDevice, weighted: boolean) => {
       EMISSIVE_AO: 0,
     }
     if (graph) constants.CLASS_BIN = key
-    return preparedComputePipeline(device, {
-      layout,
-      compute: { module: moduleOf(key), entryPoint: PT_SHADE_ENTRY, constants },
-    })
+    return preparedComputePipeline(
+      device,
+      { layout, compute: { module: moduleOf(key), entryPoint: PT_SHADE_ENTRY, constants } },
+      graph,
+    )
   }, classIdentity)
   return { layouts: [resources, paths] as const, weighted, of: classes.of, prune: classes.prune }
 }

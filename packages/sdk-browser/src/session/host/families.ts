@@ -69,6 +69,13 @@ export const families = {
   /** The material graph's check and cost (`../../materials/graph/graphCode.ts`), behind
    *  `material.check` and `material.cost`, fetched by the first of them. */
   materialGraph: family('material graph', () => import('../../materials/graph/graphCode.ts')),
+  /** A node's preview with no world (`../../materials/graph/preview/previewRun.ts`), behind
+   *  `capture.graphNode`, fetched by the first preview: no page downloads it before its first
+   *  image. */
+  graphPreview: family(
+    'graph preview',
+    () => import('../../materials/graph/preview/previewRun.ts'),
+  ),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),
