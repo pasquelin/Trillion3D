@@ -25,8 +25,9 @@ export const BLUE_NOISE_BYTES = BLUE_NOISE_PIXELS * 3
 let pending: Promise<Uint8Array> | undefined
 let loaded: Uint8Array | undefined
 
-/** The file as a page fetches it: beside the module, by its URL. */
-const resource = () => shippedBytes(new URL('./blueNoise.bin', import.meta.url).href)
+/** The file as a page fetches it: beside the module, by its URL, at a low priority, since no image
+ *  waits for it (`blueNoiseTextures.ts`): the files an image waits for go first. */
+const resource = () => shippedBytes(new URL('./blueNoise.bin', import.meta.url).href, 'low')
 
 /** The file's bytes, read once; a failed read is asked again at the next call. The host may supply the bytes — that is what Node does,
  *  which cannot follow a file URL with `fetch`. */

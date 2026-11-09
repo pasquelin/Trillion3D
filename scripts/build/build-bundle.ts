@@ -7,7 +7,7 @@
 import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { build, type BuildOptions } from 'esbuild'
-import { CHUNK_PREFIX, foldPlugin } from './bundle-fold.ts'
+import { CHUNK_PREFIX, CORE_ENTRY, foldPlugin } from './bundle-fold.ts'
 import { BUNDLE_SOURCES, bundleSources } from './core-sources.ts'
 import { BUILT_RESOURCES } from './built-resources.ts'
 
@@ -46,17 +46,36 @@ export function cleanBundle(dist: string) {
     if (entry.isFile() && written(entry.name)) rmSync(join(dist, entry.name))
 }
 
-/**
- * `source`, a minified bundle file, without the comment lines of its shader texts (WGSL),
- * the one place a line of minified code starts: the shader compiler never reads them, so the
- * device builds the very same program, and a page downloads none of them. A line holding a
- * backtick, a `$` or a backslash (an escape, which may be a line break), starting `//#` (the
- * source map's URL) or `//!`, ending a block comment it may sit in, or naming a licence is kept.
- * Every line keeps its place: the source map stays true.
- */
+/** A character a shader comment line may hold: none of a backtick, a `$` or a backslash (an
+ *  escape, which may be a line break), but an escaped backtick; never the start of a nested
+ *  block comment's opening or closing. */
+const COMMENT_CHAR = String.raw`(?:(?!\*\/|\/\*)[^\n\x60$\\]|\\\x60)`
+
+/** A block comment of a shader text (WGSL) from a line's start to a line's end, `/*!` apart. */
+const SHADER_COMMENT_BLOCK = new RegExp(
+  String.raw`\n[ \t]*\/\*(?!!)(?:${COMMENT_CHAR}|\n)*?\*\/[ \t]*(?=\n)`,
+  'g',
+)
 const SHADER_COMMENT_LINE =
   /\n[ \t]*\/\/(?![#!]|[^\n]*(?:@license|@preserve|\*\/))[^\n`$\\]*(?=\n)/g
-export const stripShaderComments = (source: string) => source.replace(SHADER_COMMENT_LINE, '\n')
+const LICENCE = /@license|@preserve/
+
+/**
+ * `source`, a minified bundle file, without the comments of its shader texts (WGSL) that fill
+ * their lines, the one place a line of minified code starts: the block comments from a line's
+ * start to a line's end (`SHADER_COMMENT_BLOCK`), then the comment lines. The shader compiler
+ * never reads them, so the device builds the very same program, and a page downloads none of them.
+ * A line holding a backtick, a `$` or a backslash (an escaped backtick apart), starting `//#` (the
+ * source map's URL) or `//!`, ending a block comment it may sit in, or naming a licence is kept,
+ * so is a block comment that nests another, opens with `/*!` or names a licence. Every line keeps
+ * its place: the source map stays true.
+ */
+export const stripShaderComments = (source: string) =>
+  source
+    .replace(SHADER_COMMENT_BLOCK, (block) =>
+      LICENCE.test(block) ? block : block.replace(/[^\n]+/g, ''),
+    )
+    .replace(SHADER_COMMENT_LINE, '\n')
 
 /** Run by `build.ts` after `cleanBundle`, which the build provenance needs first. */
 async function buildBundle(dist: string) {
@@ -73,7 +92,7 @@ async function buildBundle(dist: string) {
   const [core] = await Promise.all([
     build({
       ...common,
-      entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(dist, 'sdk/browser.js') },
+      entryPoints: { [BUNDLE_ENTRY.replace(/\.js$/, '')]: join(dist, CORE_ENTRY) },
       splitting: true,
       chunkNames: `${CHUNK_PREFIX}[name]-[hash]`,
       plugins: [foldPlugin(dist)],

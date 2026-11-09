@@ -159,6 +159,7 @@ export const WHY_CAUSES = [
   // The resources revision.
   'skyQuality',
   'skyCubeLanded',
+  'blueNoiseLanded',
   'taaLevel',
   'taaRigged',
   'vertexPoolGrown',
