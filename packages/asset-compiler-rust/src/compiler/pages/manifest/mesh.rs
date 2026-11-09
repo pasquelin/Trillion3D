@@ -36,14 +36,26 @@ const HLOD_STAGES: [&str; 7] = [
     "hlodMaxActorTriangles",
 ];
 
+/// The HLOD cells a run built and those the compile cache kept (`hlod/chain/builds/store.rs`), the
+/// meshes its merged cells laid out and those whose unwrap they made (`merge::Lays`): what it found
+/// already made, never what it wrote — a full and an incremental build of one world write the
+/// same bytes.
+const HLOD_REUSE: [&str; 4] = [
+    "hlodCellsBuilt",
+    "hlodCellsKept",
+    "hlodUnwrapsAsked",
+    "hlodUnwrapsMade",
+];
+
 /// Whether the metric `name` is what a run measured of itself — a time, its memory peak,
-/// its settings — rather than what it built: the head leaves it to the run's result and
-/// pointer.
+/// its settings, what it found already built — rather than what it built: the head leaves it to
+/// the run's result and pointer.
 pub(super) fn is_run_measure(name: &str) -> bool {
     name.ends_with("Ms")
         || name == "peakRssBytes"
         || RUN_SETTINGS.contains(&name)
         || HLOD_STAGES.contains(&name)
+        || HLOD_REUSE.contains(&name)
 }
 
 /// The mesh pages of a compile, written before the tables whose region pages name them.

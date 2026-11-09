@@ -2,11 +2,15 @@
 //! for one mesh — its cards — is stored under a key that names every input of its build, so
 //! that a later compilation of the same mesh with the same settings reads it instead of building
 //! it again. The folder is the compiler's own: a result is never read by a compiler of another
-//! implementation (`prune` removes theirs), whatever the key.
+//! implementation (`prune` removes theirs), whatever the key. A kind whose results only the last
+//! compilations read — an HLOD cell's actors — keeps those alone (`prune_kind`).
 use crate::compiler::cache::storage::{atomic, native_dir};
 use crate::Result;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+pub(crate) mod record;
 
 /// The folder of the derived results of every implementation, in the cache.
 fn derived_dir(cache: &Path) -> PathBuf {
@@ -44,6 +48,32 @@ impl Derived {
             }
         }
     }
+}
+
+/// Removes this implementation's results of `kind` whose key `keep` does not name: the results
+/// and the bytes removed.
+pub(crate) fn prune_kind(
+    cache: &Path,
+    kind: &str,
+    keep: &BTreeSet<String>,
+) -> Result<(usize, u64)> {
+    let folder = Derived::new(cache).root.join(kind);
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Ok((0, 0));
+    };
+    let (mut removed, mut bytes) = (0, 0);
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        let key = name.to_str().and_then(|name| name.strip_suffix(".bin"));
+        if key.is_some_and(|key| keep.contains(key)) {
+            continue;
+        }
+        bytes += entry.metadata().map_or(0, |meta| meta.len());
+        fs::remove_file(entry.path())?;
+        removed += 1;
+    }
+    Ok((removed, bytes))
 }
 
 /// Removes the derived results of the other implementations of the compiler.

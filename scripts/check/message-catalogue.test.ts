@@ -35,6 +35,8 @@ const NOT_MESSAGES = new Set([
   // The file name of a two-channel ETC2-family level (`texture/blocks.rs`).
   'eac-rg',
   'hdr-radiance-rgbe-1',
+  // The kind an HLOD cell's job is kept under in the compile cache (`hlod/chain/builds/store.rs`).
+  'hlod-cell',
   // The oracle's discarded decode failure (`oracle/materials.rs`): a texture it leaves out of a
   // mean.
   'image-undecodable',

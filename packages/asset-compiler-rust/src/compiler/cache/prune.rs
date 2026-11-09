@@ -56,29 +56,50 @@ fn unreadable(e: impl Display) -> CompilerError {
         format!("Cached manifest binary is not readable by this compiler: {e}"),
     )
 }
-/// What the key just published or proved still needs: its objects and the chains whose baked
-/// levels it reads — their keys (`GateSheet::key`). Everything else of the cache may go.
+/// The keys of the HLOD cells a published manifest's world read (`hlod::chain::CELL_KEYS`): the
+/// one rule of which cells of the compile cache a manifest keeps.
+pub(crate) fn cell_keys(manifest: &Value) -> BTreeSet<String> {
+    let keys = manifest["worldRoots"][crate::hlod::chain::CELL_KEYS].as_array();
+    let keys = keys.into_iter().flatten().filter_map(Value::as_str);
+    keys.map(str::to_owned).collect()
+}
+
+/// What the key just published or proved still needs: its objects, the chains whose baked
+/// levels it reads — their keys (`GateSheet::key`) — and the HLOD cells its world read
+/// (`cell_keys`). Everything else of the cache may go.
 pub(crate) struct Keep {
     pub objects: BTreeSet<String>,
     pub textures: BTreeSet<String>,
+    pub cells: BTreeSet<String>,
 }
 impl Keep {
-    /// What a result just published names: its objects and the chain keys of its previews.
+    /// What a result just published names: its objects, the chain keys of its previews and its
+    /// HLOD cells.
     pub fn of_result(result: &Value, previews: &[crate::texture::TexturePreview]) -> Self {
         let mut objects = BTreeSet::new();
         referenced_objects(result, &mut objects);
         let textures = previews.iter().map(|p| p.sha256.clone()).collect();
-        Self { objects, textures }
+        let cells = cell_keys(result);
+        Self {
+            objects,
+            textures,
+            cells,
+        }
     }
     /// What a published manifest and its sidecars name, for a scope this job does
-    /// not touch: the objects in the manifest and the chains in the sidecar columns
-    /// (`baked_chains`).
+    /// not touch: the objects in the manifest, the chains in the sidecar columns
+    /// (`baked_chains`) and its HLOD cells.
     pub fn named_by(paged: &Paged) -> Result<Self> {
         let mut objects = BTreeSet::new();
         referenced_objects(&paged.manifest, &mut objects);
         let chains = baked_chains(paged).map_err(unreadable)?;
         let textures = chains.into_iter().map(|level| level.sha256).collect();
-        Ok(Self { objects, textures })
+        let cells = cell_keys(&paged.manifest);
+        Ok(Self {
+            objects,
+            textures,
+            cells,
+        })
     }
 }
 /// Objects and image fingerprints named by a scope that is not recompiled. Without
@@ -93,6 +114,7 @@ fn other_scope(dir: &Path, keep: &mut Keep) -> Result<()> {
     let named = Keep::named_by(&paged)?;
     keep.objects.extend(named.objects);
     keep.textures.extend(named.textures);
+    keep.cells.extend(named.cells);
     Ok(())
 }
 
@@ -106,6 +128,47 @@ pub(crate) fn prune_cache(
     progress: &(impl Fn(Value) + Sync),
 ) -> Result<Value> {
     let native = native_dir(&o.cache);
+    let mut removed_keys = remove_other_keys(o, key, &native, &mut keep)?;
+    // Stale FBX/OBJ imports: keep the one this compile read, drop the others.
+    let imports = imports_dir(&o.cache);
+    if o.source.starts_with(&imports) {
+        if let Ok(entries) = fs::read_dir(&imports) {
+            for entry in entries {
+                let entry = entry?;
+                if entry.file_type()?.is_dir() && entry.path() != o.source {
+                    fs::remove_dir_all(entry.path())?;
+                    removed_keys += 1;
+                }
+            }
+        }
+    }
+    remove_scratch(&o.cache)?;
+    crate::support::derived::prune(&o.cache)?;
+    let (removed_objects, removed_bytes, kept_objects) = prune_objects(&o.cache, &keep.objects)?;
+    let (removed_textures, texture_bytes) =
+        super::prune_textures::prune_textures(&native, &keep.textures)?;
+    // The HLOD cells no surviving manifest's world read: an object moved since, its cells' old
+    // jobs.
+    let cell_kind = crate::hlod::chain::HLOD_CELL_KIND;
+    let (removed_cells, cell_bytes) =
+        crate::support::derived::prune_kind(&o.cache, cell_kind, &keep.cells)?;
+    let summary = json!({"removedKeys":removed_keys,"removedObjects":removed_objects,"removedBytes":removed_bytes,"keptObjects":kept_objects,
+        "removedTextures":removed_textures,"removedTextureBytes":texture_bytes,
+        "removedHlodCells":removed_cells,"removedHlodCellBytes":cell_bytes});
+    if removed_keys > 0 || removed_objects > 0 || removed_textures > 0 || removed_cells > 0 {
+        progress(
+            json!({"phase":"prune","completed":1,"total":1,"removedKeys":removed_keys,"removedObjects":removed_objects,"removedBytes":removed_bytes,
+            "removedTextures":removed_textures,"removedTextureBytes":texture_bytes,
+            "removedHlodCells":removed_cells,"removedHlodCellBytes":cell_bytes}),
+        );
+    }
+    Ok(summary)
+}
+
+/// Removes every key of each scope of the cache's `native` folder but the one its pointer names —
+/// this scope's `key`, just written —, what the other scope names read into `keep` first
+/// (`other_scope`): the keys removed.
+fn remove_other_keys(o: &Options, key: &str, native: &Path, keep: &mut Keep) -> Result<usize> {
     let mut removed_keys = 0usize;
     for scope in crate::shared_math::abi::SCOPES {
         let dir = native.join(scope);
@@ -126,7 +189,7 @@ pub(crate) fn prune_cache(
         // and texture levels it still uses.
         if scope != o.scope {
             if let Some(name) = current.as_deref() {
-                other_scope(&dir.join(name), &mut keep)?;
+                other_scope(&dir.join(name), keep)?;
             }
         }
         for entry in entries {
@@ -142,31 +205,20 @@ pub(crate) fn prune_cache(
             }
         }
     }
-    // Stale FBX/OBJ imports: keep the one this compile read, drop the others.
-    let imports = imports_dir(&o.cache);
-    if o.source.starts_with(&imports) {
-        if let Ok(entries) = fs::read_dir(&imports) {
-            for entry in entries {
-                let entry = entry?;
-                if entry.file_type()?.is_dir() && entry.path() != o.source {
-                    fs::remove_dir_all(entry.path())?;
-                    removed_keys += 1;
-                }
-            }
-        }
-    }
-    remove_scratch(&o.cache)?;
-    crate::support::derived::prune(&o.cache)?;
-    let mut removed_objects = 0usize;
-    let mut removed_bytes = 0u64;
-    let mut kept_objects = 0usize;
-    if let Ok(entries) = fs::read_dir(objects_dir(&o.cache)) {
+    Ok(removed_keys)
+}
+
+/// Removes every object of the cache at `cache` that `keep` names not: the objects and the bytes
+/// removed, and the objects kept.
+fn prune_objects(cache: &Path, keep: &BTreeSet<String>) -> Result<(usize, u64, usize)> {
+    let (mut removed_objects, mut removed_bytes, mut kept_objects) = (0usize, 0u64, 0usize);
+    if let Ok(entries) = fs::read_dir(objects_dir(cache)) {
         for entry in entries {
             let entry = entry?;
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
             let digest = name.trim_end_matches(".bin");
-            if keep.objects.contains(digest) {
+            if keep.contains(digest) {
                 kept_objects += 1;
             } else {
                 removed_bytes += entry.metadata().map(|m| m.len()).unwrap_or(0);
@@ -175,15 +227,5 @@ pub(crate) fn prune_cache(
             }
         }
     }
-    let (removed_textures, texture_bytes) =
-        super::prune_textures::prune_textures(&native, &keep.textures)?;
-    let summary = json!({"removedKeys":removed_keys,"removedObjects":removed_objects,"removedBytes":removed_bytes,"keptObjects":kept_objects,
-        "removedTextures":removed_textures,"removedTextureBytes":texture_bytes});
-    if removed_keys > 0 || removed_objects > 0 || removed_textures > 0 {
-        progress(
-            json!({"phase":"prune","completed":1,"total":1,"removedKeys":removed_keys,"removedObjects":removed_objects,"removedBytes":removed_bytes,
-            "removedTextures":removed_textures,"removedTextureBytes":texture_bytes}),
-        );
-    }
-    Ok(summary)
+    Ok((removed_objects, removed_bytes, kept_objects))
 }

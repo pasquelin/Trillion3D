@@ -18,14 +18,16 @@ pub(crate) use pieces::{traceable, Piece, Sources};
 
 /// The source materials, by glTF material, with every texture's chain, in texture order, and how
 /// the engine draws each beside what its surface holds (`Drawn`); the chains on the device once a
-/// bake asks for them, destroyed with it (`gpu::chains`); and the compile's cancel token, which a
-/// bake reads between its GPU submissions.
+/// bake asks for them, destroyed with it (`gpu::chains`); the compile's cancel token, which a
+/// bake reads between its GPU submissions; and the coordinates its merged cells lay their meshes
+/// at, made once for every cell laying them (`merge::Lays`).
 pub(crate) struct Library {
     surfaces: BTreeMap<Option<u64>, Surface>,
     drawn: BTreeMap<Option<u64>, Drawn>,
     pub(super) chains: Vec<Arc<Texels>>,
     pub(super) resident: Mutex<Option<Arc<Pages>>>,
     pub cancelled: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) lays: crate::hlod::flatten::merge::Lays,
 }
 
 /// How the engine draws a material beside what its surface holds: how the samplers of the
@@ -90,6 +92,40 @@ fn wraps_word(modes: [[u32; 2]; SLOTS.len()]) -> u32 {
         .fold(0, |word, (slot, [u, v])| word | (u | v << 2) << (4 * slot))
 }
 
+/// The chain of each texture of `wanted` of the source `source` in the atlas kind it is read in,
+/// each kind's textures decoded as many at once as the job `o` admits (`texture/admission.rs`,
+/// `decode_admitted`): the decodes in flight fit the allowance less `reserved`. Each kind once,
+/// however many slots read it; a texture whose image does not decode has none.
+fn decoded_chains(
+    source: (&Value, &[u8], &Path),
+    wanted: &BTreeSet<(u64, AtlasKind)>,
+    (o, reserved): (&crate::Options, usize),
+) -> crate::Result<BTreeMap<(u64, AtlasKind), Arc<Texels>>> {
+    let g = source.0;
+    let kinds: BTreeSet<AtlasKind> = SLOTS.iter().map(|&(_, kind)| kind).collect();
+    let mut chains: BTreeMap<(u64, AtlasKind), Arc<Texels>> = BTreeMap::new();
+    for kind in kinds {
+        let pairs: Vec<(u64, usize)> = (wanted.iter())
+            .filter(|(_, k)| *k == kind)
+            .filter_map(|&(texture, _)| {
+                let entry = g.pointer(&format!("/textures/{texture}"))?;
+                Some((texture, texture_image(entry)? as usize))
+            })
+            .collect();
+        let images: Vec<usize> = pairs.iter().map(|&(_, image)| image).collect();
+        let decoded =
+            crate::texture::admission::decode_admitted(o, reserved, source, &images, |image| {
+                chain_of(source, image, kind)
+            })?;
+        for ((texture, _), texels) in pairs.iter().zip(decoded) {
+            if let Some(texels) = texels {
+                chains.insert((*texture, kind), Arc::new(texels));
+            }
+        }
+    }
+    Ok(chains)
+}
+
 impl Library {
     /// The materials `materials` of `g`, each texture's image read from `bin` or under
     /// `image_root` and decoded once by the one image decoder (`plugins::image::decode`), whatever
@@ -117,33 +153,7 @@ impl Library {
                 }
             }
         }
-        // Each kind's textures decoded as many at once as the job admits (`texture/
-        // admission.rs`, `decode_admitted`): the decodes in flight fit the allowance less `reserved`.
-        // Each kind once, however many slots read it.
-        let kinds: BTreeSet<AtlasKind> = SLOTS.iter().map(|&(_, kind)| kind).collect();
-        let mut chains: BTreeMap<(u64, AtlasKind), Arc<Texels>> = BTreeMap::new();
-        for kind in kinds {
-            let pairs: Vec<(u64, usize)> = (wanted.iter())
-                .filter(|(_, k)| *k == kind)
-                .filter_map(|&(texture, _)| {
-                    let entry = g.pointer(&format!("/textures/{texture}"))?;
-                    Some((texture, texture_image(entry)? as usize))
-                })
-                .collect();
-            let images: Vec<usize> = pairs.iter().map(|&(_, image)| image).collect();
-            let decoded = crate::texture::admission::decode_admitted(
-                o,
-                reserved,
-                source,
-                &images,
-                |image| chain_of(source, image, kind),
-            )?;
-            for ((texture, _), texels) in pairs.iter().zip(decoded) {
-                if let Some(texels) = texels {
-                    chains.insert((*texture, kind), Arc::new(texels));
-                }
-            }
-        }
+        let chains = decoded_chains(source, &wanted, (o, reserved))?;
         let surfaces = materials
             .iter()
             .map(|&id| {
@@ -165,6 +175,7 @@ impl Library {
             chains: chains.into_values().collect(),
             resident: Mutex::new(None),
             cancelled: o.cancelled.clone(),
+            lays: crate::hlod::flatten::merge::Lays::new(o.ram_budget_bytes()),
         })
     }
 
