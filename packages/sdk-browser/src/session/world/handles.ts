@@ -17,11 +17,8 @@ import type { HlodCellInfo } from '../../diagnostic/world/hlodCellInfo.ts'
 import type { HlodHit } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
-import {
-  resolveMeshEdges,
-  type MeshEdges,
-  type MeshEdgesOptions,
-} from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
+import type { MeshEdges, MeshEdgesOptions } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
+import { resolveMeshEdges } from './meshEdgesOption.ts'
 
 /**
  * `world.diagnostic`: the view mode, applied to every session the world opens, and the world's

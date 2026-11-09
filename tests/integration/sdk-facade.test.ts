@@ -248,7 +248,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // TracePoint), browser only: its code a family of its own.
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
   // A model's record names its one cell, read at its first copies (ModelCell), browser only.
-  assert.equal(inventory.exports.length, 1110)
+  // A line or dot guide's handle rewrites it in place (GuideShapeHandle), browser only, and the
+  // edges a world lays over its view name their options and their held form in both conditions
+  // (MeshEdgesOptions, MeshEdges).
+  assert.equal(inventory.exports.length, 1113)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with
