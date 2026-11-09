@@ -13,9 +13,10 @@ display curve, controls, pools and page cache; each session creates through its 
 tag names it in every label, and its ledger counts what it made beside the device's shared caches
 (`gpu/core/sessionHandle.ts`, `gpu/core/deviceLedger.ts`). A session closing destroys what its
 handle made and nothing of another's (`sweepSession`); errors go to the session their labels name
-(`gpu/core/deviceOwners.ts`), the retire list keeps what another session's open encoders may still
-bind (`gpu/core/frameRetire.ts`). A world's `world.budget.gpu` holds its session's own allocations
-and the device's shared caches, never another world's.
+(`gpu/core/deviceOwners.ts`), and one that names none (the page's own work on its device) is a
+warning, `gpu-unowned-error`, that closes no world; the retire list keeps what another session's
+open encoders may still bind (`gpu/core/frameRetire.ts`). A world's `world.budget.gpu` holds its
+session's own allocations and the device's shared caches, never another world's.
 
 A loss reaches every world on the device: the device is destroyed at once, each world's session
 hears it and closes, and each reopens on the next device, asked once for all of them after the

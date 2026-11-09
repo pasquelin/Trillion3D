@@ -91,8 +91,8 @@ test("a session released inside a validation scope closes it: the next one's err
   assert.equal(await first.device.popErrorScope(), null)
   assert.equal(gpu.scopes.length, 0)
   const next = deviceOwner()
-  claimGpuDevice(gpu.device, next)
-  gpu.raise('[Queue] Submit failed')
+  const { tag } = claimGpuDevice(gpu.device, next)
+  gpu.raise(`[Queue] Submit failed.\n - While calling [Queue].Submit([[CommandBuffer "${tag}"]])`)
   assert.deepEqual(next.reasons, ['uncaptured-error'])
 })
 

@@ -96,14 +96,17 @@ export function deviceOwner() {
   const errors: string[] = [],
     reasons: string[] = [],
     closed: string[] = [],
+    unowned: string[] = [],
     losses: string[] = []
   return {
     errors,
     reasons,
     closed,
+    unowned,
     losses,
     error: (message: string, reason: string) => (errors.push(message), reasons.push(reason)),
     closedError: (message: string) => closed.push(message),
+    unownedError: (message: string) => unowned.push(message),
     lost: (info: { reason: string }) => losses.push(info.reason),
   }
 }

@@ -26,7 +26,7 @@ test("an error of a closed session's object is a warning, never the next one's l
   assert.deepEqual([first.errors, second.errors], [[], []])
   assert.equal(second.closed.length, 2)
   assert.equal(warned.mock.callCount(), 2, 'one line per error')
-  // One of its own objects, or one no tag names: the live session's.
+  // One of its own objects: the live session's.
   next.device.createTexture({
     size: [1, 1],
     format: 'r8unorm',
@@ -34,9 +34,33 @@ test("an error of a closed session's object is a warning, never the next one's l
   })
   const mine = gpu.labels.at(-1)!
   gpu.raise(`[TextureView of Texture "${mine}"] is invalid`)
-  gpu.raise('[Queue] Submit failed')
-  assert.deepEqual(second.reasons, ['uncaptured-error', 'uncaptured-error'])
+  assert.deepEqual(second.reasons, ['uncaptured-error'])
   assert.deepEqual(first.errors, [])
+})
+
+test('an error naming no session is a warning to every live one, and abandons none', async (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const gpu = fakeDevice(BACKEND),
+    { device } = gpu
+  // Two worlds on one device (the engine's, or the page's given to both).
+  const [left, right] = [deviceOwner(), deviceOwner()]
+  const [leftClaim] = [claimGpuDevice(device, left), claimGpuDevice(device, right)]
+  // The page's own work on its device, a canvas configured on the device itself: no tag.
+  gpu.raise('[Queue] Submit failed')
+  gpu.raise('Out of memory', new GPUOutOfMemoryError('Out of memory'))
+  assert.deepEqual([left.errors, right.errors], [[], []], 'no world abandons its device')
+  assert.deepEqual(right.unowned, ['[Queue] Submit failed', 'Out of memory'])
+  assert.deepEqual(left.unowned, right.unowned)
+  assert.equal(warned.mock.callCount(), 2, 'one line per error')
+  // What names one world's object is that world's alone, each world once.
+  leftClaim.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE, label: 'lane' })
+  const lane = gpu.labels.at(-1)!
+  gpu.raise(`[Buffer "${lane}"] is invalid.\n - While calling [Buffer "${lane}"].Unmap().`)
+  assert.deepEqual([left.reasons, right.errors], [['uncaptured-error'], []])
+  // The device's own loss reaches every world.
+  gpu.lose({ reason: 'unknown', message: 'driver reset' })
+  await Promise.resolve()
+  assert.deepEqual([left.losses, right.losses], [['unknown'], ['unknown']])
 })
 
 test('with no session live, the last error of a closed one waits for the next claim', (t) => {
@@ -65,13 +89,15 @@ test("running out of memory is the live sessions' loss, unless it names a closed
   const first = deviceOwner(),
     second = deviceOwner()
   const closing = claimGpuDevice(device, first)
-  claimGpuDevice(device, second)
+  const live = claimGpuDevice(device, second)
   closing.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE, label: 'pages' })
   const old = gpu.labels.at(-1)!
   closing.release()
   const named = `[Buffer "${old}"] out of memory`
   gpu.raise(named, new GPUOutOfMemoryError(named))
-  gpu.raise('Out of memory', new GPUOutOfMemoryError('Out of memory'))
+  live.device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE, label: 'pages' })
+  const own = `[Buffer "${gpu.labels.at(-1)!}"] out of memory`
+  gpu.raise(own, new GPUOutOfMemoryError(own))
   assert.deepEqual([second.reasons, second.closed.length], [['out-of-memory'], 1])
 })
 

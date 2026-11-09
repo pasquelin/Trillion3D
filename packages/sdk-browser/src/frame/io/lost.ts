@@ -96,7 +96,9 @@ export function markWebgpuLost(
  * Claims `device` for the backend (`gpu/core/deviceOwners.ts`). An uncaptured error of its own
  * abandons the device: what follows would draw on a state no one knows, so it is reported once,
  * as the loss it is, with the error's text — reason `uncaptured-error`, or `out-of-memory`. An
- * error of a closed session is not its own: said under `gpu-closed-session-error`, as a warning.
+ * error of a closed session is not its own: said under `gpu-closed-session-error`, as a warning;
+ * nor is one that names no session — the page's own on its device, say —: said under
+ * `gpu-unowned-error`, as a warning, with its reason. Neither abandons the device.
  */
 export function claimWebgpuDevice(
   rt: Pick<WebgpuPagesRuntime, 'run' | 'gpu' | 'diag'>,
@@ -107,6 +109,12 @@ export function claimWebgpuDevice(
     closedError: (message) =>
       rt.diag.engineDiagnostic('gpu-closed-session-error', 'WebGPU error of a closed session', {
         kind: 'warning',
+        message,
+      }),
+    unownedError: (message, reason) =>
+      rt.diag.engineDiagnostic('gpu-unowned-error', 'WebGPU error naming no session', {
+        kind: 'warning',
+        reason,
         message,
       }),
     lost: (info) => {

@@ -99,6 +99,29 @@ test('a force, a torque and a written spin reach the host; detached, they reach 
   assert.deepEqual([...detached.angularVelocity.elements], [1, 2, 3], 'kept')
 })
 
+test('a push or a velocity not finite is refused by name before it reaches the host', () => {
+  const body = new ObjectPhysics('dynamic'),
+    { calls, value } = host()
+  body._host = value
+  const at = { x: 0, y: 0, z: 0 }
+  const refused = (push: () => unknown, field: string) =>
+    assert.throws(push, (error: unknown) => {
+      assert.ok(error instanceof RangeError)
+      assert.match(error.message, new RegExp(`^A body's ${field} is three finite numbers`))
+      return true
+    })
+  refused(() => body.applyImpulse(0, Number.NaN, 0), 'impulse')
+  refused(() => body.applyImpulse({ x: Infinity, y: 0, z: 0 }), 'impulse')
+  refused(() => body.applyForce({ x: 0, y: 0, z: Number.NaN }), 'force')
+  refused(() => body.applyForce(at, { x: 0, y: -Infinity, z: 0 }), 'force point')
+  refused(() => body.applyTorque({ x: Number.NaN, y: 0, z: 0 }), 'torque')
+  refused(() => body.angularVelocity.set(0, Number.NaN, 0), 'angularVelocity')
+  refused(() => (body.velocity.z = Infinity), 'velocity')
+  assert.deepEqual(calls, [], 'the simulation is handed none of them')
+  // Detached, refused all the same: the page learns of it where it wrote it.
+  refused(() => new ObjectPhysics('dynamic').applyTorque({ x: 0, y: Infinity, z: 0 }), 'torque')
+})
+
 test('the spin is read beside the velocity from the last step of its slot: its last three numbers', () => {
   const body = new ObjectPhysics('dynamic'),
     { value } = host()

@@ -153,3 +153,65 @@ test('with physics the arm sweeps from the eye to the camera and stops where the
   assert.equal(asked.length, 2)
   controls.dispose()
 })
+
+test('in a still world, a setting that moves the camera asks the frame that shows it', () => {
+  const { camera, controls, live, redraws } = standing()
+  const asks = (write: () => void) => {
+    const before = redraws()
+    write()
+    return redraws() - before
+  }
+  assert.equal(
+    asks(() => live(1)),
+    0,
+    'at rest, still',
+  )
+  assert.equal(
+    asks(() => (controls.armCollision = false)),
+    1,
+  )
+  assert.equal(
+    asks(() => (controls.armLength = 4)),
+    1,
+    'the arm stretched',
+  )
+  live(1 / 60)
+  assert.deepEqual(at(camera), [0, EYE, 4], 'drawn at the frame it asked')
+  assert.equal(
+    asks(() => (controls.armLength = 4)),
+    0,
+    'the same length again asks nothing',
+  )
+  assert.equal(
+    asks(() => (controls.armOffset = [0.5, 0, 0])),
+    1,
+  )
+  assert.equal(
+    asks(() => (controls.armPitch = -0.5)),
+    1,
+  )
+  assert.equal(
+    asks(() => (controls.armLagSpeed = 4)),
+    1,
+  )
+  assert.equal(
+    asks(() => (controls.eyeHeight = 1.2)),
+    1,
+    'the body too',
+  )
+  // Its hooks and an input asking no move place nothing; a paused character moves nothing.
+  assert.equal(
+    asks(() => (controls.onLand = () => {})),
+    0,
+  )
+  assert.equal(
+    asks(() => (controls.input = {})),
+    0,
+  )
+  controls.enabled = false
+  assert.equal(
+    asks(() => (controls.armLength = 2)),
+    0,
+  )
+  controls.dispose()
+})

@@ -51,6 +51,8 @@ export async function pushRig(gravity = 0) {
   writer.gravity([0, -gravity, 0])
   return {
     clock,
+    /** The bodies, for a test that makes one again as the session does (`remake`, `removeAt`). */
+    bodies,
     /** A dynamic unit cube of `CUBE_MASS` at `x, y, z`, losing no speed nor spin by itself, made
      *  with `options` over that. */
     cube(x = 0, y = 0, z = 0, options: PhysicsBodyOptions = {}) {

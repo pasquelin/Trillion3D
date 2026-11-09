@@ -65,7 +65,9 @@ frame waiting on a shadow pool or frame targets is held. `gpu-out-of-memory` nam
 
 A lost device is recovered without a reload, every world drawing on it reopened on the next one
 (a page's own device, `WorldOptions.device`, is not asked again: its worlds fail by name,
-`WEBGPU_LOST`). Each reopen is said once as `session-reopen`: `cause` (`device-lost` or
+`WEBGPU_LOST`). A WebGPU error naming no world's object (the page's own work on its device) loses
+nothing: each world on the device says it as `gpu-unowned-error` (`kind: 'warning'`, `reason`,
+`message`). Each reopen is said once as `session-reopen`: `cause` (`device-lost` or
 `option`), `durationMs`, `framesWithoutImage`, `keptPages`. Scene content gained joins in
 place; lost, it is parked. What cannot (a pool or pass the device refuses, a picture resized past
 the texture budget) is said once as `content-refused` (`kind: 'error'`, `what`, `reason`).

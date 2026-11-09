@@ -65,12 +65,14 @@ centerOfMassOffset, inertiaScale, startAwake }`.
   the body turns about it, inertia moved there by the parallel-axis theorem); `inertiaScale`
   (`[x, y, z]`, the inertia of the shape stretched so at the same mass: 2 along x turns it 2.5×
   harder about y and z); `startAwake` (`true`; `false`: asleep in the air until touched, pushed or
-  `wake()`d). Out of range: `RangeError` (`bodyInstance.test.ts`). Forms read these structured
+  `wake()`d, at its first making only: made again for a new scale, mass or parent, it is awake).
+  Out of range: `RangeError` (`bodyInstance.test.ts`). Forms read these structured
   fields, `damping` and an object's `lightingChannels`, `customDepthStencilWriteMask`,
   `shadowCapsules` from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`).
 - **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `angularVelocity`
   (rad/s, world axes; read: last step's; write: spin, zero stops it), `applyImpulse(x, y, z)`,
-  `wake()`, `asleep`.
+  `wake()`, `asleep`. A velocity, impulse, force, force point or torque with a component not
+  finite: `RangeError` naming it, before the simulation sees it (`objectPhysicsHost.test.ts`).
 - **Forces.** `applyForce(force, point?)` (N, world frame; through `point` it turns the body too)
   and `applyTorque(torque)` (N·m) act over the simulated time of the frame that sends them, as
   the impulse `force × seconds` before its steps: applied each frame, the same push at any frame

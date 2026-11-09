@@ -24,6 +24,14 @@ export interface ContactEvent {
 /** The events a body reports: first touch with an impulse (`contact`), and touch begun or ended. */
 export type ContactEventName = 'contact' | 'enter' | 'leave'
 
+/** Refuses three numbers not all finite, naming the body's `field`, before anything reaches the
+ *  simulation: a NaN or an infinity there is a body diverged, which the module drops. */
+function assertFinite(field: string, x: number, y: number, z: number) {
+  if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)))
+    throw new RangeError(`A body's ${field} is three finite numbers: ${x}, ${y}, ${z}.`)
+}
+const assertFiniteXyz = (field: string, { x, y, z }: XYZLike) => assertFinite(field, x, y, z)
+
 /** The world's side of a body: what a write on `obj.physics` asks of the simulation. */
 export interface PhysicsHost {
   /** A setting the body was created with changed: it is created again. */
@@ -120,10 +128,17 @@ export class ObjectPhysics {
     this._gravityScale = o.gravityScale ?? 1
     this._friction = o.friction
     this._restitution = o.restitution
-    listen(this._velocity, () => this._host?.velocity(this))
-    listen(this._spin, () => this._host?.angularVelocity(this))
+    listen(this._velocity, () => {
+      assertFiniteXyz('velocity', this._velocity)
+      this._host?.velocity(this)
+    })
+    listen(this._spin, () => {
+      assertFiniteXyz('angularVelocity', this._spin)
+      this._host?.angularVelocity(this)
+    })
   }
-  /** Linear velocity, m/s, as the last step left it; write it to launch the body. */
+  /** Linear velocity, m/s, as the last step left it; write it to launch the body (`RangeError`
+   *  on a component not finite, as every push of the body). */
   get velocity(): Vector3 {
     this.read()
     return this._velocity
@@ -210,9 +225,10 @@ export class ObjectPhysics {
     this._host?.tune(this)
   }
   /** Pushes the body at once, an impulse in N·s through its centre of mass; wakes it. */
-  applyImpulse(x: number | { x: number; y: number; z: number }, y = 0, z = 0) {
-    if (typeof x === 'number') this._host?.impulse(this, x, y, z)
-    else this._host?.impulse(this, x.x, x.y, x.z)
+  applyImpulse(x: number | { x: number; y: number; z: number }, y = 0, z = 0): void {
+    if (typeof x !== 'number') return this.applyImpulse(x.x, x.y, x.z)
+    assertFinite('impulse', x, y, z)
+    this._host?.impulse(this, x, y, z)
   }
   /**
    * Pushes the body with a force in N, world frame, through world `point` — which turns it too — or
@@ -222,10 +238,13 @@ export class ObjectPhysics {
    * @example plane.physics.applyForce(thrust, wingTip)
    */
   applyForce(force: XYZLike, point?: XYZLike) {
+    assertFiniteXyz('force', force)
+    if (point) assertFiniteXyz('force point', point)
     this._host?.force(this, force, point ?? null)
   }
   /** Turns the body with a torque in N·m about the world axes, over its frame as `applyForce`. */
   applyTorque(torque: XYZLike) {
+    assertFiniteXyz('torque', torque)
     this._host?.torque(this, torque)
   }
   /** Wakes the body, asleep or not. */
