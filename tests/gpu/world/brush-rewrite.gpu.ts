@@ -1,0 +1,55 @@
+// A terrain chunk the editor rewrites during a brush stroke never stops being drawn
+// (`brushRewritePage.ts`): declared dynamic as it joins the running world, or once drawn, its
+// vertices are written in place; left static, it is cut again and draws from its old pages until
+// the new ones are resident (`session/world/seats.ts`, `handOver`). Once drawn, no frame of the
+// stroke loses it, and the settled image is a fresh open's — an edit made while its resource is
+// cut, or while the session joins it, included (`session/world/dynamic/dynamic.ts`, `make`).
+//
+//   node bench/dawn/proofs.ts tests/gpu/world/brush-rewrite.gpu.ts
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import {
+  assertSoundProof,
+  runPageProof,
+  type PageProofResult,
+} from '../../kit/device/enginePageProof.ts'
+import { assertApart, type Apart } from './appendCases.ts'
+
+type Stroked = { reds: number[]; sessions: number; apart: Apart }
+
+/** Runs `method` of the page. */
+const run = async (method: string) => {
+  const result = await runPageProof(
+    resolve(import.meta.dirname, 'brushRewritePage.ts'),
+    'brushRewrite',
+    method,
+  )
+  assertSoundProof(result)
+  return result as PageProofResult & Stroked & { cases?: (Stroked & { at: number })[] }
+}
+
+/** Once the chunk is drawn, every frame draws it whole — a hole of one page shows hundreds of
+ *  pixels of floor —, the session never opened again, and the settled image is a fresh open's. */
+function assertStroke({ reds, sessions, apart }: Stroked, name: string) {
+  const first = reds.findIndex((red) => red > 0)
+  assert.ok(first >= 0, `${name}: drawn (${reds})`)
+  for (const red of reds.slice(first))
+    assert.ok(red >= 0.99 * reds[first], `${name}: a frame lost the chunk (${reds})`)
+  assert.equal(sessions, 1, `${name}: the session was never opened again`)
+  assertApart(apart)
+}
+
+for (const [name, method] of [
+  ['declared dynamic as it joins', 'runJoined'],
+  ['declared dynamic once drawn', 'runBecomes'],
+  ['left static and cut again', 'runRecut'],
+])
+  test(`a chunk ${name} is drawn in every frame of a stroke`, async () => {
+    assertStroke(await run(method), name)
+  })
+
+test('a chunk edited once as it joins draws the edit', async () => {
+  for (const stroked of (await run('runEditedOnce')).cases!)
+    assertStroke(stroked, `edited ${stroked.at} frames after it joined`)
+})

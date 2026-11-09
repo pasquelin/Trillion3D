@@ -144,6 +144,9 @@ async function make(
   before?: Cut,
 ) {
   const held = before && dynamicOf(before)
+  // The version and corners `drawn` was read at, taken before the cut: a rewrite landing while it
+  // runs is another version, read once the resource is made.
+  const reading = { ...readingOf(geometry, drawn), version: geometry.version }
   const box = heldBox(drawn, geometry.maxBounds, held?.box)
   // Its corners unchanged, a larger box serves the same pages again: nothing is cut.
   const again = held && fits(before.drawn, drawn, box)
@@ -152,15 +155,8 @@ async function make(
   // Each page bounded by its own corners where they are now: a rewrite measures them again.
   const motion = createPageMotion(cut, new Float32Array(drawn.positions))
   const runtime = servePrimitive(cut, drawn, motion.boxes)
-  const [key, users, version] = [`dynamic:${state.serial++}`, new Set<Mesh>(), geometry.version]
-  const dynamic: DynamicHeld = {
-    ...readingOf(geometry, drawn),
-    box,
-    cut,
-    version,
-    motion,
-    reach: 0,
-  }
+  const [key, users] = [`dynamic:${state.serial++}`, new Set<Mesh>()]
+  const dynamic: DynamicHeld = { ...reading, box, cut, motion, reach: 0 }
   // A dynamic resource's vertices are rewritten in place: the engine reads them as floats.
   const host = hostGeometry(drawn)
   host.usage = 'dynamic'

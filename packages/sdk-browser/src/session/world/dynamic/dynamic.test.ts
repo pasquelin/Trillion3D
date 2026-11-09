@@ -136,6 +136,22 @@ test('a rewrite is read into the lists its resource holds: a steady frame makes 
   assert.equal(cut.drawn.positions[17], Math.fround(0.03), 'the last rewrite held')
 })
 
+test('a rewrite landing while its resource is cut is read once the cut lands, never lost', async () => {
+  const dynamic = createWorldDynamic(undefined, { cuts: 0 })
+  const plane = geometry.plane(1, 1, 3, 3),
+    read = reader(dynamic, plane)
+  const cutting = read()
+  // Once the first read took the lists, while the cut runs: the editor's single edit of a chunk
+  // that just joined, which the chunk never showed.
+  queueMicrotask(() => rewrite(plane, 5, 0.25))
+  const cut = (await cutting)!
+  assert.equal(cut.drawn.positions[17], 0, 'cut from the lists read before the rewrite')
+  assert.equal(await read(), cut, 'read again in place, nothing cut')
+  const uploads = { weigh: weighed, write: () => true, renewed: () => false }
+  assert.equal(dynamic.upload(1 << 20, uploads), 12, 'the rewritten vertex uploaded')
+  assert.equal(cut.drawn.positions[17], 0.25)
+})
+
 test('past the frame budget an upload waits for the next frame, in order, and is never dropped', async () => {
   const dynamic = createWorldDynamic(undefined, { cuts: 0 })
   const made: Cut[] = []

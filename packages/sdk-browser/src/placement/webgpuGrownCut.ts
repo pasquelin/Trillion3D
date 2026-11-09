@@ -22,6 +22,7 @@ import { growBlend, waitsForFrontDepth, waitsForRefraction } from '../blend/grow
 import { announceGrowth, replayMoves, type GrownRoots } from './growth/growthAnnounce.ts'
 import { joinDeformation, placeDeformation } from '../deformation/growth.ts'
 import { followPlacementMobility } from '../frame/render/followMobility.ts'
+import { replayRewrites } from '../frame/render/movedGeometry.ts'
 
 /** The worlds the cut takes laid out for `placements` placements: a growth into its room keeps
  *  them, one past it lays them out once more. */
@@ -93,6 +94,8 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   for (const root of added)
     if (root.placement)
       updateWebgpuPlacements(rt, root.placement.rows, root.placement.index, root.placement.index)
+  // And the vertices they draw as the host rewrote them meanwhile: bounded where they lie now.
+  replayRewrites(rt, added)
   announceGrowth(rt, added, firstRank)
   return true
 }
