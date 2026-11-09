@@ -131,7 +131,7 @@ test('a loaded model’s node takes a draw distance into the rows of the mesh it
   const models = createWorldModels(createWorldRanks()),
     { loaded, drawn } = loadedModel([{ meshes: 0 }])
   const draws = models.drawsOf(loaded)
-  const node = modelNode(drawn[0])
+  const node = modelNode(drawn[0], {})
   node.maxDrawDistance = 60
   writeModelNode(node)
   models.pose(loaded, true)

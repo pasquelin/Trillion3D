@@ -14,6 +14,7 @@ import type { ModelSession } from './modelJoin.ts'
 import type { ModelMeshSource } from './modelMeshSource.ts'
 import { placeModel } from './loadedModel.ts'
 import { paintedModel } from './placedMaterials.fixture.ts'
+import { LIVE_MS } from '../residentWait.ts'
 
 /** A world of one model placed twice, the first dressed in red paint before the world saw it. */
 async function dressedScene() {
@@ -22,11 +23,13 @@ async function dressedScene() {
   const second = placeModel(first)
   first.setMaterial('paint', material.meshStandard({ color: 0xff0000 }))
   scene.add(first, second)
-  const contents = createWorldContents(scene, createWorldNotices())
+  // The world's clock, stepped by hand.
+  const clock = { now: 0 }
+  const contents = createWorldContents(scene, createWorldNotices(), () => clock.now)
   contents.changed(scene)
   await contents.resolve()
   contents.seat()
-  return { scene, first, second, contents }
+  return { scene, first, second, contents, clock }
 }
 
 test('a session opens with the variants its placements wear, their surfaces kept', async () => {
@@ -90,4 +93,27 @@ test('a placement dressed while a session runs joins it, and is shown in it once
   contents.poses.apply(second.parent!, new Map(), contents.models, () => {})
   assert.equal(rail.rows.live[1], 1, 'shown in blue')
   assert.equal(rail.base!.rows.live[1], 0, 'its file’s rail parked')
+})
+
+test('a dress waits on its pages for the world’s steps, `LIVE_MS` of them at most', async () => {
+  const { second, contents, clock } = await dressedScene()
+  contents.plan()
+  const session: ModelSession = {
+    growsInPlace: () => true,
+    growPlacements() {},
+    addPlacements: async () => undefined,
+    sourceResident: () => false,
+  }
+  contents.seat(session)
+  second.setMaterial('trim', material.meshStandard({ color: 0x0000ff }))
+  contents.restyle(second)
+  contents.seat(session)
+  await contents.joining
+  // Each step counts 100 ms at most: a page in the background counts none.
+  let steps = 0
+  for (; steps <= LIVE_MS / 100 && contents.handOver(session); steps++) clock.now += 100
+  assert.equal(steps, LIVE_MS / 100, 'waiting while the first step and the 299 next count 29.9 s')
+  const rail = contents.models.drawsOf(second).rowed.at(-1) as ModelMeshSource
+  contents.poses.apply(second.parent!, new Map(), contents.models, () => {})
+  assert.equal(rail.rows.live[1], 1, 'worn all the same')
 })

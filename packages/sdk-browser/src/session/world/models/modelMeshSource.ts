@@ -115,12 +115,13 @@ export class ModelMeshSource implements DrawSource {
    *  none of `hides`, what the instances hide of their graph (`placementHides`) —, how it casts,
    *  and the distance it is drawn within (0: none). */
   copied(hides: ReadonlySet<Object3D>) {
-    const { drawn } = this
+    const { drawn } = this,
+      switches = offsetSwitchesOf(drawn)
     return {
       local: drawn.matrixWorld.elements,
       shown: !hides.has(drawn),
-      casting: nodeCasting(drawn),
-      distance: offsetSwitchesOf(drawn).maxDrawDistance,
+      casting: nodeCasting(drawn, switches),
+      distance: switches.maxDrawDistance,
     }
   }
   /** A larger buffer of `capacity` rows, each new one parked and drawn from the same mesh. */
@@ -147,7 +148,8 @@ export class ModelMeshSource implements DrawSource {
         multiplyMatrix4(composed, world, drawn.matrixWorld.elements),
         row * MATRIX_VALUES,
       )
-    writePlacementRow(rows, row, null, shown && !hides?.has(drawn), nodeCasting(drawn))
-    seatMaxDrawDistance(rows, row, drawn, false)
+    const switches = offsetSwitchesOf(drawn)
+    writePlacementRow(rows, row, null, shown && !hides?.has(drawn), nodeCasting(drawn, switches))
+    seatMaxDrawDistance(rows, row, switches.maxDrawDistance, false)
   }
 }

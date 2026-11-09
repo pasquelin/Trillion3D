@@ -9,6 +9,7 @@ import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import type { createBodySlots } from '../bodies/bodySlots.ts'
 import type { SharedShape, SharedShapes } from '../sharedShapes.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
@@ -36,8 +37,7 @@ export type Model = Object3D & {
 }
 /** A source node of a model: its scene node, the source indices below it, its drawn radius. */
 export type ModelNode = { node: Object3D; indices: number[]; radius: number }
-export const isModel = (node: Object3D): node is Model =>
-  (node as { isLoadedModel?: boolean }).isLoadedModel === true
+export const isModel: (node: Object3D) => node is Model = isLoadedModel
 
 /** One cooked tile placed by one instance: its world box, and whether its body is in. */
 export interface Placed {

@@ -29,6 +29,7 @@ export {
   gpuPassBlockOf,
   gpuPassStageOf,
 } from '../../sdk-browser/src/diagnostic/time/stage/mapping.ts'
+export type { HlodCellInfo } from '../../sdk-browser/src/diagnostic/world/hlodCellInfo.ts'
 export { presentationColorDiagnostic } from '../../sdk-browser/src/diagnostic/events/presentationDiagnostic.ts'
 export type { TelemetryReport } from '../../sdk-browser/src/diagnostic/time/telemetryTypes.ts'
 export type {

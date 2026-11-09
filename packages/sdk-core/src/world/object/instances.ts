@@ -18,9 +18,10 @@ export const modelInstancing: {
   place?: (model: InstancedModel, capacity: number) => InstancedModel & InstancePlacements
 } = {}
 
-/** Whether `source` is a compiled model rather than a mesh. */
-const isModel = (source: object): source is InstancedModel =>
-  (source as Partial<InstancedModel>).isLoadedModel === true
+/** Whether `node` is a compiled model a world read (`scene.load`), rather than any other node: the
+ *  one test of it, whatever shape of the model its caller reads (`T`). */
+export const isLoadedModel = <T extends object = InstancedModel>(node: object): node is T =>
+  (node as Partial<InstancedModel>).isLoadedModel === true
 
 /**
  * `capacity` copies of `source` as one object: a mesh's shape and material (`InstancedMesh`), or a
@@ -33,7 +34,7 @@ export function instancesOf<M extends InstancedModel>(
   options: InstancesOptions,
 ): M & InstancePlacements
 export function instancesOf(source: Mesh | InstancedModel, { capacity }: InstancesOptions) {
-  if (!isModel(source)) return new InstancedMesh(source.geometry, source.material, capacity)
+  if (!isLoadedModel(source)) return new InstancedMesh(source.geometry, source.material, capacity)
   const place = modelInstancing.place
   if (!place)
     throw invalidInstances('A model', 'is drawn at many placements by the world that read it', {

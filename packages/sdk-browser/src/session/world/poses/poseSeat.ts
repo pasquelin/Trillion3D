@@ -7,6 +7,7 @@ import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import type { PageInstancedMesh } from '../../../geometry/pages/pageMesh.ts'
+import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 
 /** A sprite's row, rewritten at every write (`spriteRow`). */
 const spriteScratch = new Float64Array(16)
@@ -61,7 +62,10 @@ export function writeInstances(
   const rows = seat.batch.rows
   const last = Math.min(to, mesh.instanceMatrix.count - 1)
   if (!rows || seat.row < 0 || last < from) return
-  const casting = nodeCasting(mesh),
+  // The mesh's switches, read once for every placement.
+  const switches = offsetSwitchesOf(mesh),
+    casting = nodeCasting(mesh, switches),
+    max = switches.maxDrawDistance,
     count = mesh.count
   for (let at = from; at <= last; at++) {
     writePlacementRow(
@@ -71,7 +75,7 @@ export function writeInstances(
       shown && at < count,
       casting,
     )
-    seatMaxDrawDistance(rows, seat.row + at, mesh, true)
+    seatMaxDrawDistance(rows, seat.row + at, max, true)
   }
   touchRows(state, seat.batch, seat.row + from, seat.row + last)
 }
@@ -89,7 +93,8 @@ export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, shown: boole
   if (!rows || seat.row < 0) return
   const world = mesh.matrixWorld.elements
   const matrix = mesh.primitive === 'sprite' ? spriteRow(world) : world
-  writePlacementRow(rows, seat.row, matrix, shown, nodeCasting(mesh))
-  seatMaxDrawDistance(rows, seat.row, mesh, false)
+  const switches = offsetSwitchesOf(mesh)
+  writePlacementRow(rows, seat.row, matrix, shown, nodeCasting(mesh, switches))
+  seatMaxDrawDistance(rows, seat.row, switches.maxDrawDistance, false)
   touchRows(state, seat.batch, seat.row, seat.row)
 }

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { CHAIN_ACTOR } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 import { createCellDraws } from '../../geometry/partition/cellDraws.ts'
-import { LoadedModel, placedNodeOf } from './models/loadedModel.ts'
+import { LoadedModel, placedNodeOf } from '../../session/world/models/loadedModel.ts'
 import { cellInfo, hlodCellInfo } from './hlodCellInfo.ts'
 
 /** HLOD 0 cells 0, 1 and 2, the first two's HLOD 1 lying in cell 3, the last's and cell 3's in
@@ -70,5 +70,5 @@ test("a cell's info: its levels, parent, children, the HLOD 0 cells under it and
   draws.leave(10)
   assert.deepEqual(names(3), ['tree'])
   assert.ok(cellInfo(chain, 5, placements) === null, 'no such cell')
-  assert.ok(hlodCellInfo([model], 0) === null, 'a world drawing no chain')
+  assert.ok(hlodCellInfo(undefined, [model], 0) === null, 'a world drawing no chain')
 })

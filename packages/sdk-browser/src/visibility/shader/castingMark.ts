@@ -1,4 +1,8 @@
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
+import {
+  offsetSwitchesOf,
+  type OffsetSwitches,
+} from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 
 /**
  * THE MARK'S BITS, each named once: a root's mark (`ClusterRoot.mark`) holds the bits below, and,
@@ -108,36 +112,46 @@ const meshCastsIntoMaps = (node: {
  *  (`castsShadowMaps` `false`, another primitive of its mesh casting into them), `WORLD_SPACE_ROOT` when it stands for one, `HIDDEN_SHADOW_ROOT` when
  *  it casts while hidden, `CACHE_STATIC_ROOT` when it says its transform never
  *  invalidates its cached shadows, `MOVABLE_ROOT` or `IMMOVABLE_ROOT` when it says it is often moving
- *  or not. */
-export const nodeCasting = (node: {
-  castShadow: boolean
-  castsShadowMaps?: boolean
-  parent?: { readonly children: readonly { readonly castsShadowMaps?: boolean }[] } | null
-  shadowCacheInvalidation?: string
-  mobility?: string
-  firstPerson?: boolean
-  firstPersonWorldSpaceRepresentation?: boolean
-  castHiddenShadow?: boolean
-  affectDistanceFieldLighting?: boolean
-  affectIndirectLighting?: boolean
-  visibleInRayTracing?: boolean
-}) => {
+ *  or not. Its switches are read from `switches`, the node's own table by default
+ *  (`offsetSwitchesOf`): one lookup, which a caller that holds the table passes. */
+export const nodeCasting = (
+  node: {
+    castShadow: boolean
+    castsShadowMaps?: boolean
+    parent?: { readonly children: readonly { readonly castsShadowMaps?: boolean }[] } | null
+  },
+  switches: Readonly<CastingSwitches> = offsetSwitchesOf(node),
+) => {
   // Asked once: it scans the node's siblings.
   const meshCasts = meshCastsIntoMaps(node)
+  const { worldSpaceRepresentation: standsFor, mobility } = switches
   return (
     // A first-person object casts no dynamic shadow of its own.
-    (node.castShadow && !node.firstPerson && meshCasts ? 0 : SHADOWLESS_ROOT) |
+    (node.castShadow && !switches.firstPerson && meshCasts ? 0 : SHADOWLESS_ROOT) |
     (node.castsShadowMaps === false && meshCasts ? SHADOW_MAPLESS_ROOT : 0) |
-    (node.affectDistanceFieldLighting === false ? NO_DISTANCE_FIELD_ROOT : 0) |
-    (node.affectIndirectLighting === false ? NO_INDIRECT_ROOT : 0) |
-    (node.visibleInRayTracing === false ? NO_RAY_TRACING_ROOT : 0) |
-    (node.firstPersonWorldSpaceRepresentation ? WORLD_SPACE_ROOT : 0) |
+    (switches.affectDistanceFieldLighting === false ? NO_DISTANCE_FIELD_ROOT : 0) |
+    (switches.affectIndirectLighting === false ? NO_INDIRECT_ROOT : 0) |
+    (switches.visibleInRayTracing === false ? NO_RAY_TRACING_ROOT : 0) |
+    (standsFor ? WORLD_SPACE_ROOT : 0) |
     // The reference reads the hidden shadow of an object that is no world-space representation alone.
-    (node.castHiddenShadow && !node.firstPersonWorldSpaceRepresentation ? HIDDEN_SHADOW_ROOT : 0) |
-    (node.shadowCacheInvalidation === 'static' ? CACHE_STATIC_ROOT : 0) |
-    (node.mobility === 'movable' ? MOVABLE_ROOT : node.mobility ? IMMOVABLE_ROOT : 0)
+    (switches.castHiddenShadow && !standsFor ? HIDDEN_SHADOW_ROOT : 0) |
+    (switches.shadowCache === 'static' ? CACHE_STATIC_ROOT : 0) |
+    (mobility === 'movable' ? MOVABLE_ROOT : mobility ? IMMOVABLE_ROOT : 0)
   )
 }
+
+/** The switches of a node's table (`OffsetSwitches`) its casting reads (`nodeCasting`). */
+type CastingSwitches = Pick<
+  OffsetSwitches,
+  | 'firstPerson'
+  | 'worldSpaceRepresentation'
+  | 'castHiddenShadow'
+  | 'affectDistanceFieldLighting'
+  | 'affectIndirectLighting'
+  | 'visibleInRayTracing'
+  | 'shadowCache'
+  | 'mobility'
+>
 
 /** `mark` with its casting bits set to `casting` (`nodeCasting`), its other bits kept. */
 export const withCasting = (mark: number, casting: number) => (mark & ~CASTING_BITS) | casting

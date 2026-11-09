@@ -54,8 +54,16 @@ export type RootTarget =
       readonly graph: Object3D
       readonly placement: number
       readonly placements?: number
-      readonly keeps?: (at: PlacementOf) => boolean
+      readonly keeps?: RowsUnder
     }
+
+/** The rows of a placement a node inside a loaded model places: those whose anchor — the graph
+ *  node a row hangs from (`anchor`), the same for every node of one model — lies in the subtree of
+ *  `node`, the graph node it stands for (`session/world/models/nodeRows.ts`). */
+export type RowsUnder = {
+  readonly node: Object3D
+  anchor(at: PlacementOf): Object3D | undefined
+}
 
 /** What the world lends the engine (`EngineContext.placedTargets`): the nodes a page
  *  names — a ray's filter, an outline's objects, a view's lists and its owner — as the roots name

@@ -15,9 +15,11 @@
  * whole: a node inside it hides none of them, as an HLOD proxy keeps what its build merged.
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { isLoadedModel } from '../../../../../sdk-core/src/world/object/instances.ts'
 import type { PlacementOf } from '../../../placement/rows/rows.ts'
+import type { RowsUnder } from '../../../api/query/types.ts'
 import { rowCell } from '../../../geometry/partition/rowCells.ts'
-import { graphNodeOf } from './modelNodes.ts'
+import { graphNodeOf, shownRevision } from './modelNodes.ts'
 import { modelPartitions, placedNodes, type LoadedModel, type ModelRecord } from './loadedModel.ts'
 
 /** No graph node hidden: what a placement hides while every node it reads is shown. */
@@ -43,27 +45,22 @@ export function rowAnchor(model: LoadedModel, at: PlacementOf): Object3D | undef
   return undefined
 }
 
-/** The loaded model `node` lies inside, the nearest above it; none for a node of none. O(depth). */
+/** The loaded model `node` lies inside, the nearest above it; none for a node of none: the one walk
+ *  up to a model (`isLoadedModel`). O(depth). */
 export function modelAbove(node: Object3D): LoadedModel | undefined {
-  for (let up = node.parent; up; up = up.parent)
-    if ((up as LoadedModel).isLoadedModel === true) return up as LoadedModel
+  for (let up = node.parent; up; up = up.parent) if (isLoadedModel<LoadedModel>(up)) return up
   return undefined
 }
 
 /**
- * Whether a row of `model`'s placement — one its rank draws (`rowPlacement`) — lies under `node`:
- * a node of the model's file it holds (`getObjectByName`, `bone`), the rows its subtree places.
- * None for a node standing for no graph node: one a page added, a light its file carried. The test
- * costs `rowAnchor`, the subtree read once at its first call (`subtreeOf`).
+ * The rows of `model`'s placement — those its rank draws (`rowPlacement`) — under `node`, a node of
+ * the model's file it holds (`getObjectByName`, `bone`): those its graph node's subtree places,
+ * each row's anchor `rowAnchor` (`RowsUnder`). None for a node standing for no graph node: one a
+ * page added, a light its file carried.
  */
-export function nodeRows(model: LoadedModel, node: Object3D) {
+export function nodeRows(model: LoadedModel, node: Object3D): RowsUnder | undefined {
   const graph = graphNodeOf(node)
-  if (!graph) return undefined
-  let under: ReadonlySet<Object3D> | undefined
-  return (at: PlacementOf) => {
-    const anchor = rowAnchor(model, at)
-    return anchor !== undefined && (under ??= subtreeOf(graph)).has(anchor)
-  }
+  return graph && { node: graph, anchor: (at: PlacementOf) => rowAnchor(model, at) }
 }
 
 /** The graph objects under `root` hidden, `shown` telling whether each node is — the subtree of
@@ -88,38 +85,43 @@ function fileHides(record: ModelRecord) {
   return hidden
 }
 
-/** What a placement read last: each node's visibility then, and what they hid. */
-type Read = { seen: Map<Object3D, boolean>; hides: ReadonlySet<Object3D> }
+/** What a placement read last: the revision of its nodes' visibility then, and what they hid. */
+type Read = { revision: number; hides: ReadonlySet<Object3D> }
 const reads = new WeakMap<LoadedModel, Read>()
 
-/** Whether a node of `looked` was built or shown or hidden since `seen` was read. */
-function seenMoved(seen: ReadonlyMap<Object3D, boolean>, looked: ReadonlyMap<Object3D, Object3D>) {
-  if (seen.size !== looked.size) return true
-  for (const node of looked.values()) if (seen.get(node) !== node.visible) return true
-  return false
+/** Whether `a` and `b` hold the same objects. O(size). */
+const sameSet = (a: ReadonlySet<Object3D>, b: ReadonlySet<Object3D>) => {
+  if (a.size !== b.size) return false
+  for (const object of a) if (!b.has(object)) return false
+  return true
 }
 
 /**
  * The graph objects `model`'s placement hides: each under a graph node whose node in this placement
  * (`placedNodes`) is hidden, or which its file hides and no node of the placement shows. Its rows
  * whose anchor is one of them are parked (`models.ts`, `PartitionCells.show`). The same set while
- * none of its nodes changed, and its file's while none differs from it. Cost: O(nodes it built) at
- * each call; once one was built, shown or hidden since, one walk of the graph (O(graph)) — of the
- * file's once a record while none differs from it.
+ * none of its nodes was shown or hidden (`shownRevision`) — a node built takes its graph node's
+ * visibility, and hides nothing more —, and while what they hide is the same; its file's while none
+ * differs from it. Cost: O(1) at each call; once a node was shown or hidden since, O(nodes it
+ * built) and one walk of the graph (O(graph)) — of the file's once a record while none differs
+ * from it.
  */
 export function placementHides(model: LoadedModel): ReadonlySet<Object3D> {
-  const looked = placedNodes(model),
+  const revision = shownRevision(model),
     read = reads.get(model)
-  if (read && !seenMoved(read.seen, looked)) return read.hides
-  const seen = new Map<Object3D, boolean>()
+  if (read?.revision === revision) return read.hides
+  const looked = placedNodes(model)
   let own = false
-  for (const [graph, node] of looked) {
-    seen.set(node, node.visible)
-    own ||= node.visible !== graph.visible
-  }
+  for (const [graph, node] of looked) if ((own = node.visible !== graph.visible)) break
   const hides = own
     ? hiddenUnder(model.record.scene.source, (graph) => looked.get(graph)?.visible ?? graph.visible)
     : fileHides(model.record)
-  reads.set(model, { seen, hides })
-  return hides
+  // The same objects keep the set held: its readers write no row again for it (`follow.ts`).
+  if (!read) {
+    reads.set(model, { revision, hides })
+    return hides
+  }
+  read.revision = revision
+  if (!sameSet(read.hides, hides)) read.hides = hides
+  return read.hides
 }

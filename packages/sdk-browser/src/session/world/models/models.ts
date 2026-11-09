@@ -27,7 +27,8 @@ import {
   type ModelRecord,
 } from './loadedModel.ts'
 import { isModelInstances, type ModelInstances } from './modelInstances.ts'
-import { parkInstanceRows, writeInstanceRows } from './modelInstanceRows.ts'
+import { instanceRowsWriter, parkInstanceRows } from './modelInstanceRows.ts'
+import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import type { WorldRanks } from '../ranks.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
 import { placementHides } from './nodeRows.ts'
@@ -75,7 +76,7 @@ export type ModelDraws = {
 /** A record's draws as its models hold them: the rows a placement grows — its sources' and its
  *  variants', and its world DAG's poses' — and how many rows they hold, what the poses are made
  *  at. */
-interface RecordDraws extends ModelDraws {
+export interface RecordDraws extends ModelDraws {
   readonly rowed: ModelMeshSource[]
   world?: WorldPoseRows
   rowsHeld: number
@@ -190,10 +191,10 @@ function writePose(
     row = placementIndex(model)
   // The graph's worlds are its own, brought up to date where they changed.
   updateTransformTree(Object3D._treeOf(model.record.scene.source))
-  // A model's instances: every copy's rows, the CPU's (`modelInstanceRows.ts`).
+  // A model's instances: every copy that may be drawn, its rows the CPU's (`modelInstanceRows.ts`).
   if (isModelInstances(model)) {
     const shows = (source: ModelMeshSource) => source.shows(dress)
-    writeInstanceRows(draws, model, shown, shows, 0, model.instanceMatrix.count - 1)
+    instanceRowsWriter(draws, model, shown, shows)(0, model.instanceMatrix.count - 1)
     return draws
   }
   const world = model.matrixWorld.elements,
@@ -259,8 +260,8 @@ export function createWorldModels(ranks: WorldRanks) {
     rootsOf: (model: LoadedModel) => worldRootsOf(model, drawsOf(model)),
     /** `model`'s graph brought up to date, and its rows — its placement's in each source — written
      *  from it, shown as `shown` says and none its placement hides (`placementHides`); cost: the
-     *  meshes it draws and the nodes it built, once for each move of the model or of one of its
-     *  nodes, and a walk of its graph once one of those nodes was shown or hidden. `composes`,
+     *  meshes it draws, once for each move of the model or of one of its nodes, and the nodes it
+     *  built and a walk of its graph once one of those nodes was shown or hidden. `composes`,
      *  asked once the graph is current, links the rows to the session's composition: then no
      *  matrix is written, the composition gives it where it is read. Without it, no session
      *  exists to compose them: the rows are written as the pose the session opens on. */
@@ -272,30 +273,33 @@ export function createWorldModels(ranks: WorldRanks) {
       if (!placed.has(model)) return undefined
       return writePose(held, model, shown, dresses.get(model), composes)
     },
-    /** Copies `from` to `to` of `model`, a model's instances, written alone, shown as `shown`
-     *  says (`modelInstanceRows.ts`); its record's draws, or nothing for one never placed. */
-    copies: (model: ModelInstances, shown: boolean, from: number, to: number) =>
-      placed.has(model) ? writeCopies(held, dresses, model, shown, from, to) : undefined,
+    /** The writer of `model`'s copies shown as `shown` says, linked into `links` when given, and
+     *  its record's draws (`modelInstanceRows.ts`); nothing for one never placed. */
+    copies: (model: ModelInstances, shown: boolean, links?: PlacementLink[]) =>
+      placed.has(model) ? copiesWriter(held, dresses, model, shown, links) : undefined,
     ...dressMethods(held, dresses, drawsOf),
   }
   return models
 }
 
-/** Copies `from` to `to` of `model`, a placed model's instances, written from its graph brought
- *  up to date, each in the source its dress shows it in (`WorldModels.copies`). */
-function writeCopies(
+/** The writer of `model`'s copies, a placed model's instances, from its graph brought up to date,
+ *  each in the source its dress shows it in (`WorldModels.copies`): made once a frame whatever the
+ *  runs it writes, `write(from, to)` the last copy written. */
+function copiesWriter(
   held: WeakMap<ModelRecord, RecordDraws>,
   dresses: WeakMap<LoadedModel, ModelDress>,
   model: ModelInstances,
   shown: boolean,
-  from: number,
-  to: number,
-): ModelDraws {
+  links?: PlacementLink[],
+) {
   const draws = held.get(model.record)!,
     dress = dresses.get(model)
   updateTransformTree(Object3D._treeOf(model.record.scene.source))
-  writeInstanceRows(draws, model, shown, (source) => source.shows(dress), from, to)
-  return draws
+  const shows = (source: ModelMeshSource) => source.shows(dress)
+  return {
+    draws: draws as ModelDraws,
+    write: instanceRowsWriter(draws, model, shown, shows, links),
+  }
 }
 
 /** `model`'s world roots, each drawn at the rows of `draws`, its record's (`WorldModels.rootsOf`). */

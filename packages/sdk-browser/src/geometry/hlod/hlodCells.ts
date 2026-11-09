@@ -49,7 +49,7 @@ import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePar
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
 import { CELL_DRAW, cellChildren } from '../dag/worlds/worldLinks.ts'
 import { standInDraw, type HlodCellView } from './hlodSolo.ts'
-import { CHAIN_ACTOR } from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import { CHAIN_ACTOR, type WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 
 /** What `createHlodCells` follows: the per-cell flags and the work queues its steps share. */
 interface ChainState {
@@ -102,13 +102,15 @@ interface ChainState {
   land: (cell: number) => void
 }
 
-/** Whether `cell` has an actor built: what the table says (`CHAIN_ACTOR`), the cut's own word. */
-const hasActor = (s: ChainState, cell: number) => (s.chain!.actor[cell] & CHAIN_ACTOR.built) !== 0
+/** Whether `cell` of `chain` has an actor built: what the table says (`CHAIN_ACTOR`), the cut's own
+ *  word, and the one a diagnostic reads (`world.diagnostic.hlodCellInfo`). */
+export const hasActor = (chain: Pick<WorldRoots['chain'], 'actor'>, cell: number) =>
+  (chain.actor[cell] & CHAIN_ACTOR.built) !== 0
 
 const countUnlanded = (s: ChainState) => {
   s.unlanded.fill(0)
   for (let cell = 0; cell < s.count; cell++)
-    if (s.chain!.parent[cell] >= 0 && hasActor(s, cell)) s.unlanded[s.chain!.parent[cell]]++
+    if (s.chain!.parent[cell] >= 0 && hasActor(s.chain!, cell)) s.unlanded[s.chain!.parent[cell]]++
 }
 
 const visibleCell = (s: ChainState, cell: number) => !!s.cut?.visible(s.instance, cell)
@@ -117,7 +119,7 @@ const visibleCell = (s: ChainState, cell: number) => !!s.cut?.visible(s.instance
  *  distance; one always loaded once its unit's turn has come (`hlodTops.ts`), else while its
  *  parent loads or has loaded — its turn come, while it stays wished — or is still visible. */
 const isLoaded = (s: ChainState, cell: number) => {
-  if (!hasActor(s, cell)) return false
+  if (!hasActor(s.chain!, cell)) return false
   if (cell === s.soloed) return true
   const up = s.chain!.parent[cell]
   return up < 0 ? s.tops.opened(cell) : s.started[up] === 1 || visibleCell(s, up)

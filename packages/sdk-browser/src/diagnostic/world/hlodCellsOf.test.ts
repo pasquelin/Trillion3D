@@ -4,7 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CHAIN_ACTOR } from '../../../../sdk-core/src/manifest/worldRoots.ts'
-import { cellsOfActor, drawsHlodChain } from './hlodCellInfo.ts'
+import { cellsOfActor, hlodCellsOf } from './hlodCellInfo.ts'
+import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import { drawnWorldRoots } from '../../geometry/hlod/drawnChain.ts'
 
 /** HLOD 0 cells 0, 1 and 2, the first two's HLOD 1 lying in cell 3, the last's and cell 3's in
  *  cell 4, a top cell of HLOD 2 actors none is built of. The house poured objects into cells 0
@@ -60,11 +62,11 @@ test('an actor the chain does not name, or a table cooked before version 39, has
   assert.deepEqual(cellsOfActor(old, 'house'), [])
 })
 
-test('a world draws a chain once one of its models holds world roots that open a DAG and a table', () => {
-  const model = (...roots: object[]) => roots as never
-  const rootsOf = ((roots: unknown) => roots) as never
-  assert.equal(drawsHlodChain([], rootsOf), false, 'no model')
-  assert.equal(drawsHlodChain([model({ table: {} })], rootsOf), false, 'roots that open no DAG')
-  assert.equal(drawsHlodChain([model(), model({ dag: {}, table: {} })], rootsOf), true)
-  assert.equal(drawsHlodChain([model({ dag: {} })], rootsOf), false, 'a DAG with no table read')
+test('the chain a world draws is the first world roots of its session that open a DAG', () => {
+  const holds = [{ table: {} }, { dag: {}, table: roots }, { dag: {}, table: {} }]
+  const [none, drawn] = holds as never as WorldRootsHold[]
+  assert.ok(drawnWorldRoots(holds as never) === drawn, 'the first that opens a DAG')
+  assert.equal(drawnWorldRoots([none!]), undefined, 'roots that open no DAG')
+  assert.deepEqual(hlodCellsOf(drawn, 'tree', 2), [{ cell: 3, level: 2 }], 'its actors’ cells')
+  assert.deepEqual(hlodCellsOf(undefined, 'house'), [], 'a world drawing no chain')
 })

@@ -8,6 +8,7 @@ import {
 import { resolveExposureMeterMask } from '../../../sdk-core/src/contracts/exposureMeterMask.ts'
 import { resolveAmbientCubemap } from '../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import type { WorldRootsHold } from '../geometry/hlod/worldRoots.ts'
+import { drawnWorldRoots } from '../geometry/hlod/drawnChain.ts'
 import { isCancelled, pixelRatioOf } from './engine/common.ts'
 import { resolvedFamilies } from './engine/familySettings.ts'
 import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
@@ -165,7 +166,7 @@ function engineContext(
   // geometry page, are slices of bundles the session's one reader serves
   // (`../geometry/hlod/worldRuns.ts`). The cut draws one world DAG: the first a model of the scene
   // holds, drawn (`WorldRootsHold.dag`).
-  const worldRoots = inputs.worldRoots.find((hold) => hold.dag)
+  const worldRoots = drawnWorldRoots(inputs.worldRoots)
   // The caches the scene's textures come from, their levels held among the pages the streamer
   // reads, in their page cache.
   const textureCaches = createTextureCaches(pageCache, signal, streamer.numRetries)

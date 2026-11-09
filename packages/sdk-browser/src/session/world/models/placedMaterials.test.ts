@@ -9,6 +9,7 @@ import type { SceneLink } from '../../../../../sdk-core/src/world/object/sceneLi
 import type { ModelMeshSource } from './modelMeshSource.ts'
 import { placeModel } from './loadedModel.ts'
 import { dressedWorld } from './placedMaterials.fixture.ts'
+import { LIVE_MS } from '../residentWait.ts'
 
 const red = () => material.meshStandard({ color: 0xff0000 })
 const URL = 'file:///cache/manifest.json'
@@ -39,7 +40,7 @@ test('a compiled model lists its material slots, and each placement what it wear
 
 test('a placement dressed in a material draws that slot from a variant, the other from its file', async () => {
   const world = await dressedWorld()
-  world.first.setMaterial('paint', red())
+  world.wear(world.first, 'paint', red())
   world.dressing.seat(world.members, undefined)
   world.dressing.opened(world.members) // the session opening on them
   world.pose()
@@ -59,8 +60,8 @@ test('a placement dressed in a material draws that slot from a variant, the othe
 
 test('placements wearing the same parameters share one variant: nothing is copied per placement', async () => {
   const world = await dressedWorld()
-  world.first.setMaterial(0, red())
-  world.second.setMaterial(0, red())
+  world.wear(world.first, 0, red())
+  world.wear(world.second, 0, red())
   world.dressing.seat(world.members, undefined)
   world.dressing.opened(world.members)
   world.pose()
@@ -74,7 +75,7 @@ test('placements wearing the same parameters share one variant: nothing is copie
 
 test('a placement made after a dress grows the variants with the record’s sources', async () => {
   const world = await dressedWorld()
-  world.first.setMaterial(0, red())
+  world.wear(world.first, 0, red())
   world.dressing.seat(world.members, undefined)
   world.dressing.opened(world.members)
   const third = placeModel(world.first)
@@ -99,7 +100,7 @@ test('a running session takes the variant, and the placement keeps its file’s 
   world.joins.opened(world.members)
   world.dressing.opened(world.members)
   world.pose()
-  world.first.setMaterial('trim', red())
+  world.wear(world.first, 'trim', red())
   world.dressing.seat(world.members, world.session)
   assert.equal(world.dressing.handOver(world.session), true, 'resident, but not joined yet')
   const before = ['file 11', 'file 11', 'file 11', 'variant 00']
@@ -116,7 +117,7 @@ test('a running session takes the variant, and the placement keeps its file’s 
   assert.ok(written.length === 1 && written[0] === world.first, 'its rows written whole, once')
   // Its file's trim again: shown in its source at the next hand-over, the variant let go at the
   // next opening.
-  world.first.setMaterial('trim', null)
+  world.wear(world.first, 'trim', null)
   world.dressing.seat(world.members, world.session)
   assert.equal(world.dressing.handOver(world.session), false)
   assert.deepEqual(world.shown(), ['file 11', 'file 11', 'file 11', 'variant 00'])
@@ -130,7 +131,7 @@ test('a variant the session refuses is said by name, the placement left in its f
   world.joins.opened(world.members)
   world.dressing.opened(world.members)
   world.pose()
-  world.first.setMaterial('trim', red())
+  world.wear(world.first, 'trim', red())
   world.dressing.seat(world.members, world.session)
   await world.dressing.flying
   assert.equal(world.dressing.handOver(world.session), false, 'no frame waits on it')
@@ -142,9 +143,9 @@ test('a variant the session refuses is said by name, the placement left in its f
 
 test('what a placement’s material cannot draw is said by name: a parameter, a mesh the cells place', async () => {
   const world = await dressedWorld({ cells: true })
-  world.first.setMaterial('trim', material.meshPhysical({ iridescence: 1 }))
+  world.wear(world.first, 'trim', material.meshPhysical({ iridescence: 1 }))
   world.dressing.seat(world.members, undefined)
-  world.first.setMaterial('trim', material.meshPhysical({ iridescence: 1, roughness: 0.5 }))
+  world.wear(world.first, 'trim', material.meshPhysical({ iridescence: 1, roughness: 0.5 }))
   world.dressing.seat(world.members, undefined)
   assert.deepEqual(world.notDrawn, ['iridescence'], 'as any material of the world, once')
   const cells = `the material of slot 1 of ${URL}: a partition's cells place its meshes`
@@ -178,7 +179,7 @@ test('a material written after the dress repaints its variant in place: no new v
   world.joins.opened(world.members)
   world.dressing.opened(world.members)
   const coat = red()
-  world.first.setMaterial('trim', coat)
+  world.wear(world.first, 'trim', coat)
   world.dressing.seat(world.members, world.session)
   await world.dressing.flying
   world.dressing.handOver(world.session)
@@ -189,6 +190,22 @@ test('a material written after the dress repaints its variant in place: no new v
   await world.dressing.flying
   assert.deepEqual(world.calls, ['add 1/1'], 'the same variant')
   assert.equal(world.dressing.handOver(world.session), false)
+  assert.equal(world.written.length, 1, 'worn already: its rows never written again')
   const [repainted] = world.materials.takeRepainted()
   assert.equal(repainted.entry.material.color.getHex(), 0x00ff00, 'its entry repainted')
+})
+
+test('a dress whose pages never all land is worn once it waited `LIVE_MS` of steps', async () => {
+  const world = await dressedWorld()
+  world.joins.opened(world.members)
+  world.dressing.opened(world.members)
+  world.pose()
+  world.wear(world.first, 'trim', red())
+  world.dressing.seat(world.members, world.session)
+  await world.dressing.flying
+  world.resident.now = false
+  assert.equal(world.dressing.handOver(world.session, LIVE_MS - 1), true, 'it waits on its pages')
+  assert.ok(world.dressing.waiting)
+  assert.equal(world.dressing.handOver(world.session, 1), false, 'then is worn all the same')
+  assert.deepEqual(world.shown(), ['file 11', 'file 01', 'file 11', 'variant 10'])
 })

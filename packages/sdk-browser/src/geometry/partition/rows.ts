@@ -60,7 +60,7 @@ export function placedMesh(
   sources?: readonly (Mesh<object> | null)[][],
 ): PlacedMesh {
   for (const link of links) link.placements = createPlacementRows(1)
-  const casting = nodes.map(nodeCasting)
+  const casting = nodes.map((node) => nodeCasting(node))
   return { links, nodes, free: [0], casting, ...(sources && { sources }) }
 }
 

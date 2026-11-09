@@ -16,7 +16,7 @@ import type { Light } from '../../../sdk-core/src/world/light/light.ts'
 import { markedFamily, markFollowing } from '../session/world/helperMark.ts'
 import { circlePoint } from '../../../math/src/vector/vector.ts'
 import type { LoadedModel } from '../session/world/models/loadedModel.ts'
-import { skeletonHelper } from './skeletonHelper.ts'
+import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 
 /** Line segments through `points` (two corners per segment), in one colour. */
 function lines(points: number[], color: ColorInput) {
@@ -63,6 +63,62 @@ function following(target: Object3D, marks: Object3D[]) {
   group.add(...marks)
   group.update()
   markFollowing(group, target)
+  return group
+}
+
+/** Below this length a bone draws no segment: its node stands on its parent's. */
+const SHORTEST = 1e-9
+const AXIS = { x: 0, y: 0, z: 1 }
+
+/** The bones of `model` between each node of its file and its parent's, as segments of one unit
+ *  along z sharing the geometry and material of the first (`lines`): what `skeletonLines` poses.
+ *  A node at the top of the file has no parent's to start from (`bone(-1)`, none). */
+function boneMarks(model: LoadedModel, color: ColorInput) {
+  let unit: Mesh | undefined
+  const mark = () =>
+    unit
+      ? new Mesh(unit.geometry, unit.material, 'lineSegments')
+      : (unit = lines([0, 0, 0, 0, 0, 1], color))
+  return model.skeleton.bones.flatMap(({ index, parent }) => {
+    const [from, to] = [model.bone(parent), model.bone(index)]
+    return from && to ? [{ from, to, mark: mark() }] : []
+  })
+}
+
+/**
+ * A line from each node of a loaded model's file to its parent's — its skeleton, as Unreal's
+ * persona shows it —, posed where the model's own nodes stand (`model.bone`), so a clip, a page or
+ * the physics moving them moves the lines at the next `update()`. The group follows the model's
+ * world as any following helper does (`following`): on the same call, and by itself once drawn as
+ * a guide; a node a partition's cells place has no line.
+ */
+function skeletonLines(model: LoadedModel, color: ColorInput = 0x00ffff) {
+  const bones = boneMarks(model, color)
+  const inverse = new Matrix4()
+  const [a, b, along] = [new Vector3(), new Vector3(), new Vector3()]
+  const local = (node: Object3D, out: Vector3) =>
+    out.setFromMatrixPosition(node.matrixWorld).applyMatrix4(inverse)
+  const group = following(
+    model,
+    bones.map(({ mark }) => mark),
+  )
+  const follow = group.update
+  group.update = () => {
+    // The model's nodes brought to their worlds: each bone's ends are read there.
+    model.updateWorldMatrix(true, true)
+    follow()
+    inverse.copy(model.matrixWorld).invert()
+    for (const { from, to, mark } of bones) {
+      along.subVectors(local(to, b), local(from, a))
+      const length = along.length()
+      mark.visible = length > SHORTEST
+      if (!mark.visible) continue
+      mark.position.copy(a)
+      mark.quaternion.setFromUnitVectors(AXIS, along.divideScalar(length))
+      mark.scale.set(1, 1, length)
+    }
+  }
+  group.update()
   return group
 }
 
@@ -191,9 +247,9 @@ export const helper = markedFamily({
     return following(l, [lines(out, l.color)])
   },
   /** A line from each node of a loaded model's file to its parent's, following its animation at
-   *  each `update()` (`skeletonHelper`).
+   *  each `update()` (`skeletonLines`).
    *  @param model - The model to show. @param color - Colour of the lines. */
-  skeleton: (model: LoadedModel, color?: ColorInput) => skeletonHelper(model, color),
+  skeleton: (model: LoadedModel, color?: ColorInput) => skeletonLines(model, color),
   /** Two circles in a hemisphere light's sky and ground colours.
    *  @param l - The light to show. @param size - Radius of the circles. */
   hemisphereLight(l: Light, size = 1) {

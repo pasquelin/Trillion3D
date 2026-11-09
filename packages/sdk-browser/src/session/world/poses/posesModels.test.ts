@@ -93,7 +93,7 @@ test('a node of the graph that moves, or the model hidden, writes the rows whole
   poses.moved(loaded)
   frame()
   // A node the page looked up stands for a graph node: its move is written into the graph.
-  const node = modelNode(drawn[0])
+  const node = modelNode(drawn[0], {})
   loaded.add(node)
   node.position.set(0, 3, 0)
   poses.moved(node)
@@ -128,4 +128,17 @@ test('a model written outside a walk is written whole at the next, its rows link
     'linked again, whole: the link it held stands no more',
   )
   assert.ok(sent.length > before, 'its rows were sent')
+})
+
+test('a model placed under another moves alone: the one above is not written again', () => {
+  const { loaded, poses, links, frame } = rig()
+  loaded.position.set(1, 0, 0)
+  poses.moved(loaded)
+  frame()
+  const inner = loadedModel([{ meshes: 0 }]).loaded
+  loaded.add(inner)
+  inner.position.set(0, 2, 0)
+  poses.moved(inner)
+  frame()
+  assert.equal(links.length, 1, 'the model above keeps its link: nothing sent for it')
 })

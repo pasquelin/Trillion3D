@@ -67,6 +67,7 @@ const rowAt = (rows: PlacementRows, row: number) => [
 
 test('each copy is a row of every mesh: the object’s world, times its matrix, times the mesh’s', () => {
   const { grass, drawn, models, rowed } = copies()
+  models.pose(grass, true)
   grass.count = 2
   models.pose(grass, true)
   assert.ok(
@@ -120,7 +121,7 @@ function framed(composer?: PoseComposer) {
   const poses = createWorldPoses()
   const instances = (node: Object3D, from: number, to: number) => poses.instances(node, from, to)
   const pose = (node: Object3D) => poses.moved(node)
-  grass._link = { instances, pose } as Partial<SceneLink> as SceneLink
+  grass._link = { instances, pose, shadow: pose } as Partial<SceneLink> as SceneLink
   models.pose(grass, true)
   const sent: number[][] = []
   const send = eachRun((rows, from, to) => {
@@ -131,13 +132,20 @@ function framed(composer?: PoseComposer) {
 }
 
 test('copies written send their rows alone before the next frame; a new count their flags', () => {
-  const { grass, rowed, sent, frame } = framed()
+  const { grass, models, rowed, sent, frame } = framed()
+  const write = models.copies
+  let writers = 0
+  models.copies = (...asked) => (writers++, write(...asked))
   grass.setMatrices(new Matrix4().makeTranslation(9, 0, 0).elements, 2)
+  grass.setMatrixAt(0, new Matrix4())
   frame()
   assert.deepEqual(sent, [
+    [0, 1, 1],
     [0, 3, 3],
+    [1, 1, 1],
     [1, 3, 3],
   ])
+  assert.equal(writers, 1, 'two runs, one writer: the graph, its hidden nodes and dress read once')
   assert.deepEqual(rowAt(rowed[0]!.rows, 3), [18, 10, 1], 'copy 2, at rank 3, moved')
   assert.equal(grass.getMatrixAt(2, new Matrix4()).elements[12], 9, 'read back as written')
   sent.length = 0
@@ -161,31 +169,80 @@ test('copies written send their rows alone before the next frame; a new count th
   assert.deepEqual(rowAt(rowed[0]!.rows, 1), [6, 10, 1])
 })
 
-test('a move of the copies writes every row on the CPU, none linked to the session’s composition', () => {
-  const linked: unknown[] = []
-  const composer = { key: {}, epoch: 0, link: (parent: unknown) => void linked.push(parent) }
+test('a move of the copies sends their world alone once linked, each copy at its matrix times each mesh’s', () => {
+  const linked: [unknown, number, number[][], boolean][] = []
+  const composer: PoseComposer = {
+    key: {},
+    epoch: 0,
+    link: (parent, world, links, whole) =>
+      void linked.push([
+        parent,
+        world[13]!,
+        links.map((l) => [l.index, l.local[12]!, l.local[13]!]),
+        whole,
+      ]),
+  }
   const { grass, models, rowed, sent, frame } = framed(composer)
   const write = models.copies
-  let runs = 0
-  models.copies = (...asked) => (runs++, write(...asked))
+  let writers = 0
+  models.copies = (...asked) => (writers++, write(...asked))
   grass.position.set(0, 20, 0)
   grass.setMatrixAt(1, new Matrix4().makeTranslation(4, 0, 0))
   frame()
-  // Counted, never inspected: a model's graph printed whole is no failure message.
-  assert.equal(linked.length, 0, 'no link: the rows are the CPU’s')
-  assert.deepEqual(
-    [1, 2, 3].map((row) => rowAt(rowed[0]!.rows, row)),
-    [
-      [0, 20, 1],
-      [8, 20, 1],
-      [4, 20, 1],
-    ],
-  )
+  assert.equal(linked.length, 1)
+  const [parent, world, links, whole] = linked[0]!
+  assert.ok(parent === grass && whole, 'the object’s every link at once')
+  assert.equal(world, 20, 'under its world')
+  // Copy `i` at rank `1 + i`, a link a mesh: its matrix times the mesh’s, the second 2 up.
+  assert.deepEqual(links, [
+    [1, 0, 0],
+    [1, 0, 2],
+    [2, 4, 0],
+    [2, 4, 2],
+    [3, 2, 0],
+    [3, 2, 2],
+  ])
   assert.deepEqual(sent, [
     [0, 1, 3],
     [1, 1, 3],
   ])
-  assert.equal(runs, 0, 'the copy written with the whole, never again alone')
+  assert.equal(writers, 1, 'the copy written with the whole, never again alone')
+  assert.deepEqual(
+    rowAt(rowed[0]!.rows, 2),
+    [2, 10, 1],
+    'their matrices the session’s: none written',
+  )
+  linked.length = sent.length = 0
+  grass.position.set(0, 30, 0)
+  frame()
+  assert.deepEqual(linked, [[grass, 30, [], false]], 'a move: one world, no row')
+  assert.deepEqual(sent, [])
+  linked.length = 0
+  grass.setMatrixAt(2, new Matrix4().makeTranslation(9, 0, 0))
+  frame()
+  assert.deepEqual(
+    linked,
+    [
+      [
+        grass,
+        30,
+        [
+          [3, 9, 0],
+          [3, 9, 2],
+        ],
+        false,
+      ],
+    ],
+    'a copy written: its links alone',
+  )
+  assert.deepEqual(sent, [
+    [0, 3, 3],
+    [1, 3, 3],
+  ])
+  linked.length = 0
+  grass.castShadow = false
+  frame()
+  assert.equal(linked[0]?.[3], true, 'a shadow flipped: written and linked whole again')
 })
 
 test('a material the copies wear in a slot dresses every copy alike', () => {
@@ -207,7 +264,11 @@ test('copies destroyed park their every row and give their run back to the next 
   const live = rowed.flatMap(({ rows }) => [...rows.live.subarray(1, 4)])
   assert.deepEqual(live, [0, 0, 0, 0, 0, 0])
   grass.destroy()
-  assert.equal(placementIndex(placeModel(loaded)), 3, 'its run taken again, from its end')
+  assert.deepEqual(
+    [1, 2, 3, 4].map(() => placementIndex(placeModel(loaded))),
+    [1, 2, 3, 4],
+    'its run taken again before any new rank',
+  )
 })
 
 test('copies joining a running session grow each source once for their run, nothing else', async () => {

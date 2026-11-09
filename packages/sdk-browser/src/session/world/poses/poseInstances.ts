@@ -56,9 +56,10 @@ function writeWhole(
     return
   }
   composer.link(mesh, mesh.matrixWorld.elements, instanceLinks(mesh, seat, 0, last), true)
+  const switches = offsetSwitchesOf(mesh)
   state.composed.set(mesh, shown)
-  state.composedCasting.set(mesh, nodeCasting(mesh))
-  state.composedDistance.set(mesh, offsetSwitchesOf(mesh).maxDrawDistance)
+  state.composedCasting.set(mesh, nodeCasting(mesh, switches))
+  state.composedDistance.set(mesh, switches.maxDrawDistance)
 }
 
 /**
@@ -75,11 +76,12 @@ export function writeInstanced(
   // Rows not held yet — a batch the session has not taken —: nothing to write or link.
   if (!seat.batch.rows || seat.row < 0) return
   const { composer } = frame
+  const switches = offsetSwitchesOf(mesh)
   const still =
     composer &&
     state.composed.get(mesh) === shown &&
-    state.composedCasting.get(mesh) === nodeCasting(mesh) &&
-    state.composedDistance.get(mesh) === offsetSwitchesOf(mesh).maxDrawDistance
+    state.composedCasting.get(mesh) === nodeCasting(mesh, switches) &&
+    state.composedDistance.get(mesh) === switches.maxDrawDistance
   if (!still) return writeWhole(state, frame, mesh, seat, shown)
   // Placements written meanwhile are written after every move (`writeInstanceRuns`).
   composer.link(mesh, mesh.matrixWorld.elements, NONE, false)
@@ -101,18 +103,23 @@ export function markInstances(state: PoseState, node: Object3D, from: number, to
 }
 
 /** Writes the copies marked in `model`, a model's instances, alone — all of them marked, its rows
- *  whole (`writeModel`) —, shown as it is; none while its world has not placed it. */
+ *  whole (`writeModel`) —, shown as it is, by one writer whatever their runs; linked again at
+ *  their new locals in one call where the session composes it; none while its world has not
+ *  placed it. */
 function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, shown: boolean) {
   const marks = state.instances.get(model)
   if (marks === undefined) return
   if (marks === null) return writeModel(state, frame, model, shown, false)
+  const { composer } = frame
+  const links: PlacementLink[] | undefined = composer && state.composed.has(model) ? [] : undefined
+  const copies = frame.models.copies(model, shown, links)
   const { count, pairs } = marks.runs()
-  for (let k = 0; k < count; k++) {
-    const from = pairs[2 * k]!,
-      to = pairs[2 * k + 1]!
-    modelRowsWritten(state, model, frame.models.copies(model, shown, from, to), from, to)
+  for (let k = 0; copies && k < count; k++) {
+    const from = pairs[2 * k]!
+    modelRowsWritten(state, model, copies.draws, from, copies.write(from, pairs[2 * k + 1]!))
   }
   dropInstanceMarks(state, model)
+  if (links?.length) composer!.link(model, model.matrixWorld.elements, links, false)
 }
 
 /** Writes the placements marked in `mesh` alone, their matrices linked again in one call where

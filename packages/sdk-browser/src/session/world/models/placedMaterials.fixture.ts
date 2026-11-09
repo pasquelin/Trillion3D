@@ -12,6 +12,7 @@ import { LoadedModel, placeModel } from './loadedModel.ts'
 import { joinWorld } from './modelJoin.fixture.ts'
 import { createPlacedMaterials } from './placedMaterials.ts'
 import type { ModelMeshSource } from './modelMeshSource.ts'
+import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 
 /** A compiled model whose hull and door wear `paint` (slot 0) and whose rail wears `trim` (slot
  *  1); with `cells`, a lamp in `trim` that a partition's cells place. */
@@ -69,8 +70,17 @@ export async function dressedWorld({ cells = false } = {}) {
     refused: (what, reason) => world.said.push([what, reason]),
     notDrawn: (what, reason) => notices.push(`${what}: ${reason}`),
   })
-  world.add(first)
-  world.add(second)
+  // Each listed, read for its dress as the world reads a model it lists (`contents.ts`).
+  for (const model of [first, second]) {
+    world.add(model)
+    dressing.restyle(model)
+  }
+  /** `model` wears `worn` in `slot`, its dress read again as a world's link tells it
+   *  (`../link.ts`, `writtenContent`). */
+  const wear = (model: LoadedModel, slot: number | string, worn: Material | null) => {
+    model.setMaterial(slot, worn)
+    dressing.restyle(model)
+  }
   // Each holds its row of the record's sources, as the world places them before a session opens.
   world.models.place(first)
   world.models.place(second)
@@ -86,6 +96,6 @@ export async function dressedWorld({ cells = false } = {}) {
   }
   return {
     ...{ ...world, first, second, paint, trim, materials, dressing, resident },
-    ...{ notDrawn, notices, written, shown, pose },
+    ...{ notDrawn, notices, written, shown, pose, wear },
   }
 }

@@ -3,7 +3,7 @@ import { loadModel, placeModel, type LoadedModel } from './models/loadedModel.ts
 import { answerModelInstances } from './models/modelInstances.ts'
 import { loadModelOfAnyFormat } from './models/modelFormat.ts'
 import type { PageCache } from '../../geometry/streaming/pageCache.ts'
-import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import { createDeferred, settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 
 /** Who hears the models a world reads. */
@@ -31,7 +31,6 @@ function loadFlights() {
     flying = new Set<Promise<void>>()
   /** What settles each load once the scene says it holds the model (`added`). */
   const holding = new Map<LoadedModel, () => void>()
-  const all = (set: Set<Promise<void>>) => (set.size ? Promise.all([...set]) : undefined)
   return {
     /** `loading` flies until its model is in the scene; a session not yet opened waits for it
      *  when `waits`. */
@@ -44,8 +43,8 @@ function loadFlights() {
       if (waits) waited.add(landed)
       loading.then((model) => void holding.set(model, settle), settle)
     },
-    waited: () => all(waited),
-    flying: () => all(flying),
+    waited: () => settledAll(waited),
+    flying: () => settledAll(flying),
     added(model: LoadedModel) {
       holding.get(model)?.()
       holding.delete(model)

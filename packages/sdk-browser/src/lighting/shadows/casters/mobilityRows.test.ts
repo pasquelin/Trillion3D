@@ -18,6 +18,10 @@ import { castFlagsOf } from './castFlags.ts'
 import { CACHE_STATIC_ROOT, nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { PLACEMENT_NO_CONTACT_SHADOW } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
+import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+
+/** A node holding `values`, each written as a page writes it. */
+const nodeWith = (values: Partial<Object3D>) => Object.assign(new Object3D(), values)
 
 test('a placement that casts no shadow has the shadowless bit, written again when touched', () => {
   const mobility = createShadowMobility()
@@ -75,9 +79,9 @@ test('a moving placement stays moving across a grow of the roots', () => {
 // `'static'`) marks its root, whose word carries the bit and never counts as moving: its pose is not
 // told to the static slice.
 test('a placement that pins its shadows has the pin, and never the moving bit', () => {
-  const node = { castShadow: true, shadowCacheInvalidation: 'static' }
+  const node = nodeWith({ castShadow: true, shadowCacheInvalidation: 'static' })
   assert.equal(nodeCasting(node), CACHE_STATIC_ROOT)
-  assert.equal(nodeCasting({ ...node, shadowCacheInvalidation: 'rigid' }), 0)
+  assert.equal(nodeCasting(nodeWith({ castShadow: true, shadowCacheInvalidation: 'rigid' })), 0)
   const pinned = castFlagsOf({ mark: nodeCasting(node) })
   assert.ok(
     (pinned & MOBILITY_CACHE_STATIC) !== 0 &&
@@ -131,8 +135,8 @@ test('a placement that wears an offset has the offset bits, the always bit only 
 // The object's `mobility` marks its root; unset, a root a skin or a morph deforms is often moving
 // and any other is not.
 test('a placement is often moving when its object says movable, or when it deforms and says nothing else', () => {
-  const often = (node: { mobility?: string }, root: object = {}) =>
-    (castFlagsOf({ ...root, mark: nodeCasting({ castShadow: true, ...node }) }) &
+  const often = (node: Partial<Object3D>, root: object = {}) =>
+    (castFlagsOf({ ...root, mark: nodeCasting(nodeWith({ castShadow: true, ...node })) }) &
       MOBILITY_OFTEN_MOVING) !==
     0
   assert.equal(often({}), false)

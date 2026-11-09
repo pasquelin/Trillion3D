@@ -2,29 +2,73 @@ import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { copyOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { sphereFromBoundsBatch } from '../../../../../math/src/batch/culling.ts'
 import { emptyWorldBox, hostWorldBounds } from '../../../scene/host/world/bounds.ts'
+import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
 
 /** A node that may carry a mesh's morph weights. */
 type Weighted = { morphTargetInfluences?: number[] }
 
 /** The graph node each scene node of a loaded model stands for. */
 const sources = new WeakMap<Object3D, Object3D>()
+/** The model each scene node of a loaded model was built by (`modelNode`), and how many times a
+ *  node a model built was shown or hidden (`shownRevision`). */
+const owners = new WeakMap<Object3D, object>()
+const shownRevisions = new WeakMap<object, number>()
+
+/** A scene node standing for a graph node of a loaded model: shown or hidden, it moves its
+ *  model's revision (`shownRevision`), the one a placement's hidden graph is read at. */
+class ModelNode extends Object3D {
+  override get visible() {
+    return super.visible
+  }
+  override set visible(value: boolean) {
+    const was = super.visible
+    super.visible = value
+    const owner = owners.get(this)
+    if (owner && super.visible !== was)
+      shownRevisions.set(owner, (shownRevisions.get(owner) ?? 0) + 1)
+  }
+}
+
+/** How many times a node `owner` built (`modelNode`) was shown or hidden: what `nodeRows.ts` reads
+ *  its hidden graph at. O(1). */
+export const shownRevision = (owner: object) => shownRevisions.get(owner) ?? 0
+
+/** The numbers of a pose (`localPose`): a position, a rotation and a scale. */
+export const POSE_VALUES = 10
+/** Scratch of `modelNode`'s pose. */
+const pose = new Float64Array(POSE_VALUES)
+
+/** The pose `graph` stands at in its parent's frame, into `out` from `at` — its position, rotation
+ *  and scale (`POSE_VALUES`) —: its fields, or its matrix decomposed where the matrix is its pose;
+ *  read, never written (`_matrixElements`). The one read of a graph node's pose: a node built for
+ *  it (`modelNode`) and a record's rest (`modelSkeleton.ts`). */
+export function localPose(graph: Object3D, out: Float64Array, at = 0) {
+  if (!graph.matrixAutoUpdate) {
+    const part = (from: number, to: number) => out.subarray(at + from, at + to)
+    decomposeMatrix4(graph._matrixElements, part(0, 3), part(3, 7), part(7, 10))
+    return out
+  }
+  const { position: p, quaternion: q, scale: s } = graph
+  const values = [p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z]
+  for (let k = 0; k < POSE_VALUES; k++) out[at + k] = values[k]
+  return out
+}
 
 /**
- * One scene node standing for a graph node of a loaded model, named and posed as it, without
- * children: a model builds one only for a node a page looks up, and for its ancestors
+ * One scene node standing for a graph node of a loaded model, `owner`, named and posed as it,
+ * without children: a model builds one only for a node a page looks up, and for its ancestors
  * (`LoadedModel.getObjectByName`), so a world of a million nodes holds none it was not asked
- * for. A move is written back into the graph node (`writeModelNode`).
+ * for. A move is written back into the graph node (`writeModelNode`); shown or hidden, it moves
+ * its owner's revision (`shownRevision`).
  */
-export function modelNode(graph: Object3D): Object3D {
-  const node = new Object3D()
+export function modelNode(graph: Object3D, owner: object): Object3D {
+  const node = new ModelNode()
   node.name = graph.name
   // A graph node whose matrix is its pose may carry no pose fields: the matrix is read instead.
-  if (graph.matrixAutoUpdate) {
-    node.position.set(graph.position.x, graph.position.y, graph.position.z)
-    const { x, y, z, w } = graph.quaternion
-    node.quaternion.set(x, y, z, w)
-    node.scale.set(graph.scale.x, graph.scale.y, graph.scale.z)
-  } else graph.matrix.decompose(node.position, node.quaternion, node.scale)
+  const p = localPose(graph, pose)
+  node.position.set(p[0], p[1], p[2])
+  node.quaternion.set(p[3], p[4], p[5], p[6])
+  node.scale.set(p[7], p[8], p[9])
   node.visible = graph.visible
   node.castShadow = graph.castShadow
   node.castsShadowMaps = graph.castsShadowMaps
@@ -34,6 +78,7 @@ export function modelNode(graph: Object3D): Object3D {
   const weights = (graph as Weighted).morphTargetInfluences
   if (weights) (node as Weighted).morphTargetInfluences = weights
   sources.set(node, graph)
+  owners.set(node, owner)
   return node
 }
 
