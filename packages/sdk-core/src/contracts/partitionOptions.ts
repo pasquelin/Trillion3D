@@ -35,6 +35,7 @@ import {
   PARTITION_GRIDS_FIELD,
   PARTITION_GRIDS_OPTION,
 } from './compilerAbi.ts'
+import { PARTITION_SCHEMES, type PartitionScheme } from './partitionAbi.ts'
 import { refusal } from './nameMatch.ts'
 import {
   HASH_SET_GRID_SETTINGS,
@@ -49,18 +50,13 @@ import {
 } from './partitionGridOptions.ts'
 
 export * from './partitionGridOptions.ts'
+export { PARTITION_SCHEMES, type PartitionScheme } from './partitionAbi.ts'
 
 /** The job field naming the world partition's scheme (`resolvePartitionScheme`). A job leaving it
  *  out keeps its cache key. */
 export const PARTITION_SCHEME_FIELD = 'partitionScheme'
 /** The command line's flag naming the scheme, a bare name after the `=`. */
 export const PARTITION_SCHEME_OPTION = '--partition-scheme='
-/** The schemes: `hashSet`, the reference's default, a loose hierarchical grid each cell of which
- *  streams by its content; `spatialHash`, the older square grid over the world each cell of which
- *  streams by its square. */
-export const PARTITION_SCHEMES = ['hashSet', 'spatialHash'] as const
-/** One of `PARTITION_SCHEMES`. */
-export type PartitionScheme = (typeof PARTITION_SCHEMES)[number]
 /** The scheme of a job that names none, and the one `true` names: the reference's default. */
 export const DEFAULT_PARTITION_SCHEME = 'hashSet' satisfies PartitionScheme
 /** The scheme a host names: one of `PARTITION_SCHEMES`, or `true` the default one. */

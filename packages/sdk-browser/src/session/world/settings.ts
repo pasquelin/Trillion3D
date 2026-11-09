@@ -7,7 +7,7 @@ import { DEFAULT_PIXEL_ERROR } from '../../../../sdk-core/src/lod/policy.ts'
 import {
   DEFAULT_TEMPORAL_AA_LEVEL,
   TEMPORAL_AA_LEVELS,
-} from '../../../../sdk-core/src/contracts/compilerAbi.ts'
+} from '../../../../sdk-core/src/contracts/materialAbi.ts'
 import {
   SETTING_FAMILIES,
   type FamilyRules,

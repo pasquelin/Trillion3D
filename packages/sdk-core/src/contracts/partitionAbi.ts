@@ -1,7 +1,7 @@
 /**
- * The partition's main grid as the job names it: its field, its flag and the defaults and bound the
- * compiler's Rust is printed with (`compilerAbi.ts` re-exports them; `partitionOptions.ts` holds
- * the settings the grid may name).
+ * The partition's schemes and its main grid as the job names it: its field, its flag and the
+ * defaults and bound the compiler's Rust is printed with (`compilerAbi.ts` re-exports them;
+ * `partitionOptions.ts` holds the settings the grid may name).
  */
 
 /** The job field setting the partition's main grid (`resolvePartitionGrid`): the grid every
@@ -46,3 +46,10 @@ export const PARTITION_GRID_NAME_FORBIDDEN = ':.'
 /** The name of the first grid when its entry names none, and of the only grid of a job naming no
  *  `partitionGrids`: the reference's first partition's. */
 export const DEFAULT_PARTITION_GRID_NAME = 'MainPartition'
+/** The schemes: `hashSet`, the reference's default, a loose hierarchical grid each cell of which
+ *  streams by its content; `spatialHash`, the older square grid over the world each cell of which
+ *  streams by its square (`partitionOptions.ts` resolves a job's). Here, with the ABI, so that a
+ *  partition's root is checked (`tablePartition.ts`) without the job's options. */
+export const PARTITION_SCHEMES = ['hashSet', 'spatialHash'] as const
+/** One of `PARTITION_SCHEMES`. */
+export type PartitionScheme = (typeof PARTITION_SCHEMES)[number]
