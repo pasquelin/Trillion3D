@@ -85,7 +85,10 @@ pub(crate) fn sized(mut pixels: Vec<u8>, (side, wanted): (usize, usize), srgb: b
 /// than the capture, never none, and dividing it.
 fn averaged_whole(side: usize, sides: &Sides) -> crate::Result<()> {
     let images = [sides.base, sides.normal, sides.metal_rough, sides.emission];
-    match images.iter().all(|&image| image > 0 && side % image == 0) {
+    match images
+        .iter()
+        .all(|&image| image > 0 && side.is_multiple_of(image))
+    {
         true => Ok(()),
         false => Err(crate::CompilerError::new(
             "HLOD_ATLAS",

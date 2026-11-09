@@ -38,7 +38,6 @@ mod lods;
 mod resize;
 mod smear;
 mod tile;
-#[cfg(test)]
 pub(crate) use flat::MAX_HLOD_ATLAS_BYTES;
 pub(in crate::hlod) use flat::{
     area, atlas_bytes, atlas_sides, bounded, coordinates, cut_counts, lightmapped, merged_flat,
