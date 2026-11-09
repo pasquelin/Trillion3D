@@ -69,6 +69,7 @@ export type {
 } from '../../sdk-core/src/world/material/graph/functions.ts'
 export { geometry } from '../../sdk-core/src/world/geometry/index.ts'
 export { Geometry } from '../../sdk-core/src/world/geometry/geometry.ts'
+export type { GraphBlend } from '../../sdk-core/src/world/material/graph/outputs.ts'
 export type {
   GraphData,
   GraphNode,

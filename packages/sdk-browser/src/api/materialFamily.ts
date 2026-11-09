@@ -6,6 +6,7 @@ import type { GraphCost } from '../materials/graph/graphCost.ts'
 import type { GraphReadingOptions } from '../materials/graph/graphCode.ts'
 
 export type { GraphProblem, GraphCost, GraphReadingOptions }
+export type { GraphBlend } from '../../../sdk-core/src/world/material/graph/outputs.ts'
 export type { GraphBudget, GraphStageCost } from '../materials/graph/graphCost.ts'
 
 /** What the page's `material` family adds to the kinds and the graph of the matter: a graph

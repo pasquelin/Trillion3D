@@ -204,11 +204,13 @@ test('the materials of the reflections’ input are drawn over the lit image the
 })
 
 test('the materials in the place of the tone mapper read the composition’s image and write the display at its size', async () => {
-  const { device, rt, passes } = placedFrame('replacingTonemapper')
+  const { device, rt, passes, writes } = placedFrame('replacingTonemapper')
   const display = device
     .createTexture({ size: [8, 6], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT })
     .createView()
-  noteToneSource(rt, rt.gpu.hdrView!, [3, 3], [4, 4])
+  // The image before composed another, resolved at the display's size: this one's is read.
+  noteToneSource(rt, display, true)
+  noteToneSource(rt, rt.gpu.hdrView!, false)
   const encode = () =>
     encodeDisplayBlendables(rt, device, device.createCommandEncoder(), display, undefined)
   assert.equal(await landed(encode), 2, 'the material, then the copy onto the display')
@@ -220,4 +222,13 @@ test('the materials in the place of the tone mapper read the composition’s ima
   )![1][1] as GPUBindGroupDescriptor
   assert.equal([...group.entries][2].resource, rt.gpu.hdrView, 'it reads the linear image')
   assert.equal(copied.colors[0]?.view, display)
+  // The image read is the lit one at the size drawn, in its texture's; the image written the
+  // display's.
+  const viewBuffer = ([...group.entries][0].resource as GPUBufferBinding).buffer
+  const held = new Uint32Array(POST_VIEW.words)
+  for (const write of writes.filter((w) => w.buffer === viewBuffer))
+    held.set(write.data as Uint32Array, write.offset / 4)
+  const words = new Float32Array(held.buffer)
+  assert.deepEqual(Array.from(words.slice(POST_VIEW.image, POST_VIEW.image + 4)), [3, 3, 4, 4])
+  assert.deepEqual(Array.from(words.slice(POST_VIEW.custom + 2, POST_VIEW.custom + 4)), [8, 6])
 })
