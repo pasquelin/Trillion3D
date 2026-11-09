@@ -76,3 +76,21 @@ test('a collection read in a function is the calling graph’s to take, not the 
   assert.equal(g.values.get('@Tint/warmth'), 0.75, 'the caller takes the write')
   assert.equal(fn.values.size, 0, 'the function takes none: a write of it would be a new program')
 })
+
+test('a saved graph read back takes its collections’ live values, not the ones it was saved with', () => {
+  const wind = made('Gale', { strength: 0.5 })
+  const fn = material.function('Sway')
+  fn.output('s', fn.collectionParameter(wind, 'strength'))
+  // Read directly, and through a function, whose collections the graph follows as it is read.
+  const direct = material.graph('surface'),
+    called = material.graph('surface')
+  direct.output('emissive', direct.collectionParameter(wind, 'strength'))
+  called.output('emissive', called.call(fn).s)
+  const saved = [direct, called].map((g) => JSON.stringify(g.toJSON()))
+  wind.set('strength', 0.9)
+  for (const [at, json] of saved.entries()) {
+    assert.match(json, /"@Gale\/strength":0.5/, 'saved with 0.5')
+    const read = MaterialGraph.fromJSON(JSON.parse(json))
+    assert.equal(read.values.get('@Gale/strength'), 0.9, `graph ${at}: the live value`)
+  }
+})

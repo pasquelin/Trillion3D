@@ -17,6 +17,7 @@ import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts
 import {
   startingRuntimeState,
   worldApply,
+  worldChain,
   worldOpening,
   type WorldReopens,
   type WorldRuntimeParts,
@@ -193,7 +194,8 @@ function runtimeHandle(
     get explorer() {
       return state.explorer
     },
-    /** The chain its session draws (`WorldRuntimeState.chain`). */ chain: () => state.chain,
+    /** The chain its session draws, read from its models at each read (`worldChain`). */
+    chain: worldChain(contents, () => state.explorer !== null),
     /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
     models: contents.loaded,
     /** Settles once the session reflects every change made so far. */

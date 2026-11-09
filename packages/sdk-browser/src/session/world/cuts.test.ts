@@ -7,6 +7,7 @@ import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute
 import { createWorldCuts } from './cuts.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
+import { served } from '../../geometry/streaming/served.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 // A cut encodes its pages in the SDK module (`runtimeCut.ts`), which the fixture instantiates from
@@ -63,6 +64,12 @@ test('a static mesh draws first on one level, then on its coarser levels, its we
   assert.equal(refined.runtime.primitive.rayTracing, first.runtime.primitive.rayTracing)
   assert.ok(refined.runtime.primitive.structure!.groups.length > 0)
   assert.ok(refined.users.has(mesh) && !first.users.size)
+  // The first, let go with no session holding it, takes nothing with it: the refinement its last
+  // mesh moved to keeps its pages served and its content's key.
+  assert.ok(refined.runtime.urls.length)
+  await assert.doesNotReject(served.read(refined.runtime.urls[0]), 'its pages still served')
+  const twin = object.mesh(mesh.geometry, mesh.material)
+  assert.equal(await cuts.of(twin), refined, 'a mesh of the same content wears it')
   assert.equal(cuts.counts.cuts, 1)
   cuts.dispose()
 })

@@ -38,7 +38,8 @@ const LOADING_CELLS: readonly [number, number] = INT32_RANGE
  *  activate, not only to load, the view's priority 128 (normal; 0 the highest, 255 the lowest),
  *  its velocity not added to the axis the cells are sorted along, and no HLOD level forced (-1:
  *  each level shows where its distance puts it; 0 the objects, n the stand-ins of level n,
- *  wherever the view reaches — `packages/sdk-browser/src/geometry/partition/source.ts`). */
+ *  wherever the view reaches, objects in no HLOD layer within their main grid's range, and none
+ *  with the HLOD actors off — `packages/sdk-browser/src/geometry/partition/source.ts`). */
 const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
   ({
     maxLoadingCells: integer('worldStreamingMaxLoadingCells', 4, LOADING_CELLS),

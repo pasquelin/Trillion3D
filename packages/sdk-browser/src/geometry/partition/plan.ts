@@ -151,7 +151,8 @@ const visit = (
   const { out, leaves } = p
   const record = p.index.cell(cell),
     { main } = record
-  const wished = p.source.meets(square, 0, p.grids[main])
+  // A file no HLOD 0 cell covers streams by its main grid's own range whatever level is forced.
+  const wished = p.source.meets(square, 0, p.grids[main], !!record.hlod && !!leafBox)
   if (wished) out.main.set(cell, square)
   if (p.pulls[main]) {
     p.mainPulls.meet(main, coarserKey(record.grid[0], record.grid[1], record.grid[2]), cell, wished)

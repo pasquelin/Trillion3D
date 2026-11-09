@@ -20,6 +20,8 @@ import { POST_VIEW } from './postLayout.ts'
 import { writePostView } from './postParams.ts'
 import { createPostMaterials, type PostCall } from './postMaterials.ts'
 import { copyBack } from './postCopy.ts'
+import { usablePostProgram } from './postProgram.ts'
+import { adoptLitImage, type LitImage } from '../../lighting/reflections/litImage.ts'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -157,7 +159,8 @@ function placedFrame(location: 'translucencyAfterDof' | 'ssrInput' | 'replacingT
       targetSize: [3, 3],
       allocatedSize: [4, 4],
       displaySize: [8, 6],
-      reflection: {},
+      // The lit image the reflections keep, the frame's HDR target held as this image's.
+      reflection: { lit: { image: { view: view('rgba16float') }, fresh: true, written: false } },
       hdrTexture: {},
       deferred: {},
     },
@@ -193,11 +196,28 @@ test('the translucency’s materials are drawn over it and copied back into it, 
   assert.equal(encode(), 0, 'composed already: nothing drawn')
 })
 
-test('the materials of the reflections’ input are drawn over the lit image the next image keeps', async () => {
+test('the materials of the reflections’ input are drawn over the lit image into the one the next image keeps', async () => {
   const { device, rt, passes } = placedFrame('ssrInput')
+  const gpu = rt.gpu as typeof rt.gpu & { reflection: { lit: LitImage } }
+  const { lit } = gpu.reflection,
+    shown = gpu.hdrView,
+    kept = lit.image.view
   const encode = () => encodeSsrInputBlendables(rt, device, device.createCommandEncoder())
   assert.equal(await landed(encode), 2)
-  assert.equal(passes.at(-1)!.colors[0]?.view, rt.gpu.hdrView, 'copied back into the lit image')
+  assert.equal(passes.at(-1)!.colors[0]?.view, kept, 'copied into the reflections’ own lit image')
+  assert.ok(
+    passes.every(({ colors }) => colors[0]?.view !== shown),
+    'the image shown left as is',
+  )
+  // Kept as it stands: the HDR target keeps what the image showed, which a held frame and a read
+  // of the image compose again (`canvasOnly`).
+  adoptLitImage(gpu)
+  assert.ok(gpu.hdrView === shown && lit.image.view === kept, 'neither target traded')
+  assert.deepEqual([lit.fresh, lit.written], [false, false])
+  // An image the materials drew nothing over: the two targets take turns.
+  lit.fresh = true
+  adoptLitImage(gpu)
+  assert.ok(gpu.hdrView === kept && lit.image.view === shown, 'traded')
   // A view whose reflections keep no lit image draws none.
   ;(rt.gpu as { reflection?: object }).reflection = undefined
   assert.equal(encode(), 0)
@@ -231,4 +251,34 @@ test('the materials in the place of the tone mapper read the composition’s ima
   const words = new Float32Array(held.buffer)
   assert.deepEqual(Array.from(words.slice(POST_VIEW.image, POST_VIEW.image + 4)), [3, 3, 4, 4])
   assert.deepEqual(Array.from(words.slice(POST_VIEW.custom + 2, POST_VIEW.custom + 4)), [8, 6])
+})
+
+test('in the place of the tone mapper one material draws: the first in the chain’s order whose graph is not refused', async () => {
+  const { device, rt, passes } = placedFrame('replacingTonemapper')
+  /** A material in the place of the tone mapper at `priority`, its colour `emissive`. */
+  type Graph = ReturnType<typeof material.graph>
+  const tinted = (priority: number, emissive: (g: Graph) => ReturnType<Graph['constant']>) => {
+    const graph = material.graph('postProcess')
+    graph.output('emissive', emissive(graph))
+    const location = 'replacingTonemapper'
+    return material.postProcess({ blendableLocation: location, blendablePriority: priority, graph })
+  }
+  const first = tinted(-2, (g) => g.constant(0, 0, 1))
+  // Ahead of the plain one the frame holds (priority 0): a later one, the first, and one refused.
+  const chain = rt.context.effects!.blendables
+  chain.add(tinted(-1, (g) => g.constant(1, 0, 0)))
+  chain.add(first)
+  chain.add(tinted(-3, (g) => g.worldPosition()))
+  const display = device
+    .createTexture({ size: [8, 6], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT })
+    .createView()
+  noteToneSource(rt, rt.gpu.hdrView!, false)
+  const encode = () =>
+    encodeDisplayBlendables(rt, device, device.createCommandEncoder(), display, undefined)
+  assert.equal(await landed(encode), 2, 'one material, then the copy onto the display')
+  const [drawn] = passes.slice(-2)
+  const [, [pipeline]] = drawn.commands.find(([name]) => name === 'setPipeline')!
+  const { module } = (pipeline as GPURenderPipelineDescriptor).fragment!
+  const { code } = module as unknown as { code: string }
+  assert.equal(code, usablePostProgram(first)!.wgsl, 'the first of the chain’s order drew')
 })

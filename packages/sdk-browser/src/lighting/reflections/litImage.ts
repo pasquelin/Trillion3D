@@ -45,6 +45,10 @@ export function createLitImage(device: GPUDevice, width: number, height: number)
     /** The frame's HDR target was kept as this image (`holdLitImage`) and is to become `image` once the
      *  image is encoded (`adoptLitImage`). */
     fresh: false,
+    /** The materials over the reflections' input wrote this image's lit colour into `image` itself
+     *  (`ssrInput`, `../../frame/render/encodeLocations.ts`): it is adopted as it stands, the frame's
+     *  HDR target left as the image showed it. */
+    written: false,
     held: {
       valid: false,
       viewProjection: new Float64Array(16),
@@ -88,18 +92,23 @@ export function holdLitImage(
   held.jitter[1] = jitter[1]
   held.image = image
   lit.fresh = true
+  lit.written = false
 }
 
 /**
  * The image is encoded: the HDR target held (`fresh`) becomes the view's lit image, which the next
  * image's reflections read, and the one that was the lit image becomes the HDR target the next image
  * lights. References traded, nothing copied, nothing made: what every pass of this image recorded stays
- * on the textures it named. Called once every pass of the image that reads or writes the HDR target is
- * encoded (`encodeSurfaceLighting`).
+ * on the textures it named. A lit image the reflections' input materials wrote already (`written`) is
+ * kept as it is, and so is the HDR target, which holds what the image showed: what a held frame and a
+ * read of the image compose again (`canvasOnly`). Called once every pass of the image that reads or
+ * writes the HDR target is encoded (`encodeSurfaceLighting`).
  */
 export function adoptLitImage(gpu: LitTargets) {
   const lit = gpu.reflection?.lit
   if (!lit?.fresh || !gpu.hdrTexture || !gpu.hdrView) return
+  lit.fresh = false
+  if (lit.written) return void (lit.written = false)
   const { image } = lit,
     texture = image.texture,
     view = image.view
@@ -107,5 +116,4 @@ export function adoptLitImage(gpu: LitTargets) {
   image.view = gpu.hdrView
   gpu.hdrTexture = texture
   gpu.hdrView = view
-  lit.fresh = false
 }

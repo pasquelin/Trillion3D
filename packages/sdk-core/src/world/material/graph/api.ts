@@ -64,7 +64,8 @@ export class MaterialGraph extends CallGraph {
     }
   }
 
-  /** A graph made again from `data`, every node and wire checked as when it was made. */
+  /** A graph made again from `data`, every node and wire checked as when it was made; a collection
+   *  it reads that is made gives its live value over the one saved (`followCollection`). */
   static fromJSON(data: GraphData) {
     if (!data || !isGraphDomain(data.domain) || !Array.isArray(data.nodes))
       throw graphError('not a saved graph')
