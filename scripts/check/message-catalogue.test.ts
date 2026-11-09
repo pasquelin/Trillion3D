@@ -11,11 +11,12 @@ import { FAMILY_LOAD_FAILED_ID } from '../../packages/sdk-browser/src/session/ho
 
 const RUST = join(REPOSITORY_ROOT, 'packages/asset-compiler-rust/src')
 const NODE = join(REPOSITORY_ROOT, 'packages/sdk-node/src')
-const catalogueMessages = (
-  readJson(join(NODE, 'messages/messages.json')) as {
-    messages: CatalogueMessage[]
-  }
-).messages
+const catalogue = readJson(join(NODE, 'messages/messages.json')) as {
+  messages: CatalogueMessage[]
+  /** The codes no source writes any more, each kept with its number so neither is given again. */
+  retired: { id: string; code: string; note: string }[]
+}
+const catalogueMessages = catalogue.messages
 /** Code-shaped literals of the compiler that name something else: attributes, variables, tags. */
 const NOT_MESSAGES = new Set([
   'CARGO_PKG_VERSION',
@@ -157,6 +158,18 @@ test('every catalogue code is emitted by a source', () => {
     catalogueMessages.map((m) => m.code).filter((code) => !emitted(code)),
     [],
   )
+})
+
+// Behaviour: a retired code keeps its public number for good: no entry takes the number or the
+// name again, and no source writes the name.
+test('a retired number or code is never given again', () => {
+  const retired = catalogue.retired
+  assert.ok(retired.some((entry) => entry.id === 'T3D-E016' && entry.code === 'EMPTY_SLICE'))
+  for (const { id, code } of retired) {
+    assert.ok(!catalogueMessages.some((m) => m.id === id || m.code === code), `${id} ${code}`)
+    for (const path of files(RUST, isRustSource))
+      assert.ok(!withoutTests(readFileSync(path, 'utf8')).includes(`"${code}"`), `${code} ${path}`)
+  }
 })
 
 test("the browser runtime's family refusal carries its catalogue code", () => {

@@ -119,7 +119,9 @@ pub(super) fn pick(
         meshes,
         mesh_map,
     } = match select::select_nodes(o, g, &scene_nodes) {
-        Err(refusal) if grooms && refusal.code == "EMPTY_SLICE" => select::NodeSelection::default(),
+        Err(refusal) if grooms && refusal.code == "IMPORT_EMPTY" => {
+            select::NodeSelection::default()
+        }
         selected => selected?,
     };
     // The fallback meshes an instanced layer without a cluster DAG stands its objects on join the

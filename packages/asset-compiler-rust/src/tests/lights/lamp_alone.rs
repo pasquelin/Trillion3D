@@ -18,8 +18,9 @@ fn lamp_alone() -> Value {
 }
 
 // Behaviour: a glTF holding only a light lists its one node; compiling it, in either scope, is
-// refused as a scene that shows no mesh (`EMPTY_SLICE`), not as a glTF that does not read
-// (`INVALID_GLTF`); so is the same document as a GLB, its binary chunk empty.
+// refused as a source that holds no visible mesh (`IMPORT_EMPTY`, as a converted source showing
+// none), not as a glTF that does not read (`INVALID_GLTF`) nor as a slice no mesh fits; so is the
+// same document as a GLB, its binary chunk empty.
 #[test]
 fn a_lamp_alone_lists_and_is_refused_for_showing_no_mesh() {
     let root = scratch("lights", "lamp-alone");
@@ -42,7 +43,9 @@ fn a_lamp_alone_lists_and_is_refused_for_showing_no_mesh() {
                 ..options.clone()
             };
             let refusal = compile(&scoped, |_| {}).expect_err("a lamp alone compiles no model");
-            assert_eq!(refusal.code, "EMPTY_SLICE", "{scope}: {}", refusal.message);
+            let told = (refusal.code, refusal.message.as_str());
+            let expected = ("IMPORT_EMPTY", "No visible mesh instance in the source");
+            assert_eq!(told, expected, "{scope}");
         }
     }
     fs::remove_dir_all(root).expect("cleanup");

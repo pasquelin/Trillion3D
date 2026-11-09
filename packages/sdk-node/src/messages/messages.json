@@ -1,4 +1,11 @@
 {
+  "retired": [
+    {
+      "id": "T3D-E016",
+      "code": "EMPTY_SLICE",
+      "note": "Retired: a slice no mesh instance fits keeps its smallest instance, so no budget is ever missed; a source showing no mesh is IMPORT_EMPTY. Never reuse this number or code."
+    }
+  ],
   "messages": [
     {
       "id": "T3D-E001",
@@ -116,17 +123,9 @@
       "id": "T3D-E015",
       "code": "IMPORT_EMPTY",
       "level": "error",
-      "message": "The import produced no visible mesh.",
-      "cause": "FBX/OBJ import failed, or produced no visible mesh",
-      "action": "Check that the file holds visible mesh geometry, not only empty nodes, cameras or lights."
-    },
-    {
-      "id": "T3D-E016",
-      "code": "EMPTY_SLICE",
-      "level": "error",
-      "message": "No mesh instance fits the `slice` triangle budget.",
-      "cause": "No mesh instance fits the `slice` budget",
-      "action": "Raise the triangle budget, or compile with the `full` scope."
+      "message": "The source shows no mesh to compile.",
+      "cause": "A source of any format, glTF and GLB included, that holds only empty nodes, cameras or lights, or hides every mesh: a model needs a visible mesh, and there is none to compile",
+      "action": "To place lights or cameras alone, put them in a world or a scene instead of compiling them as a model; otherwise export the file again with its visible meshes."
     },
     {
       "id": "T3D-E017",

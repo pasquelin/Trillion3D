@@ -72,12 +72,12 @@ test('errors and cancellations close the line with a cross and the code', () => 
     event: 'error',
     status: 'error',
     job: 'job',
-    code: 'EMPTY_SLICE',
-    message: 'nothing fits',
+    code: 'IMPORT_EMPTY',
+    message: 'lights alone',
   })
   assert.match(
     out.text(),
-    /✖ 1\/1 x T3D-E\d{3} EMPTY_SLICE: .*\(nothing fits\) Cause: .+\. Raise the triangle budget/,
+    /✖ 1\/1 x T3D-E015 IMPORT_EMPTY: .*\(lights alone\) Cause: .+\. To place lights or cameras/,
   )
 })
 test('the ratio never goes backwards and is clamped to one', () => {

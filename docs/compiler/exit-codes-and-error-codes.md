@@ -11,7 +11,9 @@ Every code, of the compiler, its drivers and the Node adapter, has a stable publ
 its cause and its action, printed with the message from the catalogue
 `packages/sdk-node/src/messages/messages.json`. An error publishes nothing; a warning is always told and
 never stops a compile that can succeed; an info is told on request. A refusal inside a primitive starts
-with `Mesh <m> primitive <p>: `.
+with `Mesh <m> primitive <p>: `. A code no source writes any more is retired, its number kept under
+`retired` in the catalogue and never given again (`T3D-E016`, `EMPTY_SLICE`: a slice no instance
+fits keeps its smallest one).
 
 When something fails, read the printed `cause` and `action`: they are the documentation, and no other
 page lists the codes. The `unsupported` counts of the pointer name what a driver could not carry from the
