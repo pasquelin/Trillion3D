@@ -3,8 +3,8 @@
  * HLOD cells the world's session draws (`WorldRoots.chain`) and from what its partitions place now:
  * diagnostic code, which the diagnostics family brings (`../see/viewCode.ts`).
  *
- * A world draws one chain, the one its session opened on (`drawnWorldRoots`), which the world
- * publishes (`WorldRuntimeState.chain`). A cell's stand-in replaces the HLOD 0 cells under it —
+ * A world draws one chain, the first among the models its scene holds (`drawnWorldRoots`), which
+ * the world reads where it is asked (`worldChain`). A cell's stand-in replaces the HLOD 0 cells under it —
  * itself for an HLOD 0 cell —, and so the objects their cell files hold. Only the files placed now
  * are read (`../../geometry/partition/cellDraws.ts`, `placedUnder`): an object whose file is not
  * placed — past its grid's range — is not listed. Each object is named as `world.raycast` names a

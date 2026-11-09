@@ -11,6 +11,7 @@ import {
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import { Vector2 } from '../../../../sdk-core/src/world/math/vector2.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
+import { GraphInstance } from '../../../../sdk-core/src/world/material/graph/instance.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { alphaModeOf } from '../../../../sdk-core/src/contracts/material.ts'
 import { alphaMoves, type AlphaChange } from '../../placement/engineSceneUpdates.ts'
@@ -109,6 +110,7 @@ function repaintValues({ sources }: MaterialsState, material: Material, entry: M
   const only = sources.get(entry)
   if (only?.size !== 1 || !only.has(material)) return false
   if (materialKey(material, false) !== materialKey(entry.material, false)) return false
+  if (!dropsGraphValues(entry.material, material)) return false
   // Only the fields the material holds: a kind never gains a field it does not declare.
   for (const field of Object.keys(material)) {
     if (!isValue(material, field)) continue
@@ -124,17 +126,41 @@ function repaintValues({ sources }: MaterialsState, material: Material, entry: M
   return true
 }
 
+/** Whether every value the graph `into` holds and `from`'s holds no more — an instance's value
+ *  dropped (`GraphInstance.unset`) — can be dropped from it in place: a value the copy of an
+ *  instance writes over a parent that holds none. Any other — a plain graph's, a parent's — cannot:
+ *  the material is read again. */
+export function dropsGraphValues(into: Material, from: Material) {
+  const target = into.graph,
+    source = from.graph?.values
+  if (!target) return true
+  for (const name of target.values.keys()) {
+    if (source?.has(name)) continue
+    const own = target instanceof GraphInstance && target.overrides.has(name)
+    if (!own || target.parent.values.has(name)) return false
+  }
+  return true
+}
+
 /** The values written to the parameters of `from`'s graph, written to the graph `into` holds: its
- *  program is the same (`materialKey`), its numbers may not be. Whether one was written. */
+ *  program is the same (`materialKey`), its numbers may not be; those `from`'s holds no more dropped
+ *  from it, as `dropsGraphValues` found they can be. Whether one was written or dropped. */
 export function writeGraphValues(into: Material, from: Material) {
   const target = into.graph
   let wrote = false
   if (!target) return wrote
-  for (const [name, value] of from.graph?.values ?? [])
+  const source = from.graph?.values
+  for (const [name, value] of source ?? [])
     if (target.values.get(name) !== value) {
       target.set(name, value)
       wrote = true
     }
+  if (target instanceof GraphInstance)
+    for (const name of target.overrides.keys())
+      if (!source?.has(name)) {
+        target.unset(name)
+        wrote = true
+      }
   return wrote
 }
 

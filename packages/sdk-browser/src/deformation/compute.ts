@@ -21,7 +21,12 @@ import type { SessionDeformation } from './session.ts'
 /** The stage's image records, one per dispatch at its own aligned offset (`slot`): the image
  *  number, then the rows that dispatch deforms — its padding groups leave past them. Slot 0 is the
  *  clusters' dispatch, which the decode's list sizes, slot 1 the float-pool blocks', slot 2 the
- *  transparent clusters'. */
+ *  transparent clusters'. An image is sent as its number plus one (`tagOf`). */
+/** The number image `frame` tags the results it writes with (`deformedNow`, `computeWgsl.ts`): one
+ *  past it, so the zeros of a block no image wrote yet — the first image's, number 0, among them —
+ *  never read as written by this image. */
+const tagOf = (frame: number) => frame + 1
+
 function deformationImage(device: GPUDevice) {
   const slots = uniformSlots(device.limits, 3, 4)
   const buffer = device.createBuffer({
@@ -40,13 +45,13 @@ function deformationImage(device: GPUDevice) {
     writeFrame(frame: number) {
       if (frame === written) return
       written = frame
-      words[0] = frame
+      words[0] = tagOf(frame)
       words[1] = 0
       device.queue.writeBuffer(buffer, 0, words)
     },
     /** The image number and the rows of the dispatch at `slot`, a table's. */
     writeRows(slot: number, frame: number, rows: number) {
-      words[0] = frame
+      words[0] = tagOf(frame)
       words[1] = rows
       device.queue.writeBuffer(buffer, slots.offset(slot)[0], words)
     },

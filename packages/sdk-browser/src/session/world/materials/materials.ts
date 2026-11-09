@@ -5,6 +5,7 @@ import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import { surfaceVariant } from '../../../geometry/pages/surfaceVariant.ts'
 import { hostSurface, RANK_READINGS, type SurfaceReading } from './surface.ts'
 import {
+  dropsGraphValues,
   materialKey,
   repaint,
   repaintSurfaces,
@@ -237,6 +238,8 @@ function writeValues(state: MaterialsState, material: Material) {
   const { entry } = last
   const only = sources.get(entry)
   if (last.version !== material.version - 1 || only?.size !== 1 || !only.has(material)) return false
+  // A value the material dropped that its entry cannot drop in place: read again.
+  if (!dropsGraphValues(entry.material, material)) return false
   known.set(material, { version: material.version, entry })
   if (!writeGraphValues(entry.material, material)) return true
   entries.delete(entry.key)

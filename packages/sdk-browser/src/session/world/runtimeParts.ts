@@ -18,11 +18,11 @@ import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { pageHidden, pageShown } from './pageLeave.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { drawnWorldRoots } from '../../geometry/hlod/drawnChain.ts'
+import { modelWorldRoots, type LoadedModel } from './models/loadedModel.ts'
 
 /** The state a world runtime starts in: no session, its scene not read yet, its lights owed. */
 export const startingRuntimeState = (): WorldRuntimeState => ({
   explorer: null,
-  chain: undefined,
   seatWanted: false,
   lightsChanged: true,
   disposed: false,
@@ -34,9 +34,6 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
  *  the next frame or opening owes the scene. */
 export type WorldRuntimeState = {
   explorer: MeasuredWorld | null
-  /** The chain of HLOD cells its session draws (`drawnWorldRoots`), published as it opens: what
-   *  every reader of it reads (`world.diagnostic.hlodChain`); none without a session. */
-  chain: WorldRootsHold | undefined
   seatWanted: boolean
   lightsChanged: boolean
   disposed: boolean
@@ -88,7 +85,6 @@ function closeForPlan(parts: WorldRuntimeParts) {
   track.closing(state.explorer)
   state.explorer?.dispose()
   state.explorer = null
-  state.chain = undefined
   plan.release()
   lights.reset()
   volumes.reset()
@@ -132,12 +128,37 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       placeCamera,
       moveNamed,
     }))
-    state.chain = drawnWorldRoots(built.source.scene.worldRoots)
     return { explorer, options }
   } catch (error) {
     state.closed = 'its session failed to open'
     if (!state.disposed) inputs.diagnostic.failed(error) // cut short by disposal, it failed nothing
     return undefined
+  }
+}
+
+/**
+ * The chain of HLOD cells a world's session draws, read where it is asked
+ * (`world.diagnostic.hlodChain`, `hlodCellInfo`, `hlodCellsOf`): the first world DAG among the
+ * loaded models its scene holds now (`drawnWorldRoots`) — the one its session opened on, or the one
+ * a model joining it in place brought (`models/modelJoin.ts`) —; none without a session, nor once
+ * the model that holds it left. Read again only once the scene's shape moved (`members.ts`,
+ * `shape`): O(1) while nothing enters or leaves. `rootsOf` reads a model's world roots.
+ */
+export function worldChain(
+  scene: { readonly loaded: Iterable<LoadedModel>; readonly shape: number },
+  open: () => boolean,
+  rootsOf: (model: LoadedModel) => readonly WorldRootsHold[] = modelWorldRoots,
+) {
+  let shape = NaN,
+    chain: WorldRootsHold | undefined
+  return () => {
+    if (!open()) return undefined
+    if (scene.shape !== shape) {
+      shape = scene.shape
+      chain = undefined
+      for (const model of scene.loaded) if ((chain = drawnWorldRoots(rootsOf(model)))) break
+    }
+    return chain
   }
 }
 

@@ -79,7 +79,7 @@ function createMeets(
   loose: boolean,
   pose: ViewPose,
   shape: ReturnType<typeof createSourceShape>,
-  reachOf: (grid: Reached) => number,
+  reachOf: (grid: Reached, covered?: boolean) => number,
   solid: (flat: boolean) => boolean,
 ) {
   const { eye } = pose
@@ -88,10 +88,16 @@ function createMeets(
    *  on its radius in 3D and not outside its cone — a loose cell's content box on a grid that
    *  does not lie flat —; else on the ground within or on it — a loose cell's —, or strictly
    *  within it, and its content's height range meeting the eye's within it when the settings
-   *  cull by height — a square cell's —, and not beside its sector. */
-  return (bounds: ArrayLike<number>, at: number, grid: Reached & Pick<PartitionGrid, 'flat'>) => {
+   *  cull by height — a square cell's —, and not beside its sector. A main grid's cell no HLOD 0
+   *  cell `covered` keeps its own radius (`reachOf`). */
+  return (
+    bounds: ArrayLike<number>,
+    at: number,
+    grid: Reached & Pick<PartitionGrid, 'flat'>,
+    covered = true,
+  ) => {
     const { flat } = grid
-    const radius = reachOf(grid)
+    const radius = reachOf(grid, covered)
     if (!valid(radius)) return false
     if (solid(flat)) return gapTo(bounds, at) <= radius * radius && !outsideCone(bounds, at)
     const away = boxGroundDistance(bounds, at, eye[0], eye[1])
@@ -140,10 +146,11 @@ export function createStreamingSource(
    *  (`hlodForcedLevel`): a grid finer than that level reaches nowhere, its cells never wished, so
    *  the forced level stands where they would; the objects forced (0), every grid above HLOD 0
    *  reaches nowhere and a main grid as far as the farthest grid of HLOD 0, its objects standing
-   *  where their HLOD 0 actors would. */
-  const reachOf = (grid: Reached) => {
+   *  where their HLOD 0 actors would. A main grid's cell no HLOD 0 cell `covered` — its objects in
+   *  no HLOD layer — keeps its own radius whatever is forced: nothing stands in its place. */
+  const reachOf = (grid: Reached, covered = true) => {
     const forced = streaming.forcedLevel
-    if (forced < 0) return radiusOf(grid.range)
+    if (forced < 0 || (grid.main && !covered)) return radiusOf(grid.range)
     if (forced > 0) return grid.level < forced ? 0 : radiusOf(grid.range)
     // The objects forced: no stand-in above HLOD 0; an HLOD 0 grid still loads its cells' objects.
     if (grid.level > 0) return 0
@@ -174,6 +181,10 @@ export function createStreamingSource(
     },
     /** How far the view reaches on a grid (`reachOf`). */
     radius: reachOf,
+    /** The farthest the view reaches on any cell of a grid: a main grid's covered by an HLOD 0
+     *  cell or not (`reachOf`). */
+    farthest: (grid: Reached) =>
+      grid.main ? Math.max(reachOf(grid), reachOf(grid, false)) : reachOf(grid),
     /** Whether the shape turns with the view: a sector, the view headed or a grid not flat — what
      *  it meets then moves with the view's axis, the eye standing. */
     turns: () => (pose.headed || hlod.grids.some(({ flat }) => solid(flat))) && sectored(),

@@ -94,9 +94,10 @@ HLOD 0 cell whose actor is of a level above also at 0, its own rows —; only th
 given. None for an actor the chain does not name, a table cooked before v39 or a world drawing no
 chain.
 
-The chain read is the one the world's session draws, published as it opens (`drawnWorldRoots`,
-`WorldRuntimeState.chain`); none before a session opens. `hlodChain` says whether it draws one at
-all, read in O(1), cheap enough for every frame. `hlodCellInfo` and `hlodCellsOf` are not: their
+The chain read is the one the world's session draws, read from the models the scene holds at each
+call (`drawnWorldRoots`, `worldChain`): a model added to a running world brings its chain, one
+removed takes it away; none before a session opens. `hlodChain` says whether it draws one at all,
+in O(1) while no node enters or leaves the scene, cheap enough for every frame. `hlodCellInfo` and `hlodCellsOf` are not: their
 code is diagnostic, brought by the diagnostics family on their first call, so both resolve
 asynchronously.
 
@@ -196,7 +197,7 @@ world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 | `worldStreamingBlockOnSlowStreaming`      | Grids compiled to block hold images back                                                                                                                   | `true`      |
 | `worldStreamingBlockOnSlowStreamingRatio` | Ratio under which an unshown cell blocks, from 0                                                                                                           | `0.25`      |
 | `hlodEnabled`                             | HLOD actors load and draw                                                                                                                                  | `true`      |
-| `hlodForcedLevel`                         | HLOD level shown whatever the distance: -1 the distance rule, 0 the objects, n level n's stand-ins; a partition whose chain no cut draws keeps its objects | `-1`        |
+| `hlodForcedLevel`                         | HLOD level shown whatever the distance: -1 the distance rule, 0 the objects, n level n's stand-ins; a partition whose chain no cut draws keeps its objects, as do objects in no HLOD layer (their main grid's range); none forced with `hlodEnabled` off | `-1`        |
 | `worldStreamingUpdateOptimization`        | `false`: recompute wishes every frame                                                                                                                      | `true`      |
 | `worldStreamingLocationQuantization`      | Metres; 0: exact                                                                                                                                           | `4`         |
 | `worldStreamingRotationQuantization`      | Degrees; 0: exact                                                                                                                                          | `10`        |

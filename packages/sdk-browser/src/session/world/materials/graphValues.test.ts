@@ -141,6 +141,25 @@ test('an instance written by its own values, or through its parent, is written i
   assert.equal(contents.staleCount, 1, 'a node written is another program: read again')
 })
 
+test('a value an instance drops is dropped from its entry in place: it reads its parent’s again', async () => {
+  const g = material.graph('surface')
+  g.output('baseColor', g.vectorParameter('tint', [1, 1, 1, 1]))
+  g.output('roughness', g.scalarParameter('wear', 0.2))
+  g.set('tint', [0, 1, 0, 1])
+  const parent = material.meshStandard({ graph: g })
+  const red = material.instance(parent, { tint: [1, 0, 0, 1] })
+  const { contents, entryOf } = await world(red)
+  const entry = entryOf(0),
+    graph = red.graph as GraphInstance
+  graph.set('wear', 0.8)
+  assert.equal(entry.material.graph!.values.get('wear'), 0.8)
+  graph.unset('wear')
+  graph.unset('tint')
+  assert.equal(contents.staleCount, 0, 'no mesh read again')
+  assert.equal(entry.material.graph!.values.has('wear'), false, 'the node’s own value again')
+  assert.deepEqual(entry.material.graph!.values.get('tint'), [0, 1, 0, 1], 'its parent’s')
+})
+
 test('a thousand instances are kept over one copy of their parent: no node added again, nothing signed again', () => {
   const g = material.graph('surface')
   let pin = g.vectorParameter('tint', [1, 1, 1, 1])

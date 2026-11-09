@@ -27,8 +27,13 @@ import {
   FOG_SKY_LIGHT_RULES,
   HEIGHT_FOG_DEFAULTS,
   HEIGHT_FOG_RULES,
+  heightFogOf,
+  type SceneHeightFog,
 } from '../scene/core/fogHeight.ts'
 import { validateSceneFog } from '../scene/core/fog.ts'
+import { resolveSky, SKY_MODULE } from '../modules/sky/descriptor.ts'
+import { DEFAULT_SKY_QUALITY } from '../modules/sky/quality.ts'
+import { mergeModuleParts, resolveModuleOption } from '../modules/descriptor.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 const RULED = {
@@ -97,6 +102,20 @@ test('every field of every sky part has a meaning, its kind and the part’s def
     SKY_SCHEMA.heightFog.directional!.properties!.exponent!.default,
     HEIGHT_FOG_DEFAULTS.directional.exponent,
   )
+})
+
+test('the height fog’s published defaults are the fog the sky module draws for a part naming none', () => {
+  // A form that writes a field's published default back as its reset changes nothing: the level's
+  // denser, lower fog, not the component's.
+  const parts = mergeModuleParts(SKY_MODULE, [
+    resolveModuleOption(SKY_MODULE, { heightFog: true }) as never,
+  ])
+  const fog = heightFogOf(resolveSky(parts, DEFAULT_SKY_QUALITY).fog as SceneHeightFog)
+  for (const [name, field] of everyField(SKY_SCHEMA.heightFog)) {
+    const drawn = name.split('.').reduce<unknown>((at, key) => (at as never)[key], fog)
+    if (field.type !== 'object') assert.deepEqual(field.default, drawn, name)
+  }
+  assert.deepEqual([fog.baseDensity, fog.baseHeight], [0.00436, -68.5], 'the level’s')
 })
 
 /** The atmosphere's and the height fog's rules, each with the check of a part naming `value` for

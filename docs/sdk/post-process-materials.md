@@ -24,15 +24,17 @@ refused, the material not drawn.
 | `stencilCompare` | `'less'` | `'less'`, `'lessEqual'`, `'greater'`, `'greaterEqual'`, `'equal'`, `'notEqual'`, `'never'`, `'always'` |
 | `stencilRefValue` | `0` | 0 to 255 |
 
-Three places draw over an image a later pass reads, the result copied back into it:
+Three places draw over an image a later pass reads, the result copied where that pass reads it:
 `'translucencyAfterDof'` over the translucency drawn after the depth of field, before it is composed
 (`postProcessInput0` is that layer: the light it adds, and in alpha the share of the scene it lets
 through; `sceneColor` the lit image; nothing is drawn where no transparent drew), and `'ssrInput'`
-over the lit image the next image's reflections read, once this image is composed (what is shown is
-unchanged; nothing is drawn where no reflection keeps it). `'replacingTonemapper'` reads the linear
-image the composition reads (`postProcessInput0`, pre-exposed, no bloom) and writes the display
-colour in place of the tone mapper's, at the display's size; the `'sceneColorAfterTonemapping'`
-materials follow over it.
+over the lit image the next image's reflections read, once this image is composed, into the
+reflections' own copy (what is shown, and what a read of the image returns, is unchanged; nothing
+is drawn where no reflection keeps it). `'replacingTonemapper'` reads the linear image the
+composition reads (`postProcessInput0`, pre-exposed, no bloom) and writes the display colour in
+place of the tone mapper's, at the display's size: one material, as the one tone mapper it
+replaces — the first of them in the chain's order (lowest `blendablePriority`, ties in add order)
+whose graph is not refused —; the `'sceneColorAfterTonemapping'` materials follow over it.
 
 A weight under 1 mixes parameters with the nodes' starting values. View settings:
 `world.postProcessMaterial`, `world.setPostProcessMaterial(field, value)`.

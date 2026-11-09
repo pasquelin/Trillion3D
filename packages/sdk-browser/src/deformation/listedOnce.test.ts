@@ -12,6 +12,9 @@ import { DEFORM } from '../visibility/decode/contract.ts'
 import { DEFORM_TAG_WORDS, DEFORM_VERTEX_WORDS, DEFORMED_FIELD } from './vertexWords.ts'
 import { FLAG_DYNAMIC } from '../visibility/types.ts'
 import { WORKGROUP_THREADS } from '../gpu/dispatch/grid.ts'
+import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { ComputeRun } from '../gpu/core/lazyComputePass.ts'
+import { createDeformationCompute } from './compute.ts'
 
 type Page = Record<string, number>
 const VERTICES = 3
@@ -35,9 +38,10 @@ function stage() {
     listed = new Uint32Array(DEFORM.at + DEFORM.list + 4)
   const fail = () => assert.fail('a float row reads no cluster nor voxel attribute')
   const run = shaderRun<{
+    deform: (group: number[], lane: number, groups: number[]) => void
     deformListed: (group: number[], lane: number, groups: number[]) => void
     pageDeformed: (page: Page, vertex: number, field: number) => number[]
-  }>(DEFORMATION_COMPUTE_WGSL, ['deformListed', 'pageDeformed'], {
+  }>(DEFORMATION_COMPUTE_WGSL, ['deform', 'deformListed', 'pageDeformed'], {
     ...{ positions, indices: new Uint32Array(1), image, pages, listed },
     arrayLength: () => pages.length,
     pageHeader: () => ({}),
@@ -74,7 +78,36 @@ function stage() {
         for (let lane = 0; lane < WORKGROUP_THREADS; lane++)
           run.deformListed([group, 0, 0], lane, [rows.length, 1, 1])
     },
+    /** The rows of a table `rows` deformed by the image record `record`: a group a row. */
+    table(rows: Page[], record: ArrayLike<number>) {
+      image.splice(0, 2, record[0], record[1])
+      pages.splice(0, pages.length, ...rows)
+      for (let group = 0; group < rows.length; group++)
+        for (let lane = 0; lane < WORKGROUP_THREADS; lane++)
+          run.deform([group, 0, 0], lane, [rows.length, 1, 1])
+    },
   }
+}
+
+/** The image records the stage sends the device at image `frame`, by their offset in its buffer:
+ *  the listed clusters' and the float-pool blocks' (`compute.ts`, `deformationImage`). */
+async function recordsAt(frame: number) {
+  const gpu = fakeDevice()
+  const compute = await createDeformationCompute(gpu.device)
+  const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT
+  const buffer = () => gpu.device.createBuffer({ size: 256, usage })
+  const normals = gpu.device
+    .createTexture({ size: [1, 1, 1], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING })
+    .createView({ dimension: '2d-array' })
+  const buffers = Array.from({ length: 6 }, (_, at) => (at === 2 ? normals : buffer()))
+  const encoder = gpu.device.createCommandEncoder()
+  compute.encode(encoder, buffers, frame, { table: buffer(), count: 1 })
+  const steps = new ComputeRun().begin(encoder)
+  compute.encodeClusters(steps, buffers, frame)
+  steps.end()
+  compute.dispose()
+  const records = gpu.writes.filter(({ buffer }) => buffer.label === 'Trillion3D deformation image')
+  return records.map(({ data }) => new Uint32Array((data as Uint8Array).slice().buffer, 0, 2))
 }
 
 test('a cluster only a shadow view keeps casts this image’s pose, and one the camera deformed is deformed once', () => {
@@ -127,4 +160,19 @@ test('a rewritten geometry a shadow view deformed moves, in the camera’s next 
     assert.equal(gpu.moved(cluster, v), 3, `vertex ${v} now`)
     assert.equal(gpu.moved(cluster, v, DEFORMED_FIELD.previous), 2, `vertex ${v} before`)
   }
+})
+
+test('results no image wrote yet — a new block, zero-filled — are deformed at the first image', async () => {
+  // The first image, number 0: a block made for it holds zeros, its tags among them.
+  const records = await recordsAt(0)
+  assert.equal(records.length, 2, 'the float-pool blocks’ record, then the listed clusters’')
+  const [pooled, listed] = records
+  const camera = stage()
+  camera.pose.now = 1
+  camera.dispatch([row(4, 0)], [0], listed[0])
+  for (let v = 0; v < VERTICES; v++) assert.equal(camera.moved(row(4, 0), v), 1, `listed ${v}`)
+  const pool = stage()
+  pool.pose.now = 1
+  pool.table([row(9, 1)], pooled)
+  for (let v = 0; v < VERTICES; v++) assert.equal(pool.moved(row(9, 1), v), 1, `pooled ${v}`)
 })

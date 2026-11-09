@@ -45,9 +45,10 @@ export const keepRadius = (reach: number) => reach * (1 + KEEP)
 /** The farthest a placed cell's content lies from the eye, from the `grids` its cell files stream
  *  on (`PartitionGrid.files`) — the main grid, and each grid an HLOD 0 cell lies on: an instanced
  *  layer's whatever its HLOD level, that of a layer taking objects and the parent of another's
- *  too — and the view's `source`: a cell is wished within its shape's radius, and its content
- *  lies within its finest cell's diagonal of the bounds it streams by, or of a coarser cell a
- *  wished one pulls in on a grid whose `pulls` say so (`CoarserPull.reach`). */
+ *  too — and the view's `source`: a cell is wished within its shape's radius — the farthest of a
+ *  grid's (`StreamingSource.farthest`) —, and its content lies within its finest cell's diagonal
+ *  of the bounds it streams by, or of a coarser cell a wished one pulls in on a grid whose `pulls`
+ *  say so (`CoarserPull.reach`). */
 export function placedReach(
   grids: readonly PartitionGrid[],
   source: StreamingSource,
@@ -56,7 +57,7 @@ export function placedReach(
   let reach = 0
   grids.forEach((grid, at) => {
     const pulled = pulls[at]?.reach ?? 0
-    if (grid.files) reach = Math.max(reach, source.radius(grid) + grid.cell * Math.SQRT2 + pulled)
+    if (grid.files) reach = Math.max(reach, source.farthest(grid) + grid.cell * Math.SQRT2 + pulled)
   })
   return reach
 }

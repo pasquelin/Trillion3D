@@ -8,11 +8,12 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { POST_COPY_WGSL } from './postMaterials.ts'
 
 /**
- * THE COPY OF A MATERIALS' IMAGE BACK INTO THE TARGET THEY DREW OVER: the materials of a place
- * whose image a later pass reads in its own target — the after-depth-of-field translucency the
- * composition reads (`translucencyAfterDof`), the lit image the next image's reflections read
- * (`ssrInput`) — draw into their pair of targets (`createPostMaterials`), then their last image is
- * copied over the first `width × height` pixels of that target, texel for texel. A pipeline a
+ * THE COPY OF A MATERIALS' IMAGE INTO THE TARGET A LATER PASS READS: the materials of a place whose
+ * image a later pass reads in its own target — the after-depth-of-field translucency the
+ * composition reads (`translucencyAfterDof`), back into it; the lit image the next image's
+ * reflections read (`ssrInput`), into the reflections' own lit image — draw into their pair of
+ * targets (`createPostMaterials`), then their last image is copied over the first
+ * `width × height` pixels of that target, texel for texel. A pipeline a
  * format, made off the frame: until it lands the copy is not drawn, and the caller says so (false).
  */
 const kit = oncePerDevice((device: GPUDevice) => {

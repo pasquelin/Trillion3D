@@ -20,7 +20,8 @@ export const POST_PROCESS_MATERIAL_KIND = 'postProcess'
  *  composed), on the lit image the next image's reflections read (`ssrInput`: what the image
  *  shows is left as it is), after the temporal pass and the motion blur and before the bloom, in
  *  the place of the tone mapper (`replacingTonemapper`: it reads the linear image the
- *  composition reads and writes the display colour), or over the tone-mapped image. */
+ *  composition reads and writes the display colour, the first of the chain alone), or over the
+ *  tone-mapped image. */
 export const BLENDABLE_LOCATIONS = [
   'sceneColorBeforeDof',
   'sceneColorAfterDof',

@@ -30,7 +30,7 @@ export function worldDiagnostic(
   debug?: boolean,
   invalidate: () => void = () => {},
   /** What the world draws now: its loaded models, which an HLOD cell's objects are named under,
-   *  and the chain of HLOD cells its session draws (`WorldRuntimeState.chain`). */
+   *  and the chain of HLOD cells its session draws (`runtimeParts.ts`, `worldChain`). */
   world: () => DiagnosedWorld = () => NO_WORLD,
 ) {
   if (debug) setDebugMode(true) // `WorldOptions.debug`
@@ -94,7 +94,7 @@ function applyTo(state: DiagnosticState, opened: MeasuredWorld) {
 }
 
 /** What a world draws, as its diagnostic reads it: its loaded models, and the chain of HLOD cells
- *  its session draws (`WorldRuntimeState.chain`). */
+ *  its session draws (`runtimeParts.ts`, `worldChain`). */
 type DiagnosedWorld = {
   readonly models: Iterable<LoadedModel>
   chain(): WorldRootsHold | undefined
@@ -259,8 +259,9 @@ const hlodCellHandle = (state: DiagnosticState) => ({
     if (!hold?.table) return []
     return (await families.diagnostics.load()).hlodCellsOf(hold, actor, level)
   },
-  /** Whether the world's session draws an HLOD chain, the one it published as it opened
-   *  (`WorldRuntimeState.chain`): O(1), cheap enough for every frame. */
+  /** Whether the world's session draws an HLOD chain, read from its models
+   *  (`runtimeParts.ts`, `worldChain`): O(1) while nothing enters or leaves the scene, cheap
+   *  enough for every frame. */
   get hlodChain(): boolean {
     return !!state.world().chain()?.table
   },

@@ -107,6 +107,11 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
     models: state.models,
     /** The loaded models the scene holds now, nested ones included (`members.ts`). */
     loaded: members.models,
+    /** The revision of the scene's shape: it moves whenever a node, a loaded model among them,
+     *  entered or left (`members.ts`, `shape`). */
+    get shape() {
+      return members.shape
+    },
     /** What the world lends the engine of them (`PlacedTargets`). */
     placed: worldPlacedTargets(members),
   }

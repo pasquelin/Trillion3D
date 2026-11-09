@@ -32,6 +32,7 @@ import { ATMOSPHERE_RULES, OZONE_LAYER_RULES } from '../scene/core/atmosphere.ts
 import {
   FOG_DIRECTIONAL_RULES,
   FOG_SKY_LIGHT_RULES,
+  HEIGHT_FOG_LEVEL,
   HEIGHT_FOG_RULES,
 } from '../scene/core/fogHeight.ts'
 
@@ -65,18 +66,28 @@ function partProperties<F extends string>(
   )
 }
 
+/** `fields`, each one `level` names at the value it gives: what the sky's level holds where its
+ *  component's rule says otherwise. */
+function atLevel(
+  fields: Record<string, JsonSchemaProperty>,
+  level: Readonly<Record<string, JsonSchemaProperty['default']>>,
+): Record<string, JsonSchemaProperty> {
+  for (const [field, value] of Object.entries(level))
+    fields[field] = { ...fields[field], default: value }
+  return fields
+}
+
 /** The sun's fields: its light's, its light shafts' and its cloud shadow's, the two switches the
  *  level turns on (`SUN_LEVEL_FIELDS`) at the level's value. */
-function sunProperties(): Record<string, JsonSchemaProperty> {
-  const sun: Record<string, JsonSchemaProperty> = {
-    ...ruled(SUN_LIGHT_RULES, SUN_LIGHT_MEANINGS),
-    ...colourFormat(LIGHT_SHAFT_LIGHT_RULES, lightShaftProperties()),
-    ...ruled(CLOUD_SHADOW_LIGHT_RULES, CLOUD_SHADOW_LIGHT_MEANINGS),
-  }
-  for (const [field, value] of Object.entries(SUN_LEVEL_FIELDS))
-    sun[field] = { ...sun[field], default: value }
-  return sun
-}
+const sunProperties = () =>
+  atLevel(
+    {
+      ...ruled(SUN_LIGHT_RULES, SUN_LIGHT_MEANINGS),
+      ...colourFormat(LIGHT_SHAFT_LIGHT_RULES, lightShaftProperties()),
+      ...ruled(CLOUD_SHADOW_LIGHT_RULES, CLOUD_SHADOW_LIGHT_MEANINGS),
+    },
+    SUN_LEVEL_FIELDS,
+  )
 
 /** The sky module's fields, part by part, each by its name: kind, default, bounds or names, and
  *  meaning; a linear colour marked `format: 'color'`. Built by a call marked pure: a bundle that
@@ -92,10 +103,15 @@ export const SKY_SCHEMA: Readonly<
   }),
   sun: sunProperties(),
   skyLight: ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS),
-  heightFog: partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
-    directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
-    skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
-  }),
+  // The level's fog, denser and lower than the component's (`HEIGHT_FOG_LEVEL`): what a part that
+  // names neither field draws.
+  heightFog: atLevel(
+    partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
+      directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
+      skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
+    }),
+    HEIGHT_FOG_LEVEL,
+  ),
   clouds: {
     ...ruled(CLOUD_RULES, CLOUD_MEANINGS),
     ...ruled(CLOUD_MATERIAL_RULES, CLOUD_MATERIAL_MEANINGS),

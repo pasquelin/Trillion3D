@@ -143,7 +143,9 @@ export class ParameterCollection {
 }
 
 /** Makes `graph` read the parameter `name` of the collection named `collection`: it takes its value
- *  now, if the collection is made, and at each write of it from then on. */
+ *  now, if the collection is made — a name it follows already too, so a value written over it since
+ *  (a saved graph's, `MaterialGraph.fromJSON`) gives way to the live one —, and at each write of it
+ *  from then on. */
 export function followCollection(graph: GraphStore, collection: string, name: string) {
   let held = readers.get(graph)
   if (!held) readers.set(graph, (held = new Map()))
@@ -152,7 +154,6 @@ export function followCollection(graph: GraphStore, collection: string, name: st
     held.set(collection, (reader = { graph: new WeakRef(graph), names: new Set() }))
     channelOf(collection).readers.push(reader)
   }
-  if (reader.names.has(name)) return
   reader.names.add(name)
   const made = channels.get(collection)?.collection
   if (made) give(reader, made, name)

@@ -9,6 +9,8 @@ import { DIAGNOSTICS, type DiagnosticMode } from '../../../../sdk-core/src/diagn
 import { createExplorerDiagnosticApi, diagnosticRefusal } from '../../api/diagnosticApi.ts'
 import type { Engine } from '../engine/types.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import { worldChain } from './runtimeParts.ts'
+import type { LoadedModel } from './models/loadedModel.ts'
 
 /** A session that records the modes put on it and refuses the ones in `refused`. */
 function session(refused: string[] = []) {
@@ -207,15 +209,15 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     actorStart: Uint32Array.of(0, 1, 1),
     actors: Uint32Array.of(0),
   }
-  let drawn: WorldRootsHold | undefined
+  const drawn: { hold?: WorldRootsHold } = {}
   const { handle } = worldDiagnostic(
     () => null,
     false,
     () => {},
-    () => ({ models: [], chain: () => drawn }),
+    () => ({ models: [], chain: () => drawn.hold }),
   )
   assert.equal(handle.hlodChain, false, 'no session: no chain')
-  drawn = { dag: {}, table: { chain, objects, worldActors: ['house'] } } as never
+  drawn.hold = { dag: {}, table: { chain, objects, worldActors: ['house'] } } as never
   assert.equal(handle.hlodChain, true)
   // Its HLOD 0 cell at level 0 — its own rows — and at its actor's, and the cell above.
   assert.deepEqual(await handle.hlodCellsOf('house'), [
@@ -224,4 +226,39 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     { cell: 1, level: 2 },
   ])
   assert.deepEqual((await handle.hlodCellInfo(1))?.leaves, [0])
+})
+
+test('the chain a world reads follows the models its scene holds while a session runs, read again once its shape moved', () => {
+  const flat = {} as WorldRootsHold,
+    drawn = { dag: {} } as never as WorldRootsHold
+  const roots = new Map<LoadedModel, WorldRootsHold[]>()
+  const scene = { loaded: new Set<LoadedModel>(), shape: 0 }
+  let open = false,
+    read = 0
+  const chain = worldChain(
+    scene,
+    () => open,
+    (model) => (read++, roots.get(model)!),
+  )
+  /** A loaded model of `holds` entered the scene: its shape moved. */
+  const enter = (...holds: WorldRootsHold[]) => {
+    const model = {} as LoadedModel
+    roots.set(model, holds)
+    scene.loaded.add(model)
+    scene.shape++
+    return model
+  }
+  enter(flat)
+  assert.equal(chain(), undefined, 'no session: no chain')
+  open = true
+  assert.equal(chain(), undefined, 'a model of no DAG draws none')
+  // A model added to the running session draws its chain: the world reads it.
+  const house = enter(flat, drawn)
+  assert.equal(chain(), drawn)
+  const reads = read
+  for (let frame = 0; frame < 3; frame++) assert.equal(chain(), drawn)
+  assert.equal(read, reads, 'nothing entered or left: no model read')
+  scene.loaded.delete(house)
+  scene.shape++
+  assert.equal(chain(), undefined, 'its model gone, its chain goes with it')
 })
