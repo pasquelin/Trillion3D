@@ -84,6 +84,7 @@ BoundedPool *bounded = nullptr;
 World &world() { return instance; }
 
 void removeBody(uint32_t index) {
+  if (instance.slots[index].part) return dropRagdollOf(index);
   Slot &slot = instance.slots[index];
   const BodyID id = slot.id;
   leaveAll(slot.engine);
@@ -192,6 +193,7 @@ uint32_t jolt_step(uint32_t commandWords, float dt) {
   w.deactivated.clear();
   trillion::moveCharacter(dt);
   trillion::driveVehicles(dt);
+  trillion::driveRagdolls(dt);
   if (dt > 0) {
     w.updateError = uint32_t(w.system->Update(dt, 1, w.temp, w.jobs));
     trillion::replayContacts();
@@ -201,6 +203,7 @@ uint32_t jolt_step(uint32_t commandWords, float dt) {
   trillion::writeVehicles();
   trillion::writeCharacter();
   trillion::writeSoft();
+  trillion::writeRagdolls();
   const uint32_t posed = trillion::writePoses();
   trillion::dropDiverged();
   return posed;

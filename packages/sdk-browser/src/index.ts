@@ -73,6 +73,13 @@ export type {
   WaterExclusionVolume,
 } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
 export type { PhysicsStats } from './physics/protocol.ts'
+export type {
+  Ragdoll,
+  RagdollEvent,
+  RagdollOptions,
+  RagdollPartControl,
+} from './physics/ragdoll/ragdollTypes.ts'
+export type { RagdollHelperColours } from './physics/ragdoll/ragdollHelper.ts'
 export * from './api/metricFamily.ts'
 export * from './diagnostic/world/index.ts'
 export * from './api/capability/index.ts'

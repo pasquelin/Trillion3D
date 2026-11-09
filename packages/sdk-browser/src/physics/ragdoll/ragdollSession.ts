@@ -1,0 +1,68 @@
+/**
+ * THE RAGDOLLS OF A PHYSICS SESSION (`SessionRagdolls`): each live ragdoll whose model is in the
+ * session's scene is made in the module (`ragdollMake.ts`), then each frame its animated targets
+ * and drive are sent with the frame's commands, the states a tick brought are drawn at the frame's
+ * time (`ragdollStates.ts`) and its bones posed (`ragdollMade.ts`). A level of detail lets the
+ * farthest go — past `world.budget.physics.ragdolls` simulated, or beyond the simulation range —,
+ * as Unreal's significance manager does (`ragdollLod.ts`). Nothing per frame allocates.
+ */
+import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
+import type { SessionRagdolls } from '../session/ragdollHook.ts'
+import { createSimulatedIds } from '../simulatedIds.ts'
+import { liveRagdolls, type RagdollHandle } from './ragdoll.ts'
+import { demote } from './ragdollLod.ts'
+import { frameMade, type Made } from './ragdollMade.ts'
+import { dropMade, makeMade, type RagdollParts } from './ragdollMake.ts'
+import { createRagdollStates } from './ragdollStates.ts'
+
+/** The ragdolls of the session `c` (`SessionRagdolls`). */
+export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
+  const made = new Map<RagdollHandle, Made>(),
+    list: Made[] = []
+  const ids = createSimulatedIds<Made>()
+  const states = createRagdollStates(c.budget.bodies, ids)
+  const wanted = (r: RagdollHandle) =>
+    !r._disposed && r.model.collision !== false && hangsUnder(r.model, c.root)
+  const drop = (m: Made) => {
+    dropMade(c, ids, m)
+    states.forget(m)
+    made.delete(m.ragdoll)
+    list.splice(list.indexOf(m), 1)
+  }
+  return {
+    reconcile() {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const m = list[i]
+        if (!wanted(m.ragdoll) || m.remakes !== m.ragdoll._remakes) drop(m)
+      }
+      for (const r of liveRagdolls) {
+        const m = !made.has(r) && wanted(r) ? makeMade(c, ids, r) : null
+        if (!m) continue
+        made.set(r, m)
+        list.push(m)
+      }
+    },
+    frame(t, waiting, steps, seconds, eye, reach) {
+      if (!list.length) return false
+      demote(list, eye, reach, c.budget.ragdolls)
+      let moving = states.apply(t, waiting)
+      for (let i = 0; i < list.length; i++)
+        moving = frameMade(list[i], c.writer, steps, seconds) || moving
+      return moving
+    },
+    receive: (records, steps) => states.receive(records, steps),
+    refused(engines) {
+      for (const engine of engines) {
+        const owner = c.bodies.slots.of(engine)
+        const m = owner && 'ragdoll' in owner ? made.get(owner.ragdoll as RagdollHandle) : undefined
+        if (!m) continue
+        // Its module took it out: let go of, and made again at the next reconcile.
+        drop(m)
+        m.ragdoll._remade()
+      }
+    },
+    clear() {
+      while (list.length) drop(list[list.length - 1])
+    },
+  }
+}

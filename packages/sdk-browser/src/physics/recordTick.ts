@@ -1,3 +1,7 @@
+import {
+  PART_POSE_WORDS,
+  RAGDOLL_STATE_WORDS,
+} from '../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { SOFT_STATE_WORDS } from '../../../sdk-core/src/physics/soft/softLayout.ts'
 import {
   VEHICLE_STATE_WORDS,
@@ -17,7 +21,7 @@ export const noBefore = (id: number) => ~id
  * step (commands run while paused, or before a query) that changed it moved it in place, nothing
  * to draw it over, so the new copy is its step before too; one that left it as it was changes
  * nothing. Every record the worker hands the page — poses (`step/tickResults.ts`), wheels, soft
- * vertices, the character's feet — is kept by this rule.
+ * vertices, ragdolls' parts, the character's feet — is kept by this rule.
  */
 export function rewriteRecord(
   words: Uint32Array,
@@ -47,6 +51,12 @@ export function createSoftTick() {
  */
 export function createVehicleTick() {
   return createRecordTick(VEHICLE_STATE_WORDS, WHEEL_STATE_WORDS)
+}
+
+/** The ragdolls' state of one tick (`ragdollLayout.ts`): a resting ragdoll is written by the module
+ *  only as it comes to rest, an animated one never (`ragdoll.cpp`). */
+export function createRagdollTick() {
+  return createRecordTick(RAGDOLL_STATE_WORDS, PART_POSE_WORDS)
 }
 
 /** The character's feet of one tick: one record (id 0, one item of 3 words). */

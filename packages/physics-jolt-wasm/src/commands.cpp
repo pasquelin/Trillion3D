@@ -1,7 +1,7 @@
 // The command buffer: body creation with its shape, cooked shapes restored and released, removal
 // (its joints and vehicles first), teleport, kinematic moves, velocities, impulses (at the centre
 // of mass, at a point, angular), wake/freeze, gravity; joints are `joints.cpp`'s, vehicles
-// `vehicles.cpp`'s. Word layouts: `packages/sdk-core/src/physics/layout.ts`.
+// `vehicles.cpp`'s, ragdolls `ragdoll.cpp`'s. Word layouts: `packages/sdk-core/src/physics/layout.ts`.
 #include "binding.h"
 #include "filters.h"
 #include "restore.h"
@@ -232,6 +232,12 @@ bool runCommands(const uint32_t *w, uint32_t count) {
     }
     if (op == VEHICLE || op == UNVEHICLE || op == DRIVE) {
       w += vehicleCommand(w);
+      continue;
+    }
+    if (op == RAGDOLL || op == RAGDOLL_DRIVE || op == RAGDOLL_POSE) {
+      uint32_t words = 0;
+      if (!ragdollCommand(w, words)) return false;
+      w += words;
       continue;
     }
     if (op == CHARACTER || op == CHARACTER_MOVE) {

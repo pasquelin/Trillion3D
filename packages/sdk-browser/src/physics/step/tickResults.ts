@@ -13,6 +13,7 @@ import {
 } from '../protocol.ts'
 import {
   createFeetTick,
+  createRagdollTick,
   createSoftTick,
   createVehicleTick,
   noBefore,
@@ -98,7 +99,7 @@ function sendResults(
   rest: {
     after: Pick<PhysicsResults, 'active' | 'step' | 'resting' | 'heard'>
     timing: Pick<PhysicsResults, 'stepMs' | 'stepMaxMs'>
-    ticks: Record<'vehicles' | 'soft' | 'feet', { take(): TickRecords | null }>
+    ticks: Record<'vehicles' | 'soft' | 'ragdolls' | 'feet', { take(): TickRecords | null }>
     character: () => CharacterReport | null
     spent: ArrayBuffer[]
   },
@@ -107,6 +108,7 @@ function sendResults(
   const records = {
     vehicles: ticks.vehicles.take(),
     soft: ticks.soft.take(),
+    ragdolls: ticks.ragdolls.take(),
     feet: ticks.feet.take(),
   }
   const message = {
@@ -162,14 +164,33 @@ function resultBuffer(
   return r.buffer
 }
 
+/** The tick's records of each kind but the poses (`../recordTick.ts`), and their gathering. */
+function createRecordTicks() {
+  const ticks = {
+    soft: createSoftTick(),
+    vehicles: createVehicleTick(),
+    ragdolls: createRagdollTick(),
+    feet: createFeetTick(),
+  }
+  return Object.assign(ticks, {
+    /** Keeps the last run's records of every kind, `stepped` when it took a step. */
+    gatherAll(jolt: JoltModule, stepped: boolean) {
+      ticks.soft.gather(jolt.soft(), stepped)
+      ticks.vehicles.gather(jolt.vehicles(), stepped)
+      ticks.ragdolls.gather(jolt.ragdolls(), stepped)
+      ticks.feet.gather(jolt.character(), stepped)
+    },
+  })
+}
+
 /**
  * One tick's results in the physics worker: the poses and events of every step it takes, written
  * straight into a free result buffer (`buffers`), or into a staging copy while the page holds
  * both; one pose slot per body (a later step overwrites), then the events. A body met again in a
  * later run of the tick keeps its pose of the step before in the same slot from `beforesAt`
  * (`rewriteRecord`): the page draws between a body's last two steps (`../poses.ts`); met once, that
- * slot's id word names no body (`noBefore`). The wheels, the soft vertices and the character's
- * feet are kept by the same rule (`../recordTick.ts`). Nothing is allocated per pose, and no event is
+ * slot's id word names no body (`noBefore`). The wheels, the soft vertices, the ragdolls' parts and
+ * the character's feet are kept by the same rule (`../recordTick.ts`). Nothing is allocated per pose, and no event is
  * ever cut: the worker steps only while one more step's events fit.
  */
 export function createTickResults(
@@ -181,11 +202,7 @@ export function createTickResults(
   const slots = createPoseSlots(budget)
   const { befores } = slots,
     events = eventsAt(budget)
-  const ticks = {
-    soft: createSoftTick(),
-    vehicles: createVehicleTick(),
-    feet: createFeetTick(),
-  }
+  const ticks = createRecordTicks()
   const result: ResultOut = { out: null, buffer: null, staging: null }
   let tick = 0,
     poseCount = 0,
@@ -202,9 +219,7 @@ export function createTickResults(
       to.set(fresh, events + eventCount * EVENT_WORDS)
       eventCount += fresh.length / EVENT_WORDS
       dropped += jolt.dropped()
-      ticks.soft.gather(jolt.soft(), stepped)
-      ticks.vehicles.gather(jolt.vehicles(), stepped)
-      ticks.feet.gather(jolt.character(), stepped)
+      ticks.gatherAll(jolt, stepped)
       overflow = reportStep(jolt, send, overflow)
     },
     /** Whether one more step's events surely fit in the tick's results. */

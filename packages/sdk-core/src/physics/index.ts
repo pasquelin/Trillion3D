@@ -1,4 +1,5 @@
-// The physics a page writes: bodies, their options and matter, soft bodies, joints and vehicles.
+// The physics a page writes: bodies, their options and matter, soft bodies, joints, vehicles and
+// ragdolls' types (their code is a family of its own).
 export {
   ObjectPhysics,
   type ContactEvent,
@@ -52,4 +53,12 @@ export type {
   SixDofAxis,
 } from './joint/jointOptions.ts'
 export * from './vehicle/vehicle.ts'
+export type {
+  RagdollAsset,
+  RagdollJoint,
+  RagdollPart,
+  RagdollRole,
+  RagdollVector,
+} from './ragdoll/ragdollAsset.ts'
+export type { RagdollMode } from './ragdoll/ragdollSpec.ts'
 export { VEHICLE_SPECS, type VehicleSpec, type VehicleSpecs } from './vehicle/vehicleSpec.ts'

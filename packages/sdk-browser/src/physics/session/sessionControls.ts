@@ -87,6 +87,7 @@ export function createSessionControls(c: SessionParts) {
       tiles.clear()
       c.joints.clear()
       c.vehicles.clear()
+      c.ragdolls?.clear()
       bodies.clear()
       c.poses.clear()
       writer.take()

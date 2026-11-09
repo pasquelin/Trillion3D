@@ -187,6 +187,62 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `clutch`, `drive`, `turnRadius`, `antiRoll`, `maxLean`), `suspensionTravel` not longer than sag
   `9.81 / (2π suspensionFrequency)²`.
 
+## Ragdolls
+
+`await model.ragdoll(asset?, { collision? })` makes a skinned model's ragdoll — Unreal's Physics
+Asset with its physical animation: one capsule body a part, one swing-twist joint to its parent
+part, a part kept off its parent and off the parts it overlaps at rest. `asset` is a `RagdollAsset`
+(`packages/sdk-core/src/physics/ragdoll/ragdollAsset.ts`), the compile's `model.skeleton.ragdoll`
+when left out. Its code is a family of its own, fetched by the first call: a page with no ragdoll
+downloads none of it, and its frames run nothing for it. It is simulated while the model is in a
+world whose physics runs; parts are bodies of `budget.physics.bodies`, of the `Ragdoll` collision
+profile unless `collision` says otherwise, and contacts and scene queries name the model.
+
+```js
+const body = await model.ragdoll()
+body.mode = 'active' // stands as animated, reacts to hits
+for (const part of body.parts) part.blend = ['pelvis', 'thigh', 'calf', 'foot'].includes(part.role) ? 0 : 1
+body.hit(point, { x: 0, y: 0, z: -40 }) // the upper body flinches, the legs walk on
+body.fall() // a plain ragdoll
+body.on('settled', () => body.recover(0.5)) // back to the clip, eased
+```
+
+| `ragdoll.` | Meaning | Default | Refusal |
+| - | - | - | - |
+| `mode` | `'animated'`: kinematic, follows the clip, pushes what it meets; `'active'`: muscles and hold drive it toward the clip, it reacts to hits; `'limp'`: plain ragdoll | `'animated'` | other: `RangeError` |
+| `strength` | every part's muscle at once (Unreal's strength multiplier) | 1 | outside 0–4: `RangeError` |
+| `hold` | in `'active'`, how firmly parts are held at the clip's place in the world (1 stands as animated; 0 muscles alone: it keeps its shape, not its balance) | 1 | outside 0–1 |
+| `parts[i].strength` / `.blend` | a part's muscle (1 holds its limb out against three times its weight) / how much of its body is drawn (0 the clip exactly; in `'active'` a part of blend 0 is kinematic and holds its children, which alone react) | 1 / 1 | outside 0–4 / 0–1 |
+| `parts[i].position`, `.quaternion` | where the part's body stands now (the clip's place when `'animated'`) | — | read only |
+| `part(i)`, `part(role, side?)`, `below(part)` | a part, the parts hanging from it | — | none: `RangeError` |
+| `hit(point, impulse)` | pushes the part nearest `point` (N·s, world); returns it; an `'animated'` part takes none | — | — |
+| `fall()` / `recover(seconds)` | `'limp'` / back to `'animated'`, the drawn pose blended into the clip's, eased, exactly the clip's at the end; where the model stands (move it to `parts[0].position` to get up where it lies) | — / 0.5 s | `seconds` outside 0–60 |
+| `fallen`, `settled`, `on('fallen' \| 'settled', fn)` | root dropped below half its standing height under its target (until back within a quarter, or `'animated'`); every part at rest | — | — |
+| `demoted` | let go by the level of detail | — | — |
+| `setPart(i, partial)` | the editor's live edit: the part replaced, the ragdoll made again where it stands | — | as `model.ragdoll` |
+| `dispose()` | out of the physics, bones back to the clip | — | — |
+
+- **Pose.** Bones are posed through the model's own nodes (`model.bone`), as a clip poses them, and
+  written into its graph once per frame: GPU skinning reads them as an animation. A part's bone is
+  drawn between the clip's pose and its body by its `blend`, in its parent's frame; bones between
+  parts follow as the clip poses them. The clip's pose is read from the nodes each frame, never the
+  ragdoll's own write. Placements of one manifest share their graph, hence their bones.
+- **Drive** (`ragdollDrive.cpp`). Kinematic parts are moved onto the clip's frames over the frame's
+  steps. Simulated parts: each joint's motors turn the part toward the clip's turn in its parent's
+  frame (a 4 Hz spring at strength 1, its torque at most three times its subtree's weight held out);
+  the hold springs each part toward the clip's frame in the world (3 Hz, critically damped, its
+  motion followed, its weight carried by its share). Masses are evened along each chain for stable
+  joints (Jolt's `Stabilize`). The module's per-step controller (`RagdollController`, `ragdoll.h`)
+  reads the parts and writes motor targets and strengths: the reflexes are controllers of their own.
+- **Level of detail.** `budget.physics.ragdolls` (8) are simulated at once, the nearest the eye
+  within `simulationRange`; the others are `demoted`: `'active'` ones follow the clip kinematically,
+  `'limp'` ones sleep where they lie, until they are among the nearest again. An `'animated'`
+  ragdoll whose clip stands still costs nothing; one whose clip plays costs its kinematic moves.
+- **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint })`: each capsule and each joint's
+  swing cone on its parent, at each `update()`.
+- **Schema.** `RAGDOLL_SCHEMA` (`trillion3d/llm`): every field of a part and joint, every control,
+  kind, default, bounds and meaning.
+
 ## Soft bodies
 
 `mesh.physics = { type: 'cloth' | 'rope' | 'volume', pins, mass, stretch, bend }`.
@@ -241,6 +297,7 @@ Beyond `world.physics.simulationRange` a body freezes until it returns. Out of v
 | - | - | - |
 | `bodies` | 16384 | bodies |
 | `decorative` | 1024 | decorative bodies |
+| `ragdolls` | 8 | ragdolls simulated at once, nearest the eye; the others let go ([Ragdolls](#ragdolls)) |
 | `memoryBytes` | 128 MiB | module memory; half holds static collision; static mesh past it refused naming `memoryBytes` |
 | `bodyPairs` | 65536 | body pairs per step |
 | `contactConstraints` | 32768 | contacts per step |
