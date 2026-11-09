@@ -100,13 +100,18 @@ export type {
 } from '../../sdk-core/src/world/material/graph/inputs.ts'
 export { MotionBlur } from '../../sdk-core/src/world/effect/motionBlur.ts'
 export type { NodeKind, NodeProp } from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
-export { object } from '../../sdk-core/src/world/object/index.ts'
 export { Outline } from '../../sdk-core/src/world/effect/outline.ts'
 export type { OutlineOptions } from '../../sdk-core/src/world/effect/outline.ts'
 export { Quaternion } from '../../sdk-core/src/world/math/quaternion.ts'
 export type { SceneLink } from '../../sdk-core/src/world/object/sceneLink.ts'
 export { Skeleton } from '../../sdk-core/src/world/animation/skeleton.ts'
 export { Spherical, Vector4 } from '../../sdk-core/src/world/math/vector2.ts'
+export type {
+  SplineAxis,
+  SplineGround,
+  SplineMeshOptions,
+  SplinePoint,
+} from '../../sdk-core/src/world/spline/splineTypes.ts'
 export { Sprite } from '../../sdk-core/src/world/object/sprite.ts'
 export { Texture } from '../../sdk-core/src/world/texture/texture.ts'
 export { TransformNode } from '../../sdk-core/src/world/object/transformNode.ts'
