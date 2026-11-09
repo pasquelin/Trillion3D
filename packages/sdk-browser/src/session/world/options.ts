@@ -27,6 +27,13 @@ export interface WorldOptions extends SettingOptions {
   controls?: WorldControls
   /** Stops the world's loads when the signal is aborted. */
   signal?: AbortSignal
+  /** The WebGPU device the world draws on, the page's own: every world given it shares it, each
+   *  with its own scene, sky, exposure and controls, and none destroys it. Lost, the engine asks
+   *  for no other in the page's place: the world fails by name (`WEBGPU_LOST`). Ask it with
+   *  `probeWorldDevice()`, which asks for the features and limits the engine draws with.
+   *  @defaultValue the engine's one device, shared by every world that names none and given back
+   *  when the last of them is disposed */
+  device?: GPUDevice
   /** Turns the physics on (`world.physics`): `true`, or gravity and budgets. Jolt is fetched only
    *  then. @defaultValue false */
   physics?: boolean | WorldPhysicsOptions

@@ -33,6 +33,16 @@ export const webgpuLost = (losses: number, message: string) =>
     { final: true, losses, message },
   )
 
+/** The refusal of a world drawing on the page's own device (`WorldOptions.device`) once it is lost
+ *  for `message`: the engine asks for no other in the page's place (`final` in its details). */
+export const pageDeviceLost = (message: string) =>
+  new EngineError(
+    'WEBGPU_LOST',
+    `The page's WebGPU device was lost (${message}): ask for another and create the worlds that ` +
+      'drew on it again.',
+    { final: true, losses: 1, message },
+  )
+
 /** The capabilities of a machine that grants nothing, and why. */
 const unavailable = (reason: string): GpuCapabilities => ({
   tier: 'unavailable',

@@ -4,7 +4,7 @@ import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts
 import { Outline } from '../../../../sdk-core/src/world/effect/outline.ts'
 import type { ToneMapping } from '../../../../sdk-core/src/world/constants/index.ts'
 import type { SceneExposure } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
-import type { holdWorldDevice } from './device.ts'
+import type { WorldDevice } from './sharedDevice.ts'
 import type { createWorldFrames } from './frames/frames.ts'
 import { createWorldRuntime } from './runtime.ts'
 import type { Scene } from './scene.ts'
@@ -32,7 +32,7 @@ export type WorldState = {
 type RuntimeNeeds = {
   canvas: HTMLCanvasElement
   options: WorldOptions
-  device: ReturnType<typeof holdWorldDevice>
+  device: WorldDevice
   scene: Scene
   state: WorldState
   frames: ReturnType<typeof createWorldFrames>
@@ -107,7 +107,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     camera: () => state.camera,
     options: () =>
       sessionOptions(options, {
-        gpuDevice: device.gpuDevice, // the world's one device: a session never asks another
+        gpuDevice: device.gpuDevice, // the world's device: a session never asks another
         ...switches.held,
         // Every family by rule, the page's settings included: a session reads some once, as it opens.
         ...switches.ruled(),

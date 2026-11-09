@@ -11,7 +11,7 @@ const mib = (bytes: number) => `${(bytes / MIB).toFixed(1)} MiB`
 
 /**
  * What the GPU held when `device` was lost: the bytes the session's ledger counts (its own and the
- * device's shared ones: a world opens one session at a time on its device) and in how many
+ * device's shared ones; the other worlds drawing on the device say theirs) and in how many
  * resources, its heaviest labels (`heaviestLabels`), and what waits on the device's retire list
  * (`retireBacklog`) — one encoder held open holds it all — so a loss to the GPU's memory names
  * what filled it; `null` without a ledger.
