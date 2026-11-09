@@ -66,6 +66,10 @@ export type DrawSource = {
   readonly primitives?: number
   /** A cloth draws it, as its manifest says: the surfaces it is given are drawn on both faces. */
   readonly twoSided?: boolean
+  /** The source it stands in for, for the placements a page dressed in another material
+   *  (`ModelMeshSource.variant`): a material the page gives the primitive is that source's, never
+   *  its — a placement's own wins, as an Unreal component's override does. */
+  readonly base?: DrawSource
 }
 
 class MeshSource implements DrawSource {

@@ -18,9 +18,11 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import {
   noticeFolds,
   noticeNotDrawn,
+  noticeOverrideNotDrawn,
   noticeRefused,
   type WorldNotices,
 } from '../../diagnostic/world/worldNotices.ts'
+import { createPlacedMaterials } from './models/placedMaterials.ts'
 
 type Resolved = { cut: Cut; entry: MaterialEntry } | null
 
@@ -62,6 +64,8 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
       members.retype(mesh)
       stale.add(mesh)
     },
+    /** A material a placement of a model wears was set or written: read at the next seat. */
+    restyle: (model: LoadedModel) => state.dressing.restyle(model),
     /** The meshes wearing a volume material: no surface of theirs is drawn. */
     volumes: members.volumes,
     get staleCount() {
@@ -79,7 +83,9 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
     entered: members.entered,
     /** Settles once the batches and models handed to the session have been taken or refused. */
     get joining() {
-      const flying = [batches.flying, state.joins.flying].filter((flight) => !!flight)
+      const flying = [batches.flying, state.joins.flying, state.dressing.flying].filter(
+        (flight) => !!flight,
+      )
       return flying.length ? Promise.all(flying) : undefined
     },
     plan: () => plan(state),
@@ -104,6 +110,8 @@ type ContentsState = {
   models: ReturnType<typeof createWorldModels>
   members: ReturnType<typeof createWorldMembers>
   joins: ReturnType<typeof createModelJoins>
+  /** What each placement of a model wears in its slots (`models/placedMaterials.ts`). */
+  dressing: ReturnType<typeof createPlacedMaterials>
   assemblies: ReturnType<typeof createWorldAssemblies>
   resolved: Map<Mesh, Resolved>
   stale: Set<Mesh>
@@ -161,6 +169,12 @@ function newContentsState(
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const worldModels = createWorldModels(ranks)
   const watch = createModelWatch()
+  const joins = createModelJoins({ scene, models: worldModels, poses, refused })
+  const dressing = createPlacedMaterials({
+    ...{ models: worldModels, materials, refused, record: joins.record },
+    write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
+    notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
+  })
   const batches = createWorldBatches(
     poses.touchRange,
     (entry, cut, twoSided) => materials.surfaceOf(entry, cut.drawn, twoSided),
@@ -183,7 +197,8 @@ function newContentsState(
     batches,
     members: createWorldMembers(scene, watch.listed),
     watch,
-    joins: createModelJoins({ scene, models: worldModels, poses, refused }),
+    joins,
+    dressing,
     resolved: new Map(),
     stale: new Set(),
     unseated: new Set(),
@@ -300,6 +315,8 @@ function seat(state: ContentsState, session?: ModelSession) {
   growHeld(state, session)
   joinNew(state, session)
   state.joins.reconcile(state.members.models, session)
+  // After the joins: a variant joins once its record's own join settled.
+  state.dressing.seat(state.members.models, session)
 }
 
 /** The batches the session was not opened with join it, their rows written first. */
@@ -323,7 +340,8 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 function handOver(state: ContentsState, session?: ModelSession) {
   const waiting = handMovesOver(state, session)
   letGoEmptied(state, session)
-  return waiting
+  // A placement given another material is shown in it once it draws, as a mesh is.
+  return state.dressing.handOver(session) || waiting
 }
 
 /**
@@ -381,6 +399,8 @@ function plan(state: ContentsState) {
       const seat = batches.seats.get(mesh)
       if (seat && seat.row >= 0) poses.writeSeat(mesh, seat, shownIn(state, mesh))
     }
+  // Each placement opens in the materials it wears, the variants none wears let go first.
+  state.dressing.opened(members.models)
   for (const model of members.models) {
     state.models.rootsOf(model) // its draws, its world DAG's pose among them: written with them
     poses.writeModel(state.models, model, rootedUnder(model, scene, true))
@@ -390,6 +410,7 @@ function plan(state: ContentsState) {
   const used = new Set<MaterialEntry>(
     [...state.resolved.values()].flatMap((r) => (r ? [r.entry] : [])),
   )
+  for (const entry of state.dressing.entries()) used.add(entry)
   state.materials.keep(used)
   const next = new Set(kept.map((batch) => batch.cut))
   for (const cut of next) cuts.hold(cut, true)

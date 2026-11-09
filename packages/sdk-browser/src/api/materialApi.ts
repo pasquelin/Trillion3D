@@ -49,7 +49,8 @@ function materialIndex(draws: readonly DrawSource[]) {
   const drawables = new Map<string, Set<DrawSource>>()
   for (const draw of draws) {
     const name = primitiveName({ meshes: draw.mesh, primitives: draw.primitives })
-    if (name) drawables.set(name, (drawables.get(name) ?? new Set()).add(draw))
+    // A placement's own material is no drawable's to give (`DrawSource.base`).
+    if (name && !draw.base) drawables.set(name, (drawables.get(name) ?? new Set()).add(draw))
     for (const surface of [draw.declaration].flat()) {
       const rank = tableRankOf(surface)
       if (rank === undefined) continue

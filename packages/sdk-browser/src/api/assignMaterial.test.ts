@@ -47,6 +47,21 @@ test('a drawable whose meshes wear several classes is asked about the one that m
   assert.deepEqual([asked[0].from, asked[0].to], ['blend', 'opaque'])
 })
 
+test('a placement dressed in its own material keeps it when the page gives the primitive another', async () => {
+  const { api, draws, refreshes } = await scene()
+  let worn = 0
+  // The rail of one placement in red (`ModelMeshSource.variant`): the same primitive, `1/0`.
+  const dressed = Object.assign(Object.create(draws[1]) as (typeof draws)[1], {
+    base: draws[1],
+    wear: () => void worn++,
+  })
+  ;(draws as typeof draws & unknown[]).push(dressed)
+  api.assignMaterial('1/0', api.createMaterial({ baseColor: [0, 0, 1] }).id)
+  const { meshes: assigned } = refreshes.at(-1) as SurfaceAssignment
+  assert.ok(assigned.size === 1 && !assigned.has(dressed), 'the source alone wears it')
+  assert.equal(worn, 0, 'the placement’s own is not written over')
+})
+
 test('a created material its drawables left is written alone again', async () => {
   const { api, refreshes } = await scene()
   const first = api.createMaterial().id,

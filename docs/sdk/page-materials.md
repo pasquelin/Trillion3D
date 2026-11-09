@@ -33,3 +33,27 @@ RGBA
 ceiling, checked before allocation (`TEXTURE_BUDGET`). `tiling` is set-only. Dropping an assigned
 material raises `UNSUPPORTED_SCENE_UPDATE`: assign a replacement first. Dropped IDs are never
 reused.
+
+## One placement's materials
+
+Each placement of a compiled model dresses its own slots, as an Unreal component overrides its
+mesh's materials. `model.materials` lists the slots — `index` (the rank `world.materials()` uses),
+`name`, and `material`, what this placement wears there, `null` for the file's.
+`model.setMaterial(slot, material)` takes a rank or a name and any page `Material`, maps included
+as on a mesh; `null` gives the file's back; an unknown slot raises `UNKNOWN_MATERIAL`. Other
+placements are left alone, and so is the placement's own material when the page writes the file's
+(`world.setMaterial`) or assigns the primitive another (`world.assignMaterial`).
+
+The placement's meshes in that slot draw from a variant of their source, which shares its pages:
+one variant per mesh and material, whatever the placements wearing it. A running session takes it
+without reopening and keeps the old material on screen until the new one draws. A write to the
+material is drawn at the next frame. A parameter no surface draws is reported on
+`material-not-drawn`. On `material-override-not-drawn` the world names the slot where the file's
+material stays: meshes a partition's cells place, and the compile's far HLOD actors.
+
+```ts
+const crate = await world.scene.load('/crate/cache/native/full/manifest.json')
+const other = await world.scene.load('/crate/cache/native/full/manifest.json')
+crate.setMaterial('Paint', material.meshStandard({ color: 0xaa2222, map: rust }))
+other.materials // [{ index: 0, name: 'Paint', material: null }, …]: still the file's
+```

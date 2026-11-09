@@ -1,9 +1,5 @@
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
-import { rootedUnder } from '../../../scene/host/world/rooted.ts'
-import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { updateTransformTree } from '../../../../../sdk-core/src/world/transform/pass.ts'
-import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import { meshes } from '../../../scene/meshes.ts'
 import {
@@ -12,7 +8,6 @@ import {
   type DrawSource,
 } from '../../../geometry/selection/drawSource.ts'
 import {
-  seatMaxDrawDistance,
   createPlacementRows,
   growPlacementRows,
   writePlacementRow,
@@ -21,7 +16,6 @@ import {
 import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import type { Primitive } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import { absoluteAddresses, absolutePrimitive } from '../../../scene/absolutePrimitive.ts'
-import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import {
   modelPartitions,
@@ -32,77 +26,7 @@ import {
   type ModelRecord,
 } from './loadedModel.ts'
 import type { WorldRanks } from '../ranks.ts'
-import type { PageMesh } from '../../../geometry/pages/pageMesh.ts'
-
-/** A placement's world times a mesh's, made here before its row takes it. */
-const composed = new Float64Array(MATRIX_VALUES)
-
-/**
- * One drawn mesh of a loaded model, drawn at one row per placement of the model (`placeModel`): the
- * mechanism the cells' placed meshes use (`geometry/partition/rows.ts`). Row `k` is placement `k`'s
- * world times the mesh's world inside its graph, which stands in its own frame: the graph hangs
- * from no node of the world (`PlacementRows.local`); the mesh itself stays every row's animation
- * source (`rows.sources`), so its skeleton — whose bones stand in that frame too —, morph weights
- * and waves reach the deformation as a placed resource's do. Each row is a root of its own, cut at
- * its own distance; every row draws the same pages.
- */
-class ModelMeshSource implements DrawSource {
-  rows: PlacementRows
-  readonly mesh: number | undefined
-  readonly primitives: number | undefined
-  private readonly drawn: PageMesh
-  constructor(drawn: PageMesh, ranks: DrawRanks) {
-    this.drawn = drawn
-    this.mesh = ranks.meshes
-    this.primitives = ranks.primitives
-    this.rows = createPlacementRows(1)
-    this.rows.local = true
-    this.rows.sources = [drawn]
-    this.rows.sourceModels = new Set([drawn])
-  }
-  get geometry(): Geometry {
-    return this.drawn.geometry
-  }
-  get attributes() {
-    return this.drawn.geometry.attributes
-  }
-  get dynamic() {
-    return this.drawn.geometry.usage === 'dynamic'
-  }
-  get declaration() {
-    return this.drawn.material
-  }
-  get casting() {
-    return nodeCasting(this.drawn)
-  }
-  wear(surface: PageSurface) {
-    this.drawn.material = surface
-  }
-  /** The mesh's world within its graph: the local matrix the model's composition links its row by. */
-  get local(): ArrayLike<number> {
-    return this.drawn.matrixWorld.elements
-  }
-  /** A larger buffer of `capacity` rows, each new one parked and drawn from the same mesh. */
-  grown(capacity: number) {
-    const rows = growPlacementRows(this.rows, capacity)
-    rows.sources = Array.from({ length: rows.capacity }, () => this.drawn)
-    return rows
-  }
-  /** Writes row `row` from the mesh as its graph holds it: its placement's `world` times its own
-   *  — unless the session composes it (`matrices` false) —, whether the placement is `shown` and
-   *  the mesh and every node above it, whether it casts, and far, and the distance it is drawn
-   *  within (`seatMaxDrawDistance`). */
-  write(row: number, world: Float64Array | null, shown: boolean, matrices = true) {
-    const { rows, drawn } = this
-    if (matrices && world)
-      rows.matrices.set(
-        multiplyMatrix4(composed, world, drawn.matrixWorld.elements),
-        row * MATRIX_VALUES,
-      )
-    writePlacementRow(rows, row, null, shown && rootedUnder(drawn, null, true), nodeCasting(drawn))
-    seatMaxDrawDistance(rows, row, drawn, false)
-  }
-}
+import { ModelMeshSource } from './modelMeshSource.ts'
 
 /** The rows that pose the world DAG a model holds: one per placement of its record, each its
  *  placement's world and whether it is shown — a root of the DAG per row, as a mesh source's
@@ -136,18 +60,26 @@ export type ModelDraws = {
    *  session's manifest lists of the model, made once. */
   readonly primitives: readonly Primitive[]
   readonly draws: readonly DrawSource[]
+  /** The sources a placement wears another material by (`ModelMeshSource.variant`), made since:
+   *  a session opens with them beside `draws`, one running takes each as it is made. */
+  readonly variants: readonly DrawSource[]
   readonly rowed: readonly (DrawSource & WorldPose & { readonly local: ArrayLike<number> })[]
   /** The poses of the world DAG the model holds, once the world draws it (`rootsOf`). */
   world?: WorldPose
 }
 
 /** A record's draws as its models hold them: the rows a placement grows — its sources' and its
- *  world DAG's poses' — and how many rows they hold, what the poses are made at. */
+ *  variants', and its world DAG's poses' — and how many rows they hold, what the poses are made
+ *  at. */
 interface RecordDraws extends ModelDraws {
-  readonly rowed: readonly ModelMeshSource[]
+  readonly rowed: ModelMeshSource[]
   world?: WorldPoseRows
   rowsHeld: number
 }
+
+/** The variants a placement is shown in, by the source its file made that each stands in for: a
+ *  source it wears none of shows it (`ModelMeshSource.shows`). */
+export type ModelDress = ReadonlyMap<ModelMeshSource, ModelMeshSource>
 
 /** The ranks of `model`'s association `link`, moved past the ranks before it. */
 function moved(link: DrawRanks, offset: number): DrawRanks {
@@ -176,7 +108,8 @@ function recordDraws(record: ModelRecord, ranks: WorldRanks): RecordDraws {
     if (!link) all.push(drawSourceOf(mesh))
     else if (link.placements) all.push(drawSourceOf(mesh, moved(link, offset)))
     else {
-      const source = new ModelMeshSource(mesh, moved(link, offset))
+      // A cloth's variants wear their surface on both faces, as its own does.
+      const source = new ModelMeshSource(mesh, { ...moved(link, offset), twoSided: link.twoSided })
       all.push(source)
       rowed.push(source)
     }
@@ -193,6 +126,9 @@ function recordDraws(record: ModelRecord, ranks: WorldRanks): RecordDraws {
       })))
     },
     draws: all,
+    get variants() {
+      return rowed.filter((source) => source.base)
+    },
     rowed,
     rowsHeld: 1,
   }
@@ -242,6 +178,7 @@ function writePose(
   held: WeakMap<ModelRecord, RecordDraws>,
   model: LoadedModel,
   shown: boolean,
+  dress: ModelDress | undefined,
   composes?: (draws: ModelDraws, row: number) => void,
 ): ModelDraws {
   const draws = held.get(model.record)!,
@@ -252,7 +189,8 @@ function writePose(
     // A matrix is written only where no session exists to compose it: the pose it opens on.
     matrices = !composes
   composes?.(draws, row)
-  for (const source of draws.rowed) source.write(row, world, shown, matrices)
+  // Each mesh in the one source it is dressed by: its file's, or the variant it wears.
+  for (const source of draws.rowed) source.write(row, world, shown && source.shows(dress), matrices)
   draws.world?.write(row, world, shown, matrices)
   // The rows its cells place are shown as these: parked by the cells' next frame while hidden.
   for (const cells of modelPartitions(model)) cells.show(shown)
@@ -272,6 +210,8 @@ export function createWorldModels(ranks: WorldRanks) {
   const held = new WeakMap<ModelRecord, RecordDraws>()
   /** The placements each record's sources hold a row for. */
   const placed = new WeakSet<LoadedModel>()
+  /** The variants each placement is shown in (`dress`). */
+  const dresses = new WeakMap<LoadedModel, ModelDress>()
   /** `model`'s record's draws, `model` placed. */
   const drawsOf = (model: LoadedModel) => {
     models.place(model)
@@ -301,16 +241,7 @@ export function createWorldModels(ranks: WorldRanks) {
     drawsOf: drawsOf as (model: LoadedModel) => ModelDraws,
     /** `model`'s world roots: what the engine draws the world DAG from, one instance per placement
      *  of its record, each at its placement's world — the same holds for every placement. */
-    rootsOf(model: LoadedModel) {
-      const roots = modelWorldRoots(model),
-        draws = drawsOf(model)
-      // The world DAG of a model is drawn at each placement's world: a row each, written with its
-      // meshes', as many as its sources hold.
-      if (roots.some((hold) => hold.dag) && !draws.world)
-        draws.world = new WorldPoseRows(draws.rowsHeld)
-      for (const hold of roots) hold.drawnAs({ pose: draws.world })
-      return roots
-    },
+    rootsOf: (model: LoadedModel) => worldRootsOf(model, drawsOf(model)),
     /** `model`'s graph brought up to date, and its rows — its placement's in each source — written
      *  from it, shown as `shown` says; cost: the meshes it draws, once for each move of the model
      *  or of one of its nodes. `composes`, asked once the graph is current, links the rows to the
@@ -322,10 +253,59 @@ export function createWorldModels(ranks: WorldRanks) {
       shown: boolean,
       composes?: (draws: ModelDraws, row: number) => void,
     ): ModelDraws | undefined {
-      return placed.has(model) ? writePose(held, model, shown, composes) : undefined
+      if (!placed.has(model)) return undefined
+      return writePose(held, model, shown, dresses.get(model), composes)
     },
+    ...dressMethods(held, dresses, drawsOf),
   }
   return models
+}
+
+/** `model`'s world roots, each drawn at the rows of `draws`, its record's (`WorldModels.rootsOf`). */
+function worldRootsOf(model: LoadedModel, draws: RecordDraws) {
+  const roots = modelWorldRoots(model)
+  // The world DAG of a model is drawn at each placement's world: a row each, written with its
+  // meshes', as many as its sources hold.
+  if (roots.some((hold) => hold.dag) && !draws.world)
+    draws.world = new WorldPoseRows(draws.rowsHeld)
+  for (const hold of roots) hold.drawnAs({ pose: draws.world })
+  return roots
+}
+
+/** How a world's models dress a placement in another material (`createWorldModels`): the
+ *  variants of a record's sources, and the ones each placement is shown in (`dresses`). */
+function dressMethods(
+  held: WeakMap<ModelRecord, RecordDraws>,
+  dresses: WeakMap<LoadedModel, ModelDress>,
+  drawsOf: (model: LoadedModel) => RecordDraws,
+) {
+  return {
+    /** The sources `model`'s file made its record of, those a placement dresses (`variant`). */
+    bases: (model: LoadedModel) => drawsOf(model).rowed.filter((source) => !source.base),
+    /** The variant of `base`, a source of `model`'s record, that wears `surface`, kept under `key`:
+     *  made the first time with as many rows as the record's sources, every one parked, and listed
+     *  with them (`ModelDraws.variants`) — a row a placement grows grows it too. */
+    variant(model: LoadedModel, base: ModelMeshSource, key: object, surface: PageSurface) {
+      const made = base.variant(key, surface)
+      if (made.made) drawsOf(model).rowed.push(made.source)
+      return made
+    },
+    /** `model` is shown in the variants of `dress` in place of the sources they stand in for, in
+     *  its record's own sources where it names none, from its rows' next write. */
+    dress(model: LoadedModel, dress: ModelDress | undefined) {
+      if (dress?.size) dresses.set(model, dress)
+      else dresses.delete(model)
+    },
+    /** `variant`, which no placement in the scene wears any more, leaves `record`'s sources: a
+     *  session opened since draws without it, and a placement still dressed in it is shown in
+     *  the source it stood in for (`ModelMeshSource.shows`). */
+    drop(record: ModelRecord, variant: ModelMeshSource) {
+      const rowed = held.get(record)?.rowed ?? []
+      const at = rowed.indexOf(variant)
+      if (at >= 0) rowed.splice(at, 1)
+      variant.leave()
+    },
+  }
 }
 
 /** The models of a world (`createWorldModels`). */

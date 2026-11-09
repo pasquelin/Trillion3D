@@ -38,7 +38,8 @@ export function buildWorldSource(plan: WorldPlan) {
   const records = new Map<ModelRecord, ModelDraws>()
   for (const model of models) records.set(model.record, worldModels.drawsOf(model))
   const drawn = [...records.values()]
-  const placed = drawn.flatMap(({ draws }) => draws)
+  // A placement dressed in another material draws from a variant of the source: opened with it.
+  const placed = drawn.flatMap(({ draws, variants }) => [...draws, ...variants])
   const primitives: Primitive[] = drawn.flatMap(({ primitives }) => primitives)
   // One primitive per geometry resource, however many batches wear it and rows place it.
   const ranked = new Set<Cut>()
