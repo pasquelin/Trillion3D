@@ -56,15 +56,22 @@ const RAY_NODES_WGSL = wgslBlock(
     RQ_FIRST_PAGE: NODE_FIRST_PAGE,
     RQ_PAGE_COUNT: NODE_PAGE_COUNT,
   })}
-fn rqBox(n:u32,reach:f32)->Box{return Box(nodesLow(n)-vec3f(reach),nodesHigh(n)+vec3f(reach));}
+/** Node \`n\`'s box grown by \`reach\`, and by \`cone.w\` more a unit from \`cone.xyz\` to its farthest
+ *  corner: what a ray from there meets of it within the cone a pointer's pixels open. */
+fn rqBox(n:u32,reach:f32,cone:vec4f)->Box{
+ let low=nodesLow(n);
+ let high=nodesHigh(n);
+ let grow=reach+cone.w*length(max(abs(low-cone.xyz),abs(high-cone.xyz)));
+ return Box(low-vec3f(grow),high+vec3f(grow));
+}
 /** Child \`slot\` of node \`n\`: a node with children of its own is entered, one without them is a
  *  leaf whose pages — counted from the placement's first, \`pageBase\` — are tested, as the cut
  *  deposits them (\`../../gpu/dag/shader/levelWgsl.ts\`); a leaf with no page holds nothing. */
-fn rqChild(n:u32,slot:u32,reach:f32,pageBase:u32)->WideChild{
+fn rqChild(n:u32,slot:u32,reach:f32,cone:vec4f,pageBase:u32)->WideChild{
  let c=nodesWord(n,RQ_FIRST_CHILD)+slot;
  let leaf=nodesWord(c,RQ_CHILD_COUNT)==0u;
  let pageCount=nodesWord(c,RQ_PAGE_COUNT);
- return WideChild(rqBox(c,reach),select(c,pageBase+nodesWord(c,RQ_FIRST_PAGE),leaf),select(0u,pageCount,leaf),!leaf||pageCount>0u);
+ return WideChild(rqBox(c,reach,cone),select(c,pageBase+nodesWord(c,RQ_FIRST_PAGE),leaf),select(0u,pageCount,leaf),!leaf||pageCount>0u);
 }`,
 )
 
@@ -113,13 +120,21 @@ fn placementEnter(w:u32,eyeXY:vec4u,eyeZ:vec2u,offset:vec3f,direction:vec3f)->Pl
  * inverse of its world at the ray's origin, as every ray walking the placement tree takes it
  * (`placementRay`, `../../geometry/dag/placement/placementRayWgsl.ts`) — each leaf's pages tested as the rasters
  * draw them (`rqPage`), each box grown by how near a line the ray meets it (`lineReach`, taken to
- * the placement's space by the length its direction takes there). A placement the ray's filter
+ * the placement's space by the length its direction takes there, and `lineSlope` more a unit of
+ * the way to its farthest corner). A placement the ray's filter
  * passes by, the world DAG's, one parked or hidden (its root none) or a singular world holds
  * nothing a ray meets. A stack or a walk past its bound marks the ray cut short (`rqCut`).
  */
 export const RAY_PLACEMENT_WGSL = wgslBlock(
   'RAY_PLACEMENT_WGSL',
-  [markReachWgsl, RAY_TABLES_WGSL, worldAtEyeWgsl('worlds'), RAY_NODES_WGSL, RAY_PAGE_WGSL, PLACEMENT_ENTER_WGSL],
+  [
+    markReachWgsl,
+    RAY_TABLES_WGSL,
+    worldAtEyeWgsl('worlds'),
+    RAY_NODES_WGSL,
+    RAY_PAGE_WGSL,
+    PLACEMENT_ENTER_WGSL,
+  ],
   `${wgslConsts({
     RQ_SHIFT_WORD: RECORD_SHIFT_WORD,
     RQ_WORLD_ROOT: WORLD_ROOT_MARK,
@@ -130,23 +145,23 @@ export const RAY_PLACEMENT_WGSL = wgslBlock(
   })}
 /** Whether the walk of a ray was cut short by a bound. */
 var<private> rqCut:bool;
-struct RqRay{eyeXY:vec4u,eyeZ:vec2u,filterFirst:u32,filterWord:u32,direction:vec3f,reach:f32,lineReach:f32,}
+struct RqRay{eyeXY:vec4u,eyeZ:vec2u,filterFirst:u32,filterWord:u32,direction:vec3f,reach:f32,lineReach:f32,lineSlope:f32,}
 ${wideTraversal({
   name: 'rqDag',
-  params: ',root:u32,pageBase:u32,shift:u32,reach:f32,lineReach:f32,w:u32',
+  params: ',root:u32,pageBase:u32,shift:u32,reach:f32,lineReach:f32,lineSlope:f32,w:u32',
   returns: 'RqHit',
   start: 'var best=RqHit(limit,0u,0u,0u,vec3f(0.0),false);',
   empty: '',
   root: 'root',
   steps: 'RQ_DAG_STEPS',
-  box: 'rqBox(node,reach+lineReach)',
-  child: 'rqChild(node,slot,reach+lineReach,pageBase)',
+  box: 'rqBox(node,reach+lineReach,vec4f(origin,lineSlope))',
+  child: 'rqChild(node,slot,reach+lineReach,vec4f(origin,lineSlope),pageBase)',
   children: 'nodesWord(node,RQ_CHILD_COUNT)',
   leaf: 'child.count',
   stack: DAG_STACK,
   visit: '',
   stop: '',
-  test: 'best=rqPage(origin,direction,lineReach,index,index+shift,w,best);',
+  test: 'best=rqPage(origin,direction,lineReach,lineSlope,index,index+shift,w,best);',
   overflow: 'rqCut=true;',
   answer: 'best',
 })}
@@ -175,10 +190,10 @@ fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  let pageBase=framesWord(w,RQ_PAGE_BASE_WORD);
  let shift=framesWord(w,RQ_SHIFT_WORD);
  var hit=RqHit(best.distance,0u,0u,0u,vec3f(0.0),false);
- if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,markReach(entry.mark),lineReach,w);}
+ if(nodesWord(entry.root,RQ_CHILD_COUNT)!=0u){hit=rqDag(entry.origin,entry.direction,best.distance,entry.root,pageBase,shift,markReach(entry.mark),lineReach,ray.lineSlope,w);}
  else{
   let first=pageBase+nodesWord(entry.root,RQ_FIRST_PAGE);
-  for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(entry.origin,entry.direction,lineReach,first+k,first+k+shift,w,hit);}
+  for(var k=0u;k<nodesWord(entry.root,RQ_PAGE_COUNT);k++){hit=rqPage(entry.origin,entry.direction,lineReach,ray.lineSlope,first+k,first+k+shift,w,hit);}
  }
  if(hit.found&&hit.distance<best.distance){return hit;}
  return best;

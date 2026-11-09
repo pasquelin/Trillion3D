@@ -20,6 +20,7 @@ import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
 import { rectAspect } from './viewRect.ts'
+import { drawnView, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
 import type { ViewRect } from './views.ts'
 import {
   asksPhysics,
@@ -52,6 +53,12 @@ export interface RaycastOptions {
   helpers?: boolean
   /** How near a line the ray must pass to hit it, in world units: 1 by default, 0 never hits a line. */
   lineThreshold?: number
+  /** How near a line the ray must pass to hit it, in CSS pixels of the view it is cast through —
+   *  the world's camera over its canvas or its rectangle (`world.viewport`) —, the same on the
+   *  screen at every distance, as Unreal reads its hit proxies around the pointer: a line, a lamp
+   *  body's outline, taken a few pixels off. Added to `lineThreshold`, 0 or more
+   *  (`INVALID_RAYCAST_REACH` otherwise). @defaultValue 0 */
+  linePixels?: number
 }
 
 /**
@@ -85,6 +92,24 @@ export function canvasRay(
  *  rectangle of it (`rectAspect`), or over the whole canvas (`drawnAspect`). */
 export const viewAspect = (canvas: HTMLCanvasElement, viewport: ViewRect | undefined) =>
   viewport ? rectAspect(canvas, viewport) : drawnAspect(canvas)
+
+/** The cone `pixels` CSS pixels open around a ray through `camera`, over the view of `canvas` its
+ *  `viewport` names or the whole canvas: in an orthographic view, a reach in world units the same
+ *  at every distance; in a perspective one, a slope — world units a unit of the ray's way. */
+function pixelCone(
+  camera: Camera,
+  canvas: HTMLCanvasElement,
+  viewport: ViewRect | undefined,
+  pixels: number,
+) {
+  const height = viewport ? viewport.height : canvas.clientHeight
+  if (!(pixels > 0 && height > 0)) return { reach: 0, slope: 0 }
+  // World units a CSS pixel spans: a perspective view's a unit ahead, an orthographic one's.
+  if (camera.projection === 'perspective')
+    return { reach: 0, slope: (pixels * 2 * perspectiveSlope(camera.fov, camera.zoom)) / height }
+  const box = drawnView(camera, viewAspect(canvas, viewport), camera.zoom)
+  return { reach: (pixels * 2 * box[3]!) / height, slope: 0 }
+}
 
 /** The world ray `at` names — a canvas point through the camera, or a ray —, its direction a unit
  *  vector, so every distance is in world units whatever length the page gave it. */
@@ -169,17 +194,24 @@ export const createWorldRaycast = (
   (async (at: CanvasPoint | Ray, options: RaycastOptions | PhysicsRaycastOptions = {}) => {
     const ray = worldRay(camera(), canvas, at, viewport())
     if (asksPhysics(options)) return physicsRaycast(physics(), ray, options, camera().far)
-    const { objects, skip = [], reach, helpers, lineThreshold = 1 } = options as RaycastOptions
-    if (reach !== undefined && !(reach >= 0))
-      throw new EngineError('INVALID_RAYCAST_REACH', 'A raycast reach is a distance, 0 or more', {
-        reach,
-      })
+    const given = options as RaycastOptions
+    const { objects, skip = [], reach, helpers, lineThreshold = 1, linePixels = 0 } = given
+    for (const [name, value] of [
+      ['reach', reach ?? 0],
+      ['linePixels', linePixels],
+    ] as const)
+      if (!(value >= 0))
+        throw new EngineError('INVALID_RAYCAST_REACH', `A raycast ${name} is 0 or more`, {
+          [name]: value,
+        })
+    const cone = pixelCone(camera(), canvas, viewport(), linePixels)
     // A world opening its session answers once it can trace: never a miss it never looked for.
     if (!engine() && !(await opened())) return null
     // The helper marks are a list of their own (`helperRoots`), read as the ray is cast: the page's
     // `skip` joins it. The engine names a loaded model of them as the world lends it.
     const filter = { objects, skip: helpers ? skip : helperRoots().concat(skip) }
-    const hit = await engine()?.castRay(ray, filter, { reach, lineReach: lineThreshold })
+    const lineReach = lineThreshold + cone.reach
+    const hit = await engine()?.castRay(ray, filter, { reach, lineReach, lineSlope: cone.slope })
     return hit ? placedHit(models(), hit) : null
   }) as {
     (at: CanvasPoint | Ray, options?: RaycastOptions): Promise<Intersection | null>

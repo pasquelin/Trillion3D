@@ -92,7 +92,7 @@ test('a ray meets a segment where it passes within reach, at its nearest pass', 
       const d = Math.sqrt(dotVector3(gap, gap))
       if (d < nearest) [nearest, at] = [d, t]
     }
-    const t = run.raySegmentDistance(origin, direction, a, b, reach, 1e9) as number
+    const t = run.raySegmentDistance(origin, direction, a, b, reach, 0, 1e9) as number
     if (t < 1e9) {
       met++
       assert.ok(nearest <= reach + 1e-3, `ray ${i} met past its reach (${nearest} > ${reach})`)
@@ -101,13 +101,22 @@ test('a ray meets a segment where it passes within reach, at its nearest pass', 
   }
   assert.ok(met > 50 && met < 290, `some rays meet their segment (${met})`)
   assert.equal(
-    run.raySegmentDistance([0, 0, -5], [0, 0, 1], [1, 0, 0], [-1, 0, 0], 0.1, 3),
+    run.raySegmentDistance([0, 0, -5], [0, 0, 1], [1, 0, 0], [-1, 0, 0], 0.1, 0, 3),
     3,
     'past the limit',
   )
   assert.equal(
-    run.raySegmentDistance([0, 0, -5], [0, 0, 2], [1, 0, 0], [-1, 0, 0], 0.1, 9),
+    run.raySegmentDistance([0, 0, -5], [0, 0, 2], [1, 0, 0], [-1, 0, 0], 0.1, 0, 9),
     2.5,
     'in the ray’s units',
   )
+})
+
+test('a ray meets a segment within the cone a pointer opens: from farther off, farther along it', () => {
+  // The ray passes 0.55 off a segment lying 5 units down its way.
+  const cast = (direction: number[], slope: number) =>
+    run.raySegmentDistance([0, 0.55, -5], direction, [1, 0, 0], [-1, 0, 0], 0.1, slope, 1e9)
+  assert.equal(cast([0, 0, 1], 0), 1e9, 'past its reach alone')
+  assert.equal(cast([0, 0, 1], 0.1), 5, 'within 0.1 and a tenth of its way')
+  assert.equal(cast([0, 0, 2], 0.1), 2.5, 'its way in world units, whatever the direction’s length')
 })
