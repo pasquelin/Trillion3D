@@ -26,14 +26,14 @@ export interface HlodLayer {
   /** Its name, unique among the layers. */ name: string
   /** How it builds its actors. */ builder: HlodBuilder
   /** The layer its cells' actors are built by; none at the top of a chain. */ parent?: string
-  /** An `approximate` layer's voxel, metres. @defaultValue `DEFAULT_HLOD_ACCURACY` */
+  /** An `approximate` layer's voxel, metres; left out, `DEFAULT_HLOD_ACCURACY`. */
   accuracy?: number
-  /** An `approximate` layer's geometric deviation, metres: what its shell is simplified within.
-   *  @defaultValue `DEFAULT_HLOD_DEVIATION` */
+  /** An `approximate` layer's geometric deviation, metres: what its shell is simplified within;
+   *  left out, `DEFAULT_HLOD_DEVIATION`. */
   deviation?: number
   /** The atlas side of an `approximate` layer, or of a `merge` layer merging its materials or a
-   *  `simplify` layer sized `fixed` or `biased`, texels, a power of two.
-   *  @defaultValue `DEFAULT_HLOD_TEXTURE_SIZE` */
+   *  `simplify` layer sized `fixed` or `biased`, texels, a power of two; left out,
+   *  `DEFAULT_HLOD_TEXTURE_SIZE`. */
   textureSize?: number
   /** An `approximate` layer's other settings, each defaulted. */
   approximation?: HlodApproximation
@@ -44,7 +44,7 @@ export interface HlodLayer {
    *  hundredth of the source's size, the square root of the smaller of twice its level-0 area and
    *  a quarter of its box's surface, stopping at 256 triangles at the latest (a source of 256 or
    *  fewer stays as it is).
-   *  @defaultValue 'calculate' */
+   *  @defaultValue "calculate" */
   lodSelection?: HlodLodSelection
   /** The share of the view, above 0 and 1 at most, a source's bounding sphere spans when the LOD
    *  a `merge` layer's `calculate` takes is drawn. @defaultValue 0.25 */
@@ -69,7 +69,7 @@ export interface HlodLayer {
    *  also puts its tangent map at half, its other maps at a quarter, 16 at least and 4 — and
    *  `manual`, each map at its `mapSizes` side; an `approximate` layer's `textureSize` still
    *  sizes its views and packing whatever the sizing, a `merge` or `simplify` layer's sizes only
-   *  a `fixed` or `biased` atlas. @defaultValue 'fixed' */
+   *  a `fixed` or `biased` atlas. @defaultValue "fixed" */
   textureSizing?: HlodTextureSizing
   /** The texels a metre a `texelDensity` atlas aims for, 0.1 to 1024. @defaultValue 5 */
   texelsPerMetre?: number
@@ -82,7 +82,7 @@ export interface HlodLayer {
    *  `roughness`, `metallic`, `specular`, `emissive`, `opacity` and `opacityMask`; the packed
    *  images take the largest side of the maps they pack that the layer bakes — the base colour
    *  with `opacity` or `opacityMask`, the metal-roughness map with its three, the anisotropy map
-   *  with `tangent`. @defaultValue 1024 each */
+   *  with `tangent`. Each one left out, 1024. */
   mapSizes?: {
     base?: number
     normal?: number
@@ -98,7 +98,7 @@ export interface HlodLayer {
   }
   /** Each cell's gutter in a `merge` layer's atlas, or the texels between two charts of a
    *  `simplify` layer's, up to 64. A `merge` layer with `reuseLightmapUVs: false` has no cells, so
-   *  no gutter. @defaultValue 2 for `merge`, 4 for `simplify` */
+   *  no gutter. Left out, 2 for `merge`, 4 for `simplify`. */
   atlasGutter?: number
   /** Whether a `merge` layer's cells are squares sized by their materials' largest textures rather
    *  than a grid. Not read with `reuseLightmapUVs: false`, which has no cells. @defaultValue false */
@@ -136,7 +136,7 @@ export interface HlodLayer {
    *  texture set (the patch builder where it finds no layout); `uvAtlas`, charts cut by spectral
    *  analysis of the surface (a mesh they fail on keeps its own first set, and so does a layer
    *  laying its meshes out together: each mesh then takes its own unwrap)
-   *  (`HLOD_MERGE_UV_METHODS`). @defaultValue 'default' */
+   *  (`HLOD_MERGE_UV_METHODS`). @defaultValue "default" */
   uvMethod?: HlodMergeUvMethod
   /** Whether a `merge` or `simplify` layer's flattened material may draw both faces when one of
    *  its materials does. @defaultValue true */
@@ -149,8 +149,8 @@ export interface HlodLayer {
    *  a glTF material having one alpha — is the base image's alpha, the material drawn blended or
    *  masked; `ambientOcclusion` is glTF's occlusion map; `anisotropy` and `tangent` are one image,
    *  `KHR_materials_anisotropy`'s texture — the direction in red and green, the strength in blue
-   *  —, which the runtime does not draw yet.
-   *  @defaultValue { normal: true, and every other map false } */
+   *  —, which the runtime does not draw yet. The normal map alone by default, each map left out
+   *  not baked. @defaultValue {"normal": true} */
   maps?: {
     normal?: boolean
     roughness?: boolean
@@ -167,12 +167,11 @@ export interface HlodLayer {
    *  `simplify` layer's sources' flattened materials, bake a translucent source
    *  (`HLOD_TRANSLUCENCIES`): `seenThrough` over what lies behind it, or `surfaceOnly`; `true` the
    *  default, `false` `surfaceOnly`. A translucent material seen through bakes on its mesh,
-   *  whatever `bakeOnMesh` says.
-   *  @defaultValue `DEFAULT_HLOD_TRANSLUCENCY` */
+   *  whatever `bakeOnMesh` says. Left out, `DEFAULT_HLOD_TRANSLUCENCY`. */
   translucency?: HlodTranslucency | boolean
   /** What an `approximate` or `simplify` layer's atlas holds where it holds no chart's value
    *  (`HLOD_EMPTY_TEXELS`): `nearestChart`, the nearest chart's values on every map, or `black`;
-   *  `true` the default, `false` `black`. @defaultValue `DEFAULT_HLOD_EMPTY_TEXELS` */
+   *  `true` the default, `false` `black`. Left out, `DEFAULT_HLOD_EMPTY_TEXELS`. */
   emptyTexels?: HlodEmptyTexels | boolean
   /** Whether the mesh of each actor an `approximate`, `merge` or `simplify` layer builds gets a
    *  cluster DAG, its coarser levels drawn within the pixel error; `false`, the default, one level
@@ -186,8 +185,7 @@ export interface HlodLayer {
    *  mesh lists of the surface cache hold it where the actor is drawn — the shadow of the merged levels
    *  on the cards. `true` by default for an `approximate` layer, `false` for a `merge`
    *  or `simplify` layer, as the reference's builders default it. An `instanced` layer's objects
-   *  draw their own meshes, which have their own fields; a `voxel` layer builds no triangles.
-   *  @defaultValue true for `approximate`, false for `merge` and `simplify` */
+   *  draw their own meshes, which have their own fields; a `voxel` layer builds no triangles. */
   allowDistanceField?: boolean
   /** Whether an `instanced` layer draws the objects it takes without their cluster DAG: `false`,
    *  the default, each keeps its own DAG, its source mesh placed, and the layer builds no mesh;
@@ -205,13 +203,13 @@ export interface HlodLayer {
    *  loaded (`alwaysResidentKib`, its cell's root pages), and how it keeps its shape
    *  (`shapePreservation`, `edgeLengthBound`, `holdTextureCoordinates`). A `voxel` layer's names
    *  how its cells' voxels are sampled instead — `voxelRays`, `voxelLevel`, `voxelBackUp`,
-   *  `voxelSeparable`, `voxelNdf`, `voxelOpacity`, as a mesh's `meshBuild` names them.
-   *  @defaultValue each setting the reference's default */
+   *  `voxelSeparable`, `voxelNdf`, `voxelOpacity`, as a mesh's `meshBuild` names them. Each
+   *  setting left out, the reference's default. */
   meshBuild?: HlodMeshBuildWire
   /** Which objects an `instanced` layer takes by the size of their world box: `none`; `extent`,
    *  its largest half extent at least `minExtent` metres; `area`, its surface at least `minArea`
    *  square metres; `volume`, its volume at least `minVolume` cubic metres. An object turned away
-   *  enters no HLOD. @defaultValue 'none' */
+   *  enters no HLOD. @defaultValue "none" */
   sizeFilter?: HlodSizeFilter
   /** The least half extent, metres, of an `extent` filter. @defaultValue 0 */
   minExtent?: number
@@ -228,13 +226,12 @@ export interface HlodLayer {
    *  —; a layer not spatially loaded names none. Under `hashSet`, the default, a size the main
    *  grid names for the layer (`hlodLayerGrids`) or for its level (`hlodGrids`) comes first, and
    *  none named HLOD level `i` streams on `2 << i` times the main grid's cell, as the simple form's
-   *  levels, which name none there, do.
-   *  @defaultValue `DEFAULT_HLOD_CELL_SIZE` under `spatialHash` */
+   *  levels, which name none there, do. Under `spatialHash`, left out, `DEFAULT_HLOD_CELL_SIZE`. */
   cellSize?: number
   /** How near, metres, the view comes to a cell of its grid before that cell loads; a layer not
    *  spatially loaded names none. Under `hashSet`, as `cellSize`: the main grid's first, `2 << i`
-   *  times its range where none names it.
-   *  @defaultValue `DEFAULT_HLOD_LOADING_RANGE` under `spatialHash` */
+   *  times its range where none names it. Under `spatialHash`, left out,
+   *  `DEFAULT_HLOD_LOADING_RANGE`. */
   loadingRange?: number
 }
 
@@ -248,7 +245,7 @@ export interface HlodExpertOf<P> {
   layers: HlodLayer[]
   /** The rules, in order. @defaultValue [] */
   assign?: { match: HlodMatchOf<P>; layer: string }[]
-  /** The layer of an object no rule matches. @defaultValue none: such an object has no HLOD */
+  /** The layer of an object no rule matches; left out, such an object has no HLOD. */
   default?: string
 }
 
@@ -265,7 +262,7 @@ export interface HlodSimpleOf<P> {
   /** The chain's levels, HLOD 0 included, `MIN_HLOD_LEVELS` to `MAX_HLOD_LEVELS`: the first
    *  instanced, every other merged; one level is the objects themselves, instanced and streamed on
    *  the first grid; name the expert form's `spatiallyLoaded: false` for an always-loaded top.
-   *  @defaultValue {@link DEFAULT_HLOD_LEVELS} */
+   *  Left out, {@link DEFAULT_HLOD_LEVELS}. */
   levels?: number
   /** `'none'` leaves an object no mark or rule names out of every HLOD actor — drawn in its cell
    *  alone, nothing standing for it past that cell's range; left out, such an object enters
