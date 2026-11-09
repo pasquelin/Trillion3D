@@ -80,6 +80,11 @@ export function shareWorldDevice(
  * it shares it, and none destroys it — the page does. Lost, or destroyed by the page, no other is
  * asked in the page's place: each world is told, closes, and fails by name (`pageDeviceLost`); the
  * page asks for another and creates its worlds on it. `now` stands for the machine's clock.
+ *
+ * The page's device outlives its worlds — an editor makes preview worlds on its own long-lived
+ * device —, and its `lost` holds each world's reaction until it settles: disposed, a world lets go
+ * of the one thing that reaction reaches of it, its `regranted`, so nothing of its runtime or
+ * scene stays reachable from the device.
  */
 export function pageWorldDevice(
   device: GPUDevice,
@@ -88,17 +93,17 @@ export function pageWorldDevice(
 ): WorldDevice {
   let gpuDevice: GPUDevice | undefined = device,
     pending = Promise.resolve(),
-    disposed = false
+    told: ((lostAt: number) => void) | undefined = regranted
   const ready = pending
   void device.lost.then((info) => {
-    if (disposed) return
+    if (!told) return
     const at = now()
     gpuDevice = undefined
     pending = Promise.reject(pageDeviceLost(info.message))
     // A refusal is the reopened session's to report, never an unhandled rejection.
     pending.catch(() => {})
     // After the sessions' own hearing of the loss, as the engine's device tells them.
-    later(() => disposed || regranted(at), 0)
+    later(() => told?.(at), 0)
   })
   return {
     ready,
@@ -110,7 +115,7 @@ export function pageWorldDevice(
     },
     opened() {},
     dispose() {
-      disposed = true
+      told = undefined
     },
   }
 }

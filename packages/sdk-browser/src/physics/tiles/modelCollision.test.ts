@@ -71,6 +71,30 @@ test('model.collision, written live, reaches the physics: its cook let go of, th
   }
 })
 
+test('model.collision written in a resting world asks the frame that lets its cook go', async () => {
+  const { workers, restore } = fakeWorkers()
+  stubFetch(cooked([], []), new Uint8Array(0))
+  try {
+    const scene = new Group()
+    let asked = 0
+    const runtime = { invalidate: () => void asked++, explorer: null }
+    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), true)
+    await loaded()
+    workers[0].onmessage({ data: { type: 'ready' } })
+    const model = loadedModel([]).loaded
+    scene.add(model)
+    physics.frame()
+    const resting = asked
+    model.collision = false
+    assert.equal(asked, resting + 1, 'a frame asked: nothing else redraws a resting world')
+    model.collision = true
+    assert.equal(asked, resting + 2)
+    physics.dispose()
+  } finally {
+    restore()
+  }
+})
+
 test('scene.load(url, { collision: false }) adds a model that does not collide; a saved scene keeps it', async () => {
   const scene = new Scene(async () => loadedModel([]).loaded)
   const decoration = await scene.load('file:///cache/manifest.json', { collision: false })

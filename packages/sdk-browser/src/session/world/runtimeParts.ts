@@ -107,9 +107,12 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       await pageShown()
       parts.track.shown()
     }
-    await inputs.ready() // a lost device is asked again: it opens on what is granted, or fails
     // The session's code is the `session` family, fetched here, at the open the world already awaits.
     const open = inputs.open ?? (await families.session.load()).openMeasuredWorld
+    // The device last, the options read right after it: one lost while the code came is asked
+    // again, and the session opens on what is granted, or fails — never with none, which would
+    // have it ask a device of its own.
+    await inputs.ready()
     const options: MeasuredWorldOptions = {
       ...inputs.options(),
       scope,

@@ -4,6 +4,7 @@ import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts
 import { Outline } from '../../../../sdk-core/src/world/effect/outline.ts'
 import type { ToneMapping } from '../../../../sdk-core/src/world/constants/index.ts'
 import type { SceneExposure } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { WorldDevice } from './sharedDevice.ts'
 import type { createWorldFrames } from './frames/frames.ts'
 import { createWorldRuntime } from './runtime.ts'
@@ -74,7 +75,21 @@ const worldNamed = ({ switches, state, views }: RuntimeNeeds) =>
     ...views.list.map((view) => view.camera),
   ])
 
-/** The device granted, and the models asked for meanwhile in the scene (`loader.ts`). */
+/** `device` once one is granted: a loss asks another (`pending`), waited for in turn. A grant
+ *  that settled with none — the world gave its device back meanwhile — fails the opening by name:
+ *  a session handed none would ask a device of its own, in the page's place or beside the
+ *  engine's (`probeExplorerCapabilities`). */
+async function grantedDevice(device: WorldDevice) {
+  for (let asked = device.pending; !device.gpuDevice; asked = device.pending) {
+    await asked
+    if (!device.gpuDevice && device.pending === asked)
+      throw new EngineError('WEBGPU_LOST', 'The world gave its device back while it opened')
+  }
+}
+
+/** The device granted, and the models asked for meanwhile in the scene (`loader.ts`); the device
+ *  waited for again last, so one lost during the other waits is granted anew before it is read
+ *  (`grantedDevice`). */
 async function worldReady({ device, switches, loading }: RuntimeNeeds) {
   await device.pending
   // The first session opens once the quality is decided — the benchmark of an `auto` world runs here, never while frames are drawn — and the models are loaded, the two at once.
@@ -84,6 +99,7 @@ async function worldReady({ device, switches, loading }: RuntimeNeeds) {
       for (let base = loading(); base; base = loading()) await base
     })(),
   ])
+  await grantedDevice(device)
 }
 
 /** What the world's display is drawn with now: its exposure, curve, finish, and its sky's fog and

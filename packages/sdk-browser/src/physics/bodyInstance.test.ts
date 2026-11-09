@@ -95,3 +95,24 @@ test('startAwake: false holds a dynamic body asleep in the air until it is woken
   assert.equal(sleeper.physics!.asleep, false)
   assert.ok(sleeper.physics!.velocity.y < -4, `woken, it falls: ${sleeper.physics!.velocity.y}`)
 })
+
+test('startAwake: false asks the first making alone: made again, a falling body falls on', async () => {
+  const rig = await pushRig(9.8)
+  const crate = rig.cube(0, 0, 0, { startAwake: false })
+  rig.frame(FRAME)
+  crate.physics!.wake()
+  rig.frames(FRAME, 0.25)
+  /** Made again as `remake` does, then a quarter second: whether it still falls. */
+  const fallsAfter = (remake: (index: number) => void) => {
+    remake(crate.physics!._index)
+    rig.frames(FRAME, 0.25)
+    return !crate.physics!.asleep && crate.physics!.velocity.y < -1
+  }
+  // A new scale (`followNode`), then a new mass or parent (removed, made at the next reconcile).
+  assert.ok(fallsAfter(rig.bodies.remake), 'rescaled, it falls on')
+  assert.ok(fallsAfter(rig.bodies.removeAt), 'made anew for its mass or parent, it falls on')
+  // A body the page sets anew is made for the first time: asleep where it asks.
+  crate.physics = { type: 'dynamic', startAwake: false }
+  rig.frame(FRAME)
+  assert.equal(crate.physics!.asleep, true)
+})
