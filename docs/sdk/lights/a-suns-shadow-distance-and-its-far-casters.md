@@ -24,6 +24,18 @@ level's overlap into the next when another follows. Levels are the sun's own set
 | `distanceFieldShadowDistance` | `512` m | where that cascade ends (`true` default, `false` none) |
 | `distanceFieldShadowTraceDistance` | `100` m | how far a ray of that cascade goes toward the light |
 | `distanceFieldShadowRayStartOffsetDepthScale` | `0.003` | share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm |
+| `shadowDistanceFadeoutFraction` | `0.1` (0 to 1) | share of a classic shadow's reach over the end of which it fades out |
+
+A classic shadow (`shadowVirtualEnable` off) fades out as the view's depth crosses the last
+`shadowDistanceFadeoutFraction` of its reach — the far end of its last cascade, or of its distance-field
+cascade where it draws one —, so the sun's light reaches past it unshadowed with no hard line; `0` cuts
+it there. The virtual shadow maps' clipmap has no such end and does not read it (as in the reference).
+Difference from the reference: its fade from the dynamic shadow to a baked one, none here.
+
+```js
+const sun = light.directional({ intensity: 8, castShadow: true, shadowDistanceFadeoutFraction: 0.3 }) // a longer fade
+sun.shadowDistanceFadeoutFraction = 0 // the classic shadow cut where it ends, from the next frame
+```
 
 Defaults give an edge of 427.0 m (400 m, near plane 0.05 m): the last level starts at 130.03 m and
 overlaps 27 m into the cascade after it; the distance itself from 512 m on.

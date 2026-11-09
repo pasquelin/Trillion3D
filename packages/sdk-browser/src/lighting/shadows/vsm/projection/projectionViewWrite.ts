@@ -182,8 +182,13 @@ function writeLightRecord(
     f[o + L.direction + k] = -d[k]
   }
   f[o + L.radius] = light.type === 'directional' ? 0 : light.radius
-  // A classic shadow casts no soft ray, so the slot of the source's size carries the light's two bias factors, packed (`classicBiasWord`, read by `classicTraceWgsl.ts`).
-  if (classic) u[o + L.sourceRadius] = classicBiasWord(light.shadowBias, light.shadowSlopeBias)
+  // A classic shadow casts no soft ray, so the slot of the source's size carries the light's two bias factors and its sharpening, packed (`classicBiasWord`, read by `classicTraceWgsl.ts`).
+  if (classic)
+    u[o + L.sourceRadius] = classicBiasWord(
+      light.shadowBias,
+      light.shadowSlopeBias,
+      light.shadowSharpen,
+    )
   else f[o + L.sourceRadius] = light.sourceRadius ?? 0
   // The cone's cosine as the lighting packs it: −2, which no direction's cosine reaches, off a spot.
   f[o + L.cosCone] = light.type === 'spot' ? Math.cos(light.coneAngle) : NO_CONE

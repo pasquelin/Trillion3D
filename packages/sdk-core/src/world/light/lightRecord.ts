@@ -23,6 +23,7 @@ import {
   recordUnits,
 } from './lightLampSettings.ts'
 import { storeKindOf } from './lightNumbers.ts'
+import { recordSource, sourceOfRecord } from './lightSourceSettings.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
@@ -98,6 +99,7 @@ export function lampRecord(
     lightContactShadow.settingsSet(light),
   )
   recordFacing(light, record, kind, rectangle)
+  recordSource(light, record)
   if (kind === 'directional') {
     recordSun(light, record)
     return record
@@ -233,6 +235,7 @@ export function lightFromRecord(record: SceneLight): Light {
     diffuseShare: record.diffuseShare,
     specularShare: record.specularShare,
     ...localNumbersOf(record),
+    ...sourceOfRecord(record),
     ...lightShaft.fromRecord(record),
     ...lightCloudShadow.fromRecord(record),
     ...lightShadow.fromRecord(record),

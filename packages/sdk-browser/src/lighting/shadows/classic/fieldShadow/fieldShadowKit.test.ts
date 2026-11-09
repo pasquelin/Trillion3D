@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { sameRun, type CascadeSun, type PreparedField } from './fieldShadowKit.ts'
+import {
+  cascadeSuns,
+  sameRun,
+  writeParams,
+  type CascadeSun,
+  type FieldKit,
+  type PreparedField,
+} from './fieldShadowKit.ts'
+import { VSM_DEFAULT_SHADOWS } from '../../vsm/mapSettings.ts'
+import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
+import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 
 const sun = (far = 100): CascadeSun & { block: number } => ({
   block: 0,
@@ -18,6 +28,7 @@ const sun = (far = 100): CascadeSun & { block: number } => ({
   toLight: [0, 1, 0],
   traceDistance: 150,
   startOffset: 0.5,
+  fadeNear: 0,
 })
 const prepared = { stamp: [1, 2, 640, 360, 0], suns: [sun()] } as unknown as PreparedField
 
@@ -31,4 +42,40 @@ test('a stamp, a cascade or a direction that moved makes the lists again', () =>
   assert.equal(sameRun(prepared, [1, 2, 640, 360, 0], []), false)
   const turned = { ...sun(), toLight: [0, 0, 1] as [number, number, number] }
   assert.equal(sameRun(prepared, [1, 2, 640, 360, 0], [turned]), false)
+})
+
+test('a sun with the cascade fades its shadow out from the last share of the cascade’s reach, and its uniform says where', () => {
+  const light: SceneLight = {
+    id: 'sun',
+    kind: 'directional',
+    color: [1, 1, 1],
+    castsShadow: true,
+    direction: [0, -1, 0],
+    distanceFieldShadowDistance: 600,
+    shadowDistanceFadeoutFraction: 0.25,
+  }
+  const frame = {
+    rt: { lights: { store: { light: () => light } } },
+    plan: {
+      projected: [{ id: 'sun', clipmap: { light: { shadow: true, direction: [0, -1, 0] } } }],
+    },
+    cam: { near: 0.1 },
+  } as unknown as VsmFrame
+  const shadows = {
+    ...VSM_DEFAULT_SHADOWS,
+    distanceFieldShadowing: true,
+    distanceFieldShadowQuality: 1,
+  }
+  const [found] = cascadeSuns(frame, shadows, 1, [1, 1])
+  // 600 m of reach, its last quarter fading: from 450 m.
+  assert.equal(found!.cascade.far, 60000)
+  assert.equal(found!.fadeNear, 45000)
+  const words = new Uint32Array(28)
+  const kit = { words, floats: new Float32Array(words.buffer) } as unknown as FieldKit
+  writeParams(
+    kit,
+    { ...found!, block: 0 },
+    { factor: 1, low: [0, 0], window: [8, 8], forward: [0, 0, 1] },
+  )
+  assert.equal(kit.floats[19], 450)
 })

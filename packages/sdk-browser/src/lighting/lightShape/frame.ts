@@ -155,7 +155,7 @@ const KIND_OF_LIGHT: Partial<Record<number, Kind>> = {
 /** The order of the kinds in a tie of distance: the reference sorts by distance, then kind, then position, farthest and largest first. */
 const KIND_RANK: Record<Kind, number> = { point: 0, spot: 1, rect: 2 }
 
-/** The cosine of the barn doors' angle, where the light names none. */
+/** The cosine of the barn doors' angle where the light's shade nothing: the reference's flat doors, 88 degrees. */
 const BARN_COSINE = Math.cos(DEFAULT_BARN_DOOR_DEGREES * DEG2RAD)
 
 /**
@@ -215,6 +215,12 @@ export function lightShapeInstances(
       data[out + 10] = uz
       data[out + 12] = half
       data[out + 13] = light(LIGHT_FIELD.halfHeight, 0)
+      // Its own barn doors where they shade (`LIGHT_FIELD.barnDoorCosine` above 0), else the reference's flat ones.
+      const doors = light(LIGHT_FIELD.barnDoorCosine, 0)
+      if (doors > 0) {
+        data[out + 11] = doors
+        data[out + 14] = light(LIGHT_FIELD.barnDoorLength, 0)
+      }
     }
   })
   return { count: order.length, kinds: order.map(({ kind }) => kind) }

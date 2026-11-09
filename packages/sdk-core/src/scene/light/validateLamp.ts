@@ -94,15 +94,21 @@ function validateNumber(
 }
 
 /** The numbers only a point, a spot or a rect has, each 0 by default: the blend of the light's strength with the inverse
- *  of the exposure (`SceneLight.inverseExposureBlend`), and the distance past which the light is left out
- *  (`SceneLight.maxDrawDistance`). The one list of them: the light's validation, the world light's numbers and its record read it. */
-export const LOCAL_NUMBERS = ['inverseExposureBlend', 'maxDrawDistance'] as const
+ *  of the exposure (`SceneLight.inverseExposureBlend`), the distance past which the light is left out
+ *  (`SceneLight.maxDrawDistance`) and the distance before it over which it fades out (`SceneLight.maxDistanceFadeRange`). The one list
+ *  of them: the light's validation, the world light's numbers and its record read it. */
+export const LOCAL_NUMBERS = [
+  'inverseExposureBlend',
+  'maxDrawDistance',
+  'maxDistanceFadeRange',
+] as const
 type LocalNumber = (typeof LOCAL_NUMBERS)[number]
 
 /** The most each of the `LOCAL_NUMBERS` takes, and what it expects. */
 const LOCAL_LIMITS: Record<LocalNumber, readonly [most: number, expects: string]> = {
   inverseExposureBlend: [1, 'in [0, 1]'],
   maxDrawDistance: [Infinity, '>= 0'],
+  maxDistanceFadeRange: [Infinity, '>= 0'],
 }
 
 /** The numbers of a point, a spot or a rect (`LOCAL_NUMBERS`) into `validated` where named; a directional light has none. */

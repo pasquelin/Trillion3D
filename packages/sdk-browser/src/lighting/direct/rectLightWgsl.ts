@@ -10,6 +10,7 @@ import { tangentSide } from '../../../../math/src/wgsl/basis.ts'
 import { faceNormal, vectorRejection } from '../../../../math/src/wgsl/geometry.ts'
 import { bilinear4 } from '../../../../math/src/wgsl/sampling.ts'
 import { isKind, rangeWindow } from './lightReachWgsl.ts'
+import { RECT_BARN_DOORS_WGSL } from './rectBarnDoorsWgsl.ts'
 
 /**
  * The colour a rectangle's picture gives where a ray along \`L\` from the point meets the face of the rectangle with corners \`a\`, \`b\` (across), \`d\`
@@ -53,10 +54,24 @@ const RECT_SOURCE_DEFAULT = wgslFn(
  *
  * The range windows the energy exactly like a point light's, from the centre, so that the
  * tile lists that cull by the range sphere stay exact.
+ *
+ * BARN DOORS (\`SceneLight.barnDoorAngle\`, \`barnDoorLength\`): four flaps hinged on its edges, opened at an angle from its normal. A point
+ * sees, along each of the face's axes, the part of the face no door stands between it and; the rectangle it is lit by is that part
+ * (\`rectBarnDoors\`), its picture's share with it, and every reader of the view — the surfaces, the fog, the cache, the shadow catcher — reads it.
+ * A rectangle whose doors shade nothing (their lanes 0) takes the branch it always took.
  */
 export const RECT_LIGHT_WGSL = wgslBlock(
   'RECT_LIGHT_WGSL',
-  [INVERSE_PI, INVERSE_TWO_PI, faceNormal, horizonWrap, rangeWindow, isKind, RECT_SOURCE_DEFAULT],
+  [
+    INVERSE_PI,
+    INVERSE_TWO_PI,
+    faceNormal,
+    horizonWrap,
+    rangeWindow,
+    isKind,
+    RECT_SOURCE_DEFAULT,
+    RECT_BARN_DOORS_WGSL,
+  ],
   `
 const KIND_RECT:u32=${LIGHT_KIND.rect}u;
 fn isRect(light:DirectLight)->bool{return isKind(light,KIND_RECT);}
@@ -111,6 +126,14 @@ fn rectView(light:DirectLight,P:vec3f)->RectView{
  let o=light.positionRange.xyz-P;let n=light.directionCone.xyz;
  let U=light.shape.xyz;let W=normalize(cross(U,n))*light.shape.w;
  let window=rangeWindow(length(o),light.positionRange.w);
+ // Barn doors (\`LIGHT_FIELD.barnDoorCosine\`, 0 for none) leave the point the part of the face it sees between them, and of its picture.
+ if(light.traits.y>0.0){
+  let s=rectBarnDoors(o,n,U,W,light.traits.yz);
+  let slot=rectSlotOf(light);
+  let share=s*0.5+vec4f(0.5);
+  let shown=vec4f(slot.xy+share.xy*slot.zw,(share.zw-share.xy)*slot.zw);
+  return RectView(o+U*s.x+W*s.y,o+U*s.z+W*s.y,o+U*s.z+W*s.w,o+U*s.x+W*s.w,window,shown);
+ }
  return RectView(o-U-W,o+U-W,o+U+W,o-U+W,window,rectSlotOf(light));
 }
 /** Direction of the vector form factor and the rectangle's irradiance per unit radiance at P

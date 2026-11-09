@@ -32,7 +32,7 @@ const data = new ArrayBuffer(DENSE_MAX_ENTRIES * DENSE_ENTRY_WORDS * 4)
 const words = new Uint32Array(data)
 const floats = new Float32Array(data)
 /** A sun's cascade settings: its own near levels (`shadowOfLight`, each its default where the
- *  record names none), its distance in centimetres. */
+ *  record names none), its distance in centimetres, the share it fades out over and its distance-field cascade's end. */
 export const sunCascadesOf = (light: SceneLight): SunCascadeSettings => {
   const own = shadowOfLight(light)
   return {
@@ -40,6 +40,8 @@ export const sunCascadesOf = (light: SceneLight): SunCascadeSettings => {
     exponent: own.shadowCascadeExponent,
     transitionFraction: own.shadowCascadeTransition,
     distance: own.shadowDistance * VSM_CM_PER_UNIT,
+    fadeoutFraction: own.shadowDistanceFadeoutFraction,
+    fieldDistance: own.distanceFieldShadows ? own.distanceFieldShadowDistance * VSM_CM_PER_UNIT : 0,
   }
 }
 

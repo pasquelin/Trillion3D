@@ -1,6 +1,7 @@
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
 import { VSM_LEVEL0_TEXELS, VSM_UNIT_PER_CM } from '../../vsm/constants.ts'
-import { BIAS_FACTOR_MAX, DEFAULT_SHADOW_BIAS } from '../classicView.ts'
+import { BIAS_FACTOR_MAX } from '../classicView.ts'
+import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { DrawBias } from './atlasPlan.ts'
 
 /**

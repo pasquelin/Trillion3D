@@ -25,6 +25,7 @@ import {
   writeDrawRange,
   writeLightFields,
   DRAW_LANES,
+  DRAW_STRENGTH,
   type LightLanes,
 } from './fields.ts'
 import { NO_LIGHT_RANGE_VIEW, type LightRangeView } from './drawRange.ts'
@@ -107,6 +108,16 @@ export function assignDrawn(table: LightTable, slot: number, drawn: boolean) {
   const word = table.words[at]
   if (((word >>> LIGHT_UNDRAWN_SHIFT) & 1) === (drawn ? 0 : 1)) return false
   table.words[at] = (word ^ (1 << LIGHT_UNDRAWN_SHIFT)) >>> 0
+  return true
+}
+
+/** Records the share of its strength the view leaves the light of `slot` (`lightFade`, `drawFade`) in its strength lane, its whole strength
+ *  (`DRAW_STRENGTH`) times `share`: the view's, not the light's, as its draw bit is. Whether the lane changed. */
+export function assignFade(table: LightTable, slot: number, share: number) {
+  const at = baseOf(slot) + LIGHT_FIELD.intensity
+  const strength = Math.fround(table.draw[slot * DRAW_LANES + DRAW_STRENGTH] * share)
+  if (table.packed[at] === strength) return false
+  table.packed[at] = strength
   return true
 }
 

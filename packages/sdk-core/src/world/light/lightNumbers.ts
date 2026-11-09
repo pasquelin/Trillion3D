@@ -3,14 +3,27 @@ import { LIGHT_SETTINGS, type SceneLight } from '../../scene/light/contracts.ts'
 import {
   DEFAULT_INNER_CONE_ANGLE,
   DEFAULT_OUTER_CONE_ANGLE,
+  DEFAULT_SHADOW_BIAS,
   DEFAULT_TEMPERATURE_KELVIN,
   defaultIntensityOf,
 } from '../../scene/light/fields.ts'
 import { LOCAL_NUMBERS } from '../../scene/light/validateLamp.ts'
+import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../../scene/light/lightBarnDoor.ts'
 import { resolveSetting, resolveSettings, type SettingRules } from '../../contracts/settingRules.ts'
 import { listen, type Observed } from '../observed.ts'
 import type { Light } from './light.ts'
 import type { LightParameters } from './lightParameters.ts'
+
+/** The numbers of a light's classic shadow filter, any kind's (`SceneLight.shadowBias`, `shadowSlopeBias`, `shadowSharpen`). */
+const SHADOW_FILTER_NUMBERS = ['shadowBias', 'shadowSlopeBias', 'shadowSharpen'] as const
+/** The numbers of a light's source beyond its size: a rect's barn doors, a point or spot's profile's brightness and its scale
+ *  (`SceneLight.barnDoorAngle`, `barnDoorLength`, `iesBrightness`, `iesBrightnessScale`). */
+const SOURCE_NUMBERS = [
+  'barnDoorAngle',
+  'barnDoorLength',
+  'iesBrightness',
+  'iesBrightnessScale',
+] as const
 
 /** The numbers a light carries, each a property whose write reaches the world at once. */
 export const NUMBERS = [
@@ -33,6 +46,8 @@ export const NUMBERS = [
   'radialExponent',
   'diffuseShare',
   'specularShare',
+  ...SHADOW_FILTER_NUMBERS,
+  ...SOURCE_NUMBERS,
   ...LOCAL_NUMBERS,
 ] as const
 export type LightNumber = (typeof NUMBERS)[number]
@@ -92,6 +107,14 @@ const NUMBER_DEFAULTS: Record<Exclude<LightNumber, 'intensity'>, (kind: string) 
   specularShare: () => 1,
   inverseExposureBlend: () => 0,
   maxDrawDistance: () => 0,
+  maxDistanceFadeRange: () => 0,
+  shadowBias: () => DEFAULT_SHADOW_BIAS,
+  shadowSlopeBias: () => DEFAULT_SHADOW_BIAS,
+  shadowSharpen: () => 0,
+  barnDoorAngle: () => BARN_DOOR_FLAT_ANGLE,
+  barnDoorLength: () => BARN_DOOR_DEFAULT_LENGTH,
+  iesBrightness: () => 0,
+  iesBrightnessScale: () => 1,
 }
 
 /** The numbers a light of `kind` starts with: the parameters' or the defaults. */

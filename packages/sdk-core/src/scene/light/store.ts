@@ -15,6 +15,7 @@ import { createSimpleLights, type SimpleLights } from './simpleLights.ts'
 import {
   addLight,
   assignDrawn,
+  assignFade,
   assignLightFunction,
   assignLightProfile,
   assignRectAtlasSlot,
@@ -193,6 +194,9 @@ function writers(table: LightTable, simple: SimpleLights) {
     /** Records whether the view draws the light of `slot` (`lightDrawn`) in its kind word, without a change of the lights: whether it
      *  changed (`assignDrawn`). */
     assignDrawn: (slot: number, drawn: boolean) => assignDrawn(table, slot, drawn),
+    /** Records the share of its strength the view leaves a light (`lightFade`) in its strength lane, without a change of the lights: whether
+     *  the lane changed (`assignFade`). */
+    assignFade: (slot: number, share: number) => assignFade(table, slot, share),
     assignLightFunction: (slot: number, index: number) => assignLightFunction(table, slot, index),
     assignLightProfile: (slot: number, slice: number) => assignLightProfile(table, slot, slice),
     assignRectAtlasSlot: (slot: number, atlas: RectAtlasSlot) =>

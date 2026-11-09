@@ -46,6 +46,7 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
       distanceFieldShadowTraceDistance: 100,
       distanceFieldShadowRayStartOffsetDepthScale: 0.003,
     },
+    shadowDistanceFadeoutFraction: 0.1,
   })
   assert.equal(SHADOW_DISTANCE_DEFAULT, 400)
   assert.equal(resolveSetting(SHADOW_RULES.shadowDistanceScale, 2), 2)

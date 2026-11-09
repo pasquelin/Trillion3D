@@ -161,7 +161,9 @@ const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef
 // untransformed map's frame is the one it was, bit for bit.
 // Retaken when the transformed deltas' frame became a function of its own, the HLOD bake's too
 // (`uvCotangentFrame`): the same operations.
-const BLEND = '805e6eff42e6b65fce4b33fc52fdebd701c57a647522bdf15d228457e70b30f9'
+// Retaken when a rect light came to read its barn doors (`rectBarnDoorsWgsl.ts`) and the classic
+// filter its sharpen (`pcfWgsl.ts`): flat or zero-length doors take the old path.
+const BLEND = 'ae0257cf71557546e862049698d311b80794dafd1ac72238b074ab4c6e832b6f'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

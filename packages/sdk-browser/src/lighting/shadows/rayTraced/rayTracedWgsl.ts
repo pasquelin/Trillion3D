@@ -16,6 +16,7 @@ import { SHADOW_HIT_INVALID, SHADOW_HIT_MISS } from '../denoise/shadowDenoiseCom
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { lightChannelsOf, lightTraits } from '../../direct/lightReachWgsl.ts'
 import { LIGHT_CAPSULE_WGSL } from '../../manyLightsSampled/lightTraceWgsl.ts'
+import { RECT_BARN_DOORS_WGSL } from '../../direct/rectBarnDoorsWgsl.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { PT_RANDOM_WGSL } from '../../pathTracing/randomWgsl.ts'
 import { RAY_ORIGIN_WGSL } from '../../rays/rayOriginWgsl.ts'
@@ -109,6 +110,7 @@ export const RAY_WGSL = wgslBlock(
     sampleSphericalRect,
     lightTraits,
     LIGHT_CAPSULE_WGSL,
+    RECT_BARN_DOORS_WGSL,
   ],
   `struct RtRay{direction:vec3f,reach:f32,valid:bool,}
 fn rtLamp(light:DirectLight,P:vec3f,e:vec2f)->RtRay{
@@ -136,7 +138,12 @@ fn rtRect(light:DirectLight,P:vec3f,e:vec2f)->RtRay{
  let sides=vec2f(length(across),light.shape.w);
  let axis=light.directionCone.xyz;
  let along=across/max(sides.x,1e-12);
- let rect=buildSphericalRect(light.positionRange.xyz-P,along,normalize(cross(along,axis)),-axis,sides);
+ let up=normalize(cross(along,axis));
+ let o=light.positionRange.xyz-P;
+ // The part of the face its barn doors leave the point; one they hide whole gives no ray.
+ let shown=rectShownSpan(o,axis,across,up*sides.y,light.traits.yz);
+ if(!(shown.z*shown.w>0.0)){return RtRay(normalize(o),length(o),false);}
+ let rect=buildSphericalRect(o+along*shown.x+up*shown.y,along,up,-axis,shown.zw);
  let sampled=sampleSphericalRect(e,rect);
  return RtRay(sampled.direction,sampled.distance,dot(sampled.direction,axis)<=0.0);
 }

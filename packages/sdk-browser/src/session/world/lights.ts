@@ -9,6 +9,8 @@ import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.
 import { sameLightRecord } from '../../../../sdk-core/src/scene/light/equal.ts'
 import { boxPointReach } from '../../../../math/src/geometry/boxDistance.ts'
 import { NO_SKY, type WorldSky } from './worldModules.ts'
+import { pictureOf } from '../../../../sdk-core/src/world/light/lightSourceSettings.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 
 /** The light calls of a session (`api/lightApi.ts`) the world writes its lights through. */
 type LightApi = {
@@ -54,6 +56,7 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     holders: new Set(),
     below: new Map(),
     shown: new Set(),
+    pictures: new Map(),
     sh: emptyIrradiance(),
     next: 1,
     boundsStale: true,
@@ -86,6 +89,10 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     get held() {
       return state.held
     },
+    /** The pictures the rectangle lights shown at the last sync hold (`Light.sourceTexture`), by the id their records name them by. */
+    get pictures(): ReadonlyMap<string, Texture> {
+      return state.pictures
+    },
     /** True when moving `node` moves a light. */
     holds: (node: Object3D) => (state.indexed ? state.holders.has(node) : lightsUnder(node)),
     sync: (api: LightApi) => sync(state, api, reachOf),
@@ -106,6 +113,8 @@ type LightsState = {
   /** A sync's scratch, kept so it allocates none: the lights it shows, in the scene's order, and
    *  what they give from every direction — handed to the store, which copies it. */
   shown: Set<Light>
+  /** The pictures the shown rectangles hold, by their records' ids: rewritten by each sync. */
+  pictures: Map<string, Texture>
   sh: number[]
   next: number
   boundsStale: boolean
@@ -181,6 +190,7 @@ function sync(
     state.indexed = true
   }
   shown.clear()
+  state.pictures.clear()
   sh.fill(0)
   state.surrounding = false
   state.held = 0
@@ -195,6 +205,8 @@ function sync(
       if (last) drop(state, api, light, id)
       continue
     }
+    if (record.sourceTexture !== undefined)
+      state.pictures.set(record.sourceTexture, pictureOf(light)!)
     if (last && sameLightRecord(last.record, record)) continue
     // A lamp keeping its members is written in its slot; one gaining or losing one is
     // written anew, so no member of its former record survives.

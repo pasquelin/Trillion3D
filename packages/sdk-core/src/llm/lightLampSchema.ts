@@ -1,6 +1,7 @@
 import { LIGHT_SETTINGS } from '../scene/light/contracts.ts'
 import { DEFAULT_INNER_CONE_ANGLE } from '../scene/light/fields.ts'
 import { DEFAULT_LIGHT_UNITS, LIGHT_UNITS } from '../scene/light/lightUnits.ts'
+import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../scene/light/lightBarnDoor.ts'
 import { lightContactShadowProperties } from './lightContactShadowSchema.ts'
 import { lightShadowProperties } from './lightShadowSchema.ts'
 import type { JsonSchemaProperty } from './types.ts'
@@ -68,6 +69,65 @@ function lampProperties(): Record<string, JsonSchemaProperty> {
       default: 0,
       description:
         'Point, spot and rect only: the distance from the view, in metres, past which the light is left out of the image, its lighting and its shadow, in a perspective view. 0 sets no limit; a light is also left out where it spans less than a small share of the screen (lightMinScreenRadius).',
+    },
+    maxDistanceFadeRange: {
+      type: 'number',
+      minimum: 0,
+      default: 0,
+      description:
+        'Point, spot and rect only, beside a maxDrawDistance: the distance in metres before it over which the light and its shadow fade out as the view nears it, from whole to nothing; 0 cuts the light whole at its draw distance.',
+    },
+    ...sourceProperties(),
+  }
+}
+
+/** The light tool's parameters of a rect's barn doors and picture, of a lamp's profile and of a classic shadow's sharpening. */
+function sourceProperties(): Record<string, JsonSchemaProperty> {
+  return {
+    barnDoorAngle: {
+      type: 'number',
+      minimum: 0,
+      maximum: 90,
+      default: BARN_DOOR_FLAT_ANGLE,
+      description:
+        "Rect only: the angle in degrees between each of its four barn doors and the face's normal; the doors shade the face from the points they stand between it and, 0 narrowing the beam the most. From 88 up they lie flat and shade nothing.",
+    },
+    barnDoorLength: {
+      type: 'number',
+      minimum: 0,
+      default: BARN_DOOR_DEFAULT_LENGTH,
+      description: 'Rect only: the length of each barn door in metres; 0 shades nothing.',
+    },
+    shadowSharpen: {
+      type: 'number',
+      minimum: 0,
+      maximum: 1,
+      default: 0,
+      description:
+        "How much the filter of this light's classic shadow (shadowVirtualEnable off) is sharpened, from 0 to 1: its penumbra narrowed about its middle, eight times at 1.",
+    },
+    sourceTexture: {
+      type: 'string',
+      description:
+        "Rect only: the id of a picture the page registered (setRectLightTexture) that the rectangle's light is multiplied by, a window or a screen; none by default.",
+    },
+    iesProfile: {
+      type: 'string',
+      description:
+        'Point and spot only: the id of a light profile the compiler wrote from an IES file, which shapes the light by direction, read along its direction and round its emitterAxis (both needed); none by default.',
+    },
+    useIesBrightness: {
+      type: 'boolean',
+      default: false,
+      description:
+        "Beside an iesProfile: whether the light's intensity is its profile's brightness (iesBrightness) times iesBrightnessScale, in place of intensity.",
+    },
+    iesBrightnessScale: {
+      type: 'number',
+      minimum: 0,
+      default: 1,
+      description:
+        "Beside an iesProfile and useIesBrightness: the factor on the profile's brightness.",
     },
   }
 }

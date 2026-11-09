@@ -89,3 +89,13 @@ export function inDrawRange(
     (!(farthest > 0) || distanceSquared < Math.fround(farthest * farthest))
   )
 }
+
+/**
+ * The share of its strength a light keeps under a view, by its fade before its draw distance (`SceneLight.maxDistanceFadeRange`): 1 down to
+ * `farthest − fadeRange` from the eye, falling as a straight line to 0 at `farthest` (`maxDrawDistanceFor`), the distance `distanceSquared` taken
+ * to the centre of its bounding sphere as `inDrawRange` takes it. A light with no draw distance or no fade range keeps it whole.
+ */
+export function drawFade(distanceSquared: number, farthest: number, fadeRange: number) {
+  if (!(farthest > 0) || !(fadeRange > 0)) return 1
+  return Math.min(Math.max((farthest - Math.sqrt(distanceSquared)) / fadeRange, 0), 1)
+}

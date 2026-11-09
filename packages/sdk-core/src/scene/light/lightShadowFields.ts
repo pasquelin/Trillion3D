@@ -23,4 +23,7 @@ export interface SceneLightShadow {
   distanceFieldShadowTraceDistance?: number
   /** Directional only: the share of a pixel's depth that cascade's ray starts off the surface by, at least 0, over a fixed 2 cm; absent, 0.003. */
   distanceFieldShadowRayStartOffsetDepthScale?: number
+  /** Directional only: the share, 0 to 1, of the distance its classic shadow reaches (its cascades', or its distance-field cascade's
+   *  where it draws one) over the end of which that shadow fades out to the light unshadowed; absent, 0.1. */
+  shadowDistanceFadeoutFraction?: number
 }

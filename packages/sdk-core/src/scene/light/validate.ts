@@ -18,6 +18,7 @@ import { validateLightSettings } from './validateSettings.ts'
 import { validateLightShadow } from './lightShadow.ts'
 import { refuseLightProfile, validateLightProfile } from './lightProfile.ts'
 import { refuseSourceTexture, validateSourceTexture } from './lightSourceTexture.ts'
+import { refuseBarnDoor, validateBarnDoor } from './lightBarnDoor.ts'
 import { LIGHT_UNITS } from './lightUnits.ts'
 import { readsUnits, sourceAreaOf } from './fields.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
@@ -121,11 +122,12 @@ function validateHairDeepShadowLayerDistribution(light: SceneLight, validated: S
   validated.hairDeepShadowLayerDistribution = value
 }
 /** The classic shadow's two biases of a light, copied onto `validated` when given: each a factor
- *  from 0 to 4. The cascades' own are the light's near levels (`lightShadow.ts`). */
+ *  from 0 to 4; and the sharpening of its filter, from 0 to 1. The cascades' own are the light's near levels (`lightShadow.ts`). */
 function validateCascadeFields(light: SceneLight, validated: SceneLight) {
   const fields = [
     ['shadowBias', 0, 4, false],
     ['shadowSlopeBias', 0, 4, false],
+    ['shadowSharpen', 0, 1, false],
   ] as const
   for (const [field, low, high, whole] of fields) {
     const value = light[field]
@@ -220,6 +222,7 @@ function validateDirectional(light: SceneLight, validated: SceneLight): SceneLig
     unused(light, field, 'does not exist for a directional light: it has no position')
   refuseLightProfile(light)
   refuseSourceTexture(light)
+  refuseBarnDoor(light)
   validated.direction = requiredDirection(
     light.direction,
     id,
@@ -277,6 +280,7 @@ export function validateSceneLight(light: SceneLight): SceneLight {
   validated.range = range(light.range, id)
   if (light.kind === 'rect') return validateRect(light, validated)
   validateLampFields(light, validated, validated.range)
+  refuseBarnDoor(light)
   if (light.kind === 'spot') {
     validated.direction = requiredDirection(light.direction, id, 'a spot requires a direction')
     validated.outerConeAngle = outerConeAngle(light.outerConeAngle, id)
@@ -317,5 +321,6 @@ function validateRect(light: SceneLight, validated: SceneLight): SceneLight {
     throw new EngineError('INVALID_SCENE_LIGHT', `${id}: size expects two sides > 0`, { size })
   validated.size = [size[0], size[1]]
   validateSourceTexture(light, validated)
+  validateBarnDoor(light, validated)
   return validated
 }

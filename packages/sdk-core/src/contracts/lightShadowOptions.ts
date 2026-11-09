@@ -34,7 +34,10 @@ import {
  * - `distanceFieldShadows` (on): whether the distance-field cascade is made, from the near levels'
  *   end to `distanceFieldShadowDistance` (512 metres), `true` the default, `false` none;
  * - `distanceFieldShadowTraceDistance` (100 metres): how far a ray of that cascade goes toward the light;
- * - `distanceFieldShadowRayStartOffsetDepthScale` (0.003): the share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm.
+ * - `distanceFieldShadowRayStartOffsetDepthScale` (0.003): the share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm;
+ * - `shadowDistanceFadeoutFraction` (0.1, 0 to 1): the share of the distance its classic shadow reaches (its cascades', or its
+ *   distance-field cascade's where it draws one) over the end of which that shadow fades out to the light unshadowed, as the
+ *   view's depth crosses it — the reference's fade of the whole scene's dynamic shadow to its static one, none here.
  */
 export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf([
@@ -46,6 +49,7 @@ export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
     distance('distanceFieldShadowDistance', 512),
     positive('distanceFieldShadowTraceDistance', 100, 'a finite number of metres above 0'),
     nonNegative('distanceFieldShadowRayStartOffsetDepthScale', 0.003),
+    number('shadowDistanceFadeoutFraction', 0.1, [0, 1]),
   ] as const))()
 
 /** The field of one shadow setting of a light. */

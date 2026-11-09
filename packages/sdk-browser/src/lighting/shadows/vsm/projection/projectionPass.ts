@@ -147,6 +147,8 @@ interface VsmProjectionLightCommon {
   /** The light's own factors on the depth bias and its slope of a classic shadow (`SceneLight.shadowBias`, `shadowSlopeBias`); absent, the defaults (0.5, 0.5). */
   shadowBias?: number
   shadowSlopeBias?: number
+  /** The sharpening of its classic shadow's filter (`SceneLight.shadowSharpen`); absent, none. */
+  shadowSharpen?: number
 }
 
 /** Where a local light stands and how far it reaches. */

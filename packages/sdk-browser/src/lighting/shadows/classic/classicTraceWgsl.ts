@@ -4,7 +4,12 @@ import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { VSM_CONSTANTS_WGSL, VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import { vsmTraceRayWgsl } from '../vsm/trace/traceRayWgsl.ts'
 import { CLASSIC_PCF_WGSL } from './pcfWgsl.ts'
-import { BIAS_FACTOR_MAX, CLASSIC_SUN_SLOTS } from './classicView.ts'
+import {
+  BIAS_FACTOR_MAX,
+  CLASSIC_BIAS_BITS,
+  CLASSIC_SHARPEN_BITS,
+  CLASSIC_SUN_SLOTS,
+} from './classicView.ts'
 
 /** The constants of the classic trace and the taps of the disc. */
 const classicConstantsText = () => `
@@ -51,9 +56,11 @@ fn classicAccumulated(exponent:f32,index:u32,count:u32)->f32{
  }
  return taken/total;
 }
-/** The light's own factors on the constant bias (x) and the slope bias (y), unpacked from the word the source's size gives way to in a classic view (\`classicBiasWord\`). */
-fn classicUserBias(light:VsmProjectionLight)->vec2f{
- return unpack2x16unorm(bitcast<u32>(light.sourceRadius))*${BIAS_FACTOR_MAX}.0;
+/** The light's own factors on the constant bias (x) and the slope bias (y), and the sharpening of its filter (z), unpacked from the word the source's size gives way to in a classic view (\`classicBiasWord\`). */
+fn classicUserBias(light:VsmProjectionLight)->vec3f{
+ let w=bitcast<u32>(light.sourceRadius);
+ let biases=vec2f(f32(w&${2 ** CLASSIC_BIAS_BITS - 1}u),f32(w>>${CLASSIC_BIAS_BITS + CLASSIC_SHARPEN_BITS}u))*(${BIAS_FACTOR_MAX}.0/${2 ** CLASSIC_BIAS_BITS - 1}.0);
+ return vec3f(biases,f32((w>>${CLASSIC_BIAS_BITS}u)&${2 ** CLASSIC_SHARPEN_BITS - 1}u)/${2 ** CLASSIC_SHARPEN_BITS - 1}.0);
 }`
 
 /** The shadow of a sun, by the cascades of the view. */
@@ -103,7 +110,7 @@ fn classicSun(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f)->f32{
   let shadow=classicFiltered(h,true,0u,placed.mapPoint.xy,placed.mapPoint.z,transition);
   visible=min(visible,mix(1.0,shadow,classicCascadeBlend(depth,plane,high-plane)));
  }
- return visible;
+ return classicFadedOut(visible,depth,vsmView.classic[2u*slot+1u].zw);
 }`
 
 /** The finest resident mip of a map at a point and a tap of it. */
@@ -192,11 +199,13 @@ fn classicSpot(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32)->f3
  let transition=classicReceiverTransitionScale(perDistance/max(ramp,0.00001),params.w,nol);
  return classicFiltered(h,false,mip,ndc.xy,ndc.z,transition);
 }
-/** The classic shadow of a light at a receiver, 1 where it is lit. */
+/** The classic shadow of a light at a receiver, 1 where it is lit, sharpened by the light's own factor (\`classicSharpened\`). */
 fn vsmClassicShadow(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32,directional:bool)->f32{
- if(directional){return classicSun(light,P,n,axis);}
- if(light.kind==LIGHT_KIND_SPOT){return classicSpot(light,P,n,axis,dist);}
- return classicPoint(light,P,n,axis,dist);
+ var shadow:f32;
+ if(directional){shadow=classicSun(light,P,n,axis);}
+ else if(light.kind==LIGHT_KIND_SPOT){shadow=classicSpot(light,P,n,axis,dist);}
+ else{shadow=classicPoint(light,P,n,axis,dist);}
+ return classicSharpened(shadow,classicUserBias(light).z);
 }
 `
 

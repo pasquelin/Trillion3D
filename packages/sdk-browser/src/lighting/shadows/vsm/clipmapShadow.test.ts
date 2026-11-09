@@ -119,6 +119,7 @@ test("a classic sun's cascades are its light's near levels: their count, growth,
   assert.deepEqual(classicCascadesOf(own), {
     ...{ cascades: 2, exponent: 2, transitionFraction: 0.2 },
     distance: 100 * VSM_CM_PER_UNIT,
+    ...{ fadeoutFraction: 0.1, fieldDistance: 512 * VSM_CM_PER_UNIT },
   })
   const classic = resolveSettings(SHADOW_RULES, { shadowVirtualEnable: false })
   assert.equal(cascadeMapCount(own, classic, true), 2, 'a map for each of its cascades')

@@ -24,6 +24,11 @@ export interface SunCascadeSettings {
   readonly transitionFraction: number
   /** The distance the shadow reaches, centimetres (`shadowDistance`). */
   readonly distance: number
+  /** The share of the sun's shadow reach over the end of which its shadow fades out (`shadowDistanceFadeoutFraction`); absent, the default. */
+  readonly fadeoutFraction?: number
+  /** Where its distance-field cascade ends, centimetres, before the view's scale (`distanceFieldShadowDistance`); 0 or absent where
+   *  `distanceFieldShadows` is off. */
+  readonly fieldDistance?: number
 }
 
 /** The settings of a sun that sets none. */
@@ -32,6 +37,8 @@ export const DEFAULT_SUN_CASCADES: SunCascadeSettings = {
   exponent: LIGHT_SHADOW_RULES.shadowCascadeExponent.default,
   transitionFraction: LIGHT_SHADOW_RULES.shadowCascadeTransition.default,
   distance: LIGHT_SHADOW_RULES.shadowDistance.default * VSM_CM_PER_UNIT,
+  fadeoutFraction: LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default,
+  fieldDistance: LIGHT_SHADOW_RULES.distanceFieldShadowDistance.default * VSM_CM_PER_UNIT,
 }
 
 /** What the view says of them (`shadowDistanceScale`, `shadowCsmMaxCascades`, `shadowCsmTransitionScale`). */
@@ -41,6 +48,26 @@ export interface ViewCascadeSettings {
   readonly transitionScale: number
   /** The view's near plane, centimetres. */
   readonly near: number
+}
+
+/**
+ * WHERE A SUN'S CLASSIC SHADOW FADES OUT (`shadowDistanceFadeoutFraction`), the reference's fade of the whole scene's dynamic shadow to its
+ * static one — none here, so to the light unshadowed: over the last `fadeoutFraction` of the shadow's reach, the end of its cascades, or of
+ * its distance-field cascade where the view draws one past them (`fieldReach`, centimetres, its distance scaled by the view's; 0 for none).
+ * The depth it starts at and the one it ends at, centimetres; equal where it has none (a fraction of 0, or no reach).
+ */
+export function shadowFadeout(
+  sun: SunCascadeSettings,
+  view: ViewCascadeSettings,
+  fieldReach: number,
+): [near: number, far: number] {
+  const far = Math.max(cascadeCount(sun, view) > 0 ? cascadeDistance(sun, view) : 0, fieldReach)
+  const fraction = clamp(
+    sun.fadeoutFraction ?? LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default,
+    0,
+    1,
+  )
+  return [far * (1 - fraction), far]
 }
 
 /** The distance the cascades reach: the sun's, scaled by the view's (0 to 2); 0 where the view allows no cascade. */
