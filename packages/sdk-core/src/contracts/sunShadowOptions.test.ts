@@ -67,9 +67,6 @@ test('the far-shadow edge follows the quality levels, the light and the scene’
     'its distance, scaled: 256',
   )
   near(edgeOf({ ...max, distanceFieldDistanceScale: 2 }), 427, 'scaled up: it follows', 0.01)
-  // Far levels follow the near ones as the cascade does, with no distance field in the scene.
-  const far = { farShadowCascades: 2, farShadowDistance: 3000 }
-  near(edgeOf(max, far, false), 427, 'far levels extend the last near one', 0.01)
-  assert.equal(edgeOf(max, { ...far, farShadowDistance: 400.5 }, false), 400, 'under a metre past')
-  assert.equal(edgeOf({ ...max, shadowMaxFarCascades: 0 }, far, false), 400, 'the view takes none')
+  // No far level follows: with no distance field in the scene the edge is the distance.
+  assert.equal(edgeOf(max, {}, false), 400, 'nothing past the near levels')
 })

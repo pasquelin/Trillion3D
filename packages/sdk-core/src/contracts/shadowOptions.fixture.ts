@@ -126,7 +126,7 @@ export const SHADOW_MAP_DEFAULTS = {
 
 /** The view's far-shadow settings at their defaults. */
 export const SUN_SHADOW_DEFAULTS = {
-  ...{ shadowMaxFarCascades: 10, shadowFarDistanceOverride: 0, distanceFieldDistanceScale: 1 },
+  ...{ distanceFieldDistanceScale: 1 },
   ...{ distanceFieldShadowQuality: 3, distanceFieldShadowing: true },
   ...{ distanceFieldShadowTileSize: 2, distanceFieldShadowTwoSidedBias: 1 },
   ...{ distanceFieldShadowObjectsPerTile: 128, distanceFieldShadowCompactTiles: true },

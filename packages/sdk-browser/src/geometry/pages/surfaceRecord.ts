@@ -286,8 +286,6 @@ const raster = (d: SurfaceDeclaration) => ({
   transparent: d.transparent === true || d.family === 'shadow' || d.sky === true,
   blending: d.sky === true ? 'normal' : (d.blending ?? 'normal'),
   twoSidedPasses: d.twoSidedPasses === true,
-  depthTest: d.sky === true || d.depthTest !== false,
-  depthWrite: d.sky !== true && d.depthWrite !== false,
   flatShading: d.flatShading === true,
   forVertexTangents: d.forVertexTangents,
   shininess: d.family === 'phong' ? (d.shininess ?? DEFAULT_SHININESS) : undefined,

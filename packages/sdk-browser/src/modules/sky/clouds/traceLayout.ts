@@ -127,10 +127,6 @@ export const CLOUD_TRACE_LAYOUT = fieldLayout('CloudTraceBlock', [
   ['haze', 'vec4f'],
 ] as const)
 
-/** Whether the cloud material gives an occlusion of its own: the default material always does, so
- *  the sky light's bottom gradient (`undersideSkyLoss`) is kept for a material that does not. */
-const CLOUD_MATERIAL_OUTPUTS_OCCLUSION = true
-
 /** What the image tells the tracing. */
 export interface CloudTraceImage {
   /** The inverse of the view-projection without the temporal jitter, column-major. */
@@ -242,8 +238,9 @@ function writeCloudTraceLight(
     out,
     at.sky,
     settings.planetRadiusKm,
-    gpu.undersideSkyKept,
-    CLOUD_MATERIAL_OUTPUTS_OCCLUSION ? 1 : 0,
+    // Two lanes no program reads: the sky light is the material's occlusion alone.
+    0,
+    0,
     image.preExposure ?? 1,
   )
   putVec4(

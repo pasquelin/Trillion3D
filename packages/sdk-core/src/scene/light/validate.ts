@@ -120,13 +120,10 @@ function validateHairDeepShadowLayerDistribution(light: SceneLight, validated: S
     )
   validated.hairDeepShadowLayerDistribution = value
 }
-/** The classic cascades' four fields of a sun, copied onto `validated` when given: a count of cascades (an integer from 0), the exponent (1 or more), the transition fraction (0 to 1), the distance in metres (0 or more). */
+/** The classic shadow's two biases of a light, copied onto `validated` when given: each a factor from 0 to 4. The
+ *  cascades' own are the light's near levels (`lightShadow.ts`). */
 function validateCascadeFields(light: SceneLight, validated: SceneLight) {
   const fields = [
-    ['dynamicShadowCascades', 0, 1e6, true],
-    ['cascadeDistributionExponent', 1, 1e6, false],
-    ['cascadeTransitionFraction', 0, 1, false],
-    ['dynamicShadowDistance', 0, 1e9, false],
     ['shadowBias', 0, 4, false],
     ['shadowSlopeBias', 0, 4, false],
   ] as const

@@ -10,7 +10,7 @@ no shadow, whatever its opacity. An opaque or cutout surface behind it still cas
 a shadow, opacity 1 a full one. The shadow is grey, not tinted by the surface's colour.
 
 ```ts
-material.meshStandard({ transparent: true, opacity: 0.5, depthWrite: false, transparentShadow: true })
+material.meshStandard({ transparent: true, opacity: 0.5, transparentShadow: true })
 ```
 
 The object casts a translucent object shadow, under the virtual shadow maps as under the classic

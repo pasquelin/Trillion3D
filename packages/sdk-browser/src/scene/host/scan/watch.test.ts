@@ -90,7 +90,7 @@ test("a lamp's intensity, colour, range and pose are seen", () => {
     () => (light.position.x = 9),
     () => light.color.setRGB(0.25, 0.5, 0.75),
     () => (light.distance = 42),
-    () => (light.decay = 3),
+    () => (light.innerConeAngle = 0.1),
   ]) {
     watch.take()
     ecriture()

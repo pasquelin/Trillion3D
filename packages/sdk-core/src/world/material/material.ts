@@ -102,9 +102,6 @@ export class Material {
   alphaTest = 0
   /** Whether the geometry's per-vertex colours tint the surface. */
   vertexColors = false
-  /** Whether the surface writes its depth. */
-  depthWrite = true
-  /** Whether the surface hides behind closer things. */ depthTest = true
   /** Whether the `emissive` output of the material's graph may be negative: held at zero unless it is. */ allowNegativeEmissive = false
   /** The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn: unset, the `alphaTest` where above 0, else 0.3333. */ declare opacityMaskClipValue?: number
   /** Whether the `opacityMask` output of the material's graph cuts by a dither of the output instead of a hard threshold. */ ditherOpacityMask = false

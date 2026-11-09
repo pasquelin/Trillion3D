@@ -163,15 +163,6 @@ const rectSidesOf = (light: Pick<SceneLight, 'size'>): [number, number] => {
 export const sourceRadiusOf = (light: SceneLight) =>
   light.kind === 'rect' ? rectSidesOf(light)[0] / 2 : (light.emitterRadius ?? 0)
 
-/** What a directional light's classic shadow cascades (`SceneLight.dynamicShadowCascades` and the
- *  three fields beside it) are when it names none; the distance in metres. */
-export const DEFAULT_CLASSIC_CASCADES = {
-  cascades: 4,
-  exponent: 3,
-  transitionFraction: 0.1,
-  distance: 400,
-} as const
-
 /** The kelvin of a light that names none: the white of the working space. */
 export const DEFAULT_TEMPERATURE_KELVIN = 6500
 

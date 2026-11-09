@@ -22,7 +22,7 @@ export const AT = {
 } as const
 
 const blended = (color: number, side = G.DOUBLE_SIDE, opacity = 0.5) =>
-  G.basicSurface({ color, transparent: true, opacity, depthWrite: false, side })
+  G.basicSurface({ color, transparent: true, opacity, side })
 
 /** The half-side of the side, mask and hidden tiles. */
 const TILE = 0.3

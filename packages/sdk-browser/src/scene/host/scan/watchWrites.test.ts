@@ -39,7 +39,7 @@ function counted(node: Object3D) {
 function scene() {
   const source = new Group()
   const mesh = G.mesh()
-  const lamp = spotLight(0xffffff, 1, 10, 0.5, 0.2, 2)
+  const lamp = spotLight(0xffffff, 1, 10, 0.5, 0.2)
   const sky = lightProbe()
   source.add(mesh, lamp, sky)
   const watch = createHostSceneWatch()

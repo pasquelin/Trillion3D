@@ -1,34 +1,35 @@
 import { clamp, lerp } from '../../../../../math/src/scalar/reals.ts'
 import { accumulatedScale } from '../../../../../sdk-core/src/contracts/sunCascades.ts'
-import { DEFAULT_CLASSIC_CASCADES } from '../../../../../sdk-core/src/scene/light/fields.ts'
+import { LIGHT_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
 import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
 
 /**
  * THE CASCADES OF A SUN'S CLASSIC SHADOW (`shadowVirtualEnable` off): where each cascade of the view's depth begins and ends, and how far it fades into the
  * next. All lengths are centimetres, the unit of the shadow settings (`VSM_CM_PER_UNIT` brings a scene's own to it).
  *
- * The sun's own settings are those a light has by default: four cascades, an exponent of 3 for how much longer each cascade is than the one before,
- * a transition of a tenth of a cascade, a shadow distance of 400 metres.
+ * The sun's own settings are its light's near levels (`shadowCascades`, `shadowCascadeExponent`, `shadowCascadeTransition`, `shadowDistance`,
+ * `../../../../../sdk-core/src/contracts/lightShadowOptions.ts`); by default four cascades, each 3 times as long as the one before, a transition
+ * of a tenth of a cascade, a shadow distance of 400 metres.
  */
 
 /** What a sun says of its cascades. */
 export interface SunCascadeSettings {
-  /** The number of cascades the sun asks (`DynamicShadowCascades`). */
+  /** The number of cascades the sun asks (`shadowCascades`). */
   readonly cascades: number
-  /** How much longer each cascade is than the one before: 1 linear, 2 twice as long, … (`CascadeDistributionExponent`). */
+  /** How much longer each cascade is than the one before: 1 linear, 2 twice as long, … (`shadowCascadeExponent`). */
   readonly exponent: number
-  /** The share of a cascade's length it fades into the next over (`CascadeTransitionFraction`). */
+  /** The share of a cascade's length it fades into the next over (`shadowCascadeTransition`). */
   readonly transitionFraction: number
-  /** The distance the shadow reaches, centimetres (`DynamicShadowDistanceMovableLight`). */
+  /** The distance the shadow reaches, centimetres (`shadowDistance`). */
   readonly distance: number
 }
 
 /** The settings of a sun that sets none. */
 export const DEFAULT_SUN_CASCADES: SunCascadeSettings = {
-  cascades: DEFAULT_CLASSIC_CASCADES.cascades,
-  exponent: DEFAULT_CLASSIC_CASCADES.exponent,
-  transitionFraction: DEFAULT_CLASSIC_CASCADES.transitionFraction,
-  distance: DEFAULT_CLASSIC_CASCADES.distance * VSM_CM_PER_UNIT,
+  cascades: LIGHT_SHADOW_RULES.shadowCascades.default,
+  exponent: LIGHT_SHADOW_RULES.shadowCascadeExponent.default,
+  transitionFraction: LIGHT_SHADOW_RULES.shadowCascadeTransition.default,
+  distance: LIGHT_SHADOW_RULES.shadowDistance.default * VSM_CM_PER_UNIT,
 }
 
 /** What the view says of them (`shadowDistanceScale`, `shadowCsmMaxCascades`, `shadowCsmTransitionScale`). */

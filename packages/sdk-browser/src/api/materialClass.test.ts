@@ -15,7 +15,6 @@ test('each of the six class changes lands in every surface, and the engines move
     assert.equal(api.material('0').alphaMode, alphaMode)
     for (const surface of floor) {
       assert.equal(surface.transparent, alphaMode === 'blend', 'as the open draws a blend')
-      assert.equal(surface.depthWrite, alphaMode !== 'blend')
       assert.equal(surface.alphaTest, alphaMode === 'mask' ? 0.5 : 0, "glTF's default cutoff")
     }
   }
@@ -93,9 +92,9 @@ test('the opacity of a surface that casts by it is a value alone: no class moves
   const { api, draws, refreshes } = await scene()
   const glass = [draws[5].declaration].flat()
   for (const surface of glass)
-    Object.assign(surface, { transparent: true, transparentShadow: true, depthWrite: true })
+    Object.assign(surface, { transparent: true, transparentShadow: true })
   api.setMaterial('4', { opacity: 0.75 })
   assert.equal(refreshes.at(-1), undefined, 'no engine moves a drawable')
   assert.equal(api.material('4').opacity, 0.75)
-  assert.equal(glass[0].depthWrite, true, 'an opacity is no change of mode')
+  assert.equal(glass[0].transparent, true, 'an opacity is no change of mode')
 })

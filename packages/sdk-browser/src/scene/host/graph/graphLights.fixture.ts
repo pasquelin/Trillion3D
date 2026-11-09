@@ -10,8 +10,8 @@ export const directionalLight = (color: ColorInput = 0xffffff, intensity = 1) =>
   new Light('directional', { color, intensity })
 
 /** A light that shines every way from a point, fading with distance. */
-export const pointLight = (color: ColorInput = 0xffffff, intensity = 1, distance = 0, decay = 2) =>
-  new Light('point', { color, intensity, distance, decay })
+export const pointLight = (color: ColorInput = 0xffffff, intensity = 1, distance = 0) =>
+  new Light('point', { color, intensity, distance })
 
 /** A light that shines in a cone. */
 export const spotLight = (
@@ -20,10 +20,9 @@ export const spotLight = (
   distance = 0,
   angle = Math.PI / 3,
   penumbra = 0,
-  decay = 2,
 ) =>
   new Light('spot', {
-    ...{ color, intensity, distance, decay, outerConeAngle: angle },
+    ...{ color, intensity, distance, outerConeAngle: angle },
     ...{ innerConeAngle: angle * (1 - penumbra) },
   })
 

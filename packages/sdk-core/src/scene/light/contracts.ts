@@ -131,15 +131,6 @@ export interface SceneLight
   /** How the four layers of the light's hair deep shadow are spread, from 0 (evenly) to 1 (gathered near the
    *  front); absent, 0.5. */
   hairDeepShadowLayerDistribution?: number
-  /** Directional only, read with the classic shadow maps (`shadowVirtualEnable` off): the number of cascades the sun's shadow is drawn in, an integer of at least 0 (0 draws none);
-   *  absent, 4. */
-  dynamicShadowCascades?: number
-  /** Directional only, classic shadow maps: how much longer each cascade is than the one before, a number of at least 1 (1 linear); absent, 3. */
-  cascadeDistributionExponent?: number
-  /** Directional only, classic shadow maps: the share of a cascade's length it fades into the next over, from 0 to 1; absent, 0.1. */
-  cascadeTransitionFraction?: number
-  /** Directional only, classic shadow maps: the distance in metres the sun's shadow reaches, at least 0 (0 draws none); absent, 400. */
-  dynamicShadowDistance?: number
   /** The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable` off), a number from 0 to 4; absent, 0.5. */
   shadowBias?: number
   /** The factor on the slope depth bias of the light's classic shadow, a number from 0 to 4; absent, 0.5. */

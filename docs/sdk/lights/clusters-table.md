@@ -120,6 +120,6 @@ world.shadows = { shadowVirtualEnable: false, distanceFieldShadowFullResolution:
 
 An agent sets the same through `trillion3d_set_shadows`, and a light's distance and cascades through
 `trillion3d_add_light` fields (`shadowDistance`, `shadowCascades`, `shadowCascadeExponent`,
-`shadowCascadeTransition`, `farShadowCascades`, `farShadowDistance`, `distanceFieldShadows`,
+`shadowCascadeTransition`, `distanceFieldShadows`,
 `distanceFieldShadowDistance`; `true` for the default and `false` for none where a distance).
 How far casters are left out of the maps: [SHADOWS.md](../../shadows/far-casters.md#far-casters).

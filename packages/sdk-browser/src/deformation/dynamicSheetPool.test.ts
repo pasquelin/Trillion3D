@@ -26,7 +26,7 @@ async function scene(scale: number) {
   const sheet = geometry.plane(200 * scale, 200 * scale, 200 * scale, 200 * scale)
   sheet.usage = 'dynamic'
   const water = material.meshStandard({
-    ...{ transparent: true, opacity: 0.8, depthWrite: false, side: 'double' },
+    ...{ transparent: true, opacity: 0.8, side: 'double' },
     ...{ roughness: 0.06, metalness: 0.1 },
   })
   world.scene.add(object.mesh(sheet, water))

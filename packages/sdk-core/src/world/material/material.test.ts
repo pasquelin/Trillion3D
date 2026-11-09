@@ -119,12 +119,11 @@ test('a texture a material no longer samples stops repainting it, unless another
   assert.equal(writes, 0, 'sampled by no field')
 })
 
-test('a new material is an opaque front face, blended normally, depth-tested and depth-writing', () => {
+test('a new material is an opaque front face, blended normally', () => {
   const material = new Material('meshStandard')
   assert.equal(material.surface().alphaMode, 'opaque')
   assert.equal(material.surface().side, side.front)
   assert.equal(material.blending, blending.normal)
-  assert.equal(material.depthTest && material.depthWrite, true)
   assert.equal(material.vertexColors, false, 'opt-in only')
 })
 

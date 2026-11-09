@@ -140,8 +140,6 @@ function worldDeclaration(
   return Object.assign(declared, {
     flatShading: material.flatShading === true,
     graph: material.domain === 'surface' ? material.graph : undefined,
-    depthWrite: material.depthWrite,
-    depthTest: material.depthTest,
     allowNegativeEmissive: material.allowNegativeEmissive === true,
     opacityMaskClipValue: material.opacityMaskClipValue,
     ditherOpacityMask: material.ditherOpacityMask === true,

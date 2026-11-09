@@ -19,12 +19,9 @@ const CONTRACT: Material = {
 
 test('a repainted surface draws its alpha mode by the one rule the open draws a table entry by', () => {
   for (const alphaMode of ['opaque', 'mask', 'blend'] as const) {
-    const { transparent, depthWrite, alphaTest } = materialSurface(
-      { ...CONTRACT, alphaMode },
-      false,
-    )
+    const { transparent, alphaTest } = materialSurface({ ...CONTRACT, alphaMode }, false)
     assert.deepEqual(
-      { transparent, depthWrite, alphaTest },
+      { transparent, alphaTest },
       alphaModeFields(alphaMode, CONTRACT.alphaCutoff),
       alphaMode,
     )

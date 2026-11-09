@@ -22,8 +22,8 @@ const SCAN_MOVED = 4
 export const verdictOf = (found: number): WatchVerdict =>
   found & SCAN_RESHAPED ? 'reshaped' : found & SCAN_MOVED ? 'moved' : 0
 
-/** Numbers of a light the engines consume: colour, intensity, range, decay, cone, ground colour. */
-const LIGHT_VALUES = 11
+/** Numbers of a light the engines consume: colour, intensity, range, cone, ground colour. */
+const LIGHT_VALUES = 10
 const scratch = new Float64Array(LIGHT_VALUES)
 const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 
@@ -58,12 +58,11 @@ function lightValues(light: Light, into: Float64Array) {
   into[2] = colour.b
   into[3] = light.intensity
   into[4] = finite(light.distance)
-  into[5] = finite(light.decay)
-  into[6] = finite(light.outerConeAngle)
-  into[7] = finite(light.innerConeAngle)
-  into[8] = light.groundColor.r
-  into[9] = light.groundColor.g
-  into[10] = light.groundColor.b
+  into[5] = finite(light.outerConeAngle)
+  into[6] = finite(light.innerConeAngle)
+  into[7] = light.groundColor.r
+  into[8] = light.groundColor.g
+  into[9] = light.groundColor.b
 }
 
 /** A light's numbers as they stand. */

@@ -10,8 +10,8 @@ import {
 
 /**
  * THE VIEW'S SETTINGS OF A SUN'S FAR SHADOWS (`shadowOptions.ts` lists them with the others): how
- * the far levels past a light's near ones are counted and how the distance-field cascade is laid and
- * its meshes listed, each with the reference's default. The quality levels write none of them; the row
+ * the distance-field cascade is laid and its meshes listed, each with the reference's default. No
+ * far level is drawn, so the view counts none. The quality levels write none of them; the row
  * that turns the cascade off on the two coarser levels is `shadowFarField`'s (`shadowOptions.ts`). A
  * light's own settings of the same shadows are `lightShadowOptions.ts`'.
  *
@@ -20,12 +20,6 @@ import {
  * far-shadow test (`sunCascades.ts`), and the settings of its tiles, rays and lists below are those of
  * the lists the surface cache's cards trace the suns through (`lighting/surfaceCache/lighting/meshShadow.ts`).
  *
- * - `shadowMaxFarCascades` (10): the most far levels a light's own count (`farShadowCascades`) may
- *   have; it counts them — a light with far levels ends its near levels with an overlap and lets the
- *   distance-field cascade fade by its length — but no far level is drawn;
- *   `shadowFarDistanceOverride` (0, none): metres, the far distance of every light when it is above
- *   0. It only moves where the far levels end, and none is drawn, so it has no visible effect: it
- *   is kept so that a scene that names it reads;
  * - `distanceFieldDistanceScale` (1, from 0.0001 to 10 000): the factor on every light's
  *   `distanceFieldShadowDistance`;
  * - `distanceFieldShadowing` (on): whether a sun's distance-field cascade is allowed at all, the master switch of the feature (`r.DistanceFieldShadowing`,
@@ -51,8 +45,6 @@ import {
  */
 export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
   [
-    count('shadowMaxFarCascades', 10, 0),
-    nonNegative('shadowFarDistanceOverride', 0),
     number('distanceFieldDistanceScale', 1, [0.0001, 10000]),
     flag('distanceFieldShadowing', true),
     integer('distanceFieldShadowQuality', 3, [0, 3]),

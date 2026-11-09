@@ -22,7 +22,7 @@ async function covered(translucent: boolean, waves: boolean) {
     const paint = material.meshStandard({
       color: 0xff0000,
       roughness: 0.6,
-      ...(translucent ? { transparent: true, opacity: 0.8, depthWrite: false } : {}),
+      ...(translucent ? { transparent: true, opacity: 0.8 } : {}),
     })
     const sheet = object.mesh(geometry.plane(8, 6, 40, 30), paint)
     sheet.quaternion.setFromAxisAngle({ x: 1, y: 0, z: 0 }, -HALF_PI)
