@@ -7,6 +7,7 @@ import {
 } from '../gpu/core/computeBindings.ts'
 import { retire } from '../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { releasePipelines } from '../gpu/core/pipelineCache.ts'
 import { uniformBlock, type UniformBlock } from '../gpu/core/uniformBlock.ts'
 import { pipelineLayoutOf, preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { SURFACE_COLOURS_FORMAT } from '../materials/surface/surfaceOutputs.ts'
@@ -80,32 +81,48 @@ export interface DecalScene {
 /** The device's two layouts (`layouts`). */
 type DecalLayouts = ReturnType<typeof layouts>
 
-/** The pipelines of the decals' programs on `device`, by program and stage: the one asked,
- *  compiled off the frame, none until it landed. */
+/** A program's module and the pipelines of the stages asked of it. The record owns them on the
+ *  device's cache, which lets them go with it (`releasePipelines`). */
+type ProgramPipelines = {
+  readonly module: GPUShaderModule
+  readonly stages: Partial<Record<DecalStage, ReturnType<typeof preparedPipeline>>>
+}
+
+/** The pipelines of the decals' programs on `device`, by program and stage: `of` the one asked,
+ *  compiled off the frame, none until it landed; `keep` lets go of every program no decal wears,
+ *  its module and pipelines, here and on the device — a decal that wears it again compiles it
+ *  again. */
 function decalPipelines(device: GPUDevice, kit: DecalLayouts) {
-  const modules = new Map<string, GPUShaderModule>()
-  const pipelines = new Map<string, ReturnType<typeof preparedPipeline>>()
-  return (program: DecalProgram, stage: DecalStage) => {
-    const key = `${stage}:${program.key}`
-    let made = pipelines.get(key)
-    if (!made) {
-      let module = modules.get(program.key)
-      if (!module)
-        modules.set(
-          program.key,
-          (module = device.createShaderModule({ label: LABEL, code: program.wgsl })),
-        )
-      const layout = program.textured ? kit.textured : kit.plain
-      made = preparedPipeline(device, {
-        label: `${LABEL} ${stage}`,
-        layout: pipelineLayoutOf(device, [layout]),
-        vertex: { module, entryPoint: 'decalVs' },
-        fragment: { module, entryPoint: ENTRIES[stage], targets: decalTargets(program, stage) },
-        primitive: { topology: 'triangle-list' },
-      })
-      pipelines.set(key, made)
-    }
-    return made.get()
+  const programs = new Map<string, ProgramPipelines>()
+  return {
+    of(program: DecalProgram, stage: DecalStage) {
+      let held = programs.get(program.key)
+      if (!held) {
+        const module = device.createShaderModule({ label: LABEL, code: program.wgsl })
+        programs.set(program.key, (held = { module, stages: {} }))
+      }
+      let made = held.stages[stage]
+      if (!made) {
+        const { module } = held
+        const layout = program.textured ? kit.textured : kit.plain
+        const descriptor: GPURenderPipelineDescriptor = {
+          label: `${LABEL} ${stage}`,
+          layout: pipelineLayoutOf(device, [layout]),
+          vertex: { module, entryPoint: 'decalVs' },
+          fragment: { module, entryPoint: ENTRIES[stage], targets: decalTargets(program, stage) },
+          primitive: { topology: 'triangle-list' },
+        }
+        held.stages[stage] = made = preparedPipeline(device, descriptor, held)
+      }
+      return made.get()
+    },
+    keep(worn: ReadonlySet<string>) {
+      for (const [key, held] of programs)
+        if (!worn.has(key)) {
+          programs.delete(key)
+          releasePipelines(held)
+        }
+    },
   }
 }
 
@@ -152,7 +169,7 @@ function drawAll(
   scene: DecalScene,
   draws: readonly DecalDraw[],
   stages: readonly DecalStage[],
-  pipelineOf: ReturnType<typeof decalPipelines>,
+  pipelines: ReturnType<typeof decalPipelines>,
   groups: ReturnType<typeof decalGroups>,
 ) {
   const [width, height] = scene.size
@@ -160,7 +177,7 @@ function drawAll(
   pass.setScissorRect(0, 0, width, height)
   let drawn = 0
   for (const draw of draws) {
-    const made = stages.map((stage) => pipelineOf(draw.program, stage))
+    const made = stages.map((stage) => pipelines.of(draw.program, stage))
     if (made.some((pipeline) => !pipeline)) continue
     pass.setBindGroup(0, groups.of(draw, scene))
     for (const pipeline of made) {
@@ -182,41 +199,49 @@ const passOver = (encoder: GPUCommandEncoder, label: string, targets: GPUTexture
 
 /**
  * THE DECALS ON WEBGPU (`decalWgsl.ts`): each decal's program compiled off the frame — until its
- * pipelines land it is left out, and the frame drawn again (`decalsWaiting`) —, its uniform and its
- * group, kept by its id while the scene holds it. `lay` draws the decals of an image over the
- * surfaces' base and normal targets, each faded then laid, in their order, in one render pass;
- * `emit` adds their emissions to the lit image. A pixel outside every decal's box is never drawn.
+ * pipelines land it is left out, and the frame drawn again (`decalsWaiting`) —, kept while a decal
+ * of the scene wears it; its uniform and its group, kept by its id while the scene holds it and
+ * made again where its bytes moved. `lay` draws the decals of an image over the surfaces' base and
+ * normal targets, each faded then laid, in their order, in one render pass; `emit` adds their
+ * emissions to the lit image. A pixel outside every decal's box is never drawn.
  */
 export function createDecalGpu(device: GPUDevice) {
   const kit = layouts(device)
   const view = uniformBlock(device, `${LABEL} view`, DECAL_VIEW.words * 4)
-  const pipelineOf = decalPipelines(device, kit)
+  const pipelines = decalPipelines(device, kit)
   const groups = decalGroups(device, kit, view)
   const states = new Map<string, { given: UniformBlock; bytes: number }>()
+  /** Lets go of a uniform and of its group. */
+  const drop = (given: UniformBlock) => {
+    retire(device, given.buffer)
+    groups.forget(given)
+  }
   return {
     /** The view's uniform, which the frame writes once an image (`DECAL_VIEW`). */
     view,
     /** Whether `program`'s pipelines for `stages` are compiled, each asked where it is not: all
      *  of them at once, so that none waits for another's compile. */
     ready: (program: DecalProgram, stages: readonly DecalStage[]) =>
-      stages.map((stage) => !!pipelineOf(program, stage)).every(Boolean),
-    /** The uniform of decal `id`, of `bytes` bytes: made, or made again where the bytes moved. */
+      stages.map((stage) => !!pipelines.of(program, stage)).every(Boolean),
+    /** The uniform of decal `id`, of `bytes` bytes: made, or made again where the bytes moved —
+     *  the old one let go with its group. */
     given(id: string, bytes: number) {
       let state = states.get(id)
       if (state && state.bytes === bytes) return state.given
-      if (state) retire(device, state.given.buffer)
+      if (state) drop(state.given)
       state = { given: uniformBlock(device, `${LABEL} given`, bytes), bytes }
       states.set(id, state)
       return state.given
     },
-    /** Lets go of the uniforms of the decals the scene no longer holds. */
-    keep(alive: ReadonlySet<string>) {
+    /** Lets go of the uniforms of the decals the scene no longer holds (`alive`), and of the
+     *  programs none of its decals wears (`worn`, by their keys). */
+    keep(alive: ReadonlySet<string>, worn: ReadonlySet<string>) {
       for (const [id, state] of states)
         if (!alive.has(id)) {
-          retire(device, state.given.buffer)
+          drop(state.given)
           states.delete(id)
-          groups.forget(state.given)
         }
+      pipelines.keep(worn)
     },
     /** Each decal of `draws` faded then laid over the surfaces' `base` and `normal` targets. */
     lay(
@@ -227,7 +252,7 @@ export function createDecalGpu(device: GPUDevice) {
       draws: readonly DecalDraw[],
     ) {
       const pass = passOver(encoder, LABEL, [base, normal])
-      return drawAll(pass, scene, draws, ['fade', 'lay'], pipelineOf, groups)
+      return drawAll(pass, scene, draws, ['fade', 'lay'], pipelines, groups)
     },
     /** The emission of each of `draws` added to the lit image `lit`. */
     emit(
@@ -237,7 +262,7 @@ export function createDecalGpu(device: GPUDevice) {
       draws: readonly DecalDraw[],
     ) {
       const pass = passOver(encoder, `${LABEL} emission`, [lit])
-      return drawAll(pass, scene, draws, ['emit'], pipelineOf, groups)
+      return drawAll(pass, scene, draws, ['emit'], pipelines, groups)
     },
     /** Bytes of the uniforms held. */
     get bytes() {
