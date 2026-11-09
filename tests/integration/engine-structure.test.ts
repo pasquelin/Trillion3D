@@ -54,6 +54,7 @@ const RESOLVENT: Record<string, string> = {
   'frame/render/transform.ts': 'scene subtree moved by the host, not a camera',
   'physics/bodies/bodies.ts': 'a body the page moved, not a camera',
   'guides/guideSet.ts': 'a helper the page draws as guides, not a camera',
+  'api/skeletonHelper.ts': 'a loaded model and its bones the skeleton helper follows, not a camera',
 }
 
 /** Who is allowed to touch a LOCAL camera pose, or resolve it via a Three accessor. */

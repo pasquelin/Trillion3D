@@ -258,7 +258,7 @@ export interface ReusedFolder {
 /** The settings a compile resolves for a node (`CompiledNode.settings`), every one named: each of
  *  `ObjectSettings` as the first rule naming the node, the scene's setting, the node's own `extras`
  *  or the default gives it, and the HLOD layer its object enters. */
-type CompiledNodeSettings = Required<
+export type CompiledNodeSettings = Required<
   Omit<ObjectSettings, 'skinnedInstance' | 'drawDistance' | 'runtimeGrid'>
 > & {
   /** `false` when it is no instanced skinned object, else every setting, the clip `null` when

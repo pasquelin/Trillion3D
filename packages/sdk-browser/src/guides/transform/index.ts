@@ -25,3 +25,4 @@ export type {
   TransformSnap,
   TransformSpace,
 } from './transformMath.ts'
+export type { TransformColours } from './transformHandles.ts'
