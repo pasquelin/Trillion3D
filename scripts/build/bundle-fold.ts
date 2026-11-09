@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import type { Plugin } from 'esbuild'
 
+/** The module a page imports, under `dist/`: the core, from which every family is fetched. */
+export const CORE_ENTRY = 'sdk/browser.js'
+
 /** The CDN bundle's chunks, each named after the module it holds: `trillion3d-<module>-<hash>.js`. */
 export const CHUNK_PREFIX = 'trillion3d-'
 
@@ -63,20 +66,50 @@ export function foldDynamicImports(source: string, keep: (specifier: string) => 
   return hoisted.length ? `${body}\n${hoisted.join('\n')}\n` : body
 }
 
-/** The esbuild plugin folding every dynamic import under `root` but the families'. */
+/** The module the core's entry and every family import (`linkedToCore`), which re-exports the
+ *  entry: the plugin makes it. */
+const CORE_LINK = 'trillion3d:core'
+
+/**
+ * `source`, the core entry's or a family module's, importing besides the module that re-exports the
+ * core's entry (`CORE_LINK`). A family is fetched by the core, evaluated before it, so the import
+ * evaluates nothing; but every module the core holds is then one each family reaches, and esbuild
+ * writes them all into one chunk, where it splits them by the set of families that share each —
+ * some hundred files a page fetches before its first image. The link is a module of its own, never
+ * one the package declares free of effects, whose bare import esbuild would drop; the core's entry
+ * imports it too, so that it lands in the core's chunk, not one of its own. Appended, as import
+ * declarations are hoisted: no line moves, the source map stays true.
+ */
+export const linkedToCore = (source: string) => `${source}\nimport "${CORE_LINK}";\n`
+
+/** The esbuild plugin folding every dynamic import under `root` but the families', the core's entry
+ *  and each family linked to the core (`linkedToCore`). */
 export function foldPlugin(root: string): Plugin {
   const families = Object.values(FAMILY_MODULES)
     .flat()
     .map((path) => resolve(root, path))
+  const core = resolve(root, CORE_ENTRY)
   return {
     name: 'fold-dynamic-imports',
     setup(build) {
-      build.onLoad({ filter: /\.js$/ }, async ({ path }) => ({
-        contents: foldDynamicImports(await readFile(path, 'utf8'), (specifier) =>
-          families.includes(resolve(dirname(path), specifier)),
-        ),
+      build.onResolve({ filter: new RegExp(`^${CORE_LINK}$`) }, () => ({
+        path: CORE_LINK,
+        namespace: CORE_LINK,
+      }))
+      build.onLoad({ filter: /.*/, namespace: CORE_LINK }, () => ({
+        contents: `export * from ${JSON.stringify(`./${basename(core)}`)};`,
+        resolveDir: dirname(core),
         loader: 'js',
       }))
+      build.onLoad({ filter: /\.js$/ }, async ({ path }) => {
+        const folded = foldDynamicImports(await readFile(path, 'utf8'), (specifier) =>
+          families.includes(resolve(dirname(path), specifier)),
+        )
+        return {
+          contents: path === core || families.includes(path) ? linkedToCore(folded) : folded,
+          loader: 'js',
+        }
+      })
     },
   }
 }

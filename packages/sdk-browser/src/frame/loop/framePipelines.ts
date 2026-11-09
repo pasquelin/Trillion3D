@@ -21,12 +21,8 @@ import { askTranslucencyVolume } from '../../lighting/translucency/frame.ts'
 import { askTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { askScreenProbes } from '../../lighting/bounce/screen/frame.ts'
 import { log } from '../../diagnostic/events/log.ts'
-import { takeRefusals, track } from '../../lighting/deferred/compileLedger.ts'
-import {
-  blueNoiseNow,
-  blueNoiseRefused,
-  blueNoiseTextures,
-} from '../../gpu/noise/blueNoiseTextures.ts'
+import { takeRefusals } from '../../lighting/deferred/compileLedger.ts'
+import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askExposure } from '../../post/exposure/frame.ts'
 import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms } from '../../post/effects/stagePlan.ts'
@@ -87,14 +83,11 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
-/** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it (the shadow projection, the screen probes) or a surface dithers its cutout: the
- *  frames wait for it (`track`) while it is read and made, showing the previous image. Asked once: a refusal (the file missing, the budget) is
- *  the device's answer, and the passes that read it go without. */
+/** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it
+ *  (the shadow projection, the screen probes) or a surface dithers its cutout (`askDeviceNoise`):
+ *  no frame waits for its file, the light does. */
 function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if ((!wantsContractLighting(rt) && !rt.vis.materialTable.dithers) || blueNoiseRefused(device))
-    return
-  if (blueNoiseNow(device) || blueNoiseRefused(device)) return
-  track(device, blueNoiseTextures(device), true, 'blue noise')
+  if (wantsContractLighting(rt) || rt.vis.materialTable.dithers) askDeviceNoise(rt, device)
 }
 
 /**

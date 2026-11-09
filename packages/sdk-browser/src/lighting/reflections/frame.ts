@@ -181,7 +181,8 @@ function bindTraceInputs(
   // The vectors are this image's motion since the image before: read only against that image's history.
   const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
   inputs.vectors = (reach && screenProbeVectors(rt)) || reflection.noVectors
-  // The blue noise a ray's direction is drawn from: asked of the file here (`blueNoiseNow`), the stand-in bound until it is made.
+  // The blue noise a ray's direction is drawn from (`blueNoiseNow`): the device's texture, holding
+  // the stand-in until its file lands.
   blueNoiseNow(reflection.device)
   inputs.blue = noiseViewOn(reflection.device)
   return writes

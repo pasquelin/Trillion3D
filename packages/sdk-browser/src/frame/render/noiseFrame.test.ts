@@ -13,6 +13,7 @@ const world = (frame: number, lighting?: { begunAt?: number } | null, lit = true
     context: {},
     surfaceCache: lighting === null ? undefined : { lighting },
     lights: { buffer: lit ? {} : undefined, store: { unlit: false } },
+    gpu: {},
   }) as unknown as WebgpuPagesRuntime
 
 test('zero before the light begins, the images drawn since after', () => {
