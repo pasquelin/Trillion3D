@@ -23,11 +23,13 @@ import { indexedDbCutStore } from './cutStoreIndexedDb.ts'
  * (`readCut`, `readPages`), builds the tree rays walk (`rayTracingTreeOf`) and an assembly's roots
  * (`assembleRoots`). Bump it with any change to them that changes a cut: a cut kept under another
  * version is another key, never read.
+ * @internal Read by cutStore.test.ts.
  */
 export const CUT_STORE_VERSION = 1
 
 /** What the store keeps under a key: a cut, and the digest of the whole of it (`entryDigest`),
- *  written with it and checked when it is read back. */
+ *  written with it and checked when it is read back.
+ *  @internal Read by the stores of the tests (`cutStore.fixture.ts`). */
 export interface KeptCut {
   readonly cut: PageCutPayload
   readonly digest: number
