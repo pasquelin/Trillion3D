@@ -98,6 +98,8 @@ export interface PhysicsResults {
   vehicles: TickRecords | null
   /** The soft bodies the tick moved (`softLayout.ts`), or `null` when none moved. */
   soft: TickRecords | null
+  /** The simulated ragdolls the tick moved (`ragdollLayout.ts`), or `null` when none moved. */
+  ragdolls: TickRecords | null
   /** Command buffers the worker ran since its last results, handed back for the page to fill
    *  again (`CommandWriter.recycle`). */
   spent: ArrayBuffer[]

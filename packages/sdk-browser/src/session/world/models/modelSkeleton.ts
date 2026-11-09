@@ -14,6 +14,7 @@
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { isDrawnNode } from '../../../scene/host/graph/kinds.ts'
 import { localPose, POSE_VALUES, sourceIndexOf } from './modelNodes.ts'
 import type { ModelRecord } from './loadedModel.ts'
@@ -48,6 +49,9 @@ export interface ModelSkeleton {
   /** Every node of the file the model holds, by rank; a node a partition's cell places is not. */
   readonly bones: readonly ModelBone[]
   readonly skins: readonly ModelSkin[]
+  /** The ragdoll its compile fitted to its skin, which `model.ragdoll()` is made of; `null` for a
+   *  model that carries none. */
+  readonly ragdoll: RagdollAsset | null
 }
 
 /** Numbers of a rest pose: position, quaternion and scale. */
@@ -128,6 +132,7 @@ export function modelSkeleton(record: ModelRecord): ModelSkeleton {
   skeleton = Object.freeze({
     bones: Object.freeze(bonesOf(rests.get(record)!, nodes)),
     skins: Object.freeze(skinsOf(nodes)),
+    ragdoll: record.ragdoll ?? null,
   })
   skeletons.set(record, skeleton)
   return skeleton

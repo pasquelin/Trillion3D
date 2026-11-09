@@ -3,6 +3,7 @@ export * from './types.ts'
 export { EXPLORER_OPTIONS_SCHEMA, WORLD_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
 export { COMPILER_OPTIONS_SCHEMA } from './compilerOptionsSchema.ts'
 export { SKY_SCHEMA } from './skySchema.ts'
+export { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 export { WORLD_SETTINGS_SCHEMA, type WorldSettingSchema } from './worldSettingsSchema.ts'
 export {
   MATERIAL_GRAPH_SCHEMA,

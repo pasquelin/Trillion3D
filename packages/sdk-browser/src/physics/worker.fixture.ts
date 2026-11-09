@@ -48,7 +48,7 @@ export const loaded = () =>
 export const idleTick: PhysicsResults = {
   ...{ type: 'results', buffer: new ArrayBuffer(0), poses: 0, events: 0, dropped: 0, steps: 0 },
   ...{ step: 0, resting: false, heard: 0, stepMs: 0, stepMaxMs: 0, active: 0 },
-  ...{ character: null, feet: null, vehicles: null, soft: null, spent: [] },
+  ...{ character: null, feet: null, vehicles: null, soft: null, ragdolls: null, spent: [] },
 }
 
 /** One pose record for engine id `id`: position and quaternion, velocities zero. */

@@ -16,6 +16,7 @@ import type { createTileStreamer } from '../tiles/tiles.ts'
 import type { createPhysicsVehicles } from '../vehicles/vehicles.ts'
 import type { createPendingPushes } from './sessionPushes.ts'
 import type { createPhysicsView } from '../view.ts'
+import type { SessionRagdolls } from './ragdollHook.ts'
 
 /** The joints and vehicles `world.physics.add` holds: made once their bodies are simulated. */
 export type WantedPhysics = Pick<ReturnType<typeof createJointList>, 'joints' | 'vehicles'>
@@ -47,6 +48,9 @@ export interface SessionParts {
   tiles: ReturnType<typeof createTileStreamer>
   casts: Map<number, (hits: Uint32Array) => void>
   character: ReturnType<typeof createCharacterPort>
+  /** Its ragdolls, once the ragdoll family has loaded and the scene was reconciled since
+   *  (`ragdollHook.ts`); `null` in a world that never asked for one. */
+  ragdolls: SessionRagdolls | null
   /** A body leaves: its joints and vehicles with it; out for good, they break. */
   retire: (index: number, forGood?: boolean) => void
   onReady: () => void

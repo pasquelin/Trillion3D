@@ -61,6 +61,8 @@ interface JoltExports {
   jolt_vehicle_words(): number
   jolt_soft(): number
   jolt_soft_words(): number
+  jolt_ragdolls(): number
+  jolt_ragdoll_words(): number
   jolt_concurrency(count: number): number
 }
 
@@ -77,6 +79,11 @@ const PHASE = WAVE_FIELDS.indexOf('phase')
 /** What a step with nothing to report answers: one empty list, read and never written, so the
  *  usual step allocates none. */
 const NONE = Object.freeze([]) as never[]
+/** The words of a step that wrote no record of a kind: none, and no view made. */
+const NO_WORDS = new Uint32Array(0)
+/** `count` words of `memory` at byte `at`, valid until the next step; none makes no view. */
+const wordsAt = (memory: WebAssembly.Memory, at: number, count: number) =>
+  count ? new Uint32Array(memory.buffer, at, count) : NO_WORDS
 /** The `count` numbers `at` gives, or `NONE`. */
 const listed = (count: number, at: (i: number) => number) =>
   count ? Array.from({ length: count }, (_, i) => at(i)) : NONE
@@ -112,11 +119,12 @@ export async function openJolt(
   exports = (await WebAssembly.instantiate(module, imports)).exports
   // A module built from another word layout reads the page's words at other places: refused here,
   // by name, before a step writes past one of its buffers.
+  // The module's `uint32_t` comes back as a signed 32-bit number: read unsigned, as the page's is.
   const built = (exports as Partial<JoltExports>).jolt_layout_digest?.()
-  if (built !== PHYSICS_LAYOUT_DIGEST)
+  if (built === undefined || built >>> 0 !== PHYSICS_LAYOUT_DIGEST)
     throw new EngineError(
       'PHYSICS_FAILED',
-      `Physics: the module was built from another word layout (${built ?? 'none'}, the page's ` +
+      `Physics: the module was built from another word layout (${built === undefined ? 'none' : built >>> 0}, the page's ` +
         `${PHYSICS_LAYOUT_DIGEST}); rebuild it: node scripts/build/build-physics-wasm.ts.`,
     )
   return { exports: exports as WebAssembly.Exports, memory }
@@ -139,7 +147,7 @@ function overflowOf(jolt: JoltExports) {
 }
 
 /** What a step leaves in the module's memory, read in place or copied: the vehicles, the soft
- *  bodies, the water, the scene queries and the character. */
+ *  bodies, the ragdolls, the water, the scene queries and the character. */
 function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
   /** The waves whose numbers the module's wave buffer holds (`planes`). */
   let waved: Waves | null = null
@@ -148,6 +156,8 @@ function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
     vehicles: () => new Uint32Array(memory.buffer, jolt.jolt_vehicles(), jolt.jolt_vehicle_words()),
     /** The soft bodies the last step moved (`softLayout.ts`), valid until the next. */
     soft: () => new Uint32Array(memory.buffer, jolt.jolt_soft(), jolt.jolt_soft_words()),
+    /** The ragdolls the last step moved (`ragdollLayout.ts`), valid until the next. */
+    ragdolls: () => wordsAt(memory, jolt.jolt_ragdolls(), jolt.jolt_ragdoll_words()),
     /** The pieces of the awake bodies reaching below `top`, cut past `sliceLength`
      *  (`WATER_PIECE_WORDS` each), valid until the next step. */
     water(top: number, sliceLength: number) {

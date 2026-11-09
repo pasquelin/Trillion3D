@@ -41,10 +41,19 @@ function placeNode(
   world.compose(at, turn, size.set(scale[p], scale[p + 1], scale[p + 2]))
   if (node.parent) world.premultiply(inverse(node.parent))
   world.decompose(at, turn, size)
-  node.position.elements.set(at.elements)
-  node.quaternion.set(turn.x, turn.y, turn.z, turn.w, true)
-  node.setPosition(at.x, at.y, at.z)
-  node.setQuaternion(turn.x, turn.y, turn.z, turn.w)
+  poseQuietly(node, at.elements, turn.elements)
+}
+
+/** Writes `node`'s local place `p` and turn `q` (from their first numbers) quietly, into its
+ *  numbers and the transform tree: no listener runs, and its caller tells the world
+ *  (`SceneLink.posed`) — the one way the physics poses a node of a model (a body's, a ragdoll's
+ *  bone). */
+export function poseQuietly(node: Object3D, p: ArrayLike<number>, q: ArrayLike<number>) {
+  const e = node.position.elements
+  for (let k = 0; k < 3; k++) e[k] = p[k]
+  node.quaternion.set(q[0], q[1], q[2], q[3], true)
+  node.setPosition(p[0], p[1], p[2])
+  node.setQuaternion(q[0], q[1], q[2], q[3])
 }
 
 /** The inverse world matrix of each parent a batch placed a node under, however many siblings

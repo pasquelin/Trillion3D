@@ -17,6 +17,7 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
   emitContacts(words, eventsAt(c.budget), m.events, bodies.meshOf, c.touched)
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
+  const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps) ?? false
   s.redraw = true
   // The world a scene query tells moves with a body that moved and with the page's commands the
   // tick ran (`spent`: a body added, moved or removed, a tile streamed in), which a query asked
@@ -25,7 +26,7 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
   else if (moved > 0 || m.spent.length > 0) s.revision++
   // The last tick before sleep changes the count even when it moves nothing: a frame shows it.
   const changed =
-    moved > 0 || m.active !== stats.active || !!m.character || !!m.feet || !!m.vehicles
+    moved > 0 || m.active !== stats.active || !!m.character || !!m.feet || !!m.vehicles || ragdolls
   Object.assign(stats, { active: m.active, poses: m.poses, events: m.events })
   stats.droppedEvents += m.dropped
   stats.bodies = bodies.count.bodies
@@ -40,6 +41,7 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
  *  owner; diverged, joints break. */
 function receiveRefused(c: SessionParts, data: Message<'error'>) {
   for (const id of data.bodies ?? []) c.tiles.refused(id)
+  if (data.bodies) c.ragdolls?.refused(data.bodies)
   const refused = (data.bodies ?? []).map(c.bodies.meshOf).filter((mesh) => mesh !== null)
   for (const mesh of refused) c.retire(mesh.physics._index, data.code === 'PHYSICS_DIVERGED')
   const names = refused.map((mesh) => mesh.name)

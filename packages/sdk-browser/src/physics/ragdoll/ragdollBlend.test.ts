@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
+
+/** A clip's frame `f`: the arms wave and the legs stride, written as a mixer writes them. */
+function clip(model: LoadedModel) {
+  return (f: number) => {
+    const a = 0.3 * Math.sin(f / 10)
+    for (const [rank, axis] of [
+      [4, 2],
+      [7, 2],
+      [10, 0],
+      [12, 0],
+    ]) {
+      const q = [0, 0, 0, Math.cos(a / 2)]
+      q[axis] = Math.sin(((rank & 2 ? 1 : -1) * a) / 2)
+      model.bone(rank)!.quaternion.set(q[0], q[1], q[2], q[3])
+    }
+  }
+}
+
+test('a part of blend 0 shows the animation exactly, whatever its body does', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const animate = clip(model)
+  for (const part of ragdoll.parts) part.blend = 0
+  ragdoll.fall()
+  const animated = new Map<number, number[]>()
+  world.run(240, (f) => {
+    animate(f)
+    for (const { bone } of ragdoll.parts) animated.set(bone, localOf(model.bone(bone)!))
+  })
+  assert.ok(ragdoll.parts[0].position.y < 0.5, 'its bodies fell')
+  for (const { bone } of ragdoll.parts)
+    assert.deepEqual(localOf(model.bone(bone)!), animated.get(bone), `bone ${bone} is the clip's`)
+})
+
+test('a hit on an arm moves the upper body alone when the legs show none of their simulation', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const animate = clip(model)
+  for (const part of ragdoll.parts)
+    part.blend = ['pelvis', 'thigh', 'calf'].includes(part.role) ? 0 : 1
+  ragdoll.mode = 'active'
+  ragdoll.hold = 0.5
+  const legs = ragdoll.parts.filter(({ blend }) => blend === 0)
+  const arm = ragdoll.part('upperArm', 1)
+  world.run(30, animate)
+  const before = [...arm.position.elements]
+  ragdoll.hit(arm.position, { x: 0, y: 0, z: -40 })
+  let swung = 0
+  const animated = new Map<number, number[]>()
+  for (let f = 30; f < 60; f++) {
+    world.run(1, () => {
+      animate(f)
+      for (const { bone } of legs) animated.set(bone, localOf(model.bone(bone)!))
+    })
+    swung = Math.max(swung, gap(arm.position.elements, before))
+    for (const { bone } of legs)
+      assert.deepEqual(
+        localOf(model.bone(bone)!),
+        animated.get(bone),
+        `leg bone ${bone} is the clip's`,
+      )
+  }
+  assert.ok(swung > 0.05, `the arm swung under the hit (${swung.toFixed(3)} m)`)
+  assert.notDeepEqual(localOf(model.bone(arm.bone)!), [0.18, 0.2, 0, 0, 0, 0, 1], 'its bone moved')
+})
