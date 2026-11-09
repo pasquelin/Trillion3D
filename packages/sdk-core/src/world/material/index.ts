@@ -4,6 +4,11 @@ import { DEFAULT_IOR, DEFAULT_SHININESS } from './defaults.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { MaterialDomain } from '../../contracts/volumeMaterial.ts'
 import { POST_PROCESS_DEFAULTS, POST_PROCESS_MATERIAL_KIND } from './postProcessMaterial.ts'
+import { MaterialFunction } from './graph/functions.ts'
+import { ParameterCollection, type CollectionValue } from './graph/collections.ts'
+import { GraphInstance } from './graph/instance.ts'
+import type { ParameterValue } from './graph/graph.ts'
+import { materialInstance, type MaterialInstance } from './materialInstance.ts'
 
 /** A member building one kind, with the values that kind starts from. */
 const kind =
@@ -82,6 +87,32 @@ export const material = {
    * @param domain - The domain whose outputs the graph is wired into.
    */
   graph: (domain: MaterialDomain) => new MaterialGraph(domain),
+  /**
+   * An instance of `parent` (Unreal's Material Instance): every field of the parent, read where the
+   * parent holds it, and the parent's graph with the parameter values `values` written over its own
+   * (`instance.graph.set(name, value)`, `instance.graph.unset(name)`). It shares the parent's
+   * program: no compile, no pipeline. See `materialInstance`.
+   * @param parent - The material, or the instance, it is an instance of.
+   * @param values - Parameter values by name, over the parent's.
+   */
+  instance: (parent: Material, values?: Readonly<Record<string, ParameterValue>>) =>
+    materialInstance(parent, values),
+  /**
+   * A new, empty material function named `name` (Unreal's Material Function): a sub-graph with
+   * named inputs (`fn.functionInput`) and outputs (`fn.output`), run by the call nodes of any graph
+   * (`graph.call(fn, inputs)`). See `MaterialFunction`.
+   * @param name - The name its calls name it by.
+   */
+  function: (name: string) => new MaterialFunction(name),
+  /**
+   * A parameter collection named `name` holding `values` (Unreal's Material Parameter Collection):
+   * every graph that reads one of them (`graph.collectionParameter(collection, name)`) takes a
+   * write of it (`collection.set`) at the next image. See `ParameterCollection`.
+   * @param name - The name graphs read it by: one collection a name at once.
+   * @param values - Its parameters, each a number or a vector of two to four numbers.
+   */
+  parameterCollection: (name: string, values?: Readonly<Record<string, CollectionValue>>) =>
+    new ParameterCollection(name, values),
   /** Invisible, except where shadows fall on it. */
   shadow: kind('shadow', { color: 0x000000, transparent: true, opacity: 0.5 }),
   /**
@@ -98,3 +129,4 @@ export const material = {
 }
 
 export { Material, MaterialGraph, type MaterialParameters }
+export { GraphInstance, MaterialFunction, ParameterCollection, type MaterialInstance }

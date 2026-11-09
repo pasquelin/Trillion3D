@@ -1,6 +1,7 @@
 import { EngineError } from '../../../contracts/cache.ts'
 import type { Texture } from '../../texture/texture.ts'
-import { InputGraph } from './inputs.ts'
+import { CallGraph } from './calls.ts'
+import { functionsFromJSON, functionsToJSON } from './functions.ts'
 import type { GraphData, Pin } from './graph.ts'
 import { flattenClosures } from './closureFlatten.ts'
 import { MAX_CLOSURES, assertClosureTree, type ClosureOutput, type Operand } from './closures.ts'
@@ -19,7 +20,7 @@ import { graphError } from './valueType.ts'
  * g.output('emissive', g.multiply(g.channel(spots, 'rgb'), g.constant(1, 0.8, 0.5)))
  * ```
  */
-export class MaterialGraph extends InputGraph {
+export class MaterialGraph extends CallGraph {
   /** A slab of a closure tree: the closure whose attributes are the wires given (`CLOSURE_OUTPUTS`); returns its rank among the closure nodes. */
   slab(attributes: Partial<Record<ClosureOutput, Pin>>) {
     return this.addClosureNode({ kind: 'slab', attributes: { ...attributes } })
@@ -63,6 +64,7 @@ export class MaterialGraph extends InputGraph {
       ...(this.closureRoot !== undefined && {
         closures: { nodes: structuredClone(this.closureNodes), root: this.closureRoot },
       }),
+      ...(this.functions.size && { functions: functionsToJSON(this.functions) }),
       ...(written.length && { values: Object.fromEntries(written) as GraphData['values'] }),
     }
   }
@@ -72,6 +74,7 @@ export class MaterialGraph extends InputGraph {
     if (!data || !isGraphDomain(data.domain) || !Array.isArray(data.nodes))
       throw graphError('not a saved graph')
     const graph = new MaterialGraph(data.domain)
+    for (const fn of functionsFromJSON(data.functions)) graph.holdFunction(fn)
     for (const node of data.nodes) {
       if (node.id !== graph.nodes.length)
         throw graphError('a saved graph lists its nodes out of order', { node: graph.nodes.length })
@@ -80,12 +83,15 @@ export class MaterialGraph extends InputGraph {
     for (const [name, pin] of Object.entries(data.outputs ?? {})) graph.output(name, pin)
     if (data.closures) graph.restoreClosures(data.closures)
     for (const [name, value] of Object.entries(data.values ?? {})) graph.set(name, value)
+    graph.followCollections()
     return graph
   }
 
-  /** A copy: the same nodes, wires, textures and parameter values. */
+  /** A copy: the same nodes, wires, textures and parameter values, and copies of its functions. It
+   *  holds the values it was copied with: it follows no collection. */
   clone() {
     const graph = new MaterialGraph(this.domain)
+    for (const fn of this.functions.values()) graph.holdFunction(fn.clone(), false)
     for (const node of this.nodes)
       graph.addNode(node.kind, node.props, node.inputs, this.textures.get(node.id))
     for (const [name, pin] of Object.entries(this.outputs)) graph.output(name, pin)

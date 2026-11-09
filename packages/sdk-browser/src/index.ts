@@ -262,6 +262,17 @@ export type {
   TextureSampleOptions,
 } from '../../sdk-core/src/world/material/graph/inputs.ts'
 export type { Wire } from '../../sdk-core/src/world/material/graph/wired.ts'
+export type { CollectionValue } from '../../sdk-core/src/world/material/graph/collections.ts'
+export type {
+  FunctionData,
+  FunctionInputOptions,
+  FunctionInputType,
+  FunctionOutput,
+} from '../../sdk-core/src/world/material/graph/functions.ts'
+export type {
+  GraphNodePreview,
+  GraphNodePreviewOptions,
+} from './materials/graph/preview/previewRun.ts'
 export type { TexelKind } from './materials/texture/floatTexels.ts'
 
 /** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events

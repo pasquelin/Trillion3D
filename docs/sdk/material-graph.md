@@ -18,3 +18,6 @@ output.
 - [Closures: several layers per pixel](material-graph/closures.md)
 - [Compile failures and late joins](material-graph/refusals.md)
 - [Checking a graph, its cost and its nodes](material-graph/check-and-cost.md)
+- [Material functions](material-graph/functions.md)
+- [Instances and parameter collections](material-graph/instances-and-collections.md)
+- [Node previews and readiness](material-graph/previews.md)
