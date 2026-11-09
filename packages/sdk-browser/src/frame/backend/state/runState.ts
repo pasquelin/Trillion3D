@@ -29,6 +29,7 @@ function runCounters(
   | 'imageRevision'
   | 'timedSamples'
   | 'diagnostic'
+  | 'meshEdges'
   | 'diagnosticPixelError'
   | 'lastCamera'
   | 'gpuSelection'
@@ -51,6 +52,7 @@ function runCounters(
     imageRevision: 0,
     timedSamples: 0,
     diagnostic: 'beauty',
+    meshEdges: null,
     diagnosticPixelError: 0,
     lastCamera: undefined,
     gpuSelection: undefined,

@@ -17,6 +17,7 @@ import { disposeLightGridDebug } from '../../lighting/tiles/debug/gridDebug.ts'
 import { disposeTranslucencyVolumeDebug } from '../../lighting/translucency/debug.ts'
 import { disposeCloudShadowDebug } from '../render/encodeCloudShadowDebug.ts'
 import { disposeClusterStats } from '../../lighting/shadows/vsm/debug/clusterStats.ts'
+import { disposeMeshEdges } from '../../visibility/passes/meshEdges.ts'
 import { disposeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { releaseAmbientCubemap } from '../../lighting/deferred/ambientCubemapFrame.ts'
@@ -349,6 +350,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     disposeClipmapStats,
     disposeOitDebug,
     disposeClusterStats,
+    disposeMeshEdges,
     disposeCloudShadowDebug,
     disposeLightGridDebug,
     disposeTranslucencyVolumeDebug,

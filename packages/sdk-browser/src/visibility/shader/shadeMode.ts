@@ -17,6 +17,10 @@ export const DIAGNOSTIC_VIEWS = {
   triangles: { code: 8, reads: 'hash' },
   hlod: { code: 9, reads: 'word' },
   xray: { code: 10 },
+  // The wireframe view's surfaces are a see-through view's background, its transparents' edges the
+  // x-ray's: it takes the x-ray's code. Its opaque edges are a pass of their own
+  // (`../passes/meshEdges.ts`).
+  wireframe: { code: 10 },
   voxels: { code: 11, reads: 'word' },
 } as const satisfies Partial<Record<DiagnosticMode, { code: number; reads?: 'hash' | 'word' }>>
 

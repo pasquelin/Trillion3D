@@ -325,6 +325,30 @@ that moment, while the camera keeps moving and drawing; other views are not froz
 the surfaces, with no depth test; geometry dropped by the frustum, detail levels, HLOD or occlusion
 test is missing.
 
+**Wireframe and mesh edges.** `world.diagnostic.mode = 'wireframe'` draws the edges of every
+triangle the image shows, each in its surface's base colour, over the view's background, no surface
+shaded; the edges a nearer surface hides are left out, as the reference's wireframe of its cluster
+meshes. `world.diagnostic.meshEdges` lays the same edges over whatever view is drawn, as the
+reference's `MeshEdges` over its lit view: `true` in each surface's colour, `{ color, opacity }` one
+colour at an opacity from 0 to 1 (out of range: `TypeError`, nothing changed), `false` or `null`
+none; read back as drawn (`{ color: [r, g, b] | null, opacity }`, the colour as the display shows
+it), kept for every session the world opens. Both draw in one pass over the clusters the cut
+already submitted, the software raster's among them — never a second scene —, after the temporal
+pass and the composition at the display's resolution, unjittered, before the guides: steady in
+motion, sharp at any render scale. A line is its own edge, drawn whole; a see-through surface shows
+its edges in the wireframe view as the x-ray view draws them, and none under `meshEdges`.
+
+```js
+world.diagnostic.mode = 'wireframe' // edges only
+world.diagnostic.mode = 'beauty'
+world.diagnostic.meshEdges = { color: 0xffffff, opacity: 0.6 } // the lit image and its wireframe
+world.diagnostic.meshEdges = false // off: no pass made, compiled or encoded
+```
+
+Cost: none while neither is asked — no pipeline, no buffer, no pass, the software raster's rows
+binned as ever. Asked, one draw of the triangles the cut submitted at the display's size, and the
+software raster's rows binned to the hardware slots as the x-ray view bins them.
+
 Cost: none while unused; the reading code is in the diagnostics chunk, loaded on the first call.
 Each call adds the CPU copy of the cut's lists, plus one device copy of the occlusion verdicts, the
 shadow page table rows and the sampled reflection texels, mapped about one frame later through the

@@ -17,6 +17,11 @@ import type { HlodCellInfo } from '../../diagnostic/world/hlodCellInfo.ts'
 import type { HlodHit } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import {
+  resolveMeshEdges,
+  type MeshEdges,
+  type MeshEdgesOptions,
+} from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 
 /**
  * `world.diagnostic`: the view mode, applied to every session the world opens, and the world's
@@ -89,6 +94,7 @@ function applyTo(state: DiagnosticState, opened: MeasuredWorld) {
   state.sessions++
   if (state.mode !== 'beauty' && !put(state, opened, state.mode)) state.mode = 'beauty'
   if (state.freeze) opened.freezeCut(true)
+  if (state.meshEdges) opened.setMeshEdges(state.meshEdges)
   if (state.hlodCell) opened.showHlodCell(state.hlodCell)
   for (const answer of state.awaiting?.splice(0) ?? []) answer(opened.inspectFrame())
 }
@@ -111,6 +117,8 @@ type DiagnosticState = {
   /** What the world draws now (`DiagnosedWorld`). */
   world: () => DiagnosedWorld
   mode: string
+  /** The edges laid over the view, none by default (`meshEdges`). */
+  meshEdges: MeshEdges | null
   freeze: boolean
   /** The HLOD cell the view shows alone or over the rest, none by default. */
   hlodCell: HlodCellView | null
@@ -138,6 +146,7 @@ const newDiagnosticState = (
   why: createWhyRecord(),
   time: createTimeRecord(),
   mode: 'beauty',
+  meshEdges: null,
   freeze: false,
   awaiting: [],
   sessions: 0,
@@ -178,6 +187,20 @@ function diagnosticHandle(state: DiagnosticState) {
         }
         const session = state.explorer()
         if (!session || put(state, session, next)) state.mode = next
+      },
+      /** The edges of every triangle the image shows, laid over whatever view the mode draws —
+       *  the lit image with its wireframe, as the reference's `MeshEdges` —: `true` in each
+       *  surface's colour, `{ color, opacity }`, or `false` / `null` for none (the default), from
+       *  the next frame; read back as the engine draws them (`MeshEdges`). Kept for every session
+       *  the world opens; an opacity out of 0 to 1 is refused with a `TypeError`, nothing changed.
+       *  Off, no pass is made, compiled or encoded. */
+      get meshEdges(): MeshEdges | null {
+        return state.meshEdges
+      },
+      set meshEdges(edges: MeshEdgesOptions | boolean | null) {
+        state.meshEdges = resolveMeshEdges(edges)
+        state.explorer()?.setMeshEdges(state.meshEdges)
+        state.invalidate()
       },
       /** The page's debug mode (`WorldOptions.debug`): the frames are filed into the CPU step
        *  profile and the frame report only in it, from the next frame. */

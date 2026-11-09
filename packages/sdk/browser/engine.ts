@@ -112,8 +112,8 @@ export type {
   GuideHandle,
   GuideLines,
   GuidePoints,
-  GuideShapeHandle,
   Guides,
+  GuideShapeHandle,
 } from '../../sdk-browser/src/guides/guideSet.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
 export { helper } from '../../sdk-browser/src/api/helperFamily.ts'

@@ -10,6 +10,7 @@ import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
 import { renderSkyMeshes, type PersistentViews } from '../render/encodeSkyMeshes.ts'
 import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
+import { setWebgpuMeshEdges } from '../../visibility/passes/binning.ts'
 import { removeWebgpuView, renderWebgpuView, resizeWebgpuView } from './state/persistentView.ts'
 import {
   backendHostApi,
@@ -67,6 +68,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
       // The diagnostic view changes the table rows and the shading: the scene must be rebuilt.
       run.gate.sceneChanged(CAUSE.diagnosticView)
     },
+    setMeshEdges: (edges) => setWebgpuMeshEdges(rt, edges),
     refreshSceneLights() {
       refreshSceneLights(rt)
     },
