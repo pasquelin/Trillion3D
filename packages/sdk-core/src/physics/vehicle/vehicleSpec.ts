@@ -96,8 +96,12 @@ export interface VehicleSpec {
    *  carry no bars). */
   antiRoll: number
   /** The full-lock turning radius, m; refused on a tracked vehicle, which steers by its
-   *  tracks. */
+   *  tracks, and beside `maxSteerAngle`, which gives the lock directly. @defaultValue 5.5 */
   turnRadius: number
+  /** The steered wheels' greatest angle, radians, in (0, π/2): the lock as ADS and Unreal give
+   *  it, in place of `turnRadius`, which may not be given beside it; `null` reads the lock from
+   *  `turnRadius` and the wheelbase. Refused on a tracked vehicle. @defaultValue null */
+  maxSteerAngle: number | null
   /** Seconds from centre to full lock. */ steerTime: number
   /** The friction the brakes lock the wheels at. */ brakeGrip: number
   /** A car's driven wheels; refused on a motorcycle (its rear wheel drives) and a tracked
@@ -110,8 +114,8 @@ export interface VehicleSpec {
   /** A motorcycle's greatest lean, radians; refused on a car or a tracked vehicle. */
   maxLean: number
   /** Engine peak torque, N·m, whatever the body's mass (Unreal's `MaxTorque`), in place of
-   *  `torquePerKg`, which may not be given beside it; `null` takes `torquePerKg` times the body's
-   *  mass. */
+   *  `torquePerKg`, which may not be given beside it; 0 is no drive, as `torquePerKg: 0`; `null`
+   *  takes `torquePerKg` times the body's mass. @defaultValue null */
   maxTorque: number | null
   /** Every wheel's radius, m; `null` reads each wheel's from its bounds (half its height). */
   wheelRadius: number | null
@@ -130,6 +134,7 @@ const COMMON = {
   suspensionDamping: 0.5,
   antiRoll: 1,
   turnRadius: 5.5,
+  maxSteerAngle: null,
   steerTime: 0.25,
   brakeGrip: 1,
   drive: 'rear',

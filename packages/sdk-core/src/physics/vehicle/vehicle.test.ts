@@ -101,11 +101,13 @@ test('each kind refuses an option it would ignore, saying why, and takes it wher
   refused('tracked', { clutch: 10 })
   refused('tracked', { drive: 'rear' })
   refused('tracked', { turnRadius: 5 })
+  refused('tracked', { maxSteerAngle: 0.5 })
   refused('tracked', { antiRoll: 1 })
   refused('tracked', { maxLean: 0.5 })
   // Each taken by the kind that reads it.
   assert.doesNotThrow(make('car', { clutch: 10, drive: 'all', turnRadius: 5, antiRoll: 1 }))
   assert.doesNotThrow(make('motorcycle', { clutch: 2, turnRadius: 5, maxLean: 0.5 }))
+  assert.doesNotThrow(make('car', { maxSteerAngle: 0.5 }))
   assert.doesNotThrow(make('tracked', { trackTurn: 0.5 }))
 })
 

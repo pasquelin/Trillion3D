@@ -65,6 +65,26 @@ test('the steered wheels’ lock is the angle the turning radius asks of the whe
   assert.equal(wheelsOf(vehicle.car(body, { wheels, turnRadius: 2 })).maxSteer, HALF_PI)
 })
 
+test('maxSteerAngle is the lock itself, in place of the turning radius; out of (0, π/2) or beside it, refused', () => {
+  const { body, wheels } = rig(FOUR)
+  for (const angle of [0.1, 0.5, 1.2]) {
+    const car = vehicle.car(body, { wheels, maxSteerAngle: angle })
+    assert.equal(wheelsOf(car).maxSteer, angle)
+  }
+  const make = (options: object) => () => vehicle.car(body, { wheels, ...options })
+  for (const bad of [0, -0.1, HALF_PI, 2, NaN, Infinity])
+    assert.throws(make({ maxSteerAngle: bad }), /maxSteerAngle in \(0, π\/2\)/)
+  assert.throws(
+    make({ maxSteerAngle: 0.5, turnRadius: 5 }),
+    /turnRadius or maxSteerAngle, not both/,
+  )
+  const bike = rig(BIKE)
+  assert.equal(
+    wheelsOf(vehicle.motorcycle(bike.body, { ...bike, maxSteerAngle: 0.4 })).maxSteer,
+    0.4,
+  )
+})
+
 test('a motorcycle drives its rear wheel; a tracked vehicle its rearmost wheel on each side', () => {
   const bike = rig(BIKE)
   assert.deepEqual(roles(wheelsOf(vehicle.motorcycle(bike.body, bike)).words), [

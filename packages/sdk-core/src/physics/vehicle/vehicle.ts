@@ -3,7 +3,7 @@ import { GRAVITY_PRESETS } from '../options.ts'
 import { MAX_GEARS, TORQUE_POINTS } from './vehicleLayout.ts'
 import { VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { TAU } from '../../../../math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
 
 /**
  * What a driver asks of a vehicle: the pedals and the wheel, as the keys of `world.controls`
@@ -56,16 +56,18 @@ const IGNORED: Readonly<Record<VehicleKind, Partial<Record<keyof VehicleSpec, st
     clutch: 'its engine drives its tracks',
     drive: 'the rearmost wheel of each track drives',
     turnRadius: 'it has no steered wheels, it steers by its tracks',
+    maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
     antiRoll: 'its wheels carry no anti-roll bars',
     maxLean: 'it does not lean',
   },
 }
 
 /** The sizes a vehicle may be given (`VehicleSpec`): `null`, or a finite number above 0. */
-const SIZES = ['maxTorque', 'wheelRadius', 'wheelWidth'] as const
+const SIZES = ['wheelRadius', 'wheelWidth'] as const
 
-/** Throws through `fail` on a size not above 0, on `maxTorque` given beside `torquePerKg` (two
- *  engines), and on a wheel without bounds where a size must be read from them. */
+/** Throws through `fail` on a size not above 0, on a `maxTorque` below 0 (0 is no drive), on
+ *  `maxTorque` given beside `torquePerKg` (two engines), on a `maxSteerAngle` out of (0, π/2) or
+ *  given beside `turnRadius` (two locks), and on a wheel without bounds where a size must be read from them. */
 function refuseSizes(
   { wheels, spec }: Vehicle,
   options: Partial<VehicleSpec>,
@@ -75,7 +77,14 @@ function refuseSizes(
     const value = spec[name]
     if (value !== null && !(value > 0 && value < Infinity)) fail(`a ${name} above 0, or null`)
   }
-  if (spec.maxTorque !== null && options.torquePerKg !== undefined)
+  const { maxTorque, maxSteerAngle } = spec
+  if (maxTorque !== null && !(maxTorque >= 0 && maxTorque < Infinity))
+    fail('a maxTorque of 0 or above, or null')
+  if (maxSteerAngle !== null && !(maxSteerAngle > 0 && maxSteerAngle < HALF_PI))
+    fail('a maxSteerAngle in (0, π/2) radians, or null')
+  if (maxSteerAngle !== null && options.turnRadius !== undefined)
+    fail('turnRadius or maxSteerAngle, not both')
+  if (maxTorque !== null && options.torquePerKg !== undefined)
     fail('torquePerKg or maxTorque, not both')
   const unread = spec.wheelRadius === null || spec.wheelWidth === null
   if (unread && wheels.some((wheel) => wheel.localBounds()?.isEmpty() ?? true))
