@@ -8,6 +8,7 @@ import type { LightShaftParameters } from './lightShaftSettings.ts'
 import type { LightCloudShadowParameters } from './lightCloudShadowSettings.ts'
 import type { LightShadowParameters } from './lightShadowSettings.ts'
 import type { LightContactShadowParameters } from './lightContactShadowSettings.ts'
+import type { LightSourceParameters } from './lightSourceSettings.ts'
 
 /** What a page may pass to a light member. */
 export interface LightParameters
@@ -16,7 +17,8 @@ export interface LightParameters
     LightShaftParameters,
     LightCloudShadowParameters,
     LightShadowParameters,
-    LightContactShadowParameters {
+    LightContactShadowParameters,
+    LightSourceParameters {
   /** The light's colour. */
   color?: ColorInput
   /** How strong the light is: lux for a directional light, a number in `intensityUnits` for a
@@ -71,6 +73,23 @@ export interface LightParameters
   inverseExposureBlend?: number
   /** Point, spot and rect only: the distance from a perspective view, in metres, past which the light is left out; 0, the default, no limit. */
   maxDrawDistance?: number
+  /** Point, spot and rect only: the distance before `maxDrawDistance`, in metres, over which the light and its shadow fade out; 0, the
+   *  default, cuts it whole. */
+  maxDistanceFadeRange?: number
+  /** The factor on the constant depth bias of the light's classic shadow, 0 to 4; 0.5 by default. */
+  shadowBias?: number
+  /** The factor on the slope depth bias of the light's classic shadow, 0 to 4; 0.5 by default. */
+  shadowSlopeBias?: number
+  /** How much the light's classic shadow's filter is sharpened, 0 to 1; 0 by default. */
+  shadowSharpen?: number
+  /** Rect only: the angle of its barn doors from the face's normal, in degrees, 0 to 90; 88 by default, flat. */
+  barnDoorAngle?: number
+  /** Rect only: the length of its barn doors, in metres; 0.2 by default. */
+  barnDoorLength?: number
+  /** Beside an `iesProfile`: the profile's brightness, its greatest candela; 0, the default, for none. */
+  iesBrightness?: number
+  /** Beside an `iesProfile` and `useIesBrightness`: the factor on the profile's brightness; 1 by default. */
+  iesBrightnessScale?: number
   /** Directional source angular radius, in radians. */
   angularRadius?: number
   /** Directional only: the soft angle of the source's disk, in degrees from 0 up to 180: it widens the highlight the sun leaves on a

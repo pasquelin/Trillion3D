@@ -86,6 +86,25 @@ test('the lights are drawn from the farthest to the nearest, the directional one
   const slotOf = (at: number) => held.data[at * LIGHT_SHAPE_INSTANCE_FLOATS + 15]
   assert.deepEqual([0, 1, 2, 3].map(slotOf), [1, 5, 3, 0])
   assert.equal(held.data[3], 5, 'the range follows the place')
+  const doors = (at: number) => [11, 14].map((k) => held.data[at * LIGHT_SHAPE_INSTANCE_FLOATS + k])
+  const flat = [Math.fround(Math.cos((88 * Math.PI) / 180)), Math.fround(0.2)]
+  assert.deepEqual(doors(2), flat, 'a rect whose doors shade nothing: the reference’s flat ones')
+  // The rect's own doors, where they shade: their cosine and their length, as its lanes hold them.
+  const packed = packedLights(lights)
+  const rect = SCENE_LIGHT_HEADER_FLOATS + 3 * SCENE_LIGHT_FLOATS
+  packed[rect + LIGHT_FIELD.barnDoorCosine] = 0.5
+  packed[rect + LIGHT_FIELD.barnDoorLength] = 0.75
+  packed[SCENE_LIGHT_HEADER_FLOATS + LIGHT_FIELD.barnDoorCosine] = 0.25
+  lightShapeInstances(
+    packed,
+    (slot) => lights[slot][0],
+    lights.length,
+    [0, 0, 0],
+    () => true,
+    held,
+  )
+  assert.deepEqual(doors(2), [0.5, 0.75], 'a rect’s own doors')
+  assert.deepEqual(doors(3), flat, 'a point’s lanes are not doors')
 })
 
 test('the vertex stages place a point light’s sphere, a spot’s cone and a rectangle’s box about the light, and the fragment is faint', () => {

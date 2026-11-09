@@ -12,9 +12,12 @@
  * The decision is made once for each light and each view, here, on the CPU: `drawLights` writes it into the kind word of every
  * light (`LIGHT_UNDRAWN_SHIFT`) and sends the words that changed, and every pass that walks the lights of a view reads that bit —
  * the light grid's lists leave the light out, the all-lights walk skips it (`lightUndrawn`) — while the shadows' plan asks
- * `lightDrawn` itself.
+ * `lightDrawn` itself. A light that names a fade range before its draw distance (`maxDistanceFadeRange`) has its strength scaled by
+ * the share the view leaves it (`lightFade`) in the same pass: its light and its shadow fade out together, and every pass reads the
+ * scaled strength; the others' strength lanes are never touched.
  */
 import {
+  DRAW_FADE_RANGE,
   DRAW_FARTHEST,
   DRAW_LANES,
   DRAW_SHARE,
@@ -22,7 +25,11 @@ import {
   baseOf,
 } from '../../../sdk-core/src/scene/light/fields.ts'
 import { LIGHT_KIND, SCENE_LIGHT_FLOATS } from '../../../sdk-core/src/scene/light/contracts.ts'
-import { coneSphereAlong, inDrawRange } from '../../../sdk-core/src/scene/light/drawRange.ts'
+import {
+  coneSphereAlong,
+  drawFade,
+  inDrawRange,
+} from '../../../sdk-core/src/scene/light/drawRange.ts'
 import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import { createChangedRuns } from '../geometry/residency/ranges.ts'
 import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
@@ -67,7 +74,31 @@ export const lightDrawViewOf = (
  *  its position, a spot's the centre of the sphere that holds its cone. */
 export function lightDrawn(slot: number, view?: LightDrawView) {
   if (!view) return true
-  const { packed, draw } = view.lights
+  const { draw } = view.lights
+  return inDrawRange(
+    boundDistanceSquared(slot, view),
+    draw[slot * DRAW_LANES + DRAW_SHARE],
+    draw[slot * DRAW_LANES + DRAW_FARTHEST],
+    view.factor,
+  )
+}
+
+/** @internal The share of its strength the view `view` (none: an orthographic one, which draws every light whole) leaves the light of slot
+ *  `slot` by its fade before its draw distance (`drawFade`), on the distance `lightDrawn` measures. */
+export function lightFade(slot: number, view?: LightDrawView) {
+  if (!view) return 1
+  const { draw } = view.lights
+  return drawFade(
+    boundDistanceSquared(slot, view),
+    draw[slot * DRAW_LANES + DRAW_FARTHEST],
+    draw[slot * DRAW_LANES + DRAW_FADE_RANGE],
+  )
+}
+
+/** The squared distance from the view's eye to the centre of the bounding sphere of the light of slot `slot`: its position, a spot's
+ *  the centre of the sphere that holds its cone. */
+function boundDistanceSquared(slot: number, view: LightDrawView) {
+  const { packed } = view.lights
   const base = baseOf(slot)
   const at = base + LIGHT_FIELD.position
   let x = packed[at],
@@ -86,12 +117,7 @@ export function lightDrawn(slot: number, view?: LightDrawView) {
   const dx = x - view.eye[0],
     dy = y - view.eye[1],
     dz = z - view.eye[2]
-  return inDrawRange(
-    dx * dx + dy * dy + dz * dz,
-    draw[slot * DRAW_LANES + DRAW_SHARE],
-    draw[slot * DRAW_LANES + DRAW_FARTHEST],
-    view.factor,
-  )
+  return dx * dx + dy * dy + dz * dz
 }
 
 /** What the decision was last made for: the view's eye and factor, the light table's epoch and count; and the slots whose word
@@ -144,8 +170,16 @@ export function drawLights(
   state.eye[0] = eye[0]
   state.eye[1] = eye[1]
   state.eye[2] = eye[2]
-  for (let slot = 0; slot < count; slot++)
+  const { draw } = store
+  for (let slot = 0; slot < count; slot++) {
     if (store.assignDrawn(slot, lightDrawn(slot, view))) state.changed.mark(slot)
+    // Only a light that fades before its draw distance has its strength scaled: the others' lanes are never read here.
+    if (
+      draw[slot * DRAW_LANES + DRAW_FADE_RANGE] > 0 &&
+      store.assignFade(slot, lightFade(slot, view))
+    )
+      state.changed.mark(slot)
+  }
   if (buffer) sendDrawn(device, buffer, store, state.changed)
   else state.changed.clear()
   return true

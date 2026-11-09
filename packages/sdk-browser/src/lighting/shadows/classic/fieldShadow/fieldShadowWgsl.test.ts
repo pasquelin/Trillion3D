@@ -2,6 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { WATER_TILE_PIXELS } from '../../../../blend/water/waterLayout.ts'
 import {
   FIELD_SHADOW_GROUP,
@@ -40,4 +41,28 @@ test('the water trace walks the list of tiles in rows and reaches the texel past
   const scene = fieldShadowTraceProgram()
   assert.match(scene, /global_invocation_id/)
   assert.doesNotMatch(scene, /waterTiles/)
+})
+
+test('the cascade’s visibility fades out to the light from the sun shadow’s fade-out depth to the cascade’s end, none where they meet', () => {
+  const at = (depth: number, fadeNear: number) =>
+    shaderRun<{ fieldVisibilityAt: (pixel: number[]) => number }>(
+      fieldShadowUpsampleProgram(),
+      ['fieldVisibilityAt'],
+      {
+        fieldDepthAt: () => depth,
+        fieldTexel: () => [0.2, 0],
+        params: {
+          sizes: [0, 0, 1, 0],
+          window: [0, 0, 8, 8],
+          range: [0, 100, 0, 0],
+          forward: [0, 0, 1, fadeNear],
+          fade: [1000, 0, -1, 1],
+        },
+      },
+    ).fieldVisibilityAt([1, 1])
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`)
+  near(at(95, 100), 0.2)
+  near(at(80, 90), 0.2)
+  near(at(95, 90), 0.6)
+  near(at(100, 90), 1)
 })

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
 import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
-import { CLASSIC_VEC4S, classicBiasWord, writeClassicView } from './classicView.ts'
+import { CLASSIC_VEC4S, writeClassicView } from './classicView.ts'
 
 test('the block holds a sun a slot, the biases and the view’s words, in the shader’s units', () => {
   const out = new Float32Array(4 * CLASSIC_VEC4S + 4)
@@ -21,12 +21,4 @@ test('the block holds a sun a slot, the biases and the view’s words, in the sh
   assert.ok(Math.abs(out[at + 76]! - 10 * VSM_UNIT_PER_CM) < 1e-6)
   // The words past the block are untouched.
   assert.equal(out[2 + 4 * CLASSIC_VEC4S], 0)
-})
-
-test('a light’s two bias factors pack in a word, 16 bits each over 0 to 4', () => {
-  const word = classicBiasWord(1, 2)
-  assert.equal(word & 0xffff, 16384)
-  assert.equal(word >>> 16, 32768)
-  assert.equal(classicBiasWord(), classicBiasWord(0.5, 0.5))
-  assert.equal(classicBiasWord(9, -1), 0x0000ffff)
 })

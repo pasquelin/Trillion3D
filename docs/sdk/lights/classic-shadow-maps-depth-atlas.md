@@ -10,6 +10,18 @@ With `shadowVirtualEnable: false` the lights' classic shadow maps are drawn into
 
 The atlas is drawn into only while the maps are classic.
 
+Each light filters its classic shadow with three numbers of its own, saved with the world, refused out
+of range (`INVALID_SCENE_LIGHT`) and read by no virtual shadow map, which places its own bias (as in
+the reference):
+
+- `shadowBias` (`0.5`, 0 to 4): factor on the constant depth bias; more pushes the shadow off its
+  casters, against a surface shadowing itself.
+- `shadowSlopeBias` (`0.5`, 0 to 4): factor on the bias a surface grazing the light takes.
+- `shadowSharpen` (`0`, 0 to 1): narrows the filtered penumbra around its middle,
+  `saturate((s - 0.5) * (shadowSharpen * 7 + 1) + 0.5)`; `0` leaves it as filtered.
+
+The three ride in the light's existing bias word: a light that keeps them costs nothing more.
+
 ```js
 const world = createWorld('viewer', { shadowVirtualEnable: false }) // classic maps, drawn into the atlas
 world.shadows = { shadowCsmCaching: true } // cascades reuse the pages they still cover as they slide
@@ -17,4 +29,8 @@ world.shadows = { shadowCsmScrollingOverlapAreaThrottle: 0.5, shadowMaxCsmScroll
 world.shadows = { shadowMaxSpotCacheUpdatesPerFrame: 2 } // at most two spot lights change their resolution a frame
 world.shadows = { shadowCachedCastFromMovable: false } // movable casters leave the point and spot lights' shadows
 world.shadows = { shadowWholeSceneCacheMb: 300 } // a larger atlas: more room for the lights' tiles
+const lamp = light.spot({ intensity: 30, distance: 15, castShadow: true })
+lamp.shadowBias = 1 // the shadow pushed further off the surfaces that cast it
+lamp.shadowSharpen = 0.5 // a penumbra four and a half times narrower round its middle
+world.addLight({ id: 'key', kind: 'point', position: [0, 3, 0], range: 12, castsShadow: true, shadowSlopeBias: 2 })
 ```

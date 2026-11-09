@@ -6,8 +6,8 @@
  * - a sphere is sampled by solid angle: the cone it fills from the point, by a concentric map of the disk, the ray ending at the sphere's near face
  *   (by area, over its whole surface, where the point is inside it);
  * - a sun is a cone about its direction, as far as a ray goes (`RAY_MAX_DISTANCE`);
- * - a rectangle is sampled over the spherical rectangle it makes from the point (uniform in solid angle; by area where that is tiny), a sample
- *   behind it invalid;
+ * - a rectangle is sampled over the spherical rectangle the part of its face its barn doors leave the point makes (uniform in solid angle; by
+ *   area where that is tiny), a sample behind it invalid, a face its doors hide whole its centre;
  * - a tube is sampled by solid angle over the smaller of the rectangle and the cone that bound it, a sample that misses the tube invalid.
  * An invalid sample is replaced by the light's centre, as a sample the draw cannot lose must still estimate a shadow (forcing it occluded would add noise
  * where nothing is shadowed, forcing it visible would leak light where something is).
@@ -19,6 +19,7 @@ import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
 import { lightTraits } from '../direct/lightReachWgsl.ts'
 import { RAY_MAX_DISTANCE } from './lightSamplerWgsl.ts'
+import { RECT_BARN_DOORS_WGSL } from '../direct/rectBarnDoorsWgsl.ts'
 
 /** `sqrtOneMinus(x)`: the root of one less `x`, a series where `x` is small. */
 const SQRT_ONE_MINUS_WGSL = wgslBlock(
@@ -95,6 +96,7 @@ export const LIGHT_TRACE_WGSL = wgslBlock(
     sampleSphericalRect,
     sampleCone,
     PI,
+    RECT_BARN_DOORS_WGSL,
   ],
   `fn lightSampleTrace(rank:u32,P:vec3f,uv:vec2f)->vec4f{
  let light=directLights.items[rank];
@@ -109,9 +111,13 @@ export const LIGHT_TRACE_WGSL = wgslBlock(
   let n=light.directionCone.xyz;
   let a0=normalize(u);
   let a1=normalize(cross(u,n));
-  let r=buildSphericalRect(toLight,a0,a1,n,vec2f(length(u),light.shape.w));
+  // The part of the face its barn doors leave the point: the whole face where they shade nothing.
+  let shown=rectShownSpan(toLight,n,u,a1*light.shape.w,light.traits.yz);
+  if(!(shown.z*shown.w>0.0)){return centre;}
+  let r=buildSphericalRect(toLight+a0*shown.x+a1*shown.y,a0,a1,n,shown.zw);
   let s=sampleSphericalRect(uv,r);
-  return select(centre,vec4f(s.direction,s.distance),dot(s.direction,n)>=0.0);
+  // A sample a point in front of the face sees goes against the way the face shines.
+  return select(centre,vec4f(s.direction,s.distance),dot(s.direction,n)<=0.0);
  }
  let radius=light.shape.x;
  if(tubeHalfLengthOf(light)>0.0){

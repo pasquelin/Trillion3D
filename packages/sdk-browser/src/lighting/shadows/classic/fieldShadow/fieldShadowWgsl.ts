@@ -51,7 +51,8 @@ const DEPTH_EPSILON = '1.0e-6'
  *
  * THE UPSAMPLE (`fieldShadowUpsample`, a thread a pixel of the window): the four traced texels around the pixel weighed by the pixel's bilinear weights, by 1 over the distance
  * of their depth from the pixel's and by whether they were traced — a texel out of the cascade's range counts only if it is shadowed —; faded to 1 over the far fade and
- * from 1 over the near one, then laid into the sun's layer of the masks by the minimum.
+ * from 1 over the near one, then to 1 again over the sun's shadow's fade-out (`shadowDistanceFadeoutFraction`, from `params.forward.w` to the cascade's end), then laid
+ * into the sun's layer of the masks by the minimum.
  */
 const PARAMS_WGSL = wgslBlock(
   'FIELD_SHADOW_PARAMS_WGSL',
@@ -183,7 +184,11 @@ fn fieldVisibilityAt(pixel:vec2u)->f32{
   visibility=fieldTexel(vec2i(pixel-params.window.xy)).x;
  }
  visibility=mix(1.0,visibility,1.0-saturate((depth-params.fade.x)*params.fade.y));
- return mix(1.0,visibility,saturate((depth-params.fade.z)*params.fade.w));
+ visibility=mix(1.0,visibility,saturate((depth-params.fade.z)*params.fade.w));
+ // The sun's shadow fades out to its cascade's end from the depth \`forward.w\` (\`shadowDistanceFadeoutFraction\`), none where the two meet.
+ let fadeout=params.range.y-params.forward.w;
+ if(fadeout>0.0){visibility=mix(visibility,1.0,saturate((depth-params.forward.w)/fadeout));}
+ return visibility;
 }`,
 )
 

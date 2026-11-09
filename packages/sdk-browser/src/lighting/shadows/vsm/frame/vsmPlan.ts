@@ -462,6 +462,7 @@ export function projectionLight(
       sourceRadius: Math.sin(light.angularRadius ?? LIGHT_SETTINGS.sunAngularRadius),
       shadowBias: light.shadowBias,
       shadowSlopeBias: light.shadowSlopeBias,
+      shadowSharpen: light.shadowSharpen,
     }
   // A shadowed point, spot or rectangle holds its position and range, a spot its cone
   // (`validateSceneLight`), the outer one the lighting lights it by (`spotConesOf`).
@@ -473,6 +474,7 @@ export function projectionLight(
     sourceRadius: sourceRadiusOf(light),
     shadowBias: light.shadowBias,
     shadowSlopeBias: light.shadowSlopeBias,
+    shadowSharpen: light.shadowSharpen,
   }
   return light.kind === 'spot'
     ? { ...local, type: 'spot', coneAngle: spotConesOf(light)[1] }

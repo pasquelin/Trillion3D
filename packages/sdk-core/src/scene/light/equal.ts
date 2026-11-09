@@ -7,6 +7,8 @@ import {
   diffuseShareOf,
   inverseExposureBlendOf,
   maxDrawDistanceOf,
+  maxDistanceFadeRangeOf,
+  DEFAULT_SHADOW_BIAS,
   fogScatteringOf,
   forwardShadingPriorityOf,
   intensityOf,
@@ -35,6 +37,7 @@ import { sameLightShadow } from './lightShadow.ts'
 import { sameLightContactShadow } from './lightContactShadow.ts'
 import { sameLightProfile } from './lightProfile.ts'
 import { sameSourceTexture } from './lightSourceTexture.ts'
+import { sameBarnDoor } from './lightBarnDoor.ts'
 
 /** Two optional contract vectors: both absent, or identical component by component. */
 const sameVector = (a: readonly number[] | undefined, b: readonly number[] | undefined) =>
@@ -98,6 +101,7 @@ function sameKindAndShares(a: SceneLight, b: SceneLight) {
     specularShareOf(a) === specularShareOf(b) &&
     inverseExposureBlendOf(a) === inverseExposureBlendOf(b) &&
     maxDrawDistanceOf(a) === maxDrawDistanceOf(b) &&
+    maxDistanceFadeRangeOf(a) === maxDistanceFadeRangeOf(b) &&
     sameVector(a.color, b.color)
   )
 }
@@ -113,8 +117,9 @@ function sameShadowing(a: SceneLight, b: SceneLight) {
     (a.castHairDeepShadow ?? false) === (b.castHairDeepShadow ?? false) &&
     (a.castTranslucentShadows ?? true) === (b.castTranslucentShadows ?? true) &&
     (a.hairDeepShadowLayerDistribution ?? 0.5) === (b.hairDeepShadowLayerDistribution ?? 0.5) &&
-    (a.shadowBias ?? 0.5) === (b.shadowBias ?? 0.5) &&
-    (a.shadowSlopeBias ?? 0.5) === (b.shadowSlopeBias ?? 0.5)
+    (a.shadowBias ?? DEFAULT_SHADOW_BIAS) === (b.shadowBias ?? DEFAULT_SHADOW_BIAS) &&
+    (a.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS) === (b.shadowSlopeBias ?? DEFAULT_SHADOW_BIAS) &&
+    (a.shadowSharpen ?? 0) === (b.shadowSharpen ?? 0)
   )
 }
 
@@ -151,7 +156,8 @@ function sameShape(a: SceneLight, b: SceneLight) {
     sameVector(a.direction, b.direction) &&
     sameVector(a.right, b.right) &&
     sameVector(a.emitterAxis, b.emitterAxis) &&
-    sameVector(a.size, b.size)
+    sameVector(a.size, b.size) &&
+    sameBarnDoor(a, b)
   )
 }
 
