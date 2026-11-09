@@ -6,7 +6,6 @@
 use super::super::geom::{GeomParam, Geometry};
 use super::super::TOPOLOGY_INVALID;
 use super::Part;
-use crate::plugins::scene::cancel;
 use crate::plugins::scene::convert::Vertices;
 use crate::plugins::scene::corners::{gltf_uv, Corners};
 use crate::{CompilerError, Result};
@@ -40,7 +39,9 @@ impl Builder {
             self.0
                 .corner(key, point(geometry, corner), |out| push(geometry, key, out));
         }
-        self.0.cut(cancelled, false).ok_or_else(cancel::refusal)?;
+        self.0
+            .cut(cancelled, false)
+            .ok_or_else(crate::CompilerError::cancelled)?;
         Ok(self.0.uncut == before)
     }
 

@@ -61,12 +61,11 @@ pub(super) fn expand(g: &mut Value, binary: Binary, budget: &Budget<'_>) -> Resu
                 &mut decoded,
             )
             .map_err(|e| {
-                let code = if e.kind() == draco_core::ErrorKind::LimitExceeded {
-                    "RAM_ADMISSION_BUDGET_EXCEEDED"
-                } else {
-                    "INVALID_SOURCE"
-                };
-                CompilerError::new(code, format!("Draco decoding failed: {e}"))
+                let message = format!("Draco decoding failed: {e}");
+                match e.kind() == draco_core::ErrorKind::LimitExceeded {
+                    true => CompilerError::over_budget(message),
+                    false => CompilerError::new("INVALID_SOURCE", message),
+                }
             })?;
         budget.admit(out.len())?;
         layout::validate(g, &primitive, &decoded, mode)?;

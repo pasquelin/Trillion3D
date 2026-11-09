@@ -20,10 +20,10 @@ impl Out {
     /// take the binary, which held `held`, past its room.
     pub(super) fn fit(&self, kind: &str, name: &str, held: usize, adding: usize) -> Result<()> {
         if held.saturating_add(adding) > self.room {
-            return Err(refused(
-                "blend-too-large",
-                format!("blend: {kind} {name} needs {adding} bytes, and the scene binary already holds {held} of the {} bytes this job's RAM budget (ramBudgetMb) leaves it once the file is open", self.room),
-            ));
+            return Err(too_large(format!(
+                "blend: {kind} {name} needs {adding} bytes, and the scene binary already holds {held} of the {} bytes this job's RAM budget (ramBudgetMb) leaves it once the file is open",
+                self.room
+            )));
         }
         Ok(())
     }

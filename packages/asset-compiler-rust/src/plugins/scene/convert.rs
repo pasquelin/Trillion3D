@@ -22,7 +22,7 @@ use trillion3d_page_codec::MAX_UV_SETS;
 const PROGRESS_INTERVAL_BYTES: u64 = 8 * 1024 * 1024;
 fn import_error(error: &ufbx::Error) -> CompilerError {
     if error.type_ == ufbx::ErrorType::Cancelled {
-        return crate::plugins::scene::cancel::refusal();
+        return CompilerError::cancelled();
     }
     let code = match error.type_ {
         ufbx::ErrorType::UnsupportedVersion => "IMPORT_UNSUPPORTED_VERSION",

@@ -25,8 +25,7 @@ const NOTHING: Cost = Cost {
 type Outcome = std::result::Result<bake::Baked, (&'static str, usize)>;
 
 fn refused() -> CompilerError {
-    CompilerError::new(
-        "RAM_ADMISSION_BUDGET_EXCEEDED",
+    CompilerError::over_budget(
         "Texture working set and retained mip tails exceed the job RAM allowance",
     )
 }

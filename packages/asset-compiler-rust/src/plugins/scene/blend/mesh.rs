@@ -66,10 +66,9 @@ pub(super) fn read(mesh: &At<'_>, name: &str, room: usize) -> Result<Geometry> {
     let edges = mesh.int("totedge", 0).max(0) as usize;
     let needed = announced_bytes(vertices, corner_count, edges);
     if needed > room {
-        return Err(refused(
-            "blend-too-large",
-            format!("blend: mesh {name} announces {vertices} vertices, {corner_count} corners and {edges} edges, at least {needed} bytes, past the {room} bytes this job's RAM budget (ramBudgetMb) leaves the scene binary"),
-        ));
+        return Err(too_large(format!(
+            "blend: mesh {name} announces {vertices} vertices, {corner_count} corners and {edges} edges, at least {needed} bytes, past the {room} bytes this job's RAM budget (ramBudgetMb) leaves the scene binary"
+        )));
     }
     let table = attrs::attributes(mesh);
     let positions = named(&table, "position", attrs::POINT, attrs::FLOAT3)

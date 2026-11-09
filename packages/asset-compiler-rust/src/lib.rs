@@ -51,8 +51,6 @@ pub const STREAM_BUNDLE_BYTES: usize = 128 * 1024;
 pub const STRUCTURE_VERSION: u32 = 1;
 /// The root of the manifest, of fixed size: its pages lie beside it (`compiler/pages/manifest.rs`).
 pub const MANIFEST_FILE: &str = "clusters.json";
-/// Code of a job stopped on a cancel request: what the batch counts and the event reports.
-pub const CANCELLED: &str = "CANCELLED";
 /// The file that names a directory's product — a source, a converted scene, a published scope:
 /// one name for every writer and reader.
 pub const MANIFEST_POINTER: &str = "manifest.json";
@@ -130,7 +128,7 @@ use compiler::cache::prune::*;
 pub use compiler::cache::publish::scope_pointer;
 use compiler::cache::publish::{publish, Publication};
 use compiler::cache::storage::*;
-pub use compiler::error::{CompilerError, Result};
+pub use compiler::error::{CompilerError, Result, Scope, CANCELLED, OVER_BUDGET};
 use compiler::lights::stage_scene_lights;
 use compiler::materials::textures::*;
 use compiler::materials::*;

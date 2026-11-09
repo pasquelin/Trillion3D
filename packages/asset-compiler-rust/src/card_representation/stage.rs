@@ -132,7 +132,7 @@ pub(crate) fn build_mesh_cards(inputs: &CardInputs<'_>) -> Result<Vec<PlacedCard
                 &inputs.settings[mesh.source],
                 inputs.cancelled,
             ) else {
-                return Err(cancel::refusal());
+                return Err(crate::CompilerError::cancelled());
             };
             derived.put(memo::KIND, key, &memo::encode(&cards));
             Ok((key, Some(Arc::new(cards))))

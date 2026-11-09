@@ -266,7 +266,7 @@ pub(crate) fn scoped<T>(
     let scopes = device.gpu.scopes();
     let done = work();
     match scopes.pop() {
-        Some(_) if matches!(&done, Err(e) if e.code == crate::CANCELLED) => done,
+        Some(_) if matches!(&done, Err(e) if e.stops_job()) => done,
         Some(error) => Err(failed(error)),
         None => done,
     }

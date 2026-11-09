@@ -79,7 +79,7 @@ impl Project {
             true
         });
         if !complete {
-            return Err(crate::plugins::scene::cancel::refusal());
+            return Err(crate::CompilerError::cancelled());
         }
         Ok(project)
     }

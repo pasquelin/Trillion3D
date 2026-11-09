@@ -40,11 +40,7 @@ pub(super) fn textures_and_fields(
     // A budget that holds the textures alone but not the fields beside them bakes them after the
     // fields, alone, as it always did: the same bytes, refused only where they were refused.
     let textures = match textures {
-        Err(refused)
-            if beside > 0
-                && distance.is_ok()
-                && refused.code == "RAM_ADMISSION_BUDGET_EXCEEDED" =>
-        {
+        Err(refused) if beside > 0 && distance.is_ok() && refused.scope() == Scope::Budget => {
             stage_textures(&built.pool, &texture_stage(job, built, 0), progress)
         }
         textures => textures,

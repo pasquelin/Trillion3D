@@ -38,10 +38,9 @@ fn truncated() -> CompilerError {
 /// stops one byte past it: the refusal names that byte count as the least the file needs.
 fn within(length: usize, ceiling: usize) -> Result<()> {
     if length > ceiling {
-        return Err(refused(
-            "blend-too-large",
-            format!("blend: unpacking this file needs at least {length} bytes, past the {ceiling}-byte RAM budget of this job (ramBudgetMb); raise it, or save the file uncompressed: a bare file is read in place"),
-        ));
+        return Err(too_large(format!(
+            "blend: unpacking this file needs at least {length} bytes, past the {ceiling}-byte RAM budget of this job (ramBudgetMb); raise it, or save the file uncompressed: a bare file is read in place"
+        )));
     }
     Ok(())
 }

@@ -130,21 +130,22 @@ pub(super) fn pick(
     let shared_nodes = mesh_share::share_identical_meshes(g, bin, &rules);
     nodes::check_acyclic(g)?;
     let (scene_nodes, hidden) = nodes::scene_nodes(g)?;
-    // A scene that shows a groom needs no mesh: the selection finds none, and keeps none.
-    let grooms = strands
-        .iter()
-        .any(|one| one.is_shown(&scene_nodes, &hidden));
     let select::NodeSelection {
         chosen,
         selected_triangles,
         meshes,
         mesh_map,
-    } = match select::select_nodes(o, g, &scene_nodes) {
-        Err(refusal) if grooms && refusal.code == "IMPORT_EMPTY" => {
-            select::NodeSelection::default()
-        }
-        selected => selected?,
+    } = select::select_nodes(o, g, &scene_nodes)?;
+    // The one test of an empty scene: one that shows a groom needs no mesh.
+    let grooms = || {
+        strands
+            .iter()
+            .any(|one| one.is_shown(&scene_nodes, &hidden))
     };
+    if chosen.is_empty() && !grooms() {
+        let refusal = "No visible mesh instance in the source";
+        return Err(CompilerError::new("IMPORT_EMPTY", refusal));
+    }
     // The fallback meshes an instanced layer without a cluster DAG stands its objects on join the
     // meshes compiled, after the others (`source/fallback.rs`).
     let mut meshes = meshes;

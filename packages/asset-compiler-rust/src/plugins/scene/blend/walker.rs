@@ -109,7 +109,7 @@ impl Scene<'_> {
         let room = self.out.room.saturating_sub(self.out.scene.bin.bytes.len());
         let geometry = mesh::read(mesh, &name, room)?;
         let normals = normals::corners(&geometry.surface(), self.cancelled)
-            .ok_or_else(cancel::refusal)?
+            .ok_or_else(crate::CompilerError::cancelled)?
             .normals;
         self.out.scene.count("normalsComputed", 1);
         let slots = self.slots(mesh)?;

@@ -73,7 +73,7 @@ fn progress_of(job: &str) -> impl Fn(Value) + Sync + '_ {
 /// The event of job `id`'s failure `error`, `started` when it began: cancelled or an error.
 fn failed(error: &CompilerError, id: &str, started: Instant) {
     let mut event = error_value(error);
-    event["event"] = json!(if error.code == trillion3d_compiler::CANCELLED {
+    event["event"] = json!(if error.scope() == trillion3d_compiler::Scope::Cancelled {
         "cancelled"
     } else {
         "error"
@@ -179,7 +179,7 @@ fn main() -> std::process::ExitCode {
                 Ok(code) => code,
                 Err(message) => {
                     let code = "INVALID_BATCH";
-                    let refusal = error_value(&CompilerError { code, message });
+                    let refusal = error_value(&CompilerError::new(code, message));
                     let mut event = refusal.clone();
                     event["event"] = json!("error");
                     emit(event, "*");

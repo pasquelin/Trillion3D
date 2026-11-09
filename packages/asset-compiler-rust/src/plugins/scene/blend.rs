@@ -91,6 +91,16 @@ fn refused(code: &'static str, message: impl Into<String>) -> CompilerError {
     CompilerError::new(code, message)
 }
 
+/// The code of a file past the job's RAM budget (`too_large`).
+const TOO_LARGE: &str = "blend-too-large";
+
+/// The refusal of a file whose reading goes past the job's RAM budget: the budget's, under the
+/// driver's code, it stops the job whatever model meets it (`CompilerError::over_budget_as`), so a
+/// world never holds a model or not by its budget and its actors' order.
+pub(super) fn too_large(message: impl Into<String>) -> CompilerError {
+    CompilerError::over_budget_as(TOO_LARGE, message)
+}
+
 impl Plugin for Blend {
     fn name(&self) -> &'static str {
         NAME

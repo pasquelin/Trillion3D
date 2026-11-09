@@ -106,7 +106,7 @@ pub(crate) fn cache_key(
         material["lightProfiles"] = json!(profiles);
     }
     // The `.vdb` files the scene's nodes cite, only when some do: a scene citing none keeps its key.
-    let volumes = crate::sparse_volume::linked_volumes(&loaded.g, image_root);
+    let volumes = crate::sparse_volume::linked_volumes(&loaded.g, image_root)?;
     if !volumes.is_empty() {
         material["sparseVolumes"] = json!(volumes);
     }

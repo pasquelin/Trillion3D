@@ -27,10 +27,10 @@ pub(crate) struct SparseVolumeInputs<'a> {
 }
 
 /// The volume each node of `g` cites, with the fingerprint of every file of its sequence: what the
-/// cache key holds of them. A file that is not there has none.
-pub(crate) fn linked_volumes(g: &Value, root: &Path) -> Vec<Value> {
-    let nodes = crate::support::json::array(g, "nodes");
-    nodes
+/// cache key holds of them. A file that is not there has none. `Err` when the nodes are no array.
+pub(crate) fn linked_volumes(g: &Value, root: &Path) -> Result<Vec<Value>> {
+    let nodes = crate::compiler::validate::values(g, "nodes")?;
+    let volumes = nodes
         .iter()
         .filter_map(|node| node["extensions"][EXTENSION]["uri"].as_str())
         .map(|uri| {
@@ -41,7 +41,8 @@ pub(crate) fn linked_volumes(g: &Value, root: &Path) -> Vec<Value> {
                 .collect();
             json!({"uri": uri, "sha256": shas})
         })
-        .collect()
+        .collect();
+    Ok(volumes)
 }
 
 /// The files `uri` names, a whole sequence where its name ends with a number.
@@ -115,7 +116,7 @@ pub(crate) fn write_sparse_volumes(
     directory: &Path,
     progress: &(impl Fn(Value) + Sync),
 ) -> Result<Option<(Product, Value)>> {
-    let nodes = crate::support::json::array(inputs.g, "nodes");
+    let nodes = crate::compiler::validate::values(inputs.g, "nodes")?;
     let cited: Vec<(usize, &str)> = nodes
         .iter()
         .enumerate()
