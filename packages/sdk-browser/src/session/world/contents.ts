@@ -13,6 +13,8 @@ import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
 import { createWorldMembers } from './members.ts'
 import { worldPlacedTargets } from './models/placedTargets.ts'
 import { createWorldAssemblies } from './assemblies/assemblies.ts'
+import { stepSpan } from './residentWait.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import {
   noticeFolds,
   noticeRefused,
@@ -27,8 +29,10 @@ type Resolved = { cut: Cut; entry: MaterialEntry } | null
  * a row of its batch (`seat`, synchronous, before a frame). What the scene gains after the session
  * opened joins it in place — full rows grown (`growHeld`), a resource it does not read handed to it
  * (`joinNew`), a model with its partitions (`models/modelJoin.ts`) —, and what the session cannot
- * take is said by name (`noticeRefused`): the scene never asks for an opening. Its cells merge once
- * quiet on `clock`, a world's on a fixed time step (`assemblies/assemblyState.ts`), else the wall clock.
+ * take is said by name (`noticeRefused`): the scene never asks for an opening. A mesh given another
+ * batch draws from the row it holds until its new one draws (`handOver`). Its cells merge once
+ * quiet on `clock`, a world's on a fixed time step (`assemblies/assemblyState.ts`), else the wall
+ * clock, which a hand-over waits on too.
  */
 export function createWorldContents(scene: Object3D, notices: WorldNotices, clock?: () => number) {
   const state = newContentsState(scene, notices, clock)
@@ -39,12 +43,7 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
     assemblies: state.assemblies,
     /** The models it lists, watched for their destroy (`createModelWatch`). */
     watch: state.watch,
-    /** `node` moved, hid, showed or changed how it casts: its rows are written again before the
-     *  next frame, and the merged cells under it are undone. */
-    moved(node: Object3D) {
-      poses.moved(node)
-      state.assemblies.moved(node)
-    },
+    moved: (node: Object3D) => moved(state, node),
     /** Placements of an instanced mesh written or counted: rows written before the next frame. */
     instances: poses.instances,
     /** The row each seated mesh holds. */
@@ -56,6 +55,7 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
     /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat. */
     resolve: (landed?: () => void) => resolve(state, landed),
     seat: (session?: ModelSession) => seat(state, session),
+    handOver: (session?: ModelSession) => handOver(state, session),
     /** A mesh's geometry or material was written: it is read again on the next resolve. */
     stale(mesh: Mesh) {
       members.retype(mesh)
@@ -113,6 +113,10 @@ type ContentsState = {
   seatEpoch: number
   /** The loaded models it lists, watched for their destroy (`createModelWatch`). */
   watch: ReturnType<typeof createModelWatch>
+  /** The world's clock, none for the wall clock (`createWorldContents`). */
+  clock: (() => number) | undefined
+  /** When the last hand-over that left a mesh waiting ran (`handOver`). */
+  handed: number | undefined
 }
 
 /** The loaded models a world lists, each watched for its destroy — its own or a node's above it:
@@ -182,6 +186,8 @@ function newContentsState(
     unseated: new Set(),
     held: new Set(),
     seatEpoch: 0,
+    clock,
+    handed: undefined,
   }
   watch.bind(state)
   // A resource that took its roots once its meshes were seated: they join their assemblies.
@@ -190,6 +196,13 @@ function newContentsState(
     if (seat) state.assemblies.seated(mesh, seat.batch)
   }
   return state
+}
+
+/** `node` moved, hid, showed or changed how it casts: its rows are written again before the next
+ *  frame, and the merged cells under it are undone. */
+function moved(state: ContentsState, node: Object3D) {
+  state.poses.moved(node)
+  state.assemblies.moved(node)
 }
 
 function forget(state: ContentsState, mesh: Mesh) {
@@ -297,6 +310,29 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
     state.held.add(batch.cut)
   }
   seated.forEach((mesh) => writeRow(state, mesh))
+}
+
+/**
+ * Each mesh given another batch is handed over to its new row once `session` draws it with every
+ * page resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
+ * the same write, its assemblies told the batch it now draws from. Counted on the world's clock
+ * (`stepSpan`). True while one waits on a frame.
+ */
+function handOver(state: ContentsState, session?: ModelSession) {
+  const { batches } = state
+  if (!batches.moving) return ((state.handed = undefined), false)
+  const t = state.clock?.() ?? cpuNow(),
+    dt = stepSpan(t, state.handed)
+  const moved: Mesh[] = []
+  const waiting = batches.handOver((mesh) => moved.push(mesh), session?.sourceResident, dt)
+  state.handed = waiting ? t : undefined
+  // The seats it held are no parent's links any more (`PoseComposer.epoch`).
+  if (moved.length) state.seatEpoch++
+  for (const mesh of moved) {
+    writeRow(state, mesh)
+    state.assemblies.seated(mesh, batches.seats.get(mesh)!.batch)
+  }
+  return waiting
 }
 
 /** Sizes the batches and gathers what the next session opens on; marks it opened. Holds the
