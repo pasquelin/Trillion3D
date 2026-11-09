@@ -221,7 +221,18 @@ test('generated inventory and explicit facade files are current', async () => {
   // alone, its code a family of its own. So is a mesh laid along a curve, browser only: the
   // page's `object` adds `splineMesh` (SplineCalls), and names the node, its points, its axes, its
   // ground and its options (SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
-  assert.equal(inventory.exports.length, 1019)
+  // So are the sequencer and the cine camera, browser only: the page's `animation` adds `sequence`
+  // and `curve` (SequenceCalls), its `camera` adds `cine` (CineCalls), and they name a sequence,
+  // its settings, tracks, sections, events, sound voice, mixer, action and view (Sequence,
+  // SequenceSpec, SequenceTrack, PropertyBinding, Completion, NumberTrack, BoolTrack, EnumTrack,
+  // ColorTrack, AxisCurves, TransformTrack, EventTrack, SequenceEventKey, SequenceEventRepeater,
+  // SequenceEventListener, AudioTrack, AudioSection, SequenceSoundVoice, AnimationTrack,
+  // AnimationSection, SequenceMixer, SequenceAction, CameraCutTrack, CameraCutSection,
+  // SequenceView), a curve's keys and steps (CurveKey, CurveSpec, Extrapolation, KeyInterpolation,
+  // KeyTangentMode, KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (CineCamera,
+  // CineCameraOptions, CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA,
+  // CINE_CAMERA_SCHEMA).
+  assert.equal(inventory.exports.length, 1061)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

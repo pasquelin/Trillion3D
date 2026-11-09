@@ -78,6 +78,9 @@ export const families = {
     'graph preview',
     () => import('../../materials/graph/preview/previewRun.ts'),
   ),
+  /** The sequencer and the cine camera (`../../cinematics/cinematicsCode.ts`), behind
+   *  `animation.sequence`, `animation.curve` and `camera.cine`, fetched by the first of them. */
+  cinematics: family('cinematics', () => import('../../cinematics/cinematicsCode.ts')),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),

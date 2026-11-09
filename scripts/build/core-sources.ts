@@ -134,6 +134,18 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-core/src/modules/stats/descriptor.js',
     ],
   },
+  {
+    // The sequencer and the cine camera, fetched with the cinematics family by a page that plays a
+    // sequence or looks through a lens; the core holds only the hook the frame moves a playing
+    // sequence by (`sdk-core/src/world/animation/sequenceSteps.js`).
+    name: 'the cinematics',
+    under: [
+      'sdk-browser/src/cinematics/',
+      'sdk-core/src/world/sequence/',
+      'sdk-core/src/world/camera/cine/',
+    ],
+    held: [],
+  },
 ]
 
 /** Whether one of `prefixes` covers `source`. */

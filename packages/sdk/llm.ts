@@ -9,6 +9,7 @@ export type {
   OpenAiToolDefinition,
   Trillion3dTool,
 } from '../sdk-core/src/llm/types.ts'
+export { CINE_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from '../sdk-core/src/llm/sequenceSchema.ts'
 export { COMPILER_OPTIONS_SCHEMA } from '../sdk-core/src/llm/compilerOptionsSchema.ts'
 export {
   EXPLORER_OPTIONS_SCHEMA,
