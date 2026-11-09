@@ -39,7 +39,7 @@ const AMBIENT_CUBEMAP_MIN_SIZE = 16
 export type AmbientCubemapField = keyof typeof AMBIENT_CUBEMAP_RULES
 
 /** The ambient cubemap's settings as a host writes them, by their fields: each its value, or nothing for its default. */
-export type AmbientCubemapSettings = SettingOptions<typeof AMBIENT_CUBEMAP_RULES>
+type AmbientCubemapSettings = SettingOptions<typeof AMBIENT_CUBEMAP_RULES>
 
 /** The ambient cubemap's settings as the engine reads them: every field set. */
 export type AmbientCubemapValues = SettingValues<typeof AMBIENT_CUBEMAP_RULES>
