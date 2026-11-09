@@ -21,6 +21,18 @@ export function measureWebgpuFrame(rt: WebgpuPagesRuntime) {
 }
 
 /**
+ * Whether the engine holds the interactive loop's frame that began, drawing nothing: while a capture
+ * of its own draws aside — a sky light's captured scene, a reflection capture (`captureHdrViews`) —,
+ * whose images an image of the loop would interleave with and find refused
+ * (`SURFACE_CAPTURE_BUSY`), the loop asking its next frame and drawing again once the capture gave
+ * the view back, as the reference's captures run between frames and stop none; and while the
+ * display is measured (`measureWebgpuFrame`). Only the loop's frames: an explicit render is refused
+ * during a capture, by name.
+ */
+export const holdsWebgpuFrame = (rt: WebgpuPagesRuntime) =>
+  rt.capture.capturing || measureWebgpuFrame(rt)
+
+/**
  * Whether the device still runs `DAG_READBACK_SLOTS` of the loop's images: the CPU of one hides
  * behind the GPU of the one before, a further one would only queue. The display's own pacing is no
  * bound: a GPU slower than the refresh would otherwise pile frames up on the device, and every

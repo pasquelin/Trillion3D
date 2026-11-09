@@ -24,12 +24,15 @@ function start(
     height = 4,
     pixelRatio = 1,
     config = { pixelRatio: 1 },
+    holds = () => false,
   }: {
     width?: number
     height?: number
     pixelRatio?: number
     /** The host's options the loop reads; the rest of a world's options stays out of it. */
     config?: Partial<MeasuredWorldOptions>
+    /** Whether the engine holds the frame that began (`Engine.holdsFrame`). */
+    holds?: () => boolean
   } = {},
 ) {
   const view = {
@@ -47,7 +50,7 @@ function start(
     pendingFrame: async () => false,
     familiesPending: () => undefined,
     engine: {
-      measureFrame: () => false,
+      holdsFrame: holds,
       skipsFrame: () => false,
     },
   }
@@ -237,4 +240,35 @@ test('the frame a capture asks waits while the next capture draws', async (t) =>
   const before = drawn
   assert.ok(frames.run())
   assert.equal(drawn, before + 1, 'the view is drawn again')
+})
+
+// A capture the engine draws of its own between two frames — a sky light's captured scene written
+// into a running world, a reflection capture — refuses an image drawn meanwhile: the loop holds its
+// frames while it runs, and never stops on it.
+test('the loop holds its frames while the engine captures aside, and draws once it is done', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {})
+  const frames = frameQueue()
+  let capturing = false,
+    drawn = 0
+  const explorer = {
+    render() {
+      if (capturing) throw new Error('SURFACE_CAPTURE_BUSY')
+      drawn++
+      return {}
+    },
+    resize() {},
+  }
+  start(explorer, queued(frames), { holds: () => capturing })
+  assert.ok(frames.run())
+  const before = drawn
+  capturing = true
+  for (let tick = 0; tick < 3; tick++) {
+    assert.ok(frames.run(), 'a frame is asked at every tick')
+    await new Promise((wake) => setImmediate(wake))
+  }
+  assert.equal(drawn, before, 'nothing drawn while the capture draws')
+  assert.equal(logged.mock.callCount(), 0, 'the loop never stopped')
+  capturing = false
+  assert.ok(frames.run())
+  assert.equal(drawn, before + 1, 'drawn again once the capture gave the view back')
 })
