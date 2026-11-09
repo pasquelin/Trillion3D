@@ -53,7 +53,7 @@ export function createSlowStreaming(
    *  view's radius for the grid: from the eye to the bounds on a loose grid, to the centre of the
    *  square on a square one. */
   const ratio = (grid: PartitionGrid, eye: ArrayLike<number>, bounds: ArrayLike<number>) => {
-    const radius = source.radius(grid.range)
+    const radius = source.radius(grid)
     if (Math.abs(radius) <= NEARLY_ZERO_RADIUS) return Infinity
     if (loose) return boxPointDistance(bounds, 0, eye[0], eye[1], eye[2]) / radius
     // The up axis dropped: the cell's square's centre, as the cell records its position.

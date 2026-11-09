@@ -174,6 +174,8 @@ const WORLD_STREAMING_MEANINGS: Readonly<
     "Ratio under which a cell of a blocking grid not yet shown blocks: on a square grid, its content's distance from the eye less its half side, over the grid's loading range; on a loose grid, the distance to the bounds it streams by over the view's radius for the grid.",
   hlodEnabled:
     "Whether the HLOD actors load and draw; false, no HLOD cell is held, none draws its actor, and the main grid's cells draw alone.",
+  hlodForcedLevel:
+    'An HLOD level shown wherever the view reaches, whatever the distance, from the next frame: -1 (the default) for each level where its distance puts it, 0 for the objects themselves (no stand-in above HLOD 0, the objects drawn wherever an HLOD 0 actor would be), n for the stand-ins of level n (the finer levels and the objects wished nowhere). A whole number from -1 to 255.',
   hlodWarmup:
     'Whether a switch that draws an HLOD actor whose layer asks a warm-up (every builder but instanced) waits on it: its geometry, and its textures at the size it covers on screen, asked for hlodWarmupFrames frames in a row. Neither asked, no switch waits.',
   hlodWarmupFrames: 'Frames in a row an HLOD warm-up lasts; 0, none.',

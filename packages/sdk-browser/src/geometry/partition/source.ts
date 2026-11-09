@@ -35,6 +35,10 @@ import { createSourceRank } from './sourceRank.ts'
 import { createSourceShape, NO_HEADING, type ViewPose } from './sourceShape.ts'
 import { watchSourceSettings } from './sourceSettings.ts'
 
+/** What the view's reach on a grid reads of it (`reachOf`): its loading range, the HLOD level of
+ *  the actors it streams, and whether it is a main grid. */
+type Reached = Pick<PartitionGrid, 'range' | 'level' | 'main'>
+
 /** A view standing still. */
 const NO_VELOCITY = [0, 0, 0]
 
@@ -75,7 +79,7 @@ function createMeets(
   loose: boolean,
   pose: ViewPose,
   shape: ReturnType<typeof createSourceShape>,
-  radiusOf: (range: number) => number,
+  reachOf: (grid: Reached) => number,
   solid: (flat: boolean) => boolean,
 ) {
   const { eye } = pose
@@ -85,12 +89,9 @@ function createMeets(
    *  does not lie flat —; else on the ground within or on it — a loose cell's —, or strictly
    *  within it, and its content's height range meeting the eye's within it when the settings
    *  cull by height — a square cell's —, and not beside its sector. */
-  return (
-    bounds: ArrayLike<number>,
-    at: number,
-    { range, flat }: Pick<PartitionGrid, 'range' | 'flat'>,
-  ) => {
-    const radius = radiusOf(range)
+  return (bounds: ArrayLike<number>, at: number, grid: Reached & Pick<PartitionGrid, 'flat'>) => {
+    const { flat } = grid
+    const radius = reachOf(grid)
     if (!valid(radius)) return false
     if (solid(flat)) return gapTo(bounds, at) <= radius * radius && !outsideCone(bounds, at)
     const away = boxGroundDistance(bounds, at, eye[0], eye[1])
@@ -114,7 +115,9 @@ export function createStreamingSource(
   {
     scheme,
     hlod,
-  }: Pick<TablePartition, 'scheme'> & { hlod: { grids: readonly { flat: boolean }[] } },
+  }: Pick<TablePartition, 'scheme'> & {
+    hlod: { grids: readonly (Reached & Pick<PartitionGrid, 'flat'>)[] }
+  },
 ) {
   const loose = scheme === 'hashSet'
   /** Whether the cells of a loose grid that lies `flat` or not are wished in 3D, by a sphere: it
@@ -133,11 +136,28 @@ export function createStreamingSource(
   const radiusOf = (range: number) =>
     (streaming.useGridRange ? range * streaming.rangeScale : streaming.radius) +
     streaming.extraRadius
+  /** How far the view reaches on `grid`: its circle's radius, but for an HLOD level forced
+   *  (`hlodForcedLevel`): a grid finer than that level reaches nowhere, its cells never wished, so
+   *  the forced level stands where they would; the objects forced (0), every grid above HLOD 0
+   *  reaches nowhere and a main grid as far as the farthest grid of HLOD 0, its objects standing
+   *  where their HLOD 0 actors would. */
+  const reachOf = (grid: Reached) => {
+    const forced = streaming.forcedLevel
+    if (forced < 0) return radiusOf(grid.range)
+    if (forced > 0) return grid.level < forced ? 0 : radiusOf(grid.range)
+    // The objects forced: no stand-in above HLOD 0; an HLOD 0 grid still loads its cells' objects.
+    if (grid.level > 0) return 0
+    if (!grid.main) return radiusOf(grid.range)
+    let farthest = radiusOf(grid.range)
+    for (const other of hlod.grids)
+      if (other.level === 0) farthest = Math.max(farthest, radiusOf(other.range))
+    return farthest
+  }
   const rank = createSourceRank(streaming, pose, shape, radiusOf)
   /** Whether a setting `meets` reads changed since the last `set`: what moves `revision` with the
    *  eye and the axis. */
   const settingsMoved = watchSourceSettings(streaming)
-  const meets = createMeets(streaming, loose, pose, shape, radiusOf, solid)
+  const meets = createMeets(streaming, loose, pose, shape, reachOf, solid)
   let revision = 0
   return {
     /** The view stands at `eye` looking along the unit `axis`, heading `aim` on the ground — the
@@ -152,8 +172,8 @@ export function createStreamingSource(
     get revision() {
       return revision
     },
-    /** The circle's radius for a grid of loading range `range`. */
-    radius: radiusOf,
+    /** How far the view reaches on a grid (`reachOf`). */
+    radius: reachOf,
     /** Whether the shape turns with the view: a sector, the view headed or a grid not flat — what
      *  it meets then moves with the view's axis, the eye standing. */
     turns: () => (pose.headed || hlod.grids.some(({ flat }) => solid(flat))) && sectored(),
