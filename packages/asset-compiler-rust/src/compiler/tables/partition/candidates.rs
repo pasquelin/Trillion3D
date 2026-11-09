@@ -215,7 +215,7 @@ pub(super) fn gather(
     table: &[Value],
     (parent, reached): (&[Option<usize>], &[bool]),
 ) -> Result<Gathered> {
-    let mut scene = Placing::of(g, (table, worlds), (parent, reached), source)?;
+    let mut scene = Placing::of(g, (table, worlds), (parent, reached), source, &banks.clips)?;
     let roots = batch_roots(parent, |id| scene.object(id));
     let mut found = Found {
         bank_warnings: banks.refused.clone(),

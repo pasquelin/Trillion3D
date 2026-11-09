@@ -46,7 +46,7 @@ const NOT_MESSAGES = new Set([
   'usd-double-sided',
   'usd-root',
   // The world driver's version (`plugins/scene/world.rs`).
-  'world-1',
+  'world-2',
 ])
 /** The families of the compiler's report codes, by their first word: a driver's own codes, then the
  * causes several drivers share (`plugins/scene/codes.rs`). */

@@ -147,10 +147,11 @@ impl Importer<'_> {
             json!({"bufferView":view,"componentType":FLOAT,"count":joints.len(),"type":"MAT4"}),
         );
         let accessor = self.scene.accessors.len() - 1;
-        self.skins
+        self.scene
+            .skins
             .push(json!({"joints": joints, "inverseBindMatrices": accessor}));
-        skins.insert(skin.element.element_id, self.skins.len() - 1);
-        self.skins.len() - 1
+        skins.insert(skin.element.element_id, self.scene.skins.len() - 1);
+        self.scene.skins.len() - 1
     }
 
     /// Bind skin and animation targets: bones place skins; otherwise tracks place the mesh.

@@ -15,6 +15,9 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
+/// Where a light names its profile, a file beside the scene's images.
+pub(crate) const PROFILE_POINTER: &str = "/extras/iesProfile";
+
 const URI_REFUSED: &str = "light-profile-uri-refused";
 const UNREADABLE: &str = "light-profile-unreadable";
 const INVALID: &str = "light-profile-invalid";
@@ -104,7 +107,7 @@ impl<'a> Profiles<'a> {
         m: &Mat4,
         counts: &mut Tally,
     ) -> Result<()> {
-        let Some(uri) = light.pointer("/extras/iesProfile").and_then(Value::as_str) else {
+        let Some(uri) = light.pointer(PROFILE_POINTER).and_then(Value::as_str) else {
             return Ok(());
         };
         if !matches!(
@@ -159,15 +162,13 @@ fn brightness(entry: &mut Value, light: &Value, counts: &mut Tally) {
 /// the fingerprint of the file found (`null` for none): what a cache key holds beside the images,
 /// so that a changed profile is another key. Empty for a scene whose lights name none.
 pub(crate) fn linked_profiles(g: &Value, root: &Path) -> Vec<Value> {
-    let Some(lights) = g
-        .pointer("/extensions/KHR_lights_punctual/lights")
-        .and_then(Value::as_array)
-    else {
+    let lights = g["extensions"][crate::compiler::lights::LIGHTS_EXTENSION]["lights"].as_array();
+    let Some(lights) = lights else {
         return Vec::new();
     };
     lights
         .iter()
-        .filter_map(|light| light.pointer("/extras/iesProfile").and_then(Value::as_str))
+        .filter_map(|light| light.pointer(PROFILE_POINTER).and_then(Value::as_str))
         .map(|uri| {
             let sha = crate::support::uri::resolve_under(root, uri)
                 .ok()

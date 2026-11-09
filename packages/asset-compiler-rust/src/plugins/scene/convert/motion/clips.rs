@@ -40,7 +40,7 @@ impl Importer<'_> {
             }
             if !clip.channels.is_empty() {
                 let name = &*stack.element.name;
-                self.animations.push(
+                self.scene.animations.push(
                     json!({"name": name, "samplers": clip.samplers, "channels": clip.channels}),
                 );
             }

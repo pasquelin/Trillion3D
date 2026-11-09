@@ -1,6 +1,6 @@
 //! A groom crossing a scene whole and leaving it, and the scenes that refuse one.
 use super::{flat, groom, row};
-use crate::hair_strands::carrier::{extension, take};
+use crate::hair_strands::carrier::{extension, take, CITED, EXTENSION};
 use crate::hair_strands::description::{Description, Widths};
 use crate::plugins::scene::convert::Bin;
 use serde_json::{json, Value};
@@ -52,6 +52,26 @@ fn a_groom_crosses_the_scene_whole_and_leaves_it() {
         groom_width: Some(0.5),
     };
     let (mut gltf, bin) = scene_with(&sent);
+    // Every key citing an accessor is one a scene pouring the node shifts (`CITED`): with the
+    // strands' widths in place of the points', the writer cites them all.
+    let strands = Description {
+        widths: Widths::Strand(vec![0.1, 0.2]),
+        ..sent.clone()
+    };
+    let strands = scene_with(&strands).0;
+    let mut cited = std::collections::BTreeSet::new();
+    for scene in [&gltf, &strands] {
+        let groom = scene["nodes"][1]["extensions"][EXTENSION]
+            .as_object()
+            .expect("groom");
+        for (key, value) in groom {
+            if !["names", "groomWidth"].contains(&key.as_str()) {
+                assert!(value.is_u64(), "{key} cites an accessor");
+                cited.insert(key.clone());
+            }
+        }
+    }
+    assert_eq!(cited, CITED.iter().map(|key| key.to_string()).collect());
     gltf["nodes"][1]["extensions"]["KHR_lights_punctual"] = json!({"light": 0});
     let taken = take(&mut gltf, &bin).expect("take");
     assert_eq!(taken.len(), 1);

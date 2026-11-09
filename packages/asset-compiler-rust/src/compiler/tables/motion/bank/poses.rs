@@ -31,15 +31,82 @@ pub(super) fn translation(m: &Mat4) -> [f64; 3] {
     [m[12], m[13], m[14]]
 }
 
-/// Whether a channel of `animation` drives the pose of one of `joints`.
-pub(super) fn moves(animation: &Value, joints: &BTreeSet<usize>) -> bool {
-    let channels = animation.get("channels").and_then(Value::as_array);
-    channels.into_iter().flatten().any(|channel| {
-        let node = channel.pointer("/target/node").and_then(Value::as_u64);
-        let path = channel.pointer("/target/path").and_then(Value::as_str);
-        let poses = path.is_some_and(|path| PATHS[..POSE_PATHS].contains(&path));
-        poses && node.is_some_and(|node| joints.contains(&(node as usize)))
-    })
+/// The clips driving each node's pose, by node, in rank order (`of`): read once a document, so a
+/// skin asks only the clips its joints name — a world's thousands of actors each hold their own.
+/// Node `n`'s ranks are `ranks[starts[n]..starts[n + 1]]`.
+#[derive(Default)]
+pub(crate) struct ClipsByNode {
+    starts: Vec<usize>,
+    ranks: Vec<usize>,
+}
+
+impl ClipsByNode {
+    /// The clips of `animations` a channel of which drives the pose of one of `nodes` nodes.
+    pub(super) fn of(animations: &[Value], nodes: usize) -> Self {
+        let mut driven: Vec<(usize, usize)> = Vec::new();
+        for (rank, animation) in animations.iter().enumerate() {
+            for channel in crate::support::json::array(animation, "channels") {
+                let path = channel.pointer("/target/path").and_then(Value::as_str);
+                let poses = path.is_some_and(|path| PATHS[..POSE_PATHS].contains(&path));
+                if let Some(node) =
+                    super::super::channel_node(channel).filter(|n| poses && *n < nodes)
+                {
+                    driven.push((node, rank));
+                }
+            }
+        }
+        driven.sort_unstable();
+        driven.dedup();
+        let mut starts = vec![0; nodes + 1];
+        for (node, _) in &driven {
+            starts[node + 1] += 1;
+        }
+        for node in 0..nodes {
+            starts[node + 1] += starts[node];
+        }
+        let ranks = driven.into_iter().map(|(_, rank)| rank).collect();
+        Self { starts, ranks }
+    }
+
+    /// The clips driving node `node`'s pose, in rank order.
+    fn driving(&self, node: usize) -> &[usize] {
+        match (self.starts.get(node), self.starts.get(node + 1)) {
+            (Some(start), Some(end)) => &self.ranks[*start..*end],
+            _ => &[],
+        }
+    }
+
+    /// The first clip `keep` keeps driving the pose of one of `joints`, if any.
+    pub(super) fn first_moving(
+        &self,
+        joints: &BTreeSet<usize>,
+        keep: impl Fn(usize) -> bool,
+    ) -> Option<usize> {
+        let first = |joint: &usize| {
+            self.driving(*joint)
+                .iter()
+                .copied()
+                .find(|rank| keep(*rank))
+        };
+        joints.iter().filter_map(first).min()
+    }
+
+    /// Whether clip `rank` drives the pose of one of `nodes`.
+    pub(super) fn moves(&self, rank: usize, nodes: &BTreeSet<usize>) -> bool {
+        (nodes.iter()).any(|node| self.driving(*node).binary_search(&rank).is_ok())
+    }
+
+    /// The clips driving the pose of one of `joints`, in rank order, each once.
+    pub(super) fn moving(&self, joints: &BTreeSet<usize>) -> Vec<usize> {
+        let mut ranks: Vec<usize> = joints
+            .iter()
+            .flat_map(|joint| self.driving(*joint))
+            .copied()
+            .collect();
+        ranks.sort_unstable();
+        ranks.dedup();
+        ranks
+    }
 }
 
 /// Each frame of `clip` over `chain`, in order: `visit` sees each joint's transform in the frame's
@@ -86,18 +153,20 @@ pub(super) fn each_frame(
 type Parents = Option<Vec<Option<usize>>>;
 
 /// A plain skinned node's animated bounds in its skin frame's space: the mesh box grown by every
-/// joint translation of every clip moving its skin (boundsScale 1), and its frame.
+/// joint translation of every clip moving its skin's chain (`Chain::posed`, boundsScale 1), and its
+/// frame.
 ///
 /// None when `node` of `g` — the input scene, `bin` its binary — draws no mesh through a skin, or
 /// draws one with no box (`boxes`, each input mesh's, its morph targets' offsets included: none
 /// when one of its primitives declares no bounds); the mesh's box alone when no animation moves a
-/// joint of its skin. The scene's hierarchy is read once, into `parents` the first call that needs
-/// it (none until then); each call samples the clips of its skin anew.
+/// node of its skin's chain (`clips`, the document's by node). The scene's hierarchy is read once,
+/// into `parents` the first call that needs it (none until then); each call samples the clips of
+/// its skin anew.
 pub(crate) fn animated_bounds(
     g: &Value,
     bin: &[u8],
     node: usize,
-    (boxes, parents): (&[Option<[f64; 6]>], &mut Parents),
+    (boxes, parents, clips): (&[Option<[f64; 6]>], &mut Parents, &ClipsByNode),
 ) -> Result<Option<(Option<usize>, [f64; 6])>> {
     let nodes = values(g, "nodes")?;
     let declared = item(nodes, node, "node")?;
@@ -112,17 +181,13 @@ pub(crate) fn animated_bounds(
         *parents = Some(node_parents(nodes)?);
     }
     let chain = Chain::of(parents.get_or_insert_with(Vec::new), &joints);
-    let joints: BTreeSet<usize> = joints.into_iter().collect();
-    let animations = g.get("animations").and_then(Value::as_array);
-    for (rank, animation) in animations.into_iter().flatten().enumerate() {
-        if moves(animation, &joints) {
-            let clip = Clip::read(g, bin, rank)?;
-            each_frame(nodes, &chain, &clip, |posed| {
-                posed
-                    .iter()
-                    .for_each(|m| extend_flat(&mut bounds, translation(m)))
-            })?;
-        }
+    for rank in clips.moving(&chain.posed()) {
+        let clip = Clip::read(g, bin, rank)?;
+        each_frame(nodes, &chain, &clip, |posed| {
+            posed
+                .iter()
+                .for_each(|m| extend_flat(&mut bounds, translation(m)))
+        })?;
     }
     Ok(Some((chain.frame, bounds)))
 }

@@ -11,14 +11,19 @@ pub(super) fn node_of(g: &Value, node: usize) -> Option<&Value> {
     g.get("nodes").and_then(|nodes| nodes.get(node))
 }
 
-/// The mark node `entry`'s `extras` carries (`HLOD_MARK`), if any.
-pub(super) fn mark_of(entry: Option<&Value>) -> Option<&Value> {
-    (entry.and_then(|n| n.get("extras")))
-        .and_then(|e| e.get(HLOD_MARK))
-        .filter(|mark| !mark.is_null())
+/// What node `entry`'s `extras` carries under `key`, if anything but `null`.
+pub(super) fn extra<'g>(entry: Option<&'g Value>, key: &str) -> Option<&'g Value> {
+    (entry.and_then(|node| crate::compiler::source::assembly::plan::extra(node, key)))
+        .filter(|value| !value.is_null())
 }
 
-/// Whether published node `node` of `g` carries a mark (`HLOD_MARK`).
+/// The mark node `entry`'s `extras` carries (`HLOD_MARK`), if any.
+pub(super) fn mark_of(entry: Option<&Value>) -> Option<&Value> {
+    extra(entry, HLOD_MARK)
+}
+
+/// Whether published node `node` of `g` carries a mark (`HLOD_MARK`): an actor's layer is no mark,
+/// never told when no HLOD takes its node.
 pub fn marked(g: &Value, node: usize) -> bool {
     mark_of(node_of(g, node)).is_some()
 }

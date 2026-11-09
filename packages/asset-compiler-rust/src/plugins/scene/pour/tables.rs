@@ -3,174 +3,264 @@
 //! A model a scene places (a Unity scene's, a world's actor) is read by the driver of its format
 //! and yields a complete glTF. Pouring it here is copying its tables while shifting each
 //! rank, once per model: later instances reuse the same meshes. No vertex is retouched, no
-//! image is re-encoded; only image URIs change, to stay relative to the served directory.
+//! image is re-encoded; the files the model names are already named from the served directory
+//! (`pour`).
 use super::retarget::{shift_at, shift_list_at};
 use super::*;
+use crate::compiler::plan::{for_each_view_ref, remap_view_refs};
 use crate::compiler::source::assembly::ASSEMBLY_EXTRA;
+use crate::compiler::source::primitive_modes::drawn_triangles;
+use crate::displace::abi::{
+    DISPLACEMENT_MAPS_SETTING, DISPLACEMENT_MAP_KEYS, DISPLACEMENT_TEXTURE_KEYS,
+};
+use crate::support::json::{array, as_usize};
 use crate::{DISPLACEMENT_EXTRA, DISPLACEMENT_KEYS};
+use std::collections::{BTreeMap, BTreeSet};
 
-/// Copies the model's tables into the scene. `prefix` is the path of the model's directory,
-/// relative to the served directory: the model's images are named there.
-/// Yields the scene rank of each model mesh.
-pub(super) fn merge(gltf: &Value, bin: &[u8], prefix: &str, scene: &mut SceneTables) -> Vec<usize> {
-    let views = merge_views(gltf, bin, scene);
-    let accessors = merge_table(
-        gltf,
-        "accessors",
-        &mut scene.accessors,
-        &[Rule::key("bufferView", &views)],
-        |_| {},
-    );
-    let images = merge_images(gltf, prefix, &views, scene);
-    let samplers = merge_table(gltf, "samplers", &mut scene.samplers, &[], |_| {});
+/// Moves the model's tables into the scene, out of `gltf`: no driver reads them again, where a copy
+/// would double them for the pour; `gltf` keeps its nodes, skins, clips, scenes and root
+/// extensions. Yields the scene rank of each model mesh, then of each model accessor; refused,
+/// naming the row, when a row names one its model does not hold — compiling the model alone
+/// refuses it, where a shift would drop the rank.
+pub(super) fn merge(
+    gltf: &mut Value,
+    cited: Cited<'_>,
+    scene: &mut SceneTables,
+) -> std::result::Result<(Vec<usize>, Vec<usize>), String> {
+    // The views a row cites are copied (`cited`): the model's own leave it.
+    taken(gltf, "bufferViews");
+    let views = merge_views(cited, scene);
+    let [accessors, images] = VIEWED.map(|viewed| on_views(gltf, viewed, &views));
+    let accessors = appended(accessors?, &mut scene.accessors);
+    let images = appended(images?, &mut scene.images);
+    let samplers = appended(taken(gltf, "samplers"), &mut scene.samplers);
     scene.share_samplers(&samplers);
-    let textures = merge_table(
-        gltf,
-        "textures",
-        &mut scene.textures,
-        &[
-            Rule::key("source", &images),
-            Rule::key("sampler", &samplers),
-        ],
-        |_| {},
-    );
-    let materials = merge_table(
-        gltf,
-        "materials",
-        &mut scene.materials,
-        &[Rule::suffix("Texture", &textures)],
-        |_| {},
-    );
+    let rules = [
+        Rule::key("source", &images),
+        Rule::key("sampler", &samplers),
+    ];
+    let textures = merged(
+        taken(gltf, "textures"),
+        (&mut scene.textures, "textures"),
+        &rules,
+    )?;
+    let rules = [Rule::suffix("Texture", &textures)];
+    let materials = merged(
+        taken(gltf, "materials"),
+        (&mut scene.materials, "materials"),
+        &rules,
+    )?;
     // A displaced material names its height map under its extras, by the textures' rank.
+    let [index] = DISPLACEMENT_TEXTURE_KEYS;
     let height = format!(
-        "/extras/{DISPLACEMENT_EXTRA}/{}/index",
+        "/extras/{DISPLACEMENT_EXTRA}/{}/{index}",
         DISPLACEMENT_KEYS[0]
     );
-    for material in &materials {
-        shift_at(&mut scene.materials[*material], &height, &textures);
-    }
-    merge_meshes(gltf, &accessors, &materials, scene)
-}
-
-pub(crate) fn array<'a>(gltf: &'a Value, name: &str) -> &'a [Value] {
-    gltf[name].as_array().map_or(&[][..], Vec::as_slice)
-}
-pub(crate) fn index(value: &Value, map: &[usize]) -> Option<usize> {
-    map.get(value.as_u64()? as usize).copied()
-}
-
-/// Copies the model's views: `bin` is its one binary, every view on it (`decoded_document`).
-fn merge_views(gltf: &Value, bin: &[u8], scene: &mut SceneTables) -> Vec<usize> {
-    let mut map = Vec::new();
-    for view in array(gltf, "bufferViews") {
-        let offset = view["byteOffset"].as_u64().unwrap_or(0) as usize;
-        let length = view["byteLength"].as_u64().unwrap_or(0) as usize;
-        let bytes = bin.get(offset..offset + length).unwrap_or(&[]);
-        let target = view["target"].as_u64().map(|value| value as u32);
-        let id = scene.bin.view(bytes, target);
-        if let Some(stride) = view.get("byteStride") {
-            scene.bin.views[id]["byteStride"] = stride.clone();
+    for (row, material) in materials.iter().enumerate() {
+        if !shift_at(&mut scene.materials[*material], &height, &textures) {
+            return Err(lacks("materials")(row));
         }
-        map.push(id);
+    }
+    let meshes = taken(gltf, "meshes");
+    let meshes = merge_meshes(meshes, &accessors, (&materials, &textures), scene)?;
+    Ok((meshes, accessors))
+}
+
+/// The rows of table `name` of `gltf`, moved out of it.
+fn taken(gltf: &mut Value, name: &str) -> Vec<Value> {
+    match gltf.as_object_mut().and_then(|g| g.remove(name)) {
+        Some(Value::Array(rows)) => rows,
+        _ => Vec::new(),
+    }
+}
+
+/// The refusal of row `row` of model table `table` naming a row its model does not hold.
+pub(crate) fn lacks(table: &str) -> impl Fn(usize) -> String + '_ {
+    move |row| format!("{table}[{row}] names a row its model does not hold")
+}
+
+/// The rank a map gives a row it leaves out: it names nothing in the scene, so a reference to it
+/// is removed (`retarget`), never sent to another row.
+pub(crate) const UNMAPPED: usize = usize::MAX;
+
+/// The scene rank `map` gives the rank `value` holds; none past the map or for a row it leaves out.
+pub(crate) fn index(value: &Value, map: &[usize]) -> Option<usize> {
+    map.get(as_usize(value)?)
+        .copied()
+        .filter(|rank| *rank != UNMAPPED)
+}
+
+/// The tables whose rows name views, each with the label a refusal names its view by.
+const VIEWED: [(&str, &str); 2] = [
+    ("accessors", "accessor.bufferView"),
+    ("images", "image.bufferView"),
+];
+
+/// The views a model's accessors and images cite, each its rank, its bytes in the model's binary,
+/// its target and stride, and what copying them into the scene's binary takes, each view padded to
+/// four bytes there first (`append_view`).
+pub(super) struct Cited<'b> {
+    spans: Vec<(usize, &'b [u8], Option<u32>, Option<Value>)>,
+    pub(super) bytes: usize,
+}
+
+/// The views the accessors and images of `gltf` cite (`Cited`), where the plan reads them
+/// (`for_each_view_ref`, a sparse accessor's own among them), their bytes in `bin`
+/// (`decoded_document`: every view on it), copied after the scene binary's `end`: one none cites —
+/// the compressed bytes a decoding left — is never copied. Refused, naming the row or the view,
+/// when one names a view by no index, or a view it cites is none of the binary, as compiling the
+/// model alone refuses it.
+pub(super) fn cited<'b>(
+    gltf: &Value,
+    (bin, end): (&'b [u8], usize),
+) -> std::result::Result<Cited<'b>, String> {
+    let mut cited = BTreeSet::new();
+    for (table, label) in VIEWED {
+        for (row, entry) in array(gltf, table).iter().enumerate() {
+            let cite = |view| {
+                cited.insert(view);
+            };
+            for_each_view_ref(entry, label, cite).map_err(|_| lacks(table)(row))?;
+        }
+    }
+    let views = array(gltf, "bufferViews");
+    let (mut spans, mut at) = (Vec::with_capacity(cited.len()), end);
+    for rank in cited {
+        let view = views.get(rank).unwrap_or(&Value::Null);
+        let offset = view.get("byteOffset").map_or(Some(0), as_usize);
+        let span = offset.zip(as_usize(&view["byteLength"]));
+        let held = span.and_then(|(offset, length)| bin.get(offset..offset.checked_add(length)?));
+        let held = held.ok_or_else(|| format!("bufferViews[{rank}] is no view of its binary"))?;
+        at = (at.saturating_add(crate::shared_math::pad_to_4(at))).saturating_add(held.len());
+        let target = view["target"].as_u64().map(|value| value as u32);
+        spans.push((rank, held, target, view.get("byteStride").cloned()));
+    }
+    let bytes = at - end;
+    Ok(Cited { spans, bytes })
+}
+
+/// The scene view of each model view `cited` holds, its bytes copied into the scene's binary.
+fn merge_views(cited: Cited<'_>, scene: &mut SceneTables) -> BTreeMap<usize, usize> {
+    scene.bin.bytes.reserve(cited.bytes);
+    let mut map = BTreeMap::new();
+    for (rank, bytes, target, stride) in cited.spans {
+        let id = scene.bin.view(bytes, target);
+        if let Some(stride) = stride {
+            scene.bin.views[id]["byteStride"] = stride;
+        }
+        map.insert(rank, id);
     }
     map
 }
 
-/// Copies a model table after the scene's, each entry patched by `patch` then shifted by
-/// `rules`, and yields the rank of each entry in the scene.
-fn merge_table(
-    gltf: &Value,
-    name: &str,
+/// The rows of table `table` of `gltf` (`VIEWED`), moved out of it, each naming its views' scene
+/// ranks (`views`, as the plan renames them: `remap_view_refs`).
+fn on_views(
+    gltf: &mut Value,
+    (table, label): (&'static str, &'static str),
+    views: &BTreeMap<usize, usize>,
+) -> std::result::Result<Vec<Value>, String> {
+    let mut rows = taken(gltf, table);
+    for (row, entry) in rows.iter_mut().enumerate() {
+        remap_view_refs(entry, label, views).map_err(|_| lacks(table)(row))?;
+    }
+    Ok(rows)
+}
+
+/// `merge_entries` for `rows`, rows of model table `table`, after `dest`'s; refused, naming the
+/// row, when one names a row its model lacks (`lacks`).
+pub(crate) fn merged(
+    rows: impl IntoIterator<Item = Value>,
+    (dest, table): (&mut Vec<Value>, &str),
+    rules: &[Rule<'_>],
+) -> std::result::Result<Vec<usize>, String> {
+    merge_entries(rows, dest, rules).map_err(lacks(table))
+}
+
+/// Appends `rows`, rows of a model table naming no other (its views already renamed: `on_views`),
+/// after `dest`'s; yields the scene rank of each.
+fn appended(rows: Vec<Value>, dest: &mut Vec<Value>) -> Vec<usize> {
+    let start = dest.len();
+    dest.extend(rows);
+    (start..dest.len()).collect()
+}
+
+/// The scene rank of each row a model table poured, or the first row naming a row its model does
+/// not hold (`retarget`), the pour refused.
+pub(crate) type Merged = std::result::Result<Vec<usize>, usize>;
+
+/// Appends `entries`, rows of a model table, after `dest`'s, each shifted by `rules`; yields the
+/// scene rank of each (`Merged`), or stops at the first row naming a row its model lacks.
+pub(crate) fn merge_entries(
+    entries: impl IntoIterator<Item = Value>,
     dest: &mut Vec<Value>,
     rules: &[Rule<'_>],
-    patch: impl Fn(&mut Value),
-) -> Vec<usize> {
-    array(gltf, name)
-        .iter()
-        .map(|entry| {
-            let mut copy = entry.clone();
-            patch(&mut copy);
-            retarget(&mut copy, rules);
-            dest.push(copy);
-            dest.len() - 1
-        })
-        .collect()
+) -> Merged {
+    let mut ranks = Vec::new();
+    for (row, mut entry) in entries.into_iter().enumerate() {
+        if !retarget(&mut entry, rules) {
+            return Err(row);
+        }
+        dest.push(entry);
+        ranks.push(dest.len() - 1);
+    }
+    Ok(ranks)
 }
 
-/// Model images, their URIs brought back to the served directory. The prefix is the path of the
-/// model's directory: that is where its images are named, not at the scene root.
-fn merge_images(
-    gltf: &Value,
-    prefix: &str,
-    views: &[usize],
-    scene: &mut SceneTables,
-) -> Vec<usize> {
-    merge_table(
-        gltf,
-        "images",
-        &mut scene.images,
-        &[Rule::key("bufferView", views)],
-        |copy| {
-            if let Some(uri) = copy["uri"].as_str() {
-                // A `data:` or absolute URI names its image wherever the scene is served.
-                if !prefix.is_empty() && crate::compiler::materials::relative_image_uri(uri) {
-                    copy["uri"] = json!(format!("{prefix}/{uri}"));
-                }
-            }
-        },
-    )
-}
-
-/// Model meshes, and the triangle count of each, their scene ranks yielded. A primitive's accessor
-/// ranks are its attributes, its indices and those of each morph target; its material comes from
-/// the other table.
+/// Model meshes `meshes`, and the triangle count of each, their scene ranks yielded. A primitive's
+/// accessor ranks are its attributes, its indices and those of each morph target; its material
+/// comes from the other table, the textures its extras name from theirs (`shift_own`).
 fn merge_meshes(
-    gltf: &Value,
+    meshes: Vec<Value>,
     accessors: &[usize],
-    materials: &[usize],
+    (materials, textures): (&[usize], &[usize]),
     scene: &mut SceneTables,
-) -> Vec<usize> {
+) -> std::result::Result<Vec<usize>, String> {
     let rules = [
         Rule::members("attributes", accessors),
         Rule::members("targets", accessors),
         Rule::key("indices", accessors),
         Rule::key("material", materials),
     ];
-    let map = merge_table(gltf, "meshes", &mut scene.meshes, &rules, |_| {});
+    let map = merged(meshes, (&mut scene.meshes, "meshes"), &rules)?;
     for mesh in &map {
-        let mut triangles = 0usize;
-        for primitive in array(&scene.meshes[*mesh], "primitives") {
-            // Its indices', else its positions', by its mode: a list's by three, a strip's or a fan's
-            // less two; points and lines draw none.
-            let counted = primitive["indices"]
-                .as_u64()
-                .or(primitive["attributes"]["POSITION"].as_u64());
-            let count = counted.map_or(0, |a| {
-                scene.accessors[a as usize]["count"].as_u64().unwrap_or(0) as usize
-            });
-            triangles += match primitive["mode"].as_u64().unwrap_or(4) {
-                4 => count / 3,
-                5 | 6 => count.saturating_sub(2),
-                _ => 0,
-            };
-        }
+        let primitives = array(&scene.meshes[*mesh], "primitives").iter();
+        let triangles = primitives
+            .map(|p| drawn_triangles(p, &scene.accessors))
+            .sum();
         scene.mesh_triangles.push(triangles);
     }
-    shift_assemblies(&map, materials, scene);
-    map
+    shift_own(&map, (materials, textures), scene)?;
+    Ok(map)
 }
 
-/// An assembly's parts name meshes and materials of their own model, by rank: shifted once every
-/// mesh of the model is poured.
-fn shift_assemblies(meshes: &[usize], materials: &[usize], scene: &mut SceneTables) {
+/// What a mesh's extras name of its own model, by rank, shifted once every mesh of the model is
+/// poured: an assembly's parts, their meshes and materials, and each height map its build
+/// displaces it by (`displacementMaps`), its texture.
+fn shift_own(
+    meshes: &[usize],
+    (materials, textures): (&[usize], &[usize]),
+    scene: &mut SceneTables,
+) -> std::result::Result<(), String> {
     let parts = format!("/extras/{ASSEMBLY_EXTRA}/parts");
-    for mesh in meshes {
-        let entry = scene.meshes[*mesh]
-            .pointer_mut(&parts)
-            .and_then(Value::as_array_mut);
-        for part in entry.into_iter().flatten() {
-            shift_at(part, "/mesh", meshes);
-            shift_list_at(part, "/materialRemap", materials);
+    let maps = format!("/extras/{DISPLACEMENT_MAPS_SETTING}");
+    let [index] = DISPLACEMENT_TEXTURE_KEYS;
+    let texture = format!("/{}/{index}", DISPLACEMENT_MAP_KEYS[0]);
+    for (row, mesh) in meshes.iter().enumerate() {
+        let entry = &mut scene.meshes[*mesh];
+        let mut whole = true;
+        let assembly = entry.pointer_mut(&parts).and_then(Value::as_array_mut);
+        for part in assembly.into_iter().flatten() {
+            whole &= shift_at(part, "/mesh", meshes);
+            whole &= shift_list_at(part, "/materialRemap", materials);
+        }
+        let heights = entry.pointer_mut(&maps).and_then(Value::as_array_mut);
+        for height in heights.into_iter().flatten() {
+            whole &= shift_at(height, &texture, textures);
+        }
+        if !whole {
+            return Err(lacks("meshes")(row));
         }
     }
+    Ok(())
 }

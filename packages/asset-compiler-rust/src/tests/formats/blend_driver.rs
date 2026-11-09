@@ -2,7 +2,6 @@
 //! output itself — before the compiler splits anything. The golden scene is in
 //! `blend_golden.rs`.
 use super::*;
-use plugins::scene::{route, PreparedScene, Routed, SceneRequest};
 use std::io::Write;
 
 /// File of the CC0 fixture, as Blender wrote it: compressed with Zstandard.
@@ -12,26 +11,7 @@ fn source() -> PathBuf {
 
 /// Passes the source through the router then the driver it picks, and returns what it wrote.
 pub(super) fn converted(from: &Path, cache: &Path) -> PathBuf {
-    let prepared = match route(from).expect("routing") {
-        Routed::Driver(plugin, inputs) => {
-            assert_eq!(plugin.name(), "blend", "{}", from.display());
-            plugin.prepare(&SceneRequest {
-                source: from,
-                inputs: &inputs,
-                cache,
-                cancelled: &AtomicBool::new(false),
-                progress: &|_| {},
-                ram_budget: crate::tests::RAM_BUDGET,
-            })
-        }
-        Routed::Manifest => panic!("routed to the manifest"),
-    };
-    match prepared.expect("conversion") {
-        PreparedScene::Converted { directory, .. } => directory,
-        PreparedScene::Manifest | PreparedScene::InPlace(_) | PreparedScene::Extracted { .. } => {
-            panic!("the blend driver always converts")
-        }
-    }
+    crate::tests::formats::converted_by("blend", from, cache).expect("conversion")
 }
 
 pub(super) fn scene_gltf(directory: &Path) -> Value {

@@ -5,12 +5,26 @@
 //! images — then publishes `model.gltf`, `model.bin`, and `manifest.json`, the only thing
 //! compiler reads. Format-independent: only population depends on format.
 //! Nothing written alongside source.
+use super::write::scene_source;
 use super::*;
 use crate::plugins::scene::corners::Corners;
 use crate::plugins::scene::{scene_output_fields, SceneOutput};
 pub(crate) mod media;
 
 use crate::compiler::accessor::codes::DEFAULT_FILTER;
+
+/// The lengths of a scene's tables before a pour, its rows taken back from there (`roll_back`):
+/// a mesh's triangle count lies beside it, one length for both.
+pub(crate) struct Mark {
+    bytes: usize,
+    views: usize,
+    accessors: usize,
+    images: usize,
+    samplers: usize,
+    textures: usize,
+    materials: usize,
+    meshes: usize,
+}
 
 /// glTF tables being written. Constructed via `new`: key carries driver.
 #[derive(Default)]
@@ -33,6 +47,10 @@ pub(crate) struct SceneTables {
     textures_by_pair: HashMap<(usize, usize), usize>,
     /// Lights declared by source, in order nodes instantiate them.
     pub(crate) lights: Vec<Value>,
+    /// Skins, their joints and inverse binds the scene's nodes and accessors (a world's actors').
+    pub(crate) skins: Vec<Value>,
+    /// Animations, their channels' nodes and samplers' accessors the scene's.
+    pub(crate) animations: Vec<Value>,
     pub(crate) bin: Bin,
     pub(crate) report: Report,
     /// Published in report: instances, models, materials, discarded LODs…
@@ -168,6 +186,34 @@ impl SceneTables {
         Some((value, out.indices.len() / 3))
     }
 
+    /// The lengths of the tables a pour appends a model's rows to (`roll_back`).
+    pub(crate) fn mark(&self) -> Mark {
+        Mark {
+            bytes: self.bin.bytes.len(),
+            views: self.bin.views.len(),
+            accessors: self.accessors.len(),
+            images: self.images.len(),
+            samplers: self.samplers.len(),
+            textures: self.textures.len(),
+            materials: self.materials.len(),
+            meshes: self.meshes.len(),
+        }
+    }
+
+    /// Takes back out every row a pour appended since `mark`: a model left out leaves nothing.
+    pub(crate) fn roll_back(&mut self, mark: Mark) {
+        self.bin.bytes.truncate(mark.bytes);
+        self.bin.views.truncate(mark.views);
+        self.accessors.truncate(mark.accessors);
+        self.images.truncate(mark.images);
+        self.samplers.truncate(mark.samplers);
+        self.sampler_ids.retain(|_, id| *id < mark.samplers);
+        self.textures.truncate(mark.textures);
+        self.materials.truncate(mark.materials);
+        self.meshes.truncate(mark.meshes);
+        self.mesh_triangles.truncate(mark.meshes);
+    }
+
     /// Mesh-carrying nodes and the triangles they draw: a mesh posed twice weighs twice.
     pub(crate) fn stats(&self) -> (usize, usize) {
         let meshes = self.nodes.iter().filter_map(|node| node["mesh"].as_u64());
@@ -176,31 +222,32 @@ impl SceneTables {
             .map(|mesh| self.mesh_triangles[mesh as usize]);
         (meshes.count(), triangles.sum())
     }
-
-    /// Scene roots: nodes uncited as child by any other (`hierarchy_roots`).
-    pub(crate) fn roots(&self) -> Result<Vec<usize>> {
-        crate::compiler::source::nodes::hierarchy_roots(&self.nodes)
-    }
 }
 
 impl SceneOutput for SceneTables {
     scene_output_fields!();
+    /// Writes the scene to `directory` through `write_scene` and returns `directory`: what every
+    /// driver that fills the tables of images and lights ends with.
     fn write(
-        self,
+        mut self,
         plugin: &dyn ScenePlugin,
         directory: &Path,
         source: &Path,
         started: std::time::Instant,
     ) -> Result<PathBuf> {
-        Converted {
-            tables: borrowed_tables!(self),
-            roots: &self.roots()?,
-            lights: &self.lights,
-            report: &self.report,
-            counts: &self.counts,
-            files: json!(self.files),
-            stats: self.stats(),
-        }
-        .write(plugin, directory, source, started)
+        let gltf = serde_json::to_vec(&self.take_document(plugin)?)?;
+        let made = (self.meshes.len(), self.materials.len());
+        let extra = json!({"files": self.files, "images": self.images.len()});
+        let counts = &self.counts;
+        let described = || scene_source(plugin, source, started, counts, made, extra);
+        write_scene(
+            directory,
+            &gltf,
+            &self.bin,
+            self.stats(),
+            &self.report,
+            described,
+        )?;
+        Ok(directory.to_path_buf())
     }
 }

@@ -36,11 +36,12 @@ pub(crate) struct Document {
     pub(crate) json_bytes: usize,
 }
 
-/// Reads the document whose bytes are `file`, its sidecars in `dir`, checked against `declared`.
+/// Reads the document whose bytes are `file`, its sidecars in `dir`, checked against `declared`,
+/// their digests read when `digests` asks.
 pub(crate) fn read_document(
     dir: &Path,
     file: Mapping,
-    declared: Option<&Value>,
+    (declared, digests): (Option<&Value>, bool),
 ) -> Result<Document> {
     let (g, embedded, json_bytes) = if is_glb(&file) {
         let (g, range) = parse_glb_parts(&file)?;
@@ -49,7 +50,7 @@ pub(crate) fn read_document(
     } else {
         (serde_json::from_slice(&file)?, None, file.len())
     };
-    let (binary, offsets, sidecars) = concat_gltf_buffers(dir, &g, embedded, declared)?;
+    let (binary, offsets, sidecars) = concat_gltf_buffers(dir, &g, embedded, (declared, digests))?;
     Ok(Document {
         g,
         binary,
@@ -64,27 +65,57 @@ pub(crate) fn read_document(
 #[cfg(any(test, feature = "oracle"))]
 pub(crate) fn flat_document(path: &Path) -> Result<(Value, Binary)> {
     let dir = path.parent().unwrap_or(Path::new("."));
-    let mut document = read_document(dir, map_source(path)?, None)?;
+    let mut document = read_document(dir, map_source(path)?, (None, false))?;
     let length = document.binary.bytes().len();
     flatten_buffer_views(&mut document.g, &document.offsets, length)?;
     Ok((document.g, document.binary))
 }
 
+/// A document a scene pours (`decoded_document`): it, its binary, the extensions skipped, and its
+/// key — the one given, a conversion's, else the digest of its file's bytes, then of every buffer
+/// file beside it, read once: one key for all a model read in place, as a conversion's key is.
+pub(crate) struct Decoded {
+    pub(crate) g: Value,
+    pub(crate) binary: Binary,
+    pub(crate) skipped: usize,
+    pub(crate) key: String,
+}
+
 /// The document at `path` read as a compiled model's is (`load::decode`): what a scene pours of a
-/// model names its own bytes, never a codec's. Yields it, its binary, and the extensions skipped.
+/// model names its own bytes, never a codec's. Its key is `given`, else its bytes' SHA-256 — the
+/// digest `hash_file` gives its file — when no buffer lies beside it.
 pub(crate) fn decoded_document(
     path: &Path,
     budget: &load::compressed::Budget<'_>,
-) -> Result<(Value, Binary, usize)> {
-    let dir = path.parent().unwrap_or(Path::new("."));
+    given: Option<String>,
+) -> Result<Decoded> {
+    let dir = safe_path::parent_or_dot(path);
+    let file = map_source(path)?;
+    let digest = given.is_none().then(|| crate::hash(&file));
     let Document {
         mut g,
         binary,
         mut offsets,
+        sidecars,
         ..
-    } = read_document(dir, map_source(path)?, None)?;
+    } = read_document(dir, file, (None, given.is_none()))?;
+    let key = given.unwrap_or_else(|| {
+        let digest = digest.unwrap_or_default();
+        if sidecars.is_empty() {
+            return digest;
+        }
+        let named: Vec<String> = (sidecars.iter())
+            .map(|(uri, sha)| format!("{uri}@{sha}"))
+            .collect();
+        crate::hash(format!("{digest}\n{}", named.join("\n")).as_bytes())
+    });
     let (binary, skipped) = load::decode(&mut g, binary, &mut offsets, budget)?;
-    Ok((g, binary, skipped))
+    Ok(Decoded {
+        g,
+        binary,
+        skipped,
+        key,
+    })
 }
 
 pub(crate) fn is_glb(bytes: &[u8]) -> bool {

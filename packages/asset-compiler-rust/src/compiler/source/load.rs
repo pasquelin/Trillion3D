@@ -53,7 +53,7 @@ fn manifest_of(
 }
 
 /// The glTF extensions a source may require: every one a reader of the compiler implements.
-const IMPLEMENTED_EXTENSIONS: &[&str] = &[
+pub(crate) const IMPLEMENTED_EXTENSIONS: &[&str] = &[
     "KHR_lights_punctual",
     "KHR_materials_anisotropy",
     "KHR_materials_clearcoat",
@@ -173,7 +173,7 @@ pub(crate) fn load_model_file(
         mut offsets,
         sidecars,
         json_bytes: g_bytes_len,
-    } = read_document(dir, file_bytes, declared.as_ref())?;
+    } = read_document(dir, file_bytes, (declared.as_ref(), true))?;
     let (binary, skipped_extensions) = decode(&mut g, binary, &mut offsets, budget)?;
     let (binary, left_out) =
         crate::compiler::source::primitive_modes::triangulate_primitives(&mut g, binary, budget)?;

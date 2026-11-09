@@ -70,4 +70,10 @@ impl Chain {
             joints,
         }
     }
+
+    /// The nodes the chain poses, the skin's joints among them: a clip moving none of them leaves
+    /// the skin as it stands in its frame.
+    pub(super) fn posed(&self) -> BTreeSet<usize> {
+        self.nodes.iter().map(|(node, _)| *node).collect()
+    }
 }

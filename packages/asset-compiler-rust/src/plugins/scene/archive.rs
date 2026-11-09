@@ -11,7 +11,7 @@ use crate::{archives_dir, hash, safe_relative, CompilerError};
 
 mod container;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub(super) mod zip_reader;
 
 pub(super) use container::container;

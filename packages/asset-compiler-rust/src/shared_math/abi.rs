@@ -75,6 +75,9 @@ pub const HLOD_MARK: &str = "hlod";
 /// chain builds, and taking it out of every HLOD layer.
 pub const HLOD_INSTANCE_MARK: &str = "hlodInstance";
 pub const HLOD_INCLUDE_MARK: &str = "hlodInclude";
+/// The keys of a glTF node's `extras` naming the world actor that placed it, and its HLOD layer.
+pub const ACTOR_EXTRA: &str = "actor";
+pub const ACTOR_LAYER_EXTRA: &str = "actorLayer";
 /// How an HLOD layer builds its actors.
 pub const HLOD_BUILDERS: [&str; 5] = ["instanced", "approximate", "merge", "voxel", "simplify"];
 /// Which LOD of each source a merged layer takes.

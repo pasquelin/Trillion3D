@@ -77,7 +77,7 @@ pub(super) fn hang_banks(
                 None => roots.push(node),
             }
         }
-        for field in ["matrix", "translation", "rotation", "scale"] {
+        for field in crate::compiler::source::node_transform::TRANSFORM_KEYS {
             table[node][field] = Value::Null;
         }
         table[node]["bank"] = json!(item);

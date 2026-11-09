@@ -93,10 +93,12 @@ fn compose(
     match route(&source)? {
         Routed::Manifest => Ok((PreparedScene::converted(root.clone(), &root), None)),
         Routed::Driver(inner, inputs) => {
+            // A model another scene places is no scene placing models, an archive's content alike
+            // (`SceneRequest::prepare`).
             let inner_request = request.nested(&source, &inputs);
             // A glTF left in place by its driver is read next to the source; in an archive, the
             // source is the archive and not the extracted directory, which is named instead.
-            let scene = match inner.prepare(&inner_request)? {
+            let scene = match inner_request.prepare(inner)? {
                 PreparedScene::InPlace(file) => PreparedScene::Extracted {
                     directory: root,
                     file,

@@ -3,43 +3,17 @@
 //! glTF tables; each provides only its roots and manifest source info.
 use super::*;
 
-/// glTF tables of intermediate scene, borrowed while writing.
-pub(crate) struct Tables<'a> {
-    pub(crate) nodes: &'a [Value],
-    pub(crate) meshes: &'a [Value],
-    pub(crate) materials: &'a [Value],
-    pub(crate) accessors: &'a [Value],
-    pub(crate) images: &'a [Value],
-    pub(crate) samplers: &'a [Value],
-    pub(crate) textures: &'a [Value],
-    pub(crate) bin: &'a Bin,
-}
-
-/// The tables a converter holds in fields of these names, borrowed as `Tables`.
-macro_rules! borrowed_tables {
-    ($converter:expr) => {
-        $crate::plugins::scene::convert::Tables {
-            nodes: &$converter.nodes,
-            meshes: &$converter.meshes,
-            materials: &$converter.materials,
-            accessors: &$converter.accessors,
-            images: &$converter.images,
-            samplers: &$converter.samplers,
-            textures: &$converter.textures,
-            bin: &$converter.bin,
-        }
-    };
-}
-pub(crate) use borrowed_tables;
-
-impl Tables<'_> {
-    /// glTF document, named by producing driver, whose scene starts at `roots`.
-    pub(crate) fn document(&self, plugin: &dyn ScenePlugin, roots: &[usize]) -> Value {
+impl SceneTables {
+    /// The scene as a glTF document named by its driver (`plugin`), from its roots, its lights
+    /// attached and its skins and clips moved in, never copied: taken from the tables, once.
+    pub(crate) fn take_document(&mut self, plugin: &dyn ScenePlugin) -> Result<Value> {
         let generator = format!(
             "trillion3d-compiler {} ({})",
             crate::COMPILER_VERSION,
             plugin.version()
         );
+        // The roots: nodes no other cites as a child.
+        let roots = crate::compiler::source::nodes::hierarchy_roots(&self.nodes)?;
         let mut gltf = json!({
             "asset":{"version":"2.0","generator":generator},
             "scene":0,"scenes":[{"nodes":roots}],
@@ -52,7 +26,18 @@ impl Tables<'_> {
             gltf["samplers"] = json!(self.samplers);
             gltf["textures"] = json!(self.textures);
         }
-        gltf
+        attach_lights(&mut gltf, &self.lights);
+        let motion = [
+            ("skins", &mut self.skins),
+            ("animations", &mut self.animations),
+        ];
+        for (table, entries) in motion
+            .into_iter()
+            .filter(|(_, entries)| !entries.is_empty())
+        {
+            gltf[table] = Value::Array(std::mem::take(entries));
+        }
+        Ok(gltf)
     }
 }
 
@@ -74,53 +59,6 @@ pub(crate) fn scene_source(
     });
     crate::support::json::merge(&mut source, extra);
     source
-}
-
-/// A converted scene that carries its images, textures and lights, ready to be written.
-pub(crate) struct Converted<'a> {
-    pub(crate) tables: Tables<'a>,
-    pub(crate) roots: &'a [usize],
-    pub(crate) lights: &'a [Value],
-    pub(crate) report: &'a Report,
-    pub(crate) counts: &'a std::collections::BTreeMap<&'static str, usize>,
-    /// The files read, as the manifest publishes them.
-    pub(crate) files: Value,
-    /// Mesh-bearing nodes and the instanced triangles they draw.
-    pub(crate) stats: (usize, usize),
-}
-
-impl Converted<'_> {
-    /// Writes the scene to `directory` through `write_scene`, its lights attached, and returns
-    /// `directory`: what every driver that fills the tables of images and lights ends with.
-    pub(crate) fn write(
-        &self,
-        plugin: &dyn ScenePlugin,
-        directory: &Path,
-        source: &Path,
-        started: std::time::Instant,
-    ) -> Result<PathBuf> {
-        let mut document = self.tables.document(plugin, self.roots);
-        attach_lights(&mut document, self.lights);
-        let gltf = serde_json::to_vec(&document)?;
-        write_scene(
-            directory,
-            &gltf,
-            self.tables.bin,
-            self.stats,
-            self.report,
-            || {
-                scene_source(
-                    plugin,
-                    source,
-                    started,
-                    self.counts,
-                    (self.tables.meshes.len(), self.tables.materials.len()),
-                    json!({"files": self.files, "images": self.tables.images.len()}),
-                )
-            },
-        )?;
-        Ok(directory.to_path_buf())
-    }
 }
 
 /// Writes binary, serialized document, and manifest to `directory`. `stats` gives

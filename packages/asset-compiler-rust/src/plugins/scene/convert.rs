@@ -102,11 +102,9 @@ impl Report {
 }
 
 struct Importer<'a> {
-    /// The glTF tables every driver fills, its cache key and the files it read.
+    /// The glTF tables every driver fills, its skins and clips (`motion.rs`) among them, its cache
+    /// key and the files it read.
     scene: SceneTables,
-    /// The skins and clips of the scene (`motion.rs`).
-    skins: Vec<Value>,
-    animations: Vec<Value>,
     /// Files opened besides the claimed inputs: they enter the cache key.
     externals: external::Externals,
     cancelled: &'a AtomicBool,
@@ -127,7 +125,8 @@ pub(crate) mod tables;
 mod textures;
 mod write;
 
-pub(crate) use light::{attach_lights, cone_angles, light_extension, light_node, LightSource};
+use light::attach_lights;
+pub(crate) use light::{cone_angles, light_extension, light_node, LightSource};
 use lighting::*;
 use materials::*;
 use mesh::*;
@@ -137,4 +136,4 @@ pub(crate) use primitive::{primitive, Corner, Vertices};
 pub use runner::import_source;
 pub(crate) use tables::SceneTables;
 use textures::*;
-pub(crate) use write::{borrowed_tables, write_scene, Converted, Tables};
+use write::write_scene;

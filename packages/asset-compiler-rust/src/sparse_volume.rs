@@ -13,6 +13,7 @@ mod encode;
 pub(crate) mod format;
 mod import;
 mod stage;
+pub(crate) use stage::EXTENSION;
 #[cfg(test)]
 mod tests;
 mod texture;

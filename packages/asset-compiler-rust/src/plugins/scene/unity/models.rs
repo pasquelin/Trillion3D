@@ -50,20 +50,26 @@ fn import(
     let source_dir = &world.project.source_dir;
     match pour(asset, world.request, world.scene, source_dir) {
         Ok(poured) => {
+            // An archived model's files lie in the cache, which the scene does not serve.
+            if poured.unserved > 0 {
+                let note = format!("{}: {} files it names", asset.display(), poured.unserved);
+                (world.scene.report).add_count("unity-model-files-unserved", poured.unserved);
+                world.scene.report.notes.push(note);
+            }
             let matrices = model_matrices(&poured.gltf, world.scene);
             let nodes = mesh_nodes(&poured.gltf, &poured.meshes, &matrices);
             Ok(Some(scaled(Parts { nodes }, meta.scale(poured.unit))))
         }
-        Err(Unpoured::Refused(refusal)) => Err(refusal),
         Err(unpoured) => {
-            world.scene.report.add(match unpoured {
-                Unpoured::FormatUnknown(_) => "unity-model-format-unknown",
-                Unpoured::NestedScene => "unity-model-nested-scene",
-                Unpoured::ImportFailed(..) => "unity-model-import-failed",
-                Unpoured::BufferUnreadable(_) => "unity-model-buffer-unreadable",
-                Unpoured::Refused(_) => unreachable!("a refusal is returned above"),
-            });
-            world.scene.report.notes.extend(unpoured.note());
+            let (code, note) = match unpoured {
+                Unpoured::Refused(refusal) => return Err(refusal),
+                Unpoured::FormatUnknown(note) => ("unity-model-format-unknown", note),
+                Unpoured::NestedScene(refusal) => ("unity-model-nested-scene", refusal.message),
+                Unpoured::ImportFailed(note) => ("unity-model-import-failed", note),
+                Unpoured::BufferUnreadable(note) => ("unity-model-buffer-unreadable", note),
+            };
+            world.scene.report.add(code);
+            world.scene.report.notes.push(note);
             Ok(None)
         }
     }

@@ -17,6 +17,9 @@ use fields::{attach_shadow_distance, colour_of, cone_of, range_of};
 pub(crate) use fields::{axis, up_axis};
 use naming::unique_id;
 
+/// The extension a glTF carries its lights in, a node citing one of them by its rank.
+pub(crate) const LIGHTS_EXTENSION: &str = "KHR_lights_punctual";
+
 /// Range, in metres, of a punctual light that declares none: glTF gives it no end. A finite number
 /// the runtime reads as a radius that covers every cell of the light grid.
 const UNBOUNDED_RANGE: f64 = 1.0e20;
@@ -122,8 +125,7 @@ fn scene_lights(
     let (mut rejected, mut counts) = (Tally::new(), Tally::new());
     let (Some(nodes), Some(declared)) = (
         g.get("nodes").and_then(Value::as_array),
-        g.pointer("/extensions/KHR_lights_punctual/lights")
-            .and_then(Value::as_array),
+        g["extensions"][LIGHTS_EXTENSION]["lights"].as_array(),
     ) else {
         return Ok(report(Vec::new(), rejected, counts));
     };
@@ -133,13 +135,13 @@ fn scene_lights(
         if !reached.contains(&index) || hidden.contains(&index) {
             continue;
         }
-        let Some(slot) = node
-            .pointer("/extensions/KHR_lights_punctual/light")
-            .and_then(Value::as_u64)
-        else {
+        let Some(slot) = node["extensions"][LIGHTS_EXTENSION]["light"].as_u64() else {
             continue;
         };
-        let Some(light) = declared.get(slot as usize) else {
+        let Some(light) = usize::try_from(slot)
+            .ok()
+            .and_then(|slot| declared.get(slot))
+        else {
             *rejected.entry("light-index-out-of-bounds").or_insert(0) += 1;
             continue;
         };

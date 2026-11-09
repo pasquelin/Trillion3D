@@ -223,8 +223,8 @@ pub(crate) fn partition(
     let layered = placed_ids.iter().any(|&k| candidates[k].still);
     if !hlod.layers.is_empty() && layered && placed.iter().all(|p| p.layer.is_none()) {
         return Err(crate::compiler::validate::OPTIONS.bad(format!(
-            "{HLOD_FIELD} assigns no placed object a layer: mark objects (extras.{HLOD_MARK}) or \
-             name them by groups or rules"
+            "{HLOD_FIELD} assigns no placed object a layer: mark objects (extras.{HLOD_MARK}), \
+             name them by groups or rules, or give a world's actors a layer (settings.{HLOD_MARK})"
         )));
     }
     // The animated objects a cell draws stream; the instanced skinned objects no cell places stay

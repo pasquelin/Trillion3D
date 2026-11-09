@@ -27,7 +27,7 @@ mod stage;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use carrier::{carries, take, Carried};
+pub(crate) use carrier::{carries, take, Carried, CITED, EXTENSION};
 pub(crate) use description::{finite_width, Description};
 pub(crate) use scope::Scope;
 pub(crate) use stage::{write_hair_strands, HairInputs};

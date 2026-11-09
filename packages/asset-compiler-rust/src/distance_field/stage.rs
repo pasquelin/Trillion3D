@@ -17,6 +17,7 @@ use crate::compiler::budget::admission::{alone, run_admitted, Room};
 use crate::compiler::cache::storage::store_descriptor;
 use crate::compiler::cache::storage::{product, Product};
 use crate::compiler::primitive::triangles::mesh_primitives;
+use crate::compiler::source::primitive_modes::drawn_triangles;
 use crate::hlod::flatten::gpu::counted;
 use crate::trace::surface::mesh::Corners;
 use crate::Result;
@@ -89,28 +90,11 @@ const TRIANGLE_BYTES: usize = 9 * 4
     + super::gpu::PACKED_TRIANGLE_BYTES
     + RAY_TREE_TRIANGLE_BYTES;
 
-/// The triangles of mesh `mesh` of `g`: each primitive's corners — its indices, or its vertices
-/// when it has none — as its mode draws them, a strip's or a fan's two fewer than its corners, a
-/// list's a third of them, none for points and lines.
+/// The triangles of mesh `mesh` of `g`: each primitive's (`drawn_triangles`).
 fn triangle_count(g: &Value, mesh: usize) -> Result<usize> {
-    let count = |id: Option<&Value>| {
-        (id.and_then(Value::as_u64))
-            .and_then(|id| g.pointer(&format!("/accessors/{id}/count")))
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as usize
-    };
+    let accessors = crate::support::json::array(g, "accessors");
     Ok(mesh_primitives(g, mesh)?
-        .map(|(_, primitive)| {
-            let corners = match primitive.get("indices") {
-                Some(indices) => count(Some(indices)),
-                None => count(primitive.pointer("/attributes/POSITION")),
-            };
-            match primitive.get("mode").and_then(Value::as_u64).unwrap_or(4) {
-                4 => corners / 3,
-                5 | 6 => corners.saturating_sub(2),
-                _ => 0,
-            }
-        })
+        .map(|(_, primitive)| drawn_triangles(primitive, accessors))
         .sum())
 }
 

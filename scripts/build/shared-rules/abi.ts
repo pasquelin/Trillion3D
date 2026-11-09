@@ -85,6 +85,9 @@ pub const HLOD_MARK: &str = ${JSON.stringify(compiler.HLOD_MARK)};
 /// chain builds, and taking it out of every HLOD layer.
 pub const HLOD_INSTANCE_MARK: &str = ${JSON.stringify(compiler.HLOD_INSTANCE_MARK)};
 pub const HLOD_INCLUDE_MARK: &str = ${JSON.stringify(compiler.HLOD_INCLUDE_MARK)};
+/// The keys of a glTF node's \`extras\` naming the world actor that placed it, and its HLOD layer.
+pub const ACTOR_EXTRA: &str = ${JSON.stringify(compiler.ACTOR_EXTRA)};
+pub const ACTOR_LAYER_EXTRA: &str = ${JSON.stringify(compiler.ACTOR_LAYER_EXTRA)};
 /// How an HLOD layer builds its actors.
 pub const HLOD_BUILDERS: ${rustStrings(compiler.HLOD_BUILDERS)};
 /// Which LOD of each source a merged layer takes.

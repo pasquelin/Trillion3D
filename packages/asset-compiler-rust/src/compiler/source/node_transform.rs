@@ -6,6 +6,9 @@ use trillion3d_math::matrix::{compose_trs, multiply_matrix4_from_zero, IDENTITY}
 
 /// A glTF node transform, column-major like the format itself.
 pub(crate) type Mat4 = [f64; 16];
+/// The fields a glTF node holds its transform in: a matrix, or a translation, a rotation and a
+/// scale.
+pub(crate) const TRANSFORM_KEYS: [&str; 4] = ["matrix", "translation", "rotation", "scale"];
 
 /// The node's field `key`, `N` finite numbers named `label`; `default` when the node leaves it out.
 fn field<const N: usize>(

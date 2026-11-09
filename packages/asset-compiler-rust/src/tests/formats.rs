@@ -20,12 +20,14 @@ pub(in crate::tests) mod usd;
 mod world;
 pub(in crate::tests) mod zip_golden;
 
-/// Passes `source` through the router then the driver it picks, as the compiler does, the driver
-/// asserted to be `driver`; a refusal its code and message.
-pub(in crate::tests) fn prepared_by(
+/// Passes `source` through the router then the driver it picks, as the compiler does, under the
+/// RAM budget `ram_budget`, in bytes, the driver asserted to be `driver`; a refusal its code and
+/// message.
+pub(in crate::tests) fn prepared_within(
     driver: &str,
     source: &Path,
     cache: &Path,
+    ram_budget: usize,
 ) -> std::result::Result<plugins::scene::PreparedScene, (&'static str, String)> {
     use plugins::scene::{route, Routed, SceneRequest};
     let refusal = |error: crate::CompilerError| (error.code, error.message);
@@ -38,10 +40,24 @@ pub(in crate::tests) fn prepared_by(
                 cache,
                 cancelled: &AtomicBool::new(false),
                 progress: &|_| {},
-                ram_budget: crate::tests::RAM_BUDGET,
+                ram_budget,
+                placed: false,
             };
-            plugin.prepare(&request).map_err(refusal)
+            request.prepare(plugin).map_err(refusal)
         }
         Routed::Manifest => panic!("routed to the manifest"),
+    }
+}
+
+/// The directory `driver` converts `source` into under the tests' budget (`prepared_within`),
+/// refused as it is; a driver that does not convert fails the test.
+pub(in crate::tests) fn converted_by(
+    driver: &str,
+    source: &Path,
+    cache: &Path,
+) -> std::result::Result<PathBuf, (&'static str, String)> {
+    match prepared_within(driver, source, cache, crate::tests::RAM_BUDGET)? {
+        plugins::scene::PreparedScene::Converted { directory, .. } => Ok(directory),
+        _ => panic!("the {driver} driver converts"),
     }
 }

@@ -5,11 +5,22 @@
 use super::*;
 
 /// The animation an instanced skinned object plays: its rank in the document, or its name. None
-/// names the first animation of the document that moves a joint of the object's skin.
+/// names the first animation of the document that moves the object's skin (its joints and the
+/// nodes between them and its frame, `Chain::posed`).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ClipChoice {
     Rank(usize),
     Name(String),
+}
+
+impl ClipChoice {
+    /// The clip `value` chooses: a name, or a document rank; none for any other value.
+    pub(crate) fn of(value: &Value) -> Option<Self> {
+        match value {
+            Value::String(name) => Some(Self::Name(name.clone())),
+            _ => crate::support::json::as_usize(value).map(Self::Rank),
+        }
+    }
 }
 
 /// How an instanced skinned object may move, one of `OBJECT_MOBILITIES`.
@@ -99,12 +110,8 @@ impl SkinnedInstance {
                 .transpose()
         };
         let chosen = present(map.get(clip))
-            .map(|v| match v {
-                Value::String(name) => Ok(ClipChoice::Name(name.clone())),
-                _ => (v.as_u64())
-                    .and_then(|rank| usize::try_from(rank).ok())
-                    .map(ClipChoice::Rank)
-                    .ok_or_else(|| refused(clip, "an animation's rank or name", v)),
+            .map(|v| {
+                ClipChoice::of(v).ok_or_else(|| refused(clip, "an animation's rank or name", v))
             })
             .transpose()?;
         let moving = present(map.get(mobility))

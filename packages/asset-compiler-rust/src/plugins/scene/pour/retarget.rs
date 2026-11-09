@@ -6,11 +6,12 @@
 //! empty: it names another model's row, and the scene then reads bytes that are not its own.
 //! The shift rule lives here, and nowhere else.
 use super::*;
+use crate::support::json::as_usize;
 
 /// Where a table rank is read in a subtree of the document.
-pub(crate) enum Slot<'a> {
-    /// Value of this exact key, at whatever depth it is found: that is what makes both views of
-    /// a sparse accessor follow its direct view.
+enum Slot<'a> {
+    /// Value of this exact key, at whatever depth it is found: that is what makes a primitive's
+    /// material follow its mesh's, and a texture's extensions (`EXT_texture_webp`) its `source`.
     Key(&'a str),
     /// The `index` field of any key ending with this suffix: that is how a material names its
     /// textures, `baseColorTexture` as `normalTexture`.
@@ -24,8 +25,8 @@ pub(crate) enum Slot<'a> {
 
 /// Where to read a rank, and the scene table it must point to.
 pub(crate) struct Rule<'a> {
-    pub(crate) slot: Slot<'a>,
-    pub(crate) map: &'a [usize],
+    slot: Slot<'a>,
+    map: &'a [usize],
 }
 
 impl<'a> Rule<'a> {
@@ -55,99 +56,127 @@ impl<'a> Rule<'a> {
     }
 }
 
-/// Shifts, in the whole subtree, every rank these rules name.
-pub(crate) fn retarget(value: &mut Value, rules: &[Rule<'_>]) {
+/// Shifts, in the whole subtree, every rank these rules name: `false` when one names a row its
+/// model's table does not hold — a model naming what it lacks, which compiling it alone refuses —,
+/// as a rank the map leaves out (`UNMAPPED`) does not.
+#[must_use]
+pub(crate) fn retarget(value: &mut Value, rules: &[Rule<'_>]) -> bool {
+    // No rule names anything: the subtree is not walked.
+    if rules.is_empty() {
+        return true;
+    }
     match value {
-        Value::Array(items) => items.iter_mut().for_each(|item| retarget(item, rules)),
+        Value::Array(items) => items
+            .iter_mut()
+            .fold(true, |whole, item| retarget(item, rules) && whole),
         Value::Object(fields) => {
-            let names: Vec<String> = fields.keys().cloned().collect();
-            for rule in rules {
-                for name in &names {
-                    apply(fields, name, rule);
-                }
-            }
-            fields.values_mut().for_each(|item| retarget(item, rules));
+            let applied = rules
+                .iter()
+                .fold(true, |whole, rule| apply(fields, rule) && whole);
+            // An `extras` is its author's: its fields name no table, whatever their keys.
+            let named = fields.iter_mut().filter(|(key, _)| *key != "extras");
+            named.fold(applied, |whole, (_, item)| retarget(item, rules) && whole)
         }
-        _ => {}
+        _ => true,
     }
 }
 
-/// A rule on a field of this object.
-fn apply(fields: &mut serde_json::Map<String, Value>, name: &str, rule: &Rule<'_>) {
+/// Whether `item`, a rank, names a row of the table `map` shifts; a `null` names none, its key
+/// removed, as compiling the model alone reads it (no material, no skin).
+fn held(item: &Value, map: &[usize]) -> bool {
+    item.is_null() || as_usize(item).is_some_and(|rank| rank < map.len())
+}
+
+/// A rule on the fields of this object: a key looked up, a suffix's keys alone named.
+fn apply(fields: &mut serde_json::Map<String, Value>, rule: &Rule<'_>) -> bool {
     match rule.slot {
-        Slot::Key(key) if key == name => shift(fields, name, rule.map),
-        Slot::Suffix(suffix) if name.ends_with(suffix) => {
-            if let Some(info) = fields.get_mut(name).and_then(Value::as_object_mut) {
-                shift(info, "index", rule.map);
-            }
+        Slot::Key(key) => shift(fields, key, rule.map),
+        Slot::Suffix(suffix) => {
+            let named = fields.iter_mut().filter(|(name, _)| name.ends_with(suffix));
+            (named.filter_map(|(_, info)| info.as_object_mut()))
+                .fold(true, |whole, info| shift(info, "index", rule.map) && whole)
         }
-        Slot::Members(key) if key == name => {
-            if let Some(item) = fields.get_mut(name) {
-                members(item, rule.map);
-            }
-        }
+        Slot::Members(key) => fields
+            .get_mut(key)
+            .is_none_or(|item| members(item, rule.map)),
         // A rank the model's table does not carry names nothing in the scene: it leaves the list.
-        Slot::List(key) if key == name => {
-            if let Some(Value::Array(items)) = fields.get_mut(name) {
-                *items = items
-                    .iter()
-                    .filter_map(|item| index(item, rule.map))
-                    .map(|rank| json!(rank))
-                    .collect();
-            }
+        Slot::List(key) => {
+            let Some(Value::Array(items)) = fields.get_mut(key) else {
+                return true;
+            };
+            let whole = items.iter().all(|item| held(item, rule.map));
+            *items = (items.iter())
+                .filter_map(|item| index(item, rule.map))
+                .map(|rank| json!(rank))
+                .collect();
+            whole
         }
-        _ => {}
     }
 }
 
 /// Shifts the rank this key carries. A missing key does nothing; a rank the model's table does
 /// not carry names nothing in the scene, and its key is removed rather than left pointing at a
 /// neighbour's row.
-fn shift(fields: &mut serde_json::Map<String, Value>, key: &str, map: &[usize]) {
-    let Some(item) = fields.get(key) else {
-        return;
+fn shift(fields: &mut serde_json::Map<String, Value>, key: &str, map: &[usize]) -> bool {
+    let Some(item) = fields.get_mut(key) else {
+        return true;
     };
+    let whole = held(item, map);
     match index(item, map) {
-        Some(rank) => {
-            fields.insert(key.to_string(), json!(rank));
-        }
+        Some(rank) => *item = json!(rank),
         None => {
             fields.remove(key);
         }
     }
+    whole
 }
 
 /// Ranks an object whose field names belong to the document carries, or each object of an
 /// array — an attribute set, a list of morph targets.
-fn members(value: &mut Value, map: &[usize]) {
+fn members(value: &mut Value, map: &[usize]) -> bool {
     match value {
-        Value::Array(items) => items.iter_mut().for_each(|item| members(item, map)),
+        Value::Array(items) => items
+            .iter_mut()
+            .fold(true, |whole, item| members(item, map) && whole),
         Value::Object(fields) => {
-            for name in fields.keys().cloned().collect::<Vec<String>>() {
-                shift(fields, &name, map);
-            }
+            let whole = fields.values().all(|value| held(value, map));
+            fields.retain(|_, value| match index(value, map) {
+                Some(rank) => {
+                    *value = json!(rank);
+                    true
+                }
+                None => false,
+            });
+            whole
         }
-        _ => {}
+        _ => true,
     }
 }
 
 /// Shifts the rank at `pointer` in `value`, a table entry, by `map`: what a rule by key would
-/// reach too widely (an `index` names many tables). A rank the map does not carry is removed.
-pub(crate) fn shift_at(value: &mut Value, pointer: &str, map: &[usize]) {
+/// reach too widely (an `index` names many tables). A rank the map does not carry is removed;
+/// `false` when it names a row its table does not hold.
+#[must_use]
+pub(super) fn shift_at(value: &mut Value, pointer: &str, map: &[usize]) -> bool {
     let Some((parent, key)) = pointer.rsplit_once('/') else {
-        return;
+        return true;
     };
-    if let Some(fields) = value.pointer_mut(parent).and_then(Value::as_object_mut) {
-        shift(fields, key, map);
-    }
+    (value.pointer_mut(parent).and_then(Value::as_object_mut))
+        .is_none_or(|fields| shift(fields, key, map))
 }
 
 /// Shifts each rank of the list at `pointer` in `value` by `map`, the list read by position: a
-/// `null` stays one, and a rank the map does not carry becomes one.
-pub(crate) fn shift_list_at(value: &mut Value, pointer: &str, map: &[usize]) {
-    if let Some(items) = value.pointer_mut(pointer).and_then(Value::as_array_mut) {
-        for item in items.iter_mut().filter(|item| !item.is_null()) {
-            *item = index(item, map).map_or(Value::Null, |rank| json!(rank));
-        }
+/// `null` stays one, and a rank the map does not carry becomes one; `false` when one names a row
+/// its table does not hold.
+#[must_use]
+pub(super) fn shift_list_at(value: &mut Value, pointer: &str, map: &[usize]) -> bool {
+    let Some(items) = value.pointer_mut(pointer).and_then(Value::as_array_mut) else {
+        return true;
+    };
+    let mut whole = true;
+    for item in items.iter_mut() {
+        whole &= held(item, map);
+        *item = index(item, map).map_or(Value::Null, |rank| json!(rank));
     }
+    whole
 }

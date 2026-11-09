@@ -13,7 +13,7 @@ mod ies;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use attach::{linked_profiles, Profiles};
+pub(crate) use attach::{linked_profiles, Profiles, PROFILE_POINTER};
 
 /// Texels along a side of a profile's texture.
 pub(crate) const SIDE: usize = 256;

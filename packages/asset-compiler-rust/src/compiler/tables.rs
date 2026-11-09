@@ -30,6 +30,8 @@ pub(crate) mod uv_density;
 use documents::document_table;
 use graph::{camera_table, name_object_settings, name_of, node_table, scene_roots};
 use materials::material_entry;
+/// The node an animation channel targets, which the bank, the partition and a world read alike.
+pub(crate) use motion::channel_node;
 use staging::{banks_product, surface_tables, write_tables};
 use textures::texture_table;
 
