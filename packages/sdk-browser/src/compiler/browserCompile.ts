@@ -33,13 +33,13 @@ export interface BrowserPrepareOptions extends Omit<
   PrepareOptions,
   'executable' | 'threads' | 'ramBudgetMb'
 > {
-  /** Threads the compiler may use, each a worker, at most `MAX_THREADS`.
-   *  @defaultValue the page's cores, at most `MAX_THREADS` */
+  /** Threads the compiler may use, each a worker, at most `MAX_THREADS`; left out, the page's
+   *  cores, at most `MAX_THREADS`. */
   threads?: number
-  /** Memory the compiler may use, in MB, at most `MAX_WASM_RAM_BUDGET_MB`.
-   *  @defaultValue `BROWSER_RAM_BUDGET_MB` */
+  /** Memory the compiler may use, in MB, at most `MAX_WASM_RAM_BUDGET_MB`; left out,
+   *  `BROWSER_RAM_BUDGET_MB`. */
   ramBudgetMb?: number
-  /** Full or streamed. @defaultValue 'slice' */
+  /** Full or streamed. @defaultValue "slice" */
   scope?: AssetScope
   /** Triangles the model keeps. @defaultValue 150000 */
   triangleBudget?: number
@@ -47,7 +47,7 @@ export interface BrowserPrepareOptions extends Omit<
   cache?: ReadonlyMap<string, Uint8Array>
   /** Stops the compilation, as a cancel line stops the native one. */
   signal?: AbortSignal
-  /** Where the compiler's module is. @defaultValue the module beside this one */
+  /** Where the compiler's module is; left out, the module beside this one. */
   compilerModule?: string | URL
 }
 

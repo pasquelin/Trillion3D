@@ -14,6 +14,7 @@ export {
   type MaterialOutputSchema,
 } from './materialGraphSchema.ts'
 export { STRUCTURED_FIELDS_SCHEMA } from './structuredFieldsSchema.ts'
+export { OBJECT_DEFAULTS_SCHEMA } from './objectDefaultsSchema.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from './runtimeToolsSchema.ts'
 export {
   getTrillion3dTools,

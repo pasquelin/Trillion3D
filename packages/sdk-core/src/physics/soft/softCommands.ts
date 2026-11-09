@@ -24,7 +24,7 @@ export interface SoftBodyRecord {
   restitution: number
   gravityScale: number
   linearDamping: number
-  /** The soft body's filter (`CommandWriter.filter`). @defaultValue the moving physics body's */
+  /** The soft body's filter (`CommandWriter.filter`); left out, the moving physics body's. */
   filter?: number
   /** The engine id of the page's soft body this one replaces at another scale, which it goes on
    *  from (`softLayout.ts` SOFT_WORDS); none by default. */

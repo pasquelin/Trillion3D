@@ -53,8 +53,9 @@ declare module './light.ts' {
     cloudShadowResolutionScale: number
     /** The factor on the 16 samples a ray of the map takes, from 0.25; 1. @defaultValue 1 */
     cloudShadowRaySamplesScale: number
-    /** The factor on the light inside the clouds, linear; white. Change it in place with `set`.
-     *  @defaultValue white */
+    /** The factor on the light inside the clouds, linear per channel and from 0: a scale, not a
+     *  colour picked (`format: 'linear-rgb'`); 1 on each channel by default. Change it in place
+     *  with `set`. @defaultValue [1, 1, 1] */
     readonly cloudScatteredLuminanceScale: Color
   }
 }

@@ -48,7 +48,7 @@ function groundOf(ground: SplineGround | null) {
 export class SplineMesh extends Group {
   /** Always `true`: tells a spline mesh apart from any other node. */
   readonly isSplineMesh = true as const
-  /** The kind of node, `'SplineMesh'`. @defaultValue 'SplineMesh' */
+  /** The kind of node, `'SplineMesh'`. @defaultValue "SplineMesh" */
   override type = 'SplineMesh'
   private _source: Mesh
   private shape!: SourceShape
@@ -98,7 +98,7 @@ export class SplineMesh extends Group {
     this._points = keptPoints(points)
     this.lay(false)
   }
-  /** The source's axis laid along the curve, Unreal's `ForwardAxis`. @defaultValue 'x' */
+  /** The source's axis laid along the curve, Unreal's `ForwardAxis`. @defaultValue "x" */
   get forwardAxis(): SplineAxis {
     return this._forwardAxis
   }
@@ -106,7 +106,7 @@ export class SplineMesh extends Group {
     this.relay(this._source, axis, this._upAxis, false)
   }
   /** The source's axis kept up, towards the spline's own `+y` turned by the roll; the third is its
-   *  side, centred on the curve. @defaultValue 'y' */
+   *  side, centred on the curve. @defaultValue "y" */
   get upAxis(): SplineAxis {
     return this._upAxis
   }

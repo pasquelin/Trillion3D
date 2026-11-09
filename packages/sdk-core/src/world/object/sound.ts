@@ -88,7 +88,7 @@ export type SoundOptions = Partial<SoundFields> & {
  */
 export class Sound extends Object3D {
   /** Always `true`: tells a sound apart. */ readonly isSound = true as const
-  /** The kind of node, `'Sound'`. @defaultValue 'Sound' */ override type = 'Sound'
+  /** The kind of node, `'Sound'`. @defaultValue "Sound" */ override type = 'Sound'
   /** Whether it starts as soon as it enters a world, as an `AudioComponent`'s auto activation.
    *  @defaultValue true */
   declare autoplay: boolean
@@ -109,7 +109,7 @@ export class Sound extends Object3D {
    *  Doppler effect): 0 not at all, 1 as the air does. @defaultValue 0 */
   declare doppler: number
   /** The class its level and pitch are mixed by (`world.listener.mixClass`), '' none of its own.
-   *  @defaultValue '' */
+   *  @defaultValue "" */
   declare soundClass: string
   /** Seconds between two checks of what blocks its line to the listener, while its attenuation asks
    *  for occlusion. @defaultValue 0.1 */
@@ -143,7 +143,7 @@ export class Sound extends Object3D {
   }
   /** How it fades, turns and muffles round the listener (`SoundAttenuation`); `null` plays it
    *  in the middle of the listener's head, at its level wherever it stands: music, a voice-over.
-   *  @defaultValue every default of `SoundAttenuation` */
+   *  An empty one by default, every default of `SoundAttenuation`. @defaultValue {} */
   get attenuation() {
     return this._attenuation
   }
@@ -158,8 +158,8 @@ export class Sound extends Object3D {
     super._link = link
     fileWithPlayer(this, link)
   }
-  /** Whether it plays now, or will once its world can: a start asked counts. Read only.
-   *  @defaultValue false, until it enters a world (`autoplay`) or is played */
+  /** Whether it plays now, or will once its world can: a start asked counts. Read only; `false`
+   *  until it enters a world (`autoplay`) or is played. @defaultValue false */
   get playing() {
     return this._voice !== null || this._start !== null
   }

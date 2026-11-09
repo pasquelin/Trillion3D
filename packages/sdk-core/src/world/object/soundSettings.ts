@@ -31,7 +31,7 @@ export interface SoundAttenuation {
   /** Whether the sound is heard from its side of the listener (a panner places it); `false` hears it
    *  in the middle, wherever it stands. @defaultValue true */
   spatialize?: boolean
-  /** The volume heard at full level. @defaultValue 'sphere' */
+  /** The volume heard at full level. @defaultValue "sphere" */
   shape?: SoundShape
   /** Metres at full level: the sphere's radius, the capsule's, the cone's length. @defaultValue 4 */
   radius?: number
@@ -53,7 +53,7 @@ export interface SoundAttenuation {
   coneSphereFalloff?: number
   /** Metres past the shape over which the level falls to silence (`curve`). @defaultValue 36 */
   falloffDistance?: number
-  /** How the level falls over `falloffDistance`. @defaultValue 'linear' */
+  /** How the level falls over `falloffDistance`. @defaultValue "linear" */
   curve?: SoundCurve
   /** The `custom` curve: pairs of the distance's share of the falloff (0 at the shape's edge, 1 at
    *  its end) and the level there, from 0 to 1, in increasing distance; joined by straight lines and
@@ -62,7 +62,7 @@ export interface SoundAttenuation {
   /** The `naturalSound` curve's decibels at the end of the falloff, -60 to 0. @defaultValue -60 */
   dbAtMax?: number
   /** What the `naturalSound` curve does past the falloff; a box is silent there whatever this says.
-   *  @defaultValue 'continues' */
+   *  @defaultValue "continues" */
   falloffMode?: NaturalFalloff
   /** Whether a low-pass filter closes with the distance (the air's absorption): inaudible until
    *  `lpfFrequencyAtMin` or `lpfFrequencyAtMax` is lowered. @defaultValue false */
@@ -95,9 +95,11 @@ export interface SoundAttenuation {
   reverbWetLevelMin?: number
   /** The reverb's share at `reverbDistanceMax` and farther, 0 to 1. @defaultValue 0.95 */
   reverbWetLevelMax?: number
-  /** Metres from the listener where the reverb's share starts growing. @defaultValue `radius` */
+  /** Metres from the listener where the reverb's share starts growing; left out, `radius`.
+   *  @defaultValue null */
   reverbDistanceMin?: number
-  /** Metres from the listener where it reaches `reverbWetLevelMax`. @defaultValue `radius` + `falloffDistance` */
+  /** Metres from the listener where it reaches `reverbWetLevelMax`; left out, `radius` plus
+   *  `falloffDistance`. @defaultValue null */
   reverbDistanceMax?: number
   /** Whether the sound is louder, nearer and of higher priority while the listener faces it: in
    *  focus within `focusAzimuth` degrees of the listener's forward, out of it past
@@ -129,7 +131,7 @@ export interface SoundAttenuation {
 export interface SoundConcurrency {
   /** How many of the group's sounds play at once. @defaultValue 16 */
   maxCount?: number
-  /** Which sound gives way when a new one would pass `maxCount`. @defaultValue 'stopFarthestThenOldest' */
+  /** Which sound gives way when a new one would pass `maxCount`. @defaultValue "stopFarthestThenOldest" */
   rule?: ConcurrencyRule
   /** Whether the count is kept per node the sounds hang on, rather than for the whole group.
    *  @defaultValue false */

@@ -28,8 +28,8 @@ import {
 
 /** The handle's simulation controls: whether bodies are simulated, gravity and the clock. */
 const simulationControls = (s: PhysicsState) => ({
-  /** Whether bodies are simulated. Turning it on fetches the physics the first time.
-   *  @defaultValue false, or true with `createWorld(…, { physics })` */
+  /** Whether bodies are simulated: off unless `createWorld(…, { physics })` turned it on. Turning
+   *  it on fetches the physics the first time. @defaultValue false */
   get enabled() {
     return s.wanted
   },
@@ -37,7 +37,7 @@ const simulationControls = (s: PhysicsState) => ({
     enable(s, on)
   },
   /** Gravity in m/s², a live vector; set a preset (`'earth'`, `'moon'`, `'mars'`, `'none'`)
-   *  or a vector. @defaultValue 'earth' (0, −9.8, 0) */
+   *  or a vector. The Earth's by default, (0, −9.8, 0). @defaultValue "earth" */
   get gravity(): Vector3 {
     return s.gravity
   },
@@ -79,8 +79,8 @@ function worldControls(s: PhysicsState) {
       s.invalidate()
     },
     /** The water the bodies float in: its level, its waves, its density and drags. A body
-     *  lighter than the water floats, pushed by the weight of the water it displaces.
-     *  @defaultValue null (no water) */
+     *  lighter than the water floats, pushed by the weight of the water it displaces. None by
+     *  default. @defaultValue null */
     get water(): WaterSpec | null {
       return s.water
     },
@@ -95,7 +95,7 @@ function worldControls(s: PhysicsState) {
     },
     /** The water's surface at the simulation's time: the waves buoyancy reads, the same numbers
      *  (`height`, `point`, `normal`). A mesh whose `mesh.waves` the page set to this surface is the
-     *  water's drawn surface: carried by it, on the GPU. @defaultValue null (no water) */
+     *  water's drawn surface: carried by it, on the GPU. None without water. @defaultValue null */
     get waterSurface(): WaterSurface | null {
       return clocked(s)
     },

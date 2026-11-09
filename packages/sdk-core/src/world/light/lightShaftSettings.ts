@@ -53,7 +53,7 @@ declare module './light.ts' {
     /** A brightness above it, after exposure, is brought down to it; 100. @defaultValue 100 */
     shaftBloomMaxBrightness: number
     /** The factor on the bloom's colour, linear; white. Change it in place with `set`.
-     *  @defaultValue white */
+     *  @defaultValue [1, 1, 1] */
     readonly shaftBloomTint: Color
   }
 }

@@ -32,7 +32,7 @@ const inverse = new Matrix4(),
 export class TransformNode extends SceneNode {
   #name = ''
   // A change of name is counted (`objectEdits`): a name index holds only while the count stands.
-  /** A name to find the node by. @defaultValue '' */
+  /** A name to find the node by. @defaultValue "" */
   get name() {
     return this.#name
   }

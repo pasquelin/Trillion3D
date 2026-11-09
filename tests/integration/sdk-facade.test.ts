@@ -212,8 +212,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // fields of a body and of an object for the forms that draw them (STRUCTURED_FIELDS_SCHEMA), and
   // the world's options, its settings, the sky and the material graph (WORLD_OPTIONS_SCHEMA,
   // WORLD_SETTINGS_SCHEMA, WorldSettingSchema, SKY_SCHEMA, MATERIAL_GRAPH_SCHEMA,
-  // MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema), and a ragdoll's asset and
-  // controls (RAGDOLL_SCHEMA).
+  // MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema), a ragdoll's asset and
+  // controls (RAGDOLL_SCHEMA), and the default of every field a form draws of a material, a light,
+  // a camera, a mesh, a spline mesh, a body, the physics world, a sound and its settings, an audio
+  // volume and the listener, per kind (OBJECT_DEFAULTS_SCHEMA, ObjectDefaultsSchema, ObjectDefault,
+  // ObjectDefaultsType, JsonValue).
   // A model's ragdoll names its asset, its parts and joints, their roles and its modes, in both
   // conditions (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode),
   // and the ragdoll itself, its parts' controls, its options, events and guides' colours, browser
@@ -244,7 +247,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // NaturalFalloff, ConcurrencyRule) and its listener (WorldListener, SoundClassMix, SoundTraceHit,
   // TracePoint), browser only: its code a family of its own.
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
-  assert.equal(inventory.exports.length, 1104)
+  assert.equal(inventory.exports.length, 1109)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

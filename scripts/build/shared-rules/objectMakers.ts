@@ -1,0 +1,178 @@
+// How each type of the objects' defaults table (`objectDefaults.ts`) is made fresh by the engine's
+// own code, as Unreal's class default objects are: its kinds, a fresh object of each, and how a field
+// is read off it where the object names it its own way. A settings object no class holds — a
+// sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
+// (`audio/defaults.ts`), the one its sounds go through.
+import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
+import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
+import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import { camera } from '../../../packages/sdk-core/src/world/camera/index.ts'
+import { Mesh, type Primitive } from '../../../packages/sdk-core/src/world/object/mesh.ts'
+import { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
+import { Sound } from '../../../packages/sdk-core/src/world/object/sound.ts'
+import { AudioVolume } from '../../../packages/sdk-core/src/world/object/audioVolume.ts'
+import { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
+import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
+import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMesh.ts'
+import { ObjectPhysics } from '../../../packages/sdk-core/src/physics/objectPhysics.ts'
+import { physicsState } from '../../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
+import { WorldListener } from '../../../packages/sdk-browser/src/audio/listener.ts'
+import * as audio from '../../../packages/sdk-browser/src/audio/defaults.ts'
+import { SUN_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/sunPart.ts'
+import { LIGHT_SHAFT_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/lightShafts.ts'
+import { CLOUD_SHADOW_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/cloudShadow.ts'
+import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
+import { declaredLiterals, type ObjectType } from '../../sdkApi/object-fields.ts'
+
+/** A fresh object of a kind, and what gives it back. */
+interface Fresh {
+  readonly object: object
+  release(): void
+}
+
+/** How a type's kinds are made fresh and read. */
+export interface Maker {
+  /** The plain kind, whose values the rows without a kind give; none for a type of one kind. */
+  readonly plain: string | null
+  /** Its kinds, as the fresh objects name them. */
+  kinds(): string[]
+  /** A fresh object of `kind`. */
+  make(kind: string | null): Fresh
+  /** The value of `field` a fresh object holds: the field itself, unless the type says otherwise. */
+  read?(object: object, field: string): unknown
+  /** The fields a kind holds of its own beyond the plain kind's: a physical material's `ior`. */
+  extras?(object: object, plain: object): string[]
+  /** The rules a colour field may be declared by, which say what its three numbers are. */
+  readonly rules?: readonly Readonly<Record<string, SettingRule>>[]
+}
+
+/** A material's own fields that are its parameters, never its bookkeeping. */
+const parameters = (object: object) =>
+  Object.keys(object).filter((key) => key !== 'kind' && !MATERIAL_BOOKKEEPING.has(key))
+
+/** The members of `material` that, called with nothing, make a material, by the kind they make:
+ *  its kinds. A member that needs an argument (`graph`, `instance`, `function`,
+ *  `parameterCollection`) makes none. */
+let members: Map<string, () => Material> | undefined
+function materialMembers() {
+  if (members) return members
+  members = new Map()
+  for (const make of Object.values(material)) {
+    let made: unknown
+    try {
+      made = (make as () => unknown)()
+    } catch {
+      continue
+    }
+    if (!(made instanceof Material)) continue
+    made.dispose()
+    members.set(made.kind, make as () => Material)
+  }
+  return members
+}
+
+/** A node of one kind made by `make`, given back by destroying it. */
+const node = (make: () => Object3D): Omit<Maker, 'plain'> => ({
+  kinds: () => [],
+  make() {
+    const made = make()
+    return { object: made, release: () => made.destroy() }
+  },
+})
+
+/** A settings object no class holds, read as the engine reads one that names nothing: each field
+ *  its default (`audio.read`); a default the engine works out from other fields (`NaN`, a reverb's
+ *  distances from the attenuation's shape) is unset. */
+const settings = <T extends object>(defaults: Required<T>): Maker => ({
+  plain: null,
+  kinds: () => [],
+  make: () => ({ object: {}, release() {} }),
+  read(object, field) {
+    const value = audio.read(object as T, defaults, field as keyof T)
+    return Number.isNaN(value) ? undefined : value
+  },
+})
+
+/** The physics world's options, read off its state: the state names them its own way. */
+const WORLD_READS: Readonly<Record<string, (s: ReturnType<typeof physicsState>) => unknown>> = {
+  simulationRange: (s) => s.range,
+  step: (s) => s.timing.step,
+  restitutionThreshold: (s) => s.timing.restitutionThreshold,
+}
+
+export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
+  Material: {
+    plain: 'meshStandard',
+    kinds: () => [...materialMembers().keys()],
+    make(kind) {
+      const made = materialMembers().get(kind!)!()
+      return { object: made, release: () => made.dispose() }
+    },
+    extras: (object, plain) => parameters(object).filter((key) => !parameters(plain).includes(key)),
+  },
+  Light: {
+    plain: 'point',
+    kinds: () => Object.keys(light),
+    make(kind) {
+      const made = light[kind as keyof typeof light]()
+      return { object: made, release: () => [made.target, made].forEach((n) => n.destroy()) }
+    },
+    rules: [SUN_LIGHT_RULES, LIGHT_SHAFT_LIGHT_RULES, CLOUD_SHADOW_LIGHT_RULES],
+  },
+  Camera: {
+    plain: 'perspective',
+    kinds: () => declaredLiterals('Camera', 'Camera', 'projection'),
+    make(kind) {
+      const made = camera[kind as 'perspective' | 'orthographic']()
+      return { object: made, release: () => made.destroy() }
+    },
+  },
+  Mesh: {
+    plain: 'triangles',
+    kinds: () => declaredLiterals('Mesh', 'Primitive'),
+    make(kind) {
+      const [shape, matter] = [new Geometry(), new Material('meshBasic')]
+      const made = new Mesh(shape, matter, kind as Primitive)
+      return { object: made, release: () => (made.destroy(), shape.dispose(), matter.dispose()) }
+    },
+  },
+  SplineMesh: {
+    plain: null,
+    kinds: () => [],
+    make() {
+      const [shape, matter] = [geometry.box(1, 1, 1), material.meshStandard()]
+      const source = new Mesh(shape, matter)
+      const made = new SplineMesh(source)
+      const release = () => [made, source].forEach((n) => n.destroy())
+      return { object: made, release: () => (release(), shape.dispose(), matter.dispose()) }
+    },
+  },
+  PhysicsBodyOptions: {
+    plain: null,
+    kinds: () => [],
+    make: () => ({ object: new ObjectPhysics({}), release() {} }),
+  },
+  WorldPhysicsOptions: {
+    plain: null,
+    kinds: () => [],
+    make: () => ({ object: physicsState(() => {}, new Object3D(), {}), release() {} }),
+    read(object, field) {
+      const reads = WORLD_READS[field]
+      if (!reads) throw new Error(`WorldPhysicsOptions.${field}: no reading of the physics state`)
+      return reads(object as ReturnType<typeof physicsState>)
+    },
+  },
+  Sound: { plain: null, ...node(() => new Sound()) },
+  SoundAttenuation: settings(audio.ATTENUATION),
+  SoundConcurrency: settings(audio.CONCURRENCY),
+  SoundReverb: settings(audio.REVERB),
+  SoundAmbientZone: settings(audio.ZONE),
+  AudioVolume: { plain: null, ...node(() => new AudioVolume()) },
+  // A listener reads what it is made with only once a sound plays.
+  WorldListener: {
+    plain: null,
+    kinds: () => [],
+    make: () => ({ object: new WorldListener({} as never), release() {} }),
+  },
+  SoundClassMix: settings(audio.MIX),
+}

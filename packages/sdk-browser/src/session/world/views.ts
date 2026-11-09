@@ -40,13 +40,13 @@ export interface ViewOptions {
   /** The camera it looks through; a perspective camera of its own by default. */
   camera?: Camera
   /** Its render scale, as `WorldOptions.renderScale`; `'auto'` follows the world's one budget,
-   *  which the whole frame — every view in it — is fitted to. @defaultValue 'auto' */
+   *  which the whole frame — every view in it — is fitted to. @defaultValue "auto" */
   renderScale?: RenderScale
   /** Its own temporal antialiasing's level, as `WorldOptions.temporalAntialiasing`.
-   *  @defaultValue 'max' */
+   *  @defaultValue "max" */
   temporalAntialiasing?: TemporalAntialiasingOption
   /** The most frames a second it is drawn, as `WorldOptions.maxFrameRate`: a frame of the world it
-   *  is not due in leaves it out. @defaultValue Infinity, every frame of the world */
+   *  is not due in leaves it out. Left out, every frame of the world. */
   maxFrameRate?: number
 }
 

@@ -16,8 +16,8 @@ export interface LightContactShadowParameters {
 
 declare module './light.ts' {
   interface Light {
-    /** See `LIGHT_CONTACT_SHADOW_RULES`: a write is checked by its rule and reaches the world at once.
-     *  @defaultValue 0, none */
+    /** See `LIGHT_CONTACT_SHADOW_RULES`: a write is checked by its rule and reaches the world at once;
+     *  0, the default, casts none. @defaultValue 0 */
     contactShadowLength: number
     /** See `LIGHT_CONTACT_SHADOW_RULES`. @defaultValue false */
     contactShadowLengthInWorldSpace: boolean
@@ -27,7 +27,7 @@ declare module './light.ts' {
     contactShadowNonCastingIntensity: number
     /** See `LIGHT_CONTACT_SHADOW_RULES`. @defaultValue 1 */
     indirectLightingIntensity: number
-    /** See `LIGHT_CONTACT_SHADOW_RULES`. @defaultValue 'useProjectSetting' */
+    /** See `LIGHT_CONTACT_SHADOW_RULES`. @defaultValue "useProjectSetting" */
     castRayTracedShadow: CastRayTracedShadow
     /** See `LIGHT_CONTACT_SHADOW_RULES`. @defaultValue 1 */
     rayTracedShadowSamplesPerPixel: number

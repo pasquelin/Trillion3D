@@ -68,8 +68,8 @@ import { flagSetting, namedSetting } from './settingRules.ts'
 
 /** How an instanced skinned object plays its clip, each the default when left out. */
 export type SkinnedInstanceSettings = {
-  /** The animation it plays: its rank in the document, or its name. @defaultValue the first
-   *  animation that moves a joint of its skin */
+  /** The animation it plays: its rank in the document, or its name; left out, the first animation
+   *  that moves a joint of its skin. */
   clip?: number | string
   /** Whether its track wraps at its end, or holds its last pose. @defaultValue true */
   looping?: boolean
@@ -85,7 +85,7 @@ export type SkinnedInstanceSettings = {
    *  @defaultValue 0 */
   animationMinScreenSize?: number
   /** `static` or `stationary` makes it HLOD-relevant — its cell's HLOD 0 actor plays it on —,
-   *  `movable` keeps it out of every HLOD. @defaultValue 'movable' */
+   *  `movable` keeps it out of every HLOD. @defaultValue "movable" */
   mobility?: ObjectMobility
 }
 
@@ -114,8 +114,8 @@ export type ObjectSettings = {
   /** The distances the object is drawn at: `false` none, it is drawn at every distance, or its
    *  `min` and `max`. @defaultValue false */
   drawDistance?: false | DrawDistanceSettings
-  /** The name of the streaming grid it streams on (`partitionGrids`), not empty.
-   *  @defaultValue the first grid */
+  /** The name of the streaming grid it streams on (`partitionGrids`), not empty; left out, the
+   *  first grid. */
   runtimeGrid?: string
   /** Whether a view's primed depth draws the object. @defaultValue false */
   farField?: boolean

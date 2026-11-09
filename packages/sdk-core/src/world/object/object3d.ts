@@ -28,8 +28,8 @@ const aim = new Vector3(),
  *  live values whose writes land in the engine's transform tree, and reach the world it is in. */
 export class Object3D extends TransformNode {
   /** Always `true`: tells a scene node apart. */ readonly isObject3D = true as const
-  /** The kind of node: `'Mesh'`, `'Group'`… @defaultValue 'Object3D'; a mesh's `'Mesh'` or its
-   *  primitive, a light's its kind's */
+  /** The kind of node: `'Mesh'`, `'Group'`…; a mesh's `'Mesh'` or its primitive, a light's its
+   *  kind's. @defaultValue "Object3D" */
   type = 'Object3D'
   /** Where the node stands, from its parent. */ readonly position = new Vector3()
   /** How the node is turned, as three angles. */ readonly rotation = new Euler()
@@ -66,9 +66,9 @@ export class Object3D extends TransformNode {
     if (super.visible !== was) this._link?.pose(this)
   }
   private _castShadow = false
-  /** Whether the node casts shadows: a mesh does unless set `false`, a light only when set `true`.
-   *  A mesh set `false` still receives the shadows of others.
-   *  @defaultValue true for a mesh and a light, false for the other nodes */
+  /** Whether the node casts shadows: a mesh and a light do unless set `false` (their own
+   *  `castShadow`), a bare node or a group only when set `true`. A mesh set `false` still receives
+   *  the shadows of others. @defaultValue false */
   get castShadow() {
     return this._castShadow
   }
@@ -115,19 +115,18 @@ export class Object3D extends TransformNode {
    *  @defaultValue true */
   declare evaluateWorldPositionOffset: boolean
   /** Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.
-   *  @defaultValue 0, never */
+   *  @defaultValue 0 */
   declare worldPositionOffsetDisableDistance: number
   /** Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.
    *  @defaultValue true */
   declare worldPositionOffsetWritesVelocity: boolean
   /** How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.
-   *  @defaultValue 'auto' */
+   *  @defaultValue "auto" */
   declare shadowCacheInvalidation: ShadowCacheInvalidation
   /** Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from
    *  the frame it joins the scene, `static` and `stationary` in the static layer until it first moves;
    *  `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for
-   *  any other.
-   *  @defaultValue unset: `movable` for an object a skin or a morph deforms, `static` for the others */
+   *  any other. @defaultValue null */
   declare mobility: ObjectMobility | undefined
   /** Whether the object is drawn as a first-person one (the hands and the weapon of a player): it
    *  casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat
@@ -169,7 +168,7 @@ export class Object3D extends TransformNode {
    *  (`capsuleIndirectShadows`); `false` by default. @defaultValue false */
   declare castCapsuleIndirectShadow: boolean
   /** The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1;
-   *  0.1 by default. @defaultValue 1 */
+   *  0.1 by default. @defaultValue 0.1 */
   declare capsuleIndirectShadowMinVisibility: number
   /** The spheres and capsules, fitted to the object's bones, that cast its capsule shadows: none by
    *  default. The value read is frozen: write a whole list to change it. */
@@ -211,7 +210,7 @@ export class Object3D extends TransformNode {
   declare affectIndirectLighting: boolean
   /** Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled
    *  as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An
-   *  instanced mesh's instances are each tested at their centre. @defaultValue 0, no limit */
+   *  instanced mesh's instances are each tested at their centre. @defaultValue 0 */
   declare maxDrawDistance: number
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
@@ -402,5 +401,5 @@ defineOffsetSwitches(Object3D.prototype)
 /** A node that only groups others. */
 export class Group extends Object3D {
   /** Always `true`: tells a group apart. */ readonly isGroup = true as const
-  /** The kind of node, `'Group'`. @defaultValue 'Group' */ override type = 'Group'
+  /** The kind of node, `'Group'`. @defaultValue "Group" */ override type = 'Group'
 }

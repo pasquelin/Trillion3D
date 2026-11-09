@@ -53,12 +53,13 @@ export interface WorldQualityOptions {
    *  benchmark kept for this machine's adapter gives it (`max` until one is
    *  known); the resolution stays the page's, or the display's default. Where none is kept for the
    *  adapter, `'auto'` runs the benchmark once, before the first image, and keeps it; a run the page
-   *  asks is `world.quality.benchmark()`. @defaultValue 'auto' */
+   *  asks is `world.quality.benchmark()`. @defaultValue "auto" */
   preset?: QualityPreset | 'auto'
   /** Groups the page sets to a level of their own, over the preset. */
   groups?: Partial<Record<QualityGroup, QualityLevel>>
-  /** The resolution; `WorldOptions.renderScale`, when given, wins. @defaultValue the engine's own,
-   *  `{ mode: 'native', standard: true }`: the display's default fraction, fixed (`renderScaleBounds`) */
+  /** The resolution; `WorldOptions.renderScale`, when given, wins. The engine's own by default:
+   *  the display's default fraction, fixed (`renderScaleBounds`).
+   *  @defaultValue {"mode": "native", "standard": true} */
   resolution?: QualityResolution
 }
 

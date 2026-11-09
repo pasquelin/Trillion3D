@@ -1,4 +1,5 @@
 import { clamp } from '../../../math/src/scalar/reals.ts'
+import { MIX } from './defaults.ts'
 
 /** A sound class's mix (`world.listener.mixClass`): its level and pitch multipliers, and the seconds
  *  its level eases to the new one over. */
@@ -25,7 +26,8 @@ export function createMix(context: BaseAudioContext) {
   const classOf = (name: string) => {
     let held = classes.get(name)
     if (!held) {
-      held = { bus: context.createGain(), pitch: 1 }
+      held = { bus: context.createGain(), pitch: MIX.pitch }
+      held.bus.gain.value = MIX.volume
       held.bus.connect(master)
       classes.set(name, held)
     }
@@ -37,14 +39,14 @@ export function createMix(context: BaseAudioContext) {
     /** Where a sound of class `name` plays into: its bus, the master for none (''). */
     busOf: (name: string): AudioNode => (name ? classOf(name).bus : master),
     /** The pitch multiplier of class `name`. */
-    pitchOf: (name: string) => (name ? (classes.get(name)?.pitch ?? 1) : 1),
+    pitchOf: (name: string) => (name ? (classes.get(name)?.pitch ?? MIX.pitch) : MIX.pitch),
     /** The class `name` mixed by `mix`: its level eased over `fadeTime`, its pitch at once. */
     mixClass(name: string, mix: SoundClassMix) {
       const held = classOf(name)
       if (mix.pitch !== undefined) held.pitch = clamp(mix.pitch, 0.125, 4)
       if (mix.volume === undefined) return
       const now = context.currentTime,
-        fade = Math.max(0, mix.fadeTime ?? 0)
+        fade = Math.max(0, mix.fadeTime ?? MIX.fadeTime)
       held.bus.gain.cancelScheduledValues(now)
       if (fade > 0) {
         held.bus.gain.setValueAtTime(held.bus.gain.value, now)
