@@ -10,9 +10,12 @@
 // in Rust (`packages/page-codec-wasm`, `dag.rs`) and printed into the TypeScript readers
 // (`shared-rules/pageFormat.ts`), from which the WGSL routines are built; so are the versions, magics and
 // layout numbers of the manifest's binary, which the
-// compiler writes (`shared-rules/formats.ts`). The printer reads the source's own syntax tree and keeps every operation in its
-// order, so each language computes what the source writes, operand for operand. `--check` (a gate
-// of `pnpm run validate`) fails when a printed file is not what its source prints today.
+// compiler writes (`shared-rules/formats.ts`). The material graph's node sentences, the
+// documentation of the calls that add them, go into the LLM kit's table of the nodes
+// (`shared-rules/materialNodes.ts`). The printer reads the source's own syntax tree and keeps
+// every operation in its order, so each language computes what the source writes, operand for
+// operand. `--check` (a gate of `pnpm run validate`) fails when a printed file is not what its
+// source prints today.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -26,6 +29,7 @@ import { writtenFormatsTs } from './shared-rules/formats.ts'
 import { hairStrandsAbiRust } from './shared-rules/hairStrands.ts'
 import { hypotHeader } from './shared-rules/hypot.ts'
 import { lightmapBakeAbiRust } from './shared-rules/lightmapBake.ts'
+import { materialNodeDescriptionsTs } from './shared-rules/materialNodes.ts'
 import { meshAbiRust } from './shared-rules/meshAbi.ts'
 import { meshCardsAbiRust } from './shared-rules/meshCards.ts'
 import { physicsLayoutHeader } from './shared-rules/layout.ts'
@@ -74,6 +78,7 @@ const outputs: Record<string, () => string> = {
   'packages/asset-compiler-rust/src/volumetric_lightmap/bake/abi.rs': lightmapBakeAbiRust,
   'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/frame.wgsl': bakeFrameWgsl,
   'packages/sdk-browser/src/session/host/familyLoadFailedId.ts': familyLoadFailedId,
+  'packages/sdk-core/src/llm/materialNodeDescriptions.ts': materialNodeDescriptionsTs,
 }
 
 const stale: string[] = []

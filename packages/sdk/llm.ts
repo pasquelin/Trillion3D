@@ -25,6 +25,12 @@ export {
   toMcpTool,
   toOpenAiTool,
 } from '../sdk-core/src/llm/toolDefinitions.ts'
+export { MATERIAL_GRAPH_SCHEMA } from '../sdk-core/src/llm/materialGraphSchema.ts'
+export type {
+  MaterialGraphSchema,
+  MaterialNodeSchema,
+  MaterialOutputSchema,
+} from '../sdk-core/src/llm/materialGraphSchema.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from '../sdk-core/src/llm/runtimeToolsSchema.ts'
 export { WORLD_SETTINGS_SCHEMA } from '../sdk-core/src/llm/worldSettingsSchema.ts'
