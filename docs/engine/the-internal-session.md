@@ -27,3 +27,47 @@ A page may hand its worlds a device of its own (`WorldOptions.device`, `pageWorl
 world given it shares it and none destroys it. Lost, the engine asks for no other in the page's
 place: each world reopens and fails by name (`WEBGPU_LOST`, `final`).
 
+
+## One set of texture pages for every world
+
+The worlds on one device read one set of virtual-texture pages, as the reference keeps one virtual
+texture system for every scene of a process (`materials/virtual/streamer/residency.ts`,
+`createTileResidency`). The first world's session opens them with its census and, once granted,
+leaves them open on the device (`sharePages`, `frame/prepare/joinTextures.ts`); a later session sits
+on them (`joinedTextures`): those of the encoding it chose, or any when all its textures are host
+pictures, which the lossless lane every encoding has takes. Each texture of its census takes the
+slot that already gives its tiles (the same texture record, layout, lane, tap and source: a host
+picture, or a cook's chain by its hash), or is appended by the path a texture created after open
+takes (`takeWebgpuTexture`).
+
+| Shared by every world on the device | Each world's own |
+| - | - |
+| the lane pools, page tables, places' words, slots and their tails | the image feedback, its phase and readbacks |
+| the host pictures' working textures and the cooked levels held | the requests, the pump and its budgets and clock |
+| the journal of texture writes, the headers, the residency bias | the warm-up asks, the counters of its passes |
+| the clock the places are stamped at | the bind groups, the material table and its records |
+| a graph's program (`compileOnce`), its class key and pipelines (`pipelineCache.ts`) | the sampler, the `world.budget` it draws by |
+
+Why the right column stays a world's: the feedback is what its own views' pixels ask, at its own
+phase; its pump spends its own frame's budget; its bind groups name its own targets beside the
+shared pages; its material table is indexed by its own rows, a record a few hundred bytes. A
+texture worn in two worlds is one slot: its picture sent once, its tail pinned once, each tile
+copied once, read by both; a tile one world landed is resident for every world, each told
+(`onColorChanged`), and counted as served for every world's cards (`SHARED_COUNTS`). A write to a
+texture is followed once and told to each world; a value written to a material reaches each
+world's record.
+
+A slot is held by the seats that took it, each with its own source, and given back once none does:
+a world letting a texture go, or closing, keeps it resident for the others, a cooked chain then
+read through a remaining world's cache (`handOver`). `Texture.dispose` gives its slots back in
+every world at the next image of any (`textureDisposals`, `dropDisposed`); a world still wearing it
+draws its material without it, said as `texture-disposed-worn`. The pages are made on the device
+behind the sessions' handles (`sharedGpuDevice`): no session's end destroys what another reads, the
+last seat's end destroys them, and a seat its handle refuses while it opens leaves none behind. A
+world's budget never shrinks pages another world sits on (`shrinksShared`); one that grows them
+grows them for all.
+
+What cannot share is held twice and said once a texture as `texture-held-twice` (`kind: 'warning'`,
+`texture`, `reason`, `heldApart`): worlds on two devices (a page's own device beside the engine's),
+whose pages cannot read each other, or pools of two encodings on one device (a world whose cooked
+chains choose another block family).

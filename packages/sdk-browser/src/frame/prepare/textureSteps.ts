@@ -2,7 +2,11 @@ import { msSince } from '../../diagnostic/time/stopwatch.ts'
 import { materialsAndTangentsCount } from '../io/catalogue.ts'
 import { tileCatalogue } from '../../materials/virtual/catalogue.ts'
 import { followPictureSize } from '../io/pictureSizes.ts'
-import { createWebgpuTileStreamer } from '../../materials/virtual/streamer/streamer.ts'
+import { forgetDisposedTexture } from '../io/appendTexture.ts'
+import {
+  createWebgpuTileStreamer,
+  type SeatOptions,
+} from '../../materials/virtual/streamer/streamer.ts'
 import {
   chooseBlockFormat,
   hdr32Of,
@@ -98,7 +102,35 @@ function streamedFiltering(rt: WebgpuPagesRuntime) {
   }
 }
 
-/** The tile streamer over the lane pools' `layers`. */
+/** What a session's seat on its device's texture pages is opened with (`seatOn`): its handle, its
+ *  budgets and clock, and what it answers of what moves under every seat. */
+export function seatOptionsFor(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice): SeatOptions {
+  return {
+    device: gpuDevice,
+    budgetBytes: rt.setup.textureBudget,
+    budgetMs: rt.setup.textureUploadMs,
+    clock: rt.clock,
+    onFailure: rt.diag.diagnosticFailure,
+    onPictureSize: (texture, kind) => followPictureSize(rt, texture, kind),
+    // Origin of the resource change: colour tiles have just reached the pool — this world's pass
+    // or another's on the same pages —, a texture's sampling moved, or the pool was resized.
+    onColorChanged: () => rt.run.gate.resourcesChanged(CAUSE.textureColor),
+    // Another world appended a texture: the tables it laid out again are bound anew.
+    onTablesMoved: () => rt.run.gate.resourcesChanged(CAUSE.textureAppended),
+    onHeldApart: (texture, reason) =>
+      rt.diag.engineDiagnostic('texture-held-twice', 'A texture is resident twice on the page', {
+        kind: 'warning',
+        texture: texture.name || texture.id,
+        reason,
+      }),
+    onDisposed: (kind, texture) => forgetDisposedTexture(rt, kind, texture),
+    // How the streamed textures are read, each image: a change writes the headers again.
+    filtering: streamedFiltering(rt),
+  }
+}
+
+/** The tile streamer over the lane pools' `layers`: pages of the session's own, which a later
+ *  session on the device sits on once granted (`openResidency`). */
 export function tileStreamerFor(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
@@ -106,23 +138,7 @@ export function tileStreamerFor(
 ) {
   const { color, data, encoding } = catalogues
   return (layers: TexturePool['layers']) =>
-    createWebgpuTileStreamer({
-      device: gpuDevice,
-      color,
-      data,
-      layers,
-      encoding,
-      budgetBytes: rt.setup.textureBudget,
-      budgetMs: rt.setup.textureUploadMs,
-      clock: rt.clock,
-      onFailure: rt.diag.diagnosticFailure,
-      onPictureSize: (texture, kind) => followPictureSize(rt, texture, kind),
-      // Origin of the resource change: colour tiles have just reached the pool, a texture's
-      // sampling moved, or the pool was resized — once per pump.
-      onColorChanged: () => rt.run.gate.resourcesChanged(CAUSE.textureColor),
-      // How the streamed textures are read, each image: a change writes the headers again.
-      filtering: streamedFiltering(rt),
-    })
+    createWebgpuTileStreamer({ ...seatOptionsFor(rt, gpuDevice), color, data, layers, encoding })
 }
 
 /** The textures and their filtering ready, said once. */

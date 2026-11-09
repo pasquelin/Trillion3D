@@ -14,10 +14,12 @@ export function createTilePublish(
   device: GPUDevice,
   feedback: WebgpuTileFeedback,
   atlases: readonly WebgpuTileAtlas[],
+  /** The clock every seat on the pages stamps at (`./streamer/residency.ts`): a place read by
+   *  any of their images is read at it. */
+  stamp = { clock: 1, atlases },
 ) {
   const reduce = createWebgpuTileReduce(device)
   const evictions = createTileEvictions(device)
-  const stamp = { clock: 1, atlases }
   return {
     /** The clock the next image stamps at. */
     get clock() {
