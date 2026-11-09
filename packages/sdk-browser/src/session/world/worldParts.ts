@@ -49,7 +49,7 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
   // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
   const { why, time } = diagnostic,
     frames = createWorldFrames(why, time.clock.startMs, options.fixedTimeStep)
-  const pools = worldPools()
+  const pools = worldPools(options)
   const state = startingState()
   const device = worldDevice(options.device, (lostAt) => runtime.renew('device-lost', lostAt))
   const loader = worldModelLoader(

@@ -1,6 +1,6 @@
 // The LLM kit, the public subpath `trillion3d/llm`: tool definitions and prompts for agents.
 export * from './types.ts'
-export { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
+export { EXPLORER_OPTIONS_SCHEMA, WORLD_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
 export { COMPILER_OPTIONS_SCHEMA } from './compilerOptionsSchema.ts'
 export { SKY_SCHEMA } from './skySchema.ts'
 export { WORLD_SETTINGS_SCHEMA, type WorldSettingSchema } from './worldSettingsSchema.ts'

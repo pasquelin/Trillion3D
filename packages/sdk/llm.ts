@@ -10,7 +10,10 @@ export type {
   Trillion3dTool,
 } from '../sdk-core/src/llm/types.ts'
 export { COMPILER_OPTIONS_SCHEMA } from '../sdk-core/src/llm/compilerOptionsSchema.ts'
-export { EXPLORER_OPTIONS_SCHEMA } from '../sdk-core/src/llm/explorerOptionsSchema.ts'
+export {
+  EXPLORER_OPTIONS_SCHEMA,
+  WORLD_OPTIONS_SCHEMA,
+} from '../sdk-core/src/llm/explorerOptionsSchema.ts'
 export {
   getTrillion3dLlmPrompt,
   TRILLION3D_SYSTEM_PROMPT,
