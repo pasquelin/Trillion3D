@@ -78,9 +78,13 @@ export function canvasRay(
   const left = viewport?.x ?? 0,
     top = viewport?.y ?? 0
   const [x, y] = [((at.x - left) / width) * 2 - 1, 1 - ((at.y - top) / height) * 2]
-  const aspect = viewport ? rectAspect(canvas, viewport) : drawnAspect(canvas)
-  return camera.rayThrough(x, y, aspect, out)
+  return camera.rayThrough(x, y, viewAspect(canvas, viewport), out)
 }
+
+/** The shape a view of `canvas` is drawn at, its width over its height: over `viewport`, a
+ *  rectangle of it (`rectAspect`), or over the whole canvas (`drawnAspect`). */
+export const viewAspect = (canvas: HTMLCanvasElement, viewport: ViewRect | undefined) =>
+  viewport ? rectAspect(canvas, viewport) : drawnAspect(canvas)
 
 /** The world ray `at` names — a canvas point through the camera, or a ray —, its direction a unit
  *  vector, so every distance is in world units whatever length the page gave it. */
