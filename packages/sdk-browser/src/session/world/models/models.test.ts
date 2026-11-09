@@ -6,6 +6,7 @@ import { createWorldModels } from './models.ts'
 import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { loadedModel } from './models.fixture.ts'
+import { placeModel } from './loadedModel.ts'
 import { eachRun } from '../poses/rowRuns.fixture.ts'
 
 test('each drawn mesh of a model is a source at one row, its ranks moved past the models before', () => {
@@ -45,7 +46,9 @@ test('posing a model writes the row of each mesh from its graph, shown or not', 
     ],
   )
   assert.deepEqual([rowed[0].rows.live[0], rowed[1].rows.live[0]], [1, 1])
-  drawn[1].visible = false
+  // Hidden through the placement's own node: the graph keeps its file's visibility.
+  drawn[1].name = 'second'
+  loaded.getObjectByName('second')!.visible = false
   loaded.position.set(5, 0, 0)
   loaded.updateMatrixWorld(true)
   models.pose(loaded, true)
@@ -89,4 +92,37 @@ test('a model moved, or a node of it, has its rows written and sent once before 
   poses.apply(scene, new Map(), models, send)
   assert.deepEqual([...source.rows.matrices.slice(12, 15)], [1, 0, 7])
   assert.equal(sent.length, 2)
+})
+
+test('a node hidden in one placement parks its meshes’ rows there alone, and tells its cells', () => {
+  // The Organiser's eye on one Hero's arm: the decor Hero of the same manifest keeps its own.
+  const models = createWorldModels(createWorldRanks())
+  const told: (ReadonlySet<Object3D> | undefined)[] = []
+  const cells = {
+    pose() {},
+    show: (_: boolean, hides?: ReadonlySet<Object3D>) => void told.push(hides),
+    placement: () => cells,
+  }
+  const { loaded, drawn } = loadedModel([{ meshes: 0 }, { meshes: 1 }], { partitions: [cells] })
+  drawn[1].name = 'arm'
+  const again = placeModel(loaded)
+  const { rowed } = models.drawsOf(loaded)
+  models.place(again)
+  loaded.getObjectByName('arm')!.visible = false
+  models.pose(loaded, true)
+  models.pose(again, true)
+  const live = (at: number) => [...rowed[at].rows.live.slice(0, 2)]
+  assert.deepEqual(
+    [live(0), live(1)],
+    [
+      [1, 1],
+      [0, 1],
+    ],
+    'its arm parked in the first alone',
+  )
+  assert.deepEqual([told[0]?.has(drawn[1]), told[1]?.has(drawn[1])], [true, false])
+  assert.equal(drawn[1].visible, true, 'the graph its placements share is left')
+  loaded.getObjectByName('arm')!.visible = true
+  models.pose(loaded, true)
+  assert.deepEqual(live(1), [1, 1], 'drawn again once shown')
 })

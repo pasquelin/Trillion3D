@@ -57,7 +57,11 @@ before), geometry and texture pools the size of the scene's pages
 its pages, images and sources read once, one row more each. A placement removed from the scene
 keeps its place and draws again when added back; one destroyed (`model.destroy()`) is forgotten —
 its rows hidden, its cells given back, its animations stopped, its rank the next placement's —,
-the frames, captures and rays going on without it.
+the frames, captures and rays going on without it. A node of a placement's file hidden
+(`model.getObjectByName('Arm').visible = false`) hides what it and its subtree place — its meshes
+and the objects its cells hang under it, shadows and rays included — in that placement alone; a
+node its file hides is drawn in the placement whose page shows it. The HLOD stand-ins draw the
+placement as it was cooked, as Unreal's HLOD proxies do.
 
 **Progress.** `scene.load(url, { onProgress })` reports `createJob`'s `JobProgress`:
 

@@ -27,6 +27,7 @@ import {
 } from './loadedModel.ts'
 import type { WorldRanks } from '../ranks.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
+import { placementHides } from './nodeRows.ts'
 
 /** The rows that pose the world DAG a model holds: one per placement of its record, each its
  *  placement's world and whether it is shown — a root of the DAG per row, as a mesh source's
@@ -189,11 +190,14 @@ function writePose(
     // A matrix is written only where no session exists to compose it: the pose it opens on.
     matrices = !composes
   composes?.(draws, row)
+  // The nodes of its graph this placement hides — a hidden node of its own, and its subtree.
+  const hides = placementHides(model)
   // Each mesh in the one source it is dressed by: its file's, or the variant it wears.
-  for (const source of draws.rowed) source.write(row, world, shown && source.shows(dress), matrices)
+  for (const source of draws.rowed)
+    source.write(row, world, shown && source.shows(dress), matrices, hides)
   draws.world?.write(row, world, shown, matrices)
   // The rows its cells place are shown as these: parked by the cells' next frame while hidden.
-  for (const cells of modelPartitions(model)) cells.show(shown)
+  for (const cells of modelPartitions(model)) cells.show(shown, hides)
   return draws
 }
 
@@ -243,11 +247,12 @@ export function createWorldModels(ranks: WorldRanks) {
      *  of its record, each at its placement's world — the same holds for every placement. */
     rootsOf: (model: LoadedModel) => worldRootsOf(model, drawsOf(model)),
     /** `model`'s graph brought up to date, and its rows — its placement's in each source — written
-     *  from it, shown as `shown` says; cost: the meshes it draws, once for each move of the model
-     *  or of one of its nodes. `composes`, asked once the graph is current, links the rows to the
-     *  session's composition: then no matrix is written, the composition gives it where it is
-     *  read. Without it, no session exists to compose them: the rows are written as the pose the
-     *  session opens on. */
+     *  from it, shown as `shown` says and none its placement hides (`placementHides`); cost: the
+     *  meshes it draws and the nodes it built, once for each move of the model or of one of its
+     *  nodes, and a walk of its graph once one of those nodes was shown or hidden. `composes`,
+     *  asked once the graph is current, links the rows to the session's composition: then no
+     *  matrix is written, the composition gives it where it is read. Without it, no session
+     *  exists to compose them: the rows are written as the pose the session opens on. */
     pose(
       model: LoadedModel,
       shown: boolean,

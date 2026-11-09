@@ -310,6 +310,13 @@ export function createCellPlacements(
      *  range — or as the source meshes (an instanced HLOD 0 is the same meshes, nothing rebuilt):
      *  rewritten only when that changed. */
     proxy: (cell: number, proxy: boolean) => proxyCell(p, draws, cell, proxy),
+    /** The node row `row`, lying at `at` (`rowCell`), hangs under: the core node its cell hangs
+     *  it under, the scene root for a node at the top of the file or an HLOD actor's; none for a
+     *  row these cells do not hold now. O(1). */
+    parentOf(at: RowCell, row: number): Object3D | undefined {
+      const placement = (at.cell >= 0 ? held.get(at.cell) : actors.get(at.hlod))?.[at.node]
+      return placement?.row === row ? placement.parent : undefined
+    },
     /** Parks the rows of `cell`, their tracks, sources and distances cleared. */
     leave(cell: number) {
       park(p, held.get(cell)!)

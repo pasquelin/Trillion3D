@@ -16,7 +16,9 @@
  * shown or hidden, have their rows' flags written again: one rewrite of the mesh's rows. While
  * the frame says its rows are hidden (`CellFrame.hidden`: the view only loads the cells and no
  * world DAG's words hide them) every row is written parked, its place kept, and written again as
- * the frame says they draw.
+ * the frame says they draw. A placed model's world tells the frame the nodes it hides
+ * (`CellFrame.hides`): a row hung under one is parked, its place kept, and every row is written
+ * again once they change — a world's frame reads no source mesh's visibility then.
  */
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { PlacementLink } from '../../placement/compose/gpuCompose.ts'
@@ -53,6 +55,10 @@ export type CellFrame = {
   /** Whether the rows draw nothing, whatever else says: the cells are loaded and not activated, or
    *  the placement they place is hidden. */
   hidden?: boolean
+  /** The nodes of the scene a placed model's world hides (`session/world/models/nodeRows.ts`): a
+   *  row hung under one, or drawn from a source mesh among them, draws nothing. Unset — a scene
+   *  drawn alone —, a row drawn from a source mesh is shown as that mesh is (`sourceShown`). */
+  hides?: ReadonlySet<Object3D>
   compose?: (
     parent: object,
     world: ArrayLike<number>,
@@ -80,6 +86,15 @@ const sourceShown = (mesh: PlacedMesh, at: number, row: number) => {
   return !source || rootedUnder(source, null, true)
 }
 
+/** Whether `placement`'s row on link `at` is shown: hung under no node the frame hides, nor drawn
+ *  from one (`CellFrame.hides`), or, a scene drawn alone, as its source mesh is. O(1). */
+const rowShown = (frame: CellFrame, { mesh, row, parent }: Placement, at: number) => {
+  const { hides } = frame
+  if (!hides) return sourceShown(mesh, at, row)
+  const source = mesh.sources?.[at][row]
+  return !hides.has(parent) && !(source && hides.has(source))
+}
+
 /** Whether a row of `mesh` drawn from a source mesh is shown otherwise than its flag says, the
  *  rows being `hidden` or not: that mesh was shown or hidden since the row was written. */
 const shownMoved = (mesh: PlacedMesh, hidden: boolean) =>
@@ -90,20 +105,24 @@ const shownMoved = (mesh: PlacedMesh, hidden: boolean) =>
     )
   })
 
-/** Whether each frame's rows were last written hidden. */
+/** Whether each frame's rows were last written hidden, and the nodes it hid then. */
 const wasHidden = new WeakMap<CellFrame, boolean>()
+const hidUnder = new WeakMap<CellFrame, ReadonlySet<Object3D> | undefined>()
 
 /** `stale` the meshes of the frame `frame` whose rows are to be written again: a host mesh whose
  *  `castShadow` changed, a source mesh shown or hidden, or every one when the frame's rows flipped
- *  between hidden and drawn since the last call. */
+ *  between hidden and drawn, or the nodes it hides changed (`CellFrame.hides`), since the last
+ *  call. A frame told what it hides reads no source mesh: what it is told is all that moves. */
 function staleMeshes(frame: CellFrame, stale: Set<PlacedMesh>, meshes: Iterable<PlacedMesh>) {
   const hidden = !!frame.hidden,
-    flipped = hidden !== (wasHidden.get(frame) ?? false)
+    { hides } = frame,
+    flipped = hidden !== (wasHidden.get(frame) ?? false) || hides !== hidUnder.get(frame)
   wasHidden.set(frame, hidden)
+  hidUnder.set(frame, hides)
   stale.clear()
   // `castsMoved` first: it records each host mesh's flag whatever the sources say.
   for (const mesh of meshes)
-    if (castsMoved(mesh) || shownMoved(mesh, hidden) || flipped) stale.add(mesh)
+    if (castsMoved(mesh) || (!hides && shownMoved(mesh, hidden)) || flipped) stale.add(mesh)
 }
 
 /** The link of row `row` of `link`'s rows at `local`: the one shape a row is linked by. */
@@ -163,16 +182,18 @@ const openSlots = (w: Writes, opened: Set<Object3D>, held: Iterable<readonly Pla
 }
 
 /** Row `placement` on each link of its mesh, by the one row writer (`writePlacementRow`): shown
- *  — while its source mesh is, for a row drawn from one, and the frame does not hide the rows —,
- *  casting as its host mesh says, at `pose` when one is given. */
-const writeRow = (w: Writes, { mesh, row }: Placement, pose: Float64Array | null) =>
+ *  — as `rowShown` says, and the frame does not hide the rows —, casting as its host mesh says,
+ *  at `pose` when one is given. */
+const writeRow = (w: Writes, placement: Placement, pose: Float64Array | null) => {
+  const { mesh, row } = placement
   mesh.links.forEach((link, at) => {
     const node = mesh.nodes[at]
     const casting = node ? nodeCasting(node) : 0
-    const shown = !w.frame.hidden && sourceShown(mesh, at, row)
+    const shown = !w.frame.hidden && rowShown(w.frame, placement, at)
     writePlacementRow(link.placements!, row, pose, shown, casting)
     w.touched.touch(link, row)
   })
+}
 
 /** Row `placement`: its flags, and — `linking` — its link to its parent, made at the next
  *  `settle`. While no composition exists yet (`prime` places the cells before any engine reads
