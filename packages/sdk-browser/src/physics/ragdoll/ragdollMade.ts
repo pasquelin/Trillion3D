@@ -36,12 +36,15 @@ export function createMade(
   engines: readonly number[],
   rig: RagdollRig,
   pose: RagdollPose,
+  start: Float32Array,
 ) {
   const parts = engines.length
   return {
     ragdoll,
     id,
     engines,
+    /** Where its bodies were made (`PART_POSE_WORDS` a part). */
+    start,
     rig,
     pose,
     /** The parts' states a step before the newest and the newest (`PART_POSE_WORDS` a part), the
@@ -68,12 +71,15 @@ export function createMade(
 /** The key its states are kept under (`createTwoSteps`). */
 export const keyOf = (made: Made) => made.id & BODY_INDEX
 
-/** Writes `made`'s drive when what it asks or its mode changed: per part its muscle, hold and
- *  whether the animation moves it. Returns the mode it is in. */
-export function writeDrive(made: Made, writer: CommandWriter) {
+/** Writes `made`'s drive in `mode` (`sentMode`) when what it asks or its mode changed: per part its
+ *  muscle, hold and whether the animation moves it. */
+export function writeDrive(
+  made: Made,
+  writer: CommandWriter,
+  mode = sentMode(made.ragdoll, made.demoted),
+) {
   const { ragdoll, drive } = made
-  const mode = sentMode(ragdoll, made.demoted)
-  if (made.asked === ragdoll._asks && made.mode === mode) return mode
+  if (made.asked === ragdoll._asks && made.mode === mode) return
   const { strength, hold } = ragdoll
   for (let k = 0; k < made.list.length; k++) {
     const o = k * RAGDOLL_DRIVE_PART_WORDS,
@@ -84,15 +90,15 @@ export function writeDrive(made: Made, writer: CommandWriter) {
     drive[o + 2] = mode === RAGDOLL_MODE.active && ragdoll._blends[k] === 0 ? 1 : 0
   }
   writeRagdollDrive(writer, made.id, mode, drive)
-  // Taken by the simulation from the animation, its bodies start where the animation stands.
+  // Taken by the simulation from the animation, its bodies start where the animation stands; made,
+  // where they were made.
   const was = made.mode
   if ((was === RAGDOLL_MODE.animated || was < 0) && mode !== RAGDOLL_MODE.animated) {
-    made.pose.startAtTargets()
+    made.pose.startAt(was < 0 ? made.start : made.pose.targets)
     copyStates(made)
   }
   made.asked = ragdoll._asks
   made.mode = mode
-  return mode
 }
 
 /** Both of `made`'s states set to where its pose's bodies stand (`RagdollPose.sim`). */
@@ -107,12 +113,20 @@ function copyStates(made: Made) {
   made.arcs.fill(0)
 }
 
-/** The frame's targets: sent while the animation moved and the module follows it (an animated or
- *  active ragdoll), reached over the frame's `steps`. A limp one keeps the last: where the
- *  animation would hold it, what its fall is measured against. */
-function writeTargets(made: Made, writer: CommandWriter, moved: boolean, steps: number) {
-  const following = made.mode === RAGDOLL_MODE.animated || made.mode === RAGDOLL_MODE.active
-  if (moved && made.pose.target() && following)
+/** The frame's targets, in `mode`: sent while the module follows the animation (an animated or
+ *  active ragdoll) and they moved, or it starts following them, reached over the frame's `steps`.
+ *  A limp one keeps the last: where the animation would hold it, what its fall is measured against.
+ *  Before the drive: a ragdoll the animation takes back is put on these. */
+function writeTargets(
+  made: Made,
+  writer: CommandWriter,
+  moved: boolean,
+  mode: number,
+  steps: number,
+) {
+  const changed = moved && made.pose.target()
+  const following = mode === RAGDOLL_MODE.animated || mode === RAGDOLL_MODE.active
+  if (following && (changed || mode !== made.mode))
     writeRagdollPose(writer, made.id, steps, made.pose.targets)
 }
 
@@ -124,10 +138,11 @@ function weigh(made: Made) {
   return simulated
 }
 
-/** Draws `made`'s bones: blended with its bodies while simulated and something moved, from its
+/** Draws `made`'s bones: blended with its bodies while simulated and they or the animation
+ *  (`moved`) moved, from its
  *  snapshot while it recovers (`seconds` of the simulation on), given back to the animation once
  *  neither. Returns whether a recovery goes on. */
-function drawMade(made: Made, animated: boolean, seconds: number) {
+function drawMade(made: Made, moved: boolean, seconds: number) {
   const { pose, recovery } = made
   if (recovery.left > 0) {
     recovery.left = Math.max(0, recovery.left - seconds)
@@ -141,7 +156,7 @@ function drawMade(made: Made, animated: boolean, seconds: number) {
     }
   }
   if (weigh(made)) {
-    if (made.moved || animated || !made.drew) pose.draw(made.weights, false)
+    if (made.moved || moved || !made.drew) pose.draw(made.weights, false)
     made.drew = true
   } else if (made.drew) {
     pose.restore()
@@ -167,6 +182,7 @@ function beginRecovery(made: Made) {
 export function showParts(made: Made) {
   const simulated = made.mode !== RAGDOLL_MODE.animated,
     { parts } = made.ragdoll
+  made.ragdoll._shown = simulated
   for (let k = 0; k < parts.length; k++) {
     const { p, q } = made.pose.part(k, simulated)
     parts[k].position.set(p[0], p[1], p[2])
@@ -181,10 +197,11 @@ export function frameMade(made: Made, writer: CommandWriter, steps: number, seco
   beginRecovery(made)
   const moved = made.pose.read(),
     was = made.mode,
-    mode = writeDrive(made, writer)
+    mode = sentMode(made.ragdoll, made.demoted)
+  writeTargets(made, writer, moved, mode, steps)
+  writeDrive(made, writer, mode)
   // Given back to the animation, it has neither fallen nor settled.
   if (mode === RAGDOLL_MODE.animated && made.ragdoll._status) made.ragdoll._told(0)
-  writeTargets(made, writer, moved, steps)
   const shown = moved || made.moved || mode !== was
   const recovering = drawMade(made, moved, seconds)
   if (shown) showParts(made)
