@@ -30,8 +30,9 @@ const MAPS = [
   ...PHYSICAL_MAP_FIELDS,
 ]
 
-/** The family of each kind that is not physical. */
-const FAMILY: Record<string, SurfaceFamily> = {
+/** The family of each kind that is not physical: what the engine lights it as, and what a glTF
+ *  export writes it as (`../../saved/gltf/materials.ts`). */
+export const KIND_FAMILIES: Readonly<Record<string, SurfaceFamily>> = {
   meshBasic: 'basic',
   line: 'basic',
   lineDashed: 'basic',
@@ -127,7 +128,7 @@ function worldDeclaration(
   reading: SurfaceReading,
 ): SurfaceDeclaration {
   const material = isLightFunctionMaterial(worn) ? DEFAULT_MATERIAL : worn
-  const family = FAMILY[material.kind]
+  const family = KIND_FAMILIES[material.kind]
   const declared: Record<string, unknown> = family
     ? familyDeclaration(family, material, vertexColors)
     : physicalDeclaration(material, vertexColors)

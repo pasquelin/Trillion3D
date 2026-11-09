@@ -76,3 +76,30 @@ before anything is removed. Older versions:
   that share, a lamp naming no unit in candelas.
 
 Calls during a read run in order, each replacing the last.
+
+## Exporting glTF
+
+`await scene.exportGlb(root?, { camera? })` writes the scene, or the subtree `root` placed where
+the scene shows it, as a binary glTF 2.0 file another tool reads back — an editor's
+`Models/<stem>.glb`, a viewer, another engine — and resolves to `{ glb, skipped }`: `glb` the
+file's bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
+`await scene.exportGltf(root?, { camera?, bufferUri? })` resolves to `{ json, buffers, skipped }`:
+the `.gltf` document and the bytes of its one buffer, named `bufferUri` (`'scene.bin'` unset).
+
+```js
+const { glb, skipped } = await world.scene.exportGlb(undefined, { camera: world.camera })
+const file = new Blob([glb], { type: 'model/gltf-binary' }) // a download, a ZIP entry, an upload
+for (const { item, reason, field } of skipped) console.warn(item.name, reason, field ?? '')
+```
+
+Written: the nodes and their poses, names, `userData` (as `extras`) and visibility; each mesh's
+geometry from its vertex lists, its groups as primitives with their materials, its skin; an
+instanced mesh's placements (`EXT_mesh_gpu_instancing`); materials as metal-rough ones with their
+`KHR_materials_*` (emission past 1, transmission, ior, volume, clear coat, sheen, specular,
+iridescence, anisotropy, unlit) and their pictures as PNG with their samplers and
+`KHR_texture_transform`; point, spot and directional lights (`KHR_lights_punctual`, in candelas and
+lux); cameras, and `camera` as a node of its own. `helper` marks are left out. A loaded model has
+no vertices on the CPU: its node is written empty with its address (`extras.manifestUrl`) and listed
+in `skipped` (`'loaded-model'`), what the page placed under it written like any child. Nothing is
+refused: each reason (`GltfSkipReason`) and the full mapping are in
+[glTF export](../../engine/gltf-export.md).

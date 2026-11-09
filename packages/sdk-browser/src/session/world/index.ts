@@ -16,6 +16,15 @@ export type {
   SavedCamera,
   SavedWaterBody,
 } from '../saved/format.ts'
+export type { GlbExport, GltfExport, GltfExportOptions } from '../saved/gltf/export.ts'
+export type { GltfSkipped, GltfSkipReason } from '../saved/gltf/context.ts'
+export type {
+  GltfAccessor,
+  GltfDocument,
+  GltfImage,
+  GltfNode,
+  GltfPrimitive,
+} from '../saved/gltf/document.ts'
 
 export type { QualityResolution, WorldQualityOptions } from './quality.ts'
 export type { QualityHardware } from './qualityHardware.ts'

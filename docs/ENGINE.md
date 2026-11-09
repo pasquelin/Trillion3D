@@ -22,6 +22,9 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## Scene and camera
 [engine/scene-and-camera.md](engine/scene-and-camera.md)
 
+## glTF export
+[engine/gltf-export.md](engine/gltf-export.md)
+
 ## A partitioned scene
 [engine/a-partitioned-scene.md](engine/a-partitioned-scene.md)
 

@@ -20,8 +20,9 @@ import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attrib
 import { normalisedScale, preparedAccessors, type PreparedBinary } from './accessors.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 
-/** The host's attribute names for the glTF semantics it knows; any other is lower-cased. */
-const NAMES: Record<string, string> = {
+/** The host's attribute names for the glTF semantics it knows; any other is lower-cased. A glTF
+ *  export reads them the other way (`../../../session/saved/gltf/attributes.ts`). */
+export const SEMANTIC_NAMES: Readonly<Record<string, string>> = {
   POSITION: 'position',
   NORMAL: 'normal',
   TANGENT: 'tangent',
@@ -118,7 +119,7 @@ function bound(document: TableDocument, geometry: Geometry, declared: TablePrimi
 function attributeName(semantic: string) {
   const skin = /^(JOINTS|WEIGHTS)_(\d+)$/.exec(semantic)
   return (
-    NAMES[semantic] ??
+    SEMANTIC_NAMES[semantic] ??
     (skin
       ? `${skin[1] === 'JOINTS' ? 'skinIndex' : 'skinWeight'}${skin[2]}`
       : semantic.toLowerCase())
