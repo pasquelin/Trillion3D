@@ -212,8 +212,14 @@ test('generated inventory and explicit facade files are current', async () => {
   // fields of a body and of an object for the forms that draw them (STRUCTURED_FIELDS_SCHEMA), and
   // the world's options, its settings, the sky and the material graph (WORLD_OPTIONS_SCHEMA,
   // WORLD_SETTINGS_SCHEMA, WorldSettingSchema, SKY_SCHEMA, MATERIAL_GRAPH_SCHEMA,
-  // MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema).
-  assert.equal(inventory.exports.length, 1001)
+  // MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema), and a ragdoll's asset and
+  // controls (RAGDOLL_SCHEMA).
+  // A model's ragdoll names its asset, its parts and joints, their roles and its modes, in both
+  // conditions (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode),
+  // and the ragdoll itself, its parts' controls, its options, events and guides' colours, browser
+  // only (Ragdoll, RagdollPartControl, RagdollOptions, RagdollEvent, RagdollHelperColours): types
+  // alone, its code a family of its own.
+  assert.equal(inventory.exports.length, 1013)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with
