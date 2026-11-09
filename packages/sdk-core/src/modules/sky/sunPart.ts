@@ -11,6 +11,7 @@ import {
   rulesOf,
   type SettingValues,
   vectorSetting as vector,
+  colourSetting as colour,
 } from '../../contracts/settingRules.ts'
 import { DEFAULT_TEMPERATURE_KELVIN } from '../../scene/light/fields.ts'
 import { CLOUD_SHADOW_LIGHT_RULES, type CloudShadowLight } from './cloudShadow.ts'
@@ -48,10 +49,10 @@ import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
  * - `transmittancePerPixel` (false) and `sunDiskTint` (white, linear): the air's per-point
  *   transmittance and the disk's colour factor.
  */
-const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
+export const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     nonNegative('intensity', 6),
-    vector('color', [1, 1, 1]),
+    colour('color', [1, 1, 1]),
     flag('useTemperature', true),
     number('temperatureKelvin', DEFAULT_TEMPERATURE_KELVIN, ANY),
     number('angle', 0.7357, [0, 180]),
@@ -66,7 +67,7 @@ const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
     integer('atmosphereSunIndex', 0, [0, 1]),
     count('forwardShadingPriority', 0, 0),
     flag('transmittancePerPixel', false),
-    vector('sunDiskTint', [1, 1, 1]),
+    colour('sunDiskTint', [1, 1, 1]),
   ] as const))()
 
 /** The light's own settings as resolved. */
@@ -74,7 +75,7 @@ type SunLightSettings = SettingValues<typeof SUN_LIGHT_RULES>
 
 /** The settings the level turns on that the light shafts' and the cloud shadow rules have off
  *  (`shaftOcclusion`, `shadowsClouds`: the directional light's own are off). */
-const LEVEL_FIELDS = { shaftOcclusion: true, shadowsClouds: true } as const
+export const SUN_LEVEL_FIELDS = { shaftOcclusion: true, shadowsClouds: true } as const
 
 /** The part as the lights and the passes read it. */
 export interface SunPart {
@@ -100,7 +101,7 @@ function sunDirection(rotation: readonly number[]): [number, number, number] {
 /**
  * The one reading of the part's merged fields: the light's, its light shafts' and its cloud
  * shadow's settings, each its default when the fields hold none (those of the level for the two
- * switches `LEVEL_FIELDS` names).
+ * switches `SUN_LEVEL_FIELDS` names).
  * @throws TypeError naming a field the part does not have, or a value a field does not take.
  */
 export function resolveSunPart(fields: Readonly<Record<string, unknown>>): SunPart {
@@ -110,7 +111,7 @@ export function resolveSunPart(fields: Readonly<Record<string, unknown>>): SunPa
     ...Object.keys(CLOUD_SHADOW_LIGHT_RULES),
   ]
   const held: Record<string, unknown> = {
-    ...LEVEL_FIELDS,
+    ...SUN_LEVEL_FIELDS,
     ...fieldsOf(fields, names, 'the sun part', refusal('sun')),
   }
   const light = resolveSettings(SUN_LIGHT_RULES, held)

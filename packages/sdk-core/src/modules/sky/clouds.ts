@@ -10,7 +10,7 @@ import {
   resolveSettings,
   rulesOf,
   type SettingValues,
-  vectorSetting as vector,
+  colourSetting as colour,
 } from '../../contracts/settingRules.ts'
 import { CLOUD_MATERIAL_RULES, type CloudMaterial } from './cloudMaterial.ts'
 import { CM_PER_KM, type SkyQualityValues } from './quality.ts'
@@ -60,7 +60,7 @@ export const CLOUD_RULES = /* @__PURE__ */ (() =>
     choice('marchLengthFrom', 'layerEntry', TRACING_MODES),
     number('marchLengthKm', 50, atLeast(0.1)),
     number('planetRadiusKm', 6360, [0.1, 10000]),
-    vector('groundAlbedo', [0.4019778, 0.4019778, 0.4019778]),
+    colour('groundAlbedo', [0.4019778, 0.4019778, 0.4019778]),
     flag('sunTintPerSample', false),
     number('undersideSkyLoss', 0.5, [0, 1]),
     number('viewSamplesScale', 1, atLeast(0.05)),

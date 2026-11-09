@@ -9,7 +9,7 @@ import {
   resolveSettings,
   rulesOf,
   type SettingValues,
-  vectorSetting as vector,
+  colourSetting as colour,
 } from '../../contracts/settingRules.ts'
 import type { SkyQualityValues } from './quality.ts'
 
@@ -54,7 +54,7 @@ export const CLOUD_SHADOW_LIGHT_RULES = /* @__PURE__ */ (() =>
     number('cloudShadowExtentKm', 150, atLeast(1)),
     number('cloudShadowResolutionScale', 1, atLeast(0.25)),
     number('cloudShadowRaySamplesScale', 1, atLeast(0.25)),
-    vector('cloudScatteredLuminanceScale', [1, 1, 1]),
+    colour('cloudScatteredLuminanceScale', [1, 1, 1]),
   ] as const))()
 
 export type CloudShadowLight = SettingValues<typeof CLOUD_SHADOW_LIGHT_RULES>

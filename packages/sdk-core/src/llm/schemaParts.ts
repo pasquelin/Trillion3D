@@ -47,8 +47,10 @@ export const choiceSchema = (
     : { type: 'string', enum: [...rule.choices], description }
 
 /** The setting `rule` (`SettingRule`, one without `above`) as a property: its kind, its range —
- *  the upper end left out where the rule has none —, `description` saying what it means. No
- *  `default` key: the description names it. */
+ *  the upper end left out where the rule has none —, `description` saying what it means, and a
+ *  colour (`colourSetting`) that it is a linear one. No `default` key: the description names it.
+ *  A tool's parameters stay plain JSON Schema, which a validator reads whole: no format of its own
+ *  (`colourFormat` marks the colours of a schema a form reads). */
 export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaProperty => {
   if (rule.kind === 'flag') return flag(description)
   if (rule.kind === 'choice') return choiceSchema(rule, description)
@@ -56,10 +58,10 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
   if (rule.kind === 'vector')
     return {
       type: 'array',
-      items: { type: 'number', description: 'One component.' },
+      items: { type: 'number', description: rule.colour ? 'A linear channel.' : 'One component.' },
       minItems: rule.default.length,
       maxItems: rule.default.length,
-      description: `${description} Takes ${settingTakes(rule)}.`,
+      description: `${description} Takes ${rule.colour ? 'a linear RGB colour, ' : ''}${settingTakes(rule)}.`,
     }
   const [minimum, maximum] = rule.range
   return bounded(
@@ -68,6 +70,18 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
     minimum,
     maximum < Number.MAX_SAFE_INTEGER ? maximum : undefined,
   )
+}
+
+/** `properties`, the schema of the rules by field `rules`, with each colour (`colourSetting`) marked
+ *  `format: 'color'`: what a form draws a colour picker for. */
+export function colourFormat(
+  rules: Readonly<Record<string, SettingRule>>,
+  properties: Record<string, JsonSchemaProperty>,
+) {
+  for (const [field, rule] of Object.entries(rules))
+    if (rule.kind === 'vector' && rule.colour && properties[field])
+      properties[field] = { ...properties[field], format: 'color' }
+  return properties
 }
 
 /** A positive number: strictly above zero, as the compiler checks it. */

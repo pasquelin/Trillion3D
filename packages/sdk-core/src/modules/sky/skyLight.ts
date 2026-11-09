@@ -15,7 +15,7 @@ import {
   resolveSettings,
   rulesOf,
   type SettingValues,
-  vectorSetting as vector,
+  colourSetting as colour,
 } from '../../contracts/settingRules.ts'
 import type { SkyQualityValues } from './quality.ts'
 import {
@@ -90,11 +90,11 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     flag('realTimeCapture', true),
     choice('mobility', 'movable', LIGHT_MOBILITY),
     number('intensity', 1, ANY),
-    vector('color', [1, 1, 1]),
+    colour('color', [1, 1, 1]),
     number('volumetricScatteringIntensity', 1, ANY),
     integer('cubemapResolution', 128, atLeast(1)),
     flag('lowerHemisphereIsSolidColor', false),
-    vector('lowerHemisphereColor', [0, 0, 0]),
+    colour('lowerHemisphereColor', [0, 0, 0]),
     number('lowerHemisphereCoverage', 1, [0, 1]),
     choice('sourceType', 'capturedScene', SOURCE_TYPES),
     number('sourceCubemapAngle', 0, ANY),
@@ -104,7 +104,7 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     number('contrast', 0, ANY),
     number('occlusionExponent', 1, ANY),
     number('minOcclusion', 0, ANY),
-    vector('occlusionTint', [0, 0, 0]),
+    colour('occlusionTint', [0, 0, 0]),
     choice('occlusionCombineMode', 'minimum', OCCLUSION_COMBINES),
     flag('cloudAmbientOcclusion', false),
     nonNegative('cloudAmbientOcclusionStrength', 1),

@@ -22,4 +22,5 @@ export {
   toMcpTool,
   toOpenAiTool,
 } from '../sdk-core/src/llm/toolDefinitions.ts'
+export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from '../sdk-core/src/llm/runtimeToolsSchema.ts'

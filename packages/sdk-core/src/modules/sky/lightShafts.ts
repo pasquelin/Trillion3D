@@ -7,6 +7,7 @@ import {
   rulesOf,
   type SettingValues,
   vectorSetting as vector,
+  colourSetting as colour,
 } from '../../contracts/settingRules.ts'
 
 /**
@@ -52,7 +53,7 @@ export const LIGHT_SHAFT_LIGHT_RULES = /* @__PURE__ */ (() =>
     number('shaftBloomScale', 0.2, ANY),
     number('shaftBloomThreshold', 0, ANY),
     number('shaftBloomMaxBrightness', 100, ANY),
-    vector('shaftBloomTint', [1, 1, 1]),
+    colour('shaftBloomTint', [1, 1, 1]),
   ] as const))()
 
 export type LightShaftLight = SettingValues<typeof LIGHT_SHAFT_LIGHT_RULES>

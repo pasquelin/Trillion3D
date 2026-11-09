@@ -736,7 +736,7 @@ export function ruleProperties<F extends string>(
       continue
     }
     if (rule.kind === 'vector') {
-      properties[field] = ruleSchema(rule, description)
+      properties[field] = { ...ruleSchema(rule, description), default: rule.default }
       continue
     }
     // What the runtime accepts (`settingFits`): a range's start included, excluded for an `above`
