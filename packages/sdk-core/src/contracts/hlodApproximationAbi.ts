@@ -33,12 +33,12 @@ export interface HlodApproximation {
   /** The widest gap closed, metres. @defaultValue 0.1 */
   gapDistance?: number
   /** Which hidden triangles are dropped: those no ray from outside reaches, or none.
-   *  @defaultValue 'visibility' */
+   *  @defaultValue "visibility" */
   occlusion?: HlodOcclusion
   /** Whether a floor under the shell hides what only faces down. @defaultValue true */
   occludeFromBelow?: boolean
   /** What the shell is simplified to: the layer's `deviation`, `trianglesPerSquareMetre` of its
-   *  area, or `triangleCount` triangles. @defaultValue 'geometricTolerance' */
+   *  area, or `triangleCount` triangles. @defaultValue "geometricTolerance" */
   simplification?: HlodSimplification
   /** The triangles a `fixedTriangleCount` shell keeps, from 16 to 2147483647. @defaultValue 2000 */
   triangleCount?: number
@@ -53,7 +53,7 @@ export interface HlodApproximation {
   /** The crease angle, degrees, from 0 to 90. @defaultValue 60 */
   hardNormalAngle?: number
   /** How the shell is unwrapped: charts grown by cost and flattened conformally, patches merged
-   *  into islands, or charts cut by spectral analysis of the surface. @defaultValue 'charts' */
+   *  into islands, or charts cut by spectral analysis of the surface. @defaultValue "charts" */
   uvMethod?: HlodApproximationUvMethod
   /** The most stretch the `uvAtlas` charts may reach, from 0 (none) to 1 (any). @defaultValue 0.1 */
   uvAtlasStretch?: number
@@ -81,8 +81,8 @@ export interface HlodApproximation {
   captureAnisotropy?: number
   /** The images baked beside the base colour: the normal map; the roughness, metallic and
    *  specular, packed in one image (R, G and B); the emission. A channel not baked takes the
-   *  constant roughness 0.5 or metallic 0.
-   *  @defaultValue { normal: true, roughness: false, metallic: false, specular: false, emissive: false } */
+   *  constant roughness 0.5 or metallic 0. The normal map alone by default.
+   *  @defaultValue {"normal": true, "roughness": false, "metallic": false, "specular": false, "emissive": false} */
   maps?: {
     normal?: boolean
     roughness?: boolean
@@ -91,7 +91,7 @@ export interface HlodApproximation {
     emissive?: boolean
   }
   /** How the scene's base is closed before the solid is read (`HLOD_BASE_CAPPINGS`); `true` the
-   *  default, `false` `none`. @defaultValue `DEFAULT_HLOD_BASE_CAPPING` */
+   *  default, `false` `none`. Left out, `DEFAULT_HLOD_BASE_CAPPING`. */
   baseCapping?: HlodBaseCapping | boolean
   /** The height above the scene's lowest point whose vertices the base cap hulls, metres, 0 or
    *  more; 0 twice the layer's `accuracy`. @defaultValue 0 */
@@ -100,7 +100,7 @@ export interface HlodApproximation {
    *  `autoThicken`, else 1.25 times the layer's `accuracy`. @defaultValue 0 */
   baseThickness?: number
   /** How a horizontal plane at `groundHeight` clips the shell (`HLOD_GROUND_CLIPPINGS`); `true` the
-   *  default, `false` `none`. @defaultValue `DEFAULT_HLOD_GROUND_CLIPPING` */
+   *  default, `false` `none`. Left out, `DEFAULT_HLOD_GROUND_CLIPPING`. */
   groundClipping?: HlodGroundClipping | boolean
   /** The ground plane's height, the world's up coordinate, metres. @defaultValue 0 */
   groundHeight?: number
@@ -129,12 +129,12 @@ export interface HlodSimplifySettings {
    *  none no split. @defaultValue false */
   hardAngle?: number | boolean
   /** How the vertex normals weigh their faces (`HLOD_NORMAL_METHODS`).
-   *  @defaultValue 'angleWeighted' */
+   *  @defaultValue "angleWeighted" */
   normalMethod?: (typeof HLOD_NORMAL_METHODS)[number]
   /** The most dilation steps, each way, the gap closing takes on the sources' own grid before it
    *  steps on a coarser one, from 0 (no closing) to 64. @defaultValue 7 */
   gapSteps?: number
-  /** How a transfer ray picks its hit (`HLOD_TRANSFER_RAYS`). @defaultValue 'nearest' */
+  /** How a transfer ray picks its hit (`HLOD_TRANSFER_RAYS`). @defaultValue "nearest" */
   transferRays?: (typeof HLOD_TRANSFER_RAYS)[number]
   /** Whether faces the simplification folded into one another — an edge of one crossing another
    *  facing the other way — are pushed apart, each a seventh of a voxel along its normal.
