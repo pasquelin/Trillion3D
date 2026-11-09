@@ -27,6 +27,25 @@ two, else `INVALID_VIEW`.
 Pages showing one scene several times (camera walls, stereo, plan views) add views; separate worlds
 remain for different scenes or looks.
 
+## Four views on one canvas
+
+`world.viewport = { x, y, width, height }` (CSS pixels of the world's canvas; unset, the whole
+canvas) draws the world's own camera over that rectangle, at its size and shape, the canvas cleared
+around it: with three views over the other quarters (`addView({ viewport })`), one canvas shows four
+views, as an editor does. `world.raycast` reads a canvas point in it.
+
+- Each view draws its own handles: `controls.transform(view)` (a `WorldView` is a host: its
+  `guides` are the world's) and `controls.transform(world)` each size and draw their handles for
+  their own camera alone (`GuideLayer.camera`), and hear the pointer in their own rectangle
+  (`TransformHost.viewport`). `canvasRay(camera, canvas, point, out, view.viewport)` casts a view's
+  ray.
+- Shared by the four, done once a frame: the scene and its placements, pages and pools, materials,
+  the local lights' shadow pages, physics and clips, every view's guides packed and uploaded once a
+  change. Each view's own: its cut, visibility and occlusion, lighting resolve, its sun's shadow
+  clipmap, temporal history, effects, its own guides and the depth its foreground is ordered in. A
+  view whose camera and guides stand still holds its image. `bench/dawn/laws/world.html?views=4`
+  measures four such views against one.
+
 Dispose in the page's teardown, **not right after startup**: `world.dispose()` removes owned
 controls, observers, queued frames and abort listeners and closes the engine, keeping the canvas.
 `createJob` wraps `scene.load(url, { signal, onProgress })` for cancellation and an observable
