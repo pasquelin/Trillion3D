@@ -5,10 +5,12 @@ import { setImmediate as tick } from 'node:timers/promises'
 import type { TranslucencyPass } from '../../../../sdk-core/src/world/constants/index.ts'
 import { translucencyPassBit } from '../../blend/translucencyPasses.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { ParticlePool, type ParticlePoolSpec } from '../../../../sdk-core/src/fluids/particles.ts'
-import { DRAW, DRAW_FLOATS, writeDrawWords, writeViewAxes } from '../drawWords.ts'
+import {
+  ParticleEmitter,
+  type ParticleEmitterSpec,
+} from '../../../../sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
-import { PARTICLE_DRAW_WGSL, particleDrawShader } from './particlesWgsl.ts'
+import { PLAIN_LOOK } from '../../gpu/core/engineShaders.particles.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
@@ -21,88 +23,15 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const { device: states } = fakeDevice()
 
 /** Smoke 2 m ahead with three stepped particles, fire 20 m ahead with two, an empty pool at 50 m. */
-function scene(fire: Partial<ParticlePoolSpec> = {}) {
-  const pool = (z: number, n: number, spec: Partial<ParticlePoolSpec> = {}) => {
-    const made = new ParticlePool({ capacity: 8, origin: [0, 0, z], ...spec })
-    for (let i = 0; i < n; i++) made.emit(0, 0, z, 0, 1, 0, 2)
+function scene(fire: Partial<ParticleEmitterSpec> = {}) {
+  const pool = (z: number, n: number, spec: Partial<ParticleEmitterSpec> = {}) => {
+    const made = new ParticleEmitter({ capacity: 8, origin: [0, 0, z], lifetime: 2, ...spec }).pool
+    made.birth(n)
     made.flush()
     return made
   }
   return [pool(-2, 3, { blend: 'premultiplied' }), pool(-20, 2, fire), pool(-50, 0)]
 }
-
-test('a pool 10 km out is drawn from its origin: the words hold to the millimetre', () => {
-  const pool = new ParticlePool({ capacity: 8, origin: [1e4, 0, 1e4], size: 0.5 }),
-    eye = [1e4 + 0.001, 0, 1e4],
-    view = [...IDENTITY.slice(0, 12), -eye[0], -eye[1], -eye[2], 1],
-    words = new Float32Array(DRAW_FLOATS)
-  writeDrawWords(words, pool, view)
-  // Origin to eye and back, the softness (a pool's size by default): each to the millimetre.
-  const got = [12, 13, 15, 28, DRAW.at.softness].map((i) => words[i])
-  assert.deepEqual(got, [-0.001, 0, 1, 0.001, 0.5].map(Math.fround))
-})
-
-test('a view’s axes are the camera’s, whatever the camera turns to or the view mirrors, and a pool’s words keep them', () => {
-  const pool = new ParticlePool({ capacity: 8, origin: [3, 0, -2] }),
-    words = new Float32Array(DRAW_FLOATS)
-  // A camera at the origin turned a quarter to its left looks along −x, its right along −z; the
-  // mirrored one has its axes in the other hand, and still looks the same way.
-  const turned = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
-    mirrored = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]
-  for (const [world, right] of [
-    [turned, [0, 0, -1]],
-    [mirrored, [0, 0, 1]],
-  ] as const) {
-    // A camera of scale 2 has the same unit axes.
-    writeViewAxes(
-      words,
-      world.map((x) => 2 * x),
-    )
-    writeDrawWords(words, pool, IDENTITY)
-    const axes = [DRAW.at.right, DRAW.at.up, DRAW.at.forward].map((at) =>
-      Array.from(words.slice(at, at + 3)),
-    )
-    for (const [got, want] of [
-      [axes[0], right],
-      [axes[1], [0, 1, 0]],
-      [axes[2], [-1, 0, 0]],
-    ])
-      got.forEach((x, i) => assert.ok(Math.abs(x - want[i]) < 1e-6, `${got} is not ${want}`))
-  }
-})
-
-test('a pool takes the view’s clip plane from its origin, none for a view without', () => {
-  const pool = new ParticlePool({ capacity: 8, origin: [3, 4, -20] }),
-    words = new Float32Array(DRAW_FLOATS)
-  // The world plane z = -5 keeps what lies above it: a particle at local z, at z - 20 in the world.
-  writeDrawWords(words, pool, IDENTITY, [0, 0, 1, 5])
-  assert.deepEqual(Array.from(words.slice(DRAW_FLOATS - 4)), [0, 0, 1, -15])
-  // Slanted: the offset moves by the normal's dot with the origin.
-  writeDrawWords(words, pool, IDENTITY, [0.6, 0, 0.8, 2])
-  assert.ok(Math.abs(words[DRAW_FLOATS - 1] - (2 + 0.6 * 3 + 0.8 * -20)) < 1e-6)
-  writeDrawWords(words, pool, IDENTITY)
-  assert.deepEqual(Array.from(words.slice(DRAW_FLOATS - 4)), [0, 0, 0, 0])
-})
-
-test('a device with clip distances cuts the disc in its vertex stage, one without tests each fragment entry, a view without a plane draws with neither', () => {
-  const native = particleDrawShader('distance')
-  assert.ok(native.includes('enable clip_distances;'))
-  assert.ok(native.includes('@builtin(clip_distances) clipDistances:array<f32,1>'))
-  assert.ok(native.includes('-> OutClipped {') && native.includes('OutWithClip(o,1.0)'))
-  assert.ok(native.includes('OutWithClip(o,planeDistance(draw.clipPlane, o.local))'))
-  assert.ok(!native.includes('particleClipped'))
-  const pixel = particleDrawShader('pixel')
-  for (const entry of ['fs(in: Out) -> @location(0) vec4f', 'fsRouted(in: Out) -> Routed'])
-    assert.ok(
-      pixel.includes(`@fragment fn ${entry} {\n if (particleClipped(in)) { discard; }`),
-      entry,
-    )
-  assert.ok(!pixel.includes('clip_distances'))
-  // The module of a view without a plane: no member, no distance, no test.
-  assert.equal(particleDrawShader(), PARTICLE_DRAW_WGSL)
-  for (const text of ['clip_distances', 'clipPlane', 'particleClipped', 'OutClipped'])
-    assert.ok(!PARTICLE_DRAW_WGSL.includes(text), `${text} is not in the plain module`)
-})
 
 /** One of the kit's encoders, and what its render passes took: each pass's label, then each
  *  indirect draw as `pipeline buffer offset` (`log`); the views each pass attaches. */
@@ -126,7 +55,8 @@ function renderRecorder() {
 }
 
 const view = {} as GPUTextureView,
-  // A pool's step state: the draw reads its instances from the window its step wrote there.
+  // A pool's step state: the draw reads its instances from the window its step wrote there; its
+  // look, the plain one.
   kept = () =>
     ({
       state: states.createBuffer({
@@ -134,6 +64,8 @@ const view = {} as GPUTextureView,
         size: 64,
         usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE,
       }),
+      look: PLAIN_LOOK,
+      lookKey: '',
     }) as never
 const frame = (encoder: GPUCommandEncoder) => ({
   encoder,
@@ -149,10 +81,11 @@ test('WebGPU: one pass, fire then the nearer smoke, each with its blend; none wi
   const gpu = fakeDevice(),
     pools = scene()
   const draw = createWebgpuParticleDraw(gpu.device, kept, (e) => assert.fail(`${e}`))
-  await tick()
   const { encoder, log, attached } = renderRecorder()
   assert.equal(draw.draw([], frame(encoder)) + draw.draw([pools[2]], frame(encoder)), 0)
   assert.deepEqual(log(), [], 'no particle alive: no pass, no pixel')
+  assert.equal(draw.draw(pools, frame(encoder)), 0, 'the look’s first draw starts its compile')
+  await tick()
   assert.equal(draw.draw(pools, frame(encoder)), 2)
   assert.deepEqual(
     log(),
@@ -179,6 +112,7 @@ test('WebGPU: a pass of the depth of field draws the pools of that pass alone', 
   const gpu = fakeDevice(),
     pools = scene({ translucencyPass: 'beforeDepthOfField' })
   const draw = createWebgpuParticleDraw(gpu.device, kept, (e) => assert.fail(`${e}`))
+  draw.draw(pools, frame(fakeDevice().device.createCommandEncoder()))
   await tick()
   // The fire is drawn before the depth of field, the smoke (the default pass) after it.
   const drawnOn = (pass: TranslucencyPass) => {
@@ -201,7 +135,7 @@ test('WebGPU: the routed draw is asked off the frame, and the image that routes 
   const routedMade = () =>
     gpu.renderPipelines.filter(({ fragment }) => fragment!.entryPoint === 'fsRouted')
   assert.deepEqual(routedMade(), [], 'no image routed a pool: none made')
-  draw.askRouted()
+  draw.askRouted(pools)
   assert.equal(pipelinesCompiling(gpu.device), true, 'the frame entry holds the image on them')
   await gpu.land()
   assert.equal(pipelinesCompiling(gpu.device), false)
@@ -218,9 +152,9 @@ test('WebGPU: the project switch picks the draw’s text once: none of the plane
     const gpu = gatedDevice(),
       pools = scene()
     const draw = createWebgpuParticleDraw(gpu.device, kept, (e) => assert.fail(`${e}`), clipping)
-    await gpu.land()
-    await gpu.land()
     draw.draw(pools, { ...frame(gpu.device.createCommandEncoder()), clipPlane: [0, 0, 1, 0] })
+    await gpu.land()
+    await gpu.land()
     return gpu.renderPipelines.map(
       ({ vertex }) => (vertex.module as unknown as { code: string }).code,
     )
@@ -236,7 +170,7 @@ test('WebGPU: the project switch picks the draw’s text once: none of the plane
   assert.ok(distance.every((code) => code.includes('enable clip_distances;')))
 })
 
-test('WebGPU: a draw that cannot compile is heard, and the next step keeps its pools refused', async () => {
+test('WebGPU: a draw that cannot compile is heard, and its pools are refused from then on', async () => {
   const heard: unknown[] = [],
     { device } = fakeDevice(),
     [smoke] = scene()
@@ -244,9 +178,12 @@ test('WebGPU: a draw that cannot compile is heard, and the next step keeps its p
   const step = createWebgpuParticles(device, (e) => heard.push(e))
   await tick()
   const { encoder, log } = renderRecorder()
-  assert.equal(step.draw([smoke], frame(encoder)), 0)
+  smoke.birth(1)
   step.run([smoke], encoder)
-  assert.deepEqual([heard.length, smoke.refused, log().length], [1, true, 0])
+  assert.equal(step.draw([smoke], frame(encoder)), 0)
+  await tick()
+  step.draw([smoke], frame(encoder))
+  assert.deepEqual([heard.length, smoke.refused, smoke.moving, log().length], [1, true, false, 0])
 })
 
 test('WebGPU: the pools step once a frame, on the main view; another view draws them as they are', () => {
@@ -285,6 +222,13 @@ test("WebGPU: the step is made at the frame's entry on the particles' code the f
   await families.particles.load() // what the frame that draws a pool waits for (`familyUse.ts`)
   enter()
   assert.ok(gpu.particles, 'the step is made on the code that arrived')
+  // The pool's look compiles at its first draw, cut at the plane.
+  const made = gpu.particles as ReturnType<typeof createWebgpuParticles>,
+    encoder = kit.device.createCommandEncoder()
+  await tick()
+  smoke.advance(0.01)
+  made.run([smoke], encoder)
+  made.draw([smoke], frame(encoder))
   await tick()
   await tick()
   const draws = kit.renderPipelines.map(

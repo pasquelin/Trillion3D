@@ -18,7 +18,7 @@ import { BLEND_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
 const EVERY_PASS = poolPasses(
   (['beforeDepthOfField', 'afterDepthOfField', 'afterMotionBlur'] as const).map(
     (translucencyPass) => ({
-      translucencyPass,
+      spawn: { translucencyPass },
     }),
   ),
 )
@@ -120,7 +120,7 @@ test('a draw that keeps every item reads the view of every layer, one that keeps
   const blendState = itemsOf([2, 2])
   Object.assign(rt, { blendState })
   // Pools of another pass make several draws, the items all in one.
-  rt.context.particles = [{ translucencyPass: 'beforeDepthOfField' }] as never
+  rt.context.particles = [{ spawn: { translucencyPass: 'beforeDepthOfField' } }] as never
   planFrameViews(rt)
   assert.deepEqual([blendState.drawViews[0].colour, blendState.drawViews[1].colour], [-1, 0])
   assert.equal(blendState.frameViews.filter((view) => view.active).length, 1)

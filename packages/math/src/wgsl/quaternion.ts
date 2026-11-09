@@ -17,3 +17,14 @@ export const quaternionRows = wgslFn(
   vec3f(2.0*(x*z-w*y),2.0*(y*z+w*x),1.0-2.0*(x*x+y*y)));
 }`,
 )
+
+/** `v` turned by the unit quaternion `q = (x, y, z, w)`: `v + w·t + q.xyz × t`, `t = 2·q.xyz × v`.
+ *  The shader twin of `rotateByQuaternion` (`../quaternion/quaternion.ts`). */
+export const rotateByQuaternion = wgslFn(
+  'rotateByQuaternion',
+  [],
+  `fn rotateByQuaternion(q:vec4f,v:vec3f)->vec3f{
+ let t=2.0*cross(q.xyz,v);
+ return v+q.w*t+cross(q.xyz,t);
+}`,
+)

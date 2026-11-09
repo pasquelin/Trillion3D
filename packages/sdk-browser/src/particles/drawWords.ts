@@ -1,6 +1,10 @@
 import { distanceSqVector3, writeDividedVector3 } from '../../../math/src/vector/vector.ts'
 import { inverseAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
-import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
+import { copyMatrix4, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
+import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
+import { composeMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
+import { rotateByQuaternion } from '../../../math/src/quaternion/quaternion.ts'
+import type { ParticleBlend, ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { usedSlots } from './gpu/poolStates.ts'
 import { ADD_ONE, KEEP } from '../blend/equations.ts'
 import { BLEND_EQUATIONS } from '../materials/surface/materialBlending.ts'
@@ -51,42 +55,76 @@ export const DRAW_FLOATS = PLANE_AT + 4
  *  covers as an alphaComposite layer does; fire adds its light and leaves the transmittance as an
  *  additive layer does, its colour already weighed by the coverage. The composition lays the
  *  pixel's coverage over the image (`composeTranslucency`). */
-export const BLENDS: Record<ParticlePool['blend'], GPUBlendState> = {
+export const BLENDS: Record<ParticleBlend, GPUBlendState> = {
   additive: { color: ADD_ONE, alpha: KEEP },
   premultiplied: BLEND_EQUATIONS.alphaComposite,
 }
 
 type Vec = ArrayLike<number>
-const NO_PLANE: Vec = [0, 0, 0, 0]
-const [clip, unclip] = [new Float64Array(16), new Float64Array(16)]
-const looking = new Float64Array(3)
+const NO_PLANE: Vec = [0, 0, 0, 0],
+  NO_FADE: Vec = [1, 1, 1, 1],
+  UNIT = [1, 1, 1]
+const [clip, unclip, frame, view] = [0, 0, 0, 0].map(() => new Float64Array(16))
+const looking = new Float64Array(3),
+  turned = new Float64Array(3),
+  back = new Float64Array(4)
+/** The view's right, up and forward axes in the world, the last `writeViewAxes` wrote. */
+const axes = new Float64Array(9)
+const AXIS_WORDS = [DRAW.at.right, DRAW.at.up, DRAW.at.forward]
 
 /** Writes the view's axes into `out`, for every pool the image draws: the world directions of the
  *  camera's right and up, which a disc is spread along, and of the way it looks, along which the
- *  soft edge is measured, each of unit length, from the camera's `world` matrix. */
+ *  soft edge is measured, each of unit length, from the camera's `world` matrix. A local-space
+ *  pool's words turn them into its frame (`writeDrawWords`). */
 export function writeViewAxes(out: Float32Array, world: Vec) {
   writeDividedVector3(out, DRAW.at.right, world[0], world[1], world[2])
   writeDividedVector3(out, DRAW.at.up, world[4], world[5], world[6])
   out.set(cameraForward(looking, world), DRAW.at.forward)
+  for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) axes[a * 3 + c] = out[AXIS_WORDS[a] + c]
+}
+
+/** Writes the view's axes turned into a local-space pool's frame, by the inverse of its turn. */
+function writeTurnedAxes(out: Float32Array, q: Float64Array) {
+  back.set(q)
+  for (let c = 0; c < 3; c++) back[c] = -q[c]
+  for (let a = 0; a < 3; a++) {
+    rotateByQuaternion(turned, back, axes[a * 3], axes[a * 3 + 1], axes[a * 3 + 2])
+    out.set(turned, AXIS_WORDS[a])
+  }
 }
 
 /** Writes `pool`'s draw words into `out` from the image's world `viewProj` and the view's clip
  *  plane `plane` — `dot(xyz, p) + w` at least 0 drawn in the world, none for all zeros — moved to
- *  the pool's origin: its particles' positions are read from there. The view's axes
- *  (`writeViewAxes`) and how the image shows the pool are the same for every pool: written before. */
+ *  the pool's frame, in double precision: a world-space pool's particles are from its anchor, a
+ *  local-space pool's from the emitter's place and turn now. The view's axes (`writeViewAxes`) and
+ *  how the image shows the pool are the same for every pool, a local pool's axes turned with it. */
 export function writeDrawWords(
   out: Float32Array,
   pool: ParticlePool,
   viewProj: Vec,
   plane: Vec = NO_PLANE,
 ) {
-  const o = pool.origin
-  inverseAtRenderOrigin(unclip, clip, viewProj, o)
+  const local = pool.space === 'local',
+    o = local ? pool.origin : pool.anchor
+  if (local) {
+    composeMatrix4(frame, o, pool.orientation, UNIT)
+    multiplyMatrix4(clip, copyMatrix4(view, viewProj), frame)
+    invertMatrix4(unclip, clip)
+    writeTurnedAxes(out, pool.orientation)
+  } else {
+    inverseAtRenderOrigin(unclip, clip, viewProj, o)
+    for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) out[AXIS_WORDS[a] + c] = axes[a * 3 + c]
+  }
   out.set(clip, DRAW.at.clip)
   out.set(unclip, DRAW.at.unclip)
-  out[DRAW.at.softness] = pool.softness
-  out.set(pool.fade, DRAW.at.ending)
-  for (let i = 0; i < 3; i++) out[PLANE_AT + i] = plane[i]
+  out[DRAW.at.softness] = pool.spawn.softness
+  out.set(pool.spawn.fade ?? NO_FADE, DRAW.at.ending)
+  // The plane in the pool's frame: its normal turned back, its offset moved to the frame's origin.
+  back.set(pool.orientation)
+  for (let c = 0; c < 3; c++) back[c] = local ? -back[c] : 0
+  if (!local) back[3] = 1
+  rotateByQuaternion(turned, back, plane[0], plane[1], plane[2])
+  out.set(turned, PLANE_AT)
   out[PLANE_AT + 3] = plane[3] + plane[0] * o[0] + plane[1] * o[1] + plane[2] * o[2]
 }
 
@@ -97,7 +135,7 @@ const keys: number[] = []
 const drawsPool = (pool: ParticlePool, passes?: number) =>
   pool.moving &&
   usedSlots(pool) > 0 &&
-  (!passes || (passes & translucencyPassBit(pool.translucencyPass)) !== 0)
+  (!passes || (passes & translucencyPassBit(pool.spawn.translucencyPass)) !== 0)
 
 /** Whether one of `pools` draws (`drawsPool`). */
 export function anyDrawn(pools: readonly ParticlePool[], passes?: number) {

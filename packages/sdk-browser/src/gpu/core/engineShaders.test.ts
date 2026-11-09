@@ -122,6 +122,7 @@ const HANDED_IN = new Set([
   'lighting/shadows/vsm/projection/projectionPipelines.ts',
   'lighting/shadows/vsm/render/renderPipes.ts',
   'lighting/shadows/vsm/tessellation/shadowPrograms.ts',
+  'particles/gpu/particleStep.ts',
 ])
 
 test('the list holds the text of every call that compiles a module', () => {
@@ -154,6 +155,7 @@ test('the list holds the text of every call that compiles a module', () => {
     'engineShaders.decal.fixture.ts',
     'engineShaders.preview.fixture.ts',
     'engineShaders.skyLightTraced.fixture.ts',
+    'engineShaders.particles.fixture.ts',
     'shaderTexts.fixture.ts',
   ]
     .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8'))

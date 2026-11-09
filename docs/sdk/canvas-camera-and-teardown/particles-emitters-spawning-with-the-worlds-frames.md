@@ -1,10 +1,16 @@
 # Particles: emitters spawning with the world's frames
 
-`world.particles.add(spec)` makes an emitter over a fixed particle pool, GPU-stepped and drawn with
-the translucent layers. Like an effect's emitter: spawns `rate` particles a second plus any `burst`
-the page asks, each born with lifetime, speed and direction drawn from the given ranges, direction
-inside a cone; the pool (`capacity`, `origin`, `blend`, `color`, `size`, `fade`, `softness`,
-`acceleration`, `translucencyPass`) is fixed for its life, spawn changes any time.
+`world.particles.add(spec)` makes an emitter over a fixed particle pool, spawned, stepped and drawn
+on the GPU with the translucent layers. Like an effect's emitter in Unreal's Niagara, it is a stack
+of modules written as fields: it spawns `rate` particles a second plus any `burst` the page asks;
+each newborn is drawn on the GPU — its place in the `shape`, its lifetime, speed and direction
+inside a cone, its look — from a hash of its birth number and the `seed`, so one seed and one clock
+give one effect and the processor never touches a particle. Every field but the pool's
+(`capacity`, `emitPerFrame`, `space`) can be changed while the emitter lives, with no new pool:
+what a particle is born with, from the next particle on; the rest at once. A module left out costs
+no shader work: the GPU programs are compiled once per set of modules an emitter uses, shared by
+the emitters of that set. The schema of every field, with its default and bounds, is
+`PARTICLE_EMITTER_SCHEMA` (`trillion3d/llm`).
 
 ```js
 const fire = world.particles.add({
@@ -12,21 +18,73 @@ const fire = world.particles.add({
   origin: [0, 0.2, 0], // the emitter's place in the world, metres
   rate: 120, // particles a second
   lifetime: [0.6, 1.2], // seconds, a number or [min, max]
-  speed: [1, 2.5], // metres a second at birth
+  speed: [1, 2.5], // metres a second at birth, along the cone
   direction: [0, 1, 0], // the cone's axis
   spread: 0.35, // the cone's half angle, radians (0 to π)
+  shape: { kind: 'disc', radius: 0.3 }, // born on a disc across the up axis
   acceleration: [0, 1.5, 0], // metres per second squared on every live particle
   blend: 'additive', // 'premultiplied' for smoke
-  size: 0.15,
-  color: [1, 0.55, 0.15, 1],
-  seed: 3, // one seed and one clock give one effect
+  size: [0.1, 0.2], // half width, drawn from the range
+  sizeOverLife: [{ at: 0, value: 0.5 }, { at: 1, value: 2 }], // grows
+  colorOverLife: [
+    { at: 0, color: [1, 0.8, 0.4, 1] },
+    { at: 1, color: [0.3, 0.1, 0.05, 0] },
+  ],
+  curlNoise: { strength: 2, frequency: 1.5 }, // swirls
+  seed: 3,
 })
+fire.update({ origin: actor.position }) // follows its actor, every image, no new pool
 fire.update({ rate: 20, spread: 0.1 }) // from the next particle on
 fire.burst(200) // now, whatever the rate says
 fire.update({ active: false }) // stops the rate; a burst still spawns
 fire.dispose() // its particles go with it
 ```
 
-`capacity` below `rate * lifetime` makes the pool overwrite its oldest particles. A rate or spawn
-the contract refuses throws `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION` or
-`PARTICLE_SPREAD`; a pool the device cannot hold throws `PARTICLE_CAPACITY`.
+## The place and the frame
+
+`origin` and `orientation` (a unit quaternion) are the emitter's place and turn; its shape, its
+cone and the places of its forces turn with it. In `space: 'world'` (the default) particles stay
+where they were born: a moving emitter's births of an image are spread along the way it went, so a
+trail is continuous; `inheritVelocity` gives them a share of the emitter's own velocity. In
+`space: 'local'` they live in the emitter's frame and move and turn with it. A world-space pool's
+positions are kept from where it was made, so a pool ten kilometres out still moves by fractions of
+a millimetre.
+
+## Where and how a particle is born
+
+| Field             | What it does                                                                    |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `shape`           | `point`, `box` (`size`, `surface`), `sphere` (`radius`, `surface`), `cylinder` (`radius`, `height`, `surface`: its side), `disc` (`radius`, `innerRadius`: a ring), `mesh` (`positions`, `indices`: on its triangles, each by its area); `offset` moves any of them |
+| `normalSpeed`     | metres a second along the shape's outward direction: a burst from a sphere, a shock ring from a disc |
+| `inheritVelocity` | the share of the emitter's velocity a newborn takes                             |
+| `size`, `aspect`  | half width, drawn from a range; half height over half width                    |
+| `rotation`, `spin`| the turn at birth and the radians a second it turns by, each from a range      |
+| `color`           | one colour, or two a newborn's is drawn between                                |
+
+## Over its life
+
+`colorOverLife`, `sizeOverLife`, `spinOverLife` and `speedOverLife` are curves: keys `{ at, value }`
+(`{ at, color }` for the colour) at shares of the life from 0 at birth to 1 at death, linear between
+them, held past the ends, each multiplying what the particle was born with. Without a colour curve,
+`fade` is what the colour is multiplied by at death. The curves are baked into one table a change.
+
+## Forces and ends
+
+| Field        | What it does                                                                      |
+| ------------ | --------------------------------------------------------------------------------- |
+| `acceleration` | metres per second squared on every live particle, in the world; gravity by default |
+| `drag`       | the share of its velocity a particle loses a second, exactly integrated          |
+| `wind`       | air (`velocity`) the particles' velocity is pulled toward at its `resistance`     |
+| `curlNoise`  | the curl of a noise (`strength`, `frequency`, `pan`, `seed`): eddies that never gather particles |
+| `attractor`  | a point (`position`, in the emitter's frame) pulled toward at `strength` within `radius`, with a `falloff`; `killRadius` kills |
+| `vortex`     | a whirl about an `axis` through `center` at `speed` radians a second, and a `pull` toward it |
+| `killVolume` | a `box` or a `sphere` the particles die in, or outside of with `invert`          |
+
+## Refusals
+
+A rate, spawn or module the contract refuses throws by name where the page wrote it, at `add` and
+at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_SPREAD`,
+`PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
+`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`; a pool out of bounds `PARTICLE_CAPACITY`,
+`PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`.
+`capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.

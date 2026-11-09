@@ -7,9 +7,11 @@ import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { written } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { particleGroups, particlesWgsl } from './particlesWgsl.ts'
+import { particleGroups } from './particlesWgsl.ts'
+import { boundWgsl, stepWgsl } from './stepWgsl.ts'
+import { stepModules } from './moduleSet.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { groupWidth } from '../../gpu/dispatch/grid.ts'
 
@@ -32,14 +34,14 @@ const logOf = (gpu: ReturnType<typeof fakeDevice>) =>
 test('pools step their windows, then their records, then bound; each knows its workgroups', async () => {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
-  const pools = [3, 200].map((emitted) => {
-    const pool = new ParticlePool({ capacity: 1000, emitPerFrame: 1000 })
-    for (let i = 0; i < emitted; i++) pool.emit(i, 1, 2, 3, 4, 5, 6)
+  const pools = [3, 200].map((born) => {
+    const { pool } = new ParticleEmitter({ capacity: 1000 })
+    pool.birth(born)
     pool.advance(0.01)
     return pool
   })
-  await tick()
   const encoder = gpu.device.createCommandEncoder()
+  for (let i = 0; i < 2; i++, await tick()) particles.run(pools, encoder)
   assert.equal(particles.run(pools, encoder), 6)
   const groups = [1, particleGroups(200)]
   assert.deepEqual(logOf(gpu), [
@@ -57,16 +59,15 @@ test('records past one dimension of a dispatch step in rows of 65,535 groups', a
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
   // The host's split of the record workgroups only reads the step's count: a small pool told to
   // have emitted that many records, nothing of its 4.19M slots allocated.
-  const emitted = 65_535 * 64 + 1,
-    pool = new ParticlePool({ capacity: 64, emitPerFrame: 1 })
-  pool.emit(0, 1, 2, 3, 4, 5, 6)
+  const born = 65_535 * 64 + 1,
+    { pool } = new ParticleEmitter({ capacity: 64, emitPerFrame: 1 })
+  pool.birth(1)
   pool.advance(0.01)
   const step = pool.flush()
-  pool.flush = () => ({ ...step, count: emitted })
-  // The staged records' copy is out of this test: it would copy 4.19M records' words.
-  gpu.device.queue.writeBuffer = () => {}
-  await tick()
+  pool.flush = () => ({ ...step, count: born })
   const encoder = gpu.device.createCommandEncoder()
+  for (let i = 0; i < 2; i++, await tick()) particles.run([pool], encoder)
+  pool.birth(1)
   particles.run([pool], encoder)
   // 65,536 groups: two rows of 65,535, the last row's groups past the records writing nothing.
   const log = logOf(gpu)
@@ -74,10 +75,15 @@ test('records past one dimension of a dispatch step in rows of 65,535 groups', a
 })
 
 test("past one dimension's groups, bound writes the window's dispatch in rows; main ranks its slots once", () => {
-  type Run = { groupGrid: (g: number) => number[]; flatIndex: (...v: unknown[]) => number }
-  const { groupGrid, flatIndex } = shaderRun<Run>(
-    particlesWgsl(false),
-    ['groupGrid', 'ceilDiv', 'flatIndex'],
+  const { groupGrid } = shaderRun<{ groupGrid: (g: number) => number[] }>(
+    boundWgsl(false),
+    ['groupGrid', 'ceilDiv'],
+    { GROUP_WIDTH: groupWidth() },
+  )
+  const modules = stepModules(new ParticleEmitter({ capacity: 1 }).pool.spawn)
+  const { flatIndex } = shaderRun<{ flatIndex: (...v: unknown[]) => number }>(
+    stepWgsl(false, modules),
+    ['flatIndex'],
     { GROUP_WIDTH: groupWidth() },
   )
   // A window of 65,535 · 64 + 1 slots: its 65,536 groups in two rows of 65,535.

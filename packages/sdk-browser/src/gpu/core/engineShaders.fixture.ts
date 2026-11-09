@@ -106,11 +106,7 @@ import { GATHER_WGSL, REDUCE_WGSL } from '../../materials/virtual/reduceWgsl.ts'
 import { PAGE_LINK_WGSL, PAGE_TRANSCODE_WGSL } from '../../geometry/pages/install/transcodeWgsl.ts'
 import { TILE_SORT_WGSL } from '../../materials/virtual/evictSortWgsl.ts'
 import { TRANSPARENT_COMPACT_SHADER } from '../../blend/transparent/shader.ts'
-import {
-  particleDrawShader,
-  particlesWgsl,
-  PARTICLE_DRAW_WGSL,
-} from '../../particles/gpu/particlesWgsl.ts'
+import { PARTICLE_SHADERS } from './engineShaders.particles.fixture.ts'
 import { surfaceGraphProgram } from './engineShaders.surfaceGraph.fixture.ts'
 import { maskGraphSets } from './engineShaders.mask.fixture.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
@@ -274,9 +270,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   PAGE_LINK_WGSL,
   TILE_SORT_WGSL,
   TRANSPARENT_COMPACT_SHADER,
-  PARTICLES_WGSL: particlesWgsl(false),
-  PARTICLES_SUBGROUPS: particlesWgsl(true),
-  PARTICLE_DRAW_WGSL,
+  ...PARTICLE_SHADERS,
   ...vsmVariants(),
   SURFACE_REWRITE_CODE: REWRITE_CODE,
   ...SKY_SHADERS,
@@ -290,6 +284,4 @@ export const ENGINE_SHADERS: Record<string, string> = {
   VIS_XRAY_CLIP_PIXEL: visXrayShader('pixel'),
   VIS_VOXEL_CLIP: visVoxelShader('distance'),
   DAG_SELECTION_CLIP: dagSelectionShader(true),
-  PARTICLE_DRAW_CLIP: particleDrawShader('distance'),
-  PARTICLE_DRAW_CLIP_PIXEL: particleDrawShader('pixel'),
 }

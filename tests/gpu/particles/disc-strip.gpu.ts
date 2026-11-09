@@ -8,11 +8,12 @@
 //   node bench/dawn/proofs.ts tests/gpu/particles/disc-strip.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PARTICLE_FLOATS, ParticlePool } from '../../../packages/sdk-core/src/fluids/particles.ts'
+import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../packages/sdk-core/src/fluids/emitter.ts'
 import {
   DISC_TOPOLOGY,
   DISC_VERTICES,
-  PARTICLE_DRAW_WGSL,
+  particleDrawShader,
   PARTICLE_STATE_HEAD,
 } from '../../../packages/sdk-browser/src/particles/gpu/particlesWgsl.ts'
 import {
@@ -22,6 +23,7 @@ import {
   writeViewAxes,
 } from '../../../packages/sdk-browser/src/particles/drawWords.ts'
 import { particleTargets } from '../../../packages/sdk-browser/src/particles/particleTargets.ts'
+import { PLAIN_LOOK } from '../../../packages/sdk-browser/src/gpu/core/engineShaders.particles.fixture.ts'
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 import { bufferHolding, readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
@@ -73,7 +75,7 @@ async function draw(blends: Blend[]) {
       { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'depth' } },
     ],
   })
-  const module = device.createShaderModule({ code: PARTICLE_DRAW_WGSL })
+  const module = device.createShaderModule({ code: particleDrawShader(PLAIN_LOOK) })
   const state = bufferHolding(device, stateWords(), GPUBufferUsage.STORAGE),
     indices = bufferHolding(device, LIST, GPUBufferUsage.INDEX)
   const { RENDER_ATTACHMENT, COPY_SRC, TEXTURE_BINDING } = GPUTextureUsage
@@ -82,7 +84,7 @@ async function draw(blends: Blend[]) {
   const depth = texture('depth32float', RENDER_ATTACHMENT | TEXTURE_BINDING).createView()
   const images: Uint8Array[][] = []
   for (const blend of blends) {
-    const pool = new ParticlePool({ capacity: DISCS, emitPerFrame: 1, blend, size: 0.15 })
+    const { pool } = new ParticleEmitter({ capacity: DISCS, emitPerFrame: 1, blend, size: 0.15 })
     const words = new Float32Array(DRAW_FLOATS)
     writeViewAxes(words, WORLD)
     writeDrawWords(words, pool, VIEW_PROJ)

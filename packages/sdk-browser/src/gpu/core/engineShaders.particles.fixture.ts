@@ -1,0 +1,41 @@
+// Every particle program the engine can compile, by name: the step of each shape and of each force
+// alone, of every module at once, with and without subgroups; `bound`; the draw of each look, cut at
+// a view's plane or not. The shader checks read them all (`engineShaders.fixture.ts`).
+import { boundWgsl, stepWgsl } from '../../particles/gpu/stepWgsl.ts'
+import { particleDrawShader } from '../../particles/gpu/particlesWgsl.ts'
+import type { DrawModules, StepModules } from '../../particles/gpu/moduleSet.ts'
+import type { ShapeKind } from '../../particles/gpu/spawnWgsl.ts'
+
+const SHAPES: ShapeKind[] = ['point', 'box', 'sphere', 'cylinder', 'disc', 'mesh']
+const NONE: StepModules = {
+  shape: 'point',
+  drag: false,
+  curlNoise: false,
+  attractor: false,
+  vortex: false,
+  speedCurve: false,
+  killVolume: false,
+}
+const FORCES = ['drag', 'curlNoise', 'attractor', 'vortex', 'speedCurve', 'killVolume'] as const
+const EVERY: StepModules = { ...NONE, ...Object.fromEntries(FORCES.map((f) => [f, true])) }
+const EVERY_LOOK: DrawModules = { colorCurve: true, sizeCurve: true, spin: 'curve' }
+/** The draw's modules of an emitter none of whose looks change over its life. */
+export const PLAIN_LOOK: DrawModules = { colorCurve: false, sizeCurve: false, spin: 'none' }
+
+export const PARTICLE_SHADERS: Record<string, string> = {
+  ...Object.fromEntries(
+    SHAPES.map((shape) => [`PARTICLE_STEP_${shape}`, stepWgsl(false, { ...NONE, shape })]),
+  ),
+  ...Object.fromEntries(
+    FORCES.map((force) => [`PARTICLE_STEP_${force}`, stepWgsl(false, { ...NONE, [force]: true })]),
+  ),
+  PARTICLE_STEP_EVERY: stepWgsl(false, { ...EVERY, shape: 'mesh' }),
+  PARTICLE_STEP_SUBGROUPS: stepWgsl(true, EVERY),
+  PARTICLE_BOUND: boundWgsl(false),
+  PARTICLE_BOUND_SUBGROUPS: boundWgsl(true),
+  PARTICLE_DRAW: particleDrawShader(PLAIN_LOOK),
+  PARTICLE_DRAW_RATE: particleDrawShader({ ...PLAIN_LOOK, spin: 'rate' }),
+  PARTICLE_DRAW_CURVES: particleDrawShader(EVERY_LOOK),
+  PARTICLE_DRAW_CLIP: particleDrawShader(EVERY_LOOK, 'distance'),
+  PARTICLE_DRAW_CLIP_PIXEL: particleDrawShader(PLAIN_LOOK, 'pixel'),
+}

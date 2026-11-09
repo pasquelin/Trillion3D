@@ -7,7 +7,8 @@ import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../materials/texture/shaderRunMatrix.fixture.ts'
 import { close, display, srgb } from './blendModel.fixture.ts'
 import { FILMIC, ROUTE_FUNCTIONS, routeScope, toneOf } from './display/displayRun.fixture.ts'
-import { PARTICLE_DRAW_WGSL } from '../particles/gpu/particlesWgsl.ts'
+import { particleDrawShader } from '../particles/gpu/particlesWgsl.ts'
+import { PLAIN_LOOK } from '../gpu/core/engineShaders.particles.fixture.ts'
 import { FLAG_UNLIT_VIEW } from '../visibility/types.ts'
 import { FOG_FREE_MODEL_BIT, MODEL_SHIFT } from '../materials/surface/surfaceModelWord.ts'
 import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
@@ -56,7 +57,7 @@ test('a particle routes its straight colour, where the mask is set', () => {
   }
   type Particle = { fsRouted: (at: object) => Layers }
   const { fsRouted } = shaderRun<Particle>(
-    PARTICLE_DRAW_WGSL,
+    particleDrawShader(PLAIN_LOOK),
     ['fsRouted', 'particle', 'perspectiveDivide', 'preExposed', ...ROUTE_FUNCTIONS],
     scope,
   )

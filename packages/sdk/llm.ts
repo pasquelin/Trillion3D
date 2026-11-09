@@ -32,6 +32,7 @@ export type {
   MaterialNodeSchema,
   MaterialOutputSchema,
 } from '../sdk-core/src/llm/materialGraphSchema.ts'
+export { PARTICLE_EMITTER_SCHEMA } from '../sdk-core/src/llm/particleEmitterSchema.ts'
 export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { STRUCTURED_FIELDS_SCHEMA } from '../sdk-core/src/llm/structuredFieldsSchema.ts'

@@ -21,8 +21,10 @@ export const translucencyPassBit = (pass: TranslucencyPass | undefined) =>
   1 << translucencyPassCode(pass)
 
 /** The set of passes of a list of pools: the bits of their passes. */
-export function poolPasses(pools: readonly { translucencyPass: TranslucencyPass }[] | undefined) {
+export function poolPasses(
+  pools: readonly { spawn: { translucencyPass: TranslucencyPass } }[] | undefined,
+) {
   let passes = 0
-  for (const pool of pools ?? []) passes |= translucencyPassBit(pool.translucencyPass)
+  for (const pool of pools ?? []) passes |= translucencyPassBit(pool.spawn.translucencyPass)
   return passes
 }
