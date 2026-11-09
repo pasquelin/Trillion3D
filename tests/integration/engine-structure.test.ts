@@ -48,13 +48,9 @@ test('sdk-core excludes browser, UI and filesystem dependencies', async () => {
 // These three lists are the boundary: outside them, pose is read only through the contract. Adding
 // a file is a decision, not an oversight.
 
-/** Who is allowed to RESOLVE a world pose, and for which subject. */
+/** Who is allowed to RESOLVE a camera's world pose: any other object resolves its own freely. */
 const RESOLVENT: Record<string, string> = {
   'camera/world.ts': 'the contract itself: the package’s only camera-pose resolution',
-  'frame/render/transform.ts': 'scene subtree moved by the host, not a camera',
-  'physics/bodies/bodies.ts': 'a body the page moved, not a camera',
-  'guides/guideSet.ts': 'a helper the page draws as guides, not a camera',
-  'api/skeletonHelper.ts': 'a loaded model and its bones the skeleton helper follows, not a camera',
 }
 
 /** Who is allowed to touch a LOCAL camera pose, or resolve it via a Three accessor. */
@@ -89,8 +85,8 @@ const LISENT_LA_POSE: Record<string, string> = {
   'physics/view.ts': 'the eye, facing and range the physics worker is sent, once they change',
 }
 
-const RESOUT = /\.updateWorldMatrix\s*\(/
 const RECEVEUR = String.raw`[A-Za-z_$]*[Cc]am[A-Za-z_$]*`
+const RESOUT = new RegExp(`${RECEVEUR}\\??\\.updateWorldMatrix\\s*\\(`)
 const POSE_DIRECTE = new RegExp(
   `${RECEVEUR}\\??\\.(?:position|quaternion|rotation|getWorldPosition|getWorldQuaternion|getWorldDirection|updateMatrixWorld)\\b`,
 )

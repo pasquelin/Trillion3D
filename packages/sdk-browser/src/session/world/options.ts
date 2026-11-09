@@ -4,6 +4,7 @@ import type { WorldControls } from './camera.ts'
 import type { WorldPhysicsOptions } from '../../physics/worldPhysicsOptions.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { WorldQualityOptions } from './quality.ts'
+import { EXPLORER_ONLY_OPTIONS } from '../../../../sdk-core/src/runtime/explorerSwitches.ts'
 
 /** The explorer's options a world hands every session it opens as the page gave them
  *  (`sessionOptions`): the texture copy's budget, the preloading, the stage profile and the
@@ -98,32 +99,39 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
   fixedTimeStep?: number
 }
 
+/** The world's options no session types, which the world acts on itself: the camera's controller,
+ *  the device (a session is handed the world's as `gpuDevice`), the physics, the quality and the
+ *  debug mode. */
+const WORLD_OWN = [
+  'controls',
+  'device',
+  'physics',
+  'quality',
+  'debug',
+] as const satisfies readonly Exclude<keyof WorldOptions, keyof MeasuredWorldOptions>[]
+
+/** The page's options a session is not handed as the page gave them: the explorer's own
+ *  (`EXPLORER_ONLY_OPTIONS`) and the world's. */
+const HELD_BACK: ReadonlySet<string> = new Set([...EXPLORER_ONLY_OPTIONS, ...WORLD_OWN])
+
 /**
- * The options of every session a world opens: what the page set at creation — the session's own
- * options it names (`SessionOptionsGiven`) and the exposure's curves among them —, and what the
- * world holds at the moment — its device, its settings, its pools, its hooks. No imported light
- * and no controller of the session's own: a model's lights are nodes of the scene
- * (`LoadedModel.lights`) and the camera's controller is the world's, both written by the world
- * itself.
+ * The options of every session a world opens: what the page set at creation — every option but
+ * those held back (`HELD_BACK`), so a new one reaches the sessions as it reaches the world's schema
+ * (`WORLD_OPTIONS_SCHEMA`) —, and over them what the world holds at the moment — its device, its
+ * settings, its pools, its hooks. No imported light and no controller of the session's own: a
+ * model's lights are nodes of the scene (`LoadedModel.lights`) and the camera's controller is the
+ * world's, both written by the world itself. Unset, the pixel ratio is the screen's density,
+ * followed as it changes whoever leads (`canvasFollower`).
  */
 export const sessionOptions = (
   options: WorldOptions,
   held: Partial<MeasuredWorldOptions>,
 ): MeasuredWorldOptions => ({
+  ...(Object.fromEntries(
+    Object.entries(options).filter(([name]) => !HELD_BACK.has(name)),
+  ) as Partial<MeasuredWorldOptions>),
   manifestUrl: '',
-  interactive: options.interactive !== false,
-  // Unset, the screen's density, followed as it changes whoever leads (`canvasFollower`).
-  pixelRatio: options.pixelRatio,
-  signal: options.signal,
   importedLights: false,
-  freezeTemporalSequences: options.freezeTemporalSequences,
-  fixedTimeStep: options.fixedTimeStep,
-  maxTextureUploadMsPerFrame: options.maxTextureUploadMsPerFrame,
-  preload: options.preload,
-  stageProfile: options.stageProfile,
-  diagnosticDetail: options.diagnosticDetail,
-  exposureCurve: options.exposureCurve,
-  localExposureHighlightContrastCurve: options.localExposureHighlightContrastCurve,
-  localExposureShadowContrastCurve: options.localExposureShadowContrastCurve,
+  interactive: options.interactive !== false,
   ...held,
 })
