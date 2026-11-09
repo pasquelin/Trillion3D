@@ -12,6 +12,7 @@ import { createCharacterCameraControls } from '../../camera/controls/characterCo
 import { createVehicleCameraControls } from '../../camera/controls/vehicleControls.ts'
 import { createTrackballCameraControls } from '../../camera/controls/trackballControls.ts'
 import { createPanZoomCameraControls } from '../../camera/controls/panZoomControls.ts'
+import { overscannedZoom } from '../../../../math/src/projection/camera.ts'
 import type { ControlCamera } from '../../camera/controls/types.ts'
 
 /**
@@ -44,7 +45,8 @@ export function copyWorldCamera(camera: Camera, into: ViewCamera, aspect: number
   into.fov = camera.fov
   into.near = camera.near
   into.far = camera.far
-  into.zoom = camera.zoom
+  // The overscan widens the picture as a lower zoom does (`overscannedZoom`): the engine draws the wider frustum.
+  into.zoom = overscannedZoom(camera.zoom, camera.overscan)
   into.aspect = aspect
   const { left, right, top, bottom, fitAspect } = camera
   const box = camera.projection === 'orthographic' ? { left, right, top, bottom, fitAspect } : null

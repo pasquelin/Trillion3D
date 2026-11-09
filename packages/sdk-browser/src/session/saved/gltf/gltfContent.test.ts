@@ -98,16 +98,23 @@ test('a camera in the scene, and the one given beside it, are glTF cameras', asy
   assert.equal(json.nodes![1].camera, 1)
 })
 
-test('a perspective camera is written at the field it draws: narrowed by its zoom, never under the least', async () => {
+test('a camera is written at the frustum it draws: narrowed by its zoom, widened by its overscan, never under the least', async () => {
   const scene = new Scene()
   const zoomed = camera.perspective({ fov: 60, zoom: 2 }),
-    shut = camera.perspective({ fov: 0 })
-  scene.add(zoomed, shut)
+    shut = camera.perspective({ fov: 0 }),
+    wide = camera.perspective({ fov: 60, zoom: 2, overscan: 0.5 })
+  scene.add(zoomed, shut, wide)
+  scene.add(camera.orthographic({ left: -2, right: 2, top: 1, bottom: -1, overscan: 1 }))
   const { json } = await scene.exportGltf()
-  const [near, least] = (json.cameras! as { perspective: { yfov: number } }[]).map(
-    (view) => view.perspective.yfov,
-  )
-  close([near, least], [2 * Math.atan(Math.tan(30 * DEG2RAD) / 2), 0.001 * DEG2RAD], 'yfov')
+  const [near, least, over] = (
+    json.cameras!.slice(0, 3) as { perspective: { yfov: number } }[]
+  ).map((view) => view.perspective.yfov)
+  const slope = Math.tan(30 * DEG2RAD)
+  close([near, least], [2 * Math.atan(slope / 2), 0.001 * DEG2RAD], 'yfov')
+  close([over], [2 * Math.atan((slope * 1.5) / 2)], 'overscanned yfov')
+  const { xmag, ymag } = (json.cameras![3] as { orthographic: { xmag: number; ymag: number } })
+    .orthographic
+  assert.deepEqual([xmag, ymag], [4, 2], 'a box twice as wide and as high')
 })
 
 test('a loaded model is skipped, its address kept, what the page put in it written', async () => {

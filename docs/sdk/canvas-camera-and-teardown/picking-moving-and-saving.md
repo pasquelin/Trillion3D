@@ -35,6 +35,10 @@
   picture point.
 - Exact raycast, on physics collision shapes: [PHYSICS.md](../../PHYSICS.md#exact-raycast).
 - An orthographic camera made with `fitAspect: true` takes its width from the canvas.
+- `camera.overscan` (`0`, held from 0 to 1) widens what the camera draws by that share on each side
+  of its picture, about the same centre (a perspective's field as an orthographic box): the image,
+  `projectionMatrix`, `rayThrough`, a controller's pan and a saved glTF camera all follow, as a lower
+  `zoom` would. `camera.overscan = 0.1` shows a tenth more on each side.
 
 ## Transform handles
 
