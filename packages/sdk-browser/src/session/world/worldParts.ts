@@ -34,6 +34,14 @@ const startingState = (): WorldState => ({
   disposed: false,
 })
 
+/** The world's views (`views.ts`), over its canvas at its pixel ratio, handing its guides on. */
+const worldViewsOf = (
+  canvas: HTMLCanvasElement,
+  options: WorldOptions,
+  invalidate: () => void,
+  guides: () => WorldSwitches['guides'],
+) => createWorldViews({ canvas, pixelRatio: options.pixelRatio, invalidate, guides })
+
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
  *  around one state. */
@@ -69,10 +77,7 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     },
   )
   const scene = new Scene(loader)
-  const views = createWorldViews({
-    ...{ canvas, pixelRatio: options.pixelRatio, invalidate },
-    guides: () => switches.guides,
-  })
+  const views = worldViewsOf(canvas, options, invalidate, () => switches.guides)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmarkOf(device))
   const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
   const runtime = worldRuntimeOf({
