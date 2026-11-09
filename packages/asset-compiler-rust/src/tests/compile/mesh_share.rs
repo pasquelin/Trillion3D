@@ -1,14 +1,27 @@
-//! Meshes of identical content are shared before the cook: the bytes decide, never
-//! the names, and one differing bit keeps two meshes apart.
+//! Meshes of identical content are shared before the cook: the bytes decide, not the names, and
+//! one differing bit keeps two meshes apart; a name counts only where a rule of the job tells it
+//! from the other.
 use super::*;
-use crate::compiler::source::mesh_share::share_identical_meshes;
+use crate::compiler::args::name_match::NameMatch;
+use crate::compiler::source::mesh_share::{mesh_rules, share_identical_meshes};
 use crate::plugins::scene::convert::f32_bytes;
 
 const TRIANGLE: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
 
-/// A scene of two meshes, one node each, whose positions are `first` then `second` (three
-/// vertices each, tightly packed), changed by `tweak`; the mesh each node names once shared.
+/// A scene of two meshes, `rock` and `rock.001`, one node each, whose positions are `first` then
+/// `second` (three vertices each, tightly packed), changed by `tweak`; the mesh each node names
+/// once shared by a job no rule of which names a mesh.
 fn shared(first: &[f32], second: &[f32], tweak: impl FnOnce(&mut Value)) -> Vec<u64> {
+    shared_under(first, second, tweak, &[])
+}
+
+/// `shared`, under the rules naming meshes `rules`.
+fn shared_under(
+    first: &[f32],
+    second: &[f32],
+    tweak: impl FnOnce(&mut Value),
+    rules: &[&NameMatch],
+) -> Vec<u64> {
     let bin = [f32_bytes(first), f32_bytes(second)].concat();
     let view = |at: usize| json!({"buffer":0,"byteOffset":at,"byteLength":36});
     let accessor =
@@ -19,7 +32,7 @@ fn shared(first: &[f32], second: &[f32], tweak: impl FnOnce(&mut Value)) -> Vec<
         "meshes":[mesh("rock", 0), mesh("rock.001", 1)], "nodes":[{"mesh":0},{"mesh":1}],
     });
     tweak(&mut g);
-    share_identical_meshes(&mut g, &bin);
+    share_identical_meshes(&mut g, &bin, rules);
     let nodes = g["nodes"].as_array().expect("nodes");
     nodes.iter().filter_map(|n| n["mesh"].as_u64()).collect()
 }
@@ -99,7 +112,7 @@ fn a_strided_copy_is_the_same_content_and_a_third_mesh_joins_the_first() {
         "accessors":accessors, "meshes":meshes,
         "nodes":[{"mesh":2},{"mesh":1},{"mesh":0},{"name":"empty"}],
     });
-    assert_eq!(share_identical_meshes(&mut g, &bin), 2);
+    assert_eq!(share_identical_meshes(&mut g, &bin, &[]), 2);
     assert_eq!(
         g["nodes"],
         json!([{"mesh":0},{"mesh":0},{"mesh":0},{"name":"empty"}])
@@ -115,7 +128,64 @@ fn a_scene_without_meshes_or_with_an_unreadable_one_is_left_as_it_is() {
         json!({"meshes":[{"primitives":[{"attributes":{"POSITION":8}}]},{"primitives":[{"attributes":{"POSITION":9}}]}],"nodes":[{"mesh":0},{"mesh":1}]}),
     ] {
         let before = g.clone();
-        assert_eq!(share_identical_meshes(&mut g, &[]), 0);
+        assert_eq!(share_identical_meshes(&mut g, &[], &[]), 0);
         assert_eq!(g, before);
+    }
+}
+
+/// The job's `objectSettings` of one rule, `rule`.
+fn objects(o: &mut Options, rule: Value) {
+    o.object_settings = ObjectSettings::read(Some(&json!({"objects": [rule]})));
+}
+
+/// A job's rules, set by one of its options that names objects.
+type Naming = fn(&mut Options);
+
+// Behaviour: two copies whose names a rule of the job tells apart stay two, whichever option
+// holds the rule — object settings, mesh builds, the HLOD's assignment, voxelized or responsive
+// objects —; a job with no rule, a rule naming no mesh, or one naming both names alike, shares
+// them as ever: the rules' answers, not the names, enter the sharing key.
+#[test]
+fn a_rule_telling_two_names_apart_keeps_their_copies_apart() {
+    let alike: [(&str, Naming); 3] = [
+        ("no rule", |_| {}),
+        ("a node rule", |o| {
+            objects(o, json!({"match": "rock.001", "farField": true}))
+        }),
+        ("both names", |o| {
+            objects(
+                o,
+                json!({"match": {"mesh": {"regex": "^rock"}}, "farField": true}),
+            )
+        }),
+    ];
+    let apart: [(&str, Naming); 5] = [
+        ("object settings", |o| {
+            objects(o, json!({"match": {"mesh": "rock.001"}, "farField": true}))
+        }),
+        ("mesh builds", |o| {
+            let rule = json!({"match": {"mesh": "rock.001"}, "storedTangents": true});
+            o.mesh_build = MeshBuildOptions::read(Some(&json!({"objects": [rule]})));
+        }),
+        ("HLOD assignment", |o| {
+            let assign = json!([{"match": {"mesh": "rock.001"}, "layer": "near"}]);
+            let layers = json!([{"name": "near", "builder": "instanced"}]);
+            o.hlod = Hlod::read(Some(&json!({"layers": layers, "assign": assign})));
+        }),
+        ("voxelized", |o| {
+            o.voxelize = VoxelizeOptions::read(Some(&json!({"mesh": "rock.001"})))
+        }),
+        ("responsive", |o| {
+            o.materials = MaterialOptions::read(None, Some(&json!({"mesh": "rock.001"})), None)
+        }),
+    ];
+    for (expected, cases) in [([0, 0], &alike[..]), ([0, 1], &apart[..])] {
+        for (option, naming) in cases {
+            let mut o = options(PathBuf::new(), PathBuf::new());
+            naming(&mut o);
+            let rules = mesh_rules(&o).expect(option);
+            let nodes = shared_under(&TRIANGLE, &TRIANGLE, |_| {}, &rules);
+            assert_eq!(nodes, expected, "{option}");
+        }
     }
 }

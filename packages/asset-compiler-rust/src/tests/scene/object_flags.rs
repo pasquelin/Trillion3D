@@ -45,3 +45,45 @@ fn an_object_naming_far_field_carries_it_in_its_core_node_or_its_cell_row() {
         .count();
     assert_eq!(far, 1, "the one object that streams: {rows:?}");
 }
+
+// Behaviour: two meshes of one content under two names, a rule naming one of them: each object
+// compiles with the settings the node list gives it — "panel" alone a far-field object in the
+// compiled node table —, the compile resolving the rule on each node's own mesh as the list does,
+// whatever sharing the meshes' content allows.
+#[test]
+fn a_rule_naming_one_of_two_identical_meshes_compiles_as_the_list_says() {
+    let (_root, mut options) = fixture();
+    let mut gltf = read_gltf(&options);
+    with_bounds(&mut gltf);
+    gltf["meshes"][0]["name"] = json!("Door");
+    let mut panel = gltf["meshes"][0].clone();
+    panel["name"] = json!("Panel");
+    gltf["meshes"].as_array_mut().expect("meshes").push(panel);
+    gltf["scenes"] = json!([{"nodes": [0]}]);
+    gltf["nodes"] = json!([
+        {"name": "root", "children": [1, 2]},
+        {"name": "door", "mesh": 0},
+        {"name": "panel", "mesh": 1},
+    ]);
+    write_gltf(&options, &gltf, None);
+    let rule = json!({"match": {"mesh": "Panel"}, "farField": true});
+    let settings = json!({"spatiallyLoaded": false, "objects": [rule]});
+    options.object_settings = crate::ObjectSettings::read(Some(&settings));
+    let listed = crate::list_nodes(&options, |_| {}).expect("the nodes list");
+    let (_options, tables, _directory) = partition::compiled_full(options);
+    let named = |nodes: &Value, name: &str| {
+        let nodes = nodes.as_array().expect("nodes");
+        nodes.iter().find(|node| node["name"] == name).cloned()
+    };
+    for (name, far) in [("door", false), ("panel", true)] {
+        let listed = named(&listed["nodes"], name).expect(name);
+        assert_eq!(
+            listed["settings"]["farField"],
+            json!(far),
+            "the list: {name}"
+        );
+        let compiled = named(&tables["nodes"], name).expect(name);
+        let flagged = compiled.get("farField") == Some(&json!(true));
+        assert_eq!(flagged, far, "the compile: {name}: {tables}");
+    }
+}

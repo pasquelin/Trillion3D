@@ -126,6 +126,11 @@ impl MaterialOptions {
         self.level
     }
 
+    /// The match naming the objects whose materials are responsive, none when the job names none.
+    pub(crate) fn responsive_match(&self) -> Option<&NameMatch> {
+        self.responsive.as_ref()
+    }
+
     /// The responsive level of each material of `g`, by its rank: the one resolution, by the
     /// precedence the module states, and the warnings of the `extras` it ignored.
     pub fn responsive_levels(&self, g: &Value) -> (Vec<&'static str>, Vec<Value>) {

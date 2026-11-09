@@ -97,16 +97,18 @@ pub(super) fn open<'a>(o: &'a Options, progress: &(dyn Fn(Value) + Sync)) -> Res
     })
 }
 
-/// The identical meshes of `g` shared, a hierarchy that loops refused before any publication (the
-/// world walk would never see it), and the nodes the job compiles picked. A scene whose only
-/// geometry is the `strands` it shows compiles no mesh; one that shows neither is refused as ever.
+/// The identical meshes of `g` no rule of the job tells apart shared, a hierarchy that loops
+/// refused before any publication (the world walk would never see it), and the nodes the job
+/// compiles picked. A scene whose only geometry is the `strands` it shows compiles no mesh; one
+/// that shows neither is refused as a source that holds no visible mesh (`IMPORT_EMPTY`).
 pub(super) fn pick(
     o: &Options,
     g: &mut Value,
     bin: &[u8],
     strands: &[crate::hair_strands::Carried],
 ) -> Result<Picked> {
-    let shared_nodes = mesh_share::share_identical_meshes(g, bin);
+    let rules = mesh_share::mesh_rules(o)?;
+    let shared_nodes = mesh_share::share_identical_meshes(g, bin, &rules);
     nodes::check_acyclic(g)?;
     let (scene_nodes, hidden) = nodes::scene_nodes(g)?;
     // A scene that shows a groom needs no mesh: the selection finds none, and keeps none.

@@ -127,6 +127,13 @@ pub(crate) struct Rules<N> {
     identity: Option<Value>,
 }
 
+impl<N> Rules<N> {
+    /// The match of each rule, in order.
+    pub(crate) fn matchers(&self) -> impl Iterator<Item = &NameMatch> {
+        self.objects.iter().map(|(matcher, _)| matcher)
+    }
+}
+
 impl<N: Default> Rules<N> {
     /// The rules the job's field `value` names (`read_rules`), none for none.
     pub(crate) fn read(
@@ -255,6 +262,11 @@ impl NameMatch {
             )));
         }
         Ok(matched)
+    }
+
+    /// What this match's mesh pattern says of a mesh named `name`: none when it names no mesh.
+    pub(crate) fn mesh_verdict(&self, name: Option<&str>) -> Option<bool> {
+        (self.mesh.as_ref()).map(|pattern| name.is_some_and(|name| pattern.matches(name)))
     }
 
     /// Whether the object `names` describes matches every field named.
