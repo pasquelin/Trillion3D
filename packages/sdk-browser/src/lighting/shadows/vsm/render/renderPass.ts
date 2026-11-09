@@ -114,8 +114,8 @@ export interface VsmRenderScene {
   /** Each cluster record's longest edge (`GpuSelection.edges`): what picks a cluster's raster in a
    *  map's view; a word of none where absent. */
   edges?: GPUBuffer
-  /** The decode of the list of casters into the decoded clusters, encoded after the candidates
-   *  (`encodeCasterDecode`). */
+  /** The decode of the list of casters into the decoded clusters, encoded after the candidates,
+   *  and the deformation of those whose vertices move (`encodeCasterDecode`). */
   decode: (pass: GPUComputePassEncoder, which: RasterPass) => void
   pageLayout: GPUBindGroupLayout
   pageGroup: GPUBindGroup

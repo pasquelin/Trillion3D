@@ -36,11 +36,15 @@ function deformationImage(device: GPUDevice) {
   })
   // A record's two words that change, written at each slot; the queue copies them at the call.
   const words = new Uint32Array(2)
+  // The image number slot 0 holds: the camera's passes and the shadow casters' read it alike.
+  let written = -1
   return {
     buffer,
     entry: (slot: number) => ({ buffer, offset: slots.offset(slot)[0], size: 16 }),
-    /** The image number the clusters' dispatch reads. */
+    /** The image number the listed clusters' dispatches read, written once an image. */
     writeFrame(frame: number) {
+      if (frame === written) return
+      written = frame
       words[0] = frame
       words[1] = 0
       device.queue.writeBuffer(buffer, 0, words)
@@ -197,21 +201,82 @@ function bindDeformation(
   return kept.group!
 }
 
-/** The clusters the decode listed because their vertices move, deformed: a group each, the
+/** The clusters a decode listed because their vertices move, deformed in `pass`: a group each, the
  *  dispatch the decode's plan wrote in the work buffer `buffers` holds (`DEFORMATION_BINDING.list`). */
 function encodeListed(
-  steps: ComputeRun,
+  pass: GPUComputePassEncoder,
   pipeline: GPUComputePipeline,
   buffers: readonly DeformationResource[],
   group: GPUBindGroup,
 ) {
-  const pass = steps.pass(DEFORM_PASS)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)
   pass.dispatchWorkgroupsIndirect(
     buffers[DEFORMATION_BINDING.list] as GPUBuffer,
     (DEFORM.at + DEFORM.groups) * 4,
   )
+}
+
+/** A table of the stage's rows, deformed at its dispatch's slot of the image records: the
+ *  float-pool blocks' (1) or the transparent clusters' (2). */
+type TableRows = { table?: GPUBuffer; count: number }
+
+/**
+ * The stage's dispatches, on the table's pipeline and the listed clusters', each group made again
+ * when a resource it names moved: `table`, the rows of a table at its slot, the table in place of
+ * the decoded clusters; `clusters`, the camera's clusters a pass of the cut decoded and listed, in a
+ * pass of the run; `casters`, the shadow casters a decode of theirs listed, in the shadow raster's
+ * own pass right after it, `buffers` naming their decoded clusters and work buffer. Both listed
+ * dispatches read slot 0's record, the image number, each through a group of its own.
+ */
+function deformationDispatches(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  [pipeline, listedPipeline]: readonly GPUComputePipeline[],
+) {
+  const image = deformationImage(device)
+  // A group a slot of the records (0 the camera's listed clusters, 1 pooled, 2 transparent), and
+  // the shadow casters'.
+  const held = [heldGroup(), heldGroup(), heldGroup()],
+    casters = heldGroup()
+  const tableBuffers: DeformationResource[] = []
+  const table = (
+    steps: ComputeRun,
+    buffers: readonly DeformationResource[],
+    frame: number,
+    rows: TableRows,
+    slot: number,
+  ) => {
+    image.writeRows(slot, frame, rows.count)
+    const pass = steps.pass(DEFORM_PASS)
+    pass.setPipeline(pipeline)
+    tableBuffers.length = buffers.length
+    for (let i = 0; i < buffers.length; i++) tableBuffers[i] = buffers[i]
+    tableBuffers[DEFORMATION_BINDING.pages] = rows.table!
+    pass.setBindGroup(0, bindDeformation(device, layout, image, held[slot], tableBuffers, slot))
+    dispatchRows(pass, rows.count)
+  }
+  const listed = (
+    pass: GPUComputePassEncoder,
+    buffers: readonly DeformationResource[],
+    frame: number,
+    kept: ReturnType<typeof heldGroup>,
+  ) => {
+    image.writeFrame(frame)
+    const group = bindDeformation(device, layout, image, kept, buffers, 0)
+    encodeListed(pass, listedPipeline, buffers, group)
+  }
+  return {
+    image,
+    table,
+    clusters: (steps: ComputeRun, buffers: readonly DeformationResource[], frame: number) =>
+      listed(steps.pass(DEFORM_PASS), buffers, frame, held[0]),
+    casters: (
+      pass: GPUComputePassEncoder,
+      buffers: readonly DeformationResource[],
+      frame: number,
+    ) => listed(pass, buffers, frame, casters),
+  }
 }
 
 /** Builds once; binding identities follow cache relocation and table growth, never a steady frame.
@@ -225,31 +290,7 @@ export async function createDeformationCompute(device: GPUDevice) {
     bankLayout,
   )
   const banks = animationBankPass(device, bankLayout, bankPipeline)
-  const image = deformationImage(device)
-  const tableBuffers: DeformationResource[] = []
-  // One group per dispatch slot (0 rows, 1 pooled, 2 transparent), made again when a resource it
-  // names moved.
-  const held = [heldGroup(), heldGroup(), heldGroup()]
-  const bind = (buffers: readonly DeformationResource[], slot: number) =>
-    bindDeformation(device, layout, image, held[slot], buffers, slot)
-  /** The rows of `rows`, a table of the stage's dispatch `slot`, deformed: the passes' resources,
-   *  the table in place of the visible clusters' records. */
-  const encodeTable = (
-    steps: ComputeRun,
-    buffers: readonly DeformationResource[],
-    frame: number,
-    rows: { table?: GPUBuffer; count: number },
-    slot: number,
-  ) => {
-    image.writeRows(slot, frame, rows.count)
-    const pass = steps.pass(DEFORM_PASS)
-    pass.setPipeline(pipeline)
-    tableBuffers.length = buffers.length
-    for (let i = 0; i < buffers.length; i++) tableBuffers[i] = buffers[i]
-    tableBuffers[DEFORMATION_BINDING.pages] = rows.table!
-    pass.setBindGroup(0, bind(tableBuffers, slot))
-    dispatchRows(pass, rows.count)
-  }
+  const dispatches = deformationDispatches(device, layout, [pipeline, listedPipeline])
   /** The animation banks' tracks posed and the float-pool blocks deformed: once an image, before
    *  the cut. */
   const encode = (
@@ -263,34 +304,29 @@ export async function createDeformationCompute(device: GPUDevice) {
     const steps = poolRun.begin(encoder)
     if (deformation?.tracks.count)
       banks.encode(steps, buffers[DEFORMATION_BINDING.positions] as GPUBuffer, deformation)
-    if (pooled?.count) encodeTable(steps, buffers, frame, pooled, 1)
+    if (pooled?.count) dispatches.table(steps, buffers, frame, pooled, 1)
     steps.end()
-  }
-  const encodeClusters = (
-    steps: ComputeRun,
-    buffers: readonly DeformationResource[],
-    frame: number,
-  ) => {
-    image.writeFrame(frame)
-    encodeListed(steps, listedPipeline, buffers, bind(buffers, 0))
   }
   /** The transparent clusters deformed: no decode lists them (`blendedRows.ts`). */
   const encodeEntries = (
     encoder: GPUCommandEncoder,
     buffers: readonly DeformationResource[],
     frame: number,
-    rows: { table?: GPUBuffer; count: number },
+    rows: TableRows,
   ) => {
     const steps = poolRun.begin(encoder)
-    encodeTable(steps, buffers, frame, rows, 2)
+    dispatches.table(steps, buffers, frame, rows, 2)
     steps.end()
   }
   return {
     encode,
-    encodeClusters,
+    /** The camera's clusters a pass of the cut listed, deformed (`deformationDispatches`). */
+    encodeClusters: dispatches.clusters,
+    /** The shadow casters a decode of theirs listed, deformed (`deformationDispatches`). */
+    encodeCasters: dispatches.casters,
     encodeEntries,
     dispose() {
-      image.buffer.destroy()
+      dispatches.image.buffer.destroy()
       banks.dispose()
     },
   }

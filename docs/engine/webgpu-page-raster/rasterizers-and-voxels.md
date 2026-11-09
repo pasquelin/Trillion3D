@@ -21,7 +21,8 @@ Between cull and rasters the visibility passes decode, order and list the cluste
   (`geometry/dag/info/placementInfoLayout.ts`: deformation, offset switches, HLOD level drawn, deformed
   pages' results; host-written, `geometry/clusters/placementInfo.ts`). A blended cluster has no record.
   A plan kernel writes the pass's ranges and the decode's dispatch; clusters a deformation moves are
-  listed for it, between decode and bins (`deformation/computeWgsl.ts`, `deformListed`).
+  listed for it, between decode and bins (`deformation/computeWgsl.ts`, `deformListed`), as the
+  shadow casters' decode lists its own ([GPU deformation](../gpu-deformation.md#gpu-deformation)).
   A transparent cluster takes no row of the visible list: its results are deformed from rows of
   their own as its instances are made (`deformation/blendedRows.ts`).
 - **Bins** (`visibility/bins/binsWgsl.ts`) place each cluster in a group (hardware slot, software
