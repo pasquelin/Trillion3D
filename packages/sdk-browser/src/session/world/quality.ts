@@ -15,7 +15,6 @@ import {
   AUTO_RESOLUTION,
   RESOLUTION_MODE_NAMES,
   STANDARD_RESOLUTION,
-  asksAutoResolution,
 } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
@@ -26,19 +25,21 @@ import { NO_BENCHMARK, qualityHardware } from './qualityHardware.ts'
 
 /** The resolution a world draws at: a mode, or a `scale` of the display per axis that replaces
  *  the mode's, fixed or `dynamic` — the frame budget then picks the scale between half of it and
- *  it. */
+ *  it, a third of the display at least (`MIN_RENDER_SCALE`): the native mode dynamic reaches the
+ *  display's own size. */
 export interface QualityResolution {
   /** `'native'`, `'sharp'`, `'mixed'`, `'fast'` or `'turbo'`: 1, 1/1.5, 1/1.7, 1/2 or 1/3 of
-   *  the display per axis. */
+   *  the display per axis, each drawn at its own. */
   mode: ResolutionMode
-  /** A fraction of the display per axis, in place of the mode's. */
+  /** A fraction of the display per axis, in place of the mode's, a third at least. */
   scale?: number
-  /** Whether the frame budget lowers the scale while the image moves. @defaultValue false */
+  /** Whether the frame budget picks the scale by what each frame costs. @defaultValue false */
   dynamic?: boolean
   /** The engine's own resolution, `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`): the
-   *  display's default fraction, fixed, the render scale a page leaves unset; `mode`, `scale` and
-   *  `dynamic` are then not read. Read where the page asked no scale, and not enumerable there, so a
-   *  copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks that field. */
+   *  display's default fraction, fixed, the render scale a page leaves unset; `dynamic`, the frame
+   *  budget's choice up to that fraction (`AUTO_RESOLUTION`, the render scale `'auto'`). `mode` and
+   *  `scale` are then not read. Read where the page asked no scale or `'auto'`, and not enumerable
+   *  there, so a copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks that field. */
   standard?: true
 }
 
@@ -58,23 +59,27 @@ export interface WorldQualityOptions {
 }
 
 /** The render scale `resolution` asks, through the one render-scale path: none for the engine's own
- *  (`standard`), the frame budget's `'auto'` for the native mode, dynamic (`asksAutoResolution`). */
+ *  (`standard`), the frame budget's `'auto'` for it made dynamic (`AUTO_RESOLUTION`); else the
+ *  mode's or the page's scale, fixed, or dynamic from half of it to it. */
 export function renderScaleOf(resolution: QualityResolution): RenderScale | undefined {
-  if (resolution.standard) return undefined
   const { mode, scale, dynamic = false } = resolution
+  if (resolution.standard) return dynamic ? 'auto' : undefined
   if (!RESOLUTION_MODE_NAMES.includes(mode))
     throw new Error(`QUALITY_RESOLUTION: no mode ${String(mode)}`)
-  if (asksAutoResolution(resolution)) return 'auto'
   const max = scale ?? RESOLUTION_MODES[mode]
   return dynamic ? { min: max / 2, max } : max
 }
 
-/** The resolution a render scale asks: the engine's own where the page asked none, else its maximum,
- *  named by its mode when one has it. */
+/** `resolution` read as the engine's own, its `standard` not enumerable (`QualityResolution`). */
+const standardOf = (resolution: QualityResolution) =>
+  Object.defineProperty(resolution, 'standard', { value: true })
+
+/** The resolution a render scale asks: the engine's own where the page asked none, made dynamic for
+ *  `'auto'`, else its maximum, named by its mode when one has it. */
 function resolutionOf(asked: RenderScale | undefined): QualityResolution {
   if (asked === undefined || Number.isNaN(asked))
-    return Object.defineProperty({ mode: STANDARD_RESOLUTION.mode }, 'standard', { value: true })
-  if (asked === 'auto') return { ...AUTO_RESOLUTION }
+    return standardOf({ mode: STANDARD_RESOLUTION.mode })
+  if (asked === 'auto') return standardOf({ mode: AUTO_RESOLUTION.mode, dynamic: true })
   const dynamic = typeof asked === 'object',
     max = dynamic ? (asked.max ?? 1) : asked,
     mode = RESOLUTION_MODE_NAMES.find((name) => RESOLUTION_MODES[name] === max)

@@ -1,11 +1,9 @@
 import type { QualityResolution } from '../../../session/world/quality.ts'
 import {
-  MIN_RENDER_SCALE,
   QUALITY_PRESETS,
   RESOLUTION_MODE_NAMES,
   RESOLUTION_MODES,
   STANDARD_RESOLUTION,
-  drawsResolutionMode,
   type QualityPreset,
   type ResolutionMode,
 } from '../../../../../sdk-core/src/runtime/qualityNames.ts'
@@ -37,7 +35,7 @@ export interface QualityWorld {
 }
 
 /** The value the two selects show for a state beyond their choices: a scale of the page's own, a
- *  dynamic mode below the native one, groups at levels of their own (the preset `'custom'`). */
+ *  dynamic resolution, groups at levels of their own (the preset `'custom'`). */
 const CUSTOM = 'custom'
 
 /** How a select's state stands to its choices: `null` one of them; `''` beyond them; a preset (or
@@ -62,24 +60,16 @@ export interface QualityRows {
 }
 
 /** A resolution mode as its choice says it: its name and the share of the display it asks per axis
- *  (`control.resolutionChoice`), its hint filled from the same (`{pct}`, `{ratio}`); one the engine
- *  draws at a floor above it (`drawsResolutionMode`) greyed, said in the panel's words
- *  (`control.resolutionBelow`). */
+ *  (`control.resolutionChoice`), which it is drawn at, its hint filled from the same (`{pct}`,
+ *  `{ratio}`). */
 function resolutionChoice({ word, labelOf }: PanelWords, mode: ResolutionMode): Choice {
   const scale = RESOLUTION_MODES[mode]
-  const values = {
-    pct: format(scale * 100, '%'),
-    ratio: Number((1 / scale).toFixed(1)),
-    least: format(MIN_RENDER_SCALE * 100, '%'),
-  }
+  const values = { pct: format(scale * 100, '%'), ratio: Number((1 / scale).toFixed(1)) }
   const named = fill(labelOf('control.resolutionChoice'), {
     name: labelOf(`resolution.${mode}`),
     pct: values.pct,
   })
-  if (drawsResolutionMode(mode))
-    return [mode, named, false, fill(word(`resolution.${mode}`, 'hint'), values)]
-  const below = `${named} — ${labelOf('control.resolutionBelow')}`
-  return [mode, below, true, fill(word('control.resolutionBelow', 'hint'), values)]
+  return [mode, named, false, fill(word(`resolution.${mode}`, 'hint'), values)]
 }
 
 /** `choices`, and while the state is beyond them (`Beyond`) `choices` with the greyed `CUSTOM`
@@ -124,15 +114,15 @@ export function buildQualityRows(words: PanelWords): QualityRows {
   }
 }
 
-/** The resolution's choice: `AUTO` for the engine's own (`STANDARD_RESOLUTION`, no scale of the
- *  page's), its mode for a fixed one, `CUSTOM` for a scale of the page's own or a dynamic one, the
- *  frame budget's `'auto'` among them. */
+/** The resolution's choice: `CUSTOM` for a scale of the page's own or a dynamic one, the frame
+ *  budget's `'auto'` (`AUTO_RESOLUTION`) among them; else `AUTO` for the engine's own
+ *  (`STANDARD_RESOLUTION`, no scale of the page's), its mode for a fixed one. */
 const resolutionValue = (resolution: QualityResolution) =>
-  resolution.standard
-    ? AUTO
-    : resolution.scale === undefined && !resolution.dynamic
-      ? resolution.mode
-      : CUSTOM
+  resolution.scale !== undefined || resolution.dynamic
+    ? CUSTOM
+    : resolution.standard
+      ? AUTO
+      : resolution.mode
 
 /** The resolution's and the quality's rows as `world` stands, greyed on a world with no quality;
  *  a state beyond the choices shows the greyed `CUSTOM` one, which names the preset the viewer

@@ -1,7 +1,7 @@
 /**
  * The names of the quality a page asks, with no import: the presets, the resolution modes, the
- * least scale the engine draws a fixed resolution at, the resolution that leaves the scale to the
- * frame budget, and the engine's own, which the panel's Auto writes. The quality table (`qualityLevels.ts`), the render scale
+ * least scale a page asks, the engine's own resolution, which the panel's Auto writes, and that
+ * resolution left to the frame budget. The quality table (`qualityLevels.ts`), the render scale
  * (`renderScaleOption.ts`), `world.quality` and the profiler panel's resolution and quality rows
  * read them here: a page that never opens the panel loads nothing more for them.
  */
@@ -13,9 +13,8 @@ export type QualityPreset = (typeof QUALITY_PRESETS)[number]
 
 /**
  * The resolution modes: the fraction of the display, per axis, each asks — the public ratios of
- * the upscalers, 1.5×, 1.7×, 2× and 3× (the D3 names: Native, Sharp, Mixed, Fast, Turbo). A fixed
- * scale is drawn at `MIN_RENDER_SCALE` at least, so a mode below it is drawn at that floor, not at
- * its own fraction (`drawsResolutionMode`).
+ * the upscalers, 1.5×, 1.7×, 2× and 3× (the D3 names: Native, Sharp, Mixed, Fast, Turbo), each
+ * drawn at its own fraction, fixed or as a dynamic scale's maximum (`MIN_RENDER_SCALE`).
  */
 export const RESOLUTION_MODES = {
   native: 1,
@@ -29,18 +28,11 @@ export type ResolutionMode = keyof typeof RESOLUTION_MODES
 /** The resolution modes' names, the native first. */
 export const RESOLUTION_MODE_NAMES = Object.keys(RESOLUTION_MODES) as readonly ResolutionMode[]
 
-/** Smallest fixed render scale, and the controller's floor where the display's default is √½ or
- *  more (`autoFloor`, `renderScaleOption.ts`): half the display per axis. */
-export const MIN_RENDER_SCALE = 0.5
-
-/** Whether the engine draws `mode`, fixed, at the fraction it asks: a fixed scale is kept at
- *  `MIN_RENDER_SCALE` at least (`renderScaleBounds`). */
-export const drawsResolutionMode = (mode: ResolutionMode) =>
-  RESOLUTION_MODES[mode] >= MIN_RENDER_SCALE
-
-/** The resolution that leaves the scale to the frame budget: the native mode, dynamic — the render
- *  scale `'auto'`. */
-export const AUTO_RESOLUTION = { mode: 'native', dynamic: true } as const
+/** The least render scale a page asks, fixed or as a dynamic one's bounds: the coarsest resolution
+ *  mode's, a third of the display per axis (the upscalers' Ultra Performance), so every mode is
+ *  drawn at its own fraction. The temporal resolve rebuilds any ratio down to it, its jitter cycle
+ *  lengthened with the ratio (`upscalePhases`). */
+export const MIN_RENDER_SCALE = Math.min(...Object.values(RESOLUTION_MODES))
 
 /** The engine's own resolution, the one a page that asks no render scale draws at: the display's
  *  default fraction (`displayResolutionFraction`), fixed, as the reference's screen percentage
@@ -48,10 +40,8 @@ export const AUTO_RESOLUTION = { mode: 'native', dynamic: true } as const
  *  page's scale. */
 export const STANDARD_RESOLUTION = { mode: 'native', standard: true } as const
 
-/** Whether `resolution` (`QualityResolution`) asks the frame budget's own scale, the render scale
- *  `'auto'`: dynamic, at most the display's own. */
-export const asksAutoResolution = (resolution: {
-  readonly mode: ResolutionMode
-  readonly scale?: number
-  readonly dynamic?: boolean
-}) => resolution.dynamic === true && (resolution.scale ?? RESOLUTION_MODES[resolution.mode]) === 1
+/** The engine's own resolution made dynamic, the render scale `'auto'`: the frame budget picks the
+ *  scale between the controller's floor and the display's default fraction, the share the view
+ *  calls for. The native mode made dynamic, `{ mode: 'native', dynamic: true }`, is another: the
+ *  budget picks between half the display and all of it. */
+export const AUTO_RESOLUTION = { mode: 'native', standard: true, dynamic: true } as const

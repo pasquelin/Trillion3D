@@ -27,8 +27,9 @@ test('a side takes its own render scale, then the campaign one, otherwise the di
   const own = equip('after', { scale: '1', 'scale-after': '0.67' })
   assert.equal(own.renderScale, 0.67)
   assert.equal(sideReport(own)[1].scale, 0.67)
-  for (const wrong of ['0.4', '1.5', 'half'])
-    assert.throws(() => equip('after', { 'scale-after': wrong }), /must be in \[0.5, 1\]/)
+  assert.equal(equip('after', { scale: '0.4' }).renderScale, 0.4, 'down to the coarsest mode')
+  for (const wrong of ['0.3', '1.5', 'half'])
+    assert.throws(() => equip('after', { 'scale-after': wrong }), /must be in \[0\.333+, 1\]/)
   // A scale no image would be drawn at is refused, never reported: no temporal resolve.
   assert.throws(
     () => equip('after', { antialiasing: 'off', scale: '0.67' }),

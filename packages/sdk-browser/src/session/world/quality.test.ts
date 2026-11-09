@@ -68,7 +68,7 @@ test('the resolution goes through the render scale: a mode fixed, or dynamic bel
   })
   assert.deepEqual(q.resolution, { mode: 'fast', dynamic: false })
   q.resolution = { mode: 'native', dynamic: true }
-  assert.equal(renderScaleOf(q.resolution), 'auto', 'the engine’s own dynamic resolution')
+  assert.deepEqual(renderScaleOf(q.resolution), { min: 0.5, max: 1 }, 'up to the display’s size')
   q.resolution = { mode: 'fast', dynamic: true }
   assert.deepEqual(renderScaleOf(q.resolution), { min: 0.25, max: 0.5 })
   q.resolution = { mode: 'native', scale: 0.8 }
@@ -87,6 +87,8 @@ test('the resolution goes through the render scale: a mode fixed, or dynamic bel
   )
   q.resolution = STANDARD_RESOLUTION
   q.resolution = { ...q.resolution, dynamic: true }
+  assert.deepEqual(renderScaleOf(q.resolution), { min: 0.5, max: 1 }, 'a copy: the native mode')
+  q.resolution = { ...STANDARD_RESOLUTION, dynamic: true }
   assert.equal(
     renderScaleOf(q.resolution),
     'auto',

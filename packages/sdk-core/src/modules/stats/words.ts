@@ -2021,10 +2021,6 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     '{name} {pct} %',
     'A resolution mode, then the share of the display it asks per axis.',
   ),
-  'control.resolutionBelow': word(
-    'unavailable',
-    'A fixed resolution is drawn at {least} % of the display per axis at least: this mode would be drawn at {least} %, not at its {pct} %.',
-  ),
   'resolution.native': word(
     'Native',
     "The display's own resolution: one drawn pixel per displayed pixel.",

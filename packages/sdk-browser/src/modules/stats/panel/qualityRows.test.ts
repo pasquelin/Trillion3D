@@ -1,8 +1,8 @@
 // The panel's resolution and quality rows drawn on a document in Node over a world's own quality
-// (`world.quality`): the engine's choice first, each mode and preset in the panel's words, a mode
-// the engine draws at a higher floor greyed, a state beyond the choices shown as a greyed Custom
-// (naming the preset chosen here under the page's own levels); a choice writes the page's own
-// mechanism, and the world draws again.
+// (`world.quality`): the engine's choice first, each mode and preset in the panel's words, every
+// mode one to choose, a state beyond the choices shown as a greyed Custom (naming the preset chosen
+// here under the page's own levels); a choice writes the page's own mechanism, and the world draws
+// again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { quality } from '../../../session/world/quality.fixture.ts'
@@ -30,7 +30,7 @@ test('a world without a quality greys both rows, never removes them', (t) => {
   panel.stop()
 })
 
-test("the resolution lists the engine's own first, then each mode with the share it asks; one drawn at a higher floor greyed", (t) => {
+test("the resolution lists the engine's own first, then each mode with the share it draws at", (t) => {
   const { panel, resolution } = withQuality(t)
   const [select] = resolution.controls
   assert.equal(greyed(resolution), false)
@@ -40,12 +40,12 @@ test("the resolution lists the engine's own first, then each mode with the share
     ['sharp', 'Sharp 67 %', false],
     ['mixed', 'Mixed 59 %', false],
     ['fast', 'Fast 50 %', false],
-    ['turbo', 'Turbo 33 % — unavailable', true],
+    ['turbo', 'Turbo 33 %', false],
   ])
   assert.equal(select.value, 'auto', "no render scale asked: the engine's own")
   const titles = optionElements(select).map((option) => option.title)
   assert.match(titles[2], /^67 % of the display per axis, one drawn pixel per 1.5 displayed/)
-  assert.match(titles[5], /drawn at 50 % of the display per axis at least/)
+  assert.match(titles[5], /^33 % of the display per axis, one drawn pixel per 3 displayed/)
   panel.stop()
 })
 
