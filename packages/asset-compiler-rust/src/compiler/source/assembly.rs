@@ -61,7 +61,7 @@ pub(crate) fn tell(manifest: &mut Value, reason: &str, count: usize) {
 }
 
 /// The meshes of `g` the job draws as voxels far away, read as the compile reads them.
-fn voxelized_meshes(o: &Options, g: &Value) -> Result<BTreeSet<usize>> {
+pub(crate) fn voxelized_meshes(o: &Options, g: &Value) -> Result<BTreeSet<usize>> {
     let hlod = o.hlod()?;
     o.voxelize()?
         .meshes(g, hlod, &hlod.assignments(g, o.object_settings()?)?)

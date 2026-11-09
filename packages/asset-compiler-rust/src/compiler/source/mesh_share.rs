@@ -11,12 +11,15 @@
 //! mesh a skinned node names is left alone, so no mesh becomes skinned by sharing. Whole meshes
 //! are compared: two meshes that share only some of their primitives are cooked apart.
 //!
-//! A name counts only for what the job's rules see of it: two meshes a rule naming meshes tells
-//! apart (`mesh_rules`) stay two, so sharing changes nothing a rule resolves — a node's settings
-//! as the node list reads them on its own mesh, or a mesh's build — whatever the meshes' names. A
-//! mesh's answers to those rules are read once; a job no rule of which names a mesh shares by
-//! content alone.
+//! Beside its content, only what the job's rules say of a mesh keeps it apart (`told`), so that
+//! sharing changes nothing a rule resolves: a rule naming meshes answers its name — a node's
+//! settings read on the mesh it draws (`mesh_rules`) —, and what the job settles of the mesh from
+//! every node drawing it, whatever names that node — its build, its voxelization (`settled`) —
+//! must be the same. Two meshes a rule tells apart stay two, whatever names them; a job with no
+//! rule shares by content alone.
+use crate::compiler::args::mesh_build::MeshBuild;
 use crate::compiler::args::name_match::{naming_rules, NameMatch};
+use crate::compiler::source::assembly::voxelized_meshes;
 use crate::*;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -34,10 +37,48 @@ pub(crate) fn mesh_rules(o: &Options) -> Result<Vec<&NameMatch>> {
     Ok(rules)
 }
 
-/// Points every node at the first mesh of identical content that no rule of `rules`, those
-/// naming meshes (`mesh_rules`), tells apart from it; returns the nodes re-pointed.
-pub(crate) fn share_identical_meshes(g: &mut Value, bin: &[u8], rules: &[&NameMatch]) -> usize {
-    let shared = duplicates(g, bin, rules);
+/// What the job `o` says of each mesh of `g`, by rank, read once before anything is shared: the
+/// answer of each rule naming meshes to its name (`mesh_rules`), and what the job settles of it
+/// (`settled`). `Err` as the job's options, or a mesh's own settings, refuse.
+pub(crate) fn told(o: &Options, g: &Value) -> Result<Vec<Value>> {
+    let rules = mesh_rules(o)?;
+    let meshes = g.get("meshes").and_then(Value::as_array);
+    let names = (meshes.into_iter().flatten()).map(|mesh| mesh.get("name").and_then(Value::as_str));
+    let answers =
+        names.map(|name| Value::from_iter(rules.iter().filter_map(|rule| rule.mesh_verdict(name))));
+    let told = answers.zip(settled(o, g)?);
+    Ok(told
+        .map(|(answers, settled)| json!([answers, settled]))
+        .collect())
+}
+
+/// What the job `o` settles of each mesh of `g` from every node drawing it, by rank — the class of
+/// its build among the meshes' (`MeshBuildOptions::meshes`) and whether it is voxelized
+/// (`voxelized_meshes`) —: a rule naming one node of two drawing identical meshes, by its name, its
+/// rank or its extras, settles them apart. `Err` as the job's options, or a mesh's own settings,
+/// refuse.
+fn settled(o: &Options, g: &Value) -> Result<Vec<Value>> {
+    let builds = o.mesh_build()?.meshes(g)?;
+    let voxelized = voxelized_meshes(o, g)?;
+    let mut classes: Vec<&MeshBuild> = Vec::new();
+    let mut settled = Vec::with_capacity(builds.len());
+    for (mesh, build) in builds.iter().enumerate() {
+        let class = match classes.iter().position(|known| *known == build) {
+            Some(class) => class,
+            None => {
+                classes.push(build);
+                classes.len() - 1
+            }
+        };
+        settled.push(json!([class, voxelized.contains(&mesh)]));
+    }
+    Ok(settled)
+}
+
+/// Points every node at the first mesh of identical content that the job tells nothing apart from
+/// (`told`, by mesh rank: none told of a mesh past it); returns the nodes re-pointed.
+pub(crate) fn share_identical_meshes(g: &mut Value, bin: &[u8], told: &[Value]) -> usize {
+    let shared = duplicates(g, bin, told);
     let mut repointed = 0;
     for node in g
         .get_mut("nodes")
@@ -54,10 +95,10 @@ pub(crate) fn share_identical_meshes(g: &mut Value, bin: &[u8], rules: &[&NameMa
     repointed
 }
 
-/// Each mesh that repeats an earlier one, no rule of `rules` telling them apart, mapped to that
-/// earlier one. Layouts are compared first, with no byte read; only meshes whose layouts meet have
-/// their bytes hashed.
-fn duplicates(g: &Value, bin: &[u8], rules: &[&NameMatch]) -> BTreeMap<usize, usize> {
+/// Each mesh that repeats an earlier one, the job telling them nothing apart (`told`), mapped to
+/// that earlier one. Layouts are compared first, with no byte read; only meshes whose layouts meet
+/// have their bytes hashed.
+fn duplicates(g: &Value, bin: &[u8], told: &[Value]) -> BTreeMap<usize, usize> {
     let (Some(meshes), Some(nodes)) = (
         g.get("meshes").and_then(Value::as_array),
         g.get("nodes").and_then(Value::as_array),
@@ -73,14 +114,10 @@ fn duplicates(g: &Value, bin: &[u8], rules: &[&NameMatch]) -> BTreeMap<usize, us
         .filter_map(mesh_of)
         .filter(|mesh| *mesh < meshes.len() && !skinned.contains(mesh))
         .collect();
-    // What the rules say of each mesh's name, read once: `[]` for every mesh when none names one.
-    let told: Vec<Value> = (meshes.iter())
-        .map(|mesh| mesh.get("name").and_then(Value::as_str))
-        .map(|name| Value::from_iter(rules.iter().filter_map(|rule| rule.mesh_verdict(name))))
-        .collect();
+    let told = |mesh: usize| told.get(mesh).unwrap_or(&Value::Null);
     let mut by_layout: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for mesh in unskinned {
-        let key = signature(&meshes[mesh], &told[mesh], &mut |id| layout(g, id)).to_string();
+        let key = signature(&meshes[mesh], told(mesh), &mut |id| layout(g, id)).to_string();
         by_layout.entry(key).or_default().push(mesh);
     }
     let mut contents: HashMap<usize, Value> = HashMap::new();
@@ -88,7 +125,7 @@ fn duplicates(g: &Value, bin: &[u8], rules: &[&NameMatch]) -> BTreeMap<usize, us
     for candidates in by_layout.into_values().filter(|group| group.len() > 1) {
         let mut first_of: BTreeMap<String, usize> = BTreeMap::new();
         for mesh in candidates {
-            let key = signature(&meshes[mesh], &told[mesh], &mut |id| {
+            let key = signature(&meshes[mesh], told(mesh), &mut |id| {
                 contents
                     .entry(id)
                     .or_insert_with(|| content(g, bin, id))
@@ -103,7 +140,7 @@ fn duplicates(g: &Value, bin: &[u8], rules: &[&NameMatch]) -> BTreeMap<usize, us
     shared
 }
 
-/// A mesh with what the rules say of its name, `told`, in place of its name, each accessor it reads
+/// A mesh with what the job says of it, `told`, in place of its name, each accessor it reads
 /// replaced by `accessor(id)`.
 fn signature(mesh: &Value, told: &Value, accessor: &mut impl FnMut(usize) -> Value) -> Value {
     let mut mesh = mesh.clone();
