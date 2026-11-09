@@ -11,6 +11,7 @@ import type {
 } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
+import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import type { HairStrandsReader } from '../../hair/strandsLoad.ts'
@@ -66,6 +67,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes {
   id: string
   capabilities: EngineCapabilities
   setDiagnostic(mode: DiagnosticMode): void
+  /** Lays the edges of every triangle the image shows over the view, or none (`null`), from the
+   *  next frame (`../../visibility/passes/meshEdges.ts`). */
+  setMeshEdges(edges: MeshEdges | null): void
   /** Holds the main view's cut at the camera it has now, or follows the camera again
    *  (`world.diagnostic.freeze`, `../../frame/render/cutFreeze.ts`). */
   freezeCut(frozen: boolean): void

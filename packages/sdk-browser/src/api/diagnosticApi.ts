@@ -4,6 +4,7 @@ import {
   type DiagnosticMode,
 } from '../../../sdk-core/src/diagnostic/views.ts'
 import type { Engine } from '../session/engine/types.ts'
+import type { MeshEdges } from '../../../sdk-core/src/diagnostic/meshEdges.ts'
 import { hlodCellView, type HlodCellView } from '../geometry/hlod/hlodSolo.ts'
 
 type Inputs = {
@@ -42,6 +43,12 @@ export function createExplorerDiagnosticApi(inputs: Inputs) {
       if (refusal) throw new Error(refusal)
       engine.setDiagnostic(mode)
       setMode(mode)
+    },
+    /** Lays the edges of every triangle the image shows over the view (`resolveMeshEdges`), or none,
+     *  from the next frame. */
+    setMeshEdges(edges: MeshEdges | null) {
+      check()
+      engine.setMeshEdges(edges)
     },
     /** Holds the main view's cut — levels, HLOD, frustum, occlusion — at the camera it has now, or
      *  follows the camera again. */

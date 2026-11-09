@@ -51,8 +51,8 @@ test("a mode removed, unknown or not offered here is refused alike by the sessio
   handle.mode = 'triangles'
   const offered = Object.keys(DIAGNOSTICS) as DiagnosticMode[]
   const unavailable = offered.find((mode) => !DIAGNOSTICS[mode].available)!
-  // `wireframe` and `pages` were view modes once; `toString` is no mode, though every object has it.
-  for (const mode of ['wireframe', 'pages', 'toString', unavailable]) {
+  // `pages` was a view mode once; `toString` is no mode, though every object has it.
+  for (const mode of ['pages', 'toString', unavailable]) {
     const refusal = diagnosticRefusal(mode)!
     assert.match(
       refusal,

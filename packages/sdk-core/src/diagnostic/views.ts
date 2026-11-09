@@ -33,6 +33,7 @@ export type VirtualShadowMapView = keyof typeof VIRTUAL_SHADOW_MAP_VIEWS
 export type DiagnosticMode =
   | 'beauty'
   | 'xray'
+  | 'wireframe'
   | 'triangles'
   | 'clusters'
   | 'lod'
@@ -134,6 +135,7 @@ export interface DiagnosticCapability {
 /** Every view mode, each with whether it is available.
  *  @property beauty - The normal image.
  *  @property xray - The edges of every triangle submitted, hidden ones too.
+ *  @property wireframe - The edges of every visible triangle, in its surface's colour, over the background.
  *  @property triangles - One colour per triangle. @property clusters - One colour per cluster. @property lod - The detail level drawn.
  *  @property hlod - The HLOD coloration: no proxy, or the proxy level drawn.
  *  @property voxels - What is drawn as voxels, by level, the triangles in grey.
@@ -211,6 +213,7 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * The view modes a world can show instead of the normal image, each with whether it is available.
  * @property beauty - The normal image.
  * @property xray - The edges of every triangle the GPU cut submitted, seen through the surfaces: what the frustum, the detail levels, the HLOD and the occlusion test dropped is absent, what they kept shows even hidden.
+ * @property wireframe - The edges of every triangle the image shows, each in the base colour of its surface, over the view's background, no surface shaded: those a nearer surface hides are left out, as the reference's wireframe of its cluster meshes; drawn after the temporal pass at the display's resolution, unjittered, steady in motion. A see-through surface shows its edges as the x-ray view draws them.
  * @property triangles - One colour per triangle.
  * @property clusters - One colour per cluster.
  * @property lod - Which detail level each cluster was drawn at.
@@ -325,6 +328,12 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     available: true,
     reason:
       'The edges of every triangle the cut submitted, opaque and transparent, drawn with no depth test and added: what the culling dropped is absent, what it kept shows even behind a wall',
+  },
+  wireframe: {
+    group: 'geometry',
+    available: true,
+    reason:
+      'The edges of every visible triangle in its surface colour, over the background: what a nearer surface hides is left out',
   },
   triangles: {
     group: 'geometry',

@@ -1,5 +1,6 @@
 import type { CullView } from '../../render/cutFreeze.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
+import type { MeshEdges } from '../../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import type { RankList } from '../../../geometry/cut/adoption/copyRanks.ts'
@@ -36,6 +37,8 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** The timing samples closed so far: each closed image, abandoned or waiting ones included, takes the next number, whatever `imageRevision` is. */
   timedSamples: number
   diagnostic: DiagnosticMode
+  /** The edges laid over the view (`../../../visibility/passes/meshEdges.ts`), none by default. */
+  meshEdges: MeshEdges | null
   diagnosticPixelError: number
   lastCamera: ViewCamera | undefined
   gpuSelection: GpuSelection | undefined

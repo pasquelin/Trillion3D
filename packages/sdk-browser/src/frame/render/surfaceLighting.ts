@@ -78,6 +78,8 @@ import { adoptLitImage } from '../../lighting/reflections/litImage.ts'
 import { viewProj } from '../backend/helpers.ts'
 import { beginCamera } from '../backend/state/previousCamera.ts'
 import { encodeSeeThroughBackground, encodeXray } from '../../visibility/passes/xray.ts'
+import { encodeMeshEdges } from '../../visibility/passes/meshEdges.ts'
+import { meshEdgesOf } from '../../visibility/passes/binning.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { BOUNCE_LIGHT_VIEW, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { createFrameDifference } from '../../diagnostic/see/frameDifference.ts'
@@ -164,14 +166,16 @@ function encodeImageChain(
   return { accumulated, composed }
 }
 
-/** The swap-chain view the image is composed onto, none when it composes offscreen: a capture, a
- *  diagnostic variant, a guide (`guided`) or a view placed at a canvas rectangle composes
- *  offscreen; an image withheld — till the view has loaded, or while a load blocks on slow
- *  streaming — composes offscreen and is never shown (`../loop/firstImage.ts`). */
-function presentationOf(rt: WebgpuPagesRuntime, guided: boolean) {
+/** @internal The swap-chain view the image is composed onto, none when it composes offscreen: a
+ *  capture, a diagnostic variant, what is drawn over the composed image — a guide (`guided`), mesh
+ *  edges (`meshEdgesOf`) — or a view placed at a canvas rectangle composes offscreen; an image
+ *  withheld — till the view has loaded, or while a load blocks on slow streaming — composes
+ *  offscreen and is never shown (`../loop/firstImage.ts`). */
+export function presentationOf(rt: WebgpuPagesRuntime, guided: boolean) {
   const { gpu, run, capture } = rt
   return capture.capturing ||
     guided ||
+    !!meshEdgesOf(rt) ||
     !!rt.views.active.rect ||
     run.imageWithheld ||
     composesOffscreen(rt.context.diagnosticGpuVariant)
@@ -280,8 +284,8 @@ function drawOverLit(
   return { responsive, filter }
 }
 
-/** What lies over the composed image: the guides where `guided`, then the debug views asked, in
- *  the order they lie on it. */
+/** What lies over the composed image: the mesh edges where asked (`encodeMeshEdges`), the guides
+ *  where `guided`, then the debug views asked, in the order they lie on it. */
 function encodeOverImage(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -289,6 +293,7 @@ function encodeOverImage(
   cam: EngineCamera,
   guided: boolean,
 ) {
+  encodeMeshEdges(rt, device, encoder)
   if (guided) encodeWebgpuGuides(rt, encoder, cam)
   // The hair strands' debug views, over the image and the guides.
   encodeHairDebug(rt, device, encoder, cam)

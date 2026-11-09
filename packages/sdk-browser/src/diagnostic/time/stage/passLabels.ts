@@ -260,6 +260,9 @@ export const VIEW_PRESENT_PASS = 'Trillion3D view present'
 export const GUIDE_PASS = 'Trillion3D guides'
 /** The x-ray view's edges, drawn over the lit image (`../../../visibility/passes/xray.ts`). */
 export const XRAY_PASS = 'Trillion3D x-ray'
+/** The edges of the triangles the image shows — the wireframe view's, the mesh edges laid over a
+ *  view —, drawn over the composed image (`../../../visibility/passes/meshEdges.ts`). */
+export const MESH_EDGES_PASS = 'Trillion3D mesh edges'
 /** The frame-difference view, the display image against the one before, onto the canvas
  *  (`../../see/frameDifference.ts`). */
 export const FRAME_DIFFERENCE_PASS = 'Trillion3D frame difference'
@@ -475,6 +478,7 @@ export const ENGINE_PASSES = [
   definePass({ label: GUIDE_PASS, stage: 'present', block: 'other' }),
   // The views that show how the engine works, and the inspection's rays: an instrument's work.
   definePass({ label: XRAY_PASS, stage: 'diagnostic', block: 'other' }),
+  definePass({ label: MESH_EDGES_PASS, stage: 'diagnostic', block: 'other' }),
   definePass({ label: FRAME_DIFFERENCE_PASS, stage: 'diagnostic', block: 'other' }),
   definePass({ label: SEE_THROUGH_BACKGROUND_PASS, stage: 'present', block: 'other' }),
   definePass({ label: CAPTURE_PASS, stage: 'present', block: 'other' }),
