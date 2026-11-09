@@ -28,10 +28,13 @@ await material.cost(ok)
   output being compiled when it was found (none for a node refused for itself: an input left
   unwired, a property, a texture it lacks), `message` the refusal's words. The compile goes on past
   each refusal, so every refused node is named, each once. Empty where the graph compiles: a world
-  then draws it. `blend` (`'opaque'` by default, `'mask'`, `'blend'`) and `lit` (true by default)
-  say how a surface wearing it reads it: an opaque surface reads no `opacity`, an unlit one its
-  emission, opacity or mask and offsets alone, and a blended one is drawn by the transparent pass,
-  which carries no vertex colour.
+  then draws it. `blend` (`'opaque'` by default, `'mask'`, `'blend'`, `'alphaComposite'`,
+  `'alphaHoldout'`) and `lit` (true by default) say how a surface wearing it reads it: an opaque
+  surface reads no `opacity`, an unlit one its emission, opacity or mask and offsets alone, a
+  blended one (`'blend'`, `'alphaComposite'`) is drawn by the transparent pass, which reads its
+  refraction, and one that holds out (`'alphaHoldout'`) reads its opacity and offsets alone; every
+  surface pass carries the vertex colour. A decal's graph is read as the decals' pass reads it, with
+  no normal under `'alphaComposite'` ([decals](decals.md)).
 - **Every `INVALID_MATERIAL` error of a graph names its node** in `details.node`: a node refused as
   it is added (the rank it would have taken), a saved graph's node out of order, the validation's
   refusals and the compile's — a type error names the node whose operation fails, a cast to an

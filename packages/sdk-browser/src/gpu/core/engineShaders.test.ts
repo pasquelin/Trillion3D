@@ -82,13 +82,15 @@ test('a reserved word is found as a local, a parameter or a member, never in a c
  *  shadow map passes compile what their generators build for the session's layout: each
  *  generator's text is on the list for one layout, and every generator they import must be. The
  *  page's compiler compiles the WGSL its module hands it, the native compiler's, which naga
- *  validates in the compiler's own tests (`asset-compiler-rust`). */
+ *  validates in the compiler's own tests (`asset-compiler-rust`). A graph's preview compiles the
+ *  program `previewProgram` builds for its node (`engineShaders.preview.fixture.ts`). */
 const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
   'compiler/wasi/gpuHost.ts',
   'post/materials/postMaterials.ts',
   'decals/decalGpu.ts',
   'post/materials/postCopy.ts',
+  'materials/graph/preview/previewRun.ts',
   'diagnostic/see/screenPass.ts',
   'lighting/bounce/reservoirGather/kernels.ts',
   'gpu/sort/sortKit.ts',
@@ -150,6 +152,7 @@ test('the list holds the text of every call that compiles a module', () => {
     'engineShaders.customDepth.fixture.ts',
     'engineShaders.postMaterial.fixture.ts',
     'engineShaders.decal.fixture.ts',
+    'engineShaders.preview.fixture.ts',
     'engineShaders.skyLightTraced.fixture.ts',
     'shaderTexts.fixture.ts',
   ]
