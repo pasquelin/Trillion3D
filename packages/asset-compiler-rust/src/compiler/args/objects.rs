@@ -185,15 +185,21 @@ impl ObjectSettings {
     /// The settings of published node `node` of `g`, by the precedence the module states; `Err`
     /// when the node's own `extras` setting does not read.
     pub(crate) fn node(&self, g: &Value, node: usize) -> Result<ObjectSetting> {
+        self.named(g, node, &LazyCell::new(|| NodeNames::of(g, node)))
+    }
+
+    /// `node`'s settings, its `names` read only when a rule asks, once for a caller that reads
+    /// them too (`listing.rs`).
+    pub(crate) fn named<'g>(
+        &self,
+        g: &'g Value,
+        node: usize,
+        names: &LazyCell<NodeNames<'g>, impl FnOnce() -> NodeNames<'g>>,
+    ) -> Result<ObjectSetting> {
         let entry = g.get("nodes").and_then(|nodes| nodes.get(node));
-        let ruled = if self.rules.objects.is_empty() {
-            Named::default()
-        } else {
-            let names = NodeNames::of(g, node);
-            (self.rules.objects.iter())
-                .filter(|(matcher, _)| matcher.matches(&names))
-                .fold(Named::default(), |named, (_, rule)| named.or(rule))
-        };
+        let ruled = (self.rules.objects.iter())
+            .filter(|(matcher, _)| matcher.matches(names))
+            .fold(Named::default(), |named, (_, rule)| named.or(rule));
         // A node whose extras name no setting has none to read: no label is made for it.
         let own = match entry
             .and_then(|n| n.get("extras"))

@@ -137,7 +137,7 @@ pub(crate) trait Within {
 }
 impl Within for CompilerError {
     fn within(mut self, mesh: usize, primitive: usize) -> Self {
-        if self.code != crate::CANCELLED {
+        if self.scope() != Scope::Cancelled {
             self.message = format!("Mesh {mesh} primitive {primitive}: {}", self.message);
         }
         self
@@ -180,7 +180,7 @@ pub(crate) fn number_or(value: Option<&Value>, default: f64) -> f64 {
 /// animation's samplers and channels. Every other array a reader takes is optional — the
 /// document's own (`buffers`, `meshes`, `nodes`…), only `asset` being required —, and absent reads
 /// as empty: a document holding only a light reaches the compile's own refusal of a scene that
-/// shows no mesh (`select_nodes`), not this one. The document's texture `samplers`, which no
+/// shows no mesh (`build::scene::pick`), not this one. The document's texture `samplers`, which no
 /// reader takes here, would be refused absent.
 const REQUIRED_ARRAYS: [&str; 4] = ["primitives", "joints", "samplers", "channels"];
 /// No array, what an optional array left out reads as.

@@ -34,7 +34,7 @@ pub(super) fn place(
         .map(|at| if *at == UNMAPPED { UNMAPPED } else { base + at })
         .collect();
     // The skins the actor's nodes bend by, in order: a model skin's scene rank, by its model rank.
-    let mut skins = vec![UNMAPPED; array(gltf, "skins").len()];
+    let mut skins = vec![UNMAPPED; values(gltf, "skins").map_err(|e| e.message)?.len()];
     for (at, skin) in model.skins.iter().enumerate() {
         skins[*skin] = skin0 + at;
     }
@@ -75,7 +75,7 @@ fn copy_nodes(
     clip0: usize,
     scene: &mut SceneTables,
 ) -> std::result::Result<Vec<String>, String> {
-    let nodes = array(&model.poured.gltf, "nodes");
+    let nodes = values(&model.poured.gltf, "nodes").map_err(|e| e.message)?;
     let mut told = Vec::new();
     for rank in &model.kept {
         let node = &nodes[*rank];
@@ -127,19 +127,21 @@ fn merge_motion(
         Rule::key("input", accessors),
         Rule::key("output", accessors),
     ];
-    let table = array(gltf, "skins");
+    let table = values(gltf, "skins").map_err(|e| e.message)?;
     let bent = model.skins.iter().map(|skin| table[*skin].clone());
     let skins = merge_entries(bent, &mut scene.skins, &skin_rules);
     skins.map_err(|row| lacks("skins")(model.skins[row]))?;
     // Every clip comes, a channel moving a node the scene does not reach naming none.
     // A channel animating through a pointer names the model's tables: it is left out (`dropped`).
-    let clips = array(gltf, "animations").iter().cloned().map(|mut clip| {
-        let channels = clip.get_mut("channels").and_then(Value::as_array_mut);
-        if let Some(channels) = channels.filter(|_| model.pointer) {
-            channels.retain(|channel| channel["target"]["path"] != "pointer");
-        }
-        clip
-    });
+    let clips = (values(gltf, "animations").map_err(|e| e.message)?.iter())
+        .cloned()
+        .map(|mut clip| {
+            let channels = clip.get_mut("channels").and_then(Value::as_array_mut);
+            if let Some(channels) = channels.filter(|_| model.pointer) {
+                channels.retain(|channel| channel["target"]["path"] != "pointer");
+            }
+            clip
+        });
     merged(clips, (&mut scene.animations, "animations"), &clip_rules)?;
     Ok(())
 }

@@ -260,8 +260,7 @@ pub(crate) fn plan_buffers(
         .max(1);
     committed = committed.saturating_add(threads.saturating_mul(worker));
     if committed > budget {
-        return Err(CompilerError::new(
-            "RAM_ADMISSION_BUDGET_EXCEEDED",
+        return Err(CompilerError::over_budget(
             "Estimated working set exceeds configured budget",
         ));
     }

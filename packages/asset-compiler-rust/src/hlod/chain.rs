@@ -119,9 +119,7 @@ pub(crate) fn stage_world_roots(
         return Ok(Staged::nothing());
     }
     let nodes = values(published, "nodes")?;
-    let scene_materials = published["materials"]
-        .as_array()
-        .map_or(&[][..], Vec::as_slice);
+    let scene_materials = values(published, "materials")?;
     let instances = instances::gather(
         (cells, assignments),
         nodes,

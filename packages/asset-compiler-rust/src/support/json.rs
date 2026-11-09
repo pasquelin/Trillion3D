@@ -19,8 +19,3 @@ pub fn picked(object: Option<&Map<String, Value>>, keys: &[&str]) -> Map<String,
 pub fn as_usize(value: &Value) -> Option<usize> {
     usize::try_from(value.as_u64()?).ok()
 }
-
-/// The rows of table `name` of `document`, none when it holds none.
-pub fn array<'a>(document: &'a Value, name: &str) -> &'a [Value] {
-    document[name].as_array().map_or(&[][..], Vec::as_slice)
-}

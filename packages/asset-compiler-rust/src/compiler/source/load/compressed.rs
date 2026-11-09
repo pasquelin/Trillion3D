@@ -13,8 +13,7 @@ impl Budget<'_> {
     pub fn admit(&self, bytes: usize) -> Result<()> {
         crate::plugins::scene::cancel::check(self.cancelled)?;
         if bytes > self.limit {
-            return Err(CompilerError::new(
-                "RAM_ADMISSION_BUDGET_EXCEEDED",
+            return Err(CompilerError::over_budget(
                 "glTF decoded bytes exceed the import budget",
             ));
         }

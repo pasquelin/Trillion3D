@@ -109,10 +109,7 @@ pub(super) fn expand(
     let (children, bytes) = weighed(g, &specs, &placing);
     if bytes > limit {
         let why = format!("{children} nodes to place, past the job's memory budget");
-        return Err(CompilerError::new(
-            "RAM_ADMISSION_BUDGET_EXCEEDED",
-            format!("An assembly: {why}"),
-        ));
+        return Err(CompilerError::over_budget(format!("An assembly: {why}")));
     }
     if placing.is_empty() {
         return Ok(());

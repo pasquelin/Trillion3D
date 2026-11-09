@@ -166,7 +166,7 @@ pub(super) fn build_box(
     let rays = directions();
     let (measured, reason, remeasured) = match gpu::measure(scene, &mips, &rays, cancelled) {
         Ok((measured, remeasured)) => (measured, None, remeasured),
-        Err(refused) if refused.code == crate::CANCELLED => return Err(refused),
+        Err(refused) if refused.stops_job() => return Err(refused),
         Err(refused) => (
             on_cpu(scene, &mips, &rays, cancelled)?,
             Some(refused.to_string()),

@@ -212,8 +212,7 @@ pub(super) fn lay(g: &mut Value, binary: Binary, limit: usize) -> Result<Laid> {
         return Ok(Laid { binary, alone });
     }
     if binary.bytes().len().saturating_add(appended) > limit {
-        return Err(CompilerError::new(
-            "RAM_ADMISSION_BUDGET_EXCEEDED",
+        return Err(CompilerError::over_budget(
             "An assembly: its carriers' arrays are past the job's memory budget",
         ));
     }

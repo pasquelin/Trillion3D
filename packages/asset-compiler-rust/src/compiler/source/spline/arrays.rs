@@ -72,9 +72,9 @@ impl Arrays {
         ];
         for (what, values) in held {
             if values.is_some_and(|values| values.iter().any(|x| !x.is_finite())) {
-                let refused = non_finite(what);
-                let message = format!("{} once bent", refused.message);
-                return Err(CompilerError::new(refused.code, message));
+                let mut refused = non_finite(what);
+                refused.message.push_str(" once bent");
+                return Err(refused);
             }
         }
         Ok(())

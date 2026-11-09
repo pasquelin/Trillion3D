@@ -7,7 +7,7 @@ use serde_json::json;
 #[test]
 fn a_rank_takes_its_node_alone_named_or_not() {
     let g = json!({"nodes": [{"name": "Tree"}, {"name": "Tree"}, {}]});
-    let ranked = |value| NameMatch::read(&value, "rule.match").expect("reads");
+    let ranked = |value| NameMatch::read(&value, "voxelize.match").expect("reads");
     let taken = |matcher: &NameMatch| -> Vec<usize> {
         (0..3)
             .filter(|&node| matcher.matches(&NodeNames::of(&g, node)))
@@ -25,9 +25,9 @@ fn a_rank_takes_its_node_alone_named_or_not() {
         Vec::<usize>::new()
     );
     assert_eq!(taken(&ranked(json!({"index": 9}))), Vec::<usize>::new());
-    let refusal = NameMatch::read(&json!({"index": -1}), "rule.match").expect_err("refused");
+    let refusal = NameMatch::read(&json!({"index": -1}), "voxelize.match").expect_err("refused");
     assert!(
-        refusal.message.contains("rule.match.index"),
+        refusal.message.contains("voxelize.match.index"),
         "{}",
         refusal.message
     );

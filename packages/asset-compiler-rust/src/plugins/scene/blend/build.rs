@@ -10,7 +10,6 @@
 //! left, glTF at the top left, so `v` becomes `1 - v`. That is the convention of the ma, alembic
 //! and usd drivers, and it leaves the image bytes intact.
 use super::*;
-use crate::plugins::scene::cancel;
 use crate::plugins::scene::convert::{primitive, Corner, Vertices};
 use crate::plugins::scene::corners::{gltf_uv, Corners};
 use trillion3d_math::vector::vec3::point_checked;
@@ -43,7 +42,9 @@ pub(super) fn mesh_json(
             group.corner(key, point, |out| corner.write(out));
         }
         let uncut = group.uncut;
-        group.cut(cancelled, false).ok_or_else(cancel::refusal)?;
+        group
+            .cut(cancelled, false)
+            .ok_or_else(crate::CompilerError::cancelled)?;
         if group.uncut != uncut {
             out.scene.count(crate::plugins::scene::codes::NGON_UNCUT, 1);
         }

@@ -37,10 +37,11 @@ pub(super) fn bankable(
 
 /// The rank of the animation `instance` plays on `node`, whose skin's bake poses `posed` (its
 /// chain: the joints and the nodes between them and its frame, `Chain::posed`): the one its clip
-/// ranks, or the first it names (`named_clip`), when it moves one of `posed`; else the first that
-/// moves one. None when the clip chosen, or every clip, moves none of them: it would play a frozen
-/// pose, and the object stays a plain skinned one, told. Refused (`INVALID_OPTIONS`) when no
-/// animation of `animations` is so ranked or named. The clips moving each node are `by_node`'s.
+/// ranks, or the first it names — two rigs, or a world's two actors, each hold their own `Walk` —,
+/// when it moves one of `posed`; else the first that moves one. None when the clip chosen, or
+/// every clip, moves none of them: it would play a frozen pose, and the object stays a plain
+/// skinned one, told. Refused (`INVALID_OPTIONS`) when no animation of `animations` is so ranked or
+/// named. The clips moving each node are `by_node`'s.
 pub(super) fn chosen(
     node: usize,
     instance: &SkinnedInstance,
@@ -48,33 +49,28 @@ pub(super) fn chosen(
     posed: &BTreeSet<usize>,
 ) -> Result<Option<usize>> {
     let what = format!("{OBJECT_SETTINGS_FIELD}: node {node}'s {SKINNED_INSTANCE_SETTING}.clip");
+    // The clips moving the chain, in rank order, each once.
+    let moving = by_node.moving(posed);
     match &instance.clip {
         Some(ClipChoice::Rank(rank)) if *rank < animations.len() => {
-            Ok(Some(*rank).filter(|rank| by_node.moves(*rank, posed)))
+            Ok(Some(*rank).filter(|rank| moving.binary_search(rank).is_ok()))
         }
         Some(ClipChoice::Rank(rank)) => Err(OPTIONS.bad(format!(
             "{what} {rank} names no animation: the document has {}",
             animations.len()
         ))),
-        Some(ClipChoice::Name(name)) => match named_clip((animations, by_node), posed, name) {
-            Some(rank) => Ok(Some(rank)),
-            None if (animations.iter()).any(|clip| clip["name"].as_str() == Some(name)) => Ok(None),
-            None => Err(OPTIONS.bad(format!("{what} {name:?} names no animation"))),
-        },
-        None => Ok(by_node.first_moving(posed, |_| true)),
+        Some(ClipChoice::Name(name)) => {
+            let named = |rank: &usize| animations[*rank]["name"].as_str() == Some(name);
+            match moving.iter().copied().find(named) {
+                Some(rank) => Ok(Some(rank)),
+                None if (animations.iter()).any(|clip| clip["name"].as_str() == Some(name)) => {
+                    Ok(None)
+                }
+                None => Err(OPTIONS.bad(format!("{what} {name:?} names no animation"))),
+            }
+        }
+        None => Ok(moving.first().copied()),
     }
-}
-
-/// The first clip named `name` that moves one of `joints`, a skin's nodes: two rigs, or a world's
-/// two actors, each hold their own `Walk`.
-fn named_clip(
-    (animations, by_node): (&[Value], &ClipsByNode),
-    joints: &BTreeSet<usize>,
-    name: &str,
-) -> Option<usize> {
-    by_node.first_moving(joints, |rank| {
-        animations[rank]["name"].as_str() == Some(name)
-    })
 }
 
 /// `bounds` with its half extent times `scale` about its centre.
@@ -123,7 +119,7 @@ mod tests {
             clip("Idle", 0),
         ];
         let skin = |joint: usize| BTreeSet::from([joint]);
-        let by_node = ClipsByNode::of(&clips, 2);
+        let by_node = ClipsByNode::of(&clips, 2).expect("the clips read");
         let walk = |joint| chosen(5, &named("Walk"), (&clips, &by_node), &skin(joint)).ok();
         assert_eq!(
             (walk(0), walk(1), walk(2)),

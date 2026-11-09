@@ -40,7 +40,8 @@ mod place;
 mod read;
 mod walk;
 
-use crate::support::json::{array, picked};
+use crate::compiler::validate::values;
+use crate::support::json::picked;
 use place::place;
 use read::{read_world, Actor};
 use walk::{walk, Model};
@@ -185,9 +186,11 @@ fn model(
     // Read where it really lies, its files beside it, whatever the spelling or link naming it.
     let poured = match pour(&actor.key, request, scene, root) {
         Ok(poured) => poured,
-        Err(Unpoured::Refused(refusal)) => {
+        // The job's own refusal (`refused`'s message), its scope kept: the job stops.
+        Err(Unpoured::Refused(mut refusal)) => {
             let why = format!("its model is not read ({})", refusal.message);
-            return Err(refused(refusal.code, &actor.id, why));
+            refusal.message = format!("world actor \"{}\": {why}", actor.id);
+            return Err(refusal);
         }
         Err(unpoured) => {
             cancel::check(request.cancelled)?;
