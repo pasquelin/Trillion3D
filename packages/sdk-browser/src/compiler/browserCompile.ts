@@ -77,7 +77,8 @@ export type BrowserListOptions = ListOptionsOf<BrowserPrepareOptions>
  * Lists the nodes of the model `source` in the page as its compile publishes them, compiling
  * nothing, as `listNodes` lists them on a machine: any format the compiler reads converted as a
  * compile converts it, each node's rank (what a rule's `match.index` names), its name, its parent,
- * whether it draws a mesh, and the scene's roots.
+ * whether it draws a mesh, its mesh's and materials' names, its `extras` and the settings the job
+ * gives it (`CompiledNode`), and the scene's roots.
  * @param source - The model's files and the one to list.
  * @param options - How the compiler runs, and the options a conversion reads.
  * @returns The node list, and the cache folder file by file: a conversion's scene lies in it, which

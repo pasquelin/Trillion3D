@@ -5,28 +5,70 @@
 //! lists a source that is not glTF — FBX, USD, OBJ, `.blend` — to show its objects and set theirs.
 use super::progress::with_ratio;
 use super::scene::open;
+use crate::compiler::args::name_match::name_of;
 use crate::compiler::source::nodes::{check_acyclic, node_parents, scene_roots};
 use crate::*;
 
-/// The node tree of `g`: each node's rank, its name if it has one, its parent's rank, whether it
-/// draws a mesh; and the roots of the scene it renders (`scene_roots`). `Err` as the compile refuses
-/// a hierarchy that names a node the document lacks or closes on itself.
-fn node_tree(g: &Value) -> Result<Value> {
+/// The job's rules a node is listed under: its object settings and its HLOD.
+type Rules<'o> = (&'o ObjectSettings, &'o Hlod);
+
+/// The node tree of `g`: each node as `listed` writes it, and the roots of the scene it renders
+/// (`scene_roots`). `Err` as the compile refuses a hierarchy that names a node the document lacks
+/// or closes on itself.
+fn node_tree(g: &Value, rules: Rules<'_>) -> Result<Value> {
     let nodes = g["nodes"].as_array().map_or(&[][..], Vec::as_slice);
     check_acyclic(g)?;
     let parents = node_parents(nodes)?;
     let listed: Vec<Value> = (nodes.iter().zip(parents).enumerate())
-        .map(|(at, (node, parent))| {
-            json!({
-                "index": at,
-                "name": node["name"].as_str(),
-                "parent": parent,
-                "mesh": node["mesh"].is_u64(),
-            })
-        })
+        .map(|(at, (node, parent))| listed(g, (at, node, parent), rules))
         .collect();
     let roots = scene_roots(g, nodes)?;
     Ok(json!({"status": "ready", "nodes": listed, "roots": roots}))
+}
+
+/// Node `node` of `g`, at rank `at` under `parent`, as the list writes it: its rank, its name if it
+/// has one, its parent's rank, whether it draws a mesh, that mesh's name, the name of each of its
+/// primitives' materials in order — `null` for one unnamed or none —, the node's `extras` as
+/// written, and its `settings` (`settings`). A node whose settings do not read, which the compile
+/// refuses once it reads them, has none and the refusal's `code` and `message` instead.
+fn listed(
+    g: &Value,
+    (at, node, parent): (usize, &Value, Option<usize>),
+    rules: Rules<'_>,
+) -> Value {
+    let mesh = (node["mesh"].as_u64()).and_then(|mesh| g["meshes"].get(mesh as usize));
+    let primitives = mesh.and_then(|mesh| mesh["primitives"].as_array());
+    let materials: Vec<Option<&str>> = (primitives.into_iter().flatten())
+        .map(|primitive| primitive["material"].as_u64())
+        .map(|material| material.and_then(|m| name_of(g["materials"].get(m as usize))))
+        .collect();
+    let mut entry = json!({
+        "index": at,
+        "name": node["name"].as_str(),
+        "parent": parent,
+        "mesh": node["mesh"].is_u64(),
+        "meshName": name_of(mesh),
+        "materials": materials,
+        "extras": node.get("extras"),
+    });
+    match settings(g, at, rules) {
+        Ok(settings) => entry["settings"] = settings,
+        Err(refusal) => {
+            entry["settings"] = Value::Null;
+            entry["refusal"] = json!({"code": refusal.code, "message": refusal.message});
+        }
+    }
+    entry
+}
+
+/// Node `at` of `g`'s settings as the compile resolves them: its object settings, each key of
+/// `OBJECT_SETTINGS` (`ObjectSettings::node`), and under `HLOD_MARK` the HLOD layer its object
+/// enters (`Hlod::assignment`), `null` for none. `Err` as either refuses.
+fn settings(g: &Value, at: usize, (objects, hlod): Rules<'_>) -> Result<Value> {
+    let mut settings = objects.node(g, at)?.entry();
+    let layer = hlod.assignment(g, at, objects)?.layer;
+    settings[HLOD_MARK] = json!(layer.map(|layer| &hlod.layers[layer].name));
+    Ok(settings)
 }
 
 /// The node list of the source of `o` (`node_tree`), its conversion told to `progress` as a
@@ -34,43 +76,9 @@ fn node_tree(g: &Value) -> Result<Value> {
 /// stay in the scene: taking them out (`hair_strands::take`) moves no node.
 pub fn list_nodes(o: &Options, progress: impl Fn(Value) + Sync) -> Result<Value> {
     let opened = open(o, &with_ratio(progress))?;
-    node_tree(&opened.loaded.g)
+    let rules = (opened.o.object_settings()?, opened.o.hlod()?);
+    node_tree(&opened.loaded.g, rules)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Behaviour: the list names every node by its rank, with its name, its parent and whether it
-    // draws a mesh, and the roots the compile renders; an unnamed node is listed all the same.
-    #[test]
-    fn the_list_names_every_node_by_its_rank_with_its_parent() {
-        let g = json!({
-            "scene": 0,
-            "scenes": [{"nodes": [0]}],
-            "nodes": [{"name": "Root", "children": [1, 2]}, {"mesh": 0}, {"name": "Lamp", "mesh": 1}],
-        });
-        assert_eq!(
-            node_tree(&g).expect("lists"),
-            json!({
-                "status": "ready",
-                "roots": [0],
-                "nodes": [
-                    {"index": 0, "name": "Root", "parent": null, "mesh": false},
-                    {"index": 1, "name": null, "parent": 0, "mesh": true},
-                    {"index": 2, "name": "Lamp", "parent": 0, "mesh": true},
-                ],
-            })
-        );
-        // Without a scene, the roots are the hierarchy's, as the compile takes them; a hierarchy
-        // that closes on itself, or names a node the document lacks, is refused.
-        let unscened = json!({"nodes": [{"children": [1]}, {}, {}]});
-        assert_eq!(node_tree(&unscened).expect("lists")["roots"], json!([0, 2]));
-        for refused in [
-            json!({"nodes": [{"children": [1]}, {"children": [0]}]}),
-            json!({"nodes": [{"children": [5]}]}),
-        ] {
-            assert!(node_tree(&refused).is_err(), "{refused}");
-        }
-    }
-}
+mod tests;

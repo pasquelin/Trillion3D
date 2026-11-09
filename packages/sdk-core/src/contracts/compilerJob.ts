@@ -16,7 +16,12 @@ import type { MeshBuildOption } from './meshBuildOptions.ts'
 import type { HairEndingPointOption } from './hairEndingPointOptions.ts'
 import type { HairGroupsOption } from './hairGroupsOptions.ts'
 import type { LightmapBakeOption } from './lightmapBakeAbi.ts'
-import type { ObjectSettingsOption } from './objectOptions.ts'
+import type {
+  DrawDistanceSettings,
+  ObjectSettings,
+  ObjectSettingsOption,
+  SkinnedInstanceSettings,
+} from './objectOptions.ts'
 import type { DagWarning } from './dag.ts'
 import type { JobSnapshot } from '../runtime/jobs/jobs.ts'
 
@@ -250,13 +255,45 @@ export interface ReusedFolder {
   /** Time the check took. */ validateMs: number
 }
 
+/** The settings a compile resolves for a node (`CompiledNode.settings`), every one named: each of
+ *  `ObjectSettings` as the first rule naming the node, the scene's setting, the node's own `extras`
+ *  or the default gives it, and the HLOD layer its object enters. */
+type CompiledNodeSettings = Required<
+  Omit<ObjectSettings, 'skinnedInstance' | 'drawDistance' | 'runtimeGrid'>
+> & {
+  /** `false` when it is no instanced skinned object, else every setting, the clip `null` when
+   *  none is named. */
+  skinnedInstance:
+    | false
+    | (Required<Omit<SkinnedInstanceSettings, 'clip'>> & {
+        clip: number | string | null
+      })
+  /** `false` for none, else its distances. */ drawDistance: false | Required<DrawDistanceSettings>
+  /** `null` for the first grid. */ runtimeGrid: string | null
+  /** The HLOD layer its object enters (`HLOD_MARK`): its mark's, the first `hlod.assign` rule's
+   *  matching it, its world actor's or the job's default; `null` for none — out of the HLOD, or a
+   *  node that draws no mesh and carries no mark. */
+  hlod: string | null
+}
+
 /** One node of the scene a compile of a source publishes (`listNodes`): its rank — what a rule's
- *  `match.index` names —, its name if it has one, its parent's rank, whether it draws a mesh. */
+ *  `match.index` names —, its name if it has one, its parent's rank, whether it draws a mesh, and
+ *  what the job's rules can name it by and give it. */
 export interface CompiledNode {
   index: number
   name: string | null
   parent: number | null
   mesh: boolean
+  /** Its mesh's name; `null` for no mesh or an unnamed one. */ meshName: string | null
+  /** The material name of each primitive of its mesh, in order: `null` for an unnamed material or
+   *  none; empty for no mesh. */
+  materials: (string | null)[]
+  /** Its glTF `extras` as the source writes them; `null` for none. */ extras: unknown
+  /** The settings it compiles with; `null` when they do not read, `refusal` saying why. */
+  settings: CompiledNodeSettings | null
+  /** Why its settings do not read, the compile's refusal once it reads them (`INVALID_OPTIONS`
+   *  for a setting of its `extras`); absent when they read. */
+  refusal?: { code: string; message: string }
 }
 
 /** A source's nodes as its compile publishes them, every format alike — FBX, USD, OBJ, `.blend`

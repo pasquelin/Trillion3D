@@ -177,23 +177,26 @@ impl Hlod {
         std::iter::successors(first, |&l| self.layers[l].parent).take(self.layers.len())
     }
 
-    /// The assignment (`assigned`) of every node of `g`, by rank, read once for the job with its
-    /// object settings `objects`: what every stage reads. A node that draws no mesh and carries no
-    /// mark, which no stage reads, holds the default, its actor's layer checked all the same: an
-    /// actor whose nodes draw nothing names a layer of the job too. `Err` as `assigned` is, for the
-    /// first node that refuses.
+    /// The assignment (`assignment`) of every node of `g`, by rank, read once for the job with its
+    /// object settings `objects`: what every stage reads. `Err` for the first node that refuses.
     pub fn assignments(&self, g: &Value, objects: &ObjectSettings) -> Result<Vec<Assigned>> {
         let nodes = g.get("nodes").and_then(Value::as_array).map_or(0, Vec::len);
         (0..nodes)
-            .map(|node| {
-                let entry = node_of(g, node);
-                let drawn = entry.is_some_and(|n| n.get("mesh").is_some_and(Value::is_u64));
-                match drawn || mark_of(entry).is_some() {
-                    true => self.assigned(g, node, objects),
-                    false => (self.actor_layer(entry, node)).map(|_| Assigned::default()),
-                }
-            })
+            .map(|node| self.assignment(g, node, objects))
             .collect()
+    }
+
+    /// Node `node` of `g`'s assignment as every stage and the node list read it: `assigned`'s; a
+    /// node that draws no mesh and carries no mark, which no stage reads, holds the default, its
+    /// actor's layer checked all the same: an actor whose nodes draw nothing names a layer of the
+    /// job too. `Err` as `assigned` is.
+    pub fn assignment(&self, g: &Value, node: usize, objects: &ObjectSettings) -> Result<Assigned> {
+        let entry = node_of(g, node);
+        let drawn = entry.is_some_and(|n| n.get("mesh").is_some_and(Value::is_u64));
+        match drawn || mark_of(entry).is_some() {
+            true => self.assigned(g, node, objects),
+            false => (self.actor_layer(entry, node)).map(|_| Assigned::default()),
+        }
     }
 
     /// Published node `node` of `g`'s assignment, the one every stage reads (`Assigned`): the

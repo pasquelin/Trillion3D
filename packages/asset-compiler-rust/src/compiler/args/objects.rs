@@ -52,6 +52,24 @@ pub(crate) struct ObjectSetting {
     pub hlod_instance: bool,
 }
 
+impl ObjectSetting {
+    /// How the node list writes it (`listing.rs`): each key of `OBJECT_SETTINGS` resolved, `false`
+    /// for no instance and no draw distance, `null` for the first grid.
+    pub(crate) fn entry(&self) -> Value {
+        let skinned = self.skinned.as_ref().map(SkinnedInstance::entry);
+        let distance = self.draw_distance.as_ref().map(DrawDistance::entry);
+        json!({
+            SPATIALLY_LOADED_SETTING: self.spatially_loaded,
+            SKINNED_INSTANCE_SETTING: skinned.unwrap_or(Value::Bool(false)),
+            DRAW_DISTANCE_SETTING: distance.unwrap_or(Value::Bool(false)),
+            RUNTIME_GRID_SETTING: self.runtime_grid,
+            FAR_FIELD_SETTING: self.far_field,
+            HLOD_INCLUDE_MARK: self.hlod_include,
+            HLOD_INSTANCE_MARK: self.hlod_instance,
+        })
+    }
+}
+
 /// The settings one source names, each none where it names none; `skinned` names its instance,
 /// or none for `false`.
 #[derive(Clone, Debug, Default)]

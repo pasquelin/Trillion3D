@@ -18,9 +18,13 @@ value: `INVALID_OPTIONS` naming the field (`compiler/validate.rs`). Another argu
 `INVALID_ARGS`, exit 2. `--list-nodes` before a job's arguments lists its source's nodes rather
 than compiling it: the scene the compile would publish — converted by its driver, its instances,
 splines and assemblies laid out —, printed on the output as
-`{ "status": "ready", "nodes": [{ "index", "name", "parent", "mesh" }], "roots" }`, each node's
-`index` its rank, which a rule's `match.index` names (`compiler/build/listing.rs`; Node's
-`listNodes`, the page's `listNodesInBrowser`). `--version` prints versions, drivers and platform as
+`{ "status": "ready", "nodes": [{ "index", "name", "parent", "mesh", "meshName", "materials",
+"extras", "settings" }], "roots" }`, each node's `index` its rank, which a rule's `match.index`
+names, `materials` its primitives' material names in order, `extras` as written, and `settings` the
+job's `objectSettings` resolved for it as the compile reads them, with `hlod` the layer its object
+enters (`null` for none); a node whose own settings do not read has `settings: null` and the
+refusal's `code` and `message` in `refusal` (`compiler/build/listing.rs`; Node's `listNodes`, the
+page's `listNodesInBrowser`). `--version` prints versions, drivers and platform as
 JSON. `--build-inputs` prints the files hashed into the implementation hash (`build_inputs.rs`).
 
 | Argument | Meaning | Default |
