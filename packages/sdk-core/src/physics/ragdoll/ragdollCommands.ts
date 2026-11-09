@@ -21,8 +21,8 @@ function headOf(op: number, id: number, a: number, b: number) {
 }
 
 /**
- * Makes the ragdoll `id` of `parts` (`RAGDOLL_PART_WORDS` a part, floats in place, the engine id and
- * the parent as words), its bodies made with `filter` (`ragdollLayout.ts` RAGDOLL).
+ * Makes the ragdoll `id` of `parts` (`RAGDOLL_PART_WORDS` a part, floats in place, the engine id
+ * and the parent as words), its bodies made with `filter` (`ragdollLayout.ts` RAGDOLL).
  */
 export function writeRagdoll(
   writer: CommandWriter,

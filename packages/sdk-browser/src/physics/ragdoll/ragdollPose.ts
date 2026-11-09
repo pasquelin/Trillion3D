@@ -1,11 +1,12 @@
 /**
  * A made ragdoll's pose, each frame, through the one path every node of a model is posed by: the
- * animation read from its bones' nodes — what a clip or the page wrote there, never what the ragdoll
- * drew itself —, its parts' targets in the world, and the drawn pose: each part's bone between the
- * animation and its body by the part's weight, in its parent's frame, its children following as the
- * animation poses them (Unreal's physics blend). The bones are written quietly and told to the world
- * in one batch (`SceneLink.posed`), which writes them into the model's graph as it writes a clip's
- * (`writeModelNode`): the GPU skinning reads them as it reads an animation. No call allocates.
+ * animation read from its bones' nodes — what a clip or the page wrote there, never what the
+ * ragdoll drew itself —, its parts' targets in the world, and the drawn pose: each part's bone
+ * between the animation and its body by the part's weight, in its parent's frame, its children
+ * following as the animation poses them (Unreal's physics blend). The bones are written quietly and
+ * told to the world in one batch (`SceneLink.posed`), which writes them into the model's graph as
+ * it writes a clip's (`writeModelNode`): the GPU skinning reads them as it reads an animation. No
+ * call allocates.
  */
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'

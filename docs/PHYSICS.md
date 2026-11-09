@@ -201,7 +201,8 @@ profile unless `collision` says otherwise, and contacts and scene queries name t
 ```js
 const body = await model.ragdoll()
 body.mode = 'active' // stands as animated, reacts to hits
-for (const part of body.parts) part.blend = ['pelvis', 'thigh', 'calf', 'foot'].includes(part.role) ? 0 : 1
+const legs = ['pelvis', 'thigh', 'calf', 'foot']
+for (const part of body.parts) part.blend = legs.includes(part.role) ? 0 : 1
 body.hit(point, { x: 0, y: 0, z: -40 }) // the upper body flinches, the legs walk on
 body.fall() // a plain ragdoll
 body.on('settled', () => body.recover(0.5)) // back to the clip, eased

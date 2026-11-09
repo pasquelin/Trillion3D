@@ -97,7 +97,8 @@ function coneLines(f: Float32Array, o: number, length: number) {
 function framesOf(target: LoadedModel | Ragdoll, asset: RagdollAsset) {
   if ('parts' in target)
     return target.parts.map(({ position, quaternion }) => ({ position, quaternion }))
-  // Each bone's world, resolved through the pose contract (`worldPoseOf`), copied out of its scratch.
+  // Each bone's world, resolved through the pose contract (`worldPoseOf`), copied out of its
+  // scratch.
   return asset.parts.map(({ bone }) => {
     const node = target.bone(bone),
       pose = node && worldPoseOf(node)

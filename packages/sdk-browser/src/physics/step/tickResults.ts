@@ -190,8 +190,8 @@ function createRecordTicks() {
  * later run of the tick keeps its pose of the step before in the same slot from `beforesAt`
  * (`rewriteRecord`): the page draws between a body's last two steps (`../poses.ts`); met once, that
  * slot's id word names no body (`noBefore`). The wheels, the soft vertices, the ragdolls' parts and
- * the character's feet are kept by the same rule (`../recordTick.ts`). Nothing is allocated per pose, and no event is
- * ever cut: the worker steps only while one more step's events fit.
+ * the character's feet are kept by the same rule (`../recordTick.ts`). Nothing is allocated per
+ * pose, and no event is ever cut: the worker steps only while one more step's events fit.
  */
 export function createTickResults(
   jolt: JoltModule,
