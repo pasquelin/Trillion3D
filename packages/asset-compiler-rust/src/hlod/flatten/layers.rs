@@ -230,28 +230,26 @@ fn texel_ratio(flat: &Flat) -> f64 {
     (covered / area).sqrt()
 }
 
-/// The side an approximated atlas is baked at and each of its images' own, as the layer's sizing
-/// gives them (`merge::atlas_sides`): one side for every image — the layer's `texture_size`, or the
-/// power of two the density its sizing asks for gives the shell `flat`, its texels a metre over
-/// its charts' share of the square (`texel_ratio`), the sources' bounding sphere `radius` and the
-/// distance `seen` the actor is first drawn from —; or each image its own, the bake at the largest
-/// of the six a sizing names (`HlodMapSides::largest`). Lowered with its capture while the atlas,
-/// cooked for `families` block families, would hold more than an atlas may (`captured_sides`):
-/// each image's side, and the sides its capture asks and is baked at.
+/// Each image's side of an approximated atlas, as the layer's sizing gives it: one side for every
+/// image — the layer's `texture_size`, or the power of two the density its sizing asks for gives
+/// the shell `flat` (`texel_ratio`), the sources' bounding sphere `radius` and the distance `seen`
+/// the actor is first drawn from —, or each image its own, the bake at the largest; lowered while
+/// the atlas, cooked for `families` block families, would hold more than an atlas may, its capture
+/// first (`merge::atlas_sides`, `captured_side`): the side it is captured at, and the sides asked
+/// and baked where its bytes lowered the atlas's (`AtlasSides::lowered`).
 fn atlas_sides(
     flat: &Flat,
     (layer, families): (&HlodLayer, usize),
     (radius, seen): (f64, f64),
-) -> (Sides, [usize; 2]) {
+) -> (Sides, usize, Option<[usize; 2]>) {
     let own = |maps: &HlodMapSides| (maps.largest(), Sides::of(maps));
     let reach = || (texel_ratio(flat), radius, seen);
     let sizing = (layer.approximation.sizing, layer.texture_size);
     let bytes = super::shell_atlas_bytes(layer, families);
     let square = |side| bytes(side, side);
     let sides = merge::atlas_sides(sizing, reach, (APPROXIMATION_FLOORS, own), square);
-    let (side, captured) = super::captured_sides(layer, sides.asked, families);
-    debug_assert_eq!(side, sides.side, "the capture's ladder holds the atlas's");
-    (sides.sides, captured)
+    let captured = super::captured_side(layer, sides.side, families);
+    (sides.sides, captured, sides.lowered())
 }
 
 /// A shell's actor: `positions` and `indices`, one normal per corner, given unique texture
@@ -282,7 +280,7 @@ fn baked(
     let mut sources = sources::Sources::of(&traced, library);
     drop(traced);
     drop(objects);
-    let (sides, [wanted, captured]) = atlas_sides(&flat, (layer, families), (framed.1, seen));
+    let (sides, captured, lowered) = atlas_sides(&flat, (layer, families), (framed.1, seen));
     let atlas = timed(&mut ms[step::BAKE], || {
         let (nodes, _) = tree::order_sources(&mut sources.mesh);
         let read = (&nodes[..], &views);
@@ -294,6 +292,9 @@ fn baked(
         atlas,
         stages,
         stage_ms: ms,
-        lowered: (captured < wanted).then_some([wanted, captured]),
+        lowered,
     })
 }
+
+#[cfg(test)]
+mod tests;
