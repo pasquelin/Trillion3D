@@ -6,7 +6,7 @@ import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
-import { Vector2 } from '../../../../../sdk-core/src/world/math/vector2.ts'
+import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { shininessRoughness } from '../../../materials/surface/surfaceModel.ts'
 import { decodePng } from '../../../../../sdk-node/src/image/png.mts'
 import { readGlb } from './glb.fixture.ts'
@@ -107,19 +107,26 @@ test('a picture is embedded as PNG, turned when flipped, sampler and transform',
     map,
     metalnessMap: packed,
     roughnessMap: packed,
-    normalMap: packed,
-    normalScale: new Vector2(0.5, 0.5),
+    aoMap: packed,
   })
-  const { json, bin, skipped } = await exported(m)
+  const box = geometry.box(1, 1, 1)
+  box.setAttribute('uv1', new BufferAttribute(Float32Array.from(box.attributes.uv.array), 2))
+  const scene = new Scene()
+  scene.add(object.mesh(box, m))
+  const { glb, skipped } = await scene.exportGlb()
+  const { json, bin } = readGlb(glb)
   const [made] = json.materials! as Record<string, any>[]
+  // Turned and stretched unevenly: glTF has no placement of the engine's matrix, written as the
+  // engine's importer reads it back, and told.
   assert.deepEqual(made.pbrMetallicRoughness.baseColorTexture, {
     index: 0,
     texCoord: 1,
     extensions: { KHR_texture_transform: { offset: [0.5, 0], rotation: 0.25, scale: [2, 3] } },
   })
+  assert.deepEqual(skipped, [{ item: map, reason: 'texture-transform' }])
   assert.deepEqual(made.pbrMetallicRoughness.metallicRoughnessTexture, { index: 1 })
-  assert.deepEqual(made.normalTexture, { index: 1, scale: 0.5 })
-  assert.equal(json.textures!.length, 2, 'a texture worn twice is written once')
+  assert.deepEqual(made.occlusionTexture, { index: 1 })
+  assert.equal(json.textures!.length, 2, 'a texture worn thrice is written once')
   assert.deepEqual(json.samplers![json.textures![0].sampler], {
     magFilter: 9728,
     minFilter: 9729,
@@ -134,15 +141,16 @@ test('a picture is embedded as PNG, turned when flipped, sampler and transform',
   assert.deepEqual(Array.from(plain), Array.from(PIXELS))
   assert.deepEqual(Array.from(turned), [...PIXELS.subarray(8), ...PIXELS.subarray(0, 8)])
   assert.ok(json.extensionsUsed!.includes('KHR_texture_transform'))
-  assert.deepEqual(skipped, [])
 })
 
 test('what glTF cannot hold is listed in skipped, by reason, and the rest written', async () => {
   const unread = new Texture({ width: 4, height: 4 })
+  // A metalness map of another size than the roughness map's: no one picture holds both.
+  const wide = new Texture({ data: new Uint8Array(4 * 2 * 4), width: 4, height: 2 }, 'data')
   const m = material.meshStandard({
     map: unread,
     alphaMap: pictured(),
-    metalnessMap: pictured(),
+    metalnessMap: wide,
     roughnessMap: pictured(),
     blending: 'additive',
   })

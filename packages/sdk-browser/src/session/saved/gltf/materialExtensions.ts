@@ -7,8 +7,9 @@
  */
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Color } from '../../../../../sdk-core/src/world/math/color.ts'
-import type { ExportContext } from './context.ts'
+import type { ExportContext, Wearer } from './context.ts'
 import { textureInfo } from './textures.ts'
+import { normalTexture } from './normalMaps.ts'
 
 /** A number parameter of `m`, `undefined` when it holds none. */
 const numberOf = (m: Material, field: string) =>
@@ -21,46 +22,45 @@ const above = (m: Material, field: string) => (numberOf(m, field) ?? 0) > 0
 /** Whether `m` holds a texture in `field`. */
 const holds = (m: Material, field: string) =>
   (m[field] as { isTexture?: boolean } | null)?.isTexture === true
-/** A scale written as a number or as the `x` of a vector. */
-export const scaleOf = (value: unknown) =>
-  typeof value === 'number' ? value : ((value as { x?: number } | null)?.x ?? undefined)
-
 /** The object of the entries `entries` defines, the others left out. */
 const defined = (entries: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== undefined))
 
-type Write = (context: ExportContext, m: Material) => Record<string, unknown>
-const map = (context: ExportContext, m: Material, field: string) => textureInfo(context, m[field])
+type Write = (context: ExportContext, m: Material, wearer: Wearer) => Record<string, unknown>
+const map = (context: ExportContext, m: Material, field: string, wearer: Wearer) =>
+  textureInfo(context, m, field, wearer)
 
-const volume: Write = (context, m) => {
+const volume: Write = (context, m, wearer) => {
   const distance = numberOf(m, 'attenuationDistance')
   return {
     thicknessFactor: numberOf(m, 'thickness'),
-    thicknessTexture: map(context, m, 'thicknessMap'),
+    thicknessTexture: map(context, m, 'thicknessMap', wearer),
     attenuationDistance: distance !== undefined && Number.isFinite(distance) ? distance : undefined,
     attenuationColor: colourOf(m, 'attenuationColor'),
   }
 }
-const clearcoat: Write = (context, m) => {
-  const normal = map(context, m, 'clearcoatNormalMap'),
-    scale = scaleOf(m.clearcoatNormalScale)
+const clearcoat: Write = (context, m, wearer) => {
+  // The engine reads the coat's strengths as a vector's, 1 on an axis it does not hold
+  // (`clearcoatNormalScale`, `geometry/pages/surfaceRecord.ts`).
+  const coat = m.clearcoatNormalScale as { x?: number; y?: number } | null | undefined
+  const scale = { x: coat?.x ?? 1, y: coat?.y ?? 1 }
   return {
     clearcoatFactor: numberOf(m, 'clearcoat'),
-    clearcoatTexture: map(context, m, 'clearcoatMap'),
+    clearcoatTexture: map(context, m, 'clearcoatMap', wearer),
     clearcoatRoughnessFactor: numberOf(m, 'clearcoatRoughness'),
-    clearcoatRoughnessTexture: map(context, m, 'clearcoatRoughnessMap'),
-    clearcoatNormalTexture: normal && { ...normal, ...(scale !== undefined && { scale }) },
+    clearcoatRoughnessTexture: map(context, m, 'clearcoatRoughnessMap', wearer),
+    clearcoatNormalTexture: normalTexture(context, m, 'clearcoatNormalMap', scale, wearer),
   }
 }
-const iridescence: Write = (context, m) => {
+const iridescence: Write = (context, m, wearer) => {
   const range = m.iridescenceThicknessRange as readonly number[] | undefined
   return {
     iridescenceFactor: numberOf(m, 'iridescence'),
-    iridescenceTexture: map(context, m, 'iridescenceMap'),
+    iridescenceTexture: map(context, m, 'iridescenceMap', wearer),
     iridescenceIor: numberOf(m, 'iridescenceIOR'),
     iridescenceThicknessMinimum: range?.[0],
     iridescenceThicknessMaximum: range?.[1],
-    iridescenceThicknessTexture: map(context, m, 'iridescenceThicknessMap'),
+    iridescenceThicknessTexture: map(context, m, 'iridescenceThicknessMap', wearer),
   }
 }
 
@@ -69,9 +69,9 @@ const EXTENSIONS: readonly (readonly [string, (m: Material) => boolean, Write])[
   [
     'KHR_materials_transmission',
     (m) => above(m, 'transmission'),
-    (context, m) => ({
+    (context, m, wearer) => ({
       transmissionFactor: numberOf(m, 'transmission'),
-      transmissionTexture: map(context, m, 'transmissionMap'),
+      transmissionTexture: map(context, m, 'transmissionMap', wearer),
     }),
   ],
   ['KHR_materials_ior', (m) => numberOf(m, 'ior') !== undefined, (_, m) => ({ ior: m.ior })],
@@ -84,32 +84,32 @@ const EXTENSIONS: readonly (readonly [string, (m: Material) => boolean, Write])[
   [
     'KHR_materials_sheen',
     (m) => above(m, 'sheen'),
-    (context, m) => ({
+    (context, m, wearer) => ({
       sheenColorFactor: colourOf(m, 'sheenColor'),
-      sheenColorTexture: map(context, m, 'sheenColorMap'),
+      sheenColorTexture: map(context, m, 'sheenColorMap', wearer),
       sheenRoughnessFactor: numberOf(m, 'sheenRoughness'),
-      sheenRoughnessTexture: map(context, m, 'sheenRoughnessMap'),
+      sheenRoughnessTexture: map(context, m, 'sheenRoughnessMap', wearer),
     }),
   ],
   [
     'KHR_materials_specular',
     (m) =>
       numberOf(m, 'specularIntensity') !== undefined || colourOf(m, 'specularColor') !== undefined,
-    (context, m) => ({
+    (context, m, wearer) => ({
       specularFactor: numberOf(m, 'specularIntensity'),
-      specularTexture: map(context, m, 'specularIntensityMap'),
+      specularTexture: map(context, m, 'specularIntensityMap', wearer),
       specularColorFactor: colourOf(m, 'specularColor'),
-      specularColorTexture: map(context, m, 'specularColorMap'),
+      specularColorTexture: map(context, m, 'specularColorMap', wearer),
     }),
   ],
   ['KHR_materials_iridescence', (m) => above(m, 'iridescence'), iridescence],
   [
     'KHR_materials_anisotropy',
     (m) => above(m, 'anisotropy'),
-    (context, m) => ({
+    (context, m, wearer) => ({
       anisotropyStrength: numberOf(m, 'anisotropy'),
       anisotropyRotation: numberOf(m, 'anisotropyRotation'),
-      anisotropyTexture: map(context, m, 'anisotropyMap'),
+      anisotropyTexture: map(context, m, 'anisotropyMap', wearer),
     }),
   ],
   [
@@ -120,9 +120,9 @@ const EXTENSIONS: readonly (readonly [string, (m: Material) => boolean, Write])[
   [
     'EXT_materials_bump',
     (m) => holds(m, 'bumpMap'),
-    (context, m) => ({
+    (context, m, wearer) => ({
       bumpFactor: numberOf(m, 'bumpScale'),
-      bumpTexture: map(context, m, 'bumpMap'),
+      bumpTexture: map(context, m, 'bumpMap', wearer),
     }),
   ],
 ]
@@ -145,12 +145,12 @@ export const EXTENSION_MAPS: ReadonlySet<string> = new Set([
   'bumpMap',
 ])
 
-/** The extensions `m`'s parameters switch on, each declared used. */
-export function physicalExtensions(context: ExportContext, m: Material) {
+/** The extensions `m`'s parameters switch on, each declared used, its maps read by `wearer`. */
+export function physicalExtensions(context: ExportContext, m: Material, wearer: Wearer) {
   const out: Record<string, unknown> = {}
   for (const [name, on, write] of EXTENSIONS)
     if (on(m)) {
-      out[name] = defined(write(context, m))
+      out[name] = defined(write(context, m, wearer))
       context.writer.use(name)
     }
   return out

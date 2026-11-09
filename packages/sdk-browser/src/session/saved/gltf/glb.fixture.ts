@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import type { GltfDocument } from './document.ts'
+import type { GltfDocument, GltfPrimitive } from './document.ts'
 
 /** The typed array each glTF component type is read into. */
 const READERS: Record<number, { new (b: ArrayBuffer, o: number, n: number): ArrayLike<number> }> = {
@@ -12,9 +12,17 @@ const READERS: Record<number, { new (b: ArrayBuffer, o: number, n: number): Arra
 }
 const WIDTHS: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }
 
-/** A GLB file read by the container's rules alone, each rule asserted: the header, then the JSON
- *  and BIN chunks, each 4-aligned and padded as the format requires. */
+/** A GLB file read by the container's rules, each rule asserted: the header, then the JSON and BIN
+ *  chunks, each 4-aligned and padded as the format requires; and its document held to the glTF
+ *  rules an export answers to (`assertValid`). */
 export function readGlb(glb: Uint8Array) {
+  const read = readChunks(glb)
+  assertValid(read.json, read.bin)
+  return read
+}
+
+/** The JSON and BIN chunks of `glb`, by the container's rules. */
+function readChunks(glb: Uint8Array) {
   const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength)
   assert.equal(view.getUint32(0, true), 0x46546c67, 'magic glTF')
   assert.equal(view.getUint32(4, true), 2, 'version 2')
@@ -47,6 +55,77 @@ export function accessorValues(json: GltfDocument, bin: Uint8Array, rank: number
   assert.equal(view.byteLength, accessor.count * width * size, 'the view holds the accessor whole')
   const copy = bin.slice(view.byteOffset, view.byteOffset + view.byteLength)
   return Array.from(new Reader(copy.buffer, 0, accessor.count * width))
+}
+
+/** The sets of each indexed semantic (`TEXCOORD`, `COLOR`, `JOINTS`, `WEIGHTS`) of `attributes`. */
+function indexedSets(attributes: Record<string, number>) {
+  const sets = new Map<string, number[]>()
+  for (const semantic of Object.keys(attributes)) {
+    const indexed = /^([A-Z]+)_(\d+)$/.exec(semantic)
+    if (indexed) sets.set(indexed[1], [...(sets.get(indexed[1]) ?? []), Number(indexed[2])])
+  }
+  return sets
+}
+
+/** Every texture info under `value`: each object of a `…Texture` key, extensions included. */
+function textureInfos(value: unknown, key = ''): { index: number; texCoord?: number }[] {
+  if (typeof value !== 'object' || value === null) return []
+  if (key.endsWith('Texture')) return [value as { index: number; texCoord?: number }]
+  return Object.entries(value).flatMap(([k, v]) => textureInfos(v, k))
+}
+
+/** Whether each `width`-wide element of accessor `rank` has a unit first three, and a sign of ±1
+ *  for a fourth: what glTF asks of a `NORMAL` and a `TANGENT` (`ACCESSOR_NON_UNIT`,
+ *  `ACCESSOR_INVALID_SIGN`). */
+function assertUnit(json: GltfDocument, bin: Uint8Array, rank: number, width: number) {
+  const values = accessorValues(json, bin, rank)
+  for (let at = 0; at < values.length; at += width) {
+    const length = Math.hypot(values[at], values[at + 1], values[at + 2])
+    assert.ok(Math.abs(length - 1) < 5e-5, `unit length, ${length} at ${at / width}`)
+    if (width === 4) assert.ok(Math.abs(values[at + 3]) === 1, `sign ±1, ${values[at + 3]}`)
+  }
+}
+
+/** One primitive held to the rules: its lists of one count, its indexed semantics numbered from 0
+ *  without a gap, its normals and tangents unit, its positions bounded, its material's maps naming
+ *  sets it holds. */
+function assertPrimitive(json: GltfDocument, bin: Uint8Array, p: GltfPrimitive) {
+  const counts = new Set(Object.values(p.attributes).map((a) => json.accessors![a].count))
+  assert.equal(counts.size, 1, 'every list of a primitive has one count')
+  for (const [semantic, sets] of indexedSets(p.attributes))
+    assert.deepEqual(
+      sets.sort((a, b) => a - b),
+      [...sets.keys()],
+      `${semantic}_n from 0 without a gap`,
+    )
+  if (p.attributes.NORMAL !== undefined) assertUnit(json, bin, p.attributes.NORMAL, 3)
+  if (p.attributes.TANGENT !== undefined) assertUnit(json, bin, p.attributes.TANGENT, 4)
+  for (const target of [p.attributes, ...(p.targets ?? [])])
+    if (target.POSITION !== undefined) assert.ok(json.accessors![target.POSITION].min)
+  const material = p.material === undefined ? undefined : json.materials![p.material]
+  const uvs = indexedSets(p.attributes).get('TEXCOORD')?.length ?? 0
+  for (const info of textureInfos(material)) {
+    assert.ok(info.index < json.textures!.length, 'a texture info names a texture')
+    assert.ok((info.texCoord ?? 0) < uvs, `TEXCOORD_${info.texCoord ?? 0} is held`)
+  }
+}
+
+/** The glTF 2.0 rules an export answers to that a test reads without the validator: each
+ *  primitive's (`assertPrimitive`), one target count across a mesh's primitives and its weights,
+ *  each texture naming an image and a sampler. */
+function assertValid(json: GltfDocument, bin: Uint8Array) {
+  for (const mesh of json.meshes ?? []) {
+    const targets = mesh.primitives[0].targets?.length ?? 0
+    for (const p of mesh.primitives) {
+      assert.equal(p.targets?.length ?? 0, targets, 'one target count across a mesh')
+      assertPrimitive(json, bin, p)
+    }
+    assert.equal(mesh.weights?.length ?? 0, targets, 'a weight a target')
+  }
+  for (const texture of json.textures ?? []) {
+    assert.ok(texture.source < json.images!.length, 'a texture names an image')
+    assert.ok(texture.sampler < json.samplers!.length, 'a texture names a sampler')
+  }
 }
 
 /** `values` rounded to float32, as an accessor stores them. */
