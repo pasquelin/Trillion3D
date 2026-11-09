@@ -18,7 +18,10 @@ import { CHAIN_ACTOR } from '../../../../../sdk-core/src/manifest/worldRoots.ts'
  *  the switch waits; a frame passed unasked starts its count again. The actor drawn or let go, its
  *  warm-up ends (`release`). */
 export type ActorWarmth = {
+  /** Whether the actor of cell `actor` of `instance`, about to draw as cell `cell`, still needs a
+   *  frame of warm-up: true while its count of frames has not run out, so the switch waits. */
   warming(instance: number, actor: number, cell: number): boolean
+  /** Ends the warm-up of the actor of cell `actor` of `instance`: it was drawn or let go. */
   release(instance: number, actor: number): void
 }
 
