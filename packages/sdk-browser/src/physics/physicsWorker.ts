@@ -4,12 +4,15 @@
  * buffer. No clock of its own counts a step: the page's messages run in the order it sent them —
  * commands, keys, character, water, steps —, so the same frames and inputs take the same steps on
  * the same inputs, whatever this worker's speed; an advance of no step, the page's clock standing
- * still, runs the commands sent before it in place. Two buffers go back and forth, and the steps
- * write straight into a free one; when the page still holds both, the results wait in a staging
- * copy, and once one more step's events might not fit there, that step and every message after it
- * wait, in order, for the next buffer. With every body asleep, no command queued, no leave owed and
- * the character still, the world rests: an advance takes no step (the waves run on by the page's
- * step alone, `water/water.ts`), and the page, told so, sends no more until something wakes it.
+ * still, runs the commands sent before it in place. A scene query reads the last step's bodies and
+ * changes nothing: the commands queued wait for their step, so queries, at any rate, never stand
+ * in for a step nor take the one their commands wake the world for. Two buffers go back and forth,
+ * and the steps write straight into a free one; when the page still holds both, the results wait
+ * in a staging copy, and once one more step's events might not fit there, that step and every
+ * message after it wait, in order, for the next buffer. With every body asleep, no command queued,
+ * no leave owed and the character still, the world rests: an advance takes no step (the waves run
+ * on by the page's step alone, `water/water.ts`), and the page, told so, sends no more until
+ * something wakes it.
  */
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
@@ -122,26 +125,17 @@ function advance({ to, steps: count }: Extract<ToPhysics, { type: 'advance' }>) 
   return true
 }
 
-/** A query between two steps, against the last one's bodies; the commands still queued are
- *  applied first, so it sees the tiles restored with them. */
-function cast({ id, query }: Extract<ToPhysics, { type: 'cast' }>) {
-  if (queued.length && results!.room()) run(0)
-  const hits = jolt!.cast(query)
-  scope.postMessage({ type: 'cast', id, hits }, [hits.buffer])
-}
-
-/** An overlap query between two steps, as a cast is. */
-function overlap({ id, query }: Extract<ToPhysics, { type: 'overlap' }>) {
-  if (queued.length && results!.room()) run(0)
-  const hits = jolt!.overlap(query)
-  scope.postMessage({ type: 'overlap', id, hits }, [hits.buffer])
+/** A scene query — casts or an overlap — answered between two steps against the last one's bodies,
+ *  as they stand: the commands still queued wait for the step they were sent for. */
+function answer({ type, id, query }: Extract<ToPhysics, { type: 'cast' | 'overlap' }>) {
+  const hits = type === 'cast' ? jolt!.cast(query) : jolt!.overlap(query)
+  scope.postMessage({ type, id, hits }, [hits.buffer])
 }
 
 /** Runs one of the page's messages; false when it must wait for room. */
 function handle(message: ToPhysics) {
   if (message.type === 'advance') return advance(message)
-  if (message.type === 'cast') cast(message)
-  else if (message.type === 'overlap') overlap(message)
+  if (message.type === 'cast' || message.type === 'overlap') answer(message)
   else if (message.type === 'water') water.set(message.water, message.at)
   else {
     heard++

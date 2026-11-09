@@ -76,8 +76,8 @@ export function events(jolt: Module) {
   })
 }
 
-/** A ray down at `x` through the module, straight: its hit words. */
-export function castDown(jolt: Module, x: number) {
+/** The query of a ray straight down at `x`, from y = 5 for 10 m, in the visibility channel. */
+export function rayDown(x: number) {
   const query = new Uint32Array(CAST_WORDS)
   query[CAST_AT.kind] = CAST.ray
   query[CAST_AT.ignored] = NO_INDEX
@@ -86,8 +86,11 @@ export function castDown(jolt: Module, x: number) {
     channelWords(resolveCollision({ objectType: 'visibility' }, 'BlockAll')),
     CAST_AT.channel,
   )
-  return jolt.cast(query)
+  return query
 }
+
+/** A ray down at `x` through the module, straight (`rayDown`): its hit words. */
+export const castDown = (jolt: Module, x: number) => jolt.cast(rayDown(x))
 
 /** `world.raycast(ray, options)` asked of `jolt`, its bodies those of `bodies`: the hit named. */
 export function moduleRaycast(jolt: Module, bodies: ReturnType<typeof createPhysicsBodies>) {

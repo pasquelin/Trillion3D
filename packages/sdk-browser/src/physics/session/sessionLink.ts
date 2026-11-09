@@ -17,9 +17,10 @@ import { along, type createStepClock } from '../step/stepClock.ts'
  * clock); `moving`: what it answered. `received`: page ms spent on ticks since the last frame, its
  * `physics` stage's; `asked`:
  * the scene queries sent; `waterAt`: the page's step the water's waves start at (`setWater`).
- * `revision`: counts the changes of the world a scene query could tell — a tick that moved a body,
- * the world woken (by the commands sent: a body moved, added or removed, a collision tile streamed
- * in) or at rest —, so a query asked at one revision answers the same until it moves.
+ * `revision`: counts the changes of the world a scene query could tell — a tick that moved a body
+ * or ran the page's commands (a body moved, added or removed, a collision tile streamed in), the
+ * world woken by them or at rest —, so a query asked at one revision answers the same until it
+ * moves.
  */
 export function createSessionState() {
   return {
