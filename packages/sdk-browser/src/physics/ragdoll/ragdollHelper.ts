@@ -18,6 +18,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { circle, lines } from '../../api/helperLines.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { rigOf } from './ragdollMake.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
@@ -96,11 +97,14 @@ function coneLines(f: Float32Array, o: number, length: number) {
 function framesOf(target: LoadedModel | Ragdoll, asset: RagdollAsset) {
   if ('parts' in target)
     return target.parts.map(({ position, quaternion }) => ({ position, quaternion }))
-  target.updateWorldMatrix(true, true)
+  // Each bone's world, resolved through the pose contract (`worldPoseOf`), copied out of its scratch.
   return asset.parts.map(({ bone }) => {
-    const [position, quaternion, scale] = [new Vector3(), new Quaternion(), new Vector3()]
-    target.bone(bone)?.matrixWorld.decompose(position, quaternion, scale)
-    return { position, quaternion }
+    const node = target.bone(bone),
+      pose = node && worldPoseOf(node)
+    return {
+      position: new Vector3().fromArray(pose?.position ?? [0, 0, 0]),
+      quaternion: new Quaternion().fromArray(pose?.quaternion ?? [0, 0, 0, 1]),
+    }
   })
 }
 
