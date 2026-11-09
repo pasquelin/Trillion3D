@@ -16,7 +16,10 @@ export interface JsonSchemaProperty {
   /** The allowed values. */
   enum?: readonly (string | number)[]
   /** The value when none is given. */
-  default?: string | number | boolean
+  default?: string | number | boolean | readonly number[]
+  /** What the value stands for beyond its type: `'color'`, an array of three numbers that is a
+   *  linear RGB colour, which a form draws as a colour picker. */
+  format?: 'color'
   /** Smallest value. */
   minimum?: number
   /** The value must be above this one. */
