@@ -1,19 +1,18 @@
 import { mock } from 'node:test'
-import type { PageCutPayload } from '../../../../sdk-core/src/page/taskContracts.ts'
-import { cutStores, type CutStore } from './cutStore.ts'
+import { cutStores, type CutStore, type KeptCut } from './cutStore.ts'
 
-/** A store in this thread's memory — Node has no IndexedDB —, every cut it takes or gives a copy;
+/** A store in this thread's memory — Node has no IndexedDB —, every entry it takes or gives a copy;
  *  `gets` counts the reads that found one. */
 export function memoryCutStore(): CutStore & { readonly size: number; readonly gets: number } {
-  const kept = new Map<string, PageCutPayload>()
+  const kept = new Map<string, KeptCut>()
   let gets = 0
   return {
     async get(key) {
-      const cut = kept.get(key)
-      if (cut) gets++
-      return cut && structuredClone(cut)
+      const entry = kept.get(key)
+      if (entry) gets++
+      return entry && structuredClone(entry)
     },
-    put: async (key, cut) => void kept.set(key, structuredClone(cut)),
+    put: async (key, entry) => void kept.set(key, structuredClone(entry)),
     get size() {
       return kept.size
     },

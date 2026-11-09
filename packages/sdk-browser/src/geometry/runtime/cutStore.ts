@@ -14,15 +14,32 @@ import {
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
 import { sdkWasmIdentity } from '../../wasm/sdkWasm.ts'
+import { entryDigest } from './cutDigest.ts'
 import { indexedDbCutStore } from './cutStoreIndexedDb.ts'
+
+/**
+ * The version of what shapes a kept cut beside the module that cuts it (`sdkWasmIdentity`) and the
+ * answer's layout (`PAGE_TASK_PROTOCOL`): the JavaScript that reads the module's answer into pages
+ * (`readCut`, `readPages`), builds the tree rays walk (`rayTracingTreeOf`) and an assembly's roots
+ * (`assembleRoots`). Bump it with any change to them that changes a cut: a cut kept under another
+ * version is another key, never read.
+ */
+export const CUT_STORE_VERSION = 1
+
+/** What the store keeps under a key: a cut, and the digest of the whole of it (`entryDigest`),
+ *  written with it and checked when it is read back. */
+export interface KeptCut {
+  readonly cut: PageCutPayload
+  readonly digest: number
+}
 
 /** Where cuts are kept, by key. */
 export interface CutStore {
-  /** What is kept under `key`, unread: the caller checks it reads as a cut. */
+  /** What is kept under `key`, unread: the caller checks it reads as a kept cut. */
   get(key: string): Promise<unknown>
-  /** Keeps `cut` under `key`. Resolves once the store holds its own copy — the caller may then
-   *  transfer the buffers — not once the copy is written. */
-  put(key: string, cut: PageCutPayload): Promise<void>
+  /** Keeps `kept` under `key`, in place of what was. Resolves once the store holds its own copy —
+   *  the caller may then transfer the buffers — not once the copy is written. */
+  put(key: string, kept: KeptCut): Promise<void>
 }
 
 let chosen: CutStore | null | undefined
@@ -37,31 +54,34 @@ export const cutStores = {
   },
 }
 
-/** The key a cut is kept under: the answer's layout (`PAGE_TASK_PROTOCOL`), the module that cut it,
- *  the task, and what it was made of: a change to any of them is another key, never a stale cut. */
+/** The key a cut is kept under: the answer's layout (`PAGE_TASK_PROTOCOL`), the store's version of
+ *  the JavaScript that shapes a cut (`CUT_STORE_VERSION`), the module that cut it, the task, and
+ *  what it was made of: a change to any of them is another key, never a stale cut. */
 const keyOf = async (op: string, source: ArrayBuffer) =>
-  `${PAGE_TASK_PROTOCOL}/${await sdkWasmIdentity()}/${op}/${await sha256Hex(source)}`
+  `${PAGE_TASK_PROTOCOL}/${CUT_STORE_VERSION}/${await sdkWasmIdentity()}/${op}/${await sha256Hex(source)}`
 
-/** True when `value` reads as a cut: its pages, each with its indices and its bytes, its groups and
- *  its culling. Its bytes are not hashed again: the origin's own store wrote them, and they never
- *  crossed a network — a page read over one is checked where it lands. */
-function readsAsCut(value: unknown): value is PageCutPayload {
-  const cut = value as Partial<PageCutPayload> | undefined
+/** True when `value` reads as a kept cut: a cut — its pages, each with its indices and its bytes,
+ *  its groups and its culling — and the digest it was written with, which the whole of it, read
+ *  back, still gives. */
+function readsAsKept(value: unknown): value is KeptCut {
+  const { cut, digest } = (value ?? {}) as Partial<KeptCut>
   return (
     Array.isArray(cut?.pages) &&
     Array.isArray(cut.groups) &&
     !!cut.culling &&
     cut.pages.every(
       (page) => page?.index instanceof Uint32Array && page.geometry instanceof Uint8Array,
-    )
+    ) &&
+    digest === entryDigest(cut)
   )
 }
 
 /**
- * The cut `op` makes of `source`: the one `store` kept under the same key when it reads, else
- * `make`'s, handed to `store`. A store that fails keeps nothing, and so does a thread that takes
- * no digest (no `crypto.subtle` off a secure origin): the cut never depends on either. No store,
- * no digest is taken.
+ * The cut `op` makes of `source`: the one `store` kept under the same key when it reads back whole
+ * (`readsAsKept`), else `make`'s, handed to `store` with its digest in place of what was kept —
+ * an entry damaged, or of another shape, is dropped so. A store that fails keeps nothing, and so
+ * does a thread that takes no digest (no `crypto.subtle` off a secure origin): the cut never depends
+ * on either. No store, no digest is taken.
  */
 export async function keptOrMade(
   op: string,
@@ -72,8 +92,8 @@ export async function keptOrMade(
   const key = store && (await keyOf(op, source).catch(() => null))
   if (!store || !key) return make()
   const kept = await store.get(key).catch(() => undefined)
-  if (readsAsCut(kept)) return kept
+  if (readsAsKept(kept)) return kept.cut
   const cut = await make()
-  await store.put(key, cut).catch(() => {})
+  await store.put(key, { cut, digest: entryDigest(cut) }).catch(() => {})
   return cut
 }

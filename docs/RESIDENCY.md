@@ -131,11 +131,15 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   the work the reads woke counted; the next waits a task (`servedTurns.ts`). Released with the last
   mesh and session that read them (`session/world/cuts.ts`).
 - A cut or a merged cell is kept from one opening to the next under the digests of the module that
-  cut it and of its packed triangles, in the task's own thread: unchanged triangles — a terrain
-  reopened — are read back, their pages' digests checked, never cut again
-  (`geometry/runtime/cutStore.ts`). In a browser the store is the origin's IndexedDB, the least
-  recently used out past `CUT_STORE_BYTES` (512 MiB, declared: a smaller store only cuts again
-  sooner; `cutStoreIndexedDb.ts`); a thread without IndexedDB keeps nothing.
+  cut it and of its packed triangles, and the version of the JavaScript that shapes a cut
+  (`CUT_STORE_VERSION`, bumped with any change to it), in the task's own thread: unchanged
+  triangles — a terrain reopened — are read back, the digest of the whole entry written with it
+  checked (`cutDigest.ts`, about 1 ms for 1.5 MB), never cut again; a damaged entry is cut again in
+  its place (`geometry/runtime/cutStore.ts`). In a browser the store is the origin's IndexedDB, the
+  least recently used out past `CUT_STORE_BYTES` (512 MiB, declared: a smaller store only cuts again
+  sooner; `cutStoreIndexedDb.ts`); a page of an older version holding the database open leaves the
+  cuts without the store until it lets go, a newer version is never blocked by this one, and a
+  connection closed is opened again; a thread without IndexedDB keeps nothing.
 - A streaming page is never a victim while a started or resident page depends on it. Visible-cluster
   list: 12 bytes a cluster.
 - The nine settings are world, session and render options; `explorer.setStreaming` changes them
