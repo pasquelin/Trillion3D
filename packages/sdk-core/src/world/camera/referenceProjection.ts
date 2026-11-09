@@ -3,6 +3,7 @@ import type { Camera } from './camera.ts'
 import {
   drawnView,
   orthographicProjection,
+  overscannedZoom,
   perspectiveProjection,
 } from '../../../../math/src/projection/camera.ts'
 
@@ -35,12 +36,12 @@ export function opticsProjection(
 }
 
 /**
- * `camera`'s projection (`opticsProjection`): the matrix a reader of `camera.projectionMatrix`
- * gets, the very doubles the engine draws with.
+ * `camera`'s projection (`opticsProjection`), its zoom widened by its overscan (`overscannedZoom`): the matrix a reader of
+ * `camera.projectionMatrix` gets, the very doubles the engine draws with.
  */
 export function referenceProjection(out: Matrix4, camera: Camera) {
-  const { fov, aspect, near, far, zoom } = camera
+  const { fov, aspect, near, far, zoom, overscan } = camera
   const box = camera.projection === 'orthographic' ? camera : null
-  opticsProjection(out.elements, fov, aspect, near, far, zoom, box)
+  opticsProjection(out.elements, fov, aspect, near, far, overscannedZoom(zoom, overscan), box)
   return out
 }

@@ -11,6 +11,7 @@ import { referenceProjection } from './referenceProjection.ts'
 import {
   DEFAULT_NEAR,
   drawnView,
+  overscannedZoom,
   perspectiveSlope,
 } from '../../../../math/src/projection/camera.ts'
 import {
@@ -52,6 +53,8 @@ export interface CameraParameters {
   aspect?: number
   /** Magnification: 2 shows everything twice as big. */
   zoom?: number
+  /** How much wider than its field the camera draws, from 0 to 1: each half side of the picture grows by that share. */
+  overscan?: number
   /** Left edge of an orthographic camera's view box. */
   left?: number
   /** Right edge of an orthographic camera's view box. */
@@ -66,7 +69,18 @@ export interface CameraParameters {
 }
 
 /** The optics a camera declares; a write redraws the frame, nothing more to call. */
-const OPTICS = ['fov', 'near', 'far', 'aspect', 'zoom', 'left', 'right', 'top', 'bottom'] as const
+const OPTICS = [
+  'fov',
+  'near',
+  'far',
+  'aspect',
+  'zoom',
+  'left',
+  'right',
+  'top',
+  'bottom',
+  'overscan',
+] as const
 type Optic = (typeof OPTICS)[number]
 
 /** The vertical field of view, in degrees, of a camera none was given: what a box is framed for by
@@ -82,25 +96,29 @@ export class Camera extends Object3D {
   readonly isCamera = true as const
   /** The optics' values, behind the properties of the same names. */
   readonly _optics: Record<Optic, number>
-  /** Field of view top to bottom, in degrees; a write redraws. */
+  /** Field of view top to bottom, in degrees; a write redraws. @defaultValue 50 */
   declare fov: number
-  /** Nearest distance drawn. */
+  /** Nearest distance drawn. @defaultValue 0.1 */
   declare near: number
   /** Farthest distance an orthographic camera draws; a perspective one draws to infinity (see
-   *  `CameraParameters.far`). */
+   *  `CameraParameters.far`). @defaultValue 2000 */
   declare far: number
-  /** Width over height of the picture. */
+  /** Width over height of the picture. @defaultValue 1 */
   declare aspect: number
-  /** Magnification of the view. */
+  /** Magnification of the view. @defaultValue 1 */
   declare zoom: number
-  /** Left edge of the orthographic box. */
+  /** Left edge of the orthographic box. @defaultValue -1 */
   declare left: number
-  /** Right edge of the orthographic box. */
+  /** Right edge of the orthographic box. @defaultValue 1 */
   declare right: number
-  /** Top edge of the orthographic box. */
+  /** Top edge of the orthographic box. @defaultValue 1 */
   declare top: number
-  /** Bottom edge of the orthographic box. */
+  /** Bottom edge of the orthographic box. @defaultValue -1 */
   declare bottom: number
+  /** How much wider than its field and its box the camera draws, from 0 to 1 (the reference's camera overscan): each half side of the
+   *  picture grows by that share, a perspective's field as an orthographic box, so the view shows more around the same centre at the
+   *  same size; its rays and its projection follow. A write redraws. @defaultValue 0 */
+  declare overscan: number
   private _fitAspect: boolean
   /** The view's plane and lists, replaced whole at each write (`ViewSet`). */
   private _set: ViewSet = NO_VIEW_SET
@@ -131,11 +149,12 @@ export class Camera extends Object3D {
       right: p.right ?? 1,
       top: p.top ?? 1,
       bottom: p.bottom ?? -1,
+      overscan: p.overscan ?? 0,
     }
     this._fitAspect = p.fitAspect ?? true
     listen(this.viewTarget, () => this._link?.pose(this))
   }
-  /** An orthographic box as high as declared and as wide as the picture's shape makes it. */
+  /** An orthographic box as high as declared and as wide as the picture's shape makes it. @defaultValue true */
   get fitAspect() {
     return this._fitAspect
   }
@@ -237,11 +256,16 @@ export class Camera extends Object3D {
     this.updateWorldMatrix(true, false)
     const m = this.matrixWorld
     if (this.projection === 'perspective') {
-      const t = perspectiveSlope(this.fov, this.zoom)
+      const t = perspectiveSlope(this.fov, overscannedZoom(this.zoom, this.overscan))
       out.origin.setFromMatrixPosition(m)
       out.direction.set(x * t * aspect, y * t, -1)
     } else {
-      const [cx, cy, w, h] = drawnView(this, aspect, this.zoom, view)
+      const [cx, cy, w, h] = drawnView(
+        this,
+        aspect,
+        overscannedZoom(this.zoom, this.overscan),
+        view,
+      )
       out.origin.set(cx + x * w, cy + y * h, 0).applyMatrix4(m)
       out.direction.set(0, 0, -1)
     }
