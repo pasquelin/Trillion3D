@@ -1,11 +1,12 @@
 /**
- * A camera as glTF's: a perspective one by its vertical field narrowed by its zoom, its near plane
+ * A camera as glTF's: a perspective one by the vertical field it draws (`perspectiveSlope`: its
+ * declared one, at least the engine's least, narrowed by its zoom), its near plane
  * and its picture's shape, and no far plane — the engine draws to infinity, which a glTF camera
  * without `zfar` says; an orthographic one by its box's half width and half height over its zoom
  * and its two planes. Both look down their node's `-z`, as the engine's do.
  */
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { DEG2RAD } from '../../../../../math/src/constants.ts'
+import { perspectiveSlope } from '../../../../../math/src/projection/camera.ts'
 import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
 import type { GltfNode } from './document.ts'
 import type { ExportContext } from './context.ts'
@@ -18,7 +19,7 @@ export function cameraOf(context: ExportContext, camera: Camera) {
       ? {
           type: 'perspective',
           perspective: {
-            yfov: 2 * Math.atan(Math.tan((fov * DEG2RAD) / 2) / zoom),
+            yfov: 2 * Math.atan(perspectiveSlope(fov, zoom)),
             znear: near,
             aspectRatio: aspect,
           },

@@ -11,7 +11,8 @@ import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { GltfWriter, type GltfDocument } from './document.ts'
 import { exportContext, type GltfSkipped } from './context.ts'
-import { exportedChildren, writeScene } from './nodes.ts'
+import { writeScene } from './nodes.ts'
+import { writtenChildren } from '../write.ts'
 import { packGlb } from './glb.ts'
 
 /** What `scene.exportGlb` and `scene.exportGltf` may be told; every field is optional. */
@@ -46,7 +47,7 @@ function collect(tops: readonly Object3D[]) {
   const found = new Set<Object3D>()
   const visit = (o: Object3D) => {
     found.add(o)
-    exportedChildren(o).forEach(visit)
+    writtenChildren(o).forEach(visit)
   }
   tops.forEach(visit)
   return found
@@ -57,7 +58,7 @@ function collect(tops: readonly Object3D[]) {
 async function documentOf(root: Object3D, options: GltfExportOptions) {
   root.updateWorldMatrix(true, true)
   options.camera?.updateWorldMatrix(true, false)
-  const tops = (root as { isScene?: boolean }).isScene ? exportedChildren(root) : [root]
+  const tops = (root as { isScene?: boolean }).isScene ? writtenChildren(root) : [root]
   const exported = collect(tops)
   const meshes = [...exported].filter((o) => (o as Mesh).isMesh) as Mesh[]
   await Promise.all(meshes.map((mesh) => mesh.geometry.loadVertices()))

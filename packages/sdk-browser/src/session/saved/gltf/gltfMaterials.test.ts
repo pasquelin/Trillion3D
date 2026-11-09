@@ -167,3 +167,22 @@ test('what glTF cannot hold is listed in skipped, by reason, and the rest writte
   assert.equal(json.meshes![1].primitives[0].material, undefined, 'a volume wears glTF default')
   assert.equal(json.nodes![2].mesh, undefined, 'the sprite node stays, bare')
 })
+
+test('a two-channel picture is embedded as RGB, its third channel zero, turned when flipped', async () => {
+  // 2 × 3 texels of two channels: (10·row + column, 100 + 10·row + column).
+  const data = new Uint8Array([0, 100, 1, 101, 10, 110, 11, 111, 20, 120, 21, 121])
+  const picture = new Texture({ data, width: 2, height: 3 }, 'data', 'rg')
+  picture.flipY = true
+  const { json, bin } = await exported(material.meshStandard({ map: picture }))
+  const [image] = json.images!
+  const view = json.bufferViews![image.bufferView!]
+  const { rgba } = decodePng(bin.subarray(view.byteOffset, view.byteOffset + view.byteLength))
+  const texel = (row: number, column: number) => [
+    10 * row + column,
+    100 + 10 * row + column,
+    0,
+    255,
+  ]
+  const rows = [2, 1, 0].flatMap((row) => [...texel(row, 0), ...texel(row, 1)])
+  assert.deepEqual(Array.from(rgba), rows)
+})
