@@ -8,6 +8,7 @@ import { coverFault, type RuleDag } from './cutRule.fixture.ts'
 import type { CutBackend } from './cutRuleBackends.fixture.ts'
 import { createCutReadiness } from './readiness.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
 
 /** The cut `develop` drew at full residency on `ruleDag(256)` before the view-bounded tables
  *  (b114cd29b): its size and the FNV-1a hash of its sorted page list, per
@@ -70,10 +71,7 @@ export function ruleChecks(dag: RuleDag) {
 
   function digest(pages: readonly number[]) {
     const text = [...pages].sort((a, b) => a - b).join(',')
-    let hash = 0x811c9dc5
-    for (let i = 0; i < text.length; i++)
-      hash = Math.imul(hash ^ text.charCodeAt(i), 16777619) >>> 0
-    return `${pages.length}:${hash.toString(16)}`
+    return `${pages.length}:${fnv1a(text).toString(16)}`
   }
 
   /** Forty frames, pages removed at random, the three invariants checked on each. */

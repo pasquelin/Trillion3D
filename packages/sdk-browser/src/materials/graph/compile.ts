@@ -42,6 +42,7 @@ import {
 } from './program.ts'
 import { mergeUses, noUses, type Derivatives, type SampleRead, type Uses } from './state.ts'
 import { compileOnce } from './compileOnce.ts'
+import { FNV1A_BASIS, fnv1aStep } from '../../../../math/src/scalar/textHash.ts'
 
 /** What the host gives to compile a graph. */
 export interface CompileOptions {
@@ -135,14 +136,14 @@ export interface CompiledGraph {
   readonly closures?: CompiledClosures
 }
 
-/** A word naming `text`, sixty-four bits: two sums of its characters that mix them differently, in
- *  base 36, seven digits each. */
+/** A word naming `text`, sixty-four bits: two sums of its characters that mix them differently —
+ *  the engine's text hash (`fnv1a`) and a second lane —, in base 36, seven digits each. */
 function hashOf(text: string) {
-  let a = 2166136261,
+  let a = FNV1A_BASIS,
     b = 0x9747b28c
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i)
-    a = Math.imul(a ^ c, 16777619)
+    a = fnv1aStep(a, c)
     b = Math.imul(b ^ c, 0x5bd1e995)
     b ^= b >>> 13
   }

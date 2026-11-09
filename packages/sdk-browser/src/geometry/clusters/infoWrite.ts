@@ -1,7 +1,7 @@
 import { materialWord, type MaterialTable } from '../../materials/table/materialTable.ts'
 import type { PageRec } from '../selection/types.ts'
 import { depthLayerUnits } from '../../../../sdk-core/src/lod/depthLayer.ts'
-import { createClusterHashes } from './hashes.ts'
+import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
 import {
   emptyGeometryBlock,
   rowGeometry,
@@ -56,8 +56,7 @@ export type InfoWritten = { words: Uint32Array; classKey: number }
  * which the GPU measures, is left zero.
  */
 export function createInfoWriter(resources: InfoResources) {
-  const hashes = createClusterHashes(),
-    block = emptyGeometryBlock(),
+  const block = emptyGeometryBlock(),
     words = new Uint32Array(CLUSTER_INFO_WORDS),
     floats = new Float32Array(words.buffer)
   const at = CLUSTER_INFO.at
@@ -78,7 +77,8 @@ export function createInfoWriter(resources: InfoResources) {
     words[at.pageOffset] = offsetWords
     words[at.indexCount] = indexCount
     words[at.vertexBase] = geo?.vertexBase ?? 0
-    words[at.clusterHash] = hashes.hashOf(rec.clusterId)
+    // Its colour seed in the views that tell clusters apart: no copy, no map, at each write.
+    words[at.clusterHash] = fnv1a(rec.clusterId)
     // Its surface's record (`PageInfo.material`); a float block's second UV set rides in its high
     // bit (`MATERIAL_SECOND_UV`).
     words[at.material] = materialWord(surface.rank, !!geo && !geo.quantized && !!geo.hasExtraUv)
