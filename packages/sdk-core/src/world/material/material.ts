@@ -27,6 +27,7 @@ import {
   TRANSLUCENT_MULTIPLE_SCATTERING_EXTINCTION_DEFAULT,
 } from '../../contracts/translucentObjectShadowOptions.ts'
 import { POST_PROCESS_MATERIAL_KIND } from './postProcessMaterial.ts'
+import { DECAL_MATERIAL_KIND } from './decalMaterial.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
 import { graphError } from './graph/valueType.ts'
@@ -241,11 +242,13 @@ export class Material {
     return false
   }
   /** The domain the material is authored in: a volume material (`material.volume`) is voxelised
-   *  into the fog's volume where its mesh stands and draws no surface.
-   *  @defaultValue 'surface'; a volume, light function or post-process material's own */
+   *  into the fog's volume where its mesh stands and draws no surface, a decal material
+   *  (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds.
+   *  @defaultValue 'surface'; a volume, light function, post-process or decal material's own */
   get domain(): MaterialDomain {
     if (this.kind === LIGHT_FUNCTION_MATERIAL_KIND) return 'lightFunction'
     if (this.kind === POST_PROCESS_MATERIAL_KIND) return 'postProcess'
+    if (this.kind === DECAL_MATERIAL_KIND) return 'deferredDecal'
     return this.kind === VOLUME_MATERIAL_KIND ? 'volume' : 'surface'
   }
   /** The emissive colour times its intensity, as three numbers. */

@@ -9,6 +9,7 @@ import { ParameterCollection, type CollectionValue } from './graph/collections.t
 import { GraphInstance } from './graph/instance.ts'
 import type { ParameterValue } from './graph/graph.ts'
 import { materialInstance, type MaterialInstance } from './materialInstance.ts'
+import { DECAL_MATERIAL_KIND } from './decalMaterial.ts'
 
 /** A member building one kind, with the values that kind starts from. */
 const kind =
@@ -80,7 +81,19 @@ export const material = {
    */
   postProcess: kind(POST_PROCESS_MATERIAL_KIND, { ...POST_PROCESS_DEFAULTS }),
   /**
-   * A new, empty material graph for `domain` — `'surface'`, `'lightFunction'`, `'volume'` or `'postProcess'` —: nodes
+   * A material of the decal domain (Unreal's deferred decal): its mesh draws no surface; the box of
+   * its geometry, placed by its pose, is projected along its `-z` onto the opaque surfaces inside
+   * it, before they are lit. Its graph (`material.graph('deferredDecal')`) gives the base colour,
+   * metalness, roughness and normal it lays over theirs and the emission it adds, each by its
+   * `opacity`; without one, it lays its `color` by its `opacity` and adds `emissive` times
+   * `emissiveIntensity`. `blending: 'alphaComposite'` lays outputs
+   * already multiplied by the opacity and no normal. It costs only the pixels its box covers on
+   * the screen, and nothing in a scene without one.
+   */
+  deferredDecal: kind(DECAL_MATERIAL_KIND, { transparent: true }),
+  /**
+   * A new, empty material graph for `domain` — `'surface'`, `'lightFunction'`, `'volume'`, `'postProcess'` or
+   * `'deferredDecal'` —: nodes
    * wired into the outputs the domain reads, compiled to the shader that computes them. A material
    * of that domain wears it with `{ graph }` (`material.lightFunction({ graph })`); its outputs then
    * replace the parameters they stand for. See `MaterialGraph`.

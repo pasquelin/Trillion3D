@@ -86,7 +86,7 @@ export const blendRadianceMarkShader = (
 ) =>
   cutBlendByPixel(
     wgslModule(
-      blendVertexWgsl(false, clipping, NO_VERTEX_WORDS, offsets),
+      blendVertexWgsl(false, clipping, NO_VERTEX_WORDS, offsets, graphs.length > 0),
       BLEND_MAPS_WGSL,
       radianceMarkStageWgsl(graphs),
       ...clipDirective(clipping),

@@ -121,13 +121,19 @@ fn blendUv(in:VSOut,g:BlendGrads,i:u32)->BlendUv{
 }
 `
 
+/** What tints a fragment's base sample: its colour lane — the material's colour and opacity times the
+ *  vertex's —, white for an item that wears a graph, whose lane carries the vertex colour its graph reads
+ *  (\`vertexWgsl.ts\`) and whose outputs take the place of the factors, as in the opaque resolve. A module
+ *  without graphs reads the lane itself. */
+const BLEND_TINT_GRAPHS = `fn blendTint(in:VSOut)->vec4f{return select(in.color,vec4f(1.0),materialGraphOf(in.${WORDS.material})!=0u);}`
+
 /** The base sample, its opacity and the coverage test, and the graph's tile request. */
 const blendBaseText = (
   graphs?: BlendGraphs,
 ) => `/** The base map's sample: the colour, and the alpha the coverage test reads. */
 fn blendBase(in:VSOut,g:BlendGrads)->vec4f{${graphs ? 'if(g.graph.id!=0u){return vec4f(g.graph.rgb,g.graph.opacity);}' : ''}let c=blendUv(in,g,${WRAP_MAP.base}u);return colorSample(in.ids.x,c.uv,c.ddx,c.ddy,blendSampled(in));}
-/** The fragment's opacity: what the alpha test compares and the stage writes. */
-fn blendAlpha(in:VSOut,base:vec4f)->f32{return base.w*in.color.w;}
+${graphs ? `${BLEND_TINT_GRAPHS}\n` : ''}/** The fragment's opacity: what the alpha test compares and the stage writes. */
+fn blendAlpha(in:VSOut,base:vec4f)->f32{return base.w*${graphs ? 'blendTint(in)' : 'in.color'}.w;}
 fn blendKeeps(in:VSOut,base:vec4f,front:bool)->bool{
  return !(blendAlpha(in,base)<in.alphaAo.x||facingDiscarded(in.${WORDS.material}>>${FACING_SHIFT}u,front));
 }
@@ -169,7 +175,7 @@ fn blendSurface(in:VSOut,front:bool,g:BlendGrads,base:vec4f)->BlendSurface{
  let face=select(-1.0,1.0,front);
  // A sky surface is opaque wherever it is kept: its cutout (blendKeeps) reads the base alpha, the layer it writes does not.
  let alpha=select(blendAlpha(in,base),1.0,${materialFlagOf('sky')});
- ${graphs?.model ? 'var' : 'let'} rgb=in.color.xyz*base.xyz;
+ ${graphs?.model ? 'var' : 'let'} rgb=${graphs ? 'blendTint(in)' : 'in.color'}.xyz*base.xyz;
 ${graphs?.model ? UNLIT_GRAPH_RGB : ''} var roughTexel=1.0;var metalTexel=1.0;var aoTexel=1.0;
  if(in.maps.x!=0u){let c=blendUv(in,g,${WRAP_MAP.rough}u);roughTexel=dataSample(in.maps.x,c.uv,c.ddx,c.ddy,sampled).g;}
  if(in.maps.y!=0u){let c=blendUv(in,g,${WRAP_MAP.metal}u);metalTexel=dataSample(in.maps.y,c.uv,c.ddx,c.ddy,sampled).b;}

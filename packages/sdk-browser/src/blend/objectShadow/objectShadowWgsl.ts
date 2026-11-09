@@ -119,7 +119,7 @@ export const blendObjectShadowShader = (
     : undefined
   return cutBlendByPixel(
     wgslModule(
-      blendVertexWgsl(false, clipping, words ?? OBJECT_SHADOW_VERTEX, offsets),
+      blendVertexWgsl(false, clipping, words ?? OBJECT_SHADOW_VERTEX, offsets, graphs.length > 0),
       BLEND_MAPS_WGSL,
       objectShadowStageWgsl(graphs, words),
       ...clipDirective(clipping),
