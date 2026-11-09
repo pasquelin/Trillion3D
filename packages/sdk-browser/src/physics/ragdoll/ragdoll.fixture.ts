@@ -131,8 +131,8 @@ function humanoidAsset(): RagdollAsset {
   return { parts }
 }
 
-/** A world of ground and ragdolls, as a session keeps them, stepped on the committed module in place
- *  of the worker: a frame, then one fixed step, then its tick. */
+/** A world of ground and ragdolls, as a session keeps them, stepped on the committed module in
+ *  place of the worker: a frame, then one fixed step, then its tick. */
 export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number } = {}) {
   const scene = new Group()
   let dirty = true
