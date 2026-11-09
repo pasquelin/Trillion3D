@@ -1,0 +1,192 @@
+# Sound
+
+A world hears its scene through its listener (`world.listener`): sounds placed on nodes
+(`object.sound`), placed by the engine at each drawn frame round the listener's camera or node, faded
+by their attenuation, muffled by what stands between them and the listener, mixed by their class and
+the audio volumes they stand in, and held, paced and sought on the world's sound clock. It is the
+reference editor's audio engine (`UAudioComponent`, `FSoundAttenuationSettings`, `USoundConcurrency`,
+`AAudioVolume`) on the Web Audio API.
+
+**Nothing of it runs before a world plays a sound.** The listener and the two node classes are all
+the CDN core holds; the audio family (`audio/audioCode.ts`) is a chunk of its own, fetched by the
+first sound a world plays or the first file `loader.sound` decodes, which also makes the page's one
+`AudioContext`. A browser holds that context until the page is first touched: the engine resumes it
+at the first press, key or touch, and the sounds asked before then start from where they were asked.
+A world whose sounds do not play runs no hook at its frames.
+
+```js
+const hum = await loader.sound('generator-hum.ogg');
+const generator = object.sound(hum, { loop: true, attenuation: { radius: 2, falloffDistance: 30 } });
+machine.add(generator); // plays as soon as `machine` is in the scene (`autoplay`)
+world.listener.node = hero.getObjectByName('head'); // heard from the head, not the camera
+```
+
+## The listener
+
+| Field | Default | What it does |
+| - | - | - |
+| `node` | `null`, the camera | the node whose place and turn the sounds are heard from; its `-z` ahead, `+y` up |
+| `volume` | 1 | the level of everything the world plays |
+| `paused` | `false` | holds every sound where it stands in its buffer (`ui` sounds play on): a game's pause |
+| `timeScale` | 1 | the pace and pitch of every sound but the `ui` ones; 0 stands still like `paused` |
+| `maxVoices` | 32 | sounds played at once; the quietest of the lowest priority past it are held virtual |
+| `occlusionTraces` | 8 | occlusion traces asked a frame at most |
+| `hrtf` | `false` | places the sounds by the head's response (finer, dearer) instead of equal power |
+| `time` | 0 | the world's sound clock, seconds (read only) |
+
+`mixClass(name, { volume, pitch, fadeTime })` mixes every sound whose `soundClass` is `name`: its
+level eased over `fadeTime` seconds, its pitch at once. `trace(from, to)` is the line-of-sight query
+([Occlusion](#occlusion)). Two worlds of a page mix apart: each has its own master, buses and reverbs,
+and its own listener; they meet at the speakers.
+
+## Sounds
+
+`object.sound(buffer, options)` makes a `Sound`, a node: added under any node it stands where that
+node stands, and the engine places it at each drawn frame where its node or the listener moved, the
+page copying nothing. Taken off the scene it stops; destroyed, it lets everything go.
+
+| Field | Default | What it does |
+| - | - | - |
+| `buffer` | the one given | the samples; set while playing, it starts again from the new ones' start |
+| `autoplay` | `true` | starts as soon as it enters a world, as an `AudioComponent`'s auto activation |
+| `loop` | `false` | plays again from its start once at its end |
+| `volume` | 1 | the level's multiplier |
+| `pitch` | 1 | the speed's and pitch's multiplier, 0.125 to 4 |
+| `paused` | `false` | holds it where it stands, to go on from there |
+| `ui` | `false` | plays through the world's pause, at the world's pace whatever its `timeScale` |
+| `priority` | 1 | how much it matters when the voices run out, 0 to 100 |
+| `doppler` | 0 | how strongly its pitch follows its speed and the listener's (1: the air's) |
+| `soundClass` | `''` | the class it is mixed by (`listener.mixClass`) |
+| `occlusionInterval` | 0.1 | seconds between two occlusion traces |
+| `attenuation` | `{}`, every default | `SoundAttenuation`; `null` hears it in the middle of the head, at its level |
+| `concurrency` | `null` | `SoundConcurrency`: the group it plays in |
+
+`play(offset = 0)`, `stop()`, `seek(offset)`, `fadeIn(seconds, level = 1, offset = 0)`,
+`fadeOut(seconds, level = 0)` (then stopped), `adjustVolume(seconds, level)` (playing on);
+`playing` and `time` (seconds into the buffer, a loop's wrapped) are read only. A start asked out of
+every world waits for one: the sound plays once it enters. A field written — `volume`, `pitch`,
+`paused`, `loop`, `soundClass`, `attenuation` — is heard at once, with no frame drawn; a field of the
+attenuation object written in place is heard at the next frame that moves the sound or the
+listener: write a whole object to hear it now.
+
+`loader.sound(url)` fetches and decodes an audio file (WAV, Ogg, MP3: what the browser reads) on the
+page's one context.
+
+## Attenuation
+
+`SoundAttenuation` holds the reference editor's attenuation settings in metres, degrees, seconds and
+hertz, every field optional:
+
+- **Volume**: `attenuate`, `shape` (`sphere`, `capsule` along the node's `+y`, `box` along its axes,
+  `cone` toward its `-z`, with `coneAngle`, `coneFalloffAngle`, `coneOffset`, `coneSphereRadius`,
+  `coneSphereFalloff`), `radius`, `halfHeight`, `extent`, `falloffDistance` and `curve` (`linear`,
+  `logarithmic`, `inverse`, `logReverse`, `naturalSound` with `dbAtMax` and `falloffMode`, `custom`
+  with `customCurve`), each evaluated as `AttenuationEval` does; a box is silent past its falloff
+  whatever its curve.
+- **Spatialization**: `spatialize`; a Web Audio panner places the sound in the listener's frame, its
+  own distance model off (the level is worked out above).
+- **Air absorption**: `airAbsorption`, a low-pass closing from `lpfFrequencyAtMin` to
+  `lpfFrequencyAtMax` between `lpfDistanceMin` and `lpfDistanceMax` past the shape's first extent, in
+  a line or on the log scale (`logFrequencyScaling`).
+- **Occlusion**: `occlusion`, `occlusionVolume`, `occlusionLowPass`, `occlusionInterpolation`.
+- **Reverb send**: `reverbSend`, from `reverbWetLevelMin` to `reverbWetLevelMax` between
+  `reverbDistanceMin` and `reverbDistanceMax`.
+- **Listener focus**: `focus`, in focus within `focusAzimuth` of the listener's forward, out of it
+  past `nonFocusAzimuth`: `focusVolume`/`nonFocusVolume`, `focusDistanceScale`/`nonFocusDistanceScale`,
+  `focusPriorityScale`/`nonFocusPriorityScale`.
+
+A sound with a Doppler intensity (`doppler`) takes the reference's Doppler node: its pitch times
+`1 / (1 - v / 330)`, `v` its speed toward the listener less the listener's away, both read from where
+they stood a frame before; back at its own pitch once neither moves.
+
+## The clock, the pause and a sequence
+
+A sound's time is kept on the audio clock — its offset into the buffer, moving at its rate while it
+plays —, never on the frames: a pause, a seek, a voice given back resume it on the sample it left.
+`world.listener.paused` holds every sound of the world but the `ui` ones; `timeScale` paces them and
+their pitch (0.5: slow motion, an octave down); `time` is the world's sound clock, the audio
+hardware's seconds since the world's first sound, times `timeScale`, still while paused.
+
+**A sequencer track drives a `Sound` as its voice**, made with `autoplay: false` on the node the track
+binds (or on the scene with `attenuation: null` for a 2D sound):
+
+| Track does | Call | What the engine does |
+| - | - | - |
+| the head enters the section | `sound.play(offset)` | starts `offset` seconds into the buffer now |
+| the head jumps (a seek, a loop) | `sound.seek(offset)` | restarts its source exactly at `offset`, now |
+| the head leaves the section | `sound.stop()` | stops it |
+| each frame | `sound.volume = v`, `sound.pitch = p` | written to its nodes only where they changed; no allocation |
+| desync check | `sound.time` | seconds into the buffer now, to re-seek past a tolerance |
+| the game pauses or slows | `world.listener.paused`, `world.listener.timeScale` | every sound held or paced, the track's included |
+
+A `Sound` thus satisfies `{ play(offset): void; stop(): void; seek(offset): void; volume: number; pitch: number; readonly time: number }`
+with no adapter. The Doppler shift is not counted in `time`: a track that seeks past a tolerance
+takes it back.
+
+## Occlusion
+
+A sound whose attenuation asks `occlusion` is traced every `occlusionInterval` seconds from its place
+to the listener's, as `CheckOcclusion` does, ignoring the node it hangs on (its owner): at most
+`listener.occlusionTraces` traces a frame, the sounds due taken in turn from where the last frame
+stopped, and only those audible or occluded. A trace answers a frame or so later: its first answer is
+heard at once, a change after it eased over `occlusionInterpolation`.
+
+`world.listener.trace(from, to)` is the query the sounds ask, open to the page: what first blocks the
+line, `{ object, distance }`, or `null` when clear. Every line asked in one tick goes in one batch:
+
+- **the physics running**: one scene query of the physics' worker for all of them, on the visibility
+  channel, every channel blocked — a body that overlaps or ignores visibility (a pane of glass, a
+  hedge set so) lets the line through, a body that blocks it stops it;
+- **otherwise**: the engine's ray query on what the world draws (`Engine.castRay`, every ray of a tick
+  in one dispatch), where a blended, transmissive or cut-out surface lets the line through (the next
+  cast starts past it, four surfaces at most) and any other stops it.
+
+## Concurrency and voices
+
+Sounds carrying one `SoundConcurrency` object form a group: `maxCount` (16) play at once, `rule`
+(`stopFarthestThenOldest`; `preventNew`, `stopOldest`, `stopFarthestThenPreventNew`,
+`stopLowestPriority`, `stopQuietest`, `stopLowestPriorityThenPreventNew`) names who gives way,
+`limitToOwner` counts per node the sounds hang on, `retriggerTime` refuses a start too soon after the
+group's last. Past `listener.maxVoices`, and whenever a sound is out of earshot, the sounds of lowest
+priority times loudness are held virtual: their source stops, their time runs on, and they come back
+where they would be once they rank again.
+
+## Audio volumes
+
+`object.audioVolume(reverb, zone)` makes an `AudioVolume`: a unit cube centred on its node, stretched
+by its scale. Where volumes overlap, the enabled one of highest `priority` holds a point.
+
+- **Its walls** (`SoundAmbientZone`, `HandleInteriorVolumes`): the listener inside hears the sounds
+  outside at `exteriorVolume` through `exteriorLPF`; outside, it hears the sounds inside at
+  `interiorVolume` (times its own volume's exterior) through `interiorLPF`; each eased over its time.
+- **Its reverb** (`SoundReverb`), heard while the listener stands in it, brought in and out over its
+  `fadeTime`: early reflections — a feedback delay network of four lines whose lengths the engine
+  takes from the volume's own box (its three sizes and their mean over the speed of sound), mixed by a
+  Householder matrix, each through a low-pass of `gainHF`, `reflectionsDelay` after the direct sound,
+  at `reflectionsGain` — then the late tail, a convolution with an impulse response drawn from
+  `decayTime`, `decayHFRatio`, `density`, `diffusion` and `airAbsorptionGainHF`, `lateDelay` later, at
+  `lateGain`; all at `gain`, mixed at `volume`. A resized volume's early lines follow its size.
+
+## Costs
+
+The audio pass runs after each drawn frame and allocates nothing but its occlusion traces: one world
+version read per playing sound; a sound heard again only where its node, the listener or a volume
+moved; the voices ranked only where one was heard. A world that draws no frame runs nothing; a still
+frame writes no parameter. Measured in Node on a fake context (`bench/perf/browser/audio-frame.perf.ts`,
+64 sounds, the median over the same frame of a twin world with none, two runs): a still frame 5 to
+7 µs, every sound moved 45 µs, the listener moved 46 µs, the listener moved with every sound
+occluded and 8 traces a frame 45 to 49 µs — under 0.8 µs a sound heard again. A browser's audio
+parameters cost more to write than the fake's: the writes are made only where a value changed.
+The Web Audio graph is a source, three gains, a filter and a panner a playing sound, made at its
+start; a sound held (paused, or virtual past `maxVoices` or out of earshot) runs no source. A reverb
+is made the first time the listener stands in its volume, and cut off the sends once it faded out:
+the audio thread runs the reverb of the volume the listener stands in, and the one fading out.
+
+## Left out
+
+The reference editor's sound cues and MetaSounds, its submixes and effect chains, its sound mixes beyond a
+class's level and pitch, the non-spatialized radius and stereo spread, the high-pass of the air
+absorption and its custom curves, the priority attenuation, the concurrency's volume scaling, a
+listener attenuation override, an occlusion amount from several hits, and sources other than decoded
+buffers (an oscillator, a media element) are not built. A buffer is decoded whole: a long music file
+takes its full size in memory.

@@ -140,3 +140,6 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 
 ## Hair strands: debug views
 [sdk/hair-strands-debug-views.md](sdk/hair-strands-debug-views.md)
+
+## Sound
+[sdk/sound.md](sdk/sound.md): The listener · Sounds · Attenuation · The clock, the pause and a sequence · Occlusion · Concurrency and voices · Audio volumes · Costs

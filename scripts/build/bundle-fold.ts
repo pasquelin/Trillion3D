@@ -38,6 +38,7 @@ export const FAMILY_MODULES = {
   graphPreview: ['sdk-browser/src/materials/graph/preview/previewRun.js'],
   splineMesh: ['sdk-browser/src/api/splineMeshCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
+  audio: ['sdk-browser/src/audio/audioCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

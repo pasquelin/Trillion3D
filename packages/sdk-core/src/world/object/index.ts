@@ -7,6 +7,9 @@ import { Sprite } from './sprite.ts'
 import { WaterExclusionVolume } from './waterExclusionVolume.ts'
 import { cloneObject } from './clone.ts'
 import { instancesOf } from './instances.ts'
+import { Sound, type SoundBuffer, type SoundOptions } from './sound.ts'
+import { AudioVolume } from './audioVolume.ts'
+import type { SoundAmbientZone, SoundReverb } from './soundSettings.ts'
 
 /** A mesh reading its geometry as `primitive`, in the material kind a page gets by default. */
 const reading =
@@ -103,6 +106,28 @@ export const object = {
     const volume = new WaterExclusionVolume()
     volume.mode = mode
     volume.bodies = bodies.slice()
+    return volume
+  },
+  /**
+   * A sound placed on the node it is added under, heard by the world's listener from where it
+   * stands (`Sound`): it starts as soon as it is in a world's scene, unless `autoplay` is false.
+   * @param buffer - The samples it plays (`loader.sound`).
+   * @param options - Its fields: `loop`, `volume`, `pitch`, `attenuation` (`null`: heard in the
+   *  middle of the head wherever it stands), `autoplay`… each left out keeps its default.
+   * @example const bell = object.sound(await loader.sound('bell.ogg'), { loop: true }); tower.add(bell);
+   */
+  sound: (buffer: SoundBuffer, options?: SoundOptions) => new Sound(buffer, options),
+  /**
+   * A room of sound (`AudioVolume`): a unit cube centred on the node, stretched by its scale, whose
+   * reverb the listener inside hears and whose walls muffle what crosses them.
+   * @param reverb - Its reverb (`SoundReverb`), `null` for none; every default when left out.
+   * @param zone - What its walls do to the sounds crossing them (`SoundAmbientZone`).
+   * @example const hall = object.audioVolume({ decayTime: 3 }); hall.scale.set(20, 8, 30); world.scene.add(hall);
+   */
+  audioVolume: (reverb: SoundReverb | null = {}, zone: SoundAmbientZone = {}) => {
+    const volume = new AudioVolume()
+    volume.reverb = reverb
+    volume.zone = zone
     return volume
   },
 }

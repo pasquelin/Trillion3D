@@ -9,13 +9,27 @@ import { createParticleSet } from '../../particles/emitterSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampCause } from '../../diagnostic/why/record.ts'
 import { pageHidden, watchPageLeave } from './pageLeave.ts'
+import { WorldListener } from '../../audio/listener.ts'
+import { playSoundsThrough } from '../../../../sdk-core/src/world/object/sound.ts'
+
+/** The world's listener (`world.listener`), made idle — nothing of the sound runs before a sound
+ *  plays —, and filed under its scene's link, the runtime's: the sounds and audio volumes entering
+ *  the scene ask it (`playSoundsThrough`). */
+function worldListener({ scene, frames, state, physics, runtime }: WorldParts) {
+  const engine = () => runtime.explorer?.engine
+  const camera = () => state.camera
+  const listener = new WorldListener({ camera, frames, physics: physics.session, engine })
+  if (scene._link) playSoundsThrough(scene._link, listener._player)
+  return listener
+}
 
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
 export function worldMethods(parts: WorldParts) {
   const { canvas, frames, pools, state, invalidate, diagnostic, switches } = parts
   const { runtime, physics, ahead, live } = parts
-  const dispose = worldDisposal(parts)
+  const listener = worldListener(parts)
+  const dispose = worldDisposal(parts, listener)
   return {
     /** Bodies, gravity and time of the physics (Jolt, in a worker). */ physics: physics.handle,
     /** The world's memory pools, read and set in bytes, and the physics envelopes. */
@@ -28,6 +42,7 @@ export function worldMethods(parts: WorldParts) {
       invalidate,
     }),
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
+    /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
     ...worldMaterialMethods(live, invalidate),
     /** The object a canvas point or a world ray meets, and a node reached by its name
      *  (`worldSceneMethods`): the world's methods over the nodes of its scene. */
@@ -74,12 +89,13 @@ export function worldMethods(parts: WorldParts) {
 /** The world's disposal, which stops the watch of its page (`pageLeave.ts`): hidden a while, the
  *  world closes its session — its GPU memory given back — and opens it again once the page is
  *  shown (`openSession`); unloaded, the world is disposed. */
-function worldDisposal(parts: WorldParts) {
+function worldDisposal(parts: WorldParts, listener: WorldListener) {
   const { frames, pools, state, diagnostic, runtime, physics, controls } = parts
   function dispose() {
     if (state.disposed) return
     state.disposed = true
     stopLeave()
+    listener._dispose()
     for (const part of [parts.views, controls, physics, runtime, parts.switches]) part.dispose()
     pools.pageCache.clear()
     diagnostic.close()

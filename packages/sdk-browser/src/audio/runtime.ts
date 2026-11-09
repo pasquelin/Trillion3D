@@ -1,0 +1,329 @@
+import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { Sound } from '../../../sdk-core/src/world/object/sound.ts'
+import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume.ts'
+import type { FrameInfo } from '../session/world/frames/frames.ts'
+import type { PhysicsSession } from '../physics/session/session.ts'
+import type { Engine } from '../session/engine/types.ts'
+import { createMix, type SoundClassMix } from './mix.ts'
+import { Rooms } from './rooms.ts'
+import { createTracer, type TracePoint } from './trace.ts'
+import { createEars, hear, readEars } from './hearing.ts'
+import { traceOcclusion } from './occlusion.ts'
+import { admitted, rankVoices } from './concurrency.ts'
+import { HOLD, Voice } from './voice.ts'
+import { createClock } from './clock.ts'
+import { clamp } from '../../../math/src/scalar/reals.ts'
+
+/** What the world's listener holds that the audio family reads (`world.listener`). */
+export type ListenerState = {
+  node: Object3D | null
+  volume: number
+  paused: boolean
+  timeScale: number
+  maxVoices: number
+  occlusionTraces: number
+  hrtf: boolean
+}
+
+/** What a world's audio is made with: the page's context, the listener's state, the world's audio
+ *  volumes, its camera, frames, physics and engine. */
+export type AudioNeeds = {
+  context: BaseAudioContext
+  state: ListenerState
+  volumes: readonly AudioVolume[]
+  camera: () => Object3D
+  frames: { add(hook: (frame: FrameInfo) => void): () => void }
+  physics: () => PhysicsSession | null
+  engine: () => Engine | undefined
+}
+
+/** Seconds after a frame with a Doppler shift that a still world takes every voice back to its
+ *  own pitch: a frame always comes while anything moves. */
+const DOPPLER_REST = 0.1
+
+const isSound = (node: Object3D): node is Sound => (node as Sound).isSound === true
+const isVolume = (node: Object3D): node is AudioVolume =>
+  (node as AudioVolume).isAudioVolume === true
+const spatialOf = (sound: Sound) => !!sound.attenuation && sound.attenuation.spatialize !== false
+
+/**
+ * ONE WORLD'S SOUND, made by its first sound: its mix, rooms and line-of-sight queries on the page's
+ * one context; its voices started, held, sought, faded and stopped as its sounds ask; and its one
+ * pass at each drawn frame (`pass`), which hears again only the voices whose node or listener moved
+ * — none in a still world, so a scene that draws nothing costs nothing —, traces the occlusions due
+ * within their budget, and ranks the voices against `maxVoices`.
+ */
+export class WorldAudio {
+  private readonly context: BaseAudioContext
+  private readonly state: ListenerState
+  private readonly volumes: readonly AudioVolume[]
+  private readonly mix
+  private readonly rooms: Rooms
+  private readonly tracer
+  private readonly clock
+  private readonly ears = createEars()
+  /** The voices playing, held or virtual, and each sound's. */
+  private readonly voices: Voice[] = []
+  private readonly bySound = new Map<Sound, Voice>()
+  private order = 0
+  private cursor = 0
+  private roomsMoved = true
+  /** The listener moved between two frames, read outside the pass (`glance`). */
+  private listenerMoved = false
+  private rest: ReturnType<typeof setTimeout> | undefined
+  private readonly stopFrames: () => void
+  private readonly needs: AudioNeeds
+  constructor(needs: AudioNeeds) {
+    this.needs = needs
+    this.context = needs.context
+    this.state = needs.state
+    this.volumes = needs.volumes
+    this.mix = createMix(this.context)
+    this.mix.setVolume(this.state.volume)
+    this.rooms = new Rooms(this.context, this.mix.master, this.mix.reverb)
+    this.tracer = createTracer(needs.physics, needs.engine)
+    this.clock = createClock(this.context)
+    this.stopFrames = needs.frames.add((frame) => this.pass(frame))
+  }
+  private worldHolds(sound: Sound) {
+    const { paused, timeScale } = this.state
+    return !sound.ui && (paused || timeScale === 0) ? HOLD.world : 0
+  }
+  private rateOf(voice: Voice) {
+    const sound = voice.sound
+    const pitch = clamp(sound.pitch, 0.125, 4) * this.mix.pitchOf(sound.soundClass)
+    return pitch * (sound.ui ? 1 : this.state.timeScale) * voice.doppler
+  }
+  /** Reads the listener outside a frame: a move it finds is kept for the next frame's pass, which
+   *  then hears every voice again, not only the one heard now. */
+  private glance() {
+    if (this.listen(0)) this.listenerMoved = true
+  }
+  /** Drops the voices that ended since the last look, in place. */
+  private compact() {
+    const voices = this.voices
+    let kept = 0
+    for (let k = 0; k < voices.length; k++) if (!voices[k].ended) voices[kept++] = voices[k]
+    voices.length = kept
+  }
+  /** The voices ranked against `maxVoices`, the ended ones dropped first. */
+  private rank() {
+    this.compact()
+    rankVoices(this.voices, this.state.maxVoices)
+  }
+  /** Reads the listener and the volume it stands in; whether it or the rooms moved. */
+  private listen(delta: number) {
+    const ears = this.ears,
+      moved = readEars(ears, this.state.node ?? this.needs.camera(), delta)
+    if (!moved && !this.roomsMoved) return false
+    const at = ears.at
+    const room = this.volumes.length ? this.rooms.at(this.volumes, at[0], at[1], at[2]) : null
+    if (room !== ears.room || this.roomsMoved) this.rooms.hear(room)
+    ears.room = room
+    return true
+  }
+  /** Hears `voice` now, `delta` seconds after its last place, and paces it. */
+  private readonly heardNow = (voice: Voice, delta = 0) => {
+    voice.sound.updateWorldMatrix(true, false)
+    voice.version = voice.sound._worldVersion
+    hear(voice, this.ears, this.rooms, this.volumes, delta)
+    voice.setRate(this.rateOf(voice))
+  }
+  /** A trace changed what blocks `voice`: heard again, the voices ranked by their new loudness. */
+  private readonly occlusionMoved = (voice: Voice) => {
+    this.heardNow(voice)
+    this.rank()
+  }
+  /** A voice ended: its sound plays no more; the list drops it at its next look (`compact`), so
+   *  no walk of it skips a voice. */
+  private readonly ended = (voice: Voice) => {
+    if (this.bySound.get(voice.sound) !== voice) return
+    this.bySound.delete(voice.sound)
+    voice.sound._voice = null
+  }
+  /** Plays the start `sound` holds (`_start`): a voice made, heard, let in by its concurrency, its
+   *  fade begun, started at its offset with the holds its pause and the world's give it. */
+  play(sound: Sound) {
+    const start = sound._start,
+      buffer = sound.buffer as AudioBuffer | null
+    sound._start = null
+    this.bySound.get(sound)?.finish()
+    if (!start || !buffer || !sound._player) return
+    const outputs = {
+      bus: this.mix.busOf(sound.soundClass),
+      reverb: this.mix.reverb,
+      hrtf: this.state.hrtf,
+    }
+    const voice = new Voice(this.context, sound, buffer, this.order++, outputs, this.ended)
+    this.glance()
+    this.heardNow(voice)
+    this.compact()
+    if (!admitted(this.voices, voice, this.context.currentTime)) return voice.finish()
+    this.voices.push(voice)
+    this.bySound.set(sound, voice)
+    sound._voice = voice
+    voice.faderLevel = start.fade > 0 ? 0 : start.level
+    voice.fader.gain.value = voice.faderLevel
+    if (start.fade > 0) voice.fade(start.fade, start.level, false)
+    const holds = (sound.paused ? HOLD.paused : 0) | this.worldHolds(sound)
+    voice.start(start.offset, this.rateOf(voice), holds)
+    this.rank()
+  }
+  /** Every voice heard again now: the listener or the rooms changed outside a frame. */
+  private hearAll() {
+    this.glance()
+    this.compact()
+    for (let k = 0; k < this.voices.length; k++) this.heardNow(this.voices[k])
+    this.roomsMoved = false
+    this.rank()
+  }
+  /** THE PASS OF A DRAWN FRAME: the listener read; each voice whose fade out ran out or whose
+   *  virtual time passed its end stopped; each whose node or listener moved heard again, the others
+   *  back at their own pitch; the voices ranked where any changed; the occlusions due traced.
+   *  Allocates nothing but the traces. */
+  pass(frame: FrameInfo) {
+    const voices = this.voices
+    this.compact()
+    if (!voices.length) return
+    if (this.volumes.length && this.rooms.moved(this.volumes)) this.roomsMoved = true
+    const now = this.context.currentTime,
+      moved = this.listen(frame.delta) || this.listenerMoved
+    this.roomsMoved = this.listenerMoved = false
+    let shifted = false,
+      changed = false
+    for (let k = voices.length - 1; k >= 0; k--) {
+      const voice = voices[k],
+        sound = voice.sound
+      const late =
+        voice.holds === HOLD.virtual && !sound.loop && voice.time() >= voice.buffer.duration
+      if (voice.stopAt <= now || late) {
+        voice.finish()
+        changed = true
+        continue
+      }
+      sound.updateWorldMatrix(true, false)
+      if (moved || sound._worldVersion !== voice.version) {
+        this.heardNow(voice, frame.delta)
+        changed = true
+      } else if (voice.doppler !== 1) {
+        voice.doppler = 1
+        voice.setRate(this.rateOf(voice))
+      }
+      shifted ||= voice.doppler !== 1
+    }
+    if (changed) this.rank()
+    const { ears, tracer, cursor, occlusionMoved } = this
+    const budget = this.state.occlusionTraces
+    this.cursor = traceOcclusion(voices, cursor, ears, tracer, budget, now, occlusionMoved)
+    clearTimeout(this.rest)
+    if (shifted) this.rest = setTimeout(() => this.stillDoppler(), DOPPLER_REST * 1000)
+  }
+  /** No frame came since a Doppler shift: nothing moves, every voice at its own pitch. */
+  private stillDoppler() {
+    for (const voice of this.voices) {
+      voice.doppler = 1
+      voice.setRate(this.rateOf(voice))
+    }
+  }
+  /** A sound or an audio volume entered the world: a sound to autoplay starts, a volume is heard. */
+  entered(node: Object3D) {
+    if (isVolume(node)) {
+      this.roomsMoved = true
+      return this.hearAll()
+    }
+    if (!isSound(node)) return
+    if (node.autoplay && !node._start && !this.bySound.has(node))
+      node._start = { offset: 0, fade: 0, level: 1 }
+    this.play(node)
+  }
+  /** It left: a sound stops, a volume's reverb goes. */
+  left(node: Object3D) {
+    if (isSound(node)) {
+      node._start = null
+      return this.bySound.get(node)?.finish()
+    }
+    if (!isVolume(node)) return
+    this.rooms.forget(node)
+    this.roomsMoved = true
+    this.hearAll()
+  }
+  stop(sound: Sound) {
+    this.bySound.get(sound)?.finish()
+  }
+  seek(sound: Sound, offset: number) {
+    const voice = this.bySound.get(sound)
+    voice?.seek(offset)
+    return !!voice
+  }
+  fade(sound: Sound, seconds: number, level: number, stop: boolean) {
+    const voice = this.bySound.get(sound)
+    if (!voice) return false
+    voice.fade(seconds, level, stop)
+    // A still world draws no frame to stop it: the page's clock does, once the audio clock is there.
+    if (stop) setTimeout(() => this.fadedOut(voice), seconds * 1000)
+    return true
+  }
+  private fadedOut(voice: Voice) {
+    const left = voice.stopAt - this.context.currentTime
+    if (voice.ended || voice.stopAt === Infinity) return
+    if (left <= 0) voice.finish()
+    else setTimeout(() => this.fadedOut(voice), left * 1000)
+  }
+  /** A field a voice reads changed: its sound heard again; a new buffer, or a sound placed or no
+   *  longer, started again where it stood. */
+  changed(node: Object3D) {
+    if (isVolume(node)) {
+      this.rooms.changed(node)
+      this.roomsMoved = true
+      return this.hearAll()
+    }
+    const voice = isSound(node) ? this.bySound.get(node) : undefined
+    if (!voice) return
+    const sound = voice.sound
+    if (voice.buffer !== sound.buffer || spatialOf(sound) !== !!voice.panner) {
+      const offset = voice.buffer === sound.buffer ? voice.time() : 0
+      sound._start = { offset, fade: 0, level: voice.faderLevel }
+      return this.play(sound)
+    }
+    voice.relooped()
+    voice.route(this.mix.busOf(sound.soundClass))
+    voice.hold(HOLD.paused, sound.paused)
+    voice.hold(HOLD.world, this.worldHolds(sound) !== 0)
+    this.glance()
+    this.heardNow(voice)
+    this.rank()
+  }
+  /** The listener's fields changed: the world's level, pause, pace, voices and panning taken. */
+  listenerChanged() {
+    const { state } = this
+    this.mix.setVolume(state.volume)
+    this.clock.set(state.paused || state.timeScale === 0, state.timeScale)
+    for (const voice of this.voices) {
+      voice.hold(HOLD.world, this.worldHolds(voice.sound) !== 0)
+      voice.pan(state.hrtf)
+    }
+    this.hearAll()
+  }
+  /** The world's sound clock, in seconds (`clock.ts`). */
+  time() {
+    return this.clock.time()
+  }
+  /** The class `name` mixed by `given`: its voices paced again for its pitch. */
+  mixClass(name: string, given: SoundClassMix) {
+    this.mix.mixClass(name, given)
+    for (const voice of this.voices)
+      if (voice.sound.soundClass === name) voice.setRate(this.rateOf(voice))
+  }
+  /** What first blocks the line from `from` to `to` (`trace.ts`). */
+  trace(from: TracePoint, to: TracePoint) {
+    return this.tracer.line(from, to)
+  }
+  /** Every voice stopped, the world's mix taken off the speakers. */
+  dispose() {
+    this.stopFrames()
+    clearTimeout(this.rest)
+    for (const voice of this.voices) voice.finish()
+    this.rooms.dispose()
+    this.mix.dispose()
+  }
+}

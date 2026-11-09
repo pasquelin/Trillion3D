@@ -238,7 +238,12 @@ test('generated inventory and explicit facade files are current', async () => {
   // ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise, ParticleAttractor,
   // ParticleVortex, ParticleKillVolume, ParticleVector, ParticleColor), and the LLM kit its schema
   // (PARTICLE_EMITTER_SCHEMA).
-  assert.equal(inventory.exports.length, 1082)
+  // A world's sound names its nodes and what they carry (Sound, SoundBuffer, SoundFields,
+  // SoundOptions, SoundPlayer, SoundStart, SoundVoiceState, AudioVolume), their settings
+  // (SoundAttenuation, SoundConcurrency, SoundReverb, SoundAmbientZone, SoundShape, SoundCurve,
+  // NaturalFalloff, ConcurrencyRule) and its listener (WorldListener, SoundClassMix, SoundTraceHit,
+  // TracePoint), browser only: its code a family of its own.
+  assert.equal(inventory.exports.length, 1102)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

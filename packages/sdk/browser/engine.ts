@@ -200,6 +200,8 @@ export type {
   SoftSettings,
   SoftVolumeOptions,
 } from '../../sdk-core/src/physics/soft/soft.ts'
+export type { SoundClassMix } from '../../sdk-browser/src/audio/mix.ts'
+export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/audio/trace.ts'
 export type {
   SurfaceBuffer,
   SurfaceCapture,
@@ -246,6 +248,7 @@ export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
 export { Waves } from '../../sdk-core/src/fluids/waves.ts'
 export type { WaveSpec } from '../../sdk-core/src/fluids/waves.ts'
+export { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
 export type { WorldPhysics } from '../../sdk-browser/src/physics/worldPhysics.ts'
 export {
   createEngineCamera,
