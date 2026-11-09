@@ -7,6 +7,7 @@ use super::progress::with_ratio;
 use super::scene::open;
 use crate::compiler::args::name_match::name_of;
 use crate::compiler::source::nodes::{check_acyclic, node_parents, scene_roots};
+use crate::support::json::as_usize;
 use crate::*;
 
 /// The job's rules a node is listed under: its object settings and its HLOD.
@@ -36,11 +37,13 @@ fn listed(
     (at, node, parent): (usize, &Value, Option<usize>),
     rules: Rules<'_>,
 ) -> Value {
-    let mesh = (node["mesh"].as_u64()).and_then(|mesh| g["meshes"].get(mesh as usize));
+    // A rank read as the machine's width, never cut to it: 2³² names no mesh in the browser's
+    // 32-bit module either.
+    let mesh = as_usize(&node["mesh"]).and_then(|mesh| g["meshes"].get(mesh));
     let primitives = mesh.and_then(|mesh| mesh["primitives"].as_array());
     let materials: Vec<Option<&str>> = (primitives.into_iter().flatten())
-        .map(|primitive| primitive["material"].as_u64())
-        .map(|material| material.and_then(|m| name_of(g["materials"].get(m as usize))))
+        .map(|primitive| as_usize(&primitive["material"]))
+        .map(|material| material.and_then(|m| name_of(g["materials"].get(m))))
         .collect();
     let mut entry = json!({
         "index": at,

@@ -14,7 +14,8 @@
 //! admitted and defaulted, patterns compiled, the layers formed into chains —; what does not read
 //! is the job's refusal (`INVALID_OPTIONS`, `validate_compile_options`), never the batch's.
 //! Reading a layer lives in `layer`, the marks and the option in `parse`, the chains and assignment
-//! in `chains`.
+//! in `chains`; a mark or an actor's layer naming none of the job's is the source's, never the
+//! job's refusal: dropped and told (`chains/named.rs`).
 use crate::compiler::args::name_match::NameMatch;
 use crate::compiler::args::*;
 use crate::*;

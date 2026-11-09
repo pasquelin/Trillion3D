@@ -21,7 +21,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// would double them for the pour; `gltf` keeps its nodes, skins, clips, scenes and root
 /// extensions. Yields the scene rank of each model mesh, then of each model accessor; refused,
 /// naming the row, when a row names one its model does not hold — compiling the model alone
-/// refuses it, where a shift would drop the rank.
+/// refuses it, where a shift would drop the rank —, but for a texture's image or sampler and a
+/// material's texture, which compiling it alone reads as none: their key is dropped
+/// (`Rule::lenient`).
 pub(super) fn merge(
     gltf: &mut Value,
     cited: Cited<'_>,
@@ -36,15 +38,15 @@ pub(super) fn merge(
     let samplers = appended(taken(gltf, "samplers"), &mut scene.samplers);
     scene.share_samplers(&samplers);
     let rules = [
-        Rule::key("source", &images),
-        Rule::key("sampler", &samplers),
+        Rule::key("source", &images).lenient(),
+        Rule::key("sampler", &samplers).lenient(),
     ];
     let textures = merged(
         taken(gltf, "textures"),
         (&mut scene.textures, "textures"),
         &rules,
     )?;
-    let rules = [Rule::suffix("Texture", &textures)];
+    let rules = [Rule::suffix("Texture", &textures).lenient()];
     let materials = merged(
         taken(gltf, "materials"),
         (&mut scene.materials, "materials"),

@@ -187,9 +187,9 @@ pub(crate) fn partition(
         .map(|&k| (candidates[k].node, &candidates[k]))
         .collect();
     let rank = core_ranks(table.len(), &drawn);
-    // Every mark was read with the assignments, a placed node's or not: one naming no group nor
-    // layer refuses the job. A marked node no HLOD takes — the core keeps it, it moves, or its
-    // layer's size filter turns it away — is told.
+    // Every mark was read when the job opened, a placed node's or not: one naming no layer of the
+    // job was dropped, told (`Hlod::dropped_layers`). A marked node no HLOD takes — the core keeps
+    // it, it moves, or its layer's size filter turns it away — is told.
     let mut unplaced = Vec::new();
     let untaken = |id: &usize| drawn.get(id).is_none_or(|c| !c.still) || turned.contains(id);
     for id in (0..table.len()).filter(untaken) {

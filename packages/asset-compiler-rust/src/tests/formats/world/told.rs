@@ -192,3 +192,22 @@ fn an_id_given_twice_stops_the_job() {
     assert!(message.contains("two actors"), "{message}");
     clean([dir, cache]);
 }
+
+// Behaviour: an empty id is no id, never one given twice: each actor giving it is left out, told
+// as an actor without one, and the rest of the world is placed.
+#[test]
+fn empty_ids_leave_their_actors_out() {
+    let dir = scratch("world", "empty-ids");
+    models(&dir);
+    let cache = scratch("world", "empty-ids-cache");
+    let chair = "Models/Chair/chair.gltf";
+    let actors = json!([{"id":"","source":chair},{"id":"","source":chair},
+        {"id":"ok","source":chair}]);
+    let (gltf, manifest) = told(&dir, &cache, actors);
+    let left_out = "world-actor-left-out";
+    assert_eq!(manifest["unsupported"][left_out], json!(2), "{manifest}");
+    assert!(tells(&manifest, left_out, &["actors[1].id"]), "{manifest}");
+    assert!(!of_actor(&gltf, "ok").is_empty());
+    assert_eq!(manifest["source"]["counts"]["actors"], json!(1));
+    clean([dir, cache]);
+}
