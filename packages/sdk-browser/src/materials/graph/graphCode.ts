@@ -1,0 +1,62 @@
+import type { MaterialDomain } from '../../../../sdk-core/src/contracts/volumeMaterial.ts'
+import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
+import type { GraphBlend } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
+import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
+import { compileGraph, type CompileOptions } from './compile.ts'
+import { GraphCheck, type GraphProblem } from './graphCheck.ts'
+import { graphCost, type GraphCost } from './graphCost.ts'
+
+/**
+ * THE CHECK AND THE COST OF A GRAPH, the code of the `materialGraph` family
+ * (`../../session/host/families.ts`), fetched by the first `material.check` or `material.cost`: the
+ * graph compiled by the compiler the passes run (`compileGraph`), as the pass of its domain
+ * compiles it, so that what a check finds is what a world refuses.
+ */
+
+/** How a graph is read where a surface wears it: how the surface blends and whether it is lit. */
+export interface GraphReadingOptions {
+  /** How the surface blends: `'opaque'` (the default), `'mask'` (cut by its `opacityMask`) or
+   *  `'blend'`, which the transparent pass draws, reading its `opacity`. Read by a surface
+   *  alone. */
+  readonly blend?: GraphBlend
+  /** Whether the surface is lit: an unlit one reads its emission, its opacity or mask and its
+   *  offsets alone. True by default; read by a surface alone. */
+  readonly lit?: boolean
+}
+
+/** The domains whose pass reads a texture's footprint from the screen's derivatives: the light
+ *  function's atlas (`graphSlot.ts`) and the image's pass (`postProgram.ts`). */
+const SCREEN_DOMAINS: readonly MaterialDomain[] = ['lightFunction', 'postProcess']
+
+/** What the pass of `domain` compiles a graph with, for `reading`: a surface as `programOf` does
+ *  (`surfaceProgram.ts`: the transparent pass for a blended surface, which carries no vertex
+ *  colour; the opaque resolve otherwise, which does), the image's pass with the vertex colour
+ *  (`postProgram.ts`), a light function and a volume without (`graphSlot.ts`, `voxelGraph.ts`). */
+function passOptions(domain: MaterialDomain, reading: GraphReadingOptions): CompileOptions {
+  const translucent = domain === 'surface' && reading.blend === 'blend'
+  return {
+    sample: COLOR_SAMPLE_WGSL,
+    derivatives: SCREEN_DOMAINS.includes(domain) ? 'screen' : 'neighbours',
+    blend: reading.blend ?? 'opaque',
+    lit: reading.lit !== false,
+    translucent,
+    vertexColor: domain === 'postProcess' || (domain === 'surface' && !translucent),
+  }
+}
+
+/** Every refusal compiling `graph` for `reading` meets (`GraphCheck`), by node rank: none where it
+ *  compiles. */
+export function checkGraph(graph: MaterialGraph, reading: GraphReadingOptions): GraphProblem[] {
+  const check = new GraphCheck()
+  try {
+    compileGraph(graph, { ...passOptions(graph.domain, reading), check })
+  } catch (error) {
+    check.found(error)
+  }
+  return [...check.problems].sort((a, b) => a.node - b.node)
+}
+
+/** The cost of `graph` compiled for `reading` (`graphCost`); a graph that does not compile is
+ *  refused, naming its node, as a world refuses it. */
+export const costOfGraph = (graph: MaterialGraph, reading: GraphReadingOptions): GraphCost =>
+  graphCost(compileGraph(graph, passOptions(graph.domain, reading)))

@@ -1,7 +1,9 @@
 # Compile failures and late joins
 
 - A graph that does not compile (a missing required input, a type error, a node the domain has no
-  value for) raises `INVALID_MATERIAL` naming the node.
+  value for) raises `INVALID_MATERIAL` naming the node (`details.node`); `material.check` lists
+  every node refused before a world draws it
+  ([Checking a graph, its cost and its nodes](check-and-cost.md)).
 - A light function whose graph is refused is drawn from its parameters, as one with no graph is, and
   the engine names the refusal once (`light-function-graph-refused`).
 - **A graph the pass refuses** (a node or output it cannot compile) is named once

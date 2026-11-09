@@ -11,6 +11,15 @@ export { Sprite } from '../../sdk-core/src/world/object/sprite.ts'
 export type { SceneLink } from '../../sdk-core/src/world/object/sceneLink.ts'
 export { TransformNode } from '../../sdk-core/src/world/object/transformNode.ts'
 export * from '../../sdk-core/src/world/material/index.ts'
+// The page's `material`: the matter's, with a graph's check and cost, over the one exported above.
+export {
+  material,
+  type GraphBudget,
+  type GraphCost,
+  type GraphProblem,
+  type GraphReadingOptions,
+  type GraphStageCost,
+} from './api/materialFamily.ts'
 export { light, Light, type LightParameters } from '../../sdk-core/src/world/light/light.ts'
 export * from '../../sdk-core/src/world/effect/index.ts'
 export * from '../../sdk-core/src/world/camera/index.ts'

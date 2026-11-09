@@ -74,7 +74,7 @@ export class MaterialGraph extends InputGraph {
     const graph = new MaterialGraph(data.domain)
     for (const node of data.nodes) {
       if (node.id !== graph.nodes.length)
-        throw graphError('a saved graph lists its nodes out of order')
+        throw graphError('a saved graph lists its nodes out of order', { node: graph.nodes.length })
       graph.addNode(node.kind, node.props, node.inputs)
     }
     for (const [name, pin] of Object.entries(data.outputs ?? {})) graph.output(name, pin)

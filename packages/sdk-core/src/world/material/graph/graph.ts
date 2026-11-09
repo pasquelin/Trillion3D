@@ -96,24 +96,25 @@ export class GraphStore {
   }
 
   /** Adds a node with the properties and wires given over its kind's defaults; returns its
-   *  first output. A property or an input the kind does not have is refused. */
+   *  first output. A property or an input the kind does not have is refused, naming the rank the
+   *  node would have taken (`node`). */
   addNode(
     kind: NodeKind,
     props: Record<string, NodeProp> = {},
     inputs: Record<string, Pin> = {},
     texture?: Texture,
   ): Pin {
+    const id = this.nodes.length
     const spec: NodeSpec | undefined = NODE_SPECS[kind]
-    if (!spec) throw graphError(`unknown node '${String(kind)}'`)
+    if (!spec) throw graphError(`unknown node '${String(kind)}'`, { node: id })
     for (const [name, value] of Object.entries(props))
       if (!(name in spec.props) || !sameKind(value, spec.props[name]))
-        throw graphError(`${kind} has no property '${name}' of that kind`, { kind, name })
+        throw graphError(`${kind} has no property '${name}' of that kind`, { node: id, kind, name })
     for (const [name, pin] of Object.entries(inputs)) {
       if (!spec.inputs.includes(name))
-        throw graphError(`${kind} has no input '${name}'`, { kind, name })
-      this.assertPin(pin)
+        throw graphError(`${kind} has no input '${name}'`, { node: id, kind, name })
+      this.assertPin(pin, id)
     }
-    const id = this.nodes.length
     this.nodes.push({ id, kind, props: { ...spec.props, ...props }, inputs: { ...inputs } })
     if (texture) this.holdTexture(id, texture)
     this.shape++
@@ -142,7 +143,9 @@ export class GraphStore {
     this.changed()
   }
 
-  private assertPin(pin: Pin) {
+  /** Refuses a wire to a node or an output that does not exist, naming the node `reader` that
+   *  reads it where one does. */
+  private assertPin(pin: Pin, reader?: number) {
     const node = this.nodes[pin?.node]
     if (
       !node ||
@@ -150,11 +153,14 @@ export class GraphStore {
       pin.output < 0 ||
       pin.output >= outputMasks(node.kind, node.props).length
     )
-      throw graphError('a wire names a node or output that does not exist', { pin })
+      throw graphError('a wire names a node or output that does not exist', {
+        pin,
+        ...(reader !== undefined && { node: reader }),
+      })
   }
 
   private holdTexture(id: number, texture: Texture) {
-    if (!texture.isTexture) throw graphError('a texture node needs a texture')
+    if (!texture.isTexture) throw graphError('a texture node needs a texture', { node: id })
     this.textures.set(id, texture)
     texture._listeners?.subscribe(this.heard)
   }

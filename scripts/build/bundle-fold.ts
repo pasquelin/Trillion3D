@@ -33,6 +33,7 @@ export const FAMILY_MODULES = {
   pageInstall: ['sdk-browser/src/geometry/pages/install/transcodeWgsl.js'],
   gltfExport: ['sdk-browser/src/session/saved/gltf/export.js'],
   browserCompiler: ['sdk-browser/src/compiler/pageCompile.js'],
+  materialGraph: ['sdk-browser/src/materials/graph/graphCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 
