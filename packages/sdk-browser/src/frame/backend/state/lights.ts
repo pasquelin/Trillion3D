@@ -136,6 +136,13 @@ export function shadowsArrived(lights: WebgpuLightState) {
   return !vsm || vsmArrived(vsm.settle, vsm.countersOn)
 }
 
+/** True while a barrier still waits for the shadows: until they settle at a capture's
+ *  (`pictured`), which reads the image; until they arrive at a wait for pages alone. A caster that
+ *  moves — a clip playing — stales its pages on every image and never lets the maps settle: a page
+ *  wait waiting for that would draw its bound of images on every flush. */
+export const shadowsAwaited = (lights: WebgpuLightState, pictured: boolean) =>
+  pictured ? shadowsUnsettled(lights) : !shadowsArrived(lights)
+
 /** The virtual shadow maps the image waits for: none in a scene without a shadow light or an unlit view. */
 const mapsWaitedFor = ({ store, vsm }: WebgpuLightState) =>
   vsm && store.count && !store.unlit ? vsm : undefined

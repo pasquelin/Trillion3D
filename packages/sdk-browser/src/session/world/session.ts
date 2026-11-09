@@ -67,7 +67,9 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  * `world.awaitPages`: resolves once the pages the current view reads are resident. It takes no
  * picture (`image: false`): a world whose loop redraws every frame — a large world streaming, an
  * animated scene — never holds an image still long enough to read one back, and a wait that asked
- * for it never settled. A capture reads its own image (`capture.buffer`). `onProgress`
+ * for it never settled. Its shadows are waited for until they arrive, not until they settle
+ * (`shadowsAwaited`): a clip moving a caster stales its pages on every image. A capture reads its
+ * own image (`capture.buffer`). `onProgress`
  * hears `session` while the session that draws the view settles, then `pages`: those the view
  * reads, resident as each one lands (`session/lifecycle.ts`). A session that closes for another — a lost
  * device, a reopen — ends its wait, never with a rejection: the wait carries on with the next
