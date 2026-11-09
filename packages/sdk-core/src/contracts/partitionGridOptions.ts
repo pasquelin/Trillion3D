@@ -57,23 +57,23 @@ export type PartitionGridSettings = {
    *  `worldStreamingBlockOnSlowStreaming` on; the HLOD grids never do. @defaultValue false */
   blockOnSlowStreaming?: boolean
   /** `hashSet`: the bounds a cell of the finest level streams by (`PARTITION_STREAM_BOUNDS`).
-   *  @defaultValue 'content' */
+   *  @defaultValue "content" */
   streamBounds?: PartitionStreamBounds
   /** `hashSet`: whether the grid lies flat on the ground, with its HLOD grids; `false`, they cut
    *  height into cells too and a cell loads while the view comes within its range in 3D.
    *  @defaultValue true */
   flat?: boolean
   /** `hashSet`: each HLOD level's grid by level, from 0; a size left out takes the layer's own
-   *  (`cellSize`, `loadingRange`), else the main grid's times `2 << level`. @defaultValue none */
+   *  (`cellSize`, `loadingRange`), else the main grid's times `2 << level`. Left out, none. */
   hlodGrids?: readonly (PartitionHlodGrid | null)[]
   /** `hashSet`: the names of the HLOD layers (`hlod.layers`) that have grids on this main grid.
    *  The actors of another layer are built all the same, always loaded, as those of a layer not
-   *  spatially loaded. @defaultValue every layer of the job's HLOD */
+   *  spatially loaded. Left out, every layer of the job's HLOD. */
   hlodLayers?: readonly string[]
   /** `hashSet`: grids of HLOD layers' own, the reference's HLOD setups: each layer an entry
    *  names streams on a grid of the entry's at its level, its settings the entry's, each else its
    *  level's (`hlodGrids`), else the layer's own; every other layer on its level's grid. A layer
-   *  `hlodLayers` leaves out, or not spatially loaded, is refused. @defaultValue none */
+   *  `hlodLayers` leaves out, or not spatially loaded, is refused. Left out, none. */
   hlodLayerGrids?: readonly PartitionHlodLayerGrid[]
   /** `spatialHash`: whether each level's cells nest in the next one's. @defaultValue false */
   nestedLevels?: boolean

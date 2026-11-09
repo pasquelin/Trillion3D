@@ -85,27 +85,27 @@ export interface CompilerEvent {
   /** The compiler program to run. */ executable?: string
   /** Threads the compiler may use; every core of the machine when omitted. */ threads?: number
   /** Memory the compiler may use, in MB. @defaultValue 4096 */ ramBudgetMb?: number
-  /** How meshes are simplified. @defaultValue 'qem-endpoints' */ simplification?: Simplification
+  /** How meshes are simplified. @defaultValue "qem-endpoints" */ simplification?: Simplification
   /** The world's HLOD: the simple form (`levels`, `default`) or the expert form (`layers`, `assign`, `default`), over the objects a node's
-   *  `extras.hlod` mark or a rule names, or the default layer. @defaultValue none: the job builds no HLOD */
+   *  `extras.hlod` mark or a rule names, or the default layer. Left out, the job builds no HLOD. */
   hlod?: HlodOptions
   /** The scene's temporal anti-aliasing level, written in its manifest — `'off'`, `'low'`,
    *  `'medium'`, `'high'`, `'max'`, `true` the default level, `false` off —: the runtime's
    *  `'scene'` setting, below the quality, the page and the editor; the first loaded scene naming
-   *  it decides (`resolveTemporalAntialiasing`). @defaultValue none: the runtime's own, `'max'` */
+   *  it decides (`resolveTemporalAntialiasing`). Left out, the runtime's own, `'max'`. */
   temporalAntialiasing?: TemporalAntialiasingOption
   /** The objects whose materials are responsive in the temporal anti-aliasing — their pixels'
    *  history restarts every image (`'full'`): a node's name, a pattern on it, or a match
-   *  (`resolveResponsive`). @defaultValue none */
+   *  (`resolveResponsive`). Left out, none. */
   responsive?: ResponsiveOption
   /** Settings by material name — `{ name: { responsive } }`, how far the temporal anti-aliasing
    *  trusts the history on its pixels: `'off'`, `'medium'`, `'full'`, `true` for `'full'`, `false`
    *  for `'off'` —, winning over `responsive` and the material's own `extras`
-   *  (`resolveMaterials`). @defaultValue none */
+   *  (`resolveMaterials`). Left out, none. */
   materials?: MaterialsOption
   /** The objects whose meshes are voxelized far away — their coarse levels bricks of voxels, a
    *  leaf's cut-out kept —: a node's name, a pattern on it, or a match (`resolveVoxelize`); the
-   *  HLOD `foliage` group's objects are without it. @defaultValue none */
+   *  HLOD `foliage` group's objects are without it. Left out, none. */
   voxelize?: VoxelizeOption
   /** How the spatially loaded objects are cut into cells and streamed: `'hashSet'`, the
    *  reference's default — a loose hierarchical grid with no top, each cell loading while the view
@@ -113,8 +113,8 @@ export interface CompilerEvent {
    *  first, each HLOD level `i` on a grid of `(2 << i)` times the main grid's cell and range —, or
    *  `'spatialHash'` — the older square grid over the world, each cell loading by its square, an
    *  object no cell below the top holds always loaded, each HLOD layer on the grid its `cellSize`
-   *  and `loadingRange` name; `true` the default (`resolvePartitionScheme`). @defaultValue none:
-   *  `'hashSet'`, the cache key unchanged */
+   *  and `loadingRange` name; `true` the default (`resolvePartitionScheme`). Left out, `'hashSet'`,
+   *  the cache key unchanged. */
   partitionScheme?: PartitionSchemeOption
   /** The partition's main grid, every spatially loaded object streaming on it: `{ cellSize,
    *  loadingRange, priority, origin, blockOnSlowStreaming }` — its cell side and loading range in
@@ -127,12 +127,11 @@ export interface CompilerEvent {
    *  `true`, `2 << level` the main grid's, every layer of the HLOD, none, `false`, `false`,
    *  `true`); `true` every
    *  default, `false` the streaming off: every object loaded with the scene, no HLOD built
-   *  (`resolvePartitionGrid`). @defaultValue none: the reference's main grid, the cache key
-   *  unchanged */
+   *  (`resolvePartitionGrid`). Left out, the reference's main grid, the cache key unchanged. */
   partitionGrid?: PartitionGridOption
   /** Several streaming grids instead of the one `partitionGrid`, each under a `name`, the first
    *  the default; an object picks its grid by `runtimeGrid` (`resolvePartitionGrids`).
-   *  @defaultValue none: the one reference main grid, the cache key unchanged */
+   *  Left out, the one reference main grid, the cache key unchanged. */
   partitionGrids?: PartitionGridsOption
   /** How each mesh is built: `{ storedTangents, keptTriangles, trimmedError, dropNearCollapsed,
    *  alwaysResidentKib, recomputeNormals, recomputeTangents, useMikkTSpace,
@@ -172,8 +171,8 @@ export interface CompilerEvent {
    *  12, default 7), `objects`
    *  the rules `{ match, …settings }` setting them for the meshes
    *  of the objects a match names; for each setting, the first rule matching, the scene's, the
-   *  mesh's own `extras`, the default (`resolveMeshBuild`). @defaultValue none: every default,
-   *  the cache key unchanged */
+   *  mesh's own `extras`, the default (`resolveMeshBuild`). Left out, every default, the cache key
+   *  unchanged. */
   meshBuild?: MeshBuildOption
   /** Each object's settings: `{ spatiallyLoaded, skinnedInstance, drawDistance, runtimeGrid, farField,
    *  objects }` —
@@ -195,7 +194,7 @@ export interface CompilerEvent {
    *  whether a view's primed depth draws it (`false` by default); `objects` the
    *  rules `{ match, …settings }` setting them for the objects a match names; for each setting,
    *  the first rule matching, the scene's, the node's own `extras`, the default
-   *  (`resolveObjectSettings`). @defaultValue none: every default, the cache key unchanged */
+   *  (`resolveObjectSettings`). Left out, every default, the cache key unchanged. */
   objectSettings?: ObjectSettingsOption
   /** Whether the compiled scene gets a volumetric lightmap — its indirect light baked in bricks of
    *  spherical harmonics samples, traced on the CPU as the reference's GPU lightmapper traces it,
@@ -212,18 +211,18 @@ export interface CompilerEvent {
    *  scene's own) and the sky light the bake shines (`skyLight`: `true`, or `{ intensity, color,
    *  lowerHemisphereColor, castShadows }`, default none: a flat sky, as no captured sky reaches a
    *  compile job; it lights the bounces and, casting shadows, fills the layer of the sky's bent
-   *  normal) (`resolveLightmapBake`). @defaultValue none: no bake, the cache key unchanged */
+   *  normal) (`resolveLightmapBake`). Left out, no bake, the cache key unchanged. */
   lightmapBake?: LightmapBakeOption
   /** Whether each curve of a hair groom (an Alembic curves object, a USD `BasisCurves`) is given one
    *  control point more at its end, a tenth of its last segment past its last point, so that the
-   *  strip of triangles drawn from the points keeps the last segment (`resolveHairEndingPoint`).
-   *  @defaultValue true; a job that gives the point keeps its cache key */
+   *  strip of triangles drawn from the points keeps the last segment (`resolveHairEndingPoint`); a
+   *  job that gives the point, the default, keeps its cache key. @defaultValue true */
   hairEndingPoint?: HairEndingPointOption
   /** The settings of the groups of a hair groom, by group number (the whole numbers its curves are cut
    *  into groups by): each group may set `stableRasterization` (the group does not alias, and may look
    *  thicker) and `scatterSceneLighting` (short hair takes the light of the surface under it, as skin
    *  does); a setting left out follows the project's, as does a group not named (`resolveHairGroups`).
-   *  @defaultValue none: every group follows the project; the cache key unchanged */
+   *  Left out, every group follows the project; the cache key unchanged. */
   hairGroups?: HairGroupsOption
   /** Stops the job when aborted. */ signal?: AbortSignal
   /** Called on each event. */
