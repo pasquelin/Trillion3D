@@ -19,6 +19,14 @@ export const noRows = (cells: number): WorldRoots['rows'] => ({
   count: new Uint32Array(cells),
 })
 
+/** The objects of `cells` HLOD cells holding none (`WorldRoots.objects`). */
+export const noObjects = (cells: number): WorldRoots['objects'] => ({
+  nodeStart: new Uint32Array(cells + 1),
+  nodes: new Uint32Array(),
+  actorStart: new Uint32Array(cells + 1),
+  actors: new Uint32Array(),
+})
+
 /** A records file being written: little-endian words, `f64`s, raw bytes, and the pool. */
 function writer(magic: string) {
   const pool: number[] = []
@@ -35,9 +43,18 @@ function writer(magic: string) {
     float: (...values: number[]) => void parts.push(bytesOf(values, true)),
     raw: (bytes: Uint8Array) => void parts.push(bytes),
     /** `list` in the pool, its first word and its length in the record. */
-    pooled(list: readonly number[]) {
+    pooled(list: ArrayLike<number>) {
       r.word(pool.length, list.length)
-      pool.push(...list)
+      pool.push(...Array.from(list))
+    },
+    /** `value`'s UTF-8 in the pool, four bytes a word, the last one's unused bytes zeros: its
+     *  first word and its length in bytes in the record. */
+    text(value: string) {
+      const utf8 = new TextEncoder().encode(value),
+        words = new Uint8Array(Math.ceil(utf8.length / 4) * 4)
+      words.set(utf8)
+      r.word(pool.length, utf8.length)
+      pool.push(...new Uint32Array(words.buffer))
     },
     end(header: (poolWords: number) => number[]) {
       parts.splice(1, 0, bytesOf(header(pool.length), false))
@@ -53,9 +70,11 @@ function writer(magic: string) {
 const digest = (hex: string) =>
   Uint8Array.from({ length: 32 }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2) || '0', 16) || 0)
 
-/** `spec` as `world-roots.table`. */
+/** `spec` as `world-roots.table`, laid out as its version is: before 39, no cell names its objects
+ *  and the header counts no world actor. */
 export function encodeWorldRoots(spec: WorldRootsSpec) {
-  const r = writer('WRTB')
+  const r = writer('WRTB'),
+    objects = spec.version >= 39
   r.raw(digest(spec.payload.sha256))
   for (const bundle of spec.bundles) {
     r.word(...uint64Words(bundle.offset), bundle.bytes, bundle.count)
@@ -83,13 +102,20 @@ export function encodeWorldRoots(spec: WorldRootsSpec) {
     r.word(own < 0 ? 0xffffffff : own, spec.rows.count[cell])
     r.float(...spec.chain.bounds.subarray(6 * cell, 6 * cell + 6))
     r.float(...spec.chain.content.subarray(6 * cell, 6 * cell + 6))
+    // The objects it holds itself and their world actors' ranks.
+    const { nodeStart, nodes, actorStart, actors } = spec.objects
+    if (!objects) return
+    r.pooled(nodes.subarray(nodeStart[cell], nodeStart[cell + 1]))
+    r.pooled(actors.subarray(actorStart[cell], actorStart[cell + 1]))
   })
+  if (objects) spec.worldActors.forEach(r.text)
   const { bytes } = spec.payload
   return r.end((poolWords) => [
     spec.version,
     spec.bundles.length,
     spec.pages.length,
     spec.hlod.length,
+    ...(objects ? [spec.worldActors.length] : []),
     poolWords,
     ...uint64Words(bytes),
   ])

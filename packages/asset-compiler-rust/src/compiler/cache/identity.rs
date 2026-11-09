@@ -61,6 +61,24 @@ fn linked_images(
         .collect()
 }
 
+/// The HLOD's part of the key: what the job named (`Hlod::named`), none for no HLOD — and, where
+/// its own layers name a grid size a streaming `hashSet` partition reads
+/// (`Hlod::names_layer_sizes`), that too: the simple form's same layers, whose sizes `hashSet` does
+/// not read, build other grids. A job whose layers name no size, the simple form's included, keeps
+/// its key.
+pub(crate) fn hlod_identity(o: &Options) -> Value {
+    let Ok(hlod) = o.hlod.as_ref() else {
+        return Value::Null;
+    };
+    let partition = o.partition_grid.as_ref().ok();
+    let reads = partition
+        .is_some_and(|p| p.streams && p.scheme == crate::compiler::args::PartitionScheme::HashSet);
+    match reads && hlod.names_layer_sizes() {
+        true => json!({"named": hlod.named, "layerSizes": true}),
+        false => hlod.named.clone(),
+    }
+}
+
 /// Cache key: identity of the source, of the resources it consumes, and the
 /// options that decide the product. A consumer that reuses by this key finds the
 /// same bytes. `image_root` is the root where relative image URIs resolve, named
@@ -79,7 +97,7 @@ pub(crate) fn cache_key(
         "plugins":plugins::fingerprint(),"scope":o.scope,"budget":o.triangle_budget,
         "resourceBase":o.resource_base,"simplification":o.simplification,
         "textureFormats":o.texture_formats.iter().map(|f| f.name()).collect::<Vec<_>>(),
-        "hlod":o.hlod.as_ref().map_or(Value::Null, |hlod| hlod.named.clone()),
+        "hlod":hlod_identity(o),
         "errorModel":DAG_ERROR_MODEL,
     });
     // The IES profiles the scene's lights name, only when some do: a job whose lights name none keeps its key.

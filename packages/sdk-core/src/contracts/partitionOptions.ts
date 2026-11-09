@@ -5,10 +5,11 @@
  *
  * `partitionScheme` says how the spatially loaded objects are cut into cells and streamed:
  * `hashSet`, the reference's default — a loose hierarchical grid with no top, each cell streaming
- * by the box of its content, the HLOD grids doubling the main one's cell and range at each level —
- * or `spatialHash`, the older square hierarchical grid over the world, each cell streaming by its
- * square and the objects no cell below its top holds always loaded, each HLOD layer naming its own
- * grid (`cellSize`, `loadingRange`, which `hashSet` ignores). `true` names the default.
+ * by the box of its content, each HLOD layer on the grid it names (`cellSize`, `loadingRange`)
+ * where the main grid names none for it, the HLOD grids else doubling the main one's cell and
+ * range at each level — or `spatialHash`, the older square hierarchical grid over the world, each
+ * cell streaming by its square and the objects no cell below its top holds always loaded, each
+ * HLOD layer naming its own grid. `true` names the default.
  *
  * `partitionGrid` sets the grid every spatially loaded object streams on: its cell side
  * (`cellSize`, metres), its loading range (`loadingRange`, metres), its load priority among the

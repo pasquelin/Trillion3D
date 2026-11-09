@@ -6,6 +6,7 @@ import {
 import type { ClusterGroup } from '../../../../sdk-core/src/contracts/geometry.ts'
 import {
   encodeWorldRoots,
+  noObjects,
   noRows,
   type WorldRootsSpec,
 } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
@@ -108,6 +109,8 @@ export function worldRootsFixture(sha256: (bytes: Uint8Array) => string = () => 
     hlod: [[1, 3], [2, 3], [0]],
     chain: flatChain(CELLS),
     rows: noRows(CELLS),
+    objects: noObjects(CELLS),
+    worldActors: [],
   }
   const bytes = encodeWorldRoots(spec)
   return { spec, bytes, table: readWorldRoots(bytes), bin }

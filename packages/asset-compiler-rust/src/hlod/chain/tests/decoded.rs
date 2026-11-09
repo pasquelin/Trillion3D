@@ -5,8 +5,8 @@ use crate::hlod::chain::records::{DAG_MAGIC, TABLE_MAGIC};
 use crate::hlod::chain::*;
 use trillion3d_page_codec::culling::CULLING_STRIDE;
 
-/// The table's header, bundle, page and HLOD cell strides (`encode_table`).
-const TABLE_STRIDES: [usize; 4] = [64, 56, 24, 124];
+/// The table's header, bundle, page, HLOD cell and world actor strides (`encode_table`).
+const TABLE_STRIDES: [usize; 5] = [68, 56, 24, 140, 8];
 /// The DAG's header, cluster, group and culling-node strides (`encode_dag`).
 const DAG_STRIDES: [usize; 4] = [24, 188, 64, CULLING_STRIDE * 8];
 
@@ -68,6 +68,12 @@ impl Reader<'_> {
         self.at += 32;
         crate::hex_of(&self.bytes[self.at - 32..self.at])
     }
+    /// A pooled text: its first word and length in bytes, its UTF-8 read in the pool.
+    fn text(&mut self) -> String {
+        let (first, length) = (self.word() as usize, self.word() as usize);
+        let at = self.pool + first * 4;
+        String::from_utf8(self.bytes[at..at + length].to_vec()).expect("a text")
+    }
     /// A pooled list: its first word and length, read in the pool.
     fn pooled(&mut self) -> Value {
         let (first, count) = (self.word() as usize, self.word() as usize);
@@ -90,10 +96,10 @@ pub(crate) fn table(bytes: &[u8]) -> Value {
         at: 4,
         pool: 0,
     };
-    let [version, bundles, pages, hlod, pool] = [(); 5].map(|_| r.word() as usize);
+    let [version, bundles, pages, hlod, actors, pool] = [(); 6].map(|_| r.word() as usize);
     let length = r.word() as u64 | (r.word() as u64) << 32;
     let sha256 = r.digest();
-    r.pool = pool_at(&TABLE_STRIDES, &[bundles, pages, hlod]);
+    r.pool = pool_at(&TABLE_STRIDES, &[bundles, pages, hlod, actors]);
     filled(bytes, r.pool, pool);
     let bundles: Vec<Value> = (0..bundles)
         .map(|_| {
@@ -115,13 +121,16 @@ pub(crate) fn table(bytes: &[u8]) -> Value {
             let (actor_level, rows) = (r.word(), json!({"bundle":r.index(),"count":r.word()}));
             // The level in the low 8 bits, the warm-up in the next bit, the grid in the high 16
             // (`encode_table`).
+            // Then the objects it holds itself and their world actors' ranks (`ChainObjects`).
             json!({"bundles":bundles,"parent":parent,"level":word & 0xff,
                 "warmup":((word >> 8) & 1) == 1,"grid":word >> 16,"actorLevel":actor_level,
-                "rows":rows,"bounds":r.floats(6),"content":r.floats(6)})
+                "rows":rows,"bounds":r.floats(6),"content":r.floats(6),"objects":r.pooled(),
+                "worldActors":r.pooled()})
         })
         .collect();
+    let actors: Vec<String> = (0..actors).map(|_| r.text()).collect();
     json!({"version":version,"payload":{"bytes":length,"sha256":sha256},"bundles":bundles,
-        "pages":pages,"hlod":hlod,"poolWords":pool})
+        "pages":pages,"hlod":hlod,"worldActors":actors,"poolWords":pool})
 }
 
 /// The DAG's clusters, groups and culling nodes (each its `CULLING_STRIDE` `f64`, `CullingNode::flat`), as

@@ -224,14 +224,17 @@ export interface HlodLayer {
    *  instanced layer's objects (their cluster DAG not disallowed) then stay loaded with the scene.
    *  @defaultValue true */
   spatiallyLoaded?: boolean
-  /** Under the `spatialHash` scheme alone (`hashSet`, the default, ignores it: HLOD level `i`
-   *  streams on `2 << i` times the main grid's cell): the side, metres, of the cells of its grid —
-   *  one per HLOD level, cell side and loading range —; a layer not spatially loaded names none.
-   *  @defaultValue `DEFAULT_HLOD_CELL_SIZE` */
+  /** The side, metres, of the cells of its grid — one per HLOD level, cell side and loading range
+   *  —; a layer not spatially loaded names none. Under `hashSet`, the default, a size the main
+   *  grid names for the layer (`hlodLayerGrids`) or for its level (`hlodGrids`) comes first, and
+   *  none named HLOD level `i` streams on `2 << i` times the main grid's cell, as the simple form's
+   *  levels, which name none there, do.
+   *  @defaultValue `DEFAULT_HLOD_CELL_SIZE` under `spatialHash` */
   cellSize?: number
-  /** Under the `spatialHash` scheme alone (`hashSet` ignores it): how near, metres, the view comes
-   *  to a cell of its grid before that cell loads; a layer not spatially loaded names none.
-   *  @defaultValue `DEFAULT_HLOD_LOADING_RANGE` */
+  /** How near, metres, the view comes to a cell of its grid before that cell loads; a layer not
+   *  spatially loaded names none. Under `hashSet`, as `cellSize`: the main grid's first, `2 << i`
+   *  times its range where none names it.
+   *  @defaultValue `DEFAULT_HLOD_LOADING_RANGE` under `spatialHash` */
   loadingRange?: number
 }
 

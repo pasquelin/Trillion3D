@@ -23,7 +23,7 @@ export const hlod: JsonSchemaProperty = /* @__PURE__ */ (() => ({
       minimum: MIN_HLOD_LEVELS,
       maximum: MAX_HLOD_LEVELS,
       default: DEFAULT_HLOD_LEVELS,
-      description: `Simple form: the chain's levels, HLOD 0 included — the objects themselves (layer hlod0), then one merged level after another (hlod1 and up) —, each level's grid doubling its cell (from ${DEFAULT_HLOD_CELL_SIZE} m) and its range (from ${DEFAULT_HLOD_LOADING_RANGE} m), its last level streamed on its grid like the others; one level is the objects themselves.`,
+      description: `Simple form: the chain's levels, HLOD 0 included — the objects themselves (layer hlod0), then one merged level after another (hlod1 and up) —, each level's grid doubling its cell and its range (under spatialHash from ${DEFAULT_HLOD_CELL_SIZE} m and ${DEFAULT_HLOD_LOADING_RANGE} m, under hashSet from the main grid's), its last level streamed on its grid like the others; one level is the objects themselves.`,
     },
     layers: hlodLayers,
     assign: {

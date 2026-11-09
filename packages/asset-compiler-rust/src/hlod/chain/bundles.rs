@@ -40,11 +40,12 @@ pub(super) fn with_world_laying<T>(
 
 /// Lays `world`'s pages as they were assigned (`WorldDag::in_culling_order`, `lay_bundles`: every
 /// page reaches its HLOD cell's root pages), and returns the payload of the pages with the table and
-/// the DAG records that describe them, written straight from the world (`records.rs`). A cell whose
-/// actor could not be made holds no page: its actor stands for nothing.
+/// the DAG records that describe them, written straight from the world (`records.rs`), the table
+/// naming the `objects` each cell holds. A cell whose actor could not be made holds no page: its
+/// actor stands for nothing.
 pub(super) fn pack_world(
     world: &mut WorldDag,
-    (tree, rows): (&[HlodNode], &[Vec<super::builds::ActorRow>]),
+    (tree, rows, objects): (&[HlodNode], &[Vec<super::builds::ActorRow>], &ChainObjects),
     options: &crate::Hlod,
 ) -> Result<Cooked> {
     let assigned = (world.assigned.take()).expect("the world in its culling order");
@@ -81,7 +82,8 @@ pub(super) fn pack_world(
     // And its actor's rows, one bundle after the pages: they stream with the actor.
     let rows = super::builds::lay_rows(rows, (&mut laid.payload, &mut laid.bundles), &mut hlod)?;
     let dag_bytes = encode_dag(world, (&laid.at, &laid.resident, &laid.lengths))?;
-    let table = encode_table((&laid.bundles, &pages, (&hlod, tree, &rows)), &laid.payload)?;
+    let cells = (&hlod[..], tree, &rows[..], objects);
+    let table = encode_table((&laid.bundles, &pages, cells), &laid.payload)?;
     let roots = dag.iter().filter(|c| c.is_root()).count();
     let report = json!({"version":WORLD_ROOTS_VERSION,"file":WORLD_ROOTS_FILE,
         "hlodCells":tree.iter().filter(|node| node.level == 0).count(),"chainCells":tree.len(),

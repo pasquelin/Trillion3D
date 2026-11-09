@@ -2,19 +2,22 @@
 //! per entry, `PartitionGrid::grids`), then the grids the HLOD layers' actors stream on, each of
 //! the partition's scheme (`PartitionScheme`, `../compiler/tables/partition/grid.rs`):
 //!
-//! - `hashSet`, the reference's default: one loose grid per HLOD level of each main grid that owns
-//!   an object, its own chain, level `i`'s cell side and loading range those the job names it
-//!   (`hlodGrids` of the main grid), each else that main grid's doubled `i + 1` times; on the main
+//! - `hashSet`, the reference's default: loose grids of each main grid that owns an object, its own
+//!   chain, one per HLOD level, grid of layers' own and cell side and loading range, on the main
 //!   grid's origin, flat as it is, each finest cell streaming by its content clipped to its cell;
 //!   its cells loaded at priority 0. The chain has grids for the layers the main grid lists
 //!   (`hlodLayers`, every layer of the job's HLOD by default) and for those alone: an actor of
 //!   another is always loaded, as one of a layer not spatially loaded. A layer a grid of layers'
 //!   own names (`hlodLayerGrids`, the reference's HLOD setups) streams on that grid's grid at its
-//!   level instead, its cell side and loading range those the entry names, each else its level
-//!   grid's. A layer's own `cellSize` and `loadingRange` set nothing, as the reference deprecates
-//!   them. An actor lies in the cell its loose grid gives it (`LooseGrid::place`): no actor of a
-//!   layer with grids is always loaded.
-//! - `spatialHash`: the grid the layer names (`HlodLayer::cell_size`, `loading_range`), the layers
+//!   level; any other on its level's. Each size of a layer's grid is that entry's, else the one the
+//!   job names its level (`hlodGrids` of the main grid), else the layer's own where the job's
+//!   layers name it (`cellSize`, `loadingRange`, as the reference's HLOD layer gives its grid; the
+//!   simple form's levels name none, `Hlod::layer_sizes`), else the main grid's doubled `i + 1`
+//!   times at level `i` (`loose_sizes`): layers of one level, entry and sizes share a grid. An
+//!   actor lies in the cell its loose grid gives it (`LooseGrid::place`): no actor of a layer with
+//!   grids is always loaded.
+//! - `spatialHash`: the grid the layer names (`HlodLayer::cell_size`, `loading_range`, each else
+//!   `DEFAULT_HLOD_CELL_SIZE` and `DEFAULT_HLOD_LOADING_RANGE`), the layers
 //!   of one level, cell side and loading range sharing one whichever main grid their objects
 //!   stream on, each a square grid over the world centred on the world's origin, its cells loaded
 //!   by priority `HLOD_GRID_PRIORITY` plus its level, after the main grids'. Every square grid
@@ -67,6 +70,26 @@ pub(crate) struct Grids {
     of_layer: Vec<Vec<Option<usize>>>,
 }
 
+/// The cell side and loading range, metres, of the loose grid a layer's actors stream on at HLOD
+/// level `level` in the chain of main grid `g`, `own` the rank of the grid of layers' own that
+/// names it, if any, `named` the sizes the layer names (`Hlod::layer_sizes`): each size as that
+/// grid names it (`hlodLayerGrids`), else as `g` names its level's (`hlodGrids`), else as the
+/// layer names it, else `g`'s own doubled `level + 1` times. The main grid's settings come first,
+/// as the reference reads them from the partition; the layer's own stand in for the doubling.
+fn loose_sizes(
+    g: &GridSettings,
+    (named, own): ([Option<f64>; 2], Option<usize>),
+    level: usize,
+) -> [f64; 2] {
+    let scale = 2f64.powi(level as i32 + 1);
+    let [own_cell, own_range] = own.map_or([None, None], |own| g.loose.hlod_layer_grids[own].sizes);
+    let [cell, range] = (g.loose.hlod_grids.get(level).copied()).unwrap_or_default();
+    [
+        (own_cell.or(cell).or(named[0])).unwrap_or(g.cell_size * scale),
+        (own_range.or(range).or(named[1])).unwrap_or(g.loading_range * scale),
+    ]
+}
+
 /// The main grid `g` at rank `at`, of kind `kind`.
 fn main_spec(g: &GridSettings, at: usize, kind: CellGrid) -> GridSpec {
     GridSpec {
@@ -98,7 +121,8 @@ impl Grids {
 
     /// The loose grids of `hashSet`: each of the main grids `all`, then its own HLOD level grids,
     /// for the layers it lists (`LooseSettings::lists`) when it owns an object (`owners`): one per
-    /// level, and one per level of each grid of layers' own (`LooseSettings::own_grid`).
+    /// level, grid of layers' own (`LooseSettings::own_grid`), cell side and loading range
+    /// (`loose_sizes`).
     fn loose(
         (hlod, levels): (&Hlod, &[Option<usize>]),
         all: &[GridSettings],
@@ -115,30 +139,25 @@ impl Grids {
         let mains = (all.iter().enumerate())
             .map(|(at, g)| main_spec(g, at, loose(g, g.cell_size, g.loose.stream_bounds)))
             .collect();
+        // Positive `f64`s order as their bits do: a job whose layers name no size keeps one key
+        // per level and grid of layers' own, in the order it had.
+        let key = |main: usize, l: &HlodLayer, level: usize| {
+            let own = all[main].loose.own_grid(&l.name);
+            let [cell, range] = loose_sizes(&all[main], (hlod.layer_sizes(l), own), level);
+            (main, level, own, cell.to_bits(), range.to_bits())
+        };
         Self::keyed(
             (hlod, levels),
             mains,
             |main, l| owners[main] && all[main].loose.lists(&l.name),
-            |main, l, level| (main, level, all[main].loose.own_grid(&l.name)),
-            |(main, level, own)| {
-                let g = &all[main];
-                let scale = 2f64.powi(level as i32 + 1);
-                let [cell, range] = (g.loose.hlod_grids.get(level).copied()).unwrap_or_default();
-                let [own_cell, own_range] =
-                    own.map_or([None, None], |own| g.loose.hlod_layer_grids[own].sizes);
-                let (cell, range) = (own_cell.or(cell), own_range.or(range));
-                GridSpec {
-                    main: Some(main),
-                    level,
-                    range: range.unwrap_or(g.loading_range * scale),
-                    priority: LOOSE_HLOD_PRIORITY,
-                    blocks: false,
-                    grid: loose(
-                        g,
-                        cell.unwrap_or(g.cell_size * scale),
-                        StreamBounds::Clipped,
-                    ),
-                }
+            key,
+            |(main, level, _, cell, range)| GridSpec {
+                main: Some(main),
+                level,
+                range: f64::from_bits(range),
+                priority: LOOSE_HLOD_PRIORITY,
+                blocks: false,
+                grid: loose(&all[main], f64::from_bits(cell), StreamBounds::Clipped),
             },
         )
     }
@@ -161,7 +180,9 @@ impl Grids {
             .collect();
         // Positive `f64`s order as their bits do: by level, then cell side, then range.
         let key = |_: usize, l: &HlodLayer, level: usize| {
-            (level, l.cell_size.to_bits(), l.loading_range.to_bits())
+            let cell = l.cell_size.unwrap_or(DEFAULT_HLOD_CELL_SIZE);
+            let range = l.loading_range.unwrap_or(DEFAULT_HLOD_LOADING_RANGE);
+            (level, cell.to_bits(), range.to_bits())
         };
         // Its HLOD grids are the layers', whichever main grid owns an object: every chain
         // reaches them.

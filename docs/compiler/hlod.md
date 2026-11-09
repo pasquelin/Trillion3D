@@ -4,15 +4,22 @@ A job builds an HLOD only when it names one, and only over the objects it assign
 is a list of layers, each with its builder, its settings and the layer its cells' actors are built
 by (`parent`): an object names its layer, and follows its layer's chain of parents, one actor per
 layer and cell, each layer's actors streamed on its own grid ([The partition's
-grids](the-partitions-grids.md#the-partitions-grids)): its `cellSize` and `loadingRange`, 256 m and
-512 m when it names none — the simple form doubles both level by level, with four levels HLOD 0 to 3
-on 256, 512, 1 024 and 2 048 m cells loaded within 512 m to 4 096 m —, a chain's top, its last
-layer's actors, streamed on its own grid like any layer's (`spatiallyLoaded` defaults to `true`:
-past its loading range nothing stands for them); set `spatiallyLoaded: false` on the last layer to
-keep them always loaded, so the view is never limited. Two chains — trees and buildings — build
-distinct actors over the same ground. Every level's actor is built from its cell's original objects
-— every object under the cell, its shape and its texture —, never from the actors of the level
-below: the actors of every level are built side by side, as many at once as the memory allows.
+grids](the-partitions-grids.md#the-partitions-grids)): its `cellSize` and `loadingRange` (under
+`hashSet`, after what the main grid names for its level or for the layer, and where none names
+them — the simple form names none — the main grid's doubled level by level, 256 m and 512 m at
+HLOD 0 on the default main grid; under `spatialHash`, 256 m and 512 m) — the simple form doubles
+both level by level, with four levels HLOD 0 to 3 on 256, 512, 1 024 and 2 048 m cells loaded
+within 512 m to 4 096 m on the default main grid —, a
+chain's top, its last layer's actors, streamed on its own grid like any layer's (`spatiallyLoaded`
+defaults to `true`: past its loading range nothing stands for them); set `spatiallyLoaded: false`
+on the last layer to keep them always loaded, so the view is never limited. Two chains — trees and
+buildings — build distinct actors over the same ground. Every level's actor is built from its
+cell's original objects — every object under the cell, its shape and its texture —, never from the
+actors of the level below: the actors of every level are built side by side, as many at once as
+the memory allows. The world's table names the objects each cell stands for, by their node ranks
+in the published scene, and in a world the actors that poured them
+([World HLOD](../format/prepared-scene-tables.md#world-hlod)): an HLOD 0 cell lists its own, a
+cell above stands for those of every cell under it.
 
 Any layer may take objects, and its actors are then their HLOD 0, one per main cell and layer: an
 `instanced` layer's are the objects themselves, their cell rows loaded within that layer's grid

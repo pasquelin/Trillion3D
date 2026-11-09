@@ -3,7 +3,9 @@
 Every reader takes either form: `prepare(..., { hlod })`, `prepareInBrowser`, `--hlod=` and a
 batch's `jobs[].hlod`. The compiler writes the simple form out as the expert form it stands for
 (`packages/asset-compiler-rust/src/hlod/options/simple.rs`), the cache keyed by that expert form:
-a host that writes it itself keys the same. `resolveHlod`
+a host that writes it itself keys the same, but under `hashSet` (the default): there the simple
+form's level sizes are not read — each level streams on the main grid's grid doubled, whatever the
+main grid —, while a host's layers stream on the sizes they name, under another key. `resolveHlod`
 (`packages/sdk-core/src/contracts/hlodOptions.ts`) only writes a rule's patterns as JSON. String =
 exact name; regex = `{ "regex": source, "flags": "i" }`. CLI: `trillion3d-compile
 '--hlod={"levels":3}' …`. Refused: unknown fields, `levels` not a whole number 1..256, a simple
