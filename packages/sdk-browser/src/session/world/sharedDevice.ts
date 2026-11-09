@@ -40,7 +40,7 @@ function sharedDevice(hold: (told: (lostAt: number) => void) => WorldDevice) {
   return (current = shared)
 }
 
-/**
+/** @internal
  * THE ENGINE'S ONE DEVICE FOR EVERY WORLD THAT NAMES NONE, as the reference renders every
  * viewport of a process with one device: the first world asks it (`holdWorldDevice`), every later
  * one draws on it — each with its own sessions, scene, sky, exposure, display curve and controls,
@@ -75,7 +75,7 @@ export function shareWorldDevice(
   }
 }
 
-/**
+/** @internal
  * A device the page hands its worlds (`WorldOptions.device`): each draws on it, every world given
  * it shares it, and none destroys it — the page does. Lost, or destroyed by the page, no other is
  * asked in the page's place: each world is told, closes, and fails by name (`pageDeviceLost`); the

@@ -20,7 +20,7 @@ const WRITES_KEPT = 1 << 16
 
 const writes = new Int32Array(WRITES_KEPT)
 
-/** @internal What a write that is no one root's names: every reader reads all its roots again. */
+/** What a write that is no one root's names: every reader reads all its roots again. */
 export const ANY_RANK = -1
 
 /** A root's world, flags or mark were written, or whether a placement moves: at `rank` of the cut's
