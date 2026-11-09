@@ -34,7 +34,7 @@ test('two sessions on one device: each disposes only its own resources', async (
   const secondMade = [...made()].filter((resource) => !firstMade.has(resource))
   assert.ok(secondMade.length > 0, 'the second session made resources of its own')
   const held = heldBytes(second.backend)
-  assert.ok(held !== null && held > 0)
+  assert.ok((held ?? 0) > 0)
   const destroyedBefore = gpu.destroyed.length
   await first.backend.dispose()
   first.fixture.geometry.dispose()
