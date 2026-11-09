@@ -12,7 +12,7 @@ import type { SoundAmbientZone, SoundReverb } from './soundSettings.ts'
  */
 export class AudioVolume extends Object3D {
   /** Always `true`: tells an audio volume apart. */ readonly isAudioVolume = true as const
-  /** The kind of node, `'AudioVolume'`. @defaultValue 'AudioVolume' */
+  /** The kind of node, `'AudioVolume'`. @defaultValue "AudioVolume" */
   override type = 'AudioVolume'
   private _priority = 0
   private _enabled = true
@@ -35,8 +35,8 @@ export class AudioVolume extends Object3D {
     this._enabled = value
     this._player?.changed(this)
   }
-  /** The reverb on the listener standing in it (`SoundReverb`); `null` for none.
-   *  @defaultValue every default of `SoundReverb` */
+  /** The reverb on the listener standing in it (`SoundReverb`); `null` for none. An empty one by
+   *  default, every default of `SoundReverb`. @defaultValue {} */
   get reverb() {
     return this._reverb
   }
@@ -44,8 +44,8 @@ export class AudioVolume extends Object3D {
     this._reverb = value
     this._player?.changed(this)
   }
-  /** What its walls do to the sounds crossing them (`SoundAmbientZone`).
-   *  @defaultValue every default of `SoundAmbientZone`: walls that change nothing */
+  /** What its walls do to the sounds crossing them (`SoundAmbientZone`). An empty one by default,
+   *  every default of `SoundAmbientZone`: walls that change nothing. @defaultValue {} */
   get zone() {
     return this._zone
   }

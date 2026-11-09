@@ -143,8 +143,8 @@ export type SurfaceDeclaration = {
   readonly translucencyPass?: TranslucencyPass
   /** How far the temporal anti-aliasing trusts the history where the surface is drawn
    *  (`RESPONSIVE_SHIFT`): `'medium'` reads its pixels as a pixel animation, `'full'` restarts
-   *  their history every image.
-   *  @defaultValue `'off'`, the normal accumulation */
+   *  their history every image; `'off'`, the default, accumulates as usual.
+   *  @defaultValue "off" */
   readonly responsive?: ResponsiveLevel
   /** True marks the material of a sky dome mesh (`VisMaterial.sky`): it is shown as its base colour alone,
    *  as an unlit surface is, whatever its family — no light reaches it, and its maps other than the
@@ -153,7 +153,7 @@ export type SurfaceDeclaration = {
    *  in no layer of the translucency), takes no part in the opaque passes (depth, shadow
    *  casting, occlusion, surface cache), and the sky light's real-time capture shows the meshes that wear one in place
    *  of the atmosphere.
-   *  @defaultValue `false` */
+   *  @defaultValue false */
   readonly sky?: boolean
   readonly lineWidth?: number
   readonly dashSize?: number

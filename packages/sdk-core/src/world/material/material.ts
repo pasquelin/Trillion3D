@@ -79,14 +79,14 @@ export const MATERIAL_BOOKKEEPING: ReadonlySet<string> = new Set([
 export class Material {
   /** Always `true`: tells a material apart from anything else. */
   readonly isMaterial = true as const
-  /** The base colour; change it in place with `set`. @defaultValue white, `0xffffff` */
+  /** The base colour, white by default; change it in place with `set`. @defaultValue [1, 1, 1] */
   color = new Color(0xffffff)
-  /** The colour the surface gives off by itself. @defaultValue black, `0x000000` */
+  /** The colour the surface gives off by itself, black by default. @defaultValue [0, 0, 0] */
   emissive = new Color(0x000000)
   /** How strongly the surface glows. @defaultValue 1 */
   emissiveIntensity = 1
-  /** Diffuse transmission tint of thin double-sided matter; black disables it.
-   *  @defaultValue black, `0x000000`: none */
+  /** Diffuse transmission tint of thin double-sided matter; black, the default, disables it.
+   *  @defaultValue [0, 0, 0] */
   subsurfaceColor = new Color(0x000000)
   /** How much the surface is metal, 0 to 1. @defaultValue 0 */
   metalness = 0
@@ -94,18 +94,19 @@ export class Material {
   roughness = 1
   /** How opaque the surface is, 0 to 1. @defaultValue 1 */
   opacity = 1
-  /** Whether `opacity` lets what is behind show through. @defaultValue false; a sprite's `true` */
+  /** Whether `opacity` lets what is behind show through; a sprite, a decal and a shadow material
+   *  start with it on. @defaultValue false */
   transparent = false
-  /** Which faces are drawn: `'front'`, `'back'` or `'double'`. @defaultValue 'front' */
+  /** Which faces are drawn: `'front'`, `'back'` or `'double'`. @defaultValue "front" */
   side: Side = 'front'
-  /** How the surface mixes with what is behind it. @defaultValue 'normal' */
+  /** How the surface mixes with what is behind it. @defaultValue "normal" */
   blending: Blending = 'normal'
   /** Pixels less opaque than this are dropped. @defaultValue 0 */
   alphaTest = 0
   /** Whether the geometry's per-vertex colours tint the surface. @defaultValue false */
   vertexColors = false
   /** Whether the `emissive` output of the material's graph may be negative: held at zero unless it is. @defaultValue false */ allowNegativeEmissive = false
-  /** The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn: unset, the `alphaTest` where above 0, else 0.3333. @defaultValue the `alphaTest` where above 0, else 0.3333 */ declare opacityMaskClipValue?: number
+  /** The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn: unset, the `alphaTest` where above 0, else 0.3333. @defaultValue null */ declare opacityMaskClipValue?: number
   /** Whether the `opacityMask` output of the material's graph cuts by a dither of the output instead of a hard threshold. @defaultValue false */ ditherOpacityMask = false
   /** Whether a see-through (`transparent`, normal blending) surface casts a shadow as dark as it is opaque: opacity 0.5 casts half a shadow, grey. @defaultValue false */ transparentShadow = false
   /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter; 0.5 by default. @defaultValue 0.5 */ translucentShadowDensityScale =
@@ -137,24 +138,24 @@ export class Material {
   /** The height (`displacement` output or `displacementMap`) that leaves the surface where it is,
    *  from 0 to 1. @defaultValue 0.5 */
   displacementCenter = 0.5
-  /** Where the displacement of the surface fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd` (which is the smaller). Both unset, it never fades. @defaultValue unset: it never fades */ declare displacementFadeStart?: number
-  /** See `displacementFadeStart`. @defaultValue unset: it never fades */ declare displacementFadeEnd?: number
+  /** Where the displacement of the surface fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd` (which is the smaller). Both unset, it never fades. @defaultValue null */ declare displacementFadeStart?: number
+  /** See `displacementFadeStart`; unset, the displacement never fades. @defaultValue null */ declare displacementFadeEnd?: number
   /** Whether the surface is a sky, the dome a picture or a video is shown on: drawn after the opaque surfaces and before the atmosphere, the fog and the clouds, which lie over it, as its base colour and its map whatever its kind (no light reaches it, and it casts no shadow), and shown by the sky light's real-time capture. @example material.meshBasic({ sky: true, map, side: 'back' }) @defaultValue false */ sky = false
   /** Whether a see-through surface receives the clouds in front of it as part of its fog: a rough approximation that can help where it lies behind a cloud. It needs the fog (`fog`). @defaultValue false */ cloudFog = false
   /** Whether the fog of a see-through surface is worked out for each pixel instead of each vertex and interpolated: the exact fog, at the cost of a fog computed in every pixel of the surface. A surface of a large triangle, or one close enough to the fog's start to show its steps, wants it. @defaultValue false */ computeFogPerPixel = false
   /** Whether the lights cast contact shadows on a see-through surface lit with `translucencyLighting: 'forward'` or a transmissive one: a short ray from each pixel toward each light through the opaque scene's depth (never a water's), a ray a light in every pixel.
    *  @example material.meshStandard({ transparent: true, opacity: 0.3, translucencyLighting: 'forward', contactShadows: true }) @defaultValue false */ contactShadows = false
-  /** How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucency lighting volume (`translucencyVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits. @defaultValue 'volumetricNonDirectional'; a material imported from a scene file `'volume'`, or `'forward'` where it transmits */ translucencyLighting: TranslucencyLighting =
+  /** How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucency lighting volume (`translucencyVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits. @defaultValue "volumetricNonDirectional" */ translucencyLighting: TranslucencyLighting =
     DEFAULT_TRANSLUCENCY_LIGHTING
-  /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'` (the default), apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue 'afterDepthOfField' */ translucencyPass: TranslucencyPass =
+  /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'` (the default), apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue "afterDepthOfField" */ translucencyPass: TranslucencyPass =
     'afterDepthOfField'
   /** Whether the shadow of a point, spot or rectangle light reaches a see-through surface even where the project switch `shadowTranslucentLocalLights` is off. It is read as `translucentLocalLightShadowQuality` says. @defaultValue false */ translucentLocalLightShadow = false
   /** How a see-through surface reads the shadow of the local lights that reach it, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the light's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Needs `translucentLocalLightShadow`, or the project switch `shadowTranslucentLocalLights`, for the lights to be shadowed at all. @defaultValue 0 */ translucentLocalLightShadowQuality = 0
-  /** How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Left unset, a transmissive surface takes the trace, a blended one the sample. @defaultValue unset: a transmissive surface traces, a blended one samples */ declare translucentDirectionalLightShadowQuality?: number
-  /** Physics matter preset of the bodies wearing it. @defaultValue unset: the default matter, 1000 kg/m³, friction 0.7, restitution 0.3 */ declare physics?: PhysicsMaterialPreset
-  /** kg/m³, for a body's mass. @defaultValue unset: the preset's, else 1000 */ declare density?: number
-  /** Physics friction. @defaultValue unset: the preset's, else 0.7 */ declare friction?: number
-  /** Physics restitution. @defaultValue unset: the preset's, else 0.3 */ declare restitution?: number
+  /** How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Left unset, a transmissive surface takes the trace, a blended one the sample. @defaultValue null */ declare translucentDirectionalLightShadowQuality?: number
+  /** Physics matter preset of the bodies wearing it; unset, the default matter: 1000 kg/m³, friction 0.7, restitution 0.3. @defaultValue null */ declare physics?: PhysicsMaterialPreset
+  /** kg/m³, for a body's mass; unset, the preset's, else 1000. @defaultValue null */ declare density?: number
+  /** Physics friction; unset, the preset's, else 0.7. @defaultValue null */ declare friction?: number
+  /** Physics restitution; unset, the preset's, else 0.3. @defaultValue null */ declare restitution?: number
   /** The graph wired into this material's outputs (`material.graph(domain)`), or none: its
    *  outputs replace the parameters they stand for. A graph of another domain than the material's is
    *  refused. */
@@ -236,16 +237,17 @@ export class Material {
     if (held instanceof Observed) unlisten(held, this.heard)
     else (held as Heard)._listeners?.unsubscribe(this.heard)
   }
-  /** `material.needsUpdate = true`: the meshes wearing it are repainted.
-   *  @defaultValue false: only a write of `true` is heard */
+  /** `material.needsUpdate = true`: the meshes wearing it are repainted. Only a write of `true`
+   *  is heard; it always reads `false`. @defaultValue false */
   set needsUpdate(_value: boolean) {}
   get needsUpdate() {
     return false
   }
   /** The domain the material is authored in: a volume material (`material.volume`) is voxelised
    *  into the fog's volume where its mesh stands and draws no surface, a decal material
-   *  (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds.
-   *  @defaultValue 'surface'; a volume, light function, post-process or decal material's own */
+   *  (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds. A
+   *  volume, light function, post-process or decal material is of its own; every other kind of
+   *  `'surface'`. @defaultValue "surface" */
   get domain(): MaterialDomain {
     if (this.kind === LIGHT_FUNCTION_MATERIAL_KIND) return 'lightFunction'
     if (this.kind === POST_PROCESS_MATERIAL_KIND) return 'postProcess'

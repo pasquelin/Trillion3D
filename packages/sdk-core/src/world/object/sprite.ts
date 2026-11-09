@@ -19,7 +19,7 @@ export class Sprite extends Mesh {
   /**
    * The point of the picture that sits on the sprite's position: `(0.5, 0.5)` its middle,
    * `(0, 0)` its bottom-left corner, `(0.5, 0)` the middle of its bottom edge.
-   * @defaultValue (0.5, 0.5)
+   * @defaultValue [0.5, 0.5]
    */
   readonly center = new Vector2(0.5, 0.5)
   constructor(given?: Material) {

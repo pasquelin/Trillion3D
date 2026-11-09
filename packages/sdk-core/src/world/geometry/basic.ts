@@ -81,11 +81,12 @@ export function plane(width = 1, height = 1, ws = 1, hs = 1) {
  * @param ws - Slices around, like the lines on a globe.
  * @param hs - Slices from pole to pole.
  * @param phiStart - Longitude where it starts, radians, from `+x` toward `+z`. @defaultValue 0
- * @param phiLength - How much of a full turn of longitude it covers, radians. @defaultValue 2π
+ * @param phiLength - How much of a full turn of longitude it covers, radians; a whole turn, 2π, by
+ *   default. @defaultValue 6.283185307179586
  * @param thetaStart - Latitude where it starts, radians down from the north pole (`+y`).
  *   @defaultValue 0
- * @param thetaLength - How much of the half turn from pole to pole it covers, radians.
- *   @defaultValue π
+ * @param thetaLength - How much of the half turn from pole to pole it covers, radians; the whole
+ *   half turn, π, by default. @defaultValue 3.141592653589793
  * @example const dome = geometry.sphere(1, 32, 8, 0, 2 * Math.PI, 0, Math.PI / 2)
  */
 export function sphere(

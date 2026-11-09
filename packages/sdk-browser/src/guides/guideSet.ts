@@ -44,7 +44,7 @@ interface GuideLayer {
   /** The camera of the only views that draw it — the world's own for its main view, a view's
    *  (`world.addView`) for that view —, as Unreal's viewport draws its own widget: what is sized or
    *  turned for one view, a gizmo's handles (`controls.transform`). Every view of the world draws
-   *  it when unset. @defaultValue undefined */
+   *  it when unset. */
   camera?: Camera
 }
 /** Line segments to draw. */

@@ -87,7 +87,6 @@ export function worldViewMethods({ views, live }: WorldParts) {
      * canvas whose others are added over the rest (`addView({ viewport })`) —; the whole canvas
      * when unset. Set, from the next frame; read, a copy. `world.raycast` and a transform control on
      * the world (`controls.transform(world)`) read a canvas point in it.
-     * @defaultValue undefined
      * @example world.viewport = { x: 0, y: 0, width: canvas.clientWidth / 2, height: canvas.clientHeight / 2 }
      */
     get viewport(): ViewRect | undefined {

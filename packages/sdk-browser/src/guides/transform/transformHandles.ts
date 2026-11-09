@@ -56,7 +56,7 @@ export interface TransformStyle {
   centerOpacity?: number
   /** The shafts drawn as lines this many CSS pixels wide, as thin at every size and distance —
    *  thinner than a shaft of `thickness` can be drawn whole —, taken within `pickTolerance` all the
-   *  same; cylinders `thickness` thick when unset. @defaultValue undefined */
+   *  same; cylinders `thickness` thick when unset. */
   stemWidth?: number
   /** Two rings facing the camera in rotate mode, as three.js draws them: one as large as the axis
    *  rings that turns freely (`xyz`, Unreal's arcball), and one half as large again that turns about

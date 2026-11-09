@@ -132,6 +132,9 @@ export class Camera extends Object3D {
 
   /** `'perspective'` makes far things small; `'orthographic'` keeps every size. */
   readonly projection: 'perspective' | 'orthographic'
+  /** The kind of node, by its projection: `'PerspectiveCamera'` or `'OrthographicCamera'`.
+   *  @defaultValue "PerspectiveCamera" */
+  declare type: string
   /** The matrices a renderer reads, made at their first read (`projectionMatrix`). */
   declare private _projectionMatrix?: Matrix4
   declare private _matrixWorldInverse?: Matrix4

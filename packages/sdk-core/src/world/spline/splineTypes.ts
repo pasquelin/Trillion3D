@@ -10,7 +10,6 @@ export interface SplinePoint {
    * segments on either side, as Unreal's spline mesh `StartTangent` and `EndTangent` are, per
    * segment rather than per metre. Left out, Catmull-Rom's: half the step from the point before to
    * the point after, the step to its one neighbour at either end.
-   * @defaultValue the Catmull-Rom tangent
    */
   readonly tangent?: readonly [number, number, number]
   /**
@@ -18,7 +17,6 @@ export interface SplinePoint {
    * axis is scaled to it — its length with it, and its height unless `scaleHeight` is `false` —,
    * as Unreal's landscape spline scales a mesh to its width. Left out, the source's own width.
    * Between two points the width eases from one to the other.
-   * @defaultValue the source's own width
    */
   readonly width?: number
   /**
@@ -40,9 +38,9 @@ export interface SplineGround {
 export interface SplineMeshOptions {
   /** The control points, in order: a segment between each one and the next. */
   points?: readonly SplinePoint[]
-  /** The source's axis laid along the curve. @defaultValue 'x' */
+  /** The source's axis laid along the curve. @defaultValue "x" */
   forwardAxis?: SplineAxis
-  /** The source's axis kept up. @defaultValue 'y' */
+  /** The source's axis kept up. @defaultValue "y" */
   upAxis?: SplineAxis
   /** Copies of the source laid end to end along each segment, or one stretched over it.
    *  @defaultValue true */

@@ -23,12 +23,12 @@ type SessionOptionsGiven = Pick<
  *  setting does not take is refused. */
 export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
   /** The geometry pool the world starts with, in bytes: what `world.budget.geometryPool` reads
-   *  until the page sets it, held to what the GPU total leaves it. @defaultValue the share the
-   *  GPU total gives it */
+   *  until the page sets it, held to what the GPU total leaves it; left out, the share the GPU
+   *  total gives it. */
   geometryPoolBytes?: number
   /** The texture pool the world starts with, in bytes: what `world.budget.texturePool` reads
-   *  until the page sets it, held to what the GPU total leaves it. @defaultValue the share the
-   *  GPU total gives it */
+   *  until the page sets it, held to what the GPU total leaves it; left out, the share the GPU
+   *  total gives it. */
   texturePoolBytes?: number
   /**
    * Whether the world runs its own loop: it draws when something changes and rests after 120
@@ -36,20 +36,20 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
    * @defaultValue true
    */
   interactive?: boolean
-  /** How many image pixels per screen pixel. @defaultValue the screen's own density */
+  /** How many image pixels per screen pixel; left out, the screen's own density. */
   pixelRatio?: number
   /** The controller that moves the camera from the canvas; `world.controls.kind` changes it later.
    *  `'vehicle'` throws `NO_VEHICLE` here: no vehicle is set before the world exists — set
-   *  `world.controls.vehicle`, then `kind`. @defaultValue 'none' */
+   *  `world.controls.vehicle`, then `kind`. @defaultValue "none" */
   controls?: WorldControls
   /** Stops the world's loads when the signal is aborted. */
   signal?: AbortSignal
   /** The WebGPU device the world draws on, the page's own: every world given it shares it, each
    *  with its own scene, sky, exposure and controls, and none destroys it. Lost, the engine asks
    *  for no other in the page's place: the world fails by name (`WEBGPU_LOST`). Ask it with
-   *  `probeWorldDevice()`, which asks for the features and limits the engine draws with.
-   *  @defaultValue the engine's one device, shared by every world that names none and given back
-   *  when the last of them is disposed */
+   *  `probeWorldDevice()`, which asks for the features and limits the engine draws with. Left
+   *  out, the engine's one device, shared by every world that names none and given back when the
+   *  last of them is disposed. */
   device?: GPUDevice
   /** Turns the physics on (`world.physics`): `true`, or gravity and budgets. Jolt is fetched only
    *  then. @defaultValue false */
@@ -58,8 +58,8 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
    *  `'off'`, `'low'`, `'medium'`, `'high'`, `'max'` —, `true` the default level. `false` or
    *  `'off'` draws each pixel at its centre, with no history, what a pixel-exact capture asks.
    *  Named here, it holds over the quality preset and a scene's level; switched later by
-   *  `world.temporalAntialiasing`. @defaultValue none: the preset's level, else the first loaded
-   *  scene's, else `'max'` */
+   *  `world.temporalAntialiasing`. Left out, the preset's level, else the first loaded scene's,
+   *  else `'max'`. */
   temporalAntialiasing?: import('../../../../sdk-core/src/contracts/materialOptions.ts').TemporalAntialiasingOption
   /** The fraction of the display per axis the image is drawn at, before temporal antialiasing
    *  rebuilds it to the display: absent, the display's default — 0.5 on a 3840×2160 drawing
@@ -68,17 +68,17 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
    *  stopping it changes nothing. `'auto'` lets the frame budget choose it between `min` and `max`
    *  (`{ min, max }`; by default the controller's floor, `autoFloor`, and that default), a number
    *  fixes it, 1 the display's own size; a third of the display at least (`MIN_RENDER_SCALE`).
-   *  Changed later by `world.renderScale`. @defaultValue the display's default fraction */
+   *  Changed later by `world.renderScale`. */
   renderScale?: RenderScale
   /** The most frames a second the world draws, even while its scene moves: a frame is drawn on a
    *  whole number of display refreshes, the fastest such rate at or under it (12 on a 60 Hz
    *  display: one refresh in five), each image shown for the same time; the ticks between draw
    *  and count nothing. A page of several worlds caps those out of focus. Changed later by
-   *  `world.maxFrameRate`. @defaultValue Infinity, the display's rate */
+   *  `world.maxFrameRate`. Left out, none: the display's rate. */
   maxFrameRate?: number
-  /** The quality: a preset, groups at levels of their own, the resolution (`world.quality`).
-   *  @defaultValue the preset `'auto'`; the engine's own resolution, the display's default
-   *  fraction, fixed */
+  /** The quality: a preset, groups at levels of their own, the resolution (`world.quality`). Left
+   *  out, the preset `'auto'` and the engine's own resolution, the display's default fraction,
+   *  fixed. */
   quality?: WorldQualityOptions
   /** Debug mode, a development build's tools against a shipping build: the frames are filed
    *  into the CPU step profile (`world.cpuSteps`) and the frame report only in it. It is the
@@ -94,8 +94,7 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
    *  time its materials and its exposure read, how long a placement has stood still before its cell
    *  is merged, the steps of the distance field's update —, so two runs of one
    *  sequence of frames live one sequence of times. A finite number above zero
-   *  (`INVALID_FIXED_TIME_STEP` else).
-   *  @defaultValue undefined, the wall clock */
+   *  (`INVALID_FIXED_TIME_STEP` else). Left out, the wall clock. */
   fixedTimeStep?: number
 }
 

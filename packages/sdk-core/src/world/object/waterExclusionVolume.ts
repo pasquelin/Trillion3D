@@ -36,7 +36,7 @@ export class WaterExclusionVolume extends Object3D {
   override type = 'WaterExclusionVolume'
   /**
    * Which bodies it excludes, with `bodies`.
-   * @defaultValue 'allExceptListed'
+   * @defaultValue "allExceptListed"
    */
   mode: WaterExclusionMode = 'allExceptListed'
   /** The meshes whose water bodies `mode` names: the meshes carrying the water (`mesh.waterBody`), by reference. */

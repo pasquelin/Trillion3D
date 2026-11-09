@@ -4,6 +4,7 @@ import type {
   SoundConcurrency,
   SoundReverb,
 } from '../../../sdk-core/src/world/object/soundSettings.ts'
+import type { SoundClassMix } from './mix.ts'
 
 /** The highest and lowest cutoff a filter takes, in hertz: the highest leaves the sound open. */
 export const MAX_FILTER = 20000
@@ -91,6 +92,9 @@ export const ZONE: Required<SoundAmbientZone> = {
   interiorLPF: MAX_FILTER,
   interiorLPFTime: 0.5,
 }
+
+/** A sound class no page mixed: its sounds at their own level and pitch, a new level at once. */
+export const MIX: Required<SoundClassMix> = { volume: 1, pitch: 1, fadeTime: 0 }
 
 /** `settings[key]`, or its default where it is absent. */
 export const read = <T extends object, K extends keyof T>(
