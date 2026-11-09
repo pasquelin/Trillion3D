@@ -15,7 +15,7 @@ refused, the material not drawn.
 
 | Property | Default | Meaning |
 | - | - | - |
-| `blendableLocation` | `'sceneColorAfterTonemapping'` | `'sceneColorBeforeDof'`, `'sceneColorAfterDof'`, `'sceneColorBeforeBloom'` (after temporal, motion blur), `'sceneColorAfterTonemapping'`. `'translucencyAfterDof'`, `'ssrInput'`, `'replacingTonemapper'` are never drawn (`BLENDABLE_LOCATION_NOT_DRAWN:<place>`) |
+| `blendableLocation` | `'sceneColorAfterTonemapping'` | `'sceneColorBeforeDof'`, `'sceneColorAfterDof'`, `'translucencyAfterDof'`, `'ssrInput'`, `'sceneColorBeforeBloom'` (after temporal, motion blur), `'replacingTonemapper'`, `'sceneColorAfterTonemapping'`; see below |
 | `blendablePriority` | `0` | lower first, ties in add order |
 | `blendableOutputAlpha` | `false` | writes `opacity` as alpha, blends by `blending` where `transparent`; off, colour replaces, alpha kept |
 | `isBlendable` | `true` | off, a twice-added material is not weight-blended |
@@ -23,6 +23,16 @@ refused, the material not drawn.
 | `enableStencilTest` | `false` | draws only pixels whose custom stencil passes `stencilCompare` against `stencilRefValue`; needs `customDepth: 3`; not after tone mapping |
 | `stencilCompare` | `'less'` | `'less'`, `'lessEqual'`, `'greater'`, `'greaterEqual'`, `'equal'`, `'notEqual'`, `'never'`, `'always'` |
 | `stencilRefValue` | `0` | 0 to 255 |
+
+Three places draw over an image a later pass reads, the result copied back into it:
+`'translucencyAfterDof'` over the translucency drawn after the depth of field, before it is composed
+(`postProcessInput0` is that layer: the light it adds, and in alpha the share of the scene it lets
+through; `sceneColor` the lit image; nothing is drawn where no transparent drew), and `'ssrInput'`
+over the lit image the next image's reflections read, once this image is composed (what is shown is
+unchanged; nothing is drawn where no reflection keeps it). `'replacingTonemapper'` reads the linear
+image the composition reads (`postProcessInput0`, pre-exposed, no bloom) and writes the display
+colour in place of the tone mapper's, at the display's size; the `'sceneColorAfterTonemapping'`
+materials follow over it.
 
 A weight under 1 mixes parameters with the nodes' starting values. View settings:
 `world.postProcessMaterial`, `world.setPostProcessMaterial(field, value)`.

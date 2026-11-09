@@ -23,7 +23,8 @@ import {
   encodeOverlayEffects,
   encodeResolvedEffects,
 } from './encodeEffects.ts'
-import { displayBlendablesDrawn } from './encodeBlendables.ts'
+import { displayBlendablesDrawn, noteToneSource } from './encodeBlendables.ts'
+import { encodeSsrInputBlendables, encodeTranslucencyBlendables } from './encodeLocations.ts'
 import { clearResponsive } from '../prepare/responsiveTarget.ts'
 import { bounceViewOf, directLightResources, readsAsIs } from '../prepare/contractLight.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
@@ -262,6 +263,8 @@ function drawOverLit(
   )
   // What the image held back for the water is laid after it (`encodeBlend`); an image that did not reach that stage lays it here, none is lost.
   encodeAfterWater(rt)
+  // The post-process materials over the translucency drawn after the depth of field, before any pass composes it.
+  rt.run.gpuDrawCalls += encodeTranslucencyBlendables(rt, device, encoder)
   // An image that shows no effects has no depth of field to wait for, and one the chain does not
   // follow (`overrides.post`) no pass to compose in: its layers are composed at once, under the
   // see-through views' edges, an overlay on the image and its layers
@@ -351,6 +354,13 @@ function composeImage(
     displayBlendablesDrawn(rt)
   gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source }
   gpu.composedDisplay = gpu.displayTexture
+  // The linear image the composition reads, which the post-process materials in the place of the tone mapper read.
+  noteToneSource(
+    rt,
+    composed?.color ?? gpu.hdrView!,
+    source.drawn,
+    accumulated ? gpu.displaySize : gpu.allocatedSize,
+  )
   gpu.deferred!.compose(
     encoder,
     gpu.displayView!,
@@ -373,6 +383,8 @@ function composeImage(
   encodeOverImage(rt, device, encoder, cam, guided)
   // The transparents read this frame's maps: the frame's buffers swap only now.
   finishVsmFrame(rt, encoder)
+  // The post-process materials over the lit image the next image's reflections read, once every pass of this image read it.
+  run.gpuDrawCalls += encodeSsrInputBlendables(rt, device, encoder)
   // Every pass of the image that reads or writes the HDR target is encoded: the lit image becomes
   // the view's lit image, and the HDR target the next image lights is the other one.
   adoptLitImage(gpu)

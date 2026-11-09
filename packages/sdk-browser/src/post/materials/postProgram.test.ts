@@ -5,9 +5,9 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph } from '../../materials/graph/compile.ts'
 import { COLOR_SAMPLE } from '../../lighting/lightFunction/renderWgsl.ts'
-import { isRefusal, takeGraphRefusals } from '../../materials/graph/kept.ts'
+import { isRefusal } from '../../materials/graph/kept.ts'
 import { POST_GIVEN } from './postLayout.ts'
-import { nameUndrawnBlendables, postProgramOf } from './postProgram.ts'
+import { postProgramOf } from './postProgram.ts'
 import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/nodesScene.ts'
 
 test('a material with no graph is the one plain program', () => {
@@ -76,12 +76,14 @@ test('a graph of another domain is refused by a post-process material', () => {
   assert.throws(() => material.postProcess({ graph: material.graph('surface') }), /cannot be worn/)
 })
 
-test('a material at a place the image does not offer is named once, by the place', () => {
-  takeGraphRefusals()
-  const ssr = material.postProcess({ blendableLocation: 'ssrInput' })
-  const drawn = material.postProcess({ blendableLocation: 'sceneColorBeforeBloom' })
-  const entries = [{ material: ssr }, { material: drawn }]
-  nameUndrawnBlendables(entries)
-  nameUndrawnBlendables(entries)
-  assert.deepEqual(takeGraphRefusals(), ['BLENDABLE_LOCATION_NOT_DRAWN:ssrInput'])
+test('a material reads the image under the pixel of the image it writes, of its own size where it has one', () => {
+  const { wgsl } = postProgramOf(material.postProcess()) as { wgsl: string }
+  assert.match(
+    wgsl,
+    /let uv=at\.xy\/select\(view\.image\.xy,view\.custom\.zw,view\.custom\.z>0\.0\);/,
+  )
+  assert.match(
+    wgsl,
+    /let before=textureLoad\(ppInput,vec2i\(ppUv\(uv,view\.image\)\*view\.image\.zw\),0\);/,
+  )
 })

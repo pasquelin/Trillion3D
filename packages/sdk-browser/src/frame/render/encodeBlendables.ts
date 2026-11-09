@@ -5,7 +5,7 @@ import { readCustomDepthSetting } from '../../../../sdk-core/src/contracts/custo
 import { readPostProcessMaterialSetting } from '../../../../sdk-core/src/contracts/postProcessMaterialOptions.ts'
 import { HDR_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
-import { nameUndrawnBlendables, usablePostProgram } from '../../post/materials/postProgram.ts'
+import { usablePostProgram } from '../../post/materials/postProgram.ts'
 import type { PostCall } from '../../post/materials/postMaterials.ts'
 import { webgpuEffects } from './effectsFrame.ts'
 import { beautyImage } from '../prepare/lit.ts'
@@ -20,8 +20,8 @@ export const COMPILING = -1
  * over what the one before wrote, unless the settings turn them off (`postProcessMaterials`, `postProcessDisableMaterials`). The places are
  * the ones of the image's making, in its order: the lit image ahead of the depth of field and after it (`sceneColorBeforeDof`,
  * `sceneColorAfterDof`), the resolved image after the temporal pass and the motion blur, ahead of the bloom (`sceneColorBeforeBloom`), and
- * the display image after the tone mapping (`sceneColorAfterTonemapping`). A chain with no blendable at a place draws nothing, makes
- * nothing and returns the image it was given.
+ * the display image after the tone mapping (`sceneColorAfterTonemapping`); the other places are drawn where their image is made
+ * (`encodeLocations.ts`). A chain with no blendable at a place draws nothing, makes nothing and returns the image it was given.
  */
 
 /** Whether the settings let the materials draw. */
@@ -29,8 +29,9 @@ const materialsOn = (rt: WebgpuPagesRuntime) =>
   readPostProcessMaterialSetting(rt, 'postProcessMaterials') &&
   !readPostProcessMaterialSetting(rt, 'postProcessDisableMaterials')
 
-/** The call for the materials of `location` on `input`, `size` pixels in textures of `extent`; the encoder is set by the caller. */
-function callOf(
+/** The call for the materials of `location` on `input`, `size` pixels in textures of `extent`, written into an image of `output`
+ *  pixels where it is not `size`; the encoder is set by the caller. */
+export function callOf(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
   location: BlendableLocation,
@@ -39,6 +40,7 @@ function callOf(
   format: GPUTextureFormat,
   size: readonly number[],
   extent: readonly number[],
+  output?: readonly [number, number],
 ): PostCall {
   const { gpu, run } = rt
   const cam = run.gate.cam
@@ -55,6 +57,7 @@ function callOf(
       image: [size[0], size[1], extent[0], extent[1]],
       scene: [gpu.targetSize[0], gpu.targetSize[1], gpu.allocatedSize[0], gpu.allocatedSize[1]],
       custom: custom ? [custom.size[0], custom.size[1]] : [1, 1],
+      ...(output && { output }),
     },
     lit: gpu.hdrView!,
     depth: gpu.depthView!,
@@ -70,13 +73,16 @@ function callOf(
 
 /** The chain's materials of `location`, none while there are none, the settings turn them off or their code has not arrived: then the
  *  image is drawn again once it has (`COMPILING`). */
-function materialsAt(rt: WebgpuPagesRuntime, device: GPUDevice, location: BlendableLocation) {
+export function materialsAt(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  location: BlendableLocation,
+) {
   const chain = rt.context.effects?.blendables
   if (!chain?.size) {
     if (rt.gpu.effects?.materials.bytes) rt.gpu.effects.materials.release()
     return undefined
   }
-  nameUndrawnBlendables(chain.entries)
   const materials = chain.chainAt(location)
   if (!materials.length || !materialsOn(rt)) return undefined
   const effects = webgpuEffects(rt, device)
@@ -120,13 +126,63 @@ export const displayBlendablesDrawn = (rt: WebgpuPagesRuntime) => {
     !!gpu.hdrView &&
     !!gpu.depthView &&
     materialsOn(rt) &&
-    chain.chainAt('sceneColorAfterTonemapping').some(({ material }) => usablePostProgram(material))
+    DISPLAY_LOCATIONS.some((location) =>
+      chain.chainAt(location).some(({ material }) => usablePostProgram(material)),
+    )
   )
 }
 
+/** The places whose materials write the display image: in the place of the tone mapper, then after it. */
+const DISPLAY_LOCATIONS = ['replacingTonemapper', 'sceneColorAfterTonemapping'] as const
+
+/** The linear image each runtime's composition read this image, the one the materials in the place of the
+ *  tone mapper read (`noteToneSource`): its view, its drawn size and its texture's. */
+const toneSources = new WeakMap<
+  object,
+  { view: GPUTextureView; size: readonly number[]; extent: readonly number[] }
+>()
+
+/** Notes the linear image `view` the composition reads this image, of `size` pixels in a texture of `extent`. */
+export function noteToneSource(
+  rt: WebgpuPagesRuntime,
+  view: GPUTextureView,
+  size: readonly number[],
+  extent: readonly number[],
+) {
+  toneSources.set(rt, { view, size, extent })
+}
+
+/** The materials in the place of the tone mapper (`replacingTonemapper`): they read the linear image the composition read, the one
+ *  `noteToneSource` noted, and write the display colour, at the display's size; the image they leave, none where none drew. */
+function encodeReplacingTonemapper(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+) {
+  const location = 'replacingTonemapper'
+  const at = materialsAt(rt, device, location),
+    source = toneSources.get(rt)
+  if (!at || !source || !rt.gpu.hdrView || !rt.gpu.depthView) return undefined
+  const output = rt.gpu.displaySize
+  const call = callOf(
+    rt,
+    encoder,
+    location,
+    at.materials,
+    source.view,
+    DISPLAY_FORMAT,
+    source.size,
+    source.extent,
+    [output[0], output[1]],
+  )
+  const drawn = at.effects.materials.apply(call, at.all)
+  return drawn === source.view ? undefined : { view: drawn, draws: at.materials.length }
+}
+
 /**
- * The materials that join the image after the tone mapping, drawn over the display image `display` and the canvas it was presented to
- * (`presentation`): they read the image as it stands and write another, copied back over both. Returns the render passes encoded.
+ * The materials that write the display image — in the place of the tone mapper, over what the composition wrote, then after it, over
+ * the image as it stands —, drawn into images of their own, the last copied back over the display image `display` and the canvas it was
+ * presented to (`presentation`). Returns the render passes encoded.
  */
 export function encodeDisplayBlendables(
   rt: WebgpuPagesRuntime,
@@ -135,15 +191,22 @@ export function encodeDisplayBlendables(
   display: GPUTextureView,
   presentation: GPUTextureView | undefined,
 ) {
+  const replaced = encodeReplacingTonemapper(rt, device, encoder)
+  const input = replaced?.view ?? display
   const location = 'sceneColorAfterTonemapping'
   const at = materialsAt(rt, device, location)
-  if (!at || !rt.gpu.hdrView || !rt.gpu.depthView) return 0
   const size = rt.gpu.displaySize
-  const call = callOf(rt, encoder, location, at.materials, display, DISPLAY_FORMAT, size, size)
-  const output = at.effects.materials.apply(call, at.all)
-  if (output === display) return 0
-  at.effects.materials.copyOnto(encoder, output, display, presentation, size[0], size[1])
-  return at.materials.length + 1
+  let output = input,
+    draws = replaced?.draws ?? 0
+  if (at && rt.gpu.hdrView && rt.gpu.depthView) {
+    const call = callOf(rt, encoder, location, at.materials, input, DISPLAY_FORMAT, size, size)
+    output = at.effects.materials.apply(call, at.all)
+    if (output !== input) draws += at.materials.length
+  }
+  const effects = rt.gpu.effects
+  if (output === display || !effects) return 0
+  effects.materials.copyOnto(encoder, output, display, presentation, size[0], size[1])
+  return draws + 1
 }
 
 /** Whether a blendable's graph reads the time: a quiet view is then drawn again at each frame (`drawsEveryImage`). */
