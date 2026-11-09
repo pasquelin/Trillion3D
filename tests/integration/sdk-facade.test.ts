@@ -181,15 +181,22 @@ test('generated inventory and explicit facade files are current', async () => {
   // BrowserCompilation). So is a source's node list, on a machine and in the page (listNodes,
   // ListNodesOptions, listNodesInBrowser, BrowserListOptions, CompiledNode, CompiledNodeList).
   // A grid of HLOD layers' own is named by its shape on a machine (PartitionHlodLayerGrid), and
-  // the instanced mesh `object.instanced` makes is public in the browser entry (InstancedMesh).
+  // the instanced mesh `object.instanced` makes is public in the browser entry (InstancedMesh), as
+  // are the copies of a compiled model `object.instances` makes (ModelInstances) and their shared
+  // placements and options (InstancePlacements, InstancedModel, InstancesOptions); so are the
+  // shapes a loaded model's `skeleton` and `materials` hand (ModelBone, ModelSkeleton, ModelSkin,
+  // ModelMaterialSlot), exported by the world's index since the facade stopped naming them by hand.
   // A scene written as glTF (`scene.exportGlb`, `scene.exportGltf`) names its results, options and
   // skips (GlbExport, GltfExport, GltfExportOptions, GltfSkipped, GltfSkipReason) and the document
   // it hands (GltfDocument, GltfNode, GltfPrimitive, GltfAccessor, GltfImage), browser only.
   // The character's settings name its spring arm and the input a game hands it in place of the
   // keys (CharacterArmSettings, CharacterControlInput), browser only.
+  // The page's `material` checks and costs a graph (GraphBudget, GraphCost, GraphStageCost,
+  // GraphProblem, GraphReadingOptions).
   // The LLM kit is counted under its own entry (`trillion3d/llm`); it describes the structured
-  // fields of a body and of an object for the forms that draw them (STRUCTURED_FIELDS_SCHEMA).
-  assert.equal(inventory.exports.length, 960)
+  // fields of a body and of an object for the forms that draw them (STRUCTURED_FIELDS_SCHEMA), and
+  // the world's options, its settings, the sky and the material graph.
+  assert.equal(inventory.exports.length, 981)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

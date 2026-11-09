@@ -1,9 +1,17 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Seat } from '../batches.ts'
-import { placementIndex, type LoadedModel } from '../models/loadedModel.ts'
+import { placementIndex, placementRows, type LoadedModel } from '../models/loadedModel.ts'
+import { isModelInstances } from '../models/modelInstances.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
-import { dropLink, NONE, touchRows, type PoseFrame, type PoseState } from './poseState.ts'
+import {
+  dropInstanceMarks,
+  dropLink,
+  NONE,
+  touchRows,
+  type PoseFrame,
+  type PoseState,
+} from './poseState.ts'
 import { writeSeat } from './poseSeat.ts'
 import type { ModelDraws } from '../models/models.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
@@ -12,7 +20,9 @@ import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
  * `model`'s rows: the model's world times each mesh's, written and noted for the session — or,
  * the model only moved (`moved`) while it stands linked under the session's composition, its world
  * sent alone, no row written. Written whole, the rows are then linked to the model's world, each
- * at its mesh's own in the graph (`PoseComposer`): the session composes them from then on.
+ * at its mesh's own in the graph (`PoseComposer`): the session composes them from then on. A
+ * model's instances are never linked: their pose writes every row of theirs, the CPU's
+ * (`modelInstanceRows.ts`), and asks no link.
  */
 export function writeModel(
   state: PoseState,
@@ -22,6 +32,8 @@ export function writeModel(
   moved: boolean,
 ) {
   const { models, composer } = frame
+  // Every copy written below: the runs written since are no longer to write.
+  if (isModelInstances(model)) dropInstanceMarks(state, model)
   if (moved && composer && state.composed.get(model) === shown) {
     composer.link(model, model.matrixWorld.elements, NONE, false)
     return
@@ -54,11 +66,19 @@ export function writeModel(
 }
 
 /** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were
- *  written: noted for the session. */
-export function modelRowsWritten(state: PoseState, model: LoadedModel, draws?: ModelDraws) {
+ *  written: noted for the session — of a model's instances, those of copies `from` to `to`, every
+ *  copy by default. */
+export function modelRowsWritten(
+  state: PoseState,
+  model: LoadedModel,
+  draws?: ModelDraws,
+  from = 0,
+  to = placementRows(model) - 1,
+) {
   const row = placementIndex(model)
-  for (const source of draws?.rowed ?? []) touchRows(state, source, row, row)
-  if (draws?.world) touchRows(state, draws.world, row, row)
+  if (to < from) return
+  for (const source of draws?.rowed ?? []) touchRows(state, source, row + from, row + to)
+  if (draws?.world) touchRows(state, draws.world, row + from, row + to)
 }
 
 /**

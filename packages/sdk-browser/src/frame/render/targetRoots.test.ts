@@ -1,5 +1,6 @@
 // The roots a ray's filter or a selection names (`targetRoots.ts`): a loaded model's graph at one
-// placement keeps that placement's rows, all of them or those its tests keep — a node inside it.
+// placement keeps that placement's rows, all of them or those its tests keep — a node inside it —;
+// at a run of placements — a model's instances, one rank per copy — the rows of that run alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -8,17 +9,18 @@ import type { RootTarget } from '../../api/query/types.ts'
 import { appendTargetRoots } from './targetRoots.ts'
 import type { RootsOwner } from './movedNode.ts'
 
-/** A model's graph of two meshes, `arm` and `leg`, each drawn at two placements' rows: the roots
- *  arm 0, arm 1, leg 0, leg 1, in that order. */
-function layout() {
+/** A model's graph of two meshes, `arm` and `leg`, each drawn at the rows of `rows` placements:
+ *  the roots arm 0, arm 1, …, then leg 0, leg 1, …, in that order. */
+function layout(rows = 2) {
   const graph = new Object3D(),
     arm = new Object3D(),
     leg = new Object3D()
   graph.add(arm, leg)
-  const armRows = { sources: [arm, arm] },
-    legRows = { sources: [leg, leg] }
+  const armRows = { sources: Array.from({ length: rows }, () => arm) },
+    legRows = { sources: Array.from({ length: rows }, () => leg) }
   const root = (rows: object, index: number) => ({ pages: [], placement: { rows, index } })
-  const selectionRoots = [root(armRows, 0), root(armRows, 1), root(legRows, 0), root(legRows, 1)]
+  const each = (placed: object) => Array.from({ length: rows }, (_, index) => root(placed, index))
+  const selectionRoots = [...each(armRows), ...each(legRows)]
   const owner = { selectionRoots, rootIndex: { revision: 0 } } as unknown as RootsOwner
   return { owner, graph, armRows }
 }
@@ -51,4 +53,20 @@ test('a node inside a loaded model names the rows its tests keep, at its placeme
     [0, 2],
     'two nodes: the rows of either',
   )
+})
+
+test('a graph named at a run of placements names the rows of that run alone, a node its own', () => {
+  // Eight placements: arm rows 0 to 7, leg rows 8 to 15.
+  const { owner, graph, armRows } = layout(8)
+  const run = { graph, placement: 2, placements: 3 }
+  assert.deepEqual(named(owner, [run]), [2, 3, 4, 10, 11, 12], 'each mesh at ranks 2 to 4')
+  assert.deepEqual(named(owner, [{ graph, placement: 6 }]), [6, 14], 'a placement its own rows')
+  assert.deepEqual(
+    named(owner, [{ graph, placement: 0 }, run]),
+    [0, 2, 3, 4, 8, 10, 11, 12],
+    'a placement and a run of one graph named together',
+  )
+  const keeps = (at: PlacementOf) => at.rows === (armRows as unknown)
+  assert.deepEqual(named(owner, [{ ...run, keeps }]), [2, 3, 4], 'a node inside every copy')
+  assert.deepEqual(named(owner, [{ ...run, keeps }, run]), [2, 3, 4, 10, 11, 12], 'whole as well')
 })

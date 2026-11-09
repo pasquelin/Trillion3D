@@ -30,3 +30,45 @@ trees.setMatrices(placed)
 world.scene.add(trees)
 const hit = await world.raycast(ray) // hit.object === trees, hit.instanceId: the tree hit
 ```
+
+## Copies of a mesh or of a compiled model
+
+`object.instances(source, { capacity })` takes either source and holds the same placements API
+(`setMatrixAt`, `getMatrixAt`, `setMatrices`, `count`, `instanceMatrix`):
+
+- a mesh gives an instanced mesh over its shape and material, as `object.instanced` does;
+- a compiled model (`scene.load`) gives a `ModelInstances`: every mesh of the model drawn at each
+  copy, as the reference's instanced static mesh component. It is one more placement of the model,
+  holding `capacity` ranks rather than one: each mesh of the model draws one more row per copy in
+  the batch its other placements are drawn from — the same pages, images and buffers. Nothing is
+  made per copy but its rows: no node, no placement object, no light of the file, no body.
+
+Each copy is culled and its detail chosen on its own. `maxDrawDistance` (0, none) is tested per copy
+at its centre, as the reference's `InstanceEndCullDistance` under Nanite, and stands in for the
+distance each mesh of the file names; `visible`, `castShadow` (`true`: the meshes cast as the file
+says) and a material set in a slot (`setMaterial`) are one for all. A ray that meets a copy answers
+the object and the copy's rank as `instanceId`; an outline or a ray filter naming the object names
+every copy.
+
+| What                                 | Cost, `S` the meshes of the model                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| a frame where nothing is written     | none on the CPU: the rows are read in place, each copy `S` roots of the cut       |
+| `setMatrices` of `k` copies          | `k` matrices copied, then `k · (S + 1)` matrix products and `k · S` rows sent     |
+| a new `count`                        | the flags of the copies it draws or stops drawing                                 |
+| a move, show, shadow, distance, slot | every copy's rows written again on the CPU: `capacity · (S + 1)` products         |
+| memory per copy                      | one row in each of the `S` batches (sixteen numbers and its flags), and its roots |
+
+The copies are decoration: `collision` is `false` and a `true` is refused, as is a model its cells
+place (a partitioned model is a world: load it with `scene.load`). A saved scene (`toJSON`) keeps no
+copy's matrix, as for an instanced mesh: it reads the object back as one placement of the model.
+Destroyed, the object's rows are parked and its ranks are the next placement's.
+
+```js
+const fern = await world.scene.load('assets/fern/manifest.json')
+fern.visible = false // the source itself need not be drawn
+const ferns = object.instances(fern, { capacity: 50_000 })
+ferns.setMatrices(placed) // sixteen numbers per copy, in the object's frame
+ferns.count = placed.length / 16
+ferns.maxDrawDistance = 120 // each copy past 120 m is not drawn
+world.scene.add(ferns)
+```

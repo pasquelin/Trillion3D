@@ -6,6 +6,7 @@ import { Material } from '../material/material.ts'
 import { Sprite } from './sprite.ts'
 import { WaterExclusionVolume } from './waterExclusionVolume.ts'
 import { cloneObject } from './clone.ts'
+import { instancesOf } from './instances.ts'
 
 /** A mesh reading its geometry as `primitive`, in the material kind a page gets by default. */
 const reading =
@@ -34,6 +35,20 @@ export const object = {
    */
   instanced: (geometry: Geometry, material: Material | Material[] | undefined, capacity: number) =>
     new InstancedMesh(geometry, material ?? new Material('meshBasic'), capacity),
+  /**
+   * Up to `capacity` copies of one source as one object, a field of grass or a forest of compiled
+   * trees: a mesh's shape and material (`object.instanced`'s mesh), or every mesh of a compiled
+   * model (`scene.load`) — its pages, images and buffers its placements' —, each copy a matrix in
+   * the object's own frame, culled, drawn within its `maxDrawDistance` and its detail chosen on
+   * its own; one `visible`, `castShadow` and material for all. Each mesh of the source draws one
+   * row per copy in one batch: nothing per copy but its row, never a node or a placement. Cost:
+   * nothing on the CPU in a frame where no copy is written; `setMatrices` of `k` copies writes and
+   * sends their `k` rows of each mesh before the next frame, never the others'.
+   * @param source - The mesh, or the compiled model, every copy draws.
+   * @param options - `capacity`: how many copies it holds at most.
+   * @example const ferns = object.instances(fern, { capacity: 5e4 }); ferns.setMatrices(placed);
+   */
+  instances: instancesOf,
   /** An empty node that holds other objects, so they move together. */
   group: () => new Group(),
   /**

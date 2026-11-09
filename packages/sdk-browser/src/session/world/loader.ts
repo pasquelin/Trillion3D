@@ -1,5 +1,6 @@
 import type { LoadOptions } from './scene.ts'
 import { loadModel, placeModel, type LoadedModel } from './models/loadedModel.ts'
+import { answerModelInstances } from './models/modelInstances.ts'
 import { loadModelOfAnyFormat } from './models/modelFormat.ts'
 import type { PageCache } from '../../geometry/streaming/pageCache.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -75,6 +76,8 @@ export function worldModelLoader(
   /** Who hears the models the world reads (`Hears`). */
   hears: Hears = {},
 ) {
+  // Every model a page holds was read by a loader: `object.instances` of one is answered.
+  answerModelInstances()
   /** The load of each manifest the world read, by its address: a manifest asked again is placed
    *  again (`placeModel`), never read again. */
   const read = new Map<string, Promise<LoadedModel>>()

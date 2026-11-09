@@ -45,13 +45,15 @@ export type RayFilter = {
 
 /** What a ray's filter or a selection names (`frame/render/targetRoots.ts`): a node with
  *  its subtree, or the graph of a loaded model at one of its placements (`placement`) — the rows of
- *  that placement alone of those the graph its placements share draws —, only those `keeps` holds
- *  when given: a node inside the model, the rows it places (`session/world/models/nodeRows.ts`). */
+ *  that placement alone of those the graph its placements share draws —, or at the `placements`
+ *  ranks from it a model's instances hold, one per copy (1 unset); only those `keeps` holds when
+ *  given: a node inside the model, the rows it places (`session/world/models/nodeRows.ts`). */
 export type RootTarget =
   | Object3D
   | {
       readonly graph: Object3D
       readonly placement: number
+      readonly placements?: number
       readonly keeps?: (at: PlacementOf) => boolean
     }
 

@@ -56,11 +56,12 @@ export type PoseState = {
   movedUnder: Map<Object3D, Object3D[]>
   composedKey: object | undefined
   composedEpoch: number
-  /** The placements written in each instanced mesh since the last frame — `null`: all of them —:
-   *  their rows written before the next one, unless the mesh's whole are (`poseInstances.ts`). */
-  instances: Map<Mesh, ChangedRuns | null>
-  /** Each instanced mesh's marks, kept from frame to frame: none made anew for a mesh written again. */
-  instanceMarks: WeakMap<Mesh, ChangedRuns>
+  /** The placements written in each instanced mesh or model's instances since the last frame —
+   *  `null`: all of them —: their rows written before the next one, unless the object's whole are
+   *  (`poseInstances.ts`). */
+  instances: Map<Object3D, ChangedRuns | null>
+  /** Each one's marks, kept from frame to frame: none made anew for an object written again. */
+  instanceMarks: WeakMap<Object3D, ChangedRuns>
   /** How each instanced mesh the session composes cast when it was linked, and the distance it was
    *  drawn within (`maxDrawDistance`): a flip of either writes it whole. */
   composedCasting: WeakMap<Object3D, number>
@@ -97,9 +98,9 @@ export function dropLink(state: PoseState, node: Object3D) {
   return true
 }
 
-/** The placements marked in `mesh` are written, or no longer to write: its marks cleared for the
+/** The placements marked in `node` are written, or no longer to write: its marks cleared for the
  *  next write. */
-export function dropInstanceMarks(state: PoseState, mesh: Mesh) {
-  state.instances.get(mesh)?.clear()
-  state.instances.delete(mesh)
+export function dropInstanceMarks(state: PoseState, node: Object3D) {
+  state.instances.get(node)?.clear()
+  state.instances.delete(node)
 }

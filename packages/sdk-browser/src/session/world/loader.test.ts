@@ -5,6 +5,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldModelLoader } from './loader.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { modelInstancing } from '../../../../sdk-core/src/world/object/instances.ts'
+import { loadedModel, meshLinks } from './models/models.fixture.ts'
+import { isModelInstances } from './models/modelInstances.ts'
 
 test('a manifest loaded again is read once, and each load places its model again', async () => {
   const asked: string[] = []
@@ -76,4 +80,13 @@ test('every load flies until its model is in the scene or its load failed, a ses
   } finally {
     globalThis.fetch = original
   }
+})
+
+test('a world’s loader answers copies of the models it reads (`object.instances`)', () => {
+  const { loaded } = loadedModel(meshLinks(1))
+  modelInstancing.place = undefined
+  assert.throws(() => object.instances(loaded, { capacity: 2 }), { code: 'INVALID_INSTANCES' })
+  worldModelLoader(Promise.resolve(), undefined, createPageCache())
+  const copies = object.instances(loaded, { capacity: 2 })
+  assert.ok(isModelInstances(copies) && copies.record === loaded.record)
 })

@@ -37,7 +37,9 @@ Eight more, because geometry is **cut into pages** moved in and out of memory:
 The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`, `controls`,
 `onFrame`, `render`, `invalidate` and `dispose`. There is no level-of-detail object and no batched
 mesh type: DAG cut, instancing and draw grouping are native — meshes of one shape and material are
-one batch; `object.instanced` places one at many matrices with no node each
+one batch; `object.instanced` places one at many matrices with no node each, and
+`object.instances(source, { capacity })` a mesh or a whole compiled model, one row per copy in the
+batches its meshes are drawn from
 ([instanced meshes](canvas-camera-and-teardown/instanced-meshes.md)).
 
 In a compiled scene, moving a node or its parent moves the reach of the bounce's rays and restarts
