@@ -38,6 +38,10 @@
  * are counted as they switch (`worldUnshown.ts`): none left, everything within range shows
  * (`shown`) — but a cell whose cell file was refused for good (`CELL_TOLD.lost`).
  *
+ * One cell may be shown whatever its distance (`solo`, `world.diagnostic.hlodCell`): it draws its
+ * stand-in, alone — every other cell and file drawing nothing — or over what the rest draws; the
+ * switches go on as ever beneath (`../../hlod/hlodSolo.ts`).
+ *
  * Only the cells something moved for switch again — a cell's parent when its actor's readiness or
  * its word moved, its children when it switched. The words that moved go up behind the cold
  * records before the next cut, joined by the cut's one run writer (`../runWrites.ts`): the cut made
@@ -47,6 +51,7 @@ import type { PackedDag } from '../types.ts'
 import { writeRanges, type RangeSource, type RangeTarget } from '../runWrites.ts'
 import { CELL_DRAW } from './worldLinks.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
+import { NO_SOLO } from '../../hlod/hlodSolo.ts'
 import {
   CELL_TOLD,
   createFollowState,
@@ -95,7 +100,7 @@ function cellQueries(s: Follow) {
 }
 
 /** What the partition and the session tell the follower: the placements (`worldPlacements.ts`),
- *  the cells' words, the warm-ups, the HLOD actors and the blocking load. */
+ *  the cells' words, the warm-ups and the blocking load. */
 function followerInputs(s: Follow) {
   const { cells } = s.world
   const { instances, warmth, placed } = s
@@ -125,6 +130,24 @@ function followerInputs(s: Follow) {
     /** The session's first image is shown (`../../../frame/loop/firstImage.ts`): the initial load
      *  ends, and a switch waits on a warm-up from now on. */
     firstImageShown: warmth.firstImageShown,
+    /** The cell files of instance `instance` a load blocking on slow streaming waits for, read as
+     *  they stand at each sync, none once it blocks no more: the cells it kept hidden then switch
+     *  again. */
+    blockingLoad(instance: number, waits: ReadonlySet<number>) {
+      if (instance >= instances) return
+      s.blockOn[instance] = waits
+      const on = s.blockOn.some((files) => !!files?.size)
+      if (warmth.blockingLoad(on) && !on) markAll(s.marks, cells * instances)
+    },
+  }
+}
+
+/** What the session switches over the whole world: the HLOD actors, the cells activated and the
+ *  cell shown alone or over the rest, each writing every cell's word again once it moved. */
+function followerSwitches(s: Follow) {
+  const { cells } = s.world
+  const { instances, warmth } = s
+  return {
     /** The HLOD actors on or off (`hlodEnabled`): every cell's word written again. */
     hlodEnabled(on: boolean) {
       if (warmth.hlodEnabled(on)) markAll(s.marks, cells * instances)
@@ -136,14 +159,17 @@ function followerInputs(s: Follow) {
       s.refile = true
       markAll(s.marks, cells * instances)
     },
-    /** The cell files of instance `instance` a load blocking on slow streaming waits for, read as
-     *  they stand at each sync, none once it blocks no more: the cells it kept hidden then switch
-     *  again. */
-    blockingLoad(instance: number, waits: ReadonlySet<number>) {
-      if (instance >= instances) return
-      s.blockOn[instance] = waits
-      const on = s.blockOn.some((files) => !!files?.size)
-      if (warmth.blockingLoad(on) && !on) markAll(s.marks, cells * instances)
+    /** Cell `cell` of every instance draws `draw` (`CELL_DRAW`), besides what the distance rule
+     *  draws when `over`, else alone: every other cell and every cell file draws nothing
+     *  (`../../hlod/hlodSolo.ts`); -1 for none. Every cell's and file's word is written again once
+     *  it moved; whether it did. */
+    solo(cell: number, draw: number, over: boolean) {
+      const was = s.solo
+      if (was.cell === cell && was.draw === draw && was.over === over) return false
+      s.solo = cell < 0 ? NO_SOLO : { cell, draw, over }
+      s.refile = true
+      markAll(s.marks, cells * instances)
+      return true
     },
   }
 }
@@ -162,6 +188,7 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   const heldBack = (key: number) => !s.blockOn[key % instances]?.has(Math.floor(key / instances))
   return {
     ...followerInputs(s),
+    ...followerSwitches(s),
     ...cellQueries(s),
     get slotRevision() {
       return files.slotRevision

@@ -42,7 +42,10 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
     }),
     ...createExplorerSelectionApi({ check, context }),
     ...createExplorerRuleApi({ check, context }),
-    ...createExplorerDiagnosticApi({ check, engine, setMode: inputs.setDiagnostic }),
+    ...createExplorerDiagnosticApi({
+      ...{ check, engine, setMode: inputs.setDiagnostic },
+      setHlodCell: inputs.setHlodCell,
+    }),
     ...createExplorerLightApi({
       ...{ check, engine, moveNamed: inputs.moveNamed },
       store: context.sceneLights,

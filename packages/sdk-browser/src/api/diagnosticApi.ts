@@ -4,11 +4,14 @@ import {
   type DiagnosticMode,
 } from '../../../sdk-core/src/diagnostic/views.ts'
 import type { Engine } from '../session/engine/types.ts'
+import { hlodCellView, type HlodCellView } from '../geometry/hlod/hlodSolo.ts'
 
 type Inputs = {
   check: () => void
   engine: Engine
   setMode: (mode: DiagnosticMode) => void
+  /** Keeps the HLOD cell the session's frames show (`SessionState.hlodCell`). */
+  setHlodCell: (view: HlodCellView | null) => void
 }
 
 /** The engine's word on the view mode `mode` (`DIAGNOSTICS`): whether it is available here, why
@@ -29,7 +32,7 @@ export function diagnosticRefusal(mode: string): string | null {
 }
 
 export function createExplorerDiagnosticApi(inputs: Inputs) {
-  const { check, engine, setMode } = inputs
+  const { check, engine, setMode, setHlodCell } = inputs
   return {
     /** Shows the view mode `mode`; a mode the engine does not declare, or one not available here,
      *  is refused with why (`diagnosticRefusal`), the view keeping the mode it had. */
@@ -45,6 +48,13 @@ export function createExplorerDiagnosticApi(inputs: Inputs) {
     freezeCut(frozen: boolean) {
       check()
       engine.freezeCut(frozen)
+    },
+    /** Shows one HLOD cell's stand-in whatever its distance, alone or over the rest, from the next
+     *  frame on, or none (`null`): `view` as `world.diagnostic.hlodCell` takes it
+     *  (`../geometry/hlod/hlodSolo.ts`), refused as it is. */
+    showHlodCell(view: HlodCellView | null) {
+      check()
+      setHlodCell(hlodCellView(view))
     },
   }
 }

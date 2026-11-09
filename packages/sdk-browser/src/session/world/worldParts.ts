@@ -39,7 +39,12 @@ const startingState = (): WorldState => ({
 export function worldParts(target: WorldTarget, options: WorldOptions): WorldParts {
   const { canvas, release: releaseCanvas } = resolveWorldTarget(target)
   const invalidate = () => runtime.invalidate()
-  const diagnostic = worldDiagnostic(() => runtime.explorer, options.debug, invalidate)
+  const diagnostic = worldDiagnostic(
+    () => runtime.explorer,
+    options.debug,
+    invalidate,
+    () => runtime.models,
+  )
   // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
   const { why, time } = diagnostic,
     frames = createWorldFrames(why, time.clock.startMs, options.fixedTimeStep)

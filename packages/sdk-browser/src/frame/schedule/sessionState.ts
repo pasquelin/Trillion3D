@@ -3,6 +3,7 @@ import type { CameraPose } from '../../../../sdk-core/src/contracts/base.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import type { PreparedExplorer } from '../../session/prepare.ts'
 import type { ViewCamera } from '../../camera/world.ts'
+import type { HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
 
 /** Puts `camera` on `pose`: its position, optics and aim (`target`, written with the pose's
  *  point, which is also the camera's `viewTarget`), its matrices composed; it then draws from no
@@ -24,6 +25,9 @@ export function poseCamera(camera: ViewCamera, pose: CameraPose, target: Vector3
 export type SessionState = {
   disposed: boolean
   diagnostic: DiagnosticMode
+  /** The HLOD cell the view shows alone or over the rest (`world.diagnostic.hlodCell`), none by
+   *  default: read by every frame's partitions (`../../scene/drive/partitionFrame.ts`). */
+  hlodCell: HlodCellView | null
   capturingSurface: boolean
   /** Frames drawn since the session opened: the frame number its diagnostics carry. */
   frame: number
@@ -39,6 +43,7 @@ export function createSessionState(prepared: PreparedExplorer, signal?: AbortSig
   const state: SessionState = {
     disposed: false,
     diagnostic: 'beauty',
+    hlodCell: null,
     capturingSurface: false,
     frame: 0,
     loaded,

@@ -119,6 +119,7 @@ test('a load that blocks on slow streaming lifts the cap: every wished cell star
     port.world = {
       activated() {},
       hlodEnabled() {},
+      solo: () => false,
       blockingLoad() {},
       fileShown: () => false,
     } as never

@@ -1,6 +1,6 @@
 import type { Engine } from '../../session/engine/types.ts'
 import { createDrawFrame } from './draw.ts'
-import type { createSessionState } from './sessionState.ts'
+import type { createSessionState, SessionState } from './sessionState.ts'
 import { createExplorerMetrics } from '../../diagnostic/world/metrics.ts'
 import type { PreparedExplorer } from '../../session/prepare.ts'
 import { primeFirstView } from '../../session/sessionScene.ts'
@@ -50,11 +50,13 @@ function partitionJoins(
   }
 }
 
-/** The cells the session places each frame, over its streaming settings as they stand. */
+/** The cells the session places each frame, over its streaming settings and the HLOD cell it
+ *  shows (`SessionState.hlodCell`) as they stand. */
 function cellFrame(
   prepared: PreparedExplorer,
   renew: ExplorerSession['options']['onPartitionOutgrown'],
   engine: Engine,
+  state: Pick<SessionState, 'hlodCell'>,
 ) {
   const { camera, pageSources, frameBudget } = prepared
   // The session's streaming settings as they stand, read by their resolvers at each frame into one
@@ -67,6 +69,7 @@ function cellFrame(
     renew,
     budget: frameBudget,
     streaming: () => resolveWorldStreaming(prepared.context, streamingNow),
+    hlodCell: () => state.hlodCell,
   })
 }
 
@@ -100,7 +103,7 @@ export function createSessionFrame(session: ExplorerSession, inputs: Inputs) {
     ...{ camera, streamer, streaming, engine, hostBytes },
     drawViews: options.drawViews,
   })
-  const followCells = cellFrame(prepared, options.onPartitionOutgrown, engine)
+  const followCells = cellFrame(prepared, options.onPartitionOutgrown, engine, state)
   // The partitions the session opened with are followed as any that join after: the frame alone
   // holds them, and lets go of each once it leaves (#1286).
   followCells.follow(inputs.partitions)
