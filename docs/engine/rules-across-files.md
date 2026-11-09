@@ -14,6 +14,15 @@
   back once every such world forgot it, no join of it runs and no cell of it is held
   (`modelFates.ts`, `releasePlacement`), at its destroy when none lists it. A session opens again for a lost device and for an
   option, nothing else.
+- **What replaces a drawn source waits until it draws**: a mesh given another batch — another
+  geometry, another material entry, the copy of an entry it shared, a material's `side` or
+  `transparent` written — draws from the row it holds while the row it moves to is taken hidden and
+  joins the session; it is handed over to the newest such row that draws with every page resident
+  (`sourceResident`), the row it leaves parked in the same write (`session/world/seats.ts`,
+  `handOver`): no image draws it nowhere or twice. A mesh whose new batch the session refuses draws
+  as it was, the refusal said, until the next opening, which opens on the rows it moved to. A merged
+  cell's mesh waits the same way before its placements give way (`assemblies/`), both at most
+  `LIVE_MS` of frames (`session/world/residentWait.ts`).
 
 - **One mechanism per concern**: one transform tree, one host boundary, one depth convention, one cut
   rule and one residency, one irradiance basis, one fog law, one two-step drawing of physics. A second

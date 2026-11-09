@@ -13,18 +13,13 @@ import type { Cell, Group, Joined } from './cells.ts'
 import { assemblyRequest } from './request.ts'
 import { castAs } from './merged.ts'
 import { QUIET_MS, changed, giveUp, goLive, later, type AssemblyState } from './assemblyState.ts'
+import { LIVE_MS } from '../residentWait.ts'
 
 /** What a page worker's build of a cell gives (`assembleRuntimePrimitive`). */
 type AssembledPrimitive = Awaited<ReturnType<typeof assembleRuntimePrimitive>>
 
 /** The cells merged at once: one page worker each, the others left to the streaming. */
 const BUILDS = 2
-/** How long a merged mesh may wait on all its pages before its cell gives it up until it changes,
- *  counted in the time between steps (`STEP_MS_MAX` at most each): a page in the background, whose
- *  frames stop, gives up none, whatever the display's rate. */
-const LIVE_MS = 30_000
-/** The most one step counts towards `LIVE_MS`. */
-export const STEP_MS_MAX = 100
 
 /** The world's terms a merge orders its placements by: where they stand, then the turn and scale
  *  of copies standing at one point. */
@@ -210,6 +205,7 @@ export function stepCell(
     const seat = parts.batches.seats.get(merged.owner)
     if (seat?.batch.rows && seat.row >= 0 && resident(seat.batch.rows, seat.row))
       goLive(state, merged, true)
+    // Its cell gives it up until it changes once it waited `LIVE_MS`.
     else if ((merged.waited += dt) < LIVE_MS) return true
     else giveUp(state, cell)
   } else if (cell.merging !== undefined) return false

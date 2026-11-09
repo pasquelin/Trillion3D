@@ -126,8 +126,9 @@ four times more).
   session opens anew.
 - A group of the merged primitive over instances' roots alone waits on no finer group
   (`finerGroup`, `geometry/cut/links.ts`): its finer level is the instances.
-- A placement that comes, goes, moves, hides or changes its material, casting or switches undoes its
-  cell at once; the cell is merged again once quiet. A refused request (`INVALID_ASSEMBLY`: fewer than two
+- A placement that comes, goes, moves, hides or changes its casting or switches undoes its cell at
+  once, one given another material or geometry once its new row draws (`session/world/seats.ts`,
+  `handOver`); the cell is merged again once quiet. A refused request (`INVALID_ASSEMBLY`: fewer than two
   placements, a part that does not hold what it names) leaves the cell's placements drawing alone,
   a new session too.
   A placement whose matrix has no inverse stays out of the levels and draws itself.
