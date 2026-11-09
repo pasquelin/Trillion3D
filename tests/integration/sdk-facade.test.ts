@@ -218,8 +218,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // conditions (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode),
   // and the ragdoll itself, its parts' controls, its options, events and guides' colours, browser
   // only (Ragdoll, RagdollPartControl, RagdollOptions, RagdollEvent, RagdollHelperColours): types
-  // alone, its code a family of its own.
-  assert.equal(inventory.exports.length, 1013)
+  // alone, its code a family of its own. So is a mesh laid along a curve, browser only: the
+  // page's `object` adds `splineMesh` (SplineCalls), and names the node, its points, its axes, its
+  // ground and its options (SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
+  assert.equal(inventory.exports.length, 1019)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with
