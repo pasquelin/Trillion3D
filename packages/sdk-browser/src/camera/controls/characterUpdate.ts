@@ -24,9 +24,10 @@ export function createCharacterBuffers() {
     given: { jumped: false },
     /** The feet the last update drew the body at. */
     feet: new Float64Array(3),
-    /** The eye the arm hangs from, and the camera at its end, as the last update put them. */
+    /** The eye the arm hangs from, and the pose at the arm's end, as the last update put them: flat
+     *  numbers, written to the camera through `pose.write` alone (`pose.ts`). */
     pivot: new Float64Array(3),
-    camera: { position: new Float64Array(3), orientation: new Float64Array(4), onArm: false },
+    armEnd: { position: new Float64Array(3), orientation: new Float64Array(4), onArm: false },
   }
 }
 
@@ -60,9 +61,9 @@ function readUpdateInput(rig: CharacterRig, yaw: number) {
 const standOf = ({ api, slot }: CharacterRig) =>
   slot.body.crouched ? (api.crouchedHeight / 2) * CROUCHED_EYE : api.eyeHeight
 
-/** Writes the camera at `position`, turned by `orientation`, framing `target` when it keeps one;
- *  emits `change` when it moved. */
-function writeCamera(
+/** Writes the camera's pose through the controller boundary (`ControlPose.write`): at `position`,
+ *  turned by `orientation`, framing `target` when it keeps one; emits `change` when it moved. */
+function writePose(
   rig: CharacterRig,
   position: Float64Array,
   orientation: Float64Array,
@@ -79,14 +80,14 @@ function writeCamera(
 /** The camera on the arm behind the eye (`characterArm.ts`): the head told what it wrote, so a
  *  held pitch is not taken for a host's turn. */
 function onArm(rig: CharacterRig, yaw: number, delta: number) {
-  const { arm, camera, pivot, orientation, slot } = rig
-  if (!camera.onArm) arm.snap()
-  camera.onArm = true
+  const { arm, armEnd, pivot, orientation, slot } = rig
+  if (!armEnd.onArm) arm.snap()
+  armEnd.onArm = true
   pivot.set(rig.feet)
   pivot[1] += standOf(rig)
-  arm.pose(pivot, orientation, yaw, delta, slot.body, camera)
-  rig.head.wrote(camera.orientation)
-  return writeCamera(rig, camera.position, camera.orientation, pivot)
+  arm.pose(pivot, orientation, yaw, delta, slot.body, armEnd)
+  rig.head.wrote(armEnd.orientation)
+  return writePose(rig, armEnd.position, armEnd.orientation, pivot)
 }
 
 /** Lives `delta` seconds; returns whether the camera moved, and emits `change` when it did. */
@@ -103,8 +104,8 @@ export function updateCharacter(rig: CharacterRig, delta: number) {
   rig.feet.set(slot.body.advance(delta, input, rig.events))
   const offset = eye.offset(delta, slot.body.velocity, slot.body.onGround)
   if (api.armLength > 0) return onArm(rig, yaw, delta)
-  rig.camera.onArm = false
+  rig.armEnd.onArm = false
   rig.pivot.set(rig.feet)
   rig.pivot[1] += standOf(rig) + offset
-  return writeCamera(rig, rig.pivot, orientation)
+  return writePose(rig, rig.pivot, orientation)
 }
