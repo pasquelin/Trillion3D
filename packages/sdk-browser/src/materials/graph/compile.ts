@@ -21,6 +21,7 @@ import {
 import { clampClosureLimit } from '../closures/closureLimit.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { Slots } from './layout.ts'
+import type { GraphCheck } from './graphCheck.ts'
 import { blendBody } from './closureBlend.ts'
 import {
   askFunction,
@@ -75,6 +76,9 @@ export interface CompileOptions {
   readonly closureLimit?: number
   /** Whether the `shadingModel` output decides the pixels' model: only where the material says `fromMaterialExpression`. True by default. */
   readonly modelFromGraph?: boolean
+  /** A check (`graphCheck.ts`): each refusal is written there, and the compile goes on to its
+   *  end. */
+  readonly check?: GraphCheck
 }
 
 /** The closures of a surface with a closure tree, compiled: what flattening it gave, and the functions of every slab. */
@@ -172,32 +176,15 @@ function readsOf(outputs: readonly CompiledOutput[]) {
  * naming the node.
  */
 export function compileGraph(graph: MaterialGraph, options: CompileOptions): CompiledGraph {
-  validateGraph(graph)
-  const { domain } = graph
+  const c = compilationOf(graph, options)
+  const { domain, outputs, slots } = c
   const blend = options.blend ?? 'opaque'
   const lit = options.lit !== false
   const translucent = options.translucent !== false
-  const slots = new Slots()
-  const outputs = closureOutputs(graph)
-  const c: Compilation = {
-    graph,
-    outputs,
-    domain,
-    slots,
-    derivatives: options.derivatives,
-    vertexColor: options.vertexColor,
-  }
+  const reading = { blend, lit, translucent }
+  const fromGraph = options.modelFromGraph !== false
   const compiled = DOMAIN_OUTPUTS[domain]
-    .filter((name) =>
-      isCompiled(
-        graph,
-        domain,
-        name,
-        { blend, lit, translucent },
-        options.modelFromGraph !== false,
-        outputs,
-      ),
-    )
+    .filter((name) => isCompiled(graph, domain, name, reading, fromGraph, outputs))
     .map((name) => compileOutput(c, name))
   const closures =
     graph.closureRoot === undefined
@@ -245,6 +232,25 @@ export function compileGraph(graph: MaterialGraph, options: CompileOptions): Com
   }
 }
 
+/** What compiling `graph` is given, the graph checked first (`validateGraph`; in a check, each node
+ *  apart, `GraphCheck.validate`): its domain, its outputs' wires merged once, the slots of its
+ *  values. */
+function compilationOf(graph: MaterialGraph, options: CompileOptions): Compilation {
+  if (options.check) options.check.validate(graph)
+  else validateGraph(graph)
+  const { derivatives, vertexColor, check } = options
+  const { domain } = graph
+  return {
+    graph,
+    outputs: closureOutputs(graph),
+    domain,
+    slots: new Slots(),
+    derivatives,
+    vertexColor,
+    check,
+  }
+}
+
 /** What compiling the closure tree adds: the attributes of the slabs other than the primary (`compiled` holds the primary's with the graph's
  *  own outputs) and the scalars the closures' terms read, appended to `compiled`; the flattened closures with the slabs they use. */
 function compileClosures(
@@ -257,7 +263,9 @@ function compileClosures(
   const nodes = graph.closureNodes
   for (const name of CLOSURE_OUTPUTS)
     if (graph.outputs[name])
-      throw graphError(`the ${name} output of a graph with closures is wired on its slabs`)
+      throw graphError(`the ${name} output of a graph with closures is wired on its slabs`, {
+        node: graph.outputs[name].node,
+      })
   const flat = flattenClosures(nodes, graph.closureRoot!, clampClosureLimit(options.closureLimit))
   const primary = primarySlab(nodes, graph.closureRoot!).id
   const slabs = new Set<number>()

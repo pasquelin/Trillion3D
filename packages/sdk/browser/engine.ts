@@ -106,6 +106,13 @@ export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
 export { gpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type { GpuPassBlockTotals } from '../../sdk-browser/src/gpu/core/passBlocks.ts'
 export type {
+  GraphBudget,
+  GraphCost,
+  GraphStageCost,
+} from '../../sdk-browser/src/materials/graph/graphCost.ts'
+export type { GraphProblem } from '../../sdk-browser/src/materials/graph/graphCheck.ts'
+export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/graphCode.ts'
+export type {
   GravityInput,
   WorldPhysicsOptions,
 } from '../../sdk-browser/src/physics/worldPhysicsOptions.ts'
@@ -138,6 +145,7 @@ export type {
   ShadowDistanceOption,
 } from '../../sdk-core/src/contracts/lightShadowOptions.ts'
 export { loader } from '../../sdk-browser/src/api/loaderFamily.ts'
+export { material } from '../../sdk-browser/src/api/materialFamily.ts'
 export { metric } from '../../sdk-browser/src/api/metricFamily.ts'
 export type {
   MotionBlurOptions,

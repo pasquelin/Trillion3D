@@ -17,3 +17,4 @@ output.
 - [Volume and light function domains](material-graph/volume-and-light-function.md)
 - [Closures: several layers per pixel](material-graph/closures.md)
 - [Compile failures and late joins](material-graph/refusals.md)
+- [Checking a graph, its cost and its nodes](material-graph/check-and-cost.md)

@@ -12,10 +12,12 @@ import {
 import type { Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
 import { Slots } from './layout.ts'
+import { guarded, type GraphCheck } from './graphCheck.ts'
 import { blendStruct } from './closureBlend.ts'
 import { NOISE_WGSL } from './noiseWgsl.ts'
 import { sampleRequest } from './nodesTexture.ts'
 import {
+  noUses,
   State,
   type InternalOutput,
   type Derivatives,
@@ -79,6 +81,8 @@ export interface Compilation {
   readonly derivatives: Derivatives
   /** Whether the pass fills the context's `vertexColor`; a graph that reads it is refused otherwise. */
   readonly vertexColor?: boolean
+  /** The check the compile runs for (`CompileOptions.check`). */
+  readonly check?: GraphCheck
 }
 
 /** One output compiled: the lines of its function and what it reads. */
@@ -107,32 +111,43 @@ export function compileOutput(
   slab?: number,
 ): CompiledOutput {
   if (!pin) throw graphError(`the ${name} output is not wired`)
-  const state = new State({ ...c, output: name, translate: translateNode })
-  const spec = GRAPH_OUTPUTS[name]
-  const value = forceCast(state.value(pin), spec.type)
-  if (value.type === 'texture' || value.type === 'sparseVolume')
-    throw graphError(`a texture cannot be wired to ${name}`)
-  const body = [...state.e.lines, `return ${value.code};`].join('\n ')
-  return { name, slab, body, uses: state.uses, samples: state.samples }
+  const make = (): CompiledOutput => {
+    const state = new State({ ...c, output: name, translate: translateNode })
+    const spec = GRAPH_OUTPUTS[name]
+    const value = forceCast(state.value(pin), spec.type)
+    if (value.type === 'texture' || value.type === 'sparseVolume')
+      throw graphError(`a texture cannot be wired to ${name}`)
+    const body = [...state.e.lines, `return ${value.code};`].join('\n ')
+    return { name, slab, body, uses: state.uses, samples: state.samples }
+  }
+  const fallback = () => ({ ...unread(), name, slab, body: `return ${fallbackOf(name).code};` })
+  return guarded(c.check, name, pin.node, make, fallback)
 }
+
+/** A function that reads nothing: what an output a check refused compiles to. */
+const unread = () => ({ uses: noUses(), samples: [] })
 
 /** What names the scalar a closure operator reads at `pin`: two operators reading one wire share a function. */
 export const operandKey = (pin: Pin) => `${pin.node}_${pin.output}`
 
 /** The function of the scalar `pin` a closure operator reads, cast to one component. */
 export function compileOperand(c: Compilation, pin: Pin): CompiledOutput {
-  const state = new State({ ...c, output: 'closureOperand', translate: translateNode })
-  const value = forceCast(state.value(pin), 'f1')
-  if (value.type === 'texture' || value.type === 'sparseVolume')
-    throw graphError('a texture cannot be wired to a closure operator')
-  const body = [...state.e.lines, `return ${value.code};`].join('\n ')
-  return {
-    name: 'closureOperand',
-    operand: operandKey(pin),
-    body,
-    uses: state.uses,
-    samples: state.samples,
+  const operand = operandKey(pin)
+  const make = (): CompiledOutput => {
+    const state = new State({ ...c, output: 'closureOperand', translate: translateNode })
+    const value = forceCast(state.value(pin), 'f1')
+    if (value.type === 'texture' || value.type === 'sparseVolume')
+      throw graphError('a texture cannot be wired to a closure operator')
+    const body = [...state.e.lines, `return ${value.code};`].join('\n ')
+    return { name: 'closureOperand', operand, body, uses: state.uses, samples: state.samples }
   }
+  const fallback = () => ({
+    ...unread(),
+    name: 'closureOperand' as const,
+    operand,
+    body: 'return 0.0;',
+  })
+  return guarded(c.check, 'closureOperand', pin.node, make, fallback)
 }
 
 /** What names and types the functions a closure tree adds: an operand by its wire, a blend by the root of its subtree. */

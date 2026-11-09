@@ -18,14 +18,17 @@ const TEXCOORD_SETS = 8
  * wire was made.
  */
 export function validateGraph(graph: GraphStore) {
-  for (const node of graph.nodes) {
-    const { kind, id } = node
-    for (const name of NODE_SPECS[kind].required)
-      if (!node.inputs[name]) throw graphError(missingInput(kind, name), { node: id, kind })
-    validateTexture(graph, node)
-    validateSparseVolume(node)
-    validateProps(node)
-  }
+  for (const node of graph.nodes) validateNode(graph, node)
+}
+
+/** Checks one node of `graph` as `validateGraph` does: its first refusal, naming it, is thrown. */
+export function validateNode(graph: GraphStore, node: GraphNode) {
+  const { kind, id } = node
+  for (const name of NODE_SPECS[kind].required)
+    if (!node.inputs[name]) throw graphError(missingInput(kind, name), { node: id, kind })
+  validateTexture(graph, node)
+  validateSparseVolume(node)
+  validateProps(node)
 }
 
 /** A texture node holds a texture or reads one by its wire. */
