@@ -21,7 +21,7 @@ fn flattened_actor(
         Err((reason, stages)) => {
             spent.stages = stages;
             return Ok(Job {
-                made: Err(reason),
+                made: Err(reason.into()),
                 spent,
             });
         }
@@ -230,7 +230,7 @@ pub(super) fn merged_actors(
     spent.stages = [triangles; crate::hlod::flatten::STAGE_COUNT];
     if triangles == 0 {
         return Ok(Job {
-            made: Err("the merged mesh has no triangle"),
+            made: Err("the merged mesh has no triangle".into()),
             spent,
         });
     }

@@ -128,6 +128,22 @@ impl Lods {
         })
     }
 
+    /// Every field of the LODs fed to `print` (`SourceCover::fingerprint`).
+    pub(crate) fn fingerprint(&self, print: &mut crate::support::digest::Fingerprint) {
+        print
+            .flag(self.built)
+            .f32s(&self.positions)
+            .u32s(&self.indices);
+        crate::hlod::chain::cover::attributes_print(print, &self.carried);
+        for range in [&self.calculated, &self.fallback] {
+            print.size(range.start).size(range.end);
+        }
+        let MeshBounds { low, high, radius } = self.bounds;
+        low.iter().chain(&high).chain([&radius]).for_each(|&v| {
+            print.f64(v);
+        });
+    }
+
     /// Whether the LODs were made for a merged layer: a mesh the merge takes
     /// (`Hlod::merged_meshes`) has them built, whatever its cut takes of them.
     pub(super) fn built(&self) -> bool {

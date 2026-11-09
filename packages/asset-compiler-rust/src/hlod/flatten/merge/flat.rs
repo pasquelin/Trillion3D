@@ -28,7 +28,8 @@
 //!   it (`allowDoubleSided`, on by default).
 //!
 //! What an entry is baked on lives in `ground`, the coordinates the meshes are laid at together in
-//! `global`, the old layout in `legacy`, the images of the atlas in `images`, the mesh laid into
+//! `global`, a mesh's coordinates made once for every cell of the compile laying it in `lays`, the
+//! old layout in `legacy`, the images of the atlas in `images`, the mesh laid into
 //! the atlas in `remap`, the atlas's side and the counts a cut holds in `sizing`, the bytes its
 //! making holds in `working`, the emission atlas in `emission`.
 use super::super::bake::appearance::tone;
@@ -50,6 +51,8 @@ pub(in crate::hlod) use ground::{coordinates, lightmapped, quad, seen_through};
 use ground::{generated, laid_out, reads_mesh, Ground};
 mod images;
 use images::{Finished, Images};
+mod lays;
+pub(crate) use lays::Lays;
 mod legacy;
 mod remap;
 use remap::{remapped, Laid};
@@ -93,11 +96,13 @@ impl Flattening {
 /// the whole cuts or packs nothing —, each mesh's on its own, generated once from its first part,
 /// the meshes side by side: its lightmap set where the layer reuses it (`laid_out`), what is
 /// generated for it alone where it does not (`generated`), so that a failing unwrap of the whole
-/// leaves each mesh the coordinates of its own unwrap.
+/// leaves each mesh the coordinates of its own unwrap. A mesh's lay another cell of the compile
+/// made already is read from `lays`, to the bit what its unwrap makes (`lays.rs`).
 fn laid_of(
     parts: &[&Part],
     (grounds, entries): (&[Ground], &[Entry]),
     (together, method, side): (bool, HlodUvMethod, usize),
+    lays: &Lays,
 ) -> Laid {
     if together {
         let firsts: Vec<&Part> = entries.iter().map(|&(.., first)| parts[first]).collect();
@@ -111,9 +116,11 @@ fn laid_of(
             firsts.entry(mesh).or_insert(*part);
         }
     }
-    let lay = |part: &Part| match together {
-        true => generated(part, method, side),
-        false => laid_out(part, method, side),
+    let lay = |part: &Part| {
+        lays.of(part, (together, method, side), || match together {
+            true => generated(part, method, side),
+            false => laid_out(part, method, side),
+        })
     };
     Laid::PerMesh(
         (firsts.into_par_iter())
@@ -216,7 +223,7 @@ pub(in crate::hlod) fn merged_flat(
     let grounds = grounds_of(&parts, &seen, (together, reads));
     let (entries, entry_of) = entries_of(&parts, &grounds);
     let at = (together, flattening.lightmaps.1, side);
-    let laid = laid_of(&parts, (&grounds, &entries), at);
+    let laid = laid_of(&parts, (&grounds, &entries), at, &library.lays);
     ms[step::UNWRAP] = super::super::millis(started);
     let started = std::time::Instant::now();
     // What lies behind the translucent parts seen through: every part, traced once.

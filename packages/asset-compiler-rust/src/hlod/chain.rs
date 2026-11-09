@@ -15,7 +15,8 @@
 //! HLOD page is a `WGP3` page (`pages.rs`), drawn as any page.
 //! An instance, its merge screen size and its cooking live in `cook`.
 use crate::compiler::source::node_transform::Mat4;
-use crate::compiler::tables::partition::CellMembers;
+use crate::compiler::tables::partition::{CellMembers, HlodNode};
+use crate::hlod::flatten::merge::Classes;
 use crate::hlod::options::Assigned;
 use crate::proxy::placement::Placement;
 use crate::*;
@@ -39,7 +40,8 @@ pub(crate) use cover::SourceCover;
 pub(crate) use objects::ChainObjects;
 use warnings::assignment_warnings;
 mod cook;
-pub(crate) use cook::{cook, merged_lods, Cooked, Instance};
+pub(crate) use builds::HLOD_CELL_KIND;
+pub(crate) use cook::{cook, merged_lods, Cooked, Instance, CELL_KEYS};
 
 /// Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`
 /// (World HLOD).
@@ -105,7 +107,8 @@ fn take_cards(actors: &mut [builds::Actor]) -> Vec<crate::card_representation::P
 /// its chain is not whole (`flatten::publish`); the report goes to the manifest, its measures to
 /// the job's metrics. The builds run on the job's `pool`: its threads, its phase counters, in the
 /// job's RAM allowance less the `reserved` bytes the geometry holds, each actor's job told to
-/// `progress` as it ends.
+/// `progress` as it ends. A cell's job the compile cache keeps under its key is read back, never
+/// built (`builds::CellStore`); when the cache keeps every one, no texture of the scene is decoded.
 pub(crate) fn stage_world_roots(
     (o, pool, reserved, progress): (&Options, &rayon::ThreadPool, usize, &(dyn Fn(Value) + Sync)),
     (published, directory): (&Value, &Path),
@@ -133,31 +136,14 @@ pub(crate) fn stage_world_roots(
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let (sky, _) = o.materials()?.sky_flags(source.0);
     let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &sky);
-    let (cooked, mut actors) = pool.install(|| {
-        let library = crate::hlod::flatten::Library::new(source, &materials, (o, reserved))?;
-        // Its chains on the device before any job starts, when a layer bakes: the admission then
-        // measures them in what the process holds, never in a job's estimate.
-        if hlod.layers.iter().any(crate::hlod::flatten::bakes) {
-            library.pages()?;
-        }
-        // The room is the job's allowance whole: the admission measures what the process holds,
-        // the geometry `reserved` with it (`compiler::budget::admission::Room::Measured`).
-        let builder = builds::Builder {
-            checkpoint: &|| check(o),
-            progress,
-            library: &library,
-            classes: &classes,
-            sky: &sky,
-            o,
-            hlod,
-            room: o.ram_budget_bytes(),
-        };
-        cook(
-            &instances,
-            (&cells.tree, &objects),
-            (&builder, scene_materials),
-        )
-    })?;
+    let (cooked, mut actors) = cooked_world(
+        (o, hlod, pool),
+        (reserved, progress),
+        (&instances, &cells.tree, &objects),
+        (&materials, &classes, &sky),
+        source,
+        (assignments, scene_materials),
+    )?;
     let mut report = cooked.report;
     let ray_tracing = cooked.ray_tracing;
     let fields = take_fields(&mut actors);
@@ -179,6 +165,52 @@ pub(crate) fn stage_world_roots(
         fields,
         cards,
         ray_tracing,
+    })
+}
+
+/// The world's HLOD of `instances` over the chain `tree`, whose cells hold `objects`, cooked on the
+/// job's `pool` (`cook`): each cell's job the compile cache keeps under its key read back, every
+/// other built and kept (`builds::Prepared`, `builds::CellStore`); the source's `materials` — each
+/// with its class (`classes`) and sky flag (`sky`) — decoded only when a job is left to build, in
+/// the job's RAM allowance less the `reserved` bytes the geometry holds. `assignments` are the
+/// published nodes' (an object's key reads its own), `scene` the published scene's materials.
+fn cooked_world(
+    (o, hlod, pool): (&Options, &Hlod, &rayon::ThreadPool),
+    (reserved, progress): (usize, &(dyn Fn(Value) + Sync)),
+    (instances, tree, objects): (&[Instance], &[HlodNode], &ChainObjects),
+    (materials, classes, sky): (&BTreeSet<Option<u64>>, &Classes, &[bool]),
+    source: (&Value, &[u8], &Path),
+    (assignments, scene): (&[Assigned], &[Value]),
+) -> Result<(Cooked, Vec<builds::Actor>)> {
+    pool.install(|| {
+        let sources = builds::Sources::of(o, source, (materials, classes, sky))?;
+        let store =
+            builds::CellStore::new(&o.cache, (builds::Format::CURRENT, sources), assignments);
+        let prepared = builds::Prepared::of(instances, tree, hlod, Some(&store));
+        // The sources' materials, read only when a job is left to build.
+        let building = prepared.builds_any();
+        let none = BTreeSet::new();
+        let read = if building { materials } else { &none };
+        let library = crate::hlod::flatten::Library::new(source, read, (o, reserved))?;
+        // Its chains on the device before any job starts, when a layer bakes: the admission then
+        // measures them in what the process holds, never in a job's estimate.
+        if building && hlod.layers.iter().any(crate::hlod::flatten::bakes) {
+            library.pages()?;
+        }
+        // The room is the job's allowance whole: the admission measures what the process holds,
+        // the geometry `reserved` with it (`compiler::budget::admission::Room::Measured`).
+        let builder = builds::Builder {
+            checkpoint: &|| check(o),
+            progress,
+            library: &library,
+            classes,
+            sky,
+            o,
+            hlod,
+            room: o.ram_budget_bytes(),
+            cells: Some(&store),
+        };
+        cook(instances, (tree, objects), (&builder, scene), prepared)
     })
 }
 

@@ -38,6 +38,7 @@ mod samples;
 mod scene;
 mod settings;
 mod stage;
+mod stored;
 
 /// A box's six faces, four corners each wound outward, corner bit `k` set at its high end on axis
 /// `k`: the closed boxes the tests measure.

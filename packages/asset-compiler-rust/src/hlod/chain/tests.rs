@@ -10,6 +10,10 @@ pub(crate) mod decoded;
 #[cfg(test)]
 pub(crate) mod fallback;
 #[cfg(test)]
+mod incremental;
+#[cfg(test)]
+mod lays;
+#[cfg(test)]
 pub(crate) mod lowered;
 #[cfg(test)]
 pub(crate) mod tables;
@@ -20,6 +24,7 @@ use super::*;
 use crate::compiler::tables::partition::HlodNode;
 use crate::dag::DagStrategy;
 use crate::dag::{build_dag, DagAttributes};
+use crate::hlod::flatten::{merge::Classes, Library};
 use trillion3d_math::matrix::translation;
 use trillion3d_math::vector::vecn::{length, sub};
 
@@ -56,9 +61,17 @@ pub(crate) fn covers() -> [SourceCover; 2] {
 
 /// The source cover of the primitive DAG of `mesh` with the LODs a merged layer takes of it: its
 /// cut at a quarter of the view, the default `lodScreenSize`, and its fallback.
-fn merged_cover((positions, indices): (Vec<f32>, Vec<u32>)) -> SourceCover {
+fn merged_cover(mesh: (Vec<f32>, Vec<u32>)) -> SourceCover {
+    merged_cover_carrying(mesh, &[])
+}
+
+/// `merged_cover`, the mesh carrying the attributes `carried`.
+pub(super) fn merged_cover_carrying(
+    (positions, indices): (Vec<f32>, Vec<u32>),
+    carried: &[&trillion3d_page_codec::encode::Attribute],
+) -> SourceCover {
     use crate::hlod::flatten::merge::Taken;
-    let attributes = DagAttributes::default();
+    let attributes = DagAttributes { carried };
     let strategy = DagStrategy::QemEndpoints;
     let built = build_dag(&positions, attributes, &indices, strategy, &|| Ok(())).expect("dag");
     let (dag, grown) = ((&built.clusters[..], &built.groups[..]), built.grown);
@@ -144,29 +157,63 @@ pub(crate) fn built_with<T>(
     let o = crate::tests::fixtures::options(cache.clone(), cache);
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let source = (&json!({}), &[][..], Path::new("."));
-    let library =
-        crate::hlod::flatten::Library::new(source, &materials, (&o, 0)).expect("the library");
+    let library = Library::new(source, &materials, (&o, 0)).expect("the library");
     let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &[]);
-    let builder = builds::Builder {
-        checkpoint: &|| Ok(()),
-        progress: &|_| {},
-        library: &library,
-        classes: &classes,
+    run(&builder((&library, &classes), (&o, &hlod), None))
+}
+
+/// Nothing stops a test world's build.
+fn unstopped() -> Result<()> {
+    Ok(())
+}
+
+/// Nothing is told of a test world's build.
+fn untold(_: Value) {}
+
+/// The builder of a test world over `library` and its `classes`, under `o` and `hlod`, no material
+/// a sky's, each job it makes kept in `cells` where a store is given.
+pub(crate) fn builder<'a>(
+    (library, classes): (&'a Library, &'a Classes),
+    (o, hlod): (&'a Options, &'a crate::Hlod),
+    cells: Option<&'a builds::CellStore<'a>>,
+) -> builds::Builder<'a> {
+    builds::Builder {
+        checkpoint: &unstopped,
+        progress: &untold,
+        library,
+        classes,
         sky: &[],
-        o: &o,
-        hlod: &hlod,
+        o,
+        hlod,
         room: o.ram_budget_bytes(),
-    };
-    run(&builder)
+        cells,
+    }
+}
+
+/// The jobs of `instances` over `tree` as `builder` makes them, the cache it keeps them in looked
+/// up (`builds::Prepared`).
+pub(crate) fn prepared(
+    instances: &[Instance],
+    tree: &[HlodNode],
+    builder: &builds::Builder,
+) -> builds::Prepared {
+    builds::Prepared::of(instances, tree, builder.hlod, builder.cells)
+}
+
+/// The world of `instances` over `tree` cooked by `builder` (`cook`).
+pub(crate) fn cooked_by(
+    instances: &[Instance],
+    tree: &[HlodNode],
+    builder: &builds::Builder,
+) -> Result<(Cooked, Vec<builds::Actor>)> {
+    let objects = ChainObjects::of(instances, tree.len(), &[]);
+    let jobs = prepared(instances, tree, builder);
+    cook(instances, (tree, &objects), (builder, &[]), jobs)
 }
 
 pub(crate) fn cooked(instances: &[Instance], cells: usize) -> Result<Cooked> {
     let chain = tree(cells);
-    let objects = ChainObjects::of(instances, chain.len(), &[]);
-    built(instances, |builder| {
-        cook(instances, (&chain, &objects), (builder, &[]))
-    })
-    .map(|(cooked, _)| cooked)
+    built(instances, |builder| cooked_by(instances, &chain, builder)).map(|(cooked, _)| cooked)
 }
 
 #[test]
@@ -174,8 +221,11 @@ fn errors_stay_monotone_across_the_hlod() {
     let covers = covers();
     let instances = world(&covers, 2);
     let chain = tree(4);
-    let (world, actors, _, failures, _) =
-        built(&instances, |builder| world_dag(&instances, &chain, builder)).expect("world");
+    let (world, actors, _, failures, _) = built(&instances, |builder| {
+        let jobs = prepared(&instances, &chain, builder);
+        world_dag(&instances, &chain, builder, jobs)
+    })
+    .expect("world");
     // Each cell of the layer below has its actor or its failure with the reason, never both and
     // never neither: a shell that cannot be made is reported with its reason, never lost unsaid.
     let mut cells: Vec<(usize, usize)> =

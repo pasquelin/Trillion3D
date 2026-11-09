@@ -56,6 +56,7 @@ pub(crate) fn prove(
         keep: Keep {
             objects: objects.into_keys().collect(),
             textures,
+            cells: super::prune::cell_keys(&manifest),
         },
         manifest,
         format,

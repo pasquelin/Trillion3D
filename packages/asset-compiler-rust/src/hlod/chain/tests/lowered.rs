@@ -7,7 +7,7 @@ use crate::hlod::flatten::merge::{atlas_bytes, MAX_HLOD_ATLAS_BYTES};
 
 /// A chain of three merged levels over HLOD 0, each merging its materials into an atlas of the
 /// base colour alone, `sides` texels a side, level by level.
-fn merged_chain(sides: [usize; 3]) -> crate::Hlod {
+pub(super) fn merged_chain(sides: [usize; 3]) -> crate::Hlod {
     let merged = |level: usize| {
         let mut layer = json!({"name": format!("hlod{level}"), "builder": "merge",
             "mergeMaterials": true, "textureSize": sides[level - 1], "maps": {"normal": false}});
@@ -30,9 +30,8 @@ fn cooked_sides(sides: [usize; 3]) -> (Value, [u32; 3]) {
     let covers = merged_covers();
     let instances = world(&covers, 1);
     let chain = tree(1);
-    let objects = ChainObjects::of(&instances, chain.len(), &[]);
     let (cooked, actors) = built_with(&instances, merged_chain(sides), |builder| {
-        cook(&instances, (&chain, &objects), (builder, &[]))
+        cooked_by(&instances, &chain, builder)
     })
     .expect("the world cooks");
     let side = |cell: usize| {

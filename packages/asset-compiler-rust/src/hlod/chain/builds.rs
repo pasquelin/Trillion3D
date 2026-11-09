@@ -24,9 +24,14 @@
 //! its critical path (`schedule::SHELL_WEIGHT`) —, as many at once as the process's resident memory
 //! admits. The jobs come back in cell order, the order the layers and their cells always ranked
 //! the actors in, whatever order they ran in.
+//!
+//! A job is built only when the compile cache does not hold it: each job has its key, the
+//! fingerprint of everything its actors are made of (`keys.rs`), and a job made is kept under it
+//! (`store.rs`, `stored.rs`); a later compile of the world reads every job whose key still holds
+//! and builds the others — a moved object's cells and every cell above them.
 //! The actors' builds live in `actors`, the objects standing as themselves in `instanced`, the
 //! distance field of a cell's actors in `fields`, the measures in `measures`, the world's jobs in
-//! `schedule`.
+//! `plan` and `schedule`.
 use super::*;
 use crate::compiler::primitive::MeshShaping;
 use crate::dag::{
@@ -35,18 +40,28 @@ use crate::dag::{
 use crate::hlod::flatten::bake::publish::{images, Image};
 use crate::hlod::flatten::{step, timed, Library};
 use crate::Hlod;
+use std::borrow::Cow;
 use trillion3d_page_codec::bits::grid::Extent;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL, FLAG_TANGENT, FLAG_UV};
 mod actors;
 mod fields;
 mod instanced;
+mod keys;
 mod measures;
+mod plan;
 mod schedule;
+mod store;
+mod stored;
 #[cfg(test)]
 mod tests;
 pub(super) use instanced::{lay_rows, ActorRow};
+pub(crate) use keys::Sources;
+pub(crate) use plan::Prepared;
 pub(super) use schedule::world_dag;
+pub(crate) use store::{CellStore, Format, HLOD_CELL_KIND};
+#[cfg(test)]
+pub(crate) use stored::actor_bytes;
 
 /// A world build: its clusters and groups, the positions and attributes they index, and the boxes
 /// of every cluster the build made, the finest detail its trim cut away included (`cut_finest`),
@@ -72,6 +87,9 @@ pub(crate) struct Builder<'a> {
     pub o: &'a Options,
     pub hlod: &'a Hlod,
     pub room: usize,
+    /// The compile cache's cells, where each job made is kept under its key (`store.rs`); none
+    /// keeps nothing.
+    pub cells: Option<&'a CellStore<'a>>,
 }
 
 /// One build of `positions`, `carried` and `indices`: the DAG, its groups and the arrays its
@@ -273,6 +291,6 @@ fn actor(
 
 /// What a cell's job made: its actors, or why none could be made, and what its making measured.
 struct Job {
-    pub(crate) made: std::result::Result<Vec<Actor>, &'static str>,
+    pub(crate) made: std::result::Result<Vec<Actor>, Cow<'static, str>>,
     spent: Spent,
 }

@@ -10,8 +10,10 @@ fn the_table_publishes_every_cluster_and_its_groups_for_the_runtime_cut() {
     let covers = covers();
     let instances = world(&covers, 2);
     let cooked = cooked(&instances, 4).expect("cooked");
+    let chain = tree(4);
     let (world, ..) = super::built(&instances, |builder| {
-        world_dag(&instances, &tree(4), builder)
+        let jobs = super::prepared(&instances, &chain, builder);
+        world_dag(&instances, &chain, builder, jobs)
     })
     .expect("world");
     let table = decoded(&cooked);

@@ -49,6 +49,31 @@ impl SourceCover {
     }
 }
 
+impl SourceCover {
+    /// The fingerprint of everything an HLOD build reads of it — its positions, attributes and
+    /// triangles, and its LODs (`Lods::fingerprint`) —: what an HLOD cell's key names it by
+    /// (`builds/keys.rs`), whatever primitive holds it.
+    pub(crate) fn fingerprint(&self) -> [u8; 32] {
+        let mut print = crate::support::digest::Fingerprint::default();
+        print.f32s(&self.positions).u32s(&self.indices);
+        attributes_print(&mut print, &self.carried);
+        self.lods.fingerprint(&mut print);
+        print.finish()
+    }
+}
+
+/// `carried` fed to `print`: each attribute's flag, width and values.
+pub(crate) fn attributes_print(
+    print: &mut crate::support::digest::Fingerprint,
+    carried: &[Attribute],
+) {
+    print.size(carried.len());
+    for attribute in carried {
+        print.u64(u64::from(attribute.flag)).size(attribute.width);
+        print.f32s(&attribute.values);
+    }
+}
+
 /// The level 0 of `dag` on the vertices it uses: its positions, the attributes `carried` holds on
 /// them (one value set per vertex of `pos`) and its triangles.
 fn level0(

@@ -21,7 +21,8 @@ being `"job"` for a single invocation and `"*"` on batch lines. `accepted`, `pro
 | `progress` `tables` | Prepared scene tables written | `counts`, `ms` |
 | `progress` `lights` | `lights.json` written | `lights`, `rejected`, `counts` |
 | `progress` `reuse` | A folder under the key kept (`completed: 1`) or refused (`reason`) | `completed`, `files`, `objects`, `textureLevels`, `validateMs`, `reason` |
-| `progress` `prune` | Stale keys, imports, objects or texture levels removed | `removedKeys`, `removedObjects`, `removedBytes`, `removedTextures` |
+| `progress` `hlod` | One HLOD cell's job ended, built or read from the cache | `completed`, `total`, `workCompleted`, `workTotal`, `level`, `levelCompleted`, `cell`, `builder`, `kept`, `ms` |
+| `progress` `prune` | Stale keys, imports, objects, texture levels or HLOD cells removed | `removedKeys`, `removedObjects`, `removedBytes`, `removedTextures`, `removedHlodCells` |
 | `progress` `complete` | Pointer written | `pruned` |
 | `stall` | Success with stalled DAG groups, before `complete` | `rank`, `mesh`, `primitive`, `rootTriangles`, `cause`, `seamVertices`, `lockedVertices`, `uvIslands` |
 | `complete` | The job succeeded | `pointer` (as on stdout), `ms` |

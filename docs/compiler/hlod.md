@@ -41,3 +41,4 @@ The rest, by topic:
 - [GPU baking](hlod/gpu-baking.md)
 - [Simplified layers](hlod/simplified-layers.md)
 - [Translucent sources](hlod/translucent-sources.md)
+- [Incremental builds](hlod/incremental-builds.md)
