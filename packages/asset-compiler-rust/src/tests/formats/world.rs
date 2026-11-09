@@ -1,20 +1,44 @@
-//! What the world driver yields from actors placing models, and what it refuses, naming the actor.
+//! What the world driver yields from actors placing models, and what it leaves out, telling it.
 use super::*;
 use crate::tests::fixture_shapes::{triangle_bin, triangle_gltf};
-use crate::tests::formats::{prepared_by, unity::project::node_named};
-use plugins::scene::PreparedScene;
+use crate::tests::formats::{converted_by, unity::project::node_named};
+use plugins::scene::archive::tests::{zip_bytes, Entry};
 
+mod archived;
+mod budget;
 mod marks;
+mod motion;
+mod placed;
+mod tables;
+mod told;
 
 /// The world `source` converted, its intermediate scene's document.
 fn prepare(source: &Path, cache: &Path) -> std::result::Result<Value, (&'static str, String)> {
-    match prepared_by("world", source, cache)? {
-        PreparedScene::Converted { directory, .. } => {
-            let text = fs::read(directory.join("model.gltf")).expect("the scene is written");
-            Ok(serde_json::from_slice(&text).expect("the scene reads"))
-        }
-        _ => panic!("the world driver always converts"),
-    }
+    let directory = converted_by("world", source, cache)?;
+    Ok(crate::tests::fixtures::read_json(
+        &directory.join("model.gltf"),
+    ))
+}
+
+/// The world of `actors` written in `dir` and converted in `cache`: its document, and the report its
+/// manifest holds (`unsupported` counts, `notes`).
+fn told(dir: &Path, cache: &Path, actors: Value) -> (Value, Value) {
+    let source = world(dir, actors.clone());
+    let directory =
+        converted_by("world", &source, cache).unwrap_or_else(|e| panic!("{actors}: {e:?}"));
+    let read = |file: &str| crate::tests::fixtures::read_json(&directory.join(file));
+    (read("model.gltf"), read("manifest.json"))
+}
+
+/// Whether `manifest` counts `code` and tells it in a note holding each of `words`.
+fn tells(manifest: &Value, code: &str, words: &[&str]) -> bool {
+    let notes = manifest["notes"].as_array().into_iter().flatten();
+    manifest["unsupported"][code]
+        .as_u64()
+        .is_some_and(|count| count > 0)
+        && notes
+            .filter_map(Value::as_str)
+            .any(|note| words.iter().all(|word| note.contains(word)))
 }
 
 /// Writes a glTF of one triangle mesh under `dir/relative`, its nodes `nodes`, with `more` fields.
@@ -33,10 +57,14 @@ fn model(dir: &Path, relative: &str, nodes: Value, more: Value) {
 
 /// Writes the world of `actors` at `dir/world.t3dworld`.
 fn world(dir: &Path, actors: Value) -> PathBuf {
-    let path = dir.join("world.t3dworld");
+    world_at(&dir.join("world.t3dworld"), actors)
+}
+
+/// Writes the world of `actors` at `path`.
+fn world_at(path: &Path, actors: Value) -> PathBuf {
     let world = json!({"format": "trillion3d-world-1", "actors": actors});
-    fs::write(&path, serde_json::to_vec(&world).expect("json")).expect("world");
-    path
+    fs::write(path, serde_json::to_vec(&world).expect("json")).expect("world");
+    path.to_path_buf()
 }
 
 /// The world's two shared models: a chair, a group holding a mesh, and a table, one mesh, both
@@ -98,13 +126,17 @@ fn actors_of_several_formats_pour_their_hierarchy_under_their_id() {
     let cache = scratch("world", "pour-cache");
     let gltf = prepare(&source, &cache).expect("the world converts");
     let one = named(&gltf, "chair-1");
-    assert_eq!(one["translation"], json!([5.0, 0.0, 0.0]));
-    // The layer marks the nodes that draw, never the actor's group: it would be told unplaced.
+    assert_eq!(
+        one["translation"],
+        json!([5, 0, 0]),
+        "as the world writes it"
+    );
+    // Every node the actor pours carries its layer, its group too: no mark, never told unplaced.
     assert_eq!(
         one["extras"],
-        json!({"spatiallyLoaded":true,"actor":"chair-1"})
+        json!({"spatiallyLoaded":true,"actor":"chair-1","actorLayer":"Far"})
     );
-    assert_eq!(named(&gltf, "chair-2")["matrix"][14], json!(9.0));
+    assert_eq!(named(&gltf, "chair-2")["matrix"][14], json!(9));
     let nodes = gltf["nodes"].as_array().expect("nodes");
     // chair-1's group keeps its child and its own transform.
     let group = one["children"][0].as_u64().expect("a child") as usize;
@@ -112,7 +144,7 @@ fn actors_of_several_formats_pour_their_hierarchy_under_their_id() {
     assert_eq!(nodes[group]["translation"], json!([0, 1, 0]));
     let seat = &nodes[nodes[group]["children"][0].as_u64().expect("seat") as usize];
     assert_eq!(seat["name"], "Seat");
-    assert_eq!(seat["extras"]["hlod"], "Far");
+    assert_eq!(seat["extras"]["actorLayer"], "Far");
     // The chair placed twice is read once: both seats draw one mesh.
     let seats: Vec<_> = nodes.iter().filter(|n| n["name"] == "Seat").collect();
     assert_eq!(seats.len(), 2);
@@ -164,97 +196,5 @@ fn a_directory_holding_a_world_is_the_worlds() {
     let cache = scratch("world", "directory-cache");
     let gltf = prepare(&dir, &cache).expect("the directory converts as a world");
     assert_eq!(of_actor(&gltf, "a").len(), 2);
-    clean([dir, cache]);
-}
-
-// Behaviour: what a world cannot place is refused with a stable code, naming the actor.
-#[test]
-fn a_world_refuses_what_it_cannot_place_naming_the_actor() {
-    let dir = scratch("world", "refused");
-    models(&dir);
-    let skin = json!({"skins":[{"joints":[0]}]});
-    model(
-        &dir,
-        "Models/Robot/robot.gltf",
-        json!([{"name":"Robot","mesh":0}]),
-        skin,
-    );
-    let grass = json!([{"mesh":0,"extensions":{"EXT_mesh_gpu_instancing":{"attributes":{}}}}]);
-    model(&dir, "Models/Grass/grass.gltf", grass, json!({}));
-    let basisu = json!({"extensionsRequired":["KHR_texture_basisu"],"extensionsUsed":["KHR_texture_basisu"]});
-    model(&dir, "Models/Ktx/ktx.gltf", json!([{"mesh":0}]), basisu);
-    let hair = json!([{"mesh":0,"extensions":{"TRILLION3D_hair_strands":{}}}]);
-    model(&dir, "Models/Hair/hair.gltf", hair, json!({}));
-    let chair = "Models/Chair/chair.gltf";
-    let cases = [
-        (
-            json!([{"id":"a","source":chair},{"id":"a","source":chair}]),
-            "INVALID_WORLD",
-            "\"a\"",
-        ),
-        (
-            json!([{"id":"b","source":"../chair.gltf"}]),
-            "INVALID_WORLD",
-            "\"b\"",
-        ),
-        (
-            json!([{"id":"c","source":"Models/None.gltf"}]),
-            "INVALID_WORLD",
-            "names no file",
-        ),
-        (
-            json!([{"id":"d","source":chair,"settings":{"hlodLayer":"X"}}]),
-            "INVALID_WORLD",
-            "hlodLayer",
-        ),
-        (
-            json!([{"id":"e","source":chair,"scale":[1,1]}]),
-            "INVALID_WORLD",
-            "\"e\"",
-        ),
-        (
-            json!([{"id":"f","source":chair,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"scale":[1,1,1]}]),
-            "INVALID_WORLD",
-            "\"f\"",
-        ),
-        (
-            json!([{"id":"g","source":"Models/Robot/robot.gltf"}]),
-            "WORLD_ACTOR_UNSUPPORTED",
-            "\"g\"",
-        ),
-        (
-            json!([{"id":"h","source":"Models/Grass/grass.gltf"}]),
-            "WORLD_ACTOR_UNSUPPORTED",
-            "\"h\"",
-        ),
-        (json!([{"source":chair}]), "INVALID_WORLD", "actors[0].id"),
-        (
-            json!([{"id":"l","source":"Models/Ktx/ktx.gltf"}]),
-            "UNSUPPORTED_EXTENSION",
-            "\"l\"",
-        ),
-        (
-            json!([{"id":"i","source":chair,"settings":{"spatiallyLoaded":"yes"}}]),
-            "INVALID_WORLD",
-            "\"i\"",
-        ),
-        (
-            json!([{"id":"j","source":chair,"settings":{"hlod":3}}]),
-            "INVALID_WORLD",
-            "\"j\"",
-        ),
-        (
-            json!([{"id":"k","source":"Models/Hair/hair.gltf"}]),
-            "WORLD_ACTOR_UNSUPPORTED",
-            "TRILLION3D_hair_strands",
-        ),
-    ];
-    let cache = scratch("world", "refused-cache");
-    for (actors, code, named) in cases {
-        let source = world(&dir, actors.clone());
-        let (got, message) = prepare(&source, &cache).expect_err("refused");
-        assert_eq!(got, code, "{actors}: {message}");
-        assert!(message.contains(named), "{actors}: {message}");
-    }
     clean([dir, cache]);
 }

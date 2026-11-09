@@ -2,16 +2,16 @@
 //! skinned object stays a plain one, and where the cell of each draws it — the row it takes
 //! (`Row`), its world box, its box in the frame of the core node its row hangs under, and whether it
 //! may take an HLOD layer.
-use super::boxes::{self, carried, mesh_boxes, morphing, moves};
+use super::boxes::{carried, mesh_boxes, morphing};
 use super::candidates::Row;
 use super::scene::{named, still_nodes};
 use super::*;
 use crate::compiler::source::node_transform::{local_matrix, Mat4};
 use crate::compiler::tables::motion::{
-    bank::{animated_bounds, Banked},
+    bank::{animated_bounds, Banked, ClipsByNode},
     moved,
 };
-use crate::physics_cook::declared_motion;
+use crate::physics_cook::{declared_motion, declared_soft};
 use trillion3d_math::geometry::box_transform::box_transform;
 use trillion3d_math::matrix::IDENTITY;
 
@@ -23,8 +23,8 @@ fn simulated(source: &Value) -> (BTreeSet<usize>, BTreeSet<usize>) {
     let moving: BTreeSet<usize> = (0..nodes.len())
         .filter(|&id| declared_motion(&nodes[id]))
         .collect();
-    let simulated = (0..nodes.len()).filter(|&id| boxes::simulated(&nodes[id]));
-    (simulated.collect(), moving)
+    let soft = (0..nodes.len()).filter(|&id| declared_soft(&nodes[id]).is_some());
+    (soft.chain(moving.iter().copied()).collect(), moving)
 }
 
 /// A candidate placed: its row, its world box, its local box, and whether it may take an HLOD layer.
@@ -36,11 +36,12 @@ pub(super) struct Placed {
 }
 
 /// The input scene a plain skinned object's bounds are sampled from (`animated_bounds`): the
-/// document, its binary and its meshes' boxes, and its hierarchy, read by the first object that
-/// needs it.
+/// document, its binary and its meshes' boxes, its clips by node, read once for the banks, and its
+/// hierarchy, read by the first object that needs it.
 struct Source<'a> {
     document: (&'a Value, &'a [u8], &'a [Option<Box6>]),
     parents: Option<Vec<Option<usize>>>,
+    clips: &'a ClipsByNode,
 }
 
 /// What `gather` reads of the nodes: the published `table` and `worlds`, which of them the scene
@@ -80,6 +81,7 @@ impl<'a> Placing<'a> {
         (table, worlds): (&'a [Value], &'a [Mat4]),
         (parent, reached): (&[Option<usize>], &'a [bool]),
         source: (&'a Value, &'a [u8], &'a [Option<Box6>]),
+        clips: &'a ClipsByNode,
     ) -> Result<Self> {
         // A cell's row says no visibility: a node a hidden node hides is read with the core.
         let (_, hidden) = crate::compiler::source::nodes::scene_nodes(g)?;
@@ -100,6 +102,7 @@ impl<'a> Placing<'a> {
             source: Source {
                 document: source,
                 parents: None,
+                clips,
             },
         })
     }
@@ -153,8 +156,8 @@ impl<'a> Placing<'a> {
             return Ok(mesh_box.map(|bounds| (boxed(&bounds, &self.worlds[id]), bounds)));
         }
         let (g, bin, boxes) = self.source.document;
-        let parents = &mut self.source.parents;
-        let Some((frame, bounds)) = animated_bounds(g, bin, id, (boxes, parents))? else {
+        let (parents, clips) = (&mut self.source.parents, self.source.clips);
+        let Some((frame, bounds)) = animated_bounds(g, bin, id, (boxes, parents, clips))? else {
             return Ok(None);
         };
         let from = self.world_of(frame);
@@ -168,7 +171,9 @@ impl<'a> Placing<'a> {
         let (table, mesh) = (self.table, self.mesh_of(id));
         let node = &table[id];
         let mesh_box = self.boxes.get(mesh).copied().flatten();
-        let animated = moves(node, &self.morphs)
+        let animated = !node["skin"].is_null()
+            || self.morphs.get(mesh) == Some(&true)
+            || !node["weights"].is_null()
             || self.moved.contains(&id)
             || self.simulated.contains(&id)
             || self.named.contains(&id);

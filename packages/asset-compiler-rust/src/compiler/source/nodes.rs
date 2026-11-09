@@ -173,9 +173,12 @@ pub(crate) fn scene_roots(g: &Value, nodes: &[Value]) -> Result<Vec<usize>> {
     Ok(roots)
 }
 
-/// Whether `node` declares itself hidden (`KHR_node_visibility` `visible: false`).
+/// The extension a node declares itself hidden by (`visible: false`).
+pub(crate) const NODE_VISIBILITY: &str = "KHR_node_visibility";
+
+/// Whether `node` declares itself hidden (`NODE_VISIBILITY` `visible: false`).
 pub(crate) fn declared_hidden(node: &Value) -> bool {
-    node.pointer("/extensions/KHR_node_visibility/visible") == Some(&Value::Bool(false))
+    node["extensions"][NODE_VISIBILITY]["visible"] == Value::Bool(false)
 }
 
 /// Nodes the rendered scene reaches from its roots, and those a hidden node hides (itself and

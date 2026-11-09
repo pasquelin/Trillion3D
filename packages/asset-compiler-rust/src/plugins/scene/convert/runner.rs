@@ -73,8 +73,6 @@ pub fn import_source(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Re
     }
     let mut importer = Importer {
         scene,
-        skins: Vec::new(),
-        animations: Vec::new(),
         externals: external::Externals::default(),
         cancelled,
         progress,
@@ -91,18 +89,7 @@ pub fn import_source(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Re
             "No visible mesh instance in the source",
         ));
     }
-    let tables = borrowed_tables!(importer.scene);
-    let mut gltf = tables.document(plugin, &importer.scene.roots()?);
-    let lights = &importer.scene.lights;
-    crate::plugins::scene::convert::attach_lights(&mut gltf, lights);
-    for (field, table) in [
-        ("skins", &importer.skins),
-        ("animations", &importer.animations),
-    ] {
-        if !table.is_empty() {
-            gltf[field] = json!(table);
-        }
-    }
+    let gltf = importer.scene.take_document(plugin)?;
     let gltf_bytes = serde_json::to_vec(&gltf)?;
     progress(
         json!({"phase":"import-source","step":"write","plugin":plugin.name(),"bytes":importer.scene.bin.bytes.len()+gltf_bytes.len()}),
@@ -118,7 +105,7 @@ pub fn import_source(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Re
         &importer.scene.bin,
         (mesh_nodes, triangles),
         &importer.scene.report,
-        || json!({"plugin":crate::plugins::provenance(plugin),"path":source.to_string_lossy(),"files":importer.scene.files,"external":external_json,"key":key,"meshes":importer.scene.meshes.len(),"materials":importer.scene.materials.len(),"images":importer.scene.images.len(),"lights":lights.len(),"importMs":crate::shared_math::elapsed_ms(started)}),
+        || json!({"plugin":crate::plugins::provenance(plugin),"path":source.to_string_lossy(),"files":importer.scene.files,"external":external_json,"key":key,"meshes":importer.scene.meshes.len(),"materials":importer.scene.materials.len(),"images":importer.scene.images.len(),"lights":importer.scene.lights.len(),"importMs":crate::shared_math::elapsed_ms(started)}),
     )?;
     external::write_probe(cache, &base, &root, &externals)?;
     progress(

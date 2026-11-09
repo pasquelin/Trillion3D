@@ -58,6 +58,7 @@ fn a_cancelled_layer_is_refused_by_name_and_writes_nothing() {
         cancelled: &AtomicBool::new(true),
         progress: &|_| {},
         ram_budget: crate::tests::RAM_BUDGET,
+        placed: false,
     });
     let code = match refused {
         Err(error) => error.code,

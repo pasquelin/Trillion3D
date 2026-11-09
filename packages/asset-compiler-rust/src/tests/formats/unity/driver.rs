@@ -1,14 +1,11 @@
 //! What the Unity driver recognises and what it refuses. The golden scene is in
 //! `golden.rs`: here only the inputs that yield no scene are fixed.
 use super::*;
-use plugins::scene::{route, PreparedScene, Routed};
+use plugins::scene::{route, Routed};
 
 /// The Unity `source` converted, its intermediate scene's directory.
 fn prepare(source: &Path, cache: &Path) -> std::result::Result<PathBuf, (&'static str, String)> {
-    match crate::tests::formats::prepared_by("unity", source, cache)? {
-        PreparedScene::Converted { directory, .. } => Ok(directory),
-        _ => panic!("the unity plugin always converts"),
-    }
+    crate::tests::formats::converted_by("unity", source, cache)
 }
 
 /// Header the editor writes at the start of every serialised file.

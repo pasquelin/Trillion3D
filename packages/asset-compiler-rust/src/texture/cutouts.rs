@@ -32,11 +32,26 @@ const MOST_PLATEAU: f64 = 0.04;
 const LEAST_END: f64 = 0.01;
 /// The extension that lets a clip write a material's factors: a fade needs the blend it was made
 /// for, and what it writes is not known from here.
-const FACTORS_ANIMATE: &str = "KHR_animation_pointer";
+pub(crate) const FACTORS_ANIMATE: &str = "KHR_animation_pointer";
 /// The pointer to the transform that shows a part of a base image: what the rest of it holds says
 /// nothing of that part.
 const SHOWS_A_PART: &str =
     "/pbrMetallicRoughness/baseColorTexture/extensions/KHR_texture_transform";
+
+/// Whether document `g` declares that its clips write materials' factors (`FACTORS_ANIMATE`): a
+/// fading material keeps its blend, and a scene pouring `g` into another refuses it, the pointers
+/// naming `g`'s own tables (`plugins/scene/world`).
+pub(crate) fn animates_factors(g: &Value) -> bool {
+    (g.get("extensionsUsed").and_then(Value::as_array))
+        .is_some_and(|names| names.iter().any(|name| name == FACTORS_ANIMATE))
+}
+
+/// Whether a material of `g` blends an image, one a clip writing its factors may fade: what a
+/// declared `FACTORS_ANIMATE` keeps blended.
+pub(crate) fn fades(g: &Value) -> bool {
+    (crate::support::json::array(g, "materials").iter())
+        .any(|material| blended_image(g, material).is_some())
+}
 
 /// Whether `pixels` hold a cutout's alpha: solid and true holes each over `LEAST_END` of them at
 /// least, the clear ones holes for the most part, for a pane's faint noise is no hole even where it
@@ -120,9 +135,7 @@ pub(crate) fn cut_blended_cutouts(
     source: (&[u8], &Path),
     used: &BTreeSet<usize>,
 ) -> Result<()> {
-    let animated = (g.get("extensionsUsed").and_then(Value::as_array))
-        .is_some_and(|names| names.iter().any(|name| name == FACTORS_ANIMATE));
-    if animated {
+    if animates_factors(g) {
         return Ok(());
     }
     let materials = g.get("materials").and_then(Value::as_array);

@@ -22,6 +22,9 @@ pub struct SceneRequest<'a> {
     pub progress: &'a (dyn Fn(Value) + Sync),
     /// The job's RAM budget in bytes (`ramBudgetMb`): what a driver decodes stays under it.
     pub ram_budget: usize,
+    /// Whether the scene is a model another places (`pour`): a driver that places models refuses
+    /// it (`ScenePlugin::places_models`), an archive's content's among them.
+    pub placed: bool,
 }
 
 impl SceneRequest<'_> {
@@ -53,7 +56,17 @@ impl<'a> SceneRequest<'a> {
             cancelled: &o.cancelled,
             progress,
             ram_budget: o.ram_budget_bytes(),
+            placed: false,
         }
+    }
+    /// The scene `plugin` prepares from this request's source: refused first (`NESTED_SCENE`)
+    /// when the request is a model another scene places (`placed`) and `plugin` places models
+    /// itself — a world and a Unity scene naming each other would place each other without end.
+    pub(crate) fn prepare(&self, plugin: &dyn super::ScenePlugin) -> crate::Result<PreparedScene> {
+        if self.placed && plugin.places_models() {
+            return Err(super::pour::nested_scene(self.source));
+        }
+        plugin.prepare(self)
     }
     /// Scene this driver has just written into `directory`, with the root where the image
     /// URIs it inscribed there resolve: that of the source it read, not that of the cache.

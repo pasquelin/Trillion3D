@@ -26,7 +26,30 @@ use std::collections::BTreeSet;
 const _: () = assert!(cfg!(target_endian = "little"));
 
 /// The key of a node's `extensions` that cites a groom.
-const EXTENSION: &str = "TRILLION3D_hair_strands";
+pub(crate) const EXTENSION: &str = "TRILLION3D_hair_strands";
+/// The keys of the extension that cite an accessor, each one constant the writer (`extension`)
+/// and the reader (`read`) name, and the list a scene that pours the node into another shifts
+/// (`plugins/scene/world`).
+pub(crate) const CITED: [&str; 9] = [
+    COUNTS,
+    POSITIONS,
+    STRAND_WIDTHS,
+    VERTEX_WIDTHS,
+    ROOT_UVS,
+    COLORS,
+    ROUGHNESS,
+    GROUP_IDS,
+    GROUP_NAMES,
+];
+const COUNTS: &str = "counts";
+const POSITIONS: &str = "positions";
+const STRAND_WIDTHS: &str = "strandWidths";
+const VERTEX_WIDTHS: &str = "vertexWidths";
+const ROOT_UVS: &str = "rootUvs";
+const COLORS: &str = "colors";
+const ROUGHNESS: &str = "roughness";
+const GROUP_IDS: &str = "groupIds";
+const GROUP_NAMES: &str = "groupNames";
 
 /// A groom taken out of the scene, and the node that carried it.
 pub(crate) struct Carried {
@@ -57,19 +80,19 @@ const KINDS: [&str; 3] = ["SCALAR", "VEC2", "VEC3"];
 pub(crate) fn extension(d: &Description, bin: &mut Bin, accessors: &mut Vec<Value>) -> Value {
     let (widths_key, widths): (&str, &[f32]) = match &d.widths {
         Widths::None => ("", &[]),
-        Widths::Strand(widths) => ("strandWidths", widths),
-        Widths::Vertex(widths) => ("vertexWidths", widths),
+        Widths::Strand(widths) => (STRAND_WIDTHS, widths),
+        Widths::Vertex(widths) => (VERTEX_WIDTHS, widths),
     };
     // Each array by its key, its bytes, the component of its numbers and how many make an element.
     let arrays: [(&str, &[u8], usize, usize); 8] = [
-        ("counts", cast_slice(&d.counts), UNSIGNED_INT, 1),
-        ("positions", cast_slice(&d.positions), FLOAT, 3),
+        (COUNTS, cast_slice(&d.counts), UNSIGNED_INT, 1),
+        (POSITIONS, cast_slice(&d.positions), FLOAT, 3),
         (widths_key, cast_slice(widths), FLOAT, 1),
-        ("rootUvs", cast_slice(&d.root_uvs), FLOAT, 2),
-        ("colors", cast_slice(&d.colors), FLOAT, 3),
-        ("roughness", cast_slice(&d.roughness), FLOAT, 1),
-        ("groupIds", cast_slice(&d.group_ids), UNSIGNED_INT, 1),
-        ("groupNames", cast_slice(&d.group_names), UNSIGNED_INT, 1),
+        (ROOT_UVS, cast_slice(&d.root_uvs), FLOAT, 2),
+        (COLORS, cast_slice(&d.colors), FLOAT, 3),
+        (ROUGHNESS, cast_slice(&d.roughness), FLOAT, 1),
+        (GROUP_IDS, cast_slice(&d.group_ids), UNSIGNED_INT, 1),
+        (GROUP_NAMES, cast_slice(&d.group_names), UNSIGNED_INT, 1),
     ];
     let mut groom = json!({});
     for (key, bytes, component, width) in arrays {
@@ -172,7 +195,7 @@ fn read(g: &Value, bin: &[u8], groom: &Value) -> Result<Description> {
     let scene = (g, bin);
     let floats =
         |key: &str, width: usize| array(scene, groom, key, (FLOAT, width), f32::from_le_bytes);
-    let widths = match (floats("strandWidths", 1)?, floats("vertexWidths", 1)?) {
+    let widths = match (floats(STRAND_WIDTHS, 1)?, floats(VERTEX_WIDTHS, 1)?) {
         (strand, vertex) if strand.is_empty() && vertex.is_empty() => Widths::None,
         (strand, vertex) if vertex.is_empty() => Widths::Strand(strand),
         (strand, vertex) if strand.is_empty() => Widths::Vertex(vertex),
@@ -194,21 +217,21 @@ fn read(g: &Value, bin: &[u8], groom: &Value) -> Result<Description> {
             })
             .ok_or_else(|| invalid("hair strands: `names` holds text"))?,
     };
-    let counts =
-        cites(groom, "counts")?.ok_or_else(|| invalid("hair strands: `counts` is required"))?;
-    let positions = cites(groom, "positions")?
-        .ok_or_else(|| invalid("hair strands: `positions` is required"))?;
+    let required = |key: &str| {
+        cites(groom, key)?.ok_or_else(|| invalid(&format!("hair strands: `{key}` is required")))
+    };
+    let (counts, positions) = (required(COUNTS)?, required(POSITIONS)?);
     let description = Description {
         counts: plain(scene, counts, (UNSIGNED_INT, 1), u32::from_le_bytes)?,
         positions: plain(scene, positions, (FLOAT, 3), f32::from_le_bytes)?,
         widths,
-        root_uvs: floats("rootUvs", 2)?,
-        colors: floats("colors", 3)?,
-        roughness: floats("roughness", 1)?,
+        root_uvs: floats(ROOT_UVS, 2)?,
+        colors: floats(COLORS, 3)?,
+        roughness: floats(ROUGHNESS, 1)?,
         group_ids: array(
             scene,
             groom,
-            "groupIds",
+            GROUP_IDS,
             (UNSIGNED_INT, 1),
             i32::from_le_bytes,
         )?,
@@ -216,7 +239,7 @@ fn read(g: &Value, bin: &[u8], groom: &Value) -> Result<Description> {
         group_names: array(
             scene,
             groom,
-            "groupNames",
+            GROUP_NAMES,
             (UNSIGNED_INT, 1),
             u32::from_le_bytes,
         )?,

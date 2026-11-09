@@ -141,3 +141,27 @@ fn a_morph_channel_on_an_instanced_node_drives_each_instance() {
         .collect();
     assert_eq!(targets, [&json!(4), &json!(5)]);
 }
+
+// Behaviour: each instance is the object its node drew: it carries what the node's `extras` say of
+// it — its HLOD mark, object settings, world actor and layer —, and the node, a group now, keeps
+// its `extras` but the mark.
+#[test]
+fn an_instance_carries_its_nodes_extras() {
+    let (mut document, bin) = committed();
+    let object =
+        json!({"hlod": "near", "actor": "a", "actorLayer": "far", "spatiallyLoaded": false});
+    let mut extras = object.clone();
+    extras["blenderProperty"] = json!(7);
+    document["nodes"][2]["extras"] = extras.clone();
+    crate::compiler::source::instancing::expand_gpu_instances(&mut document, &bin).expect("expand");
+    for instance in [4, 5] {
+        let carried = &document["nodes"][instance]["extras"];
+        assert_eq!(carried, &object, "instance {instance}");
+    }
+    let mut kept = extras;
+    kept.as_object_mut().expect("extras").remove("hlod");
+    assert_eq!(
+        document["nodes"][2]["extras"], kept,
+        "the group keeps the rest"
+    );
+}

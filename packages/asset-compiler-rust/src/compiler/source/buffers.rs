@@ -3,7 +3,8 @@ use crate::*;
 type GltfBuffers = (Binary, Vec<usize>, Vec<(String, String)>);
 
 /// The document's buffers as one binary, each started on a 4-byte boundary, with each buffer's
-/// offset in it and the digest of each sidecar read; `flatten_buffer_views` then points every view
+/// offset in it and the digest of each sidecar read (when `digests` asks or a manifest declares
+/// them, none else); `flatten_buffer_views` then points every view
 /// at buffer 0. A sidecar's digest must match its `runtime.sidecars[]` entry when a manifest
 /// declares one; a GLB's BIN chunk carries no sidecar digest. Every buffer is resolved and checked
 /// by one walk; a document of one buffer is that buffer itself, mapped or embedded, never copied.
@@ -11,7 +12,7 @@ pub(crate) fn concat_gltf_buffers(
     dir: &Path,
     g: &Value,
     mut embedded: Option<Binary>,
-    declared: Option<&Value>,
+    (declared, digests): (Option<&Value>, bool),
 ) -> Result<GltfBuffers> {
     let buffers = values(g, "buffers")?;
     if buffers.is_empty() {
@@ -35,16 +36,7 @@ pub(crate) fn concat_gltf_buffers(
                 }
                 Binary::Owned(bytes)
             } else {
-                // A sub-folder is allowed, as are `%XX` escapes; the key a sidecar is declared
-                // under is the decoded relative path.
-                let path = crate::support::uri::decode(uri)
-                    .and_then(|decoded| safe_relative(&decoded, &['/']))
-                    .ok_or_else(|| invalid("glTF buffer uri is required"))?;
-                let map = map_source(&dir.join(&path))?;
-                let digest = hash(&map);
-                verify_sidecar(declared, &path, &digest)?;
-                sidecars.push((path, digest));
-                Binary::Mapped(map)
+                sidecar(dir, uri, (declared, digests), &mut sidecars)?
             }
         } else if load::compressed::placeholder(g, i) && (i != 0 || embedded.is_none()) {
             parts.push(None);
@@ -79,6 +71,27 @@ pub(crate) fn concat_gltf_buffers(
     }
     Ok((Binary::Owned(out), offsets, sidecars))
 }
+/// The sidecar buffer `uri` names under `dir`, mapped; its digest checked and kept in `sidecars`
+/// when a manifest declares it or the reader keys by it (`digests`). A sub-folder is allowed, as
+/// are `%XX` escapes; the key a sidecar is declared under is the decoded relative path.
+fn sidecar(
+    dir: &Path,
+    uri: &str,
+    (declared, digests): (Option<&Value>, bool),
+    sidecars: &mut Vec<(String, String)>,
+) -> Result<Binary> {
+    let path = crate::support::uri::decode(uri)
+        .and_then(|decoded| safe_relative(&decoded, &['/']))
+        .ok_or_else(|| invalid("glTF buffer uri is required"))?;
+    let map = map_source(&dir.join(&path))?;
+    if digests || declared.is_some() {
+        let digest = hash(&map);
+        verify_sidecar(declared, &path, &digest)?;
+        sidecars.push((path, digest));
+    }
+    Ok(Binary::Mapped(map))
+}
+
 /// The bytes of a `data:<mime>;base64,<data>` buffer URI; the mime must be `application/octet-stream`
 /// or `application/gltf-buffer`, and the encoding base64, as a glTF buffer's is.
 fn decode_data_uri(uri: &str) -> Result<Vec<u8>> {

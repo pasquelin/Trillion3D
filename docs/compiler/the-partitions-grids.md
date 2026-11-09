@@ -185,7 +185,7 @@ Instanced skinned object settings:
 
 | Setting | Meaning | Default |
 | - | - | - |
-| `clip` | Animation played: document rank or name | first animation moving a joint of its skin |
+| `clip` | Animation played: document rank, or name: the first so named that moves its skin — a joint, or a node between its joints and their frame — (two rigs each hold their own `Walk`). One that moves none of them would play a frozen pose: the object stays a plain skinned one, told | first animation moving its skin |
 | `looping` | Track wraps at end; `false`: holds last pose | `true` |
 | `playRate` | Clip seconds per second | `1` |
 | `position` | Start second, held within clip | `0` |

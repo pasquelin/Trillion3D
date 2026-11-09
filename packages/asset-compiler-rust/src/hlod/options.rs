@@ -1,14 +1,14 @@
 //! A job's HLOD as the compiler reads it (`HlodWire`, `compilerAbi.ts`, which `resolveHlod` writes
 //! from either form a host names): HLOD layers — each a builder, its settings, the grid its actors
 //! stream on, or none for actors always loaded, and the layer its cells' actors are built by — and
-//! how each placed
-//! object is assigned to one layer at most, once (`Hlod::assigned`): the mark its node's `extras`
-//! carries (`HLOD_MARK`, a layer's name), else the first rule that
-//! matches it, else the default layer if one is named. An object none names has no layer: it
-//! enters no HLOD actor, streamed in its cell and drawn while loaded, nothing standing for it
-//! beyond — as one whose object settings say `hlodInclude: false` (`HLOD_INCLUDE_MARK`: its
-//! node's `extras` or `objectSettings`, `compiler/args/objects.rs`), whatever a mark, a rule or the
-//! default would give it. A job naming no HLOD builds none.
+//! how each placed object is assigned to one layer at most, once (`Hlod::assigned`): the mark its
+//! node's `extras` carries (`HLOD_MARK`, a layer's name), else the first rule that matches it, else
+//! the layer of the world actor that poured it (`ACTOR_LAYER_EXTRA`, taken where its object can
+//! stand, never told where it cannot), else the default layer if one is named. An object none names
+//! has no layer: it enters no HLOD actor, streamed in its cell and drawn while loaded, nothing
+//! standing for it beyond — as one whose object settings say `hlodInclude: false`
+//! (`HLOD_INCLUDE_MARK`: its node's `extras` or `objectSettings`, `compiler/args/objects.rs`),
+//! whatever a mark, a rule or the default would give it. A job naming no HLOD builds none.
 //!
 //! Read and checked here in one pass — names and parents resolved, each builder's settings
 //! admitted and defaulted, patterns compiled, the layers formed into chains —; what does not read

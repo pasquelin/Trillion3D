@@ -1,117 +1,233 @@
-//! A poured model as a world's actors place it: the nodes its scene reaches, its roots, those that
-//! draw still, and what refuses it, naming the actor.
+//! A poured model as a world's actors place it: the nodes its scene reaches, its roots, and what
+//! of it the world leaves out.
 use super::*;
 use crate::compiler::args::objects::ObjectSettings;
+use crate::compiler::lights::LIGHTS_EXTENSION as LIGHTS;
+use crate::compiler::source::load::IMPLEMENTED_EXTENSIONS;
+use crate::compiler::source::node_transform::{world_matrices, Mat4};
 use crate::compiler::source::nodes;
-use crate::compiler::tables::partition::boxes::{morphing, moves, simulated};
+use crate::compiler::tables::channel_node;
+use crate::support::json::as_usize;
+use crate::texture::cutouts::FACTORS_ANIMATE;
+use std::collections::BTreeSet;
 
 /// A model as actors place it: poured once, then the nodes its scene reaches in its order, the
-/// position of each among them (dense: only reached nodes are read), its roots, and the nodes that
-/// draw still (a mark there is taken; on a hidden or moving one it would be told unplaced).
+/// position of each among them (dense: only reached nodes are read, another `UNMAPPED`), its roots,
+/// the skins its reached nodes bend by, in order (a skin none of them cites is left out), the names
+/// of its clips — all of them placed, a channel moving a node the scene does not reach naming none
+/// in the world, which the compile skips —, the scene rank of each of its lights, how many cameras
+/// each actor leaves out, and what of it the world leaves out (`dropped`).
 pub(super) struct Model {
     pub(super) poured: Poured,
     pub(super) kept: Vec<usize>,
     pub(super) at: Vec<usize>,
-    pub(super) roots: Vec<usize>,
-    pub(super) still: Vec<bool>,
+    /// Each root, and for one whose parent the scene does not reach the world matrix of that
+    /// parent: the transforms above it come with it, as compiling the model alone composes them.
+    pub(super) roots: Vec<(usize, Option<Mat4>)>,
+    pub(super) skins: Vec<usize>,
+    /// The names of its clips, those a setting may name.
+    pub(super) names: BTreeSet<String>,
+    pub(super) lights: Vec<usize>,
+    pub(super) cameras: usize,
+    /// The own settings of its nodes that do not read (`unread_settings`): the node, the key, why.
+    pub(super) unread: Vec<(usize, &'static str, String)>,
+    /// What of it the world does not place yet, told for every actor placing it (`dropped`).
+    pub(super) dropped: Vec<String>,
+    /// Whether a clip animates through pointers: those channels are left out (`place`).
+    pub(super) pointer: bool,
 }
 
-/// The nodes of a poured model its scene reaches, its roots, and those that draw still, as the
-/// partition reads them (`Placing::place`); refused, naming the actor, when its hierarchy does not
-/// compose, a node's own setting does not read, or it holds what the world cannot place yet.
-pub(super) fn walk(actor: &Actor, poured: Poured) -> Result<Model> {
-    let invalid = |e: CompilerError| {
-        let why = format!("its model's hierarchy does not compose ({})", e.message);
-        refused("IMPORT_ERROR", &actor.id, why)
-    };
+/// The nodes of a poured model its scene reaches and its roots, the lights they cite joining
+/// `lights`, the world's, its nodes' own settings that do not read, each actor leaving them out
+/// unless it replaces them (`unread_settings`), and what of it the world does not place yet
+/// (`dropped`); why its model does not read when its hierarchy does not compose.
+pub(super) fn walk(poured: Poured, lights: &mut Vec<Value>) -> std::result::Result<Model, String> {
+    let invalid = |e: CompilerError| format!("its hierarchy does not compose ({})", e.message);
     let gltf = &poured.gltf;
     let all = array(gltf, "nodes");
     nodes::check_acyclic(gltf).map_err(invalid)?;
     nodes::hierarchy_roots(all).map_err(invalid)?;
-    let (reached, hidden) = nodes::scene_nodes(gltf).map_err(invalid)?;
+    let (reached, _) = nodes::scene_nodes(gltf).map_err(invalid)?;
     let kept: Vec<usize> = reached.into_iter().collect();
-    unsupported(actor, gltf, &kept)?;
-    own_settings(actor, all, &kept)?;
-    let parents = nodes::node_parents(all).map_err(invalid)?;
-    // A scene root under a reached node stands under it alone: listed twice, it would have two
-    // parents in the world; one under a node the scene does not reach heads the actor's nodes.
-    let mut roots: Vec<usize> = Vec::new();
-    for root in nodes::scene_roots(gltf, all).map_err(invalid)? {
-        let under = parents[root].is_some_and(|parent| kept.binary_search(&parent).is_ok());
-        if !under && !roots.contains(&root) {
-            roots.push(root);
-        }
-    }
-    let mut at = vec![0; all.len()];
+    // A node the scene does not reach has no place: a reference to it is dropped, never sent to
+    // another (`UNMAPPED`).
+    let mut at = vec![UNMAPPED; all.len()];
     for (position, rank) in kept.iter().enumerate() {
         at[*rank] = position;
     }
-    let morphs = morphing(gltf);
-    let still = (all.iter().enumerate())
-        .map(|(rank, node)| !hidden.contains(&rank) && !moves(node, &morphs) && !simulated(node))
+    let skin_count = array(gltf, "skins").len();
+    let skins: BTreeSet<usize> = (kept.iter())
+        .filter_map(|rank| as_usize(&all[*rank]["skin"]))
+        .filter(|skin| *skin < skin_count)
         .collect();
+    let mut skins: Vec<usize> = skins.into_iter().collect();
+    let unread = unread_settings(all, &kept);
+    let (roots, frozen) = roots(gltf, &at).map_err(invalid)?;
+    let (dropped, pointer) = dropped(&poured, (&kept, &at), (&mut skins, &frozen));
+    let names = (array(gltf, "animations").iter())
+        .filter_map(|clip| clip["name"].as_str().map(str::to_string))
+        .collect();
+    // The world draws through its own camera: a model's are left out, counted per actor.
+    let cameras = (kept.iter())
+        .filter(|rank| all[**rank].get("camera").is_some())
+        .count();
+    let lights = cited_lights(gltf, &kept, lights);
     Ok(Model {
         poured,
         kept,
         at,
         roots,
-        still,
+        skins,
+        names,
+        lights,
+        cameras,
+        unread,
+        dropped,
+        pointer,
     })
 }
 
-/// A model node's own settings (its `extras`) read as the compile reads them: one that does not
-/// read refuses the actor here, naming the node.
-fn own_settings(actor: &Actor, nodes: &[Value], kept: &[usize]) -> Result<()> {
+/// The roots of model `gltf` the actor's node heads, its scene's whose parent it does not reach
+/// (`at`), each once — listed twice, one would have two parents in the world —, with the world
+/// matrix of the parent of each one framed under a node the scene does not reach; and the nodes
+/// above those, unreached, whose pose the frame holds still.
+fn roots(gltf: &Value, at: &[usize]) -> Result<(Vec<(usize, Option<Mat4>)>, BTreeSet<usize>)> {
+    let all = array(gltf, "nodes");
+    let parents = nodes::node_parents(all)?;
+    let (mut roots, mut seen, mut frozen) = (Vec::new(), BTreeSet::new(), BTreeSet::new());
+    let mut worlds: Option<Vec<Mat4>> = None;
+    for root in nodes::scene_roots(gltf, all)? {
+        let under = parents[root].is_some_and(|parent| at[parent] != UNMAPPED);
+        if under || !seen.insert(root) {
+            continue;
+        }
+        let frame = match parents[root] {
+            Some(parent) => {
+                frozen.extend(std::iter::successors(Some(parent), |node| parents[*node]));
+                match &worlds {
+                    Some(worlds) => Some(worlds[parent]),
+                    None => Some(worlds.insert(world_matrices(gltf)?)[parent]),
+                }
+            }
+            None => None,
+        };
+        roots.push((root, frame));
+    }
+    Ok((roots, frozen))
+}
+
+/// The scene rank of each light of model `gltf`, the lights its reached nodes (`kept`) cite
+/// joining `lights` once, every actor's light node citing the same; one no reached node cites
+/// names nothing (`UNMAPPED`).
+fn cited_lights(gltf: &Value, kept: &[usize], lights: &mut Vec<Value>) -> Vec<usize> {
+    let all = array(gltf, "nodes");
+    let own = array(&gltf["extensions"][LIGHTS], "lights");
+    let cited: BTreeSet<usize> = (kept.iter())
+        .filter_map(|rank| as_usize(&all[*rank]["extensions"][LIGHTS]["light"]))
+        .filter(|light| *light < own.len())
+        .collect();
+    let mut map = vec![UNMAPPED; own.len()];
+    for light in cited {
+        map[light] = lights.len();
+        lights.push(own[light].clone());
+    }
+    map
+}
+
+/// Each own setting of a reached node (its `extras`) that does not read as the compile reads it:
+/// the node, its key, and why, naming the node. An actor whose settings replace that key places
+/// the node with the actor's value; any other places it without the setting, told (`place`).
+fn unread_settings(nodes: &[Value], kept: &[usize]) -> Vec<(usize, &'static str, String)> {
+    let mut unread = Vec::new();
     for rank in kept {
-        if let Some(extras) = nodes[*rank]["extras"].as_object() {
-            let name = nodes[*rank]["name"]
-                .as_str()
-                .map_or(format!("{rank}"), str::to_string);
-            ObjectSettings::check_own(extras, &format!("its model's node {name}: extras."))
-                .map_err(|e| refused("IMPORT_ERROR", &actor.id, e.message))?;
+        let Some(extras) = nodes[*rank]["extras"].as_object() else {
+            continue;
+        };
+        for key in crate::OBJECT_SETTINGS
+            .into_iter()
+            .filter(|key| extras.contains_key(*key))
+        {
+            if let Err(e) = ObjectSettings::check_own(&picked(Some(extras), &[key]), "") {
+                let name = nodes[*rank]["name"]
+                    .as_str()
+                    .map_or(format!("{rank}"), str::to_string);
+                let why = format!(
+                    "its model's node {name}: extras.{}: not followed",
+                    e.message
+                );
+                unread.push((*rank, key, why));
+            }
         }
     }
-    Ok(())
+    unread
 }
 
-/// Counts what the world leaves out of a model's reached nodes: cameras, lights.
-pub(super) fn count_left_out(model: &Model, scene: &mut SceneTables) {
-    let nodes = array(&model.poured.gltf, "nodes");
-    for node in model.kept.iter().map(|rank| &nodes[*rank]) {
-        if node.get("camera").is_some() {
-            scene.report.add("world-model-camera");
-        }
-        if node["extensions"].get(LIGHTS).is_some() {
-            scene.report.add("world-model-light");
-        }
-    }
+/// Whether node extension `name` is one the compile reads (`IMPLEMENTED_EXTENSIONS`) that the world
+/// does not place (`KEPT_EXTENSIONS`) — bodies, naming tables of the model the pour does not
+/// shift —: left out of its node, told (`dropped`). Any other the compile never reads, and the
+/// world drops it, as compiling the model alone ignores it.
+fn unplaced(name: &str) -> bool {
+    IMPLEMENTED_EXTENSIONS.contains(&name) && !place::KEPT_EXTENSIONS.contains(&name)
 }
 
-/// The node extensions a placed node keeps as they are: they name no table of the model.
-pub(super) const KEPT_EXTENSIONS: [&str; 1] = ["KHR_node_visibility"];
-/// The node extensions a placed node leaves out, counted: the cells never hold lights.
-const LIGHTS: &str = "KHR_lights_punctual";
-
-/// A model that skins, animates, or whose reached nodes carry an extension the world does not
-/// place yet (instances, strands, bodies: they name tables of the model the pour does not shift)
-/// is refused: its bones, clips, copies or strands would be lost, so it stays an object of its own.
-fn unsupported(actor: &Actor, gltf: &Value, kept: &[usize]) -> Result<()> {
+/// What of model `poured` the world does not place yet, each why told for every actor placing it,
+/// and whether its clips animate through pointers: a node extension the compile reads that the
+/// world does not keep (bodies: they name tables the pour does not shift), left out of its node's
+/// copy (`copy_node`); a pointer channel, naming the model's tables, left out of its clip
+/// (`place`); a declared factor animation over a material blending an image, which the cutouts
+/// may cut where the model alone keeps it blended; a skin a reached node bends by (`skins`) with a
+/// joint the scene does not reach (`at`), taken out of `skins`, the nodes it bends drawing unbent;
+/// a clip moving a node above a root the world holds still (`frozen`), its channel naming none.
+fn dropped(
+    poured: &Poured,
+    (kept, at): (&[usize], &[usize]),
+    (skins, frozen): (&mut Vec<usize>, &BTreeSet<usize>),
+) -> (Vec<String>, bool) {
+    let gltf = &poured.gltf;
     let nodes = array(gltf, "nodes");
-    let extension = kept.iter().find_map(|rank| {
-        (nodes[*rank]["extensions"].as_object().into_iter().flatten())
-            .map(|(name, _)| name.as_str())
-            .find(|name| *name != LIGHTS && !KEPT_EXTENSIONS.contains(name))
+    let mut why = Vec::new();
+    let extensions: BTreeSet<&str> = (kept.iter())
+        .flat_map(|rank| nodes[*rank]["extensions"].as_object().into_iter().flatten())
+        .map(|(name, _)| name.as_str())
+        .filter(|name| unplaced(name))
+        .collect();
+    for extension in extensions {
+        why.push(format!(
+            "its nodes carry {extension}, which the world does not place yet"
+        ));
+    }
+    let channels = (array(gltf, "animations").iter()).flat_map(|clip| array(clip, "channels"));
+    let pointer = (channels.clone()).any(|channel| channel["target"]["path"] == "pointer");
+    if pointer {
+        why.push(format!(
+            "its clips' channels through {FACTORS_ANIMATE} are left out"
+        ));
+    }
+    if poured.fades {
+        why.push(format!(
+            "it declares {FACTORS_ANIMATE} over a material blending an image, which may be cut"
+        ));
+    }
+    // A joint past the model's table is a row it lacks, which its skin's pour refuses (`place`).
+    let table = array(gltf, "skins");
+    skins.retain(|skin| {
+        let mut joints = array(&table[*skin], "joints").iter().filter_map(as_usize);
+        let unreached = joints.find(|node| at.get(*node) == Some(&UNMAPPED));
+        if let Some(node) = unreached {
+            why.push(format!(
+                "its skin {skin} bends by node {node}, which its scene does not reach: its nodes \
+                 draw unbent"
+            ));
+        }
+        unreached.is_none()
     });
-    let what = if !array(gltf, "skins").is_empty() {
-        "skins".to_string()
-    } else if !array(gltf, "animations").is_empty() {
-        "animates".to_string()
-    } else if let Some(extension) = extension {
-        format!("carries {extension} on a node")
-    } else {
-        return Ok(());
-    };
-    let why =
-        format!("its model {what}; such a model stays an object of its own, outside the world");
-    Err(refused("WORLD_ACTOR_UNSUPPORTED", &actor.id, why))
+    if let Some(node) = channels
+        .filter_map(channel_node)
+        .find(|node| frozen.contains(node))
+    {
+        why.push(format!(
+            "its clips move node {node}, above a root the world holds still: that motion is left out"
+        ));
+    }
+    (why, pointer)
 }

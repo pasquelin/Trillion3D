@@ -47,7 +47,7 @@ mod poses;
 mod select;
 use bakes::{bake, Bakes, Skin};
 use encode::encode;
-pub(crate) use poses::animated_bounds;
+pub(crate) use poses::{animated_bounds, ClipsByNode};
 use select::{bankable, chosen, index, scaled};
 
 // The file's name and layout numbers, which the generator copies to TypeScript
@@ -87,10 +87,23 @@ pub(crate) struct Banked {
 /// the nodes a bank was refused to, with why.
 #[derive(Default)]
 pub(crate) struct Banks {
+    /// The clips driving each node's pose, read once for the banks and the plain skinned objects'
+    /// bounds (`animated_bounds`).
+    pub clips: ClipsByNode,
     pub objects: BTreeMap<usize, Banked>,
     pub file: Option<Vec<u8>>,
     pub items: usize,
     pub refused: Vec<(usize, String)>,
+}
+
+impl Banks {
+    /// No bank yet, the clips driving each node `clips`.
+    fn moved_by(clips: ClipsByNode) -> Self {
+        Self {
+            clips,
+            ..Self::default()
+        }
+    }
 }
 
 /// A bake as the file holds it: its joints, its frames, the rate they are sampled at, and its
@@ -139,8 +152,7 @@ pub(crate) fn bake_banks(
 ) -> Result<Banks> {
     let nodes = values(g, "nodes")?;
     let parents = node_parents(nodes)?;
-    let animations = g.get("animations").and_then(Value::as_array);
-    let animations = animations.map_or(&[][..], Vec::as_slice);
+    let animations = crate::support::json::array(g, "animations");
     let moved = super::moved(g);
     let morphing = crate::compiler::tables::partition::boxes::morphing(g);
     let mut skins = BTreeMap::<usize, Skin>::new();
@@ -149,7 +161,7 @@ pub(crate) fn bake_banks(
     let mut bakes = Bakes::default();
     let mut items = Vec::<Item>::new();
     let mut ranks = BTreeMap::new();
-    let mut banks = Banks::default();
+    let mut banks = Banks::moved_by(ClipsByNode::of(animations, nodes.len()));
     for (node, declared) in nodes.iter().enumerate() {
         let (Some(mesh), Some(skin)) = (index(declared, "mesh")?, index(declared, "skin")?) else {
             continue;
@@ -171,14 +183,14 @@ pub(crate) fn bake_banks(
             vacant.insert(Skin::read(g, bin, &parents, skin)?);
         }
         let read = &skins[&skin];
-        if read.joints.is_empty() {
+        if read.chain.joints.is_empty() {
             banks.refused.push((node, "its skin has no joints".into()));
             continue;
         }
-        let Some(clip) = chosen(node, &instance, animations, &read.joints)? else {
+        let Some(clip) = chosen(node, &instance, (animations, &banks.clips), &read.posed)? else {
             banks
                 .refused
-                .push((node, "no animation moves its skin".into()));
+                .push((node, "no animation it may play moves its skin".into()));
             continue;
         };
         if let Entry::Vacant(vacant) = sampled.entry((skin, clip)) {

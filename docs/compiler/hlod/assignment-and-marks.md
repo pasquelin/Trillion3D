@@ -1,8 +1,13 @@
 # Assignment and marks
 
 An object is assigned once, before any work, to at most one layer: the mark on its glTF node
-(`"extras": { "hlod": "hlod0" }`, a layer's name), else the first matching rule, else the `default`
-layer (the simple form's `hlod0`). An object none names has no HLOD: streamed and drawn in its cell.
+(`"extras": { "hlod": "hlod0" }`, a layer's name), else the first matching rule, else the layer of
+the world actor that placed it (`extras.actorLayer`, its `settings.hlod`,
+[World files](../input-formats.md#world-files)), else the `default` layer (the simple form's
+`hlod0`). An object none names has no HLOD: streamed and drawn in its cell. An actor's layer is
+every node's of the actor, replacing their own marks, and no mark: it is taken where an object can
+stand in a layer, never told where one cannot (a moving node, a group), names nothing in a job
+naming no HLOD, and a layer the job does not name refuses it, naming the actor's `settings.hlod`.
 Where a mark and a rule differ, the mark wins and the report says so
 (`worldRoots.assignmentWarnings`), as for each marked object no HLOD takes (it moves, stays in the
 core, or fails its layer's size filter) and each instanced skinned object that stays plain. A mark naming no layer, a mark in a job naming no

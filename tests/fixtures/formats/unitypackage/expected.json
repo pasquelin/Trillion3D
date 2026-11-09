@@ -7,7 +7,7 @@
     },
     {
       "name": "unity",
-      "version": "unity-yaml-rust2-0.13-gltf-6"
+      "version": "unity-yaml-rust2-0.13-gltf-7"
     }
   ],
   "refus": {
@@ -42,7 +42,7 @@
     "notes": [],
     "plugin": {
       "name": "unity",
-      "version": "unity-yaml-rust2-0.13-gltf-6"
+      "version": "unity-yaml-rust2-0.13-gltf-7"
     },
     "primitives": 1,
     "selectedNodes": 3,

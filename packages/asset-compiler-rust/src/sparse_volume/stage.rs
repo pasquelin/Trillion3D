@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// The key of a node's `extensions` that cites a volume.
-const EXTENSION: &str = "TRILLION3D_sparse_volume";
+pub(crate) const EXTENSION: &str = "TRILLION3D_sparse_volume";
 
 /// What the stage reads: the scene, the folder its files lie in, the nodes it shows and those a
 /// hidden node hides.
@@ -29,18 +29,10 @@ pub(crate) struct SparseVolumeInputs<'a> {
 /// The volume each node of `g` cites, with the fingerprint of every file of its sequence: what the
 /// cache key holds of them. A file that is not there has none.
 pub(crate) fn linked_volumes(g: &Value, root: &Path) -> Vec<Value> {
-    let nodes = g
-        .get("nodes")
-        .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice);
+    let nodes = crate::support::json::array(g, "nodes");
     nodes
         .iter()
-        .filter_map(|node| {
-            node.pointer("/extensions")?
-                .get(EXTENSION)?
-                .get("uri")?
-                .as_str()
-        })
+        .filter_map(|node| node["extensions"][EXTENSION]["uri"].as_str())
         .map(|uri| {
             let shas: Vec<Option<String>> = files_of(root, uri)
                 .unwrap_or_default()
@@ -123,21 +115,13 @@ pub(crate) fn write_sparse_volumes(
     directory: &Path,
     progress: &(impl Fn(Value) + Sync),
 ) -> Result<Option<(Product, Value)>> {
-    let nodes = inputs
-        .g
-        .get("nodes")
-        .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice);
+    let nodes = crate::support::json::array(inputs.g, "nodes");
     let cited: Vec<(usize, &str)> = nodes
         .iter()
         .enumerate()
         .filter(|(index, _)| inputs.scene_nodes.contains(index) && !inputs.hidden.contains(index))
         .filter_map(|(index, node)| {
-            let uri = node
-                .pointer("/extensions")?
-                .get(EXTENSION)?
-                .get("uri")?
-                .as_str()?;
+            let uri = node["extensions"][EXTENSION]["uri"].as_str()?;
             Some((index, uri))
         })
         .collect();

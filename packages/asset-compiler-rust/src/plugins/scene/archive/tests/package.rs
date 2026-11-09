@@ -105,6 +105,7 @@ fn unpacked(name: &str, stream: impl Read) -> (PathBuf, PathBuf, (usize, u64)) {
         cancelled: &cancelled,
         progress: &|_| {},
         ram_budget: crate::tests::RAM_BUDGET,
+        placed: false,
     };
     let counts = unpack(&request, stream, &dir, &root).expect("the package extracts");
     (dir, root, counts)

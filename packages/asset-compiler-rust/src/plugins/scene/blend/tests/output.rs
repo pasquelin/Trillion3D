@@ -30,6 +30,7 @@ pub(super) fn converted(bytes: &[u8], tag: &str, ram_budget: usize) -> (PathBuf,
             cancelled: &AtomicBool::new(false),
             progress: &|_| {},
             ram_budget,
+            placed: false,
         },
         &BLEND,
     );

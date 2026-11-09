@@ -37,7 +37,7 @@ fn embedded_glb_and_triangle_strip_normalize_to_triangles() {
     let (mut g, range) = parse_glb_parts(&glb).unwrap();
     let bin = glb[range].to_vec();
     let (binary, mut offsets, _) =
-        concat_gltf_buffers(&root, &g, Some(Binary::Owned(bin)), None).unwrap();
+        concat_gltf_buffers(&root, &g, Some(Binary::Owned(bin)), (None, true)).unwrap();
     let cancelled = AtomicBool::new(false);
     let budget = Budget {
         limit: 16 * 1024 * 1024,
@@ -63,7 +63,7 @@ fn absent_meshopt_fallback_is_not_allocated_or_usable_as_source() {
     let mut g = json!({"extensionsRequired":[MESHOPT],
         "buffers":[{"byteLength":1024},{"uri":"Box.bin","byteLength":120}],
         "bufferViews":[{"buffer":0,"byteLength":1024,"extensions":{MESHOPT:{"buffer":0,"byteLength":120,"byteStride":4,"count":256,"mode":"ATTRIBUTES"}}}]});
-    let (binary, mut offsets, _) = concat_gltf_buffers(&root, &g, None, None).unwrap();
+    let (binary, mut offsets, _) = concat_gltf_buffers(&root, &g, None, (None, true)).unwrap();
     assert_eq!(binary.bytes().len(), 120);
     assert_eq!(offsets[0], usize::MAX);
     let cancelled = AtomicBool::new(false);
@@ -85,5 +85,5 @@ fn absent_meshopt_fallback_requires_the_extension() {
     let g = json!({"buffers":[{"byteLength":1024},{"uri":"Box.bin","byteLength":120}],
         "bufferViews":[{"buffer":0,"byteLength":1024,"extensions":{MESHOPT:{"buffer":1,"byteLength":120,"byteStride":4,"count":256,"mode":"ATTRIBUTES"}}}]});
     assert!(!placeholder(&g, 0));
-    assert!(concat_gltf_buffers(&root, &g, None, None).is_err());
+    assert!(concat_gltf_buffers(&root, &g, None, (None, true)).is_err());
 }

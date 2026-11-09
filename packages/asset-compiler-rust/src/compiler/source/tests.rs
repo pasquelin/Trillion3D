@@ -58,8 +58,13 @@ fn multiple_buffers_still_pack_and_validate_embedded_length() {
     fs::write(dir.join("many.glb"), &source).expect("source");
     let map = map_source(&dir.join("many.glb")).expect("map");
     let (_, range) = parse_glb_parts(&map).expect("parse");
-    let (binary, offsets, sidecars) =
-        concat_gltf_buffers(&dir, &g, Some(Binary::MappedRange(map, range)), None).expect("pack");
+    let (binary, offsets, sidecars) = concat_gltf_buffers(
+        &dir,
+        &g,
+        Some(Binary::MappedRange(map, range)),
+        (None, true),
+    )
+    .expect("pack");
     assert!(matches!(&binary, Binary::Owned(..)));
     assert_eq!(binary.bytes(), &[1, 2, 3, 4, 5, 6, 7, 8]);
     assert_eq!(offsets, vec![0, 4]);
@@ -68,9 +73,14 @@ fn multiple_buffers_still_pack_and_validate_embedded_length() {
         vec![("next.bin".to_string(), hash(&[5, 6, 7, 8]))]
     );
     let short = json!({"buffers":[{"byteLength":5}]});
-    let refusal = concat_gltf_buffers(&dir, &short, Some(Binary::Owned(vec![1, 2, 3, 4])), None)
-        .err()
-        .expect("length refusal");
+    let refusal = concat_gltf_buffers(
+        &dir,
+        &short,
+        Some(Binary::Owned(vec![1, 2, 3, 4])),
+        (None, true),
+    )
+    .err()
+    .expect("length refusal");
     assert_eq!(
         refusal.message,
         "glTF buffer byteLength exceeds source bytes"
@@ -86,7 +96,7 @@ fn a_buffer_is_a_data_uri_or_a_path_in_a_sub_folder() {
     fs::create_dir_all(dir.join("buffers")).expect("folder");
     fs::write(dir.join("buffers/a b.bin"), [9, 8, 7, 6]).expect("sidecar");
     let data = |uri: &str, len: usize| json!({"buffers":[{"uri":uri,"byteLength":len}]});
-    let read = |g: &Value| concat_gltf_buffers(&dir, g, None, None);
+    let read = |g: &Value| concat_gltf_buffers(&dir, g, None, (None, true));
     let (binary, _, sidecars) =
         read(&data("data:application/octet-stream;base64,AQIDBAU=", 5)).expect("data");
     assert_eq!(binary.bytes(), &[1, 2, 3, 4, 5]);
