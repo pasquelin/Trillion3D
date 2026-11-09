@@ -5,7 +5,13 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { trackTransformDrag } from './transformDrag.ts'
-import { buildTransformHandles, handleShare, type TransformStyle } from './transformHandles.ts'
+import {
+  buildTransformHandles,
+  handleShare,
+  type TransformPart,
+  type TransformStyle,
+} from './transformHandles.ts'
+import { showParts } from './transformFacing.ts'
 import { createHandlePick } from './transformPick.ts'
 import { handleScreenSize } from './transformView.ts'
 import type { GuideHandle, Guides } from '../guideSet.ts'
@@ -120,79 +126,69 @@ function createTransformEvents() {
   }
 }
 
-/** Past this share of its length toward the camera, an axis is seen end on; under that other
- *  share, a ring or a square around it is seen edge on. */
-const END_ON = 0.99,
-  EDGE_ON = 0.05
-
 type Parts = ReturnType<typeof buildTransformHandles>
 
-/** The axes the handles stand on, unit vectors, as `root` turns them. */
-const UNIT = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) }
-const axisNow = new Vector3(),
-  ahead = new Vector3()
-
-/**
- * Hides, in an orthographic view, the parts seen end on or edge on, as Unreal does not draw the
- * axis of its widget that points at the camera (`ShouldDrawAxis`): an arrow, shaft or cube along
- * an axis that points at the camera, a ring or square around an axis lying across the view. A
- * perspective view shows every part. Only the parts of `mode`, the one drawn, are read. Returns
- * whether a part was shown or hidden.
- */
-function hideSeenOn(camera: Camera, parts: Parts, mode: TransformMode) {
-  const ortho = camera.projection === 'orthographic'
-  if (ortho) camera.getWorldDirection(ahead)
-  let moved = false
-  for (const { mesh, axis, lies, mode: of } of parts.parts) {
-    if (of !== mode) continue
-    let shown = true
-    if (ortho && axis) {
-      const along = Math.abs(
-        axisNow.copy(UNIT[axis]).applyQuaternion(parts.root.quaternion).dot(ahead),
-      )
-      shown = lies === 'along' ? along < END_ON : along > EDGE_ON
-    }
-    if (mesh.visible !== shown) {
-      mesh.visible = shown
-      moved = true
-    }
-  }
-  return moved
-}
-
-/** What draws the handles of the mode shown as a guide of the foreground, its faces flat in their
- *  colours (`Guides.add`), read again from their parts — none while no object holds them: called
- *  whenever what they show changed (a mode, a colour, a part shown or hidden). */
+/** What draws the handles of the mode shown as guides of the foreground, their faces flat in their
+ *  colours and their lines `stemWidth` wide (`Guides.add`), read again from their parts — none while
+ *  no object holds them: the mode's group as one guide, and each part that turns with the view
+ *  (`showParts`) as one of its own, placed and shown or hidden as it turns. `sync` is called
+ *  whenever what they show changed (a mode, a colour, a part of the group shown or hidden). */
 function createHandleDrawing(host: TransformHost, parts: Parts, state: TransformState) {
   let drawn: GuideHandle | undefined, seenBy: Camera | undefined
+  /** The guides of the parts of the mode drawn that turn with the view, beside them. */
+  const turned: { part: TransformPart; guide: GuideHandle }[] = []
   const group = () => parts.groups[state.mode]
+  const clear = () => {
+    drawn?.remove()
+    drawn = undefined
+    for (const { guide } of turned) guide.remove()
+    turned.length = 0
+  }
   return {
     /** Draws the handles of the mode shown anew, for the views of the host's camera alone; none
      *  while no object holds them, nor while the guides hold no room for them (`GUIDE_CEILING`):
      *  picked all the same, drawn again at the next change. */
     sync() {
-      drawn?.remove()
-      drawn = undefined
+      clear()
       seenBy = host.camera
       if (!state.object) return
+      const layer = { faces: true, foreground: true, camera: seenBy, width: parts.stemWidth }
       try {
-        drawn = host.guides.add(group(), { faces: true, foreground: true, camera: seenBy })
+        drawn = host.guides.add(group(), layer)
+        for (const part of parts.turning)
+          if (part.mode === state.mode)
+            turned.push({ part, guide: host.guides.add(part.mesh, layer) })
       } catch (error) {
         if (!(error instanceof EngineError) || error.code !== 'GUIDE_CEILING') throw error
+        clear()
       }
     },
     /** Whether the host looks through another camera than the one the handles are drawn for. */
     turnedAway: () => host.camera !== seenBy,
-    /** Places the drawn handles where they stand now, as a guide the control places itself
-     *  (`setTransform`): a move asks the world for a frame — the handles are no scene node a move
-     *  would dirty —, a pose that stands asks none. */
+    /** Places the drawn handles where they stand now, as guides the control places itself
+     *  (`setTransform`) — the parts that turn with the view as they turned, shown or hidden as
+     *  they are —: a move asks the world for a frame — the handles are no scene node a move would
+     *  dirty —, a pose that stands asks none. */
     place() {
       if (!drawn) return
       const at = group()
       at.updateWorldMatrix(true, false)
       drawn.setTransform(at.matrixWorld)
+      for (const { part, guide } of turned) {
+        part.mesh.updateWorldMatrix(true, false)
+        guide.setTransform(part.mesh.matrixWorld).setVisible(part.mesh.visible)
+      }
     },
   }
+}
+
+/** The unit direction `camera` sees `point` along: from its eye in a perspective view, its own
+ *  in an orthographic one. */
+function viewToward(camera: Camera, point: Vector3) {
+  const view = camera.getWorldDirection(new Vector3())
+  if (camera.projection === 'orthographic') return view
+  const eye = camera.getWorldPosition(new Vector3())
+  return eye.equals(point) ? view : point.clone().sub(eye).normalize()
 }
 
 /** How the handles sit on the object as the camera sees it now, and where a drag starts from. */
@@ -204,7 +200,7 @@ function createHandleFit(host: TransformHost, parts: Parts, state: TransformStat
     still = new Quaternion()
   return {
     /** Places, turns and sizes the handles on the object as the camera sees it now; whether a
-     *  part was shown or hidden (`hideSeenOn`). */
+     *  part of the mode's group was shown or hidden (`showParts`). */
     fit() {
       const { object, mode, space } = state
       if (!object) return false
@@ -215,14 +211,16 @@ function createHandleFit(host: TransformHost, parts: Parts, state: TransformStat
       root.quaternion.copy(space === 'local' || mode === 'scale' ? turn : still)
       const scale = handleScreenSize(host.camera, at, state.size)
       root.scale.set(scale, scale, scale)
-      return hideSeenOn(host.camera, parts, mode)
+      return showParts(host.camera, parts, mode)
     },
     // `press` fits the handles first: `at` and `turn` are the object's world pose now.
     start(handle: TransformHandle, from: Ray): DragStart {
       const { object, mode, space } = state
       const pose = { position: at.clone(), quaternion: turn.clone(), scale: object!.scale.clone() }
       const up = new Vector3(0, 1, 0).applyQuaternion(host.camera.getWorldQuaternion(still.clone()))
-      const view = from.direction.clone()
+      // Toward the object, whatever point was pressed: an outer ring pressed far from the centre
+      // turns about the view's axis through the object, as Unreal's and three.js's do.
+      const view = viewToward(host.camera, at)
       return { ...pose, mode, handle, space, from, view, up, reach: root.scale.x }
     },
   }
@@ -326,7 +324,7 @@ export function createTransformControls(
     size: options.size === undefined ? 1 / 4 : handleShare('size', options.size),
   }
   const { fit, sync, start } = createHandlePlacing(host, parts, state)
-  const pick = createHandlePick(parts.parts, root)
+  const pick = createHandlePick(parts.parts, root, parts.pickTolerance, parts.stemWidth)
   const control = {
     object: () => state.object,
     mode: () => state.mode,
