@@ -19,7 +19,7 @@ function segments(model: LoadedModel, color: ColorInput) {
   geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 0, 0, 1]), 3))
   const material = new Material('line', { color })
   const held = new Set(model.skeleton.bones.map(({ index }) => index))
-  const ends = (index: number) => model._nodeAt(index)?.node
+  const ends = (index: number) => model.bone(index) ?? undefined
   return model.skeleton.bones.flatMap(({ index, parent }) => {
     const [from, to] = [held.has(parent) ? ends(parent) : undefined, ends(index)]
     if (!from || !to) return []
@@ -29,7 +29,7 @@ function segments(model: LoadedModel, color: ColorInput) {
 
 /**
  * A line from each node of a loaded model's file to its parent's — its skeleton, as Unreal's
- * persona shows it —, posed where the model's own nodes stand (`getObjectByName`), so a clip, a
+ * persona shows it —, posed where the model's own nodes stand (`model.bone`), so a clip, a
  * page or the physics moving them moves the lines at the next `update()`. The group follows the
  * model's world on the same call; a node a partition's cells place has no line.
  */
