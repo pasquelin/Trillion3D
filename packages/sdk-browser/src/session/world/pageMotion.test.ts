@@ -11,6 +11,7 @@ import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts
 import { cutDrawnTriangles } from '../../geometry/runtime/runtimeCut.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { servePrimitive } from '../../geometry/runtime/runtimePrimitive.ts'
+import { served } from '../../geometry/streaming/served.ts'
 import { packClusterSpheres } from '../../lighting/shadows/casters/spheres.fixture.ts'
 import { CLUSTER_SPHERE_FLOATS } from '../../lighting/shadows/sphereContract.ts'
 import { BOX_CORNER_VALUES, pageCornersInto } from '../../visibility/hiz/corners.ts'
@@ -43,7 +44,7 @@ function waves(now: Float32Array, rest: Float32Array, random: () => number) {
 }
 
 /** The box of `index`'s corners at `p`, least corner then greatest. */
-function cornersBox(index: ArrayBuffer, p: Float32Array) {
+function cornersBox(index: Uint32Array, p: Float32Array) {
   const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
   for (const v of new Uint32Array(index))
     for (let a = 0; a < 3; a++) {
@@ -60,7 +61,7 @@ test("each page's box is its own vertices', a partial rewrite measuring the page
     random = randomOf(573)
   // At rest, each box is the page's served one.
   const { primitive, urls } = servePrimitive(cut, {}, motion.boxes)
-  urls.forEach((url) => URL.revokeObjectURL(url))
+  served.release(urls)
   for (const [k, page] of primitive.pages.entries())
     assert.deepEqual([...page.min, ...page.max], cornersBox(cut.pages[k].index, rest))
   for (let frame = 0; frame < 40; frame++) {
@@ -82,7 +83,7 @@ test("every vertex lies in its row's sphere and corners, whatever the placement 
     motion = createPageMotion(cut, rest),
     random = randomOf(1573)
   const { primitive, urls } = servePrimitive(cut, {}, motion.boxes)
-  urls.forEach((url) => URL.revokeObjectURL(url))
+  served.release(urls)
   const recs = primitive.pages as unknown as PageRec[],
     spheres = new Float32Array(recs.length * CLUSTER_SPHERE_FLOATS),
     corners = new Float64Array(BOX_CORNER_VALUES)

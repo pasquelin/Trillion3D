@@ -5,7 +5,8 @@
  * one entry of the cache among the pages, evicted as they are). Each page is checked against what
  * it announced (`fetchAttempt.ts`), counted, and kept in the cache unless its askers keep it
  * (`StreamPage.kept`). One request, never retried here: what fails is asked again by the failure
- * policy (`failures.ts`), at once or after the wait its server asked.
+ * policy (`failures.ts`), at once or after the wait its server asked. A page made at run time is
+ * no file: it is read where it is held (`served.ts`), with no request at all.
  */
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
@@ -14,6 +15,7 @@ import { corruptObject } from '../cluster/verified.ts'
 import { inflateRaw } from '../cluster/inflateRaw.ts'
 import type { Job, StreamContext, StreamPage } from './types.ts'
 import { checkedPages, emitCorruption } from './fetchAttempt.ts'
+import { served } from './served.ts'
 
 /** What a transfer brings each of its jobs: its page's bytes, or what its read failed by. */
 export type Landed =
@@ -53,12 +55,29 @@ async function decoded({ emit }: StreamContext, page: StreamPage, own: Uint8Arra
   )
 }
 
+/** `page` read where it is held in memory (`served`): no request, no check — its bytes never
+ *  travelled —, kept in the cache as a read page is, unless its askers keep it. */
+async function readHeld({ state, store }: StreamContext, page: StreamPage, signal: AbortSignal) {
+  try {
+    const bytes = await served.read(page.url, signal)
+    if (page.kept !== false) store.put(page.url, bytes, page.sha256)
+    state.bytesRead += bytes.byteLength
+    state.loaded++
+    return { bytes }
+  } catch (cause) {
+    return { cause }
+  }
+}
+
 /** The reads of `context`'s transfers (`read`), a page's bytes kept in its cache. */
 export function createStreamingFetcher(context: StreamContext) {
   const { catalog, emit, state, store } = context
   /** The pages of `jobs` read by one request on `signal`: what each job lands with. */
   const read = async (jobs: readonly Job[], signal: AbortSignal): Promise<Landed[]> => {
     const pages = jobs.map((job) => catalog.get(job.url)!)
+    // A held page is no file: no range joins it to another, so its transfer is its alone.
+    if (served.holds(pages[0].url))
+      return Promise.all(pages.map((page) => readHeld(context, page, signal)))
     for (const { url, bytes } of pages)
       emit?.('page-read-start', 'Page read started', () => ({
         version: 1,

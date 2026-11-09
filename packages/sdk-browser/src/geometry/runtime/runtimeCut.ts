@@ -4,8 +4,8 @@
  * What runs here touches no platform object — no URL, no DOM, no rendering library — but the
  * SDK module, which cuts the triangles; so the page worker runs it (`geometry/work/task.ts`, op
  * `cut`) and the main thread runs the same function when no worker lives. The triangles travel as
- * one buffer (`packDrawn`), and the pages come back as bytes with their descriptors and digests:
- * serving them at an address is the caller's.
+ * one buffer (`packDrawn`), and the pages come back as views on the one buffer the module answered,
+ * with their descriptors and digests: holding them at an address is the caller's (`served.ts`).
  */
 import type { PageAttributes, PageTarget } from '../../../../sdk-core/src/page/pageInput.ts'
 import type { ClusterGroup } from '../../../../sdk-core/src/contracts/geometry.ts'
@@ -78,7 +78,7 @@ const drawnTargets = (drawn: DrawnTriangles): PageTarget[] =>
 const link = (word: number) => (word === NONE ? null : word)
 
 /** The pages, groups and culling hierarchy of the cut `answer` holds (`geometry-rust/src/wasm.rs`),
- *  each page's index and geometry bytes its own buffers, beside their digests. */
+ *  each page's index and geometry bytes views on `answer`, beside their digests. */
 async function readCut(answer: ArrayBuffer): Promise<PageCutPayload> {
   const head = new Uint32Array(answer, 0, CUT_HEADER_WORDS)
   if (head[HEADER.VERSION] !== CUT_VERSION) throw new Error('RUNTIME_CUT_VERSION')
@@ -148,9 +148,10 @@ function readPages(
       f = pageFloats.subarray(p * CUT_PAGE_FLOATS, (p + 1) * CUT_PAGE_FLOATS)
     const first = w[PAGE.CORNER_FIRST],
       count = w[PAGE.CORNER_COUNT]
-    const index = corners.slice(first, first + count).buffer
+    // Views on the answer, never copies: one buffer crosses the thread, whatever the page count.
+    const index = new Uint32Array(answer, corners.byteOffset + first * 4, count)
     const from = geometryAt + w[PAGE.GEOMETRY_OFFSET]
-    const geometry = answer.slice(from, from + w[PAGE.GEOMETRY_BYTES])
+    const geometry = new Uint8Array(answer, from, w[PAGE.GEOMETRY_BYTES])
     const root = !Number.isFinite(f[PAGE_FLOATS.PARENT_ERROR])
     const ball = (start: number) => Array.from(f.subarray(start, start + 4))
     return {

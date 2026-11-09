@@ -27,7 +27,7 @@ import {
   CULL_SPHERE,
 } from '../dag/types.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
-import { revokeUrls, served } from '../streaming/served.ts'
+import { served } from '../streaming/served.ts'
 import { readSidecar } from './sidecarFile.ts'
 import type { ByteMeter } from './byteMeter.ts'
 
@@ -224,7 +224,7 @@ function serveJoin(
   { body, offsets, sha256: digest }: Awaited<ReturnType<typeof bodyOf>>,
   urls: string[],
 ) {
-  const { url, sha256, bytes: size } = served(body.buffer, digest, urls)
+  const { url, sha256, bytes: size } = served.page(body.buffer, digest, urls)
   const { primitive } = join,
     stream = primitive.streams!.pages.length,
     own = primitive.pages.length
@@ -252,7 +252,7 @@ function serveJoin(
 const servable = (primitive: Primitive) => !!primitive.culling && !!primitive.streams?.pages.length
 
 /** What the voxel levels added to a manifest: the addresses its bundles are served at, which
- *  `URL.revokeObjectURL` releases with the scene, and how many groups were drawn as voxels. */
+ *  `served.release` lets go with the scene, and how many groups were drawn as voxels. */
 export type VoxelLevels = { urls: string[]; joined: number; kept: number }
 
 /**
@@ -282,7 +282,7 @@ export async function readVoxelLevels(
       serveJoin(join, body.value, urls)
     })
   } catch (error) {
-    revokeUrls(urls)
+    served.release(urls)
     throw error
   }
   return { urls, joined, kept }

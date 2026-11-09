@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
+import { cutRuntimePrimitive } from '../runtime/runtimePrimitive.ts'
+import { packDrawn } from '../runtime/runtimePack.ts'
+import { createPageStreamer } from './pageStreamer.ts'
+import { createPageCache } from './pageCache.ts'
+import { sha256Hex } from './sha256Hex.ts'
+import { served } from './served.ts'
+import '../../wasm/sdkWasm.fixture.ts'
+
+/** Runs `body` with every way a page could leave memory refused: no `Blob`, no object URL, no
+ *  `fetch`. */
+async function withoutTransport<T>(body: () => Promise<T>) {
+  const saved = { Blob: globalThis.Blob, url: URL.createObjectURL, fetch: globalThis.fetch }
+  const refuse = (): never => {
+    throw new Error('a page left memory')
+  }
+  URL.createObjectURL = refuse
+  globalThis.fetch = refuse
+  globalThis.Blob = class {
+    constructor() {
+      refuse()
+    }
+  } as unknown as typeof Blob
+  try {
+    return await body()
+  } finally {
+    Object.assign(globalThis, { Blob: saved.Blob, fetch: saved.fetch })
+    URL.createObjectURL = saved.url
+  }
+}
+
+test('a run-time cut is read in the one buffer it was cut in: no Blob, URL or fetch', () =>
+  withoutTransport(async () => {
+    const drawn = drawnTriangles(geometry.sphere(1, 64, 32), 'triangles')!
+    const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false, false), drawn)
+    assert.ok(primitive.pages.length > 4, `${primitive.pages.length} pages`)
+    const pages = primitive.pages.flatMap((page) => [page, page.geometry!])
+    const streamer = createPageStreamer(pages, '', { cache: createPageCache() })
+    const buffers = new Set<ArrayBufferLike>()
+    for (const page of pages) {
+      const bytes = (await streamer.readBytes(page.url, streamer.signal)) as Uint8Array<ArrayBuffer>
+      buffers.add(bytes.buffer)
+      assert.equal(bytes.byteLength, page.bytes)
+      assert.equal(await sha256Hex(bytes), page.sha256, 'the bytes the cut digested')
+    }
+    assert.equal(buffers.size, 1, 'every page is a view on the one buffer its cut answered')
+    served.release(urls)
+    await assert.rejects(served.read(pages[0].url), /HELD_PAGE_RELEASED/)
+    assert.equal(served.holds(pages[0].url), true, 'released, the address is still never fetched')
+  }))

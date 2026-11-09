@@ -20,7 +20,7 @@ function pageVertices(cut: PageCutPayload, positions: number): PageVertices {
     high = new Uint32Array(count),
     own: number[] = []
   for (let k = 0; k < count; k++) {
-    for (const v of new Uint32Array(cut.pages[k].index)) {
+    for (const v of cut.pages[k].index) {
       if (seen[v] === k) continue
       seen[v] = k
       own.push(v)
