@@ -1,7 +1,7 @@
 import type { JsonSchemaObject } from './types.ts'
 import { choiceOrFlag } from './schemaParts.ts'
 import { ASSET_SCOPES, DEFAULT_SCOPE } from '../contracts/base.ts'
-import { explorerSwitchDefault } from '../runtime/explorerSwitches.ts'
+import { EXPLORER_ONLY_OPTIONS, explorerSwitchDefault } from '../runtime/explorerSwitches.ts'
 import { DEFAULT_PIXEL_ERROR } from '../lod/policy.ts'
 import { DEFAULT_TEMPORAL_AA_LEVEL, TEMPORAL_AA_LEVELS } from '../contracts/compilerAbi.ts'
 import {
@@ -149,29 +149,20 @@ export const EXPLORER_OPTIONS_SCHEMA: JsonSchemaObject = /* @__PURE__ */ (() => 
   additionalProperties: true,
 }))()
 
-/** The explorer's options a world does not take (`createWorld`): the manifest and the asset scope
- *  of the one scene an explorer opens (a world loads its models itself), the imported lights a
- *  world always holds as its models' nodes, the replicas of a bench, and the clear colour, which a
- *  world's `scene.background` is. */
-const EXPLORER_ONLY: ReadonlySet<string> = new Set([
-  'manifestUrl',
-  'scope',
-  'importedLights',
-  'replicaCount',
-  'clearColor',
-])
-
 /**
  * The options a world takes when it is created (`createWorld`), each as the explorer's options
- * describe it: what it hands every session it opens, and the settings its accessors write later.
- * Built by a call marked pure, like `EXPLORER_OPTIONS_SCHEMA`.
+ * describe it: every one but the explorer's own (`EXPLORER_ONLY_OPTIONS`), the one list the
+ * options a world hands its sessions leave out too (`sessionOptions`). Built by a call marked pure,
+ * like `EXPLORER_OPTIONS_SCHEMA`.
  */
 export const WORLD_OPTIONS_SCHEMA: JsonSchemaObject = /* @__PURE__ */ (() => ({
   type: 'object',
   description:
     'Options of a Trillion3D world (createWorld): the memory pools, the texture copy budget, the preloading, the diagnostics, the antialiasing and every setting of the engine, each read by every session the world opens.',
   properties: Object.fromEntries(
-    Object.entries(EXPLORER_OPTIONS_SCHEMA.properties).filter(([name]) => !EXPLORER_ONLY.has(name)),
+    Object.entries(EXPLORER_OPTIONS_SCHEMA.properties).filter(
+      ([name]) => !(EXPLORER_ONLY_OPTIONS as readonly string[]).includes(name),
+    ),
   ),
   additionalProperties: true,
 }))()
