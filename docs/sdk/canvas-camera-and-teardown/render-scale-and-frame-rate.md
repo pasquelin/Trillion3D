@@ -14,11 +14,28 @@ temporal antialiasing rebuilds the image.
   0.39 on 2880×1800, 0.35 from 3840×2160 on). The scale follows the frame's time, never the
   camera: a still view is drawn as a moving one. Without GPU timestamps the scale stays at the
   default.
-- `{ min, max }` bounds it, a number fixes it. A read gives the last image's scale.
+- `{ min, max }` bounds it (`max` absent: the default fraction; `min` absent: the controller's
+  floor), a number fixes it. What a page asks is kept within 1/3 and 1 (`MIN_RENDER_SCALE`, the
+  coarsest resolution mode's); the default fraction itself never goes under 0.5. A read gives the
+  last image's scale.
 - Without temporal antialiasing the scale is chosen the same way and the image is upscaled by
   Catmull-Rom cubic over the drawn pixels.
 - Under `'auto'`, the same history also fits the cut's GPU time budget (`cutEdgeScaleBudgetMs`),
   when the host gives one.
+
+`world.quality.resolution` (also `createWorld({ quality: { resolution } })`) asks the same scale
+by name, and reads back what it wrote:
+
+| Resolution | Render scale | Drawn at |
+| - | - | - |
+| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent | the default fraction, fixed |
+| `{ mode: 'native', standard: true, dynamic: true }` (`AUTO_RESOLUTION`) | `'auto'` | the controller's floor to the default fraction |
+| `{ mode }`: `native`, `sharp`, `mixed`, `fast`, `turbo` | 1, 1/1.5, 1/1.7, 1/2, 1/3 | the mode's own share, fixed |
+| `{ mode, dynamic: true }` | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1 |
+| `{ mode, scale }`, `{ mode, scale, dynamic: true }` | `scale` in place of the share | alike |
+
+`world.quality.levels().resolution` gives each mode's share, the one it is drawn at. `standard`
+reads as not enumerable, so a copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks it.
 
 `world.dynamicResolution`: the eleven settings tuning that fit. Fields, ranges, defaults and how to
 set them: [Dynamic resolution](../../engine/temporal-antialiasing.md#dynamic-resolution).

@@ -119,7 +119,7 @@ test('every control of the panel and the details window has its words: each row,
   // each face of an action.
   const controls = [
     ...['view', 'freeze', 'resolution', 'quality', 'every', 'still', 'world', 'actions', 'state'],
-    ...['role', 'details', 'resume', 'custom', 'resolutionChoice', 'resolutionBelow'],
+    ...['role', 'details', 'resume', 'custom', 'resolutionChoice'],
     ...['everyAuto', 'resolutionAuto', 'qualityAuto', 'everyImage', 'everyN'],
     ...['viewUnavailable', 'viewRefused'],
     ...ACTIONS,

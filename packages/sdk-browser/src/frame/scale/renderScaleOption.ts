@@ -9,12 +9,12 @@ import { displayResolutionFraction } from './displayResolutionFraction.ts'
  * dynamic resolution is off unless a page turns it on: the image is the same moving or still.
  * `'auto'` lets the frame budget choose it between the controller's floor (`autoFloor`) and that
  * default; `{ min, max }` bounds that choice (`max` that default, `min` that floor when absent), a
- * number fixes it — 1, the display's own size. A fixed scale and `max` are kept within 0.5 and 1,
- * `min` within the floor and 1.
+ * number fixes it — 1, the display's own size. A fixed scale, `max` and `min` are kept within
+ * `MIN_RENDER_SCALE` (a third, the coarsest resolution mode's) and 1.
  */
 export type RenderScale = number | 'auto' | { min?: number; max?: number }
 
-/** What a page's `RenderScale` asks, in `[autoFloor, 1]`: the controller's bounds, or one
+/** What a page's `RenderScale` asks, in `[MIN_RENDER_SCALE, 1]`: the controller's bounds, or one
  *  scale (`min` = `max`) when it is fixed. */
 export interface RenderScaleBounds {
   auto: boolean
@@ -22,32 +22,36 @@ export interface RenderScaleBounds {
   max: number
 }
 
-/** A fraction in `[least, 1]`; `fallback` when absent or not a number. A fixed scale's least is
- *  `MIN_RENDER_SCALE` (`qualityNames.ts`, which says the resolution modes it draws as asked:
- *  `drawsResolutionMode`). */
+/** A fraction in `[least, 1]`; `fallback` when absent or not a number. What a page asks is kept at
+ *  `MIN_RENDER_SCALE` (`qualityNames.ts`) at least, so every resolution mode draws at its own. */
 const clampScale = (value: number | undefined, fallback: number, least = MIN_RENDER_SCALE) =>
   value === undefined || Number.isNaN(value) ? fallback : clamp(value, least, 1)
 
-/** The least the controller draws at on a display whose default fraction is `fallback`: the lesser
- *  of `MIN_RENDER_SCALE` and half the default's pixels (`√½` of it per axis) — 0.5 on a 720-tall
- *  drawing buffer, about 0.43 on 2560×1440 and 0.39 on 2880×1800, 0.35 from 3840×2160 on, whose
- *  default is already 0.5. */
-const autoFloor = (fallback: number) => Math.min(MIN_RENDER_SCALE, fallback * Math.SQRT1_2)
+/** The least scale the engine picks of its own: half the display per axis, the reference's least
+ *  temporal upscale. The display's default fraction is kept at it at least, so a display denser
+ *  than 3840×2160 draws half of itself per axis, and the controller's floor is at most it. */
+const ENGINE_LEAST = 0.5
+
+/** The least the controller draws at on a display whose default fraction is `fallback`, where the
+ *  page names no minimum: the lesser of `ENGINE_LEAST` and half the default's pixels (`√½` of it
+ *  per axis) — 0.5 on a 720-tall drawing buffer, about 0.43 on 2560×1440 and 0.39 on 2880×1800,
+ *  0.35 from 3840×2160 on, whose default is already 0.5. */
+const autoFloor = (fallback: number) => Math.min(ENGINE_LEAST, fallback * Math.SQRT1_2)
 
 /** The bounds of `option` on a display of `displayPixels`: fixed at the default fraction of the
  *  display when absent (`displayResolutionFraction`) — a number that is none, NaN, alike —; the
  *  controller's between its floor (`autoFloor`) and that default for `'auto'`, that default also
  *  capping its choice when the page names no maximum, the floor its least when the page names no
- *  minimum; one fixed scale for a number. */
+ *  minimum, never above the maximum; one fixed scale for a number. */
 export function renderScaleBounds(
   option: RenderScale | undefined,
   displayPixels: number,
 ): RenderScaleBounds {
-  const fallback = clampScale(displayResolutionFraction(displayPixels), 1)
+  const fallback = clampScale(displayResolutionFraction(displayPixels), 1, ENGINE_LEAST)
   const floor = autoFloor(fallback)
   if (option && typeof option === 'object') {
     const max = clampScale(option.max, fallback)
-    return { auto: true, min: Math.min(max, clampScale(option.min, floor, floor)), max }
+    return { auto: true, min: Math.min(max, clampScale(option.min, floor)), max }
   }
   if (option === 'auto') return { auto: true, min: floor, max: fallback }
   const fixed = clampScale(typeof option === 'number' ? option : undefined, fallback)
