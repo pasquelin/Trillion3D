@@ -120,6 +120,8 @@ export type {
 } from '../../sdk-core/src/physics/joint/jointOptions.ts'
 export { loader } from '../../sdk-browser/src/api/loaderFamily.ts'
 export { metric } from '../../sdk-browser/src/api/metricFamily.ts'
+export { object } from '../../sdk-browser/src/api/objectFamily.ts'
+export type { SplineCalls, SplineMesh } from '../../sdk-browser/src/api/objectFamily.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
 export type {
   OverlapHit,

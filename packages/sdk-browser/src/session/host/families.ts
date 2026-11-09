@@ -81,6 +81,9 @@ export const families = {
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),
+  /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
+   *  `object.splineMesh`, fetched by the first of them. */
+  splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),
   /** The geometry page install passes' WGSL (`../../geometry/pages/install/installPasses.ts`), fetched with the page cache and awaited before its first page is staged. */
   pageInstall: family(
     'page install',

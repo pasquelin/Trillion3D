@@ -100,6 +100,9 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## Dynamic geometry
 [engine/dynamic-geometry.md](engine/dynamic-geometry.md)
 
+## Spline meshes
+[engine/spline-meshes.md](engine/spline-meshes.md)
+
 ## Physics
 [engine/physics.md](engine/physics.md)
 

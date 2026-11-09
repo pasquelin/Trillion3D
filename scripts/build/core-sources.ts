@@ -46,6 +46,8 @@ interface NotInCore {
  */
 const NOT_IN_CORE: readonly NotInCore[] = [
   { name: 'measurement', under: ['sdk-browser/src/measurement/'], held: [] },
+  // A page fetches the spline meshes with its first `object.splineMesh` (`splineMesh` family).
+  { name: 'the spline meshes', under: ['sdk-core/src/world/spline/'], held: [] },
   {
     name: 'the WebGPU renderer',
     under: [
