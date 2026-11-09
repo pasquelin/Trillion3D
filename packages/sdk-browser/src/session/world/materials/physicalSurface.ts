@@ -21,8 +21,9 @@ const PHYSICAL = [
 ]
 
 /** Physical fields that only a physical surface carries but that do not make a surface physical by
- *  themselves: the cloth amount of the sheen, which a sheen of zero leaves silent. */
-const PHYSICAL_COMPANIONS = ['sheenRoughness']
+ *  themselves: the cloth amount of the sheen, which a sheen of zero leaves silent, and the distance
+ *  of the volume's attenuation, which a transmission of zero leaves silent. */
+const PHYSICAL_COMPANIONS = ['sheenRoughness', 'attenuationDistance']
 
 /** The family of a physical kind: physical when it declares a physical field, standard else. A
  *  declared specular makes it physical whatever its value: a specular of zero is a declaration. */
@@ -55,6 +56,7 @@ export function physicalDeclaration(material: Material, vertexColors: boolean) {
   if (family !== 'physical') return declared
   if (material.clearcoatNormalScale) declared.clearcoatNormalScale = material.clearcoatNormalScale
   if (material.sheenColor) declared.sheenColor = material.sheenColor
+  if (material.attenuationColor) declared.attenuationColor = material.attenuationColor
   if (typeof material.specularIntensity === 'number')
     declared.specularIntensity = material.specularIntensity
   for (const field of [...PHYSICAL, ...PHYSICAL_COMPANIONS])

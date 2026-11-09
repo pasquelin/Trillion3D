@@ -70,6 +70,23 @@ export function noticeRefused(notices: Pick<WorldNotices, 'say'>, what: string, 
 }
 
 /**
+ * A material parameter no surface draws (`../../session/world/materials/notDrawn.ts`), said by name
+ * on `material-not-drawn` the first time a material of the world holds it: `parameter` and the
+ * `reason` the engine cannot draw it. Its surfaces are drawn without it.
+ */
+export function noticeNotDrawn(
+  notices: Pick<WorldNotices, 'say'>,
+  parameter: string,
+  reason: string,
+) {
+  notices.say(
+    'material-not-drawn',
+    `A material holds ${parameter}, which no surface draws (${reason}): drawn without it`,
+    { kind: 'warning', parameter, reason },
+  )
+}
+
+/**
  * Says on the world's channel by how many bytes the effect chain's targets on the `drawn` canvas
  * pass the reserve of the declared one (`effectTargetExcess`), each time that excess grows. The
  * chain still draws the whole image, at full resolution: nothing is shrunk to fit the budget.

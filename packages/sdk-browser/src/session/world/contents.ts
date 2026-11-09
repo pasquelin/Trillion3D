@@ -17,6 +17,7 @@ import { stepSpan } from './residentWait.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import {
   noticeFolds,
+  noticeNotDrawn,
   noticeRefused,
   type WorldNotices,
 } from '../../diagnostic/world/worldNotices.ts'
@@ -152,7 +153,9 @@ function newContentsState(
   clock: (() => number) | undefined,
 ): ContentsState {
   const cuts = createWorldCuts(notices),
-    materials = createWorldMaterials(),
+    materials = createWorldMaterials((parameter, reason) =>
+      noticeNotDrawn(notices, parameter, reason),
+    ),
     poses = createWorldPoses()
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)

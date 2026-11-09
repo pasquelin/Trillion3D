@@ -5,9 +5,11 @@
  */
 import {
   MATERIAL_BOOKKEEPING,
+  ownCopy,
   type Material,
 } from '../../../../sdk-core/src/world/material/material.ts'
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'
+import { Vector2 } from '../../../../sdk-core/src/world/math/vector2.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { alphaModeOf } from '../../../../sdk-core/src/contracts/material.ts'
@@ -114,9 +116,11 @@ function repaintValues({ sources }: MaterialsState, material: Material, entry: M
     if (!isValue(material, field)) continue
     const value = material[field],
       into = entry.material[field]
-    // A colour the entry does not hold yet — a specular written after it was made — is a copy.
+    // A colour or a vector the entry does not hold yet — a specular written after it was made — is
+    // a copy: the entry never shares what the page writes in place.
     if (value instanceof Color && into instanceof Color) into.copy(value)
-    else entry.material[field] = value instanceof Color ? value.clone() : value
+    else if (value instanceof Vector2 && into instanceof Vector2) into.copy(value)
+    else entry.material[field] = ownCopy(value)
   }
   writeGraphValues(entry.material, material)
   return true

@@ -14,7 +14,8 @@ import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.
 import { composesWithBackground } from '../../../materials/surface/materialBlending.ts'
 import { physicalDeclaration, shadingFields } from './physicalSurface.ts'
 import { TABLE_SLOTS } from '../../../../../sdk-core/src/scene/core/tableSurfaces.ts'
-import { PHYSICAL_MAP_FIELDS, type SurfaceDisplacement } from '../../../visibility/materialType.ts'
+import { PHYSICAL_MAP_FIELDS } from '../../../visibility/materialType.ts'
+import { reliefOf } from './relief.ts'
 import type { PageSurface, SurfaceFamily } from '../../../geometry/pages/surface.ts'
 import { declareSurface, redeclareSurface } from '../../../geometry/pages/surfaceRecord.ts'
 import type { SurfaceDeclaration } from '../../../geometry/pages/surfaceDeclaration.ts'
@@ -155,7 +156,7 @@ function worldDeclaration(
     twoSidedPasses: material.twoSidedPasses === true,
     normalCurvatureToRoughness: material.normalCurvatureToRoughness === true,
     maxWorldPositionOffset: material.maxWorldPositionOffset,
-    displacement: graphDisplacement(material),
+    ...reliefOf(material),
     alwaysEvaluateWorldPositionOffset: material.alwaysEvaluateWorldPositionOffset === true,
     cloudFog: material.cloudFog === true,
     sky: material.sky === true,
@@ -172,19 +173,6 @@ function worldDeclaration(
     ...(composesWithBackground(material.blending) ? { transparent: true } : {}),
     ...readingFields(material, reading),
   }) as SurfaceDeclaration
-}
-
-/** The numbers of the displacement a material's graph gives (`displacement` output): its magnitude and
- *  centre, and the on-screen size range it fades out over where it names one. None for a surface whose
- *  graph wires no `displacement`. */
-function graphDisplacement(material: Material): SurfaceDisplacement | undefined {
-  if (material.domain !== 'surface' || !material.graph?.outputs.displacement) return undefined
-  const { displacementFadeStart: start, displacementFadeEnd: end } = material
-  return {
-    magnitude: material.displacementMagnitude,
-    center: material.displacementCenter,
-    fade: start !== undefined && end !== undefined ? { start, end } : null,
-  }
 }
 
 /** How each rank of a material entry's plain surfaces reads its triangles (`materials.ts`):

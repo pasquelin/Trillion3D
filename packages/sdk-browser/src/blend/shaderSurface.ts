@@ -12,6 +12,7 @@ import { NORMAL_CURVATURE_FLAG_MASK } from '../materials/surface/surfaceModelWor
 import { shadingNumberOfModel } from '../materials/surface/shadingModelCode.ts'
 import { shadingFlagsOfNumber } from '../materials/surface/pixelModel.ts'
 import { COTANGENT_FRAME_WGSL } from '../geometry/cluster/cotangentFrameWgsl.ts'
+import { MAP_FRAME_WGSL } from '../materials/texture/mapFrameWgsl.ts'
 import { FACING_SHIFT, FACING_WGSL } from './facing.ts'
 import { TRI_CHANNELS_BITS, TRI_CHANNELS_SHIFT, WORDS, materialFlagOf } from './vertexReadsWgsl.ts'
 import { blendRequestWgsl } from './requestWgsl.ts'
@@ -137,13 +138,16 @@ const BLEND_NORMAL_MAP_TEXT = ` if(in.maps.z!=0u){
   let c=blendUv(in,g,${WRAP_MAP.normal}u);
   let scale=vec3f(in.pbr.z,in.pbr.w,1.0);
   let mapN=unitToSigned3(dataSample(in.maps.z,c.uv,c.ddx,c.ddy,sampled).xyz)*scale;
-  // The frame of the opaque resolve, on screen derivatives of the map's own UV set: framebuffer y
-  // runs down, hence the sign, as on the geometric normal above.
-  let frame=cotangentFrame(N,g.q0,g.q1,c.ddx,c.ddy);
-  var T=-frame.T;var B=-frame.B;
-  if((flags&${FLAG_HAS_TANGENT}u)!=0u){let stored=blendTangentFrame(in);T=stored.T;B=stored.B;}
+  // The frame of the opaque resolve through the map's UV transform (\`dataMapFrame\`), on screen
+  // derivatives of the map's own UV set: framebuffer y runs down, hence the sign of a rebuilt
+  // frame, as on the geometric normal above.
+  let stored=(flags&${FLAG_HAS_TANGENT}u)!=0u;
+  var tangents:CotangentFrame;
+  if(stored){tangents=blendTangentFrame(in);}
+  let frame=dataMapFrame(in.maps.z,sampled,N,g.q0,g.q1,c.ddx,c.ddy,tangents,stored);
+  let turn=select(-1.0,1.0,stored);
   let flip=select(1.0,face,(flags&${FLAG_DOUBLE | FLAG_HAS_NORMAL}u)==${FLAG_DOUBLE | FLAG_HAS_NORMAL}u);
-  N=bendNormal(N,T,B,flip,mapN);
+  N=bendNormal(N,frame.T*turn,frame.B*turn,flip,mapN);
  }
 `
 
@@ -224,6 +228,7 @@ export const blendSurfaceWgsl = (lobes: boolean, graphs?: BlendGraphs) => {
       unitToSigned3,
       ORM_LAW_WGSL,
       COTANGENT_FRAME_WGSL,
+      MAP_FRAME_WGSL,
       BLEND_TANGENT_FRAME_WGSL,
       BLEND_SURFACE_NORMAL_WGSL,
       COLOR_SAMPLE_WGSL,
