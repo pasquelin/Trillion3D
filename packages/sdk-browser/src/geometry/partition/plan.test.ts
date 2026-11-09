@@ -228,8 +228,8 @@ test('a cell file streams within the loading range of the main grid its record n
 
 test('a cell is wished from above or in space as its own grid lies flat or not', () => {
   const grids = [
-    { range: 100, flat: true },
-    { range: 100, flat: false },
+    { range: 100, level: 0, main: true, flat: true },
+    { range: 100, level: 0, main: true, flat: false },
   ]
   const source = createStreamingSource(resolveWorldStreaming({}), {
     scheme: 'hashSet',
