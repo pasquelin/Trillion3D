@@ -29,6 +29,7 @@ import {
   type ModelMaterialSlot,
 } from './modelMaterials.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { PlacementRanks } from './placementRanks.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions. */
@@ -59,8 +60,16 @@ let keepWorldRoots: (model: LoadedModel, roots: readonly WorldRootsHold[]) => vo
 export let modelPartitions: (model: LoadedModel) => Readonly<ExplorerScene['partitions']>
 /** `model`'s rank among the placements of its record: 0 for the model its manifest was read for,
  *  `k` for its `k`-th placement since (`placeModel`) — its row in the record's sources and the
- *  instance of the world DAG it is drawn by (`models.ts`). */
+ *  instance of the world DAG it is drawn by (`models.ts`); the first of its run for a model's
+ *  instances (`placementRows`). */
 export let placementIndex: (model: LoadedModel) => number
+/** How many consecutive ranks `model` holds from `placementIndex`: 1 for a placement, its capacity
+ *  for a model's instances (`modelInstances.ts`), each copy a row of every source. */
+export let placementRows: (model: LoadedModel) => number
+/** `placed`, made over `model`'s record — another placement of it (`placeModel`) or its instances
+ *  (`modelInstances.ts`) —, holds a run of `rows` ranks of the record from now on, and its world
+ *  roots; no light nor partition of it, which `placeModel` gives a placement of its own. */
+export let placeRun: (model: LoadedModel, placed: LoadedModel, rows: number) => void
 let keepLights: (model: LoadedModel, lights: readonly SceneLight[]) => void
 /**
  * Another placement of the model `model`'s manifest was read for: a new model over the same record
@@ -177,12 +186,12 @@ export class LoadedModel extends Object3D {
   #first: LoadedModel | undefined
   /** The lights its source file carried, as read: each placement makes its own nodes of them. */
   #lights: readonly SceneLight[] = []
-  /** How many times it was placed again (`placeModel`), and its own rank among those placements
-   *  (`placementIndex`). */
-  #placements = 0
+  /** The ranks of its record's placements, made and given back (`placeModel`,
+   *  `releasePlacement`): the first model's alone. */
+  #ranks: PlacementRanks | undefined
+  /** Its own run of ranks among those placements (`placementIndex`, `placementRows`). */
   #index = 0
-  /** The ranks placements gone for good gave back (`releasePlacement`), taken first. */
-  #freed: number[] = []
+  #rows = 1
   /** The worlds that draw it, told of its destroy (`watchPlacement`). */
   #watchers = new Set<(model: LoadedModel) => boolean>()
   /** How many of them still owe the release of its rank, once destroyed. */
@@ -212,6 +221,7 @@ export class LoadedModel extends Object3D {
     }
     modelPartitions = (model) => model.#partitions ?? model.record.scene.partitions
     placementIndex = (model) => model.#index
+    placementRows = (model) => model.#rows
     keepLights = (model, lights) => {
       model.#lights = lights
       for (const record of lights) {
@@ -222,19 +232,25 @@ export class LoadedModel extends Object3D {
     placeModel = (model) => {
       const first = model.#first ?? model,
         placed = new LoadedModel(first.record)
-      placed.#first = first
-      placed.#index = first.#freed.pop() ?? ++first.#placements
-      placed.#worldRoots = first.#worldRoots
+      placeRun(first, placed, 1)
       placed.#partitions = first.record.scene.partitions.map((cells) => cells.placement())
       keepLights(placed, first.#lights)
       return placed
+    }
+    placeRun = (model, placed, rows) => {
+      const first = model.#first ?? model
+      placed.#first = first
+      placed.#rows = rows
+      placed.#index = (first.#ranks ??= new PlacementRanks()).take(rows)
+      placed.#worldRoots = first.#worldRoots
+      placed.#partitions = []
     }
     releasePlacement = (model) => {
       const first = model.#first
       // A placement standing — none destroying it yet (`_destroying`) — holds its rank, whatever
       // asks it.
       if (!model.#frozen || --model.#owed > 0 || !first || model.#index <= 0) return
-      first.#freed.push(model.#index)
+      first.#ranks?.give(model.#index, model.#rows)
       // Given back once: a second release names no rank.
       model.#index = -1
     }

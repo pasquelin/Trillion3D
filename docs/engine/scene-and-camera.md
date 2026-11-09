@@ -28,6 +28,12 @@ walk leaves alone, and the placement's compose slot is the parent's.
   its world alone; a write of placements names their runs (`SceneLink.instances`), written and
   linked again alone at the next apply; a flip of whether it is drawn or how it casts writes and
   links them whole. Its parent is never composed, its rows join no merged cell.
+- A model's instances (`session/world/models/modelInstances.ts`) are one placement of the model's
+  record holding a run of `capacity` ranks (`placementRanks.ts`): copy `i` is row `r + i` of every
+  source of the record, the object's world times its matrix times the mesh's world in the graph
+  (`modelInstanceRows.ts`). Those rows are the CPU's, never linked: a move writes them all, a write
+  of copies names their runs (`SceneLink.instances`) and writes those alone at the next apply. A
+  hit, an outline or a ray filter names the run (`RootTarget.placements`).
 - A link is never refused for what reads its row: waves, soft bodies and skeletons read the composed
   world of their root; rows no root reads (a blended surface's, or a root a growth has not built yet)
   are composed for their readers (`compose/composeReaders.ts`) and handed to the roots pass once their

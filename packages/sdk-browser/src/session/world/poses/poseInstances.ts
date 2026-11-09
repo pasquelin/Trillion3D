@@ -10,6 +10,8 @@ import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { dropInstanceMarks, dropLink, NONE, type PoseFrame, type PoseState } from './poseState.ts'
 import { writeInstances } from './poseSeat.ts'
+import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
+import { modelRowsWritten, writeModel } from './poseLinks.ts'
 
 /**
  * AN INSTANCED MESH'S ROWS, COMPOSED UNDER ITS OWN WORLD.
@@ -83,20 +85,34 @@ export function writeInstanced(
   composer.link(mesh, mesh.matrixWorld.elements, NONE, false)
 }
 
-/** Marks placements `from` to `to` of `node`, an instanced mesh, written: every one at once is
- *  the mesh's whole. */
+/** Marks placements `from` to `to` of `node`, an instanced mesh or a model's instances, written:
+ *  every one at once is the object's whole. */
 export function markInstances(state: PoseState, node: Object3D, from: number, to: number) {
-  if (!isInstancedNode(node)) return
-  const mesh = node as Object3D as Mesh
-  if (from <= 0 && to >= node.instanceMatrix.count - 1) return void state.instances.set(mesh, null)
-  let marks = state.instances.get(mesh)
+  if (!isInstancedNode(node) && !isModelInstances(node)) return
+  if (from <= 0 && to >= node.instanceMatrix.count - 1) return void state.instances.set(node, null)
+  let marks = state.instances.get(node)
   if (marks === null) return
   if (!marks) {
-    marks = state.instanceMarks.get(mesh) ?? createChangedRuns()
-    state.instanceMarks.set(mesh, marks)
-    state.instances.set(mesh, marks)
+    marks = state.instanceMarks.get(node) ?? createChangedRuns()
+    state.instanceMarks.set(node, marks)
+    state.instances.set(node, marks)
   }
   for (let at = from; at <= to; at++) marks.mark(at)
+}
+
+/** Writes the copies marked in `model`, a model's instances, alone — all of them marked, its rows
+ *  whole (`writeModel`) —, shown as it is; none while its world has not placed it. */
+function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, shown: boolean) {
+  const marks = state.instances.get(model)
+  if (marks === undefined) return
+  if (marks === null) return writeModel(state, frame, model, shown, false)
+  const { count, pairs } = marks.runs()
+  for (let k = 0; k < count; k++) {
+    const from = pairs[2 * k]!,
+      to = pairs[2 * k + 1]!
+    modelRowsWritten(state, model, frame.models.copies(model, shown, from, to), from, to)
+  }
+  dropInstanceMarks(state, model)
 }
 
 /** Writes the placements marked in `mesh` alone, their matrices linked again in one call where
@@ -127,11 +143,16 @@ function writeRuns(
     composer.link(mesh, mesh.matrixWorld.elements, links, false)
 }
 
-/** Writes the placements marked in every instanced mesh no move wrote this frame, each shown as
- *  the mesh is; a mesh no longer seated writes none. */
+/** Writes the placements marked in every instanced mesh or model's instances no move wrote this
+ *  frame, each shown as the object is; a mesh no longer seated, a model's instances destroyed,
+ *  write none. */
 export function writeInstanceRuns(state: PoseState, scene: Object3D, frame: PoseFrame) {
   for (const mesh of [...state.instances.keys()]) {
-    const seat = frame.seats.get(mesh)
+    if (isModelInstances(mesh) && mesh._alive) {
+      writeCopies(state, frame, mesh, rootedUnder(mesh, scene, true))
+      continue
+    }
+    const seat = frame.seats.get(mesh as Mesh)
     if (seat?.batch.rows && seat.row >= 0 && mesh._alive && isInstancedNode(mesh))
       writeRuns(state, frame, mesh, seat, rootedUnder(mesh, scene, true))
     else dropInstanceMarks(state, mesh)
