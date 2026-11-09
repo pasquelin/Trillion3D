@@ -10,6 +10,9 @@ import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { markCasting, nodeCasting } from '../../visibility/shader/castingMark.ts'
 
 /** The placements each test made: each stops hearing the surfaces' writes once its test ends. */
 const made: ReturnType<typeof createCardPlacements>[] = []
@@ -225,4 +228,23 @@ test('lighting channels are read again when their count moves, and only then', (
   assert.equal([...cache.placements.values()][0]!.lightingChannels, 1, 'the same count: not read')
   placements.sync(cache, roots, 0, () => 2, true, 1)
   assert.equal([...cache.placements.values()][0]!.lightingChannels, 2)
+})
+
+test('an object that gives no indirect light keeps no cards, and takes them back once it gives it again', () => {
+  const cache = createSurfaceCache(resolveSettings(SURFACE_CACHE_RULES, {}))
+  const placements = placementsOf([])
+  const node = object.mesh(geometry.box(1, 1, 1))
+  node.affectIndirectLighting = false
+  const dark: CardRoot & { mark?: number } = { ...root(0, true), mark: nodeCasting(node) }
+  const roots = [dark, root(5, true)]
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 1, 'the other object alone')
+  node.affectIndirectLighting = true
+  markCasting(dark, nodeCasting(node), 0)
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 2, 'its mark written: its cards come')
+  node.affectIndirectLighting = false
+  markCasting(dark, nodeCasting(node), 0)
+  placements.sync(cache, roots, 0, () => 1, true, 0)
+  assert.equal(cache.placements.size, 1, 'and go')
 })

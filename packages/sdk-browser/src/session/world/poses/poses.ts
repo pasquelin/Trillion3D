@@ -50,6 +50,7 @@ const newPoseState = (): PoseState => ({
   instances: new Map(),
   instanceMarks: new WeakMap(),
   composedCasting: new WeakMap(),
+  composedDistance: new WeakMap(),
 })
 
 /** A node whose rows the session composes under its own world, whose children it never composes:

@@ -180,6 +180,21 @@ export class Object3D extends TransformNode {
    *  that mask, on the pixels where the object is in front among the objects that ask; the bits are not merged ignoring the depth;
    *  `'default'` by default. */
   declare customDepthStencilWriteMask: CustomDepthStencilWriteMask
+  /** Whether the captures of the scene that lights it draw the object: the reflection captures and
+   *  the sky light's captured scene; `true` by default. `false` leaves it out of them, the views
+   *  still drawing it. */
+  declare visibleInReflections: boolean
+  /** Whether the rays traced through the scene's triangles meet the object (the mirror
+   *  reflections' walk); `true` by default. `false` leaves it to the distance fields alone. */
+  declare visibleInRayTracing: boolean
+  /** Whether the object gives the indirect light: its cards in the surface cache, through which it
+   *  bounces light and shows in what the rays read of the scene; `true` by default. `false` gives
+   *  it none: a ray that meets it there reads it dark. */
+  declare affectIndirectLighting: boolean
+  /** Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled
+   *  as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An
+   *  instanced mesh's instances are each tested at their centre. */
+  declare maxDrawDistance: number
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
   }

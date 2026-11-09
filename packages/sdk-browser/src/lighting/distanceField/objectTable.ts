@@ -5,7 +5,7 @@ import type { AtlasState } from './atlasState.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
-import { NO_DISTANCE_FIELD_ROOT } from '../../visibility/shader/castingMark.ts'
+import { NO_DISTANCE_FIELD_ROOT, NO_INDIRECT_ROOT } from '../../visibility/shader/castingMark.ts'
 import { halfExtent, holding } from './objectBoxes.ts'
 import { minimumAxisScale, objectWorldBox } from './objectRecords.ts'
 
@@ -52,8 +52,9 @@ export interface TrackedObject {
   /** Whether the root is parked, as the record last took it (a parked root casts none). */
   parked: boolean
   moving: boolean
-  /** The root's mark as the record last took it. */
+  /** The root's mark, and the distances it is drawn at, as the record last took them. */
   mark: number
+  drawDistance: TrackedRoot['drawDistance']
   /** The world box, centimetres, and the world matrix, as the records last took them: the entry's
    *  own, written over in place, so read and never kept past a call. */
   readonly box: Float64Array
@@ -92,23 +93,26 @@ const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark:
  *  (`NO_DISTANCE_FIELD_ROOT`). */
 export const rootVisible = (root: TrackedRoot) => inScene(root.parked, root.hidden, root.mark ?? 0)
 
-/** Whether `root`'s flags and mark are those `entry` took: each read once, as a frame's poll of a
- *  scene's roots of many shapes pays for each read. */
+/** Whether `root`'s flags, mark and draw distances are those `entry` took: each read once, as a
+ *  frame's poll of a scene's roots of many shapes pays for each read. A root drawn at other
+ *  distances holds another record of them (`followDrawDistance`): it is told apart by identity. */
 export function flagsLevel(root: TrackedRoot, entry: TrackedObject) {
   const { parked } = root
   const mark = root.mark ?? 0
   return (
     !!parked === entry.parked &&
     mark === entry.mark &&
+    root.drawDistance === entry.drawDistance &&
     inScene(parked, root.hidden, mark) === entry.visible
   )
 }
 
-/** Whether a root's cards are captured: shown, and, where the rays are marched through the distance fields, in
- *  their scene; a device that traces its rays in hardware (`hardwareRayTracing`) captures the cards of an object
- *  whatever it says of the fields. */
+/** Whether a root's cards are captured: shown, giving indirect light (no `NO_INDIRECT_ROOT`), and,
+ *  where the rays are marched through the distance fields, in their scene; a device that traces its
+ *  rays in hardware (`hardwareRayTracing`) captures the cards of an object whatever it says of the
+ *  fields. */
 export const cardRootVisible = (root: TrackedRoot, hardware: boolean) =>
-  hardware ? shown(root) : rootVisible(root)
+  !((root.mark ?? 0) & NO_INDIRECT_ROOT) && (hardware ? shown(root) : rootVisible(root))
 
 /** The table: its objects, the records to write, the regions changed. */
 export interface ObjectTable {
@@ -206,6 +210,7 @@ export function addObject(
     visible: rootVisible(root),
     parked: !!root.parked,
     mark: root.mark ?? 0,
+    drawDistance: root.drawDistance,
     world: Float64Array.from({ length: 16 }, (_, k) => root.world.elements[k]),
   }
   table.upload.add(table.objects.length)
@@ -272,6 +277,7 @@ export function updateObject(
   entry.parked = parked
   entry.moving = moving
   entry.mark = root.mark ?? 0
+  entry.drawDistance = root.drawDistance
   table.upload.add(at)
   return true
 }

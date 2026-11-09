@@ -1,8 +1,8 @@
 # Cut settings and draw distances
 
 An object naming a draw distance (`objectSettings.drawDistance`,
-[COMPILER.md](../../compiler/the-partitions-grids.md#object-settings)) is tested before its frustum
-test, from the main view's eye, on the sphere of its root's bounds (half the box's diagonal about its
+[COMPILER.md](../../compiler/the-partitions-grids.md#object-settings), or a page object's
+`maxDrawDistance`, written into its placement row) is tested before its frustum test, from the main view's eye, on the sphere of its root's bounds (half the box's diagonal about its
 centre at the placement's pose, at most the half diagonal of the posed box). It is culled while the
 sphere lies wholly nearer than `min` or wholly farther than `max`; with `cutDistanceCullToSphereEdge`
 off, while its centre does. One instance (`perInstance`) is tested at its centre. Scales:

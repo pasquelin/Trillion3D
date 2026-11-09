@@ -18,6 +18,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { AnimationBanks } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import type { DrawDistance, RootParent } from '../../geometry/selection/types.ts'
+import { offsetSwitchesOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import type { ChangedRuns } from '../../geometry/residency/ranges.ts'
 import {
   DRAW_DISTANCE_STRIDE,
@@ -203,6 +204,26 @@ export function seatDrawDistance(
 ) {
   const column = distance ? rowColumn(rows, 'drawDistance') : rows.drawDistance
   if (column) writeDrawDistanceAt(column, row, distance)
+}
+
+/** The distances a mesh's rows are drawn at, written in place (`seatMaxDrawDistance`). */
+const nodeDistance = { min: 0, max: 0, perInstance: false }
+
+/**
+ * Row `row` of `rows` drawn within `mesh`'s `maxDrawDistance` of the eye from now on, as an object
+ * that names its draw distance is (`seatDrawDistance`), each instance of an instanced mesh
+ * (`perInstance`) at its centre; at every distance for `0`, the default, where no column is made.
+ */
+export function seatMaxDrawDistance(
+  rows: PlacementRows,
+  row: number,
+  mesh: object,
+  perInstance: boolean,
+) {
+  const max = offsetSwitchesOf(mesh).maxDrawDistance
+  nodeDistance.max = max
+  nodeDistance.perInstance = perInstance
+  seatDrawDistance(rows, row, max > 0 ? nodeDistance : undefined)
 }
 
 /** The group that replaces the root of `placement`'s row, none for a row whose node is no instance

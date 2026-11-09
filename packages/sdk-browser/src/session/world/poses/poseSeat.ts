@@ -2,7 +2,7 @@ import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Seat } from '../batches.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { dropInstanceMarks, touchRows, type PoseState } from './poseState.ts'
-import { writePlacementRow } from '../../../placement/rows/rows.ts'
+import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
@@ -48,7 +48,7 @@ export function instanceWorld(out: Float64Array, mesh: PageInstancedMesh, at: nu
 /**
  * Writes placements `from` to `to` of a seated instanced mesh into their rows: each at its world
  * (`instanceWorld`), shown while the mesh is and the placement is among the `count` drawn, casting
- * as the mesh does. The rows written are named once, as one run.
+ * and drawn within a distance as the mesh says. The rows written are named once, as one run.
  */
 export function writeInstances(
   state: PoseState,
@@ -62,21 +62,23 @@ export function writeInstances(
   const last = Math.min(to, mesh.instanceMatrix.count - 1)
   if (!rows || seat.row < 0 || last < from) return
   const casting = nodeCasting(mesh),
-    drawn = mesh.count
-  for (let at = from; at <= last; at++)
+    count = mesh.count
+  for (let at = from; at <= last; at++) {
     writePlacementRow(
       rows,
       seat.row + at,
       instanceWorld(placed, mesh, at),
-      shown && at < drawn,
+      shown && at < count,
       casting,
     )
+    seatMaxDrawDistance(rows, seat.row + at, mesh, true)
+  }
   touchRows(state, seat.batch, seat.row + from, seat.row + last)
 }
 
 /** Writes one seated mesh's world matrix — a sprite's row (`spriteRow`), an instanced mesh's
- *  placements (`writeInstances`) — and flags into its row: whether it is shown and how it casts
- *  (`nodeCasting`). */
+ *  placements (`writeInstances`) — and flags into its row: whether it is shown, how it casts
+ *  (`nodeCasting`) and the distance it is drawn within (`seatMaxDrawDistance`). */
 export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, shown: boolean) {
   if (isInstancedNode(mesh)) {
     // Every placement written: the runs written since are no longer to write.
@@ -88,5 +90,6 @@ export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, shown: boole
   const world = mesh.matrixWorld.elements
   const matrix = mesh.primitive === 'sprite' ? spriteRow(world) : world
   writePlacementRow(rows, seat.row, matrix, shown, nodeCasting(mesh))
+  seatMaxDrawDistance(rows, seat.row, mesh, false)
   touchRows(state, seat.batch, seat.row, seat.row)
 }

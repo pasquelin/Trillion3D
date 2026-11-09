@@ -7,6 +7,7 @@ import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
+import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { dropInstanceMarks, dropLink, NONE, type PoseFrame, type PoseState } from './poseState.ts'
 import { writeInstances } from './poseSeat.ts'
 
@@ -55,11 +56,12 @@ function writeWhole(
   composer.link(mesh, mesh.matrixWorld.elements, instanceLinks(mesh, seat, 0, last), true)
   state.composed.set(mesh, shown)
   state.composedCasting.set(mesh, nodeCasting(mesh))
+  state.composedDistance.set(mesh, offsetSwitchesOf(mesh).maxDrawDistance)
 }
 
 /**
- * A moved instanced mesh: linked under the session's composition, drawn and casting as it was,
- * its world sent alone, no row written; otherwise written whole (`writeWhole`).
+ * A moved instanced mesh: linked under the session's composition, drawn, casting and drawn within a
+ * distance as it was, its world sent alone, no row written; otherwise written whole (`writeWhole`).
  */
 export function writeInstanced(
   state: PoseState,
@@ -74,7 +76,8 @@ export function writeInstanced(
   const still =
     composer &&
     state.composed.get(mesh) === shown &&
-    state.composedCasting.get(mesh) === nodeCasting(mesh)
+    state.composedCasting.get(mesh) === nodeCasting(mesh) &&
+    state.composedDistance.get(mesh) === offsetSwitchesOf(mesh).maxDrawDistance
   if (!still) return writeWhole(state, frame, mesh, seat, shown)
   // Placements written meanwhile are written after every move (`writeInstanceRuns`).
   composer.link(mesh, mesh.matrixWorld.elements, NONE, false)
