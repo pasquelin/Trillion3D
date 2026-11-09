@@ -65,7 +65,12 @@ test("a session's canvas is configured with the device itself, not the session's
     }),
   } as unknown as HTMLCanvasElement
   const { device } = fakeDevice()
-  const claim = claimGpuDevice(device, { error() {}, closedError() {}, lost() {} })
+  const claim = claimGpuDevice(device, {
+    error() {},
+    closedError() {},
+    unownedError() {},
+    lost() {},
+  })
   createGpuPresenter(claim.device, canvas).dispose()
   assert.equal(given, device)
 })

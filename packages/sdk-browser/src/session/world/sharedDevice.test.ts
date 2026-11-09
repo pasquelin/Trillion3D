@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { holdWorldDevice, REGRANT_WAITS_MS, STEADY_MS, type DeviceClock } from './device.ts'
 import { pageWorldDevice, shareWorldDevice } from './sharedDevice.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** `n` devices granted in turn, how many were asked, and the engine's holder over them on a clock
  *  whose waits end at once (`clock.waits` the waits asked). */
@@ -116,5 +117,25 @@ test("the page's device: shared, destroyed by no world; lost, they fail by name"
       error.code === 'WEBGPU_LOST' && error.details?.final === true,
   )
   second.dispose()
+  assert.ok(!page.destroyed.includes(page.device))
+})
+
+/** A world drawing on `device`, disposed: what is left of its runtime, weakly held. */
+function disposedWorld(device: GPUDevice) {
+  const runtime = { scene: new Float64Array(1024) }
+  const world = pageWorldDevice(device, () => void runtime.scene.fill(0))
+  world.dispose()
+  return new WeakRef(runtime)
+}
+
+test("a world disposed leaves nothing of itself on the page's device, which outlives it", async () => {
+  const page = fakeDevice()
+  // An editor's preview worlds, made and disposed on its one long-lived device.
+  const left = Array.from({ length: 4 }, () => disposedWorld(page.device as unknown as GPUDevice))
+  assert.ok(
+    await collectUntil(() => left.every((runtime) => runtime.deref() === undefined)),
+    'the device holds no disposed world',
+  )
+  // The device itself is still the page's, its `lost` still pending.
   assert.ok(!page.destroyed.includes(page.device))
 })

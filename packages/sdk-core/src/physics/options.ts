@@ -88,7 +88,7 @@ export interface PhysicsBodyOptions {
   inertiaScale?: readonly [number, number, number]
   /** Whether a dynamic body is simulated from the start; `false` makes it asleep, still in the air
    *  until a body touches it, a push or a spin reaches it or `wake()` is called. Set when the body
-   *  is made. @defaultValue true */
+   *  is first made: made again for a new scale, mass or parent, it is awake. @defaultValue true */
   startAwake?: boolean
 }
 

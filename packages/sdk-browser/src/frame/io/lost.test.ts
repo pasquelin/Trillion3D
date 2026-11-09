@@ -65,24 +65,41 @@ test('a dispose withdraws the same things without announcing a loss', (t) => {
 })
 
 // Playwright's headless shell hands an invalid canvas texture, then drops the device; the
-// error abandons it first, and the device's own cause, heard after, was dropped.
+// session's pass on it abandons the device first, and the device's own cause, heard after, was
+// dropped.
 test('the device lost after an error of its own keeps both causes, said on the console', async (t) => {
   const logged = t.mock.method(console, 'error', () => {})
   const { rt, announced } = runtime()
   const gpu = asWebgpuDevice({})
-  claimWebgpuDevice(rt as never, gpu.device)
-  gpu.raise('[Invalid Texture] is invalid due to a previous error.')
+  const { tag } = claimWebgpuDevice(rt as never, gpu.device)
+  const error = `[Invalid Texture] is invalid.\n - While encoding [CommandEncoder "frame ${tag}"]`
+  gpu.raise(error)
   gpu.lose({ reason: 'unknown', message: 'unknown' })
   await gpu.device.lost
   await Promise.resolve()
-  assert.equal(
-    rt.run.lostCause,
-    'uncaptured-error: [Invalid Texture] is invalid due to a previous error.; ' +
-      'then the device, unknown: unknown',
-  )
+  assert.equal(rt.run.lostCause, `uncaptured-error: ${error}; then the device, unknown: unknown`)
   assert.equal(announced.length, 1, 'the loss is announced once')
   assert.equal(logged.mock.callCount(), 2)
   assert.match(String(logged.mock.calls[1].arguments[0]), /lost after the error \(unknown\)/)
+})
+
+test('an error naming no session is said as a warning, and abandons nothing', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const { rt, announced } = runtime()
+  const gpu = asWebgpuDevice({})
+  claimWebgpuDevice(rt as never, gpu.device)
+  gpu.raise('[RenderPipeline "page"] is invalid.')
+  assert.deepEqual([rt.run.lost, rt.gpu.presenter.disposed], [false, 0], 'still drawing')
+  assert.deepEqual(announced, [
+    {
+      phase: 'gpu-unowned-error',
+      details: {
+        kind: 'warning',
+        reason: 'uncaptured-error',
+        message: '[RenderPipeline "page"] is invalid.',
+      },
+    },
+  ])
 })
 
 test('a loss says what the GPU held: its bytes, its largest labels, what waits to be destroyed and the encoders open', (t) => {

@@ -41,7 +41,8 @@ function assertDirectChild(mesh: Bodied, root: Object3D) {
     )
 }
 
-/** The command that adds `mesh`'s rigid body in slot `id`, at `pose`. */
+/** The command that adds `mesh`'s rigid body in slot `id`, at `pose`, `asleep` where it starts so
+ *  (`startsAsleep`). */
 function addCommand(
   mesh: Bodied,
   id: number,
@@ -49,14 +50,15 @@ function addCommand(
   pose: ReturnType<typeof worldPoseOf>,
   shape: ReturnType<typeof resolveShape>,
   filter: number,
+  asleep: boolean,
 ) {
   const p = mesh.physics
   const matter = physicsMatterOf(mesh.material)
   const { position, quaternion, scale } = pose
-  const asleep = type === 'dynamic' && !p.startAwake ? FLAG.asleep : 0
   const [x, y, z] = p.centerOfMassOffset
   return {
-    ...{ id, motion: MOTION[type], filter, flags: flagsOf(mesh) | asleep, position, quaternion },
+    ...{ id, motion: MOTION[type], filter, position, quaternion },
+    flags: flagsOf(mesh) | (asleep ? FLAG.asleep : 0),
     ...{ shape: shape.shape, size: shape.size, mass: p.mass ?? 0, density: matter.density },
     ...{
       friction: p.friction ?? matter.friction,
@@ -82,12 +84,19 @@ function createBodyClaims(
 ) {
   const { slots, ledger, softMaps } = parts
   const { count } = ledger
-  /** A slot's body made: the mesh that holds it, asleep from the start where it asks
-   *  (`startAwake`), awake otherwise, whatever the slot's last body was. */
+  /** The bodies made once in this simulation, by their physics. */
+  const made = new WeakSet<Bodied['physics']>()
+  /** Whether `p`'s body is made asleep: a dynamic one that asks it (`startAwake`), at its first
+   *  making alone — made again for a new scale, mass or parent, a body falling falls on. */
+  const startsAsleep = (p: Bodied['physics']) =>
+    p.type === 'dynamic' && !p.startAwake && !made.has(p)
+  /** A slot's body made: the mesh that holds it, asleep where it starts so (`startsAsleep`), awake
+   *  otherwise, whatever the slot's last body was. */
   const hold = (mesh: Bodied, index: number) => {
     const p = mesh.physics
     if (p.decorative) count.decorative++
-    state.asleep[index] = p.type === 'dynamic' && !p.startAwake ? 1 : 0
+    state.asleep[index] = startsAsleep(p) ? 1 : 0
+    made.add(p)
     p._attach(host, index, state)
   }
   /** A slot held by `owner`, its engine id: `bytes` of collision, `softVertices` counted too. A
@@ -116,7 +125,7 @@ function createBodyClaims(
     if (p.decorative) count.decorative--
     p._detach()
   }
-  return { hold, claim, release, removeAt }
+  return { hold, startsAsleep, claim, release, removeAt }
 }
 
 /** Makes `mesh`'s body where the page puts it, at its world scale, recorded on its slot (the
@@ -161,7 +170,7 @@ function createBodyAdder(
       }),
       type === 'static',
     )
-    writer.add(addCommand(mesh, id, type, pose, shape, filter))
+    writer.add(addCommand(mesh, id, type, pose, shape, filter, claims.startsAsleep(p)))
     hold(mesh, id & BODY_INDEX)
   }
 }

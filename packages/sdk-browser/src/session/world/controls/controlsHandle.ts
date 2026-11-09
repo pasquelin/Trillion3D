@@ -11,13 +11,24 @@ import { givenMoves, type CharacterControlInput } from '../../../camera/controls
 /** The controller in place and how it is steered: which kind, whether it listens. */
 type ControlState = { kind: WorldControls; enabled: boolean; current: Controller | null }
 
+/** What a character holds that places nothing by itself: its hooks, and its input, judged by the
+ *  moves it asks (`wake`). */
+const UNPLACED: ReadonlySet<string> = new Set<ControlSetting>(['input', 'onLand', 'onJump'])
+
 /** Whether the controller in place moves on its own — cruising, a stick input held, a turn, a
- *  character's input asking a walk, a jump or a crouch — and so is sent its first frame; the ones
+ *  character's input asking a walk, a jump or a crouch — or a character's setting `changed` moves
+ *  its camera — its body, its head, its spring arm —, and so is sent its first frame; the ones
  *  after follow from its own `change`. */
-const wake = (state: ControlState, invalidate: () => void, live: Record<string, unknown>) => {
+const wake = (
+  state: ControlState,
+  invalidate: () => void,
+  live: Record<string, unknown>,
+  changed?: ControlSetting,
+) => {
   const moving = live.autoForward === true || live.pitchInput || live.yawInput || live.rollInput
   const asked = givenMoves(live.input as CharacterControlInput | null | undefined)
-  if (state.enabled && (moving || asked || live.autoRotate)) invalidate()
+  const placed = changed && state.kind === 'character' && !UNPLACED.has(changed)
+  if (state.enabled && (moving || asked || live.autoRotate || placed)) invalidate()
 }
 
 /** The settings kept, handed on to the controller in place and to each one `kind` makes, and the
@@ -41,11 +52,12 @@ function controllerSlot(
     wake(state, invalidate, live)
   }
   const setting = <K extends ControlSetting>(name: K, value: (typeof CONTROL_SETTINGS)[K]) => {
+    const changed = settings[name] !== value
     settings[name] = value
     const live = state.current as Record<string, unknown> | null
     if (live && name in live) {
       live[name] = value
-      wake(state, invalidate, live)
+      wake(state, invalidate, live, changed ? name : undefined)
     }
     // A pivot controller re-reads its pose under the new setting, and redraws if it moved.
     if (state.enabled && state.current?.target) state.current.update?.()
@@ -158,8 +170,9 @@ const characterReads = (state: ControlState) => ({
  * speeds, jump, hooks, spring arm (`arm…`) and `input` the character — so a page may set them before or after it picks its
  * controller. The character's body is Jolt's, in the world's physics, and meets the
  * simulation's bodies (`physics` below); until the physics runs it stands where it was put. A cruising flight or a turning orbit moves on every frame, so the
- * handle asks for the first one, as for a character's `input` asking a walk; a paused controller, or any other kind, leaves the scene
- * still.
+ * handle asks for the first one, as for a character's `input` asking a walk, and for a setting of
+ * the character changed that moves its camera (its body, head or spring arm); a paused controller,
+ * or any other kind, leaves the scene still.
  */
 export function worldControlsHandle(
   initial: WorldControls,
