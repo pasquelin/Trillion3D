@@ -10,6 +10,7 @@ import type { ModelMeshSource } from './modelMeshSource.ts'
 import type { ModelDraws, RecordDraws } from './models.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { placementHides } from './nodeRows.ts'
+import { families } from '../../host/families.ts'
 
 /**
  * THE ROWS OF A MODEL'S INSTANCES (`modelInstances.ts`). Copy `i` of a run starting at rank `r` is
@@ -23,6 +24,10 @@ import { placementHides } from './nodeRows.ts'
  * that object says, none while the object's `castShadow` is `false`; drawn within the object's
  * `maxDrawDistance`, else the mesh's own, tested per copy. The world DAG's pose row of the copy is
  * the object's world times the copy's matrix.
+ *
+ * A model its compile partitioned whole into one cell draws that cell at every copy, each node of
+ * it a row of its mesh the copy took, written with the copy's own by the copies' family, fetched
+ * with that cell (`modelInstanceCellRows.ts`): none of it for a model that copies no cell.
  *
  * Where the session composes the rows (`../poses/poseLinks.ts`), each is linked at its local under
  * the object's world, its matrix the session's: a move of the object sends its world alone, a write
@@ -96,13 +101,15 @@ export function instanceRowsWriter(
   const sources = draws.rowed.map((source) =>
     sourceRows(source, model, hides, shown, shows(source)),
   )
+  const cell = families.modelCopies.get()?.cellRowsWriter(model, hides, shown, links)
   const pose = draws.world
   return (asked: number, to: number) => {
     const end = drawnEnds.get(model) ?? 0,
       from = Math.max(0, asked),
       last = Math.min(to, capacity - 1, Math.max(count, end) - 1)
     // The locals linked, one block for the run: each link a view of it, read during the link.
-    const block = links && new Float64Array(Math.max(0, last - from + 1) * sources.length * 16)
+    const locals = sources.length * MATRIX_VALUES + (cell?.locals ?? 0)
+    const block = links && new Float64Array(Math.max(0, last - from + 1) * locals)
     let held = 0
     for (let at = from; at <= last; at++) {
       copyMatrix4(copy, matrices, 0, at * MATRIX_VALUES)
@@ -118,6 +125,7 @@ export function instanceRowsWriter(
         writePlacementRow(source.rows, row, matrix, source.live && drawn, source.casting)
         seatMaxDrawDistance(source.rows, row, source.max, true)
       }
+      if (cell) held = cell.write(at, copy, world, drawn, block, held)
       if (!pose) continue
       const own = matrices.subarray(at * MATRIX_VALUES, (at + 1) * MATRIX_VALUES)
       if (links) links.push({ rows: pose.rows, index: row, local: own })
@@ -129,11 +137,12 @@ export function instanceRowsWriter(
 }
 
 /** Every row `model`'s run holds in `draws` parked, none read from it, each drawing the file's
- *  mesh again: the object destroyed. */
+ *  mesh again, and the rows it took of its model's one cell given back: the object destroyed. */
 export function parkInstanceRows(draws: InstanceDraws, model: ModelInstances) {
   const first = placementIndex(model),
     end = first + placementRows(model)
   for (const source of draws.rowed) source.forget(first, end)
   draws.world?.rows.live.fill(0, first, end)
+  families.modelCopies.get()?.giveCellRows(model)
   drawnEnds.delete(model)
 }

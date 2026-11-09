@@ -11,6 +11,9 @@ import { isRecord } from '../../../sdk-core/src/contracts/nameMatch.ts'
 import { readPagedManifest } from '../../../sdk-core/src/manifest/paged.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
 import { fetchVerified } from '../geometry/cluster/pages.ts'
+/** The proven read of a cache file, lent to the families that read one beside a model's manifest
+ *  once it is loaded (`../session/world/models/modelCell.ts`): none of them imports its chunk. */
+export { fetchVerified }
 import { checked } from '../geometry/cluster/checked.ts'
 import { unmetered, type ByteMeter } from '../geometry/cluster/byteMeter.ts'
 import { readVoxelLevels, type VoxelLevels } from '../geometry/cluster/voxelLevels.ts'

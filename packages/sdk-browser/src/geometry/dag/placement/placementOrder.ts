@@ -1,4 +1,4 @@
-import { placementCell } from '../../partition/rowCells.ts'
+import { filedCell, placementCell } from '../../partition/rowCells.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
 import type { DagRoot } from '../types.ts'
@@ -11,11 +11,12 @@ import type { DagRoot } from '../types.ts'
 const MORTON_BITS = 10
 
 /** The cell a partition placed placement `w`'s row in, or none: a row of an HLOD actor lies in no
- *  cell (`RowCell.actor`), on the curve with the others. */
+ *  cell (`RowCell.actor`), nor does a copy of a model's one cell (`../../partition/cellCopies.ts`),
+ *  on the curve with the others. */
 export type Ordered = Pick<DagRoot, 'world' | 'placement'>
 const cellOf = (roots: readonly Ordered[], w: number) => {
   const placement = roots[w].placement,
-    at = placementCell(placement)
+    at = filedCell(placementCell(placement))
   return at?.actor === undefined ? at?.cell : undefined
 }
 

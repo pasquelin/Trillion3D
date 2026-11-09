@@ -33,6 +33,7 @@ import { createSpanAllocator } from '../../../../../math/src/sequence/spanAlloca
 import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/ragdollTypes.ts'
 import { families } from '../../host/families.ts'
+import { cellOfPartition, type ModelCell } from './modelCellRead.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions. */
@@ -52,6 +53,10 @@ export type ModelRecord = {
   scene: ModelScene
   /** The ragdoll its compile fitted to its skin, when its loader read one (`skeleton.ragdoll`). */
   ragdoll?: RagdollAsset
+  /** For a model its compile partitioned, its one cell — what the copies of its instances draw —:
+   *  its index page until the first copies read it, then its nodes; or why it streams by cells or
+   *  did not read (`modelCellRead.ts`). None for a model with no partition. */
+  cell?: ModelCell
 }
 
 /** The world roots `model`'s scene opened — its world's sessions draw from them and bind them to
@@ -421,11 +426,13 @@ type ModelReading = {
 }
 
 /**
- * Reads a compiled model — its manifest, then its source graph (`loadPreparedScene`) — for a world.
- * The images whose levels its cache baked whole are left unread: every session that draws the model
- * reads those levels from its cache (`materials/texture/textureCaches.ts`). `onProgress` hears `bytes`
- * against the files it reads (`plannedFiles`) as each chunk lands (`byteMeter`), the manifest read,
- * the scene tables read, then each resource the scene reads (`loadPreparedScene`).
+ * Reads a compiled model — its manifest, then its source graph (`loadPreparedScene`) — for a world,
+ * keeping what its partition's root tells of its one cell (`cellOfPartition`), read only by the
+ * first copies of it. The images whose levels its cache baked whole are left unread: every session
+ * that draws the model reads those levels from its cache (`materials/texture/textureCaches.ts`).
+ * `onProgress` hears `bytes` against the files it reads (`plannedFiles`) as each chunk lands
+ * (`byteMeter`), the manifest read, the scene tables read, then each resource the scene reads
+ * (`loadPreparedScene`).
  */
 export async function loadModel(manifestUrl: string, options: ModelReading): Promise<LoadedModel> {
   const { signal, onProgress } = options
@@ -440,13 +447,18 @@ export async function loadModel(manifestUrl: string, options: ModelReading): Pro
   // The model reads its world roots through a queue of its own over the world's page cache, as a
   // session reads through its own: let go once the model is read.
   const queue = createPageStreamer([], base, { cache: options.pageCache, signal })
+  /** What its partition's root tells of its one cell, nothing read. */
+  let cell: ModelCell | undefined
   const [scene, imported] = await Promise.all([
     loadPreparedScene(
       {
         manifestUrl,
         meter,
         queue,
-        onTables: () => meter.plan(plannedFiles(declared, base)),
+        onTables: (tables) => {
+          meter.plan(plannedFiles(declared, base))
+          cell = cellOfPartition(tables.partition, base)
+        },
         onPreparation: (event) => onProgress?.({ ...event }),
       },
       metadata,
@@ -470,6 +482,7 @@ export async function loadModel(manifestUrl: string, options: ModelReading): Pro
     base,
     metadata,
     scene: { ...shown, framingLot: null },
+    ...(cell && { cell }),
   })
   keepWorldRoots(model, worldRoots)
   keepLights(model, imported.lights)

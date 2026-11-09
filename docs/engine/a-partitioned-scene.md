@@ -62,6 +62,15 @@ loads at once, no HLOD cell turns visible, no other file shows, no switch waits 
 grids never block. With `hlodEnabled` off: no HLOD cell held or told, none draws its actor or HLOD
 0 actor, every cell file streams on its own main grid alone.
 
+**A model of one cell, copied.** A model a world reads (`scene.load`) whose partition holds one
+cell and no HLOD cell — a small model compiled with the defaults — is that cell at every copy of it
+(`object.instances`). Its load reads nothing more: the first copies read its one page and its cell
+file, once a model (`session/world/models/modelCellRead.ts`), with code fetched then
+(`modelCopiesCode.ts`); they place its every node at each copy, whatever the view, on rows of its
+meshes beside the cells' (`geometry/partition/cellCopies.ts`), the rows they hold counted with every
+placement's view when the rows are sized (`PartitionShare.copies`). Its own placements stream it as
+above.
+
 **Several main grids.** A scene compiled with `partitionGrids`
 ([COMPILER.md](../compiler/the-partitions-grids.md#several-streaming-grids-partitiongrids)) has a
 main grid per entry. A cell file streams within the loading range of the main grid its record names

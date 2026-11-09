@@ -8,21 +8,22 @@ import {
 } from '../../../../../sdk-core/src/world/object/instancePlacements.ts'
 import { modelInstancing } from '../../../../../sdk-core/src/world/object/instances.ts'
 import { LoadedModel, placeRun, type ModelRecord } from './loadedModel.ts'
+import { copiesRefused, readCell } from './modelCellRead.ts'
 
 /** Who a refusal names (`invalidInstances`). */
 const OWNER = "A model's instances'"
 
-/** `source`'s record, for instances of `capacity` copies of it: refused by name when its cells
- *  place it — a partitioned model is a world, placed with `scene.load` — or the capacity is no
- *  whole number, before anything is made. */
+/** `source`'s record, for instances of `capacity` copies of it: refused by name when the capacity
+ *  is no whole number, or when its partition streams it by cells or its one cell did not read
+ *  (`copiesRefused`), before anything is made. A model whose one cell is still to read is copied:
+ *  its cell's rows join once it has (`readCell`). */
 function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
   if (!Number.isInteger(capacity) || capacity < 0)
     throw invalidInstances(OWNER, 'capacity is a whole number of copies', { capacity })
-  if (source.record.scene.partitions.length)
-    throw invalidInstances(OWNER, 'source is placed by cells: load it with scene.load instead', {
-      model: source.record.manifestUrl,
-    })
-  return source.record
+  const { record } = source
+  const why = record.scene.partitions.length ? copiesRefused(record) : undefined
+  if (why) throw invalidInstances(OWNER, why, { model: record.manifestUrl })
+  return record
 }
 
 /**
@@ -31,8 +32,10 @@ function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
  * — it stands at the object's world times its matrix —, the first `count` drawn. It is one more
  * placement of the model's record (`placeModel`) that holds a run of `capacity` ranks rather than
  * one: each mesh of the model is one source drawn at one row per copy, beside the rows of the
- * model's other placements — the same pages, images and buffers, the same batch. Nothing is made
- * per copy but its rows: no node, no placement, no light of the file, no body.
+ * model's other placements — the same pages, images and buffers, the same batch. A model its
+ * compile partitioned whole into one cell — a small one, by default — is that cell at each copy:
+ * every node of it a row of its mesh the copy holds beside the cells' (`modelInstanceCell.ts`).
+ * Nothing is made per copy but its rows: no node, no placement, no light of the file, no body.
  *
  * Every copy is culled and its detail chosen on its own; `maxDrawDistance` (0, none) is tested per
  * copy, at its centre, as the reference's `InstanceEndCullDistance`, and stands in for the
@@ -40,11 +43,12 @@ function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
  * they say) and a material set in a slot (`setMaterial`) are one for all. The copies are
  * decoration: `collision` is `false`.
  *
- * Costs, `S` the meshes of the model: per frame, none on the CPU while nothing is written — the
- * rows are read in place, each copy `S` roots of the cut —; per move of the object, its world sent
- * alone once the session composes its rows (`../poses/poseLinks.ts`), whatever the copies; per
- * `setMatrices` of `k` copies, `k` matrices copied at once, then `k · S` products of matrices, `k ·
- * S` rows sent and as many linked before the next frame; per change of `count`, the flags of the
+ * Costs, `S` the meshes of the model, its one cell's nodes among them: per frame, none on the CPU
+ * while nothing is written — the rows are read in place, each copy `S` roots of the cut —; per
+ * move of the object, its world sent alone once the session composes its rows
+ * (`../poses/poseLinks.ts`), whatever the copies; per `setMatrices` of `k` copies, `k` matrices
+ * copied at once, then `k · S` products of matrices, `k · S` rows sent and as many linked before
+ * the next frame; per change of `count`, the flags of the
  * copies it draws or stops drawing; per show, shadow, distance or material of the object, the rows
  * of every copy that may be drawn — the `count`, never the capacity — written and linked again,
  * `count · S` products.
@@ -63,6 +67,8 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     const told = (from: number, to: number) => this._link?.instances?.(this, from, to)
     this._placements = new InstanceMatrices(capacity, OWNER, told)
     this.castShadow = true
+    // The first copies of a model that is one cell read it; once read, its world places its rows.
+    void readCell(this.record)?.then(() => this._link?.content(this))
   }
   /** One matrix per copy, column after column; its length is the capacity. */
   declare readonly instanceMatrix: BufferAttribute

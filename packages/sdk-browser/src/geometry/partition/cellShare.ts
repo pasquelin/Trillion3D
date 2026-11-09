@@ -1,22 +1,24 @@
 /**
  * WHAT THE PLACEMENTS OF ONE PARTITION SHARE (`cells.ts`, `placement`): the rows each one's view
- * asks of every mesh, summed when the rows are sized (`summedNeeds`), and the streamer's catalogue,
- * a file admitted by the first placement whose index names it and forgotten once the last one lets
- * it go (`sharedCatalogue`).
+ * asks of every mesh and those the copies of its one cell hold (`cellCopies.ts`), summed when the
+ * rows are sized (`summedNeeds`), and the streamer's catalogue, a file admitted by the first
+ * placement whose index names it and forgotten once the last one lets it go (`sharedCatalogue`).
  */
 import type { CellFrameIo } from './cellsPrime.ts'
 
-/** What the placements of one partition share: the rows each one's view asks of every mesh, and
- *  the placements whose index names each file it admitted. */
+/** What the placements of one partition share: the rows each one's view asks of every mesh, the
+ *  rows each model's instances copying its one cell hold (`copies`), and the placements whose index
+ *  names each file it admitted. */
 export type PartitionShare = {
   needs: Map<object, ReadonlyMap<number, number>>
+  copies: Map<object, ReadonlyMap<number, number>>
   admitted: Map<string, Set<object>>
 }
 
-/** The rows of each mesh every placement's view asks together. */
-export function summedNeeds(needs: PartitionShare['needs']) {
+/** The rows of each mesh every placement's view asks, and every copy of the cell holds, together. */
+export function summedNeeds({ needs, copies }: Pick<PartitionShare, 'needs' | 'copies'>) {
   const sum = new Map<number, number>()
-  for (const asked of needs.values())
+  for (const asked of [...needs.values(), ...copies.values()])
     for (const [mesh, rows] of asked) sum.set(mesh, (sum.get(mesh) ?? 0) + rows)
   return sum
 }

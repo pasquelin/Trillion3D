@@ -28,6 +28,8 @@ import {
 } from './loadedModel.ts'
 import { isModelInstances, type ModelInstances } from './modelInstances.ts'
 import { instanceRowsWriter, parkInstanceRows } from './modelInstanceRows.ts'
+import { families } from '../../host/families.ts'
+import { cellToRead, copiesRefused } from './modelCellRead.ts'
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import type { WorldRanks } from '../ranks.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
@@ -163,10 +165,16 @@ function placeRow(
     needed = row + placementRows(model),
     sources = grownOf(draws),
     froms = sources.map((source) => source.rows)
-  if (froms.some((rows) => rows.capacity < needed)) {
-    const capacity = grownLength(Math.max(...froms.map((rows) => rows.capacity)), needed)
-    if (grow && !grow.growsInPlace(froms, capacity))
-      return `the session grows no row for another placement of ${record.manifestUrl}`
+  const short = froms.some((rows) => rows.capacity < needed)
+  const capacity = short ? grownLength(Math.max(...froms.map((rows) => rows.capacity)), needed) : 0
+  if (short && grow && !grow.growsInPlace(froms, capacity))
+    return `the session grows no row for another placement of ${record.manifestUrl}`
+  // A model's instances copying their model's one cell take its rows first: refused, nothing grew.
+  const copied = isModelInstances(model)
+    ? families.modelCopies.get()?.takeCellRows(model, grow)
+    : undefined
+  if (copied) return copied
+  if (short) {
     for (const source of sources) {
       const from = source.rows
       if (from.capacity >= needed) continue
@@ -243,6 +251,8 @@ export function createWorldModels(ranks: WorldRanks) {
   const placed = new WeakSet<LoadedModel>()
   /** The variants each placement is shown in (`dress`). */
   const dresses = new WeakMap<LoadedModel, ModelDress>()
+  /** The models' instances placed while their model's one cell was still to read (`joinCells`). */
+  const waiting = new Set<ModelInstances>()
   /** `model`'s record's draws, `model` placed. */
   const drawsOf = (model: LoadedModel) => {
     models.place(model)
@@ -255,15 +265,35 @@ export function createWorldModels(ranks: WorldRanks) {
      * record's first placement. A row past their buffers grows them, and the world DAG's poses with
      * them, each new row parked, in place under `grow` — the session holding them
      * (`PlacementGrowth`), which adds one root per new row —; the refusal by name when it does not
-     * take them, nothing given.
+     * take them, nothing given. A model's instances whose model is one cell take a row of each of
+     * its nodes per copy beside, in the rows its cells place by (`modelInstanceCell.ts`, the
+     * copies' family) — once that cell is read, which they wait for placed (`joinCells`).
      */
-    place: (model: LoadedModel, grow?: PlacementGrowth) =>
-      placeRow(ranks, held, placed, model, grow),
+    place(model: LoadedModel, grow?: PlacementGrowth) {
+      const refused = placeRow(ranks, held, placed, model, grow)
+      if (!refused && isModelInstances(model) && cellToRead(model.record)) waiting.add(model)
+      return refused
+    },
+    /**
+     * Each model's instances placed while their model's one cell was still to read, that cell read
+     * since: its rows taken under `grow` — in place, the session reading them — and `joined(model)`
+     * told, which writes them; or `joined(model, why)` told why none is drawn: the session grows
+     * none, the model streams by cells, its cell did not read. Cost: nothing while none waits.
+     */
+    joinCells(grow: PlacementGrowth, joined: (model: ModelInstances, why?: string) => void) {
+      for (const model of waiting) {
+        if (cellToRead(model.record)) continue
+        waiting.delete(model)
+        const why = copiesRefused(model.record)
+        joined(model, why ?? families.modelCopies.get()?.takeCellRows(model, grow))
+      }
+    },
     /** `model` destroyed: its rows hidden, its world never read, its row no placement's; its
      *  record's draws, rows at its row written, or nothing for a model never placed. */
     unplace(model: LoadedModel) {
       const draws = held.get(model.record)
       if (!draws || !placed.delete(model)) return undefined
+      waiting.delete(model as ModelInstances)
       const row = placementIndex(model)
       // Its flags alone: no world is read, none written.
       if (isModelInstances(model)) parkInstanceRows(draws, model)

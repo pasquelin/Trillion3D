@@ -39,6 +39,7 @@ export const FAMILY_MODULES = {
   splineMesh: ['sdk-browser/src/api/splineMeshCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/audio/audioCode.js'],
+  modelCopies: ['sdk-browser/src/session/world/models/modelCopiesCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

@@ -313,6 +313,12 @@ function reconcileJoins(
   const { held, write, fates } = ctx
   fates.forget(session)
   if (!session) return
+  // Copies placed while their model's one cell was still to read take its rows once it is,
+  // grown in place, as a placement joining takes its own.
+  ctx.models.joinCells(session, (model, why) => {
+    if (why) ctx.refused(`the copies of ${model.record.manifestUrl}`, why)
+    else if (held.get(model)?.state !== 'refused') write(model)
+  })
   for (const model of members) {
     const entry = held.get(model)
     if (!entry) {

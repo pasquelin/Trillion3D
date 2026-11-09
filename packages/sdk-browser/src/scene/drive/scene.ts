@@ -29,6 +29,9 @@ import {
 import { createBankClock } from '../../../../sdk-core/src/world/animation/bankClock.ts'
 import { ownBuffer } from '../../../../sdk-core/src/runtime/ownBuffer.ts'
 import { readWhole } from '../../geometry/hlod/worldRuns.ts'
+/** The cells' row machinery and decoder, lent to the copies of a model's one cell
+ *  (`../../geometry/partition/cellCopyKit.ts`): their family imports none of this chunk's modules. */
+export { cellCopyKit } from '../../geometry/partition/cellCopyKit.ts'
 
 /** What a load that counts bytes adds: the meter of each read, and who hears the tables read. */
 type Metered = {

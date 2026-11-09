@@ -38,7 +38,15 @@ walk leaves alone, and the placement's compose slot is the parent's.
   world alone; a write of copies names their runs (`SceneLink.instances`), written and linked again
   alone at the next apply; a flip of whether it is drawn, how it casts or the distance it is drawn
   within writes and links them whole. A hit, an outline or a ray filter names the run
-  (`RootTarget.placements`).
+  (`RootTarget.placements`). A model a full-scope compile partitioned into one cell is that cell at
+  every copy, read at its first copies (`models/modelCellRead.ts`) by a family of their own
+  (`models/modelCopiesCode.ts`, lent the cells' functions, `geometry/partition/cellCopyKit.ts`):
+  each copy takes a row of each node's mesh beside the rows the cells place
+  (`geometry/partition/cellCopies.ts`, counted in the partition's share) — copies placed before the
+  cell arrived take theirs at the world's next reconcile, grown in place (`WorldModels.joinCells`)
+  —, each row lying at its copy's rank (`RowCell.instance`) in no cell nor HLOD cell, written and
+  linked as the sources' rows, its local the copy's matrix times the node's pose in the graph
+  (`models/modelInstanceCellRows.ts`, the family's too).
 - A link is never refused for what reads its row: waves, soft bodies and skeletons read the composed
   world of their root; rows no root reads (a blended surface's, or a root a growth has not built yet)
   are composed for their readers (`compose/composeReaders.ts`) and handed to the roots pass once their
