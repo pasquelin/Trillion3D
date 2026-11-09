@@ -4,24 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.ts'
-import { createWorldMembers } from './members.ts'
-import { Scene } from './scene.ts'
+import { linkedScene } from './linkedScene.fixture.ts'
 
 /** A scene whose link reports every changed parent to its members, as the world's does. */
 function world() {
-  const scene = new Scene(),
-    members = createWorldMembers(scene, () => {})
-  scene._link = {
-    pose: () => {},
-    posed: () => {},
-    structure: (parent: Object3D) => members.changed(parent),
-    entered: (node: Object3D) => members.entered(node),
-    content: () => {},
-  } as SceneLink
+  const { scene, members } = linkedScene()
   return { scene, members, drawn: (mesh: Mesh) => members.meshes.has(mesh) }
 }
 const box = () => object.mesh(geometry.box(1, 1, 1))

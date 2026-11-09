@@ -1,3 +1,4 @@
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -22,8 +23,8 @@ const composed = new Float64Array(16)
 function decalFields(worn: Material) {
   const emissive = worn.emissive.toArray().map((c) => c * worn.emissiveIntensity)
   return {
-    color: worn.color.toArray().map((c) => Math.min(Math.max(c, 0), 1)) as [number, number, number],
-    opacity: Math.min(Math.max(worn.opacity, 0), 1),
+    color: worn.color.toArray().map((c) => clamp(c, 0, 1)) as [number, number, number],
+    opacity: clamp(worn.opacity, 0, 1),
     emissive: emissive.map((c) => Math.max(c, 0)) as [number, number, number],
     blend: decalBlendOf(worn),
     graph: worn.graph,
