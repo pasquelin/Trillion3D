@@ -139,9 +139,7 @@ pub(super) fn part_meshes(
             continue;
         }
         let copy = copy_of(g, (assembly, part.mesh), &worn);
-        let meshes = g["meshes"]
-            .as_array_mut()
-            .ok_or_else(|| invalid("meshes array is required"))?;
+        let meshes = values_mut(g, "meshes")?;
         meshes.push(copy);
         drawn.push(meshes.len() - 1);
     }

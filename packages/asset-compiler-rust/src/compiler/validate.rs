@@ -176,10 +176,33 @@ pub(crate) fn finite(value: Option<&Value>) -> Option<f64> {
 pub(crate) fn number_or(value: Option<&Value>, default: f64) -> f64 {
     finite(value).unwrap_or(default)
 }
+/// The arrays glTF requires of the entry holding them: a mesh's primitives, a skin's joints, an
+/// animation's samplers and channels. Every other array a reader takes is optional — the
+/// document's own (`buffers`, `meshes`, `nodes`…), only `asset` being required —, and absent reads
+/// as empty: a document holding only a light reaches the compile's own refusal of a scene that
+/// shows no mesh (`select_nodes`), not this one. The document's texture `samplers`, which no
+/// reader takes here, would be refused absent.
+const REQUIRED_ARRAYS: [&str; 4] = ["primitives", "joints", "samplers", "channels"];
+/// No array, what an optional array left out reads as.
+static NO_VALUES: Vec<Value> = Vec::new();
+/// The array `field` of the glTF entry `g`: refused when it is not an array, absent read as empty
+/// unless glTF requires it (`REQUIRED_ARRAYS`).
 pub(crate) fn values<'a>(g: &'a Value, field: &str) -> Result<&'a Vec<Value>> {
-    g.get(field)
-        .and_then(Value::as_array)
-        .ok_or_else(|| invalid(format!("{field} array is required")))
+    match g.get(field) {
+        None | Some(Value::Null) if !REQUIRED_ARRAYS.contains(&field) => Ok(&NO_VALUES),
+        found => (found.and_then(Value::as_array))
+            .ok_or_else(|| invalid(format!("{field} array is required"))),
+    }
+}
+/// The array `field` of the glTF document `g`, made empty when absent so a pass may append to it
+/// (`values`): refused when the document is no object or the field no array.
+pub(crate) fn values_mut<'a>(g: &'a mut Value, field: &str) -> Result<&'a mut Vec<Value>> {
+    let document = (g.as_object_mut()).ok_or_else(|| invalid("glTF document is not an object"))?;
+    let entry = document.entry(field).or_insert(Value::Null);
+    if entry.is_null() {
+        *entry = Value::Array(Vec::new());
+    }
+    (entry.as_array_mut()).ok_or_else(|| invalid(format!("{field} array is required")))
 }
 pub(crate) fn item<'a>(items: &'a [Value], id: usize, field: &str) -> Result<&'a Value> {
     items
@@ -223,6 +246,34 @@ mod tests {
     /// A primitive of `pages`, each `lodError` and `sphere` as given.
     fn primitive(pages: Value) -> Value {
         json!({"mesh": 1, "primitive": 2, "pages": pages})
+    }
+
+    // Behaviour: an array glTF leaves optional reads as empty when absent, and is made so for a pass
+    // to append to; one glTF requires, or one that is no array, is refused.
+    #[test]
+    fn an_optional_array_left_out_reads_as_empty() {
+        let mut g = json!({"asset": {"version": "2.0"}, "nodes": null});
+        for optional in ["buffers", "bufferViews", "accessors", "meshes", "nodes"] {
+            assert_eq!(
+                values(&g, optional).map(Vec::len).ok(),
+                Some(0),
+                "{optional}"
+            );
+            values_mut(&mut g, optional)
+                .expect(optional)
+                .push(json!({}));
+            assert_eq!(
+                values(&g, optional).map(Vec::len).ok(),
+                Some(1),
+                "{optional}"
+            );
+        }
+        for required in REQUIRED_ARRAYS {
+            assert!(values(&json!({}), required).is_err(), "{required}");
+        }
+        assert!(values(&json!({"meshes": {}}), "meshes").is_err());
+        assert!(values_mut(&mut json!({"meshes": 1}), "meshes").is_err());
+        assert!(values_mut(&mut json!([]), "meshes").is_err());
     }
 
     // Behaviour: a primitive with no page, or a page without a sound error band, fails the compile

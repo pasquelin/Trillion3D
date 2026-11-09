@@ -164,9 +164,7 @@ pub(crate) fn bend_spline_meshes(
                 let what = format!("nodes[{node}].extras.{SPLINE_EXTRA}");
                 CompilerError::new(e.code, format!("{what}: {}", e.message))
             })?;
-        let meshes = g["meshes"]
-            .as_array_mut()
-            .ok_or_else(|| invalid("meshes array is required"))?;
+        let meshes = values_mut(g, "meshes")?;
         meshes.push(bent);
         let placed = meshes.len() - 1;
         bent_meshes.push(placed);
