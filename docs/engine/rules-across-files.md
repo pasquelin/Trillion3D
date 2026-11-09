@@ -27,6 +27,17 @@
   as it was, the refusal said, until the next opening, which opens on the rows it moved to. A merged
   cell's mesh waits the same way before its placements give way (`assemblies/`), both at most
   `LIVE_MS` of frames (`session/world/residentWait.ts`).
+- **A page needs no order with an opening**: whatever it builds, disposes, makes again on its own
+  arrays or passes between its meshes, at any stage of a session's opening — waiting for the device
+  and the scene's resolution, its plan taken, reading its cover, just opened —, no session is
+  handed a page that is gone. A mesh never wears a resource let go: a read that awaited one its last
+  mesh left meanwhile reads its content again, cut anew and streamed as new pages
+  (`session/world/cuts.ts`, `cutOf`); a resource is let go once, and those a plan hands a session
+  stay served until it closes (`Cut.held`). And no page fails an opening (load at best): a page of
+  the cover the engine cannot read or load — its geometry let go, its read given up — is dropped
+  from what the opening waits for and never streamed again, its geometry left out and said once as
+  `content-refused` (`frame/loop/bootstrap.ts`); the session draws the rest, and what joins later
+  draws.
 
 - **One mechanism per concern**: one transform tree, one host boundary, one depth convention, one cut
   rule and one residency, one irradiance basis, one fog law, one two-step drawing of physics. A second

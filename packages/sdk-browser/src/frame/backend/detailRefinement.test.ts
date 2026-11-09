@@ -95,22 +95,42 @@ test('a refinement the GPU budget holds to the two leaves draws the finest level
   }
 })
 
-test('a failed initial page reader rejects preparation before exposing a partial scene', async () => {
+// Load at best: a root page the opening cannot read leaves its geometry out, said by name, and the
+// preparation goes on — nothing waits for it, no frame asks it again.
+test('a failed initial page reader leaves its geometry out: preparation goes on and nothing waits for it', async () => {
   installGpuGlobals()
   const fixture = quadScene(),
-    { device, draws } = fakeDevice(BACKEND)
+    { device } = fakeDevice(BACKEND)
+  const refused: [string, string][] = []
+  const ready: unknown[] = []
+  let reads = 0
   const backend = backendOf({
     ...fixture,
     indices: new Map(),
     readPage: async () => {
+      reads++
       throw new Error('PAGE_STREAM_FAILED')
     },
+    onContentRefused: (what, reason) => void refused.push([what, reason]),
+    onDiagnostic: ({ phase, context }: EngineDiagnostic) =>
+      void (phase === 'coverage-bootstrap-ready' && ready.push(context.pages)),
     gpuDevice: device,
   })
   try {
-    await assert.rejects(backend.prepare(), /PAGE_STREAM_FAILED/)
-    assert.equal(draws.length, 0)
-    assert.equal(backend.metrics().coverageReady, false)
+    await backend.prepare()
+    assert.equal(backend.metrics().coverageReady, true, 'the cover is ready without it')
+    // Said by the engine's channel and its trace alike.
+    assert.deepEqual(ready, [0, 0], 'counted without the pages left out')
+    assert.equal(refused.length, 1, 'said once, by name')
+    assert.match(refused[0][0], /^the geometry of root page /)
+    assert.match(refused[0][1], /PAGE_STREAM_FAILED/)
+    const asked = reads
+    for (let image = 0; image < 3; image++) {
+      backend.render(camera())
+      await backend.flush()
+    }
+    assert.deepEqual(backend.pendingUrls!(), [], 'no image waits for the pages left out')
+    assert.equal(reads, asked, 'nor asks them again')
   } finally {
     disposeQuadRun(backend, fixture)
   }

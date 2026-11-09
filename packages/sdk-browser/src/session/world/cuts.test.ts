@@ -106,6 +106,51 @@ test('a resource no mesh draws by its refinement’s turn, a session holding it,
   cuts.dispose()
 })
 
+// Three meshes pass their geometries round in one burst, each taking one already read: whatever the
+// order of their reads, one takes a content whose last mesh leaves it while that read awaits it. The
+// resource let go is worn by no one: that content is cut anew, every mesh drawn from pages served
+// (#1286). Where the read wore what it awaited: pages gone, the opening that read them failed.
+test('a read that awaited a resource its last mesh left meanwhile wears a resource cut anew, never the one let go', async () => {
+  const cuts = createWorldCuts()
+  const paint = material.meshStandard()
+  const meshes = [1, 2, 3].map((size) => object.mesh(geometry.box(size, size, size), paint))
+  for (const mesh of meshes) await cuts.of(mesh)
+  await cuts.refined()
+  const [a, b, c] = meshes
+  ;[a.geometry, b.geometry, c.geometry] = [b.geometry, c.geometry, a.geometry]
+  const worn = await Promise.all(meshes.map((mesh) => cuts.of(mesh)))
+  for (const cut of worn) {
+    assert.equal(cut!.released, undefined, 'a live resource')
+    for (const url of cut!.runtime.urls) await assert.doesNotReject(served.read(url))
+  }
+  assert.equal(cuts.counts.cuts, 4, 'the content let go cut anew, once')
+  cuts.dispose()
+})
+
+// A resource is let go once: by its last mesh, then again by the first it refined, which a session
+// held, it would take from the table the key of a newer resource of its content — cut anew meanwhile
+// —, and the next mesh of that content would cut it once more.
+test('a refinement let go with its last mesh is not let go again with its first: the newer resource of its content keeps its key', async () => {
+  const cuts = createWorldCuts()
+  const paint = material.meshStandard()
+  const shape = geometry.sphere(1, 32, 16)
+  const mesh = object.mesh(shape, paint)
+  const first = (await cuts.of(mesh))!
+  cuts.hold(first, true) // a session reads it
+  await cuts.refined()
+  const refined = (await cuts.of(mesh))!
+  cuts.leave(mesh)
+  assert.equal(refined.released, true, 'let go with its last mesh')
+  const again = (await cuts.of(object.mesh(shape, paint)))!
+  assert.notEqual(again, refined, 'the content cut anew')
+  await cuts.refined()
+  cuts.hold(first, false) // the session closes
+  const cut = cuts.counts.cuts
+  await cuts.of(object.mesh(shape, paint))
+  assert.equal(cuts.counts.cuts, cut, 'the next mesh of that content folds onto the newer one')
+  cuts.dispose()
+})
+
 // A world opened again on triangles that did not change — a terrain reopened — reads the pages its
 // last opening cut, its one level and its coarser levels, from the store that kept them.
 test('an unchanged mesh opened again takes its pages from the store, not from a cut', () => {
