@@ -230,14 +230,12 @@ ${o.voxel ? VOXEL_NORMAL : ''}  // The clear coat bends its own normal map from 
   if(HAS_NORMAL_MAP){
    let scale=vec3f(m.normalScale,select(m.normalScaleY,m.tangentNormalScaleY,HAS_TANGENT),1.0);
    let mapN=unitToSigned3(nrmSample.xyz)*scale;
-   var T=tangents.T;var B=tangents.B;
-   if(!HAS_TANGENT){
-    let c=${coordonnee('normal')};
-    let frame=cotangentFrame(N,(w1-w0).xyz,(w2-w0).xyz,c.d1,c.d2);
-    T=frame.T*screenFace;B=frame.B*screenFace;
-   }
+   // Its texels' frame through its UV transform (\`dataMapFrame\`), rebuilt to the screen's side.
+   let c=${coordonnee('normal')};
+   let frame=dataMapFrame(m.normalIndex,HAS_SAMPLING,N,(w1-w0).xyz,(w2-w0).xyz,c.d1,c.d2,tangents,HAS_TANGENT);
+   let turn=select(screenFace,1.0,HAS_TANGENT);
    let flip=select(1.0,face,DOUBLE_SIDED&&HAS_VERTEX_NORMAL);
-   N=bendNormal(N,T,B,flip,mapN);
+   N=bendNormal(N,frame.T*turn,frame.B*turn,flip,mapN);
   }
 ${o.graph?.late ?? ''}`
 

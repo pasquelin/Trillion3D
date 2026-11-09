@@ -10,6 +10,12 @@ missing or twice (at most thirty seconds of images: a mesh whose pages never all
 as the session can). `world.diagnostic.sessions` counts sessions a world opened: one, unless the
 device was lost or an option changed (`session-reopen`, `cause`).
 
+A lit kind's `normalScale` (one number, a `Vector2` — written in place too — or `[x, y]`) and
+`aoMapIntensity` scale its normal and occlusion maps, 1 unsaid; a normal map read through a
+texture's `repeat`, `offset` or `rotation` bends in the frame of its turned coordinate, as one
+baked into the geometry's UVs. A physical kind carries its volume's `attenuationDistance` and
+`attenuationColor`.
+
 ## Physical material extras
 
 `material.meshPhysical` accepts `anisotropy` (0–1), `anisotropyRotation` (radians), `clearcoat`,
@@ -34,7 +40,11 @@ set), `sheenRoughness` (cloth amount, 0 to 1, 0 unless set), drawn with `sheenCo
   dropped. A glTF material declaring `KHR_materials_transmission` or `KHR_materials_clearcoat`
   beside `KHR_materials_sheen` is read so whatever the factors (`gltf-sheen-dropped`).
 - glTF `specularColorFactor`, `specularColorTexture` and iridescence are kept in the compiled table,
-  not drawn (`gltf-specular-color-not-drawn`, `gltf-iridescence-not-drawn`).
+  not drawn (`gltf-specular-color-not-drawn`, `gltf-iridescence-not-drawn`). A page material
+  holding `iridescence` or `dispersion` above 0, a `specularColor` other than white, or an
+  `iridescenceMap`, `iridescenceThicknessMap`, `specularColorMap`, `bumpMap`, `transmissionMap`,
+  `thicknessMap` or `alphaMap` is drawn without it, and the world says so once a parameter on its
+  channel (`material-not-drawn`, `parameter`, `reason`).
 
 ### Specular intensity
 

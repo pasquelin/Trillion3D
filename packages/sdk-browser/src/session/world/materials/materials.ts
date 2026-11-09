@@ -5,6 +5,7 @@ import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import { surfaceVariant } from '../../../geometry/pages/surfaceVariant.ts'
 import { hostSurface, RANK_READINGS, type SurfaceReading } from './surface.ts'
 import { materialKey, repaint, repaintSurfaces, type Refresh } from '../repaint.ts'
+import { notDrawnOf } from './notDrawn.ts'
 
 /** An entry of the table: the parameters as they were when the entry was made or repainted, the
  *  plain surfaces built from them, one per way its wearers read it (`RANK_READINGS`), and the
@@ -68,9 +69,10 @@ export type RepaintedEntry = { entry: MaterialEntry } & Repaint
  * glass's opacity —, and any entry whose textures' pictures alone moved (#362), are REPAINTED — the
  * entry keeps its place under its new key and `takeRepainted` names it, for the session to rewrite
  * what reads it. `counts.duplicates` says how often the table folded one material onto an entry
- * another material had made.
+ * another material had made. A parameter a material holds that no surface draws is told to
+ * `notDrawn` by name, once a table (`notDrawn.ts`): the surface is drawn without it.
  */
-export function createWorldMaterials() {
+export function createWorldMaterials(notDrawn: MaterialsState['notDrawn'] = () => {}) {
   const state: MaterialsState = {
     entries: new Map(),
     sources: new Map(),
@@ -78,6 +80,8 @@ export function createWorldMaterials() {
     repainted: new Map(),
     counts: { duplicates: 0 },
     ids: 0,
+    said: new Set(),
+    notDrawn,
   }
   const { entries, sources, repainted } = state
   return {
@@ -133,6 +137,19 @@ export type MaterialsState = {
   repainted: Map<MaterialEntry, Repaint>
   counts: { duplicates: number }
   ids: number
+  /** The parameters no surface draws (`notDrawnOf`) the table has said, and whom it says them to:
+   *  the world's channel, each by name and why. */
+  said: Set<string>
+  notDrawn: (parameter: string, reason: string) => void
+}
+
+/** Says each parameter `material` holds that no surface draws, once a table. */
+function sayNotDrawn({ said, notDrawn }: MaterialsState, material: Material) {
+  for (const [parameter, reason] of notDrawnOf(material))
+    if (!said.has(parameter)) {
+      said.add(parameter)
+      notDrawn(parameter, reason)
+    }
 }
 
 /** The entry `material` resolves to: its own, repainted in place when it can be, or the one of
@@ -143,6 +160,7 @@ function entryOf(state: MaterialsState, material: Material): MaterialEntry {
   // An entry `keep` dropped is no longer the table's: the material is read again.
   const held = last && entries.get(last.entry.key) === last.entry ? last.entry : null
   if (held && last!.version === material.version) return held
+  sayNotDrawn(state, material)
   const key = materialKey(material)
   if (held && held.key !== key && repaint(state, material, held, key)) {
     known.set(material, { version: material.version, entry: held })

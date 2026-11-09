@@ -1,6 +1,6 @@
 import { SHADE_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { ORM_LAW_WGSL } from '../../lighting/ormWgsl.ts'
-import { SAMPLE_TRANSFORMED } from '../../materials/texture/sampling.ts'
+import { MAP_FRAME_WGSL } from '../../materials/texture/mapFrameWgsl.ts'
 import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
 import { MAP_CHANNEL_BITS } from '../../materials/table/materialRecord.ts'
 import {
@@ -62,12 +62,6 @@ fn physicalSample(i:u32)->vec4f{
  let c=physicalCoord(i);
  return dataSample(physicalRecord.maps[i],c.uv,c.ddx,c.ddy,${sampled});
 }
-/** The linear part of a data slot's UV transform, identity without one. */
-fn physicalUvMatrix(slot:u32)->mat2x2f{
- if((dataSlot(slot).sampling&${SAMPLE_TRANSFORMED}u)==0u){return mat2x2f(1.0,0.0,0.0,1.0);}
- let x=dataUvTransform(slot);
- return mat2x2f(x[0],x[1]);
-}
 /** A tile this pixel asks of map \`i\`'s texture (\`request.ts\`), or zero without that map. */
 fn physicalRequest(p:RequestPick,missing:bool,i:u32)->u32{
  let slot=physicalRecord.maps[i];
@@ -116,7 +110,7 @@ fn physicalValues(N:vec3f,coatBase:vec3f,e1:vec3f,e2:vec3f,screenFace:f32,coatFa
  `
 
 /** The anisotropy direction and the coat normal, the lobes returned. */
-const PHYSICAL_VALUES_LOBES_TEXT = `if(cloth>0.0){strength=0.0;}
+const PHYSICAL_VALUES_LOBES_TEXT = (sampled: string) => `if(cloth>0.0){strength=0.0;}
  var direction=vec3f(0.0,0.0,1.0);
  var frame0:CotangentFrame;
  if(strength>0.0){
@@ -149,19 +143,15 @@ const PHYSICAL_VALUES_LOBES_TEXT = `if(cloth>0.0){strength=0.0;}
  if(coat>0.0&&r.maps[3]!=0u&&uni.clearCoatNormal!=0u){
   let n=unitToSigned3(physicalSample(3u).xyz);
   let bent=vec3f(n.x*r.coatNormalScale.x,n.y*r.coatNormalScale.y,n.z);
-  if(stored){coatN=bendNormal(coatBase,tangents.T,tangents.B,coatFace,bent);}
-  else{
-   // The anisotropy's frame where it is the coat's own: the same normal, the first UV set, no
-   // transform on the map.
-   let c=physicalCoord(3u);
-   var frame=frame0;
-   let identity=(dataSlot(r.maps[3]).sampling&${SAMPLE_TRANSFORMED}u)==0u;
-   if(!(strength>0.0&&identity&&physicalChannel(3u)==0u&&all(coatBase==N))){
-    let m=physicalUvMatrix(r.maps[3]);
-    frame=cotangentFrame(coatBase,e1,e2,m*c.d1,m*c.d2);
-   }
-   coatN=bendNormal(coatBase,frame.T,frame.B,screenFace*coatFace,bent);
+  // The map's frame through its UV transform (\`dataMapFrame\`): the stored one, or the frame
+  // of its coordinates about the normal before the base map — the anisotropy's where it is the
+  // same: the first UV set, no transform, that normal. A rebuilt one turned to the screen's side.
+  let c=physicalCoord(3u);
+  var frame=frame0;
+  if(stored||!(strength>0.0&&physicalChannel(3u)==0u&&all(coatBase==N))||dataMapTurned(r.maps[3],${sampled})){
+   frame=dataMapFrame(r.maps[3],${sampled},coatBase,e1,e2,c.d1,c.d2,tangents,stored);
   }
+  coatN=bendNormal(coatBase,frame.T,frame.B,select(screenFace,1.0,stored)*coatFace,bent);
  }
  return PhysicalLobes(direction,coatN,strength,coat,coatRough,fuzz,cloth,specular);
 }
@@ -182,9 +172,10 @@ fn physicalLobeless(v:PhysicalLobes)->bool{return !(v.strength>0.0)&&!(v.coat>0.
  * filters, addressing and UV transform in its slot's header (`../../materials/virtual/wgsl.ts`), its
  * tiles asked by the pixel (`physicalRequest`) — at its own UV set. Anisotropy RG is a direction,
  * B its strength; coat R and coat-roughness G are linear data; the coat normal map is bent in the
- * frame of its own coordinates, its transform included, and of the normal before the base normal
- * map, its two scales applied. The direction is rotated from the tangent the first UV set gives
- * the final normal, kept orthogonal to it. A cloth's fuzz colour is its factor times its colour map
+ * frame of its own coordinates, or the stored tangents', through its own transform
+ * (`dataMapFrame`), about the normal before the base normal map, its two scales applied. The
+ * direction is rotated from the tangent the first UV set gives the final normal, kept orthogonal
+ * to it. A cloth's fuzz colour is its factor times its colour map
  * (read in sRGB through the colour atlas), its cloth amount the sheen roughness times the alpha of
  * its map; the cloth model has no anisotropy, so a cloth pixel leaves none.
  */
@@ -199,8 +190,9 @@ export const physicalCoreWgsl = (sampled: string) =>
       unitToSigned2,
       unitToSigned3,
       MAP_CHANNEL_WGSL,
+      MAP_FRAME_WGSL,
     ],
-    `${PHYSICAL_RECORD_TEXT(sampled)}${PHYSICAL_VALUES_READS_TEXT(sampled)}${PHYSICAL_VALUES_LOBES_TEXT}`,
+    `${PHYSICAL_RECORD_TEXT(sampled)}${PHYSICAL_VALUES_READS_TEXT(sampled)}${PHYSICAL_VALUES_LOBES_TEXT(sampled)}`,
   )
 
 /** A pixel's lobes as one texel of the lobes target (`../../materials/surface/physicalLobes.ts`): what the

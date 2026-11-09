@@ -95,6 +95,11 @@ buffer's floats otherwise: `pageTangent`, `visibility/shader/pageGeometryWgsl.ts
 rebuilds the frame from the triangle's edges and texture deltas
 (`geometry/cluster/cotangentFrameWgsl.ts`). That frame (`storedTangentFrame` in the opaque resolve,
 `blendTangentFrame` in the blend pass) serves the normal map, the anisotropy direction and the clear
-coat's normal map (`physicalValues`); without stored tangents each map builds its own. A page stores
+coat's normal map (`physicalValues`); without stored tangents each map builds its own. A normal map
+read through a UV transform (`Texture.transform`, `KHR_texture_transform`) bends in the frame of the
+transformed coordinate (`dataMapFrame`, `materials/texture/mapFrameWgsl.ts`): a rebuilt frame is
+the transformed deltas' own, a stored one is carried as each transformed coordinate's gradient,
+kept unit, turned the way its bitangent runs (along +v, or −v as glTF stores it); a map without a
+transform costs one bit test. A page stores
 tangents only for a mesh the compiler was told to (`meshBuild.storedTangents`,
 [docs/COMPILER.md](../compiler/how-a-mesh-coarsens.md#mesh-build-settings)).
