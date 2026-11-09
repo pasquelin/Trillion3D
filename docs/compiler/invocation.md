@@ -31,7 +31,7 @@ JSON. `--build-inputs` prints the files hashed into the implementation hash (`bu
 | --- | --- | --- |
 | `source` | Folder with `manifest.json`, a `.gltf`/`.glb`, a file of [Input formats](input-formats.md#input-formats), or a folder of such files merged into one scene | required |
 | `cache` | Output folder, created if missing; one source per cache (pruned after each compile) | required |
-| `scope` | `slice` keeps whole mesh instances up to the triangle budget; `full` keeps everything | required |
+| `scope` | `slice` keeps whole mesh instances up to the triangle budget, the smallest one alone when none fits; `full` keeps everything; a source showing no mesh is `IMPORT_EMPTY` in either | required |
 | `triangleBudget` | Positive; `slice` only | required |
 | `threads` | Worker threads, 1–64 | auto (every core; cores / workers in a batch) |
 | `ramBudgetMb` | Admission budget, at least 64; a job estimated above it: `RAM_ADMISSION_BUDGET_EXCEEDED` | `4096` |

@@ -28,17 +28,17 @@ pub(crate) fn select_nodes(
             }
         }
     }
+    // A slice no instance fits keeps the smallest one; a scene that shows no mesh — empty nodes,
+    // cameras, lights alone — has none to keep, whatever its scope, and is refused as a source
+    // that holds no visible mesh.
     if chosen.is_empty() {
         overflowing.sort_by_key(|&(i, triangles)| (triangles, i));
-        if let Some((i, triangles)) = overflowing.first().copied() {
-            chosen.insert(i);
-            selected_triangles = triangles;
-        } else {
-            return Err(CompilerError::new(
-                "EMPTY_SLICE",
-                "No complete mesh instance fits the slice budget",
-            ));
-        }
+        let Some((i, triangles)) = overflowing.first().copied() else {
+            let refusal = "No visible mesh instance in the source";
+            return Err(CompilerError::new("IMPORT_EMPTY", refusal));
+        };
+        chosen.insert(i);
+        selected_triangles = triangles;
     }
     let mut meshes = BTreeSet::new();
     for i in &chosen {

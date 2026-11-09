@@ -148,14 +148,14 @@ test('prepare reports the compiler error code instead of a generic exit code', a
   try {
     const executable = await fakeCompiler(
       root,
-      `process.stderr.write(JSON.stringify({event:'error',status:'error',job:'job',code:'EMPTY_SLICE',message:'x'})+'\\n');process.stdout.write(JSON.stringify({status:'error',code:'EMPTY_SLICE',message:'x'})+'\\n');process.exit(2);`,
+      `process.stderr.write(JSON.stringify({event:'error',status:'error',job:'job',code:'IMPORT_EMPTY',message:'x'})+'\\n');process.stdout.write(JSON.stringify({status:'error',code:'IMPORT_EMPTY',message:'x'})+'\\n');process.exit(2);`,
     )
     await assert.rejects(
       prepare(join(root, 'in'), join(root, 'out'), 'slice', 1, {
         executable,
         resourceBaseUrl: '/assets/',
       }),
-      (error) => String(error).includes('EMPTY_SLICE'),
+      (error) => String(error).includes('IMPORT_EMPTY'),
     )
   } finally {
     await rm(root, { recursive: true, force: true })

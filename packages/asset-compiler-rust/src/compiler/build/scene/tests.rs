@@ -35,7 +35,7 @@ fn a_scene_that_shows_a_groom_needs_no_mesh() {
 }
 
 // Behaviour: a scene none of whose grooms is shown — carried by a hidden node, or by one the scene
-// does not reach — and that has no mesh either is refused for lack of a slice, as ever; a scene
+// does not reach — and that has no mesh either is refused as holding no visible mesh; a scene
 // with no groom at all is too.
 #[test]
 fn a_scene_that_shows_no_groom_and_no_mesh_is_refused() {
@@ -43,16 +43,16 @@ fn a_scene_that_shows_no_groom_and_no_mesh_is_refused() {
         {"children": [1]},
         {"extensions": {"KHR_node_visibility": {"visible": false}}}
     ]);
-    assert_eq!(pick_refusal(hidden, &[1]), Some("EMPTY_SLICE"), "hidden");
+    assert_eq!(pick_refusal(hidden, &[1]), Some("IMPORT_EMPTY"), "hidden");
     let unreached = json!([{}, {}]);
     assert_eq!(
         pick_refusal(unreached, &[1]),
-        Some("EMPTY_SLICE"),
+        Some("IMPORT_EMPTY"),
         "unreached"
     );
     assert_eq!(
         pick_refusal(json!([{}]), &[]),
-        Some("EMPTY_SLICE"),
+        Some("IMPORT_EMPTY"),
         "no groom"
     );
 }
