@@ -31,6 +31,7 @@ export type {
   MaterialNodeSchema,
   MaterialOutputSchema,
 } from '../sdk-core/src/llm/materialGraphSchema.ts'
+export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { STRUCTURED_FIELDS_SCHEMA } from '../sdk-core/src/llm/structuredFieldsSchema.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from '../sdk-core/src/llm/runtimeToolsSchema.ts'

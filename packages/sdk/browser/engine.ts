@@ -145,6 +145,21 @@ export type { PlacementRows } from '../../sdk-browser/src/placement/rows/rows.ts
 export { pose } from '../../sdk-browser/src/api/poseFamily.ts'
 export type { PosedWorld } from '../../sdk-browser/src/api/poseFamily.ts'
 export { probeWorldDevice } from '../../sdk-browser/src/api/capability/worldReady.ts'
+export type {
+  Ragdoll,
+  RagdollEvent,
+  RagdollOptions,
+  RagdollPartControl,
+} from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
+export type {
+  RagdollAsset,
+  RagdollJoint,
+  RagdollPart,
+  RagdollRole,
+  RagdollVector,
+} from '../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+export type { RagdollHelperColours } from '../../sdk-browser/src/physics/ragdoll/ragdollHelper.ts'
+export type { RagdollMode } from '../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 export { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
 export type { SceneMaterial, SceneMaterialPatch } from '../../sdk-browser/src/api/materialValues.ts'

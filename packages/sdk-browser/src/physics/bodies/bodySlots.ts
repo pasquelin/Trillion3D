@@ -8,7 +8,8 @@ import type { Model, Placed } from '../tiles/tilePlace.ts'
 
 /** Who holds a body slot: a page's mesh with the `physics` it was made with and the world `scale`
  *  it was made at, a dynamic one with the reach its tiles are loaded around (`reachOf`); a cooked
- *  tile of a model; a cooked soft body of one; or a body one declares. */
+ *  tile of a model; a cooked soft body of one; a body one declares; or a part of its ragdoll
+ *  (`../ragdoll/ragdollSession.ts`), which its contacts and the scene queries name the model by. */
 export type SlotOwner =
   | {
       mesh: Bodied
@@ -19,6 +20,7 @@ export type SlotOwner =
   | { model: Model; tile: Placed }
   | { model: Model; soft: CookedMade }
   | { model: Model; body: CookedMadeBody }
+  | { model: Model; ragdoll: object }
 
 /**
  * The one owner of each body slot, read by engine id (`createSimulatedIds`), so the id of a slot's

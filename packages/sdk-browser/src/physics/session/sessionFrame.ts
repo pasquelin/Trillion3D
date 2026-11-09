@@ -4,12 +4,15 @@ import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { viewWorld } from '../view.ts'
 import type { SessionParts } from './sessionParts.ts'
+import { ragdollSessions } from './ragdollHook.ts'
 
 /** The scene's tree or its bodies changed: they are reconciled, with the joints and vehicles. */
 function reconcileBodies(c: SessionParts) {
   c.bodies.reconcile(c.stale, (error) => c.failed(error as EngineError))
   c.joints.reconcile(c.wanted.joints)
   c.vehicles.reconcile(c.wanted.vehicles)
+  c.ragdolls ??= ragdollSessions.make?.(c) ?? null
+  c.ragdolls?.reconcile()
   c.tiles.scan(c.root)
   c.stale.clear()
   c.s.dirty = false
@@ -58,6 +61,9 @@ export function createSessionFrame(c: SessionParts) {
       const world = viewWorld(camera, drawn)
       for (let i = 0; i < 3; i++) eye[i] = world[12 + i]
       c.tiles.update(eye, reach)
+      // The ragdolls' animated targets go with the frame's commands, for the steps it owes.
+      const posing =
+        c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false
       // The forces act over the time these steps simulate; a worker not ready takes none of it.
       c.pushes.write(c.writer, s.ready ? pushed : 0)
       pushed = 0
@@ -68,7 +74,7 @@ export function createSessionFrame(c: SessionParts) {
       if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) link.advance(s.owed)
       s.owed = 0
       // Paused, the time drawn stands still: no frame draws anything new.
-      return !clock.paused && (s.moving || s.live)
+      return !clock.paused && (s.moving || s.live || posing)
     },
   }
 }

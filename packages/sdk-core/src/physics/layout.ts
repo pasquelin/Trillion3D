@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 23
+export const PHYSICS_LAYOUT_VERSION = 24
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -42,6 +42,9 @@ export const OP = {
   /** `op, slot, x, y, z, px, py, pz`: an impulse added at a world point, N·s: it turns the body
    *  about its centre of mass as well. */
   impulseAt: 28,
+  /** The ragdolls' (`ragdoll/ragdollLayout.ts`). */ ragdoll: 29,
+  ragdollDrive: 30,
+  ragdollPose: 31,
 } as const
 
 /** How a body moves: fixed, moved by the page, or moved by the simulation. */

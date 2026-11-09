@@ -1,0 +1,86 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
+import type { RagdollPart } from '../physics/ragdoll/ragdollAsset.ts'
+import {
+  checkRagdollAsset,
+  RAGDOLL_CONTROLS,
+  RAGDOLL_PART_BOUNDS,
+} from '../physics/ragdoll/ragdollSpec.ts'
+import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
+
+/** A part of every field: the contract's whole shape. */
+const PART: RagdollPart = {
+  bone: 0,
+  parent: -1,
+  role: 'pelvis',
+  side: 0,
+  center: [0, 0.1, 0],
+  rotation: [0, 0, 0, 1],
+  radius: 0.1,
+  halfHeight: 0.05,
+  mass: 10,
+  joint: {
+    position: [0, 0, 0],
+    twistAxis: [0, 1, 0],
+    planeAxis: [1, 0, 0],
+    normalHalfCone: 0.5,
+    planeHalfCone: 0.5,
+    twistMin: -0.2,
+    twistMax: 0.2,
+  },
+}
+
+test('the ragdoll schema names every field of a part and of its joint', () => {
+  assert.deepEqual(Object.keys(RAGDOLL_SCHEMA.part).sort(), Object.keys(PART).sort())
+  assert.deepEqual(
+    Object.keys(RAGDOLL_SCHEMA.part.joint.properties!).sort(),
+    Object.keys(PART.joint).sort(),
+  )
+  for (const [name, field] of [
+    ...Object.entries(RAGDOLL_SCHEMA.part),
+    ...Object.entries(RAGDOLL_SCHEMA.part.joint.properties!),
+  ])
+    assert.ok(field.description.length > 20, `${name} says what it means`)
+})
+
+test('the schema gives the bounds the runtime refuses past, and the defaults it starts with', () => {
+  for (const [name, bound] of Object.entries(RAGDOLL_PART_BOUNDS)) {
+    const field =
+      name in RAGDOLL_SCHEMA.part
+        ? RAGDOLL_SCHEMA.part[name as 'mass']
+        : RAGDOLL_SCHEMA.part.joint.properties![name]
+    assert.deepEqual(
+      { ...bound },
+      Object.fromEntries(Object.entries(field).filter(([k]) => k in bound)),
+    )
+    // Past each bound, the asset is refused.
+    const past =
+      'maximum' in bound
+        ? bound.maximum + 1
+        : 'exclusiveMinimum' in bound
+          ? bound.exclusiveMinimum
+          : bound.minimum - 1
+    const joint = name in PART.joint ? { ...PART.joint, [name]: past } : PART.joint
+    const part = { ...PART, ...(name in PART.joint ? {} : { [name]: past }), joint }
+    assert.throws(() => checkRagdollAsset({ parts: [part] }, 1), RangeError, name)
+  }
+  assert.doesNotThrow(() => checkRagdollAsset({ parts: [PART] }, 1))
+  // At the bounds: no mass, no radius refused; a capsule of no cylinder is a sphere.
+  for (const [field, refused] of [
+    ['mass', true],
+    ['radius', true],
+    ['halfHeight', false],
+  ] as const) {
+    const check = () => checkRagdollAsset({ parts: [{ ...PART, [field]: 0 }] }, 1)
+    if (refused) assert.throws(check, RangeError, field)
+    else assert.doesNotThrow(check, field)
+  }
+  const { ragdoll, partControl, recover, budget } = RAGDOLL_SCHEMA
+  assert.equal(ragdoll.strength.default, RAGDOLL_CONTROLS.strength.default)
+  assert.equal(ragdoll.hold.maximum, RAGDOLL_CONTROLS.hold.maximum)
+  assert.equal(partControl.blend.default, RAGDOLL_CONTROLS.blend.default)
+  assert.equal(partControl.strength.maximum, RAGDOLL_CONTROLS.partStrength.maximum)
+  assert.equal(recover.seconds.default, RAGDOLL_CONTROLS.recover.default)
+  assert.equal(budget.ragdolls.default, DEFAULT_PHYSICS_BUDGET.ragdolls)
+})

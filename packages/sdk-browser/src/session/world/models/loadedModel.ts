@@ -30,6 +30,9 @@ import {
 } from './modelMaterials.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import { createSpanAllocator } from '../../../../../math/src/sequence/spanAllocator.ts'
+import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/ragdollTypes.ts'
+import { families } from '../../host/families.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions. */
@@ -47,6 +50,8 @@ export type ModelRecord = {
   metadata: ClusterManifest
   /** The scene graph built from the cache's scene tables. */
   scene: ModelScene
+  /** The ragdoll its compile fitted to its skin, when its loader read one (`skeleton.ragdoll`). */
+  ragdoll?: RagdollAsset
 }
 
 /** The world roots `model`'s scene opened — its world's sessions draw from them and bind them to
@@ -152,6 +157,17 @@ export class LoadedModel extends Object3D {
     const rank = typeof bone === 'number' ? bone : boneRank(this.record, bone)
     const graph = Number.isInteger(rank) && rank >= 0 ? this._graphNodeAt(rank) : null
     return graph ? this.nodeOf(graph) : null
+  }
+  /**
+   * Its ragdoll — its compile's (`skeleton.ragdoll`), or `asset` —, simulated by the world's
+   * physics while it is in a world whose physics runs: its mode, strengths and blends, hits,
+   * falls and recoveries, its parts' frames (`Ragdoll`). Its code is fetched on the first call, a
+   * family of its own: hence the promise. Refused (`RangeError`) for a model that carries none and
+   * for an asset no ragdoll can be made of.
+   * @example const body = await model.ragdoll(); body.mode = 'active'; body.hit(point, impulse)
+   */
+  ragdoll(asset?: RagdollAsset, options?: RagdollOptions): Promise<Ragdoll> {
+    return families.ragdoll.load().then(({ makeRagdoll }) => makeRagdoll(this, asset, options))
   }
   /** Its material slots by rank — each table material one of its meshes wears, with its name —
    *  and what this placement wears in each (`setMaterial`), `null` for its file's. */

@@ -59,7 +59,7 @@ export function createPhysicsSession(
     ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes },
     vehicles: createPhysicsVehicles(writer, bodies, invalidate),
     soft: createSoftVertices(bodies, budget.bodies),
-    ...{ view: createPhysicsView(), stats: emptyPhysicsStats() },
+    ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
     ...{ touched: { id: budget.bodies, eye: null }, casts: new Map() },
     worker,
     tiles: createTileStreamer(writer, budget, bodies, invalidate, (error) => failed(error)),

@@ -29,7 +29,8 @@ world.invalidate()
 `bones` lists each node the model holds by rank (`index`, the node list's), with the `name`
 `getObjectByName` finds it by, its `parent` rank (-1 at the top) and its rest `position`,
 `quaternion` and `scale`, as read before any clip, page or body moved it; `skins` gives each skin's
-`joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends. `model.bone(rank)`
+`joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends; `ragdoll` is the
+ragdoll its compile fitted to its skin, or `null` ([Ragdolls](../PHYSICS.md#ragdolls)). `model.bone(rank)`
 or `model.bone(name)` (the first of that name by rank) is the bone as this placement poses it,
 `null` for one the skeleton lacks: the socket, as Unreal attaches to a bone by name. The same
 object at every call, `getObjectByName`'s for a name the file gives once, it carries what a page

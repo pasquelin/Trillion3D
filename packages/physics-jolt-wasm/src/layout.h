@@ -3,6 +3,7 @@
 //   packages/sdk-core/src/physics/options.ts
 //   packages/sdk-core/src/physics/soft/softLayout.ts
 //   packages/sdk-core/src/physics/vehicle/vehicleLayout.ts
+//   packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts
 //   packages/sdk-core/src/physics/layoutDigest.ts
 // Edit the source, then run `pnpm run generate:shared-rules`.
 #pragma once
@@ -12,7 +13,7 @@
 namespace trillion {
 
 /// Command opcodes, the first word of each command (layout.ts OP).
-enum Op : uint32_t { ADD = 1, REMOVE = 2, TELEPORT = 3, MOVE_KINEMATIC = 4, VELOCITY = 5, IMPULSE = 6, WAKE = 7, GRAVITY = 8, GRAVITY_SCALE = 9, VIEW = 10, FLAGS = 11, MATERIAL = 12, CHARACTER = 13, CHARACTER_MOVE = 14, RESTORE = 15, RELEASE = 16, BUOYANCY = 17, JOINT = 18, UNJOINT = 19, MOTOR = 20, VEHICLE = 21, UNVEHICLE = 22, DRIVE = 23, SOFT = 24, FILTER = 25, ANGULAR_VELOCITY = 26, ANGULAR_IMPULSE = 27, IMPULSE_AT = 28 };
+enum Op : uint32_t { ADD = 1, REMOVE = 2, TELEPORT = 3, MOVE_KINEMATIC = 4, VELOCITY = 5, IMPULSE = 6, WAKE = 7, GRAVITY = 8, GRAVITY_SCALE = 9, VIEW = 10, FLAGS = 11, MATERIAL = 12, CHARACTER = 13, CHARACTER_MOVE = 14, RESTORE = 15, RELEASE = 16, BUOYANCY = 17, JOINT = 18, UNJOINT = 19, MOTOR = 20, VEHICLE = 21, UNVEHICLE = 22, DRIVE = 23, SOFT = 24, FILTER = 25, ANGULAR_VELOCITY = 26, ANGULAR_IMPULSE = 27, IMPULSE_AT = 28, RAGDOLL = 29, RAGDOLL_DRIVE = 30, RAGDOLL_POSE = 31 };
 
 /// Shape kinds of the ADD command (layout.ts SHAPE).
 enum ShapeKind : uint32_t { BOX = 0, SPHERE = 1, CAPSULE = 2, CYLINDER = 3, TRIANGLES = 4, HULL = 5, COOKED = 6, COMPOUND = 7 };
@@ -37,6 +38,11 @@ enum JointKind : uint32_t { FIXED = 0, POINT = 1, HINGE = 2, SLIDER = 3, DISTANC
 /// What a joint's motor does (layout.ts MOTOR).
 enum MotorMode : uint32_t { MOTOR_OFF = 0, MOTOR_VELOCITY = 1, MOTOR_POSITION = 2 };
 
+/// How a ragdoll moves (ragdollLayout.ts RAGDOLL_MODE) and the bits of its state's status
+/// (RAGDOLL_STATUS).
+enum RagdollMode : uint32_t { RAGDOLL_ANIMATED = 0, RAGDOLL_ACTIVE = 1, RAGDOLL_LIMP = 2, RAGDOLL_ASLEEP = 3 };
+enum RagdollStatus : uint32_t { RAGDOLL_STATUS_ASLEEP = 1, RAGDOLL_STATUS_FALLEN = 2 };
+
 /// Event types: a pair of bodies started touching, or stopped (layout.ts EVENT).
 enum EventType : uint32_t { EVENT_BEGIN = 1, EVENT_END = 2 };
 
@@ -55,10 +61,10 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 2067516509u;
+constexpr uint32_t LAYOUT_DIGEST = 3868079857u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
-/// softLayout.ts, vehicleLayout.ts).
+/// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
 constexpr uint32_t ADD_WORDS = 32;
 constexpr uint32_t ADD_AT_MAX_ANGULAR_VELOCITY = 25;
 constexpr uint32_t ADD_AT_CENTER_OF_MASS_OFFSET = 26;
@@ -117,6 +123,22 @@ constexpr uint32_t VEHICLE_STATE_WORDS = 5;
 constexpr uint32_t WHEEL_STATE_WORDS = 7;
 constexpr uint32_t TORQUE_POINTS = 5;
 constexpr uint32_t MAX_GEARS = 6;
+constexpr uint32_t RAGDOLL_WORDS = 4;
+constexpr uint32_t RAGDOLL_PART_WORDS = 48;
+constexpr uint32_t RAGDOLL_AT_ENGINE = 0;
+constexpr uint32_t RAGDOLL_AT_PARENT = 1;
+constexpr uint32_t RAGDOLL_AT_MASS = 2;
+constexpr uint32_t RAGDOLL_AT_CAPSULE = 3;
+constexpr uint32_t RAGDOLL_AT_JOINT_ON_PARENT = 12;
+constexpr uint32_t RAGDOLL_AT_JOINT_ON_PART = 21;
+constexpr uint32_t RAGDOLL_AT_LIMITS = 30;
+constexpr uint32_t RAGDOLL_AT_REST = 34;
+constexpr uint32_t RAGDOLL_AT_NOW = 41;
+constexpr uint32_t RAGDOLL_DRIVE_WORDS = 4;
+constexpr uint32_t RAGDOLL_DRIVE_PART_WORDS = 3;
+constexpr uint32_t RAGDOLL_POSE_WORDS = 4;
+constexpr uint32_t PART_POSE_WORDS = 7;
+constexpr uint32_t RAGDOLL_STATE_WORDS = 3;
 
 /// kg/m³ every shape is built with; a body's mass is set from the density or the mass it declares
 /// (options.ts SHAPE_DENSITY).

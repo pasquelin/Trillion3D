@@ -41,6 +41,10 @@ struct Slot {
   bool soft = false;
   /** Its place in `soft.cpp`'s list, kept in step with it: a teleport finds it without a scan. */
   uint32_t softAt = 0;
+  /** A ragdoll's part (`ragdoll.cpp`), of the ragdoll whose id slot is `rig`: its pose goes in its
+   *  ragdoll's record, not the pose buffer, and its removal takes the whole ragdoll out. */
+  bool part = false;
+  uint32_t rig = 0;
   /** Writes since it rested: a body's pose, a soft body's vertices, a vehicle's state go while
    *  it moves and `writes` times at rest; `rests` says when to skip. */
   uint32_t restWrites = 0;
@@ -178,6 +182,17 @@ void dropVehicles(uint32_t index);
 void driveVehicles(float dt);
 /// Writes the vehicles' state once the bodies have stepped.
 void writeVehicles();
+
+/// The ragdolls' commands (`ragdoll.cpp`, ragdollLayout.ts): RAGDOLL followed by its parts,
+/// RAGDOLL_DRIVE and RAGDOLL_POSE by their per-part words.
+/// Runs one ragdoll command, its word count in `words`; false (with `world().error`) on a bad one.
+bool ragdollCommand(const uint32_t *w, uint32_t &words);
+/// Takes out the ragdoll whose part is in slot `index`, every part with it (`removeBody`).
+void dropRagdollOf(uint32_t index);
+/// Drives each ragdoll's parts for a step of `dt` seconds, before the bodies move.
+void driveRagdolls(float dt);
+/// Writes the ragdolls' state once the bodies have stepped.
+void writeRagdolls();
 
 /// The soft bodies' command (`soft.cpp`, softCommands.ts): its fixed words, then per vertex
 /// `SOFT_VERTEX_WORDS` (`words.h`), then its triangle corners, then a cooked body's settings bytes.

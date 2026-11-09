@@ -1,4 +1,4 @@
-import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { keptBefore, type TickRecords } from '../protocol.ts'
 
 /** Where a thing's state a step before its newest comes from, as a tick brings it (`take`). */
@@ -89,6 +89,34 @@ function landKeys(s: StepState, land: (key: number) => void) {
   s.count = kept
 }
 
+/** `count` numbers of `from` at `at` into `to` from its start. */
+function copyInto(to: Float32Array | Float64Array, from: Float32Array, at: number, count: number) {
+  for (let i = 0; i < count; i++) to[i] = from[at + i]
+}
+
+/** The tick brought `key` a record — a thing new under it when `fresh` —, its newest state at `at`
+ *  of `newest`, its state a step before at `at` of `before` when the tick kept it, into the two
+ *  states `state` its drawer keeps for it (`createTwoSteps`'s `record`); whether they changed. */
+function recordKey(
+  s: StepState,
+  key: number,
+  state: Readonly<States>,
+  fresh: boolean,
+  newest: Float32Array,
+  at: number,
+  before: Float32Array | null,
+) {
+  const size = state.to.length,
+    same = !s.stepped && !fresh && sameRange(newest, state.to as Float32Array, size, at),
+    from = takeKey(s, key, before !== null, fresh, same)
+  if (from === FROM.kept) return false
+  if (from === FROM.before) copyInto(state.from, before!, at, size)
+  else if (from === FROM.newest || fresh) copyInto(state.from, newest, at, size)
+  else state.from.set(state.to)
+  copyInto(state.to, newest, at, size)
+  return true
+}
+
 /**
  * THE TWO STEPS EVERYTHING THE PHYSICS DRAWS IS DRAWN BETWEEN: a body's pose (`../poses.ts`), a
  * vehicle's wheels (`../vehicles/vehicles.ts`), a soft body's vertices (`../soft/softVertices.ts`), the character's feet
@@ -119,21 +147,23 @@ export function createTwoSteps(capacity: number) {
      * `take`'s rule, a thing new under its key (`fresh`) starting from its first state. Returns
      * whether its states changed.
      */
-    record(
+    record: (
       key: number,
       state: Readonly<States>,
       newest: Float32Array,
       before: Float32Array | null,
       fresh: boolean,
-    ) {
-      const same = !s.stepped && !fresh && sameValues(newest, state.to),
-        from = take(key, before !== null, fresh, same)
-      if (from === FROM.kept) return false
-      if (from === FROM.before) state.from.set(before!)
-      else state.from.set(from === FROM.newest || fresh ? newest : state.to)
-      state.to.set(newest)
-      return true
-    },
+    ) => recordKey(s, key, state, fresh, newest, 0, before),
+    /** `record` read in place: `newest` and `before` hold the key's states at `at`, as many
+     *  numbers as `state` keeps; nothing is allocated. */
+    recordAt: (
+      key: number,
+      state: Readonly<States>,
+      newest: Float32Array,
+      at: number,
+      before: Float32Array | null,
+      fresh: boolean,
+    ) => recordKey(s, key, state, fresh, newest, at, before),
     /** After a stepped tick, `land(key)` draws each listed key it did not bring on its newest
      *  state, and the key leaves the list. */
     end(land: (key: number) => void) {

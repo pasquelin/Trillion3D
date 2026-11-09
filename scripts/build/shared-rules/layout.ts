@@ -18,6 +18,7 @@ import {
   WHEEL_STATE_WORDS,
   WHEEL_WORDS,
 } from '../../../packages/sdk-core/src/physics/vehicle/vehicleLayout.ts'
+import * as ragdoll from '../../../packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { PHYSICS_LAYOUT_DIGEST } from '../../../packages/sdk-core/src/physics/layoutDigest.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
@@ -27,6 +28,7 @@ const SOURCES = [
   'packages/sdk-core/src/physics/options.ts',
   'packages/sdk-core/src/physics/soft/softLayout.ts',
   'packages/sdk-core/src/physics/vehicle/vehicleLayout.ts',
+  'packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts',
   'packages/sdk-core/src/physics/layoutDigest.ts',
 ]
 
@@ -78,6 +80,14 @@ const COUNTS = {
   WHEEL_STATE_WORDS,
   TORQUE_POINTS,
   MAX_GEARS,
+  RAGDOLL_WORDS: ragdoll.RAGDOLL_WORDS,
+  RAGDOLL_PART_WORDS: ragdoll.RAGDOLL_PART_WORDS,
+  ...atTable('RAGDOLL_AT_', ragdoll.RAGDOLL_PART_AT),
+  RAGDOLL_DRIVE_WORDS: ragdoll.RAGDOLL_DRIVE_WORDS,
+  RAGDOLL_DRIVE_PART_WORDS: ragdoll.RAGDOLL_DRIVE_PART_WORDS,
+  RAGDOLL_POSE_WORDS: ragdoll.RAGDOLL_POSE_WORDS,
+  PART_POSE_WORDS: ragdoll.PART_POSE_WORDS,
+  RAGDOLL_STATE_WORDS: ragdoll.RAGDOLL_STATE_WORDS,
 }
 
 /** The module's layout header: `Op` and `Error` with the numbers the page writes and reads, then
@@ -123,6 +133,11 @@ enum JointKind : uint32_t { ${named(layout.JOINT).join(', ')} };
 /// What a joint's motor does (layout.ts MOTOR).
 enum MotorMode : uint32_t { ${named(layout.MOTOR, 'MOTOR_').join(', ')} };
 
+/// How a ragdoll moves (ragdollLayout.ts RAGDOLL_MODE) and the bits of its state's status
+/// (RAGDOLL_STATUS).
+enum RagdollMode : uint32_t { ${named(ragdoll.RAGDOLL_MODE, 'RAGDOLL_').join(', ')} };
+enum RagdollStatus : uint32_t { ${named(ragdoll.RAGDOLL_STATUS, 'RAGDOLL_STATUS_').join(', ')} };
+
 /// Event types: a pair of bodies started touching, or stopped (layout.ts EVENT).
 enum EventType : uint32_t { ${named(layout.EVENT, 'EVENT_').join(', ')} };
 
@@ -144,7 +159,7 @@ constexpr uint32_t MISS = ${NO_INDEX}u;
 constexpr uint32_t LAYOUT_DIGEST = ${PHYSICS_LAYOUT_DIGEST}u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
-/// softLayout.ts, vehicleLayout.ts).
+/// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
 ${counts.join('\n')}
 
 /// kg/m³ every shape is built with; a body's mass is set from the density or the mass it declares

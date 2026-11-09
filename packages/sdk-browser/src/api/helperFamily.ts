@@ -1,6 +1,4 @@
 import { TAU } from '../../../math/src/constants.ts'
-import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts'
-import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { cone } from '../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Group, Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
@@ -15,28 +13,12 @@ import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import type { Light } from '../../../sdk-core/src/world/light/light.ts'
 import { markedFamily, markFollowing } from '../session/world/helperMark.ts'
 import { circlePoint } from '../../../math/src/vector/vector.ts'
+import { circle, lines } from './helperLines.ts'
 import type { LoadedModel } from '../session/world/models/loadedModel.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
-
-/** Line segments through `points` (two corners per segment), in one colour. */
-function lines(points: number[], color: ColorInput) {
-  const geometry = new Geometry()
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3))
-  return new Mesh(geometry, new Material('line', { color }), 'lineSegments')
-}
-
-/** The segments of a circle of `radius` in the plane `(u, v)`, in `sides` steps. */
-function circle(radius: number, sides: number, plane: 'xy' | 'xz' = 'xz') {
-  const out: number[] = []
-  const point = [0, 0]
-  for (let i = 0; i < sides; i++)
-    for (const k of [i, i + 1]) {
-      const a = (k / sides) * TAU
-      const [x, y] = circlePoint(point, radius, a)
-      out.push(...(plane === 'xz' ? [x, 0, y] : [x, y, 0]))
-    }
-  return out
-}
+import { families } from '../session/host/families.ts'
+import type { Ragdoll } from '../physics/ragdoll/ragdollTypes.ts'
+import type { RagdollHelperColours } from '../physics/ragdoll/ragdollHelper.ts'
 
 /** The four sides of the square of half-width `h` in the `xy` plane. */
 // prettier-ignore
@@ -250,6 +232,17 @@ export const helper = markedFamily({
    *  each `update()` (`skeletonLines`).
    *  @param model - The model to show. @param color - Colour of the lines. */
   skeleton: (model: LoadedModel, color?: ColorInput) => skeletonLines(model, color),
+  /** A ragdoll's capsules and its joints' swing cones, as the Physics Asset editor shows them, at
+   *  each `update()` where its bodies stand — or a model's own ragdoll (`skeleton.ragdoll`) where its
+   *  bones stand. Its code is the ragdoll family's: the group fills once it has arrived.
+   *  @param target - The ragdoll, or the model. @param colours - Of the capsules and the cones. */
+  ragdoll(target: LoadedModel | Ragdoll, colours?: RagdollHelperColours) {
+    const group = Object.assign(new Group(), { update() {} })
+    void families.ragdoll
+      .load()
+      .then(({ fillRagdollHelper }) => fillRagdollHelper(group, target, colours))
+    return group
+  },
   /** Two circles in a hemisphere light's sky and ground colours.
    *  @param l - The light to show. @param size - Radius of the circles. */
   hemisphereLight(l: Light, size = 1) {

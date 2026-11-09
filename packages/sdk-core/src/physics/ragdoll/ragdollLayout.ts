@@ -1,0 +1,72 @@
+/**
+ * The ragdolls' word layouts, shared with `packages/physics-jolt-wasm/src/ragdoll.cpp`; part of
+ * `PHYSICS_LAYOUT_VERSION` (`../layout.ts`), which a change here bumps.
+ *
+ * A ragdoll's parts are bodies: each holds a body slot of the page (its engine id), so its contacts,
+ * the scene queries and the budget name it as any body's; a REMOVE of any part takes the whole
+ * ragdoll out, its other slots then waiting for their own REMOVE as a refused body's do.
+ */
+
+/**
+ * How a ragdoll moves (RAGDOLL_DRIVE): its parts follow the animation, kinematic; they are driven
+ * toward it by their joints' motors and a hold in the world, simulated; they are a plain ragdoll;
+ * or they lie still and asleep (a limp ragdoll the page's level of detail let go of).
+ */
+export const RAGDOLL_MODE = { animated: 0, active: 1, limp: 2, asleep: 3 } as const
+
+/**
+ * Words of RAGDOLL before its parts: `op, id, part count, filter` — the ragdoll's id (a slot and
+ * its generation, as a vehicle's), and the filter its parts are made with (`FILTER_WORDS`).
+ */
+export const RAGDOLL_WORDS = 4
+/**
+ * Words of one part of RAGDOLL: `engine id, parent part (NO_INDEX for the root), mass, radius, half
+ * height, centre x, y, z, rotation x, y, z, w` — its body slot and its capsule in its bone's frame
+ * —, then its joint as two frames, `position, twist axis, plane axis` in its parent part's frame and
+ * the same in its own, `normal half cone, plane half cone, twist min, twist max`, then its frame at
+ * rest in the model (`px, py, pz, qx, qy, qz, qw`) and its frame now in the world. A part's frame
+ * is its bone's without its scale; lengths in metres, angles in radians.
+ */
+export const RAGDOLL_PART_WORDS = 48
+/** The word each field of a RAGDOLL part is at: `capsule` its radius, then its half height, centre
+ *  and rotation; each joint frame its position, then its two axes. */
+export const RAGDOLL_PART_AT = {
+  engine: 0,
+  parent: 1,
+  mass: 2,
+  capsule: 3,
+  jointOnParent: 12,
+  jointOnPart: 21,
+  limits: 30,
+  rest: 34,
+  now: 41,
+} as const
+
+/**
+ * Words of RAGDOLL_DRIVE before its parts: `op, id, mode, part count`; then per part
+ * `RAGDOLL_DRIVE_PART_WORDS` floats: `muscle, hold, kinematic` — its joint motor's strength (0:
+ * none), its hold toward its target in the world (0 to 1), and whether the animation moves it (1)
+ * rather than the simulation (0). What the page asks; the module's controller turns it into each
+ * step's drive.
+ */
+export const RAGDOLL_DRIVE_WORDS = 4
+export const RAGDOLL_DRIVE_PART_WORDS = 3
+
+/**
+ * Words of RAGDOLL_POSE before its parts: `op, id, part count, steps`; then per part its target, the
+ * animated frame in the world (`PART_POSE_WORDS`), reached evenly over the next `steps` fixed steps
+ * (the frame's own, at least 1).
+ */
+export const RAGDOLL_POSE_WORDS = 4
+/** Words of a part's frame in a pose or a state: `x, y, z, qx, qy, qz, qw`. */
+export const PART_POSE_WORDS = 7
+
+/**
+ * The ragdolls' state after a step (`jolt_ragdolls`): per ragdoll `id, part count, status`, then
+ * each part's frame in the world (`PART_POSE_WORDS`). A ragdoll the animation moves is never written;
+ * a simulated one while it moves, and as it comes to rest.
+ */
+export const RAGDOLL_STATE_WORDS = 3
+/** The bits of a ragdoll state's `status`: every part asleep; its root fallen below half its
+ *  standing height under where the animation holds it. */
+export const RAGDOLL_STATUS = { asleep: 1, fallen: 2 } as const

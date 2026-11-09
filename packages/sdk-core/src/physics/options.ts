@@ -143,6 +143,10 @@ export interface PhysicsBudget {
   bodies: number
   /** Decorative bodies at once. */
   decorative: number
+  /** Ragdolls simulated at once (`'active'` or `'limp'`, `model.ragdoll`): past it the farthest
+   *  from the eye are let go — moved by the animation, or asleep where they lie — as are those
+   *  beyond `world.physics.simulationRange`, until they are among the nearest again. */
+  ragdolls: number
   /**
    * Bytes of the physics module's memory: a hard ceiling, the module cannot grow past it. Half of
    * it holds the static collision at once: a compiled model's tiles stream within it around the
@@ -184,6 +188,7 @@ export interface PhysicsBudget {
 export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
   bodies: 16384,
   decorative: 1024,
+  ragdolls: 8,
   memoryBytes: 128 * MIB,
   bodyPairs: 65536,
   contactConstraints: 32768,

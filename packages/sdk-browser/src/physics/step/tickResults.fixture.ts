@@ -17,5 +17,6 @@ export const tickModule = (
     overflow: () => [],
     vehicles: () => new Uint32Array(0),
     soft: () => new Uint32Array(0),
+    ragdolls: () => new Uint32Array(0),
     character: () => new Float32Array(1),
   }) as unknown as JoltModule

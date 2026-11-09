@@ -101,9 +101,9 @@ function createBodyClaims(
     ledger.hold(id & BODY_INDEX, bytes, softVertices)
     return id
   }
-  /** A slot's body removed, and the slot freed for the next. */
-  const release = (index: number) => {
-    writer.remove(index)
+  /** A slot's body removed — `made`, it reached the module —, and the slot freed for the next. */
+  const release = (index: number, made = true) => {
+    if (made) writer.remove(index)
     slots.release(index)
     count.bodies--
     ledger.give(index)
