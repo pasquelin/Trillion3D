@@ -23,7 +23,7 @@ import type { JsonSchemaProperty } from './types.ts'
 /** The `partitionScheme` option (`partitionOptions.ts`, `resolvePartitionScheme`). */
 export const partitionScheme: JsonSchemaProperty = /* @__PURE__ */ (() =>
   choiceOrFlag(
-    `How the spatially loaded objects are cut into cells and streamed. hashSet, the reference's default: a loose hierarchical grid with no top, an object in the cell under its centre at the level its size gives, each cell loading while the view comes within its grid's loading range of the box around its content, the cells of a higher level first; each HLOD level i on a grid of (2 << i) times the main grid's cell and range, the HLOD layers' own cellSize and loadingRange ignored. spatialHash: the older square hierarchical grid over the world, each cell loading by its square, an object no cell below the top holds always loaded, each HLOD layer on the grid its cellSize and loadingRange name. true is ${DEFAULT_PARTITION_SCHEME}. Default none: ${DEFAULT_PARTITION_SCHEME}, the cache key unchanged.`,
+    `How the spatially loaded objects are cut into cells and streamed. hashSet, the reference's default: a loose hierarchical grid with no top, an object in the cell under its centre at the level its size gives, each cell loading while the view comes within its grid's loading range of the box around its content, the cells of a higher level first; each HLOD level i on a grid of the HLOD layer's own cellSize and loadingRange, each else (2 << i) times the main grid's cell and range, the main grid's hlodGrids and hlodLayerGrids first. spatialHash: the older square hierarchical grid over the world, each cell loading by its square, an object no cell below the top holds always loaded, each HLOD layer on the grid its cellSize and loadingRange name. true is ${DEFAULT_PARTITION_SCHEME}. Default none: ${DEFAULT_PARTITION_SCHEME}, the cache key unchanged.`,
     PARTITION_SCHEMES,
     'A scheme.',
     `true ${DEFAULT_PARTITION_SCHEME}; false is refused: partitionGrid false turns the streaming off.`,
@@ -47,7 +47,7 @@ const hlodGridSettings: Record<string, JsonSchemaProperty> = /* @__PURE__ */ (()
   hlodGrids: {
     type: 'array',
     description:
-      "hashSet alone: each HLOD level's grid by level from 0; a level left out or null takes the main grid's cellSize and loadingRange times (2 << level).",
+      "hashSet alone: each HLOD level's grid by level from 0; a size left out, or a level null, takes the HLOD layer's own cellSize and loadingRange, else the main grid's times (2 << level).",
     items: {
       type: 'object',
       description: "One level's grid, each setting left out its default; null, every default.",
@@ -63,7 +63,7 @@ const hlodGridSettings: Record<string, JsonSchemaProperty> = /* @__PURE__ */ (()
   hlodLayerGrids: {
     type: 'array',
     description:
-      "hashSet alone: grids of HLOD layers' own, the reference's HLOD setups (default none): each layer an entry names streams on a grid of the entry's at its level, its cellSize and loadingRange those the entry names, each else its level's grid's (hlodGrids); every other layer on its level's grid.",
+      "hashSet alone: grids of HLOD layers' own, the reference's HLOD setups (default none): each layer an entry names streams on a grid of the entry's at its level, its cellSize and loadingRange those the entry names, each else its level's (hlodGrids), else the layer's own; every other layer on its level's grid.",
     items: {
       type: 'object',
       description: "One grid of layers of its own, each size left out its level grid's.",

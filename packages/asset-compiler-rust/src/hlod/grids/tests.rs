@@ -72,6 +72,100 @@ fn a_grid_of_layers_own_streams_its_layers_at_their_level_its_sizes_else_the_lev
     assert_eq!(grids.list.len(), 4);
 }
 
+// Behaviour: under `hashSet` a layer naming its cell side and loading range streams on a grid of
+// those sizes at its level, as the reference's HLOD layer does; each size an entry of
+// `hlodLayerGrids`, then the level's `hlodGrids`, names first; a layer naming none keeps the main
+// grid's doubled; layers of one level naming the same sizes share their grid.
+#[test]
+fn a_layer_naming_its_grid_streams_on_it_under_hash_set() {
+    let chain = json!({"layers": [
+        {"name": "near", "builder": "instanced", "parent": "mid"},
+        {"name": "trees", "builder": "instanced", "parent": "mid", "cellSize": 64,
+            "loadingRange": 300},
+        {"name": "rocks", "builder": "instanced", "parent": "mid", "cellSize": 64,
+            "loadingRange": 300},
+        {"name": "mid", "builder": "merge", "parent": "far", "loadingRange": 5000},
+        {"name": "far", "builder": "merge", "cellSize": 2000, "loadingRange": 9000},
+    ], "default": "near"});
+    let hlod = Hlod::read(Some(&chain)).expect("the chain reads");
+    assert_eq!(hlod.layers[0].cell_size, None, "a size not named is none");
+    let levels = hlod.levels([0, 1, 2]);
+    let placed = |grid: Value| {
+        let grid = read(json!({"partitionGrid": grid})).expect("reads");
+        let grids = Grids::of((&hlod, &levels, &grid), &[0.0; 6], [0].into_iter());
+        let bounds = [1.0, 0.0, 1.0, 2.0, 1.0, 2.0];
+        let on = |layer| grids.place(0, layer, &bounds).map(|(g, _)| g);
+        let sizes = |g: &GridSpec| (g.grid.cell(), g.range, g.level);
+        let listed: Vec<_> = grids.list.iter().map(sizes).collect();
+        ([0, 1, 2, 3, 4].map(on), listed)
+    };
+    let main = json!({"cellSize": 100, "loadingRange": 200,
+        "hlodGrids": [null, null, {"loadingRange": 7000}]});
+    let (on, listed) = placed(main.clone());
+    // trees and rocks share their own sizes, near the main grid's doubled; mid its range, far its
+    // cell and its level's range from hlodGrids.
+    assert_eq!(on, [Some(2), Some(1), Some(1), Some(3), Some(4)]);
+    let expected = [
+        (100.0, 200.0, 0),
+        (64.0, 300.0, 0),
+        (200.0, 400.0, 0),
+        (400.0, 5000.0, 1),
+        (2000.0, 7000.0, 2),
+    ];
+    assert_eq!(listed, expected);
+    // An entry naming rocks gives it its cell side; its range stays the layer's.
+    let mut own = main;
+    own["hlodLayerGrids"] = json!([{"layers": ["rocks"], "cellSize": 32}]);
+    let (on, listed) = placed(own);
+    assert_eq!(on, [Some(2), Some(1), Some(3), Some(4), Some(5)]);
+    assert_eq!(listed[3], (32.0, 300.0, 0));
+}
+
+// Behaviour: the simple form names no layer's size under `hashSet`: whatever its main grid, its
+// levels stream on the main grid's doubled, as they did, under the key they had (what it named);
+// the same layers written out stream on the sizes they name, under another key there, the one
+// they had under `spatialHash`, which read them already.
+#[test]
+fn the_simple_form_keeps_the_main_grids_doubled_and_its_cache_key() {
+    use crate::compiler::cache::identity::hlod_identity;
+    let simple = Hlod::read(Some(&json!({"levels": 3}))).expect("reads");
+    let written = Hlod::read(Some(&simple.named)).expect("reads");
+    let main = json!({"partitionGrid": {"cellSize": 100, "loadingRange": 300}});
+    let grid = read(main.clone()).expect("reads");
+    let sizes = |hlod: &Hlod| {
+        let levels = hlod.levels([0]);
+        let grids = Grids::of((hlod, &levels, &grid), &[0.0; 6], [0].into_iter());
+        (grids.list.iter())
+            .map(|g| (g.grid.cell(), g.range))
+            .collect::<Vec<_>>()
+    };
+    let doubled = [
+        (100.0, 300.0),
+        (200.0, 600.0),
+        (400.0, 1200.0),
+        (800.0, 2400.0),
+    ];
+    assert_eq!(sizes(&simple), doubled);
+    let named = [
+        (100.0, 300.0),
+        (256.0, 512.0),
+        (512.0, 1024.0),
+        (1024.0, 2048.0),
+    ];
+    assert_eq!(sizes(&written), named);
+    let key = |hlod: &Hlod, job: &Value| {
+        let none = std::path::PathBuf::new();
+        let mut o = crate::tests::fixtures::options(none.clone(), none);
+        o.hlod = Ok(hlod.clone());
+        o.partition_grid = read(job.clone());
+        hlod_identity(&o)
+    };
+    assert_eq!(key(&simple, &main), simple.named, "the key it had");
+    assert_ne!(key(&written, &main), simple.named, "another product");
+    let square = json!({"partitionScheme": "spatialHash"});
+    assert_eq!(key(&written, &square), simple.named);
+}
+
 #[test]
 fn a_grid_of_layers_own_naming_a_layer_wrongly_refuses_the_job() {
     let hlod = crate::tests::fixtures::hlod_chain();

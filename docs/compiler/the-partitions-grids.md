@@ -26,12 +26,15 @@ Scheme: `partitionScheme`, `--partition-scheme=`, `jobs[].partitionScheme`:
     it overruns that cell by under a quarter finest cell (whole cm), in the cell under its centre.
   - Cell loads while view is within its grid's range of its streamed bounds: finest level, job's
     `streamBounds`; coarser levels, content's box.
-  - HLOD level `i`: loose grid with cell side and range from `hlodGrids`, else `2 << i` times main
-    grid's, same origin and flatness, priority 0. A layer's `cellSize`/`loadingRange` set nothing.
+  - HLOD level `i`: loose grid, same origin and flatness, priority 0, each size from `hlodGrids`,
+    else the layer's own `cellSize`/`loadingRange` where the job's layers name it (as the
+    reference's HLOD layer names its grid; the simple form's levels name none), else `2 << i`
+    times main grid's. Layers of one level and sizes share a grid; a job whose layers name no size
+    keeps the grids and the key it had.
   - Only the layers `hlodLayers` lists have grids (default every layer); another layer's actors are
     built, always loaded.
   - A layer an `hlodLayerGrids` entry names streams on that entry's own grid at its level (Unreal's
-    HLOD setups of a partition): the entry's `cellSize`/`loadingRange`, each else its level's. An
+    HLOD setups of a partition): the entry's `cellSize`/`loadingRange`, each else as above. An
     entry whose layers lie at two levels has one grid per level; one naming no size still has
     cells of its own, as each of Unreal's setups has its own partition.
 - `spatialHash` (older): square over the world centred on origin, `cellSize` cells a side, count =
@@ -74,9 +77,9 @@ or `'--partition-grid=false'` for a scene loaded whole.
 | `blockOnSlowStreaming` | A wished, near, unshown cell holds images back, while `worldStreamingBlockOnSlowStreaming` is on; HLOD grids never | `false` |
 | `streamBounds` | `hashSet`: finest cell's streamed bounds, `"content"`, `"cell"` or `"clipped"` (content box clipped to cell's) | `"clipped"` |
 | `flat` | `hashSet`: flat on ground; `false`: cut height too, test in 3D | `true` |
-| `hlodGrids` | `hashSet`: per HLOD level from 0, `{ "cellSize", "loadingRange" }` or `null` (omitted: `2 << level` times main grid's) | none |
+| `hlodGrids` | `hashSet`: per HLOD level from 0, `{ "cellSize", "loadingRange" }` or `null` (omitted: the layer's own, else `2 << level` times main grid's) | none |
 | `hlodLayers` | `hashSet`: names of the HLOD layers with grids on this main grid | every layer |
-| `hlodLayerGrids` | `hashSet`: grids of layers' own, `[{ "layers": [names], "cellSize", "loadingRange" }]`, each layer in one entry at most, each size omitted its level's | none |
+| `hlodLayerGrids` | `hashSet`: grids of layers' own, `[{ "layers": [names], "cellSize", "loadingRange" }]`, each layer in one entry at most, each size omitted its level's, else the layer's own | none |
 | `nestedLevels` | `spatialHash`: each level's cells nest in next's | `false` |
 | `pullCoarser` | `spatialHash`: wished cell pulls in overlapping coarser cells, levels not nested | `false` |
 | `smallByCentre` | `spatialHash`: batch no larger than a finest cell goes to the one under its centre | `true` |
@@ -140,7 +143,8 @@ Command line:
 | every `partitionGrid` setting | `cellSize`, `loadingRange`, `priority`, `origin`, `blockOnSlowStreaming`, each scheme's own | as `partitionGrid` |
 
 Each grid has own cells, range, priority, flatness and, under `hashSet`, own HLOD grid chain (level =
-grid's `hlodGrids` or its cell and range times `2 << i`), built only for a grid owning an object.
+grid's `hlodGrids`, else the layer's own sizes, else its cell and range times `2 << i`), built only
+for a grid owning an object.
 Under `spatialHash` HLOD layers keep the grids their `cellSize` and `loadingRange` name, shared by
 all main grids; `nestedLevels`, `pullCoarser`, `smallByCentre` are the first grid's.
 

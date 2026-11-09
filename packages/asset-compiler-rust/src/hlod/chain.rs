@@ -26,6 +26,7 @@ pub(crate) mod cover;
 mod dag_records;
 mod instances;
 pub(crate) mod merge;
+mod objects;
 mod pages;
 pub(crate) mod place;
 mod records;
@@ -35,13 +36,14 @@ mod traced;
 pub(crate) mod voxels;
 mod warnings;
 pub(crate) use cover::SourceCover;
+pub(crate) use objects::ChainObjects;
 use warnings::assignment_warnings;
 mod cook;
 pub(crate) use cook::{cook, merged_lods, Cooked, Instance};
 
 /// Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`
 /// (World HLOD).
-pub(crate) const WORLD_ROOTS_VERSION: u32 = 38;
+pub(crate) const WORLD_ROOTS_VERSION: u32 = 39;
 /// The table a load reads: bundles, pages and HLOD cells, as records (`records.rs`).
 pub(crate) const WORLD_ROOTS_FILE: &str = "world-roots.table";
 /// The world clusters and groups the world stream reads on its first use, as records.
@@ -129,6 +131,7 @@ pub(crate) fn stage_world_roots(
     if instances.iter().all(|i| i.cover.indices.is_empty()) {
         return Ok(Staged::nothing());
     }
+    let objects = ChainObjects::of(&instances, cells.tree.len(), nodes);
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let (sky, _) = o.materials()?.sky_flags(source.0);
     let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &sky);
@@ -151,7 +154,11 @@ pub(crate) fn stage_world_roots(
             hlod,
             room: o.ram_budget_bytes(),
         };
-        cook(&instances, &cells.tree, (&builder, scene_materials))
+        cook(
+            &instances,
+            (&cells.tree, &objects),
+            (&builder, scene_materials),
+        )
     })?;
     let mut report = cooked.report;
     let ray_tracing = cooked.ray_tracing;

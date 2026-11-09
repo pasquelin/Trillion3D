@@ -30,10 +30,14 @@ test('the table reads every bundle, page and HLOD 0 cell back at its record', ()
   assert.deepEqual(readWorldRoots(shifted.subarray(1)).hlod, spec.hlod)
 })
 
-test('the version before reads as this one, its layout being the same', () => {
-  const { spec } = worldRootsFixture()
-  spec.version = 36
-  assert.equal(readWorldRoots(encodeWorldRoots(spec)).bundles.length, spec.bundles.length)
+test('a table of the versions before reads, its cells naming no object', () => {
+  const { spec } = worldRootsFixture((page) => page[0].toString(16).padStart(64, 'a'))
+  for (const version of [36, 37, 38]) {
+    spec.version = version
+    const { pages: _pages, ...read } = readWorldRoots(encodeWorldRoots(spec)),
+      { pages: _stated, ...stated } = spec
+    assert.deepEqual(read, stated, `version ${version}: every record, objects none`)
+  }
 })
 
 test('a binary past 4 GiB is named whole, its offsets in two words', () => {

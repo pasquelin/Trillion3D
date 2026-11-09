@@ -1,14 +1,15 @@
 //! The `hashSet` main grid's HLOD settings: each HLOD level's grid (`hlodGrids`), the HLOD layers
 //! that have grids on it (`hlodLayers`), and the grids of their own some of them stream on
 //! (`hlodLayerGrids`, the reference's HLOD setups of a partition: `FRuntimePartitionHLODSetup`,
-//! each naming the layers it includes and its own partition). A size left out is its level's.
+//! each naming the layers it includes and its own partition). A size left out is its level's,
+//! else the layer's own (`hlod/grids.rs`, `loose_sizes`).
 use super::super::name_match::present;
 use super::super::reader::Reader;
 use super::super::*;
 use super::settings::LooseSettings;
 
 /// A grid of HLOD layers' own (`hlodLayerGrids`): the names of the layers it streams and its cell
-/// side and loading range, each its level's grid's where `None`.
+/// side and loading range, each its level's, else the layer's own, where `None`.
 #[derive(Clone, Debug)]
 pub(crate) struct LayerGrid {
     pub layers: Vec<String>,
