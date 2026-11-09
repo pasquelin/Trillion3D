@@ -1,6 +1,7 @@
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { advanceMixers } from '../../../../../sdk-core/src/world/animation/mixer.ts'
+import { advanceSequences } from '../../../../../sdk-core/src/world/animation/sequenceSteps.ts'
 import { frameStart } from '../../../frame/scheduling.ts'
 import { createLoopPace } from '../../../frame/loopPace.ts'
 import { createFrameGrid } from './frameGrid.ts'
@@ -172,7 +173,8 @@ function prepare(state: FramesState, seconds: number) {
 /**
  * The work ahead of a frame, whoever leads it, in this order: the physics' time is set to the
  * frame's, the controller steps the camera unless the page took the step or leads the frame
- * (`null`) — a character it moves is drawn at that time —, the scene's clips advance, the
+ * (`null`) — a character it moves is drawn at that time —, the playing sequences move their head
+ * and write their tracks (an animation track's clip times among them), the scene's clips advance, the
  * physics draws its bodies and is owed the same seconds, the early hooks run. What they move
  * is written to the engine after them, so it is drawn in this frame. A clip that advanced or a
  * body that moved is noted as a cause of the image (`stampCause`).
@@ -187,7 +189,8 @@ function step(
   const seconds = advance(state)
   physics?.time(seconds)
   if (controls?.autoUpdate) controls.update(seconds)
-  const playing = advanceMixers(scene, seconds)
+  const sequenced = advanceSequences(scene, seconds)
+  const playing = advanceMixers(scene, seconds) || sequenced
   const moving = physics?.frame() ?? false
   if (playing) stampCause(state.why, CAUSE.animation)
   if (moving) stampCause(state.why, CAUSE.physics)

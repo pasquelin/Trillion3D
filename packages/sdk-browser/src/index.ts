@@ -28,14 +28,9 @@ export {
 export { light, Light, type LightParameters } from '../../sdk-core/src/world/light/light.ts'
 export * from '../../sdk-core/src/world/effect/index.ts'
 export * from '../../sdk-core/src/world/camera/index.ts'
-export type {
-  Clip,
-  Track,
-  TrackBinding,
-  TrackKind,
-} from '../../sdk-core/src/world/animation/clip.ts'
-export { Action, Mixer, advanceMixers } from '../../sdk-core/src/world/animation/mixer.ts'
-export { animation } from '../../sdk-core/src/world/animation/family.ts'
+export * from './api/animationExports.ts'
+// The page's `camera`, the cine camera's with it, over the core's exported above.
+export { camera } from './api/cinematicsFamily.ts'
 export { Skeleton } from '../../sdk-core/src/world/animation/skeleton.ts'
 export type { WindOptions } from '../../sdk-core/src/world/animation/wind.ts'
 export * from '../../sdk-core/src/world/constants/index.ts'
