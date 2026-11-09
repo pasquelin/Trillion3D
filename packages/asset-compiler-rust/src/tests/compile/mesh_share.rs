@@ -1,26 +1,26 @@
 //! Meshes of identical content are shared before the cook: the bytes decide, not the names, and
 //! one differing bit keeps two meshes apart; a name counts only where a rule of the job tells it
-//! from the other.
+//! from the other, and a node only where the job settles its mesh apart.
 use super::*;
-use crate::compiler::args::name_match::NameMatch;
-use crate::compiler::source::mesh_share::{mesh_rules, share_identical_meshes};
+use crate::compiler::source::mesh_share::{share_identical_meshes, told};
 use crate::plugins::scene::convert::f32_bytes;
 
 const TRIANGLE: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
 
 /// A scene of two meshes, `rock` and `rock.001`, one node each, whose positions are `first` then
 /// `second` (three vertices each, tightly packed), changed by `tweak`; the mesh each node names
-/// once shared by a job no rule of which names a mesh.
+/// once shared by a job with no rule.
 fn shared(first: &[f32], second: &[f32], tweak: impl FnOnce(&mut Value)) -> Vec<u64> {
-    shared_under(first, second, tweak, &[])
+    let o = options(PathBuf::new(), PathBuf::new());
+    shared_under(first, second, tweak, &o)
 }
 
-/// `shared`, under the rules naming meshes `rules`.
+/// `shared`, under the rules of job `o`.
 fn shared_under(
     first: &[f32],
     second: &[f32],
     tweak: impl FnOnce(&mut Value),
-    rules: &[&NameMatch],
+    o: &Options,
 ) -> Vec<u64> {
     let bin = [f32_bytes(first), f32_bytes(second)].concat();
     let view = |at: usize| json!({"buffer":0,"byteOffset":at,"byteLength":36});
@@ -32,7 +32,8 @@ fn shared_under(
         "meshes":[mesh("rock", 0), mesh("rock.001", 1)], "nodes":[{"mesh":0},{"mesh":1}],
     });
     tweak(&mut g);
-    share_identical_meshes(&mut g, &bin, rules);
+    let told = told(o, &g).expect("the job reads");
+    share_identical_meshes(&mut g, &bin, &told);
     let nodes = g["nodes"].as_array().expect("nodes");
     nodes.iter().filter_map(|n| n["mesh"].as_u64()).collect()
 }
@@ -183,9 +184,60 @@ fn a_rule_telling_two_names_apart_keeps_their_copies_apart() {
         for (option, naming) in cases {
             let mut o = options(PathBuf::new(), PathBuf::new());
             naming(&mut o);
-            let rules = mesh_rules(&o).expect(option);
-            let nodes = shared_under(&TRIANGLE, &TRIANGLE, |_| {}, &rules);
+            let nodes = shared_under(&TRIANGLE, &TRIANGLE, |_| {}, &o);
             assert_eq!(nodes, expected, "{option}");
+        }
+    }
+}
+
+/// A mesh build rule of objects `rule` for the job `o`.
+fn build(o: &mut Options, rule: Value) {
+    o.mesh_build = MeshBuildOptions::read(Some(&json!({"objects": [rule]})));
+}
+
+// Behaviour: what the job settles of a mesh from the nodes drawing it — its build, its
+// voxelization — keeps two copies apart where it differs, whatever names the node: a rule naming
+// Hero alone, by its name, its rank or its extras, keeps Hero's copy from Extra's; a rule naming
+// both nodes, or neither, shares them as ever.
+#[test]
+fn a_rule_settling_one_node_s_copy_alone_keeps_the_copies_apart() {
+    let named = |g: &mut Value| {
+        g["nodes"][0] = json!({"mesh": 0, "name": "Hero", "extras": {"hero": true}});
+        g["nodes"][1] = json!({"mesh": 1, "name": "Extra"});
+    };
+    let alike: [(&str, Naming); 2] = [
+        ("both nodes", |o| {
+            let both = json!({"node": {"regex": "^(Hero|Extra)$"}});
+            build(o, json!({"match": both, "storedTangents": true}))
+        }),
+        ("no node", |o| {
+            build(o, json!({"match": "Nobody", "storedTangents": true}))
+        }),
+    ];
+    let apart: [(&str, Naming); 4] = [
+        ("built by its name", |o| {
+            build(o, json!({"match": "Hero", "storedTangents": true}))
+        }),
+        ("built by its rank", |o| {
+            build(o, json!({"match": {"index": 0}, "storedTangents": true}))
+        }),
+        ("built by its extras", |o| {
+            let extras = json!({"extras": {"hero": true}});
+            build(o, json!({"match": extras, "storedTangents": true}))
+        }),
+        ("voxelized by its name", |o| {
+            o.voxelize = VoxelizeOptions::read(Some(&json!("Hero")))
+        }),
+    ];
+    for (expected, cases) in [([0, 0], &alike[..]), ([0, 1], &apart[..])] {
+        for (option, naming) in cases {
+            let mut o = options(PathBuf::new(), PathBuf::new());
+            naming(&mut o);
+            assert_eq!(
+                shared_under(&TRIANGLE, &TRIANGLE, named, &o),
+                expected,
+                "{option}"
+            );
         }
     }
 }

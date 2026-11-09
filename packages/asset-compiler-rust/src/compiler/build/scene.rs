@@ -126,8 +126,8 @@ pub(super) fn pick(
     bin: &[u8],
     strands: &[crate::hair_strands::Carried],
 ) -> Result<Picked> {
-    let rules = mesh_share::mesh_rules(o)?;
-    let shared_nodes = mesh_share::share_identical_meshes(g, bin, &rules);
+    let told = mesh_share::told(o, g)?;
+    let shared_nodes = mesh_share::share_identical_meshes(g, bin, &told);
     nodes::check_acyclic(g)?;
     let (scene_nodes, hidden) = nodes::scene_nodes(g)?;
     let select::NodeSelection {
