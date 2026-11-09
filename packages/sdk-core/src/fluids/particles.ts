@@ -35,7 +35,7 @@ export interface ParticlePoolSpec {
    *  frame's rate past it is dropped (`dropped`). */
   emitPerFrame?: number
   /** Where the particles live: `world`, left where they were born when the emitter moves; `local`,
-   *  carried with the emitter's place and turn. @defaultValue 'world' */
+   *  carried with the emitter's place and turn. @defaultValue "world" */
   space?: 'world' | 'local'
 }
 

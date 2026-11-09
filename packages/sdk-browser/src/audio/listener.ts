@@ -46,8 +46,8 @@ export class WorldListener {
   }
 
   /** The node whose place and turn the sounds are heard from — a character's head while the camera
-   *  follows it from behind —, `null` for the world's camera. Its `-z` is ahead, its `+y` up.
-   *  @defaultValue null, the world's camera */
+   *  follows it from behind —, `null`, the default, for the world's camera. Its `-z` is ahead, its
+   *  `+y` up. @defaultValue null */
   get node() {
     return this.state.node
   }
@@ -103,8 +103,8 @@ export class WorldListener {
     this.write('hrtf', on)
   }
   /** The world's sound clock, in seconds: the audio hardware's time since the world's first sound,
-   *  times `timeScale`, still while `paused`. A sequence's head may run on it. Read only.
-   *  @defaultValue 0, before any sound */
+   *  times `timeScale`, still while `paused`. A sequence's head may run on it. Read only; 0 before
+   *  any sound. @defaultValue 0 */
   get time() {
     return this.audio?.time() ?? 0
   }

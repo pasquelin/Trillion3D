@@ -33,8 +33,16 @@ const vector = (
   ...(value ? { default: value } : {}),
   description,
 })
-const color = (description: string, value: readonly number[]) =>
-  vector(`${description} Linear red, green, blue and opacity.`, value, 4)
+/** Four linear numbers, red, green, blue and opacity: a colour a person picks (`format: 'color'`),
+ *  or a factor on one, a scale per channel no picker holds (`format: 'linear-rgb'`). */
+const color = (
+  description: string,
+  value: readonly number[],
+  format: 'color' | 'linear-rgb' = 'color',
+): JsonSchemaProperty => ({
+  ...vector(`${description} Linear red, green, blue and opacity.`, value, 4),
+  format,
+})
 /** A number, or the `[min, max]` range one is drawn from. */
 const range = (description: string, value: number, minimum?: number): JsonSchemaProperty => ({
   anyOf: [
@@ -184,6 +192,7 @@ export const PARTICLE_EMITTER_SCHEMA = object(
     fade: color(
       'What the colour is multiplied by at death, linearly from birth, without a colour curve.',
       [1, 1, 1, 1],
+      'linear-rgb',
     ),
     softness: {
       type: 'number',
@@ -221,7 +230,7 @@ export const PARTICLE_EMITTER_SCHEMA = object(
     inheritVelocity: number('The share of the emitter’s own velocity a newborn takes.', 0),
     colorOverLife: curve(
       'Its colour and opacity multiplied over its life.',
-      color('The factor.', [1, 1, 1, 1]),
+      color('The factor.', [1, 1, 1, 1], 'linear-rgb'),
     ),
     sizeOverLife: curve('Its size multiplied over its life.', number('The factor.', 1)),
     spinOverLife: curve('Its spin multiplied over its life.', number('The factor.', 1)),

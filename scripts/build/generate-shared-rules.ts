@@ -12,7 +12,9 @@
 // layout numbers of the manifest's binary, which the
 // compiler writes (`shared-rules/formats.ts`). The material graph's node sentences, the
 // documentation of the calls that add them, go into the LLM kit's table of the nodes
-// (`shared-rules/materialNodes.ts`). The printer reads the source's own syntax tree and keeps
+// (`shared-rules/materialNodes.ts`); the defaults of the objects' fields a form draws, read off a
+// fresh object of each kind, into its table of the objects' defaults (`shared-rules/objectDefaults.ts`).
+// The printer reads the source's own syntax tree and keeps
 // every operation in its order, so each language computes what the source writes, operand for
 // operand. `--check` (a gate of `pnpm run validate`) fails when a printed file is not what its
 // source prints today.
@@ -32,6 +34,7 @@ import { lightmapBakeAbiRust } from './shared-rules/lightmapBake.ts'
 import { materialNodeDescriptionsTs } from './shared-rules/materialNodes.ts'
 import { meshAbiRust } from './shared-rules/meshAbi.ts'
 import { meshCardsAbiRust } from './shared-rules/meshCards.ts'
+import { objectDefaultsTs } from './shared-rules/objectDefaults.ts'
 import { physicsLayoutHeader } from './shared-rules/layout.ts'
 import { physicsCookRulesRust } from './shared-rules/physicsCook.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
@@ -79,6 +82,7 @@ const outputs: Record<string, () => string> = {
   'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/frame.wgsl': bakeFrameWgsl,
   'packages/sdk-browser/src/session/host/familyLoadFailedId.ts': familyLoadFailedId,
   'packages/sdk-core/src/llm/materialNodeDescriptions.ts': materialNodeDescriptionsTs,
+  'packages/sdk-core/src/llm/objectDefaultsSchema.ts': objectDefaultsTs,
 }
 
 const stale: string[] = []

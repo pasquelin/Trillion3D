@@ -182,7 +182,7 @@ export interface ParticleForces {
 
 /** A volume a particle dies in. */
 export interface ParticleKillVolume {
-  /** @defaultValue 'box' */
+  /** @defaultValue "box" */
   kind?: 'box' | 'sphere'
   /** Its centre from the emitter, in the emitter's frame. @defaultValue [0, 0, 0] */
   center?: ParticleVector

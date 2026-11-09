@@ -31,15 +31,15 @@ export interface OverlapOptions {
    * The channel the query is in and the answers it gives to channels, as a body has them
    * (`CollisionOptions`): the query meets a body by the lesser of what each answers to the other's
    * channel — both `block`, the body blocks the query; either `overlap`, it overlaps it; either
-   * `ignore`, it is not met. A body that takes part in no query is never met.
-   * @defaultValue { objectType: 'visibility', responses: every channel blocked }
+   * `ignore`, it is not met. A body that takes part in no query is never met. Left out, the
+   * visibility channel, every channel blocked.
    */
   channel?: Pick<CollisionOptions, 'objectType' | 'responses'>
   /** Seek the bodies of these object types, whatever they answer: every one met blocks. Takes the
    *  place of `channel`. */
   objectTypes?: readonly (CollisionChannel | number)[]
   /** `multi` lists every body met; `any` stops at the first met; `blocking` at the first that
-   *  blocks. @defaultValue 'multi' */
+   *  blocks. @defaultValue "multi" */
   mode?: 'multi' | 'any' | 'blocking'
   /** A body the query passes through: the asker's own. */
   ignore?: Object3D

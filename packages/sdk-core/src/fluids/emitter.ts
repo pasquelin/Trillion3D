@@ -49,7 +49,7 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   orientation?: readonly [number, number, number, number]
   /** Metres per second squared on every live particle, in the world; gravity by default. */
   acceleration?: ParticleVector
-  /** How the particles blend. @defaultValue 'additive' */
+  /** How the particles blend. @defaultValue "additive" */
   blend?: ParticleBlend
   /** What the colour and the opacity are multiplied by at death, from 1 at birth, linearly with the
    *  age, where no `colorOverLife` is given. @defaultValue [1, 1, 1, 1] */
@@ -59,7 +59,7 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   softness?: number
   /** The pass of the image the particles are drawn in (`Material.translucencyPass`); after the depth
    *  of field, apart from the scene, by default; `'afterMotionBlur'` lays them over the image after
-   *  the temporal anti-aliasing and the motion blur. @defaultValue 'afterDepthOfField' */
+   *  the temporal anti-aliasing and the motion blur. @defaultValue "afterDepthOfField" */
   translucencyPass?: TranslucencyPass
   /** A volume the particles die in. */
   killVolume?: ParticleKillVolume

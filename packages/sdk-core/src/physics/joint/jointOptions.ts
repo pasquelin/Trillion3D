@@ -24,7 +24,8 @@ export type SixDofAxis = 'x' | 'y' | 'z' | 'turnX' | 'turnY' | 'turnZ'
 export interface JointLimits {
   /** A hinge's from −π to 0, a slider's 0 or below; a swing-twist's twist from −π. */ min?: number
   /** A hinge's from 0 to π, a slider's 0 or above; a swing-twist's twist up to π. */ max?: number
-  /** A swing-twist's cone: how far its `axis` swings, a half angle up to π. @defaultValue π */
+  /** A swing-twist's cone: how far its `axis` swings, a half angle up to π, π by default.
+   *  @defaultValue 3.141592653589793 */
   swing?: number
 }
 
@@ -35,21 +36,22 @@ export interface JointMotor {
   mode: 'velocity' | 'position'
   /** The velocity or the position to reach. */ target: number
   /** N·m for a turn, N for a slide; left out, no bound. */ maxForce?: number
-  /** A six-DOF's axis it drives. @defaultValue 'x' */ axis?: SixDofAxis
+  /** A six-DOF's axis it drives. @defaultValue "x" */ axis?: SixDofAxis
 }
 
 /** What `joint.*` accepts. Points and axes are in the world, read when the joint is first made. */
 export interface JointOptions {
   /** Where the bodies connect: the hinge's pin, the ball of a point joint, the end of a distance
-   *  or of a pulley's rope on `a`. @defaultValue a's position */
+   *  or of a pulley's rope on `a`; left out, a's position. */
   anchor?: Vec3Input
-  /** The end of a distance or of a pulley's rope on `b`. @defaultValue b's position, or `anchor`
-   *  with the world */
+  /** The end of a distance or of a pulley's rope on `b`; left out, b's position, or `anchor` with
+   *  the world. */
   anchorB?: Vec3Input
   /** A hinge's pin, a slider's rail, a cone's or a swing-twist's middle, a six-DOF's `x`, a
-   *  gear's or a pinion's pin (`a`). @defaultValue [0, 1, 0]; a six-DOF's [1, 0, 0] */
+   *  gear's or a pinion's pin (`a`); up by default, a six-DOF's `[1, 0, 0]`.
+   *  @defaultValue [0, 1, 0] */
   axis?: Vec3Input
-  /** A gear's pin on `b`, a rack's rail (`b`). @defaultValue `axis` */
+  /** A gear's pin on `b`, a rack's rail (`b`); left out, `axis`. */
   axisB?: Vec3Input
   /** Hinge, slider, distance, cone, swing-twist and pulley: how far it moves. A distance's
    *  default is its length, a pulley's rope from 0 to its length. */

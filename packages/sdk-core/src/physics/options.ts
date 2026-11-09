@@ -35,9 +35,9 @@ export type PhysicsPart = PhysicsPrimitive & {
 
 /** What `obj.physics` accepts beyond its three words. */
 export interface PhysicsBodyOptions {
-  /** How the body moves. @defaultValue 'dynamic' */
+  /** How the body moves. @defaultValue "dynamic" */
   type?: PhysicsType
-  /** Mass in kilograms. @defaultValue the material's density times the shape's volume */
+  /** Mass in kilograms; unset, the material's density times the shape's volume. @defaultValue null */
   mass?: number
   /** The collision shape; left out, inferred from the geometry. */
   shape?: PhysicsShape
@@ -61,17 +61,19 @@ export interface PhysicsBodyOptions {
   /** Debris: meets the static world only, and is simulated only in range and in view. Capped by
    *  `budget.physics.decorative`. @defaultValue false */
   decorative?: boolean
-  /** Overrides the material's friction, 0 and up. @defaultValue the material's, else 0.7 */
+  /** Overrides the material's friction, 0 and up; unset, the material's, else 0.7.
+   *  @defaultValue null */
   friction?: number
-  /** Overrides the material's restitution (bounciness), 0 to 1. @defaultValue the material's,
-   *  else 0.3 */
+  /** Overrides the material's restitution (bounciness), 0 to 1; unset, the material's, else 0.3.
+   *  @defaultValue null */
   restitution?: number
   /** How much of its speed the body loses by itself, per second, as air and rolling do:
    *  `dv/dt = −c·v`, 0 and up, linear and angular apart; 0 keeps every bit. Set when the body is
-   *  made: set `obj.physics` again to change it. @defaultValue { linear: 0.01, angular: 0 } */
+   *  made: set `obj.physics` again to change it. @defaultValue {"linear": 0.01, "angular": 0} */
   damping?: { linear?: number; angular?: number }
   /** Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the
-   *  body is made. @defaultValue 20π, ten turns a second (Unreal's 3,600°/s) */
+   *  body is made. 20π by default, ten turns a second (Unreal's 3,600°/s).
+   *  @defaultValue 62.83185307179586 */
   maxAngularVelocity?: number
   /**
    * A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the

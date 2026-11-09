@@ -21,8 +21,7 @@ export interface SoftBodyCommon extends Pick<
   'friction' | 'restitution' | 'gravityScale'
 > {
   /** The share of its vertices' speed lost per second, `dv/dt = −c·v`, 0 and up. Left out,
-   *  `SOFT_DAMPING`: a hundredth of it each step of 60 Hz, 0.603.
-   *  @defaultValue { linear: SOFT_DAMPING } */
+   *  `SOFT_DAMPING`: a hundredth of it each step of 60 Hz, 0.603. */
   damping?: { linear?: number }
   /** Indices of the geometry's vertices held where they are: a flag's pole, a rope's hook.
    *  @defaultValue [] */
@@ -37,8 +36,7 @@ export interface SoftBodyCommon extends Pick<
    *  or a volume's fold is never stiffer than the solver resolves in a substep — the compliance of
    *  the four vertices it moves, `h²·Σ wᵢ|∇Cᵢ|²`: 7 to 80 for cotton in 6 cm squares —; stiffer,
    *  it is held at that, which would otherwise add energy (a stiff flag with little air flapping
-   *  for ever).
-   *  @defaultValue Infinity */
+   *  for ever). Left out, `Infinity`. */
   bend?: number
 }
 /** A volume's options: a closed mesh held up by the gas inside. */

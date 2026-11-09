@@ -28,7 +28,7 @@ export interface MaterialParameters {
   /** A volume material that gives only its emissive light, no scattering. */
   emissiveOnly?: boolean
   /** A post-process material's place in the image (`material.postProcess`): ahead of or after the depth of field, on the translucency
-   *  after it, on the reflections' input, before the bloom, in the place of the tone mapper, or after it. @defaultValue 'sceneColorAfterTonemapping' */
+   *  after it, on the reflections' input, before the bloom, in the place of the tone mapper, or after it. @defaultValue "sceneColorAfterTonemapping" */
   blendableLocation?: BlendableLocation
   /** The order of the post-process materials that share a location: the lower runs first, equal ones in the order they were added. @defaultValue 0 */
   blendablePriority?: number
@@ -42,7 +42,7 @@ export interface MaterialParameters {
   /** Whether a post-process material draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue` (it needs
    *  `customDepth` 3). @defaultValue false */
   enableStencilTest?: boolean
-  /** The comparison of the stencil test: the pixel stays where `stencilRefValue` compared so to its custom stencil holds. @defaultValue 'less' */
+  /** The comparison of the stencil test: the pixel stays where `stencilRefValue` compared so to its custom stencil holds. @defaultValue "less" */
   stencilCompare?: StencilCompare
   /** The value the custom stencil is compared to, 0 to 255. @defaultValue 0 */
   stencilRefValue?: number
@@ -83,14 +83,15 @@ export interface MaterialParameters {
    *  (see `SubsurfaceProfile`: `scatterRadius`, `subsurfaceColor`, `falloffColor`, `boundaryColorBleed`, `extinctionScale`,
    *  `scatteringDistribution`, `normalScale`, `ior`, `roughness0`, `roughness1`, `lobeMix`, `surfaceAlbedo`, `meanFreePathColor`,
    *  `meanFreePathDistance`, `worldUnitScale`, `tint`, `transmissionTintColor`, `distanceScale`, `burley`, `meanFreePath`,
-   *  `implementation`); the fields it leaves out are the default skin's. @defaultValue the default skin's */
+   *  `implementation`); the fields it leaves out are the default skin's, and a surface that names
+   *  none wears the default skin. */
   subsurfaceProfile?: SubsurfaceProfileInput | null
   /** The toon profile of a `toon` surface (`material.meshToon`): the ramps that turn the light into bands, the images that offset them, the shadow's
    *  hatching and the share of the indirect light kept (see `ToonProfile`: `diffuseRamp`, `diffuseRampOffsetTexture`, `diffuseRampOffsetStrength`,
    *  `diffuseRampOffsetSize`, `specularRamp`, `specularRampOffsetTexture`, `specularRampOffsetStrength`, `specularRampOffsetSize`,
    *  `shadowHatchingPatternDistributionRamp`, `shadowHatchingPatternTexture`, `shadowHatchingPatternSize`, `shadowHatchingPatternStrength`,
    *  `diffuseIndirectScale`, `diffuseRampIncludesShadow`); the fields it leaves out are the default profile's.
-   *  A surface that names none wears the default profile. @defaultValue the default profile */
+   *  A surface that names none wears the default profile. */
   toonProfile?: ToonProfileInput | null
   /** How much light passes through, like glass: 0 to 1. */
   transmission?: number
@@ -110,7 +111,7 @@ export interface MaterialParameters {
   clearcoatRoughness?: number
   /** Switches the cloth shading model on above 0, like velvet or woven fabric: the specular lobe turns toward a soft fuzz (`sheenColor`) by the cloth amount (`sheenRoughness`), and the fuzz joins the diffuse colour of the indirect light. A clear coat or a transmission takes the surface first and leaves no cloth; the cloth model has no anisotropy. @defaultValue 0 */
   sheen?: number
-  /** The colour of the cloth's fuzz. @defaultValue black */
+  /** The colour of the cloth's fuzz, black by default. @defaultValue [0, 0, 0] */
   sheenColor?: ColorInput
   /** The cloth amount, 0 (the standard specular lobe) to 1 (the fuzz lobe alone): the cloth model needs it above 0 to show. @defaultValue 0 */
   sheenRoughness?: number
@@ -118,7 +119,7 @@ export interface MaterialParameters {
   sheenColorMap?: Texture | null
   /** Multiplies the cloth amount by the alpha channel of an image. */
   sheenRoughnessMap?: Texture | null
-  /** The specular input of the surface's dielectric, 0 to 1: its reflectance at normal incidence is 0.08 of it, so 0.5 (the value of a surface that declares none) gives the usual 4%, 1 gives 8% and 0 no highlight. A glTF material's `KHR_materials_specular` factor is written as it is declared. Metal ignores it. @defaultValue undeclared, 0.5 */
+  /** The specular input of the surface's dielectric, 0 to 1: its reflectance at normal incidence is 0.08 of it, so 0.5 (the value of a surface that declares none) gives the usual 4%, 1 gives 8% and 0 no highlight. A glTF material's `KHR_materials_specular` factor is written as it is declared. Metal ignores it. @defaultValue 0.5 */
   specularIntensity?: number
   /** Multiplies `specularIntensity` by the alpha channel of an image. */
   specularIntensityMap?: Texture | null
@@ -188,8 +189,8 @@ export interface MaterialParameters {
   displacementCenter?: number
   /** Where the displacement fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd`, which must be the smaller; both left out, it never fades. */ displacementFadeStart?: number
   /** See `displacementFadeStart`. */ displacementFadeEnd?: number
-  /** How the lights light a see-through surface: `'forward'`, each light evaluated for the pixel; `'volume'`, `'volumetric'` or `'volumetricNonDirectional'`, read from the translucency lighting volume (`translucencyVolume`), as a surface, as a medium, or as a medium with no direction. @defaultValue 'volumetricNonDirectional' */ translucencyLighting?: TranslucencyLighting
-  /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'`, apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue 'afterDepthOfField' */ translucencyPass?: TranslucencyPass
+  /** How the lights light a see-through surface: `'forward'`, each light evaluated for the pixel; `'volume'`, `'volumetric'` or `'volumetricNonDirectional'`, read from the translucency lighting volume (`translucencyVolume`), as a surface, as a medium, or as a medium with no direction. @defaultValue "volumetricNonDirectional" */ translucencyLighting?: TranslucencyLighting
+  /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'`, apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue "afterDepthOfField" */ translucencyPass?: TranslucencyPass
   /** Whether the shadow of a point, spot or rectangle light reaches a see-through surface even where the project switch `shadowTranslucentLocalLights` is off; it is read as `translucentLocalLightShadowQuality` says. @defaultValue false */ translucentLocalLightShadow?: boolean
   /** How a see-through surface reads the shadow of the local lights that reach it, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the light's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). The lights are shadowed at all where `translucentLocalLightShadow` or the project switch `shadowTranslucentLocalLights` says so. @defaultValue 0 */ translucentLocalLightShadowQuality?: number
   /** How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Left unset, a transmissive surface takes the trace, a blended one the sample. */ translucentDirectionalLightShadowQuality?: number

@@ -141,16 +141,16 @@ export type CollisionProfileName = keyof typeof COLLISION_PROFILES
 
 /** A body's collision, as `obj.physics` takes it: a profile, then what differs from it. */
 export interface CollisionOptions {
-  /** A profile to start from. @defaultValue by the body: `BlockAll` when it is static,
-   *  `PhysicsActor` when it is dynamic, `BlockAllDynamic` when it is kinematic. */
+  /** A profile to start from; left out, by the body: `BlockAll` when it is static, `PhysicsActor`
+   *  when it is dynamic, `BlockAllDynamic` when it is kinematic. */
   profile?: CollisionProfileName
-  /** The channel the body is: what the others answer to. @defaultValue the profile's */
+  /** The channel the body is: what the others answer to; left out, the profile's. */
   objectType?: CollisionChannel | number
   /** What the body answers to channels, over the profile's; a channel is a name or its number. */
   responses?:
     Partial<Record<CollisionChannel, CollisionResponse>> | Record<number, CollisionResponse>
-  /** Whether the body takes part in the simulation, in the queries, in both or in neither.
-   *  @defaultValue the profile's */
+  /** Whether the body takes part in the simulation, in the queries, in both or in neither; left
+   *  out, the profile's. */
   enabled?: CollisionEnabled
 }
 

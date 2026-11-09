@@ -49,6 +49,13 @@ const SUN_INDEX = new WeakMap<Light, AtmosphereSunIndex>()
 /** The lights set against their kind's default `shadowsFog`. */
 const FOG_SHADOW = new WeakMap<Light, boolean>()
 
+/** What a light says of the fields every node has, where its default is its own. */
+export interface Light {
+  /** Whether the light casts shadows: on unless set `false`. @defaultValue true */
+  get castShadow(): boolean
+  set castShadow(value: boolean)
+}
+
 /**
  * A light placed in the scene. Its numbers are accessors: a write reaches the world's light
  * store at once. Directional and spot lights aim at `target`, a node of its own that the page
@@ -59,10 +66,10 @@ export class Light extends Object3D {
   get isLight(): true {
     return true
   }
-  /** The light's colour; change it in place with `set`, or announce channels written straight
-   *  with `needsUpdate = true`. @defaultValue white, `0xffffff` */
+  /** The light's colour, white by default; change it in place with `set`, or announce channels
+   *  written straight with `needsUpdate = true`. @defaultValue [1, 1, 1] */
   readonly color: Color
-  /** A hemisphere light's colour from below. @defaultValue black, `0x000000` */
+  /** A hemisphere light's colour from below, black by default. @defaultValue [0, 0, 0] */
   readonly groundColor: Color
   /** The node a directional or spot light shines at; move it to aim the light. */
   readonly target = new Object3D()
@@ -74,35 +81,34 @@ export class Light extends Object3D {
    *  10 lux for a directional light, 5000 unitless for a lamp, the light of 8 candelas written in
    *  its unit (`defaultIntensityOf`: an EV of 3, 8 candelas over its area in nits), 1 for the
    *  others.
-   *  @defaultValue 10 lux for a directional light; for a point, spot or rectangle light 5000
-   *  unitless, or 8 candelas in its other `intensityUnits`; 1 for the others */
+   *  @defaultValue 5000 */
   declare intensity: number
   /** The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`):
    *  `'unitless'` by default; any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches
    *  the world at once and keeps the number: the light's strength changes with it.
-   *  @defaultValue 'unitless' */
+   *  @defaultValue "unitless" */
   declare intensityUnits: LightUnits
-  /** How far a point or spot light reaches; 0 means no limit. @defaultValue 0, no limit */
+  /** How far a point or spot light reaches; 0, the default, means no limit. @defaultValue 0 */
   declare distance: number
   /** Half the opening of a spot light's inner cone, in radians, where the light is whole; 0 by
    *  default, the light fades across the whole cone. Held a milliradian short of the outer cone.
    *  @defaultValue 0 */
   declare innerConeAngle: number
   /** Half the opening of a spot light's outer cone, in radians, where the light fades to nothing;
-   *  44° by default. @defaultValue 44°, in radians */
+   *  44° by default. @defaultValue 0.767944870877505 */
   declare outerConeAngle: number
   /** Width of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 */
   declare width: number
   /** Height of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 */
   declare height: number
-  /** Radius of the emitting sphere; `emitterRadius` in the engine's store.
-   *  @defaultValue 0, a point */
+  /** Radius of the emitting sphere, 0 by default, a point; `emitterRadius` in the engine's store.
+   *  @defaultValue 0 */
   declare radius: number
-  /** Length of the tube along the light's local y, in metres; `emitterLength` in the store.
-   *  @defaultValue 0, a sphere or a point */
+  /** Length of the tube along the light's local y, in metres, 0 by default, a sphere or a point;
+   *  `emitterLength` in the store. @defaultValue 0 */
   declare tubeLength: number
-  /** Soft radius of the source, in metres; `emitterSoftRadius` in the store.
-   *  @defaultValue 0, none */
+  /** Soft radius of the source, in metres, none by default; `emitterSoftRadius` in the store.
+   *  @defaultValue 0 */
   declare softRadius: number
   /** The exponent of a point or spot light's fall-off where `inverseSquared` is off; 8.
    *  @defaultValue 8 */
@@ -116,14 +122,14 @@ export class Light extends Object3D {
    *  @defaultValue 0 */
   declare inverseExposureBlend: number
   /** Point, spot and rect only: the distance from a perspective view, in metres, past which the light is left out of the image, its lighting and
-   *  its shadow (`SceneLight.maxDrawDistance`); 0, no limit. @defaultValue 0, no limit */
+   *  its shadow (`SceneLight.maxDrawDistance`); 0, the default, no limit. @defaultValue 0 */
   declare maxDrawDistance: number
   /** Whether a point or spot light falls off as the inverse square of the distance, windowed by its
    *  `distance`; `true` by default. A write reaches the world at once. @defaultValue true */
   declare inverseSquared: boolean
   /** Angular radius of a directional light's disk, in radians: its soft shadow's size; 0 gives hard
-   *  shadows. A sun defaults to the solar disk (`LIGHT_SETTINGS.sunAngularRadius`).
-   *  @defaultValue the solar disk's, 0.5357° across, for a directional light; 0 for the others */
+   *  shadows. A sun defaults to the solar disk, 0.5357° across (`LIGHT_SETTINGS.sunAngularRadius`),
+   *  every other kind to 0. @defaultValue 0 */
   declare angularRadius: number
   /** Directional only: the soft angle of the source's disk, in degrees from 0 up to 180 (`SceneLight.softAngle`); 0 by default.
    *  @defaultValue 0 */
@@ -202,6 +208,9 @@ export class Light extends Object3D {
 
   /** Which kind of light this is: `'point'`, `'spot'`, `'directional'`… */
   readonly kind: string
+  /** The kind of node, its light's kind and `Light`: `'pointLight'`, `'directionalLight'`…
+   *  @defaultValue "pointLight" */
+  declare type: string
   /** What its colours and its target's place call while it is in a world; made on its first entry. */
   declare private _heard?: () => void
   constructor(kind: string, p: LightParameters = {}) {
@@ -240,7 +249,7 @@ export class Light extends Object3D {
   /** How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow),
    *  `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully
    *  dynamic); `'stationary'` by default, every kind's. Any other value is refused
-   *  (`INVALID_SCENE_LIGHT`). A write reaches the world at once. @defaultValue 'stationary' */
+   *  (`INVALID_SCENE_LIGHT`). A write reaches the world at once. @defaultValue "stationary" */
   declare mobility: LightMobility
   /** Whether a directional light may be the sun of the sky module's atmosphere (`scene.sky`): of
    *  the lights that may, the brightest is; `true` by default. A write reaches the world at once.
@@ -262,12 +271,12 @@ export class Light extends Object3D {
     lightChanged(this)
   }
   /** Directional only: the colour the sun's disk in the sky is multiplied by, linear; white by
-   *  default. Change it in place with `set`. @defaultValue white */
+   *  default. Change it in place with `set`. @defaultValue [1, 1, 1] */
   get sunDiskTint(): Color {
     return tintOf(this)
   }
-  /** Whether the light's shadow also shadows the volumetric fog; a directional light's does.
-   *  @defaultValue true for a directional light, false for the others */
+  /** Whether the light's shadow also shadows the volumetric fog; a directional light's does by
+   *  default, the other kinds' do not. @defaultValue false */
   get shadowsFog() {
     return FOG_SHADOW.get(this) ?? this.kind === 'directional'
   }
@@ -327,8 +336,8 @@ export class Light extends Object3D {
     return this
   }
   /** `light.needsUpdate = true` after writing `sh` in place, or a colour's `r`, `g`, `b` straight:
-   *  the write is counted (`nodeWrites`), and the world and the scene watch read it again.
-   *  @defaultValue false: only a write of `true` is heard */
+   *  the write is counted (`nodeWrites`), and the world and the scene watch read it again. Only a
+   *  write of `true` is heard; it always reads `false`. @defaultValue false */
   set needsUpdate(_value: boolean) {
     lightChanged(this)
   }

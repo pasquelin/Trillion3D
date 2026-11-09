@@ -18,6 +18,14 @@ export type Primitive =
  *  (the engine's own surfaces tell nothing). */
 type Heard = { readonly _listeners?: Listeners }
 
+/** What a mesh says of the fields every node has, where its default is its own. */
+export interface Mesh<M extends object = Material> {
+  /** Whether the mesh casts shadows: on unless set `false`; set `false`, it still receives the
+   *  shadows of others. @defaultValue true */
+  get castShadow(): boolean
+  set castShadow(value: boolean)
+}
+
 /**
  * Shape and matter placed in the scene. Replacing either, or writing into either, reaches the
  * world: the geometry's and the material's changes are heard for as long as this mesh wears them.
@@ -28,6 +36,9 @@ export class Mesh<M extends object = Material> extends Object3D {
   get isMesh(): true {
     return true
   }
+  /** The kind of node: `'Mesh'`, or the primitive it reads its geometry as (`'points'`,
+   *  `'lineStrip'`…). @defaultValue "Mesh" */
+  declare type: string
   // Written only when a morph exists or a body is set: a mesh holds its shape and matter alone.
   /** The weight of each morph target, when the geometry declares any. */
   declare morphTargetInfluences?: number[]

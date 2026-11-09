@@ -4,8 +4,12 @@ export type {
   GeminiFunctionDeclaration,
   JsonSchemaObject,
   JsonSchemaProperty,
+  JsonValue,
   LlmToolFormat,
   McpToolDefinition,
+  ObjectDefault,
+  ObjectDefaultsSchema,
+  ObjectDefaultsType,
   OpenAiToolDefinition,
   Trillion3dTool,
 } from '../sdk-core/src/llm/types.ts'
@@ -32,6 +36,7 @@ export type {
   MaterialNodeSchema,
   MaterialOutputSchema,
 } from '../sdk-core/src/llm/materialGraphSchema.ts'
+export { OBJECT_DEFAULTS_SCHEMA } from '../sdk-core/src/llm/objectDefaultsSchema.ts'
 export { PARTICLE_EMITTER_SCHEMA } from '../sdk-core/src/llm/particleEmitterSchema.ts'
 export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'

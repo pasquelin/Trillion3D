@@ -144,8 +144,8 @@ export type MeshBuildSettings = {
   /** How far, on every axis, a skinned mesh's unit normals, tangents and bitangents may differ
    *  and be welded. @defaultValue 2e-5 */
   skinnedWeldNormal?: number
-  /** How far a skinned mesh's texture coordinates may differ and be welded.
-   *  @defaultValue 1/1024 */
+  /** How far a skinned mesh's texture coordinates may differ and be welded; 1/1024 by default.
+   *  @defaultValue 0.0009765625 */
   skinnedWeldTexture?: number
   /** How many rays are cast across each voxel of a voxelized mesh, a whole number of at least 0:
    *  at most `MAX_VOXEL_RAYS`, a count past 1 rounded up to a multiple of `VOXEL_RAY_PACKET`, 0 or
@@ -204,10 +204,10 @@ export type MeshBuildSettings = {
   displacementUvChannel?: number
   /** How the tessellation shares the vertex it adds on an edge: one for both sides unless a
    *  material or a texture coordinate differs across it (`seams`), or one a side
-   *  (`always-duplicate`). @defaultValue 'seams' */
+   *  (`always-duplicate`). @defaultValue "seams" */
   displacementEdgeSplit?: DisplacementEdgeSplit
   /** The position grid of the pages, cells of `2^-n` centimetre, a whole number from
-   *  `MIN_POSITION_PRECISION` to `MAX_POSITION_PRECISION`. @defaultValue the mesh's density */
+   *  `MIN_POSITION_PRECISION` to `MAX_POSITION_PRECISION`; left out, the mesh's density. */
   positionPrecision?: number
   /** The bits an axis of the octahedral normals, a whole number from 1 to
    *  `MAX_NORMAL_PRECISION`. @defaultValue 8 */

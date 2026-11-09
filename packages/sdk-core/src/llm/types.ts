@@ -17,10 +17,11 @@ export interface JsonSchemaProperty {
   enum?: readonly (string | number)[]
   /** The value when none is given. */
   default?: string | number | boolean | readonly number[]
-  /** What the value stands for beyond its type: `'color'`, an array of three numbers that is a
-   *  linear RGB colour a person picks, each channel 0 to 1, which a form draws as a colour picker;
-   *  `'linear-rgb'`, three linear per-channel quantities — a coefficient, a scale — each within its
-   *  items' bounds, which a form draws as numbers and never as a picker. */
+  /** What the value stands for beyond its type: `'color'`, an array of three numbers — four with
+   *  an opacity — that is a linear RGB colour a person picks, each channel 0 to 1, which a form
+   *  draws as a colour picker; `'linear-rgb'`, three linear per-channel quantities — four with an
+   *  opacity's —, a coefficient or a scale, each within its items' bounds, which a form draws as
+   *  numbers and never as a picker. */
   format?: 'color' | 'linear-rgb'
   /** Smallest value. */
   minimum?: number
@@ -98,4 +99,62 @@ export interface McpToolDefinition {
   description: string
   /** Its arguments. */
   inputSchema: JsonSchemaObject
+}
+
+/** A value as JSON writes it. */
+export type JsonValue =
+  null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue }
+
+/** A type whose fields `OBJECT_DEFAULTS_SCHEMA` gives the defaults of. */
+export type ObjectDefaultsType =
+  | 'Material'
+  | 'Light'
+  | 'Camera'
+  | 'Mesh'
+  | 'SplineMesh'
+  | 'PhysicsBodyOptions'
+  | 'WorldPhysicsOptions'
+  | 'Sound'
+  | 'SoundAttenuation'
+  | 'SoundConcurrency'
+  | 'SoundReverb'
+  | 'SoundAmbientZone'
+  | 'AudioVolume'
+  | 'WorldListener'
+  | 'SoundClassMix'
+
+/** One default of `OBJECT_DEFAULTS_SCHEMA`: what `field` of a fresh `type` of `kind` holds. */
+export interface ObjectDefault {
+  /** The type the field belongs to, as it is declared. */
+  readonly type: ObjectDefaultsType
+  /** The kind this default is that of; absent, the type's plain kind's, which is every kind's but
+   *  where a row of that kind says otherwise. */
+  readonly kind?: string
+  /** The field, as the type names it. */
+  readonly field: string
+  /**
+   * The value, in the field's own unit as the field takes it — radians stay radians, metres
+   * metres —; a colour (`format`) as its linear `[r, g, b]`, which `Color.set` takes. `null` where
+   * the fresh object leaves the field unset and the engine derives its value from elsewhere — the
+   * alpha test, the matter preset, the geometry, the material —, as the field's description says.
+   */
+  readonly default: JsonValue
+  /** What a three-number default is: `'color'`, a linear RGB colour a person picks, 0 to 1 a
+   *  channel; `'linear-rgb'`, a linear quantity per channel, a scale or a coefficient, never a
+   *  colour picked. */
+  readonly format?: 'color' | 'linear-rgb'
+}
+
+/** The defaults of the fields a form draws of the engine's objects, per kind
+ *  (`OBJECT_DEFAULTS_SCHEMA`). */
+export interface ObjectDefaultsSchema {
+  /** Each type's kinds, as a fresh object of it names its own (`material.kind`, `light.kind`, a
+   *  mesh's `primitive`), and the plain one whose values the rows without a kind give: none for a
+   *  type of one kind. */
+  readonly types: Readonly<
+    Record<ObjectDefaultsType, { readonly plain: string | null; readonly kinds: readonly string[] }>
+  >
+  /** Every field's default for the plain kind, then each kind's that differ from it and each
+   *  kind's own fields. */
+  readonly defaults: readonly ObjectDefault[]
 }

@@ -40,7 +40,7 @@ export type TransformHost = {
    *  over a part of the canvas (`world.viewport`, `WorldView.viewport`), as three.js's
    *  `TransformControls` reads the pointer in its viewport —: the pointer is read in it, and one
    *  outside it is left alone, so the controls of four views on one canvas each hear their own.
-   *  The whole canvas when unset. @defaultValue undefined */
+   *  The whole canvas when unset. */
   readonly viewport?: ViewRect
 }
 

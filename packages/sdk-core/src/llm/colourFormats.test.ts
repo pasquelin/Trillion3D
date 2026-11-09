@@ -1,9 +1,11 @@
 // A colour a person picks and a linear quantity per channel are two kinds of three numbers: the
 // first is marked a colour (`format: 'color'`), its default displayable, 0 to 1 a channel; the
 // second — a scattering coefficient, a luminance scale — `format: 'linear-rgb'` with its bounds on
-// each channel, never a colour, which a picker of 8-bit sRGB channels would destroy.
+// each channel, never a colour, which a picker of 8-bit sRGB channels would destroy. Every schema of
+// the LLM kit, and the objects' defaults, hold to it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as kit from './index.ts'
 import { SKY_SCHEMA } from './skySchema.ts'
 import { ruleFormats, ruleSchema } from './schemaParts.ts'
 import { ruleProperties } from './settingProperties.ts'
@@ -108,4 +110,36 @@ test('the sky’s colours are the ones a person picks, each 0 to 1; its coeffici
       )
     }
   }
+})
+
+/** Every node of `value` that names a `format`, by its path: a schema's property, an item, a row. */
+function formats(value: unknown, at: string): [string, { format: string; default?: unknown }][] {
+  if (Array.isArray(value)) return value.flatMap((item, i) => formats(item, `${at}[${i}]`))
+  if (typeof value !== 'object' || value === null) return []
+  const own = value as Record<string, unknown>
+  const here: [string, { format: string; default?: unknown }][] =
+    typeof own.format === 'string' ? [[at, own as { format: string }]] : []
+  return [...here, ...Object.entries(own).flatMap(([key, held]) => formats(held, `${at}.${key}`))]
+}
+
+test('every colour of the kit and of the objects’ defaults is displayable; the particles’ factors are no colours', () => {
+  const found = Object.entries(kit).flatMap(([name, value]) => formats(value, name))
+  assert.ok(found.length > 20, 'the kit’s formats are read')
+  for (const [path, node] of found) {
+    assert.ok(['color', 'linear-rgb'].includes(node.format), `${path}: ${node.format}`)
+    const value = node.default as readonly number[] | undefined
+    if (node.format === 'color' && value !== undefined)
+      assert.ok(
+        [3, 4].includes(value.length) && value.every((c) => c >= 0 && c <= 1),
+        `${path}: a colour's default is displayable, 0 to 1 a channel, not ${value}`,
+      )
+  }
+  const particles = (format: string) =>
+    found
+      .filter(
+        ([path, node]) => path.startsWith('PARTICLE_EMITTER_SCHEMA') && node.format === format,
+      )
+      .map(([path]) => path.replace(/^PARTICLE_EMITTER_SCHEMA\.properties\./, ''))
+  assert.deepEqual(particles('color'), ['color.anyOf[0]', 'color.anyOf[1].items'])
+  assert.deepEqual(particles('linear-rgb'), ['fade', 'colorOverLife.items.properties.color'])
 })

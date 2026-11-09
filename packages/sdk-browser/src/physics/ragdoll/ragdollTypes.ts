@@ -23,17 +23,17 @@ export type RagdollEvent = 'fallen' | 'settled'
 
 /** The colours of a ragdoll's guides. */
 export interface RagdollHelperColours {
-  /** The capsules. @defaultValue 0xff8800 */
+  /** The capsules, orange by default. @defaultValue "#ff8800" */
   capsule?: ColorInput
-  /** The joints' cones. @defaultValue 0x00ccff */
+  /** The joints' cones, sky blue by default. @defaultValue "#00ccff" */
   joint?: ColorInput
 }
 
 /** How a ragdoll is made (`model.ragdoll(asset, options)`). */
 export interface RagdollOptions {
-  /** What its parts are to the other bodies and the scene queries. @defaultValue `{ profile:
-   *  'Ragdoll' }`: the physics body channel, the pawn and the visibility channel ignored, as
-   *  Unreal's Ragdoll profile. */
+  /** What its parts are to the other bodies and the scene queries; the `Ragdoll` profile by
+   *  default: the physics body channel, the pawn and the visibility channel ignored, as Unreal's
+   *  Ragdoll profile. @defaultValue {"profile": "Ragdoll"} */
   collision?: CollisionOptions
 }
 
@@ -73,7 +73,7 @@ export interface Ragdoll {
   readonly asset: RagdollAsset
   /** `'animated'`: kinematic, its parts follow the animation and push what they meet; `'active'`:
    *  driven toward the animation by its muscles and its `hold`, it reacts to hits and still looks
-   *  animated; `'limp'`: a plain ragdoll. @defaultValue 'animated' */
+   *  animated; `'limp'`: a plain ragdoll. @defaultValue "animated" */
   mode: RagdollMode
   /** Every part's muscle at once, a multiple of each one's `strength` (Unreal's physical
    *  animation strength multiplier). From 0 to 4. @defaultValue 1 */
