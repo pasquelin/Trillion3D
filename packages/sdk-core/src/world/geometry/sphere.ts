@@ -22,16 +22,27 @@ export function turnPoint(fraction: number, start = 0, length = TAU) {
   return [Math.cos(angle), Math.sin(angle)] as const
 }
 
+/** The part of a sphere `sphereArrays` builds, as three.js's `SphereGeometry` names it: the
+ *  longitudes from `phiStart` over `phiLength`, the latitudes from `thetaStart` (the north pole, 0)
+ *  over `thetaLength`, radians. The whole sphere by default. */
+export interface SphereSpan {
+  phiStart?: number
+  phiLength?: number
+  thetaStart?: number
+  thetaLength?: number
+}
+
 /**
  * A latitude–longitude sphere as flat arrays: `longitudeSegments` meridians, `latitudeSegments`
- * parallels, the poles on the `y` axis, texture `u` around and `v` from the south pole up.
- * `geometry.sphere` wraps it.
+ * parallels, the poles on the `y` axis, texture `u` around and `v` from the south pole up; only
+ * the part `span` names (`SphereSpan`), its edges open. `geometry.sphere` wraps it.
  */
 export function sphereArrays(
   center: readonly [number, number, number],
   radius: number,
   longitudeSegments = 64,
   latitudeSegments = 32,
+  span: SphereSpan = {},
 ) {
   const positions: number[] = [],
     normals: number[] = [],
@@ -39,11 +50,15 @@ export function sphereArrays(
     indices: number[] = []
   const columns = Math.max(3, Math.floor(longitudeSegments)),
     rows = Math.max(2, Math.floor(latitudeSegments))
+  const { phiStart = 0, phiLength = TAU, thetaStart = 0, thetaLength = Math.PI } = span
+  // The whole span of latitudes is half a turn over the rows: poles and equator land exactly.
+  const whole = thetaStart === 0 && thetaLength === Math.PI
+  const latitude = (y: number) =>
+    whole ? turnPoint(y / rows / 2) : turnPoint(y / rows, thetaStart, thetaLength)
   for (let y = 0; y <= rows; y++)
     for (let x = 0; x <= columns; x++) {
-      // The polar angle is half a turn over the rows: poles and equator land exactly.
-      const [cosTheta, sinTheta] = turnPoint(y / rows / 2),
-        [cosPhi, sinPhi] = turnPoint(x / columns)
+      const [cosTheta, sinTheta] = latitude(y),
+        [cosPhi, sinPhi] = turnPoint(x / columns, phiStart, phiLength)
       const nx = sinTheta * cosPhi,
         ny = cosTheta,
         nz = sinTheta * sinPhi
@@ -51,14 +66,17 @@ export function sphereArrays(
       normals.push(nx, ny, nz)
       uv.push(x / columns, 1 - y / rows)
     }
+  // A row touching a pole folds one of its two triangles to nothing: left out, as an open band keeps both.
+  const north = thetaStart <= 0,
+    south = thetaStart + thetaLength >= Math.PI
   for (let y = 0; y < rows; y++)
     for (let x = 0; x < columns; x++) {
       const a = y * (columns + 1) + x,
         b = a + columns + 1,
         c = b + 1,
         d = a + 1
-      if (y < rows - 1) indices.push(a, c, b)
-      if (y > 0) indices.push(a, d, c)
+      if (y < rows - 1 || !south) indices.push(a, c, b)
+      if (y > 0 || !north) indices.push(a, d, c)
     }
   return { positions, normals, uv, indices }
 }

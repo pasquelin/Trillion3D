@@ -227,7 +227,8 @@ export const rayTriangleBarycentric = wgslFn(
 }`,
 )
 
-/** How far along `direction` from `origin` the ray passes within `reach` of the segment `a, b`: the
+/** How far along `direction` from `origin` the ray passes within `reach` of the segment `a, b` —
+ *  and `slope` more per unit it went, a cone a pointer's pixels open (`RayReach.lineSlope`) —: the
  *  parameter of its point nearest the segment, or `limit` when it passes farther — or at or under
  *  1e-4, or at or past `limit`, as `rayTriangleDistance`. The segment's point nearest the ray's
  *  line, then the ray's point nearest that one, each clamped, twice: what a line with no area
@@ -235,7 +236,7 @@ export const rayTriangleBarycentric = wgslFn(
 export const raySegmentDistance = wgslFn(
   'raySegmentDistance',
   [],
-  `fn raySegmentDistance(origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,reach:f32,limit:f32)->f32{
+  `fn raySegmentDistance(origin:vec3f,direction:vec3f,a:vec3f,b:vec3f,reach:f32,slope:f32,limit:f32)->f32{
  let edge=b-a;
  let dd=dot(direction,direction);
  let ee=dot(edge,edge);
@@ -248,7 +249,8 @@ export const raySegmentDistance = wgslFn(
  if(ee>0.0){s=clamp(dot(edge,origin+direction*t-a)/ee,0.0,1.0);}
  t=max(0.0,dot(direction,a+edge*s-origin)/max(dd,1e-30));
  let gap=origin+direction*t-(a+edge*s);
- if(dot(gap,gap)>reach*reach||t<=1e-4||t>=limit){return limit;}
+ let within=reach+slope*t*sqrt(dd);
+ if(dot(gap,gap)>within*within||t<=1e-4||t>=limit){return limit;}
  return t;
 }`,
 )

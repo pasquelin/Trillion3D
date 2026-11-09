@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { RAY_QUERY_WGSL } from './rayQueryWgsl.ts'
 import { dagBindingOf } from '../../geometry/dag/shader/bindings.fixture.ts'
-import { FILTER_INCLUDE } from './rayRecord.ts'
+import { FILTER_INCLUDE, RAY_RECORD, writeRay } from './rayRecord.ts'
 import { DEFORM_INDEX_SHADER, DEFORM_SLOT_WORDS } from './deformIndexWgsl.ts'
 import { VIS_HW, VIS_SW } from '../../geometry/dag/visible/layout.fixture.ts'
 
@@ -93,4 +93,31 @@ test("the trace reads the cut's record tables at the culling's bindings, whateve
     tree: culling.tree,
   })
   assert.ok(!/memberWord/.test(RAY_QUERY_WGSL), 'no copied member order')
+})
+
+test('a ray carries the cone a pointer’s pixels open, read as written; a node’s box grows by it', () => {
+  const words = new Uint32Array(RAY_RECORD.words),
+    floats = new Float32Array(words.buffer)
+  writeRay(words, floats, 0, {
+    ...{ origin: [1, 2, 3], direction: [0, 0, -1], reach: 50, lineReach: 0.25, lineSlope: 0.125 },
+    ...{ filterFirst: 0, filterCount: 0, include: false },
+  })
+  const record = [...words]
+  const trace = shaderRun<{
+    rqRay(k: number): { reach: number; lineReach: number; lineSlope: number }
+    rqBox(n: number, reach: number, cone: number[]): { low: number[]; high: number[] }
+  }>(RAY_QUERY_WGSL, ['rqRay', 'rqBox'], {
+    params: { rayWord: 0 },
+    query: record,
+    nodesLow: () => [1, -1, 0],
+    nodesHigh: () => [3, 1, 0],
+  })
+  const ray = trace.rqRay(0)
+  assert.deepEqual([ray.reach, ray.lineReach, ray.lineSlope], [50, 0.25, 0.125])
+  // From the origin, the farthest corner (3, 1, 0) lies √10 away: grown by 0.5 + 0.1 · √10.
+  const box = trace.rqBox(0, 0.5, [0, 0, 0, 0.1])
+  const grow = 0.5 + 0.1 * Math.sqrt(10)
+  assert.ok(Math.abs(box.low[0]! - (1 - grow)) < 1e-6 && Math.abs(box.high[1]! - (1 + grow)) < 1e-6)
+  // The world tree's cells too, as wide as the cone opens at the nearest hit so far.
+  assert.match(RAY_QUERY_WGSL, /vec3f\(ray\.lineReach\+ray\.lineSlope\*best\.distance\)/)
 })

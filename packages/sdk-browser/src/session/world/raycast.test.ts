@@ -49,11 +49,14 @@ function recordedRaycast({
   answer = null,
   models = [],
   viewport,
+  orthographic = false,
 }: {
   engine?: boolean
   answer?: EngineHit | null
   models?: LoadedModel[]
   viewport?: { x: number; y: number; width: number; height: number }
+  /** An orthographic camera, its box 4 units high, in place of the 50° one. */
+  orthographic?: boolean
 } = {}) {
   const asked: Array<{ ray: Ray; filter?: RayFilter; bounds?: RayReach }> = []
   const castRay = (ray: Ray, filter?: RayFilter, bounds?: RayReach) => (
@@ -61,8 +64,9 @@ function recordedRaycast({
     Promise.resolve(answer)
   )
   const canvas = { clientWidth: 400, clientHeight: 400, width: 400, height: 400 }
+  const box = { left: -2, right: 2, top: 2, bottom: -2 }
   const raycast = createWorldRaycast(
-    () => new Camera('perspective', { fov: 50 }),
+    () => (orthographic ? new Camera('orthographic', box) : new Camera('perspective', { fov: 50 })),
     canvas as HTMLCanvasElement,
     () => null,
     () => (engine ? ({ castRay } as unknown as Engine) : undefined),
@@ -114,16 +118,37 @@ test('a line is hit within one world unit by default, or as asked; a hit as far 
   assert.deepEqual(
     asked.map(({ bounds }) => bounds),
     [
-      { reach: undefined, lineReach: 1 },
-      { reach: 12, lineReach: 0.25 },
+      { reach: undefined, lineReach: 1, lineSlope: 0 },
+      { reach: 12, lineReach: 0.25, lineSlope: 0 },
     ],
   )
+})
+
+test('a line is hit within pixels of the view, at every distance: a slope in perspective, a reach in orthographic', () => {
+  const { raycast, asked } = recordedRaycast()
+  raycast({ x: 200, y: 200 }, { lineThreshold: 0, linePixels: 4 })
+  // Four of 400 pixels of a 50° view: a hundredth of the view's height a unit ahead.
+  const slope = (4 * 2 * Math.tan((25 * Math.PI) / 180)) / 400
+  assert.ok(
+    Math.abs(asked[0]!.bounds!.lineSlope! - slope) < 1e-12,
+    `${asked[0]!.bounds!.lineSlope}`,
+  )
+  assert.equal(asked[0]!.bounds!.lineReach, 0)
+  const flat = recordedRaycast({ orthographic: true })
+  flat.raycast({ x: 200, y: 200 }, { lineThreshold: 0.5, linePixels: 4 })
+  // A box 4 units high over 400 pixels: four pixels are 0.04 units, at every distance.
+  assert.ok(Math.abs(flat.asked[0]!.bounds!.lineReach! - 0.54) < 1e-12)
+  assert.equal(flat.asked[0]!.bounds!.lineSlope, 0)
 })
 
 test('a reach that is no distance is refused by name, nothing cast', async () => {
   const { raycast, asked } = recordedRaycast()
   for (const reach of [Number.NaN, -1])
     await assert.rejects(raycast({ x: 200, y: 200 }, { reach }), { code: 'INVALID_RAYCAST_REACH' })
+  for (const linePixels of [Number.NaN, -2])
+    await assert.rejects(raycast({ x: 200, y: 200 }, { linePixels }), {
+      code: 'INVALID_RAYCAST_REACH',
+    })
   assert.equal(asked.length, 0)
   await raycast({ x: 200, y: 200 }, { reach: 0 })
   assert.equal(asked.length, 1, 'a reach of 0 is one')

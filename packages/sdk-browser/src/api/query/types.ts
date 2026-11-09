@@ -75,8 +75,10 @@ export type PlacedTargets = {
   readonly revision: number
 }
 
-/** How far a ray reaches, and how near a line it must pass to meet it, in world units. */
+/** How far a ray reaches, and how near a line it must pass to meet it, in world units — and that
+ *  much more per world unit of its way (`lineSlope`), the cone a pointer's pixels open. */
 export type RayReach = {
   reach?: number
   lineReach?: number
+  lineSlope?: number
 }
