@@ -94,6 +94,9 @@ HLOD 0 cell whose actor is of a level above also at 0, its own rows —; only th
 given. None for an actor the chain does not name, a table cooked before v39 or a world drawing no
 chain.
 
+`hlodChain` says whether the world draws a chain at all — a walk of its models' world roots, nothing
+made —, cheap enough to read every frame; `hlodCellInfo` and `hlodCellsOf` are not.
+
 ```ts
 const hit = await world.raycast({ x: event.offsetX, y: event.offsetY })
 if (hit?.hlod) {
