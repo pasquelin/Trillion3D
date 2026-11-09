@@ -112,6 +112,9 @@ world.worldStreaming = { worldStreamingSector: null } // back to the preset's, h
 world.worldStreaming = { worldStreamingBlockOnSlowStreamingRatio: 0.1 }
 world.worldStreaming = { hlodEnabled: false }
 world.worldStreaming = { hlodEnabled: null }
+// The stand-ins of HLOD level 3 wherever the view reaches, then the distance rule again.
+world.worldStreaming = { hlodForcedLevel: 3 }
+world.worldStreaming = { hlodForcedLevel: -1 }
 // The view must move 8 m or turn 20 degrees before the wishes are worked out again; a frame forced
 // every 120 frames.
 world.worldStreaming = {
@@ -150,6 +153,7 @@ world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 | `worldStreamingBlockOnSlowStreaming` | Grids compiled to block hold images back | `true` |
 | `worldStreamingBlockOnSlowStreamingRatio` | Ratio under which an unshown cell blocks, from 0 | `0.25` |
 | `hlodEnabled` | HLOD actors load and draw | `true` |
+| `hlodForcedLevel` | HLOD level shown whatever the distance: -1 the distance rule, 0 the objects, n level n's stand-ins | `-1` |
 | `worldStreamingUpdateOptimization` | `false`: recompute wishes every frame | `true` |
 | `worldStreamingLocationQuantization` | Metres; 0: exact | `4` |
 | `worldStreamingRotationQuantization` | Degrees; 0: exact | `10` |

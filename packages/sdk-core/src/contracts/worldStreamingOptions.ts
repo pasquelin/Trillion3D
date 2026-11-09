@@ -36,7 +36,9 @@ const LOADING_CELLS: readonly [number, number] = INT32_RANGE
  *  optimisation on, never forced to run; a quantization of 0 compares the exact value), no shape
  *  forced to the ground, no extra radius (metres) nor angle (degrees), the cells wished to
  *  activate, not only to load, the view's priority 128 (normal; 0 the highest, 255 the lowest),
- *  its velocity not added to the axis the cells are sorted along. */
+ *  its velocity not added to the axis the cells are sorted along, and no HLOD level forced (-1:
+ *  each level shows where its distance puts it; 0 the objects, n the stand-ins of level n,
+ *  wherever the view reaches — `packages/sdk-browser/src/geometry/partition/source.ts`). */
 const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
   ({
     maxLoadingCells: integer('worldStreamingMaxLoadingCells', 4, LOADING_CELLS),
@@ -62,6 +64,7 @@ const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
     targetState: choice('worldStreamingTargetState', 'activated', ['activated', 'loaded']),
     priority: integer('worldStreamingPriority', 128, [0, 255]),
     useVelocity: flag('worldStreamingUseVelocity', false),
+    forcedLevel: integer('hlodForcedLevel', -1, [-1, 255]),
   }) as const)()
 /** How the view streams a partitioned scene's cells, every setting named. */
 export type WorldStreaming = SettingValues<typeof WORLD_STREAMING_SETTINGS>

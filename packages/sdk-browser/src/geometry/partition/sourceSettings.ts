@@ -1,6 +1,6 @@
 /**
  * THE SETTINGS THE VIEW'S SHAPE READS (`source.ts`): the list of those that shape its circle or
- * sector — what the update's key holds too (`streamingUpdate.ts`) — and the watch that tells
+ * sector — an HLOD level forced among them, which sets how far it reaches on each grid — — what the update's key holds too (`streamingUpdate.ts`) — and the watch that tells
  * whether one of the settings a test reads (those, and the cull by height) moved since it last
  * looked.
  *
@@ -18,6 +18,7 @@ export const SOURCE_SHAPE = [
   'force2D',
   'extraRadius',
   'extraAngle',
+  'forcedLevel',
 ] as const
 /** The settings `meets` and `radius` read. */
 const READ = [...SOURCE_SHAPE, 'zCulling'] as const
