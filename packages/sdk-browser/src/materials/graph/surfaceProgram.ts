@@ -1,5 +1,6 @@
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { GraphBlend } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
+import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { TILE_REQUEST_WGSL } from '../virtual/requestWgsl.ts'
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { compileGraph, readingKey, type CompileOptions, type CompiledGraph } from './compile.ts'
@@ -32,6 +33,9 @@ export interface SurfaceProgram {
 export interface GraphSurface {
   readonly graph?: MaterialGraph
   readonly transparent?: boolean
+  /** How it composes over what is behind it: a holding out or premultiplied one reads its graph as
+   *  its mode says (`GraphBlend`); unsaid, as a normal one. */
+  readonly blending?: Blending
   readonly transmission?: number
   readonly water?: boolean
   readonly lit?: boolean
@@ -57,11 +61,16 @@ const kindOf = (
 ): ProgramKind =>
   surface.transparent || (surface.transmission ?? 0) > 0 || surface.water ? 'blend' : 'resolve'
 
-/** The blend a surface's graph is read under: the opacity only where it blends (`alphaModeOf`), the
- *  mask only where the opaque resolve's surface wires one — it is then a masked surface, cut by the
- *  rasters (`maskProgram.ts`). */
+/** The blend a surface's graph is read under: the opacity only where it blends (`alphaModeOf`) — its
+ *  colour alone premultiplied where it composes so (`alphaComposite`), its opacity alone where it
+ *  holds out (`alphaHoldout`) —, the mask only where the opaque resolve's surface wires one — it is
+ *  then a masked surface, cut by the rasters (`maskProgram.ts`). */
 const blendOf = (surface: GraphSurface, kind: ProgramKind): GraphBlend => {
-  if (kind === 'blend') return surface.transparent ? 'blend' : 'opaque'
+  if (kind === 'blend' && surface.transparent)
+    return surface.blending === 'alphaComposite' || surface.blending === 'alphaHoldout'
+      ? surface.blending
+      : 'blend'
+  if (kind === 'blend') return 'opaque'
   return surface.graph?.outputs.opacityMask ? 'mask' : 'opaque'
 }
 
@@ -95,9 +104,9 @@ function compileFor(
     ...reading,
     closureLimit: closures,
     named: kind === 'blend',
-    // The resolve and the offset carry the vertex colour (`shadeGraphWgsl.ts`, `wpoGraphWgsl.ts`); the
-    // transparent pass's fragment has no varying for it (`../../blend/vertexWgsl.ts`).
-    vertexColor: kind === 'resolve',
+    // Both carry the vertex colour: the resolve and the offset (`shadeGraphWgsl.ts`,
+    // `wpoGraphWgsl.ts`), the transparent pass in its colour lane (`../../blend/vertexWgsl.ts`).
+    vertexColor: true,
   }
   const compiled = compileGraph(graph, options)
   // The values are this graph's; the program is the first graph's of the same text.
