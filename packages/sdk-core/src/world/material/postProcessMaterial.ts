@@ -15,9 +15,12 @@ export const POST_PROCESS_MATERIAL_KIND = 'postProcess'
  */
 
 /** Where a post-process material joins the image, in the order the image is made: ahead of the depth of
- *  field, after it, on the translucency drawn after it, on the history the reflections keep (`ssrInput`),
- *  after the temporal pass and the motion blur and before the bloom, in the place of the tone mapper, or
- *  over the tone-mapped image. */
+ *  field, after it, on the translucency drawn after it (`translucencyAfterDof`: the layers' light and, in
+ *  alpha, the share of the scene they let through, before they are composed), on the lit image the next
+ *  image's reflections read (`ssrInput`: what the image shows is left as it is), after the temporal pass
+ *  and the motion blur and before the bloom, in the place of the tone mapper (`replacingTonemapper`: it
+ *  reads the linear image the composition reads and writes the display colour), or over the tone-mapped
+ *  image. */
 export const BLENDABLE_LOCATIONS = [
   'sceneColorBeforeDof',
   'sceneColorAfterDof',
@@ -29,13 +32,6 @@ export const BLENDABLE_LOCATIONS = [
 ] as const
 /** A place a post-process material joins the image. */
 export type BlendableLocation = (typeof BLENDABLE_LOCATIONS)[number]
-
-/** The places the image does not offer yet: a material that names one validates but is never drawn, and the frame says so by name. */
-export const UNDRAWN_LOCATIONS: readonly BlendableLocation[] = [
-  'translucencyAfterDof',
-  'ssrInput',
-  'replacingTonemapper',
-]
 
 /** @internal The comparisons of the stencil test of a post-process material: the pixel is kept where the reference
  *  value, compared to the pixel's custom stencil, satisfies it. */

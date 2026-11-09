@@ -84,6 +84,10 @@ export interface PostViewInput {
   readonly scene: readonly [number, number, number, number]
   /** The size of the custom depth targets. */
   readonly custom: readonly [number, number]
+  /** The size of the image the materials write, where it is not the image they read: the display's,
+   *  for the materials in the place of the tone mapper, which read the image the composition does
+   *  (`replacingTonemapper`). None: the image's. */
+  readonly output?: readonly [number, number]
 }
 
 const terms = new Float32Array(TAA_VIEW.words)
@@ -106,8 +110,8 @@ export function writePostView(
   out.set(frame.scene, POST_VIEW.scene)
   out[POST_VIEW.custom] = frame.custom[0]
   out[POST_VIEW.custom + 1] = frame.custom[1]
-  out[POST_VIEW.custom + 2] = 0
-  out[POST_VIEW.custom + 3] = 0
+  out[POST_VIEW.custom + 2] = frame.output?.[0] ?? 0
+  out[POST_VIEW.custom + 3] = frame.output?.[1] ?? 0
   out[POST_VIEW.head] = scales[0]
   out[POST_VIEW.head + 1] = scales[1]
 }

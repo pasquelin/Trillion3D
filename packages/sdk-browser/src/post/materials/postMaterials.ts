@@ -289,12 +289,17 @@ export function createPostMaterials(device: GPUDevice) {
   return {
     /**
      * Draws the materials of `call.chain` over `call.input`, each over what the one before wrote, and returns the image after them,
-     * `call.input` itself where none drew; `entries` are all the materials the image holds, whose states are kept.
+     * `call.input` itself where none drew; `entries` are all the materials the image holds, whose states are kept. Where the image
+     * written is of another size than the one read (`PostViewInput.output`), the first material reads the input and every later one
+     * the image the one before wrote, of that size.
      */
     apply(call: PostCall, entries: readonly { readonly material: Material }[]): GPUTextureView {
       keep(entries)
       calls++
-      const [width, height, extentW, extentH] = call.frame.image
+      let frame = call.frame
+      const [width, height, extentW, extentH] = frame.output
+        ? [frame.output[0], frame.output[1], frame.output[0], frame.output[1]]
+        : frame.image
       const pair = targetsOf(call.format, extentW, extentH)
       const drawn = new Map<Material, number>()
       let current = call.input
@@ -313,7 +318,7 @@ export function createPostMaterials(device: GPUDevice) {
           call.allowStencil &&
           call.stencilAllocated &&
           call.location !== 'sceneColorAfterTonemapping'
-        writePostView(state.view.words.f, call.frame, exposureScales(place, call.preExposure))
+        writePostView(state.view.words.f, frame, exposureScales(place, call.preExposure))
         writePostGiven(
           state.given.words.u.buffer,
           material,
@@ -334,6 +339,9 @@ export function createPostMaterials(device: GPUDevice) {
         ])
         current = target
         written++
+        // The later materials read the image this one wrote.
+        if (frame.output)
+          frame = { ...frame, image: [width, height, extentW, extentH], output: undefined }
       }
       return written ? current : call.input
     },
