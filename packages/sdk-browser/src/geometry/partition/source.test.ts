@@ -15,13 +15,12 @@ import { aimOf } from './sourceShape.ts'
 import { createStreamingUpdate } from './streamingUpdate.ts'
 import type { LoadingCell } from './loadOrder.ts'
 
+/** A main grid of no range that lies `flat` or not, as the source reads one. */
+const lying = (flat: boolean) => ({ range: 0, level: 0, main: true, flat })
 /** The source of the settings `options` over a flat grid of the hash set, the eye at the origin
  *  looking along `-z`. */
 function flatSource(options: Parameters<typeof resolveWorldStreaming>[0]) {
-  const flat = {
-    scheme: 'hashSet',
-    hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
-  } as const
+  const flat = { scheme: 'hashSet', hlod: { grids: [lying(true)] } } as const
   const source = createStreamingSource(resolveWorldStreaming(options), flat)
   source.set([0, 0, 0], [0, 0, -1])
   return source
@@ -30,7 +29,7 @@ function flatSource(options: Parameters<typeof resolveWorldStreaming>[0]) {
 test('a square cell straight ahead of the heading is ranked by a number, its angle zero', () => {
   const source = createStreamingSource(resolveWorldStreaming({}), {
     scheme: 'spatialHash',
-    hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
+    hlod: { grids: [lying(true)] },
   })
   // The heading (1, 6) over its length, the cell's near corner (20, 120) on it: the scalar product
   // of the two unit vectors is 1 + 4.4e-16.
@@ -53,7 +52,7 @@ test('a view forced to the ground wishes a cell of a grid that streams in 3D by 
     const options = { worldStreamingForce2D: force }
     const source = createStreamingSource(resolveWorldStreaming(options), {
       scheme: 'hashSet',
-      hlod: { grids: [{ range: 0, level: 0, main: true, flat: false }] },
+      hlod: { grids: [lying(false)] },
     })
     source.set([0, 0, 0], [0, 0, -1])
     assert.equal(
@@ -253,7 +252,7 @@ test('a view looking straight down heads where its up vector points, up it heads
   const rank = (bounds: number[], aim?: number[]) => {
     const source = createStreamingSource(resolveWorldStreaming({}), {
       scheme: 'spatialHash',
-      hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
+      hlod: { grids: [lying(true)] },
     })
     source.set([0, 0, 0], [0, -1, 0], aim)
     const cell: LoadingCell = { key: 0, extent: 0, level: 0, priority: 0, distance: 0, raw: 0 }
@@ -286,7 +285,7 @@ test("the cells are sorted along the view's velocity when the settings ask", () 
   const rank = (options: Parameters<typeof resolveWorldStreaming>[0], velocity: number[]) => {
     const source = createStreamingSource(resolveWorldStreaming(options), {
       scheme: 'hashSet',
-      hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
+      hlod: { grids: [lying(true)] },
     })
     // Looking along -z, moving at 1 m/s along +x.
     source.set([0, 0, 0], [0, 0, -1], undefined, velocity)
