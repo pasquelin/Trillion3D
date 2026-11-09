@@ -196,12 +196,12 @@ export function createRagdollPose(rig: RagdollRig, model: LoadedModel) {
     /** Part `k`'s frame in the world: its body's at the frame's time when `simulated`, else the
      *  animation's. */
     part: (k: number, simulated: boolean) => (simulated ? simAt[k] : animWorld.at[partAt[k]]),
-    /** Each part's body put on its animated frame: where a ragdoll the simulation takes starts. */
-    startAtTargets() {
+    /** Each part's body put on its frame of `frames` (`PART_POSE_WORDS` a part): where a ragdoll
+     *  the simulation takes starts. */
+    startAt(frames: Float32Array) {
       for (let k = 0; k < partAt.length; k++) {
-        const { p, q } = animWorld.at[partAt[k]]
-        simAt[k].p.set(p)
-        simAt[k].q.set(q)
+        simAt[k].p.set(frames.subarray(k * PART_POSE_WORDS, k * PART_POSE_WORDS + 3))
+        simAt[k].q.set(frames.subarray(k * PART_POSE_WORDS + 3, (k + 1) * PART_POSE_WORDS))
       }
     },
   }
