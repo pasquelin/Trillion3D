@@ -46,13 +46,15 @@ export interface RootOffsetRow {
   customDepth: number
 }
 
-/** What the views read of an object, in the bits of its row above every placement bit (`PLACEMENT_OBJECT_BITS` leaves them out of a
- *  placement's words): it hides from the views that own it (`Object3D.ownerNoSee`), or from every view but those (`onlyOwnerSee`):
- *  `hiddenFromViews` reads them. */
-export const OBJECT_OWNER_NO_SEE = 1 << 29,
+/** What the views read of an object, in the bits of its row above every placement bit
+ *  (`PLACEMENT_OBJECT_BITS` leaves them out of a placement's words): it hides from the views that
+ *  own it (`Object3D.ownerNoSee`), from every view but those (`onlyOwnerSee`), or from the captures
+ *  of the scene that lights it (`visibleInReflections` `false`): `hiddenFromViews` reads them. */
+export const OBJECT_NOT_IN_CAPTURES = 1 << 28,
+  OBJECT_OWNER_NO_SEE = 1 << 29,
   OBJECT_ONLY_OWNER_SEE = 1 << 30
 /** The bits of an object that say what its views see of it. */
-export const OBJECT_VIEW_BITS = OBJECT_OWNER_NO_SEE | OBJECT_ONLY_OWNER_SEE
+export const OBJECT_VIEW_BITS = OBJECT_NOT_IN_CAPTURES | OBJECT_OWNER_NO_SEE | OBJECT_ONLY_OWNER_SEE
 
 /** The bits of an object whose node has switches `s` (`RootOffsetRow.bits`): the placement's own bits for the
  *  object (`PLACEMENT_OBJECT_BITS`: first person, holdout, no contact shadow, its lighting channels stored from
@@ -64,7 +66,8 @@ export const objectBits = (s: ReturnType<typeof switchesOfObject>) =>
   (s.castCapsuleIndirectShadow ? PLACEMENT_CAPSULE_INDIRECT_CASTER : 0) |
   (storedChannelsOf(s.lightingChannels) << PLACEMENT_CHANNELS_SHIFT) |
   (s.ownerNoSee ? OBJECT_OWNER_NO_SEE : 0) |
-  (s.onlyOwnerSee ? OBJECT_ONLY_OWNER_SEE : 0)
+  (s.onlyOwnerSee ? OBJECT_ONLY_OWNER_SEE : 0) |
+  (s.visibleInReflections ? 0 : OBJECT_NOT_IN_CAPTURES)
 
 /** The switches' defaults: evaluated, a motion, never stopped by the distance. */
 const DEFAULT_OFFSET_ROW: RootOffsetRow = {

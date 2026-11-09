@@ -67,6 +67,7 @@ test('what the views alone read of an object never reaches its placement’s rec
   const seen = object.mesh(geometry.box(1, 1, 1))
   seen.ownerNoSee = true
   seen.onlyOwnerSee = true
+  seen.visibleInReflections = false
   const row = objectOffsetRow(seen, [0, 0, 0])
   // The object's word carries them (the roots' views read them there: `viewHidden`), and nothing else.
   assert.equal(row.bits, OBJECT_VIEW_BITS, 'the object’s word holds them alone')

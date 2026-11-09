@@ -12,6 +12,7 @@ import {
   type DrawSource,
 } from '../../../geometry/selection/drawSource.ts'
 import {
+  seatMaxDrawDistance,
   createPlacementRows,
   growPlacementRows,
   writePlacementRow,
@@ -89,7 +90,8 @@ class ModelMeshSource implements DrawSource {
   }
   /** Writes row `row` from the mesh as its graph holds it: its placement's `world` times its own
    *  — unless the session composes it (`matrices` false) —, whether the placement is `shown` and
-   *  the mesh and every node above it, whether it casts, and far. */
+   *  the mesh and every node above it, whether it casts, and far, and the distance it is drawn
+   *  within (`seatMaxDrawDistance`). */
   write(row: number, world: Float64Array | null, shown: boolean, matrices = true) {
     const { rows, drawn } = this
     if (matrices && world)
@@ -98,6 +100,7 @@ class ModelMeshSource implements DrawSource {
         row * MATRIX_VALUES,
       )
     writePlacementRow(rows, row, null, shown && rootedUnder(drawn, null, true), nodeCasting(drawn))
+    seatMaxDrawDistance(rows, row, drawn, false)
   }
 }
 

@@ -15,7 +15,10 @@ import {
   SCENE_CULL_WGSL,
   sceneCullLayoutEntries,
 } from './sceneCullWgsl.ts'
-import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_UNDRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { object } from '../../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
+import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import {
   DEFAULTS,
   cube,
@@ -197,8 +200,21 @@ test('a placement’s world box is kept beside its word, whatever the mode, grow
     const { low, high } = kept(p, { ...DEFAULTS, mode })
     for (const [axis, centre] of [0, 0, -100].entries()) {
       assert.ok(low[axis] <= centre - 2 && low[axis] > centre - 2.01, `low ${axis}: ${low[axis]}`)
-      assert.ok(high[axis] >= centre + 2 && high[axis] < centre + 2.01, `high ${axis}: ${high[axis]}`)
+      assert.ok(
+        high[axis] >= centre + 2 && high[axis] < centre + 2.01,
+        `high ${axis}: ${high[axis]}`,
+      )
     }
   }
   assert.deepEqual(kept(p, DEFAULTS, true), { word: 0, low: [0, 0, 0], high: [0, 0, 0] })
+})
+
+test('an object no traced ray meets is left out of every ray’s walk, whatever the mode, by its mark alone', () => {
+  const node = object.mesh(geometry.box(1, 1, 1))
+  node.visibleInRayTracing = false
+  const near = cube(10, 1, [0, 0, -1], { mark: nodeCasting(node) })
+  for (const mode of [0, 1, 2, 3])
+    assert.equal(kept(near, { ...DEFAULTS, mode }).word, SCENE_CULL_UNDRAWN, `mode ${mode}`)
+  node.visibleInRayTracing = true
+  assert.equal(kept({ ...near, mark: nodeCasting(node) }, DEFAULTS).word, 0, 'met again')
 })

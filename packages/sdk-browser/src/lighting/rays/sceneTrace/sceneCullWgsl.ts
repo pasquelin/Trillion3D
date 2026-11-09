@@ -23,6 +23,7 @@ import { MARGIN } from '../../../geometry/dag/placement/placementTree.ts'
 import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
+import { NO_RAY_TRACING_ROOT } from '../../../visibility/shader/castingMark.ts'
 import {
   SCENE_CULL_HIGH,
   SCENE_CULL_LOW,
@@ -69,6 +70,8 @@ export const SCENE_CULL_ENTRY = 'cullPlacements'
  * world box is kept beside its word (`SCENE_CULL_WORDS`, `scWorldBox`), which a ray's walk tells the members of a group apart by. A placement
  * is left out (a nonzero word at `stParams.cullWord` + `SCENE_CULL_WORDS` times its rank in the table, which `stPlacementEntry` reads: `SCENE_CULL_UNDRAWN` for one outside its draw distances, which no
  * ray meets, 1 for any other, which a ray that sets `ST_MEET_CULLED` meets all the same) when it is culled, in this order:
+ *  - as an object no traced ray meets (`NO_RAY_TRACING_ROOT`, `visibleInRayTracing` `false`):
+ *    `SCENE_CULL_UNDRAWN` whatever the mode, its box left unknown, by a bit of the mark it reads;
  *  - as a primitive (`scCullBounds`, the test of a primitive's bounds): its bounds are the box of its root, grown by the
  *    deformation's reach, carried to the world — the box's centre and half extents, its sphere the box's half diagonal at
  *    the world's greatest axis scale, held to the half diagonal of the box the world makes of it;
@@ -93,6 +96,7 @@ export const SCENE_CULL_WGSL = wgslProgram(
     SC_FAR_WORD: DRAW_FAR_WORD,
     SC_DRAW_DISTANCE: DRAW_DISTANCE_MARK,
     SC_DRAW_INSTANCE: DRAW_INSTANCE_MARK,
+    SC_NO_RAY_TRACING: NO_RAY_TRACING_ROOT,
     SC_BOX_DISTANCE: SCENE_CULL_FLAGS.distanceToBox,
     SC_MIN_DRAW: SCENE_CULL_FLAGS.minDrawDistance,
     SC_INSTANCE_DRAW: SCENE_CULL_FLAGS.instanceDrawDistance,
@@ -160,12 +164,15 @@ fn scWorldBox(centre:vec3f,extent:vec3f)->ScPlaced{
  let grown=extent+vec3f(max(max(far.x,far.y),far.z)*${wgslF32(MARGIN)});
  return ScPlaced(0u,placed-grown,placed+grown);
 }
-/** What the image keeps of placement \`w\`: its box, and its word: 0 kept; left out, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where it stands outside its draw distances, else 1. */
+/** What the image keeps of placement \`w\`: its box, and its word: 0 kept; left out, as an object
+ *  no traced ray meets, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where no ray meets
+ *  it or it stands outside its draw distances, else 1. */
 fn scCulled(w:u32)->ScPlaced{
  var placed=ScPlaced(0u,vec3f(0.0),vec3f(0.0));
  let root=framesWord(w,SC_ROOT_WORD);
  if(root==NO_INDEX){return placed;}
  let mark=framesWord(w,SC_MARK_WORD);
+ if((mark&SC_NO_RAY_TRACING)!=0u){placed.word=SC_UNDRAWN_WORD;return placed;}
  if(reachUnbounded(mark)){return placed;}
  let world=worldsWorldAtEye(w,stParams.eyeXY,stEyeZ());
  let reach=vec3f(markReach(mark));

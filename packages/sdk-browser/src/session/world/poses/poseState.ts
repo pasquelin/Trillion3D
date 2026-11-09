@@ -61,8 +61,10 @@ export type PoseState = {
   instances: Map<Mesh, ChangedRuns | null>
   /** Each instanced mesh's marks, kept from frame to frame: none made anew for a mesh written again. */
   instanceMarks: WeakMap<Mesh, ChangedRuns>
-  /** How each instanced mesh the session composes cast when it was linked: a flip writes it whole. */
+  /** How each instanced mesh the session composes cast when it was linked, and the distance it was
+   *  drawn within (`maxDrawDistance`): a flip of either writes it whole. */
   composedCasting: WeakMap<Object3D, number>
+  composedDistance: WeakMap<Object3D, number>
 }
 
 /** What one `apply` writes the moved subtrees with: the seats, the models, the session's composer. */

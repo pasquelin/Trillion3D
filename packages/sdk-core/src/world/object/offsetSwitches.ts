@@ -66,6 +66,15 @@ import {
  * `renderCustomDepth` (false) draws the object into the custom depth (`../../contracts/customDepthOptions.ts`), whatever stands in front
  * of it, with `customDepthStencilValue` (0, from 0 to 255) written into the custom stencil under `customDepthStencilWriteMask`
  * (`'default'`, or the bits written, `../../contracts/customDepthAbi.ts`).
+ * Four say what sees the object beyond the views, as the reference's primitive flags do, and cost
+ * nothing while they hold their defaults: `visibleInReflections` (true) draws it in the captures of
+ * the scene that lights it, the reflection captures and the sky light's captured scene
+ * (`bVisibleInReflectionCaptures`); `visibleInRayTracing` (true) lets the rays traced through the
+ * scene's triangles meet it (the mirror reflections' walk, `bVisibleInRayTracing`);
+ * `affectIndirectLighting` (true) gives it cards in the surface cache, through which it bounces
+ * its light and shows in what the rays read of the scene (`bAffectDynamicIndirectLighting`);
+ * `maxDrawDistance` (0, none) is the distance in metres from the eye past which it is not drawn,
+ * cast nor traced, as a compiled object's `drawDistance.max` (`LDMaxDrawDistance`).
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
  * its owner, `onlyOwnerSee` (false) from every view but those (`Camera.owner`; a view with no owner
  * belongs to no one). The view that owns the object is the one whose camera's `owner` is the object
@@ -111,6 +120,10 @@ export interface OffsetSwitches {
   renderCustomDepth: boolean
   customDepthStencilValue: number
   customDepthStencilWriteMask: CustomDepthStencilWriteMask
+  visibleInReflections: boolean
+  visibleInRayTracing: boolean
+  affectIndirectLighting: boolean
+  maxDrawDistance: number
   revision: number
 }
 
@@ -139,6 +152,10 @@ const DEFAULTS: Readonly<OffsetSwitches> = {
   renderCustomDepth: false,
   customDepthStencilValue: 0,
   customDepthStencilWriteMask: 'default',
+  visibleInReflections: true,
+  visibleInRayTracing: true,
+  affectIndirectLighting: true,
+  maxDrawDistance: 0,
   revision: 0,
 }
 
@@ -153,11 +170,30 @@ export const offsetSwitchEdits = () => edits
 export const offsetSwitchesOf = (node: object): Readonly<OffsetSwitches> =>
   held.get(node) ?? DEFAULTS
 
-/** A scene node, whose write the edits count hears (`noteNodeWrite`). */
-type SwitchNode = { readonly index: number }
+/** A scene node, whose write the edits count hears (`noteNodeWrite`), and the world it is placed
+ *  in, which hears a write of what its placement's row carries (`SceneLink.shadow`). */
+type SwitchNode = {
+  readonly index: number
+  readonly _link?: { shadow?(node: unknown): void } | null
+}
 
 /** The switches that hold a value of their own, not counting the revision. */
 type SwitchKey = Exclude<keyof OffsetSwitches, 'revision'>
+
+/** The switches a node's placement row carries, as its casting (`nodeCasting`) or its draw
+ *  distance: a world that places the node by a row writes them into it, told of each write as it
+ *  is of `castShadow`'s. */
+const ROW_KEYS: readonly SwitchKey[] = [
+  'shadowCache',
+  'mobility',
+  'firstPerson',
+  'worldSpaceRepresentation',
+  'castHiddenShadow',
+  'affectDistanceFieldLighting',
+  'visibleInRayTracing',
+  'affectIndirectLighting',
+  'maxDrawDistance',
+]
 
 /**
  * The rule of one switch, `key` of the node's table: what a value must be (`accepts`, said by `expects` when it is not), how it
@@ -266,6 +302,10 @@ const SWITCHES = {
     isCustomDepthStencilWriteMask,
     "'default', 255, or one bit: 1, 2, 4, 8, 16, 32, 64 or 128",
   ),
+  visibleInReflections: switchRule('visibleInReflections', isBoolean, 'true or false'),
+  visibleInRayTracing: switchRule('visibleInRayTracing', isBoolean, 'true or false'),
+  affectIndirectLighting: switchRule('affectIndirectLighting', isBoolean, 'true or false'),
+  maxDrawDistance: switchRule('maxDrawDistance', isDistance, 'a distance in metres, 0 or more'),
 }
 
 /** The name of a switch as a node's property. */
@@ -282,13 +322,16 @@ const RULE_OF = new Map(RULES)
 const EXCLUSIVE = 'firstPerson and firstPersonWorldSpaceRepresentation exclude each other'
 
 /** Makes `next` the switches of `node`: refused if a first-person object would also be its own world-space representation; its revision and the
- *  count of edits move once. */
+ *  count of edits move once, and its world hears it where a switch its row carries changed
+ *  (`ROW_KEYS`). */
 function commit(node: SwitchNode, next: OffsetSwitches) {
   if (next.firstPerson && next.worldSpaceRepresentation) throw new RangeError(EXCLUSIVE)
+  const before = offsetSwitchesOf(node)
   noteNodeWrite(node)
   next.revision++
   held.set(node, next)
   edits++
+  if (ROW_KEYS.some((key) => before[key] !== next[key])) node._link?.shadow?.(node)
 }
 
 /** The refusal of `value` for the node's property `property`, thrown. */

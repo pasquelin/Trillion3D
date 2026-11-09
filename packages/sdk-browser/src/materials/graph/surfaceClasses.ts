@@ -10,12 +10,16 @@ import type { SurfaceProgram } from './surfaceProgram.ts'
  * compile to the same text are one class, each reading its own values from its record
  * (`../table/graphRecord.ts`).
  *
- * A key is held for as long as a surface the scene wears needs its class: the census of the worn
- * surfaces (`visibility/passes/shadeCensus.ts`) gives the classes in use (`releaseGraphClasses`),
- * and the key of one that is not goes back to the keys to take, after two censuses — a row written
- * from the surface before it changed may be read until then — and its pipelines are dropped
- * (`classIdentity`). The keys of the graphs are as many as the features' (`FEATURE_CLASS_KEYS`):
- * the shading bins are sized by the key space, a record of a fixed place in the bins' head
+ * A key is held for as long as a surface some session wears needs its class: the classes and their
+ * keys are the page's, one table for every world on it, and each session's census of the surfaces
+ * it wears (`visibility/passes/shadeCensus.ts`) gives the classes it uses (`releaseGraphClasses`,
+ * by the session's wearer), kept until its next census or its end (`forgetGraphClassWearer`). A
+ * class no session wears goes back to the keys to take, after two censuses — a row written from
+ * the surface before it changed may be read until then — and its pipelines are dropped
+ * (`classIdentity`); one a session wears again is in use once more, whoever released it.
+ *
+ * The keys of the graphs are as many as the features' (`FEATURE_CLASS_KEYS`): the shading bins
+ * are sized by the key space, a record of a fixed place in the bins' head
  * (`shadeBinsWgsl.ts`), and a class word is the bin's index in the word's low 31 bits, so the key
  * space is the one bound — the reference's bins have none but the count of its pipelines
  * (`MaxShadingBin + 1`), and a scene that wears more classes at once than there are keys is a scene
@@ -115,20 +119,44 @@ export const graphClassOf = (key: number): GraphClass | undefined =>
  *  released is taken by another class; the key itself for one of the features. */
 export const classIdentity = (key: number): unknown => graphClassOf(key) ?? key
 
-/**
- * One census of the worn surfaces: the classes among `live` stay, the others are released — their
- * keys are free to take after the next census. The classes that were released and are asked again
- * (`graphClassKey`) are in use once more.
- */
-export function releaseGraphClasses(live: readonly number[]) {
+/** The keys each wearer — a session, by its visibility state — wore at its last census. */
+const wornBy = new Map<object, ReadonlySet<number>>()
+
+/** Whether a wearer's last census holds `key`. */
+function worn(key: number) {
+  for (const keys of wornBy.values()) if (keys.has(key)) return true
+  return false
+}
+
+/** One census of every wearer's classes: a class one of them wears is in use, every other is
+ *  released — its key free to take after two more censuses. */
+function takeCensus() {
   census++
-  const used = new Set(live)
-  for (const made of classes)
-    if (made && made.released === undefined && !used.has(made.key)) {
+  for (const made of classes) {
+    if (!made) continue
+    if (worn(made.key)) made.released = undefined
+    else if (made.released === undefined) {
       made.released = census
       releases.push({ made, census })
     }
+  }
   if (firstRelease * 2 > releases.length || releases.length > 2 * classes.length) compactReleases()
+}
+
+/**
+ * One census of the surfaces `wearer` wears: the classes among `live` are its own from now on, and
+ * stay with those another wearer wears; the others are released — their keys free to take after
+ * two more censuses. A class that was released and is worn again, or asked again
+ * (`graphClassKey`), is in use once more.
+ */
+export function releaseGraphClasses(live: readonly number[], wearer: object) {
+  wornBy.set(wearer, new Set(live))
+  takeCensus()
+}
+
+/** `wearer` is gone, its session given back: the classes it alone wore are released. */
+export function forgetGraphClassWearer(wearer: object) {
+  if (wornBy.delete(wearer)) takeCensus()
 }
 
 /** Whether a class among `keys` runs a program that reads the time: its pixels change from one image

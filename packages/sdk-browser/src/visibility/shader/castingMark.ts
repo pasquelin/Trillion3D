@@ -15,6 +15,8 @@ export const MARK_BITS = {
   drawDistance: 8,
   worldRoot: 16,
   noDistanceField: 32,
+  noIndirect: 64,
+  noRayTracing: 128,
   rootParent: 256,
   drawInstance: 512,
   cacheStatic: 1024,
@@ -60,10 +62,18 @@ export const HIDDEN_SHADOW_ROOT = MARK_BITS.hiddenShadow
  *  its placement of its mesh's field is not shown and casts nothing, and its pixels carry no distance-field
  *  mark. */
 export const NO_DISTANCE_FIELD_ROOT = MARK_BITS.noDistanceField
+/** The bit of a root whose node gives no indirect light (`affectIndirectLighting` `false`): its
+ *  placement keeps no card in the surface cache (`cardRootVisible`). */
+export const NO_INDIRECT_ROOT = MARK_BITS.noIndirect
+/** The bit of a root whose node the traced rays do not meet (`visibleInRayTracing` `false`): the
+ *  scene trace's culling leaves its placement out of every ray's walk (`sceneCullWgsl.ts`). */
+export const NO_RAY_TRACING_ROOT = MARK_BITS.noRayTracing
 /** The bits a node's shadow flags set. */
 const CASTING_BITS =
   SHADOWLESS_ROOT |
   NO_DISTANCE_FIELD_ROOT |
+  NO_INDIRECT_ROOT |
+  NO_RAY_TRACING_ROOT |
   SHADOW_MAPLESS_ROOT |
   CACHE_STATIC_ROOT |
   WORLD_SPACE_ROOT |
@@ -92,6 +102,8 @@ const meshCastsIntoMaps = (node: {
 /** What a node says of its shadows, as the mark's bits: `SHADOWLESS_ROOT` when it casts none (or is a
  *  first-person object, or its mesh casts into no shadow map, the distance fields' too: no primitive of it does),
  *  `NO_DISTANCE_FIELD_ROOT` when it leaves the distance fields' scene (`affectDistanceFieldLighting` `false`),
+ *  `NO_INDIRECT_ROOT` when it gives no indirect light, `NO_RAY_TRACING_ROOT` when no traced ray
+ *  meets it,
  *  `SHADOW_MAPLESS_ROOT` when its surface is left out of the shadow maps alone
  *  (`castsShadowMaps` `false`, another primitive of its mesh casting into them), `WORLD_SPACE_ROOT` when it stands for one, `HIDDEN_SHADOW_ROOT` when
  *  it casts while hidden, `CACHE_STATIC_ROOT` when it says its transform never
@@ -107,6 +119,8 @@ export const nodeCasting = (node: {
   firstPersonWorldSpaceRepresentation?: boolean
   castHiddenShadow?: boolean
   affectDistanceFieldLighting?: boolean
+  affectIndirectLighting?: boolean
+  visibleInRayTracing?: boolean
 }) => {
   // Asked once: it scans the node's siblings.
   const meshCasts = meshCastsIntoMaps(node)
@@ -115,6 +129,8 @@ export const nodeCasting = (node: {
     (node.castShadow && !node.firstPerson && meshCasts ? 0 : SHADOWLESS_ROOT) |
     (node.castsShadowMaps === false && meshCasts ? SHADOW_MAPLESS_ROOT : 0) |
     (node.affectDistanceFieldLighting === false ? NO_DISTANCE_FIELD_ROOT : 0) |
+    (node.affectIndirectLighting === false ? NO_INDIRECT_ROOT : 0) |
+    (node.visibleInRayTracing === false ? NO_RAY_TRACING_ROOT : 0) |
     (node.firstPersonWorldSpaceRepresentation ? WORLD_SPACE_ROOT : 0) |
     // The reference reads the hidden shadow of an object that is no world-space representation alone.
     (node.castHiddenShadow && !node.firstPersonWorldSpaceRepresentation ? HIDDEN_SHADOW_ROOT : 0) |

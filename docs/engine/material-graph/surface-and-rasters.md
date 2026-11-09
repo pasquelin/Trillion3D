@@ -12,11 +12,15 @@ surfaces compiling alike share a program, each with its own values.
 A program is a resolve class: its key is one of the `GRAPH_CLASS_KEYS` (256) past the features'
 (`MATERIAL_CLASS_KEYS`), over the features its rows are worn on (`graphClassKey`; `CLASS_KEY`
 features, `CLASS_BIN` bin); a program's
-classes share one module (`shadePipelines.ts`, `graphModule`). The census of worn surfaces
-(`shadeCensus.ts`) gives the classes in use at each retake; a class no surface needs frees its key
-after two censuses (`releaseGraphClasses`; a pipeline is made for the class a key stands for now:
-`classIdentity`, `ShadeClasses.prune`). Surfaces past the keys are drawn from their
-parameters (the session names it), reading none of their maps or vertex colours (`wearGraph`).
+classes share one module (`shadePipelines.ts`, `graphModule`). The classes and their keys are the
+page's, one table for every world on it: one material worn in two worlds is one class. Each
+session's census of worn surfaces (`shadeCensus.ts`) gives the classes it uses at each retake,
+kept as its own until its next census or its end (`forgetGraphClassWearer`, at `disposeVis`); a
+class no session wears frees its key after two censuses (`releaseGraphClasses`; a pipeline is made
+for the class a key stands for now: `classIdentity`, `ShadeClasses.prune`). A census never frees a
+class another world wears, whose key that world's rows still read. Surfaces past the keys are
+drawn from their parameters (the session names it), reading none of their maps or vertex colours
+(`wearGraph`).
 
 The values are a header texel with the program's id and bits (`GRAPH_HEADER`: `mask` when the graph
 wires an `opacityMask`, `blend` for a transparent pass's program), then the parameters' vectors

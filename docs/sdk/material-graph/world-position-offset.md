@@ -108,6 +108,34 @@ const minimap = camera.perspective()
 minimap.owner = null // a camera that names no owner sees the body, not the hands
 ```
 
+## Reflections, rays, indirect light and draw distance
+
+Switches of every object, saved with the world, the reference's primitive flags. Each costs nothing
+while it holds its default: a bit of a record the pass reads already, never a per-pixel test.
+
+- **`visibleInReflections`** (boolean, `true`): `false` leaves the object out of the captures of the
+  scene that lights it, the reflection captures and the sky light's captured scene
+  (`bVisibleInReflectionCaptures`). The views, the screen's reflections and the traced ones still
+  show it. Its transparent surfaces stay in the captures, as for `Camera.hidden`.
+- **`visibleInRayTracing`** (boolean, `true`): `false` leaves it out of the rays traced through the
+  scene's triangles (the mirror reflections' walk, `bVisibleInRayTracing`); the distance fields
+  still hold it.
+- **`affectIndirectLighting`** (boolean, `true`): `false` gives it no card in the surface cache
+  (`bAffectDynamicIndirectLighting`): it bounces no light and gives none, and a ray that meets it
+  in the distance fields reads it dark. It still stops the rays while it is in the fields.
+- **`maxDrawDistance`** (metres, `0`): past this distance from the eye to its bounds the object is
+  not drawn, cast nor traced (`LDMaxDrawDistance`), scaled by `cutViewDistanceScale` as a compiled
+  object's `drawDistance.max`; each instance of an instanced mesh is tested at its centre, and
+  `cutDrawDistanceCulling: false` draws them all. `0` is no limit.
+
+```js
+const lamp = mesh(geometry, glowing)
+lamp.visibleInReflections = false // not in the captures
+lamp.affectIndirectLighting = false // no bounce of its glow
+const rock = mesh(geometry, stone)
+rock.maxDrawDistance = 150 // not drawn past 150 m
+```
+
 ## Bounds of the offset
 
 Material options:

@@ -1,4 +1,8 @@
-import { OBJECT_ONLY_OWNER_SEE, OBJECT_OWNER_NO_SEE } from '../../geometry/rows/page/offsetRow.ts'
+import {
+  OBJECT_NOT_IN_CAPTURES,
+  OBJECT_ONLY_OWNER_SEE,
+  OBJECT_OWNER_NO_SEE,
+} from '../../geometry/rows/page/offsetRow.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { appendNodeRoots, placedRevision } from './targetRoots.ts'
@@ -15,33 +19,51 @@ const ownersRevision = (rt: WebgpuPagesRuntime) =>
  * its camera's owner is the object or a node above it, and it does not draw an object that is owned and
  * sets `ownerNoSee`, or is not owned and sets `onlyOwnerSee`. An object that stands for a first-person
  * one is `ownerNoSee` whatever it sets (the reference forces it); until a camera names an owner, the
- * main view alone is taken for the owner's and hides it. The shadow maps draw the world-space
- * representation and the object that casts while hidden all the same (`MOBILITY_WORLD_SPACE`,
- * `MOBILITY_HIDDEN_SHADOW`). The roots that may be hidden from a view are the layout's sparse sets
+ * main view alone is taken for the owner's and hides it.
+ * A capture of the scene that lights it (`ViewOverrides.reflectionCapture`: a reflection capture's
+ * face, the sky light's captured scene) does not draw an object not visible in reflections
+ * (`visibleInReflections` `false`, `bVisibleInReflectionCaptures`). The shadow maps draw the
+ * world-space representation and the object that casts while hidden all the same
+ * (`MOBILITY_WORLD_SPACE`, `MOBILITY_HIDDEN_SHADOW`). The roots that may be hidden from a view are the layout's sparse sets
  * (`viewHidden.ts`): each owner's list is derived from them, once for as long as they, the roots' index by node and the scene stand.
  */
 
 /** The views that name no owner: the main view, which takes the stand-ins of first-person objects
- *  for its owner's, and the others. */
+ *  for its owner's, the others, and the captures of the scene; and the captures of each owner. */
 const MAIN_VIEW = {}
 const OTHER_VIEW = {}
+const CAPTURE_VIEW = {}
+const ownerCaptures = new WeakMap<Object3D, object>()
+
+/** What the list of a view is kept under: its owner, or the kind of view that names none; a
+ *  capture's apart. */
+function listKey(main: boolean, owner: Object3D | null, capture: boolean) {
+  if (!capture) return owner ?? (main ? MAIN_VIEW : OTHER_VIEW)
+  if (!owner) return CAPTURE_VIEW
+  let key = ownerCaptures.get(owner)
+  if (!key) ownerCaptures.set(owner, (key = {}))
+  return key
+}
 
 /** The roots under an owner, and the set of them, scratch. */
 const under: number[] = []
 const owned = new Set<number>()
 
-/** The ranks of the roots the view does not draw: those hidden that cast, and those its owner does
- *  not see (`owner`; with none, the stand-ins of first-person objects for the main view
- *  (`main`) and the objects that only an owner sees). The same array until the scene moves. */
+/** The ranks of the roots the view drawn now does not draw: those hidden that cast, those its owner
+ *  does not see (`owner`; with none, the stand-ins of first-person objects for the main view
+ *  (`main`) and the objects that only an owner sees), and, where it is a capture of the scene
+ *  (`ViewOverrides.reflectionCapture`), those not visible in reflections. The same array until the
+ *  scene moves. */
 export function hiddenFromViews(
   rt: WebgpuPagesRuntime,
   main: boolean,
   owner: Object3D | null,
 ): readonly number[] {
   const { layout, vis } = rt,
-    hidden = layout.viewHidden
+    hidden = layout.viewHidden,
+    capture = rt.views?.active.overrides.reflectionCapture === true
   hidden.sync(layout.selectionRoots.length, layout.rootIndex.revision, ownersRevision(rt))
-  const key = owner ?? (main ? MAIN_VIEW : OTHER_VIEW)
+  const key = listKey(main, owner, capture)
   let list = hidden.lists.get(key)
   if (!list) {
     hidden.lists.set(key, (list = []))
@@ -62,6 +84,7 @@ export function hiddenFromViews(
         isOwned = owner ? owned.has(rank) : main && standIn
       if (
         hidden.isCaster(rank) ||
+        (capture && (bits & OBJECT_NOT_IN_CAPTURES) !== 0) ||
         (isOwned && noSee) ||
         (!isOwned && (bits & OBJECT_ONLY_OWNER_SEE) !== 0)
       )

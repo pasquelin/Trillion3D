@@ -18,7 +18,12 @@ import {
   referenceSphereRadius,
 } from '../../../geometry/dag/shader/drawDistance.fixture.ts'
 import { DEG2RAD, NO_INDEX } from '../../../../../math/src/constants.ts'
-import { SCENE_CULL_ENTRY, SCENE_CULL_FLAGS, SCENE_CULL_MODE, SCENE_CULL_WGSL } from './sceneCullWgsl.ts'
+import {
+  SCENE_CULL_ENTRY,
+  SCENE_CULL_FLAGS,
+  SCENE_CULL_MODE,
+  SCENE_CULL_WGSL,
+} from './sceneCullWgsl.ts'
 import { SCENE_CULL_WORDS } from './sceneTraceWgsl.ts'
 
 /** What a culling is asked: the mode, the radius in metres, the angle in degrees, the switches, the view's direction, the
@@ -53,6 +58,8 @@ export interface Placed {
   near?: number
   far?: number
   instance?: boolean
+  /** Bits of the mark beside the draw distance's (`NO_RAY_TRACING_ROOT`). */
+  mark?: number
 }
 
 /**
@@ -114,7 +121,9 @@ export function twin(p: Placed, c: Culling) {
 
 /** What the program reads of the placement `p` as placement 0 of the cut, under the culling `c`: its bindings, the root of a parked one none. */
 const scopeOf = (p: Placed, c: Culling, parked = false) => {
-  const mark = p.near === undefined ? 0 : DRAW_DISTANCE_MARK | (p.instance ? DRAW_INSTANCE_MARK : 0)
+  const mark =
+    (p.mark ?? 0) |
+    (p.near === undefined ? 0 : DRAW_DISTANCE_MARK | (p.instance ? DRAW_INSTANCE_MARK : 0))
   const params = {
     eyeXY: [0, 0, 0, 0],
     eyeZ: [0, 0],

@@ -1,0 +1,74 @@
+// The graph classes are the page's, one table for every world on it, and each world's census says
+// only what that world wears (`surfaceClasses.ts`): a class a world wears keeps its key whatever
+// another world's census says, and its key is given back once no world wears it, its own world's
+// end included (`forgetGraphClassWearer`, at `disposeVis`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { SurfaceProgram } from './surfaceProgram.ts'
+import {
+  classIdentity,
+  forgetGraphClassWearer,
+  graphClassKey,
+  graphClassOf,
+  releaseGraphClasses,
+} from './surfaceClasses.ts'
+import { disposeVis } from '../../frame/io/drops.ts'
+import { settledRt } from '../../frame/loop/hold.fixture.ts'
+import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+
+/** A stand-in for the program of `name`: the classes read only its text (`compiled.key`). */
+const program = (name: string) => ({ compiled: { key: name } }) as unknown as SurfaceProgram
+
+/** `censuses` censuses of `wearer` wearing `keys`. */
+const censuses = (wearer: object, keys: number[], count = 3) => {
+  for (let k = 0; k < count; k++) releaseGraphClasses(keys, wearer)
+}
+
+test("a world's census frees none of the classes another world wears", () => {
+  const preview = {},
+    scene = {}
+  const worn = graphClassKey(program('two worlds: the preview'), 1)!
+  releaseGraphClasses([worn], preview)
+  const own = graphClassKey(program('two worlds: the scene'), 1)!
+  // The scene draws on, image after image, its surfaces alone in its census.
+  censuses(scene, [own])
+  const before = classIdentity(worn)
+  const next = graphClassKey(program('two worlds: the scene, later'), 1)!
+  assert.notEqual(next, worn, "a new class takes no key the preview's surfaces still read")
+  assert.equal(classIdentity(worn), before, "the preview's pipelines stand")
+  assert.equal(graphClassOf(worn)?.program.compiled.key, 'two worlds: the preview')
+  assert.equal(graphClassKey(program('two worlds: the preview'), 1), worn, 'asked again: its key')
+})
+
+test('a class one world freed and another wears is in use again, and freed once neither does', () => {
+  const first = {},
+    second = {}
+  const shared = graphClassKey(program('one material, two worlds'), 2)!
+  const released = () => graphClassOf(shared)!.released !== undefined
+  releaseGraphClasses([shared], first)
+  // The first world stops wearing it, then the second wears it: in use again.
+  releaseGraphClasses([], first)
+  assert.ok(released(), 'worn by no world: released')
+  releaseGraphClasses([shared], second)
+  assert.ok(!released(), "the second world's census takes it back")
+  censuses(first, [])
+  assert.ok(!released(), "the first world's censuses free none of the second's")
+  // Neither wears it: released, its key free two censuses later.
+  censuses(second, [])
+  assert.ok(released())
+  forgetGraphClassWearer(first)
+  forgetGraphClassWearer(second)
+})
+
+test("a world's end gives back the keys of the classes it alone wore", () => {
+  const ended = { ...settledRt(), vis: createWebgpuVisState() },
+    other = {}
+  const alone = graphClassKey(program('a world that ends'), 4)!
+  const released = () => graphClassOf(alone)!.released !== undefined
+  releaseGraphClasses([alone], ended.vis)
+  censuses(other, [])
+  assert.ok(!released(), 'its world still wears it')
+  disposeVis(ended as never)
+  assert.ok(released(), 'its world gone: released')
+  forgetGraphClassWearer(other)
+})

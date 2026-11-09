@@ -162,9 +162,12 @@ function programN(n: number) {
  *  that run out are exercised without compiling tens of thousands of programs. */
 const stand = (n: number) => ({ compiled: { key: `stand ${n}` } }) as unknown as SurfaceProgram
 
+/** The one session whose censuses these tests take. */
+const WEARER = {}
+
 test('the classes of the graphs no worn surface needs give their keys back; more worn at once than there are keys are named', () => {
   // Nothing is worn: every class made so far is released, and its key free after two more censuses.
-  for (let census = 0; census < 3; census++) releaseGraphClasses([])
+  for (let census = 0; census < 3; census++) releaseGraphClasses([], WEARER)
   takeGraphRefusals()
   // More graphs over time than there are keys, one worn at each census: no key runs out.
   let first: unknown
@@ -174,7 +177,7 @@ test('the classes of the graphs no worn surface needs give their keys back; more
     assert.notEqual(key, undefined, `graph ${n}`)
     if (n === 0) first = classIdentity(key!)
     seen.add(key!)
-    releaseGraphClasses([key!])
+    releaseGraphClasses([key!], WEARER)
   }
   assert.ok(seen.size < FEATURE_CLASS_KEYS, 'the keys were taken again')
   assert.deepEqual(takeGraphRefusals(), [])
@@ -182,7 +185,7 @@ test('the classes of the graphs no worn surface needs give their keys back; more
   const taken = [...seen][0]!
   assert.notEqual(classIdentity(taken), first)
   // All of them worn at once: the keys run out at the one past them, named once.
-  for (let census = 0; census < 3; census++) releaseGraphClasses([])
+  for (let census = 0; census < 3; census++) releaseGraphClasses([], WEARER)
   const live = Array.from({ length: FEATURE_CLASS_KEYS + 1 }, (_, n) =>
     graphClassKey(stand(1000 + n), 2),
   )
