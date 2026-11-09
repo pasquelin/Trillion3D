@@ -24,7 +24,7 @@
 //! once; what does not read is the job's refusal (`INVALID_OPTIONS`, `validate_compile_options`),
 //! never the batch's — a mesh's `extras` setting that does not read included, when the meshes are
 //! resolved.
-use super::name_match::{NodeNames, Rules};
+use super::name_match::{NameMatch, NodeNames, Rules};
 use super::reader::Reader;
 use super::*;
 use crate::compiler::source::assembly::parts::inherit_builds;
@@ -250,6 +250,11 @@ impl MeshBuildOptions {
     /// What named the settings, for the cache key: `None` when the job names none.
     pub fn identity(&self) -> Option<&Value> {
         self.rules.identity()
+    }
+
+    /// The match of each rule naming objects, in order.
+    pub(crate) fn matchers(&self) -> impl Iterator<Item = &NameMatch> {
+        self.rules.matchers()
     }
 
     /// The build settings of each source mesh of `g`, by its rank, by the precedence the module

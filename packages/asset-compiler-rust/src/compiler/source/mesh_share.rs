@@ -3,13 +3,20 @@
 //! Two meshes whose primitives read the same bytes, with the same material and the same fields,
 //! are one mesh placed twice: every node naming the later one is pointed at the first, so their
 //! content is cooked once, listed once in the manifest and written on the same pages, exactly what
-//! the scene compiles to when it instances the mesh itself. Content is compared, never names: an
+//! the scene compiles to when it instances the mesh itself. Content is compared, not names: an
 //! accessor is its declared layout and the bytes of its elements read through its view and
 //! stride, so two copies of a buffer in two views are one content, and a single differing bit
 //! (−0 against +0, another NaN payload) keeps two meshes apart. A sparse accessor, or one that
 //! cannot be read, is only ever equal to itself: validation further on reports it. A
 //! mesh a skinned node names is left alone, so no mesh becomes skinned by sharing. Whole meshes
 //! are compared: two meshes that share only some of their primitives are cooked apart.
+//!
+//! A name counts only for what the job's rules see of it: two meshes a rule naming meshes tells
+//! apart (`mesh_rules`) stay two, so sharing changes nothing a rule resolves — a node's settings
+//! as the node list reads them on its own mesh, or a mesh's build — whatever the meshes' names. A
+//! mesh's answers to those rules are read once; a job no rule of which names a mesh shares by
+//! content alone.
+use crate::compiler::args::name_match::NameMatch;
 use crate::*;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -17,9 +24,26 @@ use std::collections::HashMap;
 /// Accessor fields that make its layout; the bytes of its elements are hashed apart.
 const LAYOUT: [&str; 6] = ["componentType", "type", "normalized", "count", "min", "max"];
 
-/// Points every node at the first mesh of identical content; returns the nodes re-pointed.
-pub(crate) fn share_identical_meshes(g: &mut Value, bin: &[u8]) -> usize {
-    let shared = duplicates(g, bin);
+/// The match of every rule of the job `o` that names a mesh — its object settings, its mesh
+/// builds, its HLOD's assignment, its voxelized and its responsive objects —: what can tell two
+/// meshes apart by their names. `Err` as the job's options refuse.
+pub(crate) fn mesh_rules(o: &Options) -> Result<Vec<&NameMatch>> {
+    let assigned = o.hlod()?.assign.iter().map(|rule| &rule.matcher);
+    let rules = (o.object_settings()?.matchers())
+        .chain(o.mesh_build()?.matchers())
+        .chain(assigned)
+        .chain(o.voxelize()?.matcher.as_ref())
+        .chain(o.materials()?.responsive_match());
+    // A match with no mesh pattern says nothing of a mesh, whatever its name.
+    Ok(rules
+        .filter(|rule| rule.mesh_verdict(None).is_some())
+        .collect())
+}
+
+/// Points every node at the first mesh of identical content that no rule of `rules`, those
+/// naming meshes (`mesh_rules`), tells apart from it; returns the nodes re-pointed.
+pub(crate) fn share_identical_meshes(g: &mut Value, bin: &[u8], rules: &[&NameMatch]) -> usize {
+    let shared = duplicates(g, bin, rules);
     let mut repointed = 0;
     for node in g
         .get_mut("nodes")
@@ -36,9 +60,10 @@ pub(crate) fn share_identical_meshes(g: &mut Value, bin: &[u8]) -> usize {
     repointed
 }
 
-/// Each mesh that repeats an earlier one, mapped to that earlier one. Layouts are compared first,
-/// with no byte read; only meshes whose layouts meet have their bytes hashed.
-fn duplicates(g: &Value, bin: &[u8]) -> BTreeMap<usize, usize> {
+/// Each mesh that repeats an earlier one, no rule of `rules` telling them apart, mapped to that
+/// earlier one. Layouts are compared first, with no byte read; only meshes whose layouts meet have
+/// their bytes hashed.
+fn duplicates(g: &Value, bin: &[u8], rules: &[&NameMatch]) -> BTreeMap<usize, usize> {
     let (Some(meshes), Some(nodes)) = (
         g.get("meshes").and_then(Value::as_array),
         g.get("nodes").and_then(Value::as_array),
@@ -54,9 +79,14 @@ fn duplicates(g: &Value, bin: &[u8]) -> BTreeMap<usize, usize> {
         .filter_map(mesh_of)
         .filter(|mesh| *mesh < meshes.len() && !skinned.contains(mesh))
         .collect();
+    // What the rules say of each mesh's name, read once: `[]` for every mesh when none names one.
+    let told: Vec<Value> = (meshes.iter())
+        .map(|mesh| mesh.get("name").and_then(Value::as_str))
+        .map(|name| Value::from_iter(rules.iter().filter_map(|rule| rule.mesh_verdict(name))))
+        .collect();
     let mut by_layout: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for mesh in unskinned {
-        let key = signature(&meshes[mesh], &mut |id| layout(g, id)).to_string();
+        let key = signature(&meshes[mesh], &told[mesh], &mut |id| layout(g, id)).to_string();
         by_layout.entry(key).or_default().push(mesh);
     }
     let mut contents: HashMap<usize, Value> = HashMap::new();
@@ -64,7 +94,7 @@ fn duplicates(g: &Value, bin: &[u8]) -> BTreeMap<usize, usize> {
     for candidates in by_layout.into_values().filter(|group| group.len() > 1) {
         let mut first_of: BTreeMap<String, usize> = BTreeMap::new();
         for mesh in candidates {
-            let key = signature(&meshes[mesh], &mut |id| {
+            let key = signature(&meshes[mesh], &told[mesh], &mut |id| {
                 contents
                     .entry(id)
                     .or_insert_with(|| content(g, bin, id))
@@ -79,11 +109,12 @@ fn duplicates(g: &Value, bin: &[u8]) -> BTreeMap<usize, usize> {
     shared
 }
 
-/// A mesh without its name, each accessor it reads replaced by `accessor(id)`.
-fn signature(mesh: &Value, accessor: &mut impl FnMut(usize) -> Value) -> Value {
+/// A mesh with what the rules say of its name, `told`, in place of its name, each accessor it reads
+/// replaced by `accessor(id)`.
+fn signature(mesh: &Value, told: &Value, accessor: &mut impl FnMut(usize) -> Value) -> Value {
     let mut mesh = mesh.clone();
     if let Some(fields) = mesh.as_object_mut() {
-        fields.remove("name");
+        fields.insert("name".into(), told.clone());
     }
     let mut replace = |slot: &mut Value| {
         if let Some(id) = slot.as_u64() {
