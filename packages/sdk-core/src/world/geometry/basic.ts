@@ -75,16 +75,36 @@ export function plane(width = 1, height = 1, ws = 1, hs = 1) {
 }
 
 /**
- * A sphere, `ws` meridians and `hs` parallels, the poles on the `y` axis (`sphereArrays`).
+ * A sphere, `ws` meridians and `hs` parallels, the poles on the `y` axis (`sphereArrays`) — or a
+ * part of one, its edges open, as three.js's `SphereGeometry` takes it: a dome, a band, a wedge.
  * @param radius - Distance from the centre to the surface.
  * @param ws - Slices around, like the lines on a globe.
  * @param hs - Slices from pole to pole.
+ * @param phiStart - Longitude where it starts, radians, from `+x` toward `+z`. @defaultValue 0
+ * @param phiLength - How much of a full turn of longitude it covers, radians. @defaultValue 2π
+ * @param thetaStart - Latitude where it starts, radians down from the north pole (`+y`).
+ *   @defaultValue 0
+ * @param thetaLength - How much of the half turn from pole to pole it covers, radians.
+ *   @defaultValue π
+ * @example const dome = geometry.sphere(1, 32, 8, 0, 2 * Math.PI, 0, Math.PI / 2)
  */
-export function sphere(radius = 1, ws = 32, hs = 16) {
+export function sphere(
+  radius = 1,
+  ws = 32,
+  hs = 16,
+  phiStart = 0,
+  phiLength = TAU,
+  thetaStart = 0,
+  thetaLength = Math.PI,
+) {
   ;[ws, hs] = [pieces(ws, 3), pieces(hs, 2)]
-  const arrays = sphereArrays([0, 0, 0], radius, ws, hs)
+  const span = { phiStart, phiLength, thetaStart, thetaLength }
+  const arrays = sphereArrays([0, 0, 0], radius, ws, hs, span)
   const built = fromArrays(arrays.positions, arrays.normals, arrays.uv, arrays.indices)
-  return withRecipe(built, 'sphere', [radius, ws, hs])
+  // A whole sphere's recipe keeps its three numbers, as saved scenes write it.
+  const whole = phiStart === 0 && phiLength === TAU && thetaStart === 0 && thetaLength === Math.PI
+  const partial = whole ? [] : [phiStart, phiLength, thetaStart, thetaLength]
+  return withRecipe(built, 'sphere', [radius, ws, hs, ...partial])
 }
 
 /**

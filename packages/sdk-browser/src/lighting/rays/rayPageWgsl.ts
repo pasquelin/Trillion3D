@@ -23,7 +23,8 @@ import { RECORD_DRAWABLE, RECORD_LINE, RECORD_NO_AREA, RECORD_WORDS } from './ra
  * met where it is drawn. A point is met on its dot, the octahedron the page draws; a sprite has no
  * area, never met. A line has no width in the world — the rasters widen it on screen —: each of its
  * quads, whose corners all sit on its segment, is met where the ray passes within `lineReach` of
- * that segment (`raySegmentDistance`), its normal facing the ray.
+ * that segment — and `lineSlope` more per unit of its way, a pointer's pixels —
+ * (`raySegmentDistance`), its normal facing the ray.
  *
  * The test is the engine's (`rayTriangleDistance`), two-sided, in the placement's own space: the
  * ray's origin and direction are taken there by the inverse of its world, so a parameter along it
@@ -42,8 +43,9 @@ export const RAY_PAGE_WGSL = wgslBlock(
   ],
   `struct RqHit{distance:f32,placement:u32,page:u32,triangle:u32,normal:vec3f,found:bool,}
 /** The nearest of \`best\` and the triangles of \`page\`, placement \`w\`'s, whose record is
- *  \`record\`: its segments within \`lineReach\` where it draws a line. */
-fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,page:u32,record:u32,w:u32,best:RqHit)->RqHit{
+ *  \`record\`: its segments within \`lineReach\` — and \`lineSlope\` more a unit of the way — where
+ *  it draws a line. */
+fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,record:u32,w:u32,best:RqHit)->RqHit{
  let at=params.recordWord+record*${RECORD_WORDS}u;
  let flags=query[at+1u];
  if((flags&${RECORD_DRAWABLE}u)==0u||(flags&${RECORD_NO_AREA}u)!=0u){return best;}
@@ -67,7 +69,7 @@ fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,page:u32,record:u32,w:u32,b
   if(line){
    // The quad's segment: from one corner to the farther of the two others.
    let end=select(e,b,dot(b-a,b-a)>dot(e-a,e-a));
-   let distance=raySegmentDistance(origin,direction,a,end,lineReach,out.distance);
+   let distance=raySegmentDistance(origin,direction,a,end,lineReach,lineSlope,out.distance);
    if(distance<out.distance){out=RqHit(distance,w,page,tri,-direction,true);}
    continue;
   }

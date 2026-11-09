@@ -366,6 +366,35 @@ export class Object3D extends TransformNode {
   localBounds(): Box3 | null {
     return null
   }
+  /**
+   * Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is
+   * worked with, never its content —, as Unreal's visualization components are: written `true`, it
+   * and its subtree cast no shadow and give no indirect light, and the captures of the scene that
+   * light it, the rays traced through it and the distance fields leave them out (`castShadow`,
+   * `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`,
+   * `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default.
+   * Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.
+   * @defaultValue false
+   */
+  get editorHelper() {
+    return (
+      !this.castShadow &&
+      !this.affectIndirectLighting &&
+      !this.visibleInReflections &&
+      !this.visibleInRayTracing &&
+      !this.affectDistanceFieldLighting
+    )
+  }
+  set editorHelper(on: boolean) {
+    this.traverse((node) => {
+      // A mesh casts by default, any other node only when asked (`castShadow`).
+      node.castShadow = !on && (node as { isMesh?: boolean }).isMesh === true
+      node.affectIndirectLighting = !on
+      node.visibleInReflections = !on
+      node.visibleInRayTracing = !on
+      node.affectDistanceFieldLighting = !on
+    })
+  }
 }
 
 defineOffsetSwitches(Object3D.prototype)

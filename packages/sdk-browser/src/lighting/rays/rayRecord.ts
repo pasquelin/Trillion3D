@@ -9,8 +9,9 @@ import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
  * translation is (`../../geometry/dag/worlds/worldOrigins.ts`), the eye every placement it meets is taken to
  * (`TRANSLATION_AT_EYE_WGSL`) —, the placements it may meet (`filterFirst`, the first of a sorted
  * list of ranks in the query's buffer, and `filterWord`, their count with `FILTER_INCLUDE`), its
- * unit direction, its reach, and how near a line it passes to meet it (`lineReach`, world units),
- * in 64 bytes as WGSL aligns the struct. A hit is 32 bytes: its flags, the placement, the page and
+ * unit direction, its reach, and how near a line it passes to meet it (`lineReach`, world units,
+ * and `lineSlope` more per unit of its way: the cone a pointer's pixels open), in 64 bytes as WGSL
+ * aligns the struct. A hit is 32 bytes: its flags, the placement, the page and
  * the triangle met, the world normal of that triangle and the distance along the ray.
  */
 export const RAY_RECORD = fieldLayout('RayRecord', [
@@ -21,6 +22,7 @@ export const RAY_RECORD = fieldLayout('RayRecord', [
   ['direction', 'vec3f'],
   ['reach', 'f32'],
   ['lineReach', 'f32'],
+  ['lineSlope', 'f32'],
 ] as const)
 export const RAY_HIT = fieldLayout('RayHit', [
   ['flags', 'u32'],
@@ -53,6 +55,7 @@ type RayAsk = {
   direction: readonly [number, number, number]
   reach: number
   lineReach: number
+  lineSlope: number
   filterFirst: number
   filterCount: number
   include: boolean
@@ -68,6 +71,7 @@ export function writeRay(words: Uint32Array, floats: Float32Array, at: number, r
   floats.set(ray.direction, at + RAY_RECORD.at.direction)
   floats[at + RAY_RECORD.at.reach] = ray.reach
   floats[at + RAY_RECORD.at.lineReach] = ray.lineReach
+  floats[at + RAY_RECORD.at.lineSlope] = ray.lineSlope
 }
 
 /** What a hit record at word `at` says: none, or the placement, page, triangle, distance and world

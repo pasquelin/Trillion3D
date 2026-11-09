@@ -42,7 +42,8 @@ fn rqRay(k:u32)->RqRay{
   query[at+${RAY_RECORD.at.filterWord}u],
   bitcast<vec3f>(vec3u(query[d],query[d+1u],query[d+2u])),
   bitcast<f32>(query[at+${RAY_RECORD.at.reach}u]),
-  bitcast<f32>(query[at+${RAY_RECORD.at.lineReach}u]));
+  bitcast<f32>(query[at+${RAY_RECORD.at.lineReach}u]),
+  bitcast<f32>(query[at+${RAY_RECORD.at.lineSlope}u]));
 }
 /** Ray \`k\`'s hit, written at its rank (\`rayRecord.ts\`): the nearest it met, its face normal
  *  brought to the world, unit, and whether its walk was cut short. */
@@ -77,7 +78,8 @@ ${placementTreeCast({
   visit: '',
   steps: 'RQ_TREE_STEPS',
   cut: 'rqCut=true;',
-  grow: 'ray.lineReach',
+  // A cell's box grown by the cone a pointer's pixels open, as wide as at the nearest hit so far.
+  grow: 'ray.lineReach+ray.lineSlope*best.distance',
 })}
  rqAnswer(k,best);
 }`,

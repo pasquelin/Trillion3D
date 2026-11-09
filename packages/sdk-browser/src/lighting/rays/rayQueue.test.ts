@@ -12,7 +12,7 @@ import type { ComputeBind } from '../../../../../tests/kit/fakeDevice/fakeComput
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { VIS_TRIANGLE_BITS } from '../../visibility/visWords.ts'
 import { RAY_PARAMS } from './deformIndexWgsl.ts'
-import { HIT_FOUND, RAY_HIT } from './rayRecord.ts'
+import { HIT_FOUND, RAY_HIT, RAY_RECORD } from './rayRecord.ts'
 import { rayFilterRanks } from './rayFilter.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
@@ -164,6 +164,28 @@ const traceDouble = (entry: string, bind: unknown) => {
     floats[at + RAY_HIT.at.distance] = 8
   }
 }
+
+test('a cast hands the trace how near a line it meets one, and the cone a pointer’s pixels open', async () => {
+  const seen: number[] = []
+  const reading = (entry: string, bind: unknown) => {
+    if (entry !== 'traceRays') return undefined
+    return () => {
+      const data = (binding: number) =>
+        (bind as ComputeBind).entries.find((e) => e.binding === binding)!.resource.buffer.data
+      const params = data(0),
+        query = data(1)
+      const floats = new Float32Array(query.buffer, query.byteOffset, query.byteLength / 4)
+      const at = new Uint32Array(params.buffer, params.byteOffset, RAY_PARAMS.words)[
+        RAY_PARAMS.at.rayWord
+      ]!
+      seen.push(floats[at + RAY_RECORD.at.lineReach]!, floats[at + RAY_RECORD.at.lineSlope]!)
+    }
+  }
+  const { queue } = rig(1, { kernel: reading })
+  await queue.cast(ray(0), undefined, { lineReach: 0.5, lineSlope: 0.25 })
+  assert.deepEqual(seen, [0.5, 0.25])
+  queue.dispose()
+})
 
 test('a cast answers the mesh whose instance row places the placement the trace met', async () => {
   // A world's batch and a loaded model's meshes are placed by rows: the root's pages name no node,
