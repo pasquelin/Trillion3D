@@ -140,18 +140,19 @@ const LAYOUTS = {
  * program that reads the fog per vertex, and the clouds where it reads them (`cloudVertexText`): the stage
  * works the fog out at each vertex (`fogLaidFar`) and, with the clouds, reads their shade (`cloudShadeAt`) and
  * the cloud image (`cloudFogOver`), and hands them over as two extras of its output (`cloudVertexText.ts`,
- * `vertexExtras.ts`); without, the stage as it was.
+ * `vertexExtras.ts`). With `graphs`, a graph item's colour lane is its vertex colour alone.
  */
 export const blendVertexWgsl = (
   lobes: boolean,
   clipping?: Clipping,
   clouds: CloudVertexText = NO_VERTEX_WORDS,
   wpo: WpoSet = NO_WPO,
+  graphs = false,
 ) => {
   const layout = LAYOUTS[lobes ? 'lobed' : 'lobeless']
   const moved = wpo.programs.length > 0
   return wgslBlock(
-    `blendVertexWgsl(${lobes}${clipping ? `, ${clipping}` : ''}${clouds.key}${moved ? `, offsets ${wpoKey(wpo)}` : ''})`,
+    `blendVertexWgsl(${lobes}${clipping ? `, ${clipping}` : ''}${clouds.key}${moved ? `, offsets ${wpoKey(wpo)}` : ''}${graphs ? ', graphs' : ''})`,
     [
       PAGE_GEOMETRY_WGSL,
       NORMAL_TRANSFORM_WGSL,
@@ -176,7 +177,7 @@ export const blendVertexWgsl = (
       ...(clipping ? [planeDistance] : []),
       ...(moved ? [wpoGraphWgsl(wpo)] : []),
     ],
-    `${blendVertexStage(layout, clipping, clouds, moved)}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
+    `${blendVertexStage(layout, clipping, clouds, moved, graphs)}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
   )
 }
 
@@ -257,6 +258,7 @@ const blendVertexStage = (
   clipping: Clipping | undefined,
   clouds: CloudVertexText,
   moved: boolean,
+  graphs: boolean,
 ) => `@vertex fn vs(@builtin(vertex_index) vertexIndex:u32,@builtin(instance_index) instance:u32)->${clipReturnType('VSOut', clipping)}{
  var out:VSOut;
  let slot=planInstances[(vertexIndex>>uni.vertexShift)+instance];
@@ -272,8 +274,8 @@ ${VERTEX_PAGE}
  // Its surface's record (\`materialAt\`): its factors, maps, model and fog, read once a drawn
  // vertex, never by a padding or dropped lane.
  let m=materialAt(it.material);
- // The unlit shading model shows its emission alone: no base colour, and the lit flag cleared (\`blendShadingFlags\`).
- out.color=vec4f(select(m.baseColor,vec3f(0.0),shadingUnlitOfModel(m.model)),m.opacity);
+ // The unlit shading model shows its emission alone: no base colour, and the lit flag cleared (\`blendShadingFlags\`).${graphs ? ' A graph item carries its vertex colour alone (white where its row has none), which its graph reads (`blendTint`).' : ''}
+ out.color=${graphs ? 'select(' : ''}vec4f(select(m.baseColor,vec3f(0.0),shadingUnlitOfModel(m.model)),m.opacity)${graphs ? ',vec4f(1.0),m.graph!=0u)' : ''};
  out.ids=${ids}(m.mapIndex,blendShadingFlags(flags,m.model)|((m.model&${MODEL_LANE_BITS}u)<<${MODEL_SHIFT}u)|(((m.model>>${TRANSLUCENT_SHADOW_MODEL_SHIFT}u)&7u)<<${TRANSLUCENT_SHADOW_FLAG_SHIFT}u)|translucencyLightingFlags(m.model)|normalCurvatureFlag(m.model),m.emissiveIndex${word});
  out.maps=vec4u(m.roughnessIndex,m.metalnessIndex,m.normalIndex,m.aoIndex);
  out.alphaAo=vec4f(m.alphaTest,m.aoIntensity,m.dash);

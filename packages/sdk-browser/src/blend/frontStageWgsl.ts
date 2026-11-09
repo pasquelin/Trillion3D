@@ -178,7 +178,7 @@ export const blendFrontShader = (
     ? withWaterBody(NO_VERTEX_WORDS, { clouds: false, fog: false }, false)
     : NO_VERTEX_WORDS
   const code = wgslModule(
-    blendVertexWgsl(outputs >= 2, clipping, words, offsets),
+    blendVertexWgsl(outputs >= 2, clipping, words, offsets, graphs.length > 0),
     BLEND_MAPS_WGSL,
     frontStageWgsl(outputs, graphs, cut ? words : undefined),
     ...clipDirective(clipping),

@@ -82,11 +82,13 @@ function parameter(s: State, n: GraphNode): Value {
 }
 
 /** What a domain has at its points: a post-process material's pixel has the colour 1 of a vertex and no position in the world; a light function's atlas slot is drawn once for every light and
- *  view, so it has no world position, camera or normal, and its light's position reads as zero. */
+ *  view, so it has no world position, camera or normal, and its light's position reads as zero; a decal's pixel is a point of a
+ *  surface it is projected on, read from the depth: a world position, a camera and its box's centre, no vertex. */
 const WORLD_DOMAINS: Record<MaterialDomain, readonly NodeKind[]> = {
   lightFunction: ['objectPosition'],
   volume: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
   postProcess: ['vertexColor'],
+  deferredDecal: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
   surface: [
     'worldPosition',
     'cameraPosition',

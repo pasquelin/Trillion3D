@@ -6,6 +6,7 @@ import { surfaceVariant } from '../../../geometry/pages/surfaceVariant.ts'
 import { hostSurface, RANK_READINGS, type SurfaceReading } from './surface.ts'
 import { materialKey, repaint, repaintSurfaces, type Refresh } from '../repaint.ts'
 import { notDrawnOf } from './notDrawn.ts'
+import { graphReadsVertexColor } from '../../../../../sdk-core/src/world/material/graph/vertexColorRead.ts'
 
 /** An entry of the table: the parameters as they were when the entry was made or repainted, the
  *  plain surfaces built from them, one per way its wearers read it (`RANK_READINGS`), and the
@@ -25,9 +26,9 @@ type DrawnReading = Pick<DrawnTriangles, 'lines' | 'spriteRadius'> & { colors: u
 /** The surface of `entry` for the triangles `drawn`, built once and shared by every wearer: a
  *  plain one per reading — faces, lines widened and lifted, a sprite's quad turned to the camera,
  *  a cloth's faces drawn on both sides —, and its tinted variant (`surfaceVariant`) where the
- *  material asks for vertex colours and the geometry has some (the material decides, and a
- *  geometry with no colour has none to tint by). A variant shares its plain's record in the
- *  material table (`variantPlain`). */
+ *  material asks for vertex colours, or its graph reads them (`graphReadsVertexColor`), and the
+ *  geometry has some (the material decides, and a geometry with no colour has none to tint by). A
+ *  variant shares its plain's record in the material table (`variantPlain`). */
 function surfaceFor(entry: MaterialEntry, drawn: DrawnReading, twoSided: boolean) {
   const { material } = entry
   const reading: SurfaceReading = drawn.lines
@@ -40,7 +41,8 @@ function surfaceFor(entry: MaterialEntry, drawn: DrawnReading, twoSided: boolean
   const rank = RANK_READINGS.indexOf(reading)
   const plain = (entry.surfaces[rank] ??= hostSurface(material, reading))
   return surfaceVariant(plain, (entry.variants[rank] ??= new Map()), {
-    vertexColors: !!material.vertexColors && !!drawn.colors,
+    vertexColors:
+      (!!material.vertexColors || graphReadsVertexColor(material.graph)) && !!drawn.colors,
     flatShading: false,
     twoSided: false,
   })

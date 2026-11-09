@@ -161,7 +161,7 @@ const blendProgram = (
   return wgslBlock(
     `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no local fog volumes'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
     [
-      blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets),
+      blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets, !!graphs),
       STANDARD_LIGHTING_WGSL,
       BLEND_LIGHT_STRENGTH_WGSL,
       declaredLightingWgsl(bindings, key, translucentShadow),
