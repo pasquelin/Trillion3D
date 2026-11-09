@@ -63,6 +63,7 @@ import { PLANAR_REFLECTION_SHADERS } from './engineShaders.planarReflection.fixt
 import { CUSTOM_DEPTH_SHADERS } from './engineShaders.customDepth.fixture.ts'
 import { POST_MATERIAL_SHADERS } from './engineShaders.postMaterial.fixture.ts'
 import { DECAL_SHADERS } from './engineShaders.decal.fixture.ts'
+import { PREVIEW_SHADERS } from './engineShaders.preview.fixture.ts'
 import { BLEND_SHADER } from './shaderTexts.fixture.ts'
 import { waterCopyShader, waterMaskShader } from '../../blend/water/waterPassWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -263,6 +264,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...CUSTOM_DEPTH_SHADERS,
   ...POST_MATERIAL_SHADERS,
   ...DECAL_SHADERS,
+  ...PREVIEW_SHADERS,
   BLEND_EXPAND_SHADER,
   BLEND_ORDER_SHADER,
   BLEND_VERDICT_SHADER,
