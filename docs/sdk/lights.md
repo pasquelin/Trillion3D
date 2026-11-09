@@ -7,8 +7,9 @@ grey; a number above zero is the manual multiplier (`false` is 1). A view lit by
 shows its albedo, with no exposure and no curve. `world.toneMapping` is `'filmic'` by default
 ([ENGINE.md](../engine/exposure-and-the-display-curve.md#exposure-and-the-display-curve)).
 `meshNormal` and `meshDepth` surfaces are output as stored. A map a family never reads is refused by
-name: a `meshStandard` `gradientMap`, a `meshMatcap` `map`, a `meshMatcap` or `meshNormal`
-`normalMap`; `meshMatcap`, `meshNormal` and `meshDepth` ignore an `aoMap`. Transparent surfaces:
+name (`INVALID_MATERIAL`) where the material is made or the map written, the material unchanged
+and no image stopped: a `meshStandard` `gradientMap`, a `meshMatcap` `map` (its picture is
+`matcap`), a `meshMatcap` or `meshNormal` `normalMap`; `meshMatcap`, `meshNormal` and `meshDepth` ignore an `aoMap`. Transparent surfaces:
 [ENGINE.md](../engine/transparent-surfaces.md#transparent-surfaces).
 
 `scene.background` is the colour behind every object (`null` default); set through its methods

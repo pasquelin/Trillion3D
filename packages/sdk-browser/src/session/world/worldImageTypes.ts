@@ -1,5 +1,5 @@
 import type { AmbientOcclusionOptions } from '../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
-import type { AmbientCubemapSettings } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
+import type { AmbientCubemapOptions } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import type { ReflectionCaptureOptions } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import type { BloomSettings } from '../../../../sdk-core/src/contracts/bloomRules.ts'
 import type { ColorGradingSettings } from '../../../../sdk-core/src/contracts/colorGradingOptions.ts'
@@ -264,13 +264,17 @@ export interface WorldImageSettings {
    *  does not take is refused. */
   get ambientOcclusion(): FamilyValues<'ambientOcclusion'>
   set ambientOcclusion(options: AmbientOcclusionOptions)
-  /** The ambient cubemap's settings, each by its field (`WorldOptions`), resolved over the page: `ambientCubemapTintRed`,
+  /** The ambient cubemap: its settings, each by its field (`WorldOptions`), resolved over the page — `ambientCubemapTintRed`,
    *  `ambientCubemapTintGreen` and `ambientCubemapTintBlue` (1 each), the tint of the cube's light, and `ambientCubemapIntensity` (1),
-   *  the scale that multiplies it. The cube itself is a world option (`WorldOptions.ambientCubemap`: the six faces' linear colours and
-   *  the side, a power of two from 16 to 1024), given at the opening; with none, nothing is drawn. Written, the settings named apply
-   *  from the next frame — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
-  get ambientCubemap(): FamilyValues<'ambientCubemap'>
-  set ambientCubemap(options: AmbientCubemapSettings)
+   *  the scale that multiplies it —, and the cube, `ambientCubemap` (the six faces' linear colours and the side, a power of two from
+   *  16 to 1024), given at creation (`WorldOptions.ambientCubemap`) or since, `null` for none; with none, nothing is drawn. Written,
+   *  the settings named apply from the next frame — one `null` gives it back to its default, one left out stays —; a cube named
+   *  replaces the one held in the running world, its mip chain filtered over the next images, and every session opened later takes
+   *  it; `null` takes the light away. A cube that is not one, or a setting it does not take, is refused, nothing changed. */
+  get ambientCubemap(): FamilyValues<'ambientCubemap'> & {
+    readonly ambientCubemap: NonNullable<AmbientCubemapOptions['ambientCubemap']> | null
+  }
+  set ambientCubemap(options: AmbientCubemapOptions)
   /** The reflection captures' settings, each by its field (`WorldOptions`), resolved over the page: `reflectionCaptures` (true), `reflectionCaptureResolution` (128),
    *  `reflectionCaptureSupersample` (1), `reflectionCaptureNearPlane` (0.05 m), `reflectionCaptureLightFunctions` (false), `reflectionCaptureDiffuse` (false) and
    *  `reflectionCaptureDiffuseReference` (true). Written, the settings named apply from the next frame; one a setting does not take is refused. */

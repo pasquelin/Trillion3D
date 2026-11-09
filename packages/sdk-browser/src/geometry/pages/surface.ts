@@ -18,12 +18,10 @@ import type { Releasable } from '../../../../sdk-core/src/runtime/releasable.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
 import { declareSurface } from './surfaceRecord.ts'
 import type { PageMaterials } from './pageMesh.ts'
+import type { SurfaceFamily } from '../../../../sdk-core/src/world/material/surfaceFamily.ts'
 
-/** The families a surface is declared in: a scene's unlit, standard and physical ones, and the
- *  others a world draws — the shadow catcher among them. The surface model reads the family
- *  (`../../materials/surface/surfaceModel.ts`). */
-export type SurfaceFamily =
-  'basic' | 'standard' | 'physical' | 'lambert' | 'phong' | 'normal' | 'matcap' | 'depth' | 'shadow'
+/** The families a surface is declared in (`../../../../sdk-core/src/world/material/surfaceFamily.ts`). */
+export type { SurfaceFamily }
 
 /** The raster facts declared beside the shaded fields, and what a family keeps as declared. */
 export type SurfaceFacts = {

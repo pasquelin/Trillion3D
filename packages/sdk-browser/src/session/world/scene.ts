@@ -58,7 +58,9 @@ export class Scene extends Object3D {
   /** Tells the world the background changed, chained on the colour to hear writes in place; a
    *  link that is no world's hears neither the background nor the fog. */
   private readonly recoloured = () => (this._link as Partial<WorldSceneLink> | null)?.background?.()
-  /** A picture of the surroundings; `null` for none. */
+  /** A picture of the surroundings, kept as a page wrote it and drawn by nothing: the light a cube
+   *  gives every surface is `world.ambientCubemap`, swapped while the world runs, and the sky's is
+   *  the sky light's (`sky`). `null` for none. @defaultValue null */
   environment: Texture | null = null
   private _sky: ModuleOption = undefined
 

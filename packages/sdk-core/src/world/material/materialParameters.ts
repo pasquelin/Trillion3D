@@ -66,6 +66,11 @@ export interface MaterialParameters {
   subsurfaceColor?: ColorInput
   /** Optional linear transmission tint, multiplied by subsurfaceColor. */
   subsurfaceMap?: Texture | null
+  /** The picture of a lit ball a matcap material (`material.meshMatcap`) is lit by instead of the
+   *  scene's lights: each point reads it where its normal points in the view, times the base
+   *  `color`. A matcap reads no `map`: one given to it is refused at its creation, or at the write,
+   *  by name (`INVALID_MATERIAL`), the material unchanged. @defaultValue none: the base colour */
+  matcap?: Texture | null
   /** The shading model of the surface: `defaultLit` (the default), `unlit`, `subsurface`, `preintegratedSkin`, `clearCoat`, `subsurfaceProfile`,
    *  `twoSidedFoliage`, `hair`, `cloth`, `eye`, `singleLayerWater`, `thinTranslucent`, `toon` (`material.meshToon`'s, no graph), or `fromMaterialExpression`, where the `shadingModel` output
    *  of the material's graph decides each pixel's. Without a graph, `preintegratedSkin` (lit by `subsurfaceColor` and `subsurfaceOpacity`),

@@ -31,6 +31,12 @@ import { DECAL_MATERIAL_KIND } from './decalMaterial.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
 import { graphError } from './graph/valueType.ts'
+import { EngineError } from '../../contracts/cache.ts'
+import { KIND_FAMILIES, unreadMapRefusal } from './surfaceFamily.ts'
+
+/** The family a kind is drawn as, for the maps it reads: a kind outside `KIND_FAMILIES` is a standard
+ *  or physical surface, both read every map. */
+const familyOfKind = (kind: string) => KIND_FAMILIES[kind] ?? 'standard'
 
 /** The fields whose value is a colour: written through `Color`, whatever the page passes. Every
  *  surface and table that carries a colour reads this list. */
@@ -198,6 +204,11 @@ export class Material {
   }
   private assign(key: string, value: unknown) {
     if (key === 'graph') return this.assignGraph(value)
+    // A map the kind's surface never reads is refused here, the material unchanged: never by the
+    // world that would draw it.
+    const unread = value ? unreadMapRefusal(familyOfKind(this.kind), { [key]: value }) : undefined
+    if (unread)
+      throw new EngineError('INVALID_MATERIAL', unread, { kind: this.kind, parameter: key })
     const current = this[key]
     if (MATERIAL_COLOURS.has(key) && !(value instanceof Color)) {
       // A colour written as a value: into the held `Color`, or a new one heard like the others.
