@@ -62,3 +62,35 @@ test('a uniform scale reads the drag up the screen, wherever the centre was pres
   assert.ok(close(centre.scale, [Math.E, Math.E, Math.E]), 'up by the handle length: × e')
   assert.ok(close(corner.scale, centre.scale.toArray()), 'the press point does not matter')
 })
+
+test('the ring facing the view turns freely: about the axis square to the drag, a radian per radius', () => {
+  // Seen down -x: a drag toward -z, across the screen, by the ring's radius (`reach` 1).
+  const free = {
+    ...start('rotate', 'xyz', 'world'),
+    quaternion: new Quaternion(),
+    from: along(0, 0),
+  }
+  const turn = dragTransform(free, along(0, -1))!.quaternion
+  const front = new Vector3(1, 0, 0).applyQuaternion(turn)
+  assert.ok(close(front, [Math.cos(1), 0, -Math.sin(1)]), 'the side facing the eye follows')
+  const snapped = dragTransform(free, along(0, -1), { rotate: 0.3 })!.quaternion
+  assert.ok(Math.abs(snapped.angleTo(new Quaternion()) - 0.9) < 1e-9, 'rounded to its step')
+  assert.ok(
+    close(
+      new Vector3(1, 0, 0).applyQuaternion(dragTransform(free, along(0, 0))!.quaternion),
+      [1, 0, 0],
+    ),
+  )
+})
+
+test('the outer ring turns about the view’s axis through the object, wherever it was pressed', () => {
+  const screen = {
+    ...start('rotate', 'screen', 'world'),
+    quaternion: new Quaternion(),
+    from: along(0, -1.5),
+  }
+  const turn = dragTransform(screen, along(1.5, 0))!.quaternion
+  const side = new Vector3(0, 0, -1).applyQuaternion(turn)
+  assert.ok(close(side, [0, 1, 0]), 'a quarter about the view: −z to +y')
+  assert.ok(close(new Vector3(1, 0, 0).applyQuaternion(turn), [1, 0, 0]), 'the view axis stays')
+})

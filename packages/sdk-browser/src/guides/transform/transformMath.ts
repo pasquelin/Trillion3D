@@ -8,8 +8,10 @@ import { snap } from '../../../../math/src/scalar/reals.ts'
 export type TransformMode = 'translate' | 'rotate' | 'scale'
 /** The frame the handles are aligned with; a scale is always along the object's own axes. */
 export type TransformSpace = 'world' | 'local'
-/** A handle: one axis, the plane of two, or `'xyz'` — the centre: free move, uniform scale. */
-export type TransformHandle = 'x' | 'y' | 'z' | 'xy' | 'yz' | 'xz' | 'xyz'
+/** A handle: one axis, the plane of two, `'xyz'` — the centre: a move on the view's plane, a
+ *  free turn (the ring facing the view, Unreal's arcball), a uniform scale —, or `'screen'` — the
+ *  outer ring facing the view, a turn about the view's axis (`screenRings`). */
+export type TransformHandle = 'x' | 'y' | 'z' | 'xy' | 'yz' | 'xz' | 'xyz' | 'screen'
 /** Steps a drag is rounded to, each optional: world units, radians, scale factor. */
 export type TransformSnap = {
   /** World units a move is rounded to, along each axis. */
@@ -41,6 +43,10 @@ export type DragPose = { position: Vector3; quaternion: Quaternion; scale: Vecto
 
 const UNIT = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) }
 const round = (value: number, step?: number) => (step ? snap(value, step) : value)
+/** The radius of the ring a free turn is read on, in the handles' own unit: the axis rings'. */
+const FREE_RADIUS = 1
+/** Whether `handle` acts on the view's plane, along no axis of its own: the centre, the outer ring. */
+const facesView = (handle: TransformHandle) => handle === 'xyz' || handle === 'screen'
 
 /** A handle's axis as a world direction: turned with the object in local space, and always for
  *  a scale, which acts along the object's own axes. */
@@ -66,13 +72,28 @@ function axisPlane(axis: Vector3, view: Vector3) {
  *  a ring, the plane holding an axis and facing the view most, or the axis a plane square faces. */
 function dragNormal(start: DragStart, single: Vector3 | null) {
   const { mode, handle, view } = start
-  if (handle === 'xyz') return view.clone()
+  if (facesView(handle)) return view.clone()
   if (mode === 'rotate') return single!
   if (single) return axisPlane(single, view)
   return handleAxis(
     start,
     (['x', 'y', 'z'] as const).find((c) => !handle.includes(c))!,
   )
+}
+
+/**
+ * The free turn of the ring facing the view (`xyz` in rotate mode, Unreal's arcball, three.js's
+ * `XYZE`): about the axis square to the drag and the view, by the drag's length over the ring's
+ * radius in the world — a drag along the ring's radius turns a radian —, rounded to `step`. The
+ * side of the ball facing the camera follows the pointer.
+ */
+function freeTurn(start: DragStart, moved: Vector3, pose: DragPose, step?: number) {
+  const axis = moved.clone().cross(start.view)
+  const length = axis.length()
+  if (!(length > 0)) return pose
+  const angle = round(moved.length() / (start.reach * FREE_RADIUS), step)
+  pose.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis.divideScalar(length), angle))
+  return pose
 }
 
 /**
@@ -95,7 +116,7 @@ export function dragTransform(
     quaternion: start.quaternion.clone(),
     scale: start.scale.clone(),
   }
-  const axes = (handle === 'xyz' ? [] : [...handle]) as ('x' | 'y' | 'z')[]
+  const axes = (facesView(handle) ? [] : [...handle]) as ('x' | 'y' | 'z')[]
   const single = handle.length === 1 ? handleAxis(start, handle as 'x') : null
   const normal = dragNormal(start, single)
   const size = normal.lengthSq()
@@ -115,6 +136,7 @@ export function dragTransform(
   const v0 = a.clone().sub(p0),
     v1 = b.clone().sub(p0)
   if (mode === 'rotate') {
+    if (handle === 'xyz') return freeTurn(start, moved, pose, snap.rotate)
     const angle = signedAngleVector3(v0.elements, v1.elements, normal.elements)
     const turn = new Quaternion().setFromAxisAngle(normal, round(angle, snap.rotate))
     pose.quaternion.premultiply(turn)

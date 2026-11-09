@@ -5,6 +5,9 @@ import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { createControlBase } from '../../camera/controls/base.ts'
 import { canvasRay, type CanvasPoint } from '../../session/world/raycast.ts'
 import type { ViewRect } from '../../session/world/views.ts'
+import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
+import { viewAspect } from '../../session/world/raycast.ts'
+import type { PickView } from './transformPick.ts'
 import type { buildTransformHandles } from './transformHandles.ts'
 import type { createHandlePick } from './transformPick.ts'
 import type { TransformEvent, TransformHost } from './transform.ts'
@@ -84,6 +87,24 @@ function createViewArea(host: TransformHost) {
   }
 }
 
+/** The view the pointer at `point` is read in, as the pick measures pixels in it (`PickView`): the
+ *  host's camera, its rectangle last read or the whole canvas, the point in it. One record a
+ *  control, rewritten at each pick. */
+function pickView(host: TransformHost, area: ReturnType<typeof createViewArea>) {
+  const view: PickView = { camera: host.camera, aspect: 1, width: 0, height: 0, x: 0, y: 0 }
+  return (point: CanvasPoint) => {
+    const rect = area.last,
+      { canvas } = host
+    view.camera = host.camera
+    view.aspect = viewAspect(canvas, rect)
+    view.width = rect ? rect.width : canvas.clientWidth
+    view.height = rect ? rect.height : canvas.clientHeight
+    view.x = point.x - (rect?.x ?? 0)
+    view.y = point.y - (rect?.y ?? 0)
+    return view
+  }
+}
+
 /** Writes a world pose on the object: the local pose that places it so under its parents. */
 function applyPose(object: Object3D, { position, quaternion, scale }: DragPose) {
   const parent = object.parent
@@ -104,15 +125,21 @@ function viewOf(host: TransformHost, root: Object3D, into: Float64Array) {
   into.set(root.matrixWorld.elements, 16)
 }
 
-/** The handle shown active — under the pointer or dragged — painted so, the one before given its
- *  own colour back; the control told when a colour changed. */
+/** The handle shown active — under the pointer or dragged — painted so, opaque, the one before
+ *  given its own colour and opacity back; the control told when a colour changed. */
 function createHighlight(parts: Parts, control: Control) {
   let lit: TransformHandle | null = null
+  const paint = (h: TransformHandle, colour: ColorInput, opacity: number) => {
+    const material = parts.materials[h]
+    material.color.set(colour)
+    material.opacity = opacity
+    material.transparent = opacity < 1
+  }
   return {
     set(next: TransformHandle | null) {
       if (next === lit) return
-      if (lit) for (const h of litWith(lit)) parts.materials[h].color.set(parts.colours[h])
-      if (next) for (const h of litWith(next)) parts.materials[h].color.set(parts.colours.active)
+      if (lit) for (const h of litWith(lit)) paint(h, parts.colours[h], parts.opacities[h])
+      if (next) for (const h of litWith(next)) paint(h, parts.colours.active, 1)
       lit = next
       control.repaint()
     },
@@ -206,7 +233,8 @@ export function trackTransformDrag(
   // Through the rectangle last read: a drag goes on past its edge.
   const rayAt = (point: CanvasPoint) =>
     canvasRay(host.camera, host.canvas, point, moveRay, area.last)
-  const handleAt = (point: CanvasPoint) => pick(rayAt(point), control.mode())
+  const view = pickView(host, area)
+  const handleAt = (point: CanvasPoint) => pick(rayAt(point), control.mode(), view(point))
   const hover = createHover(host, parts.root, highlight, handleAt)
   /** The pointer rests at `point`: the handle under it lit, none outside the host's view. */
   const rest = (point: CanvasPoint) => (area.holds(point) ? hover.at(point) : hover.leave())
