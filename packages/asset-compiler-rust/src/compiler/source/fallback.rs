@@ -83,8 +83,7 @@ pub(crate) fn add(
             sources.insert(mesh as usize);
         }
     }
-    let meshes = (g.get_mut("meshes").and_then(Value::as_array_mut))
-        .ok_or_else(|| invalid("meshes array is required"))?;
+    let meshes = values_mut(g, "meshes")?;
     let mut made = BTreeMap::new();
     for source in sources {
         let mut mesh = meshes[source].clone();

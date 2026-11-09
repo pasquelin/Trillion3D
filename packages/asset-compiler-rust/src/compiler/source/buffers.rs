@@ -8,6 +8,7 @@ type GltfBuffers = (Binary, Vec<usize>, Vec<(String, String)>);
 /// at buffer 0. A sidecar's digest must match its `runtime.sidecars[]` entry when a manifest
 /// declares one; a GLB's BIN chunk carries no sidecar digest. Every buffer is resolved and checked
 /// by one walk; a document of one buffer is that buffer itself, mapped or embedded, never copied.
+/// A document of none — a light, a camera, nodes alone — is an empty binary.
 pub(crate) fn concat_gltf_buffers(
     dir: &Path,
     g: &Value,
@@ -15,9 +16,6 @@ pub(crate) fn concat_gltf_buffers(
     (declared, digests): (Option<&Value>, bool),
 ) -> Result<GltfBuffers> {
     let buffers = values(g, "buffers")?;
-    if buffers.is_empty() {
-        return Err(invalid("glTF buffers are required"));
-    }
     // `None` is a buffer EXT_meshopt_compression leaves without its uncompressed fallback.
     let mut parts: Vec<Option<Binary>> = Vec::with_capacity(buffers.len());
     let mut sidecars = Vec::new();
@@ -130,11 +128,7 @@ pub(crate) fn flatten_buffer_views(g: &mut Value, offsets: &[usize], bin_len: us
         .iter()
         .map(|b| required_index(b.get("byteLength"), "buffer.byteLength"))
         .collect::<Result<_>>()?;
-    let views = g
-        .get_mut("bufferViews")
-        .and_then(Value::as_array_mut)
-        .ok_or_else(|| invalid("bufferViews array is required"))?;
-    for v in views.iter_mut() {
+    for v in values_mut(g, "bufferViews")?.iter_mut() {
         let buffer = optional_index(v.get("buffer"), "bufferView.buffer", 0)?;
         if buffer >= offsets.len() {
             return Err(invalid(format!(
@@ -179,18 +173,11 @@ pub(crate) fn append_accessor(
     data: &[u8],
     target: Option<u32>,
 ) -> Result<usize> {
-    // A glTF with no buffer view may leave the array out: the first view appended makes it.
-    if g.get("bufferViews").is_none() {
-        g["bufferViews"] = json!([]);
-    }
-    let views = g["bufferViews"]
-        .as_array_mut()
-        .ok_or_else(|| invalid("bufferViews array is required"))?;
+    // A glTF with no buffer view or accessor may leave the array out: the first appended makes it.
+    let views = values_mut(g, "bufferViews")?;
     accessor["bufferView"] = json!(append_view(out, views, data, target));
     accessor["byteOffset"] = json!(0);
-    let accessors = g["accessors"]
-        .as_array_mut()
-        .ok_or_else(|| invalid("accessors array is required"))?;
+    let accessors = values_mut(g, "accessors")?;
     accessors.push(accessor);
     Ok(accessors.len() - 1)
 }
