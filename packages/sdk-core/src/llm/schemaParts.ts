@@ -30,6 +30,20 @@ export const num = (description: string, minimum?: number, maximum?: number) =>
 export const int = (description: string, minimum?: number, maximum?: number) =>
   bounded('integer', description, minimum, maximum)
 
+/** `length` numbers, each `item`, `description` saying what they mean: a vector, a colour, a
+ *  quaternion. */
+export const numberTuple = (
+  length: number,
+  item: JsonSchemaProperty,
+  description: string,
+): JsonSchemaProperty => ({
+  type: 'array',
+  items: item,
+  minItems: length,
+  maxItems: length,
+  description,
+})
+
 /** The choice `rule` as a property: its names, and for a level rule — its first name `'off'` — a switch too,
  *  `true` its default level, `false` off (`resolveSetting`), as the temporal anti-aliasing's level takes them. */
 export const choiceSchema = (
@@ -56,13 +70,11 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
   if (rule.kind === 'choice') return choiceSchema(rule, description)
   if (rule.kind === 'text') return { type: 'string', description }
   if (rule.kind === 'vector')
-    return {
-      type: 'array',
-      items: { type: 'number', description: rule.colour ? 'A linear channel.' : 'One component.' },
-      minItems: rule.default.length,
-      maxItems: rule.default.length,
-      description: `${description} Takes ${rule.colour ? 'a linear RGB colour, ' : ''}${settingTakes(rule)}.`,
-    }
+    return numberTuple(
+      rule.default.length,
+      num(rule.colour ? 'A linear channel.' : 'One component.'),
+      `${description} Takes ${rule.colour ? 'a linear RGB colour, ' : ''}${settingTakes(rule)}.`,
+    )
   const [minimum, maximum] = rule.range
   return bounded(
     rule.kind === 'int' ? 'integer' : 'number',

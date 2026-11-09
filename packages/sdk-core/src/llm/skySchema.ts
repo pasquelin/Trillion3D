@@ -2,8 +2,8 @@
  * The schema of the sky module's fields (`scene.sky`), part by part — the atmosphere, the sun,
  * the sky light, the height fog, the clouds —, each field by its name with its kind, default,
  * bounds or names and meaning: the one way the families of settings are published
- * (`ruleProperties`), here for the parts declared by rule, and its twin for the two declared by
- * their defaults. The meanings live in this folder, not in the parts: a bundle that never reads the
+ * (`ruleProperties`), every part declared by rule, so a field's kind is its rule's, never guessed
+ * from its value. The meanings live in this folder, not in the parts: a bundle that never reads the
  * schema drops them.
  */
 import type { JsonSchemaProperty } from './types.ts'
@@ -28,53 +28,15 @@ import type { SettingRule } from '../contracts/settingRules.ts'
 import { SKY_LIGHT_RULES } from '../modules/sky/skyLight.ts'
 import { CLOUD_RULES } from '../modules/sky/clouds.ts'
 import { CLOUD_MATERIAL_RULES } from '../modules/sky/cloudMaterial.ts'
-import { ATMOSPHERE_DEFAULTS } from '../scene/core/atmosphere.ts'
-import { HEIGHT_FOG_DEFAULTS } from '../scene/core/fogHeight.ts'
+import { ATMOSPHERE_RULES, OZONE_LAYER_RULES } from '../scene/core/atmosphere.ts'
+import {
+  FOG_DIRECTIONAL_RULES,
+  FOG_SKY_LIGHT_RULES,
+  HEIGHT_FOG_RULES,
+} from '../scene/core/fogHeight.ts'
 
-/** The meanings of a field written as an object of its own, by the field. */
-type PartMeanings = Readonly<Record<string, Readonly<Record<string, string>>>>
-
-/** The field of default `value` meaning `description`: a switch, a number, a word, a list of
- *  numbers — of three, a linear colour (`LinearRgb`, the only three-number fields of the two
- *  parts declared by their defaults) — or an object whose fields `parts` give the meanings of. */
-function valueProperty(
-  value: unknown,
-  description: string,
-  parts?: Readonly<Record<string, string>>,
-): JsonSchemaProperty {
-  if (typeof value === 'boolean') return { type: 'boolean', default: value, description }
-  if (typeof value === 'number') return { type: 'number', default: value, description }
-  if (typeof value === 'string') return { type: 'string', default: value, description }
-  if (Array.isArray(value)) {
-    const colour = value.length === 3
-    return {
-      type: 'array',
-      ...(colour ? { format: 'color' as const } : {}),
-      items: { type: 'number', description: colour ? 'A linear channel.' : 'One component.' },
-      minItems: value.length,
-      maxItems: value.length,
-      default: value as readonly number[],
-      description,
-    }
-  }
-  return { type: 'object', properties: valueProperties(value as object, parts ?? {}), description }
-}
-
-/** The fields `meanings` name of the defaults `defaults`, each a property (`valueProperty`); a
- *  field written as an object takes the meanings `parts` holds under its name. */
-function valueProperties(
-  defaults: object,
-  meanings: Readonly<Record<string, string>>,
-  parts: PartMeanings = {},
-): Record<string, JsonSchemaProperty> {
-  const held = defaults as Readonly<Record<string, unknown>>
-  return Object.fromEntries(
-    Object.entries(meanings).map(([field, description]) => [
-      field,
-      valueProperty(held[field], description, parts[field]),
-    ]),
-  )
-}
+/** Rules by field. */
+type Rules = Readonly<Record<string, SettingRule>>
 
 /** The schema of the rules by field `rules` (`ruleProperties`), each colour marked one
  *  (`colourFormat`). */
@@ -82,6 +44,26 @@ const ruled = <F extends string>(
   rules: Readonly<Record<F, SettingRule>>,
   meanings: Readonly<Record<F, string>>,
 ) => colourFormat(rules, ruleProperties(rules, meanings))
+
+/** A part's fields in the order of their meanings `meanings`: each its rule's schema (`ruled`), or,
+ *  written as an object of its own, an object of the rules and meanings `parts` holds under its
+ *  name. */
+function partProperties<F extends string>(
+  rules: Readonly<Record<F, SettingRule>>,
+  meanings: Readonly<Record<NoInfer<F>, string>> & Readonly<Record<string, string>>,
+  parts: Readonly<Record<string, readonly [Rules, Readonly<Record<string, string>>]>>,
+): Record<string, JsonSchemaProperty> {
+  const own: Record<string, JsonSchemaProperty> = ruled(rules, meanings)
+  return Object.fromEntries(
+    Object.entries(meanings).map(([field, description]) => {
+      const part = parts[field]
+      const property: JsonSchemaProperty = part
+        ? { type: 'object', properties: ruled(...part), description }
+        : own[field]!
+      return [field, property]
+    }),
+  )
+}
 
 /** The sun's fields: its light's, its light shafts' and its cloud shadow's, the two switches the
  *  level turns on (`SUN_LEVEL_FIELDS`) at the level's value. */
@@ -105,14 +87,14 @@ export const SKY_SCHEMA: Readonly<
     Record<string, JsonSchemaProperty>
   >
 > = /* @__PURE__ */ (() => ({
-  atmosphere: valueProperties(ATMOSPHERE_DEFAULTS, ATMOSPHERE_MEANINGS, {
-    ozoneLayer: OZONE_LAYER_MEANINGS,
+  atmosphere: partProperties(ATMOSPHERE_RULES, ATMOSPHERE_MEANINGS, {
+    ozoneLayer: [OZONE_LAYER_RULES, OZONE_LAYER_MEANINGS],
   }),
   sun: sunProperties(),
   skyLight: ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS),
-  heightFog: valueProperties(HEIGHT_FOG_DEFAULTS, HEIGHT_FOG_MEANINGS, {
-    directional: FOG_DIRECTIONAL_MEANINGS,
-    skyLightScattering: FOG_SKY_LIGHT_MEANINGS,
+  heightFog: partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
+    directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
+    skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
   }),
   clouds: {
     ...ruled(CLOUD_RULES, CLOUD_MEANINGS),
