@@ -34,8 +34,17 @@ export type Pools = {
   readonly pageCache: PageCache
 }
 
-/** A world's pools, none asked yet, and its page cache at its share of the default CPU total. */
-export const worldPools = (): Pools => ({ pageCache: createPageCache(DEFAULT_CACHED_BYTES) })
+/** A world's pools, those the page `asked` at its creation (`WorldOptions.geometryPoolBytes`,
+ *  `texturePoolBytes`) as `world.budget` asks them later, and its page cache at its share of the
+ *  default CPU total. */
+export const worldPools = ({
+  geometryPoolBytes,
+  texturePoolBytes,
+}: { geometryPoolBytes?: number; texturePoolBytes?: number } = {}): Pools => ({
+  ...(geometryPoolBytes !== undefined && { geometryPool: geometryPoolBytes }),
+  ...(texturePoolBytes !== undefined && { texturePool: texturePoolBytes }),
+  pageCache: createPageCache(DEFAULT_CACHED_BYTES),
+})
 
 /** The GPU total as asked, else the default total of the declared canvas beside what the session
  *  holds (`defaultGpuBudget`): its frame at full resolution funded before the pools. */
