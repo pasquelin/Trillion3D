@@ -87,6 +87,23 @@ export function noticeNotDrawn(
 }
 
 /**
+ * A material of a domain a mesh's surface does not draw (`../../session/world/materials/domainNotDrawn.ts`),
+ * said by name on `material-domain-not-drawn` the first time the world draws a surface with one: its
+ * `domain` and the `reason`, what draws that domain instead. The surface is drawn as the default material.
+ */
+export function noticeDomainNotDrawn(
+  notices: Pick<WorldNotices, 'say'>,
+  domain: string,
+  reason: string,
+) {
+  notices.say(
+    'material-domain-not-drawn',
+    `A material of the ${domain} domain is worn by a mesh's surface, which draws the surface domain alone (${reason}): drawn as the default material`,
+    { kind: 'warning', domain, reason },
+  )
+}
+
+/**
  * A material a placement of a compiled model wears in a slot (`LoadedModel.setMaterial`) that some
  * of its meshes are not drawn in, said by name on `material-override-not-drawn`: `what` names the
  * placement's model and slot, `reason` what draws those meshes in the file's material instead — a
