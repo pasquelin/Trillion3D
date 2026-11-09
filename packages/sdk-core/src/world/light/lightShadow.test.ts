@@ -13,20 +13,20 @@ test('a directional light’s cascades and distance-field cascade are its own se
     [sun.shadowCascades, sun.shadowCascadeExponent, sun.shadowCascadeTransition],
     [4, 3, 0.1],
   )
-  assert.deepEqual([sun.farShadowCascades, sun.farShadowDistance], [0, 3000])
   assert.deepEqual([sun.distanceFieldShadows, sun.distanceFieldShadowDistance], [true, 512])
   const named = light.directional({
     ...{ shadowCascades: 2, shadowCascadeExponent: 2, shadowCascadeTransition: 0.2 },
-    ...{ farShadowCascades: 1, farShadowDistance: 2000, distanceFieldShadows: false },
+    ...{ distanceFieldShadows: false },
     ...{ distanceFieldShadowDistance: false },
   })
   assert.deepEqual(
     [named.shadowCascades, named.shadowCascadeExponent, named.shadowCascadeTransition],
     [2, 2, 0.2],
   )
-  assert.deepEqual([named.farShadowCascades, named.farShadowDistance], [1, 2000])
   assert.deepEqual([named.distanceFieldShadows, named.distanceFieldShadowDistance], [false, 0])
-  assert.equal(named.clone().farShadowDistance, 2000, 'a clone keeps them')
+  assert.equal(named.clone().shadowCascadeTransition, 0.2, 'a clone keeps them')
+  assert.throws(() => (sun.shadowCascadeExponent = 0.5), /shadowCascadeExponent/)
+  assert.throws(() => (sun.shadowCascadeTransition = 1.5), /shadowCascadeTransition/)
   const scene = new Group(),
     { link, heard } = countingLink()
   scene._link = link
@@ -47,7 +47,7 @@ test('a sun’s cascades reach its record when they differ from the default, and
   const cut = new Light('directional', { shadowCascades: 2, distanceFieldShadows: false })
   const cutRecord = lampRecord(cut, 'c', () => 9)!
   assert.deepEqual(
-    [cutRecord.shadowCascades, cutRecord.distanceFieldShadows, 'farShadowCascades' in cutRecord],
+    [cutRecord.shadowCascades, cutRecord.distanceFieldShadows, 'shadowDistance' in cutRecord],
     [2, false, false],
   )
   const kept = lightFromRecord({ ...cutRecord, shadowCascadeExponent: 2 })

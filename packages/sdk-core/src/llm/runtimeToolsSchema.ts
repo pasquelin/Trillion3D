@@ -2,7 +2,7 @@ import type { JsonSchemaProperty, Trillion3dTool } from './types.ts'
 import { lightShaftProperties } from './lightShaftSchema.ts'
 import { lightingChannelsProperty } from './lightingChannelsMeanings.ts'
 import { DEFAULT_LIGHT_MOBILITY, LIGHT_MOBILITY } from '../scene/light/contracts.ts'
-import { DEFAULT_CLASSIC_CASCADES, DEFAULT_TEMPERATURE_KELVIN } from '../scene/light/fields.ts'
+import { DEFAULT_TEMPERATURE_KELVIN } from '../scene/light/fields.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
 import { COMPILER_OPTIONS_SCHEMA } from './compilerOptionsSchema.ts'
 import { LEAST_POOL_BUDGET } from '../contracts/poolBudgets.ts'
@@ -188,28 +188,6 @@ const lightFogAndShadowProperties = (): Record<string, JsonSchemaProperty> => ({
     description:
       "How the four layers of this light's hair deep shadow are spread, from 0 (evenly) to 1 (gathered near the front, for more detail on small near details).",
   },
-  dynamicShadowCascades: {
-    type: 'integer',
-    minimum: 0,
-    default: DEFAULT_CLASSIC_CASCADES.cascades,
-    description:
-      'For a directional light, with shadowVirtualEnable off: the number of cascades its shadow is drawn in (0 draws none), held to shadowCsmMaxCascades.',
-  },
-  cascadeDistributionExponent: {
-    type: 'number',
-    minimum: 1,
-    default: DEFAULT_CLASSIC_CASCADES.exponent,
-    description:
-      'For a directional light, with shadowVirtualEnable off: how much longer each cascade is than the one before (1: all alike, 3: each three times as long).',
-  },
-  cascadeTransitionFraction: {
-    type: 'number',
-    minimum: 0,
-    maximum: 1,
-    default: DEFAULT_CLASSIC_CASCADES.transitionFraction,
-    description:
-      'For a directional light, with shadowVirtualEnable off: the share of a cascade it fades into the next one over, from 0 to 1.',
-  },
   shadowBias: {
     type: 'number',
     minimum: 0,
@@ -225,13 +203,6 @@ const lightFogAndShadowProperties = (): Record<string, JsonSchemaProperty> => ({
     default: 0.5,
     description:
       "The factor on the slope depth bias of this light's classic shadow (shadowVirtualEnable off), from 0 to 4: the bias a surface grazing the light takes.",
-  },
-  dynamicShadowDistance: {
-    type: 'number',
-    minimum: 0,
-    default: DEFAULT_CLASSIC_CASCADES.distance,
-    description:
-      'For a directional light, with shadowVirtualEnable off: the distance in metres its shadow reaches (0 draws none), times shadowDistanceScale.',
   },
 })
 

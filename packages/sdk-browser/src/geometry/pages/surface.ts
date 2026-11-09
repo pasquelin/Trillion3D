@@ -42,9 +42,7 @@ export type SurfaceFacts = {
   /** A double-sided blended surface drawn in two passes, back then front, instead of one that
    *  culls neither (`Material.twoSidedPasses`). */
   twoSidedPasses: boolean
-  /** Whether it tests and writes depth, and is shaded flat. */
-  depthTest: boolean
-  depthWrite: boolean
+  /** Whether it is shaded flat. */
   flatShading: boolean
   /** Whether its normal factors were written for vertex tangents; unsaid, unknown. */
   forVertexTangents?: boolean

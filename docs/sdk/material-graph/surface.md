@@ -3,7 +3,7 @@
 The opaque resolve and transparent pass read the graph's outputs, not the material's colour,
 `metalness`, `roughness`, `emissive`, maps, lobes or thin transmission; unwired outputs take their
 default (table in "Outputs by domain"), never the material's value. The material still decides
-`side`, `transparent`, `blending`, `alphaTest`, `depthWrite`, family (`meshStandard`,
+`side`, `transparent`, `blending`, `alphaTest`, family (`meshStandard`,
 `meshPhysical`, `meshBasic`…) and lit or unlit model. Outputs are clamped: `baseColor`, `metallic`, `roughness`,
 `ambientOcclusion`, `specular`, `opacity`, `subsurfaceColor` to 0..1, `emissive` to at least 0 (see
 `allowNegativeEmissive`). `normal` is tangent space.

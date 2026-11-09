@@ -62,8 +62,8 @@ test('light factories preserve their kinds and explicit zero-valued parameters',
   for (const [kind, create] of Object.entries(light)) {
     assert.equal(create().kind, kind)
     assert.equal(create({ castShadow: true }).castShadow, true)
-    const zero = create({ position: [0, 0, 0], decay: 0, outerConeAngle: 0, intensity: 0 })
-    assert.equal(zero.decay, 0)
+    const zero = create({ position: [0, 0, 0], distance: 0, outerConeAngle: 0, intensity: 0 })
+    assert.equal(zero.distance, 0)
     assert.equal(zero.outerConeAngle, 0)
     assert.equal(zero.intensity, 0)
     assert.deepEqual(zero.position.toArray(), [0, 0, 0])
@@ -103,7 +103,7 @@ test('cloning a light preserves values but owns independently editable coefficie
     groundColor: [0.1, 0.3, 0.5],
     sh: coefficients,
     target: [4, 5, 6],
-    decay: 1.5,
+    radialExponent: 1.5,
     intensity: 7,
     distance: 8,
     outerConeAngle: 0.3,
@@ -125,7 +125,7 @@ test('cloning a light preserves values but owns independently editable coefficie
   assert.deepEqual(clone.target.position.toArray(), [4, 5, 6])
   assert.deepEqual(
     [
-      clone.decay,
+      clone.radialExponent,
       clone.intensity,
       clone.distance,
       clone.outerConeAngle,

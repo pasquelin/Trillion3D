@@ -14,7 +14,7 @@ function scene() {
   const parent = new Group()
   const mesh = G.mesh()
   parent.add(mesh)
-  const light = spotLight(0xffffff, 1, 10, 0.5, 0.2, 2)
+  const light = spotLight(0xffffff, 1, 10, 0.5, 0.2)
   const sky = lightProbe()
   return { parent, mesh, light, sky }
 }
