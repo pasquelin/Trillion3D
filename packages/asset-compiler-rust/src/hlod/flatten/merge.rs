@@ -38,11 +38,11 @@ mod lods;
 mod resize;
 mod smear;
 mod tile;
-pub(crate) use flat::MAX_HLOD_ATLAS_BYTES;
 pub(in crate::hlod) use flat::{
     area, atlas_bytes, atlas_sides, bounded, coordinates, cut_counts, lightmapped, merged_flat,
     quad, seen_through, sphere, working_bytes, AtlasSides, Flattened, Flattening,
 };
+pub(crate) use flat::{Lays, MAX_HLOD_ATLAS_BYTES};
 use lods::mesh_bytes;
 pub(crate) use lods::{Lods, MeshBounds, Taken};
 pub(in crate::hlod) use smear::{shrunk, smeared, uniform, Image};

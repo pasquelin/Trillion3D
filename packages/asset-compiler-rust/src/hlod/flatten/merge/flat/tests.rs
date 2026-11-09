@@ -29,7 +29,12 @@ fn flat_part() -> Part {
 fn laid_for(at: (bool, HlodUvMethod, usize)) -> (Vec<[[f64; 2]; 3]>, bool) {
     let part = flat_part();
     let ground = Ground::Mesh(0, false);
-    let laid = laid_of(&[&part], (&[ground], &[(None, ground, 0)]), at);
+    let laid = laid_of(
+        &[&part],
+        (&[ground], &[(None, ground, 0)]),
+        at,
+        &Lays::new(0),
+    );
     let together = matches!(laid, Laid::PerEntry(_));
     (laid.of_entry(0, 0, false).iter().collect(), together)
 }

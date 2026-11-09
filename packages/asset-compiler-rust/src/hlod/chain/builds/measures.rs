@@ -103,7 +103,7 @@ pub(crate) fn working_bytes(
 }
 
 /// A cell whose actor could not be made: its HLOD level, its cell and the reason.
-pub(crate) type Failure = (usize, usize, &'static str);
+pub(crate) type Failure = (usize, usize, Cow<'static, str>);
 
 /// A cell whose atlas its bytes lowered: its HLOD level, its cell, and the side its bake asked and
 /// the side it baked at (`flatten::Made::lowered`).
@@ -117,10 +117,13 @@ pub(crate) type Lowered = (usize, usize, [usize; 2]);
 /// most estimated bytes it ran at once and those over the growth of the process's resident bytes —
 /// above one, the estimates leave cores idle; below, the memory passes what they promised
 /// (`compiler::budget::admission::Admitted`). Beside them, each cell whose atlas its bytes lowered,
-/// in the cells' order (`Lowered`).
+/// in the cells' order (`Lowered`), and the jobs built and those the compile cache kept
+/// (`store.rs`).
 #[derive(Default)]
 pub(crate) struct Measures {
     pub lowered: Vec<Lowered>,
+    pub built: usize,
+    pub kept: usize,
     pub step_ms: Vec<StepMs>,
     pub stages: Vec<crate::hlod::flatten::Stages>,
     pub failed_stages: Vec<crate::hlod::flatten::Stages>,
@@ -145,6 +148,36 @@ impl Measures {
             )
         });
         Value::Object(named.collect())
+    }
+
+    /// What the run measured of itself — per level each step's milliseconds and its shells'
+    /// triangles after each step, over the whole the cores it kept busy, the jobs the room made
+    /// wait, the most estimated bytes at once and its estimates over what its memory grew by —:
+    /// what its estimates are calibrated by, the job's metrics, never its products. Beside them,
+    /// the jobs built and those the compile cache kept, and the meshes the merged cells laid out
+    /// and those whose unwrap they made, `lays` (`merge::Lays::counts`): the others were read from
+    /// a cell that made it.
+    pub(crate) fn metrics(&self, (asked, made): (usize, usize)) -> Value {
+        let stage = |k: usize| self.stages.iter().map(|s| s[k]).collect::<Vec<_>>();
+        json!({
+            "hlodStepMs": self.steps(),
+            "hlodParallelism": self.parallelism,
+            "hlodEstimateOverPeak": self.estimate_over_peak,
+            "hlodWaited": self.waited,
+            "hlodMostBytes": self.most_bytes,
+            "hlodSolidTriangles": stage(0),
+            "hlodClosedTriangles": stage(1),
+            "hlodFastTriangles": stage(2),
+            "hlodFirstPassTriangles": stage(3),
+            "hlodToleranceTriangles": stage(4),
+            "hlodFailedStageTriangles": self.failed_stages,
+            "hlodMaxActorTriangles": self.most_triangles,
+            "hlodToneGap": self.tone_gap,
+            "hlodCellsBuilt": self.built,
+            "hlodCellsKept": self.kept,
+            "hlodUnwrapsAsked": asked,
+            "hlodUnwrapsMade": made,
+        })
     }
 }
 

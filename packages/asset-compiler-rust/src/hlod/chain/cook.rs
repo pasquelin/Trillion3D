@@ -54,6 +54,9 @@ pub(crate) fn merged_lods(o: &Options) -> Option<Taken> {
 /// hold more bytes than an atlas may (`merge::MAX_HLOD_ATLAS_BYTES`).
 const ATLAS_LOWERED: &str = "hlod-atlas-lowered";
 
+/// The world report's field naming the key of every job of its HLOD cells (`builds::Prepared`).
+pub(crate) const CELL_KEYS: &str = "cellKeys";
+
 /// The HLOD bundles end to end, and the table and the DAG records that describe them
 /// (`records.rs`), with the cook report.
 pub(crate) struct Cooked {
@@ -67,14 +70,18 @@ pub(crate) struct Cooked {
 
 /// The world's HLOD layers of `instances` over the chain of HLOD cells `tree`, built by `builder`,
 /// and their actors, the table naming the `objects` each cell holds; `materials` are the published
-/// scene's, those the actors of a merged layer wear.
+/// scene's, those the actors of a merged layer wear. The jobs are `prepared`'s, each one the
+/// compile cache keeps read back (`builds::Prepared`); the report names every job's key
+/// (`cellKeys`), which the cache's prune keeps.
 pub(crate) fn cook(
     instances: &[Instance],
     (tree, objects): (&[HlodNode], &ChainObjects),
     (builder, materials): (&builds::Builder, &[Value]),
+    prepared: builds::Prepared,
 ) -> Result<(Cooked, Vec<builds::Actor>)> {
+    let keys = prepared.keys();
     let (mut world, actors, rows, failures, measures) =
-        builds::world_dag(instances, tree, builder)?;
+        builds::world_dag(instances, tree, builder, prepared)?;
     let ray_tracing = super::traced::ray_tracing(&world, &actors, (materials, builder.sky))?;
     let mut cooked = bundles::pack_world(&mut world, (tree, &rows, objects), builder.hlod)?;
     cooked.ray_tracing = ray_tracing;
@@ -107,8 +114,13 @@ pub(crate) fn cook(
     // Every cell whose actor could not be made, with the reason: none is dropped unsaid.
     cooked.report["actorFailures"] = json!(failures
         .iter()
-        .map(|&(layer, cell, reason)| json!({"layer": layer, "cell": cell, "reason": reason}))
+        .map(|(layer, cell, reason)| json!({"layer": layer, "cell": cell, "reason": reason}))
         .collect::<Vec<_>>());
+    // The key of every job, kept in the compile cache under it, which the prune keeps while a
+    // published manifest names it (`compiler/cache/prune.rs`); none without a cache.
+    if !keys.is_empty() {
+        cooked.report[CELL_KEYS] = json!(keys);
+    }
     // Every cell whose atlas its bytes lowered, the side asked and the side baked: the job went on.
     cooked.report["atlasLowered"] = json!((measures.lowered.iter())
         .map(
@@ -116,25 +128,6 @@ pub(crate) fn cook(
             "cell": cell, "asked": asked, "baked": baked})
         )
         .collect::<Vec<_>>());
-    // What the run measured of itself — per level each step's milliseconds and its shells'
-    // triangles after each step, over the whole the cores it kept busy, the jobs the room made
-    // wait, the most estimated bytes at once and its estimates over what its memory grew by —:
-    // what its estimates are calibrated by, the job's metrics, never its products.
-    let stage = |k: usize| measures.stages.iter().map(|s| s[k]).collect::<Vec<_>>();
-    cooked.report["metrics"] = json!({
-        "hlodStepMs": measures.steps(),
-        "hlodParallelism": measures.parallelism,
-        "hlodEstimateOverPeak": measures.estimate_over_peak,
-        "hlodWaited": measures.waited,
-        "hlodMostBytes": measures.most_bytes,
-        "hlodSolidTriangles": stage(0),
-        "hlodClosedTriangles": stage(1),
-        "hlodFastTriangles": stage(2),
-        "hlodFirstPassTriangles": stage(3),
-        "hlodToleranceTriangles": stage(4),
-        "hlodFailedStageTriangles": measures.failed_stages,
-        "hlodMaxActorTriangles": measures.most_triangles,
-        "hlodToneGap": measures.tone_gap,
-    });
+    cooked.report["metrics"] = measures.metrics(builder.library.lays.counts());
     Ok((cooked, actors))
 }

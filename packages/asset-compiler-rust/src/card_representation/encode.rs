@@ -35,6 +35,17 @@ impl PlacedCards {
     pub(crate) fn held_bytes(&self) -> usize {
         self.cards.cards.len() * size_of::<super::cards::Card>()
     }
+
+    /// The bytes of the cards, their owner left out, every number as it is held (`memo::encode`):
+    /// what the compile cache keeps of an HLOD cell's cards (`hlod/chain/builds/stored.rs`).
+    pub(crate) fn stored(&self) -> Vec<u8> {
+        super::memo::encode(&self.cards)
+    }
+
+    /// The cards `bytes` hold (`stored`), standing for `owner`; none when they are not cards.
+    pub(crate) fn from_stored(owner: Owner, bytes: &[u8]) -> Option<Self> {
+        super::memo::decode(bytes).map(|cards| Self::new(owner, cards))
+    }
 }
 
 /// `values`, centimetres, as the `f32` metres of the file.
