@@ -6,6 +6,7 @@
  * are among them again. One pass a frame, sorted in place: nothing allocates.
  */
 import { length3 } from '../../../../math/src/vector/vector.ts'
+import { RAGDOLL_MODE } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { Made } from './ragdollMade.ts'
 
 /** The ragdolls asked to simulate, nearest first, and each one's distance to the eye: kept from
@@ -27,7 +28,8 @@ export function demote(
       made.demoted = made.ragdoll._demoted = false
       continue
     }
-    const root = made.pose.part(0, false).p
+    // Where its root stands: its body, simulated, else the animation's place.
+    const root = made.pose.part(0, made.mode !== RAGDOLL_MODE.animated).p
     const distance = length3(root[0] - eye[0], root[1] - eye[1], root[2] - eye[2])
     // Insertion into the sorted order: a few dozen at most.
     let at = count++

@@ -9,12 +9,12 @@ test('past its budget, the level of detail lets the farthest ragdoll go, and tak
   near.mode = far.mode = 'active'
   world.run(30)
   assert.deepEqual([near.demoted, far.demoted], [false, true], 'one simulated: the nearer')
-  // Let go, an active ragdoll is moved by the animation: kinematic, it costs only its moves.
-  const awake = world.jolt.active()
+  // Let go, an active ragdoll is moved by the animation: kinematic, still, it sleeps.
   world.view.eye = [0, 1.5, -36]
   world.run(30)
   assert.deepEqual([near.demoted, far.demoted], [true, false], 'the eye moved: the other')
-  assert.equal(world.jolt.active(), awake, 'one ragdoll simulated either way')
+  const awake = world.jolt.active()
+  assert.ok(awake <= far.parts.length, `one ragdoll's bodies awake at most (${awake})`)
   near.fall()
   far.fall()
   world.run(5)

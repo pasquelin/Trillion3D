@@ -103,6 +103,9 @@ export class RagdollHandle implements Ragdoll {
   _scale = 1
   _status = 0
   _demoted = false
+  /** Whether its parts' frames (`parts`) are its simulated bodies': a ragdoll made again
+   *  (`setPart`, or after its module lost it) starts where they stand. */
+  _shown = false
 
   readonly model: LoadedModel
   /** What its parts are to the other bodies (`RagdollOptions.collision`). */
