@@ -13,7 +13,7 @@ import type { WhyHandle } from '../../diagnostic/why/types.ts'
 import { createTimeRecord, type TimeRecord } from '../../diagnostic/time/record.ts'
 import type { TimeHandle, TimeOptions } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 import { hlodCellView, type HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
-import { hlodCellInfo, type HlodCellInfo } from './hlodCellInfo.ts'
+import { hlodCellInfo, hlodCellsOf, type HlodCellInfo } from './hlodCellInfo.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 
 /**
@@ -233,6 +233,9 @@ const hlodCellHandle = (state: DiagnosticState) => ({
    *  the partitions place now — not those of a cell file past its range —; `null` for a cell the
    *  chain lacks, or a world drawing none. */
   hlodCellInfo: (cell: number): HlodCellInfo | null => hlodCellInfo(state.models(), cell),
+  /** The HLOD cells that stand for world actor `actor` (a `.t3dworld` actor's id), each as
+   *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`, `cellsOfActor`). */
+  hlodCellsOf: (actor: string, level?: number) => hlodCellsOf(state.models(), actor, level),
 })
 
 /** The code the diagnostics family loads (`../host/families.ts`). */

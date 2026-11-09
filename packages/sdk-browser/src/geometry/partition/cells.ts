@@ -255,6 +255,9 @@ function planFrame(
   // Read once: the host resolves its settings at each read.
   const settings = io.streaming
   if (settings) Object.assign(streaming, settings)
+  // An HLOD level is forced only where the cut draws this partition's stand-ins: one whose chain no
+  // cut draws — another model's chain drawn, or none — keeps its objects where they would stand.
+  if (!s.cells) streaming.forcedLevel = -1
   // A scene with no world DAG parks its rows while the view only loads; a world's words hide the rest.
   // A hidden placement parks them whatever the view.
   frame.hidden = (!activatesCells(streaming) && !s.cells) || !s.shown

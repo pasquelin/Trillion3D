@@ -84,7 +84,15 @@ level its own actor draws as, which the HLOD view paints; -1 none built), `paren
 loaded), `children` (the cells whose actors lie in it), `leaves` (the HLOD 0 cells under it, itself
 for one) and `objects`: the nodes those cells' files hold, each once, named as `world.raycast` names
 them. Only the files placed now are read: an object whose file is not placed, past its grid's range,
-is not listed — the cook writes no list of a cell's objects.
+is not listed.
+
+`hlodCellsOf(actor, level?)` finds the cells that stand for one world actor (its `.t3dworld` id,
+`extras.actor`) with no ray: read from the lists the cook writes per cell (`world-roots.table` v39,
+`WorldRoots.objects` and `worldActors`), the HLOD 0 cells whose objects it poured and every cell
+above them, each a `{ cell, level }` as `hlodCell` takes it — at the level its actor draws as, an
+HLOD 0 cell whose actor is of a level above also at 0, its own rows —; only those of `level` when
+given. None for an actor the chain does not name, a table cooked before v39 or a world drawing no
+chain.
 
 ```ts
 const hit = await world.raycast({ x: event.offsetX, y: event.offsetY })
@@ -93,6 +101,7 @@ if (hit?.hlod) {
   const { leaves, objects } = world.diagnostic.hlodCellInfo(hit.hlod.cell)!
 }
 world.diagnostic.hlodCell = { cell: 12, over: true } // over the objects
+for (const cell of world.diagnostic.hlodCellsOf('tower-3', 1)) world.diagnostic.hlodCell = cell
 world.diagnostic.hlodCell = null
 ```
 
@@ -166,35 +175,35 @@ world.worldStreaming = { worldStreamingUseVelocity: true }
 world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 ```
 
-| Field | Meaning | Default |
-| - | - | - |
-| `worldStreamingMaxLoadingCells` | Whole; 0 or less: no limit | `4` |
-| `worldStreamingAngleWeight` | 0 to 1 | `0.4` |
-| `worldStreamingSortByExtent` | Wider first; `false`: by level | `true` |
-| `worldStreamingSortByPriority` | Grid priority before distance | `true` |
-| `worldStreamingUseGridRange` | Radius = grid range × `worldStreamingRangeScale`; `false`: `worldStreamingRadius` | `true` |
-| `worldStreamingRangeScale` | From 0 | `1` |
-| `worldStreamingRadius` | Metres, from 0 | `100` |
-| `worldStreamingSector` | Only a sector around view heading streams | `false` |
-| `worldStreamingSectorAngle` | Degrees, 0 to 360 | `360` |
-| `worldStreamingZCulling` | `spatialHash` height culling | `false` |
-| `worldStreamingBlockOnSlowStreaming` | Grids compiled to block hold images back | `true` |
-| `worldStreamingBlockOnSlowStreamingRatio` | Ratio under which an unshown cell blocks, from 0 | `0.25` |
-| `hlodEnabled` | HLOD actors load and draw | `true` |
-| `hlodForcedLevel` | HLOD level shown whatever the distance: -1 the distance rule, 0 the objects, n level n's stand-ins | `-1` |
-| `worldStreamingUpdateOptimization` | `false`: recompute wishes every frame | `true` |
-| `worldStreamingLocationQuantization` | Metres; 0: exact | `4` |
-| `worldStreamingRotationQuantization` | Degrees; 0: exact | `10` |
-| `worldStreamingForceUpdateFrameCount` | Whole from 0; 0: never | `0` |
-| `worldStreamingForce2D` | `hashSet` 3D grid wishes by ground footprint | `false` |
-| `worldStreamingExtraRadius` | Metres, from 0 | `0` |
-| `worldStreamingExtraAngle` | Degrees, from 0, whole turn at most | `0` |
-| `worldStreamingTargetState` | `activated` or `loaded` | `activated` |
-| `worldStreamingPriority` | 0 (highest) to 255 (lowest) | `128` |
-| `worldStreamingUseVelocity` | Velocity added to loose-grid sort axis | `false` |
-| `hlodWarmup` | Switch waits on warm-up | `true` |
-| `hlodWarmupFrames` | Whole from 0 | `5` |
-| `hlodWarmupGeometry` | Asks geometry | `true` |
-| `hlodWarmupTextures` | Asks textures | `true` |
-| `hlodWarmupTextureScale` | From 0 | `2` |
-| `hlodWarmupTextureClamp` | Whole from 1 | `2048` |
+| Field                                     | Meaning                                                                                                                                                    | Default     |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `worldStreamingMaxLoadingCells`           | Whole; 0 or less: no limit                                                                                                                                 | `4`         |
+| `worldStreamingAngleWeight`               | 0 to 1                                                                                                                                                     | `0.4`       |
+| `worldStreamingSortByExtent`              | Wider first; `false`: by level                                                                                                                             | `true`      |
+| `worldStreamingSortByPriority`            | Grid priority before distance                                                                                                                              | `true`      |
+| `worldStreamingUseGridRange`              | Radius = grid range × `worldStreamingRangeScale`; `false`: `worldStreamingRadius`                                                                          | `true`      |
+| `worldStreamingRangeScale`                | From 0                                                                                                                                                     | `1`         |
+| `worldStreamingRadius`                    | Metres, from 0                                                                                                                                             | `100`       |
+| `worldStreamingSector`                    | Only a sector around view heading streams                                                                                                                  | `false`     |
+| `worldStreamingSectorAngle`               | Degrees, 0 to 360                                                                                                                                          | `360`       |
+| `worldStreamingZCulling`                  | `spatialHash` height culling                                                                                                                               | `false`     |
+| `worldStreamingBlockOnSlowStreaming`      | Grids compiled to block hold images back                                                                                                                   | `true`      |
+| `worldStreamingBlockOnSlowStreamingRatio` | Ratio under which an unshown cell blocks, from 0                                                                                                           | `0.25`      |
+| `hlodEnabled`                             | HLOD actors load and draw                                                                                                                                  | `true`      |
+| `hlodForcedLevel`                         | HLOD level shown whatever the distance: -1 the distance rule, 0 the objects, n level n's stand-ins; a partition whose chain no cut draws keeps its objects | `-1`        |
+| `worldStreamingUpdateOptimization`        | `false`: recompute wishes every frame                                                                                                                      | `true`      |
+| `worldStreamingLocationQuantization`      | Metres; 0: exact                                                                                                                                           | `4`         |
+| `worldStreamingRotationQuantization`      | Degrees; 0: exact                                                                                                                                          | `10`        |
+| `worldStreamingForceUpdateFrameCount`     | Whole from 0; 0: never                                                                                                                                     | `0`         |
+| `worldStreamingForce2D`                   | `hashSet` 3D grid wishes by ground footprint                                                                                                               | `false`     |
+| `worldStreamingExtraRadius`               | Metres, from 0                                                                                                                                             | `0`         |
+| `worldStreamingExtraAngle`                | Degrees, from 0, whole turn at most                                                                                                                        | `0`         |
+| `worldStreamingTargetState`               | `activated` or `loaded`                                                                                                                                    | `activated` |
+| `worldStreamingPriority`                  | 0 (highest) to 255 (lowest)                                                                                                                                | `128`       |
+| `worldStreamingUseVelocity`               | Velocity added to loose-grid sort axis                                                                                                                     | `false`     |
+| `hlodWarmup`                              | Switch waits on warm-up                                                                                                                                    | `true`      |
+| `hlodWarmupFrames`                        | Whole from 0                                                                                                                                               | `5`         |
+| `hlodWarmupGeometry`                      | Asks geometry                                                                                                                                              | `true`      |
+| `hlodWarmupTextures`                      | Asks textures                                                                                                                                              | `true`      |
+| `hlodWarmupTextureScale`                  | From 0                                                                                                                                                     | `2`         |
+| `hlodWarmupTextureClamp`                  | Whole from 1                                                                                                                                               | `2048`      |
