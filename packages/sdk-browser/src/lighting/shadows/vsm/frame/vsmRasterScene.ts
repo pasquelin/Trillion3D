@@ -62,7 +62,7 @@ export function vsmRasterScene(
     rootBoxes: casters.rootBoxes,
     casters: feed.list,
     edges: cut.edges,
-    decode: (pass, which) => encodeCasterDecode(pass, feed, which),
+    decode: (pass, which) => encodeCasterDecode(rt, pass, feed, which),
     pageLayout: casters.pageLayout,
     pageGroup: casters.pageGroup,
     pageCompute: casters.pageCompute,

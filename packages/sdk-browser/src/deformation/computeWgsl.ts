@@ -4,9 +4,10 @@ import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../visibility/shader/pag
 
 /** The stage's bindings, named once: the text and the layout print them. `normals` is the float
  *  pool's normal atlas (`../gpu/core/floatAtlas.ts`); `pages` the rows deformed, the decoded
- *  clusters of the frame's visible list or the float-pool blocks' (`../deformation/pooledRows.ts`);
- *  `list` the visibility work buffer, whose list names the decoded clusters to deform
- *  (`../visibility/decode/contract.ts`); `image` the dispatch's record. */
+ *  clusters of the frame's visible list or of the shadow casters', or the float-pool blocks'
+ *  (`../deformation/pooledRows.ts`); `list` the work buffer of the decode that made them, whose
+ *  list names the decoded clusters to deform (`../visibility/decode/contract.ts`); `image` the
+ *  dispatch's record. */
 export const DEFORMATION_BINDING = {
   indices: 0,
   positions: 1,
@@ -19,7 +20,6 @@ export const DEFORMATION_BINDING = {
 const B = DEFORMATION_BINDING
 import {
   DEFORM_ADDRESS,
-  DEFORM_SHARED,
   FLAG_CLUSTER_PAGE,
   FLAG_DYNAMIC,
   FLAG_HAS_TANGENT,
@@ -36,11 +36,13 @@ import {
 } from '../gpu/core/computeBindings.ts'
 
 /** One invocation per vertex, one group per row deformed; its results lie in the float pool. A row is
- *  a cluster of the frame's visible list (`deformListed`, the clusters the decode listed because
- *  their vertices move) or a block of the float pool (`deform`). A bank track's block
- *  (`DEFORM_SHARED`) is deformed by the row of every placement playing the track, all to the same
- *  values: a vertex whose image tag already names this image is left, a row before it having
- *  written it. */
+ *  a cluster a decode listed because its vertices move (`deformListed`): the camera's, or a shadow
+ *  caster, which each shadow view picks at its own level of detail
+ *  (`../lighting/shadows/casters/casterFeed.ts`); or a block of the float pool (`deform`). A
+ *  vertex whose results this image already wrote is left (`deformedNow`): a cluster the camera and
+ *  a shadow view both keep is deformed once an image, and so is a bank track's block
+ *  (`DEFORM_SHARED`), which the row of every placement playing the track deforms to the same
+ *  values. */
 export const DEFORMATION_COMPUTE_WGSL = wgslProgram(
   `@group(0) @binding(${B.indices}) var<storage,read_write> indices:array<u32>;
 @group(0) @binding(${B.positions}) var<storage,read_write> positions:array<f32>;
@@ -54,15 +56,18 @@ fn storeDeformed(at:u32,v:vec3f){positions[at]=v.x;positions[at+1u]=v.y;position
 fn deformTagOf(tag:u32)->u32{return tag&0xffffffu;}
 fn deformTag(at:u32)->u32{return u32(positions[at]);}
 fn storeTag(at:u32,tag:u32){positions[at]=f32(deformTagOf(tag));}
+/** Whether the vertex whose tags lie at \`tags\` holds this image's results already: the results of a
+ *  placement's cluster, or of a bank track's block, are the same whichever row writes them in an
+ *  image — the camera's, a shadow view's, any placement's playing the track. */
+fn deformedNow(tags:u32)->bool{return deformTag(tags+1u)==deformTagOf(image.x);}
 fn deformRow(row:u32,lane:u32){
  let page=pages[row];
  if(page.deformOutput==0u||page.indexCount==0u){return;}
  let h=pageHeader(page);
- let played=(page.deformOutput&${DEFORM_SHARED}u)!=0u;
  for(var v=lane;v<page.deformCount;v+=WORKGROUP_THREADS){
   let at=(page.deformOutput&${DEFORM_ADDRESS}u)-1u+v*${DEFORM_VERTEX_WORDS}u;
   let tags=at-${DEFORM_TAG_WORDS}u;
-  if(played&&deformTag(tags+1u)==deformTagOf(image.x)){continue;}
+  if(deformedNow(tags)){continue;}
   let p=pageRestPosition(page,h,v);
   var n=vec3f(0.0);
   if((page.flags&${FLAG_CLUSTER_PAGE}u)!=0u){n=clusterNormal(h,page.pageOffset,v);}
@@ -74,10 +79,9 @@ fn deformRow(row:u32,lane:u32){
   if(tangents&&(page.flags&${FLAG_CLUSTER_PAGE}u)!=0u){t=clusterTangent(h,page.pageOffset,v).xyz;}
   else if(tangents){t=vertT(page.vertexBase,v).xyz;}
   var before=deformVertex(page,h,v,p,n,t,true).p;
+  // A rewritten geometry moves from what the last image wrote of its cluster.
   if((page.flags&${FLAG_DYNAMIC}u)!=0u&&deformTag(tags)==deformTagOf(page.selectionIndex+1u)){
-   let last=deformTag(tags+1u);
-   if(last==deformTagOf(image.x-1u)){before=pageDeformed(page,v,${DEFORMED_FIELD.position}u);}
-   if(last==deformTagOf(image.x)){before=pageDeformed(page,v,${DEFORMED_FIELD.previous}u);}
+   if(deformTag(tags+1u)==deformTagOf(image.x-1u)){before=pageDeformed(page,v,${DEFORMED_FIELD.position}u);}
   }
   storeTag(tags,page.selectionIndex+1u);storeTag(tags+1u,image.x);
   let now=deformVertex(page,h,v,p,n,t,false);

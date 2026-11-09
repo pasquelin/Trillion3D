@@ -7,7 +7,10 @@
  * `PageInfo` from its cluster's record, its placement's record and world, and the raster reads them
  * as the visibility raster does. A cluster is decoded once per frame, here or there: the list and the
  * decoded clusters are the casters' own, sized for the clusters that may cast
- * (`shadowCasterCount`).
+ * (`shadowCasterCount`). Each view picks its own level of detail, so a cluster that moves is
+ * deformed after the decode that lists it (`encodeDeformedCasters`): the camera's passes deform
+ * only the clusters they draw, and a coarser one only a shadow view keeps would cast nothing, or
+ * the pose of the last image that drew it.
  */
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -30,7 +33,7 @@ export const prepareCasterDecode = (device: GPUDevice) =>
     .then(() => undefined)
 
 /** Bytes of a decoded cluster, and of the work buffer the decode keeps its lists in for `cap`
- *  clusters (its ranges, its deformation's list). */
+ *  clusters (its ranges, its deformation's list and dispatch). */
 const PAGE_BYTES = PAGE_INFO.words * 4
 const workBytes = (cap: number) => 4 * (DEFORM.at + DEFORM.list + cap)
 
@@ -48,6 +51,8 @@ export interface CasterFeed {
   list: GPUBuffer
   /** Their decoded clusters, at their index in the list (`PAGE_INFO`). */
   pages: GPUBuffer
+  /** The decode's work buffer: its ranges, and the casters that move with the deformation's
+   *  dispatch over them, which reads its arguments there. */
   work: GPUBuffer
   args: GPUBuffer
   /** The buffers the decode names, rewritten before each encode. */
@@ -66,7 +71,7 @@ function createCasterFeed(device: GPUDevice, cap: number): CasterFeed {
     cap,
     list: make('list', visibleBytes(cap)),
     pages: make('decoded clusters', cap * PAGE_BYTES),
-    work: make('decode work', workBytes(cap)),
+    work: make('decode work', workBytes(cap), storage | GPUBufferUsage.INDIRECT),
     args: make('decode arguments', DECODE_ARGS_BYTES, storage | GPUBufferUsage.INDIRECT),
     inputs: {} as DecodeInputs,
   }
@@ -120,11 +125,15 @@ export function bindCasterInputs(rt: WebgpuPagesRuntime, feed: CasterFeed) {
 /** The decode of the casters in `compute`: the list the candidates closed (`vsmRenderCandidatesDone`)
  *  read as the camera's main pass is, its clusters decoded to `feed.pages`; with `RASTER_PASS_POST`,
  *  the casters behind the list's split (`vsmRenderCandidatesPostDone`), which the descent's post
- *  pass found, as the camera's post pass reads its own. */
+ *  pass found, as the camera's post pass reads its own. Then, where the session deforms, the
+ *  casters it listed because their vertices move deformed to this image's pose, in the same pass,
+ *  before anything reads their vertices. */
 export function encodeCasterDecode(
+  rt: WebgpuPagesRuntime,
   compute: GPUComputePassEncoder,
   feed: CasterFeed,
   pass: RasterPass = RASTER_PASS_MAIN,
 ) {
   casterDecode(feed.device).encode(compute, pass, feed.inputs)
+  rt.vis.deformationCode?.encodeDeformedCasters(rt, compute, feed)
 }
