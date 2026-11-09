@@ -31,7 +31,8 @@ world.invalidate()
 `quaternion` and `scale`, as read before any clip, page or body moved it; `skins` gives each skin's
 `joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends. A pose is reset by
 writing the rest into the nodes `getObjectByName` returns; that node is the socket: the same object
-at every lookup, it carries what a page adds under it with the animation.
+at every lookup, it carries what a page adds under it with the animation. `helper.skeleton(model,
+color?)` draws a line from each node to its parent, posed again at each `update()`.
 
 A page-created mesh uses `mesh.skeleton = animation.skeleton(bones, inverseBindMatrices)` with
 four-component `skinIndex` / `skinWeight` attributes; morph targets go in

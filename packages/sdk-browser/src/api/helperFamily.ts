@@ -15,6 +15,8 @@ import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import type { Light } from '../../../sdk-core/src/world/light/light.ts'
 import { markedFamily, markFollowing } from '../session/world/helperMark.ts'
 import { circlePoint } from '../../../math/src/vector/vector.ts'
+import type { LoadedModel } from '../session/world/models/loadedModel.ts'
+import { skeletonHelper } from './skeletonHelper.ts'
 
 /** Line segments through `points` (two corners per segment), in one colour. */
 function lines(points: number[], color: ColorInput) {
@@ -188,6 +190,10 @@ export const helper = markedFamily({
       out.push(0, 0, 0, x, y, -length)
     return following(l, [lines(out, l.color)])
   },
+  /** A line from each node of a loaded model's file to its parent's, following its animation at
+   *  each `update()` (`skeletonHelper`).
+   *  @param model - The model to show. @param color - Colour of the lines. */
+  skeleton: (model: LoadedModel, color?: ColorInput) => skeletonHelper(model, color),
   /** Two circles in a hemisphere light's sky and ground colours.
    *  @param l - The light to show. @param size - Radius of the circles. */
   hemisphereLight(l: Light, size = 1) {
