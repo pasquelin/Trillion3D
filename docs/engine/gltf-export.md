@@ -28,6 +28,16 @@ lists are left out of the document, as glTF requires.
   indices below 65 535; `mode` from `primitive` (points, line segments, loop, strip, triangles).
 - **Skins**: `skinIndex*` and `skinWeight*` as `JOINTS_n` and `WEIGHTS_n`, four influences a set,
   and the skin: the bones' nodes in joint order and `boneInverses` as the inverse bind matrices.
+- **Morph targets** (`morphs.ts`): each primitive's `targets`, a geometry's written once; per
+  target, how far it moves `position` (`POSITION`, with its `min` and `max`), `normal`, `tangent`
+  (`TANGENT`, its sign apart), a UV set and the colours (`COLOR_0`, only where the primitive reads
+  them), as 32-bit float displacements: an absolute target (`morphTargetsRelative` off) less its
+  rest list, read as the engine reads a delta (`morphDelta`). A target that moves no position
+  moves `POSITION` by zero, as the readers read one without it. `mesh.weights` are the
+  `morphTargetInfluences` of the mesh it was first written for, a node's own `weights` where they
+  differ; the names the engine gives the targets (`updateMorphTargets`: its first morphed list's)
+  are `mesh.extras.targetNames` when one is named. The export writes no animation, so a clip on
+  the weights is not written: the pose is the one the page holds.
 - **Instances**: an `InstancedMesh`'s drawn placements as `EXT_mesh_gpu_instancing`'s
   `TRANSLATION`, `ROTATION` and `SCALE`.
 - **Materials** (`materials.ts`, `materialExtensions.ts`): metal-rough, a kind written as the
@@ -51,9 +61,10 @@ lists are left out of the document, as glTF requires.
   its own at its world pose.
 
 Each mapping is the inverse of the reading the compiler gives glTF
-(`asset-compiler-rust/src/compiler/tables/materials.rs`, `physical.rs`, `compiler/lights.rs`;
-`scene/host/prepared/textures.ts` for the transform): an exported scene compiled again is the scene
-the page made.
+(`asset-compiler-rust/src/compiler/tables/materials.rs`, `physical.rs`, `compiler/lights.rs`,
+`compiler/pages/record/deform.rs` for the targets; `scene/host/prepared/textures.ts` for the
+transform, `geometry.ts` for the targets): an exported scene compiled again is the scene the page
+made.
 
 **Light units.** The intensity is what the light store makes of the page's number and unit
 (`brightnessOf` over `lampRecord`): candelas for a point or spot lit as the inverse square, lux for
@@ -74,7 +85,9 @@ by two textures is one image.
 Nothing is refused: `skipped` lists, once per item and reason, what was left out or written
 otherwise than the engine draws it (`GltfSkipReason`): a loaded model's content (`loaded-model`;
 its node is written empty with `extras.manifestUrl`, what the page put under it is written), a
-sprite, an empty geometry, morph targets, a skin whose bones are not all exported
+sprite, an empty geometry, a morphed list glTF cannot hold (`morph-targets`, by `field`: a skin or
+a list of the page's own, one whose rest list is not written, one whose targets differ from it in
+vertex count or width), a skin whose bones are not all exported
 (`skin-outside`), an ambient, sky, probe or rectangle light (`light-kind`), a kind or shading model
 glTF has not, a shader material, a material of another domain than the surface, a graph, a map
 with no glTF slot (`alphaMap`, `matcap`…, by `field`), a back side, a blending other than `normal`,
@@ -82,4 +95,6 @@ two different metal and rough maps (the roughness map's kept), and a picture tha
 here (a video, a cube, floating point texels, no `OffscreenCanvas`).
 
 Proof: `session/saved/gltf/*.test.ts` read each file back by the container's rules alone
-(`glb.fixture.ts`) and decode its pictures with `sdk-node`'s PNG reader.
+(`glb.fixture.ts`) and decode its pictures with `sdk-node`'s PNG reader; `gltfMorphs.test.ts`
+reads the targets back through the loader (`preparedGeometries`), each delta the one the engine
+draws.

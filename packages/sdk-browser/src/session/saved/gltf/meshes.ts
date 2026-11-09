@@ -2,9 +2,10 @@
  * A mesh as a glTF mesh: one primitive per range it draws with one material — each geometry group
  * with the material of its rank when the mesh wears a list, the whole drawn range otherwise —, its
  * lists written once per geometry (`attributes.ts`), its indices once per range. A geometry worn by
- * several meshes with the same materials is one glTF mesh. The vertex colours are read only by a
- * material that asks for them, and the skin sets only by a mesh bent by its bones, as the engine
- * reads them. An instanced mesh's placements are `EXT_mesh_gpu_instancing`'s.
+ * several meshes with the same materials is one glTF mesh, with its morph targets (`morphs.ts`).
+ * The vertex colours are read only by a material that asks for them, and the skin sets only by a
+ * mesh bent by its bones, as the engine reads them. An instanced mesh's placements are
+ * `EXT_mesh_gpu_instancing`'s.
  */
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
@@ -16,6 +17,7 @@ import { ELEMENT_ARRAY_BUFFER, type GltfPrimitive } from './document.ts'
 import { rankOf, skip, type ExportContext } from './context.ts'
 import { geometryAccessors, skinAccessors } from './attributes.ts'
 import { materialOf } from './materials.ts'
+import { morphFields, morphsOf } from './morphs.ts'
 
 /** The glTF mode of each way a mesh reads its geometry; a sprite has none. */
 const MODES: Record<Primitive, number | undefined> = {
@@ -83,7 +85,6 @@ export function meshOf(context: ExportContext, mesh: Mesh, skinned: boolean) {
   const mode = MODES[mesh.primitive]
   if (mode === undefined) return void skip(context, mesh, 'sprite')
   if (!geometry.attributes.position?.count) return void skip(context, geometry, 'empty-geometry')
-  if (Object.keys(geometry.morphAttributes).length) skip(context, geometry, 'morph-targets')
   const worn = mesh.material as Material | Material[]
   const materials = (Array.isArray(worn) ? worn : [worn]).map((m) => rankOf(context, m))
   const key = `mesh ${rankOf(context, geometry)} ${materials} ${mode} ${skinned}`
@@ -93,19 +94,26 @@ export function meshOf(context: ExportContext, mesh: Mesh, skinned: boolean) {
     ...geometryAccessors(context, geometry),
     ...(skinned && skinAccessors(context, geometry)),
   }
+  const morphs = morphsOf(context, geometry)
   const primitives = drawnRanges(geometry, worn).map((range): GltfPrimitive => {
     const material = range.material?.isMaterial ? range.material : undefined
     const rank = material && materialOf(context, material)
     const indices = indicesOf(context, geometry, range)
+    const targets = morphs.targets.map((target) => readLists(target, material))
     return {
       attributes: readLists(lists, material),
+      ...(targets.length > 0 && { targets }),
       ...(indices !== undefined && { indices }),
       ...(rank !== undefined && { material: rank }),
       ...(mode !== MODES.triangles && { mode }),
     }
   })
   if (!primitives.length) return void skip(context, geometry, 'empty-geometry')
-  const entry = { ...(geometry.name && { name: geometry.name }), primitives }
+  const entry = {
+    ...(geometry.name && { name: geometry.name }),
+    primitives,
+    ...morphFields(mesh, morphs),
+  }
   const rank = context.writer.json.meshes!.push(entry) - 1
   context.meshes.set(key, rank)
   return rank

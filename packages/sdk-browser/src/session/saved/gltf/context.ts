@@ -12,7 +12,10 @@ import type { GltfNode, GltfWriter } from './document.ts'
  *   the page placed under it is written as any child;
  * - `sprite`: a sprite, which glTF cannot draw; its node is written without it;
  * - `empty-geometry`: a mesh whose geometry has no position or no triangle to draw;
- * - `morph-targets`: a geometry's morph targets, left out: its rest shape is written;
+ * - `morph-targets`: a geometry's morphed list glTF cannot hold (`field` names it): one glTF does
+ *   not morph (a skin, a list of the page's own), one whose rest list is not written, or one with
+ *   a target of another vertex count or width than its rest list; the other lists' targets are
+ *   written;
  * - `skin-outside`: a skinned mesh bent by a bone outside what is exported: written unbent;
  * - `light-kind`: an ambient, sky, probe or rectangle light, which `KHR_lights_punctual` has not;
  * - `material-kind`: a kind or a shading model glTF has not (Phong, normal, depth, matcap, toon…),
@@ -50,8 +53,15 @@ export interface GltfSkipped {
   item: Object3D | Geometry | Material | Texture
   /** Why. */
   reason: GltfSkipReason
-  /** The field it concerns, when one does: a material's map. */
+  /** The field it concerns, when one does: a material's map, a geometry's morphed list. */
   field?: string
+}
+
+/** A geometry's morph targets as written: each target's accessors by semantic, and the targets'
+ *  names when one has a name. */
+export interface GltfMorphs {
+  targets: Record<string, number>[]
+  names?: string[]
 }
 
 /** What one export holds while it walks: the writer, what each item became, what it skipped. */
@@ -73,6 +83,8 @@ export interface ExportContext {
   readonly attributes: Map<Geometry, Record<string, number>>
   /** Each geometry's skin sets, `JOINTS_n` and `WEIGHTS_n`, written once a bent mesh wears it. */
   readonly skinSets: Map<Geometry, Record<string, number>>
+  /** Each geometry's morph targets, written once however many wear it. */
+  readonly morphs: Map<Geometry, GltfMorphs>
   readonly ranks: Map<object, number>
   /** What `skipped` holds already, by item rank, reason and field. */
   readonly told: Set<string>
@@ -94,6 +106,7 @@ export const exportContext = (writer: GltfWriter, exported: ReadonlySet<Object3D
     meshes: new Map(),
     attributes: new Map(),
     skinSets: new Map(),
+    morphs: new Map(),
     ranks: new Map(),
     told: new Set(),
     skins: [],
