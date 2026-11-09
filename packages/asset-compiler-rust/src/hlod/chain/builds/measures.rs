@@ -105,6 +105,10 @@ pub(crate) fn working_bytes(
 /// A cell whose actor could not be made: its HLOD level, its cell and the reason.
 pub(crate) type Failure = (usize, usize, &'static str);
 
+/// A cell whose atlas its bytes lowered: its HLOD level, its cell, and the side its bake asked and
+/// the side it baked at (`flatten::Made::lowered`).
+pub(crate) type Lowered = (usize, usize, [usize; 2]);
+
 /// What the making measured, per HLOD level from 0: each step's milliseconds summed over its
 /// actors (`STEPS`), its shells' triangles after each step summed over the actors made and, apart,
 /// over those that failed (`flatten::Stages`), and the most triangles one actor made holds, where
@@ -112,9 +116,11 @@ pub(crate) type Failure = (usize, usize, &'static str);
 /// it kept busy — the process's CPU time over its wall time —, the jobs the room made wait, the
 /// most estimated bytes it ran at once and those over the growth of the process's resident bytes —
 /// above one, the estimates leave cores idle; below, the memory passes what they promised
-/// (`compiler::budget::admission::Admitted`).
+/// (`compiler::budget::admission::Admitted`). Beside them, each cell whose atlas its bytes lowered,
+/// in the cells' order (`Lowered`).
 #[derive(Default)]
 pub(crate) struct Measures {
+    pub lowered: Vec<Lowered>,
     pub step_ms: Vec<StepMs>,
     pub stages: Vec<crate::hlod::flatten::Stages>,
     pub failed_stages: Vec<crate::hlod::flatten::Stages>,
@@ -187,6 +193,9 @@ pub(super) fn gathered(
             .iter_mut()
             .zip(spent.stages)
             .for_each(|(total, step)| *total += step);
+        if let Some(sides) = spent.lowered {
+            measures.lowered.push((at, cell, sides));
+        }
         if let Some([luminance, hue]) = spent.tone_gap {
             let (sum, count) = &mut tone_gaps[at];
             *sum = [sum[0] + luminance, sum[1] + hue];

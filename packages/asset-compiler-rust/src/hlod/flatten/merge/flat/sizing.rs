@@ -1,8 +1,9 @@
 //! What a merged actor measures before it is made: its atlas's sides (`atlas_sides`) from the
-//! merged mesh's area (`area`) and its sources' bounding sphere (`sphere`), and the vertices and
-//! corners its sources' cut holds (`cut_counts`), which its working bytes follow (`working.rs`).
-//! The sphere is also the one an approximated actor's captures frame (`bake::capture`); a
-//! simplified actor sizes its atlas the same way.
+//! merged mesh's area (`area`) and its sources' bounding sphere (`sphere`), lowered to hold the
+//! bytes an atlas may (`bounded`), and the vertices and corners its sources' cut holds
+//! (`cut_counts`), which its working bytes follow (`working.rs`). The sphere is also the one an
+//! approximated actor's captures frame (`bake::capture`); a simplified actor sizes its atlas the
+//! same way.
 use crate::compiler::source::node_transform::Mat4;
 use crate::hlod::chain::Instance;
 use crate::hlod::flatten::merge::{Cut, MeshBounds, Part};
@@ -16,8 +17,10 @@ use trillion3d_math::geometry::triangle::triangle_area;
 use trillion3d_math::vector::vec3::point;
 use trillion3d_math::vector::vecn::{length, squared_length, sub};
 
-/// An atlas side: `given` when its sizing is fixed, else the power of two, 16 to 8192 texels,
-/// whose texel density over the mesh lies nearest the density the sizing asks for: a fixed count
+/// An atlas side: `given` when its sizing is fixed, else the power of two, 16 to 1024 texels
+/// (`MAX_AUTO_HLOD_TEXTURE_SIZE`, as Unreal's merged HLOD material: an actor stands far away, over
+/// a small share of the view), whose texel density over the mesh lies nearest the density the
+/// sizing asks for: a fixed count
 /// of texels a metre, or the texels a metre the mesh's bounding sphere of `radius` metres spans
 /// across a view of 1920 texels, at a fixed share of that view or where the actor is first drawn,
 /// `distance` metres away (`flatten::screen_size`). The mesh's texels a metre per texel of side
@@ -37,14 +40,56 @@ fn side_at_ratio(
         HlodTextureSizing::DrawDistance => across(screen_size(radius, distance)),
     };
     // Past twice the largest side, the side is the largest.
-    let largest = 2.0 * crate::MAX_HLOD_TEXTURE_SIZE as f64;
+    let largest = 2.0 * crate::MAX_AUTO_HLOD_TEXTURE_SIZE as f64;
     let perfect = (density / ratio).ceil().clamp(0.0, largest) as u32;
     let high = perfect.next_power_of_two();
     let low = high >> 1;
     let below = density - f64::from(low) * ratio;
     let above = f64::from(high) * ratio - density;
     let best = if below < above { low } else { high } as usize;
-    best.clamp(crate::MIN_HLOD_TEXTURE_SIZE, crate::MAX_HLOD_TEXTURE_SIZE)
+    best.clamp(
+        crate::MIN_HLOD_TEXTURE_SIZE,
+        crate::MAX_AUTO_HLOD_TEXTURE_SIZE,
+    )
+}
+
+/// The most bytes an HLOD actor's atlas may hold while it is made: what its side alone drives —
+/// its images, the entries' beside them, the texels' coverage, filters and fills, and the images
+/// cooked side by side —, the device's buffers and the mesh's own apart. 2 GiB: half of the 4 GiB
+/// the browser's module holds at most, the other half left to the scene the run already holds,
+/// the actor's mesh and the allocator's slack. An automatic side (`MAX_AUTO_HLOD_TEXTURE_SIZE`,
+/// 0.1 GiB with the simple form's maps) never meets it, only a named one: the simple form's maps
+/// hold 1.5 GiB at 4096 and fit, 6 GiB at 8192 — more than the module —, which is baked at 4096.
+/// The mesh's terms are left out because they count words as wide as the machine's (4 bytes in
+/// the module, 8 natively), and the device's because they count only where the process's
+/// footprint holds them (`gpu::counted`): the side an atlas is lowered to is the same on every
+/// machine, whatever its budget.
+pub(crate) const MAX_HLOD_ATLAS_BYTES: usize = 2048 << 20;
+
+/// `side` halved while its atlas would hold more than `MAX_HLOD_ATLAS_BYTES` — `bytes` at a side —,
+/// `MIN_HLOD_TEXTURE_SIZE` at least: as it is where it holds them.
+pub(in crate::hlod) fn bounded(side: usize, bytes: impl Fn(usize) -> usize) -> usize {
+    let mut side = side;
+    while side > crate::MIN_HLOD_TEXTURE_SIZE && bytes(side) > MAX_HLOD_ATLAS_BYTES {
+        side /= 2;
+    }
+    side
+}
+
+/// An atlas's sides: the side its layer's sizing asks, the side it is baked at — that side,
+/// lowered to hold the bytes an atlas may (`bounded`) — and each image's own, none larger.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(in crate::hlod) struct AtlasSides {
+    pub asked: usize,
+    pub side: usize,
+    pub sides: Sides,
+}
+
+impl AtlasSides {
+    /// The side asked and the side baked where its bytes lowered it; none where they did not.
+    pub(in crate::hlod) fn lowered(&self) -> Option<[usize; 2]> {
+        (self.side < self.asked).then_some([self.asked, self.side])
+    }
 }
 
 /// The side an atlas of a layer whose `textureSize` is `given` is baked at, and each image's own,
@@ -54,13 +99,15 @@ fn side_at_ratio(
 /// only then —; or each image its own, `own` bringing the sides a manual sizing names, or
 /// `floors` biased from `given` (`HlodMapSides::biased`), to the side the atlas is baked at and the
 /// images' (an approximated, a merged and a simplified layer's differ in which maps it counts).
-/// An approximated, a merged and a simplified layer size alike.
+/// That side then lowered while the atlas, `bytes` at a side, would hold more than an atlas may
+/// (`bounded`), each image no larger. An approximated, a merged and a simplified layer size alike.
 pub(in crate::hlod) fn atlas_sides(
     (sizing, given): (HlodAtlasSizing, usize),
     reach: impl Fn() -> (f64, f64, f64),
     (floors, own): (HlodBiasFloors, impl Fn(&HlodMapSides) -> (usize, Sides)),
-) -> (usize, Sides) {
-    match sizing {
+    bytes: impl Fn(usize) -> usize,
+) -> AtlasSides {
+    let (asked, sides) = match sizing {
         HlodAtlasSizing::Uniform(HlodTextureSizing::Fixed) => (given, Sides::uniform(given)),
         HlodAtlasSizing::Uniform(sizing) => {
             let side = side_at_ratio(sizing, given, reach());
@@ -68,6 +115,12 @@ pub(in crate::hlod) fn atlas_sides(
         }
         HlodAtlasSizing::Biased => own(&HlodMapSides::biased(given, floors)),
         HlodAtlasSizing::Manual(maps) => own(&maps),
+    };
+    let side = bounded(asked, bytes);
+    AtlasSides {
+        asked,
+        side,
+        sides: sides.within(side),
     }
 }
 
@@ -143,3 +196,6 @@ pub(in crate::hlod) fn cut_counts(
         (vertices + held, corners + taken)
     })
 }
+
+#[cfg(test)]
+mod tests;

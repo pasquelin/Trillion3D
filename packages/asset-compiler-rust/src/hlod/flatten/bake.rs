@@ -84,6 +84,18 @@ impl Sides {
         }
     }
 
+    /// Each image at its side, `side` at most: the images of an atlas baked at `side`.
+    pub(crate) fn within(self, side: usize) -> Self {
+        Self {
+            base: self.base.min(side),
+            normal: self.normal.min(side),
+            metal_rough: self.metal_rough.min(side),
+            emission: self.emission.min(side),
+            occlusion: self.occlusion.min(side),
+            anisotropy: self.anisotropy.min(side),
+        }
+    }
+
     /// The sides `maps` gives the images of an approximated atlas, whichever it bakes.
     pub(crate) fn of(maps: &HlodMapSides) -> Self {
         Self {
