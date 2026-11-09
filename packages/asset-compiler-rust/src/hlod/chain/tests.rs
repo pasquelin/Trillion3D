@@ -10,6 +10,8 @@ pub(crate) mod decoded;
 #[cfg(test)]
 pub(crate) mod fallback;
 #[cfg(test)]
+pub(crate) mod lowered;
+#[cfg(test)]
 pub(crate) mod tables;
 #[cfg(test)]
 pub(crate) mod traced;
@@ -50,6 +52,31 @@ pub(crate) fn cover((positions, indices): (Vec<f32>, Vec<u32>)) -> SourceCover {
 
 pub(crate) fn covers() -> [SourceCover; 2] {
     [cover(plate(16, 12.0, false)), cover(plate(8, 4.0, true))]
+}
+
+/// The source cover of the primitive DAG of `mesh` with the LODs a merged layer takes of it: its
+/// cut at a quarter of the view, the default `lodScreenSize`, and its fallback.
+fn merged_cover((positions, indices): (Vec<f32>, Vec<u32>)) -> SourceCover {
+    use crate::hlod::flatten::merge::Taken;
+    let attributes = DagAttributes::default();
+    let strategy = DagStrategy::QemEndpoints;
+    let built = build_dag(&positions, attributes, &indices, strategy, &|| Ok(())).expect("dag");
+    let (dag, grown) = ((&built.clusters[..], &built.groups[..]), built.grown);
+    let (pos, carried) = crate::dag::Grown::arrays(&grown, &positions, attributes);
+    let taken = Taken {
+        calculate: Some(0.25),
+        lowest: true,
+    };
+    let asked = Some((taken, crate::simplify::SolveRules::default()));
+    SourceCover::of(dag, (pos, &carried), asked).expect("cover")
+}
+
+/// `covers`, each with the LODs a merged layer takes of it (`merged_cover`).
+pub(crate) fn merged_covers() -> [SourceCover; 2] {
+    [
+        merged_cover(plate(16, 12.0, false)),
+        merged_cover(plate(8, 4.0, true)),
+    ]
 }
 
 /// A world of `tiles` × `tiles` tiles, one cell each: every object places both covers.
@@ -104,13 +131,21 @@ pub(crate) fn tree(cells: usize) -> Vec<HlodNode> {
 
 /// Builds a world of `instances`' materials, their atlases cooked under a scratch cache.
 pub(crate) fn built<T>(instances: &[Instance], run: impl FnOnce(&builds::Builder) -> T) -> T {
+    built_with(instances, crate::tests::fixtures::hlod_chain(), run)
+}
+
+/// `built` under the HLOD `hlod`.
+pub(crate) fn built_with<T>(
+    instances: &[Instance],
+    hlod: crate::Hlod,
+    run: impl FnOnce(&builds::Builder) -> T,
+) -> T {
     let cache = crate::tests::directories::scratch("world-roots", "atlas");
     let o = crate::tests::fixtures::options(cache.clone(), cache);
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let source = (&json!({}), &[][..], Path::new("."));
     let library =
         crate::hlod::flatten::Library::new(source, &materials, (&o, 0)).expect("the library");
-    let hlod = crate::tests::fixtures::hlod_chain();
     let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &[]);
     let builder = builds::Builder {
         checkpoint: &|| Ok(()),

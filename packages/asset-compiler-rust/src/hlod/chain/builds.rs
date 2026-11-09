@@ -43,6 +43,8 @@ mod fields;
 mod instanced;
 mod measures;
 mod schedule;
+#[cfg(test)]
+mod tests;
 pub(super) use instanced::{lay_rows, ActorRow};
 pub(super) use schedule::world_dag;
 
@@ -189,12 +191,14 @@ type StepMs = [u64; STEP_COUNT];
 
 /// What making one actor measured: its shell's triangles after each step, the milliseconds
 /// of each step and, a flattened actor, the gap between the tone its bake read and the one its
-/// atlas holds (`flatten::tone_gap`).
+/// atlas holds (`flatten::tone_gap`), and the side its atlas's bake asked and the side it baked at
+/// where its bytes lowered it (`flatten::Made::lowered`).
 #[derive(Clone, Copy, Default)]
 struct Spent {
     pub(crate) stages: crate::hlod::flatten::Stages,
     pub(crate) ms: StepMs,
     pub(crate) tone_gap: Option<[f64; 2]>,
+    pub(crate) lowered: Option<[usize; 2]>,
 }
 
 /// Whether the objects `members` of `instances` all wear a sky material (`Builder::sky`): the

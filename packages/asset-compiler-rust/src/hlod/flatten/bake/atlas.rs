@@ -26,7 +26,8 @@ const NORMAL: [u8; 4] = [128, 128, 255, 255];
 const LARGEST_SUPERSAMPLED: usize = 16384;
 
 /// How many times larger per side a `size` atlas is baked for `multisampling` (`captured`): none at
-/// 0 or 1, nor where the larger side passes `LARGEST_SUPERSAMPLED`.
+/// 0 or 1, nor where the larger side passes `LARGEST_SUPERSAMPLED`; lowered again where the atlas
+/// would then hold more bytes than an atlas may (`flatten::captured_sides`).
 pub(crate) fn supersampling(size: usize, multisampling: usize) -> usize {
     match multisampling.max(1) {
         factor if size * factor > LARGEST_SUPERSAMPLED => 1,
@@ -79,14 +80,13 @@ pub(crate) fn sized(mut pixels: Vec<u8>, (side, wanted): (usize, usize), srgb: b
     }
 }
 
-/// The approximated shell's atlas, baked `size` texels square, each image then averaged down to
+/// The approximated shell's atlas, captured `side` texels square — its atlas's side times its
+/// supersampling (`supersampling`, `flatten::captured_sides`) —, each image then averaged down to
 /// its own of `sides` (`HlodAtlasSizing`), `flat` the shell given unique coordinates, read through
 /// `views` of `sources` (`gpu/capture.wgsl`, `capture.rs`), their rays walking the tree `nodes`
 /// over them, the chains `library` holds read from its pages, `maps` baked beside the base colour,
-/// a translucent source as `maps` names (`Maps::translucency`), the whole baked `multisampling`
-/// times larger per side — none at 0 or 1, nor past `LARGEST_SUPERSAMPLED` — and averaged down;
-/// single-sided, a closed shell drawn on its outer faces alone. As a capture's bake does it: every
-/// texel placed (`raster::rasterize`), read, and the images written — a texel no view sees a hole,
+/// a translucent source as `maps` names (`Maps::translucency`); single-sided, a closed shell drawn
+/// on its outer faces alone. As a capture's bake does it: every texel placed (`raster::rasterize`), read, and the images written — a texel no view sees a hole,
 /// black, its normal the one a missing sample reads back, a baked roughness, metallic, specular or
 /// emission zero —; each gutter texel then a copy of its interior texel as it stands, a hole's
 /// too; then the holes filled from every texel around them but a hole and a gutter copy of one —
@@ -100,13 +100,11 @@ pub(crate) fn sized(mut pixels: Vec<u8>, (side, wanted): (usize, usize), srgb: b
 /// strength (`emission`). Stops when the library's cancel token is raised.
 pub(crate) fn captured(
     flat: &Flat,
-    (size, sides): (usize, Sides),
+    (side, sides): (usize, Sides),
     sources: (&Sources, &Library),
     (nodes, views): (&[Node], &Views),
-    (maps, multisampling, empty): (Maps, usize, HlodEmptyTexels),
+    (maps, empty): (Maps, HlodEmptyTexels),
 ) -> crate::Result<Atlas> {
-    let factor = supersampling(size, multisampling);
-    let side = size * factor;
     let texels = side * side;
     let (rows, mut occupancy) = placed(flat, side);
     // A channel the map does not bake holds its constant everywhere; a baked one, zero where

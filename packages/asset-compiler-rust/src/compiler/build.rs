@@ -21,7 +21,9 @@ pub fn compile(o: &Options, progress: impl Fn(Value) + Sync) -> Result<Value> {
     // Phase counters of this job, and of no other: they follow the thread until return.
     let phases = crate::support::perf::JobPhases::default();
     let _attached = phases.attach();
-    let progress = with_ratio(progress);
+    // A job naming HLOD layers gives its actors most of its bar: they take most of its time.
+    let builds_hlod = o.hlod.as_ref().is_ok_and(|hlod| !hlod.layers.is_empty());
+    let progress = with_ratio(progress, builds_hlod);
     // The cache held until return (`Opened`).
     let Opened {
         _lock,

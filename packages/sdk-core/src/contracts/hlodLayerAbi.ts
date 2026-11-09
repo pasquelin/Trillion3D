@@ -64,7 +64,7 @@ export interface HlodLayer {
    *  sizes its atlas: `fixed`, `textureSize`; `texelDensity`, the power of two whose texels a metre
    *  over its mesh come nearest `texelsPerMetre`; `screenSize`, nearest those its bounding sphere
    *  spans filling `atlasScreenSize` of a 1920-texel view; `drawDistance`, where its actor is first
-   *  drawn. Every layer also takes `biased` — the normal map at `textureSize`, the base colour at
+   *  drawn — these three 1024 texels at most (`MAX_AUTO_HLOD_TEXTURE_SIZE`). Every layer also takes `biased` — the normal map at `textureSize`, the base colour at
    *  half, 32 at least for an `approximate` or `simplify` layer and 8 for a `merge` layer, which
    *  also puts its tangent map at half, its other maps at a quarter, 16 at least and 4 — and
    *  `manual`, each map at its `mapSizes` side; an `approximate` layer's `textureSize` still

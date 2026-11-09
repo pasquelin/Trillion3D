@@ -14,8 +14,9 @@
 //! from (`layer_settings`): its accuracy, the voxel, and its deviation, what the simplification
 //! may stray from the closed solid, each the layer's metres or the default. Every layer takes the
 //! one atlas side its settings name, whatever its sources' draw distances — but a merged or a
-//! simplified layer sizing its atlas by texel density (`merge::atlas_sides`). An actor's cell
-//! doubles with each layer, so its texel does too.
+//! simplified layer sizing its atlas by texel density (`merge::atlas_sides`) —, every side
+//! lowered where its atlas would hold more bytes than an atlas may (`merge::bounded`). An actor's
+//! cell doubles with each layer, so its texel does too.
 //! The unique meshes and the approximated and baked layers live in `layers`.
 pub(crate) mod approximate;
 pub(crate) mod bake;
@@ -40,7 +41,9 @@ mod simplify;
 pub(crate) mod uv;
 pub(crate) use layers::approximated;
 use layers::unwrapped;
-pub(crate) use simplify::{simplified, working_bytes as simplified_bytes};
+pub(crate) use simplify::{
+    atlas_bytes as simplified_atlas_bytes, simplified, working_bytes as simplified_bytes,
+};
 
 /// The reference view every layer's pixel is measured in: 1920 texels wide, 1080 high, half angle
 /// 45°, a full-HD screen.
@@ -63,25 +66,23 @@ pub(crate) fn pixel_at(distance: f64) -> f64 {
 }
 
 /// An approximated layer's settings: the voxel accuracy and the simplification's deviation,
-/// metres, and the atlas side, texels.
+/// metres. Its atlas side is its `textureSize`, `DEFAULT_HLOD_TEXTURE_SIZE` texels when it names
+/// none, resolved when the layer is read.
 #[derive(Clone, Copy)]
 struct Settings {
     accuracy: f64,
     deviation: f64,
-    texture_size: usize,
 }
 
 /// An approximated `layer`'s settings, each the layer's own or the default, the same for every
 /// actor of it whatever its bounds and the distance it is first seen from:
 /// - the accuracy, the voxel: `DEFAULT_HLOD_ACCURACY` metres; the solid's grid then holds the
 ///   bounds' diagonal over it, from 64 voxels to the layer's clamp (`approximate::voxel_target`);
-/// - the deviation, the simplification's geometric tolerance: `DEFAULT_HLOD_DEVIATION` metres;
-/// - the atlas side: `DEFAULT_HLOD_TEXTURE_SIZE` texels, resolved when the layer is read.
+/// - the deviation, the simplification's geometric tolerance: `DEFAULT_HLOD_DEVIATION` metres.
 fn layer_settings(layer: &HlodLayer) -> Settings {
     Settings {
         accuracy: layer.accuracy.unwrap_or(crate::DEFAULT_HLOD_ACCURACY),
         deviation: layer.deviation.unwrap_or(crate::DEFAULT_HLOD_DEVIATION),
-        texture_size: layer.texture_size,
     }
 }
 
@@ -89,13 +90,15 @@ fn layer_settings(layer: &HlodLayer) -> Settings {
 /// material of the source scene (`merge::Section`), its positions, attributes and triangles.
 pub(crate) type Object = merge::Section;
 
-/// An HLOD actor: its flat mesh, its atlas, its shell's triangles after each step and the
-/// milliseconds each step took (`StageMs`).
+/// An HLOD actor: its flat mesh, its atlas, its shell's triangles after each step, the
+/// milliseconds each step took (`StageMs`), and the side its atlas's bake asked and the side it
+/// baked at where its bytes lowered it (`merge::AtlasSides::lowered`, `captured_sides`).
 pub(crate) struct Made {
     pub flat: Flat,
     pub atlas: Atlas,
     pub stages: Stages,
     pub stage_ms: StageMs,
+    pub lowered: Option<[usize; 2]>,
 }
 
 /// What made an actor, or why it could not be: the reason and the triangles of its steps done.
@@ -194,9 +197,35 @@ fn atlas_bytes((texture_size, side): (usize, usize), families: usize, emissive: 
 /// The largest side an approximated layer's atlas is baked at, texels: its `textureSize` where
 /// its sizing names it or its maps' biased sides, the largest of its own sides where it names
 /// them, the largest side a density may give where its sizing asks for one — the side that is
-/// known once the shell is (`layers::atlas_sides`).
+/// known once the shell is (`layers::atlas_sides`) —, before its bytes lower it
+/// (`captured_sides`).
 fn baked_side(layer: &HlodLayer) -> usize {
     (layer.approximation.sizing).baked_side(layer.texture_size, HlodMapSides::largest)
+}
+
+/// The bytes an approximated `layer`'s atlas holds — its texels and its images cooked for
+/// `families` block families (`atlas_bytes`) — baked at a side and captured at another: what its
+/// side and its capture are lowered by (`captured_sides`).
+fn shell_atlas_bytes(layer: &HlodLayer, families: usize) -> impl Fn(usize, usize) -> usize {
+    let emissive = layer.approximation.maps.emissive;
+    move |side, captured| atlas_bytes((side, captured), families, emissive)
+}
+
+/// The side an approximated `layer`'s atlas whose sizing asks `asked` texels a side is baked at,
+/// and the sides its capture asks and is baked at: `asked` times its supersampling
+/// (`bake::supersampling`), halved while the atlas — baked at that side, `asked` at most, its
+/// images cooked for `families` block families — would hold more than an atlas may
+/// (`merge::bounded`, `shell_atlas_bytes`): the supersampling goes first, then the side.
+pub(crate) fn captured_sides(
+    layer: &HlodLayer,
+    asked: usize,
+    families: usize,
+) -> (usize, [usize; 2]) {
+    let multisampling = layer.approximation.capture.multisampling;
+    let bytes = shell_atlas_bytes(layer, families);
+    let wanted = asked * bake::supersampling(asked, multisampling);
+    let captured = merge::bounded(wanted, |captured| bytes(asked.min(captured), captured));
+    (asked.min(captured), [wanted, captured])
 }
 
 /// The bytes a source triangle holds while an actor is made: its placed copy, its welded points
@@ -215,9 +244,9 @@ pub(crate) const SOURCE_TRIANGLE_BYTES: usize = 720;
 /// source triangles whose solid's skin shows the grid's axes `skin` square metres
 /// (`chain/builds.rs`) within `bounds`: its sources, its surface at the layer's accuracy
 /// (`approximate::surface_bytes`), and its atlas while it is baked at the largest side it may
-/// reach (`baked_side`) and its images cooked side by side for `families` block families
-/// (`atlas_bytes`), and what its bake holds on the device where the footprint counts it
-/// (`bake::gpu::captured_device_bytes`).
+/// reach (`baked_side`), captured at the side its bytes allow (`captured_sides`), and its images
+/// cooked side by side for `families` block families (`atlas_bytes`), and what its bake holds on
+/// the device where the footprint counts it (`bake::gpu::captured_device_bytes`).
 pub(crate) fn working_bytes(
     (triangles, skin): (usize, f64),
     bounds: ([f64; 3], [f64; 3]),
@@ -226,12 +255,10 @@ pub(crate) fn working_bytes(
     let approximation = &layer.approximation;
     let accuracy = layer_settings(layer).accuracy;
     let surface = approximate::surface_bytes(skin, bounds, (accuracy, approximation.voxel_clamp));
-    let multisampling = approximation.capture.multisampling;
-    let baked = baked_side(layer);
-    let side = baked * bake::supersampling(baked, multisampling);
-    let emissive = approximation.maps.emissive;
+    let (baked, [_, side]) = captured_sides(layer, baked_side(layer), families);
+    let bytes = shell_atlas_bytes(layer, families);
     (triangles.saturating_mul(SOURCE_TRIANGLE_BYTES))
         .saturating_add(surface)
-        .saturating_add(atlas_bytes((baked, side), families, emissive))
+        .saturating_add(bytes(baked, side))
         .saturating_add(bake::gpu::captured_device_bytes(triangles, side * side))
 }
