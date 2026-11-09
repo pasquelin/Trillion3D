@@ -1,4 +1,5 @@
 import {
+  ADD_AT,
   ADD_WORDS,
   ANGULAR_DAMPING,
   BUILT_IN_FILTER,
@@ -7,6 +8,7 @@ import {
   FILTER_WORDS,
   JOINT_WORDS,
   LINEAR_DAMPING,
+  MAX_ANGULAR_VELOCITY,
   MAX_FILTERS,
   OP,
   PART_WORDS,
@@ -28,6 +30,9 @@ import { resized } from '../../../math/src/sequence/resized.ts'
 
 /** The floats of a command that has none. */
 const NO_FLOATS: readonly number[] = []
+/** The centre of mass offset and the inertia scale of a body that sets none. */
+const NO_OFFSET = [0, 0, 0] as const,
+  UNIT_SCALE = [1, 1, 1] as const
 /** What the character is to the others. */
 const PAWN = resolveCollision({ profile: 'Pawn' }, 'Pawn')
 
@@ -134,6 +139,9 @@ export class CommandWriter {
     f.set(body.damping ?? [LINEAR_DAMPING, ANGULAR_DAMPING], at + 21)
     w[at + 23] = vertexCount
     w[at + 24] = indexCount
+    f[at + ADD_AT.maxAngularVelocity] = body.maxAngularVelocity ?? MAX_ANGULAR_VELOCITY
+    f.set(body.centerOfMassOffset ?? NO_OFFSET, at + ADD_AT.centerOfMassOffset)
+    f.set(body.inertiaScale ?? UNIT_SCALE, at + ADD_AT.inertiaScale)
     if (body.vertices) f.set(body.vertices, at + ADD_WORDS)
     if (body.indices) w.set(body.indices, at + ADD_WORDS + vertexCount * 3)
     if (body.massFrame) f.set(body.massFrame, at + ADD_WORDS + vertexCount * 3 + dataWords)

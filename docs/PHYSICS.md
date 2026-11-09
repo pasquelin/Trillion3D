@@ -45,7 +45,8 @@ sea.waves = world.physics.waterSurface
 ## Bodies
 
 `mesh.physics = 'static' | 'dynamic' | 'kinematic'` or options `{ type, mass, shape, gravityScale,
-sensor, ccd, decorative, friction, restitution, damping, collision }`.
+sensor, ccd, decorative, friction, restitution, damping, collision, maxAngularVelocity,
+centerOfMassOffset, inertiaScale, startAwake }`.
 - **Shape** from geometry: box, sphere, capsule, cylinder = primitive (scaled); other mesh =
   triangles if static, convex hull if moving. Dynamic `{ type: 'triangles' }` refused. `{ type:
   'compound', parts }`: primitives with `position`, `quaternion`, one positive scale on all axes.
@@ -59,6 +60,14 @@ sensor, ccd, decorative, friction, restitution, damping, collision }`.
   `friction`, `restitution` override. `damping: { linear, angular }` = share
   of speed lost per second (`dv/dt = −c·v`; 0.05 default, 0 keeps all; negative: `RangeError`),
   set at creation. `mesh.physics.ccd = true` set later: motion quality changes at the next step.
+- **Instance** (Unreal's `BodyInstance`), set at creation: `maxAngularVelocity` (rad/s, 20π: a
+  faster spin is cut each step); `centerOfMassOffset` (`[x, y, z]` m, object's frame before scale:
+  the body turns about it, inertia moved there by the parallel-axis theorem); `inertiaScale`
+  (`[x, y, z]`, the inertia of the shape stretched so at the same mass: 2 along x turns it 2.5×
+  harder about y and z); `startAwake` (`true`; `false`: asleep in the air until touched, pushed or
+  `wake()`d). Out of range: `RangeError` (`bodyInstance.test.ts`). Forms read these structured
+  fields, `damping` and an object's `lightingChannels`, `customDepthStencilWriteMask`,
+  `shadowCapsules` from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`).
 - **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `angularVelocity`
   (rad/s, world axes; read: last step's; write: spin, zero stops it), `applyImpulse(x, y, z)`,
   `wake()`, `asleep`.
@@ -159,7 +168,8 @@ Tuning a kind lacks (motor on fixed joint): `RangeError`.
 module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 
 - **Wheels**: meshes, children of body, placed at their centre resting on flat ground, axle along
-  body x; radius, width from bounds. Body faces −z; forward wheels steer. Removed, a vehicle puts
+  body x; radius, width from bounds, or every wheel's from `wheelRadius`, `wheelWidth` (m; both
+  given, a wheel needs no geometry). Body faces −z; forward wheels steer. Removed, a vehicle puts
   its wheels back at rest; one the page destroyed is skipped, drawn or not, and a vehicle missing
   one is not made again (`vehicleWheelsGone.test.ts`).
 - **Kinds.** Car: ≥3 wheels, `drive: 'front' | 'rear' | 'all'`, rear handbrake. Motorcycle: 2,
@@ -168,9 +178,12 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   [Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)),
   `v.drive(input)`. `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`.
 - **Specs.** Defaults `VEHICLE_SPECS` (`packages/sdk-core/src/physics/vehicle/vehicleSpec.ts`); every
-  number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...).
-- **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, option its kind
-  ignores (car: `trackTurn`, `maxLean`; motorcycle: `drive`, `trackTurn`, `antiRoll`; tracked:
+  number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...). The
+  engine's peak is `torquePerKg` × body mass, or `maxTorque` in N·m whatever the mass (Unreal's
+  `MaxTorque`; not both) (`vehicleSizes.test.ts`).
+- **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, `maxTorque`
+  beside `torquePerKg`, a size not above 0, a wheel without bounds whose size is read, option its
+  kind ignores (car: `trackTurn`, `maxLean`; motorcycle: `drive`, `trackTurn`, `antiRoll`; tracked:
   `clutch`, `drive`, `turnRadius`, `antiRoll`, `maxLean`), `suspensionTravel` not longer than sag
   `9.81 / (2π suspensionFrequency)²`.
 

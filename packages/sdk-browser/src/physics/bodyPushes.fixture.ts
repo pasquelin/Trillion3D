@@ -1,5 +1,9 @@
 import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
-import { DEFAULT_PHYSICS_BUDGET, PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
+import {
+  DEFAULT_PHYSICS_BUDGET,
+  PHYSICS_STEP,
+  type PhysicsBodyOptions,
+} from '../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
@@ -18,13 +22,14 @@ export const CUBE_MASS = 1000
 export const CUBE_INERTIA = (CUBE_MASS * 2) / 12
 
 /**
- * A world without gravity whose bodies the page writes as a session's do (`sessionHost.ts`): its
+ * A world of `gravity` m/s² downward, none by default, whose bodies the page writes as a session's
+ * do (`sessionHost.ts`): its
  * forces kept until a frame sends them (`sessionPushes.ts`), the frames on the session's clock
  * (`stepClock.ts`), stepped on the committed module in place of the worker — a frame owing no
  * step sends its commands with the next that owes one, as the worker queues them —, and each step's
  * poses read back, so `physics.velocity` and `angularVelocity` read the last step.
  */
-export async function pushRig() {
+export async function pushRig(gravity = 0) {
   const scene = new Group()
   scene._link = physicsLink(null, { pose() {}, structure() {}, content() {} })
   const writer = new CommandWriter()
@@ -43,14 +48,16 @@ export async function pushRig() {
   const jolt = await startModule(budget)
   const clock = createStepClock(PHYSICS_STEP)
   const queued: Uint32Array[] = []
-  writer.gravity([0, 0, 0])
+  writer.gravity([0, -gravity, 0])
   return {
     clock,
-    /** A dynamic unit cube of `CUBE_MASS` at `x, y, z`, losing no speed nor spin by itself. */
-    cube(x = 0, y = 0, z = 0) {
+    /** A dynamic unit cube of `CUBE_MASS` at `x, y, z`, losing no speed nor spin by itself, made
+     *  with `options` over that. */
+    cube(x = 0, y = 0, z = 0, options: PhysicsBodyOptions = {}) {
       const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
       mesh.position.set(x, y, z)
-      mesh.physics = { type: 'dynamic', mass: CUBE_MASS, damping: { linear: 0, angular: 0 } }
+      const still = { linear: 0, angular: 0 }
+      mesh.physics = { type: 'dynamic', mass: CUBE_MASS, damping: still, ...options }
       scene.add(mesh)
       return mesh
     },

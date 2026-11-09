@@ -3,7 +3,9 @@ import { DEG2RAD } from '../../../../math/src/constants.ts'
  * THE VEHICLES A BODY STARTS AS: three real machines, every number read from them or declared as
  * a game's choice, never tuned on a scene. The engine's torque is given per kilogram of the body
  * and the brakes' from its weight, so a body of any mass drives as the machine does. The tyre slip
- * curves and the wheels' inertia are the physics module's defaults.
+ * curves and the wheels' inertia are the physics module's defaults. A game that knows its engine
+ * in N·m gives `maxTorque` instead, the same at any mass; the wheels' radius and width are read
+ * from their bounds unless `wheelRadius` and `wheelWidth` give them, as Unreal's wheel does.
  *
  * - CAR, a Chevrolet Corvette C5, rear-wheel drive: LS1 engine, 475 N·m peak at 4,400
  *   rpm of a 6,000 rpm redline, peak power at 5,600 rpm, idling at 700 rpm; 1,470 kg at the kerb,
@@ -107,6 +109,14 @@ export interface VehicleSpec {
   trackTurn: number
   /** A motorcycle's greatest lean, radians; refused on a car or a tracked vehicle. */
   maxLean: number
+  /** Engine peak torque, N·m, whatever the body's mass (Unreal's `MaxTorque`), in place of
+   *  `torquePerKg`, which may not be given beside it; `null` takes `torquePerKg` times the body's
+   *  mass. */
+  maxTorque: number | null
+  /** Every wheel's radius, m; `null` reads each wheel's from its bounds (half its height). */
+  wheelRadius: number | null
+  /** Every wheel's width, m; `null` reads each wheel's from its bounds (its size along x). */
+  wheelWidth: number | null
 }
 
 /** The shift points of a gearbox (see SHIFTS). */
@@ -126,6 +136,9 @@ const COMMON = {
   trackTurn: 0.6,
   maxLean: 45 * DEG2RAD,
   clutch: 10,
+  maxTorque: null,
+  wheelRadius: null,
+  wheelWidth: null,
 } as const
 
 const CAR_GEARS = [2.66, 1.78, 1.3, 1.0, 0.74, 0.5]

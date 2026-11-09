@@ -6,6 +6,7 @@ import type { CollisionOptions } from './collisionChannels.ts'
 import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import type { PhysicsBodyOptions, PhysicsOption, PhysicsShape, PhysicsType } from './options.ts'
 import { SOFT_DAMPING, softOf, type SoftBodyType, type SoftSettings } from './soft/soft.ts'
+import { bodyInstanceOf } from './bodyInstance.ts'
 
 /** What a contact hands its listeners: the other object, the impulse and where it touched. */
 export interface ContactEvent {
@@ -63,6 +64,15 @@ export class ObjectPhysics {
   /** The share of its speed lost per second by itself, linear and angular (`dv/dt = −c·v`); a
    *  soft body that declares none, `SOFT_DAMPING`. */
   readonly damping: { readonly linear: number; readonly angular: number }
+  /** Fastest the body spins, rad/s (`PhysicsBodyOptions.maxAngularVelocity`). */
+  readonly maxAngularVelocity: number
+  /** A dynamic body's centre of mass moved off its shape's, metres in the object's frame before
+   *  its scale (`PhysicsBodyOptions.centerOfMassOffset`). */
+  readonly centerOfMassOffset: readonly [number, number, number]
+  /** A dynamic body's inertia scaled along the object's axes (`PhysicsBodyOptions.inertiaScale`). */
+  readonly inertiaScale: readonly [number, number, number]
+  /** Whether a dynamic body was made awake (`PhysicsBodyOptions.startAwake`). */
+  readonly startAwake: boolean
   private readonly _velocity = new Vector3()
   private readonly _spin = new Vector3()
   private _asleep = false
@@ -101,6 +111,11 @@ export class ObjectPhysics {
     if (!(linear >= 0 && angular >= 0))
       throw new RangeError(`A body's damping is 0 and up: ${linear} linear, ${angular} angular.`)
     this.damping = { linear, angular }
+    const instance = bodyInstanceOf(o)
+    this.maxAngularVelocity = instance.maxAngularVelocity
+    this.centerOfMassOffset = instance.centerOfMassOffset
+    this.inertiaScale = instance.inertiaScale
+    this.startAwake = instance.startAwake
     this._mass = o.mass
     this._gravityScale = o.gravityScale ?? 1
     this._friction = o.friction
