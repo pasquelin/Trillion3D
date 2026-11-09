@@ -44,7 +44,9 @@ the frames, captures and rays going on without it.
 `await world.awaitPages({ onProgress })` settles once the pages the view reads are resident:
 `{ phase: 'session' }` while the session opens, then `{ phase: 'pages', completed, total }`, last
 event `completed === total`. A session closed during the wait (lost device, option it cannot take
-in place) never rejects it: the wait goes on with the reopened one.
+in place) never rejects it: the wait goes on with the reopened one. It also answers while a clip
+plays: it waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them
+(a capture waits for that).
 
 **Vertices.** `scene.load` reads no vertex buffer (`source.bin`); it is read once, on first need.
 Until `geometry.loadVertices()` resolves, `array`, `getX` and every synchronous vertex read of a
