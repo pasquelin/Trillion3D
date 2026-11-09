@@ -15,6 +15,7 @@ import {
   POSE_WORDS,
 } from '../../../sdk-core/src/physics/layout.ts'
 import type { PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
+import { PHYSICS_LAYOUT_DIGEST } from '../../../sdk-core/src/physics/layoutDigest.ts'
 import { WAVE_DOUBLES, WAVE_FIELDS, type Waves } from '../../../sdk-core/src/fluids/waves.ts'
 import { joltImports, type SpawnJoltThread } from './joltThreads.ts'
 
@@ -40,6 +41,8 @@ interface JoltExports {
   jolt_diverged_count(): number
   jolt_diverged(i: number): number
   jolt_error(): number
+  /** The digest of the word layouts it was built from (`layoutDigest.ts`); absent before them. */
+  jolt_layout_digest?(): number
   jolt_active_count(): number
   jolt_owed_leaves(): number
   jolt_water_query(top: number, sliceLength: number): number
@@ -107,6 +110,15 @@ export async function openJolt(
   let exports: unknown = null
   const imports = joltImports(memory, () => exports as never, threads && { module, ...threads })
   exports = (await WebAssembly.instantiate(module, imports)).exports
+  // A module built from another word layout reads the page's words at other places: refused here,
+  // by name, before a step writes past one of its buffers.
+  const built = (exports as Partial<JoltExports>).jolt_layout_digest?.()
+  if (built !== PHYSICS_LAYOUT_DIGEST)
+    throw new EngineError(
+      'PHYSICS_FAILED',
+      `Physics: the module was built from another word layout (${built ?? 'none'}, the page's ` +
+        `${PHYSICS_LAYOUT_DIGEST}); rebuild it: node scripts/build/build-physics-wasm.ts.`,
+    )
   return { exports: exports as WebAssembly.Exports, memory }
 }
 

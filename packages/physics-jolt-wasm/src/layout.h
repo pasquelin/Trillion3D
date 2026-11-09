@@ -3,6 +3,7 @@
 //   packages/sdk-core/src/physics/options.ts
 //   packages/sdk-core/src/physics/soft/softLayout.ts
 //   packages/sdk-core/src/physics/vehicle/vehicleLayout.ts
+//   packages/sdk-core/src/physics/layoutDigest.ts
 // Edit the source, then run `pnpm run generate:shared-rules`.
 #pragma once
 
@@ -51,6 +52,10 @@ constexpr uint32_t INDEX_MASK = 16777215u;
 
 /// A query's miss and the id of no body (math constants.ts NO_INDEX).
 constexpr uint32_t MISS = 4294967295u;
+
+/// The digest of the layouts this header is printed from (layoutDigest.ts), which
+/// `jolt_layout_digest` answers: the page refuses a module built from another layout.
+constexpr uint32_t LAYOUT_DIGEST = 2028985094u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts).
