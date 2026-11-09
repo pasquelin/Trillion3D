@@ -1,5 +1,5 @@
 import { modelPartitions, releasePlacement, type LoadedModel } from './loadedModel.ts'
-import { NO_SESSION } from '../../../geometry/partition/cells.ts'
+import { NO_SESSION } from '../../../geometry/partition/noSession.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { ModelSession } from './modelJoin.ts'
 
