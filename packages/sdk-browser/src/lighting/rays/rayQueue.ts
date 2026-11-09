@@ -88,17 +88,19 @@ function intersectionOf(rt: WebgpuPagesRuntime, ask: Ask, hit: ReturnType<typeof
 }
 
 /** The HLOD cell a hit on page `page` of `root` lies in and the level it draws as (`HlodHit`): a
- *  world actor's page its chain cell and that cell's level; a row a partition placed its HLOD 0
- *  cell — an actor's instanced row its own cell — and the level the row draws as (`rowDrawnAs`);
- *  none for a row in no HLOD cell, or a root no world draws. */
+ *  world actor's page its chain cell and its actor's level (`PageRec.hlodLayer`, what the HLOD
+ *  view paints it), never its cell's, which names the level of the actors in it; a row a
+ *  partition placed its HLOD 0 cell — an actor's instanced row its own cell — and the level the
+ *  row draws as (`rowDrawnAs`); none for a row in no HLOD cell, or a root no world draws. */
 function hlodOf(
   root: ClusterRoot<PageRec>,
   cell: RowCell | undefined,
   page: number,
 ): HlodHit | undefined {
   if (isWorldRoot(root)) {
-    const at = root.hlod.cells[page - (root.packedBase ?? 0)]
-    return at === undefined || at < 0 ? undefined : { cell: at, level: root.hlod.layer[at] }
+    const rank = page - (root.packedBase ?? 0),
+      at = root.hlod.cells[rank]
+    return at === undefined || at < 0 ? undefined : { cell: at, level: root.pages[rank].hlodLayer! }
   }
   return cell && cell.hlod >= 0 ? { cell: cell.hlod, level: rowDrawnAs(cell) } : undefined
 }
