@@ -38,15 +38,15 @@ export type {
   ModelRecord,
   ModelScene,
 } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
+export { Scene } from '../../sdk-browser/src/session/world/scene.ts'
+export type { LoadOptions } from '../../sdk-browser/src/session/world/scene.ts'
+export type { MatrixElements } from '../../sdk-browser/src/session/host/matrixElements.ts'
 export type {
   ModelBone,
   ModelSkeleton,
   ModelSkin,
 } from '../../sdk-browser/src/session/world/models/modelSkeleton.ts'
 export type { ModelMaterialSlot } from '../../sdk-browser/src/session/world/models/modelMaterials.ts'
-export { Scene } from '../../sdk-browser/src/session/world/scene.ts'
-export type { LoadOptions } from '../../sdk-browser/src/session/world/scene.ts'
-export type { MatrixElements } from '../../sdk-browser/src/session/host/matrixElements.ts'
 export type { ModuleName } from '../../sdk-browser/src/session/world/worldModules.ts'
 export type { PointOfInterest } from '../../sdk-browser/src/session/options.ts'
 export type { QualityHardware } from '../../sdk-browser/src/session/world/qualityHardware.ts'
