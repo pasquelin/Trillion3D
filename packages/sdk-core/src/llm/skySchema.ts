@@ -8,7 +8,7 @@
  */
 import type { JsonSchemaProperty } from './types.ts'
 import { ruleProperties } from './settingProperties.ts'
-import { colourFormat } from './schemaParts.ts'
+import { ruleFormats } from './schemaParts.ts'
 import { lightShaftProperties } from './lightShaftSchema.ts'
 import { CLOUD_SHADOW_LIGHT_MEANINGS, SUN_LIGHT_MEANINGS } from './skySunMeanings.ts'
 import { SKY_LIGHT_MEANINGS } from './skyLightMeanings.ts'
@@ -39,12 +39,12 @@ import {
 /** Rules by field. */
 type Rules = Readonly<Record<string, SettingRule>>
 
-/** The schema of the rules by field `rules` (`ruleProperties`), each colour marked one
- *  (`colourFormat`). */
+/** The schema of the rules by field `rules` (`ruleProperties`), each colour and each linear
+ *  quantity per channel marked what it is (`ruleFormats`). */
 const ruled = <F extends string>(
   rules: Readonly<Record<F, SettingRule>>,
   meanings: Readonly<Record<F, string>>,
-) => colourFormat(rules, ruleProperties(rules, meanings))
+) => ruleFormats(rules, ruleProperties(rules, meanings))
 
 /** A part's fields in the order of their meanings `meanings`: each its rule's schema (`ruled`), or,
  *  written as an object of its own, an object of the rules and meanings `parts` holds under its
@@ -83,14 +83,15 @@ const sunProperties = () =>
   atLevel(
     {
       ...ruled(SUN_LIGHT_RULES, SUN_LIGHT_MEANINGS),
-      ...colourFormat(LIGHT_SHAFT_LIGHT_RULES, lightShaftProperties()),
+      ...ruleFormats(LIGHT_SHAFT_LIGHT_RULES, lightShaftProperties()),
       ...ruled(CLOUD_SHADOW_LIGHT_RULES, CLOUD_SHADOW_LIGHT_MEANINGS),
     },
     SUN_LEVEL_FIELDS,
   )
 
 /** The sky module's fields, part by part, each by its name: kind, default, bounds or names, and
- *  meaning; a linear colour marked `format: 'color'`. Built by a call marked pure: a bundle that
+ *  meaning; a colour a person picks marked `format: 'color'`, a coefficient or a scale per channel
+ *  `format: 'linear-rgb'`. Built by a call marked pure: a bundle that
  *  never reads it drops it and its meanings. */
 export const SKY_SCHEMA: Readonly<
   Record<

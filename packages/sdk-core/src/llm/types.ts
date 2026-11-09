@@ -18,8 +18,10 @@ export interface JsonSchemaProperty {
   /** The value when none is given. */
   default?: string | number | boolean | readonly number[]
   /** What the value stands for beyond its type: `'color'`, an array of three numbers that is a
-   *  linear RGB colour, which a form draws as a colour picker. */
-  format?: 'color'
+   *  linear RGB colour a person picks, each channel 0 to 1, which a form draws as a colour picker;
+   *  `'linear-rgb'`, three linear per-channel quantities — a coefficient, a scale — each within its
+   *  items' bounds, which a form draws as numbers and never as a picker. */
+  format?: 'color' | 'linear-rgb'
   /** Smallest value. */
   minimum?: number
   /** The value must be above this one. */

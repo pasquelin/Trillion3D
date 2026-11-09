@@ -9,7 +9,7 @@ import {
   resolveSettings,
   rulesOf,
   type SettingValues,
-  colourSetting as colour,
+  linearRgbSetting,
 } from '../../contracts/settingRules.ts'
 import type { SkyQualityValues } from './quality.ts'
 
@@ -40,8 +40,9 @@ import type { SkyQualityValues } from './quality.ts'
  * - `cloudShadowExtentKm` (150, from 1): the radius round the camera the map covers;
  * - `cloudShadowResolutionScale` (1, from 0.25): the factor on the map's 512 texels a side;
  * - `cloudShadowRaySamplesScale` (1, from 0.25): the factor on the 16 samples a ray of the map takes;
- * - `cloudScatteredLuminanceScale` (white): the factor on the light inside the clouds; read by the
- *   marcher, not by the map.
+ * - `cloudScatteredLuminanceScale` ([1, 1, 1], each channel from 0): the linear factor per channel
+ *   on the light inside the clouds, a scale and never a colour picked; read by the marcher, not by
+ *   the map.
  */
 export const CLOUD_SHADOW_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf([
@@ -54,7 +55,7 @@ export const CLOUD_SHADOW_LIGHT_RULES = /* @__PURE__ */ (() =>
     number('cloudShadowExtentKm', 150, atLeast(1)),
     number('cloudShadowResolutionScale', 1, atLeast(0.25)),
     number('cloudShadowRaySamplesScale', 1, atLeast(0.25)),
-    colour('cloudScatteredLuminanceScale', [1, 1, 1]),
+    linearRgbSetting('cloudScatteredLuminanceScale', [1, 1, 1], atLeast(0)),
   ] as const))()
 
 export type CloudShadowLight = SettingValues<typeof CLOUD_SHADOW_LIGHT_RULES>

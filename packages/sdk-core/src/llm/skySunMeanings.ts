@@ -58,5 +58,5 @@ export const CLOUD_SHADOW_LIGHT_MEANINGS: Readonly<
   cloudShadowRaySamplesScale:
     'Factor on the 16 samples a ray of the map takes through the cloud, from 0.25.',
   cloudScatteredLuminanceScale:
-    'Colour factor on the light inside the clouds; read by the cloud march, not by the map.',
+    'Linear factor per channel on the light inside the clouds, a scale and not a colour; read by the cloud march, not by the map.',
 }

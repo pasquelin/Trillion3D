@@ -1,16 +1,10 @@
 // The sky module's schema names every field of every part with a meaning and the part's own
-// default, and marks a linear colour as one; a colour rule says so in any schema it is read into.
+// default; what a rule of the atmosphere or the fog takes, the part takes (its colours apart:
+// `skyColours.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SKY_SCHEMA } from './skySchema.ts'
-import { colourFormat, ruleSchema } from './schemaParts.ts'
-import { ruleProperties } from './settingProperties.ts'
-import {
-  colourSetting,
-  resolveSetting,
-  vectorSetting,
-  type SettingRule,
-} from '../contracts/settingRules.ts'
+import type { SettingRule } from '../contracts/settingRules.ts'
 import { SUN_LIGHT_RULES } from '../modules/sky/sunPart.ts'
 import { LIGHT_SHAFT_LIGHT_RULES } from '../modules/sky/lightShafts.ts'
 import { CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/cloudShadow.ts'
@@ -42,8 +36,6 @@ const RULED = {
   clouds: [CLOUD_RULES, CLOUD_MATERIAL_RULES],
 } as const
 
-const MEANT = { tint: 'A tint.', weights: 'Weights.' }
-
 /** The atmosphere of a scene that names none of its fields: every default. */
 const ATMOSPHERE_DEFAULTS = validateSceneAtmosphere(true)
 
@@ -56,24 +48,6 @@ const everyField = (
     [`${at}${name}`, field] as [string, JsonSchemaProperty],
     ...everyField(field.properties ?? {}, `${at}${name}.`),
   ])
-
-test('a colour rule is a linear vector of three, and a schema marks it a colour', () => {
-  const tint = colourSetting('tint', [1, 0.5, 0])
-  assert.equal(tint.kind, 'vector')
-  assert.equal(tint.colour, 'linear')
-  assert.deepEqual(resolveSetting(tint, [0, 0, 1]), [0, 0, 1])
-  assert.throws(() => resolveSetting(tint, [0, 0] as never), /tint/)
-  const schema = ruleSchema(tint, 'A tint.')
-  // A tool's parameters stay plain JSON Schema: the words say it, a form's schema marks it.
-  assert.equal(schema.format, undefined)
-  assert.equal(schema.minItems, 3)
-  assert.match(schema.description, /linear RGB colour/)
-  const weights = vectorSetting('weights', [1, 2, 3])
-  const marked = colourFormat({ tint, weights }, ruleProperties({ tint, weights }, MEANT))
-  assert.equal(marked.tint!.format, 'color')
-  assert.deepEqual(marked.tint!.default, [1, 0.5, 0])
-  assert.equal(marked.weights!.format, undefined)
-})
 
 test('every field of every sky part has a meaning, its kind and the part’s default', () => {
   for (const [part, fields] of Object.entries(SKY_SCHEMA))
@@ -146,6 +120,11 @@ test('what a rule of the atmosphere or the fog takes, the part takes; past its r
       takes(rule.default)
       if (rule.kind === 'flag') refuses(1)
       if (rule.kind === 'vector') refuses([...rule.default, 0])
+      if (rule.kind === 'vector' && rule.range) {
+        // Each channel of a linear quantity, at its range's start and just below it.
+        takes(rule.default.map(() => rule.range![0]))
+        refuses(rule.default.map((n, i) => (i ? n : rule.range![0] - 1e-3)))
+      }
       if (rule.kind !== 'float' && rule.kind !== 'int') continue
       const [low, high] = rule.range
       if (low > -FAR) takes(rule.above ? low + 1e-6 : low)
@@ -212,34 +191,4 @@ test('the atmosphere’s and the fog’s rules give the reference’s defaults: 
     holdout: false,
     skyLightScattering: { strength: 0, roughness: 0.15 },
   })
-})
-
-test('the sky’s colours are marked colours, and nothing else is', () => {
-  const colours = Object.entries(SKY_SCHEMA).flatMap(([part, fields]) =>
-    everyField(fields)
-      .filter(([, field]) => field.format === 'color')
-      .map(([name]) => `${part}.${name}`),
-  )
-  assert.deepEqual(colours.sort(), [
-    'atmosphere.groundAlbedo',
-    'atmosphere.mieAbsorption',
-    'atmosphere.mieScattering',
-    'atmosphere.ozoneAbsorption',
-    'atmosphere.rayleighScattering',
-    'atmosphere.skyAndAerialPerspectiveLuminanceFactor',
-    'atmosphere.skyLuminanceFactor',
-    'clouds.albedo',
-    'clouds.groundAlbedo',
-    'clouds.stormAlbedo',
-    'heightFog.color',
-    'heightFog.directional.color',
-    'heightFog.skyContribution',
-    'skyLight.color',
-    'skyLight.lowerHemisphereColor',
-    'skyLight.occlusionTint',
-    'sun.cloudScatteredLuminanceScale',
-    'sun.color',
-    'sun.shaftBloomTint',
-    'sun.sunDiskTint',
-  ])
 })

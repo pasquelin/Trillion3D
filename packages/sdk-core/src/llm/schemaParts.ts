@@ -60,21 +60,34 @@ export const choiceSchema = (
       }
     : { type: 'string', enum: [...rule.choices], description }
 
+/** What a vector rule's numbers are, in a tool's words (`SettingRule` `format`). */
+const VECTOR_WORDS = {
+  color: 'a linear RGB colour, ',
+  'linear-rgb': 'three linear per-channel quantities, never a colour, ',
+} as const
+
 /** The setting `rule` (`SettingRule`, one without `above`) as a property: its kind, its range —
- *  the upper end left out where the rule has none —, `description` saying what it means, and a
- *  colour (`colourSetting`) that it is a linear one. No `default` key: the description names it.
- *  A tool's parameters stay plain JSON Schema, which a validator reads whole: no format of its own
- *  (`colourFormat` marks the colours of a schema a form reads). */
+ *  the upper end left out where the rule has none, a vector's on each of its numbers —,
+ *  `description` saying what it means, and a colour (`colourSetting`) or a linear quantity per
+ *  channel (`linearRgbSetting`) what it is. No `default` key: the description names it. A tool's
+ *  parameters stay plain JSON Schema, which a validator reads whole: no format of its own
+ *  (`ruleFormats` marks those of a schema a form reads). */
 export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaProperty => {
   if (rule.kind === 'flag') return flag(description)
   if (rule.kind === 'choice') return choiceSchema(rule, description)
   if (rule.kind === 'text') return { type: 'string', description }
-  if (rule.kind === 'vector')
+  if (rule.kind === 'vector') {
+    const [low, high] = rule.range ?? []
     return numberTuple(
       rule.default.length,
-      num(rule.colour ? 'A linear channel.' : 'One component.'),
-      `${description} Takes ${rule.colour ? 'a linear RGB colour, ' : ''}${settingTakes(rule)}.`,
+      num(
+        rule.format ? 'A linear channel.' : 'One component.',
+        low,
+        high !== undefined && high < Number.MAX_SAFE_INTEGER ? high : undefined,
+      ),
+      `${description} Takes ${rule.format ? VECTOR_WORDS[rule.format] : ''}${settingTakes(rule)}.`,
     )
+  }
   const [minimum, maximum] = rule.range
   return bounded(
     rule.kind === 'int' ? 'integer' : 'number',
@@ -84,15 +97,17 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
   )
 }
 
-/** `properties`, the schema of the rules by field `rules`, with each colour (`colourSetting`)
- *  marked `format: 'color'`: what a form draws a colour picker for. */
-export function colourFormat(
+/** `properties`, the schema of the rules by field `rules`, each vector marked what it is: a colour
+ *  (`colourSetting`) `format: 'color'`, what a form draws a colour picker for; a linear quantity
+ *  per channel (`linearRgbSetting`) `format: 'linear-rgb'`, which a form draws as three numbers in
+ *  their bounds and never as a picker. */
+export function ruleFormats(
   rules: Readonly<Record<string, SettingRule>>,
   properties: Record<string, JsonSchemaProperty>,
 ) {
   for (const [field, rule] of Object.entries(rules))
-    if (rule.kind === 'vector' && rule.colour && properties[field])
-      properties[field] = { ...properties[field], format: 'color' }
+    if (rule.kind === 'vector' && rule.format && properties[field])
+      properties[field] = { ...properties[field], format: rule.format }
   return properties
 }
 

@@ -11,7 +11,7 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
  * temporal pass (`./temporalOptions.ts`). Each setting is a rule (`SettingRule`) — its kind, its
  * field, its default, the reference's, and, a number, its range, a choice, the names it takes —
  * built by `flagSetting`, `numberSetting`, `integerSetting`, `vectorSetting`, `colourSetting`,
- * `positiveSetting`, `nonNegativeSetting`,
+ * `linearRgbSetting`, `positiveSetting`, `nonNegativeSetting`,
  * `countSetting` or `choiceSetting`, so its default's type is its value's: a switch a boolean, a
  * number a number, a choice one of its names. The compiler's mesh build (`./meshBuildAbi.ts`)
  * declares its settings the same way, its refusals naming what a rule takes (`settingFits`,
@@ -73,9 +73,13 @@ export type SettingRule =
       readonly kind: 'vector'
       readonly field: string
       readonly default: readonly number[]
-      /** A colour of three channels, linear: what a form draws as a colour picker
-       *  (`colourSetting`); absent, plain numbers. */
-      readonly colour?: 'linear'
+      /** What its numbers are beyond a vector: `'color'`, a linear RGB colour a person picks, each
+       *  channel a displayable 0 to 1 (`colourSetting`), what a form draws as a colour picker;
+       *  `'linear-rgb'`, three linear per-channel quantities — coefficients, scales — each in
+       *  `range`, never picked (`linearRgbSetting`); absent, plain numbers. */
+      readonly format?: 'color' | 'linear-rgb'
+      /** The range each of its numbers takes, both ends included; absent, any finite number. */
+      readonly range?: SettingRange
     }
   | { readonly kind: 'text'; readonly field: string; readonly default: string }
 /** Settings by a name: the one their reader gives them, or their field. */
@@ -193,17 +197,28 @@ export const choiceSetting = <F extends string, const C extends readonly string[
   choices: C,
 ) => ({ kind: 'choice', field, default: value, choices }) as const
 
-/** A vector of field `field` whose default `value` fixes its length: finite numbers, a set of
- *  coefficients; a colour is `colourSetting`'s. */
+/** A vector of field `field` whose default `value` fixes its length: finite numbers, a position or
+ *  a direction; a colour is `colourSetting`'s, linear per-channel quantities `linearRgbSetting`'s. */
 export const vectorSetting = <F extends string>(field: F, value: readonly number[]) =>
   ({ kind: 'vector', field, default: Object.freeze([...value]) }) as const
 
-/** A linear RGB colour of field `field` and default `value`: a vector of three finite numbers
- *  marked a colour (`colour`), so a schema says it is one and a form draws a picker. */
+/** A linear RGB colour a person picks, of field `field` and default `value`, each channel a
+ *  displayable 0 to 1: a vector of three finite numbers marked a colour (`format: 'color'`), so a
+ *  schema says it is one and a form draws a picker. A coefficient or a scale per channel, which a
+ *  picker of 8-bit sRGB channels would destroy, is `linearRgbSetting`'s. */
 export const colourSetting = <F extends string>(
   field: F,
   value: readonly [number, number, number],
-) => ({ ...vectorSetting(field, value), colour: 'linear' }) as const
+) => ({ ...vectorSetting(field, value), format: 'color' }) as const
+
+/** Three linear per-channel quantities of field `field` and default `value`, each in `range`: a
+ *  scattering or absorption coefficient, a luminance scale — numbers no colour picker holds
+ *  (`format: 'linear-rgb'`), refused per channel past `range`. */
+export const linearRgbSetting = <F extends string>(
+  field: F,
+  value: readonly [number, number, number],
+  range: SettingRange,
+) => ({ ...vectorSetting(field, value), format: 'linear-rgb', range }) as const
 
 /** A text of field `field` and default `value`: any string, a name to match (empty: none named). */
 export const textSetting = <F extends string>(field: F, value: string) =>
@@ -222,13 +237,18 @@ export const ruleFields = <T extends SettingRules>(rules: T) =>
 /** Whether `rule` is a level rule: a choice whose first name is `'off'` (`LevelSwitch`). */
 const isLevelRule = (rule: SettingRule) => rule.kind === 'choice' && rule.choices[0] === 'off'
 
+/** A range's words: `from 0 to 1`, or `of at least 0` where it has no upper end. */
+const rangeWords = ([low, high]: SettingRange) =>
+  high < Number.MAX_SAFE_INTEGER ? `from ${low} to ${high}` : `of at least ${low}`
+
 /** What `rule` takes, in words. */
 export function settingTakes(rule: SettingRule) {
   if (rule.kind === 'flag') return 'true or false'
   if (rule.kind === 'choice')
     return `one of ${rule.choices.map((name) => `'${name}'`).join(', ')}${isLevelRule(rule) ? ', true or false' : ''}`
   if (rule.kind === 'text') return 'a string'
-  if (rule.kind === 'vector') return `an array of ${rule.default.length} finite numbers`
+  if (rule.kind === 'vector')
+    return `an array of ${rule.default.length} finite numbers${rule.range ? `, each ${rangeWords(rule.range)}` : ''}`
   return (
     rule.takes ??
     `${rule.kind === 'int' ? 'a whole number' : 'a number'} from ${rule.range[0]} to ${rule.range[1]}`
@@ -278,10 +298,14 @@ export function settingFits(rule: SettingRule, value: unknown) {
   if (rule.kind === 'flag') return typeof value === 'boolean'
   if (rule.kind === 'choice') return typeof value === 'string' && rule.choices.includes(value)
   if (rule.kind === 'text') return typeof value === 'string'
-  if (rule.kind === 'vector')
+  if (rule.kind === 'vector') {
+    const [low, high] = rule.range ?? ANY_NUMBER
     return (
-      Array.isArray(value) && value.length === rule.default.length && value.every(isFiniteNumber)
+      Array.isArray(value) &&
+      value.length === rule.default.length &&
+      value.every((n) => isFiniteNumber(n) && n >= low && n <= high)
     )
+  }
   const [low, high] = rule.range
   return (
     isFiniteNumber(value) &&
