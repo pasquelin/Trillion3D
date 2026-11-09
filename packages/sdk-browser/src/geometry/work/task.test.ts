@@ -14,6 +14,7 @@ import { fileOf } from '../../../../sdk-core/src/lighting/rayTracingFile.fixture
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
+import { memoryCutStore, withCutStore } from '../runtime/cutStore.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 function requete(overrides: Partial<PageTaskRequest>): PageTaskRequest {
@@ -110,6 +111,23 @@ test('a distance field is built in two worker tasks with the device between them
     requete({ op: 'fieldPlan', source: new ArrayBuffer(0), field: { doubleSided: false } }),
   )
   assert.equal(none.answer.ok && none.answer.fieldPlan, null, 'no triangle, no plan')
+})
+
+// A cut of geometry rewritten as it is drawn (`dynamic.ts`) is kept by no store: neither asked
+// nor written, its source not hashed.
+test('a transient cut neither reads nor writes the store; any other is kept', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+  const store = memoryCutStore()
+  await withCutStore(store, async () => {
+    const cut = (transient?: boolean) =>
+      runPageTask(requete({ op: 'cut', source: packDrawn(drawn, false, false), transient }))
+    assert.equal((await cut(true)).answer.ok, true)
+    assert.deepEqual([store.size, store.gets], [0, 0], 'nothing asked, nothing kept')
+    await cut()
+    assert.equal(store.size, 1, 'kept')
+    await cut(true)
+    assert.deepEqual([store.size, store.gets], [1, 0], 'what is kept is not asked either')
+  })
 })
 
 // A level cut hands its roots over with its pages; an assembly of placements of them hands its

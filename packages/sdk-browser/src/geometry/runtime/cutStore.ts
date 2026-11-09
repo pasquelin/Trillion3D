@@ -5,7 +5,8 @@
  * It is asked where the cut runs — the page worker, where one lives (`../work/task.ts`) — so that
  * neither the bytes it reads nor the copy it writes cost the main thread. In a browser it is the
  * origin's IndexedDB (`cutStoreIndexedDb.ts`); a thread without one keeps nothing, and a test
- * hands its own (`cutStore.fixture.ts`).
+ * hands its own (`cutStore.fixture.ts`). A cut of geometry rewritten as it is drawn — a dynamic
+ * one's, cut again each time its corners outgrow its pages — asks no store (`PageTaskRequest.transient`).
  */
 import {
   PAGE_TASK_PROTOCOL,
@@ -41,21 +42,19 @@ export const cutStores = {
 const keyOf = async (op: string, source: ArrayBuffer) =>
   `${PAGE_TASK_PROTOCOL}/${await sdkWasmIdentity()}/${op}/${await sha256Hex(source)}`
 
-/** True when `bytes` still hash to `digest`. */
-const holds = async (bytes: ArrayBufferView<ArrayBuffer>, digest: unknown) =>
-  (await sha256Hex(bytes)) === digest
-
-/** True when `value` reads as a cut whose every page still matches its digests: a kept entry is
- *  checked as a page read over the network is, off the main thread. */
-async function readsAsCut(value: unknown): Promise<boolean> {
+/** True when `value` reads as a cut: its pages, each with its indices and its bytes, its groups and
+ *  its culling. Its bytes are not hashed again: the origin's own store wrote them, and they never
+ *  crossed a network — a page read over one is checked where it lands. */
+function readsAsCut(value: unknown): value is PageCutPayload {
   const cut = value as Partial<PageCutPayload> | undefined
-  if (!Array.isArray(cut?.pages) || !Array.isArray(cut.groups) || !cut.culling) return false
-  const checks = cut.pages.flatMap((page) =>
-    page?.index instanceof Uint32Array && page.geometry instanceof Uint8Array
-      ? [holds(page.index, page.indexSha256), holds(page.geometry, page.geometrySha256)]
-      : [Promise.resolve(false)],
+  return (
+    Array.isArray(cut?.pages) &&
+    Array.isArray(cut.groups) &&
+    !!cut.culling &&
+    cut.pages.every(
+      (page) => page?.index instanceof Uint32Array && page.geometry instanceof Uint8Array,
+    )
   )
-  return (await Promise.all(checks)).every(Boolean)
 }
 
 /**
@@ -73,7 +72,7 @@ export async function keptOrMade(
   const key = store && (await keyOf(op, source).catch(() => null))
   if (!store || !key) return make()
   const kept = await store.get(key).catch(() => undefined)
-  if (kept !== undefined && (await readsAsCut(kept))) return kept as PageCutPayload
+  if (readsAsCut(kept)) return kept
   const cut = await make()
   await store.put(key, cut).catch(() => {})
   return cut

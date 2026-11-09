@@ -117,7 +117,7 @@ function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
 }
 
 /** The cut (`cut`) or the assembly (`assemble`) `request` carries, or the one the store kept for
- *  the same source (`cutStore.ts`). */
+ *  the same source (`cutStore.ts`); a transient one asks no store. */
 async function runCut(request: PageTaskRequest, started: number) {
   const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
   const make = request.op === 'cut' ? cutOf : assemblyOf
@@ -125,7 +125,7 @@ async function runCut(request: PageTaskRequest, started: number) {
     request.op,
     request.source,
     () => make(request.source),
-    cutStores.thread(),
+    request.transient ? null : cutStores.thread(),
   )
   return done(request, started, { cut }, cutTransfer(cut))
 }
