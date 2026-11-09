@@ -55,11 +55,14 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 1650508810u;
+constexpr uint32_t LAYOUT_DIGEST = 2067516509u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts).
-constexpr uint32_t ADD_WORDS = 25;
+constexpr uint32_t ADD_WORDS = 32;
+constexpr uint32_t ADD_AT_MAX_ANGULAR_VELOCITY = 25;
+constexpr uint32_t ADD_AT_CENTER_OF_MASS_OFFSET = 26;
+constexpr uint32_t ADD_AT_INERTIA_SCALE = 29;
 constexpr uint32_t PART_WORDS = 11;
 constexpr uint32_t FILTER_WORDS = 8;
 constexpr uint32_t MAX_FILTERS = 65536;
@@ -106,7 +109,7 @@ constexpr uint32_t CHARACTER_STATE_WORDS = 9;
 constexpr uint32_t SOFT_WORDS = 24;
 constexpr uint32_t SOFT_VERTEX_WORDS = 4;
 constexpr uint32_t SOFT_STATE_WORDS = 2;
-constexpr uint32_t VEHICLE_WORDS = 38;
+constexpr uint32_t VEHICLE_WORDS = 39;
 constexpr uint32_t WHEEL_WORDS = 6;
 constexpr uint32_t UNVEHICLE_WORDS = 2;
 constexpr uint32_t DRIVE_WORDS = 6;
