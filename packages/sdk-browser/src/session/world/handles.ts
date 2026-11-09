@@ -13,7 +13,7 @@ import type { WhyHandle } from '../../diagnostic/why/types.ts'
 import { createTimeRecord, type TimeRecord } from '../../diagnostic/time/record.ts'
 import type { TimeHandle, TimeOptions } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 import { hlodCellView, type HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
-import { hlodCellInfo, hlodCellsOf, type HlodCellInfo } from './hlodCellInfo.ts'
+import { drawsHlodChain, hlodCellInfo, hlodCellsOf, type HlodCellInfo } from './hlodCellInfo.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 
 /**
@@ -236,6 +236,10 @@ const hlodCellHandle = (state: DiagnosticState) => ({
   /** The HLOD cells that stand for world actor `actor` (a `.t3dworld` actor's id), each as
    *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`, `cellsOfActor`). */
   hlodCellsOf: (actor: string, level?: number) => hlodCellsOf(state.models(), actor, level),
+  /** Whether the world draws an HLOD chain, cheap enough for every frame (`drawsHlodChain`). */
+  get hlodChain(): boolean {
+    return drawsHlodChain(state.models())
+  },
 })
 
 /** The code the diagnostics family loads (`../host/families.ts`). */
