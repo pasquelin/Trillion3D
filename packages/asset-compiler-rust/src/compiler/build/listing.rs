@@ -5,10 +5,10 @@
 //! lists a source that is not glTF — FBX, USD, OBJ, `.blend` — to show its objects and set theirs.
 use super::progress::with_ratio;
 use super::scene::open;
-use crate::compiler::args::name_match::name_of;
+use crate::compiler::args::name_match::NodeNames;
 use crate::compiler::source::nodes::{check_acyclic, node_parents, scene_roots};
-use crate::support::json::as_usize;
 use crate::*;
+use std::cell::LazyCell;
 
 /// The job's rules a node is listed under: its object settings and its HLOD.
 type Rules<'o> = (&'o ObjectSettings, &'o Hlod);
@@ -17,7 +17,7 @@ type Rules<'o> = (&'o ObjectSettings, &'o Hlod);
 /// (`scene_roots`). `Err` as the compile refuses a hierarchy that names a node the document lacks
 /// or closes on itself.
 fn node_tree(g: &Value, rules: Rules<'_>) -> Result<Value> {
-    let nodes = g["nodes"].as_array().map_or(&[][..], Vec::as_slice);
+    let nodes = values(g, "nodes")?;
     check_acyclic(g)?;
     let parents = node_parents(nodes)?;
     let listed: Vec<Value> = (nodes.iter().zip(parents).enumerate())
@@ -31,30 +31,27 @@ fn node_tree(g: &Value, rules: Rules<'_>) -> Result<Value> {
 /// has one, its parent's rank, whether it draws a mesh, that mesh's name, the name of each of its
 /// primitives' materials in order — `null` for one unnamed or none —, the node's `extras` as
 /// written, and its `settings` (`settings`). A node whose settings do not read, which the compile
-/// refuses once it reads them, has none and the refusal's `code` and `message` instead.
+/// refuses once it reads them, has none and the refusal's `code` and `message` instead. Its names
+/// are read once, for the list and for the rules (`NodeNames`).
 fn listed(
     g: &Value,
     (at, node, parent): (usize, &Value, Option<usize>),
     rules: Rules<'_>,
 ) -> Value {
-    // A rank read as the machine's width, never cut to it: 2³² names no mesh in the browser's
-    // 32-bit module either.
-    let mesh = as_usize(&node["mesh"]).and_then(|mesh| g["meshes"].get(mesh));
-    let primitives = mesh.and_then(|mesh| mesh["primitives"].as_array());
-    let materials: Vec<Option<&str>> = (primitives.into_iter().flatten())
-        .map(|primitive| as_usize(&primitive["material"]))
-        .map(|material| material.and_then(|m| name_of(g["materials"].get(m))))
+    let names = LazyCell::new(|| NodeNames::of(g, at));
+    let materials: Vec<Option<&str>> = (names.materials.iter().copied())
+        .map(|worn| worn.and_then(|(_, name)| name))
         .collect();
     let mut entry = json!({
         "index": at,
-        "name": node["name"].as_str(),
+        "name": names.node,
         "parent": parent,
         "mesh": node["mesh"].is_u64(),
-        "meshName": name_of(mesh),
+        "meshName": names.mesh,
         "materials": materials,
-        "extras": node.get("extras"),
+        "extras": names.extras,
     });
-    match settings(g, at, rules) {
+    match settings(g, at, &names, rules) {
         Ok(settings) => entry["settings"] = settings,
         Err(refusal) => {
             entry["settings"] = Value::Null;
@@ -65,11 +62,18 @@ fn listed(
 }
 
 /// Node `at` of `g`'s settings as the compile resolves them: its object settings, each key of
-/// `OBJECT_SETTINGS` (`ObjectSettings::node`), and under `HLOD_MARK` the HLOD layer its object
-/// enters (`Hlod::assignment`), `null` for none. `Err` as either refuses.
-fn settings(g: &Value, at: usize, (objects, hlod): Rules<'_>) -> Result<Value> {
-    let mut settings = objects.node(g, at)?.entry();
-    let layer = hlod.assignment(g, at, objects)?.layer;
+/// `OBJECT_SETTINGS` (`ObjectSettings::named`), and under `HLOD_MARK` the HLOD layer its object
+/// enters (`Hlod::assignment_of`), `null` for none: each rule matched once against its `names`.
+/// `Err` as either refuses.
+fn settings<'g>(
+    g: &'g Value,
+    at: usize,
+    names: &LazyCell<NodeNames<'g>, impl FnOnce() -> NodeNames<'g>>,
+    (objects, hlod): Rules<'_>,
+) -> Result<Value> {
+    let setting = objects.named(g, at, names)?;
+    let layer = hlod.assignment_of(g, at, names, &setting)?.layer;
+    let mut settings = setting.entry();
     settings[HLOD_MARK] = json!(layer.map(|layer| &hlod.layers[layer].name));
     Ok(settings)
 }

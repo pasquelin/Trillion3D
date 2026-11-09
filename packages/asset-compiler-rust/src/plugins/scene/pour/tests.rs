@@ -16,15 +16,16 @@ fn an_unmapped_rank_names_nothing() {
 #[test]
 fn only_the_budget_and_a_cancellation_stop_the_job() {
     let stopping = [
-        "RAM_ADMISSION_BUDGET_EXCEEDED",
-        "blend-too-large",
-        crate::CANCELLED,
+        CompilerError::over_budget("why"),
+        super::super::blend::too_large("why"),
+        CompilerError::cancelled(),
     ];
-    for code in stopping {
+    for error in stopping {
         for driver in [true, false] {
-            let of = Unpoured::of("m.glb", CompilerError::new(code, "why"), driver);
+            let code = error.code;
+            let of = Unpoured::of("m.glb", error.clone(), driver);
             assert!(
-                matches!(of, Unpoured::Refused(ref e) if e.code == code),
+                matches!(of, Unpoured::Refused(ref e) if e.code == code && e.stops_job()),
                 "{code}"
             );
         }

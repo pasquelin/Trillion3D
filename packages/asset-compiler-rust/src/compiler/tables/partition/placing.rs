@@ -18,13 +18,14 @@ use trillion3d_math::matrix::IDENTITY;
 /// The nodes of the input scene `source` the cooked physics moves or bends — each soft body it
 /// declares (`declared_soft`) and each moving rigid body (`declared_motion`) —, and those it moves,
 /// the rigid ones: what moves an object, as a clip does, and keeps it and its subtree out of HLOD.
-fn simulated(source: &Value) -> (BTreeSet<usize>, BTreeSet<usize>) {
-    let nodes = source["nodes"].as_array().map_or(&[][..], Vec::as_slice);
+/// `Err` when its nodes are no array.
+fn simulated(source: &Value) -> Result<(BTreeSet<usize>, BTreeSet<usize>)> {
+    let nodes = values(source, "nodes")?;
     let moving: BTreeSet<usize> = (0..nodes.len())
         .filter(|&id| declared_motion(&nodes[id]))
         .collect();
     let soft = (0..nodes.len()).filter(|&id| declared_soft(&nodes[id]).is_some());
-    (soft.chain(moving.iter().copied()).collect(), moving)
+    Ok((soft.chain(moving.iter().copied()).collect(), moving))
 }
 
 /// A candidate placed: its row, its world box, its local box, and whether it may take an HLOD layer.
@@ -86,7 +87,7 @@ impl<'a> Placing<'a> {
         // A cell's row says no visibility: a node a hidden node hides is read with the core.
         let (_, hidden) = crate::compiler::source::nodes::scene_nodes(g)?;
         let moved = moved(g);
-        let (simulated, moving) = simulated(source.0);
+        let (simulated, moving) = simulated(source.0)?;
         Ok(Self {
             table,
             worlds,
@@ -97,8 +98,8 @@ impl<'a> Placing<'a> {
             moved,
             simulated,
             named: named(g),
-            morphs: morphing(g),
-            boxes: mesh_boxes(g),
+            morphs: morphing(g)?,
+            boxes: mesh_boxes(g)?,
             source: Source {
                 document: source,
                 parents: None,

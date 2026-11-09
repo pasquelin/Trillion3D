@@ -4,6 +4,7 @@
 //! writes): the HLOD's rules (`../../hlod/options.rs`) and the responsive objects (`materials.rs`) read it.
 use super::*;
 use crate::compiler::validate::{Fields, OPTIONS};
+use crate::support::json::as_usize;
 use regex_lite::Regex;
 
 #[cfg(test)]
@@ -84,6 +85,53 @@ pub struct NameMatch {
     extras: Vec<(String, std::result::Result<Pattern, Value>)>,
 }
 
+/// The rules a job's option matches objects by name with, read from the job; `Err` as the option
+/// refuses.
+type RulesOf = for<'o> fn(&'o Options) -> Result<Vec<&'o NameMatch>>;
+
+/// Every job option whose rules match objects by name, by the field it is read under: the one place
+/// such an option registers, and what reads all of a job's rules (`naming_rules`). A match is read
+/// under a field listed here, or the tests fail (`registered`): an option naming meshes cannot be
+/// left out of what tells two meshes apart (`mesh_share`).
+const NAMING_OPTIONS: [(&str, RulesOf); 5] = [
+    (HLOD_FIELD, |o| {
+        Ok(o.hlod()?.assign.iter().map(|rule| &rule.matcher).collect())
+    }),
+    (OBJECT_SETTINGS_FIELD, |o| {
+        Ok(o.object_settings()?.matchers().collect())
+    }),
+    (MESH_BUILD_FIELD, |o| {
+        Ok(o.mesh_build()?.matchers().collect())
+    }),
+    (VOXELIZE_FIELD, |o| {
+        Ok(o.voxelize()?.matcher.iter().collect())
+    }),
+    (RESPONSIVE_FIELD, |o| {
+        Ok(o.materials()?.responsive_match().into_iter().collect())
+    }),
+];
+
+/// The match of every rule of job `o` naming objects, each option of `NAMING_OPTIONS` in turn;
+/// `Err` as the first option that does not read refuses.
+pub(crate) fn naming_rules(o: &Options) -> Result<Vec<&NameMatch>> {
+    let mut rules = Vec::new();
+    for (_, rules_of) in NAMING_OPTIONS {
+        rules.extend(rules_of(o)?);
+    }
+    Ok(rules)
+}
+
+/// Fails when a match is read under `what` — a job field, then the path in it — and that field is
+/// none of `NAMING_OPTIONS`: an option that names objects and is not registered.
+#[cfg(test)]
+fn registered(what: &str) {
+    let field = what.split(['.', '[']).next().unwrap_or(what);
+    assert!(
+        NAMING_OPTIONS.iter().any(|(named, _)| *named == field),
+        "{what}: the job field {field} matches names, and NAMING_OPTIONS does not register it"
+    );
+}
+
 /// A job field's value, none when it is left out or `null`: the one reading of an absent option
 /// every reader of a job's JSON shares (`../../hlod/options.rs`, `materials.rs`, and the TypeScript forms).
 pub(crate) fn present(value: Option<&Value>) -> Option<&Value> {
@@ -162,12 +210,13 @@ impl<N: Default> Rules<N> {
 const MATCH_FIELDS: [&str; 5] = ["index", "node", "mesh", "material", "extras"];
 
 /// What published node `node` of `g` is named by: its rank, its name, its mesh's, its primitives'
-/// materials — each its rank and its name, if it has one —, and its `extras`.
+/// materials — one a primitive, in order, each its rank and its name if it has one, none for a
+/// primitive that wears none —, and its `extras`.
 pub struct NodeNames<'a> {
     pub index: usize,
     pub node: Option<&'a str>,
     pub mesh: Option<&'a str>,
-    pub materials: Vec<(usize, Option<&'a str>)>,
+    pub materials: Vec<Option<(usize, Option<&'a str>)>>,
     pub extras: Option<&'a Value>,
 }
 
@@ -181,17 +230,19 @@ impl<'a> NodeNames<'a> {
     pub fn of(g: &'a Value, node: usize) -> Self {
         let at = |list: &str, rank: usize| g.get(list).and_then(|items| items.get(rank));
         let entry = at("nodes", node);
+        // A rank read as the machine's width, never cut to it: 2³² names no mesh nor material in
+        // the browser's 32-bit module either.
         let mesh = entry
             .and_then(|n| n.get("mesh"))
-            .and_then(Value::as_u64)
-            .and_then(|m| at("meshes", m as usize));
+            .and_then(as_usize)
+            .and_then(|m| at("meshes", m));
         let materials = mesh
             .and_then(|m| m.get("primitives"))
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
-            .filter_map(|p| p.get("material").and_then(Value::as_u64))
-            .map(|m| (m as usize, name_of(at("materials", m as usize))))
+            .map(|p| p.get("material").and_then(as_usize))
+            .map(|m| m.map(|m| (m, name_of(at("materials", m)))))
             .collect();
         Self {
             index: node,
@@ -215,6 +266,8 @@ impl NameMatch {
     /// The match a job field naming objects holds (`responsive`, `voxelize`): a name or a regular
     /// expression a node's, as a match names it, else a match (`read`).
     pub fn option(value: &Value, field: &str) -> Result<Self> {
+        #[cfg(test)]
+        registered(field);
         match value.is_string() || value.get("regex").is_some() {
             true => Ok(Self::node(Pattern::of(value, field)?)),
             false => Self::read(value, field),
@@ -223,6 +276,8 @@ impl NameMatch {
 
     /// The match `value` names; one naming nothing — which would take every object — refused.
     pub fn read(value: &Value, what: &str) -> Result<Self> {
+        #[cfg(test)]
+        registered(what);
         let map = OPTIONS.known(value, &MATCH_FIELDS, what)?;
         let pattern = |key: &str| {
             let what = format!("{what}.{key}");
@@ -291,7 +346,7 @@ impl NameMatch {
     /// The ranks of the materials a matched object's primitives wear that the match takes: all of
     /// them, or only those its `material` pattern names where it has one.
     pub fn materials<'n>(&'n self, names: &'n NodeNames<'n>) -> impl Iterator<Item = usize> + 'n {
-        (names.materials.iter())
+        (names.materials.iter().flatten())
             .filter(|(_, name)| {
                 (self.material.as_ref()).is_none_or(|p| name.is_some_and(|m| p.matches(m)))
             })

@@ -150,10 +150,9 @@ fn walk(bytes: &[u8], shape: &envelope::Shape, room: usize) -> Result<Vec<Block>
         let done = &code == b"ENDB";
         let indexed = (blocks.len() + 1).saturating_mul(INDEXED);
         if indexed > room {
-            return Err(refused(
-                "blend-too-large",
-                format!("blend: indexing this file's blocks needs at least {indexed} bytes, past the {room} bytes of this job's RAM budget (ramBudgetMb) left after unpacking"),
-            ));
+            return Err(too_large(format!(
+                "blend: indexing this file's blocks needs at least {indexed} bytes, past the {room} bytes of this job's RAM budget (ramBudgetMb) left after unpacking"
+            )));
         }
         let owner = match blocks.last() {
             Some(Block { owner, .. }) if &code == b"DATA" => *owner,

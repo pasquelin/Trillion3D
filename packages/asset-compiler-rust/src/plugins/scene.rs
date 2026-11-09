@@ -138,9 +138,17 @@ pub(crate) fn single_input<'a, P: AsRef<Path>>(
     }
 }
 
+/// Whether node `node` of a converted scene draws something: a mesh or a groom. A conversion none
+/// of whose nodes does is refused before it is written (`IMPORT_EMPTY`), every driver alike; the
+/// compile tests the scene it opens once more, reached and shown (`build::scene::pick`).
+pub(crate) fn draws(node: &Value) -> bool {
+    node.get("mesh").is_some() || crate::hair_strands::carries(node)
+}
+
 /// Common end of the drivers that fill their tables themselves: a cancelled conversion or one
-/// without a surface or a groom is refused by name before writing anything; otherwise the scene goes
-/// into the cache at its key, and progress publishes its counts once the folder is written.
+/// without a surface or a groom (`draws`) is refused by name before writing anything; otherwise the
+/// scene goes into the cache at its key, and progress publishes its counts once the folder is
+/// written.
 fn finish(
     scene: impl SceneOutput,
     request: &SceneRequest<'_>,
@@ -150,8 +158,7 @@ fn finish(
     empty: &str,
 ) -> Result<PathBuf> {
     cancel::check(request.cancelled)?;
-    let drawn = |node: &Value| node.get("mesh").is_some() || crate::hair_strands::carries(node);
-    if !scene.nodes().iter().any(drawn) {
+    if !scene.nodes().iter().any(draws) {
         return Err(CompilerError::new("IMPORT_EMPTY", empty));
     }
     let directory = crate::imports_dir(request.cache).join(scene.key());

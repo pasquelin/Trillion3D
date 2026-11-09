@@ -57,7 +57,9 @@ fn import(
                 world.scene.report.notes.push(note);
             }
             let matrices = model_matrices(&poured.gltf, world.scene);
-            let nodes = mesh_nodes(&poured.gltf, &poured.meshes, &matrices);
+            // Nodes that are no array do not compose, counted with the hierarchy
+            // (`model_matrices`): the model gives no part.
+            let nodes = mesh_nodes(&poured.gltf, &poured.meshes, &matrices).unwrap_or_default();
             Ok(Some(scaled(Parts { nodes }, meta.scale(poured.unit))))
         }
         Err(unpoured) => {

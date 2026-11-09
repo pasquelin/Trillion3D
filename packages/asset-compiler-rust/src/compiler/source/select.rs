@@ -1,6 +1,5 @@
 use crate::*;
 
-#[derive(Default)]
 pub(crate) struct NodeSelection {
     pub chosen: BTreeSet<usize>,
     pub selected_triangles: usize,
@@ -8,6 +7,10 @@ pub(crate) struct NodeSelection {
     pub mesh_map: BTreeMap<usize, usize>,
 }
 
+/// The mesh nodes of `scene_nodes` the job's scope and triangle budget keep, their triangles and
+/// meshes, each mesh's compiled rank by its source rank. A slice no instance fits keeps the
+/// smallest one; a scene that shows no mesh — empty nodes, cameras, lights, grooms alone — keeps
+/// none, and its caller decides whether that is a refusal (`build::scene::pick`).
 pub(crate) fn select_nodes(
     o: &Options,
     g: &Value,
@@ -28,17 +31,12 @@ pub(crate) fn select_nodes(
             }
         }
     }
-    // A slice no instance fits keeps the smallest one; a scene that shows no mesh — empty nodes,
-    // cameras, lights alone — has none to keep, whatever its scope, and is refused as a source
-    // that holds no visible mesh.
     if chosen.is_empty() {
         overflowing.sort_by_key(|&(i, triangles)| (triangles, i));
-        let Some((i, triangles)) = overflowing.first().copied() else {
-            let refusal = "No visible mesh instance in the source";
-            return Err(CompilerError::new("IMPORT_EMPTY", refusal));
-        };
-        chosen.insert(i);
-        selected_triangles = triangles;
+        if let Some((i, triangles)) = overflowing.first().copied() {
+            chosen.insert(i);
+            selected_triangles = triangles;
+        }
     }
     let mut meshes = BTreeSet::new();
     for i in &chosen {

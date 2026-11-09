@@ -47,10 +47,10 @@ pub(crate) fn animates_factors(g: &Value) -> bool {
 }
 
 /// Whether a material of `g` blends an image, one a clip writing its factors may fade: what a
-/// declared `FACTORS_ANIMATE` keeps blended.
-pub(crate) fn fades(g: &Value) -> bool {
-    (crate::support::json::array(g, "materials").iter())
-        .any(|material| blended_image(g, material).is_some())
+/// declared `FACTORS_ANIMATE` keeps blended. `Err` when its materials are no array.
+pub(crate) fn fades(g: &Value) -> Result<bool> {
+    let materials = crate::compiler::validate::values(g, "materials")?;
+    Ok((materials.iter()).any(|material| blended_image(g, material).is_some()))
 }
 
 /// Whether `pixels` hold a cutout's alpha: solid and true holes each over `LEAST_END` of them at

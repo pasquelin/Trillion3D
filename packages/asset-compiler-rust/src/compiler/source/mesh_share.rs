@@ -16,7 +16,7 @@
 //! as the node list reads them on its own mesh, or a mesh's build — whatever the meshes' names. A
 //! mesh's answers to those rules are read once; a job no rule of which names a mesh shares by
 //! content alone.
-use crate::compiler::args::name_match::NameMatch;
+use crate::compiler::args::name_match::{naming_rules, NameMatch};
 use crate::*;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -24,20 +24,14 @@ use std::collections::HashMap;
 /// Accessor fields that make its layout; the bytes of its elements are hashed apart.
 const LAYOUT: [&str; 6] = ["componentType", "type", "normalized", "count", "min", "max"];
 
-/// The match of every rule of the job `o` that names a mesh — its object settings, its mesh
-/// builds, its HLOD's assignment, its voxelized and its responsive objects —: what can tell two
-/// meshes apart by their names. `Err` as the job's options refuse.
+/// The match of every rule of the job `o` that names a mesh, whichever option holds it
+/// (`naming_rules`): what can tell two meshes apart by their names. `Err` as the job's options
+/// refuse.
 pub(crate) fn mesh_rules(o: &Options) -> Result<Vec<&NameMatch>> {
-    let assigned = o.hlod()?.assign.iter().map(|rule| &rule.matcher);
-    let rules = (o.object_settings()?.matchers())
-        .chain(o.mesh_build()?.matchers())
-        .chain(assigned)
-        .chain(o.voxelize()?.matcher.as_ref())
-        .chain(o.materials()?.responsive_match());
+    let mut rules = naming_rules(o)?;
     // A match with no mesh pattern says nothing of a mesh, whatever its name.
-    Ok(rules
-        .filter(|rule| rule.mesh_verdict(None).is_some())
-        .collect())
+    rules.retain(|rule| rule.mesh_verdict(None).is_some());
+    Ok(rules)
 }
 
 /// Points every node at the first mesh of identical content that no rule of `rules`, those

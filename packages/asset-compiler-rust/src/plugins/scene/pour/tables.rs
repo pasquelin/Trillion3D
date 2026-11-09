@@ -9,11 +9,12 @@ use super::retarget::{shift_at, shift_list_at};
 use super::*;
 use crate::compiler::plan::{for_each_view_ref, remap_view_refs};
 use crate::compiler::source::assembly::ASSEMBLY_EXTRA;
-use crate::compiler::source::primitive_modes::drawn_triangles;
+use crate::compiler::source::primitive_modes::mesh_drawn_triangles;
+use crate::compiler::validate::values;
 use crate::displace::abi::{
     DISPLACEMENT_MAPS_SETTING, DISPLACEMENT_MAP_KEYS, DISPLACEMENT_TEXTURE_KEYS,
 };
-use crate::support::json::{array, as_usize};
+use crate::support::json::as_usize;
 use crate::{DISPLACEMENT_EXTRA, DISPLACEMENT_KEYS};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -113,22 +114,26 @@ pub(super) struct Cited<'b> {
 /// (`for_each_view_ref`, a sparse accessor's own among them), their bytes in `bin`
 /// (`decoded_document`: every view on it), copied after the scene binary's `end`: one none cites —
 /// the compressed bytes a decoding left — is never copied. Refused, naming the row or the view,
-/// when one names a view by no index, or a view it cites is none of the binary, as compiling the
-/// model alone refuses it.
+/// when one names a view by no index, or a view it cites is none of the binary, or a table is no
+/// array, as compiling the model alone refuses it.
 pub(super) fn cited<'b>(
     gltf: &Value,
     (bin, end): (&'b [u8], usize),
 ) -> std::result::Result<Cited<'b>, String> {
     let mut cited = BTreeSet::new();
     for (table, label) in VIEWED {
-        for (row, entry) in array(gltf, table).iter().enumerate() {
+        for (row, entry) in values(gltf, table)
+            .map_err(|e| e.message)?
+            .iter()
+            .enumerate()
+        {
             let cite = |view| {
                 cited.insert(view);
             };
             for_each_view_ref(entry, label, cite).map_err(|_| lacks(table)(row))?;
         }
     }
-    let views = array(gltf, "bufferViews");
+    let views = values(gltf, "bufferViews").map_err(|e| e.message)?;
     let (mut spans, mut at) = (Vec::with_capacity(cited.len()), end);
     for rank in cited {
         let view = views.get(rank).unwrap_or(&Value::Null);
@@ -229,11 +234,8 @@ fn merge_meshes(
     ];
     let map = merged(meshes, (&mut scene.meshes, "meshes"), &rules)?;
     for mesh in &map {
-        let primitives = array(&scene.meshes[*mesh], "primitives").iter();
-        let triangles = primitives
-            .map(|p| drawn_triangles(p, &scene.accessors))
-            .sum();
-        scene.mesh_triangles.push(triangles);
+        let triangles = mesh_drawn_triangles(&scene.meshes[*mesh], &scene.accessors);
+        scene.mesh_triangles.push(triangles.map_err(|e| e.message)?);
     }
     shift_own(&map, (materials, textures), scene)?;
     Ok(map)

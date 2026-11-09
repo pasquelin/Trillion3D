@@ -39,8 +39,8 @@ type Scene<'a> = (&'a Value, &'a [u8], &'a Path);
 type Read = std::result::Result<Option<Arc<HeightImage>>, String>;
 
 /// A mesh once baked: each of its primitives' baked triangles, by the primitive's rank, until the
-/// primitive takes them; or the refusal that made it, as its code and its message.
-type Made = std::result::Result<Mutex<BTreeMap<usize, Baked>>, (&'static str, String)>;
+/// primitive takes them; or the refusal that made it, every primitive refused alike.
+type Made = std::result::Result<Mutex<BTreeMap<usize, Baked>>, CompilerError>;
 
 /// The displacement each source mesh of a scene bakes into its triangles, by the mesh's rank, the
 /// images its maps name, each read at the first ask, and the meshes baked, each made by the first
@@ -227,16 +227,13 @@ impl<'a> Bakes<'a> {
     ) -> Result<Option<Baked>> {
         let slot = self.meshes.get(&mesh);
         let slot = slot.expect("a mesh that bakes is among those the settings name");
-        let made = slot.get_or_init(|| match make() {
-            Ok(pieces) => Ok(Mutex::new(pieces)),
-            Err(error) => Err((error.code, error.message)),
-        });
+        let made = slot.get_or_init(|| make().map(Mutex::new));
         match made {
             Ok(pieces) => {
                 let mut pieces = pieces.lock().unwrap_or_else(|held| held.into_inner());
                 Ok(pieces.remove(&index))
             }
-            Err((code, message)) => Err(CompilerError::new(code, message.clone())),
+            Err(refused) => Err(refused.clone()),
         }
     }
 

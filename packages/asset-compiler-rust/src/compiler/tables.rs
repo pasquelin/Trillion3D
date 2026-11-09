@@ -195,7 +195,7 @@ pub(crate) fn stage_scene_tables(
         crate::compiler::source::nodes::scene_roots(published, values(published, "nodes")?)?;
     // The input scene's meshes' boxes, by its own ranks: what the banks' and the plain skinned
     // objects' bounds grow from.
-    let boxes = partition::boxes::mesh_boxes(g);
+    let boxes = partition::boxes::mesh_boxes(g)?;
     let banks = motion::bank::bake_banks(g, bin, objects, &boxes, mesh_map)?;
     let animation_banks = banks_product(&banks, directory)?;
     let (split, members) = partition::partition(

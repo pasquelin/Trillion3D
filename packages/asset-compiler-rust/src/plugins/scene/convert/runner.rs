@@ -83,7 +83,12 @@ pub fn import_source(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Re
         importer.load(input, &mapped[index], index, total)?;
     }
     let (mesh_nodes, triangles) = importer.scene.stats();
-    if mesh_nodes == 0 {
+    if !importer
+        .scene
+        .nodes
+        .iter()
+        .any(crate::plugins::scene::draws)
+    {
         return Err(CompilerError::new(
             "IMPORT_EMPTY",
             "No visible mesh instance in the source",

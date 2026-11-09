@@ -3,6 +3,7 @@ use super::parse::{mark_of, node_of};
 use super::*;
 use super::{Assigned, Hlod, HlodBuilder};
 use crate::compiler::args::name_match::NodeNames;
+use crate::compiler::args::objects::ObjectSetting;
 use crate::compiler::validate::OPTIONS;
 use std::cell::LazyCell;
 
@@ -191,10 +192,37 @@ impl Hlod {
     /// node that draws no mesh and carries no mark, which no stage reads, holds the default.
     /// `Err` as `assigned` is.
     pub fn assignment(&self, g: &Value, node: usize, objects: &ObjectSettings) -> Result<Assigned> {
+        let names = LazyCell::new(|| NodeNames::of(g, node));
+        self.assignment_by(g, node, &names, || objects.hlod(g, node, &names))
+    }
+
+    /// `assignment`, for a caller that resolved the node's object settings already (`setting`,
+    /// `ObjectSettings::named`: the node list): its HLOD flags are theirs, its `names` the ones
+    /// they were read with.
+    pub(crate) fn assignment_of<'g>(
+        &self,
+        g: &'g Value,
+        node: usize,
+        names: &LazyCell<NodeNames<'g>, impl FnOnce() -> NodeNames<'g>>,
+        setting: &ObjectSetting,
+    ) -> Result<Assigned> {
+        let flags = || Ok((setting.hlod_include, setting.hlod_instance));
+        self.assignment_by(g, node, names, flags)
+    }
+
+    /// `assignment`, the node's `names` and its HLOD flags — whether it may enter a layer, whether
+    /// it stands as itself — given (`assigned_by`).
+    fn assignment_by<'g>(
+        &self,
+        g: &'g Value,
+        node: usize,
+        names: &LazyCell<NodeNames<'g>, impl FnOnce() -> NodeNames<'g>>,
+        flags: impl FnOnce() -> Result<(bool, bool)>,
+    ) -> Result<Assigned> {
         let entry = node_of(g, node);
         let drawn = entry.is_some_and(|n| n.get("mesh").is_some_and(Value::is_u64));
         match drawn || mark_of(entry).is_some() {
-            true => self.assigned(g, node, objects),
+            true => self.assigned_by(g, node, names, flags),
             false => Ok(Assigned::default()),
         }
     }
@@ -209,6 +237,19 @@ impl Hlod {
     /// leaves out what does not read: dropped, told when the job opens (`dropped_layers`). `Err`
     /// when the node's object settings, read under an HLOD alone, do not read.
     pub fn assigned(&self, g: &Value, node: usize, objects: &ObjectSettings) -> Result<Assigned> {
+        let names = LazyCell::new(|| NodeNames::of(g, node));
+        self.assigned_by(g, node, &names, || objects.hlod(g, node, &names))
+    }
+
+    /// `assigned`, the node's `names` given, read only when a rule asks, and its HLOD flags
+    /// `flags` gives, asked only where a layer may take it.
+    fn assigned_by<'g>(
+        &self,
+        g: &'g Value,
+        node: usize,
+        names: &LazyCell<NodeNames<'g>, impl FnOnce() -> NodeNames<'g>>,
+        flags: impl FnOnce() -> Result<(bool, bool)>,
+    ) -> Result<Assigned> {
         let entry = node_of(g, node);
         let marked = self
             .mark_layer(entry, node)
@@ -220,10 +261,9 @@ impl Hlod {
         let actor = self
             .actor_layer(entry, node)
             .and_then(std::result::Result::ok);
-        let names = LazyCell::new(|| NodeNames::of(g, node));
-        let (included, instanced) = objects.hlod(g, node, &names)?;
+        let (included, instanced) = flags()?;
         let ruled = (self.assign.iter())
-            .find(|rule| rule.matcher.matches(&names))
+            .find(|rule| rule.matcher.matches(names))
             .map(|rule| rule.layer);
         // An object out of the HLOD has no layer, a mark that names one and a rule that names
         // another alike.

@@ -35,6 +35,13 @@ pub(crate) fn drawn_triangles(primitive: &Value, accessors: &[Value]) -> usize {
     }
 }
 
+/// The triangles mesh `mesh` draws, its document's accessors `accessors`: each of its primitives'
+/// (`drawn_triangles`). `Err` when its primitives are no array.
+pub(crate) fn mesh_drawn_triangles(mesh: &Value, accessors: &[Value]) -> Result<usize> {
+    let primitives = values(mesh, "primitives")?.iter();
+    Ok(primitives.map(|p| drawn_triangles(p, accessors)).sum())
+}
+
 /// The triangle list of `indices` drawn as a strip (`fan` false) or a fan; whole triangles, none
 /// when there are fewer than three indices.
 fn list_of(indices: &[u32], fan: bool) -> Vec<u32> {

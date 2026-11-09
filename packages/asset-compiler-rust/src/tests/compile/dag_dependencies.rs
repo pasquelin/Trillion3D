@@ -91,7 +91,7 @@ fn a_primitive_the_buffer_plan_refuses_names_its_mesh_and_primitive() {
 
 #[test]
 fn a_cancellation_met_inside_a_primitive_keeps_its_message() {
-    let cancelled = CompilerError::new(crate::CANCELLED, "Compilation cancelled").within(0, 1);
+    let cancelled = CompilerError::cancelled().within(0, 1);
     assert_eq!(cancelled.message, "Compilation cancelled");
 }
 

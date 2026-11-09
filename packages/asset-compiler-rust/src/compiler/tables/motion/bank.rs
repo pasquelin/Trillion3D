@@ -152,16 +152,16 @@ pub(crate) fn bake_banks(
 ) -> Result<Banks> {
     let nodes = values(g, "nodes")?;
     let parents = node_parents(nodes)?;
-    let animations = crate::support::json::array(g, "animations");
+    let animations = values(g, "animations")?;
     let moved = super::moved(g);
-    let morphing = crate::compiler::tables::partition::boxes::morphing(g);
+    let morphing = crate::compiler::tables::partition::boxes::morphing(g)?;
     let mut skins = BTreeMap::<usize, Skin>::new();
     let mut clips = BTreeMap::<usize, Clip>::new();
     let mut sampled = BTreeMap::<(usize, usize), std::result::Result<Sampled, String>>::new();
     let mut bakes = Bakes::default();
     let mut items = Vec::<Item>::new();
     let mut ranks = BTreeMap::new();
-    let mut banks = Banks::moved_by(ClipsByNode::of(animations, nodes.len()));
+    let mut banks = Banks::moved_by(ClipsByNode::of(animations, nodes.len())?);
     for (node, declared) in nodes.iter().enumerate() {
         let (Some(mesh), Some(skin)) = (index(declared, "mesh")?, index(declared, "skin")?) else {
             continue;

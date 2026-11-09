@@ -159,11 +159,8 @@ pub(crate) fn bend_spline_meshes(
     let mut bent_meshes = Vec::with_capacity(marked.len());
     let mut cache: BTreeMap<usize, Decoded> = BTreeMap::new();
     for (node, mesh, bend) in marked {
-        let bent =
-            bent_copy(g, &mut out, (mesh, &mut cache, &mut remaining), &bend).map_err(|e| {
-                let what = format!("nodes[{node}].extras.{SPLINE_EXTRA}");
-                CompilerError::new(e.code, format!("{what}: {}", e.message))
-            })?;
+        let bent = bent_copy(g, &mut out, (mesh, &mut cache, &mut remaining), &bend)
+            .map_err(|e| e.prefixed(format!("nodes[{node}].extras.{SPLINE_EXTRA}")))?;
         let meshes = values_mut(g, "meshes")?;
         meshes.push(bent);
         let placed = meshes.len() - 1;

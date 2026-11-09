@@ -17,7 +17,8 @@ use crate::compiler::budget::admission::{alone, run_admitted, Room};
 use crate::compiler::cache::storage::store_descriptor;
 use crate::compiler::cache::storage::{product, Product};
 use crate::compiler::primitive::triangles::mesh_primitives;
-use crate::compiler::source::primitive_modes::drawn_triangles;
+use crate::compiler::source::primitive_modes::mesh_drawn_triangles;
+use crate::compiler::validate::{item, values};
 use crate::hlod::flatten::gpu::counted;
 use crate::trace::surface::mesh::Corners;
 use crate::Result;
@@ -90,14 +91,6 @@ const TRIANGLE_BYTES: usize = 9 * 4
     + super::gpu::PACKED_TRIANGLE_BYTES
     + RAY_TREE_TRIANGLE_BYTES;
 
-/// The triangles of mesh `mesh` of `g`: each primitive's (`drawn_triangles`).
-fn triangle_count(g: &Value, mesh: usize) -> Result<usize> {
-    let accessors = crate::support::json::array(g, "accessors");
-    Ok(mesh_primitives(g, mesh)?
-        .map(|(_, primitive)| drawn_triangles(primitive, accessors))
-        .sum())
-}
-
 /// The box of mesh `mesh` of `g` in the field's unit, from its primitives' `POSITION` bounds, which
 /// glTF requires; none when one lacks them.
 fn mesh_bounds(g: &Value, mesh: usize) -> Result<Option<([f64; 3], [f64; 3])>> {
@@ -145,7 +138,8 @@ fn held(inputs: &DistanceFieldInputs<'_>, source: usize) -> Result<Held> {
     };
     let voxels = per_tile.iter().fold(0usize, |a, &v| a.saturating_add(v));
     let largest = per_tile.iter().copied().max().unwrap_or(0);
-    let triangles = triangle_count(inputs.g, source)?;
+    let mesh = item(values(inputs.g, "meshes")?, source, "mesh")?;
+    let triangles = mesh_drawn_triangles(mesh, values(inputs.g, "accessors")?)?;
     let tree = triangles.saturating_mul(super::gpu::PACKED_TRIANGLE_BYTES);
     Ok(Held {
         kept: voxels.saturating_mul(KEPT_VOXEL_BYTES),

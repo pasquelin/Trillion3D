@@ -28,7 +28,7 @@ pub(crate) fn reserve<T>(n: usize) -> Result<Vec<T>> {
 /// `try_reserve_exact` of `additional` more in `out`; a failure is a memory-budget overrun.
 pub(crate) fn reserve_more<T>(out: &mut Vec<T>, additional: usize, message: &str) -> Result<()> {
     out.try_reserve_exact(additional)
-        .map_err(|_| CompilerError::new("RAM_ADMISSION_BUDGET_EXCEEDED", message))
+        .map_err(|_| CompilerError::over_budget(message))
 }
 pub(crate) struct Accessor<'a> {
     pub(crate) bin: &'a [u8],

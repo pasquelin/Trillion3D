@@ -27,15 +27,10 @@ pub(crate) fn going(cancelled: &AtomicBool) -> Option<()> {
     (!raised(cancelled)).then_some(())
 }
 
-/// Refusal that a cancelled compilation carries, the same for every stage and driver.
-pub(crate) fn refusal() -> CompilerError {
-    CompilerError::new(crate::CANCELLED, "Compilation cancelled")
-}
-
 /// Refuses as cancelled when the token is raised: the one check of every stage and driver.
 pub(crate) fn check(cancelled: &AtomicBool) -> crate::Result<()> {
     match raised(cancelled) {
-        true => Err(refusal()),
+        true => Err(CompilerError::cancelled()),
         false => Ok(()),
     }
 }

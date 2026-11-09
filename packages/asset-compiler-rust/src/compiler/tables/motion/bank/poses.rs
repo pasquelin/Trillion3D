@@ -5,7 +5,7 @@
 //! (`Chain`) takes its local pose — the sampled one where the clip moves it (`sample.rs`), its
 //! declared one otherwise —, and a joint's transform in the frame's space is the product of those
 //! from the frame down (`each_frame`). A clip moves a skin when one of its channels drives the
-//! translation, rotation or scale of one of the skin's joints (`moves`).
+//! translation, rotation or scale of one of the skin's joints (`ClipsByNode::moving`).
 //!
 //! A bake keeps each of those transforms as a key (`bakes.rs`). A plain skinned node, one the
 //! banks do not hold, keeps only its mesh's box grown by every joint translation of every clip
@@ -41,11 +41,12 @@ pub(crate) struct ClipsByNode {
 }
 
 impl ClipsByNode {
-    /// The clips of `animations` a channel of which drives the pose of one of `nodes` nodes.
-    pub(super) fn of(animations: &[Value], nodes: usize) -> Self {
+    /// The clips of `animations` a channel of which drives the pose of one of `nodes` nodes; `Err`
+    /// when a clip's channels are no array.
+    pub(super) fn of(animations: &[Value], nodes: usize) -> Result<Self> {
         let mut driven: Vec<(usize, usize)> = Vec::new();
         for (rank, animation) in animations.iter().enumerate() {
-            for channel in crate::support::json::array(animation, "channels") {
+            for channel in values(animation, "channels")? {
                 let path = channel.pointer("/target/path").and_then(Value::as_str);
                 let poses = path.is_some_and(|path| PATHS[..POSE_PATHS].contains(&path));
                 if let Some(node) =
@@ -65,7 +66,7 @@ impl ClipsByNode {
             starts[node + 1] += starts[node];
         }
         let ranks = driven.into_iter().map(|(_, rank)| rank).collect();
-        Self { starts, ranks }
+        Ok(Self { starts, ranks })
     }
 
     /// The clips driving node `node`'s pose, in rank order.
@@ -74,26 +75,6 @@ impl ClipsByNode {
             (Some(start), Some(end)) => &self.ranks[*start..*end],
             _ => &[],
         }
-    }
-
-    /// The first clip `keep` keeps driving the pose of one of `joints`, if any.
-    pub(super) fn first_moving(
-        &self,
-        joints: &BTreeSet<usize>,
-        keep: impl Fn(usize) -> bool,
-    ) -> Option<usize> {
-        let first = |joint: &usize| {
-            self.driving(*joint)
-                .iter()
-                .copied()
-                .find(|rank| keep(*rank))
-        };
-        joints.iter().filter_map(first).min()
-    }
-
-    /// Whether clip `rank` drives the pose of one of `nodes`.
-    pub(super) fn moves(&self, rank: usize, nodes: &BTreeSet<usize>) -> bool {
-        (nodes.iter()).any(|node| self.driving(*node).binary_search(&rank).is_ok())
     }
 
     /// The clips driving the pose of one of `joints`, in rank order, each once.
