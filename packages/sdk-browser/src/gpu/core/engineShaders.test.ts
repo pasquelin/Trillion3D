@@ -87,6 +87,7 @@ const HANDED_IN = new Set([
   'gpu/core/shaderModule.ts',
   'compiler/wasi/gpuHost.ts',
   'post/materials/postMaterials.ts',
+  'decals/decalGpu.ts',
   'diagnostic/see/screenPass.ts',
   'lighting/bounce/reservoirGather/kernels.ts',
   'gpu/sort/sortKit.ts',
@@ -147,6 +148,7 @@ test('the list holds the text of every call that compiles a module', () => {
     'engineShaders.planarReflection.fixture.ts',
     'engineShaders.customDepth.fixture.ts',
     'engineShaders.postMaterial.fixture.ts',
+    'engineShaders.decal.fixture.ts',
     'engineShaders.skyLightTraced.fixture.ts',
     'shaderTexts.fixture.ts',
   ]

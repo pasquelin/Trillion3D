@@ -69,6 +69,8 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
     restyle: (model: LoadedModel) => state.dressing.restyle(model),
     /** The meshes wearing a volume material: no surface of theirs is drawn. */
     volumes: members.volumes,
+    /** The meshes wearing a decal material: no surface of theirs is drawn. */
+    decals: members.decals,
     get staleCount() {
       return stale.size
     },

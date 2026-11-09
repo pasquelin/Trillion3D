@@ -17,6 +17,7 @@ import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
 import { blendGraphsAnimated } from '../../blend/graphWgsl.ts'
+import { decalsWaiting } from '../../decals/decalFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
 import { noteProgress } from '../../diagnostic/why/image.ts'
@@ -30,7 +31,8 @@ import { EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/nam
  * or a denoiser to run (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
  * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved (`skyCaptureOwed`);
  * an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that drift or have not settled (`cloudsMoved`); and a view
- * whose film grain is drawn: its pattern follows the image's number (`finishAnimated`); a post-process material whose graph reads the time. The temporal pass running
+ * whose film grain is drawn: its pattern follows the image's number (`finishAnimated`); a post-process material whose graph reads the time; a decal
+ * whose program compiles, whose textures are not read at full detail or whose graph reads the time (`decalsWaiting`). The temporal pass running
  * (`taaConverging`) and the frame-difference view are terms of the list too: `drawsEveryImage` names each by its index
  * among `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
@@ -52,6 +54,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   graphsAnimated: (rt) => rt.vis.graphsAnimated,
   blendGraphsAnimated: (rt) => blendGraphsAnimated(rt.vis.blendPipelines?.graphs),
   fogVolumeAnimated: (rt) => rt.gpu.fogVolume?.gpu?.animated,
+  decals: decalsWaiting,
   clouds: cloudsMoved,
   skyCubemaps: skyCubemapsPending,
   skyCaptureOwed,

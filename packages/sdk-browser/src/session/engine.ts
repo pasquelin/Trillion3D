@@ -23,6 +23,7 @@ import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceF
 import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/store.ts'
+import { createSceneDecalStore } from '../../../sdk-core/src/scene/decal/store.ts'
 import { createScenePlanarReflectionStore } from '../../../sdk-core/src/scene/planarReflection/store.ts'
 import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/localFog/store.ts'
 import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
@@ -58,7 +59,8 @@ type Inputs = {
 }
 
 /** One light store per session, one of the objects voxelised into the fog's volume
- *  (`sceneVolumes`) and one of the local fog volumes (`sceneLocalFog`): the engine reads them and the
+ *  (`sceneVolumes`), one of the decals (`sceneDecals`) and one of the local fog volumes
+ *  (`sceneLocalFog`): the engine reads them and the
  *  host writes them, with the lights the
  *  source file carried declared before the engine: the `auto` view knows from its first frame
  *  that it has a source, and no engine prepares on an empty store that would then be pushed. A
@@ -89,6 +91,7 @@ async function sessionLights(session: ExplorerSession, base: string) {
     sceneLights,
     importedLightIds,
     sceneVolumes: createSceneFogVolumeStore(),
+    sceneDecals: createSceneDecalStore(),
     sceneLocalFog: createSceneLocalFogStore(),
     sceneReflectionCapture: createSceneReflectionCaptureStore(),
     scenePlanarReflection: createScenePlanarReflectionStore(),
