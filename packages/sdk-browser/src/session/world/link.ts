@@ -7,6 +7,7 @@ import { isInstancedNode, isLightNode } from '../../scene/host/graph/kinds.ts'
 import type { createWorldContents } from './contents.ts'
 import type { WorldSceneLink } from './scene.ts'
 import type { Batch } from './batches.ts'
+import type { LoadedModel } from './models/loadedModel.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 
 type Parts = {
@@ -68,12 +69,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       contents.instances(node, from, to)
       rowsWritten()
     },
-    content(node: Object3D) {
-      if (isLightNode(node)) return parts.relight()
-      contents.stale(node as Mesh)
-      lights.boundsMoved()
-      schedule()
-    },
+    content: (node: Object3D) => writtenContent(parts, node),
     seat: (node) => handSeat(contents, node),
     seatEpoch: () => contents.seatEpoch,
     placed(batch, from, to) {
@@ -87,6 +83,20 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
     },
     sky: parts.sky,
   }
+}
+
+/** `node`'s content was written: a light's is written with the lights; a mesh's geometry or
+ *  material, or a material a placement of a model wears in its stead, is resolved again. */
+function writtenContent(parts: Parts, node: Object3D) {
+  const { contents, lights, schedule } = parts
+  if (isLightNode(node)) return parts.relight()
+  // A placement of a model dressed in another material: its rows are seated again.
+  if ((node as LoadedModel).isLoadedModel) contents.restyle(node as LoadedModel)
+  else {
+    contents.stale(node as Mesh)
+    lights.boundsMoved()
+  }
+  schedule()
 }
 
 /** The row `node` is drawn from, for an owner writing rows by hand (`SceneLink.seat`): none while

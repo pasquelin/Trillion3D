@@ -266,6 +266,9 @@ export function createModelJoins(inputs: Inputs) {
      *  left is parked, one that returned is drawn again. */
     reconcile: (members: ReadonlySet<LoadedModel>, session?: ModelSession) =>
       reconcileJoins(ctx, flights, members, session),
+    /** The session's join of `record`, true once it holds its sources, while it holds or takes
+     *  it; none for a record it never took. */
+    record: (record: ModelRecord) => records.get(record),
   }
 }
 

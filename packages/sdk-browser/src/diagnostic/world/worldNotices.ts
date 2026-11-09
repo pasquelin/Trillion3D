@@ -87,6 +87,24 @@ export function noticeNotDrawn(
 }
 
 /**
+ * A material a placement of a compiled model wears in a slot (`LoadedModel.setMaterial`) that some
+ * of its meshes are not drawn in, said by name on `material-override-not-drawn`: `what` names the
+ * placement's model and slot, `reason` what draws those meshes in the file's material instead — a
+ * partition's cells, the compile's flattened HLOD actors. Its other meshes wear it.
+ */
+export function noticeOverrideNotDrawn(
+  notices: Pick<WorldNotices, 'say'>,
+  what: string,
+  reason: string,
+) {
+  notices.say(
+    'material-override-not-drawn',
+    `${what} is not worn where ${reason}: drawn there in the file's material`,
+    { kind: 'warning', what, reason },
+  )
+}
+
+/**
  * Says on the world's channel by how many bytes the effect chain's targets on the `drawn` canvas
  * pass the reserve of the declared one (`effectTargetExcess`), each time that excess grows. The
  * chain still draws the whole image, at full resolution: nothing is shrunk to fit the budget.

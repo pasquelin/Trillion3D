@@ -1,0 +1,281 @@
+/**
+ * THE MATERIALS A PLACEMENT OF A COMPILED MODEL WEARS IN ITS STEAD, drawn by a world
+ * (`LoadedModel.setMaterial`): Unreal's override materials of a static mesh component, where the
+ * mesh's own sections stay shared by every other component.
+ *
+ * A placement wearing material M in slot S draws each mesh of its record that wears S from a
+ * VARIANT of that mesh's source (`ModelMeshSource.variant`): the same mesh, primitive and pages, a
+ * row per placement like the source, its surface the one the world's material table makes of M
+ * (`../materials/materials.ts`, which says by name a parameter no surface draws). The placement's
+ * row is parked in the source and shown in the variant; the other placements are left as they are.
+ * Placements wearing the same material share one variant, so a dress costs the variant's cluster
+ * records once, never a page, a table or an image per placement.
+ *
+ * A variant made while a session runs joins it as a world's batch does (`addPlacements`), once the
+ * record's own join settled; the placement keeps drawing from its source until the variant draws
+ * with every page resident (`sourceResident`), then both rows are written at once — no image shows
+ * neither. A session opened since draws every variant from its open (`opened`), which also lets go
+ * of those no placement in the scene wears. A slot whose meshes a partition's cells place, or that
+ * the compile's flattened HLOD actors draw far away, keeps the file's material there, and the
+ * world says so by name (`noticeOverrideNotDrawn`).
+ */
+import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import type { PageSurface } from '../../../geometry/pages/surface.ts'
+import type { ModelSession } from './modelJoin.ts'
+import type { ModelDress, WorldModels } from './models.ts'
+import type { MaterialEntry } from '../materials/materials.ts'
+import { ModelMeshSource } from './modelMeshSource.ts'
+import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
+import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
+import {
+  modelWorldRoots,
+  placementIndex,
+  placementMaterials,
+  type LoadedModel,
+  type ModelRecord,
+} from './loadedModel.ts'
+
+/** What a surface is made for: triangles, coloured by their vertices or not
+ *  (`MaterialsTable.surfaceOf`). */
+type SurfaceRead = { lines?: boolean; spriteRadius?: number; colors: unknown }
+
+/** What the placed materials lend of the world (`createPlacedMaterials`). */
+export type PlacedMaterialsInputs = {
+  models: WorldModels
+  /** The world's material table: the entry a material resolves to, its surface for a mesh. */
+  materials: {
+    entryOf(material: Material): MaterialEntry
+    surfaceOf(entry: MaterialEntry, drawn: SurfaceRead, twoSided: boolean): PageSurface
+  }
+  /** `model`'s rows written whole from it as it stands, linked again at the next frame. */
+  write: (model: LoadedModel) => void
+  /** The session's join of `record`, while it holds or takes it (`ModelJoins.record`). */
+  record: (record: ModelRecord) => Promise<boolean> | undefined
+  /** Told, by name, what the session refuses. */
+  refused: (what: string, reason: string) => void
+  /** Told, by name, a slot some meshes of a model are not drawn in. */
+  notDrawn: (what: string, reason: string) => void
+}
+
+/** A geometry with vertex colours, and one without: what its surface variant reads them for. */
+const COLOURED: SurfaceRead = { colors: true }
+const PLAIN: SurfaceRead = { colors: null }
+
+/** What a variant wears and whose record it is of. */
+type Worn = { entry: MaterialEntry; record: ModelRecord }
+
+/** What the placed materials hold: the dress each placement asks and the version it was made at,
+ *  the placements waiting to wear it, the opening each variant joined and what each wears. */
+type DressState = PlacedMaterialsInputs & {
+  wanted: WeakMap<LoadedModel, ModelDress>
+  made: WeakMap<LoadedModel, number>
+  restyled: Set<LoadedModel>
+  waiting: Set<LoadedModel>
+  joined: WeakMap<ModelMeshSource, number>
+  refusedBy: WeakSet<ModelMeshSource>
+  joining: Set<Promise<void>>
+  worn: Map<ModelMeshSource, Worn>
+  /** The model, slot and place already said not drawn. */
+  said: Set<string>
+  openings: number
+}
+
+/** The slots `model`'s record draws from meshes its cells place: what a dress does not reach. */
+function cellSlots(models: WorldModels, model: LoadedModel) {
+  const slots = new Set<number>()
+  for (const draw of models.drawsOf(model).draws)
+    if (!(draw instanceof ModelMeshSource)) {
+      const rank = tableRankOf([draw.declaration].flat()[0] as PageSurface)
+      if (rank !== undefined) slots.add(rank)
+    }
+  return slots
+}
+
+/** Says, once a model, slot and place, where `model`'s material in `slot` is not drawn. */
+function sayNotDrawn(state: DressState, model: LoadedModel, slot: number) {
+  const url = model.record.manifestUrl
+  const places = [
+    [cellSlots(state.models, model).has(slot), "a partition's cells place its meshes"],
+    [modelWorldRoots(model).some((hold) => hold.dag), "the compile's HLOD actors draw it far"],
+  ] as const
+  for (const [there, where] of places) {
+    const key = `${url}:${slot}:${where}`
+    if (!there || state.said.has(key)) continue
+    state.said.add(key)
+    state.notDrawn(`the material of slot ${slot} of ${url}`, where)
+  }
+}
+
+/** The dress `model` asks now: for each source its record made that wears a slot it dresses, the
+ *  variant wearing that slot's material, made where none is — listed in `made`. */
+function dressOf(state: DressState, model: LoadedModel, made: ModelMeshSource[]) {
+  const { models, materials } = state
+  const { worn } = placementMaterials(model)
+  const dress = new Map<ModelMeshSource, ModelMeshSource>()
+  for (const base of models.bases(model)) {
+    const material = base.slot === undefined ? undefined : worn.get(base.slot)
+    if (!material) continue
+    // One entry, and one variant, for every placement wearing the same parameters.
+    const entry = materials.entryOf(material)
+    const read = base.attributes.color ? COLOURED : PLAIN
+    const variant = models.variant(model, base, entry, materials.surfaceOf(entry, read, base.cloth))
+    if (variant.made) made.push(variant.source)
+    state.worn.set(variant.source, { entry, record: model.record })
+    dress.set(base, variant.source)
+  }
+  for (const slot of worn.keys()) sayNotDrawn(state, model, slot)
+  return dress
+}
+
+/** `variant`, made while `session` runs, joins it once the record's own join settled: drawn from
+ *  then on, or refused by name. */
+async function join(
+  state: DressState,
+  model: LoadedModel,
+  variant: ModelMeshSource,
+  session: ModelSession,
+) {
+  const opening = state.openings,
+    url = model.record.manifestUrl
+  const refuse = (reason: string) => {
+    state.refusedBy.add(variant)
+    state.refused(`a material of a placement of ${url}`, reason)
+  }
+  try {
+    if (!(await state.record(model.record))) return void state.refusedBy.add(variant)
+    const find = primitiveFinder(state.models.drawsOf(model).primitives)
+    const primitive = find({ meshes: variant.mesh, primitives: variant.primitives })
+    const reason = !primitive
+      ? `no primitive for mesh ${variant.mesh}/${variant.primitives ?? 0}`
+      : await session.addPlacements!(variant, primitive)
+    // The session it joined is gone: the next one opened with it.
+    if (opening !== state.openings) return
+    if (reason) refuse(reason)
+    else state.joined.set(variant, opening)
+  } catch (error) {
+    refuse(String(error))
+  }
+}
+
+/** Whether `model` can be shown in `dress` in `session` — every variant joined, its pages
+ *  resident for the model's row, the row it leaves drawing until then —, must wait, or never can:
+ *  a variant was refused. */
+function readiness(
+  state: DressState,
+  model: LoadedModel,
+  dress: ModelDress,
+  session: ModelSession,
+) {
+  const row = placementIndex(model)
+  for (const variant of dress.values()) {
+    if (state.refusedBy.has(variant)) return 'refused'
+    if (state.joined.get(variant) !== state.openings) return 'wait'
+    if (session.sourceResident && !session.sourceResident(variant.rows, row)) return 'wait'
+  }
+  return 'ready'
+}
+
+/**
+ * THE PLACED MATERIALS OF A WORLD (see the module's comment): `restyle` hears a placement's
+ * materials written, `seat` reads the dress of every placement that asks a new one and joins the
+ * variants made, `handOver` shows each placement in its dress once it draws, `opened` gives a
+ * session opening every dress at once; `entries` are the material entries the variants wear,
+ * which the world's table keeps.
+ */
+export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
+  const state: DressState = {
+    ...inputs,
+    ...{ wanted: new WeakMap(), made: new WeakMap(), joined: new WeakMap() },
+    ...{ refusedBy: new WeakSet(), joining: new Set(), worn: new Map() },
+    ...{ restyled: new Set(), waiting: new Set(), said: new Set(), openings: 0 },
+  }
+  return {
+    /** A material `model` wears was written: its dress is read again at the next seat. */
+    restyle: (model: LoadedModel) => void state.restyled.add(model),
+    seat: (members: ReadonlySet<LoadedModel>, session?: ModelSession) =>
+      seatDresses(state, members, session),
+    handOver: (session?: ModelSession) => handDressesOver(state, session),
+    opened: (members: ReadonlySet<LoadedModel>) => openDresses(state, members),
+    entries: () => new Set([...state.worn.values()].map(({ entry }) => entry)),
+    /** Settles once the variants handed to the session have been taken or refused. */
+    get flying() {
+      return state.joining.size ? Promise.allSettled([...state.joining]) : undefined
+    },
+  }
+}
+
+/** Whether `model` asks a dress other than the one made for it: its materials moved, one of them
+ *  was written, or a variant of its dress was let go since. */
+function asksAgain(state: DressState, model: LoadedModel) {
+  const dress = state.wanted.get(model)
+  if (state.made.get(model) !== placementMaterials(model).version) return true
+  if (state.restyled.has(model)) return true
+  return [...(dress?.values() ?? [])].some((variant) => !state.worn.has(variant))
+}
+
+/** `createPlacedMaterials`'s `seat`: each member asking a new dress has it made; the variants it
+ *  made join `session`, and it waits to wear them. A session that takes no source in place leaves
+ *  it in its file's materials, said by name. */
+function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, session?: ModelSession) {
+  for (const model of members) {
+    if (!asksAgain(state, model)) continue
+    const { version, worn } = placementMaterials(model)
+    state.made.set(model, version)
+    // Never dressed, it wears its file's materials already: nothing to write.
+    if (!worn.size && !state.wanted.has(model)) continue
+    const made: ModelMeshSource[] = []
+    state.wanted.set(model, dressOf(state, model, made))
+    state.waiting.add(model)
+    if (!session) continue
+    if (!session.addPlacements) {
+      state.waiting.delete(model)
+      state.refused(`the materials of ${model.record.manifestUrl}`, 'no source joins the session')
+      continue
+    }
+    for (const variant of made) {
+      const done = join(state, model, variant, session)
+      state.joining.add(done)
+      void done.finally(() => state.joining.delete(done))
+    }
+  }
+  state.restyled.clear()
+}
+
+/** `createPlacedMaterials`'s `handOver`: each waiting placement that can wear its dress in
+ *  `session` is shown in it, its rows written whole; one a refusal keeps from it is left in what
+ *  it wears. True while one still waits. */
+function handDressesOver(state: DressState, session?: ModelSession) {
+  if (!session) return false
+  for (const model of state.waiting) {
+    const dress = state.wanted.get(model)
+    const now = model._alive && dress ? readiness(state, model, dress, session) : 'refused'
+    if (now === 'wait') continue
+    state.waiting.delete(model)
+    if (now === 'refused') continue
+    state.models.dress(model, dress)
+    state.write(model)
+  }
+  return state.waiting.size > 0
+}
+
+/** `createPlacedMaterials`'s `opened`: a session opens on `members`, every variant a member wears
+ *  in it, each member shown in its dress from its open; the variants none wears are let go. */
+function openDresses(state: DressState, members: ReadonlySet<LoadedModel>) {
+  const openings = ++state.openings
+  const kept = new Set<ModelMeshSource>()
+  for (const model of members) {
+    const dress = state.wanted.get(model)
+    for (const variant of dress?.values() ?? []) kept.add(variant)
+    state.models.dress(model, dress)
+  }
+  for (const [variant, { record }] of state.worn)
+    if (kept.has(variant)) {
+      // Opened with it: a refusal of the session before is no longer its.
+      state.joined.set(variant, openings)
+      state.refusedBy.delete(variant)
+    } else {
+      state.worn.delete(variant)
+      state.models.drop(record, variant)
+    }
+  state.waiting.clear()
+}

@@ -22,6 +22,13 @@ import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { graphSubtree, modelNode } from './modelNodes.ts'
 import { findNode } from '../../../scene/host/world/nameIndex.ts'
 import { holdRest, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
+import {
+  PlacementMaterials,
+  recordSlots,
+  slotRank,
+  type ModelMaterialSlot,
+} from './modelMaterials.ts'
+import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions. */
@@ -88,6 +95,8 @@ export let placedWorld: (model: LoadedModel) => Float64Array
  * answers (`../raycast.ts`); the engine's own casts build none.
  */
 export let placedNodeOf: (model: LoadedModel, node: Object3D, source?: number) => Object3D
+/** What `model` wears in its slots (`setMaterial`): what its world draws it in. */
+export let placementMaterials: (model: LoadedModel) => PlacementMaterials
 
 /**
  * A compiled model added to a scene like any other object: its pages stream by what the frame
@@ -115,6 +124,25 @@ export class LoadedModel extends Object3D {
    *  `getObjectByName`, which follows the animation). One for every placement of its record. */
   get skeleton(): ModelSkeleton {
     return modelSkeleton(this.record)
+  }
+  /** Its material slots by rank — each table material one of its meshes wears, with its name —
+   *  and what this placement wears in each (`setMaterial`), `null` for its file's. */
+  get materials(): ModelMaterialSlot[] {
+    const { worn } = this.#dress
+    return recordSlots(this.record).map((slot) => ({
+      ...slot,
+      material: worn.get(slot.index) ?? null,
+    }))
+  }
+  /**
+   * This placement wears `material` in `slot` — a rank of `materials`, or a slot's name — from its
+   * world's next frame, maps and all as on a mesh; `null` gives it its file's material back. The
+   * other placements of its manifest are left as they are. A slot it has not is refused by name
+   * (`UNKNOWN_MATERIAL`); a parameter no surface draws is said by name, as for any material.
+   */
+  setMaterial(slot: number | string, material: Material | null): this {
+    this.#dress.set(slotRank(this.record, slot), material)
+    return this
   }
   /** Everything the world keeps about this model: its addresses, manifest and graph. */
   readonly record: ModelRecord
@@ -154,7 +182,10 @@ export class LoadedModel extends Object3D {
     this.#collision = on
     this._link?.collision?.(this)
   }
+  /** What it wears in its slots (`setMaterial`), told to its world as the content of a node. */
+  #dress = new PlacementMaterials(() => this._link?.content(this))
   static {
+    placementMaterials = (model) => model.#dress
     modelWorldRoots = (model) => model.#worldRoots
     keepWorldRoots = (model, roots) => {
       model.#worldRoots = roots
@@ -286,6 +317,10 @@ export class LoadedModel extends Object3D {
     // Told once: it holds no world's call any more.
     this.#watchers.clear()
     if (!this.#owed) releasePlacement(this)
+  }
+  /** The materials it wears are heard while it is in a world. */
+  protected override linked(inWorld: boolean) {
+    this.#dress.hear(inWorld)
   }
   /** Refused: a model is loaded again with `scene.load`, never cloned. */
   protected override blank(): this {

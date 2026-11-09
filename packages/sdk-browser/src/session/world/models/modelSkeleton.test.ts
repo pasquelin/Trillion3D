@@ -159,7 +159,7 @@ test('a skin gives its joints by rank, their inverse bind matrices and the nodes
 test('a node a socket hangs from is found once and carries it with the animation', () => {
   const { model } = character()
   const hand = model.getObjectByName('hand')!
-  assert.equal(model.getObjectByName('hand'), hand, 'the same node at every lookup')
+  assert.ok(model.getObjectByName('hand') === hand, 'the same node at every lookup')
   const sword = new Object3D()
   hand.add(sword)
   const spine = model.getObjectByName('spine')!
