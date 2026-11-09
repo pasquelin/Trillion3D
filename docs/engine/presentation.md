@@ -2,7 +2,9 @@
 
 A session presents through its own canvas context; a world keeps its device across sessions, each
 creating through its own handle (`gpu/core/sessionHandle.ts`, `gpu/core/deviceOwners.ts`,
-`gpu/core/errorScope.ts`).
+`gpu/core/errorScope.ts`). Every world of a page draws on one device
+([the internal session](the-internal-session.md#one-device-for-every-world)): each canvas is
+configured with it, each world's sessions hold their own handles on it.
 
 The composition writes the display colour and the canvas in one draw (two attachments) where
 something reads the display colour, else the canvas alone (a pipeline compiled at the first such

@@ -7,7 +7,7 @@ import {
 import { DEFAULT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { cameraAdopter } from './link.ts'
 import { resolveWorldTarget, type WorldTarget } from './target.ts'
-import { holdWorldDevice } from './device.ts'
+import { worldDevice, type WorldDevice } from './sharedDevice.ts'
 import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
@@ -34,8 +34,9 @@ const startingState = (): WorldState => ({
   disposed: false,
 })
 
-/** The parts of one world: its canvas, frames, pools, device, scene, session runtime, physics and
- *  controls, built around one state. */
+/** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
+ *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
+ *  around one state. */
 export function worldParts(target: WorldTarget, options: WorldOptions): WorldParts {
   const { canvas, release: releaseCanvas } = resolveWorldTarget(target)
   const invalidate = () => runtime.invalidate()
@@ -50,7 +51,7 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     frames = createWorldFrames(why, time.clock.startMs, options.fixedTimeStep)
   const pools = worldPools()
   const state = startingState()
-  const device = holdWorldDevice((lostAt) => runtime.renew('device-lost', lostAt))
+  const device = worldDevice(options.device, (lostAt) => runtime.renew('device-lost', lostAt))
   const loader = worldModelLoader(
     device.ready,
     options.signal,
@@ -98,7 +99,7 @@ export interface WorldParts {
   frames: ReturnType<typeof createWorldFrames>
   pools: ReturnType<typeof worldPools>
   state: WorldState
-  device: ReturnType<typeof holdWorldDevice>
+  device: WorldDevice
   scene: Scene
   invalidate(): void
   diagnostic: ReturnType<typeof worldDiagnostic>

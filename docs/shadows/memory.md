@@ -4,6 +4,13 @@ The set, the mask and the raster's lists are granted within the room
 the GPU budget leaves the shadows (`lighting/shadows/vsm/frame/vsmGrant.ts:grantEngineVsm`); their
 total is `shadowPoolBytes` (`lighting/shadows/vsm/frame/vsmStats.ts`). Rules a contributor keeps:
 
+- **Made only for what casts.** No set exists while no light casts or nothing casts into the maps:
+  every root of the cut parked or `castShadow = false` (`castsIntoMaps`,
+  `lighting/shadows/vsm/frame/vsmCasters.ts`; a world DAG's root counts as a caster). The frame
+  plans no map, funds no mask and reserves no set (`castingLights`); a set held from before is freed
+  or kept by `shadowDynamicDeallocationMode`, as when the shadows are off. A 256 × 144 preview of a
+  mesh that casts no shadow under a casting sun allocated 1197 MiB on the tests' device, 315 MiB
+  without the set (`vsmCasters.test.ts`).
 - **Fixed size.** The physical pool is the setting's (`shadowMaxPhysicalPages`, rounded up to whole
   rows of 128 pages, as the reference rounds it), held to what one binding of the device holds
   (`vsmAsked`, `lighting/shadows/vsm/frame/vsmLightMaps.ts`). It follows neither the view's size nor

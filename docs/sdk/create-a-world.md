@@ -26,6 +26,29 @@ await world.scene.load('assets/city/manifest.json') // a compiled model, added l
 `scene.load` takes a real `manifestUrl` (no default) and the `slice` scope unless told
 `{ scope: 'full' }`; another scope's pointer or manifest is rejected with `SCOPE_MISMATCH`.
 
+**Several worlds, one device.** Every world draws on the engine's one WebGPU device: a page of
+several worlds (a viewport and its previews, each on its own canvas) asks for one device, not one a
+world. Each world keeps its own scene, camera, sky, exposure, display curve, controls and
+`world.budget`; disposing one gives back what it allocated and nothing of the others', and the
+device goes with the last world. A lost device reopens every world on the next one granted
+([memory budgets](memory-budgets.md#out-of-memory-is-absorbed)). A page that draws with WebGPU
+itself may hand its own device instead, asked with `probeWorldDevice()` (the features and limits the
+engine draws with): the worlds given it share it and never destroy it; lost, they fail by name
+(`WEBGPU_LOST`), and the page creates them again on a new device.
+
+```js
+import { createWorld, probeWorldDevice } from 'trillion3d'
+
+const device = await probeWorldDevice()
+const material = createWorld('material-preview', { device, controls: 'orbit' })
+const particles = createWorld('particles-preview', { device, controls: 'orbit' })
+```
+
+A world allocates what it draws: no shadow maps while no light casts or every mesh says
+`castShadow = false` (a 256 × 144 preview of such a mesh: 315 MiB on the tests' device, 1197 MiB
+before), geometry and texture pools the size of the scene's pages
+([memory budgets](memory-budgets.md)).
+
 **Placements.** A manifest the world already read loads as another placement of the same model:
 its pages, images and sources read once, one row more each. A placement removed from the scene
 keeps its place and draws again when added back; one destroyed (`model.destroy()`) is forgotten —

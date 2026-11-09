@@ -11,7 +11,8 @@ import { worldSettings } from './worldSettings.ts'
 import { worldImageSettings, worldSceneSettings } from './worldFamilySettings.ts'
 import { worldMethods } from './worldMethods.ts'
 
-/** Creates a world: the scene, camera, engine and loop of one view, on its own WebGPU device.
+/** Creates a world: the scene, camera, engine and loop of one view, on the engine's one WebGPU
+ * device (every world of the page shares it) or the page's own (`options.device`).
  * @param target - The canvas to draw into, an element to draw inside, or the ID of either.
  * @param options - How the world draws and listens; saying nothing is the normal case.
  * @example const world = createWorld('viewer', { controls: 'orbit' });
