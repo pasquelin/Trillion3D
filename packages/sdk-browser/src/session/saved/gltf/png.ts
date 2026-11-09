@@ -18,7 +18,7 @@ import { crc32 } from '../../../../../sdk-core/src/runtime/crc32.ts'
 
 /** A picture's 8-bit pixels, `channels` bytes each, top row first — bottom row first where
  *  `bottomUp`, which the encoding turns. */
-interface Pixels {
+export interface Pixels {
   data: Uint8Array
   width: number
   height: number

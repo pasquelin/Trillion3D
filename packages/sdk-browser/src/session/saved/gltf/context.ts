@@ -12,10 +12,11 @@ import type { GltfNode, GltfWriter } from './document.ts'
  *   the page placed under it is written as any child;
  * - `sprite`: a sprite, which glTF cannot draw; its node is written without it;
  * - `empty-geometry`: a mesh whose geometry has no position or no triangle to draw;
- * - `morph-targets`: a geometry's morphed list glTF cannot hold (`field` names it): one glTF does
- *   not morph (a skin, a list of the page's own), one whose rest list is not written, or one with
- *   a target of another vertex count or width than its rest list; the other lists' targets are
- *   written;
+ * - `morph-targets`: a geometry's morphed list not written whole (`field` names it): one the
+ *   engine does not morph (a UV set, the colours, the tangents, a skin, a list of the page's own:
+ *   it draws the positions' targets and their normals alone), one whose rest list is not written,
+ *   one with a target of another vertex count or width than its rest list, normals without the
+ *   positions' targets or past them; the positions' targets and their normals are written;
  * - `skin-outside`: a skinned mesh bent by a bone outside what is exported: written unbent;
  * - `light-kind`: an ambient, sky, probe or rectangle light, which `KHR_lights_punctual` has not;
  * - `material-kind`: a kind or a shading model glTF has not (Phong, normal, depth, matcap, toon…),
@@ -26,8 +27,16 @@ import type { GltfNode, GltfWriter } from './document.ts'
  * - `material-map`: a map glTF has no slot for (`field` names it: `alphaMap`, `matcap`…);
  * - `material-side`: a back-faced material, written double-sided;
  * - `material-blending`: a blending other than `normal` (additive…), written as an alpha blend;
- * - `metal-rough-split`: different metalness and roughness maps: glTF holds them in one image, the
- *   roughness map's is written;
+ * - `metal-rough-split`: a metalness map and a roughness map glTF cannot pack in one picture —
+ *   of other sizes, UV sets, placements or samplers —: the roughness map is written alone, the
+ *   metalness its factor's;
+ * - `normal-scale`: a normal map bent by two strengths of different sizes (`field`: `normalScale`,
+ *   `clearcoatNormalScale`), which glTF holds as one: the first is written;
+ * - `texture-transform`: a texture turned and stretched unevenly (`rotation` with `repeat.x` ≠
+ *   `repeat.y`): glTF turns it after stretching it (`KHR_texture_transform`), the engine before;
+ *   written as the engine places it, which the engine's own importer alone reads back;
+ * - `uv-set`: a map reading a UV set (`channel`) the geometry wearing it does not hold (`field`
+ *   names it): glTF names no set a primitive lacks, the slot is left empty;
  * - `texture-image`: a picture that cannot be read here — a video, a cube, compressed or floating
  *   point texels, or a page without `OffscreenCanvas` — its slot is left empty.
  */
@@ -45,6 +54,9 @@ export type GltfSkipReason =
   | 'material-side'
   | 'material-blending'
   | 'metal-rough-split'
+  | 'normal-scale'
+  | 'texture-transform'
+  | 'uv-set'
   | 'texture-image'
 
 /** One thing an export left out or wrote approximately (`GltfSkipReason`). */
@@ -64,6 +76,16 @@ export interface GltfMorphs {
   names?: string[]
 }
 
+/** What a material's glTF entry depends on beyond the material: the primitive wearing it. */
+export interface Wearer {
+  /** The engine's UV set (`Texture.channel`) each glTF set of the primitive is: `sets[n]` is
+   *  written as `TEXCOORD_n`. */
+  readonly sets: readonly number[]
+  /** Whether the primitive carries `TANGENT`: a reader bends its normal maps in that frame, else
+   *  in the one it rebuilds from the triangle. */
+  readonly tangents: boolean
+}
+
 /** What one export holds while it walks: the writer, what each item became, what it skipped. */
 export interface ExportContext {
   readonly writer: GltfWriter
@@ -72,15 +94,20 @@ export interface ExportContext {
   readonly exported: ReadonlySet<Object3D>
   /** The rank each object's node was written at. */
   readonly nodes: Map<Object3D, number>
-  /** Each material's rank, `undefined` for one that draws no surface. */
-  readonly materials: Map<Material, number | undefined>
-  readonly textures: Map<Texture, number | null>
-  /** Each picture's image rank, by whether it is written turned (`flipY`). */
-  readonly images: Map<unknown, Map<boolean, number>>
+  /** Each material's ranks, by the entry written for its wearers (`Wearer`): one glTF material
+   *  per entry they make of it. */
+  readonly materials: Map<Material, Map<string, number>>
+  /** Each texture's rank by the picture it is written with (`Picture.key`), `null` where that
+   *  cannot be read. */
+  readonly textures: Map<string, number | null>
+  /** Each picture's image rank by its key (`Picture.key`), `null` where it cannot be read. */
+  readonly images: Map<string, number | null>
   readonly samplers: Map<string, number>
   readonly meshes: Map<string, number>
   /** Each geometry's attribute accessors by glTF semantic, written once however many wear it. */
   readonly attributes: Map<Geometry, Record<string, number>>
+  /** Each geometry's written UV sets (`Wearer.sets`). */
+  readonly uvSets: Map<Geometry, readonly number[]>
   /** Each geometry's skin sets, `JOINTS_n` and `WEIGHTS_n`, written once a bent mesh wears it. */
   readonly skinSets: Map<Geometry, Record<string, number>>
   /** Each geometry's morph targets, written once however many wear it. */
@@ -105,6 +132,7 @@ export const exportContext = (writer: GltfWriter, exported: ReadonlySet<Object3D
     samplers: new Map(),
     meshes: new Map(),
     attributes: new Map(),
+    uvSets: new Map(),
     skinSets: new Map(),
     morphs: new Map(),
     ranks: new Map(),

@@ -4,8 +4,9 @@
  * lists written once per geometry (`attributes.ts`), its indices once per range. A geometry worn by
  * several meshes with the same materials is one glTF mesh, with its morph targets (`morphs.ts`).
  * The vertex colours are read only by a material that asks for them, and the skin sets only by a
- * mesh bent by its bones, as the engine reads them. An instanced mesh's placements are
- * `EXT_mesh_gpu_instancing`'s.
+ * mesh bent by its bones, as the engine reads them. A material is written for the primitive
+ * wearing it (`Wearer`): its maps name the primitive's UV sets, its normal maps are bent in its
+ * tangents' frame. An instanced mesh's placements are `EXT_mesh_gpu_instancing`'s.
  */
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
@@ -100,14 +101,14 @@ export function meshOf(context: ExportContext, mesh: Mesh, skinned: boolean) {
     ...(skinned && skinAccessors(context, geometry)),
   }
   const morphs = morphsOf(context, geometry)
+  const wearer = { sets: context.uvSets.get(geometry)!, tangents: 'TANGENT' in lists }
   const primitives = drawnRanges(geometry, worn).map((range): GltfPrimitive => {
     const material = range.material?.isMaterial ? range.material : undefined
-    const rank = material && materialOf(context, material)
+    const rank = material && materialOf(context, material, wearer)
     const indices = indicesOf(context, geometry, range)
-    const targets = morphs.targets.map((target) => readLists(target, material))
     return {
       attributes: readLists(lists, material),
-      ...(targets.length > 0 && { targets }),
+      ...(morphs.targets.length > 0 && { targets: morphs.targets }),
       ...(indices !== undefined && { indices }),
       ...(rank !== undefined && { material: rank }),
       ...(mode !== MODES.triangles && { mode }),
