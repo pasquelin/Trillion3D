@@ -25,7 +25,8 @@ export const RAGDOLL_ROLES: readonly RagdollRole[] = [
 ]
 
 /** How a ragdoll moves (`Ragdoll.mode`): its parts follow the animation, kinematic, pushing what
- *  they meet; they are driven toward it, simulated, and react to hits; or they are a plain ragdoll. */
+ *  they meet; they are driven toward it, simulated, and react to hits; or they are a plain ragdoll.
+ */
 export type RagdollMode = 'animated' | 'active' | 'limp'
 export const RAGDOLL_MODES: readonly RagdollMode[] = ['animated', 'active', 'limp']
 

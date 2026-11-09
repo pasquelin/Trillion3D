@@ -21,16 +21,17 @@ export interface SessionRagdolls {
   ): boolean
   /** A tick's ragdoll states, after `steps` fixed steps; whether one moved. */
   receive(records: TickRecords | null, steps: number): boolean
-  /** The worker refused or lost the bodies of these engine ids: a ragdoll of theirs is made again. */
+  /** The worker refused or lost the bodies of these engine ids: a ragdoll of theirs is made again.
+   */
   refused(ids: readonly number[]): void
   /** Every ragdoll let go of, its bones given back to the animation (the physics stops). */
   clear(): void
 }
 
 /**
- * Where a session finds its ragdolls: the ragdoll family, once it loaded (`../ragdoll/ragdollCode.ts`),
- * sets how they are made. Until a page asks for a ragdoll it stays `null`: a session makes none,
- * and its frames run nothing for them.
+ * Where a session finds its ragdolls: the ragdoll family, once it loaded
+ * (`../ragdoll/ragdollCode.ts`), sets how they are made. Until a page asks for a ragdoll it stays
+ * `null`: a session makes none, and its frames run nothing for them.
  */
 export const ragdollSessions: { make: ((c: SessionParts) => SessionRagdolls) | null } = {
   make: null,

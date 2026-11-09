@@ -46,7 +46,8 @@ export interface RagdollPartControl {
    *  simulated below a bone. @defaultValue 1 */
   blend: number
   /** Where its body stands in the world now, at the frame's time — the animation's place for an
-   *  `'animated'` ragdoll —: its bone's frame without its scale. Read only, rewritten each frame. */
+   *  `'animated'` ragdoll —: its bone's frame without its scale. Read only, rewritten each frame.
+   */
   readonly position: Readonly<Vector3>
   readonly quaternion: Readonly<Quaternion>
 }
