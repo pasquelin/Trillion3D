@@ -19,3 +19,4 @@ Parts:
 - [Toon shading](material-graph/toon-shading.md)
 - [Single-layer water](material-graph/single-layer-water.md)
 - [World position offset](material-graph/world-position-offset.md)
+- [Functions, instances, collections and previews](material-graph/functions-and-instances.md): one compile a program, calls flattened, instances sharing their parent's program

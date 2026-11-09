@@ -89,6 +89,10 @@ export type {
 } from '../../sdk-browser/src/materials/graph/graphCost.ts'
 export { material } from '../../sdk-browser/src/api/materialFamily.ts'
 export type { GraphCalls } from '../../sdk-browser/src/api/materialFamily.ts'
+export type {
+  GraphNodePreview,
+  GraphNodePreviewOptions,
+} from '../../sdk-browser/src/materials/graph/preview/previewRun.ts'
 export type { GraphProblem } from '../../sdk-browser/src/materials/graph/graphCheck.ts'
 export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/graphCode.ts'
 export type {

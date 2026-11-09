@@ -41,6 +41,7 @@ import {
   isInternalOutput,
 } from './program.ts'
 import { mergeUses, noUses, type Derivatives, type SampleRead, type Uses } from './state.ts'
+import { compileOnce } from './compileOnce.ts'
 
 /** What the host gives to compile a graph. */
 export interface CompileOptions {
@@ -171,11 +172,16 @@ function readsOf(outputs: readonly CompiledOutput[]) {
 /**
  * Compiles the wired outputs of `graph` that its domain reads (an output the surface does not read
  * under its blend — opacity opaque, the mask unmasked — takes its fallback and is not compiled)
- * into one function each. The graph is checked first (`validateGraph`); a type error, a node that
- * has no value in the domain or an output the domain does not read is an `INVALID_MATERIAL` error
- * naming the node.
+ * into one function each, once for each program text and options (`compileOnce`: an instance, a
+ * copy or a graph its calls flattened share it). The graph is checked first (`validateGraph`); a
+ * type error, a node that has no value in the domain or an output the domain does not read is an
+ * `INVALID_MATERIAL` error naming the node.
  */
-export function compileGraph(graph: MaterialGraph, options: CompileOptions): CompiledGraph {
+export const compileGraph = (graph: MaterialGraph, options: CompileOptions): CompiledGraph =>
+  compileOnce(graph, options, compileFlat)
+
+/** `compileGraph` of a graph that calls no function. */
+function compileFlat(graph: MaterialGraph, options: CompileOptions): CompiledGraph {
   const c = compilationOf(graph, options)
   const { domain, outputs, slots } = c
   const blend = options.blend ?? 'opaque'

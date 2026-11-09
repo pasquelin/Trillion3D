@@ -48,6 +48,8 @@ export type {
   TrackBinding,
   TrackKind,
 } from '../../sdk-core/src/world/animation/clip.ts'
+export { ParameterCollection } from '../../sdk-core/src/world/material/graph/collections.ts'
+export type { CollectionValue } from '../../sdk-core/src/world/material/graph/collections.ts'
 export { Color } from '../../sdk-core/src/world/math/color.ts'
 export { Curve, Path, Shape, SplineCurve } from '../../sdk-core/src/world/math/curves.ts'
 export { DepthOfField } from '../../sdk-core/src/world/effect/depthOfField.ts'
@@ -58,6 +60,13 @@ export { Euler } from '../../sdk-core/src/world/math/euler.ts'
 export type { EulerLike, XYZSink, XYZWLike, XYZWSink } from '../../sdk-core/src/world/math/likes.ts'
 export type { ExtrudeOptions } from '../../sdk-core/src/world/geometry/shape.ts'
 export { Frustum, Plane, Ray, Sphere, Triangle } from '../../sdk-core/src/world/math/volumes.ts'
+export { MaterialFunction } from '../../sdk-core/src/world/material/graph/functions.ts'
+export type {
+  FunctionData,
+  FunctionInputOptions,
+  FunctionInputType,
+  FunctionOutput,
+} from '../../sdk-core/src/world/material/graph/functions.ts'
 export { geometry } from '../../sdk-core/src/world/geometry/index.ts'
 export { Geometry } from '../../sdk-core/src/world/geometry/geometry.ts'
 export type {
@@ -65,6 +74,7 @@ export type {
   GraphNode,
   ParameterValue,
 } from '../../sdk-core/src/world/material/graph/graph.ts'
+export { GraphInstance } from '../../sdk-core/src/world/material/graph/instance.ts'
 export { Group, Object3D } from '../../sdk-core/src/world/object/object3d.ts'
 export { InstancedMesh } from '../../sdk-core/src/world/object/instancedMesh.ts'
 export type { InstancedModel, InstancesOptions } from '../../sdk-core/src/world/object/instances.ts'
@@ -73,6 +83,7 @@ export { light, Light } from '../../sdk-core/src/world/light/light.ts'
 export type { LightParameters } from '../../sdk-core/src/world/light/lightParameters.ts'
 export { Material } from '../../sdk-core/src/world/material/material.ts'
 export { MaterialGraph } from '../../sdk-core/src/world/material/graph/api.ts'
+export type { MaterialInstance } from '../../sdk-core/src/world/material/materialInstance.ts'
 export type { MaterialParameters } from '../../sdk-core/src/world/material/materialParameters.ts'
 export { math } from '../../sdk-core/src/world/math/index.ts'
 export { Matrix3 } from '../../sdk-core/src/world/math/matrix3.ts'

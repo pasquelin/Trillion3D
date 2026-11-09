@@ -153,13 +153,35 @@ export const NODE_SPECS = {
   }),
   desaturation: spec(['input', 'fraction'], ['input'], { luminance: [...SRGB_LUMINANCE] }),
   contrast: spec(['input', 'amount', 'pivot'], ['input'], { constAmount: 1, constPivot: 0.5 }),
+  // A call of a material function and its inputs: `functions.ts`. Its inputs are the function's.
+  call: spec([], [], { function: '', outputs: 1 }),
+  functionInput: spec(['preview'], [], {
+    name: '',
+    type: 'f3',
+    value: [0, 0, 0, 0],
+    usePreviewValueAsDefault: false,
+    called: false,
+  }),
+  // A parameter of a parameter collection: `collections.ts`.
+  collectionParameter: spec([], [], { collection: '', name: '', value: [0] }),
 } satisfies Record<string, NodeSpec>
 
 /** The kinds of node a material graph holds: the kinds of `NODE_SPECS`. */
 export type NodeKind = keyof typeof NODE_SPECS
 
-/** The component masks of the outputs of a node: a constant's whole value then its channels. */
+/** The outputs a call names: a whole count up to `CALL_OUTPUTS`, none for anything else. */
+const CALL_OUTPUTS = 256
+const callOutputs = (count: NodeProp) =>
+  Number.isInteger(count) && (count as number) >= 0 && (count as number) <= CALL_OUTPUTS
+    ? (count as number)
+    : 0
+
+/** The component masks of the outputs of a node: a constant's whole value then its channels, a
+ *  call's every output whole, a collection's vector as a vector parameter's. */
 export function outputMasks(kind: NodeKind, props: Readonly<Record<string, NodeProp>>) {
+  if (kind === 'call') return Array.from({ length: callOutputs(props.outputs) }, () => '')
+  if (kind === 'collectionParameter')
+    return (props.value as readonly number[]).length === 1 ? [''] : COLOUR
   if (kind !== 'constant') return NODE_SPECS[kind].outputs
   const width = (props.value as readonly number[]).length
   const whole = 'rgba'.slice(0, Math.max(width, 1))

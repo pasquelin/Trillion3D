@@ -35,7 +35,12 @@ export const fakeBatch = (
     },
     entry: {
       id: fields.id ?? 'stone',
-      material: { graph: fields.nodes && { nodes: fields.nodes.map((kind) => ({ kind })) } },
+      material: {
+        graph: fields.nodes && {
+          nodes: fields.nodes.map((kind) => ({ kind })),
+          functions: new Map(),
+        },
+      },
     },
     twoSided: !!fields.twoSided,
     rows: {},

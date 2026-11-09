@@ -195,6 +195,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // keys (CharacterArmSettings, CharacterControlInput), browser only.
   // The page's `material` checks and costs a graph by the calls it adds to the matter's
   // (GraphCalls, GraphBudget, GraphCost, GraphStageCost, GraphProblem, GraphReadingOptions).
+  // A material's instance, a graph's material functions and parameter collections are public
+  // (GraphInstance, MaterialInstance, MaterialFunction, FunctionData, FunctionInputOptions,
+  // FunctionInputType, FunctionOutput, ParameterCollection, CollectionValue), and a node's preview
+  // names its options and its pixels (GraphNodePreviewOptions, GraphNodePreview).
   // The guides an object adds and the transform handles' colours name their options
   // (GuideAddOptions, TransformColours), and the HLOD cell a hit lies in, the one a world's
   // diagnostic describes and the one a partition's frame shows are named (HlodHit, HlodCellInfo,
@@ -207,7 +211,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // the world's options, its settings, the sky and the material graph (WORLD_OPTIONS_SCHEMA,
   // WORLD_SETTINGS_SCHEMA, WorldSettingSchema, SKY_SCHEMA, MATERIAL_GRAPH_SCHEMA,
   // MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema).
-  assert.equal(inventory.exports.length, 989)
+  assert.equal(inventory.exports.length, 1000)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

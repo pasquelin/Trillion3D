@@ -21,6 +21,7 @@ import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import type { Merged } from './merged.ts'
 import type { Waiting } from './waiting.ts'
 import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
+import { holdsNode } from '../../../../../sdk-core/src/world/material/graph/flatten.ts'
 
 /** A cell of a group: its placements, when it last changed and its version, its merge. */
 export type Cell = {
@@ -76,8 +77,10 @@ const layoutOf = ({ drawn }: RootTriangles) =>
 
 /** Whether the material of `batch` reads where its object stands (`objectPosition`): a merged mesh
  *  stands at its cell's origin, not where each placement does. */
-const readsObject = (batch: Batch) =>
-  !!batch.entry.material.graph?.nodes.some((node) => node.kind === 'objectPosition')
+const readsObject = (batch: Batch) => {
+  const graph = batch.entry.material.graph
+  return !!graph && holdsNode(graph, 'objectPosition')
+}
 
 /** The switches that keep a mesh apart (`assemblyGroup`). */
 const OWN_SWITCHES = [

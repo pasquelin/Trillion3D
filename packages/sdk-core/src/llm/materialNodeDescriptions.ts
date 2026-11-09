@@ -2,6 +2,8 @@
 //   packages/sdk-core/src/world/material/graph/wired.ts
 //   packages/sdk-core/src/world/material/graph/math.ts
 //   packages/sdk-core/src/world/material/graph/inputs.ts
+//   packages/sdk-core/src/world/material/graph/calls.ts
+//   packages/sdk-core/src/world/material/graph/functions.ts
 // Edit the source, then run `pnpm run generate:shared-rules`.
 import type { NodeKind } from '../world/material/graph/nodeSpecs.ts'
 
@@ -82,4 +84,9 @@ export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
     "`input`, a colour of three components or a scalar, towards the grey of its luminance by `fraction` (a colour of three components; with no `fraction`, the grey itself, a scalar); `luminance` weighs the channels (the sRGB working space's by default).",
   contrast:
     '`input` spread away from `pivot` (0.5) by `amount` (1): `(input - pivot) × amount + pivot`.',
+  call: 'Calls `fn` with `inputs` wired to its inputs by name; returns the wire of each of its outputs, by name. An input not wired takes what the function says (`FunctionInputOptions`).',
+  functionInput:
+    "An input of the function named `name` (Unreal's Function Input): what a call wires to it, cast to its type, or its preview (`FunctionInputOptions`).",
+  collectionParameter:
+    'The parameter `name` of the parameter collection `collection` (`collections.ts`): a scalar or a vector as the collection holds it, the value it holds now its default.',
 }
