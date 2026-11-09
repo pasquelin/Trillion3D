@@ -123,6 +123,11 @@ while it holds its default: a bit of a record the pass reads already, never a pe
 - **`affectIndirectLighting`** (boolean, `true`): `false` gives it no card in the surface cache
   (`bAffectDynamicIndirectLighting`): it bounces no light and gives none, and a ray that meets it
   in the distance fields reads it dark. It still stops the rays while it is in the fields.
+- **`editorHelper`** (boolean, `false`): an editor's mark — a lamp's or camera's body —, as Unreal's
+  visualization components: `true` writes `castShadow`, `affectIndirectLighting`,
+  `visibleInReflections`, `visibleInRayTracing` and `affectDistanceFieldLighting` `false` on the
+  node and its subtree, `false` writes them back to their defaults; read, whether the node holds
+  them all so. The views still draw it and `world.raycast` meets it.
 - **`maxDrawDistance`** (metres, `0`): past this distance from the eye to its bounds the object is
   not drawn, cast nor traced (`LDMaxDrawDistance`), scaled by `cutViewDistanceScale` as a compiled
   object's `drawDistance.max`; each instance of an instanced mesh is tested at its centre, and

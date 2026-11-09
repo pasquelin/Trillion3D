@@ -22,11 +22,17 @@ marks.remove()
 - `foreground: true` (on `add`, `lines`, `points`) draws a guide over the whole image, hidden by no
   part of the scene, as Unreal draws its editor's gizmos (`SDPG_Foreground`): a pass of its own
   after the scene's guides, the foreground's guides hiding one another by a depth of their own at
-  the display's size, made while one is shown.
+  the view's display size, made while one is shown, a view's own. Faces of a `transparent`
+  material are blended at its `opacity` after the opaque ones, hidden by those in front.
+- `camera` (on `add`, `lines`, `points`) draws a guide in the views that look through that camera
+  alone — the world's own for its main view, a view's (`world.addView`) for that view —, as each
+  Unreal viewport draws its own widget; every view draws it unset. Packed apart, it draws again the
+  views of that camera alone when it changes; a transform control draws its handles so.
 - Each call returns a handle: `setVisible(on)`, `setTransform(matrix)` (sixteen column-major numbers
   or a matrix), `remove()`; `world.guides.clear()` removes all. Re-placing a guide at its pose
   changes nothing, so a still view stays held.
 - At most `GUIDE_VERTEX_CEILING` (65,536) vertices a world, hidden included; beyond throws
   `GUIDE_CEILING`, adds nothing. `world.guides.vertexCount` reads what is held.
 - No guide shown: pass neither built nor encoded. Positions are packed relative to the first guide
-  in double precision, so a far guide keeps detail. Text labels not drawn.
+  in double precision, so a far guide keeps detail, in place — arrays grown, never reallocated per
+  image — and uploaded once a change. Text labels not drawn.

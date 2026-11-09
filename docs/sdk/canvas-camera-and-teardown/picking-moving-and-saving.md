@@ -13,7 +13,10 @@
   `model.getObjectByName` gives, under that model), not the graph its placements share: walking
   up from `hit.object` reaches the placement drawn there, each placement its own.
 - A line is hit where the ray passes within `lineThreshold` world units (1; 0 never hits lines),
-  `normal` facing the ray; a point is hit on its dot, as wide as its material's `size`.
+  and `linePixels` CSS pixels more of the view at every distance (0; a slope of the ray's way in
+  perspective, a reach in orthographic), as Unreal reads its hit proxies around the pointer: a lamp
+  body's outline taken a few pixels off; `normal` facing the ray; a point is hit on its dot, as wide
+  as its material's `size`.
 - Sprites, hidden objects and `helper` marks are passed by (`{ helpers: true }` meets marks).
   `{ objects }` limits the subtrees, `{ skip }` passes subtrees by, `{ reach }` bounds the distance
   (0 or more, `INVALID_RAYCAST_REACH` else).
@@ -26,8 +29,10 @@
   session (a model loading, the session opening) waits for it and is traced once it is open; a
   world with no session open or on its way (nothing in its scene, an opening that failed), a
   disposed one, or one whose page is hidden (it opens none until shown) resolves `null`.
-- `canvasRay(camera, canvas, { x, y })`: world ray through a canvas CSS-pixel point (sizeless
-  canvas throws `RAYCAST_NO_VIEW`); `camera.rayThrough(x, y, aspect)`: ray through a picture point.
+- `canvasRay(camera, canvas, { x, y }, out?, viewport?)`: world ray through a canvas CSS-pixel
+  point (sizeless canvas throws `RAYCAST_NO_VIEW`), read in a view's `viewport` rectangle at its
+  shape when given (four views on one canvas); `camera.rayThrough(x, y, aspect)`: ray through a
+  picture point.
 - Exact raycast, on physics collision shapes: [PHYSICS.md](../../PHYSICS.md#exact-raycast).
 - An orthographic camera made with `fitAspect: true` takes its width from the canvas.
 
@@ -47,13 +52,23 @@ step.
   `center`, `active`); a share or a flag that is none is refused (`INVALID_TRANSFORM_HANDLES`).
   Unreal's look by default; as three.js draws them, if asked: each axis's arrow and scale arm on
   its negative side too (`bothSides`), plane squares in scale mode, clear of the centre cube,
-  scaling along their two axes (`scalePlanes`). Drawn as guides of the foreground
-  (`world.guides`), never in the scene: whole over the image, an arrow inside a wall included, as
-  Unreal's widget.
+  scaling along their two axes (`scalePlanes`); plane squares and centre translucent
+  (`planeOpacity`, `centerOpacity`, three.js's 0.5 and 0.25; opaque while lit); shafts as lines
+  `stemWidth` CSS pixels wide; in rotate mode, a ring facing the camera that turns freely (`xyz`,
+  Unreal's arcball) and an outer one half as large again that turns about the view's axis
+  (`screen`; `screenRings`, colour `colors.screen`), each axis ring as its half facing the eye,
+  whole while the view looks down its axis (`halfRings`); an octahedron at the centre that moves
+  on the plane facing the view (`centerMove`). Drawn as guides of the foreground (`world.guides`),
+  never in the scene: whole over the image, an arrow inside a wall included, as Unreal's widget.
 - The handle under the pointer is picked on the handles alone, at once, and lit (`active`), a
-  plane square with the two axes it moves along; a press on one takes it before the camera
-  controller hears it, whatever of the world stands in front, as Unreal's widget wins before the
-  world. A touch picks at its press.
+  plane square with the two axes it moves along; met by none, the handle nearest the pointer
+  within `pickTolerance` CSS pixels (5, Unreal's hit proxy size; 0 under the pointer alone). A press
+  on one takes it before the camera controller hears it, whatever of the world stands in front, as
+  Unreal's widget wins before the world. A touch picks at its press.
+- The handles are sized and drawn for the host's camera alone, in the views that look through it,
+  and the pointer is read in the host's `viewport` rectangle (a `WorldView`'s, `world.viewport`):
+  four views on one canvas each carry a control of their own, as each Unreal viewport draws its own
+  widget; a press outside the rectangle is left to the view there.
 - In an orthographic view, the axis pointing at the camera is not drawn, nor the rings and plane
   squares seen edge on.
 - A drag writes the local pose through the parents; the centre cube scales uniformly, by e per
