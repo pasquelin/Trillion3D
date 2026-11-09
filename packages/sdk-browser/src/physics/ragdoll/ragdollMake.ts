@@ -97,8 +97,11 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
 export function dropMade({ bodies }: RagdollParts, ids: Ids, made: Made) {
   for (const engine of made.engines) bodies.release(engine & BODY_INDEX)
   ids.release(made.id)
-  made.pose.read()
-  made.pose.restore()
+  // A model destroyed has no bone to give back.
+  if (made.ragdoll.model._alive) {
+    made.pose.read()
+    made.pose.restore()
+  }
   const { ragdoll } = made
   ragdoll._session = null
   ragdoll._demoted = false

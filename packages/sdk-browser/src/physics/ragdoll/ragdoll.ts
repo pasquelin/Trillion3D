@@ -80,6 +80,12 @@ function capsuleDistance(part: RagdollPart, at: PartControl, scale: number, poin
   return offset.sub(axis.multiplyScalar(along)).length() - part.radius * scale
 }
 
+/** Whether `model`'s skeleton has a bone of a rank. */
+function hasBoneOf(model: LoadedModel) {
+  const ranks = new Set(model.skeleton.bones.map(({ index }) => index))
+  return (rank: number) => ranks.has(rank)
+}
+
 /** A model's ragdoll (`Ragdoll`). */
 export class RagdollHandle implements Ragdoll {
   readonly parts: readonly PartControl[]
@@ -113,7 +119,7 @@ export class RagdollHandle implements Ragdoll {
   constructor(model: LoadedModel, asset: RagdollAsset, collision: CollisionOptions) {
     this.model = model
     this.collision = collision
-    checkRagdollAsset(asset, Math.max(-1, ...model.skeleton.bones.map(({ index }) => index)) + 1)
+    checkRagdollAsset(asset, hasBoneOf(model))
     this.#asset = Object.freeze({ parts: Object.freeze([...asset.parts]) })
     const count = asset.parts.length
     this._strengths = new Float32Array(count).fill(RAGDOLL_CONTROLS.partStrength.default)
@@ -201,7 +207,7 @@ export class RagdollHandle implements Ragdoll {
   setPart(index: number, part: Partial<RagdollPart>) {
     if (!this.#asset.parts[index]) throw new RangeError(`A ragdoll has no part ${index}.`)
     const parts = this.#asset.parts.map((p, k) => (k === index ? { ...p, ...part } : p))
-    checkRagdollAsset({ parts }, Math.max(-1, ...this.model.skeleton.bones.map((b) => b.index)) + 1)
+    checkRagdollAsset({ parts }, hasBoneOf(this.model))
     this.#asset = Object.freeze({ parts: Object.freeze(parts) })
     this._remade()
   }

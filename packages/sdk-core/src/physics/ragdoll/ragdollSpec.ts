@@ -69,11 +69,12 @@ const finite = (values: readonly number[]) => values.every(Number.isFinite)
 const length = (v: readonly number[]) =>
   v.length === 4 ? hypot4(v[0], v[1], v[2], v[3]) : length3(v[0], v[1], v[2])
 
-/** Why `part`, the `index`-th of an asset for a skeleton of `bones` bones, stands nowhere: its
+/** Why `part`, the `index`-th of an asset for a skeleton that has the bones `hasBone` says, stands
+ *  nowhere: its
  *  bone, its parent, its role, its side; `null` when it stands. */
-function placeFault(part: RagdollPart, index: number, bones: number) {
-  if (!Number.isInteger(part.bone) || part.bone < 0 || part.bone >= bones)
-    return `bone ${part.bone} is not a bone of the skeleton's ${bones}`
+function placeFault(part: RagdollPart, index: number, hasBone: (rank: number) => boolean) {
+  if (!Number.isInteger(part.bone) || !hasBone(part.bone))
+    return `bone ${part.bone} is none of its skeleton's`
   if (index === 0 && part.parent !== -1) return 'the first part is the root: its parent is -1'
   if (index > 0 && !(Number.isInteger(part.parent) && part.parent >= 0 && part.parent < index))
     return 'its parent is the rank of a part before it'
@@ -110,15 +111,16 @@ function frameFault({ center, rotation, joint }: RagdollPart) {
     : null
 }
 
-/** Throws `RangeError` on an asset no ragdoll can be made of, for a skeleton of `bones` bones:
+/** Throws `RangeError` on an asset no ragdoll can be made of, for a skeleton that has the bones
+ *  `hasBone` says, by rank:
  *  no part, a part out of order, a bone the skeleton lacks or two parts on one bone, a field out of
  *  its bounds (`RAGDOLL_PART_BOUNDS`). */
-export function checkRagdollAsset(asset: RagdollAsset, bones: number) {
+export function checkRagdollAsset(asset: RagdollAsset, hasBone: (rank: number) => boolean) {
   if (!asset.parts.length) throw new RangeError('A ragdoll: one part or more.')
   const seen = new Set<number>()
   asset.parts.forEach((part, index) => {
     const fault =
-      placeFault(part, index, bones) ??
+      placeFault(part, index, hasBone) ??
       boundFault(part) ??
       frameFault(part) ??
       (seen.has(part.bone) ? 'another part moves its bone' : null)
