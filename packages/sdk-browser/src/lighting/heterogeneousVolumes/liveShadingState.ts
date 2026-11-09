@@ -11,7 +11,7 @@ import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import { type CompiledGraph, compileGraph } from '../../materials/graph/compile.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
-import { SHADOW_TILE_POOL_WGSL, colorSampleWgsl } from '../../materials/virtual/wgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { createVolumeImage } from './liveShadingGpu.ts'
 import {
   HV_FORMAT,
@@ -287,7 +287,7 @@ export function compiledOf(volume: ResolvedHeterogeneousVolume): CompiledGraph |
   if (!volume.graph) return undefined
   const made = compileKept(volume.graph, 'heterogeneous', () => {
     const compiled = compileGraph(volume.graph!, {
-      sample: colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
+      sample: SHADOW_COLOR_SAMPLE_WGSL,
       derivatives: 'neighbours',
       named: true,
     })

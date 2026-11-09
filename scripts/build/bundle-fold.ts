@@ -34,6 +34,7 @@ export const FAMILY_MODULES = {
   gltfExport: ['sdk-browser/src/session/saved/gltf/export.js'],
   browserCompiler: ['sdk-browser/src/compiler/pageCompile.js'],
   materialGraph: ['sdk-browser/src/materials/graph/graphCode.js'],
+  graphPreview: ['sdk-browser/src/materials/graph/preview/previewRun.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

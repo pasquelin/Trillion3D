@@ -33,6 +33,20 @@ function asks(value: unknown) {
   return held?.isColor === true && (held.r !== 1 || held.g !== 1 || held.b !== 1)
 }
 
-/** The parameters `material` holds that no surface draws, each with why. */
-export const notDrawnOf = (material: Material) =>
-  Object.entries(NOT_DRAWN).filter(([name]) => asks(material[name]))
+/** Each parameter no surface draws and why, made once: a write reads them, it makes none. */
+const ENTRIES = Object.entries(NOT_DRAWN)
+
+/** Tells `say` each parameter `material` holds that no surface draws and `said` does not hold yet,
+ *  with why, and adds it to `said`: nothing made, and nothing read once `said` holds them all. */
+export function sayNotDrawnOnce(
+  material: Material,
+  said: Set<string>,
+  say: (parameter: string, reason: string) => void,
+) {
+  if (said.size === ENTRIES.length) return
+  for (const [parameter, reason] of ENTRIES)
+    if (!said.has(parameter) && asks(material[parameter])) {
+      said.add(parameter)
+      say(parameter, reason)
+    }
+}

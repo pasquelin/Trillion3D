@@ -1,11 +1,7 @@
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
-import {
-  SHADOW_TILE_POOL_WGSL,
-  colorSampleWgsl,
-  tileDeclarations,
-} from '../../materials/virtual/wgsl.ts'
+import { tileDeclarations, SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { MAP_BINDINGS, MAP_SAMPLER_BINDING } from './mapBindings.ts'
 
 /** What an atlas texel holds: the grey of the colour, or the colour. */
@@ -22,9 +18,6 @@ export const packSlotColour = (
      ? 'let grey=sqrt(max(dot(colour,vec3f(0.3333)),0.0));\n return bitcast<vec4u>(vec4f(grey,grey,grey,0.0));'
      : 'return bitcast<vec4u>(vec4f(sqrt(max(colour,vec3f(0.0))),0.0));'
  }`
-
-/** The colour atlas read at the pass's own footprint: no level offset, as the shadow passes read it. */
-export const COLOR_SAMPLE = colorSampleWgsl(SHADOW_TILE_POOL_WGSL)
 
 /**
  * The program that draws one slot of the atlas: the colour the material gives (`given.colour`, its
@@ -49,5 +42,5 @@ ${mapped ? `${tileDeclarations(MAP_BINDINGS, 'color')}\n@group(0) @binding(${MAP
  ${mapped ? 'let texelStep=1.0/(size-1.0);\n given_colour*=colorSample(given.map,uv,vec2f(texelStep,0.0),vec2f(0.0,texelStep),true).rgb;' : ''}
  ${packSlotColour(format, 'given_colour')}
 }`,
-    [FULLSCREEN_VERTEX, ...(mapped ? [COLOR_SAMPLE] : [])],
+    [FULLSCREEN_VERTEX, ...(mapped ? [SHADOW_COLOR_SAMPLE_WGSL] : [])],
   )

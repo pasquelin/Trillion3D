@@ -6,11 +6,17 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { collectionSlot } from '../../../../sdk-core/src/world/material/graph/collections.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { materialKey } from '../../session/world/repaint.ts'
-import { COLOR_SAMPLE_WGSL, SHADOW_TILE_POOL_WGSL, colorSampleWgsl } from '../virtual/wgsl.ts'
+import {
+  COLOR_SAMPLE_WGSL,
+  SHADOW_COLOR_SAMPLE_WGSL,
+  SHADOW_TILE_POOL_WGSL,
+  colorSampleWgsl,
+} from '../virtual/wgsl.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph } from './compile.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { graphCompiles } from './compileOnce.ts'
+import { compileKept, isRefusal } from './kept.ts'
 import { graphClassKey } from './surfaceClasses.ts'
 import { isProgram, programOf, type SurfaceProgram } from './surfaceProgram.ts'
 
@@ -87,17 +93,38 @@ test('what changes a compile is another program: the blend a graph is read under
   assert.equal(read('opaque'), opaque, 'asked again: the same')
 })
 
-test('the atlas read a pass compiles with is another program, one of the same declarations the same', () => {
+test('the atlas read a pass compiles with is another program, the same declaration the same', () => {
   const g = material.graph('volume')
   g.output('emissive', g.channel(g.textureSample(new Texture()), 'rgb'))
   const read = (sample: typeof COLOR_SAMPLE_WGSL) =>
     compileGraph(g, { sample, derivatives: 'neighbours', named: true })
   const camera = read(COLOR_SAMPLE_WGSL)
-  const shadow = read(colorSampleWgsl(SHADOW_TILE_POOL_WGSL))
+  const shadow = read(SHADOW_COLOR_SAMPLE_WGSL)
   assert.notEqual(shadow, camera, 'the shadow pool’s read')
   assert.match(wgslModule(camera.wgsl), /uni\.mipBias/, 'the camera’s level offset')
   assert.doesNotMatch(wgslModule(shadow.wgsl), /uni\.mipBias/, 'none in the shadow’s')
-  assert.equal(read(colorSampleWgsl(SHADOW_TILE_POOL_WGSL)), shadow, 'a read made again: the same')
+  const compiles = graphCompiles()
+  assert.equal(read(SHADOW_COLOR_SAMPLE_WGSL), shadow, 'the declaration again: the same')
+  assert.equal(graphCompiles(), compiles, 'compiled once')
+  // A declaration made again is another object: its own program, never one served for another.
+  const again = read(colorSampleWgsl(SHADOW_TILE_POOL_WGSL))
+  assert.notEqual(again, shadow)
+  assert.equal(again.key, shadow.key, 'of the same text')
+})
+
+test('a refusal is thrown as it comes, kept by none: the pass that asked keeps it for the shape', () => {
+  const g = material.graph('surface')
+  g.output('baseColor', g.sqrt(g.constant(-1)))
+  const read = () => compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' })
+  const compiles = graphCompiles()
+  assert.throws(read, /sqrt of -1 has no finite value/)
+  assert.throws(read, /sqrt of -1 has no finite value/, 'refused again')
+  assert.equal(graphCompiles(), compiles + 2, 'compiled at each ask')
+  const kept = (): unknown => compileKept(g, 'test', read, false)
+  const first = kept()
+  assert.ok(isRefusal(first))
+  assert.equal(kept(), first, 'the pass keeps its answer')
+  assert.equal(graphCompiles(), compiles + 3)
 })
 
 test('a world holds one entry for an instance that writes nothing over its parent, one of its own for one that does', () => {

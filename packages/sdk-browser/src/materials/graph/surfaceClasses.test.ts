@@ -15,6 +15,9 @@ import {
 import { disposeVis } from '../../frame/io/drops.ts'
 import { settledRt } from '../../frame/loop/hold.fixture.ts'
 import { createWebgpuVisState } from '../../frame/backend/state/vis.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { sessionHandle } from '../../gpu/core/sessionHandle.ts'
+import { buildComputePipeline } from '../../lighting/deferred/fullscreen.ts'
 
 /** A stand-in for the program of `name`: the classes read only its text (`compiled.key`). */
 const program = (name: string) => ({ compiled: { key: name } }) as unknown as SurfaceProgram
@@ -71,4 +74,27 @@ test("a world's end gives back the keys of the classes it alone wore", () => {
   disposeVis(ended as never)
   assert.ok(released(), 'its world gone: released')
   forgetGraphClassWearer(other)
+})
+
+test("a class whose key another class takes lets its device's pipelines go", async () => {
+  const { device, computePipelines } = fakeDevice()
+  const { device: handle } = sessionHandle(device, '@t3d:classes')
+  const code = '@compute @workgroup_size(1) fn main() {}'
+  const describe = () => ({
+    layout: 'auto' as const,
+    compute: { module: handle.createShaderModule({ code }), entryPoint: 'main' },
+  })
+  const key = graphClassKey(program('a class edited away'), 8)!
+  const made = graphClassOf(key)!
+  await buildComputePipeline(handle, describe(), made)
+  await buildComputePipeline(handle, describe(), made)
+  assert.equal(computePipelines.length, 1, 'kept while the class stands')
+  const wearer = {}
+  censuses(wearer, [])
+  for (let at = 0; graphClassOf(key) === made && at < 64; at++)
+    releaseGraphClasses([graphClassKey(program(`an edit, ${at}`), 8)!], wearer)
+  assert.notEqual(graphClassOf(key), made, 'its key taken by another class')
+  await buildComputePipeline(handle, describe(), made)
+  assert.equal(computePipelines.length, 2, 'its pipeline let go: compiled again')
+  forgetGraphClassWearer(wearer)
 })

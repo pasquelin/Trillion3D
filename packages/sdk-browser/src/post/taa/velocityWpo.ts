@@ -1,12 +1,12 @@
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
-import { colorSampleWgsl, SHADOW_TILE_POOL_WGSL } from '../../materials/virtual/wgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { VELOCITY_INPUT_BINDINGS as AT } from './nearestSurfaceWgsl.ts'
 import { VELOCITY_ATLAS } from './inputs.ts'
 
 /** The texture reads of an offset in the velocity passes: the colour atlas at no level bias, the
  *  passes having no view uniform of the visibility passes' kind. */
-const VELOCITY_SAMPLE = colorSampleWgsl(SHADOW_TILE_POOL_WGSL)
+const VELOCITY_SAMPLE = SHADOW_COLOR_SAMPLE_WGSL
 
 /**
  * The offsets the velocity passes hold: those the session's surfaces wear (`GraphRasters.offsets`),

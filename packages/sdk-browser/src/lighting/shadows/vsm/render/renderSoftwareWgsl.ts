@@ -61,10 +61,10 @@ import {
 import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'
 import { FLAG_MASK } from '../../../../visibility/types.ts'
 import {
-  colorSampleWgsl,
   maskAlphaWgsl,
   materialDeclarations,
   SHADOW_TILE_POOL_WGSL,
+  SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../../materials/virtual/wgsl.ts'
 import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
@@ -260,7 +260,7 @@ ${softwareDeclarations(native)}${softwarePixelAndKernels(masks, wpo, subgroups, 
       VSM_CONSTANTS_WGSL,
       VSM_PAGE_ADDRESS_WGSL,
       SHADOW_TILE_POOL_WGSL,
-      colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
+      SHADOW_COLOR_SAMPLE_WGSL,
       maskKeepWgsl(maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL), masks),
       maskUvWgsl(VIS_BINDINGS.normals),
       vsmBindingsWgsl(1, vsmSoftwareSpecs(native, merged, overdraw), layout),

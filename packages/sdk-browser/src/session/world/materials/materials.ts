@@ -4,8 +4,15 @@ import type { AlphaChange } from '../../../placement/engineSceneUpdates.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import { surfaceVariant } from '../../../geometry/pages/surfaceVariant.ts'
 import { hostSurface, RANK_READINGS, type SurfaceReading } from './surface.ts'
-import { materialKey, repaint, repaintSurfaces, type Refresh } from '../repaint.ts'
-import { notDrawnOf } from './notDrawn.ts'
+import {
+  materialKey,
+  repaint,
+  repaintSurfaces,
+  writeGraphValues,
+  type Refresh,
+} from '../repaint.ts'
+import { sayNotDrawnOnce } from './notDrawn.ts'
+import { heldMaterialCopy } from '../../../../../sdk-core/src/world/material/materialInstance.ts'
 import { domainNotDrawnOf } from './domainNotDrawn.ts'
 import { graphReadsVertexColor } from '../../../../../sdk-core/src/world/material/graph/vertexColorRead.ts'
 
@@ -93,6 +100,7 @@ export function createWorldMaterials(
     counts: { duplicates: 0 },
     ids: 0,
     said: new Set(),
+    domainsSaid: new Set(),
     notDrawn,
     domainNotDrawn,
   }
@@ -100,6 +108,13 @@ export function createWorldMaterials(
   return {
     counts: state.counts,
     entryOf: (material: Material): MaterialEntry => entryOf(state, material),
+    /** Writes the values of `material`'s graph into its entry in place, when they alone moved
+     *  (`writeValues`): false where it must be read again (`entryOf`). */
+    writeValues: (material: Material) => writeValues(state, material),
+    /** Whether an entry was repainted since the last take (`takeRepainted`). */
+    get repaintPending() {
+      return repainted.size > 0
+    },
     /** The surface `entry` is worn as by the triangles `drawn` (`surfaceFor`). */
     surfaceOf: (entry: MaterialEntry, drawn: DrawnReading, twoSided: boolean) =>
       surfaceFor(entry, drawn, twoSided),
@@ -150,26 +165,24 @@ export type MaterialsState = {
   repainted: Map<MaterialEntry, Repaint>
   counts: { duplicates: number }
   ids: number
-  /** The parameters no surface draws (`notDrawnOf`) the table has said, and whom it says them to:
-   *  the world's channel, each by name and why. */
+  /** The parameters no surface draws (`sayNotDrawnOnce`) the table has said, and whom it says them
+   *  to: the world's channel, each by name and why. */
   said: Set<string>
   notDrawn: (parameter: string, reason: string) => void
-  /** Whom a material of a domain no surface draws is said to (`domainNotDrawnOf`), its domain in
-   *  `said` once said. */
+  /** The domains no surface draws (`domainNotDrawnOf`) the table has said, and whom it says them
+   *  to. */
+  domainsSaid: Set<string>
   domainNotDrawn: (domain: string, reason: string) => void
 }
 
-/** Says each parameter `material` holds that no surface draws, once a table. */
-function sayNotDrawn({ said, notDrawn, domainNotDrawn }: MaterialsState, material: Material) {
-  for (const [parameter, reason] of notDrawnOf(material))
-    if (!said.has(parameter)) {
-      said.add(parameter)
-      notDrawn(parameter, reason)
-    }
+/** Says each parameter `material` holds that no surface draws, and its domain where no surface
+ *  draws it, once a table. */
+function sayNotDrawn(state: MaterialsState, material: Material) {
+  sayNotDrawnOnce(material, state.said, state.notDrawn)
   const domain = domainNotDrawnOf(material)
-  if (domain && !said.has(`domain:${domain.domain}`)) {
-    said.add(`domain:${domain.domain}`)
-    domainNotDrawn(domain.domain, domain.reason)
+  if (domain && !state.domainsSaid.has(domain.domain)) {
+    state.domainsSaid.add(domain.domain)
+    state.domainNotDrawn(domain.domain, domain.reason)
   }
 }
 
@@ -191,7 +204,13 @@ function entryOf(state: MaterialsState, material: Material): MaterialEntry {
   if (!entry)
     entries.set(
       key,
-      (entry = { id: state.ids++, key, material: material.clone(), surfaces: [], variants: [] }),
+      (entry = {
+        id: state.ids++,
+        key,
+        material: heldMaterialCopy(material),
+        surfaces: [],
+        variants: [],
+      }),
     )
   else if (last?.entry !== entry) state.counts.duplicates++
   if (last && last.entry !== entry) sources.get(last.entry)?.delete(material)
@@ -199,4 +218,29 @@ function entryOf(state: MaterialsState, material: Material): MaterialEntry {
   sources.set(entry, from.add(material))
   known.set(material, { version: material.version, entry })
   return entry
+}
+
+/**
+ * Writes the values of `material`'s graph into the entry it resolved to, when they alone moved
+ * since it was read (`GraphStore.set`, a parameter collection's write): its program and its layout
+ * are those of the entry, which it alone wears, repainted in place — no key built, nothing said,
+ * no mesh read again. Its key named the values it held: it is let go, so that no other material
+ * resolves to them, and the material's next read keys it again (`repaint`). True once written, or
+ * when another wearer's word already wrote them; false where the material must be read again
+ * (`entryOf`): never read, written otherwise since, or sharing its entry.
+ */
+function writeValues(state: MaterialsState, material: Material) {
+  const { entries, sources, known, repainted } = state
+  const last = known.get(material)
+  if (!last || entries.get(last.entry.key) !== last.entry) return false
+  if (last.version === material.version) return true
+  const { entry } = last
+  const only = sources.get(entry)
+  if (last.version !== material.version - 1 || only?.size !== 1 || !only.has(material)) return false
+  known.set(material, { version: material.version, entry })
+  if (!writeGraphValues(entry.material, material)) return true
+  entries.delete(entry.key)
+  entries.set((entry.key = `values:${entry.id}`), entry)
+  repainted.set(entry, { ...repainted.get(entry), values: true })
+  return true
 }

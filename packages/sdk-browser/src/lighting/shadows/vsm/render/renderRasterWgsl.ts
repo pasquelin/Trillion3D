@@ -49,10 +49,10 @@ import {
 } from '../../../../visibility/shader/pageWgsl.ts'
 import { FLAG_MASK } from '../../../../visibility/types.ts'
 import {
-  colorSampleWgsl,
   maskAlphaWgsl,
   SHADOW_TILE_POOL_WGSL,
   materialDeclarations,
+  SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../../materials/virtual/wgsl.ts'
 import { DRAW_BIAS_CLIP_WGSL } from '../../classic/atlas/atlasTileWgsl.ts'
 import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS } from '../constants.ts'
@@ -337,7 +337,7 @@ ${renderRasterVertex(wpo)}${renderRasterFragment(masks)}
       PAGE_INFO_WGSL,
       VSM_CASTER_PROJECTION_WGSL,
       SHADOW_TILE_POOL_WGSL,
-      colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
+      SHADOW_COLOR_SAMPLE_WGSL,
       maskKeepWgsl(maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL), masks),
       VSM_CONSTANTS_WGSL,
       VSM_PROJECTION_DATA_WGSL,

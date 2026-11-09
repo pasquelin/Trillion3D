@@ -2,7 +2,7 @@
 // graph of a volume that reads a sparse volume texture, and the composition over the lit image.
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { compileGraph } from '../../materials/graph/compile.ts'
-import { colorSampleWgsl, SHADOW_TILE_POOL_WGSL } from '../../materials/virtual/wgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import {
   compositeProgram,
   liveShadingProgram,
@@ -51,7 +51,7 @@ const compiled = (() => {
   g.output('baseColor', g.channel(g.sparseVolumeTextureSample(1, { attributes: 1 }), 'rgb'))
   g.output('emissive', g.channel(read, 'rgb'))
   return compileGraph(g, {
-    sample: colorSampleWgsl(SHADOW_TILE_POOL_WGSL),
+    sample: SHADOW_COLOR_SAMPLE_WGSL,
     derivatives: 'neighbours',
     named: true,
   })

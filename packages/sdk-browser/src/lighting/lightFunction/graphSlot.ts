@@ -8,9 +8,9 @@ import type { GraphClocks } from '../../materials/graph/clocks.ts'
 import { fallbackOf } from '../../materials/graph/program.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { tileDeclarations } from '../../materials/virtual/wgsl.ts'
+import { SHADOW_COLOR_SAMPLE_WGSL, tileDeclarations } from '../../materials/virtual/wgsl.ts'
 import { MAP_BINDINGS, MAP_SAMPLER_BINDING } from './mapBindings.ts'
-import { COLOR_SAMPLE, packSlotColour, type AtlasFormat } from './renderWgsl.ts'
+import { packSlotColour, type AtlasFormat } from './renderWgsl.ts'
 import type { Derivatives } from '../../materials/graph/state.ts'
 
 /** The bytes before a graph's values in a slot's parameters: the world's time in seconds and the
@@ -44,7 +44,7 @@ function compiledSlotOf(
     graph,
     key,
     () => {
-      const compiled = compileGraph(graph, { sample: COLOR_SAMPLE, derivatives })
+      const compiled = compileGraph(graph, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives })
       return {
         compiled,
         bytes: HEAD_BYTES + compiled.slots.bytes,
