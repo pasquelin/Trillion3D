@@ -58,7 +58,7 @@ export async function patientTask(
   blocks?: PageTaskBlocks,
   field?: PageTaskField,
 ) {
-  return (await work()).patientTask(op, source, name, blocks, field)
+  return (await work()).patientTask(op, source, { name, blocks, field })
 }
 
 /** A tile record's BC blocks decoded to RGBA8 off the main thread (`patientTask`), `width` ×
@@ -68,12 +68,14 @@ export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTas
 }
 
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
- *  `packAssembly` packed, assembled (`assemble`) (`patientTask`). **The caller yields its buffer.** */
+ *  `packAssembly` packed, assembled (`assemble`) (`patientTask`); a `transient` cut — a dynamic
+ *  geometry's — asks no store (`cutStore.ts`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
+  transient = false,
 ): Promise<PageCutPayload> {
-  return (await work()).cutPagesOffThread(op, packed)
+  return (await work()).cutPagesOffThread(op, packed, transient)
 }
 
 /** The acceleration structures in `buffer`, checked and parsed off the main thread where a worker lives. **The caller yields its buffer.**

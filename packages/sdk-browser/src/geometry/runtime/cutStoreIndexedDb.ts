@@ -9,9 +9,14 @@ import type { CutStore } from './cutStore.ts'
  */
 const CUT_STORE_BYTES = 512 * MIB
 
+/** The database, its version — 2 indexes the uses by time and keeps their sum, a database of 1 is
+ *  dropped on opening —, the cuts, their uses, the uses by time, and the sum of their weights. */
 const NAME = 'trillion3d-runtime-cuts',
+  VERSION = 2,
   CUTS = 'cuts',
-  USES = 'uses'
+  USES = 'uses',
+  BY_USE = 'byUse',
+  TOTAL = 'total'
 
 /** What the store says of a kept cut: its weight and when it was last read or written. */
 type Use = { bytes: number; used: number }
@@ -35,57 +40,87 @@ const done = <T>(request: IDBRequest<T>) =>
     request.onerror = () => reject(request.error)
   })
 
+/** The database, its stores made anew where it is older: what it kept is only a cache. */
 function open() {
-  const request = indexedDB.open(NAME, 1)
+  const request = indexedDB.open(NAME, VERSION)
   request.onupgradeneeded = () => {
-    request.result.createObjectStore(CUTS)
-    request.result.createObjectStore(USES)
+    const db = request.result
+    for (const name of Array.from(db.objectStoreNames)) db.deleteObjectStore(name)
+    db.createObjectStore(CUTS)
+    db.createObjectStore(USES).createIndex(BY_USE, 'used')
+    db.createObjectStore(TOTAL)
   }
   return done(request)
 }
 
-/** Drops the least recently used cuts until what is kept weighs `budget` at most. */
-async function evict(tx: IDBTransaction, budget: number) {
-  const uses = tx.objectStore(USES)
-  const [keys, values] = await Promise.all([
-    done(uses.getAllKeys()),
-    done(uses.getAll() as IDBRequest<Use[]>),
+/** The least recently used cuts dropped, oldest first, until `total` bytes fit the budget — never
+ *  `kept`, the one just written —: the index of uses walks only those it drops. The sum left. */
+function evict(tx: IDBTransaction, total: number, kept: string) {
+  if (total <= CUT_STORE_BYTES) return Promise.resolve(total)
+  const walk = tx.objectStore(USES).index(BY_USE).openCursor()
+  return new Promise<number>((resolve, reject) => {
+    walk.onerror = () => reject(walk.error)
+    walk.onsuccess = () => {
+      const cursor = walk.result
+      if (!cursor) return resolve(total)
+      if (cursor.primaryKey !== kept) {
+        tx.objectStore(CUTS).delete(cursor.primaryKey)
+        cursor.delete()
+        total -= (cursor.value as Use).bytes
+      }
+      if (total <= CUT_STORE_BYTES) resolve(total)
+      else cursor.continue()
+    }
+  })
+}
+
+/** `key`'s use written in `tx`, the sum of the weights moved by what it replaces, and the least
+ *  recently used evicted past the budget — the sum read and written once, no use scanned. */
+async function account(tx: IDBTransaction, key: string, bytes: number) {
+  const uses = tx.objectStore(USES),
+    totals = tx.objectStore(TOTAL)
+  const [old, total] = await Promise.all([
+    done(uses.get(key) as IDBRequest<Use | undefined>),
+    done(totals.get(TOTAL) as IDBRequest<number | undefined>),
   ])
-  const order = keys.map((key, i) => ({ key, ...values[i] })).sort((a, b) => a.used - b.used)
-  let total = order.reduce((sum, use) => sum + use.bytes, 0)
-  for (const use of order) {
-    if (total <= budget) break
-    tx.objectStore(CUTS).delete(use.key)
-    uses.delete(use.key)
-    total -= use.bytes
-  }
+  uses.put({ bytes, used: Date.now() } satisfies Use, key)
+  totals.put(await evict(tx, (total ?? 0) - (old?.bytes ?? 0) + bytes, key), TOTAL)
+}
+
+/** `key` marked used now, in a transaction of its own over the uses alone: a read waits for no
+ *  write, nor a write for it. */
+async function touch(db: IDBDatabase, key: string) {
+  const uses = db.transaction(USES, 'readwrite').objectStore(USES)
+  const use = (await done(uses.get(key))) as Use | undefined
+  if (use) uses.put({ ...use, used: Date.now() } satisfies Use, key)
 }
 
 /**
- * The cuts kept in the origin's IndexedDB from one opening to the next, opened by the first ask:
- * a read marks the cut used, a write evicts the least recently used past `budget` in the same
- * transaction, and a cut heavier than the whole budget is not kept. `put` hands IndexedDB the cut,
- * which copies it then and there, and returns without waiting for the disk. A database the
- * platform refuses (an opaque origin, a full disk) rejects, and the cutter then keeps nothing.
+ * The cuts kept in the origin's IndexedDB from one opening to the next, opened by the first ask: a
+ * read, in a read-only transaction, then marks the cut used; a write keeps the sum of the weights
+ * and evicts the least recently used past `CUT_STORE_BYTES` in the same transaction, oldest first by
+ * the index of uses; a cut heavier than the whole budget is not kept. `put` hands IndexedDB the cut,
+ * which copies it then and there, and returns without waiting for the disk. A database the platform
+ * refuses (an opaque origin, a full disk) rejects, and the cutter then keeps nothing.
  */
-export function indexedDbCutStore(budget = CUT_STORE_BYTES): CutStore {
+export function indexedDbCutStore(): CutStore {
   let db: Promise<IDBDatabase> | undefined
   const opened = () => (db ??= open())
   return {
     async get(key) {
-      const tx = (await opened()).transaction([CUTS, USES], 'readwrite')
-      const cut: unknown = await done(tx.objectStore(CUTS).get(key))
-      const use = (await done(tx.objectStore(USES).get(key))) as Use | undefined
-      if (cut !== undefined && use) tx.objectStore(USES).put({ ...use, used: Date.now() }, key)
+      const database = await opened()
+      const cut: unknown = await done(
+        database.transaction(CUTS, 'readonly').objectStore(CUTS).get(key),
+      )
+      if (cut !== undefined) void touch(database, key).catch(() => {})
       return cut
     },
     async put(key, cut) {
       const bytes = weight(cut)
-      if (bytes > budget) return
-      const tx = (await opened()).transaction([CUTS, USES], 'readwrite')
+      if (bytes > CUT_STORE_BYTES) return
+      const tx = (await opened()).transaction([CUTS, USES, TOTAL], 'readwrite')
       tx.objectStore(CUTS).put(cut, key)
-      tx.objectStore(USES).put({ bytes, used: Date.now() } satisfies Use, key)
-      void evict(tx, budget).catch(() => {})
+      void account(tx, key, bytes).catch(() => {})
     },
   }
 }

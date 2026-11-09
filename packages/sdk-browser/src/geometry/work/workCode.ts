@@ -11,8 +11,8 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type {
   PageCutPayload,
   PageTaskBlocks,
-  PageTaskField,
   PageTaskOp,
+  PageTaskRequest,
   PageTaskSidecar,
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 
@@ -58,33 +58,32 @@ export function closePool() {
 export async function patientTask(
   op: Exclude<PageTaskOp, 'rayTracing'>,
   source: Uint8Array,
-  name?: string,
-  blocks?: PageTaskBlocks,
-  field?: PageTaskField,
+  carried: Pick<PageTaskRequest, 'name' | 'blocks' | 'field' | 'transient'> = {},
 ) {
   const open = pool.open()
   const copy = () => source.slice().buffer as ArrayBuffer
-  const answer = open ? await open.submit(op, copy(), { name, blocks, field }) : null
+  const answer = open ? await open.submit(op, copy(), carried) : null
   if (answer && !(!answer.ok && answer.code === 'PAGE_TASK_WORKER')) return answer
-  const request = { protocol: PAGE_TASK_PROTOCOL, id: 0, op, name, blocks, field }
+  const request = { protocol: PAGE_TASK_PROTOCOL, id: 0, op, ...carried }
   return (await runPageTask({ ...request, source: ownBuffer(source) })).answer
 }
 
 /** A tile record's BC blocks decoded to RGBA8 off the main thread (`patientTask`), `width` ×
  *  `height` texels of whole blocks — BC5 when `twoChannel` (`materials/texture/blockDecode.ts`). */
 export async function decodeBlocksOffThread(blocks: Uint8Array, surface: PageTaskBlocks) {
-  const answer = await patientTask('blocks', blocks, undefined, surface)
+  const answer = await patientTask('blocks', blocks, { blocks: surface })
   if (!answer.ok || !answer.texels) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
   return new Uint8Array(answer.texels)
 }
 
-/** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s.
- *  **The caller yields its buffer.** */
+/** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s; a
+ *  `transient` cut asks no store. **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
+  transient = false,
 ): Promise<PageCutPayload> {
-  const answer = await patientTask(op, new Uint8Array(packed))
+  const answer = await patientTask(op, new Uint8Array(packed), transient ? { transient } : {})
   if (!answer.ok || !answer.cut) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
   return answer.cut
 }
@@ -113,9 +112,7 @@ const bytesOf = (view: Float32Array) =>
 /** The first CPU half of the distance field of a mesh made at run time (`prepareDistanceField`), in a worker where one lives: `positions`
  *  are its triangles, nine floats each. None for a mesh with no triangle to measure. */
 async function planFieldOffThread(positions: Float32Array, doubleSided: boolean) {
-  const answer = await patientTask('fieldPlan', bytesOf(positions), undefined, undefined, {
-    doubleSided,
-  })
+  const answer = await patientTask('fieldPlan', bytesOf(positions), { field: { doubleSided } })
   if (!answer.ok) throw new Error(answer.message)
   return answer.fieldPlan ?? undefined
 }
@@ -135,7 +132,7 @@ async function finishFieldOffThread(
     doubtfulAt: at.buffer,
     doubtfulSettled: settled.buffer,
   }
-  const answer = await patientTask('fieldFinish', bytesOf(positions), undefined, undefined, field)
+  const answer = await patientTask('fieldFinish', bytesOf(positions), { field })
   if (!answer.ok) throw new Error(answer.message)
   return answer.distanceField ?? undefined
 }
