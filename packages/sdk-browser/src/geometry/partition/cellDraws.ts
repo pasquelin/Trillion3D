@@ -4,11 +4,12 @@
  * node is drawn while a cell with a row for it is placed and draws its source meshes — a placed
  * cell whose main grid cell is no longer wished draws its HLOD 0 actor instead (`proxy`), and
  * draws no node as itself. `changes` counts every move of the set, so a reader looks again only
- * when it moved.
+ * when it moved. Each placed cell knows its HLOD 0 cell: what the stand-ins above it replace is
+ * read there (`placedUnder`, `world.diagnostic.hlodCellInfo`).
  */
 export function createCellDraws() {
-  /** The source node of every row of each placed cell. */
-  const rows = new Map<number, Uint32Array>()
+  /** Each placed cell's HLOD 0 cell (-1 for none) and the source node of every row of it. */
+  const rows = new Map<number, { leaf: number; sources: Uint32Array }>()
   /** The placed cells whose rows draw as their HLOD 0 actor. */
   const proxied = new Set<number>()
   /** How many placed cells draw each source node as themselves. */
@@ -16,7 +17,7 @@ export function createCellDraws() {
   let changes = 0
   /** Every node of `cell` drawn `by` once more (1) or once less (-1). */
   const count = (cell: number, by: 1 | -1) => {
-    for (const node of rows.get(cell)!) {
+    for (const node of rows.get(cell)!.sources) {
       const drawn = (counts.get(node) ?? 0) + by
       if (drawn > 0) counts.set(node, drawn)
       else counts.delete(node)
@@ -32,10 +33,17 @@ export function createCellDraws() {
     drawn: (node: number) => counts.has(node),
     /** Whether the rows of `cell` draw as its HLOD 0 actor. */
     proxied: (cell: number) => proxied.has(cell),
-    /** `cell` placed, its rows drawing `sources`, a source node a row. */
-    place(cell: number, sources: Uint32Array) {
-      rows.set(cell, sources)
+    /** `cell` placed in HLOD 0 cell `leaf` (-1 for none), its rows drawing `sources`, a source
+     *  node a row. */
+    place(cell: number, sources: Uint32Array, leaf: number) {
+      rows.set(cell, { leaf, sources })
       count(cell, 1)
+    },
+    /** The source node of every row the cells placed now hold in the HLOD 0 cells `under`, each
+     *  told to `visit`: the objects the stand-ins over those cells replace. */
+    placedUnder(under: ReadonlySet<number>, visit: (node: number) => void) {
+      for (const { leaf, sources } of rows.values())
+        if (under.has(leaf)) for (const node of sources) visit(node)
     },
     /** The rows of the placed `cell` draw as its HLOD 0 actor (`proxy`) or as itself. */
     proxy(cell: number, proxy: boolean) {

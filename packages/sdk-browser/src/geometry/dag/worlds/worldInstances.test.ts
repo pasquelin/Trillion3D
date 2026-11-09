@@ -9,10 +9,9 @@ import { worldDag } from '../../hlod/worldHlod.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
 import { stripCamera } from '../../cut/cutRuleBackends.fixture.ts'
 import { packedWorldsToRenderOrigin } from '../pack/pack.fixture.ts'
-import { objectPlacements, translated, worldScene } from './worldScene.fixture.ts'
+import { followedScene, objectPlacements, translated } from './worldScene.fixture.ts'
 import type { DagRoot } from '../types.ts'
 import { CELL_DRAW, setLink } from './worldLinks.ts'
-import { CELL_TOLD, createLinkFollower } from './worldFollow.ts'
 import { ruleResidency } from '../readiness.fixture.ts'
 import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { cameraSelectionUniforms } from '../../../gpu/core/selection.ts'
@@ -103,19 +102,10 @@ test("one instance's states switch none of the other's: past its range, an insta
 })
 
 test('a world only loaded stays placed and switched as ever: its cells and files draw nothing, the actors always loaded draw over them', () => {
-  const s = worldScene()
-  const world = s.packed.world!
-  // The links the fixture wrote are the follower's to make; the last cell's actor lies in the first.
-  world.links.fill(0xffffffff)
-  world.parent[2] = 0
-  const follower = createLinkFollower({ packed: s.packed, cold: () => {} })!
-  const leaves = s.world.leaves
-  follower.residency({ length: s.packed.pageCount, flag: () => 1 })
-  for (let u = 0; u < leaves; u++) follower.placeInCell(u, u, 0, u, true)
   // The first cell wished and placed; the others not wished, the second one's actor held by no
   // cell (always loaded), the last one's held by the first.
-  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
-  follower.sync()
+  const { placed: world, follower, ...s } = followedScene()
+  const leaves = s.world.leaves
   const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
   const { placements, hlod } = CELL_DRAW
   assert.deepEqual(drawn(), [

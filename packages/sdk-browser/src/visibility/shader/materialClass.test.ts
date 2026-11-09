@@ -147,6 +147,7 @@ test('the materials view colours a pixel by the class that resolved it', () => {
     check() {},
     engine,
     setMode: (mode) => modes.push(`mode:${mode}`),
+    setHlodCell() {},
   }).setDiagnostic('materials')
   assert.deepEqual(modes, ['engine:materials', 'mode:materials'])
 })

@@ -47,7 +47,8 @@ import type { StreamingSource } from '../partition/source.ts'
 import { cellUnit } from '../partition/unitKeys.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
-import { cellChildren } from '../dag/worlds/worldLinks.ts'
+import { CELL_DRAW, cellChildren } from '../dag/worlds/worldLinks.ts'
+import { standInDraw, type HlodCellView } from './hlodSolo.ts'
 import { CHAIN_ACTOR } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 
 /** What `createHlodCells` follows: the per-cell flags and the work queues its steps share. */
@@ -73,6 +74,8 @@ interface ChainState {
   toldWords: Uint8Array
   /** Each cell's children: the cells whose actors lie in it. */
   below: readonly (readonly number[])[]
+  /** The cell whose actor the view shows (`solo`), loaded wherever the view stands; -1 none. */
+  soloed: number
   /** Per cell, how many of its children with an actor built are not landed: none, it is whole. */
   unlanded: Uint32Array
   /** The HLOD 0 cells wished or placed now. */
@@ -110,11 +113,12 @@ const countUnlanded = (s: ChainState) => {
 
 const visibleCell = (s: ChainState, cell: number) => !!s.cut?.visible(s.instance, cell)
 
-/** Whether `cell`'s actor is loaded: none not built; one always loaded once its unit's turn has
- *  come (`hlodTops.ts`), else while its parent loads or has loaded — its turn come, while it
- *  stays wished — or is still visible. */
+/** Whether `cell`'s actor is loaded: none not built; one the view shows (`solo`) whatever its
+ *  distance; one always loaded once its unit's turn has come (`hlodTops.ts`), else while its
+ *  parent loads or has loaded — its turn come, while it stays wished — or is still visible. */
 const isLoaded = (s: ChainState, cell: number) => {
   if (!hasActor(s, cell)) return false
+  if (cell === s.soloed) return true
   const up = s.chain!.parent[cell]
   return up < 0 ? s.tops.opened(cell) : s.started[up] === 1 || visibleCell(s, up)
 }
@@ -239,6 +243,21 @@ const readLeaves = (s: ChainState, leaves: ReadonlyMap<number, LeafWish>) => {
   }
 }
 
+/** The cell `view` shows (`world.diagnostic.hlodCell`), told to the cut lent with what it draws
+ *  (`standInDraw`); its actor loaded from the next weighing while it draws it. None without a cut
+ *  — another world's chain —, or for a cell the chain lacks. */
+const soloCell = (s: ChainState, view: HlodCellView | null | undefined) => {
+  const cell = view && s.cut && view.cell < s.count ? view.cell : -1
+  const draw = cell < 0 ? 0 : standInDraw(s.chain!, cell, view!.level)
+  const loads = draw === CELL_DRAW.hlod ? cell : -1
+  if (loads !== s.soloed) {
+    if (s.soloed >= 0) s.loadDue.push(s.soloed)
+    if (loads >= 0) s.loadDue.push(loads)
+    s.soloed = loads
+  }
+  s.cut?.solo(cell, draw, !!view?.over)
+}
+
 /** The frame: see `createHlodCells.follow`. */
 const followFrame = (
   s: ChainState,
@@ -304,6 +323,7 @@ const closeAll = (s: ChainState) => {
   ])
     state.fill(0)
   countUnlanded(s)
+  s.soloed = -1
   s.loadedCells.clear()
   s.leavesOn.clear()
   s.wishes?.clear()
@@ -345,6 +365,7 @@ function createChainState(
     landedNow: new Uint8Array(count),
     toldWords: new Uint8Array(count),
     below: chain ? cellChildren(chain.parent) : [],
+    soloed: -1,
     unlanded: new Uint32Array(count),
     leavesOn: new Set<number>(),
     loadedCells: new Set<number>(),
@@ -399,6 +420,10 @@ export function createHlodCells(
     /** The cells above HLOD 0 whose turn to load `slots` gives now start, their children's actors
      *  held from now on, while they stay wished; so do the units of the actors always loaded. */
     start: () => startCells(s),
+    /** The cell `view` shows alone or over the rest (`world.diagnostic.hlodCell`), told to the
+     *  cut lent before the frame follows: its actor held from then on, wherever the view stands,
+     *  while it draws it (`../hlod/hlodSolo.ts`). */
+    solo: (view: HlodCellView | null | undefined) => soloCell(s, view),
     /** Whether HLOD cell `cell` was visible at the cut's last image. */
     visible: (cell: number) => visibleCell(s, cell),
     /** Every cell let go: its roots, its actor's rows, and what the cut it told — while its

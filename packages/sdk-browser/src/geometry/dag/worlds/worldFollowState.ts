@@ -14,6 +14,7 @@ import { createSwitchedPages } from './worldSwitched.ts'
 import { createSwitchWarmth } from './worldWarm.ts'
 import { createVisibilityMoves } from './worldMoves.ts'
 import { createUnshown } from './worldUnshown.ts'
+import { alongside, NO_SOLO, soloWord, type HlodSolo } from '../../hlod/hlodSolo.ts'
 
 /** What the partition tells of a cell (`show`), bit by bit: wished, every cell file of an HLOD 0
  *  cell placed, its actor's hold failed for good — it stands for nothing —, a file of it refused
@@ -37,6 +38,7 @@ type FollowWords = { link: RangeSource; state: RangeSource; file: RangeSource }
  *  - `moves`, the cells whose visibility moved per instance (`worldMoves.ts`), and `movedStates`,
  *    the words moved;
  *  - `warmth`, the warm-ups the switches that draw an actor wait on (`worldWarm.ts`);
+ *  - `solo`, the cell shown alone or over the rest (`../../hlod/hlodSolo.ts`), none by default;
  *  - `files` (`worldFiles.ts`), `placed` (`worldPlacements.ts`), `switchedPages`
  *    (`worldSwitched.ts`), `ready` (`worldReady.ts`) and `visit`, the switch of a cell slot marked. */
 export type Follow = {
@@ -55,6 +57,7 @@ export type Follow = {
   moves: ReturnType<typeof createVisibilityMoves>
   movedStates: ReturnType<typeof createChangedRuns>
   warmth: ReturnType<typeof createSwitchWarmth>
+  solo: HlodSolo
   files: ReturnType<typeof createWorldFiles>
   placed: ReturnType<typeof createWorldPlacements>
   switchedPages: ReturnType<typeof createSwitchedPages>
@@ -92,7 +95,8 @@ export function createFollowState(packed: PackedDag, world: PackedWorld): Follow
   const warmth = createSwitchWarmth(actor, cells)
   const marks = createMarkStack(slots)
   markAll(marks, slots)
-  const files = createWorldFiles(world.files, instances, () => warmth.drawn)
+  // A cell shown alone draws no file (`alongside`).
+  const files = createWorldFiles(world.files, instances, () => warmth.drawn && alongside(s.solo))
   const placed = createWorldPlacements(packed, world, files, {
     mark: marks.mark,
     markWithParent: (at: number) => markWithParent(marks, world, at),
@@ -113,6 +117,7 @@ export function createFollowState(packed: PackedDag, world: PackedWorld): Follow
     moves: createVisibilityMoves(instances, cells),
     movedStates: createChangedRuns(),
     warmth,
+    solo: NO_SOLO,
     files,
     placed,
     switchedPages: createSwitchedPages(packed, world),
@@ -154,7 +159,8 @@ function nextVisible(s: Follow, at: number, wished: boolean) {
   return was
 }
 
-/** Cell slot `at`'s draw word written, its pages told to move, if it moved. */
+/** Cell slot `at`'s draw word written — the distance rule's, the cell shown drawing its stand-in
+ *  (`soloWord`) —, its pages told to move, if it moved. */
 function writeState(s: Follow, at: number) {
   const { states, layer, parent, cells } = s.world
   const cell = at % cells,
@@ -169,10 +175,11 @@ function writeState(s: Follow, at: number) {
     on = s.warmth.hlodOn
   const stands = on && !shown && within ? CELL_DRAW.hlod : 0
   const own = on && layer[cell] === 0 && shown ? CELL_DRAW.placements : 0
-  if (states[at] === (stands | own)) return
-  const moved = states[at] ^ (stands | own)
+  const word = soloWord(s.solo, cell, stands | own)
+  if (states[at] === word) return
+  const moved = states[at] ^ word
   s.switchedPages.cellMoved(at, moved)
-  states[at] = stands | own
+  states[at] = word
   if (moved & CELL_DRAW.hlod) s.drawRevision++
   s.movedStates.mark(at)
 }

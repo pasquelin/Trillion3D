@@ -11,6 +11,7 @@ import type { PageBody } from './cellIndex.ts'
 import type { CellFrame } from './follow.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
+import type { HlodCellView } from '../hlod/hlodSolo.ts'
 
 /** Kept internal as `budget` is: the streamer's verified bytes and their decode off the main
  *  thread, those refused for good, requests, catalogue, rows, else the owner told. */
@@ -44,6 +45,9 @@ export type CellFrameIo = {
   /** How the view streams the cells, the session's settings as they stand
    *  (`WORLD_STREAMING_SETTINGS`): taken from this frame, every default when none is given. */
   streaming?: WorldStreaming
+  /** The HLOD cell the view shows alone or over the rest (`world.diagnostic.hlodCell`), none when
+   *  absent (`../hlod/hlodSolo.ts`). */
+  hlodCell?: HlodCellView | null
 }
 
 /** Structurally a `FrameBudget`, kept internal. */
