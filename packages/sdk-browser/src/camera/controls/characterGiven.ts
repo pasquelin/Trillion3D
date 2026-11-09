@@ -1,4 +1,5 @@
-import { cutWish, inFluid, type BodyInput } from './characterInput.ts'
+import { cutWish, inFluid, pitchSine, type BodyInput } from './characterInput.ts'
+import { yawWalk } from './math.ts'
 import type { CharacterMode } from '../../../../sdk-core/src/collision/characterModes.ts'
 
 /**
@@ -47,30 +48,28 @@ export const givenMoves = (given: CharacterControlInput | null | undefined) =>
 
 /**
  * The body's input from what the game gives (`CharacterControlInput`): the stick turned by the
- * head's `yaw` (radians from −Z towards −X), the world's wish added; in a fluid the stick's
- * `forward` takes the head's pitch from `orientation` and `up` rises, as the keys do; the whole
- * cut to a length of 1.
+ * head's `yaw` (radians from −Z towards −X) into `wish`, its length kept (`yawWalk`, analog), the
+ * world's wish added; in a fluid the stick's `forward` takes the head's pitch from `orientation`
+ * and `up` rises, as the keys do; the whole cut to a length of 1.
  */
 export function readGivenInput(
   input: BodyInput,
+  wish: Float64Array,
   given: CharacterControlInput,
   orientation: Float64Array,
   mode: CharacterMode | undefined,
   yaw: number,
 ) {
-  const right = finite(given.right),
-    forward = finite(given.forward)
-  const sin = Math.sin(yaw),
-    cos = Math.cos(yaw)
-  input.wishX = cos * right - sin * forward + finite(given.wishX)
-  input.wishZ = -sin * right - cos * forward + finite(given.wishZ)
+  const forward = finite(given.forward)
+  yawWalk(wish, yaw, finite(given.right), forward, true)
+  input.wishX = wish[0] + finite(given.wishX)
+  input.wishZ = wish[1] + finite(given.wishZ)
   input.jump = given.jump === true
   input.crouch = given.crouch === true
   input.wishY = 0
   if (inFluid(mode)) {
-    const [x, y, z, w] = orientation
     const rise = given.up === undefined ? +input.jump - +input.crouch : finite(given.up)
-    input.wishY = forward * 2 * (w * x - y * z) + rise
+    input.wishY = forward * pitchSine(orientation) + rise
   }
   cutWish(input)
 }
