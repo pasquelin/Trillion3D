@@ -81,6 +81,28 @@ impl Default for SkinnedInstance {
 }
 
 impl SkinnedInstance {
+    /// How the node list writes it (`ObjectSetting::entry`): each key of
+    /// `SKINNED_INSTANCE_SETTINGS` resolved, the clip `null` when none is named.
+    pub(crate) fn entry(&self) -> Value {
+        let [clip, looping, play_rate, position, bounds_scale, min_screen_size, mobility] =
+            SKINNED_INSTANCE_SETTINGS;
+        let chosen = match &self.clip {
+            Some(ClipChoice::Rank(rank)) => json!(rank),
+            Some(ClipChoice::Name(name)) => json!(name),
+            None => Value::Null,
+        };
+        let moving = MOBILITIES.iter().position(|named| *named == self.mobility);
+        json!({
+            clip: chosen,
+            looping: self.looping,
+            play_rate: self.play_rate,
+            position: self.position,
+            bounds_scale: self.bounds_scale,
+            min_screen_size: self.min_screen_size,
+            mobility: moving.map(|at| OBJECT_MOBILITIES[at]),
+        })
+    }
+
     /// The instance `value` names, `what` naming where it was read for the refusal of one that
     /// does not read: `true` every default, `false` none, an object its settings over the
     /// defaults — a clip an unsigned integer or a text, a finite play rate, a finite position of at

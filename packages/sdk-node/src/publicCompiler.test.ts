@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { listNodes, prepare, prepareMany, createCompilationJob } from './index.mts'
 import { COMPILER_LINE_LIMIT } from '../../sdk-core/src/runtime/compilerLines.ts'
-import type { BatchSummary } from '../../sdk-core/src/contracts/compilerJob.ts'
+import type { BatchSummary, CompiledNodeList } from '../../sdk-core/src/contracts/compilerJob.ts'
 import { manifest } from '../../../tests/fixtures/manifest/manifestBinary.ts'
 import { writePagedManifest } from '../../../tests/fixtures/manifest/pagedManifest.ts'
 
@@ -50,30 +50,68 @@ test('prepare relays events, reads the pointer from stdout and the manifest from
     await rm(root, { recursive: true, force: true })
   }
 })
-// Behaviour: a node list runs the compiler with the listing flag before the job's command line, in
-// a temporary cache it removes when none is named, and hands back the tree the compiler printed; a
-// refusal rejects with its code.
+/** A node list as the compiler prints it: a group, an object whose settings read, and one whose own
+ *  `extras` setting does not. */
+const listed: CompiledNodeList = {
+  status: 'ready',
+  nodes: [
+    {
+      index: 0,
+      name: 'Root',
+      parent: null,
+      mesh: false,
+      meshName: null,
+      materials: [],
+      extras: null,
+      settings: null,
+      refusal: {
+        code: 'INVALID_OPTIONS',
+        message: 'nodes[0].extras.farField must be true or false',
+      },
+    },
+    {
+      index: 1,
+      name: null,
+      parent: 0,
+      mesh: true,
+      meshName: 'Chair',
+      materials: ['Wood', null],
+      extras: { kind: 'prop' },
+      settings: {
+        spatiallyLoaded: true,
+        skinnedInstance: false,
+        drawDistance: { min: 0, max: 50, perInstance: false },
+        runtimeGrid: null,
+        farField: false,
+        hlodInclude: true,
+        hlodInstance: true,
+        hlod: 'near',
+      },
+    },
+  ],
+  roots: [0],
+}
+// Behaviour: a node list runs the compiler with the listing flag before the job's command line and
+// the job's object settings, in a temporary cache it removes when none is named, and hands back the
+// tree the compiler printed — each node's mesh, materials, `extras` and settings, or the refusal of
+// its settings —; a refusal of the list rejects with its code.
 test('listNodes asks the compiler for the tree and hands it back, its scratch cache removed', async () => {
   const root = await mkdtemp(join(tmpdir(), 'trillion3d-list-'))
   try {
     const listing = `
 const [flag,input,cache]=process.argv.slice(2);
 const fs=require('node:fs');
-fs.writeFileSync(${JSON.stringify(join(root, 'seen'))}, JSON.stringify({flag,input,cache,there:fs.existsSync(cache)}));
+const settings=process.argv.find((a)=>a.startsWith('--object-settings='));
+fs.writeFileSync(${JSON.stringify(join(root, 'seen'))}, JSON.stringify({flag,input,cache,settings,there:fs.existsSync(cache)}));
 if (input.endsWith('bad')) { process.stdout.write(JSON.stringify({status:'error',code:'UNSUPPORTED_EXTENSION',message:'no'})+'\\n'); process.exit(2) }
-process.stdout.write(JSON.stringify({status:'ready',nodes:[{index:0,name:'Root',parent:null,mesh:false},{index:1,name:null,parent:0,mesh:true}],roots:[0]})+'\\n');
+process.stdout.write(${JSON.stringify(JSON.stringify(listed))}+'\\n');
 `
     const executable = await fakeCompiler(root, listing)
-    const tree = await listNodes(join(root, 'city.fbx'), undefined, { executable })
-    assert.deepEqual(tree, {
-      status: 'ready',
-      nodes: [
-        { index: 0, name: 'Root', parent: null, mesh: false },
-        { index: 1, name: null, parent: 0, mesh: true },
-      ],
-      roots: [0],
-    })
+    const objectSettings = { objects: [{ match: { material: 'Wood' }, hlodInstance: true }] }
+    const tree = await listNodes(join(root, 'city.fbx'), undefined, { executable, objectSettings })
+    assert.deepEqual(tree, listed)
     const seen = JSON.parse(await readFile(join(root, 'seen'), 'utf8'))
+    assert.deepEqual(JSON.parse(seen.settings.slice('--object-settings='.length)), objectSettings)
     assert.equal(seen.flag, '--list-nodes')
     assert.equal(seen.input, join(root, 'city.fbx'))
     assert.ok(seen.there, 'the scratch cache exists while the compiler runs')

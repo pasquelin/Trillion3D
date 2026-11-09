@@ -10,7 +10,8 @@ must be cross-origin isolated. A refusal rejects with an `EngineError` carrying 
 
 `listNodesInBrowser(source, options?)` lists the model's nodes as its compile would publish them,
 compiling nothing — any format the compiler reads, converted as a compile converts it —: each
-node's `index`, `name`, `parent` and `mesh`, the scene's `roots`, and the cache folder `files`, a
+node's `index`, `name`, `parent`, `mesh`, `meshName`, `materials`, `extras` and resolved
+`settings`, the scene's `roots`, and the cache folder `files`, a
 conversion in it that the next `prepareInBrowser` handed it as `cache` keeps. A rule's `match.index`
 names a node by that rank, as `objectSettings: { objects: [{ match: { index }, hlodInclude: false }] }`
 keeps one object out of the HLOD without touching the source.

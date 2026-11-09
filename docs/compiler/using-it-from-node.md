@@ -21,8 +21,9 @@ const summary = await prepareMany(jobs, { workers: 4, ramBudgetMb: 32768, thread
 
 `listNodes(source, cache?, options?)` lists a source's nodes as its compile would publish them,
 compiling nothing (`--list-nodes`, [Invocation](invocation.md#invocation)): any format converted as a
-compile converts it, each node's `index` — what a rule's `match.index` names —, `name`, `parent` and
-`mesh`, and the scene's `roots`; a conversion lands in `cache`, which a `prepare` into the same
+compile converts it, each node's `index` — what a rule's `match.index` names —, `name`, `parent`,
+`mesh`, `meshName`, `materials`, `extras` and the `settings` the job's rules give it, and the
+scene's `roots`; a conversion lands in `cache`, which a `prepare` into the same
 folder then converts no more; without `cache`, a temporary folder holds it, removed after:
 
 ```ts
