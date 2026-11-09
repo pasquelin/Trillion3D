@@ -12,6 +12,20 @@ export function gcOf() {
   }
 }
 
+/** Bytes allocated per call of `fn`: the median heap growth of 9 runs of `calls` calls after a
+ *  warm-up, without a forced collection — the median drops a run a scavenge crossed. A call that
+ *  makes one object weighs sixteen bytes at least; one that makes none, under a byte. */
+export function bytesPerCall(fn: () => void, calls = 10_000) {
+  for (let i = 0; i < 1000; i++) fn()
+  const runs: number[] = []
+  for (let run = 0; run < 9; run++) {
+    const before = process.memoryUsage().heapUsed
+    for (let i = 0; i < calls; i++) fn()
+    runs.push((process.memoryUsage().heapUsed - before) / calls)
+  }
+  return runs.sort((a, b) => a - b)[4]
+}
+
 /** The collector `collectUntil` calls, read once. */
 let collector: (() => void) | undefined
 
