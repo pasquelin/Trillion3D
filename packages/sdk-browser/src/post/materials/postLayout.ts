@@ -20,8 +20,9 @@ export const POST_BINDINGS = {
   sampler: 7,
 } as const
 
-/** The words of the frame's uniform, four to a vector: the depth terms and radius of the projection (`DEPTH_WGSL`), the image's size and its
- *  texture's, the render size and the size of the lit image's textures, the custom targets' size then the size of the image written
+/** The words of the frame's uniform, four to a vector: the depth terms and radius of the
+ *  projection (`DEPTH_WGSL`), the image's size and its texture's, the render size and the size
+ *  of the lit image's textures, the custom targets' size then the size of the image written
  *  where it is not the image read (0 otherwise, `PostViewInput.output`), the scales (`head`). */
 export const POST_VIEW = {
   depth: 0,

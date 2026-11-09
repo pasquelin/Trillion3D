@@ -76,7 +76,8 @@ fn decalPoint(at:vec4f)->DecalPoint{
 }
 /** What a decal lays at a point: its outputs held to their ranges, its normal in the world. */
 struct DecalValues{base:vec3f,metal:f32,normal:vec3f,rough:f32,emissive:vec3f,opacity:f32,}
-/** The world's direction of a normal in the box's axes: \`x\` right, \`y\` up, \`z\` out of the surface. */
+/** The world's direction of a normal in the box's axes: \`x\` right, \`y\` up, \`z\` out of the
+ *  surface. */
 fn decalNormal(n:vec3f)->vec3f{
  let w=decalGiven.toWorld;
  let N=normalize(w[0].xyz)*n.x+normalize(w[1].xyz)*n.y+normalize(w[2].xyz)*n.z;

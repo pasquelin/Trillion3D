@@ -1,5 +1,5 @@
-// A material of a domain a mesh's surface does not draw is said once a domain, with what draws it, and the
-// surface is drawn as the default material: never in silence.
+// A material of a domain a mesh's surface does not draw is said once a domain, with what draws it,
+// and the surface is drawn as the default material: never in silence.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
@@ -37,7 +37,8 @@ test('a post-process material on a mesh is said once, and drawn as the default m
     ['postProcess', 'lightFunction'],
     'a surface says nothing',
   )
-  // The surface the mesh draws is the default material's, white and unlit, not the material's red glow.
+  // The surface the mesh draws is the default material's, white and unlit, not the material's red
+  // glow.
   const drawn = hostSurface(tint),
     fallback = hostSurface(material.meshBasic())
   assert.deepEqual(drawn.emissive, fallback.emissive)

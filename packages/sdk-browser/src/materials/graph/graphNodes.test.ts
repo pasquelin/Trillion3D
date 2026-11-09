@@ -177,7 +177,8 @@ test('a camera vector is the unit vector to the camera where the domain has a po
     () => compileGraph(light, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' }),
     /cameraVector has no value in the lightFunction domain/,
   )
-  // Every pass of a surface carries the vertex colour unless it says it does not (`CompileOptions.vertexColor`).
+  // Every pass of a surface carries the vertex colour unless it says it does not
+  // (`CompileOptions.vertexColor`).
   assert.throws(
     () => body((g) => g.vertexColor(), { vertexColor: false }),
     /vertexColor is not carried by this pass/,

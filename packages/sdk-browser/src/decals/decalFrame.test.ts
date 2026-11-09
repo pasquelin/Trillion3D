@@ -1,6 +1,7 @@
-// The decals in a frame, on the tests' device: each decal the view holds faded then laid over the surfaces'
-// base and normal layers, in the order of its sortOrder, one outside the view never drawn, the emission added
-// to the lit image once lit, and an image whose programs compile drawn again.
+// The decals in a frame, on the tests' device: each decal the view holds faded then laid over the
+// surfaces' base and normal layers, in the order of its sortOrder, one outside the view never
+// drawn, the emission added to the lit image once lit, and an image whose programs compile drawn
+// again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -64,7 +65,8 @@ test('the decals the view holds are faded then laid in their order, the emission
       ['decalEmit', 36],
     ],
   )
-  // The early decal, the first laid, is the one that emits; the one outside the view is drawn nowhere.
+  // The early decal, the first laid, is the one that emits; the one outside the view is drawn
+  // nowhere.
   assert.equal(draws[0].groups[0], draws[4].groups[0])
   const surfaces = passes.at(-2)!,
     emission = passes.at(-1)!

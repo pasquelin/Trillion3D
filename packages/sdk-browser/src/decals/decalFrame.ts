@@ -23,13 +23,14 @@ import { decalMasks, usableDecalProgram, type DecalProgram } from './decalProgra
 import { DECAL_GIVEN, DECAL_VIEW } from './decalWgsl.ts'
 
 /**
- * THE DECALS IN THE FRAME (`../../../sdk-core/src/scene/decal/contracts.ts`): once the opaque resolve
- * has written the surfaces and before anything reads them (`encodeDecals`), each decal of the scene
- * the view's frustum holds is laid over them, in the order of its `sortOrder`; once they are lit, the
- * emissions are added to the lit image (`encodeDecalEmission`). A decal outside the frustum costs a
- * test of its eight corners; a scene without decals costs nothing. A decal whose program compiles,
- * whose texture has not joined the colour atlas or whose graph reads the time leaves the image to be
- * drawn again (`decalsWaiting`). A view whose resolve paints a diagnostic draws none.
+ * THE DECALS IN THE FRAME (`../../../sdk-core/src/scene/decal/contracts.ts`): once the opaque
+ * resolve has written the surfaces and before anything reads them (`encodeDecals`), each decal of
+ * the scene the view's frustum holds is laid over them, in the order of its `sortOrder`; once they
+ * are lit, the emissions are added to the lit image (`encodeDecalEmission`). A decal outside the
+ * frustum costs a test of its eight corners; a scene without decals costs nothing. A decal whose
+ * program compiles, whose texture has not joined the colour atlas or whose graph reads the time
+ * leaves the image to be drawn again (`decalsWaiting`). A view whose resolve paints a diagnostic
+ * draws none.
  */
 
 /** How a texture of a decal the colour atlas refused is named (`engineDiagnostic`). */
@@ -131,8 +132,8 @@ const stagesOf = (program: DecalProgram, decal: ResolvedDecal): DecalStage[] => 
   ...(emits(program, decal) ? (['emit'] as const) : []),
 ]
 
-/** The uniform of `decal`, written: its box, its plain values and its graph's. False while a texture
- *  of its graph has no place in the atlas. */
+/** The uniform of `decal`, written: its box, its plain values and its graph's. False while a
+ *  texture of its graph has no place in the atlas. */
 function writeGiven(rt: WebgpuPagesRuntime, draw: DecalDraw, decal: ResolvedDecal) {
   const { f, u } = draw.given.words
   f.set(toWorld, DECAL_GIVEN.toWorld)
@@ -152,8 +153,8 @@ function writeGiven(rt: WebgpuPagesRuntime, draw: DecalDraw, decal: ResolvedDeca
   return filled
 }
 
-/** The draw of `decal` this image, none where it is outside the view, refused, or not ready; `pending`
- *  hears what waits. */
+/** The draw of `decal` this image, none where it is outside the view, refused, or not ready;
+ *  `pending` hears what waits. */
 function drawOf(
   rt: WebgpuPagesRuntime,
   gpu: DecalGpu,

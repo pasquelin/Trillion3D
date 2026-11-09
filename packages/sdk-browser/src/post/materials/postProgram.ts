@@ -30,10 +30,11 @@ function bodyOf(graph: CompiledGraph | undefined) {
   return `let raw=${outputCall(outputs, 'emissive', 'given.values')};\n let opacity=${outputCall(outputs, 'opacity', 'given.values')};`
 }
 
-/** The module of a post-process material: the frame's scene reads and the fragment stage, which draws the pixel the material gives where
- *  its stencil test passes (the pixel it replaces where it does not) and meets it by the blend the material's flags say. The pixel's place
- *  is across the image written (`view.custom.zw` where it is not the image read, `PostViewInput.output`), the pixel it replaces the one
- *  of the image read at that place. */
+/** The module of a post-process material: the frame's scene reads and the fragment stage, which
+ *  draws the pixel the material gives where its stencil test passes (the pixel it replaces where
+ *  it does not) and meets it by the blend the material's flags say. The pixel's place is across
+ *  the image written (`view.custom.zw` where it is not the image read, `PostViewInput.output`),
+ *  the pixel it replaces the one of the image read at that place. */
 function moduleOf(graph: CompiledGraph | undefined) {
   const values = graph ? `,values:${graph.values}` : ''
   const text = `struct PpGiven{head:vec4f,plain:vec4f,flags:vec4u${values},}
