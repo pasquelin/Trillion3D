@@ -74,20 +74,21 @@ function topOf(node: Object3D) {
  *  holds that placement no more; any other node as the engine named it. */
 function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection | null {
   const { placement, source, point, normal, distance, face } = hit
+  const hlod = hit.hlod && { hlod: hit.hlod }
   const graph = topOf(hit.object)
   let placed = false
   for (const model of models) {
     if (model.record.scene.source !== graph) continue
     if (placementIndex(model) === placement) {
       const object = placedNodeOf(model, hit.object, source)
-      return { object, point, normal, distance, face }
+      return { object, point, normal, distance, face, ...hlod }
     }
     placed = true
   }
   if (placed) return null
   // An instanced mesh's rows are its placements, in their order from the first (`takeRows`).
   const instance = isInstancedNode(hit.object) ? { instanceId: placement } : {}
-  return { object: hit.object, point, normal, distance, face, ...instance }
+  return { object: hit.object, point, normal, distance, face, ...instance, ...hlod }
 }
 
 /**
