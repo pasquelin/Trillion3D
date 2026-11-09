@@ -261,6 +261,8 @@ function planFrame(
   s.rows.follow()
   const local = s.view(eye, axis, up, io.time)
   s.sizing.frame(local.rung, io)
+  // The cell the view shows alone or over the rest, told before the HLOD cells follow the frame.
+  hlod.solo(io.hlodCell)
   // The ranges are read in the cells' frame, the world DAG's at this placement's pose.
   const planned = planning.run(local, eye, axis, s.cells, s.instance, !!io.initialLoad)
   const { hlodOn } = planning

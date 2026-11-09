@@ -9,6 +9,7 @@ import { cullingInPlace } from '../culling.fixture.ts'
 import { structureIndex } from '../../selection/structure.ts'
 import type { DagRoot } from '../types.ts'
 import { LINK_WORDS, setLink } from './worldLinks.ts'
+import { CELL_TOLD, createLinkFollower } from './worldFollow.ts'
 
 /** The placing of a model `x` units along the strip. */
 export const translated = (x: number) =>
@@ -60,6 +61,23 @@ export function worldScene() {
 }
 
 export type WorldScene = ReturnType<typeof worldScene>
+
+/** The world of `worldScene` followed (`createLinkFollower`), every page resident, placement `u` in
+ *  HLOD 0 cell `u` and cell file `u` — the links the fixture wrote are the follower's to make —:
+ *  the first cell wished and placed; the others not wished, the second one's actor held by no cell
+ *  (always loaded), the last one's held by the first. */
+export function followedScene() {
+  const s = worldScene()
+  const world = s.packed.world!
+  world.links.fill(0xffffffff)
+  world.parent[2] = 0
+  const follower = createLinkFollower({ packed: s.packed, cold: () => {} })!
+  follower.residency({ length: s.packed.pageCount, flag: () => 1 })
+  for (let u = 0; u < s.world.leaves; u++) follower.placeInCell(u, u, 0, u, true)
+  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
+  follower.sync()
+  return { ...s, placed: world, follower }
+}
 
 /** Per object of `s`, how much of it the `drawn` pages cover: a placement all of it, a world page
  *  the share of its unit its span along x holds. */

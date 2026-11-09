@@ -57,8 +57,9 @@ const views = () => families.diagnostics.load()
  *  is the running preparation. */
 export type PagesSession = { claim?: GpuDeviceClaim; closing?: Promise<void> }
 
-/** Each cut's world cells as the partition tells them: a cell told anew wakes the next image, which
- *  a still camera would hold (`../loop/hold.ts`) — one kept per cut, the partition's to compare. */
+/** Each cut's world cells as the partition tells them: a cell told anew, or another cell shown
+ *  (`solo`), wakes the next image, which a still camera would hold (`../loop/hold.ts`) — one kept
+ *  per cut, the partition's to compare. */
 const wakingCells = new WeakMap<WorldCells, WorldCells>()
 function wakingWorld(world: WorldCells, wake: () => void) {
   let waking = wakingCells.get(world)
@@ -78,6 +79,7 @@ function wakingWorld(world: WorldCells, wake: () => void) {
       firstImageShown: world.firstImageShown,
       hlodEnabled: world.hlodEnabled,
       activated: world.activated,
+      solo: (cell, draw, over) => world.solo(cell, draw, over) && (wake(), true),
       blockingLoad: world.blockingLoad,
       get warming() {
         return world.warming

@@ -214,7 +214,7 @@ function placeCell(
       source: decoded.sourceNodes?.[node],
     }
   })
-  if (placed) draws.place(cell, decoded.sourceNodes ?? NO_SOURCES)
+  if (placed) draws.place(cell, decoded.sourceNodes ?? NO_SOURCES, hlod)
   return placed
 }
 

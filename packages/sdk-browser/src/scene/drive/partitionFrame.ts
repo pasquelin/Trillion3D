@@ -19,6 +19,7 @@ import { cellRows, type CellRows } from '../../geometry/partition/cellDecode.ts'
 import { createViewAsks } from './viewAsks.ts'
 import type { PageBody } from '../../geometry/partition/cellIndex.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
+import type { HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
 import type { CellPrimeIo } from '../../geometry/partition/cellsPrime.ts'
 
 /** The streaming source a camera is, written into `view`: where its eye stands in the world — the
@@ -100,6 +101,9 @@ type Inputs = {
   /** How the view streams the cells, the session's settings as they stand at each frame; absent,
    *  every setting's default. */
   streaming?: () => WorldStreaming
+  /** The HLOD cell the view shows alone or over the rest as it stands at each frame
+   *  (`world.diagnostic.hlodCell`); absent, none. */
+  hlodCell?: () => HlodCellView | null
 }
 
 type CellIo = Parameters<PartitionCells['frame']>[1]
@@ -136,6 +140,9 @@ function cellIo(
     },
     get streaming() {
       return inputs.streaming?.()
+    },
+    get hlodCell() {
+      return inputs.hlodCell?.()
     },
     get initialLoad() {
       return backend.initialLoad()

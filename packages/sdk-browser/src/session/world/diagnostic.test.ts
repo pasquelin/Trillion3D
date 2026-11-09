@@ -40,7 +40,10 @@ test("a mode removed, unknown or not offered here is refused alike by the sessio
   const shown: string[] = [],
     set: string[] = []
   const engine = { setDiagnostic: (mode: string) => shown.push(mode) } as unknown as Engine
-  const api = createExplorerDiagnosticApi({ check() {}, engine, setMode: (mode) => set.push(mode) })
+  const api = createExplorerDiagnosticApi({
+    ...{ check() {}, engine, setMode: (mode) => set.push(mode) },
+    setHlodCell() {},
+  })
   const { handle } = worldDiagnostic(() => null)
   handle.mode = 'triangles'
   const offered = Object.keys(DIAGNOSTICS) as DiagnosticMode[]
@@ -159,4 +162,32 @@ test('an inspection or a freeze asked before the session opens waits for it; a d
   closed.close()
   assert.equal(await never, null)
   assert.equal(await closed.handle.inspect(), null)
+})
+
+test('an HLOD cell shown is put on the session and every one the world opens; a malformed one is refused', () => {
+  const shown: unknown[] = []
+  const opened = {
+    ...session().opened,
+    showHlodCell: (view: unknown) => shown.push(view),
+  } as unknown as MeasuredWorld
+  let asked = 0
+  const early = worldDiagnostic(
+    () => null,
+    false,
+    () => asked++,
+  )
+  early.handle.hlodCell = { cell: 3, over: true }
+  assert.equal(asked, 1, 'it asks a frame')
+  assert.throws(() => (early.handle.hlodCell = { cell: -2 }), /hlodCell\.cell: a whole number/)
+  assert.deepEqual(
+    early.handle.hlodCell,
+    { cell: 3, over: true },
+    'refused, the view keeps its own',
+  )
+  early.apply(opened)
+  assert.deepEqual(shown, [{ cell: 3, over: true }])
+  const live = worldDiagnostic(() => opened)
+  live.handle.hlodCell = null
+  assert.deepEqual(shown, [{ cell: 3, over: true }, null])
+  assert.equal(live.handle.hlodCellInfo(0), null, 'a world drawing no chain')
 })

@@ -68,6 +68,34 @@ main grid per entry. A cell file streams within the loading range of the main gr
 (`main`), ranks by its priority, is tested flat or in space as it is, and blocks first images if it
 was compiled to block.
 
+**One HLOD cell** (`world.diagnostic`, `geometry/hlod/hlodSolo.ts`). `hlodCell = { cell, level, over }`
+shows cell `cell` of the chain (its rank; a hit's `hlod` is such a value) whatever its distance,
+live. It shows the cell's actor, held while shown wherever the view stands and drawn once loaded —
+but at `level: 0` an HLOD 0 cell whose actor is of a level above (an `instanced` layer's) shows its
+own rows, which draw only while its files are placed (within its grid's range). Alone by default: every other cell
+and cell file draws nothing, objects in no cell (always loaded) still draw; `over: true` draws it over
+what the distance rule draws. `null`, the default: the distance rule alone. A cell the chain lacks
+shows nothing; with `hlodEnabled` off no actor loads. A value of another shape throws a `TypeError`
+naming its field. Kept for every session the world opens (`showHlodCell` on a session).
+
+`hlodCellInfo(cell)` (`session/world/hlodCellInfo.ts`) reads what a cell's stand-in replaces, `null`
+for a cell the chain lacks: `level` (0 an HLOD 0 cell, n a cell of level n actors), `actorLevel` (the
+level its own actor draws as, which the HLOD view paints; -1 none built), `parent` (-1 always
+loaded), `children` (the cells whose actors lie in it), `leaves` (the HLOD 0 cells under it, itself
+for one) and `objects`: the nodes those cells' files hold, each once, named as `world.raycast` names
+them. Only the files placed now are read: an object whose file is not placed, past its grid's range,
+is not listed — the cook writes no list of a cell's objects.
+
+```ts
+const hit = await world.raycast({ x: event.offsetX, y: event.offsetY })
+if (hit?.hlod) {
+  world.diagnostic.hlodCell = hit.hlod // the stand-in hit, alone
+  const { leaves, objects } = world.diagnostic.hlodCellInfo(hit.hlod.cell)!
+}
+world.diagnostic.hlodCell = { cell: 12, over: true } // over the objects
+world.diagnostic.hlodCell = null
+```
+
 **When wishes are recomputed**
 (`packages/sdk-browser/src/geometry/partition/streamingUpdate.ts`). Each frame the view reduces to a
 key: camera world position (before the scene root's frame) cut into squares of

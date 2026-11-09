@@ -17,8 +17,9 @@
  * of it loaded — gates the HLOD 0 actor alone (`worldFollow.ts`).
  *
  * The cells may be loaded and not activated: every file stays placed and counted as before, its
- * word zero while the follower says nothing draws (`drawn`, `worldFollow.ts`); the actors always
- * loaded, which no cell holds, stay drawn.
+ * word zero while the follower says nothing draws (`drawn`, `worldFollow.ts`) — so while one HLOD
+ * cell is shown alone (`../../hlod/hlodSolo.ts`) —; the actors always loaded, which no cell holds,
+ * stay drawn.
  *
  * While a load blocks on slow streaming, a file it does not block on stays hidden, wished and
  * loaded, asked again at each sync till the load ends (`settle`). The files wished and not shown are

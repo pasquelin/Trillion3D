@@ -177,6 +177,7 @@ test('a view that asks to load only tells the cut its cells are not activated, a
     port.world = {
       activated: (on: boolean) => void told.push(on),
       hlodEnabled() {},
+      solo: () => false,
       blockingLoad() {},
       fileShown: () => false,
     } as never

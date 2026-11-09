@@ -66,6 +66,11 @@ export type WorldCells = {
    *  actor, no actor a cell holds (`worldFiles.ts`, `worldFollow.ts`) —, but the actors always
    *  loaded, which no cell holds, draw over every cell, wished or not. */
   activated(on: boolean): void
+  /** Cell `cell` of every instance shown (`world.diagnostic.hlodCell`), drawing `draw`
+   *  (`CELL_DRAW`) whatever its distance — besides what the distance rule draws when `over`, else
+   *  alone: every other cell and every cell file draws nothing —; -1 for none
+   *  (`../../hlod/hlodSolo.ts`). Whether it moved. */
+  solo(cell: number, draw: number, over: boolean): boolean
   /** The cell files of instance `instance` a load blocking on slow streaming waits for, read as
    *  they stand at each cut, none once it blocks no more (`../../partition/slowStreaming.ts`):
    *  meanwhile no HLOD cell turns visible, no other file shows and no switch waits on a warm-up. */

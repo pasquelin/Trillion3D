@@ -12,6 +12,9 @@ import { createWhyRecord, type WhyRecord } from '../../diagnostic/why/record.ts'
 import type { WhyHandle } from '../../diagnostic/why/types.ts'
 import { createTimeRecord, type TimeRecord } from '../../diagnostic/time/record.ts'
 import type { TimeHandle, TimeOptions } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
+import { hlodCellView, type HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
+import { hlodCellInfo, type HlodCellInfo } from './hlodCellInfo.ts'
+import type { LoadedModel } from './models/loadedModel.ts'
 
 /**
  * `world.diagnostic`: the view mode, applied to every session the world opens, and the world's
@@ -24,9 +27,11 @@ export function worldDiagnostic(
   explorer: () => MeasuredWorld | null,
   debug?: boolean,
   invalidate: () => void = () => {},
+  /** The loaded models the scene holds now: what an HLOD cell's objects are named under. */
+  models: () => Iterable<LoadedModel> = () => [],
 ) {
   if (debug) setDebugMode(true) // `WorldOptions.debug`
-  const state = newDiagnosticState(explorer, invalidate)
+  const state = newDiagnosticState(explorer, invalidate, models)
   const notices = createWorldNotices()
   // A family that could not load (`FAMILY_LOAD_FAILED`, `../host/families.ts`), named here.
   const refused = (cause: EngineError) => {
@@ -35,9 +40,9 @@ export function worldDiagnostic(
   }
   familyRefusals.subscribe(refused)
   return {
-    /** What the page holds: the view mode, read and written; the sessions opened and why the
-     *  last one failed, read only. */
-    handle: diagnosticHandle(state),
+    /** What the page holds: the view mode and the HLOD cell shown, read and written; the sessions
+     *  opened and why the last one failed, read only. */
+    handle: joined(diagnosticHandle(state), hlodCellHandle(state)),
     notices,
     /** Why each image was drawn or held, the world's one record: every session the world opens
      *  and the world's own steps write it (`../../diagnostic/why/record.ts`). */
@@ -52,14 +57,8 @@ export function worldDiagnostic(
       for (const answer of state.awaiting ?? []) answer(null)
       state.awaiting = null
     },
-    /** Puts the mode on a session just opened; the world's own, never the page's. A mode this
-     *  session refuses falls back to `beauty`, so an opening never fails on it. */
-    apply(opened: MeasuredWorld) {
-      state.sessions++
-      if (state.mode !== 'beauty' && !put(state, opened, state.mode)) state.mode = 'beauty'
-      if (state.freeze) opened.freezeCut(true)
-      for (const answer of state.awaiting?.splice(0) ?? []) answer(opened.inspectFrame())
-    },
+    /** Puts the world's view on a session just opened (`applyTo`). */
+    apply: (opened: MeasuredWorld) => applyTo(state, opened),
     /** A session that could not open, or a scene that could not resolve: named on the handle and
      *  said on the console with the error thrown, stack included. An engine error is kept as it
      *  is, and a bare documented code — the `WEBGPU_LOST` of the engine — becomes that
@@ -80,14 +79,29 @@ export function worldDiagnostic(
   }
 }
 
+/** Puts the mode, the freeze and the HLOD cell shown on a session just opened; the world's own,
+ *  never the page's. A mode this session refuses falls back to `beauty`, so an opening never fails
+ *  on it. The inspections asked before it opened are answered by it. */
+function applyTo(state: DiagnosticState, opened: MeasuredWorld) {
+  state.sessions++
+  if (state.mode !== 'beauty' && !put(state, opened, state.mode)) state.mode = 'beauty'
+  if (state.freeze) opened.freezeCut(true)
+  if (state.hlodCell) opened.showHlodCell(state.hlodCell)
+  for (const answer of state.awaiting?.splice(0) ?? []) answer(opened.inspectFrame())
+}
+
 /** What `world.diagnostic` holds: the session in place, the mode, the sessions opened, the last
  *  failure, and what was already said on the console. */
 type DiagnosticState = {
   explorer: () => MeasuredWorld | null
   /** Asks the world for a frame. */
   invalidate: () => void
+  /** The loaded models the scene holds now. */
+  models: () => Iterable<LoadedModel>
   mode: string
   freeze: boolean
+  /** The HLOD cell the view shows alone or over the rest, none by default. */
+  hlodCell: HlodCellView | null
   /** The inspections asked before any session opened, answered by the first that opens; `null`
    *  once the world closed. */
   awaiting: ((inspection: Promise<FrameInspection | null> | null) => void)[] | null
@@ -103,9 +117,12 @@ type DiagnosticState = {
 const newDiagnosticState = (
   explorer: () => MeasuredWorld | null,
   invalidate: () => void,
+  models: () => Iterable<LoadedModel>,
 ): DiagnosticState => ({
   explorer,
   invalidate,
+  models,
+  hlodCell: null,
   why: createWhyRecord(),
   time: createTimeRecord(),
   mode: 'beauty',
@@ -194,6 +211,29 @@ function diagnosticHandle(state: DiagnosticState) {
     diagnosticReads(state),
   )
 }
+
+/** `world.diagnostic`'s view of one HLOD cell (`../../geometry/hlod/hlodSolo.ts`). */
+const hlodCellHandle = (state: DiagnosticState) => ({
+  /** The HLOD cell whose stand-in the view shows whatever its distance — `cell` its rank in the
+   *  chain, a hit's `hlod` as it is (`Intersection.hlod`) —: alone, every other cell drawing
+   *  nothing, or over what the distance rule draws (`over`); at `level` 0 an HLOD 0 cell whose
+   *  actor is of a level above shows its own rows, any other its actor, held while it is shown.
+   *  `null`, the default: the distance rule alone. Kept for every session the world opens; a value
+   *  not of that shape is refused with a `TypeError` naming its field, the view keeping its own. */
+  get hlodCell(): HlodCellView | null {
+    return state.hlodCell
+  },
+  set hlodCell(view: HlodCellView | null) {
+    state.hlodCell = hlodCellView(view)
+    state.explorer()?.showHlodCell(state.hlodCell)
+    state.invalidate()
+  },
+  /** HLOD cell `cell` of the chain the world draws, and what its stand-in replaces now
+   *  (`HlodCellInfo`): its levels, its parent, children and HLOD 0 cells, and the objects of those
+   *  the partitions place now — not those of a cell file past its range —; `null` for a cell the
+   *  chain lacks, or a world drawing none. */
+  hlodCellInfo: (cell: number): HlodCellInfo | null => hlodCellInfo(state.models(), cell),
+})
 
 /** The code the diagnostics family loads (`../host/families.ts`). */
 type DiagnosticCode = Awaited<ReturnType<typeof families.diagnostics.load>>
