@@ -18,7 +18,10 @@ import type { LoadingCell } from './loadOrder.ts'
 /** The source of the settings `options` over a flat grid of the hash set, the eye at the origin
  *  looking along `-z`. */
 function flatSource(options: Parameters<typeof resolveWorldStreaming>[0]) {
-  const flat = { scheme: 'hashSet', hlod: { grids: [{ flat: true }] } } as const
+  const flat = {
+    scheme: 'hashSet',
+    hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
+  } as const
   const source = createStreamingSource(resolveWorldStreaming(options), flat)
   source.set([0, 0, 0], [0, 0, -1])
   return source
@@ -27,7 +30,7 @@ function flatSource(options: Parameters<typeof resolveWorldStreaming>[0]) {
 test('a square cell straight ahead of the heading is ranked by a number, its angle zero', () => {
   const source = createStreamingSource(resolveWorldStreaming({}), {
     scheme: 'spatialHash',
-    hlod: { grids: [{ flat: true }] },
+    hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
   })
   // The heading (1, 6) over its length, the cell's near corner (20, 120) on it: the scalar product
   // of the two unit vectors is 1 + 4.4e-16.
@@ -50,15 +53,19 @@ test('a view forced to the ground wishes a cell of a grid that streams in 3D by 
     const options = { worldStreamingForce2D: force }
     const source = createStreamingSource(resolveWorldStreaming(options), {
       scheme: 'hashSet',
-      hlod: { grids: [{ flat: false }] },
+      hlod: { grids: [{ range: 0, level: 0, main: true, flat: false }] },
     })
     source.set([0, 0, 0], [0, 0, -1])
-    assert.equal(source.meets(box, 0, { range: 100, flat: false }), wished, `forced ${force}`)
+    assert.equal(
+      source.meets(box, 0, { range: 100, level: 0, main: true, flat: false }),
+      wished,
+      `forced ${force}`,
+    )
   }
 })
 
 test('an extra radius lengthens the circle, an extra angle widens the sector', () => {
-  const grid = { range: 100, flat: true }
+  const grid = { range: 100, level: 0, main: true, flat: true }
   // 120 m from the eye on the ground, a range of 100 m: out, then in with 30 m more.
   const far = [120, 0, 0, 130, 1, 10]
   assert.equal(flatSource({}).meets(far, 0, grid), false)
@@ -205,7 +212,7 @@ test("a move of the view's frame — its scene root or a core parent — runs th
 })
 
 test('a shape whose radius or angle is nearly zero is none: it meets nothing, a cell ranks last', () => {
-  const grid = { range: 100, flat: true }
+  const grid = { range: 100, level: 0, main: true, flat: true }
   // The eye inside the box: a radius of 0 would meet it, a sector of 0° straddles it.
   const around = [-5, -1, -5, 5, 1, 5]
   assert.equal(flatSource({}).meets(around, 0, grid), true)
@@ -246,7 +253,7 @@ test('a view looking straight down heads where its up vector points, up it heads
   const rank = (bounds: number[], aim?: number[]) => {
     const source = createStreamingSource(resolveWorldStreaming({}), {
       scheme: 'spatialHash',
-      hlod: { grids: [{ flat: true }] },
+      hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
     })
     source.set([0, 0, 0], [0, -1, 0], aim)
     const cell: LoadingCell = { key: 0, extent: 0, level: 0, priority: 0, distance: 0, raw: 0 }
@@ -279,7 +286,7 @@ test("the cells are sorted along the view's velocity when the settings ask", () 
   const rank = (options: Parameters<typeof resolveWorldStreaming>[0], velocity: number[]) => {
     const source = createStreamingSource(resolveWorldStreaming(options), {
       scheme: 'hashSet',
-      hlod: { grids: [{ flat: true }] },
+      hlod: { grids: [{ range: 0, level: 0, main: true, flat: true }] },
     })
     // Looking along -z, moving at 1 m/s along +x.
     source.set([0, 0, 0], [0, 0, -1], undefined, velocity)

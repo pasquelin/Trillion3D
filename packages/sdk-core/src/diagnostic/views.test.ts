@@ -32,6 +32,7 @@ test('the explorer shows each available view and refuses the others with their r
     check() {},
     engine: backend,
     setMode() {},
+    setHlodCell() {},
   })
   for (const mode of modes) {
     const { available, reason } = DIAGNOSTICS[mode]
