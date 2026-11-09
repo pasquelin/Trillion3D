@@ -30,6 +30,7 @@ import { writeContactShadow, type ContactShadowView } from './contactShadowView.
 import { shadowedBitsOf, type LightShadowView } from './shadowedBits.ts'
 import { spotAnglesOf } from './spotAngles.ts'
 import { profiledIntensityOf } from './lightProfile.ts'
+import { barnDoorCosineOf, barnDoorLengthOf } from './lightBarnDoor.ts'
 import {
   coneSphereRadius,
   drawShareOf,
@@ -95,8 +96,14 @@ export const LIGHT_FIELD = {
    *  less and plus the axis times it —, in metres; 0 for a sphere or a point, a profiled one included. */
   tubeHalfLength: 29,
   /** In `z`: for a directional light the sine of its angular radius, which its disk is lit by; for a point or a spot the weight of its
-   *  rough diffuse, 1 for a source of no size fading to 0 as its radius or its length reaches `ROUGH_DIFFUSE_FADE_METRES`; 0 for a rect. */
+   *  rough diffuse, 1 for a source of no size fading to 0 as its radius or its length reaches `ROUGH_DIFFUSE_FADE_METRES`; a rect's lane holds its
+   *  barn doors' length (`barnDoorLength`). */
   sourceTerm: 30,
+  /** A rect's barn doors (`SceneLight.barnDoorAngle`, `barnDoorLength`), in the lanes of a tube's half length and a source's term it has none of:
+   *  in `traits.y` the cosine of their angle from the face's normal, in `traits.z` their length in metres; both 0 where they shade nothing
+   *  (`barnDoorCosineOf`). */
+  barnDoorCosine: 29,
+  barnDoorLength: 30,
   /** A rect's source texture slot in the atlas, in texels: its origin across and down (`capsule.xy`, the lanes of a tube's axis a rect has none of), then its width (`params.w`,
    *  a spot's inner cone a rect has none of) and its height (`traits.w`, free); exact whole numbers as floats, the width 0 for a rect with no picture in the atlas. */
   rectAtlasOriginX: 20,
@@ -180,8 +187,15 @@ export const diffuseShareOf = (light: SceneLight) => light.diffuseShare ?? 1
 /** The blend of a light's strength with the inverse of the exposure: 0 when it names none. */
 export const inverseExposureBlendOf = (light: SceneLight) => light.inverseExposureBlend ?? 0
 
+/** The factor on a classic shadow's constant depth bias, and on its slope's, of a light that names none (`SceneLight.shadowBias`,
+ *  `shadowSlopeBias`). */
+export const DEFAULT_SHADOW_BIAS = 0.5
+
 /** The distance, in metres, past which a light is left out: 0 (no limit) when it names none. */
 export const maxDrawDistanceOf = (light: SceneLight) => light.maxDrawDistance ?? 0
+
+/** The distance, in metres, before its draw distance over which a light fades out: 0 (cut whole) when it names none. */
+export const maxDistanceFadeRangeOf = (light: SceneLight) => light.maxDistanceFadeRange ?? 0
 
 /** The share of its specular light a light gives: 1 when it names none. */
 export const specularShareOf = (light: SceneLight) => light.specularShare ?? 1
@@ -394,13 +408,11 @@ const roughDiffuseWeightOf = (light: SceneLight) => {
 }
 
 /** The term of the light's source in its record (`LIGHT_FIELD.sourceTerm`): a sun's disk's sine, a point or spot's weight of the rough
- *  diffuse, 0 for a rect. */
+ *  diffuse; a rect's lane is its barn doors' (`LIGHT_FIELD.barnDoorLength`). */
 const sourceTermOf = (light: SceneLight) =>
   light.kind === 'directional'
     ? Math.sin(Math.fround(light.angularRadius ?? LIGHT_SETTINGS.sunAngularRadius))
-    : light.kind === 'rect'
-      ? 0
-      : roughDiffuseWeightOf(light)
+    : roughDiffuseWeightOf(light)
 
 /** The radius of the sphere the draw range measures a light by, in metres (`drawShareOf`): its range for a point or a rect; for a spot
  *  the sphere that holds its cone (`coneSphereRadius`). */
@@ -411,15 +423,18 @@ function drawRadiusOf(light: SceneLight) {
 }
 
 /** Where the draw range of light slot `slot` sits in the table's draw lanes (`writeDrawRange`): the share of the screen per metre of distance
- *  under which a view leaves it out, then the distance past which it does. */
-export const DRAW_LANES = 2
+ *  under which a view leaves it out, the distance past which it does, the range before it over which it fades out
+ *  (`SceneLight.maxDistanceFadeRange`) and the strength the table holds for it whole (`LIGHT_FIELD.intensity`), which a fade scales. */
+export const DRAW_LANES = 4
 export const DRAW_SHARE = 0
 export const DRAW_FARTHEST = 1
+export const DRAW_FADE_RANGE = 2
+export const DRAW_STRENGTH = 3
 
 /** A light's draw range under the view, into the lanes `draw` holds for light slot `slot` (`DRAW_LANES` a slot, the CPU's alone: the shaders read
- *  the decision, in the kind word, `lightDrawn`): the share of the screen per metre of distance under which a view leaves it out
- *  (`drawShareOf`, folded with the view's settings) and the distance past which it does (`maxDrawDistanceFor`; 0 for no limit); both 0 for a
- *  sun, which every view draws. */
+ *  the decision, in the kind word, `lightDrawn`, and the fade, in the strength, `lightFade`): the share of the screen per metre of distance under
+ *  which a view leaves it out (`drawShareOf`, folded with the view's settings), the distance past which it does (`maxDrawDistanceFor`; 0 for no
+ *  limit) and the range before it over which it fades out (0 for none) — all 0 for a sun, which every view draws whole —, and its whole strength. */
 export function writeDrawRange(
   draw: Float32Array,
   slot: number,
@@ -430,6 +445,8 @@ export function writeDrawRange(
     at = slot * DRAW_LANES
   draw[at + DRAW_SHARE] = sun ? 0 : drawShareOf(drawRadiusOf(light), view)
   draw[at + DRAW_FARTHEST] = sun ? 0 : maxDrawDistanceFor(maxDrawDistanceOf(light), view)
+  draw[at + DRAW_FADE_RANGE] = sun ? 0 : maxDistanceFadeRangeOf(light)
+  draw[at + DRAW_STRENGTH] = brightnessOf(light)
 }
 
 /**
@@ -468,7 +485,7 @@ export function writeLightFields(
   if (light.kind === 'directional')
     packed[base + LIGHT_FIELD.angularRadius] =
       light.angularRadius ?? LIGHT_SETTINGS.sunAngularRadius
-  packed[base + LIGHT_FIELD.sourceTerm] = sourceTermOf(light)
+  if (light.kind !== 'rect') packed[base + LIGHT_FIELD.sourceTerm] = sourceTermOf(light)
   if (light.kind === 'point' || spot) {
     packed[base + LIGHT_FIELD.emitterRadius] = light.emitterRadius ?? 0
     packed[base + LIGHT_FIELD.radialExponent] = inverseSquaredOf(light)
@@ -482,9 +499,14 @@ export function writeLightFields(
   packed[at] = diffuseShareOf(light)
   packed[at + 1] = specularShareOf(light)
   packed[base + LIGHT_FIELD.exposureBlend] = inverseExposureBlendOf(light)
-  // The slot lanes lie over lanes the other kinds use, but for the height's, free: a rect's are its slot.
-  if (light.kind === 'rect') writeRectAtlasSlot(packed, base, atlas)
-  else packed[base + LIGHT_FIELD.rectAtlasHeight] = 0
+  // The slot lanes lie over lanes the other kinds use, but for the height's, free: a rect's are its slot; and its doors lie over a tube's.
+  if (light.kind === 'rect') {
+    writeRectAtlasSlot(packed, base, atlas)
+    // Doors that shade nothing leave both lanes 0, as a rect without doors had them.
+    const doors = barnDoorCosineOf(light)
+    packed[base + LIGHT_FIELD.barnDoorCosine] = doors
+    packed[base + LIGHT_FIELD.barnDoorLength] = doors > 0 ? barnDoorLengthOf(light) : 0
+  } else packed[base + LIGHT_FIELD.rectAtlasHeight] = 0
   writeContactGi(packed, base, light, into.contactView)
 }
 

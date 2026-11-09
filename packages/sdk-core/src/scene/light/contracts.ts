@@ -1,5 +1,6 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { SHADOW_PAGE } from './shadow/sunEntries.ts'
+import type { SceneLightBarnDoor } from './lightBarnDoor.ts'
 import type { SceneLightCloudShadow } from './lightCloudShadowFields.ts'
 import type { SceneLightContactShadow } from './lightContactShadowFields.ts'
 import type { SceneLightLamp } from './lightLampFields.ts'
@@ -44,6 +45,7 @@ export const DEFAULT_LIGHT_MOBILITY: LightMobility = 'stationary'
  */
 export interface SceneLight
   extends
+    SceneLightBarnDoor,
     SceneLightCloudShadow,
     SceneLightContactShadow,
     SceneLightLamp,
@@ -135,6 +137,9 @@ export interface SceneLight
   shadowBias?: number
   /** The factor on the slope depth bias of the light's classic shadow, a number from 0 to 4; absent, 0.5. */
   shadowSlopeBias?: number
+  /** How much the filter of the light's classic shadow (`shadowVirtualEnable` off) is sharpened, from 0 to 1: its visibility
+   *  `v` is read as `saturate((v − 0.5) · (1 + 7 · sharpen) + 0.5)`, the penumbra eight times narrower at 1; absent, 0. */
+  shadowSharpen?: number
   /** Point, spot and rect only: the factor on the resolution its shadow is given, a number of at
    *  least 0; absent, 1. It acts on whether the light takes a shadow and how it fades
    *  (`shadowFadeResolution`, `shadowResolutionScaleZeroDisables`), 0 taking the shadow away. */

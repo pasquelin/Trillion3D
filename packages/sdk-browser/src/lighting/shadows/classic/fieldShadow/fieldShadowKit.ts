@@ -22,10 +22,10 @@ import {
   releaseMeshShadow,
 } from '../../../surfaceCache/lighting/meshShadow.ts'
 import { meshShadowLayoutEntries } from '../../../surfaceCache/lighting/meshShadowWgsl.ts'
-import { VSM_CM_PER_UNIT } from '../../vsm/constants.ts'
 import { sunCascadesOf } from '../../vsm/frame/vsmDense.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
-import { viewCascadesOf } from '../classicView.ts'
+import { fieldReachOf, viewCascadesOf } from '../classicView.ts'
+import { shadowFadeout } from '../cascadeSplits.ts'
 import { nearInCentimetres } from '../denseEntries.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
 import { fieldCascade, type FieldCascade } from './fieldCascade.ts'
@@ -204,6 +204,7 @@ export function sameRun(
         held.tanLight === sun.tanLight &&
         held.traceDistance === sun.traceDistance &&
         held.startOffset === sun.startOffset &&
+        held.fadeNear === sun.fadeNear &&
         sameNumbers(held.toLight, sun.toLight) &&
         sameNumbers(Object.values(held.cascade), Object.values(sun.cascade))
       )
@@ -221,6 +222,8 @@ export interface CascadeSun {
   /** The light's own reach of a ray (`distanceFieldShadowTraceDistance`, metres) and start offset (`distanceFieldShadowRayStartOffsetDepthScale`). */
   traceDistance: number
   startOffset: number
+  /** The depth, centimetres, from which the sun's shadow fades out to its cascade's end (`shadowFadeout`). */
+  fadeNear: number
 }
 
 /** The frame's suns that have the cascade (the first `DFSH_MAX_LIGHTS`): each light of the classic shadows with a distance-field reach past its last cascade. */
@@ -239,12 +242,12 @@ export function cascadeSuns(
     const light = rt.lights.store.light(projected.id)
     if (!sun || !sun.shadow || !light || light.kind !== 'directional') continue
     const own = shadowOfLight(light)
+    const settings = sunCascadesOf(light)
+    const reach = fieldReachOf(settings, shadows)
     const cascade = fieldCascade({
-      sun: sunCascadesOf(light),
+      sun: settings,
       view,
-      reach: own.distanceFieldShadows
-        ? own.distanceFieldShadowDistance * VSM_CM_PER_UNIT * shadows.distanceFieldDistanceScale
-        : 0,
+      reach,
       farTransitionScale: shadows.distanceFieldFarTransitionScale,
       tan,
     })
@@ -261,6 +264,7 @@ export function cascadeSuns(
       toLight: [-toLight[0], -toLight[1], -toLight[2]],
       traceDistance: own.distanceFieldShadowTraceDistance,
       startOffset: own.distanceFieldShadowRayStartOffsetDepthScale,
+      fadeNear: shadowFadeout(settings, view, reach)[0],
     })
   }
   return found
@@ -281,7 +285,8 @@ export function tracedImage(view: FieldView, size: [number, number]) {
     .view
 }
 
-/** Writes sun `entry`'s uniform: the sizes, the window, the cascade's depths in metres, the ray, the view axis and the fades. */
+/** Writes sun `entry`'s uniform: the sizes, the window, the cascade's depths in metres, the ray, the view axis with the depth the sun's shadow
+ *  fades out from (`fadeNear`, metres), and the fades. */
 export function writeParams(
   kit: FieldKit,
   entry: CascadeSun & { block: number },
@@ -300,7 +305,7 @@ export function writeParams(
   words.set([0, 0, input.window[0], input.window[1]], 4)
   floats.set([minDepth, cascade.far / CM, tanLight, traceDistance * CM], 8)
   floats.set([...toLight, startOffset], 12)
-  floats.set([input.forward[0]!, input.forward[1]!, input.forward[2]!, 0], 16)
+  floats.set([input.forward[0]!, input.forward[1]!, input.forward[2]!, entry.fadeNear / CM], 16)
   floats.set(
     [
       cascade.fadePlane / CM,

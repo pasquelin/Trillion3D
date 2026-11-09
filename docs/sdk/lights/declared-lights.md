@@ -114,6 +114,18 @@ world.addLight({
 })
 ```
 
+A `light.point` or `light.spot` node carries the same: `lamp.iesProfile = 'downlight.ies'` (`null`
+default), `lamp.useIesBrightness` (`false`), `lamp.iesBrightnessScale` (`1`) and `lamp.iesBrightness`
+(`0`, none: the light keeps its `intensity`); its profile is read toward its `target`, round its
+node's own up. An imported light's is the profile file its cache holds. A page registers no IES file
+of its own at run time: the compiler writes the profiles (no parser in the engine's core).
+
+```js
+const lamp = light.spot({ intensity: 800, distance: 10 })
+lamp.iesProfile = 'downlight.ies' // a profile the compiler wrote
+lamp.useIesBrightness = true // the profile's brightness, times iesBrightnessScale, in place of intensity
+```
+
 `world.lightProfile` holds the atlas settings, each also a `createWorld` option, with the
 reference's default: `lightProfileAtlasResolution` (`256`, 16 to 4096: texels a side of a slice; other
 profile sides are bilinearly resampled) and `lightProfileAtlasMaxProfiles` (`32`, 1 to 32). The

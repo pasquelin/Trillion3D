@@ -19,6 +19,8 @@ const LIGHT_SHADOW_MEANINGS: Readonly<Record<LightShadowField, string>> = {
     'Directional only: how far, in meters above 0, a ray of its distance-field cascade goes toward the light, 100 by default: a mesh farther than that along the ray casts no shadow on the pixel.',
   distanceFieldShadowRayStartOffsetDepthScale:
     "Directional only: the share of a pixel's distance from the camera that its distance-field ray starts off the surface by, 0.003 by default, over a fixed 2 centimeters: raise it where far surfaces shadow themselves.",
+  shadowDistanceFadeoutFraction:
+    'Directional only: the share, 0 to 1, of the distance its classic shadow (shadowVirtualEnable off) reaches over the end of which that shadow fades out to the light unshadowed, 0.1 by default: 0 cuts it at its end.',
 }
 
 /** The light tool's parameter of each shadow setting of a directional light, from its rule: its

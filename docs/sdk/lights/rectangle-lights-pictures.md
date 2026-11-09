@@ -6,6 +6,10 @@ A `rect` light may map a picture on its face (colour multiplied by it):
 - `sourceTextureScale` (`[1, 1]`, each above 0 to 1): share shown.
 - `sourceTextureOffset` (`[0, 0]`, each 0 to 1): share start.
 
+On a `light.rectArea` node the picture is a texture: `panel.sourceTexture = texture` (`null` default) draws
+its image into the atlas, again at each `texture.needsUpdate = true`; its x runs along the node's x, its
+top edge toward its y. Other kinds refuse it.
+
 Picture runs along `right`, top edge toward `cross(direction, right)`. Other kinds, or scale/offset
 without `sourceTexture`: `INVALID_SCENE_LIGHT`. `world.setRectLightTexture(id, image)` registers an
 `ImageBitmap` or image (`null` forgets it; unregistered = plain rectangle);
@@ -45,6 +49,21 @@ world.addLight({
 world.rectLightAtlas = { rectLightAtlasMaxResolution: 2048, rectLightAtlasFilterQuality: 1 }
 world.rectLightAtlas = { rectLightAtlasDebug: true } // draws the atlas over the image
 world.volumetricFogRectLightTexture = true // the fog's cells tint a rectangle's light by its picture
+```
+
+A rect has four **barn doors** hinged on its edges, each `barnDoorLength` metres long (`0.2`, at
+least 0) and opened `barnDoorAngle` degrees from the face's normal (`88`, 0 to 90): they shade the face
+from each point they stand between it and, so the beam narrows as they close, its light and its
+picture both (the part of the picture the point still sees). From 88 degrees up, or at length 0, they
+lie flat and shade nothing: such a rect costs nothing more. Read by the direct light, the sampled
+lights, the ray-traced shadows and the light shapes; not by the path tracer, the translucency lighting
+volume nor the fog. Other kinds refuse the fields (`INVALID_SCENE_LIGHT`).
+
+```js
+const panel = light.rectArea({ width: 1, height: 1, intensity: 30, distance: 10 })
+panel.barnDoorAngle = 30 // the doors half closed: a narrower beam
+panel.barnDoorLength = 0.4 // longer doors, a sharper cut
+world.addLight({ id: 'box', kind: 'rect', position: [0, 3, 0], direction: [0, -1, 0], right: [1, 0, 0], size: [1, 1], range: 10, intensity: 30, barnDoorAngle: 45 })
 ```
 
 `transmission` (`false`): light shines through subsurface-profile surfaces it shadows; `movable`

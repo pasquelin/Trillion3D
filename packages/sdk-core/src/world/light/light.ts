@@ -31,6 +31,8 @@ import { copyLamp, defineLampSettings, takeLamp } from './lightLampSettings.ts'
 import { lightFlag } from './lightFlags.ts'
 import { lightMobility } from './lightMobility.ts'
 import { defineLightingChannels } from './lightChannels.ts'
+import { copySource, defineSourceSettings, hearPicture, takeSource } from './lightSourceSettings.ts'
+import type { Texture } from '../texture/texture.ts'
 
 export type { LightParameters }
 
@@ -162,6 +164,41 @@ export class Light extends Object3D {
   /** Whether the light draws a deep shadow of the hair strands it reaches (`SceneLight.castHairDeepShadow`); off by default.
    *  @defaultValue false */
   declare castHairDeepShadow: boolean
+  /** The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable` off), from 0 to 4 (`SceneLight.shadowBias`):
+   *  more pushes the shadow off its casters, against a surface shadowing itself; the virtual shadow maps place their own. A write reaches
+   *  the world at once. @defaultValue 0.5 */
+  declare shadowBias: number
+  /** The factor on the slope depth bias of the light's classic shadow, from 0 to 4 (`SceneLight.shadowSlopeBias`): the bias a surface
+   *  grazing the light takes. @defaultValue 0.5 */
+  declare shadowSlopeBias: number
+  /** How much the filter of the light's classic shadow is sharpened, from 0 to 1 (`SceneLight.shadowSharpen`): its penumbra is narrowed
+   *  around its middle, eight times at 1; 0 leaves it as filtered. @defaultValue 0 */
+  declare shadowSharpen: number
+  /** Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's normal (`SceneLight.barnDoorAngle`):
+   *  the doors shade the face from the points they stand between it and, 0 narrowing the beam the most; from 88 up they lie flat and
+   *  shade nothing. @defaultValue 88 */
+  declare barnDoorAngle: number
+  /** Rect only: the length of each barn door, in metres, at least 0 (`SceneLight.barnDoorLength`); 0 shades nothing.
+   *  @defaultValue 0.2 */
+  declare barnDoorLength: number
+  /** Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade
+   *  out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance. @defaultValue 0 */
+  declare maxDistanceFadeRange: number
+  /** Point and spot only: the id of the light profile that shapes its light (`SceneLight.iesProfile`), read toward its `target` and
+   *  round its node's own up; `null` for none. An imported light's is the profile file its cache holds. @defaultValue null */
+  declare iesProfile: string | null
+  /** Beside an `iesProfile`: whether the light's intensity is its profile's brightness (`iesBrightness`) times `iesBrightnessScale`, in
+   *  its unit, in place of `intensity` (`SceneLight.useIesBrightness`). @defaultValue false */
+  declare useIesBrightness: boolean
+  /** Beside an `iesProfile` and `useIesBrightness`: the factor on the profile's brightness, at least 0. @defaultValue 1 */
+  declare iesBrightnessScale: number
+  /** Beside an `iesProfile`: the profile's brightness, its greatest candela, as its cache's lights carry it; 0 for none, the light
+   *  then keeps its `intensity`. @defaultValue 0 */
+  declare iesBrightness: number
+  /** Rect only: the texture whose picture the rectangle's light is multiplied by where it lights (`SceneLight.sourceTexture`): a window,
+   *  a screen, a gobo; its left-to-right axis runs along the node's x, its top edge toward its y. Its image is drawn into the world's
+   *  atlas of the rectangles' pictures, again at each write of the texture (`needsUpdate`); `null` for none. @defaultValue null */
+  declare sourceTexture: Texture | null
 
   /** Which kind of light this is: `'point'`, `'spot'`, `'directional'`… */
   readonly kind: string
@@ -187,6 +224,7 @@ export class Light extends Object3D {
     lightCloudShadow.take(this, p)
     lightShadow.take(this, p)
     lightContactShadow.take(this, p)
+    takeSource(this, p)
     if (p.shadowsFog !== undefined) this.setFogShadow(p.shadowsFog)
     atmosphereSun.take(this, p.atmosphereSun)
     castTranslucentShadows.take(this, p.castTranslucentShadows)
@@ -250,6 +288,7 @@ export class Light extends Object3D {
   protected override linked(inWorld: boolean) {
     const heard = (this._heard ??= () => this._link?.content(this))
     lightFunction.hear(this, inWorld)
+    hearPicture(this, inWorld)
     for (const value of [this.color, this.groundColor, this.target.position])
       if (inWorld) listen(value, heard)
       else unlisten(value, heard)
@@ -279,6 +318,7 @@ export class Light extends Object3D {
     lightCloudShadow.copy(this, source)
     lightShadow.copy(this, source)
     lightContactShadow.copy(this, source)
+    copySource(this, source)
     this.color.copy(source.color)
     this.groundColor.copy(source.groundColor)
     this.sh = source.sh && [...source.sh]
@@ -317,6 +357,7 @@ lightShaft.define(Light.prototype)
 lightCloudShadow.define(Light.prototype)
 lightShadow.define(Light.prototype)
 lightContactShadow.define(Light.prototype)
+defineSourceSettings(Light.prototype)
 defineWritable(Light.prototype, NUMBERS, (light) => light._values)
 
 /** A member building one kind of light. */
