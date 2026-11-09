@@ -6,7 +6,11 @@ import { drawnCount } from '../math/box3.ts'
 import { Mesh } from './mesh.ts'
 import type { Object3D } from './object3d.ts'
 import { release } from '../../runtime/releasable.ts'
-import { InstanceMatrices, type InstancePlacements } from './instancePlacements.ts'
+import {
+  defineInstancePlacements,
+  InstanceMatrices,
+  type InstancePlacements,
+} from './instancePlacements.ts'
 
 /**
  * A mesh drawn at several placements in one submission: one matrix per placement in
@@ -25,37 +29,25 @@ export class InstancedMesh<M extends object = Material>
   get isInstancedMesh(): true {
     return true
   }
-  /** One matrix per placement, column after column; its length is the mesh's capacity. */
-  readonly instanceMatrix: BufferAttribute
-  /** Its placements, each run written told to its world (`SceneLink.instances`). */
-  readonly #placements: InstanceMatrices
+  /** @internal Its placements, each run written told to its world (`SceneLink.instances`). */
+  private readonly _placements: InstanceMatrices
   constructor(geometry: Geometry, material: M | M[], capacity: number) {
     super(geometry, material)
-    this.#placements = new InstanceMatrices(capacity, "An instanced mesh's", (from, to) =>
+    this._placements = new InstanceMatrices(capacity, "An instanced mesh's", (from, to) =>
       this._link?.instances?.(this, from, to),
     )
-    this.instanceMatrix = this.#placements.matrices
   }
+  /** One matrix per placement, column after column; its length is the mesh's capacity. */
+  declare readonly instanceMatrix: BufferAttribute
   /** How many placements are drawn, the first ones: a whole number up to the capacity. */
-  get count() {
-    return this.#placements.count
-  }
-  set count(value: number) {
-    this.#placements.count = value
-  }
+  declare count: number
   /** Sets placement `index`'s matrix, in the mesh's own frame. */
-  setMatrixAt(index: number, matrix: Matrix4) {
-    this.#placements.setMatrixAt(index, matrix)
-  }
+  declare setMatrixAt: (index: number, matrix: Matrix4) => void
   /** Copies placement `index`'s matrix into `target`. */
-  getMatrixAt(index: number, target: Matrix4) {
-    return this.#placements.getMatrixAt(index, target)
-  }
+  declare getMatrixAt: (index: number, target: Matrix4) => Matrix4
   /** Sets the matrices of placements `start` onward from `matrices`, sixteen numbers each, column
    *  after column: a run written at once. */
-  setMatrices(matrices: ArrayLike<number>, start = 0) {
-    this.#placements.setMatrices(matrices, start)
-  }
+  declare setMatrices: (matrices: ArrayLike<number>, start?: number) => void
   protected override blank(): this {
     return new InstancedMesh(this.geometry, this.material, this.instanceMatrix.count) as this
   }
@@ -77,3 +69,5 @@ export class InstancedMesh<M extends object = Material>
     release(this.released)
   }
 }
+
+defineInstancePlacements(InstancedMesh.prototype)

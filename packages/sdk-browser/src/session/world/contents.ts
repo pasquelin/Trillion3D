@@ -138,7 +138,7 @@ type ContentsState = {
   watch: ReturnType<typeof createModelWatch>
   /** The world's clock, none for the wall clock (`createWorldContents`). */
   clock: (() => number) | undefined
-  /** When the last hand-over that left a mesh waiting ran (`handOver`). */
+  /** When the last hand-over that left a mesh or a dress waiting ran (`handOver`). */
   handed: number | undefined
 }
 
@@ -207,7 +207,7 @@ function newContentsState(
     ...{ scene, notices, cuts, materials, poses, ranks },
     models: worldModels,
     batches,
-    members: createWorldMembers(scene, watch.listed),
+    members: createWorldMembers(scene, (model) => (watch.listed(model), dressing.restyle(model))),
     watch,
     joins,
     dressing,
@@ -350,10 +350,16 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
  * (`letGoEmptied`). True while a mesh waits on a frame.
  */
 function handOver(state: ContentsState, session?: ModelSession) {
-  const waiting = handMovesOver(state, session)
+  // Counted on the world's clock while a mesh or a dress waits (`stepSpan`): read then alone.
+  const waits = state.batches.moving || state.dressing.waiting
+  const t = waits ? (state.clock?.() ?? cpuNow()) : 0,
+    dt = waits ? stepSpan(t, state.handed) : 0
+  const moving = handMovesOver(state, dt, session)
   letGoEmptied(state, session)
   // A placement given another material is shown in it once it draws, as a mesh is.
-  return state.dressing.handOver(session) || waiting
+  const dressing = state.dressing.handOver(session, dt)
+  state.handed = moving || dressing ? t : undefined
+  return dressing || moving
 }
 
 /**
@@ -377,17 +383,14 @@ function letGoEmptied(state: ContentsState, session?: ModelSession) {
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with every
  * page resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
- * the same write, its assemblies told the batch it now draws from. Counted on the world's clock
- * (`stepSpan`). True while one waits on a frame.
+ * the same write, its assemblies told the batch it now draws from. Counted on the world's clock,
+ * `dt` since its last step (`stepSpan`). True while one waits on a frame.
  */
-function handMovesOver(state: ContentsState, session?: ModelSession) {
+function handMovesOver(state: ContentsState, dt: number, session?: ModelSession) {
   const { batches } = state
-  if (!batches.moving) return ((state.handed = undefined), false)
-  const t = state.clock?.() ?? cpuNow(),
-    dt = stepSpan(t, state.handed)
+  if (!batches.moving) return false
   const moved: Mesh[] = []
   const waiting = batches.handOver((mesh) => moved.push(mesh), session?.sourceResident, dt)
-  state.handed = waiting ? t : undefined
   // The seats it held are no parent's links any more (`PoseComposer.epoch`).
   if (moved.length) state.seatEpoch++
   for (const mesh of moved) {

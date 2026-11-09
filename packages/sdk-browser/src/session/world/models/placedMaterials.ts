@@ -27,6 +27,9 @@ import type { MaterialEntry } from '../materials/materials.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
 import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
 import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
+import { LIVE_MS } from '../residentWait.ts'
+import { settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
+import { drawnWorldRoots } from '../../../geometry/hlod/drawnChain.ts'
 import {
   modelWorldRoots,
   placementIndex,
@@ -64,13 +67,14 @@ const PLAIN: SurfaceRead = { colors: null }
 /** What a variant wears and whose record it is of. */
 type Worn = { entry: MaterialEntry; record: ModelRecord }
 
-/** What the placed materials hold: the dress each placement asks and the version it was made at,
- *  the placements waiting to wear it, the opening each variant joined and what each wears. */
+/** What the placed materials hold: the dress each placement asks, the placements to read again
+ *  (`restyled`: a material written, or listed by the world) and those waiting to wear their dress
+ *  with the time each waited on its pages (`LIVE_MS`), the opening each variant joined and what
+ *  each wears. */
 type DressState = PlacedMaterialsInputs & {
   wanted: WeakMap<LoadedModel, ModelDress>
-  made: WeakMap<LoadedModel, number>
   restyled: Set<LoadedModel>
-  waiting: Set<LoadedModel>
+  waiting: Map<LoadedModel, number>
   joined: WeakMap<ModelMeshSource, number>
   refusedBy: WeakSet<ModelMeshSource>
   joining: Set<Promise<void>>
@@ -96,7 +100,8 @@ function sayNotDrawn(state: DressState, model: LoadedModel, slot: number) {
   const url = model.record.manifestUrl
   const places = [
     [cellSlots(state.models, model).has(slot), "a partition's cells place its meshes"],
-    [modelWorldRoots(model).some((hold) => hold.dag), "the compile's HLOD actors draw it far"],
+    // Read before any session opens on it: by the rule its session draws a chain (`drawnWorldRoots`).
+    [!!drawnWorldRoots(modelWorldRoots(model)), "the compile's HLOD actors draw it far"],
   ] as const
   for (const [there, where] of places) {
     const key = `${url}:${slot}:${where}`
@@ -158,21 +163,34 @@ async function join(
 }
 
 /** Whether `model` can be shown in `dress` in `session` — every variant joined, its pages
- *  resident for the model's row, the row it leaves drawing until then —, must wait, or never can:
- *  a variant was refused. */
+ *  resident for the model's row, the row it leaves drawing until then, or waited on them
+ *  `LIVE_MS`, `dt` more counted (`../residentWait.ts`) —, must wait, or never can: a variant was
+ *  refused. */
 function readiness(
   state: DressState,
   model: LoadedModel,
   dress: ModelDress,
   session: ModelSession,
+  dt: number,
 ) {
   const row = placementIndex(model)
+  let waited: number | undefined
   for (const variant of dress.values()) {
     if (state.refusedBy.has(variant)) return 'refused'
     if (state.joined.get(variant) !== state.openings) return 'wait'
-    if (session.sourceResident && !session.sourceResident(variant.rows, row)) return 'wait'
+    if (!session.sourceResident || session.sourceResident(variant.rows, row)) continue
+    // Counted once a step, whatever the variants it waits on.
+    if (waited === undefined) state.waiting.set(model, (waited = state.waiting.get(model)! + dt))
+    if (waited < LIVE_MS) return 'wait'
   }
   return 'ready'
+}
+
+/** Whether two dresses show a placement in the same variants. */
+function sameDress(a: ModelDress | undefined, b: ModelDress) {
+  if (a?.size !== b.size) return false
+  for (const [base, variant] of b) if (a.get(base) !== variant) return false
+  return true
 }
 
 /**
@@ -185,47 +203,46 @@ function readiness(
 export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
   const state: DressState = {
     ...inputs,
-    ...{ wanted: new WeakMap(), made: new WeakMap(), joined: new WeakMap() },
+    ...{ wanted: new WeakMap(), joined: new WeakMap() },
     ...{ refusedBy: new WeakSet(), joining: new Set(), worn: new Map() },
-    ...{ restyled: new Set(), waiting: new Set(), said: new Set(), openings: 0 },
+    ...{ restyled: new Set(), waiting: new Map(), said: new Set(), openings: 0 },
   }
   return {
-    /** A material `model` wears was written: its dress is read again at the next seat. */
+    /** A material `model` wears was written, or the world listed it: its dress is read again at
+     *  the next seat. */
     restyle: (model: LoadedModel) => void state.restyled.add(model),
     seat: (members: ReadonlySet<LoadedModel>, session?: ModelSession) =>
       seatDresses(state, members, session),
-    handOver: (session?: ModelSession) => handDressesOver(state, session),
+    /** `handDressesOver`, `dt` the time since the world's last step (`../residentWait.ts`). */
+    handOver: (session?: ModelSession, dt = 0) => handDressesOver(state, dt, session),
+    /** Whether a placement waits to wear its dress. */
+    get waiting() {
+      return state.waiting.size > 0
+    },
     opened: (members: ReadonlySet<LoadedModel>) => openDresses(state, members),
     entries: () => new Set([...state.worn.values()].map(({ entry }) => entry)),
     /** Settles once the variants handed to the session have been taken or refused. */
     get flying() {
-      return state.joining.size ? Promise.allSettled([...state.joining]) : undefined
+      return settledAll(state.joining)
     },
   }
 }
 
-/** Whether `model` asks a dress other than the one made for it: its materials moved, one of them
- *  was written, or a variant of its dress was let go since. */
-function asksAgain(state: DressState, model: LoadedModel) {
-  const dress = state.wanted.get(model)
-  if (state.made.get(model) !== placementMaterials(model).version) return true
-  if (state.restyled.has(model)) return true
-  return [...(dress?.values() ?? [])].some((variant) => !state.worn.has(variant))
-}
-
-/** `createPlacedMaterials`'s `seat`: each member asking a new dress has it made; the variants it
- *  made join `session`, and it waits to wear them. A session that takes no source in place leaves
- *  it in its file's materials, said by name. */
+/** `createPlacedMaterials`'s `seat`: each member restyled or listed since that asks a new dress
+ *  has it made — a dress of the same variants, a material written in place, is worn already —;
+ *  the variants it made join `session`, and it waits to wear them. A session that takes no source
+ *  in place leaves it in its file's materials, said by name. Cost: the placements read again
+ *  alone, whatever the members. */
 function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, session?: ModelSession) {
-  for (const model of members) {
-    if (!asksAgain(state, model)) continue
-    const { version, worn } = placementMaterials(model)
-    state.made.set(model, version)
+  for (const model of state.restyled) {
+    if (!members.has(model)) continue
     // Never dressed, it wears its file's materials already: nothing to write.
-    if (!worn.size && !state.wanted.has(model)) continue
+    if (!placementMaterials(model).worn.size && !state.wanted.has(model)) continue
     const made: ModelMeshSource[] = []
-    state.wanted.set(model, dressOf(state, model, made))
-    state.waiting.add(model)
+    const dress = dressOf(state, model, made)
+    if (!made.length && sameDress(state.wanted.get(model), dress)) continue
+    state.wanted.set(model, dress)
+    state.waiting.set(model, 0)
     if (!session) continue
     if (!session.addPlacements) {
       state.waiting.delete(model)
@@ -244,11 +261,11 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
 /** `createPlacedMaterials`'s `handOver`: each waiting placement that can wear its dress in
  *  `session` is shown in it, its rows written whole; one a refusal keeps from it is left in what
  *  it wears. True while one still waits. */
-function handDressesOver(state: DressState, session?: ModelSession) {
+function handDressesOver(state: DressState, dt: number, session?: ModelSession) {
   if (!session) return false
-  for (const model of state.waiting) {
+  for (const model of state.waiting.keys()) {
     const dress = state.wanted.get(model)
-    const now = model._alive && dress ? readiness(state, model, dress, session) : 'refused'
+    const now = model._alive && dress ? readiness(state, model, dress, session, dt) : 'refused'
     if (now === 'wait') continue
     state.waiting.delete(model)
     if (now === 'refused') continue

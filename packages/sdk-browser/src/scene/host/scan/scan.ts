@@ -74,12 +74,13 @@ function lightState(light: Light) {
 
 /** The node as it stands: the first read after it announces nothing. */
 export function snapshot(node: Object3D): NodeState {
-  const lit = isLightNode(node) ? lightState(node) : null
+  const lit = isLightNode(node) ? lightState(node) : null,
+    switches = offsetSwitchesOf(node)
   return {
     node,
     visible: node.visible,
-    casting: nodeCasting(node),
-    offsets: offsetSwitchesOf(node).revision,
+    casting: nodeCasting(node, switches),
+    offsets: switches.revision,
     parent: node.parent,
     auto: node.matrixAutoUpdate,
     matrix: node.matrixAutoUpdate ? null : Float64Array.from(node._matrixElements),
@@ -116,7 +117,8 @@ export function scan(state: NodeState): number {
     // still alive, and this walk runs on every watched node once the write count moved.
     parent = node.parent,
     visible = node.visible,
-    casting = nodeCasting(node),
+    switches = offsetSwitchesOf(node),
+    casting = nodeCasting(node, switches),
     auto = node.matrixAutoUpdate
   let found = 0
   // A reparented node changes its ancestor chain: the watched set is reshaped.
@@ -125,7 +127,7 @@ export function scan(state: NodeState): number {
   if (visible !== state.visible || casting !== state.casting) found |= SCAN_FLIPPED
   state.visible = visible
   state.casting = casting
-  const offsets = offsetSwitchesOf(node).revision
+  const offsets = switches.revision
   if (offsets !== state.offsets) {
     state.offsets = offsets
     found |= SCAN_MOVED

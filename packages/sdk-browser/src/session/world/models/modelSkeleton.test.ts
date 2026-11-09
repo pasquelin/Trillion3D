@@ -11,7 +11,7 @@ import { LoadedModel, placeModel, type ModelRecord } from './loadedModel.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { noModels } from './models.fixture.ts'
 import { helper } from '../../../api/helperFamily.ts'
-import { isHelper } from '../helperMark.ts'
+import { isHelper, poseSourceOf } from '../helperMark.ts'
 
 /** A character's graph as its loader builds it: a hips node at the top, a spine, a hand at the
  *  end of an arm whose pose is its matrix, and a body mesh that bends by hips, spine and hand. The
@@ -193,6 +193,13 @@ test('a skeleton helper draws a line from each node to its parent, following the
   // The spine, the arm and the hand hang from a node of the file; the hips and the body do not.
   assert.equal(lines.children.length, 3)
   assert.equal(isHelper(lines), true, 'a mark a pick and a saved scene pass by')
+  assert.ok(poseSourceOf(lines) === model, 'drawn as a guide, it follows the model by itself')
+  assert.ok(
+    lines.children.every(
+      (bone) => (bone as Mesh).geometry === (lines.children[0] as Mesh).geometry,
+    ),
+    'one segment shared',
+  )
   const [, arm] = lines.children
   const direction = () => new Vector3(0, 0, 1).applyQuaternion(arm.quaternion).toArray()
   assert.ok(near(arm.position.toArray(), [0, 1.5, 0]), 'from the spine, in the model’s frame')

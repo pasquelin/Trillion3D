@@ -78,15 +78,15 @@ what the distance rule draws. `null`, the default: the distance rule alone. A ce
 shows nothing; with `hlodEnabled` off no actor loads. A value of another shape throws a `TypeError`
 naming its field. Kept for every session the world opens (`showHlodCell` on a session).
 
-`hlodCellInfo(cell)` (`session/world/hlodCellInfo.ts`) reads what a cell's stand-in replaces, `null`
-for a cell the chain lacks: `level` (0 an HLOD 0 cell, n a cell of level n actors), `actorLevel` (the
+`hlodCellInfo(cell)` (`diagnostic/world/hlodCellInfo.ts`) resolves to what a cell's stand-in
+replaces, `null` for a cell the chain lacks or a world drawing none: `level` (0 an HLOD 0 cell, n a cell of level n actors), `actorLevel` (the
 level its own actor draws as, which the HLOD view paints; -1 none built), `parent` (-1 always
 loaded), `children` (the cells whose actors lie in it), `leaves` (the HLOD 0 cells under it, itself
 for one) and `objects`: the nodes those cells' files hold, each once, named as `world.raycast` names
 them. Only the files placed now are read: an object whose file is not placed, past its grid's range,
 is not listed.
 
-`hlodCellsOf(actor, level?)` finds the cells that stand for one world actor (its `.t3dworld` id,
+`hlodCellsOf(actor, level?)` resolves to the cells that stand for one world actor (its `.t3dworld` id,
 `extras.actor`) with no ray: read from the lists the cook writes per cell (`world-roots.table` v39,
 `WorldRoots.objects` and `worldActors`), the HLOD 0 cells whose objects it poured and every cell
 above them, each a `{ cell, level }` as `hlodCell` takes it — at the level its actor draws as, an
@@ -94,17 +94,20 @@ HLOD 0 cell whose actor is of a level above also at 0, its own rows —; only th
 given. None for an actor the chain does not name, a table cooked before v39 or a world drawing no
 chain.
 
-`hlodChain` says whether the world draws a chain at all — a walk of its models' world roots, nothing
-made —, cheap enough to read every frame; `hlodCellInfo` and `hlodCellsOf` are not.
+The chain read is the one the world's session draws, published as it opens (`drawnWorldRoots`,
+`WorldRuntimeState.chain`); none before a session opens. `hlodChain` says whether it draws one at
+all, read in O(1), cheap enough for every frame. `hlodCellInfo` and `hlodCellsOf` are not: their
+code is diagnostic, brought by the diagnostics family on their first call, so both resolve
+asynchronously.
 
 ```ts
 const hit = await world.raycast({ x: event.offsetX, y: event.offsetY })
 if (hit?.hlod) {
   world.diagnostic.hlodCell = hit.hlod // the stand-in hit, alone
-  const { leaves, objects } = world.diagnostic.hlodCellInfo(hit.hlod.cell)!
+  const { leaves, objects } = (await world.diagnostic.hlodCellInfo(hit.hlod.cell))!
 }
 world.diagnostic.hlodCell = { cell: 12, over: true } // over the objects
-for (const cell of world.diagnostic.hlodCellsOf('tower-3', 1)) world.diagnostic.hlodCell = cell
+for (const cell of await world.diagnostic.hlodCellsOf('tower-3', 1)) world.diagnostic.hlodCell = cell
 world.diagnostic.hlodCell = null
 ```
 

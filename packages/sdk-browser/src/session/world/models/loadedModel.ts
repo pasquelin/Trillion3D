@@ -29,7 +29,7 @@ import {
   type ModelMaterialSlot,
 } from './modelMaterials.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
-import { PlacementRanks } from './placementRanks.ts'
+import { createSpanAllocator } from '../../../../../math/src/sequence/spanAllocator.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions. */
@@ -186,9 +186,11 @@ export class LoadedModel extends Object3D {
   #first: LoadedModel | undefined
   /** The lights its source file carried, as read: each placement makes its own nodes of them. */
   #lights: readonly SceneLight[] = []
-  /** The ranks of its record's placements, made and given back (`placeModel`,
-   *  `releasePlacement`): the first model's alone. */
-  #ranks: PlacementRanks | undefined
+  /** The ranks of its record's placements past rank 0, the model the manifest was read for, made
+   *  and given back (`placeModel`, `releasePlacement`): one run a placement, as many ranks as its
+   *  rows, a run given back taken again before the ranks grow — rows are never grown for
+   *  placements no longer standing —; the first model's alone, grow-only (`createSpanAllocator`). */
+  #ranks: ReturnType<typeof createSpanAllocator> | undefined
   /** Its own run of ranks among those placements (`placementIndex`, `placementRows`). */
   #index = 0
   #rows = 1
@@ -241,7 +243,7 @@ export class LoadedModel extends Object3D {
       const first = model.#first ?? model
       placed.#first = first
       placed.#rows = rows
-      placed.#index = (first.#ranks ??= new PlacementRanks()).take(rows)
+      placed.#index = (first.#ranks ??= createSpanAllocator(true)).allocate(rows) + 1
       placed.#worldRoots = first.#worldRoots
       placed.#partitions = []
     }
@@ -250,7 +252,7 @@ export class LoadedModel extends Object3D {
       // A placement standing — none destroying it yet (`_destroying`) — holds its rank, whatever
       // asks it.
       if (!model.#frozen || --model.#owed > 0 || !first || model.#index <= 0) return
-      first.#ranks?.give(model.#index, model.#rows)
+      first.#ranks?.release(model.#index - 1, model.#rows)
       // Given back once: a second release names no rank.
       model.#index = -1
     }
@@ -280,7 +282,7 @@ export class LoadedModel extends Object3D {
     if (node) return node
     // Its pose may be written into the graph from now on: the file's is kept first.
     holdRest(this.record)
-    node = modelNode(graph)
+    node = modelNode(graph, this)
     this.looked.set(graph, node)
     if (graph === this.record.scene.source || !graph.parent) this._addFromFile(node)
     else this.nodeOf(graph.parent).add(node)

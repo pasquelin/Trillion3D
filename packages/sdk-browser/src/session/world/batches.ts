@@ -11,6 +11,7 @@
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { growPlacementRows } from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
 import type { PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
@@ -123,7 +124,7 @@ export function createWorldBatches(
     },
     /** Settles once the batches handed to the session have been taken or refused; none, nothing. */
     get flying() {
-      return state.flights.size ? Promise.allSettled([...state.flights]) : undefined
+      return settledAll(state.flights)
     },
     /** The batches the next session opens with, each sized and seated by `fit`, every moving mesh
      *  on the seat it moved to last; one no mesh wears any more is dropped with its rows. */

@@ -11,18 +11,25 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { appendRootsUnder, type RootsOwner } from './movedNode.ts'
 import { rowPlacement } from '../../geometry/partition/rowCells.ts'
-import type { PlacedTargets, RootTarget } from '../../api/query/types.ts'
+import type { PlacedTargets, RootTarget, RowsUnder } from '../../api/query/types.ts'
 import type { PlacementOf } from '../../placement/rows/rows.ts'
 
-/** What a target keeps of a placement's rows: every one, or those one of its tests holds. */
-type Kept = true | ((at: PlacementOf) => boolean)[]
+/** What a target keeps of a placement's rows: every one, or those hung under one of the nodes named
+ *  inside it — their subtrees one set (`under`), read at the first row tested —, each row's anchor
+ *  read once, whatever the number of nodes (`RowsUnder`). */
+type Kept =
+  true | { anchor: RowsUnder['anchor']; nodes: Object3D[]; under: Set<Object3D> | undefined }
 /** What the targets name of one graph: its placements one by one, and the runs a model's instances
  *  hold — first rank, length, and what is kept of their rows. */
 type Named = { placements: Map<number, Kept>; runs: { first: number; count: number; kept: Kept }[] }
 
-/** `kept` with `keeps` added: whole once a target names it whole, the tests otherwise. */
-const keeping = (kept: Kept | undefined, keeps: ((at: PlacementOf) => boolean) | undefined) =>
-  !keeps || kept === true ? true : kept ? (kept.push(keeps), kept) : [keeps]
+/** `kept` with `keeps` added: whole once a target names it whole, its nodes otherwise. */
+const keeping = (kept: Kept | undefined, keeps: RowsUnder | undefined): Kept =>
+  !keeps || kept === true
+    ? true
+    : kept
+      ? (kept.nodes.push(keeps.node), kept)
+      : { anchor: keeps.anchor, nodes: [keeps.node], under: undefined }
 
 /** The placements of each loaded model's graph `targets` name, and what each keeps of its rows. */
 function placedOf(targets: readonly RootTarget[]) {
@@ -40,9 +47,19 @@ function placedOf(targets: readonly RootTarget[]) {
   return placed
 }
 
-/** Whether `kept` keeps the row `at`: whole, or as one of its tests holds. */
-const keepsRow = (kept: Kept | undefined, at: PlacementOf | undefined) =>
-  kept === true || (!!kept && !!at && kept.some((keeps) => keeps(at)))
+/** Whether `kept` keeps the row `at`: whole, or hung under one of its nodes — the anchor read once,
+ *  the nodes' subtrees gathered once (`Kept`). */
+function keepsRow(kept: Kept | undefined, at: PlacementOf | undefined) {
+  if (kept === true) return true
+  if (!kept || !at) return false
+  const anchor = kept.anchor(at)
+  if (anchor === undefined) return false
+  if (!kept.under) {
+    const under = (kept.under = new Set<Object3D>())
+    for (const node of kept.nodes) node.traverse((object) => void under.add(object))
+  }
+  return kept.under.has(anchor)
+}
 
 /** Whether the row `at` is kept: a placement or a run `named` names draws it (`rowPlacement`, as
  *  a hit names it), kept whole or as one of its tests holds. */
@@ -57,7 +74,7 @@ function keptRow({ placements, runs }: Named, at: PlacementOf | undefined) {
 /** The ranks of the roots of `layout` that `targets` name, written into `out` from `at` on —
  *  O(subtree) each, a loaded model's graph walked once whatever its placements named, those of its
  *  rows that draw one of them kept (`rowPlacement`, as a hit names it), a model's instances by
- *  their run, for a node inside it those it places (`RootTarget.keeps`, one test a row) —; returns
+ *  their run, for a node inside it those it places (`RootTarget.keeps`, one anchor a row) —; returns
  *  where they end. A rank two targets name is written twice. */
 export function appendTargetRoots(
   layout: RootsOwner,

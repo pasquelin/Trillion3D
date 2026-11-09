@@ -8,7 +8,7 @@ import { createModelFates } from './modelFates.ts'
 import type { WorldModels } from './models.ts'
 import type { createWorldPoses } from '../poses/poses.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
-import { createDeferred } from '../../../../../sdk-core/src/runtime/deferred.ts'
+import { createDeferred, settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
 
 /** What a running session lends the models joining it: the engine's growth, and the partitions it
  *  follows (`api/sceneApi.ts`). */
@@ -260,7 +260,7 @@ export function createModelJoins(inputs: Inputs) {
     },
     /** Settles once the joins in flight have; none, nothing. */
     get flying() {
-      return flights.size ? Promise.allSettled([...flights]) : undefined
+      return settledAll(flights)
     },
     /** The models the scene holds now against those the session holds: a new one joins, one that
      *  left is parked, one that returned is drawn again. */

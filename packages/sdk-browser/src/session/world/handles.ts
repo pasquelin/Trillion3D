@@ -13,8 +13,10 @@ import type { WhyHandle } from '../../diagnostic/why/types.ts'
 import { createTimeRecord, type TimeRecord } from '../../diagnostic/time/record.ts'
 import type { TimeHandle, TimeOptions } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 import { hlodCellView, type HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
-import { drawsHlodChain, hlodCellInfo, hlodCellsOf, type HlodCellInfo } from './hlodCellInfo.ts'
+import type { HlodCellInfo } from '../../diagnostic/world/hlodCellInfo.ts'
+import type { HlodHit } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
+import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 
 /**
  * `world.diagnostic`: the view mode, applied to every session the world opens, and the world's
@@ -27,11 +29,12 @@ export function worldDiagnostic(
   explorer: () => MeasuredWorld | null,
   debug?: boolean,
   invalidate: () => void = () => {},
-  /** The loaded models the scene holds now: what an HLOD cell's objects are named under. */
-  models: () => Iterable<LoadedModel> = () => [],
+  /** What the world draws now: its loaded models, which an HLOD cell's objects are named under,
+   *  and the chain of HLOD cells its session draws (`WorldRuntimeState.chain`). */
+  world: () => DiagnosedWorld = () => NO_WORLD,
 ) {
   if (debug) setDebugMode(true) // `WorldOptions.debug`
-  const state = newDiagnosticState(explorer, invalidate, models)
+  const state = newDiagnosticState(explorer, invalidate, world)
   const notices = createWorldNotices()
   // A family that could not load (`FAMILY_LOAD_FAILED`, `../host/families.ts`), named here.
   const refused = (cause: EngineError) => {
@@ -90,14 +93,23 @@ function applyTo(state: DiagnosticState, opened: MeasuredWorld) {
   for (const answer of state.awaiting?.splice(0) ?? []) answer(opened.inspectFrame())
 }
 
+/** What a world draws, as its diagnostic reads it: its loaded models, and the chain of HLOD cells
+ *  its session draws (`WorldRuntimeState.chain`). */
+type DiagnosedWorld = {
+  readonly models: Iterable<LoadedModel>
+  chain(): WorldRootsHold | undefined
+}
+/** A world that draws nothing. */
+const NO_WORLD: DiagnosedWorld = { models: [], chain: () => undefined }
+
 /** What `world.diagnostic` holds: the session in place, the mode, the sessions opened, the last
  *  failure, and what was already said on the console. */
 type DiagnosticState = {
   explorer: () => MeasuredWorld | null
   /** Asks the world for a frame. */
   invalidate: () => void
-  /** The loaded models the scene holds now. */
-  models: () => Iterable<LoadedModel>
+  /** What the world draws now (`DiagnosedWorld`). */
+  world: () => DiagnosedWorld
   mode: string
   freeze: boolean
   /** The HLOD cell the view shows alone or over the rest, none by default. */
@@ -117,11 +129,11 @@ type DiagnosticState = {
 const newDiagnosticState = (
   explorer: () => MeasuredWorld | null,
   invalidate: () => void,
-  models: () => Iterable<LoadedModel>,
+  world: () => DiagnosedWorld,
 ): DiagnosticState => ({
   explorer,
   invalidate,
-  models,
+  world,
   hlodCell: null,
   why: createWhyRecord(),
   time: createTimeRecord(),
@@ -231,14 +243,26 @@ const hlodCellHandle = (state: DiagnosticState) => ({
   /** HLOD cell `cell` of the chain the world draws, and what its stand-in replaces now
    *  (`HlodCellInfo`): its levels, its parent, children and HLOD 0 cells, and the objects of those
    *  the partitions place now — not those of a cell file past its range —; `null` for a cell the
-   *  chain lacks, or a world drawing none. */
-  hlodCellInfo: (cell: number): HlodCellInfo | null => hlodCellInfo(state.models(), cell),
+   *  chain lacks, or a world drawing none. Read once its code arrives, with the diagnostics
+   *  family. */
+  async hlodCellInfo(cell: number): Promise<HlodCellInfo | null> {
+    const { models, chain } = state.world(),
+      hold = chain()
+    if (!hold?.table) return null
+    return (await families.diagnostics.load()).hlodCellInfo(hold, models, cell)
+  },
   /** The HLOD cells that stand for world actor `actor` (a `.t3dworld` actor's id), each as
-   *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`, `cellsOfActor`). */
-  hlodCellsOf: (actor: string, level?: number) => hlodCellsOf(state.models(), actor, level),
-  /** Whether the world draws an HLOD chain, cheap enough for every frame (`drawsHlodChain`). */
+   *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`, `cellsOfActor`).
+   *  Read once its code arrives, with the diagnostics family. */
+  async hlodCellsOf(actor: string, level?: number): Promise<HlodHit[]> {
+    const hold = state.world().chain()
+    if (!hold?.table) return []
+    return (await families.diagnostics.load()).hlodCellsOf(hold, actor, level)
+  },
+  /** Whether the world's session draws an HLOD chain, the one it published as it opened
+   *  (`WorldRuntimeState.chain`): O(1), cheap enough for every frame. */
   get hlodChain(): boolean {
-    return drawsHlodChain(state.models())
+    return !!state.world().chain()?.table
   },
 })
 

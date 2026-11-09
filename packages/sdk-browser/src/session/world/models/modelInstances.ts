@@ -1,6 +1,7 @@
 import type { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import type { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import {
+  defineInstancePlacements,
   InstanceMatrices,
   invalidInstances,
   type InstancePlacements,
@@ -40,50 +41,40 @@ function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
  * decoration: `collision` is `false`.
  *
  * Costs, `S` the meshes of the model: per frame, none on the CPU while nothing is written — the
- * rows are read in place, each copy `S` roots of the cut —; per `setMatrices` of `k` copies, `k`
- * matrices copied at once, then `k · (S + 1)` products of matrices and `k · S` rows sent before the
- * next frame; per change of `count`, the flags of the copies it draws or stops drawing; per move,
- * show, shadow, distance or material of the object, every copy's rows written again,
- * `capacity · (S + 1)` products.
+ * rows are read in place, each copy `S` roots of the cut —; per move of the object, its world sent
+ * alone once the session composes its rows (`../poses/poseLinks.ts`), whatever the copies; per
+ * `setMatrices` of `k` copies, `k` matrices copied at once, then `k · S` products of matrices, `k ·
+ * S` rows sent and as many linked before the next frame; per change of `count`, the flags of the
+ * copies it draws or stops drawing; per show, shadow, distance or material of the object, the rows
+ * of every copy that may be drawn — the `count`, never the capacity — written and linked again,
+ * `count · S` products.
  */
 export class ModelInstances extends LoadedModel implements InstancePlacements {
   /** Always `true`: tells a model's instances apart from a single placement of it. */
   get isModelInstances(): true {
     return true
   }
-  /** One matrix per copy, column after column; its length is the capacity. */
-  readonly instanceMatrix: BufferAttribute
-  /** Its copies, held as an instanced mesh holds its placements, each run written told to its
-   *  world (`SceneLink.instances`). */
-  readonly #copies: InstanceMatrices
+  /** @internal Its copies, held as an instanced mesh holds its placements, each run written told
+   *  to its world (`SceneLink.instances`). */
+  private readonly _placements: InstanceMatrices
   constructor(source: LoadedModel, capacity: number) {
     super(sourceRecord(source, capacity))
     placeRun(source, this, capacity)
     const told = (from: number, to: number) => this._link?.instances?.(this, from, to)
-    this.#copies = new InstanceMatrices(capacity, OWNER, told)
-    this.instanceMatrix = this.#copies.matrices
+    this._placements = new InstanceMatrices(capacity, OWNER, told)
     this.castShadow = true
   }
+  /** One matrix per copy, column after column; its length is the capacity. */
+  declare readonly instanceMatrix: BufferAttribute
   /** How many copies are drawn, the first ones: a whole number up to the capacity. */
-  get count() {
-    return this.#copies.count
-  }
-  set count(drawn: number) {
-    this.#copies.count = drawn
-  }
+  declare count: number
   /** Sets copy `index`'s matrix, in the object's own frame. */
-  setMatrixAt(index: number, matrix: Matrix4) {
-    this.#copies.setMatrixAt(index, matrix)
-  }
+  declare setMatrixAt: (index: number, matrix: Matrix4) => void
   /** Copies copy `index`'s matrix into `target`. */
-  getMatrixAt(index: number, target: Matrix4) {
-    return this.#copies.getMatrixAt(index, target)
-  }
+  declare getMatrixAt: (index: number, target: Matrix4) => Matrix4
   /** Sets the matrices of copies `start` onward from `matrices`, sixteen numbers each, column
    *  after column: a run written at once. */
-  setMatrices(matrices: ArrayLike<number>, start = 0) {
-    this.#copies.setMatrices(matrices, start)
-  }
+  declare setMatrices: (matrices: ArrayLike<number>, start?: number) => void
   /** Always `false`: the copies are decoration, no ground nor body of the model's cook is made for
    *  them. A `true` is refused by name (`INVALID_INSTANCES`). */
   override get collision() {
@@ -93,6 +84,8 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     if (on) throw invalidInstances(OWNER, 'copies collide with nothing', { collision: on })
   }
 }
+
+defineInstancePlacements(ModelInstances.prototype)
 
 /** Whether `node` is a model's instances. */
 export const isModelInstances = (node: object): node is ModelInstances =>

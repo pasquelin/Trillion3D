@@ -14,7 +14,11 @@ import { join, relative } from 'node:path'
 const SOURCE = fileURLToPath(new URL('../..', import.meta.url))
 
 /** The modules that write rows, and the one that makes, grows and views them. */
-const TOUCHING = ['physics/placer.ts', 'placement/rows/rows.ts', 'session/world/models/models.ts']
+const TOUCHING = [
+  'physics/placer.ts',
+  'placement/rows/rows.ts',
+  'session/world/models/modelMeshSource.ts',
+]
 
 /** Each engine module, tests and fixtures left out, with its text. */
 function* engineModules(dir: string): Generator<[string, string]> {

@@ -34,7 +34,6 @@ export type {
   GltfSkipReason,
 } from '../../sdk-browser/src/session/saved/gltf/context.ts'
 export type { HardwareBenchmarkOptions } from '../../sdk-browser/src/session/world/benchmarkSource.ts'
-export type { HlodCellInfo } from '../../sdk-browser/src/session/world/hlodCellInfo.ts'
 export { LoadedModel } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
 export type {
   ModelRecord,

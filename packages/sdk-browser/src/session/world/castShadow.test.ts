@@ -60,14 +60,14 @@ test("a model node's flags reach the rows of the mesh it stands for, and its gra
   const models = createWorldModels(createWorldRanks()),
     { loaded, drawn } = loadedModel([{ meshes: 0 }])
   const draws = models.drawsOf(loaded)
-  const node = modelNode(drawn[0])
+  const node = modelNode(drawn[0], {})
   assert.equal(node.castShadow, true, "a node copies the graph's flag")
   node.castShadow = false
   writeModelNode(node)
   assert.equal(drawn[0].castShadow, false, 'written back into the graph')
   models.pose(loaded, true)
   assert.equal(draws.rowed[0].rows.casting[0], SHADOWLESS_ROOT)
-  assert.equal(modelNode(drawn[0]).castShadow, false, 'a node built later copies it')
+  assert.equal(modelNode(drawn[0], {}).castShadow, false, 'a node built later copies it')
 })
 
 test('a saved scene keeps each flag, and one of version 1, whose flags were never read, is refused', async () => {
@@ -185,7 +185,7 @@ test("a model node's castsShadowMaps reaches its graph node and the rows of the 
   const models = createWorldModels(createWorldRanks()),
     { loaded, drawn } = loadedModel([{ meshes: 0 }])
   const draws = models.drawsOf(loaded)
-  const node = modelNode(drawn[0])
+  const node = modelNode(drawn[0], {})
   assert.equal(node.castsShadowMaps, true, "a node copies the graph's flag")
   node.castsShadowMaps = false
   writeModelNode(node)
@@ -196,7 +196,7 @@ test("a model node's castsShadowMaps reaches its graph node and the rows of the 
     SHADOWLESS_ROOT,
     'a mesh of one primitive casts none into the maps: none at all',
   )
-  assert.equal(modelNode(drawn[0]).castsShadowMaps, false, 'a node built later copies it')
+  assert.equal(modelNode(drawn[0], {}).castsShadowMaps, false, 'a node built later copies it')
 })
 
 test('a saved scene keeps a primitive that leaves the shadow maps, written only when it does', async () => {
