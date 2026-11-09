@@ -59,6 +59,13 @@ const PLACED: GPURenderPassDescriptor = {
   label: VIEW_PRESENT_PASS,
   colorAttachments: [placedTarget],
 }
+/** The main view at a rectangle of its canvas (`world.viewport`): the canvas cleared first, as
+ *  the whole image clears it, then the image placed. */
+const clearedTarget = heldColour({ loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] })
+const CLEARED: GPURenderPassDescriptor = {
+  label: VIEW_PRESENT_PASS,
+  colorAttachments: [clearedTarget],
+}
 
 export function createPresent(device: GPUDevice, format: GPUTextureFormat) {
   const { layout, pipeline } = presentProgram(device, format)
@@ -80,29 +87,36 @@ export function createPresent(device: GPUDevice, format: GPUTextureFormat) {
       pass.end()
       return true
     },
-    /** Draws `image` at `at` of `view`, the rest kept. `canvas` is the canvas's size: the part of
-     *  `at` past its right or bottom edge is not drawn, and a rectangle that starts left of or
-     *  above it is not drawn at all. */
+    /** Draws `image` at `at` of `view`, the rest kept — or cleared first (`clear`): the main view
+     *  at a rectangle of its canvas. `canvas` is the canvas's size: the part of `at` past its right
+     *  or bottom edge is not drawn, and a rectangle that starts left of or above it is not drawn
+     *  at all. Whether it presented: not while the program compiles. */
     at(
       encoder: GPUCommandEncoder,
       view: GPUTextureView,
       image: GPUTexture,
       at: PresentRect,
       canvas: { width: number; height: number },
+      clear = false,
     ) {
       const width = Math.min(at.width, canvas.width - at.x),
         height = Math.min(at.height, canvas.height - at.y)
-      if (width <= 0 || height <= 0 || at.x < 0 || at.y < 0) return
+      const shown = width > 0 && height > 0 && at.x >= 0 && at.y >= 0
+      if (!shown && !clear) return true
       const program = pipeline.get()
-      if (!program) return
-      placedTarget.view = view
-      const pass = encoder.beginRenderPass(PLACED)
-      pass.setPipeline(program)
-      pass.setBindGroup(0, group(image))
-      pass.setViewport(at.x, at.y, width, height, 0, 1)
-      pass.setScissorRect(at.x, at.y, width, height)
-      pass.draw(3, 1, 0, at.x + at.y * 65536)
+      if (!program) return false
+      const target = clear ? clearedTarget : placedTarget
+      target.view = view
+      const pass = encoder.beginRenderPass(clear ? CLEARED : PLACED)
+      if (shown) {
+        pass.setPipeline(program)
+        pass.setBindGroup(0, group(image))
+        pass.setViewport(at.x, at.y, width, height, 0, 1)
+        pass.setScissorRect(at.x, at.y, width, height)
+        pass.draw(3, 1, 0, at.x + at.y * 65536)
+      }
       pass.end()
+      return true
     },
   }
 }

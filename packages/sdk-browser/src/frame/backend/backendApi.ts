@@ -11,6 +11,7 @@ import { captureHdrViews } from '../io/hdrCapture.ts'
 import { castWebgpuRay } from '../io/castRay.ts'
 import {
   addWebgpuView,
+  placeMainView,
   removeWebgpuView,
   renderWebgpuView,
   resizeWebgpuView,
@@ -234,6 +235,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     },
     captureHdrViews: (job) => captureHdrViews(rt, job),
     addView: (options) => addHostView(rt, options),
+    placeMain: (rect) => placeMainView(rt, rect),
     capture() {
       return captureImage(rt, draw)
     },

@@ -11,10 +11,18 @@ import { camera, flushedGpuScene, quadScene } from './testScenes.fixture.ts'
 import { awayCamera, drawnQuad } from './drawnQuad.fixture.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
 import { renderWebgpuPages } from '../render/render.ts'
-import { addWebgpuView, removeWebgpuView, renderWebgpuView } from './state/persistentView.ts'
+import {
+  addWebgpuView,
+  placeMainView,
+  removeWebgpuView,
+  renderWebgpuView,
+} from './state/persistentView.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { families } from '../../session/host/families.ts'
 import { raiseOutOfMemory } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
+import { createGuideSet } from '../../guides/guideSet.ts'
+import { guidesMoved, guidesShown } from '../render/encodeGuides.ts'
+import { useWebgpuView } from './state/viewSwitch.ts'
 
 // The effects' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.effects.load()
@@ -169,4 +177,33 @@ test('a persistent view draws at its own render scale and says what its image co
   assert.deepEqual(rt.gpu.targetSize, [32, 32], 'the main view keeps its scale')
   await removeWebgpuView(rt, side)
   assert.throws(() => renderWebgpuView(rt, side, camera(), 3), /VIEW_RELEASED/)
+})
+
+test('the main view placed at a rectangle presents there from its next image, a move breaking its hold once', async (t) => {
+  const { rt } = await drawnQuad()
+  const breaks = t.mock.method(rt.run.gate, 'breakView')
+  placeMainView(rt, { x: 1.4, y: 2.6, width: 10.2, height: 4 })
+  assert.deepEqual(rt.views.main.rect, { x: 1, y: 3, width: 10, height: 4 }, 'whole canvas pixels')
+  assert.equal(breaks.mock.callCount(), 1, 'its held image broken')
+  placeMainView(rt, { x: 1, y: 3, width: 10, height: 4 })
+  assert.equal(breaks.mock.callCount(), 1, 'the same rectangle breaks nothing')
+  placeMainView(rt, undefined)
+  assert.equal(rt.views.main.rect, undefined, 'the whole canvas again')
+  assert.equal(breaks.mock.callCount(), 2)
+})
+
+test('each view keeps the change of the guides it last drew: one drawing them holds no other on it', async () => {
+  const { rt } = await drawnQuad()
+  const { view: side } = await addWebgpuView(rt, { rect: RECT })
+  const guides = createGuideSet()
+  rt.context.guides = guides
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
+  guidesShown(rt)
+  assert.equal(guidesMoved(rt), false, 'the main view drew them')
+  useWebgpuView(rt, side)
+  assert.equal(guidesMoved(rt), true, 'the side view never did: drawn again')
+  guidesShown(rt)
+  useWebgpuView(rt, rt.views.main)
+  assert.equal(guidesMoved(rt), false, 'the main view’s own change kept')
+  await removeWebgpuView(rt, side)
 })

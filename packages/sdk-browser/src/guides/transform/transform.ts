@@ -9,6 +9,7 @@ import { buildTransformHandles, handleShare, type TransformStyle } from './trans
 import { createHandlePick } from './transformPick.ts'
 import { handleScreenSize } from './transformView.ts'
 import type { GuideHandle, Guides } from '../guideSet.ts'
+import type { ViewRect } from '../../session/world/views.ts'
 import { createListeners, type Listeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type {
   DragStart,
@@ -17,16 +18,24 @@ import type {
   TransformSnap,
   TransformSpace,
 } from './transformMath.ts'
-/** What a transform control needs of a world: `createWorld` returns one. */
+/** What a transform control needs of a world or of one of its views: `createWorld` and
+ *  `world.addView` return one. */
 export type TransformHost = {
   /** The canvas the pointer presses on. */
   readonly canvas: HTMLCanvasElement
-  /** The camera the canvas is seen through. */
+  /** The camera the canvas is seen through: the handles are sized and drawn for it alone, in the
+   *  views that look through it (`GuideLayer.camera`); set another and they follow it. */
   readonly camera: Camera
   /** The guides the handles are drawn as, in the foreground (`Guides.add`). */
   readonly guides: Guides
   /** Runs `hook` after each frame drawn; returns what stops it. */
   onFrame(hook: () => void): () => void
+  /** The rectangle of `canvas` the camera is seen through, CSS pixels from its top left — a view
+   *  over a part of the canvas (`world.viewport`, `WorldView.viewport`), as three.js's
+   *  `TransformControls` reads the pointer in its viewport —: the pointer is read in it, and one
+   *  outside it is left alone, so the controls of four views on one canvas each hear their own.
+   *  The whole canvas when unset. @defaultValue undefined */
+  readonly viewport?: ViewRect
 }
 
 /** What `controls.transform` may be told; every field is optional: how the handles look as well
@@ -155,22 +164,25 @@ function hideSeenOn(camera: Camera, parts: Parts, mode: TransformMode) {
  *  colours (`Guides.add`), read again from their parts — none while no object holds them: called
  *  whenever what they show changed (a mode, a colour, a part shown or hidden). */
 function createHandleDrawing(host: TransformHost, parts: Parts, state: TransformState) {
-  let drawn: GuideHandle | undefined
+  let drawn: GuideHandle | undefined, seenBy: Camera | undefined
   const group = () => parts.groups[state.mode]
   return {
-    /** Draws the handles of the mode shown anew; none while no object holds them, nor while the
-     *  guides hold no room for them (`GUIDE_CEILING`): picked all the same, drawn again at the
-     *  next change. */
+    /** Draws the handles of the mode shown anew, for the views of the host's camera alone; none
+     *  while no object holds them, nor while the guides hold no room for them (`GUIDE_CEILING`):
+     *  picked all the same, drawn again at the next change. */
     sync() {
       drawn?.remove()
       drawn = undefined
+      seenBy = host.camera
       if (!state.object) return
       try {
-        drawn = host.guides.add(group(), { faces: true, foreground: true })
+        drawn = host.guides.add(group(), { faces: true, foreground: true, camera: seenBy })
       } catch (error) {
         if (!(error instanceof EngineError) || error.code !== 'GUIDE_CEILING') throw error
       }
     },
+    /** Whether the host looks through another camera than the one the handles are drawn for. */
+    turnedAway: () => host.camera !== seenBy,
     /** Places the drawn handles where they stand now, as a guide the control places itself
      *  (`setTransform`): a move asks the world for a frame — the handles are no scene node a move
      *  would dirty —, a pose that stands asks none. */
@@ -228,7 +240,7 @@ function createHandlePlacing(host: TransformHost, parts: Parts, state: Transform
       drawing.place()
     },
     fit(anew = false) {
-      if (handleFit.fit() || anew) drawing.sync()
+      if (handleFit.fit() || anew || drawing.turnedAway()) drawing.sync()
       drawing.place()
     },
   }

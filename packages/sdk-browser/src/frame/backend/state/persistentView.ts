@@ -12,7 +12,7 @@ import type { PresentRect } from '../../../gpu/core/presentAt.ts'
 import { createGpuPresenter } from '../../../gpu/core/presentation.ts'
 import { createViewScale } from '../../view/viewScale.ts'
 import type { RenderScale } from '../../scale/renderScaleOption.ts'
-import { createWebgpuView, viewGpu, type WebgpuView } from './view.ts'
+import { breakHeldFrame, createWebgpuView, viewGpu, type WebgpuView } from './view.ts'
 import { CAUSE, VIEW_ROLE } from '../../../diagnostic/why/names.ts'
 import { onView } from './viewSwitch.ts'
 import { registerViewRenderer } from './viewRenderer.ts'
@@ -86,6 +86,27 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
     setTemporalAntialiasing: (level: TemporalAntialiasingLevel) =>
       setWebgpuTemporalAntialiasing(rt, level, view),
   }
+}
+
+/** The main view presents at `rect` of its canvas from its next image, the canvas cleared around
+ *  it, the views placed on it drawn over the rest — four views on one canvas, the main one a
+ *  quarter (`world.viewport`) —; over the whole canvas without one. Its image is drawn at the size
+ *  its host writes (`viewport`): the rectangle's. A move breaks its held frame: the canvas shows
+ *  it there at once. */
+export function placeMainView(rt: WebgpuPagesRuntime, rect: PresentRect | undefined) {
+  const main = rt.views.main,
+    next = rect && wholeRect(rect)
+  const same =
+    next === main.rect ||
+    (!!next &&
+      !!main.rect &&
+      next.x === main.rect.x &&
+      next.y === main.rect.y &&
+      next.width === main.rect.width &&
+      next.height === main.rect.height)
+  if (same) return
+  main.rect = next
+  breakHeldFrame(rt, main, CAUSE.viewMoved)
 }
 
 /** A view on a canvas of its own takes the size of its drawing buffer, `width × height`, from its

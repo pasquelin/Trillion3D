@@ -139,3 +139,33 @@ test('the whole canvas and a view placed on it are drawn by one present program'
   assert.equal(passes[0].colors[0]?.loadOp, 'clear', 'the whole canvas, cleared first')
   presenter.dispose()
 })
+
+test('the canvas’s own view at a rectangle takes the canvas, clears it and places its image; a view after draws over the rest', async () => {
+  const current = { createView: () => ({}) }
+  const canvas = {
+    width: 64,
+    height: 48,
+    getContext: () => ({ configure() {}, getCurrentTexture: () => current, unconfigure() {} }),
+  } as unknown as HTMLCanvasElement
+  const { device, passes } = fakeDevice()
+  const encoder = device.createCommandEncoder()
+  const presenter = createGpuPresenter(device, canvas)
+  await pipelinesSettled(device)
+  const image = { createView: () => ({}) } as GPUTexture
+  const viewportOf = (pass: (typeof passes)[number]) =>
+    pass.commands.find(([name]) => name === 'setViewport')?.[1].slice(0, 4)
+  assert.equal(
+    presenter.present(encoder, image, 16, 8, { x: 8, y: 4, width: 16, height: 8 }, true),
+    true,
+  )
+  assert.equal(passes[0].colors[0]?.loadOp, 'clear', 'the canvas cleared first')
+  assert.deepEqual(viewportOf(passes[0]), [8, 4, 16, 8], 'its image at its rectangle')
+  presenter.present(encoder, image, 16, 8, { x: 32, y: 4, width: 16, height: 8 })
+  assert.equal(passes[1].colors[0]?.loadOp, 'load', 'a view placed after keeps it')
+  assert.deepEqual(viewportOf(passes[1]), [32, 4, 16, 8])
+  assert.deepEqual([canvas.width, canvas.height], [64, 48], 'the canvas at its own size')
+  presenter.present(encoder, image, 16, 8, { x: 64, y: 0, width: 16, height: 8 }, true)
+  assert.equal(passes.length, 3, 'a rectangle off the canvas still clears it')
+  assert.equal(viewportOf(passes[2]), undefined, 'and draws nothing')
+  presenter.dispose()
+})

@@ -11,6 +11,7 @@ import { renderWebgpuPages } from '../render/render.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { submitColorCopy } from '../render/encoder.ts'
 
 /** A display image's usage, as the engine's targets have it: drawn, sampled, copied out. */
 const display = () =>
@@ -20,7 +21,7 @@ const display = () =>
  *  into a canvas that counts the textures taken from it, on a device that counts its encoders; the
  *  presenter's program compiled, as prepare leaves it (`pipelinesSettled`). */
 async function presented() {
-  const { device } = fakeDevice()
+  const { device, passes } = fakeDevice()
   const counts = { encoders: 0, taken: 0 }
   const encoder = device.createCommandEncoder.bind(device)
   device.createCommandEncoder = (descriptor) => (counts.encoders++, encoder(descriptor))
@@ -48,8 +49,23 @@ async function presented() {
     counts.encoders = counts.taken = 0
     return now
   }
-  return { rt, canvas, device, presenter, image, spent }
+  return { rt, canvas, device, presenter, image, spent, passes }
 }
+
+test('the main view at a rectangle of its canvas presents its held image there, the canvas cleared around it', async () => {
+  const { rt, canvas, device, passes } = await presented()
+  rt.views.main.rect = { x: 1, y: 2, width: 2, height: 2 }
+  passes.length = 0
+  assert.equal(holdWebgpuFrame(rt, device), true)
+  const [pass] = passes
+  assert.equal(pass?.colors[0]?.loadOp, 'clear', 'the canvas taken and cleared first')
+  const viewport = pass?.commands.find(([name]) => name === 'setViewport')?.[1]
+  assert.deepEqual(viewport?.slice(0, 4), [1, 2, 2, 2], 'the image at the main view’s rectangle')
+  assert.deepEqual([canvas.width, canvas.height], [4, 4], 'the canvas at its own size')
+  passes.length = 0
+  submitColorCopy(rt, device, device.createCommandEncoder(), 2, 2)
+  assert.equal(passes[0]?.colors[0]?.loadOp, 'clear', 'a drawn image too: the canvas cleared first')
+})
 
 test('S13: a held frame after a presented one encodes nothing, and submits nothing', async () => {
   const { rt, device, spent } = await presented()

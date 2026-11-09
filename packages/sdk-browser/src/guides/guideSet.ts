@@ -2,6 +2,7 @@ import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 import { Color, type ColorInput } from '../../../sdk-core/src/world/math/color.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { poseSourceOf } from '../session/world/helperMark.ts'
 import {
   followNode,
@@ -10,7 +11,7 @@ import {
   type FollowedEntry,
   type GuidePiece,
 } from './guideObject.ts'
-import { packGuides } from './guidePack.ts'
+import { createGuidePacking, packGuides, type GuidePacking } from './guidePack.ts'
 
 /**
  * Most vertices the guides of one world hold together: two per segment, one per point. Declared,
@@ -35,10 +36,16 @@ export interface GuideHandle {
 
 /** Where a guide is drawn: in the scene, hidden by what stands in front of it, or in the
  *  foreground — over the whole image, as Unreal draws its editor's gizmos (`SDPG_Foreground`) —,
- *  the guides of the foreground hiding one another only. */
+ *  the guides of the foreground hiding one another only; by every view of the world, or only by
+ *  those that look through one camera. */
 interface GuideLayer {
   /** Over the whole image, hidden by no part of the scene. @defaultValue false */
   foreground?: boolean
+  /** The camera of the only views that draw it — the world's own for its main view, a view's
+   *  (`world.addView`) for that view —, as Unreal's viewport draws its own widget: what is sized or
+   *  turned for one view, a gizmo's handles (`controls.transform`). Every view of the world draws
+   *  it when unset. @defaultValue undefined */
+  camera?: Camera
 }
 /** Line segments to draw. */
 export interface GuideLines extends GuideLayer {
@@ -135,29 +142,36 @@ function guideHandle(
   return handle
 }
 
-/** The two layers of guides, each packed apart: the scene's (0) and the foreground's (1). */
-type Layer = 0 | 1
-const layerOf = (entry: FollowedEntry): Layer => (entry.foreground ? 1 : 0)
+/**
+ * The guides of one layer seen through one camera, or through every one (`GuideLayer.camera`),
+ * packed apart: a gizmo that follows its view every image packs its few handles, never the grid
+ * beside it, nor another view's gizmo. `stamp` is the set's change count at its last change, which
+ * its packing is read against.
+ */
+type GuideGroup = { entries: Set<HeldEntry>; stamp: number; packing: GuidePacking }
+/** A guide with the group it is packed in. */
+type HeldEntry = FollowedEntry & { group: GuideGroup }
+/** The scene's layer and the foreground's, in the order they are drawn. */
+const LAYERS = [false, true] as const
+/** A layer's packing that holds nothing: what a camera with no guide of its own reads. */
+const NONE = createGuidePacking()
 
-/** One layer's packing, made again only when the layer's own revision moved: a gizmo that follows
- *  the view every image packs its few handles, never the grid beside it. */
-function layerPacking(entries: Set<FollowedEntry>, foreground: boolean) {
-  let revision = 0,
-    packedAt = -1,
-    packed = packGuides([])
-  return {
-    moved: () => void revision++,
-    pack() {
-      if (packedAt === revision) return packed
-      packedAt = revision
-      const shown = [...entries].filter((entry) => !!entry.foreground === foreground)
-      return (packed = packGuides(shown))
-    },
-  }
-}
+const newGroup = (): GuideGroup => ({
+  entries: new Set(),
+  stamp: 0,
+  packing: createGuidePacking(),
+})
+/** The two layers of guides, the scene's (0) and the foreground's (1). */
+const groupPair = () => [newGroup(), newGroup()] as const
+type GroupPair = ReturnType<typeof groupPair>
 
-/** A guide of `pieces`, in the scene or the `foreground`, following `node` if any. */
-function newEntry(pieces: GuidePiece[], foreground: boolean, node?: Object3D): FollowedEntry {
+/** A guide of `pieces`, in the scene or the `foreground`, in `group`, following `node` if any. */
+function newEntry(
+  pieces: GuidePiece[],
+  foreground: boolean,
+  group: GuideGroup,
+  node?: Object3D,
+): HeldEntry {
   return {
     pieces,
     vertices: pieces.reduce((sum, piece) => sum + piece.vertices, 0),
@@ -165,34 +179,63 @@ function newEntry(pieces: GuidePiece[], foreground: boolean, node?: Object3D): F
     visible: true,
     foreground,
     node,
+    group,
   }
 }
 
-/** The entries a set holds, the vertices they count, its revision and each layer's packing. */
+/** The groups of the set: every view's, and each camera's, made at its first guide and kept while
+ *  the camera lives — what its views compare their last image's change against. */
+function createGuideGroups() {
+  const shared = groupPair()
+  const byCamera = new WeakMap<object, GroupPair>()
+  return {
+    shared,
+    /** The pair of `camera`, made if `make`; every view's without one. */
+    of(camera: object | undefined, make = false) {
+      if (!camera) return shared
+      let pair = byCamera.get(camera)
+      if (!pair && make) byCamera.set(camera, (pair = groupPair()))
+      return pair
+    },
+  }
+}
+
+/** The entries a set holds, the vertices they count, its revision and each group's packing. */
 function createGuideStore(onChange: () => void) {
-  const entries = new Set<FollowedEntry>()
-  const layers = [layerPacking(entries, false), layerPacking(entries, true)] as const
+  const entries = new Set<HeldEntry>()
+  const groups = createGuideGroups()
   let vertices = 0,
     revision = 0
-  const changed = (entry?: FollowedEntry) => {
-    revision++
-    if (entry) layers[layerOf(entry)].moved()
-    else for (const layer of layers) layer.moved()
+  const stamp = (entry: HeldEntry) => void (entry.group.stamp = ++revision)
+  const changed = (entry: FollowedEntry) => {
+    stamp(entry as HeldEntry)
     onChange()
   }
   const on = {
     changed,
     left(entry: FollowedEntry) {
       vertices -= entry.vertices
+      ;(entry as HeldEntry).group.entries.delete(entry as HeldEntry)
     },
   }
   return {
+    entries,
     vertices: () => vertices,
     revision: () => revision,
-    open(pieces: GuidePiece[], foreground = false, node?: Object3D): GuideHandle {
-      const entry = newEntry(pieces, foreground, node)
+    /** The change the views through `camera` last saw moved: their groups' and every view's. */
+    revisionFor(camera?: object) {
+      const [scene, front] = groups.shared,
+        own = groups.of(camera)
+      const shared = Math.max(scene.stamp, front.stamp)
+      return own && own !== groups.shared ? Math.max(shared, own[0].stamp, own[1].stamp) : shared
+    },
+    open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
+      const foreground = layer.foreground === true
+      const group = groups.of(layer.camera, true)![Number(foreground)]
+      const entry = newEntry(pieces, foreground, group, node)
       assertRoom(vertices, entry.vertices)
       entries.add(entry)
+      group.entries.add(entry)
       vertices += entry.vertices
       followNode(entry)
       changed(entry)
@@ -201,25 +244,33 @@ function createGuideStore(onChange: () => void) {
     /**
      * Moves each shown guide that follows a node to where the node stands now: called once per
      * frame, before it draws (`../frame/schedule/render.ts`). A node that stood still moves nothing;
-     * one that moved moves the revision, and asks for no frame of its own; a destroyed one is
+     * one that moved moves its group's revision, and asks for no frame of its own; a destroyed one is
      * let go (`followNode`).
      */
     follow() {
-      for (const entry of entries)
-        if (entry.visible && followNode(entry)) {
-          revision++
-          layers[layerOf(entry)].moved()
-        }
+      for (const entry of entries) if (entry.visible && followNode(entry)) stamp(entry)
     },
     clear() {
       if (!entries.size) return
+      for (const entry of entries) {
+        stamp(entry)
+        entry.group.entries.delete(entry)
+      }
       entries.clear()
       vertices = 0
-      changed()
+      onChange()
     },
-    /** The visible guides of the scene, or of the `foreground`, as instances and corners
-     *  (`packGuides`), packed again only when that layer moved. */
-    pack: (foreground = false) => layers[foreground ? 1 : 0].pack(),
+    /** The visible guides of the scene, or of the `foreground`, every view's or those of `camera`
+     *  alone, as instances and corners (`packGuides`), packed again only when that group moved. */
+    pack(foreground = false, camera?: object) {
+      const group = groups.of(camera)?.[Number(foreground)]
+      if (!group) return NONE
+      if (group.packing.stamp !== group.stamp) {
+        packGuides(group.entries, group.packing)
+        group.packing.stamp = group.stamp
+      }
+      return group.packing
+    },
   }
 }
 
@@ -242,33 +293,41 @@ export function createGuideSet(onChange: () => void = () => {}) {
       return store.revision()
     },
     follow: store.follow,
-    lines({ positions, color, width = 1, foreground }: GuideLines) {
+    lines(lines: GuideLines) {
+      const { positions, color, width = 1 } = lines
       const ends = Float64Array.from(positions).subarray(
         0,
         positions.length - (positions.length % 6),
       )
-      return open([{ ends, color: hexOf(color), width, vertices: ends.length / 3 }], foreground)
+      return open([{ ends, color: hexOf(color), width, vertices: ends.length / 3 }], lines)
     },
-    points({ positions, color, size = 4, foreground }: GuidePoints) {
+    points(points: GuidePoints) {
+      const { positions, color, size = 4 } = points
       const n = Math.floor(positions.length / 3),
         ends = new Float64Array(n * 6)
       for (let i = 0; i < n; i++)
         for (let c = 0; c < 3; c++) ends[i * 6 + c] = ends[i * 6 + 3 + c] = positions[i * 3 + c]
-      return open([{ ends, color: hexOf(color), width: size, vertices: n }], foreground)
+      return open([{ ends, color: hexOf(color), width: size, vertices: n }], points)
     },
     add(object: Object3D, options: GuideAddOptions = {}) {
       object.updateWorldMatrix(true, true)
-      const { width = 1, size = 4, faces = false, foreground } = options
+      const { width = 1, size = 4, faces = false } = options
       const pieces = objectPieces(object, width, size, faces)
-      return open(pieces, foreground, poseSourceOf(object))
+      return open(pieces, options, poseSourceOf(object))
     },
     clear: store.clear,
-    /** Instances and face corners drawn now, both layers': zero when nothing is shown, and then
-     *  no pass runs. */
-    visibleInstances() {
-      const scene = this.pack(),
-        front = this.pack(true)
-      return scene.count + scene.corners + front.count + front.corners
+    /** The change the views through `camera` last saw moved (`revision` moves at every change). */
+    revisionFor: store.revisionFor,
+    /** Instances and face corners the views through `camera` draw now, both layers', every view's
+     *  guides and that camera's: zero when nothing is shown, and then no pass runs. */
+    visibleInstances(camera?: object) {
+      let drawn = 0
+      for (const front of LAYERS) {
+        const shared = store.pack(front),
+          own = camera ? store.pack(front, camera) : NONE
+        drawn += shared.count + shared.corners + own.count + own.corners
+      }
+      return drawn
     },
     pack: store.pack,
   }

@@ -7,6 +7,8 @@ import type { ViewCamera } from '../camera/world.ts'
 import { hostPoint } from '../scene/host/scan/graphObjects.ts'
 import { poseCamera } from '../frame/schedule/sessionState.ts'
 import { askDrawingSize, drawingSize } from '../gpu/core/drawingSize.ts'
+import { rectDrawnSize, rectOnCanvas } from '../session/world/viewRect.ts'
+import type { ViewRect } from '../session/world/views.ts'
 
 /** The shape a frame is drawn at: the canvas's drawing size (`drawingSize`), its width over its
  *  height. */
@@ -39,6 +41,23 @@ type Inputs = {
 
 export function createExplorerViewportApi(inputs: Inputs) {
   const { check, engine, setCapturingSurface, camera, canvas, viewport, options } = inputs
+  /** The rectangle of the canvas the main view is drawn over, CSS pixels; none for the whole. */
+  let main: ViewRect | undefined
+  /** The main view drawn at its rectangle's size and shape, presented there — or at the whole
+   *  canvas's —, from the canvas's drawing size now. */
+  const fitMain = () => {
+    if (main) {
+      rectDrawnSize(canvas, main, viewport)
+      engine.placeMain(rectOnCanvas(canvas, main, { x: 0, y: 0, width: 0, height: 0 }))
+      camera.aspect = viewport[0] / viewport[1]
+    } else {
+      const drawn = drawingSize(canvas)
+      viewport[0] = drawn.width
+      viewport[1] = drawn.height
+      camera.aspect = drawnAspect(canvas)
+    }
+    camera.updateProjectionMatrix()
+  }
   return {
     async captureSurfaceView(
       pose: CameraPose,
@@ -60,11 +79,16 @@ export function createExplorerViewportApi(inputs: Inputs) {
       check()
       if (!isImageSize(width, height)) throw new Error('Invalid viewport size')
       sizeDrawingBuffer(canvas, width, height, options.pixelRatio)
-      camera.aspect = drawnAspect(canvas)
-      camera.updateProjectionMatrix()
-      const drawn = drawingSize(canvas)
-      viewport[0] = drawn.width
-      viewport[1] = drawn.height
+      fitMain()
+    },
+    /** Draws the main view over `rect` of the canvas, CSS pixels — at its size and shape, the
+     *  canvas cleared around it, the views placed there drawn over the rest —, or over the whole
+     *  canvas without one, from the next frame (`world.viewport`). */
+    placeMain(rect: ViewRect | undefined) {
+      check()
+      main = rect && { ...rect }
+      if (!main) engine.placeMain(undefined)
+      fitMain()
     },
   }
 }

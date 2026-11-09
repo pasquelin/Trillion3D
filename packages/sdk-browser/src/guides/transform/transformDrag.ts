@@ -4,6 +4,7 @@ import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { createControlBase } from '../../camera/controls/base.ts'
 import { canvasRay, type CanvasPoint } from '../../session/world/raycast.ts'
+import type { ViewRect } from '../../session/world/views.ts'
 import type { buildTransformHandles } from './transformHandles.ts'
 import type { createHandlePick } from './transformPick.ts'
 import type { TransformEvent, TransformHost } from './transform.ts'
@@ -49,6 +50,38 @@ const resized = (drag: Drag, ratio: number) =>
 const pointOf = (host: TransformHost, event: PointerEvent): CanvasPoint => {
   const box = host.canvas.getBoundingClientRect()
   return { x: event.clientX - box.left, y: event.clientY - box.top }
+}
+
+/** Where the host's view lies on its canvas (`TransformHost.viewport`), read at each pointer event
+ *  into a rectangle of the control's own — a view moved or resized is read at the next one —, and
+ *  whether a point lies in it: the whole canvas when the host names none. */
+function createViewArea(host: TransformHost) {
+  const rect: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
+  let framed = false
+  return {
+    /** The host's rectangle now, none for the whole canvas. */
+    read() {
+      const viewport = host.viewport
+      framed = viewport !== undefined
+      if (viewport) Object.assign(rect, viewport)
+      return framed ? rect : undefined
+    },
+    /** The rectangle last read, none for the whole canvas. */
+    get last() {
+      return framed ? rect : undefined
+    },
+    /** Whether `point` lies in the host's rectangle, read now. */
+    holds(point: CanvasPoint) {
+      const area = this.read()
+      return (
+        !area ||
+        (point.x >= area.x &&
+          point.y >= area.y &&
+          point.x < area.x + area.width &&
+          point.y < area.y + area.height)
+      )
+    },
+  }
 }
 
 /** Writes a world pose on the object: the local pose that places it so under its parents. */
@@ -169,14 +202,21 @@ export function trackTransformDrag(
   const base = createControlBase()
   const highlight = createHighlight(parts, control)
   let drag: Drag | null = null
-  const rayAt = (point: CanvasPoint) => canvasRay(host.camera, host.canvas, point, moveRay)
+  const area = createViewArea(host)
+  // Through the rectangle last read: a drag goes on past its edge.
+  const rayAt = (point: CanvasPoint) =>
+    canvasRay(host.camera, host.canvas, point, moveRay, area.last)
   const handleAt = (point: CanvasPoint) => pick(rayAt(point), control.mode())
   const hover = createHover(host, parts.root, highlight, handleAt)
+  /** The pointer rests at `point`: the handle under it lit, none outside the host's view. */
+  const rest = (point: CanvasPoint) => (area.holds(point) ? hover.at(point) : hover.leave())
   const press = (event: PointerEvent) => {
     if (!control.object() || drag || event.button !== 0) return
+    const point = pointOf(host, event)
+    // A press on another view of the canvas is that view's.
+    if (!area.holds(point)) return
     control.fit()
-    const point = pointOf(host, event),
-      handle = handleAt(point)
+    const handle = handleAt(point)
     if (!handle) return
     highlight.set(handle)
     drag = beginDrag(host, control, event, handle, rayAt(point))
@@ -185,7 +225,7 @@ export function trackTransformDrag(
   base.listen<PointerEvent>(host.canvas, 'pointerleave', () => !drag && hover.leave())
   base.listen<PointerEvent>(host.canvas, 'pointermove', (event) => {
     const object = control.object()
-    if (!drag && object) hover.at(pointOf(host, event))
+    if (!drag && object) rest(pointOf(host, event))
     if (!drag || !object || event.pointerId !== drag.pointer) return
     moveDrag(control, drag, object, rayAt(pointOf(host, event)))
   })
@@ -201,7 +241,7 @@ export function trackTransformDrag(
     if (!drag || event.pointerId !== drag.pointer) return
     end()
     // The handle moved under the pointer with its object: what it rests on now is lit.
-    hover.at(pointOf(host, event))
+    rest(pointOf(host, event))
   }
   for (const type of ['pointerup', 'pointercancel'])
     base.listen<PointerEvent>(host.canvas, type, release)

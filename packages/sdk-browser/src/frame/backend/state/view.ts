@@ -116,6 +116,8 @@ export const VIEW_GPU_KEYS = [
   'hair',
   // The key the view's own states are kept under (`./viewKey.ts`).
   'viewKey',
+  // The change of the guides it last drew: another view drawing them never holds this one on it.
+  'guideRevision',
   // The canvas the view presents into: the main view's, or one of its own (`./persistentView.ts`).
   'presenter',
 ] as const satisfies readonly (keyof WebgpuGpuState)[]
@@ -151,8 +153,8 @@ export interface WebgpuView {
    *  shared Hi-Z programs hold the drawn view's (`./viewSwitch.ts`). */
   hold?: ViewHold
   hiz?: HizPyramid
-  /** Where a persistent view presents on the canvas (`./persistentView.ts`); the main view and a
-   *  capture have none. */
+  /** Where a persistent view presents on the canvas (`./persistentView.ts`), and the main view
+   *  placed at a rectangle of its own (`placeMainView`, `world.viewport`); a capture has none. */
   rect?: PresentRect
   /** What a cache kept per view keys it by — its suns' shadow clipmaps among them
    *  (`../../../lighting/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which

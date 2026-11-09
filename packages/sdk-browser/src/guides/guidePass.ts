@@ -1,5 +1,10 @@
 import type { GuideSet } from './guideSet.ts'
-import { GUIDE_CORNER_FLOATS, GUIDE_INSTANCE_FLOATS } from './guidePack.ts'
+import {
+  GUIDE_CORNER_FLOATS,
+  GUIDE_INSTANCE_FLOATS,
+  createGuidePacking,
+  type GuidePacking,
+} from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
 import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { GUIDE_PASS } from '../diagnostic/time/stage/passLabels.ts'
@@ -14,8 +19,6 @@ import { preparedPipelines } from '../gpu/core/preparedPipelines.ts'
 import { releaseSized, sizedTexture, type SizedTexture } from '../gpu/core/sizedTexture.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../camera/depthConvention.ts'
-
-/** Label of the guide pass: its GPU time is read under this name, apart from the beauty passes. */
 
 const STRIDE = GUIDE_INSTANCE_FLOATS * 4,
   CORNER_STRIDE = GUIDE_CORNER_FLOATS * 4
@@ -39,13 +42,57 @@ const CORNERS: GPUVertexBufferLayout = {
     { shaderLocation: 1, offset: 12, format: 'unorm8x4' },
   ],
 }
+/** Over what is drawn, by its alpha: a translucent face. */
+const OVER: GPUBlendState = {
+  color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+  alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+}
 
-/** A way a guide is drawn: segments or `faces`, in the scene or in the `front`. */
-type Way = { faces: boolean; front: boolean }
+/** A way a guide is drawn: segments or `faces`, in the scene or in the `front`, opaque or
+ *  `blend`ed — a translucent face, tested against the foreground's depth and writing none. */
+type Way = { faces: boolean; front: boolean; blend: boolean }
+const wayId = ({ faces, front, blend }: Way) =>
+  Number(faces) + 2 * Number(front) + 4 * Number(blend)
+/** Every way, by its id: asked each image without a key made. */
+const WAYS: readonly Way[] = Array.from({ length: 8 }, (_, id) => ({
+  faces: (id & 1) !== 0,
+  front: (id & 2) !== 0,
+  blend: (id & 4) !== 0,
+}))
+
+/** The pipeline of `way` on `module` and `layout`. */
+function guidePipeline(
+  device: GPUDevice,
+  layout: GPUPipelineLayout,
+  module: GPUShaderModule,
+  way: Way,
+) {
+  const { faces, front, blend } = way
+  return preparedPipeline(device, {
+    label: `${GUIDE_PASS}${faces ? ' faces' : ''}${front ? ' foreground' : ''}${blend ? ' blended' : ''}`,
+    layout,
+    vertex: {
+      module,
+      entryPoint: faces ? 'faceMain' : 'vertexMain',
+      buffers: [faces ? CORNERS : SEGMENTS],
+    },
+    fragment: {
+      module,
+      entryPoint: front ? 'foregroundMain' : 'fragmentMain',
+      targets: [{ format: 'rgba8unorm', ...(blend ? { blend: OVER } : {}) }],
+    },
+    primitive: { topology: 'triangle-list', cullMode: 'none' },
+    // The foreground's own depth: its guides hide one another, nothing of the scene does; a
+    // translucent face is hidden by the opaque ones in front of it, and hides none.
+    depthStencil: front
+      ? { format: DEPTH_FORMAT, depthWriteEnabled: !blend, depthCompare: 'greater' }
+      : undefined,
+  })
+}
 
 /** The guide pass's group layout and its programs, each compiled off the frame once a guide asks
  *  for it, the frames waiting for it: the segments of the scene at once (`askGuidePass`), the
- *  faces and the foreground's at their first guide. */
+ *  others at their first guide. */
 function createGuidePrograms(device: GPUDevice) {
   const module = device.createShaderModule({ label: GUIDE_PASS, code: GUIDE_WGSL })
   const layout = device.createBindGroupLayout({
@@ -57,30 +104,12 @@ function createGuidePrograms(device: GPUDevice) {
   })
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
   const made = preparedPipelines(
-    ({ faces, front }: Way) =>
-      preparedPipeline(device, {
-        label: `${GUIDE_PASS}${faces ? ' faces' : ''}${front ? ' foreground' : ''}`,
-        layout: pipelineLayout,
-        vertex: {
-          module,
-          entryPoint: faces ? 'faceMain' : 'vertexMain',
-          buffers: [faces ? CORNERS : SEGMENTS],
-        },
-        fragment: {
-          module,
-          entryPoint: front ? 'foregroundMain' : 'fragmentMain',
-          targets: [{ format: 'rgba8unorm' }],
-        },
-        primitive: { topology: 'triangle-list', cullMode: 'none' },
-        // The foreground's own depth: its guides hide one another, nothing of the scene does.
-        depthStencil: front
-          ? { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater' }
-          : undefined,
-      }),
-    ({ faces, front }) => Number(faces) + 2 * Number(front),
+    (way: Way) => guidePipeline(device, pipelineLayout, module, way),
+    wayId,
   )
   /** The program of `way`, asked: none while it compiles. */
-  const program = (faces: boolean, front: boolean) => made.of({ faces, front }).ask().get()
+  const program = (faces: boolean, front: boolean, blend = false) =>
+    made.of(WAYS[wayId({ faces, front, blend })]!).ask().get()
   program(false, false)
   return { layout, program }
 }
@@ -105,26 +134,26 @@ const FRONT: GPURenderPassDescriptor = {
   depthStencilAttachment: frontDepth,
 }
 
-type Packed = ReturnType<GuideSet['pack']>
-
-/** A layer's instances and corners, each grown to the next power of two, the outgrown one retired,
- *  and uploaded only when the layer packed anew. */
-function layerVertices(device: GPUDevice, label: string) {
-  let instances: GPUBuffer | undefined, corners: GPUBuffer | undefined, uploaded: unknown
+/** A packing's instances and corners, each grown by the engine's rule, the outgrown one retired,
+ *  and uploaded only when it was packed anew (`GuidePacking.stamp`). */
+function packingVertices(device: GPUDevice, label: string) {
+  let instances: GPUBuffer | undefined,
+    corners: GPUBuffer | undefined,
+    uploaded = -1
   const held = heldBuffers()
   const usage = GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
   return {
-    upload(packed: Packed) {
-      if (uploaded === packed) return
+    upload(packed: GuidePacking) {
+      if (uploaded === packed.stamp) return
       if (packed.count) {
         instances = held.grow(device, label, packed.count * STRIDE, usage)
-        device.queue.writeBuffer(instances, 0, packed.data)
+        device.queue.writeBuffer(instances, 0, packed.data, 0, packed.count * GUIDE_INSTANCE_FLOATS)
       }
       if (packed.corners) {
         corners = held.grow(device, `${label} faces`, packed.corners * CORNER_STRIDE, usage)
-        device.queue.writeBuffer(corners, 0, packed.faces)
+        device.queue.writeBuffer(corners, 0, packed.faces, 0, packed.corners * GUIDE_CORNER_FLOATS)
       }
-      uploaded = packed
+      uploaded = packed.stamp
     },
     get instances() {
       return instances!
@@ -135,47 +164,44 @@ function layerVertices(device: GPUDevice, label: string) {
     drop() {
       held.drop(device, label)
       held.drop(device, `${label} faces`)
-      instances = corners = uploaded = undefined
+      instances = corners = undefined
+      uploaded = -1
     },
   }
 }
 
-/** The segments and faces of `packed` drawn over `pass`'s target with `drawn`'s programs. */
-function drawLayer(
-  pass: GPURenderPassEncoder,
-  group: GPUBindGroup,
-  vertices: ReturnType<typeof layerVertices>,
-  packed: Packed,
-  drawn: Programs,
-) {
-  pass.setBindGroup(0, group)
-  if (drawn.segments) {
-    pass.setPipeline(drawn.segments)
-    pass.setVertexBuffer(0, vertices.instances)
-    pass.draw(6, packed.count)
-  }
-  if (drawn.faces) {
-    pass.setPipeline(drawn.faces)
-    pass.setVertexBuffer(0, vertices.corners)
-    pass.draw(packed.corners)
-  }
+/** The programs one layer of one view draws with: segments, opaque faces, translucent faces, each
+ *  null when it draws none of them. */
+type Programs = {
+  segments: GPURenderPipeline | null
+  faces: GPURenderPipeline | null
+  blended: GPURenderPipeline | null
+}
+
+/** The view uniform a packing is drawn with: what `writeGuideView` writes, read each image. */
+type ViewOf = {
+  camera: { viewProjection: ArrayLike<number> }
+  size: readonly number[]
+  pixelRatio: number
+  jitter: ArrayLike<number>
+  scene: ArrayLike<number> | undefined
 }
 
 /**
- * One layer's buffers — its uniform (the view, at its own anchor), its instances and corners
- * (`layerVertices`), and the group binding the uniform and the scene depth.
+ * One packing's buffers — its uniform (the view, at its own anchor), its instances and corners
+ * (`packingVertices`), and the group binding the uniform and the scene depth.
  */
-function createLayerBuffers(device: GPUDevice, layout: GPUBindGroupLayout, label: string) {
+function createPackingBuffers(device: GPUDevice, layout: GPUBindGroupLayout, label: string) {
   let uniform: GPUBuffer | undefined, group: GPUBindGroup | undefined
   const view = new Float32Array(GUIDE_UNIFORM_FLOATS)
   /** The group binds the uniform and the depth target, made again when one moved — a resize gives
    *  the depth a new view (`createWebgpuBindIdentity`). */
   const bound = createWebgpuBindIdentity()
-  const vertices = layerVertices(device, label)
+  const vertices = packingVertices(device, label)
   return {
     /** The uniform made at the first image, the vertices uploaded, the group bound to `depth`,
-     *  the view written (`writeGuideView`) at the layer's anchor. */
-    prepare(packed: Packed, depth: GPUTextureView, write: ViewWriter) {
+     *  the view written (`writeGuideView`) at the packing's anchor. */
+    prepare(packed: GuidePacking, depth: GPUTextureView, of: ViewOf) {
       uniform ??= device.createBuffer({
         label,
         size: GUIDE_UNIFORM_FLOATS * 4,
@@ -189,12 +215,40 @@ function createLayerBuffers(device: GPUDevice, layout: GPUBindGroupLayout, label
           layout,
           entries: sequentialEntries([{ buffer: uniform }, depth]),
         })
-      write(view, packed.anchor)
+      const [width, height] = of.size
+      writeGuideView(
+        view,
+        of.camera.viewProjection,
+        packed.anchor,
+        width!,
+        height!,
+        of.pixelRatio,
+        of.jitter,
+        of.scene,
+      )
       device.queue.writeBuffer(uniform, 0, view)
     },
-    /** Its segments and faces drawn over the pass's target with `drawn`'s programs. */
-    draw: (pass: GPURenderPassEncoder, packed: Packed, drawn: Programs) =>
-      drawLayer(pass, group!, vertices, packed, drawn),
+    /** Its segments and opaque faces, or its translucent faces (`blended`), over the pass's target. */
+    draw(pass: GPURenderPassEncoder, packed: GuidePacking, drawn: Programs, blended: boolean) {
+      pass.setBindGroup(0, group!)
+      if (blended) {
+        if (packed.corners === packed.opaque) return
+        pass.setPipeline(drawn.blended!)
+        pass.setVertexBuffer(0, vertices.corners)
+        pass.draw(packed.corners - packed.opaque, 1, packed.opaque)
+        return
+      }
+      if (packed.count) {
+        pass.setPipeline(drawn.segments!)
+        pass.setVertexBuffer(0, vertices.instances)
+        pass.draw(6, packed.count)
+      }
+      if (packed.opaque) {
+        pass.setPipeline(drawn.faces!)
+        pass.setVertexBuffer(0, vertices.corners)
+        pass.draw(packed.opaque)
+      }
+    },
     dispose() {
       uniform?.destroy()
       vertices.drop()
@@ -202,53 +256,39 @@ function createLayerBuffers(device: GPUDevice, layout: GPUBindGroupLayout, label
     },
   }
 }
+type PackingBuffers = ReturnType<typeof createPackingBuffers>
 
-type Programs = { segments: GPURenderPipeline | null; faces: GPURenderPipeline | null }
+/** The scene's layer then the foreground's; the opaque parts then the translucent faces. */
+const BOTH = [false, true] as const
 
-/** The programs a layer's `packed` draws with, in the foreground or not; none while one compiles. */
+/** Whether a packing holds anything to draw. */
+const drawsAny = (packed: GuidePacking) => packed.count + packed.corners > 0
+
+/** The programs a layer of `shared` and `own` draws with, in the foreground or not: none while one
+ *  compiles, the layer then left to a later image. */
 function programsOf(
   programs: ReturnType<typeof createGuidePrograms>,
-  packed: Packed,
+  [shared, own]: readonly GuidePacking[],
   front: boolean,
+  into: Programs,
 ) {
-  const segments = packed.count ? programs.program(false, front) : null,
-    faces = packed.corners ? programs.program(true, front) : null
-  if (segments === undefined || faces === undefined) return undefined
-  return { segments, faces }
+  const segments = shared!.count + own!.count > 0,
+    faces = shared!.opaque + own!.opaque > 0,
+    blended = shared!.corners - shared!.opaque + own!.corners - own!.opaque > 0
+  into.segments = segments ? (programs.program(false, front) ?? null) : null
+  into.faces = faces ? (programs.program(true, front) ?? null) : null
+  into.blended = blended ? (programs.program(true, front, true) ?? null) : null
+  return (!segments || into.segments) && (!faces || into.faces) && (!blended || into.blended)
 }
 
-/** What writes a layer's view uniform at its anchor (`writeGuideView`). */
-type ViewWriter = (into: Float32Array, anchor: Float64Array) => void
-const viewWriter =
-  (
-    camera: { viewProjection: ArrayLike<number> },
-    [width, height]: readonly number[],
-    pixelRatio: number,
-    jitter: ArrayLike<number>,
-    scene?: ArrayLike<number>,
-  ): ViewWriter =>
-  (into, anchor) =>
-    writeGuideView(into, camera.viewProjection, anchor, width!, height!, pixelRatio, jitter, scene)
-
-/** One layer drawn in a pass of its own over the target: the scene's, or the foreground's on its
- *  own depth `front` (`FRONT`). */
-function drawLayerPass(
-  encoder: GPUCommandEncoder,
-  layer: ReturnType<typeof createLayerBuffers>,
-  packed: Packed,
-  drawn: Programs,
-  [depth, write]: readonly [GPUTextureView, ViewWriter],
-  front: SizedTexture | undefined,
-) {
-  layer.prepare(packed, depth, write)
-  if (front) frontDepth.view = front.view
-  const pass = encoder.beginRenderPass(front ? FRONT : GUIDE)
-  layer.draw(pass, packed, drawn)
-  pass.end()
-}
-
-/** Whether a layer packed anything to draw. */
-const drawsAny = (packed: Packed) => packed.count + packed.corners > 0
+/** A view the pass draws for: the camera it looks through, whose own guides it draws beside every
+ *  view's (`GuideLayer.camera`), and the key its depth of the foreground is kept under — one a
+ *  view, at its size (`viewKey`). */
+export type GuideViewer = { camera: object | undefined; key: object }
+/** The guides of no camera: what a view that looks through none draws beside every view's. */
+const NOTHING = createGuidePacking()
+/** The view of a pass told none: every view's guides alone. */
+const ANY_VIEW: GuideViewer = { camera: undefined, key: {} }
 
 /**
  * The WebGPU guide pass. Nothing exists until a guide is shown: the frame entry that first finds
@@ -260,26 +300,73 @@ const drawsAny = (packed: Packed) => packed.count + packed.corners > 0
  * depth as a texture and tests against it in the shader, the scene's depth carried along its slopes
  * to the guide's own point (`guideDepthLimit`, `guideShaders.ts`): the scene was drawn jittered and
  * maybe smaller, the guides are not, and a guide lying on a surface compares the same every image.
- * Then the guides of the foreground, packed and uploaded apart, in a pass of their own over
- * everything, ordered by a depth of their own the size of the display, made while one is shown —
- * as Unreal draws its editor's gizmos after the image (`SDPG_Foreground`,
- * `RenderForegroundEditorPrimitives`).
+ * Then the guides of the foreground in a pass of their own over everything, ordered by a depth of
+ * their own the size of the view's display, made while one is shown — as Unreal draws its editor's
+ * gizmos after the image (`SDPG_Foreground`, `RenderForegroundEditorPrimitives`) —, their opaque
+ * parts first, their translucent faces blended after, hidden by the opaque ones in front.
+ *
+ * Each layer draws every view's guides and those of the camera the view looks through
+ * (`GuideViewer`), each packing apart with its own buffers, uploaded only when it was packed anew:
+ * the views of one world share the first, and each draws its own beside them. Nothing is allocated
+ * per image.
  */
 export function createWebgpuGuidePass(device: GPUDevice) {
   const programs = createGuidePrograms(device)
-  const layers = [
-    createLayerBuffers(device, programs.layout, GUIDE_PASS),
-    createLayerBuffers(device, programs.layout, `${GUIDE_PASS} foreground`),
-  ] as const
-  let front: SizedTexture | undefined
+  const buffers = new Map<GuidePacking, PackingBuffers>()
+  const fronts = new Map<object, SizedTexture | undefined>()
+  const packs: GuidePacking[] = [],
+    drawn: Programs = { segments: null, faces: null, blended: null }
+  const of: ViewOf = {
+    camera: { viewProjection: [] },
+    size: [],
+    pixelRatio: 1,
+    jitter: [],
+    scene: undefined,
+  }
+  const buffersOf = (packed: GuidePacking) => {
+    let made = buffers.get(packed)
+    if (!made)
+      buffers.set(packed, (made = createPackingBuffers(device, programs.layout, GUIDE_PASS)))
+    return made
+  }
+  const dropBuffers = (packed: GuidePacking) => {
+    buffers.get(packed)?.dispose()
+    buffers.delete(packed)
+  }
+  /** One layer of `packs` drawn in a pass of its own over the target: the scene's, or the
+   *  foreground's on its own depth `front`; the opaque parts first, the translucent after. */
+  const drawLayer = (
+    encoder: GPUCommandEncoder,
+    depth: GPUTextureView,
+    front: SizedTexture | undefined,
+  ) => {
+    for (const packed of packs) if (drawsAny(packed)) buffersOf(packed).prepare(packed, depth, of)
+    if (front) frontDepth.view = front.view
+    const pass = encoder.beginRenderPass(front ? FRONT : GUIDE)
+    for (const blended of BOTH)
+      for (const packed of packs)
+        if (drawsAny(packed)) buffers.get(packed)!.draw(pass, packed, drawn, blended)
+    pass.end()
+  }
+  /** The depth of the foreground of `viewer`'s view, at `size`, while it draws one; released else. */
+  const frontOf = (viewer: GuideViewer, size: readonly number[], shows: boolean) => {
+    const held = fronts.get(viewer.key)
+    const made = shows
+      ? sizedTexture(device, held, [size[0]!, size[1]!], frontDepthSpec())
+      : releaseSized(device, held)
+    if (made) fronts.set(viewer.key, made)
+    else fronts.delete(viewer.key)
+    return made
+  }
   return {
     /**
      * Draws the visible guides over `color`, tested against `depth`, seen through the camera's
      * own view-projection — never the jittered one — at the host's `pixelRatio`; `jitter` is the
      * pixel offset `depth` was drawn with, `scene` the size it was drawn at, the display's by
-     * default; then those of the foreground over everything. Returns false, and encodes nothing,
-     * when none is shown, or none of its layers' programs is compiled yet (asked: the frames wait
-     * for them); a layer whose program compiles is left out meanwhile, the other drawn.
+     * default; then those of the foreground over everything. Every view's guides, and those of the
+     * camera `viewer` looks through. Returns false, and encodes nothing, when none is shown, or none
+     * of its layers' programs is compiled yet (asked: the frames wait for them); a layer whose
+     * program compiles is left out meanwhile, the other drawn.
      */
     encode(
       encoder: GPUCommandEncoder,
@@ -291,34 +378,39 @@ export function createWebgpuGuidePass(device: GPUDevice) {
       pixelRatio: number,
       jitter: ArrayLike<number>,
       scene?: ArrayLike<number>,
+      viewer: GuideViewer = ANY_VIEW,
     ) {
-      const packs = [guides.pack(), guides.pack(true)] as const
-      // Each layer's programs first, before anything of it is uploaded: a layer whose program
-      // compiles waits for it (asked: the frames wait), the other drawn meanwhile.
-      const drawn = packs.map((packed, k) =>
-        drawsAny(packed) ? programsOf(programs, packed, k === 1) : null,
-      )
-      if (!drawn[0] && !drawn[1]) return false
       guideTarget.view = color
-      front = drawsAny(packs[1])
-        ? sizedTexture(device, front, [size[0]!, size[1]!], frontDepthSpec())
-        : releaseSized(device, front)
-      const write = viewWriter(camera, size, pixelRatio, jitter, scene)
-      for (const k of [0, 1] as const)
-        if (drawn[k] && (k === 0 || front))
-          drawLayerPass(
-            encoder,
-            layers[k],
-            packs[k],
-            drawn[k]!,
-            [depth, write],
-            k ? front : undefined,
-          )
-      return true
+      of.camera = camera
+      of.size = size
+      of.pixelRatio = pixelRatio
+      of.jitter = jitter
+      of.scene = scene
+      let encoded = false
+      for (const front of BOTH) {
+        packs[0] = guides.pack(front)
+        packs[1] = viewer.camera ? guides.pack(front, viewer.camera) : NOTHING
+        // A camera's guides gone: their buffers with them.
+        if (!drawsAny(packs[1])) dropBuffers(packs[1]!)
+        const shows = drawsAny(packs[0]) || drawsAny(packs[1])
+        const ready = shows && programsOf(programs, packs, front, drawn)
+        // The foreground's depth while it shows, released once it shows none.
+        const own = front ? frontOf(viewer, size, shows) : undefined
+        if (!ready || (front && !own)) continue
+        drawLayer(encoder, depth, own)
+        encoded = true
+      }
+      return encoded
+    },
+    /** A view left: the depth of its foreground goes (`GuideViewer.key`). */
+    releaseView(key: object) {
+      fronts.set(key, releaseSized(device, fronts.get(key)))
+      fronts.delete(key)
     },
     dispose() {
-      for (const layer of layers) layer.dispose()
-      front = releaseSized(device, front)
+      for (const made of buffers.values()) made.dispose()
+      buffers.clear()
+      for (const key of [...fronts.keys()]) this.releaseView(key)
     },
   }
 }

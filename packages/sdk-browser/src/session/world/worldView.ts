@@ -5,7 +5,7 @@ import {
   type ExposureOption,
   type SceneExposure,
 } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
-import type { ViewOptions } from './views.ts'
+import type { ViewOptions, ViewRect } from './views.ts'
 import type { WorldParts } from './worldParts.ts'
 
 /** What a world shows of its view: its canvas, device, scene, controls, camera, curve, exposure,
@@ -80,6 +80,21 @@ export function worldViewMethods({ views, live }: WorldParts) {
     /** The views added, in their order; the main one is the world itself. */
     get views() {
       return views.list
+    },
+    /**
+     * The rectangle of the canvas, CSS pixels from its top left, the world's own camera is drawn
+     * over — at its size and shape, the canvas cleared around it, as one of four views on one
+     * canvas whose others are added over the rest (`addView({ viewport })`) —; the whole canvas
+     * when unset. Set, from the next frame; read, a copy. `world.raycast` and a transform control on
+     * the world (`controls.transform(world)`) read a canvas point in it.
+     * @defaultValue undefined
+     * @example world.viewport = { x: 0, y: 0, width: canvas.clientWidth / 2, height: canvas.clientHeight / 2 }
+     */
+    get viewport(): ViewRect | undefined {
+      return views.viewport
+    },
+    set viewport(rect: ViewRect | undefined) {
+      views.viewport = rect
     },
   }
 }
