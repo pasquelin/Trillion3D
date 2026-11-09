@@ -1,0 +1,52 @@
+/**
+ * A camera as glTF's: a perspective one by its vertical field narrowed by its zoom, its near plane
+ * and its picture's shape, and no far plane — the engine draws to infinity, which a glTF camera
+ * without `zfar` says; an orthographic one by its box's half width and half height over its zoom
+ * and its two planes. Both look down their node's `-z`, as the engine's do.
+ */
+import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
+import { DEG2RAD } from '../../../../../math/src/constants.ts'
+import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
+import type { GltfNode } from './document.ts'
+import type { ExportContext } from './context.ts'
+
+/** The rank of `camera`'s glTF camera. */
+export function cameraOf(context: ExportContext, camera: Camera) {
+  const { fov, near, far, aspect, zoom, left, right, top, bottom } = camera._optics
+  const entry =
+    camera.projection === 'perspective'
+      ? {
+          type: 'perspective',
+          perspective: {
+            yfov: 2 * Math.atan(Math.tan((fov * DEG2RAD) / 2) / zoom),
+            znear: near,
+            aspectRatio: aspect,
+          },
+        }
+      : {
+          type: 'orthographic',
+          orthographic: {
+            xmag: (right - left) / (2 * zoom),
+            ymag: (top - bottom) / (2 * zoom),
+            znear: near,
+            zfar: far,
+          },
+        }
+  const named = { ...(camera.name && { name: camera.name }), ...entry }
+  return context.writer.json.cameras!.push(named) - 1
+}
+
+/** A node of its own for `camera`, standing where it stands in the world: the view a page draws
+ *  from (`world.camera`), which no scene holds. */
+export function cameraNode(context: ExportContext, camera: Camera): GltfNode {
+  const t = [0, 0, 0],
+    r = [0, 0, 0, 1],
+    s = [1, 1, 1]
+  decomposeMatrix4(camera.matrixWorld.elements, t, r, s)
+  return {
+    name: camera.name || 'Camera',
+    translation: t,
+    rotation: r,
+    camera: cameraOf(context, camera),
+  }
+}
