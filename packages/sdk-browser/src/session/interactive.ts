@@ -54,7 +54,7 @@ function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boole
     render: () => {
       if (held(runtime, captures)) return
       // Before its first image, a frame the engine holds to measure the display draws nothing.
-      if (!runtime.engine.measureFrame()) drawFrame(loop, follow)
+      if (!runtime.engine.holdsFrame()) drawFrame(loop, follow)
     },
     // A display frame the engine's frame cap leaves out draws and counts nothing. A frame that
     // would not draw anyway — a capture, a family on its way — is not the engine's to leave out.

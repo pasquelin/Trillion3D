@@ -58,7 +58,7 @@ function startOn(
     pendingFrame: async () => false,
     familiesPending: () => undefined,
     engine: {
-      measureFrame: () => false,
+      holdsFrame: () => false,
       skipsFrame: () => false,
     },
   }

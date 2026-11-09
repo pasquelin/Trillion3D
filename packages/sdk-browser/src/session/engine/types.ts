@@ -150,9 +150,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes {
   /** Wait for submitted work without image readback: the frame's feedback, consumed in order by
    *  the interactive loop, which draws every frame whatever it answers (`frameScheduler.ts`). */
   pendingFrame(): Promise<boolean>
-  /** The interactive loop's frame began: true where the engine holds it, drawing nothing, to
-   *  measure the display (`../../frame/loop/interactiveFrame.ts`); an explicit render never is. */
-  measureFrame(): boolean
+  /** The interactive loop's frame began: true where the engine holds it, drawing nothing — to
+   *  measure the display, or while a capture of its own draws aside (a sky light's captured scene,
+   *  a reflection capture), which an image of the loop would find refused —
+   *  (`../../frame/loop/interactiveFrame.ts`, `holdsWebgpuFrame`); an explicit render never is. */
+  holdsFrame(): boolean
   /** The interactive loop's display frame began: true where the engine leaves it out under its
    *  frame cap (`../../frame/cadence.ts`) — nothing drawn, no frame counted; an explicit render never
    *  is. */
