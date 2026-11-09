@@ -59,6 +59,12 @@ impl<'a> Rule<'a> {
 /// Shifts, in the whole subtree, every rank these rules name: `false` when one names a row its
 /// model's table does not hold — a model naming what it lacks, which compiling it alone refuses —,
 /// as a rank the map leaves out (`UNMAPPED`) does not.
+/// Whether `test` holds for every item, each one visited: none is skipped once one fails, as
+/// `all` would skip it, since each test rewrites its item.
+fn every<T>(items: impl Iterator<Item = T>, mut test: impl FnMut(T) -> bool) -> bool {
+    items.fold(true, |whole, item| test(item) & whole)
+}
+
 #[must_use]
 pub(crate) fn retarget(value: &mut Value, rules: &[Rule<'_>]) -> bool {
     // No rule names anything: the subtree is not walked.
@@ -66,13 +72,9 @@ pub(crate) fn retarget(value: &mut Value, rules: &[Rule<'_>]) -> bool {
         return true;
     }
     match value {
-        Value::Array(items) => items
-            .iter_mut()
-            .fold(true, |whole, item| retarget(item, rules) && whole),
+        Value::Array(items) => every(items.iter_mut(), |item| retarget(item, rules)),
         Value::Object(fields) => {
-            let applied = rules
-                .iter()
-                .fold(true, |whole, rule| apply(fields, rule) && whole);
+            let applied = every(rules.iter(), |rule| apply(fields, rule));
             // An `extras` is its author's: its fields name no table, whatever their keys.
             let named = fields.iter_mut().filter(|(key, _)| *key != "extras");
             named.fold(applied, |whole, (_, item)| retarget(item, rules) && whole)
@@ -93,8 +95,8 @@ fn apply(fields: &mut serde_json::Map<String, Value>, rule: &Rule<'_>) -> bool {
         Slot::Key(key) => shift(fields, key, rule.map),
         Slot::Suffix(suffix) => {
             let named = fields.iter_mut().filter(|(name, _)| name.ends_with(suffix));
-            (named.filter_map(|(_, info)| info.as_object_mut()))
-                .fold(true, |whole, info| shift(info, "index", rule.map) && whole)
+            let infos = named.filter_map(|(_, info)| info.as_object_mut());
+            every(infos, |info| shift(info, "index", rule.map))
         }
         Slot::Members(key) => fields
             .get_mut(key)
@@ -135,9 +137,7 @@ fn shift(fields: &mut serde_json::Map<String, Value>, key: &str, map: &[usize]) 
 /// array — an attribute set, a list of morph targets.
 fn members(value: &mut Value, map: &[usize]) -> bool {
     match value {
-        Value::Array(items) => items
-            .iter_mut()
-            .fold(true, |whole, item| members(item, map) && whole),
+        Value::Array(items) => every(items.iter_mut(), |item| members(item, map)),
         Value::Object(fields) => {
             let whole = fields.values().all(|value| held(value, map));
             fields.retain(|_, value| match index(value, map) {
