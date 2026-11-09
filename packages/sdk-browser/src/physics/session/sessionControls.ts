@@ -83,15 +83,19 @@ export function createSessionControls(c: SessionParts) {
     },
     /** The glTF material of a tile body's triangles, `-1` for any other body. */
     materialOf: tiles.materialOf,
-    dispose() {
-      tiles.clear()
-      c.joints.clear()
-      c.vehicles.clear()
-      c.ragdolls?.clear()
-      bodies.clear()
-      c.poses.clear()
-      writer.take()
-      worker.terminate()
-    },
+    dispose: () => dispose(c),
   }
+}
+
+/** The session's end: every kind of body let go — the ragdolls' before the bodies whose slots
+ *  their parts hold —, the commands written dropped and the worker stopped. */
+function dispose(c: SessionParts) {
+  c.tiles.clear()
+  c.joints.clear()
+  c.vehicles.clear()
+  c.ragdolls?.clear()
+  c.bodies.clear()
+  c.poses.clear()
+  c.writer.take()
+  c.worker.terminate()
 }
