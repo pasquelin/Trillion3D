@@ -87,11 +87,15 @@ pub(super) fn walk(poured: Poured, lights: &mut Vec<Value>) -> std::result::Resu
     })
 }
 
+/// The roots an actor's node heads, each with the world matrix of its parent where one frames it,
+/// and the nodes above them whose pose the frame holds still (`roots`).
+type Roots = (Vec<(usize, Option<Mat4>)>, BTreeSet<usize>);
+
 /// The roots of model `gltf` the actor's node heads, its scene's whose parent it does not reach
 /// (`at`), each once — listed twice, one would have two parents in the world —, with the world
 /// matrix of the parent of each one framed under a node the scene does not reach; and the nodes
 /// above those, unreached, whose pose the frame holds still.
-fn roots(gltf: &Value, at: &[usize]) -> Result<(Vec<(usize, Option<Mat4>)>, BTreeSet<usize>)> {
+fn roots(gltf: &Value, at: &[usize]) -> Result<Roots> {
     let all = array(gltf, "nodes");
     let parents = nodes::node_parents(all)?;
     let (mut roots, mut seen, mut frozen) = (Vec::new(), BTreeSet::new(), BTreeSet::new());
