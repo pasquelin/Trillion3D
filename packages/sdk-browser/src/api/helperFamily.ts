@@ -17,8 +17,7 @@ import { circle, lines } from './helperLines.ts'
 import type { LoadedModel } from '../session/world/models/loadedModel.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { families } from '../session/host/families.ts'
-import type { Ragdoll } from '../physics/ragdoll/ragdollTypes.ts'
-import type { RagdollHelperColours } from '../physics/ragdoll/ragdollHelper.ts'
+import type { Ragdoll, RagdollHelperColours } from '../physics/ragdoll/ragdollTypes.ts'
 
 /** The four sides of the square of half-width `h` in the `xy` plane. */
 // prettier-ignore

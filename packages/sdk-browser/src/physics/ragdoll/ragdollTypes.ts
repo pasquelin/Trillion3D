@@ -10,6 +10,7 @@ import type {
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { RagdollMode } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
+import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
@@ -19,6 +20,14 @@ import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
  *  where the animation holds it (`'fallen'`); every part came to rest while simulated
  *  (`'settled'`). */
 export type RagdollEvent = 'fallen' | 'settled'
+
+/** The colours of a ragdoll's guides. */
+export interface RagdollHelperColours {
+  /** The capsules. @defaultValue 0xff8800 */
+  capsule?: ColorInput
+  /** The joints' cones. @defaultValue 0x00ccff */
+  joint?: ColorInput
+}
 
 /** How a ragdoll is made (`model.ragdoll(asset, options)`). */
 export interface RagdollOptions {

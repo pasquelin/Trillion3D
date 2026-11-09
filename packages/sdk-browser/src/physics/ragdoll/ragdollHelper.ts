@@ -12,7 +12,6 @@ import {
   RAGDOLL_PART_AT,
   RAGDOLL_PART_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -20,15 +19,7 @@ import { circle, lines } from '../../api/helperLines.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { rigOf } from './ragdollMake.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
-
-/** The colours of a ragdoll's guides. */
-export interface RagdollHelperColours {
-  /** The capsules. @defaultValue 0xff8800 */
-  capsule?: ColorInput
-  /** The joints' cones. @defaultValue 0x00ccff */
-  joint?: ColorInput
-}
+import type { Ragdoll, RagdollHelperColours } from './ragdollTypes.ts'
 
 /** Sides of a drawn circle, and a cone's length in multiples of its part's radius. */
 const SIDES = 24,
