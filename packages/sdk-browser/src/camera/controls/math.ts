@@ -121,12 +121,19 @@ export function moveLocal(
 /**
  * THE WALK OF THE KEYS: the `strafe` and `advance` axes turned by the head's `yaw` about world up
  * into a horizontal direction `out` = (x, z), a diagonal as long as a straight step — the first
- * person's walk and the character's wish both read it, so neither walks a diagonal √2 faster.
+ * person's walk and the character's wish both read it, so neither walks a diagonal √2 faster. An
+ * `analog` walk — a stick's — keeps its length instead: half a stick is half a step.
  */
-export function yawWalk(out: Float64Array, yaw: number, strafe: number, advance: number) {
+export function yawWalk(
+  out: Float64Array,
+  yaw: number,
+  strafe: number,
+  advance: number,
+  analog = false,
+) {
   const sin = Math.sin(yaw),
     cos = Math.cos(yaw),
-    length = length2(strafe, advance) || 1
+    length = analog ? 1 : length2(strafe, advance) || 1
   out[0] = (cos * strafe - sin * advance) / length
   out[1] = (-sin * strafe - cos * advance) / length
   return out

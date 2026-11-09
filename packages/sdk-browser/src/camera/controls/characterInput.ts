@@ -44,6 +44,10 @@ export function cutWish(input: BodyInput) {
 /** Whether the body moves through a fluid, where the wish takes the head's pitch. */
 export const inFluid = (mode: CharacterMode | undefined) => mode === 'swimming' || mode === 'flying'
 
+/** The sine of the head's pitch from its `orientation` (x, y, z, w): how much a wish ahead climbs
+ *  in a fluid. */
+export const pitchSine = ([x, y, z, w]: Float64Array) => 2 * (w * x - y * z)
+
 /** The body's input from the keys held: the wish along the head's yaw and the jump and crouch keys. */
 export function readInput(
   input: BodyInput,
@@ -63,8 +67,8 @@ export function readInput(
   input.crouch = CROUCH.some((code) => keys.has(code))
   if (inFluid(mode)) {
     // In a fluid the body goes where the head looks: the wish takes the pitch, Space rises, the crouch key sinks.
-    const [x, y, z, w] = orientation
-    input.wishY = advance * 2 * (w * x - y * z) + (keys.has(JUMP) ? 1 : 0) - (input.crouch ? 1 : 0)
+    input.wishY =
+      advance * pitchSine(orientation) + (keys.has(JUMP) ? 1 : 0) - (input.crouch ? 1 : 0)
     cutWish(input)
   }
 }
