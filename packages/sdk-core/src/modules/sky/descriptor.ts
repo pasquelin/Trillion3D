@@ -8,6 +8,7 @@ import {
 } from '../descriptor.ts'
 import { validateSceneAtmosphere, type ResolvedAtmosphere } from '../../scene/core/atmosphere.ts'
 import { validateSceneFog, type SceneFog } from '../../scene/core/fog.ts'
+import { HEIGHT_FOG_LEVEL } from '../../scene/core/fogHeight.ts'
 import { cloudPartAt, resolveCloudPart, type CloudPart } from './clouds.ts'
 import { DEFAULT_SKY_QUALITY, type SkyQualityValues } from './quality.ts'
 import { resolveSkyLight, skyLightPartAt, type SkyLightPart } from './skyLight.ts'
@@ -32,17 +33,6 @@ export const SKY_MODULE = defineModule({
   parts: SKY_PARTS,
 })
 
-/**
- * The height fog of the level the module stands for: the fog the engines' default level places, an
- * object of its own — a density of 0.0436 of their centimetre numbers, which is 0.00436 per metre
- * (`scene/core/fogHeight.ts`), at a base 68.5 metres below the origin, where the fog is placed — over
- * the defaults of the fog component, which hold for every other field (`HEIGHT_FOG_DEFAULTS`: 0.002
- * and 0 are the component's, not the level's). A part that names no field, `true` and `{}`, is this
- * fog; one that names a density keeps the level's base height, as the fog placed keeps its place
- * when its density is edited.
- */
-const HEIGHT_FOG_LEVEL = { baseDensity: 0.00436, baseHeight: -68.5 } as const
-
 /** The fields that make a fog a linear one or an extinction one: a part naming one of them is
  *  that law alone and takes none of the level's height-fog numbers. */
 const OTHER_LAWS = ['near', 'far', 'density', 'heightFalloff'] as const
@@ -52,8 +42,10 @@ export const namesOtherFogLaw = (fields: object) =>
   OTHER_LAWS.some((name) => Object.hasOwn(fields, name))
 
 /**
- * The height fog part's fields as a fog: the level's numbers under the fields, unless the fields
- * name another law of fog (`OTHER_LAWS`), which they then complete alone.
+ * The height fog part's fields as a fog: the level's numbers under the fields (`HEIGHT_FOG_LEVEL`) —
+ * a part that names no field, `true` and `{}`, is the level's fog; one that names a density keeps
+ * the level's base height, as the fog placed keeps its place when its density is edited —, unless
+ * the fields name another law of fog (`OTHER_LAWS`), which they then complete alone.
  * @throws EngineError `INVALID_SCENE_ENVIRONMENT` for a value the fog does not take.
  */
 function resolveHeightFog(fields: ModulePartFields): SceneFog {

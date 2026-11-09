@@ -216,8 +216,8 @@ export const FOG_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf([nonNegativeSetting('strength', 0), numberSetting('roughness', 0.15, [0, 1])] as const))()
 
 /** The defaults of a height fog: its rules', and no second layer. The fog of the sky module's level
- *  is another object, placed lower and denser (`modules/sky/descriptor.ts`); this one is the default
- *  of every fog a scene declares itself. */
+ *  is another object, placed lower and denser (`HEIGHT_FOG_LEVEL`); this one is the default of every
+ *  fog a scene declares itself. */
 export const HEIGHT_FOG_DEFAULTS: ResolvedHeightFog = /* @__PURE__ */ (() =>
   ({
     ...resolveSettings(HEIGHT_FOG_RULES, {}),
@@ -225,6 +225,16 @@ export const HEIGHT_FOG_DEFAULTS: ResolvedHeightFog = /* @__PURE__ */ (() =>
     second: SECOND_FOG_DEFAULTS,
     skyLightScattering: resolveSettings(FOG_SKY_LIGHT_RULES, {}),
   }) as unknown as ResolvedHeightFog)()
+
+/**
+ * The height fog of the level the sky module stands for (`modules/sky/descriptor.ts`): the fog the
+ * engines' default level places, an object of its own — a density of 0.0436 of their centimetre
+ * numbers, which is 0.00436 per metre, at a base 68.5 metres below the origin, where the fog is
+ * placed — over the defaults of the fog component, which hold for every other field
+ * (`HEIGHT_FOG_DEFAULTS`: 0.002 and 0 are the component's, not the level's). The defaults the sky's
+ * schema publishes for its height fog part (`../../llm/skySchema.ts`).
+ */
+export const HEIGHT_FOG_LEVEL = { baseDensity: 0.00436, baseHeight: -68.5 } as const
 
 /** The extinction a density of 1 gives a uniform medium: `(ln 2)²` per metre, written as the
  *  literal of `Math.LN2 * Math.LN2`, so a bundle that reads none keeps none. */

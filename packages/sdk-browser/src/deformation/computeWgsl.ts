@@ -49,7 +49,8 @@ export const DEFORMATION_COMPUTE_WGSL = wgslProgram(
 @group(0) @binding(${B.pages}) var<storage,read> pages:array<PageInfo>;
 @group(0) @binding(${B.uvs}) var<storage,read> uvs:array<f32>;
 @group(0) @binding(${B.list}) var<storage,read> listed:array<u32>;
-/** x the image number, y the rows this dispatch deforms: a padding group of its last row leaves. */
+/** x the image's tag, its number plus one (\`compute.ts\`, \`tagOf\`): the zeros of results no image
+ *  wrote yet are none's; y the rows this dispatch deforms: a padding group of its last row leaves. */
 @group(0) @binding(${B.image}) var<uniform> image:vec4u;
 fn storeDeformed(at:u32,v:vec3f){positions[at]=v.x;positions[at+1u]=v.y;positions[at+2u]=v.z;}
 /** A tag as a vertex's results keep it: its low 24 bits, which a float carries exactly. */

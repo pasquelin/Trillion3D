@@ -6,21 +6,21 @@ import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import type { SceneDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { createWorldDecals } from './decals.ts'
+import { createExplorerDecalApi } from '../../api/decalApi.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
 
 const world = linkedScene
 
-/** A session's decal calls over a real store. */
+/** A session's decal calls over a real store, the engine counting the reads of it asked. */
 function session() {
   const store = createSceneDecalStore()
+  const engine = { asked: 0, refreshFogVolumes: () => void engine.asked++ }
   return {
     store,
-    addDecal: (decal: SceneDecal) => store.add(decal),
-    setDecal: (id: string, patch: Partial<SceneDecal>) => store.set(id, patch),
-    removeDecal: (id: string) => store.remove(id),
+    engine,
+    ...createExplorerDecalApi({ check() {}, store, engine: engine as never }),
   }
 }
 
@@ -64,6 +64,11 @@ test('the session holds each shown decal mesh with its box, its values and its o
   const revision = api.store.revision
   decals.sync(api)
   assert.equal(api.store.revision, revision, 'nothing moved, nothing written')
+  // Nor the scene told: a still scene with a decal rests.
+  assert.equal(api.engine.asked, 1, 'the engine asked to read the store once, at the add')
+  decal.position.x = 4
+  decals.sync(api)
+  assert.equal(api.engine.asked, 2, 'a decal moved: read again')
   decal.visible = false
   decals.sync(api)
   assert.equal(api.store.count, 0)

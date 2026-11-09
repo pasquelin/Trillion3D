@@ -309,11 +309,19 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean) {
   return cut
 }
 
-/** `mesh` draws `cut`, or nothing: it leaves the resource it drew before. */
+/** `mesh` draws `cut`, or nothing: it leaves the resource it drew before — once it wears `cut`, so
+ *  a first resource let go with its last mesh never takes the refinement that mesh moved to
+ *  (`release`). */
 function wear(state: CutsState, mesh: Mesh, cut: Cut | null) {
-  if (state.drawnBy.get(mesh) !== cut) leave(state, mesh)
-  cut?.users.add(mesh)
-  if (cut) state.drawnBy.set(mesh, cut)
+  const before = state.drawnBy.get(mesh)
+  if (cut) {
+    cut.users.add(mesh)
+    state.drawnBy.set(mesh, cut)
+  } else state.drawnBy.delete(mesh)
+  if (before && before !== cut) {
+    before.users.delete(mesh)
+    release(state, before)
+  }
   // A resource whose refinement found no mesh is refined now one wears it.
   if (cut && state.unrefined.delete(cut)) refine(state, cut, state.byKey.get(cut.key)!)
   return cut

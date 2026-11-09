@@ -44,11 +44,15 @@ export function createNamedStoreApi<
       required().add(object)
       engine.refreshFogVolumes()
     },
-    /** Changes an object: the fields of `patch` replace its own. */
+    /** Changes an object: the fields of `patch` replace its own. One set to what it already is
+     *  changes nothing (`createNamedStore`), and asks the engine nothing: a still scene that writes
+     *  its objects each frame (`../session/world/decals.ts`) rests. */
     set(id: string, patch: Partial<Omit<Scene, 'id'>>) {
       check()
-      required().set(id, patch)
-      engine.refreshFogVolumes()
+      const store = required(),
+        revision = store.revision
+      store.set(id, patch)
+      if (store.revision !== revision) engine.refreshFogVolumes()
     },
     /** Removes an object. */
     remove(id: string) {

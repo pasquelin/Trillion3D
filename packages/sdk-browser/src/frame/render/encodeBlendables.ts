@@ -7,6 +7,7 @@ import { HDR_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
 import type { PostCall } from '../../post/materials/postMaterials.ts'
+import type { ChainedBlendable } from '../../../../sdk-core/src/world/effect/blendables.ts'
 import { webgpuEffects } from './effectsFrame.ts'
 import { beautyImage } from '../prepare/lit.ts'
 import { customDepthOf } from './encodeCustomDepth.ts'
@@ -18,7 +19,8 @@ export const COMPILING = -1
  * THE POST-PROCESS MATERIALS IN THE FRAME (`world.effects.blendables`, `material.postProcess`): at
  * each place the image offers them, the materials the chain holds for that location
  * (`Blendables.chainAt`) are drawn over the image there, in the order of their priority, each over
- * what the one before wrote, unless the settings turn them off (`postProcessMaterials`,
+ * what the one before wrote — in the place of the tone mapper, the first alone
+ * (`encodeReplacingTonemapper`) —, unless the settings turn them off (`postProcessMaterials`,
  * `postProcessDisableMaterials`). The places are the ones of the image's making, in its order: the
  * lit image ahead of the depth of field and after it (`sceneColorBeforeDof`, `sceneColorAfterDof`),
  * the resolved image after the temporal pass and the motion blur, ahead of the bloom
@@ -160,9 +162,15 @@ export function noteToneSource(rt: WebgpuPagesRuntime, view: GPUTextureView, acc
   noted.extent = accumulated ? displaySize : allocatedSize
 }
 
-/** The materials in the place of the tone mapper (`replacingTonemapper`): they read the linear
- *  image the composition read, the one `noteToneSource` noted, and write the display colour, at the
- *  display's size; the image they leave, none where none drew. */
+/** The one material a chain runs in the place of the tone mapper, kept between images: a frame
+ *  allocates no list for it. */
+const replacing: ChainedBlendable[] = []
+
+/** The material in the place of the tone mapper (`replacingTonemapper`), as Unreal runs it: one, the
+ *  first of the chain's order whose graph is not refused, never a chain — each one's display colour
+ *  would be read by the next as linear light. It reads the linear image the composition read, the
+ *  one `noteToneSource` noted, and writes the display colour, at the display's size; the image it
+ *  leaves, none where it drew nothing. */
 function encodeReplacingTonemapper(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -172,12 +180,15 @@ function encodeReplacingTonemapper(
   const at = materialsAt(rt, device, location),
     source = toneSources.get(rt)
   if (!at || !source || !rt.gpu.hdrView || !rt.gpu.depthView) return undefined
+  const one = at.materials.find(({ material }) => usablePostProgram(material))
+  if (!one) return undefined
+  replacing[0] = one
   const output = rt.gpu.displaySize
   const call = callOf(
     rt,
     encoder,
     location,
-    at.materials,
+    replacing,
     source.view,
     DISPLAY_FORMAT,
     source.size,
@@ -185,7 +196,7 @@ function encodeReplacingTonemapper(
     [output[0], output[1]],
   )
   const drawn = at.effects.materials.apply(call, at.all)
-  return drawn === source.view ? undefined : { view: drawn, draws: at.materials.length }
+  return drawn === source.view ? undefined : { view: drawn, draws: 1 }
 }
 
 /**
