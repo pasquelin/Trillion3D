@@ -9,6 +9,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { fixtureDrag } from '../../camera/controls/controls.fixture.ts'
 import { createHandlePick, type PickView } from './transformPick.ts'
@@ -85,7 +86,7 @@ test('a line is taken as wide as it is drawn, before a face behind it', () => {
   const { root, view, at } = scene()
   const ends = Float32Array.of(-1, 0, 1, 1, 0, 1)
   const shape = new Geometry().setAttribute('position', new BufferAttribute(ends, 3))
-  const line = new Mesh(shape, undefined, 'lineSegments')
+  const line = new Mesh(shape, new Material('line'), 'lineSegments')
   const wall = object.mesh(geometry.box(2, 2, 0.1))
   root.add(line, wall)
   const parts: TransformPart[] = [

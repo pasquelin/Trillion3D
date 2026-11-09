@@ -172,12 +172,9 @@ test('a cast hands the trace how near a line it meets one, and the cone a pointe
     return () => {
       const data = (binding: number) =>
         (bind as ComputeBind).entries.find((e) => e.binding === binding)!.resource.buffer.data
-      const params = data(0),
-        query = data(1)
+      const [params, query] = [data(0), data(1)]
       const floats = new Float32Array(query.buffer, query.byteOffset, query.byteLength / 4)
-      const at = new Uint32Array(params.buffer, params.byteOffset, RAY_PARAMS.words)[
-        RAY_PARAMS.at.rayWord
-      ]!
+      const at = new Uint32Array(params.buffer, params.byteOffset, 4)[RAY_PARAMS.at.rayWord]!
       seen.push(floats[at + RAY_RECORD.at.lineReach]!, floats[at + RAY_RECORD.at.lineSlope]!)
     }
   }

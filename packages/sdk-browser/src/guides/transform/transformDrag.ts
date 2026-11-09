@@ -105,6 +105,27 @@ function pickView(host: TransformHost, area: ReturnType<typeof createViewArea>) 
   }
 }
 
+/** What the pointer reads of the handles in the host's view: where it is read (`createViewArea`),
+ *  the ray through a point — through the rectangle last read: a drag goes on past its edge —, the
+ *  handle under it, the hover, and the pointer resting at a point: the handle under it lit, none
+ *  outside the host's view. */
+function pointerReads(
+  host: TransformHost,
+  parts: Parts,
+  control: Control,
+  pick: ReturnType<typeof createHandlePick>,
+  highlight: ReturnType<typeof createHighlight>,
+) {
+  const area = createViewArea(host)
+  const rayAt = (point: CanvasPoint) =>
+    canvasRay(host.camera, host.canvas, point, moveRay, area.last)
+  const view = pickView(host, area)
+  const handleAt = (point: CanvasPoint) => pick(rayAt(point), control.mode(), view(point))
+  const hover = createHover(host, parts.root, highlight, handleAt)
+  const rest = (point: CanvasPoint) => (area.holds(point) ? hover.at(point) : hover.leave())
+  return { area, rayAt, handleAt, hover, rest }
+}
+
 /** Writes a world pose on the object: the local pose that places it so under its parents. */
 function applyPose(object: Object3D, { position, quaternion, scale }: DragPose) {
   const parent = object.parent
@@ -229,15 +250,7 @@ export function trackTransformDrag(
   const base = createControlBase()
   const highlight = createHighlight(parts, control)
   let drag: Drag | null = null
-  const area = createViewArea(host)
-  // Through the rectangle last read: a drag goes on past its edge.
-  const rayAt = (point: CanvasPoint) =>
-    canvasRay(host.camera, host.canvas, point, moveRay, area.last)
-  const view = pickView(host, area)
-  const handleAt = (point: CanvasPoint) => pick(rayAt(point), control.mode(), view(point))
-  const hover = createHover(host, parts.root, highlight, handleAt)
-  /** The pointer rests at `point`: the handle under it lit, none outside the host's view. */
-  const rest = (point: CanvasPoint) => (area.holds(point) ? hover.at(point) : hover.leave())
+  const { area, rayAt, handleAt, hover, rest } = pointerReads(host, parts, control, pick, highlight)
   const press = (event: PointerEvent) => {
     if (!control.object() || drag || event.button !== 0) return
     const point = pointOf(host, event)
