@@ -5,7 +5,8 @@ import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
 import type { World } from './world.ts'
-import { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
+import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 
 test('world.awaitPages says the view opens, waits for it, then for pages alone, never an image', async () => {
   const steps: unknown[] = []
@@ -29,7 +30,7 @@ test('attachParticles gives the pool to every session and the frames the world d
   const world = { beforeFrame: add, onFrame: add, invalidate: () => asked++ } as unknown as World
   const held = { particles: [] as ParticlePool[] }
   registerWorld(world, { session: () => null, last: () => null, awaitPages: async () => {} }, held)
-  const pool = new ParticlePool({ capacity: 8 })
+  const pool = new ParticleEmitter({ capacity: 8 }).pool
   const remove = attachParticles(world, pool)
   assert.deepEqual([held.particles, asked], [[pool], 1], 'held, and a frame asked')
   for (const again of [world, {} as World])
@@ -37,7 +38,7 @@ test('attachParticles gives the pool to every session and the frames the world d
   const frame = () => hooks.forEach((hook) => hook({ delta: 0.02, time: 0.02 }))
   frame()
   assert.equal(asked, 1, 'an idle pool asks for no frame')
-  pool.emit(0, 0, 0, 0, 1, 0, 2)
+  pool.birth(1)
   frame()
   assert.equal(asked, 2, 'a moving one asks for the next')
   assert.equal(pool.flush().dt, 0.02, "the world's frame time is the step's, the idle one not")

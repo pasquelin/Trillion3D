@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../sdk-core/src/fluids/emitter.ts'
 import { EffectChain } from '../../../sdk-core/src/world/effect/chain.ts'
 import { effect } from '../../../sdk-core/src/world/effect/index.ts'
 import { createGuideSet } from '../guides/guideSet.ts'
@@ -16,7 +16,7 @@ test('a plain frame draws with no family; pools, passes and guides name theirs',
   const guides = createGuideSet()
   const held = { particles: [], effects: new EffectChain(), guides }
   assert.deepEqual(frameFamilies(held), [])
-  held.particles = [new ParticlePool({ capacity: 4 })] as never
+  held.particles = [new ParticleEmitter({ capacity: 4 }).pool] as never
   held.effects.add(effect.bloom())
   const line = guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   assert.deepEqual(frameFamilies(held), ['particles', 'effects', 'guides'])
@@ -25,7 +25,7 @@ test('a plain frame draws with no family; pools, passes and guides name theirs',
 })
 
 test("a session's own loop: the frame waits for its pools' code, neither stepped nor drawn", async () => {
-  const held = { particles: [new ParticlePool({ capacity: 4 })] }
+  const held = { particles: [new ParticleEmitter({ capacity: 4 }).pool] }
   const frames = frameQueue(),
     done: string[] = []
   const listeners = { addEventListener() {}, removeEventListener() {} }

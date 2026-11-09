@@ -1,0 +1,103 @@
+// A pool's modules on the GPU (`webgpuParticles.ts`): when the page changed them
+// (`ParticlePool.revision`), their words written again, the sets of modules its step and draw
+// compile, its curves' table baked and its mesh shape's triangles uploaded, each made the first
+// time it is needed; its step group made again only where one of those buffers changed. Nothing
+// is written or made at an image where nothing changed.
+import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import type { ParticleMeshShape } from '../../../../sdk-core/src/fluids/particleModules.ts'
+import { bufferEntries } from '../../gpu/core/computeBindings.ts'
+import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { drawModules, moduleKey, stepModules, type StepModules } from './moduleSet.ts'
+import { writeParams } from './paramWords.ts'
+import { PARAMS } from './stepLayout.ts'
+import { bakeCurves, curved, CURVE_FLOATS } from './curveTable.ts'
+import { meshTriangles } from './meshShape.ts'
+import type { DrawState } from './webgpuParticleDraw.ts'
+
+/** A pool's GPU state: its draw's (`DrawState`), its step's buffers and groups, and what its
+ *  modules were made from. */
+export type PoolState = DrawState & {
+  step: GPUBuffer
+  params: GPUBuffer
+  partials: GPUBuffer
+  args: GPUBuffer
+  bounds: GPUBindGroup
+  /** The step's group, made again when a table changes. */
+  group?: GPUBindGroup
+  /** A mesh shape's triangles, and the shape they were made from. */
+  mesh?: GPUBuffer
+  meshOf?: ParticleMeshShape
+  /** The pool's revision its modules were written at; -1 before the first. */
+  revision: number
+  stepModules: StepModules
+  stepKey: string
+}
+
+/** What the refresh makes its buffers and groups with: the device, the step's layout and the word
+ *  bound where a pool has no table. */
+export type PoolBuffers = { device: GPUDevice; layout: GPUBindGroupLayout; empty: GPUBuffer }
+
+const words = new Float32Array(new ArrayBuffer(PARAMS.words * 4)),
+  table = new Float32Array(new ArrayBuffer(CURVE_FLOATS * 4))
+
+/** A storage buffer of `bytes`, labelled `name`, written by the queue. */
+function storageOf(device: GPUDevice, name: string, bytes: number) {
+  return device.createBuffer({
+    label: `${PARTICLES_PASS} ${name}`,
+    size: bytes,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  })
+}
+
+/** The curves' table of `pool`, baked into `kept.curves` (made the first time); `true` when the
+ *  buffer is new. */
+function refreshCurves({ device }: PoolBuffers, kept: PoolState, pool: ParticlePool) {
+  if (!curved(pool.spawn)) return false
+  const fresh = !kept.curves
+  kept.curves ??= storageOf(device, 'curves', CURVE_FLOATS * 4)
+  device.queue.writeBuffer(kept.curves, 0, bakeCurves(table, pool.spawn))
+  return fresh
+}
+
+/** The triangles of `pool`'s mesh shape in `kept.mesh`, uploaded when the shape is a new one;
+ *  `true` when the buffer is new. Returns their count too. */
+function refreshMesh({ device }: PoolBuffers, kept: PoolState, pool: ParticlePool) {
+  const shape = pool.spawn.shape
+  if (shape?.kind !== 'mesh') return { fresh: false, triangles: 0 }
+  if (kept.meshOf === shape)
+    return { fresh: false, triangles: (shape.indices?.length ?? shape.positions.length / 3) / 3 }
+  const { words: triangles, count } = meshTriangles(shape)
+  kept.mesh?.destroy()
+  kept.mesh = storageOf(device, 'mesh', triangles.byteLength)
+  device.queue.writeBuffer(kept.mesh, 0, triangles)
+  kept.meshOf = shape
+  return { fresh: true, triangles: count }
+}
+
+/** `kept`'s modules brought to `pool`'s revision (`PoolState`); returns `kept`. */
+export function refreshModules(buffers: PoolBuffers, kept: PoolState, pool: ParticlePool) {
+  if (kept.revision !== pool.revision) remake(buffers, kept, pool)
+  return kept
+}
+
+/** `kept`'s modules made again for `pool`'s revision. */
+function remake(buffers: PoolBuffers, kept: PoolState, pool: ParticlePool) {
+  const { device, layout, empty } = buffers
+  kept.revision = pool.revision
+  kept.stepModules = stepModules(pool.spawn)
+  kept.stepKey = moduleKey(kept.stepModules)
+  kept.look = drawModules(pool.spawn)
+  kept.lookKey = moduleKey(kept.look)
+  const tableMade = refreshCurves(buffers, kept, pool)
+  const { fresh, triangles } = refreshMesh(buffers, kept, pool)
+  device.queue.writeBuffer(kept.params, 0, writeParams(words, pool.spawn, triangles))
+  if (kept.group && !tableMade && !fresh) return
+  const tables = [kept.curves ?? empty, kept.mesh ?? empty]
+  kept.group = device.createBindGroup({
+    label: PARTICLES_PASS,
+    layout,
+    entries: bufferEntries([kept.step, kept.params, kept.state, kept.partials, ...tables]),
+  })
+  // The draw's group reads the table too: made again at its next draw.
+  kept.depth = undefined
+}

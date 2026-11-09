@@ -232,7 +232,13 @@ test('generated inventory and explicit facade files are current', async () => {
   // KeyTangentMode, KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (CineCamera,
   // CineCameraOptions, CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA,
   // CINE_CAMERA_SCHEMA).
-  assert.equal(inventory.exports.length, 1061)
+  // A particle emitter names its pool's spec and each of its modules — the shapes, the birth, the
+  // curves over life and their keys, the forces, the kill volume, its vectors and colours —
+  // (ParticlePoolSpec, ParticleShape and its six, ParticleBirth, ParticleOverLife, ParticleKey,
+  // ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise, ParticleAttractor,
+  // ParticleVortex, ParticleKillVolume, ParticleVector, ParticleColor), and the LLM kit its schema
+  // (PARTICLE_EMITTER_SCHEMA).
+  assert.equal(inventory.exports.length, 1082)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

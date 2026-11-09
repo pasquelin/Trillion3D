@@ -1,5 +1,7 @@
-// The CPU half of the WebGPU particle step: the words it hands the GPU for a pool, and a
-// frame with a pool never held. What the GPU does with them is outside this test.
+// The CPU half of the WebGPU particle step: the words it hands the GPU for a pool, what it makes
+// once and never again, the programs it compiles once a set of modules, and a frame with a pool
+// never held. What the GPU does with the words is run from the shipped program elsewhere
+// (`gpu/stepRun.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as tick } from 'node:timers/promises'
@@ -7,16 +9,11 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { written } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from '../frame/loop/hold.ts'
 import { drawFinalImage, settledRt } from '../frame/loop/hold.fixture.ts'
-import {
-  PARTICLE_FLOATS,
-  ParticlePool,
-  type ParticlePoolSpec,
-} from '../../../sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter, type ParticleEmitterSpec } from '../../../sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
-import { webgpuModel } from './stepModels.fixture.ts'
 import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { GRAVITY_PRESETS } from '../../../sdk-core/src/physics/options.ts'
-import { nearly } from '../../../math/src/float/near.fixture.ts'
+import { STEP } from './gpu/stepLayout.ts'
 
 /** Each compute pass `gpu` began: its label and its dispatches, `window` for one the GPU sizes. */
 const computePassesOf = (gpu: ReturnType<typeof fakeDevice>) =>
@@ -27,38 +24,102 @@ const computePassesOf = (gpu: ReturnType<typeof fakeDevice>) =>
     ),
   }))
 
-test('WebGPU: one timed pass writes the step words and the staged records, once', async () => {
+const emitterOf = (spec: Partial<ParticleEmitterSpec> = {}) =>
+  new ParticleEmitter({ capacity: 1000, seed: 9, ...spec })
+
+/** The labels of the buffers `gpu`'s queue wrote, in order, from write `from`. */
+const writtenTo = (gpu: ReturnType<typeof fakeDevice>, from = 0) =>
+  gpu.writes.slice(from).map(({ buffer }) => buffer.label.replace(`${PARTICLES_PASS} `, ''))
+
+test('WebGPU: one timed pass; the processor writes the step’s words, never a particle', async () => {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
-  const pool = new ParticlePool({ capacity: 1000, emitPerFrame: 1000 })
-  for (let i = 0; i < 3; i++) pool.emit(i, 1, 2, 3, 4, 5, 6)
+  const { pool } = emitterOf()
+  pool.birth(3)
   pool.advance(0.01)
   const encoder = gpu.device.createCommandEncoder()
-  assert.equal(particles.run([pool], encoder), 0, 'compiling: the pool waits, its records kept')
+  assert.equal(particles.run([pool], encoder), 0, 'compiling: the pool waits, its births kept')
+  await tick()
+  assert.equal(particles.run([pool], encoder), 0, 'its set of modules compiles at its first step')
   await tick()
   assert.equal(particles.run([pool], encoder), 3)
-  // The live window, sized by the GPU; the emitted slots; then the one workgroup that writes the
-  // draw's window.
+  // The live window, sized by the GPU; the births; then the one workgroup that writes the draw's
+  // window.
   assert.deepEqual(computePassesOf(gpu), [{ label: PARTICLES_PASS, dispatches: ['window', 1, 1] }])
-  const [step, records] = gpu.writes
-  const words = new Uint8Array(written(step)).buffer
+  assert.deepEqual(
+    writtenTo(gpu),
+    ['params', 'step'],
+    'its modules once, its step: no birth record',
+  )
+  const words = new Uint8Array(written(gpu.writes[1])).buffer
   assert.deepEqual(
     [...new Float32Array(words, 0, 4)],
     [0, -GRAVITY_PRESETS.earth, 0, 0.01].map(Math.fround),
   )
-  assert.deepEqual([...new Uint32Array(words, 16, 3)], [0, 3, 1000], 'first slot, count, capacity')
-  assert.deepEqual([...written(records)], [...pool.staging.subarray(0, 3 * PARTICLE_FLOATS)])
-  assert.equal(particles.run([pool], encoder), 0, 'nothing staged, no time: no pass')
-  const made = 'state, staging, step, draw words, partials and window dispatch made once'
-  assert.equal(gpu.buffers.length, 6, made)
+  const at = (field: keyof typeof STEP.at) => new Uint32Array(words)[STEP.at[field]]
+  assert.deepEqual(
+    [at('first'), at('count'), at('capacity'), at('groups'), at('born'), at('seed')],
+    [0, 3, 1000, 1, 0, 9],
+    'first slot, births, capacity, their workgroups, first birth number, seed',
+  )
+  assert.equal(particles.run([pool], encoder), 0, 'no birth, no time: no pass')
+  const made = 'state, step, modules, draw words, partials and window dispatch made once'
+  const own = gpu.buffers.filter(({ label }) => !label?.endsWith('empty'))
+  assert.equal(own.length, 6, made)
   particles.run([], encoder)
   assert.equal(gpu.destroyed.length, 6, 'a pool the world let go of gives its buffers back')
 })
 
-test('WebGPU: a pool whose time runs before its first particle dispatches no empty workgroup grid', async () => {
+test('WebGPU: an image writes a moving pool’s step alone; its modules again once the page changes them', async () => {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
-  const pool = new ParticlePool({ capacity: 1000, emitPerFrame: 1000 })
+  const emitter = emitterOf({ rate: 600, lifetime: 10 })
+  const frame = () => {
+    emitter.advance(1 / 60)
+    emitter.pool.advance(1 / 60)
+    const from = gpu.writes.length,
+      groups = gpu.bindGroups.length,
+      buffers = gpu.buffers.length
+    particles.run([emitter.pool], gpu.device.createCommandEncoder())
+    return [writtenTo(gpu, from), gpu.bindGroups.length - groups, gpu.buffers.length - buffers]
+  }
+  for (let i = 0; i < 3; i++, await tick()) frame()
+  assert.deepEqual(frame(), [['step'], 0, 0], 'a step’s words, nothing made')
+  emitter.update({ origin: [3, 0, 0] })
+  assert.deepEqual(frame(), [['step'], 0, 0], 'a move is the step’s words')
+  emitter.update({ drag: 1 })
+  assert.deepEqual(
+    frame(),
+    [['params'], 0, 0],
+    'a step module changed: its words, its program compiling',
+  )
+  await tick()
+  assert.deepEqual(frame(), [['step'], 0, 0], 'its program landed')
+  emitter.update({ sizeOverLife: [{ at: 0, value: 1 }] })
+  assert.deepEqual(frame(), [['curves', 'params', 'step'], 1, 1], 'a curve: its table, made once')
+  emitter.update({ sizeOverLife: [{ at: 0, value: 2 }] })
+  assert.deepEqual(frame(), [['curves', 'params', 'step'], 0, 0])
+})
+
+test('WebGPU: emitters of one set of modules share one program; a module none uses is in no text', async () => {
+  const gpu = fakeDevice()
+  const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
+  const pools = [{}, { rate: 5 }, { curlNoise: {} }].map((spec) => emitterOf(spec).pool)
+  for (const pool of pools) pool.birth(1)
+  for (let i = 0; i < 3; i++, await tick()) particles.run(pools, gpu.device.createCommandEncoder())
+  const steps = gpu.computePipelines.filter(({ compute }) => compute.entryPoint === 'main')
+  const texts = steps.map(({ compute }) => (compute.module as unknown as { code: string }).code)
+  assert.equal(texts.length, 2, 'two sets, two programs, whatever the rate')
+  assert.deepEqual(
+    texts.map((code) => code.includes('fn curlNoise')),
+    [false, true],
+  )
+})
+
+test('WebGPU: a pool whose time runs before its first birth dispatches no empty workgroup grid', async () => {
+  const gpu = fakeDevice()
+  const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
+  const { pool } = emitterOf()
   const encoder = gpu.device.createCommandEncoder()
   particles.run([pool], encoder)
   await tick()
@@ -66,8 +127,10 @@ test('WebGPU: a pool whose time runs before its first particle dispatches no emp
   // Time, and no slot: a dispatch would ask zero workgroups, which the device warns about.
   assert.equal(particles.run([pool], encoder), 0)
   assert.equal(gpu.computePasses.length, 0, 'no pass, no dispatch')
-  pool.emit(0, 1, 2, 3, 4, 5, 6)
+  pool.birth(1)
   pool.advance(0.01)
+  particles.run([pool], encoder)
+  await tick()
   assert.equal(particles.run([pool], encoder), 3)
   assert.deepEqual(computePassesOf(gpu)[0].dispatches, ['window', 1, 1])
 })
@@ -76,11 +139,11 @@ test('WebGPU: a step that cannot compile is heard, and its pools stop asking fra
   const heard: unknown[] = [],
     { device } = fakeDevice({ failCompute: true })
   const particles = createWebgpuParticles(device, (error) => heard.push(error))
-  const pool = new ParticlePool({ capacity: 8 })
-  pool.emit(0, 0, 0, 0, 1, 0, 2)
+  const { pool } = emitterOf({ capacity: 8 })
+  pool.birth(1)
   await tick()
   assert.equal(particles.run([pool], device.createCommandEncoder()), 0)
-  assert.deepEqual([heard.length, pool.moving, pool.emit(0, 0, 0, 0, 1, 0, 2)], [1, false, false])
+  assert.deepEqual([heard.length > 0, pool.moving, pool.birth(1)], [true, false, 0])
 })
 
 test("WebGPU: a still frame is held until one of the world's pools moves", () => {
@@ -92,55 +155,12 @@ test("WebGPU: a still frame is held until one of the world's pools moves", () =>
   }
   drawFinalImage(rt, device)
   assert.equal(holdWebgpuFrame(rt, device), true, 'still, and no pool: held')
-  const idle = new ParticlePool({ capacity: 8 })
+  const idle = emitterOf({ capacity: 8 }).pool
   Object.assign(rt.context, { particles: [idle] })
   assert.equal(holdWebgpuFrame(rt, device), true, 'an idle pool changes nothing')
-  idle.emit(0, 0, 0, 0, 1, 0, 2)
+  idle.birth(1)
   assert.equal(holdWebgpuFrame(rt, device), false, 'a moving one does')
   assert.equal(rt.run.frameHeld, false)
-})
-
-/** Emits the same particles into every pool: speeds up to 5 m/s, lives of 1/4 to 2 s. */
-function emitReference(pools: ParticlePool[], frame: number) {
-  for (let n = 0; n < 5; n++) {
-    const s = Math.sin(frame * 7 + n * 13)
-    for (const pool of pools)
-      pool.emit(n, 1, -n, 5 * s, 4 - n, 3 * s * s, 0.25 * (1 + n + (frame % 4)))
-  }
-}
-
-test('the step words carry a reference emission along each ballistic path', async () => {
-  const spec: ParticlePoolSpec = { capacity: 300, emitPerFrame: 8 },
-    frames = 64
-  const gpu = fakeDevice(),
-    stepGpu = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
-  await tick()
-  const pool = new ParticlePool(spec),
-    model = webgpuModel(spec.capacity)
-  const encoder = gpu.device.createCommandEncoder()
-  for (let frame = 0; frame < frames; frame++) {
-    emitReference([pool], frame)
-    pool.advance(1 / 64)
-    const from = gpu.writes.length
-    stepGpu.run([pool], encoder)
-    model.step(gpu.writes[from], gpu.writes[from + 1])
-  }
-  // Each emission `n` starts at (n, 1, −n) with an upward speed 4 − n: under the pool's constant
-  // acceleration its place at its age is the parabola's, whatever frame emitted it.
-  const [ax, ay, az] = pool.acceleration
-  let moved = 0
-  for (let i = 0; i < spec.capacity; i++) {
-    const [x, y, z, age, vx, vy, vz, lifetime] = model.particle(i)
-    if (age === 0) continue
-    moved++
-    assert.ok(age <= lifetime + 1 / 64, `slot ${i}: aged past its life`)
-    const start = [x - vx * age + 0.5 * ax * age * age, y - vy * age + 0.5 * ay * age * age]
-    const n = Math.round(start[0])
-    assert.ok(n >= 0 && n < 5 && nearly(start[0], n, 1e-3), `slot ${i}: x ${start[0]}`)
-    assert.ok(nearly(start[1], 1, 1e-3) && nearly(vy - ay * age, 4 - n, 1e-3), `slot ${i}: y`)
-    assert.ok(nearly(z - vz * age + 0.5 * az * age * age, -n, 1e-3), `slot ${i}: z`)
-  }
-  assert.ok(moved > 200, `${moved} particles stepped`)
 })
 
 // The device bounds a pool, no texture size: past its storage binding a pool is refused by name,
@@ -150,11 +170,11 @@ test('WebGPU: a pool past the device storage binding is refused by name, told on
     limits = { maxStorageBufferBindingSize: 1024, maxBufferSize: 1 << 20 }
   const { device } = fakeDevice({ limits })
   const particles = createWebgpuParticles(device, (e) => heard.push(e))
-  const [wide, held] = [100, 8].map((capacity) => new ParticlePool({ capacity }))
+  const [wide, held] = [100, 8].map((capacity) => emitterOf({ capacity }).pool)
   await tick()
   for (let frame = 0; frame < 2; frame++) {
     for (const pool of [wide, held]) {
-      pool.emit(0, 0, 0, 0, 1, 0, 2)
+      pool.birth(1)
       pool.advance(0.01)
     }
     particles.run([wide, held], device.createCommandEncoder())
