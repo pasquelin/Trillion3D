@@ -120,3 +120,31 @@ test('a placement hidden before its first view is primed draws none of the cells
   assert.ok(cells.stats().held > 0, 'its cells placed')
   assert.deepEqual(live(links), [0, 0], 'none drawn')
 })
+
+test('a placement told the nodes it hides parks the rows hung under them, and draws them once shown', async () => {
+  // A node inside its model hidden (`PartitionCells.show`'s `hides`): the far cell's node hangs
+  // under the core node, the near cell's two under the scene root.
+  const partition = world(0, null),
+    { cells, links, bytes, core, root } = partition
+  await opened(cells, bytes, false)
+  const { port, held } = io(bytes)
+  for (const name of ['near.json', 'far.json']) held.add(cellUrl(name))
+  await settled(cells, between, port, noBudget)
+  assert.deepEqual(live(links), [3, 3])
+  const parents = links[0].placements!.cells!.flatMap((at, row) =>
+    at ? [cells.parentOf(at, row)] : [],
+  )
+  assert.deepEqual(
+    [parents.filter((p) => p === core).length, parents.filter((p) => p === root).length],
+    [1, 2],
+    'each row hangs under its node’s parent',
+  )
+  const at = links[0].placements!.cells!.find((cell) => cell)!
+  assert.ok(cells.parentOf(at, 99) === undefined, 'none for a row the cell does not hold')
+  cells.show(true, new Set([core]))
+  await settled(cells, between, port, noBudget)
+  assert.deepEqual(live(links), [2, 2], 'the node under the core node parked')
+  cells.show(true, new Set())
+  await settled(cells, between, port, noBudget)
+  assert.deepEqual(live(links), [3, 3], 'drawn again once shown')
+})

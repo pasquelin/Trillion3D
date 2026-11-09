@@ -41,6 +41,8 @@ export function modelNode(graph: Object3D): Object3D {
  * Writes a moved scene node of a loaded model into its graph node; any other node is left.
  * The two chains have the same shape, so the local pose is copied as it stands; the engine reads
  * the write as it reads any host pose. A graph node whose matrix is its pose takes the matrix.
+ * Its visibility is not written: the graph keeps its file's, which every placement shares, and
+ * each placement reads its own nodes' (`placementHides`, `nodeRows.ts`).
  */
 export function writeModelNode(node: Object3D) {
   const graph = sources.get(node)
@@ -49,13 +51,16 @@ export function writeModelNode(node: Object3D) {
   const { x, y, z, w } = node.quaternion
   graph.quaternion.set(x, y, z, w)
   graph.scale.set(node.scale.x, node.scale.y, node.scale.z)
-  graph.visible = node.visible
   graph.castShadow = node.castShadow
   graph.castsShadowMaps = node.castsShadowMaps
   graph.farField = node.farField
   copyOffsetSwitches(graph, node)
   if (!graph.matrixAutoUpdate) graph.matrix.fromArray(node._matrixElements)
 }
+
+/** The graph node the scene node `node` of a loaded model stands for (`modelNode`); none for any
+ *  other node. O(1). */
+export const graphNodeOf = (node: Object3D): Object3D | undefined => sources.get(node)
 
 /** Each table of a model's nodes by source index, the index of each node (`sourceIndexOf`). */
 const indexOfs = new WeakMap<readonly Object3D[], Map<Object3D, number>>()

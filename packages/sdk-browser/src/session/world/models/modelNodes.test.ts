@@ -70,7 +70,9 @@ test('moving a node of a compiled model moves the graph node it is drawn from', 
   poses.apply(scene, new Map(), noModels(), () => {})
   assert.equal(rotor.position.y, 5, 'the local pose is kept')
   assert.ok(Math.abs(rotor.quaternion.z - Math.SQRT1_2) < 1e-12, 'the turn reached the graph')
-  assert.equal(rotor.visible, false, 'and so did the visibility')
+  // Its visibility is this placement's own (`placementHides`): the graph its placements share
+  // keeps its file's, so another placement still draws its rotor.
+  assert.equal(rotor.visible, true, 'the visibility stays the placement’s')
   assert.deepEqual([turbine.position.x, turbine.quaternion.z], [10, 0], 'its parent is left')
 })
 

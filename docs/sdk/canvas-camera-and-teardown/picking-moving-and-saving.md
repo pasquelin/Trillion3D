@@ -19,7 +19,9 @@
   (0 or more, `INVALID_RAYCAST_REACH` else).
   A loaded model counts one placement at a time, through the model or any node holding it: skipping
   the player's Hero still meets a decor Hero of the same manifest. A node inside a loaded model
-  (`model.getObjectByName`) names none of it yet: the whole placement does.
+  (`model.getObjectByName`, `model.bone`) names what it and its subtree place in that placement:
+  its meshes and the objects its cells hang under it; the HLOD stand-ins of the placement count
+  only through the model or a node holding it.
 - Sizeless canvas refuses a point (`RAYCAST_NO_VIEW`). A ray cast while the world opens its
   session (a model loading, the session opening) waits for it and is traced once it is open; a
   world with no session open or on its way (nothing in its scene, an opening that failed), a

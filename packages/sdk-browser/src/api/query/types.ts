@@ -1,5 +1,6 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import type { PlacementOf } from '../../placement/rows/rows.ts'
 
 /** Where a ray meets what the world draws (`world.raycast`): the object hit, the world point and the
  *  surface's normal there, how far along the ray, and which drawn triangle. */
@@ -44,8 +45,15 @@ export type RayFilter = {
 
 /** What a ray's filter or a selection names (`frame/render/targetRoots.ts`): a node with
  *  its subtree, or the graph of a loaded model at one of its placements (`placement`) — the rows of
- *  that placement alone of those the graph its placements share draws. */
-export type RootTarget = Object3D | { readonly graph: Object3D; readonly placement: number }
+ *  that placement alone of those the graph its placements share draws —, only those `keeps` holds
+ *  when given: a node inside the model, the rows it places (`session/world/models/nodeRows.ts`). */
+export type RootTarget =
+  | Object3D
+  | {
+      readonly graph: Object3D
+      readonly placement: number
+      readonly keeps?: (at: PlacementOf) => boolean
+    }
 
 /** What the world lends the engine (`EngineContext.placedTargets`): the nodes a page
  *  names — a ray's filter, an outline's objects, a view's lists and its owner — as the roots name

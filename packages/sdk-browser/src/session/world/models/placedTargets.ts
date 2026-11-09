@@ -1,6 +1,7 @@
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { PlacedTargets, RootTarget } from '../../../api/query/types.ts'
 import { placementIndex, type LoadedModel } from './loadedModel.ts'
+import { modelAbove, nodeRows } from './nodeRows.ts'
 
 /** Whether `node` or one of its ancestors is among `listed`. */
 function heldBy(listed: ReadonlySet<Object3D>, node: Object3D) {
@@ -8,9 +9,13 @@ function heldBy(listed: ReadonlySet<Object3D>, node: Object3D) {
   return false
 }
 
-/** @internal `nodes` as the engine's filters and selections name them (`RootTarget`): each as it is, and each loaded model of
- *  `models` one of them is or holds as that model's graph at its placement — the graph its
- *  placements share holds no node of the page's. `nodes` itself when it holds no model. */
+/** @internal `nodes` as the engine's filters and selections name them (`RootTarget`): each as it
+ *  is; each loaded model of `models` one of them is or holds as that model's graph at its
+ *  placement — the graph its placements share holds no node of the page's —; and each node of a
+ *  model's file one of them is (`getObjectByName`, `bone`), its model not named whole, as that
+ *  graph at that placement keeping the rows the node places (`nodeRows`). `nodes` itself when it
+ *  names no model nor node of one. Cost: O(depth) a node and a model; a node's rows are tested
+ *  as the engine reads them (`nodeRows`). */
 export function placedTargets(
   models: Iterable<LoadedModel>,
   nodes: readonly Object3D[],
@@ -18,12 +23,17 @@ export function placedTargets(
   if (!nodes.length) return nodes
   const listed = new Set(nodes)
   let targets: RootTarget[] | undefined
-  for (const model of models)
-    if (heldBy(listed, model))
-      (targets ??= [...nodes]).push({
-        graph: model.record.scene.source,
-        placement: placementIndex(model),
-      })
+  const named = (model: LoadedModel) => ({
+    graph: model.record.scene.source,
+    placement: placementIndex(model),
+  })
+  for (const model of models) if (heldBy(listed, model)) (targets ??= [...nodes]).push(named(model))
+  for (const node of nodes) {
+    const model = modelAbove(node)
+    if (!model || heldBy(listed, model)) continue
+    const keeps = nodeRows(model, node)
+    if (keeps) (targets ??= [...nodes]).push({ ...named(model), keeps })
+  }
   return targets ?? nodes
 }
 

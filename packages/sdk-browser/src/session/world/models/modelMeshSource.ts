@@ -1,7 +1,7 @@
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
-import { rootedUnder } from '../../../scene/host/world/rooted.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import type { DrawRanks, DrawSource } from '../../../geometry/selection/drawSource.ts'
 import {
@@ -116,17 +116,24 @@ export class ModelMeshSource implements DrawSource {
     return rows
   }
   /** Writes row `row` from the mesh as its graph holds it: its placement's `world` times its own
-   *  — unless the session composes it (`matrices` false) —, whether the placement is `shown` and
-   *  the mesh and every node above it, whether it casts, and far, and the distance it is drawn
-   *  within (`seatMaxDrawDistance`). */
-  write(row: number, world: Float64Array | null, shown: boolean, matrices = true) {
+   *  — unless the session composes it (`matrices` false) —, whether it is shown — the placement
+   *  `shown`, the mesh none of `hides`, what that placement hides of its graph
+   *  (`placementHides`) —, whether it casts, and far, and the distance it is drawn within
+   *  (`seatMaxDrawDistance`). */
+  write(
+    row: number,
+    world: Float64Array | null,
+    shown: boolean,
+    matrices = true,
+    hides?: ReadonlySet<Object3D>,
+  ) {
     const { rows, drawn } = this
     if (matrices && world)
       rows.matrices.set(
         multiplyMatrix4(composed, world, drawn.matrixWorld.elements),
         row * MATRIX_VALUES,
       )
-    writePlacementRow(rows, row, null, shown && rootedUnder(drawn, null, true), nodeCasting(drawn))
+    writePlacementRow(rows, row, null, shown && !hides?.has(drawn), nodeCasting(drawn))
     seatMaxDrawDistance(rows, row, drawn, false)
   }
 }
