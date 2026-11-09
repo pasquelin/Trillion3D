@@ -177,8 +177,8 @@ pub(super) fn layer(entry: &Value, what: &str) -> Result<(HlodLayer, Option<Stri
         mesh_build: super::meshes::mesh_build(map, &what, builder)?,
         allow_distance_field,
         spatially_loaded,
-        cell_size: positive(map, "cellSize", &what)?.unwrap_or(DEFAULT_HLOD_CELL_SIZE),
-        loading_range: positive(map, "loadingRange", &what)?.unwrap_or(DEFAULT_HLOD_LOADING_RANGE),
+        cell_size: positive(map, "cellSize", &what)?,
+        loading_range: positive(map, "loadingRange", &what)?,
     };
     read_atlas_shared(&mut read, map, &what)?;
     Ok((read, parent.map(str::to_string)))

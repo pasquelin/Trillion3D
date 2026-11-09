@@ -126,8 +126,10 @@ pub(crate) fn built<T>(instances: &[Instance], run: impl FnOnce(&builds::Builder
 }
 
 pub(crate) fn cooked(instances: &[Instance], cells: usize) -> Result<Cooked> {
+    let chain = tree(cells);
+    let objects = ChainObjects::of(instances, chain.len(), &[]);
     built(instances, |builder| {
-        cook(instances, &tree(cells), (builder, &[]))
+        cook(instances, (&chain, &objects), (builder, &[]))
     })
     .map(|(cooked, _)| cooked)
 }

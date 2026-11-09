@@ -2,6 +2,7 @@ import type { TestContext } from 'node:test'
 import { flatChain, packBundles, worldPage } from '../hlod/worldRootsPages.fixture.ts'
 import {
   encodeWorldRoots,
+  noObjects,
   noRows,
 } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
 import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
@@ -37,6 +38,8 @@ function gridRoots(count: number) {
     hlod: Array.from({ length: count }, (_, cell) => [2 * cell, 2 * cell + 1]),
     chain: flatChain(count),
     rows: noRows(count),
+    objects: noObjects(count),
+    worldActors: [],
   })
   return { bytes, bin, table: readWorldRoots(bytes) }
 }

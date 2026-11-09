@@ -63,8 +63,8 @@ export type PartitionGridSettings = {
    *  height into cells too and a cell loads while the view comes within its range in 3D.
    *  @defaultValue true */
   flat?: boolean
-  /** `hashSet`: each HLOD level's grid by level, from 0; a level left out or `null` takes the
-   *  main grid's cell and range times `2 << level`. @defaultValue none */
+  /** `hashSet`: each HLOD level's grid by level, from 0; a size left out takes the layer's own
+   *  (`cellSize`, `loadingRange`), else the main grid's times `2 << level`. @defaultValue none */
   hlodGrids?: readonly (PartitionHlodGrid | null)[]
   /** `hashSet`: the names of the HLOD layers (`hlod.layers`) that have grids on this main grid.
    *  The actors of another layer are built all the same, always loaded, as those of a layer not
@@ -72,8 +72,8 @@ export type PartitionGridSettings = {
   hlodLayers?: readonly string[]
   /** `hashSet`: grids of HLOD layers' own, the reference's HLOD setups: each layer an entry
    *  names streams on a grid of the entry's at its level, its settings the entry's, each else its
-   *  level's (`hlodGrids`); every other layer on its level's grid. A layer `hlodLayers` leaves
-   *  out, or not spatially loaded, is refused. @defaultValue none */
+   *  level's (`hlodGrids`), else the layer's own; every other layer on its level's grid. A layer
+   *  `hlodLayers` leaves out, or not spatially loaded, is refused. @defaultValue none */
   hlodLayerGrids?: readonly PartitionHlodLayerGrid[]
   /** `spatialHash`: whether each level's cells nest in the next one's. @defaultValue false */
   nestedLevels?: boolean

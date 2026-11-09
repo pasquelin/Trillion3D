@@ -160,13 +160,15 @@ The flattened material is a material of `source.gltf`:
   baked image; a PNG beside it (`hlod-*.png`) only where a chain lacks a level
   (`rust/hlod/flatten/bake/publish.rs`).
 
-Each layer's actors stream on the grid of its level (`rust/hlod/grids.rs`): under `hashSet` (default) a
-loose grid of `2 << i` times the main grid's cell and range for HLOD level `i` (HLOD 0 to 3: 256, 512,
-1 024 and 2 048 m cells, loaded within 512, 1 024, 2 048 and 4 096 m by default), an HLOD cell
-streaming by its content clipped to its square on the finest level; under `spatialHash` the square
-grid the layer names (`cellSize`, `loadingRange`), an HLOD cell streaming by its square. An actor built
-by a layer not spatially loaded, or, on a square grid, held whole by no cell below the grid's top, is
-always loaded and nothing is built of it (`browser/geometry/hlod/worldBundles.ts`).
+Each layer's actors stream on the grid of its level (`rust/hlod/grids.rs`): under `hashSet`
+(default) a loose grid whose sizes the main grid names for the layer or its level, else the layer's
+own where the job's layers name them (the simple form names none), else `2 << i` times the main
+grid's cell and range for HLOD level `i` (HLOD 0 to 3: 256, 512, 1 024 and 2 048 m cells, loaded
+within 512, 1 024, 2 048 and 4 096 m by default), an HLOD cell streaming by its content clipped to
+its square on the finest level; under `spatialHash` the square grid the layer names (`cellSize`,
+`loadingRange`), an HLOD cell streaming by its square. An actor built by a layer not spatially
+loaded, or, on a square grid, held whole by no cell below the grid's top, is always loaded and
+nothing is built of it (`browser/geometry/hlod/worldBundles.ts`).
 
 Files: `world-roots.table` and `world-roots.dag` (fixed-size records) and `world-roots.bin` (the
 bundles, `rust/hlod/chain.rs`). Each actor's clusters go to streaming pages as a primitive's do
@@ -181,9 +183,10 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   together: each cluster is a voxel page ([Voxels](pages.md#voxels)), its page facts' flags
   `GEOMETRY_VOXEL`, its triangles its bricks' boxes'. Levels double from the pixel where the cell is
   first seen; it wears the material of its first opaque object.
-- Table layout (little-endian, version 34): a 64-byte header (magic, version, bundle, page and HLOD cell
-  counts, pool length, the binary's length as two words, its 32-byte digest), 56-byte bundles, 24-byte
-  pages, 124-byte HLOD cells (HLOD 0 first), then a `u32` pool. An HLOD cell holds:
+- Table layout (little-endian, version 39): a 68-byte header (magic, version, bundle, page, HLOD
+  cell and world actor counts, pool length, the binary's length as two words, its 32-byte digest),
+  56-byte bundles, 24-byte pages, 140-byte HLOD cells (HLOD 0 first), 8-byte world actors, then a
+  `u32` pool. An HLOD cell holds:
   - its actor's root pages, in the pool;
   - the cell its actor lies in (`u32::MAX`: actor always loaded, or nothing built);
   - a level word: level in the low 8 bits; 1 in the next bit when its actor asks a warm-up before it
@@ -193,7 +196,18 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   - its actor's rows: the bundle holding them (`u32::MAX` for none) and their count. The bundle is one
     of the bundles it holds, of no page, 136 bytes a row: its mesh's published rank and the animation
     banks item it plays (`u32::MAX` for none), as `u32`s, then its world matrix as sixteen `f64`;
-  - the six `f64` bounds it streams by, and the six `f64` of its content (the union of its actors').
+  - the six `f64` bounds it streams by, and the six `f64` of its content (the union of its actors');
+  - the objects it holds itself, in the pool: an HLOD 0 cell's are the placed objects whose HLOD 0
+    cell it is (each object one cell's, one of whose primitives places a triangle), as their node
+    ranks in the published scene, ascending; a cell above holds none of its own and stands for the
+    objects of every cell under it — what its actor is built of (`rust/hlod/chain/objects.rs`,
+    `core/manifest/worldRoots.ts`, `WorldRoots.objects`);
+  - the ranks among the world actors of the actors that poured those objects (`extras.actor`),
+    ascending, in the pool; none in a model no world poured.
+
+  A world actor is its id, in the order of its first object in the scene: its UTF-8 in the pool
+  from the word it names, four bytes a word, the last word's unused bytes zeros, and its length in
+  bytes.
 - Table versions:
   - 15: a cell in no layer follows its range (`CHAIN_ACTOR`). 16: a cluster may hold a voxel
     page. 17: its head is six words, its bricks five, its voxels twelve bytes
@@ -219,8 +233,8 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
     whose built actors are all rows publishes a DAG of no cluster, one empty node.
   - 33: pages are `WGP3` format 9 ([Pages](pages.md#pages)); page facts five words, cluster record
     180 bytes. 34: row 136 bytes.
-  - 35 (`WORLD_ROOTS_VERSION`): pages are `WGP3` format 11; page facts gain its bytes in the pool and
-    its offset there: seven words, cluster record 188 bytes.
+  - 35: pages are `WGP3` format 11; page facts gain its bytes in the pool and its offset there:
+    seven words, cluster record 188 bytes.
   - 36: pages are `WGP3` format 12 (up to eight texture sets).
   - 37: an `instanced` layer asking for no cluster DAG (`disallowClusterDag`) keeps its objects as rows,
     each naming the FALLBACK MESH of its source mesh (`rust/compiler/source/fallback.rs`): a mesh of the
@@ -230,7 +244,11 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
     zero); the core's `meshPages` name its pages. Layout is 36's.
   - 38: the distances a cell's closing measures come from a triangle's normal packed in double
     precision, so a long thin triangle gives the CPU's. Layout is 36's.
-- DAG layout (versions 36 to 38): a 24-byte header (magic, version, cluster count, group count, pool
+  - 39 (`WORLD_ROOTS_VERSION`): each HLOD cell names the objects it holds itself and their world
+    actors, the header the world actors' count, each world actor its id: header 68 bytes, HLOD cell
+    140. A table of 36 to 38 still reads, its cells naming no object and no world actor. The DAG
+    is laid out as 36's.
+- DAG layout (versions 36 to 39): a 24-byte header (magic, version, cluster count, group count, pool
   length, node count), 188-byte clusters, 64-byte groups, 128-byte culling nodes, then a `u32` pool.
   - A cluster holds: level, triangles, its actor's rank (`hlodMaterials`), bundle, offset, HLOD cell
     (its level plus one is its HLOD layer); two zeros; `f64` error, parent error (NaN for a root),

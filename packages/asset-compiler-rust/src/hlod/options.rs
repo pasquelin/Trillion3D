@@ -187,12 +187,14 @@ pub struct HlodLayer {
     /// default); not, they are always loaded and nothing is built of them — the parent it names is
     /// let go (`Hlod::chains`) —: its chain's top.
     pub spatially_loaded: bool,
-    /// Its grid's cell side and loading range, metres (`cellSize`, `loadingRange`),
-    /// `DEFAULT_HLOD_CELL_SIZE` and `DEFAULT_HLOD_LOADING_RANGE` when it names none: the actors
-    /// it builds lie on the grid of its level (`Hlod::levels`), cell and range
-    /// (`hlod::cells::Grids`).
-    pub cell_size: f64,
-    pub loading_range: f64,
+    /// Its grid's cell side and loading range, metres (`cellSize`, `loadingRange`), each `None`
+    /// where it names none: the actors it builds lie on a grid of its level (`Hlod::levels`), a
+    /// cell side and a range (`hlod::grids::Grids`) — under `spatialHash` these, each else
+    /// `DEFAULT_HLOD_CELL_SIZE` and `DEFAULT_HLOD_LOADING_RANGE`; under `hashSet` these where the
+    /// job's own layers name them (`Hlod::layer_sizes`) and its main grid names neither a grid of
+    /// layers' own for it nor its level's grid, each else that main grid's doubled level by level.
+    pub cell_size: Option<f64>,
+    pub loading_range: Option<f64>,
 }
 
 /// A rule: what it matches and the rank of the layer it assigns.
@@ -213,6 +215,28 @@ pub struct Hlod {
     pub named: Value,
     /// The parents the layers lost (`chains`), each told to the job as a warning.
     pub dropped: Vec<String>,
+    /// Whether the job named the simple form (`options/simple.rs`): its levels carry the sizes it
+    /// doubles level by level for `spatialHash`, which `hashSet` does not read — a simple-form job
+    /// keeps the main grid's doubled whatever its main grid, as before layers had grids of their
+    /// own (`layer_sizes`).
+    pub simple: bool,
+}
+
+impl Hlod {
+    /// The cell side and loading range layer `layer` names for its grid under `hashSet`
+    /// (`hlod/grids.rs`): its own where the job's layers name them, none in the simple form.
+    pub(crate) fn layer_sizes(&self, layer: &HlodLayer) -> [Option<f64>; 2] {
+        match self.simple {
+            true => [None, None],
+            false => [layer.cell_size, layer.loading_range],
+        }
+    }
+
+    /// Whether a layer names a size `hashSet` reads (`layer_sizes`): a grid the simple form's
+    /// same layers, written by hand, would not have — another product, another cache key.
+    pub(crate) fn names_layer_sizes(&self) -> bool {
+        (self.layers.iter()).any(|layer| self.layer_sizes(layer) != [None, None])
+    }
 }
 
 /// One object's assignment (`Hlod::assigned`): its layer, if any, where its mark won over a rule

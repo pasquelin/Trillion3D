@@ -78,6 +78,24 @@ export type WorldRoots = {
    *  loaded (`actorRows`), placed on their meshes' rows and drawn while the cell draws it
    *  (`browser/geometry/hlod/hlodRows.ts`). */
   rows: { bundle: Int32Array; count: Uint32Array }
+  /** The objects each chain cell holds itself (`hlod/chain/objects.rs`), their lists run end to
+   *  end: an HLOD 0 cell's are the placed objects whose HLOD 0 cell it is, each object one cell's;
+   *  a cell above holds none of its own. Cell `c`'s are `nodes` from `nodeStart[c]` to
+   *  `nodeStart[c + 1]`, their node ranks in the published scene, ascending, and `actors` from
+   *  `actorStart[c]` to `actorStart[c + 1]`, the ranks in `worldActors` of the world actors that
+   *  poured them, ascending. A cell stands for the objects of every cell under it, itself
+   *  included — the cells whose `chain.parent` walk reaches it, each after its cells below —, what
+   *  its actor is built of; a cell whose actor is not built (`CHAIN_ACTOR`) stands for none. A
+   *  table cooked before version 39 names none. */
+  objects: {
+    nodeStart: Uint32Array
+    nodes: Uint32Array
+    actorStart: Uint32Array
+    actors: Uint32Array
+  }
+  /** The ids (`extras.actor`) of the world actors that poured the cells' objects, in the order of
+   *  their first object in the scene; none for objects no world actor poured. */
+  worldActors: readonly string[]
 }
 /** A chain cell's actor flags (`WorldRoots.chain.actor`), the one word every reader asks whether
  *  a cell has an actor: built — its bundles hold its roots, or it places rows —, and whether a

@@ -1,13 +1,17 @@
 //! The simple form of a job's HLOD (`HlodSimple`, `hlodOptions.ts`): how many levels the one chain
 //! has, whether an object no mark names enters it, and the rules that assign objects to its layers
 //! by name — written out here as the expert form it stands for, which the rest reads (`parse`) and
-//! the job's cache is keyed by: a host that wrote that expert form itself keys the same, and a
-//! batch's job, a command line's `--hlod=` and a host's job read the simple form alike.
+//! the job's cache is keyed by: a host that wrote that expert form itself keys the same — but under
+//! `hashSet`, where its layers' sizes are read and the simple form's not (`Hlod::simple`,
+//! `compiler/cache/identity.rs`) —, and a batch's job, a command line's `--hlod=` and a host's job
+//! read the simple form alike.
 //!
 //! The chain is `hlod0` … `hlod{levels - 1}`, each building the next's actors on a grid twice as
-//! coarse, from `DEFAULT_HLOD_CELL_SIZE` and `DEFAULT_HLOD_LOADING_RANGE`, the last streamed on its
-//! grid like any layer: the first instanced — the objects themselves, batched —, every coarser
-//! level merged (`merged`) — one mesh per cell, its objects at their lowest LOD wearing one atlas.
+//! coarse, from `DEFAULT_HLOD_CELL_SIZE` and `DEFAULT_HLOD_LOADING_RANGE` — the sizes `spatialHash`
+//! reads; under `hashSet` they name nothing, its levels on the main grid's doubled —, the last
+//! streamed on its grid like any layer: the first instanced — the objects themselves, batched —,
+//! every coarser level merged (`merged`) — one mesh per cell, its objects at their lowest LOD
+//! wearing one atlas.
 use super::fields::counted;
 use super::*;
 use crate::compiler::args::name_match::present;

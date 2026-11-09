@@ -67,8 +67,16 @@ fn the_table_and_its_dag_are_fixed_size_records_and_their_pools() {
     let bundles = table["bundles"].as_array().expect("bundles");
     // The decoded reader views each record at its rank on the bytes and checks the records, then
     // the pool of the header's length, fill each file exactly: the pools hold every list.
+    let cell_lists = ["bundles", "objects", "worldActors"]
+        .map(|key| lists(hlod.iter().map(|h| &h[key]).collect()));
     let pool = lists(bundles.iter().map(|b| &b["dependencies"]).collect())
-        + lists(hlod.iter().map(|h| &h["bundles"]).collect());
+        + cell_lists.iter().sum::<usize>();
+    assert!(cell_lists[1] > 0, "each object listed in its cell");
+    assert_eq!(
+        table["worldActors"],
+        json!([]),
+        "no world actor poured them"
+    );
     assert_eq!(table["poolWords"], json!(pool));
     assert_eq!(table["version"], json!(WORLD_ROOTS_VERSION));
     assert_eq!(

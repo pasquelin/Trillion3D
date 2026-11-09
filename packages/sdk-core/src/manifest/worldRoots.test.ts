@@ -1,5 +1,6 @@
 // An HLOD 0 cell holds the bundles of its HLOD 1 roots, and a bundle's pages are ranges of it,
-// read off the table. The table's records are read in `worldRootsTable.test.ts`.
+// read off the table; each chain cell names the objects it holds and their world actors. The
+// table's records are read in `worldRootsTable.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../contracts/cache.ts'
@@ -40,4 +41,24 @@ test("a bundle's pages are the ranges its records name, tiling it exactly", () =
     refused,
     'a page out of its place',
   )
+})
+
+test('each chain cell names the objects it holds and the world actors that poured them', () => {
+  const { spec } = worldRootsFixture()
+  // Cells 0 and 1 lie in cell 2: cell 0 holds nodes 4 and 9, poured by "west", cell 1 node 6,
+  // poured by an actor whose id takes seven bytes; cell 2 holds none of its own.
+  spec.chain.parent.set([2, 2, -1])
+  spec.objects = {
+    nodeStart: Uint32Array.of(0, 2, 3, 3),
+    nodes: Uint32Array.of(4, 9, 6),
+    actorStart: Uint32Array.of(0, 1, 2, 2),
+    actors: Uint32Array.of(0, 1),
+  }
+  spec.worldActors = ['west', 'tour-é']
+  const table = readWorldRoots(encodeWorldRoots(spec))
+  assert.deepEqual(table.objects, spec.objects)
+  assert.deepEqual(table.worldActors, spec.worldActors)
+  // A cell naming a world actor the table does not list is refused whole.
+  spec.objects.actors[1] = 2
+  assert.throws(() => readWorldRoots(encodeWorldRoots(spec)), refused)
 })

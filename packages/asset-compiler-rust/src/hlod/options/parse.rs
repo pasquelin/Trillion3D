@@ -45,8 +45,8 @@ impl Hlod {
     /// builder and defaulted, patterns compiled, then the chains checked (`chains`) — no cycle, no
     /// parent wearing its sources' own materials above a layer that wears its own, no chain past
     /// `MAX_HLOD_LEVELS` —, a layer not spatially loaded letting its parent go. Each layer's level
-    /// is the scene's (`levels`).
-    fn parse(named: Value) -> Result<Self> {
+    /// is the scene's (`levels`). `simple` says it is the simple form's (`Hlod::simple`).
+    fn parse((named, simple): (Value, bool)) -> Result<Self> {
         let map = OPTIONS.known(&named, &HLOD_FIELDS, HLOD_FIELD)?;
         let listed = OPTIONS.array(
             map.get("layers").unwrap_or(&Value::Null),
@@ -72,6 +72,7 @@ impl Hlod {
             default,
             named,
             dropped: Vec::new(),
+            simple,
         };
         hlod.chains()?;
         Ok(hlod)
@@ -79,23 +80,23 @@ impl Hlod {
 }
 
 /// The expert form `value` names: itself when it lists layers — the simple form's own fields
-/// refused beside them —, else the one its simple form stands for (`simple::expanded`). A field
-/// set to `null` is left out, as the job reads any: neither the form nor the cache key (`named`)
-/// tells them apart.
-fn expert(value: &Value) -> Result<Value> {
+/// refused beside them —, else the one its simple form stands for (`simple::expanded`), and
+/// whether it was the simple form. A field set to `null` is left out, as the job reads any:
+/// neither the form nor the cache key (`named`) tells them apart.
+fn expert(value: &Value) -> Result<(Value, bool)> {
     let named = OPTIONS.object(value, HLOD_FIELD)?.iter();
     let map: Map<String, Value> = (named.filter(|(_, field)| !field.is_null()))
         .map(|(key, field)| (key.clone(), field.clone()))
         .collect();
     if !map.contains_key("layers") {
-        return simple::expanded(&Value::Object(map));
+        return Ok((simple::expanded(&Value::Object(map))?, true));
     }
     if map.contains_key("levels") {
         return Err(OPTIONS.bad(format!(
             "{HLOD_FIELD}.levels belongs to the simple form; with layers, set each layer instead"
         )));
     }
-    Ok(Value::Object(map))
+    Ok((Value::Object(map), false))
 }
 
 /// The rank of the layer called `name` among `layers`; `what` names the reference in the refusal of

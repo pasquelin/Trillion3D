@@ -6,6 +6,7 @@ use plugins::scene::archive::tests::{zip_bytes, Entry};
 
 mod archived;
 mod budget;
+mod chain_objects;
 mod marks;
 mod motion;
 mod placed;

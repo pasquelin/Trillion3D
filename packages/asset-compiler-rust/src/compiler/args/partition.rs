@@ -32,8 +32,9 @@ mod settings;
 pub(crate) use grids::grid_name_of;
 
 /// How the spatially loaded objects are cut into cells and streamed (`PARTITION_SCHEMES`): a loose
-/// hierarchical grid with no top, each cell streaming by its content, the HLOD grids doubling the
-/// main one's cell and range level by level — the reference's default (`HashSet`) —; or the older
+/// hierarchical grid with no top, each cell streaming by its content, each HLOD layer on the grid
+/// it names where the main grid names none for it, the HLOD grids else doubling the main one's cell
+/// and range level by level — the reference's default (`HashSet`) —; or the older
 /// square hierarchical grid over the world, each cell streaming by its square, an object no cell
 /// below its top holds always loaded, each HLOD layer naming its own grid (`SpatialHash`). In the
 /// order `PARTITION_SCHEMES` names them.

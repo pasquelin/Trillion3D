@@ -62,16 +62,17 @@ pub(crate) struct Cooked {
 }
 
 /// The world's HLOD layers of `instances` over the chain of HLOD cells `tree`, built by `builder`,
-/// and their actors; `materials` are the published scene's, those the actors of a merged layer wear.
+/// and their actors, the table naming the `objects` each cell holds; `materials` are the published
+/// scene's, those the actors of a merged layer wear.
 pub(crate) fn cook(
     instances: &[Instance],
-    tree: &[HlodNode],
+    (tree, objects): (&[HlodNode], &ChainObjects),
     (builder, materials): (&builds::Builder, &[Value]),
 ) -> Result<(Cooked, Vec<builds::Actor>)> {
     let (mut world, actors, rows, failures, measures) =
         builds::world_dag(instances, tree, builder)?;
     let ray_tracing = super::traced::ray_tracing(&world, &actors, (materials, builder.sky))?;
-    let mut cooked = bundles::pack_world(&mut world, (tree, &rows), builder.hlod)?;
+    let mut cooked = bundles::pack_world(&mut world, (tree, &rows, objects), builder.hlod)?;
     cooked.ray_tracing = ray_tracing;
     // Per HLOD level from 0, as the measures count them (`Measures`).
     let per_layer = |f: &dyn Fn(&builds::Actor) -> usize| -> Vec<usize> {

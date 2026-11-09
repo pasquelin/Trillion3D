@@ -28,13 +28,22 @@ import {
   WORLD_ROOTS_VERSION,
 } from '../contracts/writtenFormats.ts'
 
-/** The versions this reader reads: the compiler's, and 36 and 37, laid out the same (37 only adds
- *  the fallback meshes an instanced layer without cluster DAG names, 38 only measures a closing's
- *  distances to long thin triangles as the CPU does). */
-const WORLD_ROOTS_READABLE_VERSIONS: readonly number[] = [36, 37, WORLD_ROOTS_VERSION]
+/** The versions this reader reads: the compiler's, and 36 to 38, laid out as one another (37 only
+ *  adds the fallback meshes an instanced layer without cluster DAG names, 38 only measures a
+ *  closing's distances to long thin triangles as the CPU does), whose cells name no object: a
+ *  cache cooked before them reads with none (`tableLayout`). */
+const WORLD_ROOTS_READABLE_VERSIONS: readonly number[] = [36, 37, 38, WORLD_ROOTS_VERSION]
 
-/** Bytes of each header and record (`records.rs`, `dag_records.rs`). */
-const [TABLE_HEADER, BUNDLE, PAGE, HLOD_CELL] = [64, 56, 24, 124]
+/** Bytes of each record (`records.rs`, `dag_records.rs`). */
+const [BUNDLE, PAGE, WORLD_ACTOR] = [56, 24, 8]
+/** The table's layout by its version: its header's bytes, each HLOD cell's, and whether its header
+ *  counts the world actors and its cells name their objects — from 39; 36 to 38 name none, their
+ *  header four bytes and their cells sixteen shorter. */
+const tableLayout = (version: number) =>
+  version >= 39
+    ? { header: 68, cell: 140, objects: true }
+    : { header: 64, cell: 124, objects: false }
+type TableLayout = ReturnType<typeof tableLayout>
 /** Where a row's track and matrix lie, after its mesh: a row is its mesh's rank, the item of the
  *  animation banks it plays (`NO_INDEX` for none), then sixteen `f64` of its world matrix. */
 const ROW_TRACK = 4,
@@ -54,9 +63,9 @@ function opened(
   if (bytes.byteLength < header || String.fromCharCode(...bytes.subarray(0, 4)) !== magic)
     refuseWorldRoots(`not a ${magic} file`)
   if (!WORLD_ROOTS_READABLE_VERSIONS.includes(word(4))) refuseWorldRoots(`version ${word(4)}`)
-  const at = poolAt(word)
+  const poolStart = poolAt(word)
   // Aligned it is viewed in place; a caller's unaligned view is copied once.
-  const pool = wordsOf(bytes, at)
+  const pool = wordsOf(bytes, poolStart)
   /** The list a record names at `at`: its first word and its length, inside the pool. */
   const list = (at: number) => {
     const first = word(at),
@@ -64,8 +73,22 @@ function opened(
     if (first + count > pool.length) refuseWorldRoots(`a list at ${at} past the pool`)
     return pool.subarray(first, first + count)
   }
-  return { view, word, pool, list }
+  /** The text a record names at `at`: its first word and its length in bytes, its UTF-8 in the
+   *  pool from that word. */
+  const text = (at: number) => {
+    const first = poolStart + word(at) * 4,
+      end = first + word(at + 4)
+    if (end > poolStart + pool.length * 4) refuseWorldRoots(`a text at ${at} past the pool`)
+    try {
+      return utf8.decode(bytes.subarray(first, end))
+    } catch {
+      return refuseWorldRoots(`a text at ${at} is not UTF-8`)
+    }
+  }
+  return { view, word, pool, list, text }
 }
+
+const utf8 = new TextDecoder('utf-8', { fatal: true })
 
 const below = (values: Uint32Array, end: number) => values.every((value) => value < end)
 
@@ -76,10 +99,10 @@ type Opened = ReturnType<typeof opened>
 
 /** The table's bundles, each laid where the last ended from the binary's start and naming only
  *  bundles of the table, and the end of the last. */
-function tableBundles(bytes: Uint8Array, { word, list }: Opened, count: number) {
+function tableBundles(bytes: Uint8Array, { word, list }: Opened, count: number, header: number) {
   let end = 0
   const bundles = Array.from({ length: count }, (_, rank) => {
-    const at = TABLE_HEADER + rank * BUNDLE,
+    const at = header + rank * BUNDLE,
       dependencies = list(at + 16)
     if (uint64FromWords(word(at), word(at + 4)) !== end)
       refuseWorldRoots(`bundle ${rank} is not the next range`)
@@ -122,10 +145,12 @@ const newChain = (hlodCount: number) => ({
   content: new Float64Array(6 * hlodCount),
 })
 
-/** What reading a cell needs: the table, where its cells start, and the columns it fills. */
+/** What reading a cell needs: the table, where its cells start and their stride, and the columns it
+ *  fills. */
 interface HlodRead {
   file: Opened
   hlodAt: number
+  cellBytes: number
   bundleCount: number
   hlodCount: number
   bundles: ReturnType<typeof tableBundles>['bundles']
@@ -136,10 +161,10 @@ interface HlodRead {
 /** The HLOD cell `cell`: its bundles are returned, its chain entry and its rows are filled in. */
 function readHlodCell(
   cell: number,
-  { file, hlodAt, bundleCount, hlodCount, bundles, chain, rows }: HlodRead,
+  { file, hlodAt, cellBytes, bundleCount, hlodCount, bundles, chain, rows }: HlodRead,
 ) {
   const { word, list } = file
-  const at = hlodAt + cell * HLOD_CELL,
+  const at = hlodAt + cell * cellBytes,
     held = list(at)
   if (!below(held, bundleCount)) refuseWorldRoots(`HLOD cell ${cell} bundles`)
   // Its actor's rows: one of its bundles, `WORLD_ROOTS_ROW_BYTES` a row (`records.rs`), or none.
@@ -176,40 +201,87 @@ function readHlodCell(
   return [...held]
 }
 
+/** The objects each of the `hlodCount` HLOD cells at `hlodAt` holds itself, their lists run end to
+ *  end (`WorldRoots.objects`), each world actor's rank below `actorCount`; none in a table whose
+ *  cells name none (`TableLayout`). */
+function readObjects(
+  { list }: Opened,
+  [hlodAt, { cell: cellBytes, objects }]: [number, TableLayout],
+  [hlodCount, actorCount]: [number, number],
+): WorldRoots['objects'] {
+  const nodeStart = new Uint32Array(hlodCount + 1),
+    actorStart = new Uint32Array(hlodCount + 1)
+  const lists = Array.from({ length: objects ? hlodCount : 0 }, (_, cell) => {
+    const at = hlodAt + cell * cellBytes,
+      [nodes, actors] = [list(at + 124), list(at + 132)]
+    if (!below(actors, actorCount)) refuseWorldRoots(`HLOD cell ${cell} world actors`)
+    nodeStart[cell + 1] = nodeStart[cell] + nodes.length
+    actorStart[cell + 1] = actorStart[cell] + actors.length
+    return { nodes, actors }
+  })
+  const nodes = new Uint32Array(nodeStart[hlodCount]),
+    actors = new Uint32Array(actorStart[hlodCount])
+  lists.forEach((own, cell) => {
+    nodes.set(own.nodes, nodeStart[cell])
+    actors.set(own.actors, actorStart[cell])
+  })
+  return { nodeStart, nodes, actorStart, actors }
+}
+
+/** The counts a table's header names past its version — bundles, pages, HLOD cells, world actors
+ *  (none before 39) — and its pool's length in words, read by `word` as `layout` lays them. */
+function tableCounts(word: (at: number) => number, { objects }: TableLayout) {
+  const [bundles, pages, cells] = [8, 12, 16].map(word)
+  return { bundles, pages, cells, actors: objects ? word(20) : 0, pool: word(objects ? 24 : 20) }
+}
+
 /**
  * `bytes` as a world-roots table, or `INVALID_CACHE`: its magic and version, its records filling
- * it, its bundles laid end to end from the binary's start, and every bundle an HLOD cell or a
- * dependency names one of the table.
+ * it, its bundles laid end to end from the binary's start, every bundle an HLOD cell or a
+ * dependency names one of the table, and every world actor a cell names one of its list.
  */
 export function readWorldRoots(bytes: Uint8Array): WorldRoots {
-  const file = opened(bytes, 'WRTB', TABLE_HEADER, (w) => {
-    const records = w(8) * BUNDLE + w(12) * PAGE + w(16) * HLOD_CELL
-    if (TABLE_HEADER + records + w(20) * 4 !== bytes.byteLength) refuseWorldRoots('table length')
-    return TABLE_HEADER + records
+  const file = opened(bytes, 'WRTB', tableLayout(0).header, (w) => {
+    const layout = tableLayout(w(4)),
+      n = tableCounts(w, layout)
+    const records = n.bundles * BUNDLE + n.pages * PAGE + n.cells * layout.cell
+    const end = layout.header + records + n.actors * WORLD_ACTOR
+    if (end + n.pool * 4 !== bytes.byteLength) refuseWorldRoots('table length')
+    return end
   })
-  const { word } = file
-  const [bundleCount, pageCount, hlodCount] = [8, 12, 16].map(word)
-  const pagesAt = TABLE_HEADER + bundleCount * BUNDLE,
-    hlodAt = pagesAt + pageCount * PAGE
-  const { bundles, end } = tableBundles(bytes, file, bundleCount)
-  const payloadBytes = uint64FromWords(word(24), word(28))
+  const { word } = file,
+    layout = tableLayout(word(4)),
+    n = tableCounts(word, layout),
+    // The binary's length and digest, after the pool's length.
+    payloadAt = layout.objects ? 28 : 24
+  const pagesAt = layout.header + n.bundles * BUNDLE,
+    hlodAt = pagesAt + n.pages * PAGE,
+    actorsAt = hlodAt + n.cells * layout.cell
+  const { bundles, end } = tableBundles(bytes, file, n.bundles, layout.header)
+  const payloadBytes = uint64FromWords(word(payloadAt), word(payloadAt + 4))
   if (payloadBytes !== end) refuseWorldRoots('payload')
-  const chain = newChain(hlodCount)
-  const rows = { bundle: new Int32Array(hlodCount), count: new Uint32Array(hlodCount) }
-  const read = { file, hlodAt, bundleCount, hlodCount, bundles, chain, rows }
+  const chain = newChain(n.cells)
+  const rows = { bundle: new Int32Array(n.cells), count: new Uint32Array(n.cells) }
+  const [bundleCount, hlodCount] = [n.bundles, n.cells],
+    cellBytes = layout.cell
+  const read = { file, hlodAt, cellBytes, bundleCount, hlodCount, bundles, chain, rows }
   const hlod = Array.from({ length: hlodCount }, (_, cell) => readHlodCell(cell, read))
   return {
-    version: WORLD_ROOTS_VERSION,
+    version: word(4),
     payload: {
       url: WORLD_ROOTS_BIN,
-      sha256: hexOfBytes(bytes.subarray(32, 64)),
+      sha256: hexOfBytes(bytes.subarray(payloadAt + 8, layout.header)),
       bytes: payloadBytes,
     },
     bundles,
-    pages: tablePages(file, pagesAt, pageCount),
+    pages: tablePages(file, pagesAt, n.pages),
     hlod,
     chain,
     rows,
+    objects: readObjects(file, [hlodAt, layout], [n.cells, n.actors]),
+    worldActors: Array.from({ length: n.actors }, (_, rank) =>
+      file.text(actorsAt + rank * WORLD_ACTOR),
+    ),
   }
 }
 

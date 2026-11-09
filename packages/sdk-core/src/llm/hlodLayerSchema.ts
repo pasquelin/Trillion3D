@@ -152,10 +152,10 @@ const LAYER_MAP_AND_FILTER_PROPERTIES = /* @__PURE__ */ (() =>
       "Whether the actors it builds stream on its grid (default true); false, they are always loaded and nothing is built of them: the top of its chain, the parent it names let go, an instanced layer's objects (their cluster DAG not disallowed) loaded with the scene.",
     ),
     cellSize: positive(
-      `Under the spatialHash scheme alone (hashSet, the default, ignores it): the side, metres, of its grid's cells, one grid per HLOD level, cell side and loading range (default ${DEFAULT_HLOD_CELL_SIZE}); none for a layer not spatially loaded.`,
+      `The side, metres, of its grid's cells, one grid per HLOD level, cell side and loading range; none for a layer not spatially loaded. Under spatialHash default ${DEFAULT_HLOD_CELL_SIZE}; under hashSet, the default, an hlodLayerGrids entry naming the layer or the level's hlodGrids comes first, and none named, HLOD level i takes (2 << i) times the main grid's cell.`,
     ),
     loadingRange: positive(
-      `Under the spatialHash scheme alone (hashSet ignores it): how near, metres, the view comes to a cell of its grid before that cell loads (default ${DEFAULT_HLOD_LOADING_RANGE}); none for a layer not spatially loaded.`,
+      `How near, metres, the view comes to a cell of its grid before that cell loads; none for a layer not spatially loaded. Under spatialHash default ${DEFAULT_HLOD_LOADING_RANGE}; under hashSet as cellSize: the main grid's first, (2 << i) times its range where none names it.`,
     ),
   }) satisfies Record<string, JsonSchemaProperty>)()
 
