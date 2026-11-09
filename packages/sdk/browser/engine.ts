@@ -148,6 +148,7 @@ export { probeWorldDevice } from '../../sdk-browser/src/api/capability/worldRead
 export type {
   Ragdoll,
   RagdollEvent,
+  RagdollHelperColours,
   RagdollOptions,
   RagdollPartControl,
 } from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
@@ -158,7 +159,6 @@ export type {
   RagdollRole,
   RagdollVector,
 } from '../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-export type { RagdollHelperColours } from '../../sdk-browser/src/physics/ragdoll/ragdollHelper.ts'
 export type { RagdollMode } from '../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 export { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
