@@ -3,7 +3,9 @@
 // vertices are written in place; left static, it is cut again and draws from its old pages until
 // the new ones are resident (`session/world/seats.ts`, `handOver`). Once drawn, no frame of the
 // stroke loses it, and the settled image is a fresh open's — an edit made while its resource is
-// cut, or while the session joins it, included (`session/world/dynamic/dynamic.ts`, `make`).
+// cut, or while the session joins it, included (`session/world/dynamic/dynamic.ts`, `make`). Cut
+// again ten times, it holds the pages of one cut: each old one leaves the pool once handed over
+// (`placement/append/webgpuRelease.ts`), where develop held 51 pages more at each recut.
 //
 //   node bench/dawn/proofs.ts tests/gpu/world/brush-rewrite.gpu.ts
 import test from 'node:test'
@@ -52,4 +54,22 @@ for (const [name, method] of [
 test('a chunk edited once as it joins draws the edit', async () => {
   for (const stroked of (await run('runEditedOnce')).cases!)
     assertStroke(stroked, `edited ${stroked.at} frames after it joined`)
+})
+
+test('a chunk cut again ten times holds the pages of one cut', async () => {
+  const { resident, reds, sessions } = (await run('runRecutsHeld')) as unknown as {
+    resident: number[]
+    reds: number[]
+    sessions: number
+  }
+  console.log(JSON.stringify({ resident, reds }))
+  assert.equal(sessions, 1)
+  assert.ok(
+    reds.every((red) => red >= 0.99 * reds[0]),
+    `drawn whole: ${reds}`,
+  )
+  // Once its first recut settled, the pages it holds stay those of one cut, whatever the recuts.
+  const [first] = resident
+  assert.ok(first > 0)
+  for (const held of resident) assert.ok(held <= first + 2, `resident pages: ${resident}`)
 })

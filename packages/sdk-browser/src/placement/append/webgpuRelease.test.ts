@@ -1,0 +1,80 @@
+// The last source of a primitive leaves a running session (`webgpuRelease.ts`): the pages its
+// roots read leave the root cover — their holder gone, unpinned and out of the pool at the next
+// pin step —, the streamer's catalogue with their cached bytes, and the host's tables with their
+// index bytes; what the session opened with stays as it was.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { primitive, session } from './appendSession.fixture.ts'
+import { releaseWebgpuPlacements } from './webgpuRelease.ts'
+
+test("a source let go takes its pages out of the cover, the catalogue and the host's bytes", async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    const { setup } = rt
+    const forgotten: string[] = []
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    rt.context.forgetPages = (urls) => void forgotten.push(...urls)
+    assert.equal((await world.join(1, primitive(8, 'fresh'))).refused, undefined)
+    const joined = rt.layout.selectionRoots.at(-1)!,
+      [opened] = rt.layout.selectionRoots
+    const [page] = joined.pages,
+      [kept] = opened.pages
+    const holders = (rec: typeof page) => setup.bootstrapKey[setup.tracking.keyOf(rec)]
+    assert.equal(page.url, 'fresh')
+    assert.ok(setup.coverUrls.has('fresh') && holders(page) === 1, 'covered by its join')
+    assert.ok(setup.sourceBytes.has('fresh') && page.array, 'its bytes at hand')
+    releaseWebgpuPlacements(rt, page.drawSource!)
+    assert.ok(!setup.coverUrls.has('fresh') && !setup.rootUrls.has('fresh'), 'out of the cover')
+    assert.equal(holders(page), 0, 'its holder gone')
+    assert.deepEqual(forgotten, ['fresh'], 'out of the catalogue')
+    assert.ok(!setup.sourceBytes.has('fresh') && !page.array, 'its bytes let go')
+    // The source the session opened with draws as before.
+    assert.ok(setup.coverUrls.has(kept.url) && holders(kept) === 1)
+    assert.ok(setup.sourceBytes.has(kept.url) && kept.array)
+    // Let go again, nothing moves: no holder taken twice.
+    releaseWebgpuPlacements(rt, page.drawSource!)
+    assert.equal(holders(page), 0)
+    assert.equal(holders(kept), 1)
+  } finally {
+    world.dispose()
+  }
+})
+
+test('a record drawn from a geometry page lets its index bytes go, which no eviction drops', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    assert.equal((await world.join(1, primitive(8, 'fresh'))).refused, undefined)
+    const [page] = rt.layout.selectionRoots.at(-1)!.pages
+    // As a static cut's record: drawn from its geometry page, its index bytes by that address,
+    // views on the one buffer its cut was transferred in (`dropPage` leaves such a request).
+    page.geometryPage = { url: 'fresh-geometry' } as typeof page.geometryPage
+    rt.setup.sourceBytes.set('fresh-geometry', new Uint8Array(page.array!.buffer))
+    releaseWebgpuPlacements(rt, page.drawSource!)
+    assert.ok(!page.array, 'its index bytes let go')
+    assert.ok(!rt.setup.sourceBytes.has('fresh-geometry'), 'and the host table of them')
+  } finally {
+    world.dispose()
+  }
+})
+
+test('a source the session opened with lets its pages go the same way', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    const { setup } = rt
+    const forgotten: string[] = []
+    rt.context.forgetPages = (urls) => void forgotten.push(...urls)
+    const [opened] = rt.layout.selectionRoots
+    const [page] = opened.pages
+    assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 1, 'covered from the open')
+    releaseWebgpuPlacements(rt, page.drawSource!)
+    assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 0, 'its holder gone')
+    assert.deepEqual(forgotten, [page.url])
+    assert.ok(!setup.sourceBytes.has(page.url) && !page.array)
+  } finally {
+    world.dispose()
+  }
+})

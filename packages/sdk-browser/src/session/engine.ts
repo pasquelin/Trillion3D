@@ -176,6 +176,7 @@ function engineContext(
     // The session's reads: the engine's own signal when it has one, the session's life at least.
     readPage: (url) => streamer.read(url, streamer.signal),
     admitPages: (pages) => streamer.admit(pages),
+    forgetPages: (urls) => streamer.forget(urls),
     onContentRefused: session.options.onContentRefused,
     placedTargets: session.options.placedTargets,
     readGeometryPage: (url, own, priority) =>
