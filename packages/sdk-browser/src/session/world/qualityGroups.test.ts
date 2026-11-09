@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { quality } from './quality.fixture.ts'
+import { familyOfSetting } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 
 test("the shadows' levels write the sun's shadow distance scale and the edge's three settings, and the page's holds", () => {
   const { settings, quality: q } = quality()
@@ -182,4 +183,17 @@ test("the image effects' levels write the occlusion's resolutions, ceiling, clim
   settings.set('ambientOcclusionLevels', 2, 'page')
   assert.equal(settings.get('ambientOcclusionLevels'), 2, 'the page, over the preset')
   assert.equal(settings.get('ambientOcclusionRadiusScale'), 1.2, 'the preset, under no page value')
+})
+
+test('levels() names the family of every setting the groups write, those outside the families included', () => {
+  const { quality: q } = quality()
+  const { groups, families } = q.levels()
+  const written = Object.values(groups).flatMap((levels) => Object.keys(levels.max))
+  assert.deepEqual(Object.keys(families).sort(), [...new Set(written)].sort())
+  for (const name of written) assert.equal(families[name], familyOfSetting(name), name)
+  assert.equal(families.antialiasing, 'temporal')
+  assert.equal(families.pixelError, 'cut')
+  assert.equal(families.bounce, 'indirectLight')
+  assert.equal(families.cutViewDistanceScale, 'cut')
+  assert.equal(families.shadowNearLevels, 'shadows')
 })

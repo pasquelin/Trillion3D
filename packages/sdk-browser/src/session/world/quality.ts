@@ -19,6 +19,10 @@ import {
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { RULE_FIELDS, type WorldSettings } from './settings.ts'
+import {
+  familyOfSetting,
+  type FamilyName,
+} from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { QualityBenchmark } from './benchmarkSource.ts'
 import { NO_BENCHMARK, qualityHardware } from './qualityHardware.ts'
@@ -160,19 +164,26 @@ function viewAccessors(scale: QualityScale, writer: QualityWriter) {
         ? { width: drawn.renderWidth, height: drawn.renderHeight }
         : null
     },
-    /** The presets, each group's levels with the value of every setting they write, and the
-     *  resolution modes with their scale. */
+    /** The presets, each group's levels with the value of every setting they write, the family
+     *  each of those settings belongs to (`familyOfSetting`: the one `world.<family>` and the
+     *  schema's families name it under), and the resolution modes with their scale. */
     levels() {
       const groups = QUALITY_GROUPS.map((group) => [
         group,
         Object.fromEntries(QUALITY_PRESETS.map((level) => [level, writer.full(group, level)])),
       ])
+      const written = new Set(
+        QUALITY_GROUPS.flatMap((group) => Object.keys(writer.full(group, 'max'))),
+      )
       return {
         presets: [...QUALITY_PRESETS],
         groups: Object.fromEntries(groups) as Record<
           QualityGroup,
           Record<QualityLevel, Record<string, boolean | number>>
         >,
+        families: Object.fromEntries(
+          [...written].map((name) => [name, familyOfSetting(name)!]),
+        ) as Record<string, FamilyName>,
         resolution: { ...RESOLUTION_MODES },
       }
     },

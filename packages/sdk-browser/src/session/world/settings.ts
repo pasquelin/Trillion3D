@@ -10,6 +10,7 @@ import {
 } from '../../../../sdk-core/src/contracts/materialAbi.ts'
 import {
   SETTING_FAMILIES,
+  WORLD_SETTING_PLACES,
   type FamilyRules,
   type FamilyTable,
   type RegistryRule,
@@ -81,12 +82,13 @@ function familyEntries<T extends FamilyTable>(table: T) {
  *  levels write one of them, the scale of the objects' draw distances (`cutViewDistanceScale`), as
  *  the reference's scalability groups do, and no level writes the others. */
 const WORLD_SETTINGS = {
-  // Wired: the world applies them (`switches.ts`).
+  // Wired: the world applies them (`switches.ts`); their family and group are
+  // `WORLD_SETTING_PLACES`'.
   pixelError: {
     kind: 'float',
     default: DEFAULT_PIXEL_ERROR,
     range: [0, Number.MAX_VALUE],
-    ...base('viewDistance'),
+    ...base(WORLD_SETTING_PLACES.pixelError.group),
   },
   // The temporal anti-aliasing's level, `'off'` none (`../../post/taa/levels.ts`): its hook keeps the
   // history unless the flicker rejection turns on (`setWebgpuTemporalAntialiasing`).
@@ -94,9 +96,9 @@ const WORLD_SETTINGS = {
     kind: 'choice',
     default: DEFAULT_TEMPORAL_AA_LEVEL,
     choices: TEMPORAL_AA_LEVELS,
-    ...base('edgeSmoothing'),
+    ...base(WORLD_SETTING_PLACES.antialiasing.group),
   },
-  bounce: flag(true, 'indirectLight'),
+  bounce: flag(true, WORLD_SETTING_PLACES.bounce.group),
   // Every family declared by rule (`SETTING_FAMILIES`), each in the quality group whose levels write it
   // (`quality.ts`): the view distance's, the shadows', the image effects', the indirect light's, and the
   // sky's over three.

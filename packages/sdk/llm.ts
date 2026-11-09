@@ -24,3 +24,5 @@ export {
 } from '../sdk-core/src/llm/toolDefinitions.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from '../sdk-core/src/llm/runtimeToolsSchema.ts'
+export { WORLD_SETTINGS_SCHEMA } from '../sdk-core/src/llm/worldSettingsSchema.ts'
+export type { WorldSettingSchema } from '../sdk-core/src/llm/worldSettingsSchema.ts'
