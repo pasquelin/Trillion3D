@@ -2,7 +2,9 @@
 // here into the others: the wave model (`packages/sdk-core/src/fluids/waves.ts`, `waveRest.ts`)
 // into the GPU deformation's WGSL and the physics module's C++, `Math.hypot` of three numbers
 // (`packages/math/src/float/hypot.ts`) into the physics module's C++, the compiler's cache formats and
-// defaults and the family refusal's public code (`shared-rules/abi.ts`). The physics word layouts
+// defaults and the family refusal's public code (`shared-rules/abi.ts`), the frame a normal map
+// read through a UV transform bends in into the HLOD bake's WGSL (`shared-rules/bakeFrame.ts`,
+// the engine's own WGSL printed whole). The physics word layouts
 // (`packages/sdk-core/src/physics/layout.ts`) go into the physics module's C++ the same way. The
 // page format's constants, the DAG's cluster size and the page encoder's ABI words are written once
 // in Rust (`packages/page-codec-wasm`, `dag.rs`) and printed into the TypeScript readers
@@ -16,6 +18,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import prettier from 'prettier'
 import { compilerAbiRust, familyLoadFailedId } from './shared-rules/abi.ts'
+import { bakeFrameWgsl } from './shared-rules/bakeFrame.ts'
 import { displacementBakeAbiRust } from './shared-rules/displacementBake.ts'
 import { distanceFieldAbiRust } from './shared-rules/distanceField.ts'
 import { distanceFieldKernelTs } from './shared-rules/distanceFieldKernel.ts'
@@ -69,6 +72,7 @@ const outputs: Record<string, () => string> = {
   'packages/asset-compiler-rust/src/hair_strands/abi.rs': hairStrandsAbiRust,
   'packages/asset-compiler-rust/src/displace/abi.rs': displacementBakeAbiRust,
   'packages/asset-compiler-rust/src/volumetric_lightmap/bake/abi.rs': lightmapBakeAbiRust,
+  'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/frame.wgsl': bakeFrameWgsl,
   'packages/sdk-browser/src/session/host/familyLoadFailedId.ts': familyLoadFailedId,
 }
 

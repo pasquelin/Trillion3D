@@ -6,7 +6,7 @@
 //! shell's the tangents it stores (`approximate::tangents`), each texel's frame its corners'
 //! tangents and bitangents blended and made unit, the map's value the sources' normal against the
 //! tangent, the bitangent and the shell's normal; a merged mesh's the frame the engine rebuilds
-//! from a triangle without tangents (`cluster/cotangentFrameWgsl.ts`, `gpu/tile.wgsl`). The
+//! from a triangle without tangents (`cluster/cotangentFrameWgsl.ts`, `gpu/frame.wgsl`). The
 //! flattened material draws opaque unless its layer bakes the opacity or the mask (`Coverage`):
 //! its opacity is then the base image's alpha, never folded into the colour. A roughness or
 //! metallic not baked is the constant of a plain dielectric (`maps::ROUGHNESS`,
