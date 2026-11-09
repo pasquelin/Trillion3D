@@ -8,14 +8,16 @@ const position = new Vector3(),
   turn = new Quaternion(),
   size = new Vector3(),
   extent = new Vector3()
+/** The pose `worldPoseOf` answers: one object over its scratch, so a call allocates nothing. */
+const pose = { position: position.elements, quaternion: turn.elements, scale: size }
 
 /** A node's world position, quaternion and scale, the one decomposition of its world matrix by the
  *  core (`decomposeMatrix4`) — the engine reads the node's sixteen floats, it does not compute with
- *  its matrix —, in scratch every caller shares: read them at once. */
+ *  its matrix —, in scratch every caller shares, the answer included: read them at once. */
 export function worldPoseOf(node: Object3D) {
   const world = resolveCameraWorld(node).matrixWorld.elements
   decomposeMatrix4(world, position.elements, turn.elements, size.elements)
-  return { position: position.elements, quaternion: turn.elements, scale: size }
+  return pose
 }
 
 /** The reach a moving body's tiles are loaded around, cached when its slot is claimed: the half
