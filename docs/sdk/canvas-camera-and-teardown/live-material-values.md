@@ -4,8 +4,11 @@ A material written on `color`, `emissive`, `emissiveIntensity`, `metalness`, `ro
 `opacity` repaints in place, opaque or blended, session kept. A change it cannot hold in place
 (texture, kind, side, transparency, values another material object shares) is copy-on-write: the
 copy is a new material, and meshes wearing it join the running session; the session is never
-reopened for it. `world.diagnostic.sessions` counts sessions a world opened: one, unless the device
-was lost or an option changed (`session-reopen`, `cause`).
+reopened for it. A mesh given another material or geometry is drawn as it was until the session
+draws it anew with every page resident, then as it is now, in the same image: no image shows it
+missing or twice (at most thirty seconds of images: a mesh whose pages never all fit is then drawn
+as the session can). `world.diagnostic.sessions` counts sessions a world opened: one, unless the
+device was lost or an option changed (`session-reopen`, `cause`).
 
 ## Physical material extras
 

@@ -27,7 +27,8 @@ import {
   type AssemblyState,
   type Parts,
 } from './assemblyState.ts'
-import { STEP_MS_MAX, place, quietRun, stepCell } from './stepping.ts'
+import { place, quietRun, stepCell } from './stepping.ts'
+import { stepSpan } from '../residentWait.ts'
 
 /** `mesh` joins the group `key` its batch, casting and switches name, to be placed once quiet;
  *  none for a mesh that joins no assembly, or that is hidden: a merged cell shows whatever it holds. */
@@ -220,7 +221,7 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
   // Until a mesh may join, what the world names changes nothing.
   if (state.eligible) reapart(state)
   const t = assemblyNow(state),
-    dt = Math.min(t - (state.stepped ?? t), STEP_MS_MAX)
+    dt = stepSpan(t, state.stepped)
   state.stepped = t
   for (const group of state.unplaced) {
     for (const joined of quietRun(state, group, t)) reread(state, joined)

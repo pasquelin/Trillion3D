@@ -184,6 +184,9 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
   return () => {
     const session = state.explorer
     if (state.seatWanted) seatContents(parts, reopens, session)
+    // A mesh given another batch draws from the row it holds until its new one draws: one waiting
+    // on its pages asks the next frame.
+    if (contents.handOver(session ?? undefined)) invalidate()
     // The merged cells step: one waiting on its pages to draw asks the next frame.
     if (contents.assemblies.step(session ?? undefined)) invalidate()
     if (!session || state.explorer !== session) return
