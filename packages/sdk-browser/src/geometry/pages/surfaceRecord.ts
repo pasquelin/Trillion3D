@@ -27,13 +27,12 @@ import { DEFAULT_IOR, DEFAULT_SHININESS } from '../../../../sdk-core/src/world/m
 import { DEFAULT_TRANSLUCENCY_LIGHTING } from '../../../../sdk-core/src/world/constants/index.ts'
 import { Releasable } from '../../../../sdk-core/src/runtime/releasable.ts'
 import { SURFACE_MODEL } from '../../materials/surface/surfaceModelWord.ts'
+import { familyModel, shininessRoughness } from '../../materials/surface/surfaceModel.ts'
 import {
-  familyModel,
   litFamily,
   metalRoughFamily,
-  shininessRoughness,
   unreadMapRefusal,
-} from '../../materials/surface/surfaceModel.ts'
+} from '../../../../sdk-core/src/world/material/surfaceFamily.ts'
 import { PIXEL_MODEL, shadingModelOfName } from '../../materials/surface/pixelModel.ts'
 import type { PageSurface, SurfaceFamily } from './surface.ts'
 import type { Slot, SurfaceDeclaration, SurfaceColour } from './surfaceDeclaration.ts'
@@ -308,7 +307,7 @@ const waterOf = (d: SurfaceDeclaration, { lit }: Reading) => ({
 
 /** Fills `into` from `d`; a map its model never reads is refused by name. */
 function fill(into: PageSurface, d: SurfaceDeclaration) {
-  const unread = unreadMapRefusal(d)
+  const unread = unreadMapRefusal(d.family, d)
   if (unread) throw new Error(unread)
   const read = reading(d)
   return Object.assign(

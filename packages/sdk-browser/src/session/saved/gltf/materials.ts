@@ -10,8 +10,11 @@ import type { Material } from '../../../../../sdk-core/src/world/material/materi
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { alphaModeOf } from '../../../../../sdk-core/src/contracts/material.ts'
 import { DEFAULT_SHININESS } from '../../../../../sdk-core/src/world/material/defaults.ts'
-import { KIND_FAMILIES } from '../../world/materials/surface.ts'
-import { metalRoughFamily, shininessRoughness } from '../../../materials/surface/surfaceModel.ts'
+import {
+  KIND_FAMILIES,
+  metalRoughFamily,
+} from '../../../../../sdk-core/src/world/material/surfaceFamily.ts'
+import { shininessRoughness } from '../../../materials/surface/surfaceModel.ts'
 import type { SurfaceFamily } from '../../../geometry/pages/surface.ts'
 import { reliefOf } from '../../world/materials/relief.ts'
 import { skip, type ExportContext, type Wearer } from './context.ts'

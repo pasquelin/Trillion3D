@@ -11,7 +11,7 @@ import {
 import type { PageSurface } from '../geometry/pages/surface.ts'
 import { surfaceWritten } from '../geometry/pages/surfaceWrites.ts'
 import { materialTextures } from '../scene/meshes.ts'
-import { metalRoughFamily } from '../materials/surface/surfaceModel.ts'
+import { metalRoughFamily } from '../../../sdk-core/src/world/material/surfaceFamily.ts'
 import { alphaModeFields } from '../scene/host/prepared/materials.ts'
 
 /** A material of the scene as a page reads it: the engine's parameters, the id it is set by — its

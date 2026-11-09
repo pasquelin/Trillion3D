@@ -15,8 +15,11 @@ Settings: `ambientCubemapTintRed`, `ambientCubemapTintGreen`, `ambientCubemapTin
 texture.
 
 The mip chain is filtered on the GPU once per cube, over the images a texel budget allows; images
-drawn meanwhile light nothing from the cube. `explorer.setAmbientCubemapCube(cube)` replaces it at run
-time, `explorer.setAmbientCubemapCube(null)` removes the light. Translucent surfaces take no light
+drawn meanwhile light nothing from the cube. `world.ambientCubemap = { ambientCubemap: cube }`
+replaces it in the running world — a studio view swapping the light a scene is judged under, as the
+reference's post-process volume swaps its own — and every session opened later takes it;
+`{ ambientCubemap: null }` removes the light; `world.ambientCubemap.ambientCubemap` reads the cube
+held. A cube that is not one is refused (`TypeError`), nothing changed. Translucent surfaces take no light
 from it. Agent tool: `trillion3d_set_ambient_cubemap`.
 
 ```js
@@ -27,8 +30,8 @@ const world = createWorld({
 })
 world.ambientCubemap = { ambientCubemapTintBlue: 1.5 } // bluer, from the next frame
 world.ambientCubemap = { ambientCubemapIntensity: 0 } // off: no code, no texture
-explorer.setAmbientCubemapCube({ size: 16, texels: new Float32Array(6 * 16 * 16 * 3).fill(0.1) }) // another cube, filtered from the next images
-explorer.setAmbientCubemapCube(null) // no cube: the light goes, the texture is freed
+world.ambientCubemap = { ambientCubemap: { size: 16, texels: new Float32Array(6 * 16 * 16 * 3).fill(0.1) } } // another cube, filtered from the next images
+world.ambientCubemap = { ambientCubemap: null } // no cube: the light goes, the texture is freed
 ```
 
 ## Reflection captures

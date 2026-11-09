@@ -16,6 +16,7 @@ import { TABLE_SLOTS } from '../../../../../sdk-core/src/scene/core/tableSurface
 import { PHYSICAL_MAP_FIELDS } from '../../../visibility/materialType.ts'
 import { reliefOf } from './relief.ts'
 import type { PageSurface, SurfaceFamily } from '../../../geometry/pages/surface.ts'
+import { KIND_FAMILIES } from '../../../../../sdk-core/src/world/material/surfaceFamily.ts'
 import { declareSurface, redeclareSurface } from '../../../geometry/pages/surfaceRecord.ts'
 import type { SurfaceDeclaration } from '../../../geometry/pages/surfaceDeclaration.ts'
 
@@ -29,22 +30,6 @@ const MAPS = [
   'subsurfaceMap',
   ...PHYSICAL_MAP_FIELDS,
 ]
-
-/** The family of each kind that is not physical: what the engine lights it as, and what a glTF
- *  export writes it as (`../../saved/gltf/materials.ts`). */
-export const KIND_FAMILIES: Readonly<Record<string, SurfaceFamily>> = {
-  meshBasic: 'basic',
-  line: 'basic',
-  lineDashed: 'basic',
-  points: 'basic',
-  sprite: 'basic',
-  shadow: 'shadow',
-  meshLambert: 'lambert',
-  meshPhong: 'phong',
-  meshNormal: 'normal',
-  meshMatcap: 'matcap',
-  meshDepth: 'depth',
-}
 
 /** A non-physical family: the colours the material holds, its glow by its intensity, its
  *  shininess, its alpha and its side. */

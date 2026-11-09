@@ -17,7 +17,6 @@
  * lit ones as the surface flag (`MODEL_FLAG`) the resolve reads.
  */
 import type { SurfaceFamily } from '../../geometry/pages/surface.ts'
-import type { SurfaceDeclaration } from '../../geometry/pages/surfaceDeclaration.ts'
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { lambertAlbedoMul } from '../../../../math/src/wgsl/lighting.ts'
 import { signedToUnit3 } from '../../../../math/src/wgsl/reals.ts'
@@ -88,29 +87,6 @@ export function familyModel(family: SurfaceFamily): number {
   if (family === 'depth') return SURFACE_MODEL.depth
   if (family === 'shadow') return SURFACE_MODEL.shadow
   return SURFACE_MODEL.standard
-}
-
-/** Whether a family carries the metal-rough parameters: a standard or a physical one. */
-export const metalRoughFamily = (family: SurfaceFamily) =>
-  family === 'standard' || family === 'physical'
-
-/** True when the family's model is lit by the scene's lights: a Phong surface is the standard
- *  model; a shadow catcher reads their shadows. */
-export const litFamily = (family: SurfaceFamily) =>
-  family === 'lambert' || metalRoughFamily(family) || family === 'phong' || family === 'shadow'
-
-/**
- * Why a declaration names a map that its model never reads, or `undefined`: a tone ramp, which no
- * model reads, a matcap's colour map, the normal map of a surface drawn unlit (`litFamily`). The one refusal the surface
- * record holds (`../../geometry/pages/surfaceRecord.ts`), so no surface drops one from the image.
- */
-export function unreadMapRefusal(declared: SurfaceDeclaration) {
-  const { family } = declared
-  const named = (map: string) =>
-    `material ${family} declares a ${map} its surface model never reads`
-  if (declared.gradientMap) return named('gradientMap')
-  if (family === 'matcap' && declared.map) return named('map')
-  if (declared.normalMap && !litFamily(family)) return named('normalMap')
 }
 
 /**
