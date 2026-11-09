@@ -268,8 +268,11 @@ export function createClusterResidency(options: {
   }
   return {
     sync: () => syncRecords(r),
-    /** Whether the pass is owed: the cache moved a page, or the surfaces' epoch did. */
+    /** Whether the pass is owed: the cache moved a page, or the surfaces' epoch did. None is while
+     *  there is no cut to write to — a scene without a cluster DAG, its background, its sky and its
+     *  unpaged surfaces alone —: the cut made once one joins has every record written anew. */
     get owed() {
+      if (!r.target()) return false
       return clusters.touched.count > 0 || r.epochHeld !== clusters.infoEpoch
     },
     get bytes() {

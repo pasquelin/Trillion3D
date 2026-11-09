@@ -32,7 +32,12 @@ export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
   )
   parts.modules.bind(world)
   frames.add(noticeEffectBudget(world.budget, canvas, world.effects, diagnostic.notices))
-  registerWorld(world, { session: () => runtime.explorer, last: () => frames.last }, switches.held)
+  const access = {
+    session: () => runtime.explorer,
+    last: () => frames.last,
+    awaitPages: () => world.awaitPages(),
+  }
+  registerWorld(world, access, switches.held)
   return world
 }
 

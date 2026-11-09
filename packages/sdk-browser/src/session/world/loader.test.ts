@@ -35,3 +35,45 @@ test('a manifest loaded again is read once, and each load places its model again
     globalThis.fetch = original
   }
 })
+
+/** A `fetch` whose every read of a folder waits until that folder is refused (`refuse`), then
+ *  fails: a load's read is asked again a few times before the load fails. */
+function gatedFetch() {
+  const refused = new Set<string>(),
+    waiting: (() => void)[] = []
+  const fetch = (async (input: RequestInfo | URL) => {
+    const folder = new URL(String(input)).pathname.split('/')[1]!
+    while (!refused.has(folder)) await new Promise<void>((wake) => waiting.push(wake))
+    throw new Error('offline')
+  }) as typeof globalThis.fetch
+  const refuse = (folder: string) => {
+    refused.add(folder)
+    waiting.splice(0).forEach((wake) => wake())
+  }
+  return { fetch, refuse }
+}
+
+test('every load flies until its model is in the scene or its load failed, a session open or not', async () => {
+  const original = globalThis.fetch
+  const gated = gatedFetch()
+  globalThis.fetch = gated.fetch
+  try {
+    let held = false
+    const load = worldModelLoader(Promise.resolve(), undefined, createPageCache(), () => held)
+    assert.deepEqual([load.loading(), load.flying()], [undefined, undefined], 'none in flight')
+    const before = load('http://cache.test/before/manifest.json', {}).catch(() => {})
+    held = true // a session opens: the loads asked from now on join it, none waits for them
+    const after = load('http://cache.test/after/manifest.json', {}).catch(() => {})
+    gated.refuse('before')
+    await before
+    await new Promise(setImmediate)
+    assert.equal(load.loading(), undefined, 'the first session waited for the load before it')
+    assert.ok(load.flying(), 'the load asked after it still flies')
+    gated.refuse('after')
+    await after
+    await new Promise(setImmediate)
+    assert.equal(load.flying(), undefined, 'failed: none flies')
+  } finally {
+    globalThis.fetch = original
+  }
+})

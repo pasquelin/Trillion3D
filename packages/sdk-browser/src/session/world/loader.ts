@@ -23,6 +23,35 @@ function askOf(url: string, options: LoadOptions) {
   return { scope, key: `${scope ?? ''} ${at}` } as const
 }
 
+/** The loads a world's models are in flight by, each settled once the scene holds its model
+ *  (`added`) or once its load failed: those the first session waits for (`waited`), and all. */
+function loadFlights() {
+  const waited = new Set<Promise<void>>(),
+    flying = new Set<Promise<void>>()
+  /** What settles each load once the scene says it holds the model (`added`). */
+  const holding = new Map<LoadedModel, () => void>()
+  const all = (set: Set<Promise<void>>) => (set.size ? Promise.all([...set]) : undefined)
+  return {
+    /** `loading` flies until its model is in the scene; a session not yet opened waits for it
+     *  when `waits`. */
+    fly(loading: Promise<LoadedModel>, waits: boolean) {
+      const { promise, resolve: settle } = createDeferred<void>()
+      const landed: Promise<void> = promise.then(
+        () => void (waited.delete(landed), flying.delete(landed)),
+      )
+      flying.add(landed)
+      if (waits) waited.add(landed)
+      loading.then((model) => void holding.set(model, settle), settle)
+    },
+    waited: () => all(waited),
+    flying: () => all(flying),
+    added(model: LoadedModel) {
+      holding.get(model)?.()
+      holding.delete(model)
+    },
+  }
+}
+
 /**
  * The one door for every model a world's scene loads: its format is read from its content, then
  * its loader — today the compiled manifest's alone — reads it (`models/modelFormat.ts`), once the world
@@ -49,10 +78,7 @@ export function worldModelLoader(
   /** The load of each manifest the world read, by its address: a manifest asked again is placed
    *  again (`placeModel`), never read again. */
   const read = new Map<string, Promise<LoadedModel>>()
-  /** The loads a session not yet opened waits for, each settled once its model is in the scene. */
-  const waited = new Set<Promise<void>>()
-  /** What settles each of those once the scene says it holds the model (`added`). */
-  const holding = new Map<LoadedModel, () => void>()
+  const flights = loadFlights()
   /** The model `url` names at `scope`: read once per world, placed again for every later ask. */
   const modelAt = (url: string, options: LoadOptions) => {
     const { scope, key } = askOf(url, options)
@@ -74,24 +100,20 @@ export function worldModelLoader(
   const load = async (url: string, options: LoadOptions) => {
     const waits = !held()
     const loading = modelAt(url, options)
-    if (waits) {
-      // Settled once the scene added the model (`added`), or once its load failed.
-      const { promise, resolve: settle } = createDeferred<void>()
-      const added: Promise<void> = promise.then(() => void waited.delete(added))
-      waited.add(added)
-      loading.then((model) => void holding.set(model, settle), settle)
-    }
+    flights.fly(loading, waits)
     return loading
   }
   return Object.assign(load, {
     /** The loads a session about to open waits for; none when there are none. */
-    loading: () => (waited.size ? Promise.all([...waited]) : undefined),
+    loading: flights.waited,
+    /** Every load in flight, until its model is in the scene or its load failed; none when there
+     *  are none: what a wait for the world's image waits for. */
+    flying: flights.flying,
     /** The scene holds `model` (`Scene.load`): the world hears it, a session waiting for it may
      *  open. */
     added(model: LoadedModel) {
       hears.added?.(model)
-      holding.get(model)?.()
-      holding.delete(model)
+      flights.added(model)
     },
   })
 }

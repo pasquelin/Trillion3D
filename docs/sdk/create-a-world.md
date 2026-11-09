@@ -22,7 +22,11 @@ world.camera.lookAt(0, 1, 0)
 await world.scene.load('assets/city/manifest.json') // a compiled model, added like the rest
 ```
 
-`world.ready` resolves once the renderer is prepared; earlier additions and loads are queued.
+`world.ready` resolves once the WebGPU device is granted; earlier additions and loads are queued.
+A world whose scene holds no mesh and no model draws all the same: its background and sky, once
+its scene is read (a light added), a frame is asked (`world.invalidate()`, `world.render()`) or its
+image is waited for (`world.awaitPages()`, `capture`); what the scene gains later joins it. A frame
+the world asks itself (a camera move) opens nothing: a model loaded right after would join it.
 `scene.load` takes a real `manifestUrl` (no default) and the `slice` scope unless told
 `{ scope: 'full' }`; another scope's pointer or manifest is rejected with `SCOPE_MISMATCH`.
 
@@ -64,10 +68,13 @@ the frames, captures and rays going on without it.
 | `{ phase: 'tables' }`                      | scene tables read                                                                                                                                                                       |
 | `{ phase: 'resources', completed, total }` | as each file the scene reads lands                                                                                                                                                      |
 
-`await world.awaitPages({ onProgress })` settles once the pages the view reads are resident:
+`await world.awaitPages({ onProgress })` settles once the world has drawn what it will draw: its
+session open on what the scene holds (opened if need be, an empty scene included), every change and
+model load asked so far in it, the page's camera as it stands, the pages the view reads resident:
 `{ phase: 'session' }` while the session opens, then `{ phase: 'pages', completed, total }`, last
-event `completed === total`. A session closed during the wait (lost device, option it cannot take
-in place) never rejects it: the wait goes on with the reopened one. It also answers while a clip
+event `completed === total`. A thumbnail or a first image waits on it, or captures directly. A
+session closed during the wait (lost device, option it cannot take in place) never rejects it: the
+wait goes on with the reopened one. It also answers while a clip
 plays: it waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them
 (a capture waits for that).
 

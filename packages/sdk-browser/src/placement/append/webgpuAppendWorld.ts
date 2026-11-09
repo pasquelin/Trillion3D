@@ -19,7 +19,8 @@ import { collectedSink } from '../../geometry/selection/collect.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { worldDagRoots, worldFits, worldInstances } from '../../frame/prepare/worldRoot.ts'
 import { catalogueRefusal } from '../../frame/prepare/catalogueGrowth.ts'
-import { appendSurfaceTextures, CLOSED, closed, joinCatalogued, shut } from './webgpuAppend.ts'
+import { appendSurfaceTextures, CLOSED, closed, joinCatalogued } from './webgpuAppend.ts'
+import { shut } from '../growth/growthOf.ts'
 
 /** The session draws the world DAG `hold` holds, once its model's sources joined: `undefined` once
  *  its root waits to join the cut — or when there is nothing to draw: no DAG, no actor's surface

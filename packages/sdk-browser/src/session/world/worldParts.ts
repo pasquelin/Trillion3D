@@ -77,6 +77,7 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     views,
     modules,
     loading: loader.loading,
+    flying: loader.flying,
     step: () => ahead(controls),
   })
   const physics = createWorldPhysics(runtime, scene, () => state.camera, options.physics)

@@ -44,6 +44,8 @@ type RuntimeNeeds = {
   modules: WorldModules
   /** The loads the first session waits for: its models, not in the scene yet. */
   loading: () => Promise<unknown> | undefined
+  /** Every model load in flight, until the scene holds its model. */
+  flying: () => Promise<unknown> | undefined
   /** Moves what the frame steps ahead of the draw: controls, clips, physics. */
   step: () => void
 }
@@ -103,6 +105,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     canvas,
     ready: () => worldReady(parts),
     loading: parts.loading,
+    flying: parts.flying,
     scene,
     camera: () => state.camera,
     options: () =>

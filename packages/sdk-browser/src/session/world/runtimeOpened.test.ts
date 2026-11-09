@@ -2,7 +2,7 @@
 // failing, answered at once where it holds a session, has none on its way, or is disposed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { openedOf } from './runtime.ts'
+import { openedOf } from './readiness.ts'
 
 /** A world's runtime parts as `openedOf` reads them, a model loading when `loading` is given. */
 function parts(loading?: Promise<unknown>) {

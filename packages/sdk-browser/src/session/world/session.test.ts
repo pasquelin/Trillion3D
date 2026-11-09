@@ -13,12 +13,12 @@ test('world.awaitPages says the view opens, waits for it, then for pages alone, 
     awaitPages: async (options?: { image?: boolean }) => void steps.push(options),
   } as unknown as MeasuredWorld
   const runtime = {
-    settled: async () => void steps.push('settled'),
+    drawable: async () => void steps.push('drawable'),
     ended: () => new Promise<void>(() => {}), // the session stays
   }
   const onProgress = (event: JobProgress) => void steps.push(event.phase)
   await awaitViewPages(runtime, () => session, onProgress)
-  assert.deepEqual(steps, ['session', 'settled', { image: false, onProgress }])
+  assert.deepEqual(steps, ['session', 'drawable', { image: false, onProgress }])
 })
 
 test('attachParticles gives the pool to every session and the frames the world draws', () => {
@@ -28,7 +28,7 @@ test('attachParticles gives the pool to every session and the frames the world d
   const add = (hook: Hook) => (hooks.add(hook), () => hooks.delete(hook))
   const world = { beforeFrame: add, onFrame: add, invalidate: () => asked++ } as unknown as World
   const held = { particles: [] as ParticlePool[] }
-  registerWorld(world, { session: () => null, last: () => null }, held)
+  registerWorld(world, { session: () => null, last: () => null, awaitPages: async () => {} }, held)
   const pool = new ParticlePool({ capacity: 8 })
   const remove = attachParticles(world, pool)
   assert.deepEqual([held.particles, asked], [[pool], 1], 'held, and a frame asked')

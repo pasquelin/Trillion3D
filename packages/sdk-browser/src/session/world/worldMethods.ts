@@ -42,11 +42,14 @@ export function worldMethods(parts: WorldParts) {
      * very frame, never one late. A hook calling `invalidate()` keeps frames coming. */
     beforeFrame: frames.before,
     /** Asks the world's own loop for a new frame after a change it could not see; a world its
-     *  page leads draws at its next `render()`. A cause of the next image (`world.diagnostic.why`). */
-    invalidate: () => (stampCause(diagnostic.why, CAUSE.invalidate), invalidate()),
+     *  page leads draws at its next `render()`. A world that draws nothing yet opens its session on
+     *  what its scene holds, nothing included: its background and sky are drawn. A cause of the
+     *  next image (`world.diagnostic.why`). */
+    invalidate: () => (stampCause(diagnostic.why, CAUSE.invalidate), runtime.ask()),
     /** Draws one frame, whoever leads the loop: clips and physics step with it. One the world
      *  cannot draw yet — its session opening, a part of the engine on its way — is drawn once it
-     *  can, once however many were asked meanwhile. */
+     *  can, once however many were asked meanwhile; a world that draws nothing yet opens its
+     *  session for it, on what its scene holds, nothing included. */
     render() {
       live()
       runtime.render(() => ahead(null))
@@ -58,7 +61,9 @@ export function worldMethods(parts: WorldParts) {
       invalidate()
     },
     ...worldTelemetry(live, () => state.disposed),
-    /** Resolves once the pages the current view reads are resident (`awaitViewPages`).
+    /** Resolves once the world has drawn what it will draw: its session open on what its scene
+     *  holds — one opened if need be, an empty scene's included —, every change and model load
+     *  asked so far in it, the pages the current view reads resident (`awaitViewPages`).
      *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
     awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
       awaitViewPages(runtime, live, options?.onProgress),

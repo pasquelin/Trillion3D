@@ -8,17 +8,17 @@ import { watchFirstFrame } from '../openWatch.ts'
 import { worldReopens } from './reopen.ts'
 import { followPageCamera } from './camera.ts'
 import { namedMove } from './sceneMethods.ts'
-import { pageHidden } from './pageLeave.ts'
+import { drawableOf, firstOpening, openedOf, settledOf } from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import { askedFrame } from './frames/askedFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import {
+  startingRuntimeState,
   worldApply,
   worldOpening,
   type WorldReopens,
   type WorldRuntimeParts,
-  type WorldRuntimeState,
 } from './runtimeParts.ts'
 
 /** The session drawing a world, fed by a per-frame change list: what the scene asks is resolved
@@ -35,13 +35,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     () => reopens.request(),
     () => inputs.options().pageCache?.pageCount ?? 0,
   )
-  const state: WorldRuntimeState = {
-    explorer: null,
-    seatWanted: false,
-    lightsChanged: true,
-    disposed: false,
-    closed: 'the scene has not been read yet',
-  }
+  const state = startingRuntimeState()
   const invalidate = () => state.explorer?.invalidate()
   // A move by name through the session (#972), and the one the world offers its page.
   const moveNamed = namedMove(scene, contents, invalidate)
@@ -158,39 +152,6 @@ function worldFrame(parts: WorldRuntimeParts, apply: () => void) {
   return { beforeFrame, afterDraw, draw }
 }
 
-/**
- * Whether the world holds a live session once its opening is through: waited for while one is on
- * its way — a model asked before it opens loading, the scene resolving, the session opening —,
- * never failing (an opening that throws ends the wait), answered at once when the world holds one,
- * has none on its way, is disposed, or its page is hidden (it opens none until shown). What a ray
- * cast before the world opens waits for (`world.raycast`): never the families a frame draws with,
- * nor the joins of a session closed.
- * @internal
- */
-export async function openedOf(
-  parts: Pick<WorldRuntimeParts, 'resolves' | 'state' | 'inputs'>,
-  reopens: Pick<WorldReopens, 'running'>,
-) {
-  const { resolves, state, inputs } = parts
-  for (;;) {
-    if (state.disposed) return false
-    if (state.explorer) return true
-    if (pageHidden()) return false
-    // Each step clears itself once through (`requestLoop.ts`, `loader.ts`): none left, none on its way.
-    const under = reopens.running ?? resolves.running ?? inputs.loading?.()
-    if (!under) return false
-    await under.catch(() => {})
-  }
-}
-
-/** Settles once the session reflects every change made so far. */
-async function settledOf(parts: WorldRuntimeParts, reopens: WorldReopens) {
-  const { resolves, state, contents } = parts
-  while (resolves.running || reopens.running || contents.joining)
-    await (resolves.running ?? reopens.running ?? contents.joining)
-  await state.explorer?.familiesPending() // a family on its way: a change not drawn yet
-}
-
 /** What a world reads of its runtime. */
 function runtimeHandle(
   parts: WorldRuntimeParts,
@@ -204,6 +165,9 @@ function runtimeHandle(
     beforeFrame,
     afterDraw,
     invalidate: parts.invalidate,
+    /** A frame the page asks (`world.invalidate`): the session's next; a world that holds none and
+     *  was never asked one opens its first (`firstOpening`). */
+    ask: () => (state.explorer ? state.explorer.invalidate() : void firstOpening(parts, reopens)),
     /** A move by name the world offers its page (`world.setTransform`, #972). */
     moveNamed: parts.moveNamed,
     /** A session option changed, or the device was lost (`at` the loss): the next opening takes
@@ -226,13 +190,17 @@ function runtimeHandle(
     settled: () => settledOf(parts, reopens),
     /** Whether the world holds a live session once its opening is through (`openedOf`). */
     opened: () => openedOf(parts, reopens),
+    /** The session once it reflects every change made so far, one opened if need be; null when
+     *  none can open (`drawableOf`). What every wait for the world's image goes through. */
+    drawable: () => drawableOf(parts, reopens, () => beforeFrame()),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
     render: askedFrame({
-      // The session opening, or the families the frame draws with on their way (`familyUse.ts`).
+      // The session opening — the first one, asked by this frame if need be —, or the families the
+      // frame draws with on their way (`familyUse.ts`).
       waits: () =>
         state.explorer
           ? state.explorer.familiesPending()
-          : (parts.resolves.running ?? reopens.running),
+          : (parts.resolves.running ?? reopens.running ?? firstOpening(parts, reopens)),
       draw,
       closed: () => state.disposed,
       // Drawn past the page's call: said, and reported as an uncaught error is (`interactive.ts`).

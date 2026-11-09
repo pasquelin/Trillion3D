@@ -6,7 +6,9 @@ Paths are under `packages/sdk-browser/src/`; lines are those of the commit that 
 
 Two paths lead there. A world that draws nothing yet opens its first session on the models it was
 asked to load (**open path**: the editor's character tab, a model loaded into a fresh world). A
-world that already draws joins the model into its running session (**join path**).
+world that already draws joins the model into its running session (**join path**), a session
+opened on an empty scene included: it holds no GPU cut, and the cut made over the model is its
+first (`placement/growth/grownCutStart.ts`).
 
 ## The rule
 

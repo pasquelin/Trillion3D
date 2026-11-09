@@ -41,6 +41,9 @@ export type WorldRuntimeInputs = {
   ready: () => Promise<unknown>
   /** The loads of models a session not yet opened waits for, none when none is (`loader.ts`). */
   loading?: () => Promise<unknown> | undefined
+  /** Every model load in flight, until the scene holds its model; none when none is (`loader.ts`):
+   *  what a wait for the world's image waits for (`readiness.ts`). */
+  flying?: () => Promise<unknown> | undefined
   /** The world's notices; each opening, tried or not; a session or a scene that failed, kept. */
   diagnostic: Pick<ReturnType<typeof worldDiagnostic>, 'notices' | 'failed' | 'opening'>
   /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:

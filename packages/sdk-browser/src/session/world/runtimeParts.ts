@@ -16,6 +16,16 @@ import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { pageHidden, pageShown } from './pageLeave.ts'
 
+/** The state a world runtime starts in: no session, its scene not read yet, its lights owed. */
+export const startingRuntimeState = (): WorldRuntimeState => ({
+  explorer: null,
+  seatWanted: false,
+  lightsChanged: true,
+  disposed: false,
+  closed: 'the scene has not been read yet',
+  asked: false,
+})
+
 /** What a world runtime holds between frames: its session, the mirror it was opened on, and what
  *  the next frame or opening owes the scene. */
 export type WorldRuntimeState = {
@@ -25,6 +35,8 @@ export type WorldRuntimeState = {
   disposed: boolean
   /** Why no session is open: the first-frame watch says it on the console. */
   closed: string
+  /** An opening was asked once: a frame the page asks opens the first alone (`runtime.ts`). */
+  asked: boolean
 }
 
 /** What the steps of a world runtime share (`runtime.ts`). */
@@ -77,10 +89,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
 }
 
 /** The session opened on `built`, with the options it opens under; none, said, when it fails. */
-async function openSession(
-  parts: WorldRuntimeParts,
-  built: NonNullable<ReturnType<typeof buildWorldSource>>,
-) {
+async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof buildWorldSource>) {
   const { inputs, state, placeCamera, moveNamed } = parts
   const { canvas } = inputs
   try {
@@ -121,22 +130,19 @@ async function openSession(
   }
 }
 
-/** One opening: the session in place closed, the next one opened on what the scene holds. */
+/** One opening: the session in place closed, the next one opened on what the scene holds — a
+ *  scene of nothing too, whose session draws the background and the sky. */
 export function worldOpening(parts: WorldRuntimeParts) {
   const { inputs, state, track } = parts
   return async () => {
     if (state.disposed) return
+    state.asked = true
     // Awaited only without a session: one in place closes in this very call, before any frame.
     if (!state.explorer) {
       await awaitResolved(parts)
       if (state.disposed) return
     }
-    const built = closeForPlan(parts)
-    if (!built) {
-      state.closed = 'nothing to draw: the scene holds no mesh and no loaded model'
-      return track.none()
-    }
-    const opened = await openSession(parts, built)
+    const opened = await openSession(parts, closeForPlan(parts))
     if (!opened) return track.none()
     const { explorer, options } = opened
     if (state.disposed) return explorer.dispose()
