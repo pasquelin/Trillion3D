@@ -34,7 +34,12 @@ the world asks itself (a camera move) opens nothing: a model loaded right after 
 several worlds (a viewport and its previews, each on its own canvas) asks for one device, not one a
 world. Each world keeps its own scene, camera, sky, exposure, display curve, controls and
 `world.budget`; disposing one gives back what it allocated and nothing of the others', and the
-device goes with the last world. A lost device reopens every world on the next one granted
+device goes with the last world. A material or texture worn in several worlds is resident once on
+the device: its picture sent once, its pages, its compiled program and its pipelines one for all
+of them, each world keeping its own records and bindings; a world letting it go keeps it for the
+others, and `texture.dispose()` gives it back in every world, which then draws the material without
+it (`texture-disposed-worn`). Worlds on two devices hold it twice, said as `texture-held-twice`. A
+lost device reopens every world on the next one granted
 ([memory budgets](memory-budgets.md#out-of-memory-is-absorbed)). A page that draws with WebGPU
 itself may hand its own device instead, asked with `probeWorldDevice()` (the features and limits the
 engine draws with): the worlds given it share it and never destroy it; lost, they fail by name

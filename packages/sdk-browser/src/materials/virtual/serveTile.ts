@@ -17,8 +17,9 @@ import { copyTileFromTexture, tileRegion, writeTileTexels } from './write.ts'
  *  is full for this view, or the level does not fit beside the pages kept, nothing will come — and
  *  nothing was read for it. */
 export type Served = 'served' | 'waiting' | 'refused'
-/** The tile asked: its atlas, its key and the feedback frame that asked it. */
-export type TileAsk = { atlas: WebgpuTileAtlas; key: TileKey; frame: number }
+/** The tile asked: its atlas, its key, the feedback frame that asked it and the seat whose frame
+ *  it is. */
+export type TileAsk = { atlas: WebgpuTileAtlas; key: TileKey; frame: number; by?: object }
 /** The sources whose levels are read through the held levels: a cooked chain. */
 export type ReadSource = Extract<TileTexture['source'], { kind: 'baked' }>
 
@@ -105,7 +106,7 @@ export function serveBaked(
 export function serveHost(
   scratches: ReturnType<typeof createScratches>,
   id: number,
-  { atlas, key, frame }: TileAsk,
+  { atlas, key, frame, by }: TileAsk,
   encoder: () => GPUCommandEncoder,
 ): Served {
   const scratch = scratches.get(id)
@@ -113,7 +114,7 @@ export function serveHost(
     // A picture of another size, or a video with no frame, fills no tile of this slot: nothing comes for it, so nothing keeps the view
     // drawing, until its new slot or its frame.
     if (!pictureFills(atlas.textures[key.slot])) return 'refused'
-    scratches.ask(id, frame, atlas, key.slot)
+    scratches.ask(id, frame, atlas, key.slot, by)
     return 'waiting'
   }
   const place = atlas.place(key)

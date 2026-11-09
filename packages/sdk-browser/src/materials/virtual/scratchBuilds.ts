@@ -38,11 +38,12 @@ const MAX_SCRATCHES = 2
 
 /** Builds host texture `slot`'s working texture (`buildHostScratch`). */
 export type Build = (atlas: WebgpuTileAtlas, slot: number) => TileScratch
-/** What the cache holds of an id, in one state: asked for the tiles of a feedback frame and not yet
- *  built; built off the frame, and whether a copy of this pass read it; or live (`refresh`). */
+/** What the cache holds of an id, in one state: asked for the tiles of a feedback frame — of the
+ *  seat that asked, `by`, whose frames it counts — and not yet built; built off the frame, and
+ *  whether a copy of this pass read it; or live (`refresh`). */
 type Entry =
-  | { state: 'asked'; atlas: WebgpuTileAtlas; slot: number; frame: number }
-  | { state: 'built'; scratch: TileScratch; frame: number; read: boolean }
+  | { state: 'asked'; atlas: WebgpuTileAtlas; slot: number; frame: number; by?: object }
+  | { state: 'built'; scratch: TileScratch; frame: number; read: boolean; by?: object }
   | { state: 'live'; scratch: TileScratch }
 
 /** Every entry asked, its picture and their mips in one encoder, one submit, each one built kept
@@ -66,7 +67,7 @@ function buildAsked(
     }
     try {
       const scratch = build(entry.atlas, entry.slot)
-      entries.set(id, { state: 'built', scratch, frame: entry.frame, read: false })
+      entries.set(id, { state: 'built', scratch, frame: entry.frame, read: false, by: entry.by })
       made.push(scratch)
     } catch (error) {
       entries.delete(id)
@@ -145,10 +146,11 @@ function askScratch(
   frame: number,
   atlas: WebgpuTileAtlas,
   slot: number,
+  by?: object,
 ) {
   const { entries } = st
   if (entries.has(id) || st.passing >= MAX_SCRATCHES) return
-  entries.set(id, { state: 'asked', atlas, slot, frame })
+  entries.set(id, { state: 'asked', atlas, slot, frame, by })
   st.passing++
   st.building ??= new Promise<void>((done) =>
     setTimeout(() => {
@@ -193,10 +195,10 @@ export function createScratches(
       const entry = entries.get(id)
       if (entry?.state === 'built') entry.read = true
     },
-    /** Asks `id`'s working texture for the tiles of feedback `frame`, if a pass has room and the id
-     *  holds nothing yet. */
-    ask(id: number, frame: number, atlas: WebgpuTileAtlas, slot: number) {
-      askScratch(st, device, build, onFailure, id, frame, atlas, slot)
+    /** Asks `id`'s working texture for the tiles of feedback `frame` of the seat `by`, if a pass
+     *  has room and the id holds nothing yet. */
+    ask(id: number, frame: number, atlas: WebgpuTileAtlas, slot: number, by?: object) {
+      askScratch(st, device, build, onFailure, id, frame, atlas, slot, by)
     },
     /** A new picture of host texture `slot` of `atlas`, its working texture `id` refilled — or
      *  built, the texture turning live, whatever state it was in —, then `copy` encoded: its
@@ -213,11 +215,16 @@ export function createScratches(
     get liveBytes() {
       return st.liveBytes
     },
-    /** End of pass `frame`: frees the built working textures a copy read, or that feedback newer
-     *  than their ask passed over; every built one without a frame. */
-    drop(frame = Infinity) {
+    /** End of pass `frame` of the seat `by`: frees the built working textures a copy read, or that
+     *  feedback of the seat that asked them, newer than their ask, passed over — another seat's
+     *  frames count another clock —; every built one without a frame. */
+    drop(frame = Infinity, by?: object) {
       for (const [id, entry] of entries)
-        if (entry.state === 'built' && (entry.read || entry.frame < frame)) release(st, id)
+        if (
+          entry.state === 'built' &&
+          (entry.read || (entry.frame < frame && (frame === Infinity || entry.by === by)))
+        )
+          release(st, id)
     },
     get building() {
       return st.building

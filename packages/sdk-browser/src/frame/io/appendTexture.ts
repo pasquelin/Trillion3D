@@ -74,6 +74,11 @@ async function appendNow(
   const atlasRank = kind === 'color' ? PREVIEW_ATLAS_COLOR : PREVIEW_ATLAS_DATA
   const chain = () => rt.context.textureCaches.chainOf(texture, atlasRank)
   const [, entry] = tileCatalogue([texture], chain, encoding)
+  // A slot of the device's pages already gives its tiles — another world wears it —: taken, nothing
+  // grown, nothing sent (`../../materials/virtual/streamer/residency.ts`).
+  rt.signal.throwIfAborted()
+  const shared = streamer.take(kind, entry)
+  if (shared !== undefined) return takenSlot(rt, texture, kind, shared)
   const atlas = streamer[kind],
     taken = [...atlas.textures, entry]
   // What each lane takes, by the open's own rule, the new texture counted.
@@ -89,6 +94,23 @@ async function appendNow(
   if (replacing !== undefined && (slots.get(texture) !== replacing || !pictureFills(entry)))
     return replacing
   return appendEntry(rt, texture, a)
+}
+
+/** A texture taken by the session where its slot is already resident, appended where not
+ *  (`appendWebgpuTexture`'s path), at once: what a session sitting on its device's pages takes its
+ *  census with, inside its prepare (`../prepare/joinTextures.ts`). */
+export const takeWebgpuTexture = (
+  rt: WebgpuPagesRuntime,
+  texture: Texture,
+  kind: 'color' | 'data',
+) => appendNow(rt, texture, kind)
+
+/** `slot`, which another world's session holds resident, is the texture's in this session too: the
+ *  material records that name slots are read again. */
+function takenSlot(rt: WebgpuPagesRuntime, texture: Texture, kind: 'color' | 'data', slot: number) {
+  slotsOf(rt, kind).set(texture, slot)
+  rt.vis.materialTable.forget()
+  return slot
 }
 
 type Pools = NonNullable<WebgpuPagesRuntime['setup']['texturePools']>
@@ -182,16 +204,42 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
   return slot
 }
 
-/** A slot given back: its places and source, retaining reusable pool capacity. */
+/** A slot given back by the session — kept resident while another world's session holds it
+ *  (`../../materials/virtual/streamer/residency.ts`) —: its places and source, retaining reusable
+ *  pool capacity. */
 function releaseSlot(rt: WebgpuPagesRuntime, kind: 'color' | 'data', slot: number) {
+  const streamer = rt.vis.textures
+  if (!streamer || !rt.setup.texturePools) return
+  streamer.release(kind, slot)
+  slotGone(rt, kind)
+}
+
+/** What a slot given back moves in the session: the material records that name slots, the lanes'
+ *  census, the bindings. */
+function slotGone(rt: WebgpuPagesRuntime, kind: 'color' | 'data') {
   const streamer = rt.vis.textures,
     pools = rt.setup.texturePools
   if (!streamer || !pools) return
-  streamer.release(kind, slot)
   rt.vis.materialTable.forget()
   pools.tails[kind] = laneTails(streamer[kind].textures)
   pools.demand[kind] = laneDemand(streamer[kind].textures)
   rt.run.gate.resourcesChanged(CAUSE.textureReleased)
+}
+
+/** `texture` was disposed, its slot given back in every world (`Texture.dispose`): this world
+ *  draws its material without it, said by name. */
+export function forgetDisposedTexture(
+  rt: WebgpuPagesRuntime,
+  kind: 'color' | 'data',
+  texture: Texture,
+) {
+  if (!slotsOf(rt, kind).delete(texture)) return
+  slotGone(rt, kind)
+  rt.diag.engineDiagnostic('texture-disposed-worn', 'A disposed texture is drawn without it', {
+    kind: 'warning',
+    texture: texture.name || texture.id,
+    atlas: kind,
+  })
 }
 
 /** The texture is no longer worn: its slot given back. */
