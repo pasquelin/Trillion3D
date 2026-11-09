@@ -61,3 +61,15 @@ test('a partition’s rows lie by their cell', () => {
   const cells = Array.from(tree.order.subarray(0, tree.count), (w) => rows.cells![w]!.cell)
   for (let k = 1; k < cells.length; k++) assert.ok(cells[k] >= cells[k - 1], `member ${k}`)
 })
+
+test('the copies of a model’s one cell lie in no cell: side by side, as the other placements', () => {
+  const roots = shuffled(),
+    rows = createPlacementRows(roots.length)
+  const free = meanGroup(roots)
+  // Each placement a copy's row: in no cell file nor HLOD cell (`cellCopies.ts`).
+  roots.forEach((root, w) => {
+    setRowCell(rows, w, { cell: -1, node: 0, instance: w, hlod: -1, proxy: false })
+    roots[w] = { ...root, placement: { rows, index: w } }
+  })
+  assert.equal(meanGroup(roots), free, 'the order of the placements no cell holds')
+})

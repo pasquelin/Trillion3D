@@ -85,6 +85,13 @@ export const families = {
    *  their attenuation, occlusion and rooms, fetched by the first sound a world plays or the first
    *  file `loader.sound` decodes. */
   audio: family('audio', () => import('../../audio/audioCode.ts')),
+  /** The copies of a model a full-scope compile put in one cell (`object.instances`): the read of
+   *  that cell and its rows at every copy (`../../session/world/models/modelCopiesCode.ts`),
+   *  fetched by the first copies of such a model. */
+  modelCopies: family(
+    'model copies',
+    () => import('../../session/world/models/modelCopiesCode.ts'),
+  ),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),

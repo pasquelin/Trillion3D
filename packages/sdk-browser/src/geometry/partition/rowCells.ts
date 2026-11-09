@@ -39,6 +39,12 @@ type RowAt = { readonly rows: PlacementRows; readonly index: number }
 /** Where the row `at` lies (`rowCell`), none for no row or one no cell placed. */
 export const placementCell = (at: RowAt | undefined) => at && rowCell(at.rows, at.index)
 
+/** `at`, where a row lies, when it lies in a cell file or is a row of an HLOD cell's actor; none
+ *  for a copy of a model's one cell (`cellCopies.ts`), which lies in neither — always loaded, drawn
+ *  as itself, a world's cell or file words drawing it whatever they say. */
+export const filedCell = (at: RowCell | undefined) =>
+  at && (at.cell >= 0 || at.actor !== undefined) ? at : undefined
+
 /** The placement of its model the row `at` draws: a partition's row its cell's (`RowCell.instance`),
  *  a loaded model's mesh at one row per placement its rank (`placeModel`); 0 for no row. */
 export function rowPlacement(at: RowAt | undefined) {

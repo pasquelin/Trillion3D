@@ -3,11 +3,13 @@
  * from a node of the graph its placements share, its anchor (`rowAnchor`): a mesh of the model's
  * own hangs its row from itself (`ModelMeshSource`, `rows.sources`), a partition's cell from the
  * core node it hangs its node under (`PartitionCells.parentOf`) — the graph's root for a node at
- * the top of the file and for an HLOD actor's row. A node of the placement — the model, or one
- * `getObjectByName` or `bone` gives — places the rows whose anchor lies in the subtree of the graph
- * node it stands for (`subtreeOf`), each placement its own rows: what a ray's `objects` and `skip`
- * name of it (`nodeRows`, `placedTargets.ts`), and what it hides with its subtree once hidden
- * (`placementHides`), as Unreal's `SetVisibility(false, true)` hides a component and its children.
+ * the top of the file and for an HLOD actor's row —, a copy of a model's instances from the node
+ * its model's one cell hangs it under (`modelInstanceCell.ts`, the copies' family). A node of the
+ * placement — the model, or one `getObjectByName` or `bone` gives — places the rows whose anchor
+ * lies in the subtree of the graph node it stands for (`subtreeOf`), each placement its own rows:
+ * what a ray's `objects` and `skip` name of it (`nodeRows`, `placedTargets.ts`), and what it hides
+ * with its subtree once hidden (`placementHides`), as Unreal's `SetVisibility(false, true)` hides
+ * a component and its children.
  *
  * Visibility is read on the placement's own nodes, never on the graph, which keeps its file's
  * (`writeModelNode`): a node hidden in one placement leaves the others drawn, a node its file hides
@@ -22,6 +24,7 @@ import { rowCell } from '../../../geometry/partition/rowCells.ts'
 import { graphNodeOf, shownRevision } from './modelNodes.ts'
 import { modelPartitions, placedNodes, type LoadedModel, type ModelRecord } from './loadedModel.ts'
 import { rowMesh } from './placedRows.ts'
+import { families } from '../../host/families.ts'
 
 /** No graph node hidden: what a placement hides while every node it reads is shown. */
 const NONE: ReadonlySet<Object3D> = new Set<Object3D>()
@@ -34,8 +37,9 @@ function subtreeOf(graph: Object3D, into = new Set<Object3D>()) {
 }
 
 /** @internal The graph node row `at` of `model`'s placement hangs from: its mesh for a mesh of
- *  the model's own, the core node a cell hangs it under, none for a row no cell of it holds now.
- *  O(1) a partition of the model (one at most). */
+ *  the model's own, the core node a cell hangs it under — for a model's instances, the one their
+ *  model's one cell hangs it under in every copy (`copiedAnchor`) —, none for a row no cell of it
+ *  holds now. O(1) a partition of the model (one at most). */
 export function rowAnchor(model: LoadedModel, at: PlacementOf): Object3D | undefined {
   const cell = rowCell(at.rows, at.index)
   // The file's mesh its row draws, whatever object of it its placement draws (`rowMesh`).
@@ -44,7 +48,7 @@ export function rowAnchor(model: LoadedModel, at: PlacementOf): Object3D | undef
     const parent = cells.parentOf(cell, at.index)
     if (parent) return parent
   }
-  return undefined
+  return families.modelCopies.get()?.copiedAnchor(model, cell)
 }
 
 /** The loaded model `node` lies inside, the nearest above it; none for a node of none: the one walk
