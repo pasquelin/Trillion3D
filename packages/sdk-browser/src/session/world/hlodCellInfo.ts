@@ -85,9 +85,17 @@ export function cellInfo(
   }
 }
 
-/** The world roots `models` draw the chain of: the first of theirs that open a DAG. */
-const drawnRoots = (models: readonly LoadedModel[]) =>
-  models.flatMap(modelWorldRoots).find((roots) => roots.dag)
+/** The world roots `models` draw the chain of: the first of theirs, as `rootsOf` reads a model's,
+ *  that open a DAG; nothing made on the way. */
+function drawnRoots(models: Iterable<LoadedModel>, rootsOf = modelWorldRoots) {
+  for (const model of models) for (const roots of rootsOf(model)) if (roots.dag) return roots
+  return undefined
+}
+
+/** Whether `models` draw an HLOD chain (`world.diagnostic.hlodChain`): a walk of their world
+ *  roots, a few per model, nothing made — cheap enough for every frame. */
+export const drawsHlodChain = (models: Iterable<LoadedModel>, rootsOf = modelWorldRoots) =>
+  !!drawnRoots(models, rootsOf)?.table
 
 /** @internal
  * The cells of `roots`' chain that stand for world actor `actor` (its `extras.actor`), each as
