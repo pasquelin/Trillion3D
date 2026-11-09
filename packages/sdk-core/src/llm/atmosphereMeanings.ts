@@ -56,7 +56,8 @@ type PublishedFog = Exclude<
   'secondLayer' | 'cubemap' | 'volumetric' | 'screenSpaceScattering'
 >
 
-/** What each field of a scene's height fog means (`SceneHeightFog`, `../scene/core/fogHeight.ts`). */
+/** What each field of a scene's height fog means (`SceneHeightFog`,
+ *  `../scene/core/fogHeight.ts`). */
 export const HEIGHT_FOG_MEANINGS: Readonly<Record<PublishedFog, string>> = {
   color: 'The light the fog scatters by itself; black lets an atmosphere give the fog its colour.',
   baseDensity: 'Density of the fog at baseHeight, per metre, at least 0.',

@@ -101,8 +101,8 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
 /**
  * The options of every session a world opens: what the page set at creation — the session's own
  * options it names (`SessionOptionsGiven`) and the exposure's curves among them —, and what the
- * world holds at the moment — its device, its settings, its pools, its hooks. No imported light and
- * no controller of the session's own: a model's lights are nodes of the scene
+ * world holds at the moment — its device, its settings, its pools, its hooks. No imported light
+ * and no controller of the session's own: a model's lights are nodes of the scene
  * (`LoadedModel.lights`) and the camera's controller is the world's, both written by the world
  * itself.
  */

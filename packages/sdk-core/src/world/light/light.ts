@@ -58,9 +58,9 @@ export class Light extends Object3D {
     return true
   }
   /** The light's colour; change it in place with `set`, or announce channels written straight
-   *  with `needsUpdate = true`. */
+   *  with `needsUpdate = true`. @defaultValue white, `0xffffff` */
   readonly color: Color
-  /** A hemisphere light's colour from below. */
+  /** A hemisphere light's colour from below. @defaultValue black, `0x000000` */
   readonly groundColor: Color
   /** The node a directional or spot light shines at; move it to aim the light. */
   readonly target = new Object3D()
@@ -71,78 +71,96 @@ export class Light extends Object3D {
    *  number in `intensityUnits` for a point, spot or rectangle light. Absent from the parameters,
    *  10 lux for a directional light, 5000 unitless for a lamp, the light of 8 candelas written in
    *  its unit (`defaultIntensityOf`: an EV of 3, 8 candelas over its area in nits), 1 for the
-   *  others. */
+   *  others.
+   *  @defaultValue 10 lux for a directional light; for a point, spot or rectangle light 5000
+   *  unitless, or 8 candelas in its other `intensityUnits`; 1 for the others */
   declare intensity: number
   /** The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`):
    *  `'unitless'` by default; any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches
-   *  the world at once and keeps the number: the light's strength changes with it. */
+   *  the world at once and keeps the number: the light's strength changes with it.
+   *  @defaultValue 'unitless' */
   declare intensityUnits: LightUnits
-  /** How far a point or spot light reaches; 0 means no limit. */
+  /** How far a point or spot light reaches; 0 means no limit. @defaultValue 0, no limit */
   declare distance: number
   /** Half the opening of a spot light's inner cone, in radians, where the light is whole; 0 by
-   *  default, the light fades across the whole cone. Held a milliradian short of the outer cone. */
+   *  default, the light fades across the whole cone. Held a milliradian short of the outer cone.
+   *  @defaultValue 0 */
   declare innerConeAngle: number
   /** Half the opening of a spot light's outer cone, in radians, where the light fades to nothing;
-   *  44° by default. */
+   *  44° by default. @defaultValue 44°, in radians */
   declare outerConeAngle: number
-  /** Width of a rectangle light, in metres; 0.64 by default. */
+  /** Width of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 */
   declare width: number
-  /** Height of a rectangle light, in metres; 0.64 by default. */
+  /** Height of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 */
   declare height: number
-  /** Radius of the emitting sphere; `emitterRadius` in the engine's store. */
+  /** Radius of the emitting sphere; `emitterRadius` in the engine's store.
+   *  @defaultValue 0, a point */
   declare radius: number
-  /** Length of the tube along the light's local y, in metres; `emitterLength` in the store. */
+  /** Length of the tube along the light's local y, in metres; `emitterLength` in the store.
+   *  @defaultValue 0, a sphere or a point */
   declare tubeLength: number
-  /** Soft radius of the source, in metres; `emitterSoftRadius` in the store. */
+  /** Soft radius of the source, in metres; `emitterSoftRadius` in the store.
+   *  @defaultValue 0, none */
   declare softRadius: number
-  /** The exponent of a point or spot light's fall-off where `inverseSquared` is off; 8. */
+  /** The exponent of a point or spot light's fall-off where `inverseSquared` is off; 8.
+   *  @defaultValue 8 */
   declare radialExponent: number
-  /** The share of its diffuse light the light gives, from 0 to 1; 1. */
+  /** The share of its diffuse light the light gives, from 0 to 1; 1. @defaultValue 1 */
   declare diffuseShare: number
-  /** The share of its specular light the light gives, from 0 to 1; 1. */
+  /** The share of its specular light the light gives, from 0 to 1; 1. @defaultValue 1 */
   declare specularShare: number
   /** Point, spot and rect only: how much the light's strength is divided by the image's exposure, from 0 to 1; 0, the
-   *  light keeps its strength whatever the exposure (`SceneLight.inverseExposureBlend`). */
+   *  light keeps its strength whatever the exposure (`SceneLight.inverseExposureBlend`).
+   *  @defaultValue 0 */
   declare inverseExposureBlend: number
   /** Point, spot and rect only: the distance from a perspective view, in metres, past which the light is left out of the image, its lighting and
-   *  its shadow (`SceneLight.maxDrawDistance`); 0, no limit. */
+   *  its shadow (`SceneLight.maxDrawDistance`); 0, no limit. @defaultValue 0, no limit */
   declare maxDrawDistance: number
   /** Whether a point or spot light falls off as the inverse square of the distance, windowed by its
-   *  `distance`; `true` by default. A write reaches the world at once. */
+   *  `distance`; `true` by default. A write reaches the world at once. @defaultValue true */
   declare inverseSquared: boolean
   /** Angular radius of a directional light's disk, in radians: its soft shadow's size; 0 gives hard
-   *  shadows. A sun defaults to the solar disk (`LIGHT_SETTINGS.sunAngularRadius`). */
+   *  shadows. A sun defaults to the solar disk (`LIGHT_SETTINGS.sunAngularRadius`).
+   *  @defaultValue the solar disk's, 0.5357° across, for a directional light; 0 for the others */
   declare angularRadius: number
-  /** Directional only: the soft angle of the source's disk, in degrees from 0 up to 180 (`SceneLight.softAngle`); 0 by default. */
+  /** Directional only: the soft angle of the source's disk, in degrees from 0 up to 180 (`SceneLight.softAngle`); 0 by default.
+   *  @defaultValue 0 */
   declare softAngle: number
-  /** How the four layers of the light's hair deep shadow are spread, from 0 (evenly) to 1 (near the front) (`SceneLight.hairDeepShadowLayerDistribution`); 0.5 by default. */
+  /** How the four layers of the light's hair deep shadow are spread, from 0 (evenly) to 1 (near the front) (`SceneLight.hairDeepShadowLayerDistribution`); 0.5 by default.
+   *  @defaultValue 0.5 */
   declare hairDeepShadowLayerDistribution: number
-  /** How much of the light the volumetric fog and the clouds scatter: 0 leaves it out of both; 1. */
+  /** How much of the light the volumetric fog and the clouds scatter: 0 leaves it out of both; 1.
+   *  @defaultValue 1 */
   declare fogScattering: number
   /** The factor on the resolution a point, spot or rectangle light's shadow is given
-   *  (`SceneLight.shadowResolutionScale`); 1 by default, 0 takes the shadow away. */
+   *  (`SceneLight.shadowResolutionScale`); 1 by default, 0 takes the shadow away.
+   *  @defaultValue 1 */
   declare shadowResolutionScale: number
   /** The temperature, in kelvin, of the black body the light's colour follows when `useTemperature`
-   *  is on (`SceneLight.temperatureKelvin`); 6500, white, by default. */
+   *  is on (`SceneLight.temperatureKelvin`); 6500, white, by default. @defaultValue 6500 */
   declare temperatureKelvin: number
   /** Directional only: the light's priority for the one directional light the forward readers take
    *  — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`):
    *  a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default.
-   *  A write reaches the world at once; any other value is refused (`INVALID_SCENE_LIGHT`). */
+   *  A write reaches the world at once; any other value is refused (`INVALID_SCENE_LIGHT`).
+   *  @defaultValue 0 */
   declare forwardShadingPriority: number
   /** Whether the light's colour is multiplied by the colour of a black body at `temperatureKelvin`;
-   *  off by default. A write reaches the world at once. */
+   *  off by default. A write reaches the world at once. @defaultValue false */
   declare useTemperature: boolean
   /** Directional only: whether the light's shadow also shades the air, the haze and the sky's
-   *  march reading it along their rays (`SceneLight.shadowsAir`); off by default. */
+   *  march reading it along their rays (`SceneLight.shadowsAir`); off by default.
+   *  @defaultValue false */
   declare shadowsAir: boolean
   /** Directional only: whether the air's transmittance toward the light is read for each surface
-   *  point (`SceneLight.transmittancePerPixel`); off by default. */
+   *  point (`SceneLight.transmittancePerPixel`); off by default. @defaultValue false */
   declare transmittancePerPixel: boolean
   /** Whether the light shines through the subsurface-profile surfaces it shadows (`SceneLight.transmission`);
-   *  off by default, and acting on a movable light that casts a shadow alone. */
+   *  off by default, and acting on a movable light that casts a shadow alone.
+   *  @defaultValue false */
   declare transmission: boolean
-  /** Whether the light draws a deep shadow of the hair strands it reaches (`SceneLight.castHairDeepShadow`); off by default. */
+  /** Whether the light draws a deep shadow of the hair strands it reaches (`SceneLight.castHairDeepShadow`); off by default.
+   *  @defaultValue false */
   declare castHairDeepShadow: boolean
 
   /** Which kind of light this is: `'point'`, `'spot'`, `'directional'`… */
@@ -184,18 +202,20 @@ export class Light extends Object3D {
   /** How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow),
    *  `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully
    *  dynamic); `'stationary'` by default, every kind's. Any other value is refused
-   *  (`INVALID_SCENE_LIGHT`). A write reaches the world at once. */
+   *  (`INVALID_SCENE_LIGHT`). A write reaches the world at once. @defaultValue 'stationary' */
   declare mobility: LightMobility
   /** Whether a directional light may be the sun of the sky module's atmosphere (`scene.sky`): of
-   *  the lights that may, the brightest is; `true` by default. A write reaches the world at once. */
+   *  the lights that may, the brightest is; `true` by default. A write reaches the world at once.
+   *  @defaultValue true */
   declare atmosphereSun: boolean
   /** Whether translucent objects that cast a volumetric translucent shadow (`Object3D.castVolumetricTranslucentShadow`) cast it into this light's
-   *  classic shadow maps (`shadowVirtualEnable` off, `translucentObjectShadows` on); `true` by default. A write reaches the world at once. */
+   *  classic shadow maps (`shadowVirtualEnable` off, `translucentObjectShadows` on); `true` by default. A write reaches the world at once.
+   *  @defaultValue true */
   declare castTranslucentShadows: boolean
   /** Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon,
    *  or two suns): of the lights that may be one, the brightest is held for each index; 0 by
    *  default. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at
-   *  once. */
+   *  once. @defaultValue 0 */
   get atmosphereSunIndex(): AtmosphereSunIndex {
     return SUN_INDEX.get(this) ?? 0
   }
@@ -204,11 +224,12 @@ export class Light extends Object3D {
     lightChanged(this)
   }
   /** Directional only: the colour the sun's disk in the sky is multiplied by, linear; white by
-   *  default. Change it in place with `set`. */
+   *  default. Change it in place with `set`. @defaultValue white */
   get sunDiskTint(): Color {
     return tintOf(this)
   }
-  /** Whether the light's shadow also shadows the volumetric fog; a directional light's does. */
+  /** Whether the light's shadow also shadows the volumetric fog; a directional light's does.
+   *  @defaultValue true for a directional light, false for the others */
   get shadowsFog() {
     return FOG_SHADOW.get(this) ?? this.kind === 'directional'
   }
@@ -266,7 +287,8 @@ export class Light extends Object3D {
     return this
   }
   /** `light.needsUpdate = true` after writing `sh` in place, or a colour's `r`, `g`, `b` straight:
-   *  the write is counted (`nodeWrites`), and the world and the scene watch read it again. */
+   *  the write is counted (`nodeWrites`), and the world and the scene watch read it again.
+   *  @defaultValue false: only a write of `true` is heard */
   set needsUpdate(_value: boolean) {
     lightChanged(this)
   }
