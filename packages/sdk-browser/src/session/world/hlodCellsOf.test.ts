@@ -62,7 +62,7 @@ test('an actor the chain does not name, or a table cooked before version 39, has
 
 test('a world draws a chain once one of its models holds world roots that open a DAG and a table', () => {
   const model = (...roots: object[]) => roots as never
-  const rootsOf = (roots: never) => roots
+  const rootsOf = ((roots: unknown) => roots) as never
   assert.equal(drawsHlodChain([], rootsOf), false, 'no model')
   assert.equal(drawsHlodChain([model({ table: {} })], rootsOf), false, 'roots that open no DAG')
   assert.equal(drawsHlodChain([model(), model({ dag: {}, table: {} })], rootsOf), true)
