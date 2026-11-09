@@ -2,6 +2,12 @@ import { families } from '../../session/host/families.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
+import { viewKey } from '../backend/state/viewKey.ts'
+import type { GuideViewer } from '../../guides/guidePass.ts'
+
+/** The page's camera the drawn view looks through (`ViewCamera.drawnFrom`): whose own guides it
+ *  draws beside every view's (`GuideLayer.camera`). */
+const viewerCamera = (rt: WebgpuPagesRuntime) => rt.run.lastCamera?.drawnFrom
 
 /**
  * Whether this image draws guides, and the set's revision it draws: what `guidesMoved` compares
@@ -11,23 +17,28 @@ import { taaRenderJitter } from '../../post/taa/frame.ts'
 export function guidesShown(rt: WebgpuPagesRuntime) {
   const guides = rt.context.guides
   if (!guides) return false
-  rt.gpu.guideRevision = guides.revision
-  return guides.visibleInstances() > 0
+  const camera = viewerCamera(rt)
+  rt.gpu.guideRevision = guides.revisionFor(camera)
+  return guides.visibleInstances(camera) > 0
 }
 
-/** True when the page changed its guides since the last encoded image: a held frame would miss it. */
+/** True when the page changed the guides the drawn view shows since its last encoded image — every
+ *  view's, or its camera's own —: a held frame would miss it. Another view's own guides moving
+ *  draws this one again never. */
 export const guidesMoved = (rt: WebgpuPagesRuntime) =>
-  !!rt.context.guides && rt.context.guides.revision !== rt.gpu.guideRevision
+  !!rt.context.guides && rt.context.guides.revisionFor(viewerCamera(rt)) !== rt.gpu.guideRevision
 
 /** The jitter the scene depth was drawn with, read each image (`taaRenderJitter`). */
 const drawnJitter = new Float64Array(2)
+/** The drawn view, as the pass reads it, rewritten each image. */
+const viewer: GuideViewer = { camera: undefined, key: {} }
 
 /** The guide pass, made by the frame entry that first finds a guide shown, its code arrived — a
  *  world that shows none fetches none — and its pipeline asked there, the frame held on it
  *  (`../loop/framePipelines.ts`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
-  if (gpu.guides || !context.guides?.visibleInstances()) return
+  if (gpu.guides || !context.guides?.visibleInstances(viewerCamera(rt))) return
   // Their code, which a frame that shows one waits for (`../../session/host/families.ts`).
   gpu.guides = families.guides.get()?.createWebgpuGuidePass(device)
 }
@@ -44,6 +55,8 @@ export function encodeWebgpuGuides(
   const { displayView, depthView, displaySize } = gpu
   // The jitter the scene depth was drawn with, in its target's pixels: the render matrix's own.
   const jitter = taaRenderJitter(rt, drawnJitter)
+  viewer.camera = viewerCamera(rt)
+  viewer.key = viewKey(gpu)
   const drawn = gpu.guides.encode(
     encoder,
     context.guides,
@@ -54,6 +67,7 @@ export function encodeWebgpuGuides(
     rt.setup.pixelRatio(),
     jitter,
     gpu.targetSize,
+    viewer,
   )
   if (drawn) rt.run.gpuDrawCalls++
 }

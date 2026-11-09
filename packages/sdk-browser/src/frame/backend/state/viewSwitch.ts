@@ -125,6 +125,8 @@ export function releaseWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   view.hiz = undefined
   disposeViewPasses(view.gpu)
   rt.blendState.expand?.releaseVerdict(viewKey(view.gpu))
+  // The depth its guides of the foreground were ordered in (`../../../guides/guidePass.ts`).
+  rt.gpu.guides?.releaseView(viewKey(view.gpu))
   // A canvas of its own is withdrawn; the main view's, which a view placed on it presents into,
   // stays.
   if (view.gpu.presenter !== viewGpu(rt, rt.views.main).presenter) view.gpu.presenter?.dispose()

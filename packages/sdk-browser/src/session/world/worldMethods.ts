@@ -46,7 +46,13 @@ export function worldMethods(parts: WorldParts) {
     ...worldMaterialMethods(live, invalidate),
     /** The object a canvas point or a world ray meets, and a node reached by its name
      *  (`worldSceneMethods`): the world's methods over the nodes of its scene. */
-    ...worldSceneMethods(() => state.camera, canvas, physics.session, runtime),
+    ...worldSceneMethods(
+      () => state.camera,
+      canvas,
+      physics.session,
+      runtime,
+      parts.views.mainRect,
+    ),
     /** Runs a function after every drawn frame, with its time and metrics — the world's own,
      *  rewritten in place each frame: copy what is kept (`FrameMetrics`); returns its remover. */
     onFrame: frames.add,

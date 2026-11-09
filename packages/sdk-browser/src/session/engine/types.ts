@@ -93,6 +93,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes {
   /** A view drawn beside the main one, from a camera of its own, into a canvas of its own or at a
    *  rectangle of the main one's (`../../frame/backend/state/persistentView.ts`). */
   addView(options: WebgpuViewOptions): Promise<EngineView>
+  /** Presents the main view at `rect` of its canvas, canvas pixels, the canvas cleared around it —
+   *  or over the whole canvas without one —, from its next image (`world.viewport`). */
+  placeMain(rect: PresentRect | undefined): void
   readonly overBudget: boolean
   /** Canvas the engine presented its image into when the host handed it none (`gpuCanvas`): a
    *  host composing elsewhere copies it. `undefined` when the engine draws on the host canvas, and

@@ -196,8 +196,19 @@ function presentDisplay(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
   const offscreen = composesOffscreen(context.diagnosticGpuVariant) || run.imageWithheld
   if (!offscreen && gpu.presenter && gpu.displayTexture && !capture.capturing) {
     // The display colour at its size: a frame drawn below it is the resolve's input, never shown.
-    const at = rt.views.active.rect
-    if (gpu.presenter.present(encoder, gpu.displayTexture, ...gpu.displaySize, at))
+    // The main view at a rectangle of its canvas clears the canvas first (`world.viewport`).
+    const { active, main } = rt.views
+    const [width, height] = gpu.displaySize
+    if (
+      gpu.presenter.present(
+        encoder,
+        gpu.displayTexture,
+        width!,
+        height!,
+        active.rect,
+        active === main,
+      )
+    )
       run.gpuDrawCalls++
   }
 }

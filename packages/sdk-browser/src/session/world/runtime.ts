@@ -30,7 +30,7 @@ import {
 export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const { canvas, scene, camera } = inputs
   const { contents, lights, volumes, decals, background } = worldServices(inputs)
-  const placeCamera = followPageCamera(camera, canvas)
+  const placeCamera = followPageCamera(camera, canvas, inputs.viewport)
   const track = worldReopens(
     canvas,
     inputs.diagnostic.notices,

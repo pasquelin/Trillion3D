@@ -40,7 +40,9 @@ const color = { color: true } as unknown as GPUTextureView,
 test('a world that shows no guide makes no pass, and a pass encodes nothing without one', async () => {
   const { device, encoder, renderPipelines, buffers, writes, passDescriptors } = recorder()
   const guides = createGuideSet()
-  const rt = { context: { guides }, gpu: {} } as never as Parameters<typeof askGuidePass>[0]
+  const rt = { context: { guides }, gpu: {}, run: {} } as never as Parameters<
+    typeof askGuidePass
+  >[0]
   askGuidePass(rt, device)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setVisible(false)
   askGuidePass(rt, device)

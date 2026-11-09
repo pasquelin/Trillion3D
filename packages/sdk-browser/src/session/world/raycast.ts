@@ -19,6 +19,8 @@ import { rowMesh } from './models/placedRows.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
+import { rectAspect } from './viewRect.ts'
+import type { ViewRect } from './views.ts'
 import {
   asksPhysics,
   physicsRaycast,
@@ -52,24 +54,45 @@ export interface RaycastOptions {
   lineThreshold?: number
 }
 
-/** The world ray through a canvas point, as the world's camera draws it: the point is read on
- *  the canvas's CSS box, the picture's shape is the drawing buffer's the frame is drawn at. */
-export function canvasRay(camera: Camera, canvas: HTMLCanvasElement, at: CanvasPoint, out?: Ray) {
-  const width = canvas.clientWidth,
-    height = canvas.clientHeight
+/**
+ * The world ray through a canvas point, as `camera` draws it: the point is read on the canvas's CSS
+ * box, the picture's shape is the drawing buffer's the frame is drawn at. Through `viewport`, a
+ * rectangle of the canvas a view is drawn over (`world.addView({ viewport })`, `world.viewport`),
+ * the point is read in that rectangle and the picture is that view's, as three.js's
+ * `TransformControls` reads its viewport: four views on one canvas each cast their own rays.
+ */
+export function canvasRay(
+  camera: Camera,
+  canvas: HTMLCanvasElement,
+  at: CanvasPoint,
+  out?: Ray,
+  viewport?: ViewRect,
+) {
+  const width = viewport ? viewport.width : canvas.clientWidth,
+    height = viewport ? viewport.height : canvas.clientHeight
   if (!(width > 0 && height > 0))
     throw new EngineError('RAYCAST_NO_VIEW', 'The canvas has no size to aim through', {
       width,
       height,
     })
-  const [x, y] = [(at.x / width) * 2 - 1, 1 - (at.y / height) * 2]
-  return camera.rayThrough(x, y, drawnAspect(canvas), out)
+  const left = viewport?.x ?? 0,
+    top = viewport?.y ?? 0
+  const [x, y] = [((at.x - left) / width) * 2 - 1, 1 - ((at.y - top) / height) * 2]
+  const aspect = viewport ? rectAspect(canvas, viewport) : drawnAspect(canvas)
+  return camera.rayThrough(x, y, aspect, out)
 }
 
 /** The world ray `at` names — a canvas point through the camera, or a ray —, its direction a unit
  *  vector, so every distance is in world units whatever length the page gave it. */
-function worldRay(camera: Camera, canvas: HTMLCanvasElement, at: CanvasPoint | Ray) {
-  const ray = (at as Ray).isRay ? (at as Ray) : canvasRay(camera, canvas, at as CanvasPoint)
+function worldRay(
+  camera: Camera,
+  canvas: HTMLCanvasElement,
+  at: CanvasPoint | Ray,
+  viewport: ViewRect | undefined,
+) {
+  const ray = (at as Ray).isRay
+    ? (at as Ray)
+    : canvasRay(camera, canvas, at as CanvasPoint, undefined, viewport)
   return new Ray(ray.origin.clone(), ray.direction.clone().normalize())
 }
 
@@ -135,9 +158,12 @@ export const createWorldRaycast = (
   /** Whether the world holds a live session once its opening is through (`runtime.opened`): what
    *  a ray cast before it opens waits for. */
   opened: () => Promise<boolean>,
+  /** The rectangle of the canvas the main view is drawn over (`world.viewport`), none for the
+   *  whole: a canvas point is read in it. */
+  viewport: () => ViewRect | undefined = () => undefined,
 ) =>
   (async (at: CanvasPoint | Ray, options: RaycastOptions | PhysicsRaycastOptions = {}) => {
-    const ray = worldRay(camera(), canvas, at)
+    const ray = worldRay(camera(), canvas, at, viewport())
     if (asksPhysics(options)) return physicsRaycast(physics(), ray, options, camera().far)
     const { objects, skip = [], reach, helpers, lineThreshold = 1 } = options as RaycastOptions
     if (reach !== undefined && !(reach >= 0))

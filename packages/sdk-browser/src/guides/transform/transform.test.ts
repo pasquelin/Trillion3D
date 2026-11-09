@@ -20,7 +20,8 @@ test('dragging an arrow moves the object and keeps the orbit still; beside it, t
     gizmo.addEventListener(type, () => events.push(type))
   gizmo.attach(box)
   assert.equal(gizmo.handles.parent, null, 'the handles are never in the scene')
-  assert.ok(guides.pack(true).corners > 0, 'drawn as faces of the foreground')
+  assert.ok(guides.pack(true, camera).corners > 0, 'drawn as faces of the foreground')
+  assert.equal(guides.pack(true).corners, 0, 'for the views of its camera alone')
   assert.equal(guides.pack().corners + guides.pack().count, 0, 'none in the scene’s layer')
   // The x arrow's shaft crosses the canvas at 243 px: one world unit right of the centre.
   fixtureDrag(surface, 40, 0, { clientX: 243, clientY: 200 })
@@ -86,10 +87,10 @@ test('the handle under the pointer is lit, picked again when the view moves bene
   const box = object.mesh(geometry.box(1, 1, 1))
   scene.add(box)
   gizmo.attach(box)
-  const shown = guides.pack(true)
+  const shown = guides.pack(true, camera).stamp
   hover(surface, 243, 200)
   assert.equal(colourOf(xArrow()), 0xffff00, 'lit')
-  assert.notEqual(guides.pack(true), shown, 'drawn again in its new colour')
+  assert.notEqual(guides.pack(true, camera).stamp, shown, 'drawn again in its new colour')
   // The orbit's damping, or the page, turns the view: the arrow leaves the pointer.
   camera.position.set(3, 0, 10)
   frame()
@@ -194,15 +195,15 @@ test('handles the view moves after a frame ask for the next one: drawn where the
   gizmo.attach(object.mesh(geometry.box(1, 1, 1)))
   frame()
   const before = asked.frames,
-    anchor = [...guides.pack(true).anchor]
+    anchor = [...guides.pack(true, camera).anchor]
   frame()
   assert.equal(asked.frames, before, 'a still view asks nothing')
   // Farther: the handles grow to keep their screen size.
   camera.position.set(0, 0, 20)
   frame()
   assert.equal(asked.frames, before + 1, 'their new size asks a frame')
-  assert.deepEqual([...guides.pack(true).anchor], anchor, 'drawn at the object')
-  assert.notEqual(guides.pack(true).faces[0], 0)
+  assert.deepEqual([...guides.pack(true, camera).anchor], anchor, 'drawn at the object')
+  assert.notEqual(guides.pack(true, camera).faces[0], 0)
 })
 
 test('the handle lit goes out once the handles leave their object', () => {

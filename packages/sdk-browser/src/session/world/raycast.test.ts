@@ -25,13 +25,36 @@ test('a canvas point aims at the shape the frame is drawn at, not the CSS box', 
   assert.ok(ray.direction.distanceTo(edge.direction) < 1e-12)
 })
 
+test('a point of a view over a rectangle of the canvas is read in that rectangle, at its shape', () => {
+  const camera = new Camera('perspective', { fov: 50 })
+  // The right half of a 400 × 200 box drawn at twice its CSS size: a square view of 400 pixels.
+  const canvas = {
+    clientWidth: 400,
+    clientHeight: 200,
+    width: 800,
+    height: 400,
+  } as HTMLCanvasElement
+  const right = { x: 200, y: 0, width: 200, height: 200 }
+  const centre = canvasRay(camera, canvas, { x: 300, y: 100 }, undefined, right)
+  assert.ok(centre.direction.distanceTo(camera.rayThrough(0, 0, 1).direction) < 1e-12, 'its centre')
+  const edge = canvasRay(camera, canvas, { x: 400, y: 50 }, undefined, right)
+  const expected = camera.rayThrough(1, 0.5, 1)
+  assert.ok(edge.direction.distanceTo(expected.direction) < 1e-12, 'its right edge, at its shape')
+})
+
 /** A world's raycast over an engine that records what it is asked and answers `answer` (none by
  *  default), its scene holding the loaded `models`; no engine at all when `engine` is false. */
 function recordedRaycast({
   engine = true,
   answer = null,
   models = [],
-}: { engine?: boolean; answer?: EngineHit | null; models?: LoadedModel[] } = {}) {
+  viewport,
+}: {
+  engine?: boolean
+  answer?: EngineHit | null
+  models?: LoadedModel[]
+  viewport?: { x: number; y: number; width: number; height: number }
+} = {}) {
   const asked: Array<{ ray: Ray; filter?: RayFilter; bounds?: RayReach }> = []
   const castRay = (ray: Ray, filter?: RayFilter, bounds?: RayReach) => (
     asked.push({ ray, filter, bounds }),
@@ -45,9 +68,22 @@ function recordedRaycast({
     () => (engine ? ({ castRay } as unknown as Engine) : undefined),
     () => models,
     async () => engine,
+    () => viewport,
   )
   return { raycast, asked }
 }
+
+test('a canvas point is read in the rectangle the main view is drawn over', () => {
+  const { raycast, asked } = recordedRaycast({
+    viewport: { x: 200, y: 200, width: 200, height: 200 },
+  })
+  void raycast({ x: 300, y: 300 })
+  const ahead = new Camera('perspective', { fov: 50 }).rayThrough(0, 0, 1)
+  assert.ok(
+    asked[0].ray.direction.distanceTo(ahead.direction) < 1e-12,
+    'its centre, straight ahead',
+  )
+})
 
 test('world.raycast always answers a promise, from the engine, its direction a unit vector', async () => {
   const { raycast, asked } = recordedRaycast()

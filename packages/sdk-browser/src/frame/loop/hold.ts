@@ -75,7 +75,14 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
   if (!freshDisplay(rt)) return false
   // No image's: work outside the images, timed under its own label while the frame's time is read.
   const encoder = device.createCommandEncoder({ label: 'Trillion3D held present' })
-  const presented = presenter.present(encoder, displayTexture, width, height, at)
+  const presented = presenter.present(
+    encoder,
+    displayTexture,
+    width,
+    height,
+    at,
+    rt.views.active === rt.views.main,
+  )
   device.queue.submit([encoder.finish()])
   run.imageRevision++
   return presented
