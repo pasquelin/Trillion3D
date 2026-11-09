@@ -11,7 +11,7 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
  * on intervals no work stretched (`ScaleControl.measuring`). Only the loop's frames: an
  * explicit render (`world.render`, `awaitPages`, a capture) always draws. Whether it held.
  */
-export function measureWebgpuFrame(rt: WebgpuPagesRuntime) {
+function measureWebgpuFrame(rt: WebgpuPagesRuntime) {
   const { scale } = rt.views.main
   if (rt.views.active !== rt.views.main || rt.capture.capturing || !scale.measuring) return false
   scale.tick(frameStart(), rt.timing.gpuTiming?.supported === true)
