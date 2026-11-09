@@ -8,6 +8,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { Mat } from '../texture/shaderRunMatrix.fixture.ts'
 import { compileGraph } from './compile.ts'
+import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
 import { VIEW_FORWARD_WGSL } from './program.ts'
 import { shaderRun } from '../texture/shaderRun.fixture.ts'
 import { body, constant, type Graph } from './graphBody.fixture.ts'
@@ -194,6 +195,9 @@ test('a camera vector is the unit vector to the camera where the domain has a po
   })
   assert.ok(compiled.uses.colour && !compiled.uses.position)
   assert.match(wgslModule(compiled.wgsl), /vertexColor:vec4f/)
+  // Its program named by its text: the engine's text hash its first seven digits.
+  assert.equal(compiled.hash.slice(0, 7), fnv1a(compiled.key).toString(36).padStart(7, '0'))
+  assert.equal(compiled.hash.length, 14)
 })
 
 test('an orthographic view looks along the axis its x and y rows leave still, a perspective view along none', () => {

@@ -4,6 +4,7 @@ import { collectClusterPages } from '../../geometry/selection/collect.ts'
 import { createInfoWriter } from '../../geometry/clusters/infoWrite.ts'
 import { testInfoWriter } from '../../geometry/clusters/infoWrite.fixture.ts'
 import { CLUSTER_INFO } from '../../geometry/dag/info/clusterInfoLayout.ts'
+import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
 import { FLAG_MASK, MATERIAL_RANK_MASK } from '../../visibility/types.ts'
 import { createMaterialTable } from '../table/materialTable.ts'
 import { MATERIAL_RECORD, MATERIAL_RECORD_WORDS } from '../table/materialLayout.ts'
@@ -93,6 +94,10 @@ test('a cluster record carries its resolve class, the census of the scene knows 
   assert.equal(writeInfo(mask, 0).classKey, cutout, 'double-sided cut-out with vertex normals')
   assert.equal(writeInfo(blend, 1).classKey, HAS_VERTEX_NORMAL, 'the plain blend')
   assert.equal(cutout & HAS_UV, 0, 'no uv block, no uv class bit')
+  // Each cluster's colour seed, where a view tells clusters apart: its id's text hash.
+  const seed = (page: typeof mask) => writeInfo(page, 0).words[CLUSTER_INFO.at.clusterHash]
+  assert.deepEqual([seed(mask), seed(blend)], [fnv1a(mask.clusterId), fnv1a(blend.clusterId)])
+  assert.notEqual(seed(mask), seed(blend))
   // The census reads the same fields the records will carry, for the pages that take a record: the
   // blend and the transmission are transparent pages, so the cut-out's class alone
   // is compiled at preparation.

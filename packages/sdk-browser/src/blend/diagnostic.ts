@@ -1,6 +1,6 @@
 import type { DiagnosticMode } from '../../../sdk-core/src/diagnostic/views.ts'
 import { pageDiagnosticWord } from '../geometry/selection/diagnostic.ts'
-import { clusterHash } from '../visibility/math.ts'
+import { fnv1a } from '../../../math/src/scalar/textHash.ts'
 import { diagnosticReads } from '../visibility/shader/shadeMode.ts'
 import { createPageCatalogue, type PageList } from '../geometry/selection/catalogue.ts'
 import type { WebgpuBlendState } from './state.ts'
@@ -34,7 +34,7 @@ export function writeBlendDiagnostic(
       continue
     }
     const rec = recordOf(page)!
-    identity[entry] = reads === 'hash' ? clusterHash(rec.clusterId) : pageDiagnosticWord(rec)
+    identity[entry] = reads === 'hash' ? fnv1a(rec.clusterId) : pageDiagnosticWord(rec)
   }
   compaction.uploadDiagnostic(identity.subarray(0, table.capacity))
 }
