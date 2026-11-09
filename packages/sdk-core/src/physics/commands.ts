@@ -8,7 +8,6 @@ import {
   FILTER_WORDS,
   JOINT_WORDS,
   LINEAR_DAMPING,
-  MAX_ANGULAR_VELOCITY,
   MAX_FILTERS,
   OP,
   PART_WORDS,
@@ -23,6 +22,7 @@ import {
 } from './collisionChannels.ts'
 import { EngineError } from '../contracts/cache.ts'
 import type { BodyRecord } from './bodyRecord.ts'
+import { BODY_INSTANCE_DEFAULTS } from './bodyInstance.ts'
 import type { JointRecord } from './joint/jointRecord.ts'
 import { SpareBuffers } from './spareBuffers.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
@@ -30,9 +30,6 @@ import { resized } from '../../../math/src/sequence/resized.ts'
 
 /** The floats of a command that has none. */
 const NO_FLOATS: readonly number[] = []
-/** The centre of mass offset and the inertia scale of a body that sets none. */
-const NO_OFFSET = [0, 0, 0] as const,
-  UNIT_SCALE = [1, 1, 1] as const
 /** What the character is to the others. */
 const PAWN = resolveCollision({ profile: 'Pawn' }, 'Pawn')
 
@@ -139,9 +136,10 @@ export class CommandWriter {
     f.set(body.damping ?? [LINEAR_DAMPING, ANGULAR_DAMPING], at + 21)
     w[at + 23] = vertexCount
     w[at + 24] = indexCount
-    f[at + ADD_AT.maxAngularVelocity] = body.maxAngularVelocity ?? MAX_ANGULAR_VELOCITY
-    f.set(body.centerOfMassOffset ?? NO_OFFSET, at + ADD_AT.centerOfMassOffset)
-    f.set(body.inertiaScale ?? UNIT_SCALE, at + ADD_AT.inertiaScale)
+    const d = BODY_INSTANCE_DEFAULTS
+    f[at + ADD_AT.maxAngularVelocity] = body.maxAngularVelocity ?? d.maxAngularVelocity
+    f.set(body.centerOfMassOffset ?? d.centerOfMassOffset, at + ADD_AT.centerOfMassOffset)
+    f.set(body.inertiaScale ?? d.inertiaScale, at + ADD_AT.inertiaScale)
     if (body.vertices) f.set(body.vertices, at + ADD_WORDS)
     if (body.indices) w.set(body.indices, at + ADD_WORDS + vertexCount * 3)
     if (body.massFrame) f.set(body.massFrame, at + ADD_WORDS + vertexCount * 3 + dataWords)
@@ -166,13 +164,20 @@ export class CommandWriter {
   moveKinematic(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {
     this.pose(OP.moveKinematic, index, position, quaternion)
   }
-  /** A command whose arguments are a position (3 numbers) and a quaternion (4). */
-  private pose(op: number, index: number, position: ArrayLike<number>, turn: ArrayLike<number>) {
+  /** A command whose arguments are a vector (3 numbers: a position, an impulse), then `count` more
+   *  (a quaternion's 4 by default, a point's 3). */
+  private pose(
+    op: number,
+    index: number,
+    vector: ArrayLike<number>,
+    second: ArrayLike<number>,
+    count = 4,
+  ) {
     this.op(op, index)
-    this.reserve(7)
-    this.floats.set(position, this.length)
-    this.floats.set(turn, this.length + 3)
-    this.length += 7
+    this.reserve(3 + count)
+    this.floats.set(vector, this.length)
+    this.floats.set(second, this.length + 3)
+    this.length += 3 + count
   }
   /** Sets the linear velocity, m/s (waking the body). */
   velocity(index: number, linear: ArrayLike<number>) {
@@ -192,10 +197,7 @@ export class CommandWriter {
   }
   /** Adds an impulse in N·s at `point`, in the world: it turns the body as well. */
   impulseAt(index: number, impulse: ArrayLike<number>, point: ArrayLike<number>) {
-    this.op(OP.impulseAt, index, impulse)
-    this.reserve(3)
-    this.floats.set(point, this.length)
-    this.length += 3
+    this.pose(OP.impulseAt, index, impulse, point, 3)
   }
   /** Wakes a sleeping body. */
   wake(index: number) {

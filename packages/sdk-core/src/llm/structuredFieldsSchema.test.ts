@@ -18,7 +18,7 @@ test('the table states the defaults a body is made with', () => {
   const plain = new ObjectPhysics('dynamic')
   assert.deepEqual(memberDefaults(body.damping), plain.damping)
   for (const name of ['centerOfMassOffset', 'inertiaScale'] as const) {
-    assert.ok(body[name].description.endsWith(`Default [${plain[name].join(', ')}].`), name)
+    assert.deepEqual(body[name].default, plain[name], name)
     assert.deepEqual([body[name].minItems, body[name].maxItems], [3, 3])
   }
   // What the table says a value may be, the body takes; what it bars, the body refuses.
@@ -32,6 +32,9 @@ test('the table states the defaults a body is made with', () => {
 test('the table states the defaults and values of an object’s own structured fields', () => {
   const node = new Group()
   assert.deepEqual(memberDefaults(object.lightingChannels), node.lightingChannels)
+  // Written whole: the table asks the three channels, as the object refuses a set naming fewer.
+  assert.deepEqual(object.lightingChannels.required, Object.keys(node.lightingChannels))
+  assert.throws(() => (node.lightingChannels = { channel0: true } as never), /lightingChannels/)
   assert.equal(object.customDepthStencilWriteMask.default, node.customDepthStencilWriteMask)
   const masks = object.customDepthStencilWriteMask.anyOf!.flatMap((kind) => kind.enum ?? [])
   assert.ok(masks.every(isCustomDepthStencilWriteMask), 'each mask listed is one the object takes')
