@@ -132,7 +132,7 @@ test('absolute targets are written as displacements the loader reads back exactl
   assert.deepEqual(worn.morphTargetInfluences, mesh.morphTargetInfluences)
 })
 
-test('relative targets as held, a tangent xyz, colours where read, others told', async () => {
+test('relative targets as held: the positions and their normals alone, as the engine draws them', async () => {
   const g = quad()
   g.setAttribute('tangent', list([1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1], 4))
   g.setAttribute('color', list([1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1], 3))
@@ -143,12 +143,13 @@ test('relative targets as held, a tangent xyz, colours where read, others told',
   const lift = [0, 0, 1, 0, 0, 1, 0, 0, 2, 0, 0, 2],
     sink = lift.map((v) => -v / 3)
   g.morphAttributes.position = [list(lift, 3), list(sink, 3)]
+  // Three normal targets for two of the positions': the engine draws two (`drawnDeformation`).
   g.morphAttributes.normal = [0, 1, 2].map((t) => list(Array(12).fill(t / 10), 3))
+  // Lists the engine does not morph, however well they fit their rest lists.
   g.morphAttributes.tangent = [list([0, 0.5, 0, 9, 0, 0.5, 0, 9, 0, 0, 0, 9, 0, 0, 0, 9], 4)]
   g.morphAttributes.color = [list(Array(12).fill(-0.5), 3), list(Array(12).fill(0.25), 3)]
   g.morphAttributes.wear = [list(Array(8).fill(1), 2)]
-  // A target three wide on a list two wide is not the list's: told, the other UV set written.
-  g.morphAttributes.uv = [list(Array(12).fill(1), 3)]
+  g.morphAttributes.uv = [list(Array(8).fill(1), 2)]
   g.morphAttributes.uv1 = [list([0.5, 0, 0.5, 0, 0, 0.5, 0, 0.5], 2)]
   const painted = object.mesh(g, material.meshStandard({ vertexColors: true }))
   const plain = object.mesh(g, material.meshStandard())
@@ -158,42 +159,31 @@ test('relative targets as held, a tangent xyz, colours where read, others told',
   const { json, bin } = readGlb(glb)
   assert.deepEqual(
     skipped.map(({ item, reason, field }) => [item === g, reason, field]),
-    [
-      [true, 'morph-targets', 'wear'],
-      [true, 'morph-targets', 'uv'],
-    ],
+    ['normal', 'tangent', 'color', 'wear', 'uv', 'uv1'].map((name) => [
+      true,
+      'morph-targets',
+      name,
+    ]),
   )
   const [coloured, bare] = json.meshes!.map((m) => m.primitives[0].targets!)
   assert.deepEqual(
     coloured.map((target) => Object.keys(target).sort()),
     [
-      ['COLOR_0', 'NORMAL', 'POSITION', 'TANGENT', 'TEXCOORD_1'],
-      ['COLOR_0', 'NORMAL', 'POSITION'],
+      ['NORMAL', 'POSITION'],
       ['NORMAL', 'POSITION'],
     ],
+    'as many targets as the positions hold, each its position and its normals',
   )
-  const uncoloured = coloured.map((target) =>
-    Object.fromEntries(Object.entries(target).filter(([semantic]) => semantic !== 'COLOR_0')),
-  )
-  assert.deepEqual(bare, uncoloured, 'one write, read by both, the colours by the painted alone')
-  assert.deepEqual(accessorValues(json, bin, coloured[0].POSITION), lift)
-  assert.deepEqual(accessorValues(json, bin, coloured[1].POSITION), asFloats(sink))
-  assert.equal(json.accessors![coloured[0].TANGENT].type, 'VEC3')
-  assert.deepEqual(
-    accessorValues(json, bin, coloured[0].TANGENT),
-    [0, 0.5, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, 0],
-  )
-  assert.deepEqual(accessorValues(json, bin, coloured[1].COLOR_0), Array(12).fill(0.25))
-  assert.deepEqual(
-    accessorValues(json, bin, coloured[0].TEXCOORD_1),
-    [0.5, 0, 0.5, 0, 0, 0.5, 0, 0.5],
-  )
-  assert.deepEqual(accessorValues(json, bin, coloured[2].NORMAL), asFloats(Array(12).fill(0.2)))
-  // The third target moves normals alone: a zero POSITION, as both readers read one missing.
-  const still = json.accessors![coloured[2].POSITION]
-  assert.deepEqual(accessorValues(json, bin, coloured[2].POSITION), Array(12).fill(0))
-  assert.deepEqual({ min: still.min, max: still.max }, bounds(Array(12).fill(0)))
-  assert.deepEqual(json.meshes![0].weights, [0, 0, 0])
+  assert.deepEqual(bare, coloured, 'one write, read by both')
+  for (let t = 0; t < 2; t++)
+    for (const [name, semantic] of [
+      ['position', 'POSITION'],
+      ['normal', 'NORMAL'],
+    ]) {
+      const drawn = Array.from({ length: 12 }, (_, i) => morphDelta(g, name, t, (i / 3) | 0, i % 3))
+      assert.deepEqual(accessorValues(json, bin, coloured[t][semantic]), asFloats(drawn))
+    }
+  assert.deepEqual(json.meshes![0].weights, [0, 0])
   assert.equal(json.meshes![0].extras, undefined, 'no target is named')
 })
 

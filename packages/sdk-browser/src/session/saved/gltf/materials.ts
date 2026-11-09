@@ -13,9 +13,12 @@ import { DEFAULT_SHININESS } from '../../../../../sdk-core/src/world/material/de
 import { KIND_FAMILIES } from '../../world/materials/surface.ts'
 import { metalRoughFamily, shininessRoughness } from '../../../materials/surface/surfaceModel.ts'
 import type { SurfaceFamily } from '../../../geometry/pages/surface.ts'
-import { skip, type ExportContext } from './context.ts'
+import { reliefOf } from '../../world/materials/relief.ts'
+import { skip, type ExportContext, type Wearer } from './context.ts'
 import { textureInfo } from './textures.ts'
-import { EXTENSION_MAPS, physicalExtensions, scaleOf } from './materialExtensions.ts'
+import { metalRoughPicture } from './pictures.ts'
+import { normalTexture } from './normalMaps.ts'
+import { EXTENSION_MAPS, physicalExtensions } from './materialExtensions.ts'
 
 /** The map fields of the core material. */
 const CORE_MAPS = new Set([
@@ -31,22 +34,54 @@ const DRAWN_AS_IS = new Set<SurfaceFamily>(['standard', 'physical', 'basic', 'la
 /** The shading models a metal-rough glTF material is: the default and the unlit. */
 const PLAIN_MODELS = new Set([undefined, 'defaultLit', 'unlit'])
 
-/** The metal-rough image: one picture holds both (blue metal, green roughness), so two different
- *  maps keep the roughness map's (told, `metal-rough-split`). */
-function metalRoughMap(context: ExportContext, m: Material) {
-  const metal = m.metalnessMap as Texture | undefined,
-    rough = m.roughnessMap as Texture | undefined
-  if (metal?.isTexture && rough?.isTexture && metal.image !== rough.image)
-    skip(context, m, 'metal-rough-split')
-  return textureInfo(context, rough?.isTexture ? rough : metal)
+/** The words a texture info and its sampler hold besides the picture: its UV set, its placement,
+ *  its addressing and filters. */
+const READ_WORDS = ['channel', 'rotation', 'wrapS', 'wrapT', 'minFilter', 'magFilter'] as const
+/** Whether `a` and `b` are read alike: one texture info and sampler can say both. */
+const readAlike = (a: Texture, b: Texture) =>
+  READ_WORDS.every((word) => a[word] === b[word]) &&
+  a.offset.x === b.offset.x &&
+  a.offset.y === b.offset.y &&
+  a.repeat.x === b.repeat.x &&
+  a.repeat.y === b.repeat.y
+
+/** The texture `m` holds in `field`, or none. */
+const mapOf = (m: Material, field: string) =>
+  (m[field] as Texture | null | undefined)?.isTexture ? (m[field] as Texture) : undefined
+
+/** The metal-rough texture info. glTF reads the roughness in the green of one picture, the
+ *  metalness in its blue, as the engine reads its roughness map's green and its metalness map's
+ *  blue: one picture read alike in both slots is written as it is; otherwise the two maps are
+ *  packed in one picture (`metalRoughPicture`), a slot left empty white there. Two maps of other
+ *  sizes or read otherwise cannot share one: the roughness map is packed alone (told,
+ *  `metal-rough-split`). */
+function metalRoughMap(context: ExportContext, m: Material, wearer: Wearer) {
+  const metal = mapOf(m, 'metalnessMap'),
+    rough = mapOf(m, 'roughnessMap')
+  const alike = !!metal && !!rough && readAlike(metal, rough)
+  if (alike && metal.image === rough.image && metal.flipY === rough.flipY)
+    return textureInfo(context, m, 'roughnessMap', wearer)
+  const split =
+    !!metal && !!rough && !(alike && metal.width === rough.width && metal.height === rough.height)
+  if (split) skip(context, m, 'metal-rough-split')
+  const kept = split ? undefined : metal
+  if (!rough && !kept) return undefined
+  const field = rough ? 'roughnessMap' : 'metalnessMap'
+  return textureInfo(context, m, field, wearer, metalRoughPicture(context, rough, kept))
 }
 
 /** The base colour, metalness and roughness `family` reads. */
-function pbr(context: ExportContext, m: Material, family: SurfaceFamily, unlit: boolean) {
+function pbr(
+  context: ExportContext,
+  m: Material,
+  family: SurfaceFamily,
+  unlit: boolean,
+  wearer: Wearer,
+) {
   const metalRough = metalRoughFamily(family) && !unlit
   const shininess = typeof m.shininess === 'number' ? m.shininess : DEFAULT_SHININESS
-  const base = textureInfo(context, m.map),
-    packed = metalRough ? metalRoughMap(context, m) : undefined
+  const base = textureInfo(context, m, 'map', wearer),
+    packed = metalRough ? metalRoughMap(context, m, wearer) : undefined
   return {
     baseColorFactor: [...m.color.toArray(), m.opacity],
     metallicFactor: metalRough ? m.metalness : 0,
@@ -71,19 +106,18 @@ function emission(m: Material) {
 }
 
 /** The normal, occlusion and emissive maps and the emission of a lit material. */
-function litFields(context: ExportContext, m: Material) {
-  const normal = textureInfo(context, m.normalMap),
-    occlusion = textureInfo(context, m.aoMap),
-    emissive = textureInfo(context, m.emissiveMap)
-  const scale = scaleOf(m.normalScale)
-  const strength = m.aoMapIntensity as number | undefined
+function litFields(context: ExportContext, m: Material, wearer: Wearer) {
+  const relief = reliefOf(m),
+    scale = relief.normalScale ?? { x: 1, y: 1 }
+  const normal = normalTexture(context, m, 'normalMap', scale, wearer),
+    occlusion = textureInfo(context, m, 'aoMap', wearer),
+    emissive = textureInfo(context, m, 'emissiveMap', wearer)
+  const strength = relief.aoMapIntensity
   const { factor, strength: glow } = emission(m)
   if (glow !== undefined) context.writer.use('KHR_materials_emissive_strength')
   return {
     fields: {
-      ...(normal && {
-        normalTexture: { ...normal, ...(scale !== undefined && scale !== 1 && { scale }) },
-      }),
+      ...(normal && { normalTexture: normal }),
       ...(occlusion && {
         occlusionTexture: {
           ...occlusion,
@@ -111,19 +145,19 @@ function tellLosses(context: ExportContext, m: Material, family: SurfaceFamily) 
       skip(context, m, 'material-map', field)
 }
 
-/** The glTF material of `m`. */
-function written(context: ExportContext, m: Material) {
+/** The glTF material of `m` worn by `wearer`. */
+function written(context: ExportContext, m: Material, wearer: Wearer) {
   const family = KIND_FAMILIES[m.kind] ?? 'standard'
   const unlit = family === 'basic' || family === 'shadow' || m.shadingModel === 'unlit'
   tellLosses(context, m, family)
-  const pbrMetallicRoughness = pbr(context, m, family, unlit)
-  const lit = unlit ? { fields: {}, extensions: {} } : litFields(context, m)
+  const pbrMetallicRoughness = pbr(context, m, family, unlit, wearer)
+  const lit = unlit ? { fields: {}, extensions: {} } : litFields(context, m, wearer)
   const mode = alphaModeOf(m)
   if (unlit) context.writer.use('KHR_materials_unlit')
   const extensions = {
     ...(unlit ? { KHR_materials_unlit: {} } : {}),
     ...lit.extensions,
-    ...(!unlit && metalRoughFamily(family) ? physicalExtensions(context, m) : {}),
+    ...(!unlit && metalRoughFamily(family) ? physicalExtensions(context, m, wearer) : {}),
   }
   return {
     ...(typeof m.name === 'string' && m.name && { name: m.name }),
@@ -136,13 +170,16 @@ function written(context: ExportContext, m: Material) {
   }
 }
 
-/** The rank of `m`'s glTF material, written once; `undefined` for a material of a domain that
- *  draws no surface (told, `material-domain`): its primitives wear glTF's default material. */
-export function materialOf(context: ExportContext, m: Material) {
-  if (context.materials.has(m)) return context.materials.get(m)
-  let rank: number | undefined
-  if (m.domain !== 'surface') skip(context, m, 'material-domain')
-  else rank = context.writer.json.materials!.push(written(context, m)) - 1
-  context.materials.set(m, rank)
+/** The rank of `m`'s glTF material as `wearer` wears it, written once per entry its wearers make
+ *  of it (their UV sets, their tangents); `undefined` for a material of a domain that draws no
+ *  surface (told, `material-domain`): its primitives wear glTF's default material. */
+export function materialOf(context: ExportContext, m: Material, wearer: Wearer) {
+  if (m.domain !== 'surface') return void skip(context, m, 'material-domain')
+  const entry = written(context, m, wearer)
+  const key = JSON.stringify(entry)
+  let ranks = context.materials.get(m)
+  if (!ranks) context.materials.set(m, (ranks = new Map()))
+  let rank = ranks.get(key)
+  if (rank === undefined) ranks.set(key, (rank = context.writer.json.materials!.push(entry) - 1))
   return rank
 }
