@@ -34,6 +34,8 @@ export function createSessionFrame(c: SessionParts) {
   const { s, clock, link } = c
   /** The camera's world position, rewritten each frame. */
   const eye = new Float64Array(3)
+  /** Simulated seconds the frames moved the clock by since the forces were last sent. */
+  let pushed = 0
   return {
     /** The frame's time, `seconds` after the last (`FrameInfo.delta`), set at its start: all it
      *  draws reads it, the character the controller moves first included (`frames/frames.ts`). */
@@ -41,10 +43,12 @@ export function createSessionFrame(c: SessionParts) {
       // Waiting on the worker, the clock leads its newest state by the steps a frame can draw
       // past it at most (`along`): a slower worker shows slow motion, never a growing backlog.
       s.owed += clock.frame(seconds, s.live ? s.reached + MAX_CATCH_UP_STEPS + 1 : Infinity)
+      pushed += clock.advanced
     },
     /** The frame's physics: bodies reconciled, everything drawn at its time, the view (`range`),
-     *  commands sent, then the steps it owes. Whether a body is still on its way or the worker
-     *  steps on (and asks for the next frame). */
+     *  commands sent — the forces applied since the last frame among them —, then the steps it
+     *  owes. Whether a body is still on its way or the worker steps on (and asks for the next
+     *  frame). */
     frame(camera: Camera, range: number | null, drawn?: EngineCamera | null) {
       c.touched.eye = camera
       if (s.dirty) reconcileBodies(c)
@@ -54,6 +58,9 @@ export function createSessionFrame(c: SessionParts) {
       const world = viewWorld(camera, drawn)
       for (let i = 0; i < 3; i++) eye[i] = world[12 + i]
       c.tiles.update(eye, reach)
+      // The forces act over the time these steps simulate; a worker not ready takes none of it.
+      c.pushes.write(c.writer, s.ready ? pushed : 0)
+      pushed = 0
       link.flush()
       if (s.ready) c.character.flush()
       // After the frame's commands and keys: the steps they reach while the world is awake; the

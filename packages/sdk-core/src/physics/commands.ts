@@ -174,6 +174,21 @@ export class CommandWriter {
   impulse(index: number, impulse: ArrayLike<number>) {
     this.op(OP.impulse, index, impulse)
   }
+  /** Sets the angular velocity, rad/s about the world axes (waking the body). */
+  angularVelocity(index: number, angular: ArrayLike<number>) {
+    this.op(OP.angularVelocity, index, angular)
+  }
+  /** Adds an angular impulse, N·m·s about the world axes. */
+  angularImpulse(index: number, impulse: ArrayLike<number>) {
+    this.op(OP.angularImpulse, index, impulse)
+  }
+  /** Adds an impulse in N·s at `point`, in the world: it turns the body as well. */
+  impulseAt(index: number, impulse: ArrayLike<number>, point: ArrayLike<number>) {
+    this.op(OP.impulseAt, index, impulse)
+    this.reserve(3)
+    this.floats.set(point, this.length)
+    this.length += 3
+  }
   /** Wakes a sleeping body. */
   wake(index: number) {
     this.op(OP.wake, index)

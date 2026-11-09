@@ -119,6 +119,8 @@ function linkPhysics(s: PhysicsState) {
     structure: (node) => (hear(node), s.session?.structure()),
     content: (node) => (hear(node), s.session?.content(node)),
     pose: (node) => (hear(node), s.session?.pose(node)),
+    // A model's cook read again or let go of, as the scene is reconciled.
+    collision: () => s.session?.structure(),
   })
 }
 

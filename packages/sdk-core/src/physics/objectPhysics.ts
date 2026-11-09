@@ -1,6 +1,7 @@
 import { Vector3 } from '../world/math/vector3.ts'
 import { listen } from '../world/observed.ts'
 import type { Object3D } from '../world/object/object3d.ts'
+import type { XYZLike } from '../world/math/likes.ts'
 import type { CollisionOptions } from './collisionChannels.ts'
 import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import type { PhysicsBodyOptions, PhysicsOption, PhysicsShape, PhysicsType } from './options.ts'
@@ -32,6 +33,13 @@ export interface PhysicsHost {
   velocity(body: ObjectPhysics): void
   /** An impulse was applied. */
   impulse(body: ObjectPhysics, x: number, y: number, z: number): void
+  /** The angular velocity was written. */
+  angularVelocity(body: ObjectPhysics): void
+  /** A force was applied through `point`, or the centre of mass (`null`): the host keeps the
+   *  numbers, the page may write its vectors again. */
+  force(body: ObjectPhysics, force: XYZLike, point: XYZLike | null): void
+  /** A torque was applied, kept as a force is. */
+  torque(body: ObjectPhysics, torque: XYZLike): void
   /** The body was woken. */
   wake(body: ObjectPhysics): void
   /** A flag of the body changed (contact events wanted, continuous collision): its flags are sent again. */
@@ -56,6 +64,7 @@ export class ObjectPhysics {
    *  soft body that declares none, `SOFT_DAMPING`. */
   readonly damping: { readonly linear: number; readonly angular: number }
   private readonly _velocity = new Vector3()
+  private readonly _spin = new Vector3()
   private _asleep = false
   /** The tick the velocity was last read from. */
   private _seen = 0
@@ -97,20 +106,32 @@ export class ObjectPhysics {
     this._friction = o.friction
     this._restitution = o.restitution
     listen(this._velocity, () => this._host?.velocity(this))
+    listen(this._spin, () => this._host?.angularVelocity(this))
   }
   /** Linear velocity, m/s, as the last step left it; write it to launch the body. */
   get velocity(): Vector3 {
     this.read()
     return this._velocity
   }
-  /** Reads the velocity from the world's arrays when a step wrote them since it was last read. */
+  /** Angular velocity, rad/s about the world axes through its centre of mass, as the last step
+   *  left it; write it to spin the body, or zero to stop it (a body placed again keeps its spin). */
+  get angularVelocity(): Vector3 {
+    this.read()
+    return this._spin
+  }
+  /** Reads both velocities from the world's arrays when a step wrote them since they were last
+   *  read. */
   private read() {
     const state = this._state,
       i = this._index
     if (!state || state.stamp[i] === this._seen) return
     this._seen = state.stamp[i]
-    const e = this._velocity.elements
-    for (let k = 0; k < 3; k++) e[k] = state.velocity[i * 6 + k]
+    const linear = this._velocity.elements,
+      angular = this._spin.elements
+    for (let k = 0; k < 3; k++) {
+      linear[k] = state.velocity[i * 6 + k]
+      angular[k] = state.velocity[i * 6 + 3 + k]
+    }
   }
   /** Whether the body sleeps: at rest, and simulated no more until something wakes it. */
   get asleep() {
@@ -177,6 +198,20 @@ export class ObjectPhysics {
   applyImpulse(x: number | { x: number; y: number; z: number }, y = 0, z = 0) {
     if (typeof x === 'number') this._host?.impulse(this, x, y, z)
     else this._host?.impulse(this, x.x, x.y, x.z)
+  }
+  /**
+   * Pushes the body with a force in N, world frame, through world `point` — which turns it too — or
+   * its centre of mass; wakes it. It acts over the simulated time of the frame that sends it, as
+   * the impulse `force × seconds` before that frame's steps: a force that lasts is applied each
+   * frame, and gives the same push at any frame rate.
+   * @example plane.physics.applyForce(thrust, wingTip)
+   */
+  applyForce(force: XYZLike, point?: XYZLike) {
+    this._host?.force(this, force, point ?? null)
+  }
+  /** Turns the body with a torque in N·m about the world axes, over its frame as `applyForce`. */
+  applyTorque(torque: XYZLike) {
+    this._host?.torque(this, torque)
   }
   /** Wakes the body, asleep or not. */
   wake() {

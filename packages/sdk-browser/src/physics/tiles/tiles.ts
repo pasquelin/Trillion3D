@@ -65,7 +65,7 @@ function openModel(
 }
 
 /** Finds the compiled models under `root`, opening the new ones (`open`) and forgetting the gone
- *  (`drop`). */
+ *  (`drop`): a model that collides with nothing (`collision` false) is none of them. */
 function scanModels(
   parts: TileParts,
   models: Map<Model, TileOpening>,
@@ -74,7 +74,7 @@ function scanModels(
 ) {
   const seen = new Set<Model>()
   root.traverse((node) => {
-    if (!isModel(node)) return
+    if (!isModel(node) || node.collision === false) return
     seen.add(node)
     if (!models.has(node)) edit.open(node)
   })

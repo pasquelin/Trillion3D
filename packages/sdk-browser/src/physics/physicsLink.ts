@@ -26,5 +26,9 @@ export function physicsLink(
       link?.content(node)
       physics.content(node)
     },
+    collision(node) {
+      link?.collision?.(node)
+      physics.collision?.(node)
+    },
   }
 }

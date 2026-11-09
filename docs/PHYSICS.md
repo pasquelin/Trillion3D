@@ -59,8 +59,13 @@ sensor, ccd, decorative, friction, restitution, damping, collision }`.
   `friction`, `restitution` override. `damping: { linear, angular }` = share
   of speed lost per second (`dv/dt = −c·v`; 0.05 default, 0 keeps all; negative: `RangeError`),
   set at creation. `mesh.physics.ccd = true` set later: motion quality changes at the next step.
-- **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `applyImpulse(x, y, z)`,
+- **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `angularVelocity`
+  (rad/s, world axes; read: last step's; write: spin, zero stops it), `applyImpulse(x, y, z)`,
   `wake()`, `asleep`.
+- **Forces.** `applyForce(force, point?)` (N, world frame; through `point` it turns the body too)
+  and `applyTorque(torque)` (N·m) act over the simulated time of the frame that sends them, as
+  the impulse `force × seconds` before its steps: applied each frame, the same push at any frame
+  rate (`bodyPushes.test.ts`); paused, none. Over a frame of no step, sent with the next.
 - **Events.** `on('contact' | 'enter' | 'leave')` gives other object, impulse estimate, point;
   merged in body pair key order (`contactThreads.test.ts`).
 
@@ -154,7 +159,9 @@ Tuning a kind lacks (motor on fixed joint): `RangeError`.
 module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 
 - **Wheels**: meshes, children of body, placed at their centre resting on flat ground, axle along
-  body x; radius, width from bounds. Body faces −z; forward wheels steer.
+  body x; radius, width from bounds. Body faces −z; forward wheels steer. Removed, a vehicle puts
+  its wheels back at rest; one the page destroyed is skipped, drawn or not, and a vehicle missing
+  one is not made again (`vehicleWheelsGone.test.ts`).
 - **Kinds.** Car: ≥3 wheels, `drive: 'front' | 'rear' | 'all'`, rear handbrake. Motorcycle: 2,
   rear-driven, leans. Tracked: ≥2 per side, steered by slowing one track.
 - **Driving.** A vehicle is a `VehicleDriver`: `world.controls.vehicle = v` (keys,
@@ -245,6 +252,10 @@ range, nearest first, within half of `budget.physics.memoryBytes`. Other format 
 `PHYSICS_FORMAT`; no cook: no collision. Tile or soft-body settings
 the server refuses: `RESOURCE_HTTP_ERROR` on `world.physics.error`
 ([Files over HTTP](sdk/create-a-world.md#files-over-http)).
+
+**Decoration.** `scene.load(url, { collision: false })`, or `model.collision = false` at any time:
+the model is drawn alone, its cook not read, its ground, declared bodies and cloth let go of until
+`collision` is `true` again (`modelCollision.test.ts`). `scene.toJSON()` keeps it.
 
 Tiles use source's `KHR_physics_rigid_bodies` collider, else `DEFAULT_MATTER`. Every drawn node is
 static ground except one declaring a `motion`: its body as cooked, counted in `budget.physics`, with

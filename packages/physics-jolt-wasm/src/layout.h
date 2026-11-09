@@ -12,7 +12,7 @@
 namespace trillion {
 
 /// Command opcodes, the first word of each command (layout.ts OP).
-enum Op : uint32_t { ADD = 1, REMOVE = 2, TELEPORT = 3, MOVE_KINEMATIC = 4, VELOCITY = 5, IMPULSE = 6, WAKE = 7, GRAVITY = 8, GRAVITY_SCALE = 9, VIEW = 10, FLAGS = 11, MATERIAL = 12, CHARACTER = 13, CHARACTER_MOVE = 14, RESTORE = 15, RELEASE = 16, BUOYANCY = 17, JOINT = 18, UNJOINT = 19, MOTOR = 20, VEHICLE = 21, UNVEHICLE = 22, DRIVE = 23, SOFT = 24, FILTER = 25 };
+enum Op : uint32_t { ADD = 1, REMOVE = 2, TELEPORT = 3, MOVE_KINEMATIC = 4, VELOCITY = 5, IMPULSE = 6, WAKE = 7, GRAVITY = 8, GRAVITY_SCALE = 9, VIEW = 10, FLAGS = 11, MATERIAL = 12, CHARACTER = 13, CHARACTER_MOVE = 14, RESTORE = 15, RELEASE = 16, BUOYANCY = 17, JOINT = 18, UNJOINT = 19, MOTOR = 20, VEHICLE = 21, UNVEHICLE = 22, DRIVE = 23, SOFT = 24, FILTER = 25, ANGULAR_VELOCITY = 26, ANGULAR_IMPULSE = 27, IMPULSE_AT = 28 };
 
 /// Shape kinds of the ADD command (layout.ts SHAPE).
 enum ShapeKind : uint32_t { BOX = 0, SPHERE = 1, CAPSULE = 2, CYLINDER = 3, TRIANGLES = 4, HULL = 5, COOKED = 6, COMPOUND = 7 };
@@ -55,7 +55,7 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 2028985094u;
+constexpr uint32_t LAYOUT_DIGEST = 1650508810u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts).

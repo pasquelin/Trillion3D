@@ -28,7 +28,7 @@ import { legacySky, type LegacySkyLight } from './legacySky.ts'
 type Target = Object3D & {
   background: unknown
   sky: ModuleOption
-  load(url: string): Promise<Object3D>
+  load(url: string, options?: { collision?: boolean }): Promise<Object3D>
 }
 
 /** The typed arrays a saved attribute may name: its values come back in the type they had. */
@@ -234,7 +234,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     } else if (saved.light) {
       o = readLight(saved.light, json.formatVersion, materials)
     } else if (saved.model) {
-      const load = scene.load(saved.model.url)
+      const load = scene.load(saved.model.url, { collision: saved.model.collision })
       loads.push(load)
       o = await load
     } else if (saved.waterExclusion) {
