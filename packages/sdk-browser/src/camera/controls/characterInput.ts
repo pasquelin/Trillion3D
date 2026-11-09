@@ -22,9 +22,31 @@ export type CharacterKeys = ReturnType<typeof trackKeys>
 /** A slot holding the resting body, standing where it is. */
 export const createBodySlot = (): BodySlot => ({ body: createRestingBody(), physics: null })
 
+/** The input an update hands the body (`CharacterInput`, every field given), written in place. */
+export type BodyInput = {
+  wishX: number
+  wishY: number
+  wishZ: number
+  jump: boolean
+  crouch: boolean
+}
+
+/** Cuts the wish to a length of 1 where it is longer, its three axes together. */
+export function cutWish(input: BodyInput) {
+  const size = length3(input.wishX, input.wishY, input.wishZ)
+  if (size > 1) {
+    input.wishX /= size
+    input.wishY /= size
+    input.wishZ /= size
+  }
+}
+
+/** Whether the body moves through a fluid, where the wish takes the head's pitch. */
+export const inFluid = (mode: CharacterMode | undefined) => mode === 'swimming' || mode === 'flying'
+
 /** The body's input from the keys held: the wish along the head's yaw and the jump and crouch keys. */
 export function readInput(
-  input: { wishX: number; wishY: number; wishZ: number; jump: boolean; crouch: boolean },
+  input: BodyInput,
   wish: Float64Array,
   keys: CharacterKeys,
   orientation: Float64Array,
@@ -39,16 +61,11 @@ export function readInput(
   input.wishY = 0
   input.jump = keys.has(JUMP)
   input.crouch = CROUCH.some((code) => keys.has(code))
-  if (mode === 'swimming' || mode === 'flying') {
+  if (inFluid(mode)) {
     // In a fluid the body goes where the head looks: the wish takes the pitch, Space rises, the crouch key sinks.
     const [x, y, z, w] = orientation
     input.wishY = advance * 2 * (w * x - y * z) + (keys.has(JUMP) ? 1 : 0) - (input.crouch ? 1 : 0)
-    const size = length3(input.wishX, input.wishY, input.wishZ)
-    if (size > 1) {
-      input.wishX /= size
-      input.wishY /= size
-      input.wishZ /= size
-    }
+    cutWish(input)
   }
 }
 
@@ -72,14 +89,20 @@ export function definePhysics(api: CharacterCameraControls, slot: BodySlot) {
   })
 }
 
-/** Tracks the keys the character uses; a press of Space is the body's jump press. */
-export function trackCharacterKeys(surface: HTMLElement, base: ControlBase, slot: BodySlot) {
+/** Tracks the keys the character uses; a press of Space is the body's jump press, unless the game
+ *  gives the input in the keys' place (`heard` false). */
+export function trackCharacterKeys(
+  surface: HTMLElement,
+  base: ControlBase,
+  slot: BodySlot,
+  heard: () => boolean,
+) {
   let jumpHeld = false
   const keys: CharacterKeys = trackKeys(
     surface,
     base,
     () => {
-      if (keys.has(JUMP) && !jumpHeld) slot.body.pressJump()
+      if (keys.has(JUMP) && !jumpHeld && heard()) slot.body.pressJump()
       jumpHeld = keys.has(JUMP)
       base.emit()
     },

@@ -13,6 +13,14 @@ import type { CharacterReport } from './characterDriver.ts'
 import type { TickRecords, ToPhysics } from '../protocol.ts'
 import { createTwoSteps, eachRecord } from '../step/twoSteps.ts'
 import { lerpArray } from '../../../../math/src/scalar/reals.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
+import {
+  channelWords,
+  resolveCollision,
+} from '../../../../sdk-core/src/physics/collisionChannels.ts'
+import { CAST_AT, CAST_STOP, CAST_WORDS, HIT_AT } from '../../../../sdk-core/src/physics/layout.ts'
+import { hitFloat, writeCast } from '../raycast.ts'
 
 /** The session's end of the character (`PhysicsSession.character`). */
 export interface CharacterPort {
@@ -25,18 +33,26 @@ export interface CharacterPort {
   at(): number
   /** The world's gravity along y, m/s², live (`world.physics.gravity`). */
   gravity(): number
+  /** Asks the worker one scene query (`CAST_WORDS`, copied), its hit given to `answer`
+   *  (`PhysicsSession.castTo`). */
+  cast(query: Uint32Array, answer: (hit: Uint32Array) => void): void
+  /** The engine id of the character's capsule, which its own queries pass through. */
+  readonly self: number
 }
 
 /**
  * The session's end of the character: what the body sends before the world's first commands have
  * gone is held until they have (`flush`), so the worker never steps a body before the world it
  * stands in; from then on it is sent at once, the keys included, whenever the page reads them.
- * `at` is the session's reading of the frame's time, `gravity` its reading of the world's.
+ * `at` is the session's reading of the frame's time, `gravity` its reading of the world's; `cast`
+ * asks its queries of the last step, `self` names the capsule they pass through.
  */
 export function createCharacterPort(
   post: (message: ToPhysics) => void,
   at: () => number,
   gravity: () => number,
+  cast: CharacterPort['cast'],
+  self: number,
 ) {
   const held: ToPhysics[] = []
   let open = false
@@ -45,6 +61,8 @@ export function createCharacterPort(
     hear: null as CharacterPort['hear'],
     at,
     gravity,
+    cast,
+    self,
     flush() {
       open = true
       held.splice(0).forEach(post)
@@ -133,6 +151,39 @@ function hearTick(
   steps2.end(() => view.states.from.set(view.states.to))
 }
 
+/** The channel a camera's arm sweeps in: the camera's, every channel blocked (Unreal's
+ *  `ECC_Camera` probe). */
+const CAMERA_CHANNEL = channelWords(resolveCollision({ objectType: 'camera' }, 'BlockAll'))
+
+/** The arm's sweep of a character (`CharacterBody.probe`): one query written in place, its channel
+ *  the camera's, through the capsule `port.self` names; the answers waiting, in the order the
+ *  worker answers them. */
+function createArmProbe(port: CharacterPort) {
+  const query = new Uint32Array(CAST_WORDS),
+    direction = new Float64Array(3),
+    sphere = { type: 'sphere' as const, radius: 0 },
+    waiting: ((clear: number) => void)[] = []
+  query.set(CAMERA_CHANNEL, CAST_AT.channel)
+  query[CAST_AT.stop] = CAST_STOP.channel
+  const heard = (hit: Uint32Array) =>
+    waiting.shift()?.(hit[HIT_AT.body] === NO_INDEX ? 1 : hitFloat(hit, HIT_AT.fraction))
+  return (
+    from: ArrayLike<number>,
+    to: ArrayLike<number>,
+    radius: number,
+    answer: (clear: number) => void,
+  ) => {
+    for (let k = 0; k < 3; k++) direction[k] = to[k] - from[k]
+    const reach = length3(direction[0], direction[1], direction[2])
+    if (!(reach > 0)) return answer(1)
+    for (let k = 0; k < 3; k++) direction[k] /= reach
+    sphere.radius = radius
+    writeCast(query, from, direction, reach, port.self, sphere)
+    waiting.push(answer)
+    port.cast(query, heard)
+  }
+}
+
 /** Tells the page of the jumps and the landing the reports held. */
 function fireEvents(view: View, events: CharacterEvents) {
   for (; view.jumps > 0; view.jumps--) events.onJump?.()
@@ -192,6 +243,7 @@ export function createPhysicsCharacter(
     pressJump() {
       port.send({ type: 'input', input: { ...keys }, jumps: ++presses })
     },
+    probe: createArmProbe(port),
     advance(_delta, input, events: CharacterEvents = {}) {
       if (changed()) configure(null)
       sendKeys(port, keys, input, presses)

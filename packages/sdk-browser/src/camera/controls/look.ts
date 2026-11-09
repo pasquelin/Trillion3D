@@ -135,6 +135,11 @@ function createHeadAngles(pose: ControlPose, settings: HeadSettings) {
       written.set(orientation)
       return yaw
     },
+    /** The camera was written turned by `orientation`, not the head's own: a re-pose is told
+     *  apart from it. */
+    wrote(orientation: ArrayLike<number>) {
+      written.set(orientation)
+    },
   }
 }
 
@@ -162,6 +167,9 @@ export function createHead(
       look.take(looked)
       return angles.turn(looked, orientation)
     },
+    /** The controller wrote the camera turned otherwise than the head (an arm holding its pitch):
+     *  the head keeps its angles, and only a host's re-pose of the camera turns it. */
+    wrote: angles.wrote,
   }
   // The first move a browser reports once the lock is granted may carry the cursor's whole jump
   // to the middle of the screen: it is dropped, never turned into a look. A locked pointer

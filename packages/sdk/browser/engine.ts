@@ -65,7 +65,9 @@ export type {
   CollisionResponse,
   ResolvedCollision,
 } from '../../sdk-core/src/physics/collisionChannels.ts'
+export type { CharacterArmSettings } from '../../sdk-browser/src/camera/controls/characterArm.ts'
 export type { CharacterCameraControls } from '../../sdk-browser/src/camera/controls/characterControls.ts'
+export type { CharacterControlInput } from '../../sdk-browser/src/camera/controls/characterGiven.ts'
 export type { CompiledNode, CompiledNodeList } from '../../sdk-core/src/contracts/compilerJob.ts'
 export { ObjectPhysics } from '../../sdk-core/src/physics/objectPhysics.ts'
 export type {
