@@ -43,6 +43,7 @@ export type {
   ModelSkeleton,
   ModelSkin,
 } from '../../sdk-browser/src/session/world/models/modelSkeleton.ts'
+export type { ModelMaterialSlot } from '../../sdk-browser/src/session/world/models/modelMaterials.ts'
 export { Scene } from '../../sdk-browser/src/session/world/scene.ts'
 export type { LoadOptions } from '../../sdk-browser/src/session/world/scene.ts'
 export type { MatrixElements } from '../../sdk-browser/src/session/host/matrixElements.ts'

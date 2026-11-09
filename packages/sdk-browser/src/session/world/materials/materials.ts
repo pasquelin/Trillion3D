@@ -18,13 +18,17 @@ export type MaterialEntry = {
   readonly variants: Map<string, PageSurface>[]
 }
 
+/** What a surface is made for, of the triangles a mesh draws: lines, a sprite's quad, faces, and
+ *  whether they carry colours — a compiled primitive's say it of its geometry alone. */
+type DrawnReading = Pick<DrawnTriangles, 'lines' | 'spriteRadius'> & { colors: unknown }
+
 /** The surface of `entry` for the triangles `drawn`, built once and shared by every wearer: a
  *  plain one per reading — faces, lines widened and lifted, a sprite's quad turned to the camera,
  *  a cloth's faces drawn on both sides —, and its tinted variant (`surfaceVariant`) where the
  *  material asks for vertex colours and the geometry has some (the material decides, and a
  *  geometry with no colour has none to tint by). A variant shares its plain's record in the
  *  material table (`variantPlain`). */
-function surfaceFor(entry: MaterialEntry, drawn: DrawnTriangles, twoSided: boolean) {
+function surfaceFor(entry: MaterialEntry, drawn: DrawnReading, twoSided: boolean) {
   const { material } = entry
   const reading: SurfaceReading = drawn.lines
     ? 'lines'
@@ -88,7 +92,7 @@ export function createWorldMaterials(notDrawn: MaterialsState['notDrawn'] = () =
     counts: state.counts,
     entryOf: (material: Material): MaterialEntry => entryOf(state, material),
     /** The surface `entry` is worn as by the triangles `drawn` (`surfaceFor`). */
-    surfaceOf: (entry: MaterialEntry, drawn: DrawnTriangles, twoSided: boolean) =>
+    surfaceOf: (entry: MaterialEntry, drawn: DrawnReading, twoSided: boolean) =>
       surfaceFor(entry, drawn, twoSided),
     /** Writes the repainted entries into the surfaces built for them, then has `refresh` — the
      *  open session, if any — read them again: once, with the surfaces whose alpha moved the same
