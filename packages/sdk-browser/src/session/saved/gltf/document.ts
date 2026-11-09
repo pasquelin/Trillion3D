@@ -16,6 +16,8 @@ export interface GltfNode {
   scale?: number[]
   matrix?: number[]
   mesh?: number
+  /** Its mesh's morph weights, where they differ from the mesh's own. */
+  weights?: number[]
   skin?: number
   camera?: number
   children?: number[]
@@ -23,12 +25,23 @@ export interface GltfNode {
   extensions?: Record<string, unknown>
 }
 
-/** One primitive of a mesh: its attributes, its indices, its material and how it is drawn. */
+/** One primitive of a mesh: its attributes, its morph targets, its indices, its material and how
+ *  it is drawn. */
 export interface GltfPrimitive {
   attributes: Record<string, number>
+  /** Per morph target, the accessor of each list's displacements by semantic. */
+  targets?: Record<string, number>[]
   indices?: number
   material?: number
   mode?: number
+}
+
+/** One mesh: its primitives, its morph weights, its targets' names (`extras.targetNames`). */
+interface GltfMesh {
+  name?: string
+  primitives: GltfPrimitive[]
+  weights?: number[]
+  extras?: { targetNames: string[] }
 }
 
 /** One typed run of elements in a buffer view. */
@@ -55,7 +68,7 @@ export interface GltfDocument {
   scene?: number
   scenes?: { nodes?: number[] }[]
   nodes?: GltfNode[]
-  meshes?: { name?: string; primitives: GltfPrimitive[] }[]
+  meshes?: GltfMesh[]
   materials?: Record<string, unknown>[]
   textures?: { sampler: number; source: number; name?: string }[]
   images?: GltfImage[]

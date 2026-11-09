@@ -16,14 +16,14 @@ export type DrawnDeformation = {
 export const deforms = (g: Geometry) =>
   !!g.morphAttributes.position?.length || Object.keys(g.attributes).some(isSkinIndex)
 
-/** How far morph target `t` of `g` moves component `c` of source vertex `vertex`: its position's
- *  delta, or its normal's (`normal`) — 0 for a target without normals —, read as `g` stores its
+/** How far morph target `t` of `g` moves component `c` of source vertex `vertex` of its list
+ *  `name` (`position`, `normal`…) — 0 for a target that list has not —, read as `g` stores its
  *  targets, relative or absolute (`morphTargetsRelative`). The one read of a target's delta: the
- *  drawn triangles take it. */
-function morphDelta(g: Geometry, t: number, vertex: number, c: number, normal: boolean) {
-  const target = (normal ? g.morphAttributes.normal : g.morphAttributes.position)?.[t]
+ *  drawn triangles and a glTF export take it. */
+export function morphDelta(g: Geometry, name: string, t: number, vertex: number, c: number) {
+  const target = g.morphAttributes[name]?.[t]
   if (!target) return 0
-  const base = normal ? g.attributes.normal : g.attributes.position
+  const base = g.attributes[name]
   const rest = g.morphTargetsRelative || !base ? 0 : readComponent(g, base, vertex, c)
   return readComponent(g, target, vertex, c) - rest
 }
@@ -48,8 +48,8 @@ export function drawnDeformation(g: Geometry, drawn: DrawnTriangles | null) {
     for (let v = 0; v < count; v++) {
       const vertex = source(v)
       for (let c = 0; c < 3; c++) {
-        positions[v * 3 + c] = morphDelta(g, target, vertex, c, false)
-        normals[v * 3 + c] = morphDelta(g, target, vertex, c, true)
+        positions[v * 3 + c] = morphDelta(g, 'position', target, vertex, c)
+        normals[v * 3 + c] = morphDelta(g, 'normal', target, vertex, c)
       }
     }
     return { positions, normals }

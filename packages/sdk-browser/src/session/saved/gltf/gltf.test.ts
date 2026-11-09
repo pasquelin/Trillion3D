@@ -162,13 +162,3 @@ test('exportGltf hands the document and the bytes of the buffer it names', async
   const empty = await new Scene().exportGltf()
   assert.deepEqual([empty.json.buffers, empty.buffers, empty.json.scenes], [undefined, [], [{}]])
 })
-
-test('morph targets are left out, told once however many meshes wear their geometry', async () => {
-  const scene = new Scene()
-  const g = quad()
-  g.morphAttributes.position = [new BufferAttribute(new Float32Array(12), 3)]
-  scene.add(object.mesh(g, material.meshStandard()), object.mesh(g, material.meshBasic()))
-  const { glb, skipped } = await scene.exportGlb()
-  assert.deepEqual(skipped, [{ item: g, reason: 'morph-targets' }])
-  assert.equal(readGlb(glb).json.meshes!.length, 2)
-})

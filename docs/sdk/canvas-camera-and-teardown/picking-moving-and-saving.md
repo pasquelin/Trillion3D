@@ -93,7 +93,8 @@ for (const { item, reason, field } of skipped) console.warn(item.name, reason, f
 ```
 
 Written: the nodes and their poses, names, `userData` (as `extras`) and visibility; each mesh's
-geometry from its vertex lists, its groups as primitives with their materials, its skin; an
+geometry from its vertex lists, its groups as primitives with their materials, its skin, its morph
+targets and the weights it wears them at (no animation: a clip's pose is the one held); an
 instanced mesh's placements (`EXT_mesh_gpu_instancing`); materials as metal-rough ones with their
 `KHR_materials_*` (emission past 1, transmission, ior, volume, clear coat, sheen, specular,
 iridescence, anisotropy, unlit) and their pictures as PNG with their samplers and

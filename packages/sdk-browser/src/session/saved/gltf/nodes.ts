@@ -1,11 +1,11 @@
 /**
  * THE WALK OF AN EXPORT: each node in order, its local pose — its position, rotation and scale,
- * or its matrix where it is posed by one — and what it carries: a mesh, the placements of an
- * instanced mesh, a light, a camera, its visibility (`KHR_node_visibility`), the page's
- * `userData` as `extras`. A top node standing under a moved parent is written at its world matrix,
- * so the export stands where the scene shows it. `helper` marks are left out, and so is what a
- * loaded model's file carried (`loaded-model`): the model's node stays, with its manifest address,
- * and what the page placed under it is written like any child.
+ * or its matrix where it is posed by one — and what it carries: a mesh and its morph weights, the
+ * placements of an instanced mesh, a light, a camera, its visibility (`KHR_node_visibility`), the
+ * page's `userData` as `extras`. A top node standing under a moved parent is written at its world
+ * matrix, so the export stands where the scene shows it. `helper` marks are left out, and so is
+ * what a loaded model's file carried (`loaded-model`): the model's node stays, with its manifest
+ * address, and what the page placed under it is written like any child.
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
@@ -20,6 +20,7 @@ import type { GltfNode } from './document.ts'
 import { skip, type ExportContext } from './context.ts'
 import { instancesOf, meshOf, writeSkins } from './meshes.ts'
 import { skinAccessors } from './attributes.ts'
+import { nodeWeights } from './morphs.ts'
 import { writeLight } from './lights.ts'
 import { cameraNode, cameraOf } from './cameras.ts'
 
@@ -58,7 +59,8 @@ function topPose(o: Object3D): GltfNode {
   return { matrix: Array.from(o.matrixWorld.elements) }
 }
 
-/** `mesh` on `node`: its glTF mesh, its skin when every bone is exported, its placements. */
+/** `mesh` on `node`: its glTF mesh, its morph weights where they differ from the glTF mesh's, its
+ *  skin when every bone is exported, its placements. */
 function writeMesh(context: ExportContext, mesh: Mesh, node: GltfNode) {
   const instanced = (mesh as InstancedMesh).isInstancedMesh
   // An instanced mesh drawing no placement draws nothing: its node stays, bare.
@@ -72,6 +74,8 @@ function writeMesh(context: ExportContext, mesh: Mesh, node: GltfNode) {
   const rank = meshOf(context, mesh, skinned)
   if (rank === undefined) return
   node.mesh = rank
+  const weights = nodeWeights(context, mesh, rank)
+  if (weights) node.weights = weights
   if (skinned) context.skins.push([node, skeleton!])
   if (instanced)
     node.extensions = { ...node.extensions, ...instancesOf(context, mesh as InstancedMesh) }

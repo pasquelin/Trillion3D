@@ -19,14 +19,14 @@ import type { ExportContext } from './context.ts'
 /** A skin list, joints or weights, which the skin sets write. */
 const SKIN = /^skin(?:Index|Weight)\d*$/
 /** The glTF semantic of each engine list name, skins apart. */
-const SEMANTICS: Readonly<Record<string, string>> = Object.fromEntries(
+export const SEMANTICS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(SEMANTIC_NAMES)
     .filter(([, name]) => !SKIN.test(name))
     .map(([semantic, name]) => [name, semantic]),
 )
 
 /** The width glTF reads `semantic` at, or `null` for a list it cannot hold. */
-function widthOf(semantic: string, attribute: VertexAttribute) {
+export function widthOf(semantic: string, attribute: VertexAttribute) {
   if (semantic === 'POSITION' || semantic === 'NORMAL') return 3
   if (semantic === 'TANGENT') return 4
   if (semantic.startsWith('TEXCOORD_')) return 2
