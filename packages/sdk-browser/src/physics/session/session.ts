@@ -43,7 +43,7 @@ export function createPhysicsSession(
   const clock = createStepClock(step)
   const stale = new Set<Object3D>()
   const s = createSessionState()
-  const { poses, bodies, joints, retire } = createSessionBodies(
+  const { poses, bodies, joints, retire, pushes } = createSessionBodies(
     { writer, budget, root, step, stale, s, invalidate },
     wanted,
   )
@@ -56,7 +56,7 @@ export function createPhysicsSession(
     invalidate,
     failed,
     wanted,
-    ...{ s, link, writer, clock, stale, poses, bodies, joints },
+    ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes },
     vehicles: createPhysicsVehicles(writer, bodies, invalidate),
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats() },

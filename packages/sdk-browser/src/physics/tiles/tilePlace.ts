@@ -21,12 +21,14 @@ import { keepRadius } from '../../geometry/partition/reach.ts'
  *  source nodes they draw moved, and whether they hold source node `node` — no cell draws it, or a
  *  placed cell does. A body or a collider lives while its node's cells are held. */
 type ModelCells = { readonly changes: number; holds(node: number): boolean }
-/** A compiled model as the streamer reads it (`LoadedModel`): where its files are, the graph node
- *  of a source node (`_graphNodeAt`), its scene node, the nodes below it and its radius
- *  (`_nodeAt`), where it numbers them, and what its cells draw (`_cells`, none for a model with
- *  no partition: all of it is drawn). */
+/** A compiled model as the streamer reads it (`LoadedModel`): whether it collides, where its files
+ *  are, the graph node of a source node (`_graphNodeAt`), its scene node, the nodes below it and
+ *  its radius (`_nodeAt`), where it numbers them, and what its cells draw (`_cells`, none for a
+ *  model with no partition: all of it is drawn). */
 export type Model = Object3D & {
   isLoadedModel: true
+  /** `false`: decoration, its cook neither read nor made (`LoadedModel.collision`). */
+  collision?: boolean
   record: { base: string }
   _graphNodeAt?(index: number): Object3D | null
   _nodeAt?(index: number): ModelNode | null

@@ -26,6 +26,9 @@ export interface LoadOptions {
   stream?: unknown
   /** Where the model's origin goes in the scene. */
   position?: readonly [number, number, number] | { x: number; y: number; z: number }
+  /** `false` loads it as decoration (`LoadedModel.collision`): its cooked physics is never read.
+   *  @defaultValue true */
+  collision?: boolean
   /** Hears how far the load has got: `bytes` at each chunk of every file read, up to
    *  `completed === total`; `manifest` once the manifest is read, `tables` once the scene tables
    *  are, then `resources` as each file the scene reads lands (`completed` of `total` known so
@@ -122,6 +125,8 @@ export class Scene extends Object3D {
         if (Array.isArray(at)) model.position.set(at[0], at[1], at[2])
         else model.position.copy(at as { x: number; y: number; z: number })
       }
+      // Before it joins the scene: the physics never opens its cook.
+      if (options.collision === false) model.collision = false
       this.add(model)
     } finally {
       // Held by the scene, or not at all: the loader stops waiting for it (`loader.ts`).

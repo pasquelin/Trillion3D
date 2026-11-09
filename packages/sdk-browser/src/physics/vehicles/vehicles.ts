@@ -53,10 +53,13 @@ function drawWheels({ vehicle, rest, from, to, arcs }: Made, t: number) {
   else interpolateAll(wheels, count, from, to, arcs, t, position, quaternion)
   for (let i = 0; i < count; i++) {
     const p = i * 3,
-      q = i * 4
-    vehicle.wheels[i].position.set(position[p] / s.x, position[p + 1] / s.y, position[p + 2] / s.z)
+      q = i * 4,
+      wheel = vehicle.wheels[i]
+    // A wheel the page destroyed is drawn no more; the module's wheel rolls on under the body.
+    if (!wheel._alive) continue
+    wheel.position.set(position[p] / s.x, position[p + 1] / s.y, position[p + 2] / s.z)
     turned.set(quaternion[q], quaternion[q + 1], quaternion[q + 2], quaternion[q + 3])
-    vehicle.wheels[i].quaternion.multiplyQuaternions(turned, rest[i].quaternion)
+    wheel.quaternion.multiplyQuaternions(turned, rest[i].quaternion)
   }
 }
 
@@ -145,9 +148,12 @@ export function createPhysicsVehicles(
     writeUnvehicle(writer, vehicle._id)
     ids.release(vehicle._id)
     byKey[vehicle._id & BODY_INDEX] = undefined
+    // Each wheel goes back to the pose the page placed it at; one it destroyed since has none.
     made.get(vehicle)!.rest.forEach(({ position, quaternion }, i) => {
-      vehicle.wheels[i].position.copy(position)
-      vehicle.wheels[i].quaternion.copy(quaternion)
+      const wheel = vehicle.wheels[i]
+      if (!wheel._alive) return
+      wheel.position.copy(position)
+      wheel.quaternion.copy(quaternion)
     })
     made.delete(vehicle)
     vehicle._state(0, 0, 0)
@@ -156,7 +162,8 @@ export function createPhysicsVehicles(
   }
   const connect = (vehicle: Vehicle) => {
     const body = engineIdOf(bodies, vehicle.body)
-    if (body < 0 || vehicle._host) return
+    // A wheel the page destroyed has no place to be read from: the vehicle is not made again.
+    if (body < 0 || vehicle._host || vehicle.wheels.some((wheel) => !wheel._alive)) return
     const id = ids.take(vehicle)
     writeVehicle(writer, id, body, vehicle)
     writeDrive(writer, id, vehicle)

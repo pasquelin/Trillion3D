@@ -4,7 +4,7 @@
  * event records the module writes back. Every word is 32 bits, read as `uint32` or `float32` in
  * place. A change to any layout below bumps `PHYSICS_LAYOUT_VERSION` and the module with it.
  */
-export const PHYSICS_LAYOUT_VERSION = 21
+export const PHYSICS_LAYOUT_VERSION = 22
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -33,6 +33,13 @@ export const OP = {
   drive: 23,
   /** The soft bodies' (`soft/softLayout.ts`). */ soft: 24,
   /** A collision filter, named by later ADDs (`FILTER_WORDS`). */ filter: 25,
+  /** `op, slot, wx, wy, wz`: a body's spin set, rad/s about the world axes (VELOCITY's twin). */
+  angularVelocity: 26,
+  /** `op, slot, x, y, z`: an angular impulse added, N·m·s about the world axes. */
+  angularImpulse: 27,
+  /** `op, slot, x, y, z, px, py, pz`: an impulse added at a world point, N·s: it turns the body
+   *  about its centre of mass as well. */
+  impulseAt: 28,
 } as const
 
 /** How a body moves: fixed, moved by the page, or moved by the simulation. */

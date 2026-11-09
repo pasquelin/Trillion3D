@@ -135,6 +135,18 @@ export class LoadedModel extends Object3D {
   #owed = 0
   /** The world it stood at when destroyed (`placedWorld`). */
   #frozen: Float64Array | undefined
+  #collision = true
+  /** Whether it collides. `false` makes it decoration, drawn alone: nothing of its cooked physics
+   *  (`physics.json`) is read or made — no ground, no body or cloth its nodes declare —, and what
+   *  was is let go of, until it is set back. @defaultValue true */
+  get collision() {
+    return this.#collision
+  }
+  set collision(on: boolean) {
+    if (on === this.#collision) return
+    this.#collision = on
+    this._link?.collision?.(this)
+  }
   static {
     modelWorldRoots = (model) => model.#worldRoots
     keepWorldRoots = (model, roots) => {

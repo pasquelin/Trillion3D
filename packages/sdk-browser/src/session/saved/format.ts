@@ -166,8 +166,9 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
       lightFunctionConeAngle?: number
     }
   }
-  /** A compiled model, by the manifest address it was loaded from: never inlined. */
-  model?: { url: string }
+  /** A compiled model, by the manifest address it was loaded from: never inlined; `collision`
+   *  false when it is decoration (`LoadedModel.collision`). */
+  model?: { url: string; collision?: false }
   /** A mesh's body, as `mesh.physics` declares it. */
   physics?: PhysicsOption
 }
