@@ -18,7 +18,7 @@ const IDS = new WeakMap<Material, string>()
 let made = 0
 
 /** Whether `material` is of the light function domain. */
-export const isLightFunctionMaterial = (material: Material) =>
+const isLightFunctionMaterial = (material: Material) =>
   material.kind === LIGHT_FUNCTION_MATERIAL_KIND
 
 /** The id a light's record names `material` by, given on first use; a material of another domain is
