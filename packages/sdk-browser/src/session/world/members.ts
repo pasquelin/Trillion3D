@@ -1,7 +1,7 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
-import { isLightNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
+import { isDecalNode, isLightNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 
 /** What a world's members are kept in: what each node's children were when last compared, the
@@ -13,6 +13,9 @@ type Members = {
   /** The meshes wearing a volume material: voxelised into the fog's volume, drawn as no surface.
    *  `retyped` holds those whose material was written since the last `take`. */
   volumes: Set<Mesh>
+  /** The meshes wearing a decal material: projected onto the surfaces in their box, drawn as no
+   *  surface. */
+  decals: Set<Mesh>
   retyped: Set<Mesh>
   /** Raised when a light entered or left: the session's light store is written again. */
   lit: boolean
@@ -28,7 +31,8 @@ const enter = (members: Members, node: Object3D, added: Mesh[]) =>
     members.known.set(child, child.children)
     members.lit ||= isLightNode(child)
     if ((child as Mesh).isMesh) {
-      if (isVolumeNode(child)) members.volumes.add(child as Mesh)
+      const apart = apartOf(members, child)
+      if (apart) apart.add(child as Mesh)
       else if (!members.meshes.has(child as Mesh)) {
         members.meshes.add(child as Mesh)
         added.push(child as Mesh)
@@ -48,22 +52,32 @@ function leave(members: Members, node: Object3D, removed: Mesh[]) {
   members.lit ||= isLightNode(node)
   if (members.meshes.delete(node as Mesh)) removed.push(node as Mesh)
   members.volumes.delete(node as Mesh)
+  members.decals.delete(node as Mesh)
   members.retyped.delete(node as Mesh)
   members.models.delete(node as LoadedModel)
   for (const child of children) leave(members, child, removed)
 }
 
-/** A mesh whose material was written moves between the drawn meshes and the volumes where the
- *  material's domain changed. */
-function retypeMembers({ meshes, volumes, retyped }: Members, added: Mesh[], removed: Mesh[]) {
+/** The set a node is kept in apart from the drawn meshes, by its material's domain: the volumes or
+ *  the decals; none for a node drawn as a surface. */
+const apartOf = (members: Members, node: object) =>
+  isVolumeNode(node) ? members.volumes : isDecalNode(node) ? members.decals : undefined
+
+/** A mesh whose material was written moves between the drawn meshes, the volumes and the decals
+ *  where the material's domain changed. */
+function retypeMembers(members: Members, added: Mesh[], removed: Mesh[]) {
+  const { meshes, volumes, decals, retyped } = members
   for (const mesh of retyped) {
-    const volume = isVolumeNode(mesh)
-    if (volume && meshes.delete(mesh)) removed.push(mesh)
-    else if (!volume && volumes.delete(mesh)) {
+    const apart = apartOf(members, mesh)
+    const wasVolume = volumes.delete(mesh),
+      wasDecal = decals.delete(mesh)
+    if (apart) {
+      if (meshes.delete(mesh)) removed.push(mesh)
+      apart.add(mesh)
+    } else if (wasVolume || wasDecal) {
       meshes.add(mesh)
       added.push(mesh)
     }
-    if (volume) volumes.add(mesh)
   }
   retyped.clear()
 }
@@ -130,17 +144,19 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     meshes: new Set(),
     models: new Set(),
     volumes: new Set(),
+    decals: new Set(),
     retyped: new Set(),
     lit: false,
     shape: 0,
     listed,
   }
-  const { known, meshes, models, volumes, retyped } = members
+  const { known, meshes, models, volumes, decals, retyped } = members
   const changed = new Set<Object3D>()
   const rooted = (node: Object3D) => rootedUnder(node, scene)
   return {
     meshes,
     volumes,
+    decals,
     models,
     /** The revision of the scene's shape, as the last `take` found it (`Members.shape`). */
     get shape() {
@@ -148,7 +164,7 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     },
     /** `mesh`'s material was written: its domain is read again at the next `take`. */
     retype(mesh: Mesh) {
-      if (meshes.has(mesh) || volumes.has(mesh)) retyped.add(mesh)
+      if (meshes.has(mesh) || volumes.has(mesh) || decals.has(mesh)) retyped.add(mesh)
     },
     /** `model` was destroyed: no member any more, at once — the scene's shape moved —, whatever
      *  the next `take` finds. */

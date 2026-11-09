@@ -15,8 +15,8 @@ type VolumeApi = {
 }
 
 /** Whether `node` and every node above it is visible: an object of a hidden branch is not in the
- *  volume. */
-function shown(node: Object3D | null): boolean {
+ *  volume, nor projected as a decal (`decals.ts`). */
+export function shown(node: Object3D | null): boolean {
   for (let at = node; at; at = at.parent) if (!at.visible) return false
   return true
 }
@@ -109,5 +109,6 @@ export function createWorldVolumes(
   }
 }
 
-/** How many objects `mesh` is in the volume: one, or one a placement an instanced mesh draws. */
-const placements = (mesh: Mesh) => (isInstancedNode(mesh) ? drawnCount(mesh) : 1)
+/** How many objects `mesh` is in the volume, or decals: one, or one a placement an instanced mesh
+ *  draws. */
+export const placements = (mesh: Mesh) => (isInstancedNode(mesh) ? drawnCount(mesh) : 1)

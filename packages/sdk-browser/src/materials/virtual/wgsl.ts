@@ -74,7 +74,7 @@ import { unitToSigned2 } from '../../../../math/src/wgsl/reals.ts'
  * pool as a provider (`tileKindWgsl`, `atlasReadWgsl`); its variants share one name, so a program
  * holding two biases is refused when it is written.
  */
-const tilePoolWgsl = (mipBias: string) => {
+export const tilePoolWgsl = (mipBias: string) => {
   const lod = atlasLodWgsl(mipBias)
   return wgslBlock(
     'tilePoolWgsl',

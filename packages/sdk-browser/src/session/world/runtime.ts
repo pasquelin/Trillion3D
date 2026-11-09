@@ -2,6 +2,7 @@ import { createRequestLoop } from './requestLoop.ts'
 import { createWorldContents } from './contents.ts'
 import { createWorldLights } from './lights.ts'
 import { createWorldVolumes } from './volumes.ts'
+import { createWorldDecals } from './decals.ts'
 import { createWorldLink } from './link.ts'
 import { createWorldBackground } from './background.ts'
 import { watchFirstFrame } from '../openWatch.ts'
@@ -27,7 +28,7 @@ import {
  *  background —; and opened again for a lost device or an option alone (`reopen.ts`). */
 export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const { canvas, scene, camera } = inputs
-  const { contents, lights, volumes, background } = worldServices(inputs)
+  const { contents, lights, volumes, decals, background } = worldServices(inputs)
   const placeCamera = followPageCamera(camera, canvas)
   const track = worldReopens(
     canvas,
@@ -43,7 +44,8 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   // A world its page leads follows its canvas before each frame; a session's own loop, itself.
   const led = inputs.options().interactive === false
   const parts: WorldRuntimeParts = {
-    ...{ inputs, state, contents, lights, volumes, background, track, led, placeCamera, moveNamed },
+    ...{ inputs, state, contents, lights, volumes, decals, background, track, led, placeCamera },
+    moveNamed,
     // The scene's resolutions: one pass at a time, a burst one pass (`worldResolution`).
     resolves: createRequestLoop(() => resolution()),
     invalidate,
@@ -80,7 +82,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   return runtimeHandle(parts, reopens, frame, relight)
 }
 
-/** The scene's contents, lights, volumes and background, each fed by the one scene. */
+/** The scene's contents, lights, volumes, decals and background, each fed by the one scene. */
 function worldServices(inputs: WorldRuntimeInputs) {
   const { scene } = inputs
   const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock),
@@ -92,8 +94,15 @@ function worldServices(inputs: WorldRuntimeInputs) {
         error instanceof Error ? error.message : String(error),
       ),
     ),
+    decals = createWorldDecals(contents.decals, (_mesh, error) =>
+      noticeRefused(
+        inputs.diagnostic.notices,
+        'a decal material',
+        error instanceof Error ? error.message : String(error),
+      ),
+    ),
     background = createWorldBackground(scene)
-  return { contents, lights, volumes, background }
+  return { contents, lights, volumes, decals, background }
 }
 
 /** A pass of the scene's resolution, once the device is granted: what changed is resolved, and
