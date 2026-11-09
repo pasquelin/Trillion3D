@@ -14,6 +14,7 @@ import type { RowCell } from '../../../geometry/partition/rowCells.ts'
 import { LoadedModel, placeModel, type ModelRecord } from './loadedModel.ts'
 import { nodeRows, placementHides, rowAnchor } from './nodeRows.ts'
 import { placedTargets } from './placedTargets.ts'
+import { placedRowOf } from './placedRows.ts'
 
 /** A compiled model's graph: a body holding an arm, whose mesh it draws, and a leg mesh at the
  *  top; its partition's cell 3 hangs its node under the arm, cell 4 its node under the root. The
@@ -92,6 +93,18 @@ test('a node of the file places the rows hung under it: its meshes’ and its ce
   const keeps = kept(nodeRows(model, model.getObjectByName('leg')!)!)
   assert.deepEqual(rows.map(keeps), [false, true, false, false])
   assert.ok(nodeRows(model, new Object3D()) === undefined, 'a node a page added names none')
+})
+
+test('a row drawing a placement’s own object of a mesh hangs from the file’s mesh', () => {
+  const { model, armMesh } = compiled()
+  const again = placeModel(model),
+    arm = again.getObjectByName('arm')!
+  // The placement holds nodes of its own: its rows draw its own objects of the meshes.
+  const own = placedRowOf(again, armMesh)
+  assert.notEqual(own, armMesh)
+  const at = { rows: { sources: [armMesh, own] }, index: 1 } as unknown as PlacementOf
+  assert.equal(rowAnchor(again, at), armMesh)
+  assert.equal(kept(nodeRows(again, arm)!)(at), true, 'its arm keeps the row')
 })
 
 test('a ray names a node inside a placement as that placement’s rows under it, the model whole once named', () => {

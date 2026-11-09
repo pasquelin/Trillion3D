@@ -1,5 +1,7 @@
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { copyOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import type { LoadedModel } from './loadedModel.ts'
+import { posePlacement } from './placementPose.ts'
 import { sphereFromBoundsBatch } from '../../../../../math/src/batch/culling.ts'
 import { emptyWorldBox, hostWorldBounds } from '../../../scene/host/world/bounds.ts'
 import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
@@ -11,7 +13,7 @@ type Weighted = { morphTargetInfluences?: number[] }
 const sources = new WeakMap<Object3D, Object3D>()
 /** The model each scene node of a loaded model was built by (`modelNode`), and how many times a
  *  node a model built was shown or hidden (`shownRevision`). */
-const owners = new WeakMap<Object3D, object>()
+const owners = new WeakMap<Object3D, LoadedModel>()
 const shownRevisions = new WeakMap<object, number>()
 
 /** A scene node standing for a graph node of a loaded model: shown or hidden, it moves its
@@ -55,6 +57,7 @@ export function localPose(graph: Object3D, out: Float64Array, at = 0) {
     out.set(decomposed, at)
     return out
   }
+  // Its fields' numbers, each copied where it lies: nothing is made per read.
   const { position: p, quaternion: q, scale: s } = graph
   out[at] = p.x
   out[at + 1] = p.y
@@ -73,10 +76,12 @@ export function localPose(graph: Object3D, out: Float64Array, at = 0) {
  * One scene node standing for a graph node of a loaded model, `owner`, named and posed as it,
  * without children: a model builds one only for a node a page looks up, and for its ancestors
  * (`LoadedModel.getObjectByName`), so a world of a million nodes holds none it was not asked
- * for. A move is written back into the graph node (`writeModelNode`); shown or hidden, it moves
- * its owner's revision (`shownRevision`).
+ * for. It is its placement's own state of that node — its pose, visibility, flags, switches and
+ * morph weights, copied from the file's at its making —, never the graph's, which every placement
+ * shares and nothing writes: a move is the placement's pose (`writeModelNode`); shown or hidden,
+ * it moves its owner's revision (`shownRevision`).
  */
-export function modelNode(graph: Object3D, owner: object): Object3D {
+export function modelNode(graph: Object3D, owner: LoadedModel): Object3D {
   const node = new ModelNode()
   node.name = graph.name
   // A graph node whose matrix is its pose may carry no pose fields: the matrix is read instead.
@@ -89,33 +94,42 @@ export function modelNode(graph: Object3D, owner: object): Object3D {
   node.castsShadowMaps = graph.castsShadowMaps
   node.farField = graph.farField
   copyOffsetSwitches(node, graph)
-  // A morphed mesh's weights are one list for both: a clip writing them moves the drawn mesh.
+  // A morphed mesh's weights are the placement's own list: its clips write it, its rows read it
+  // (`placedRows.ts`), the file's stay.
   const weights = (graph as Weighted).morphTargetInfluences
-  if (weights) (node as Weighted).morphTargetInfluences = weights
+  if (weights) (node as Weighted).morphTargetInfluences = weights.slice()
   sources.set(node, graph)
   owners.set(node, owner)
   return node
 }
 
+/** Scratch of `movedFromFile`: a file's pose. */
+const rest = new Float64Array(POSE_VALUES)
+
+/** Whether `node` stands away from the pose of `graph`, the graph node it stands for: a number of
+ *  its pose is not its file's, or its matrix is not composed from them. */
+function movedFromFile(node: Object3D, graph: Object3D) {
+  if (!node.matrixAutoUpdate) return true
+  localPose(graph, rest)
+  const p = node.position.elements,
+    q = node.quaternion.elements,
+    s = node.scale.elements
+  for (let k = 0; k < 3; k++) if (p[k] !== rest[k] || s[k] !== rest[7 + k]) return true
+  for (let k = 0; k < 4; k++) if (q[k] !== rest[3 + k]) return true
+  return false
+}
+
 /**
- * Writes a moved scene node of a loaded model into its graph node; any other node is left.
- * The two chains have the same shape, so the local pose is copied as it stands; the engine reads
- * the write as it reads any host pose. A graph node whose matrix is its pose takes the matrix.
- * Its visibility is not written: the graph keeps its file's, which every placement shares, and
- * each placement reads its own nodes' (`placementHides`, `nodeRows.ts`).
+ * A scene node of a loaded model was written — moved, shown, hidden, its flags set —: a pose
+ * written away from its file's becomes its placement's own (`posePlacement`), the subtree of its
+ * graph node composed at the placement's next read; any other node is left. The graph is never
+ * written: it is the file's, every placement's rest. Its visibility, flags and switches stay on the
+ * node, which each placement's rows read (`placementHides`, `placedRows.ts`).
  */
 export function writeModelNode(node: Object3D) {
-  const graph = sources.get(node)
-  if (!graph) return
-  graph.position.set(node.position.x, node.position.y, node.position.z)
-  const { x, y, z, w } = node.quaternion
-  graph.quaternion.set(x, y, z, w)
-  graph.scale.set(node.scale.x, node.scale.y, node.scale.z)
-  graph.castShadow = node.castShadow
-  graph.castsShadowMaps = node.castsShadowMaps
-  graph.farField = node.farField
-  copyOffsetSwitches(graph, node)
-  if (!graph.matrixAutoUpdate) graph.matrix.fromArray(node._matrixElements)
+  const graph = sources.get(node),
+    owner = owners.get(node)
+  if (graph && owner) posePlacement(owner, owner.record, node, graph, movedFromFile)
 }
 
 /** The graph node the scene node `node` of a loaded model stands for (`modelNode`); none for any

@@ -11,7 +11,9 @@ import { customDepthWord } from '../../../../../sdk-core/src/contracts/customDep
 import type { SurfaceRow } from '../surfaceRow.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import {
+  holdsOffsetSwitches,
   offsetSwitchesOf,
+  type OffsetSwitches,
   type ShadowCacheInvalidation,
 } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 
@@ -85,8 +87,20 @@ const DEFAULT_OFFSET_ROW: RootOffsetRow = {
 
 const NO_NODE = {}
 
-/** The switches of an object, the defaults for none. */
-export const switchesOfObject = (node: Object3D | undefined) => offsetSwitchesOf(node ?? NO_NODE)
+/** An object a row draws that answers its switches itself (`placedSwitches`): a placement's object
+ *  of a compiled model's mesh, its node's switches and its model's where its node holds the
+ *  default (`session/world/models/placedRows.ts`); none while neither holds one. */
+type Answering = { readonly placedSwitches?: Readonly<OffsetSwitches> }
+
+/** The switches of an object — those it answers itself (`Answering`), else its own —, the defaults
+ *  for none. */
+export const switchesOfObject = (node: object | undefined) =>
+  (node as Answering | undefined)?.placedSwitches ?? offsetSwitchesOf(node ?? NO_NODE)
+
+/** Whether `node` holds a switch, or answers some (`Answering`): one that does not holds every
+ *  switch at its default. */
+export const objectHoldsSwitches = (node: object) =>
+  holdsOffsetSwitches(node) || !!(node as Answering).placedSwitches
 
 /** The row of an object: `node`'s switches (the defaults for none; `s` when the caller has read them), the centre of its
  *  bounds and what its surfaces ask (`facts`: the greatest offset, whether one always evaluates; none, it wears none). */

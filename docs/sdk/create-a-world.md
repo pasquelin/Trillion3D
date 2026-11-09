@@ -60,8 +60,14 @@ its rows hidden, its cells given back, its animations stopped, its rank the next
 the frames, captures and rays going on without it. A node of a placement's file hidden
 (`model.getObjectByName('Arm').visible = false`) hides what it and its subtree place — its meshes
 and the objects its cells hang under it, shadows and rays included — in that placement alone; a
-node its file hides is drawn in the placement whose page shows it. The HLOD stand-ins draw the
-placement as it was cooked, as Unreal's HLOD proxies do. Thousands of copies of a model are one
+node its file hides is drawn in the placement whose page shows it. Each placement owns its nodes'
+state, as an Unreal component owns its own over a read-only asset: a pose a clip, a page, a body or
+a ragdoll writes, `castShadow` and every switch (`maxDrawDistance`, `visibleInRayTracing`…) set on
+`model.getObjectByName('Cape')` reach that placement's rows and joint matrices alone; the file's
+graph is never written, its rest every placement's. A placement's own switches (`model.mobility`,
+`visibleInReflections`…) reach every row it draws where the node leaves them at their default.
+The HLOD stand-ins draw the placement as it was cooked, as Unreal's HLOD proxies do. Thousands of
+copies of a model are one
 object, `object.instances(model, { capacity })`, one row per copy and mesh rather than one
 placement each ([instanced meshes](canvas-camera-and-teardown/instanced-meshes.md)).
 

@@ -3,14 +3,10 @@
  * and its pose at rest, and the skins its meshes bend by — what Unreal's reference skeleton and a
  * skeletal mesh's inverse bind matrices say (`FReferenceSkeleton`, `RefBasesInvMatrix`).
  *
- * The graph its loader built is the only place a node's pose lives, and it is not the file's: a
- * node a page, a mixer or the physics moves writes its pose there (`writeModelNode`), for every
- * placement, since they share the graph. The rest is therefore kept apart, read off the graph
- * before anything can write it: when the record's first scene node is built (`holdRest`, from
- * `LoadedModel.getObjectByName` and the physics' `_nodeAt`), the only way a write reaches the
- * graph, or at the first ask of the skeleton, whichever comes first. A model never looked up and
- * never asked keeps nothing. The skins are read from the meshes, whose inverse bind matrices no
- * pose writes.
+ * The graph its loader built is its file's, read-only once loaded: each placement poses nodes of
+ * its own (`modelNodes.ts`, `placementPose.ts`), never the graph. The rest is read off the graph at
+ * the first ask of the skeleton (`holdRest`), once a record; a model never asked keeps nothing.
+ * The skins are read from the meshes, whose inverse bind matrices no pose writes.
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
@@ -65,8 +61,8 @@ const skeletons = new WeakMap<ModelRecord, ModelSkeleton>()
 /** Each record's bones by name, the first by rank for a name several bear (`boneRank`). */
 const ranksByName = new WeakMap<ModelRecord, ReadonlyMap<string, number>>()
 
-/** Keeps the pose of every node of `record`'s graph, once a record, before a write reaches it. */
-export function holdRest(record: ModelRecord) {
+/** Keeps the pose of every node of `record`'s graph, once a record. */
+function holdRest(record: ModelRecord) {
   if (rests.has(record)) return
   const nodes = record.scene.nodes ?? []
   const indexOf = sourceIndexOf(nodes)

@@ -1,4 +1,5 @@
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
+import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
@@ -17,9 +18,11 @@ import { placementHides } from './nodeRows.ts'
  * placement's row is under the object's world (`ModelMeshSource.write`) —, live while the object
  * is shown and the mesh is none it hides of its graph (`placementHides`: a node of its own hidden,
  * or one its file hides), its source the one the object's material dresses it in, and the copy
- * among the `count` drawn; casting as the mesh says, none while the object's `castShadow` is
- * `false`; drawn within the object's `maxDrawDistance`, else the mesh's own, tested per copy. The
- * world DAG's pose row of the copy is the object's world times the copy's matrix.
+ * among the `count` drawn, each row drawing the object the instances draw of the mesh
+ * (`placedRowOf`: its switches the object's where the mesh leaves one at its default); casting as
+ * that object says, none while the object's `castShadow` is `false`; drawn within the object's
+ * `maxDrawDistance`, else the mesh's own, tested per copy. The world DAG's pose row of the copy is
+ * the object's world times the copy's matrix.
  *
  * Where the session composes the rows (`../poses/poseLinks.ts`), each is linked at its local under
  * the object's world, its matrix the session's: a move of the object sends its world alone, a write
@@ -51,9 +54,11 @@ function sourceRows(
   shown: boolean,
   live: boolean,
 ) {
-  const { local, shown: meshShown, casting, distance } = source.copied(hides)
+  const { object, local, shown: meshShown, casting, distance } = source.copied(model, hides)
   const own = model.maxDrawDistance
   return {
+    source,
+    object,
     rows: source.rows,
     local,
     live: shown && live && meshShown,
@@ -66,7 +71,7 @@ function sourceRows(
  *  and `count` drawn: the count once every copy from it to `end` was written — parked —, else
  *  `end`, or past it to the last copy written drawn. */
 const drawnEndAfter = (end: number, count: number, from: number, last: number) =>
-  from <= count && last >= end - 1 ? count : Math.max(end, Math.min(last + 1, count))
+  from <= count && last >= end - 1 ? count : clampLowWins(last + 1, end, count)
 
 /**
  * The writer of `model`'s copies in every source of `draws`, shown as `shown` says, each source
@@ -109,6 +114,7 @@ export function instanceRowsWriter(
         multiplyMatrix4(local, copy, source.local as Float64Array)
         if (links) links.push({ rows: source.rows, index: row, local })
         const matrix = links ? null : multiplyMatrix4(composed, world, local)
+        source.source.draw(row, source.object)
         writePlacementRow(source.rows, row, matrix, source.live && drawn, source.casting)
         seatMaxDrawDistance(source.rows, row, source.max, true)
       }
@@ -122,11 +128,12 @@ export function instanceRowsWriter(
   }
 }
 
-/** Every row `model`'s run holds in `draws` parked, none read from it: the object destroyed. */
+/** Every row `model`'s run holds in `draws` parked, none read from it, each drawing the file's
+ *  mesh again: the object destroyed. */
 export function parkInstanceRows(draws: InstanceDraws, model: ModelInstances) {
   const first = placementIndex(model),
     end = first + placementRows(model)
-  for (const { rows } of draws.rowed) rows.live.fill(0, first, end)
+  for (const source of draws.rowed) source.forget(first, end)
   draws.world?.rows.live.fill(0, first, end)
   drawnEnds.delete(model)
 }

@@ -11,6 +11,7 @@ import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
 import { loadedModel } from './models/models.fixture.ts'
 import { placeModel, type LoadedModel } from './models/loadedModel.ts'
 import { ModelInstances } from './models/modelInstances.ts'
+import { placedRowOf } from './models/placedRows.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -126,6 +127,18 @@ test('a hit on a loaded model names the node of the placement that drew it, unde
   // A placement the scene holds no more: no node a page knows, no hit.
   assert.equal(await answerOf(drawn[0]!, 1, [loaded]), null)
   assert.equal(await answerOf(drawn[0]!, 7, both), null)
+})
+
+test('a hit on a row drawing a placement’s own object of a mesh names that placement’s node', async () => {
+  const { loaded, drawn } = loadedModel([{ meshes: 0 }])
+  drawn[0]!.name = 'Sphere033'
+  const again = placeModel(loaded),
+    node = again.getObjectByName('Sphere033')!
+  // The placement holds a node of its own: its row draws its own object of the mesh.
+  const own = placedRowOf(again, drawn[0]!)
+  assert.notEqual(own, drawn[0])
+  const hit = await answerOf(own as unknown as Object3D, 1, [loaded, again])
+  assert.equal(hit?.object, node, 'the node a page looks up')
 })
 
 test('a hit on a node of no loaded model names that node', async () => {

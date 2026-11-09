@@ -56,8 +56,12 @@ export type Declared = {
   written: number
 }
 
-const relativeInto = (out: Float64Array, parent: Object3D) =>
-  multiplyMatrix4(out, rootInverse, resolveCameraWorld(parent).worldMatrix)
+/** A core parent's world in the scene's frame as the placement poses it, none where it stands as
+ *  its file put it (`CellFrame.parentWorld`). */
+type ParentWorld = (parent: Object3D) => Float64Array | undefined
+
+const relativeInto = (out: Float64Array, parent: Object3D, posed?: ParentWorld) =>
+  multiplyMatrix4(out, rootInverse, posed?.(parent) ?? resolveCameraWorld(parent).worldMatrix)
 
 /** A core parent's frame: where it stands (`matrix`), where the file declared it, `back`, the
  *  declared frame's inverse — `null` when it is flat (a parent declared at scale 0): nothing then
@@ -97,6 +101,7 @@ function moveFrame(moved: {
 interface Boxes {
   root: Object3D
   parents: readonly Object3D[]
+  posed?: ParentWorld
   frames: Map<number, Frame>
   stretch: Map<number, Stretch>
   displaced: Displaced
@@ -120,7 +125,7 @@ const refreshBoxes = (b: Boxes) => {
   b.now++
   if (b.frames.size) invertMatrix4(rootInverse, resolveCameraWorld(b.root).worldMatrix)
   for (const [rank, frame] of b.frames) {
-    if (keepNumbers(frame.matrix, relativeInto(relative, b.parents[rank]))) continue
+    if (keepNumbers(frame.matrix, relativeInto(relative, b.parents[rank], b.posed))) continue
     b.moves++
     moveFrame({ rank, frame, now: b.now, stretch: b.stretch, displaced: b.displaced })
   }
@@ -168,7 +173,8 @@ const unionDeclared = (
 /**
  * The frames of the core parents of ranks `ranks` relative to `root`, the node their scene hangs
  * on; `parents[rank]` is the host node of each core rank, standing where the file declares it when
- * this is called. `refresh` reads the frames again. `around` gives the box of a page of the index,
+ * this is called; `posed`, where a placement poses one (`CellFrame.parentWorld`). `refresh` reads
+ * the frames again. `around` gives the box of a page of the index,
  * or of the bounds a cell streams by, where its parents stand, written again only when one of
  * those parents moved since, so a frame pays for the boxes it reads, never for every cell a moved
  * parent carries; `declaredUnion`, a cell's content boxed at the declared poses from its parents'
@@ -180,10 +186,12 @@ export function createCellBoxes(
   ranks: Iterable<number>,
   root: Object3D,
   parents: readonly Object3D[],
+  posed?: ParentWorld,
 ) {
   const b: Boxes = {
     root,
     parents,
+    posed,
     frames: new Map<number, Frame>(),
     stretch: new Map<number, Stretch>(),
     displaced: new Map() as Displaced,
