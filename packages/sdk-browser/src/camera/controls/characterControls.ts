@@ -9,6 +9,8 @@ import {
 import type { CharacterMode } from '../../../../sdk-core/src/collision/characterModes.ts'
 import { createBodySlot, definePhysics, trackCharacterKeys } from './characterInput.ts'
 import { createCharacterBuffers, updateCharacter, type CharacterRig } from './characterUpdate.ts'
+import { ARM_DEFAULTS, createCharacterArm, type CharacterArmSettings } from './characterArm.ts'
+import type { CharacterControlInput } from './characterGiven.ts'
 import type { CameraControlBase, ControlCamera } from './types.ts'
 
 /**
@@ -28,13 +30,23 @@ import type { CameraControlBase, ControlCamera } from './types.ts'
  *
  * The camera is the eye, `eyeHeight` above the feet, bobbing with the stride by `headBob` and
  * dipping on a landing by `landingDip` (`sdk-core/src/collision/characterEye.ts`); both ride on
- * the eye after the body's step and never move the body. A host that moves the camera itself
- * teleports the body there, at rest. A still character — grounded, no speed, no key, no dip left
- * — emits nothing, so the scene stays still.
+ * the eye after the body's step and never move the body. With `armLength` above 0 the camera
+ * stands on a spring arm behind the eye instead, seen from outside (`characterArm.ts`): the
+ * pointer turns the arm round the body, the keys walk where it looks. A host that moves the camera
+ * itself teleports the body's eye there, at rest, the camera on the eye or on the arm. A game hands
+ * the body its walk in place of the keys through `input` (`characterGiven.ts`). A still character —
+ * grounded, no speed, no key, no dip left, the arm at rest — emits nothing, so the scene stays still.
  */
-export interface CharacterCameraControls extends CameraControlBase, PersonHead, CharacterSettings {
+export interface CharacterCameraControls
+  extends CameraControlBase, PersonHead, CharacterSettings, CharacterArmSettings {
   /** The body's velocity in metres per second, live: `[x, y, z]`, y up. */
   readonly velocity: Readonly<Float64Array>
+  /** The feet where the last update drew the body, metres, live: `[x, y, z]`, where a model of
+   *  the character stands. */
+  readonly feet: Readonly<Float64Array>
+  /** What the game hands the body in place of the keys, read at each update; `null` (the default)
+   *  reads the keys. */
+  input: CharacterControlInput | null
   /** Whether the feet are on a floor. */
   readonly onGround: boolean
   /** How the body moves now: `walking`, `falling`, `swimming` or `flying`. */
@@ -65,10 +77,15 @@ export function createCharacterCameraControls(
     ...HUMAN_BODY,
     object: pose.object,
     ...HEAD_DEFAULTS,
+    ...ARM_DEFAULTS,
     onLand: null,
     onJump: null,
+    input: null,
     get velocity() {
       return slot.body.velocity
+    },
+    get feet() {
+      return buffers.feet
     },
     get onGround() {
       return slot.body.onGround
@@ -95,7 +112,9 @@ export function createCharacterCameraControls(
     onJump: () => api.onJump?.(),
   }
   const head = createHead(pose, surface, base, api)
-  const keys = trackCharacterKeys(surface, base, slot)
-  const rig: CharacterRig = { api, pose, slot, head, eye, keys, events, gate, ...buffers }
+  const keys = trackCharacterKeys(surface, base, slot, () => !api.input)
+  // An answer of the arm's sweep that moves the camera asks for a frame.
+  const arm = createCharacterArm(api, () => base.emit())
+  const rig: CharacterRig = { api, pose, slot, head, eye, keys, events, gate, arm, ...buffers }
   return api
 }

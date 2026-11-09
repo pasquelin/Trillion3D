@@ -295,8 +295,10 @@ triangle's glTF `material`), body on its shape.
 
 **Between steps.** A physics raycast or overlap reads the bodies where the last step left them and
 holds back no step, at any rate: a move written since waits for the frame's step, as the frame
-sends it. **Spring arm**: sweep a sphere back from the pivot each frame, in the camera channel,
-through the character, and stop the camera at the hit:
+sends it. **Spring arm**: the `'character'` controls carry one (`world.controls.armLength`,
+[Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#the-character-seen-from-outside));
+a page's own sweeps a sphere back from the pivot each frame, in the camera channel, through the
+character, and stops the camera at the hit:
 
 ```js
 const hit = await world.raycast(new Ray(pivot, back), {
@@ -315,7 +317,8 @@ Physics off: `PHYSICS_OFF`.
 ## The character
 
 `world.controls` `'character'`
-([Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)).
+([Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)):
+its keys, or a game's `input` in their place, and its camera at the eye or on a spring arm.
 
 ### Movement modes
 

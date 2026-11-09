@@ -189,6 +189,18 @@ export interface CharacterBody {
   place(x: number, y: number, z: number): void
   pressJump(): void
   advance(delta: number, input: CharacterInput, events?: CharacterEvents): Float64Array
+  /**
+   * Sweeps a sphere of `radius` from `from` to `to`, world points, in the camera channel and
+   * through the body's own capsule, against the world's bodies where the last step left them:
+   * `answer` hears the share of the way that is clear, 1 for all of it. A camera's spring arm asks
+   * it each frame; a body with no world to meet has none.
+   */
+  probe?(
+    from: ArrayLike<number>,
+    to: ArrayLike<number>,
+    radius: number,
+    answer: (clear: number) => void,
+  ): void
   /** Releases what the body holds outside the page. */
   dispose?(): void
 }

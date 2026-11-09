@@ -63,18 +63,26 @@ export function createPhysicsSession(
     ...{ touched: { id: budget.bodies, eye: null }, casts: new Map() },
     worker,
     tiles: createTileStreamer(writer, budget, bodies, invalidate, (error) => failed(error)),
-    character: createCharacterPort(link.send, link.at, () => gravity.y),
+    // The capsule is the slot past the page's bodies (`touched.id`); its sweeps go as the page's.
+    character: createCharacterPort(
+      link.send,
+      link.at,
+      () => gravity.y,
+      (query, answer) => controls.castTo(query, answer),
+      budget.bodies,
+    ),
     retire,
     started: ready.promise,
     onReady: () => ready.resolve(),
   }
   listenToWorker(parts)
+  const controls = createSessionControls(parts)
   return {
     stats: parts.stats,
     writer,
     /** The character's body in this session's worker, for `world.controls`. */
     characterBody: createPhysicsCharacter.bind(null, parts.character),
-    ...createSessionControls(parts),
+    ...controls,
     ...createSessionFrame(parts),
   }
 }

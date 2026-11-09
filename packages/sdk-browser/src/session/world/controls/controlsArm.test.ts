@@ -1,0 +1,138 @@
+// The character seen from outside: the camera on a spring arm behind its eye (`armLength`…).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
+import type { CharacterBody } from '../../../../../sdk-core/src/collision/characterSettings.ts'
+import { yawPitchQuaternion } from '../../../../../math/src/quaternion/quaternion.ts'
+import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
+import { worldControlsHandle } from './controlsHandle.ts'
+import { floorPhysics } from '../characterSource.fixture.ts'
+
+/** The human's eye height over its feet, metres. */
+const EYE = 1.52
+
+/** A sweep the arm asked: its two ends, its radius, and how to answer it. */
+type Asked = { from: number[]; to: number[]; radius: number; answer(clear: number): void }
+
+/** A character standing on the floor fixture at the origin, looking down −z, its redraws and its
+ *  arm's sweeps counted, and `live(seconds)` at 60 Hz. */
+function standing() {
+  const camera = new Camera('perspective')
+  camera.position.set(0, 3, 0)
+  const surface = fixtureSurface(400)
+  const asked: Asked[] = []
+  const probe: CharacterBody['probe'] = (from, to, radius, answer) =>
+    void asked.push({ from: Array.from(from), to: Array.from(to), radius, answer })
+  let redraws = 0
+  const controls = worldControlsHandle(
+    'character',
+    () => camera,
+    surface.element,
+    () => redraws++,
+    floorPhysics(true, probe),
+  )
+  const live = (seconds: number) => {
+    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) controls.update(1 / 60)
+  }
+  live(2)
+  return { camera, surface, controls, live, asked, redraws: () => redraws }
+}
+
+/** Numbers rounded to the micrometre. */
+const round = (values: ArrayLike<number>) =>
+  Array.from(values, (v) => Math.round(v * 1e6) / 1e6 + 0)
+const at = (camera: Camera) => round(camera.position.toArray())
+
+test('the arm stands the camera `armLength` behind the eye along the view; the head turns it round', () => {
+  const { camera, surface, controls, live } = standing()
+  controls.armCollision = false
+  controls.armLength = 4
+  live(1 / 60)
+  assert.deepEqual(at(camera), [0, EYE, 4])
+  assert.deepEqual(round(camera.quaternion.toArray()), [0, 0, 0, 1])
+  assert.deepEqual(round(camera.viewTarget.toArray()), [0, 0, -4], 'it frames the eye')
+  assert.deepEqual(round(controls.feet.toArray()), [0, 0, 0])
+  // A quarter turn to the left: the arm swings behind, the keys walk where it looks.
+  controls.lookSpeed = Math.PI / 200
+  fixtureDrag(surface, -100, 0)
+  live(1 / 60)
+  assert.deepEqual(at(camera), [4, EYE, 0])
+  surface.key('keydown', { code: 'KeyW' })
+  live(0.5)
+  assert.ok(
+    controls.feet.x < -2 && Math.abs(controls.feet.z) < 1e-6,
+    `walked to ${controls.feet.x}`,
+  )
+  controls.dispose()
+})
+
+test('`armOffset` moves the camera in the arm’s frame; `armPitch` holds the arm, the head kept', () => {
+  const { camera, controls, live } = standing()
+  controls.armCollision = false
+  controls.armLength = 4
+  controls.armOffset = [0.5, 0.25, 0]
+  live(1 / 60)
+  assert.deepEqual(at(camera), [0.5, EYE + 0.25, 4])
+  controls.armOffset = [0, 0, 0]
+  controls.armPitch = -Math.PI / 3
+  live(0.5)
+  const down = round(yawPitchQuaternion(new Float64Array(4), 0, -Math.PI / 3))
+  assert.deepEqual(round(camera.quaternion.toArray()), down)
+  assert.deepEqual(
+    at(camera),
+    round([0, EYE + 4 * Math.sin(Math.PI / 3), 4 * Math.cos(Math.PI / 3)]),
+  )
+  // The head was never turned by the arm's pitch: freed, the arm looks level again.
+  controls.armPitch = null
+  live(1 / 60)
+  assert.deepEqual(round(camera.quaternion.toArray()), [0, 0, 0, 1])
+  controls.dispose()
+})
+
+test('the pivot lags the eye by `armLagSpeed`, at most `armLagMaxDistance`, and comes to rest', () => {
+  const { camera, surface, controls, live, redraws } = standing()
+  Object.assign(controls, { armCollision: false, armLength: 3, armLagSpeed: 4 })
+  live(1 / 60)
+  surface.key('keydown', { code: 'KeyW' })
+  live(1)
+  const behind = () => camera.position.z - controls.feet.z - 3
+  assert.ok(behind() > 1, `walking at 6 m/s, the pivot trails ${behind()} m`)
+  controls.armLagMaxDistance = 0.2
+  live(0.1)
+  assert.ok(Math.abs(behind() - 0.2) < 1e-9, `held to 0.2 m: ${behind()}`)
+  surface.key('keyup', { code: 'KeyW' })
+  live(4)
+  assert.equal(behind(), 0, 'caught up')
+  const still = redraws()
+  live(1)
+  assert.equal(redraws(), still, 'at rest, no frame asked')
+  // A host's move of the camera teleports the eye there, the arm with it, no lag.
+  camera.position.set(10, EYE, 0)
+  live(1 / 60)
+  assert.deepEqual(at(camera), [10, EYE, 3])
+  controls.dispose()
+})
+
+test('with physics the arm sweeps from the eye to the camera and stops where the sweep is blocked', () => {
+  const { camera, controls, live, asked, redraws } = standing()
+  controls.armLength = 4
+  controls.armProbeRadius = 0.3
+  live(0.1)
+  assert.equal(asked.length, 1, 'one sweep at a time')
+  assert.deepEqual(
+    [round(asked[0].from), round(asked[0].to), asked[0].radius],
+    [[0, EYE, 0], [0, EYE, 4], 0.3],
+  )
+  assert.deepEqual(at(camera), [0, EYE, 4], 'no answer yet: the arm at its length')
+  const before = redraws()
+  asked[0].answer(0.25)
+  assert.equal(redraws(), before + 1, 'an answer that moves the camera asks for a frame')
+  live(1 / 60)
+  assert.deepEqual(at(camera), [0, EYE, 1])
+  assert.equal(asked.length, 2, 'answered, the next is asked')
+  controls.armCollision = false
+  live(1 / 60)
+  assert.deepEqual(at(camera), [0, EYE, 4])
+  assert.equal(asked.length, 2)
+  controls.dispose()
+})

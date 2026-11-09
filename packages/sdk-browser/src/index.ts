@@ -228,6 +228,8 @@ export type { FlyCameraControls } from './camera/controls/flyControls.ts'
 export type { FirstPersonCameraControls } from './camera/controls/firstPersonControls.ts'
 export type { HeadSettings, PersonHead } from './camera/controls/look.ts'
 export type { CharacterCameraControls } from './camera/controls/characterControls.ts'
+export type { CharacterArmSettings } from './camera/controls/characterArm.ts'
+export type { CharacterControlInput } from './camera/controls/characterGiven.ts'
 export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
 export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
 

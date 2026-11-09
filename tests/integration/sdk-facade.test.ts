@@ -185,9 +185,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // A scene written as glTF (`scene.exportGlb`, `scene.exportGltf`) names its results, options and
   // skips (GlbExport, GltfExport, GltfExportOptions, GltfSkipped, GltfSkipReason) and the document
   // it hands (GltfDocument, GltfNode, GltfPrimitive, GltfAccessor, GltfImage), browser only.
+  // The character's settings name its spring arm and the input a game hands it in place of the
+  // keys (CharacterArmSettings, CharacterControlInput), browser only.
   // The LLM kit is counted under its own entry (`trillion3d/llm`); it describes the structured
   // fields of a body and of an object for the forms that draw them (STRUCTURED_FIELDS_SCHEMA).
-  assert.equal(inventory.exports.length, 958)
+  assert.equal(inventory.exports.length, 960)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

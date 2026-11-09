@@ -60,6 +60,46 @@ world.controls.canCrouch = true
 world.controls.flying = true // the body flies; false lets it fall
 ```
 
+## The character's input
+
+`world.controls.input` (`CharacterControlInput`, `null` by default) is read at each update in place
+of the keys: W, Space and C are unheard while it is set, `null` hands them back. `forward`, `right`
+(a stick, along the head's yaw) and `wishX`, `wishZ` (along the world's axes, Unreal's
+`AddMovementInput`) add, cut to a length of 1; shorter is an analog walk (`minAnalogWalkSpeed`).
+`jump` jumps as it turns true and, held, keeps a `jumpMaxHoldTime` jump; `crouch` crouches; `up`
+rises or sinks in a fluid (else `jump` and `crouch` do). Setting one that asks anything wakes a
+still world; written in place, it is read at the next update (`controlsInput.test.ts`).
+
+```js
+const input = { forward: 0, right: 0, jump: false }
+world.controls.input = input
+world.beforeFrame(() => {
+  const pad = navigator.getGamepads()[0]
+  if (!pad) return
+  ;[input.right, input.forward] = [pad.axes[0], -pad.axes[1]]
+  input.jump = pad.buttons[0].pressed
+})
+```
+
+## The character seen from outside
+
+`armLength` above 0 (0, first person, by default) puts the camera on a spring arm behind the eye
+(Unreal's `SpringArm`): the pointer turns it round the body, the keys walk where it looks.
+`armOffset` (`[right, up, back]` m in the arm's frame) looks over a shoulder; `armPitch` (`null`:
+the head's) holds the arm's pitch, a top view (`lookSpeed = 0` holds its yaw too). With physics
+`armCollision` (true) sweeps a sphere of `armProbeRadius` (0.12 m) from the eye to the camera in the
+`camera` channel, through the body, and stops the camera where it is blocked, as the last sweep
+answered between two frames. `armLagSpeed` (0; Unreal's lag is 10) eases the pivot after the eye,
+at most `armLagMaxDistance` (0: no bound) behind. `world.controls.feet` reads where the body is
+drawn; a camera the page moves still puts the body's eye there (`controlsArm.test.ts`).
+
+```js
+world.controls = 'character'
+world.controls.armLength = 4 // third person
+world.controls.armLagSpeed = 10
+world.controls.armPitch = -Math.PI / 3 // or a top view
+```
+
 ## The character's gravity
 
 Gravity is `world.physics.gravity` times `world.controls.gravityScale` (1; 0 floats the body),
