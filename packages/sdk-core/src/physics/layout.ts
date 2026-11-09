@@ -4,6 +4,8 @@
  * event records the module writes back. Every word is 32 bits, read as `uint32` or `float32` in
  * place. A change to any layout below bumps `PHYSICS_LAYOUT_VERSION` and the module with it.
  */
+import { TAU } from '../../../math/src/constants.ts'
+
 export const PHYSICS_LAYOUT_VERSION = 23
 
 /** Command opcodes, the first word of each command. */
@@ -237,7 +239,7 @@ export const ADD_WORDS = 32
  *  fastest spin, then the first of the centre of mass offset's and the inertia scale's three. */
 export const ADD_AT = { maxAngularVelocity: 25, centerOfMassOffset: 26, inertiaScale: 29 } as const
 /** Fastest a body spins, rad/s, when it sets none: ten turns a second, Unreal's 3,600°/s. */
-export const MAX_ANGULAR_VELOCITY = 20 * Math.PI
+export const MAX_ANGULAR_VELOCITY = 10 * TAU
 export const LINEAR_DAMPING = 0.01
 export const ANGULAR_DAMPING = 0
 

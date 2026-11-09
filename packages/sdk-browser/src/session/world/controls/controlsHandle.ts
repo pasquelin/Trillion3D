@@ -6,15 +6,18 @@ import { CONTROL_SETTINGS, type ControlSetting, type Controller } from './contro
 import { controlSettingAccessors, type ControlSettings } from './controlsAccessors.ts'
 import type { CharacterSettings } from '../characterAccessors.ts'
 import { controlTargets, noVehicle, type CharacterSource } from './controlTargets.ts'
+import { givenMoves, type CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
 
 /** The controller in place and how it is steered: which kind, whether it listens. */
 type ControlState = { kind: WorldControls; enabled: boolean; current: Controller | null }
 
-/** Whether the controller in place moves on its own — cruising, a stick input held, a turn —
- *  and so is sent its first frame; the ones after follow from its own `change`. */
+/** Whether the controller in place moves on its own — cruising, a stick input held, a turn, a
+ *  character's input asking a walk, a jump or a crouch — and so is sent its first frame; the ones
+ *  after follow from its own `change`. */
 const wake = (state: ControlState, invalidate: () => void, live: Record<string, unknown>) => {
   const moving = live.autoForward === true || live.pitchInput || live.yawInput || live.rollInput
-  if (state.enabled && (moving || live.autoRotate)) invalidate()
+  const asked = givenMoves(live.input as CharacterControlInput | null | undefined)
+  if (state.enabled && (moving || asked || live.autoRotate)) invalidate()
 }
 
 /** The settings kept, handed on to the controller in place and to each one `kind` makes, and the
@@ -133,6 +136,12 @@ const characterReads = (state: ControlState) => ({
   get stride(): number {
     return (state.current as { stride?: number } | null)?.stride ?? 0
   },
+  /** Character only: where the last update drew the body's feet, a copy — the camera on an arm
+   *  is not the eye —; zero otherwise. */
+  get feet(): Vector3 {
+    const at = (state.current as { feet?: ArrayLike<number> } | null)?.feet
+    return at ? new Vector3(at[0], at[1], at[2]) : new Vector3()
+  },
 })
 
 /**
@@ -146,10 +155,10 @@ const characterReads = (state: ControlState) => ({
  * `movementSpeed` drives flight and first person, `lookSpeed` those two and the character,
  * `minPitch` and `maxPitch` first person and the character, the turn speeds, the stick inputs,
  * `inputResponse`, `autoForward` and `pointerLook` flight, `rotateSpeed` and `zoomSpeed` the pivot controllers, the body,
- * speeds, jump and hooks the character — so a page may set them before or after it picks its
+ * speeds, jump, hooks, spring arm (`arm…`) and `input` the character — so a page may set them before or after it picks its
  * controller. The character's body is Jolt's, in the world's physics, and meets the
  * simulation's bodies (`physics` below); until the physics runs it stands where it was put. A cruising flight or a turning orbit moves on every frame, so the
- * handle asks for the first one; a paused controller, or any other kind, leaves the scene
+ * handle asks for the first one, as for a character's `input` asking a walk; a paused controller, or any other kind, leaves the scene
  * still.
  */
 export function worldControlsHandle(

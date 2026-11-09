@@ -7,6 +7,8 @@ import { FLY_DEFAULTS } from '../../../camera/controls/flyControls.ts'
 import { PIVOT_DEFAULTS } from '../../../camera/controls/pivot.ts'
 import { ORBIT_DEFAULTS } from '../../../camera/controls/orbitControls.ts'
 import { HUMAN_BODY } from '../../../../../sdk-core/src/collision/characterSettings.ts'
+import { ARM_DEFAULTS } from '../../../camera/controls/characterArm.ts'
+import type { CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
 import type { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 import type { worldControls } from '../camera.ts'
 
@@ -18,8 +20,10 @@ export const CONTROL_SETTINGS = {
   ...HEAD_DEFAULTS,
   ...FLY_DEFAULTS,
   ...HUMAN_BODY,
+  ...ARM_DEFAULTS,
   onLand: null as ((impact: number) => void) | null,
   onJump: null as (() => void) | null,
+  input: null as CharacterControlInput | null,
 }
 export type ControlSetting = keyof typeof CONTROL_SETTINGS
 
