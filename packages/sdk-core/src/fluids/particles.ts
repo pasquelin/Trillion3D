@@ -1,18 +1,19 @@
 /**
- * The engine's particle pool, stepped on the GPU (`sdk-browser/src/particles/`): a fixed
- * capacity, a ring where emission writes the oldest slot, the image's records staged in one buffer
- * made at creation. Nothing is compacted or read back: a particle past its lifetime is dead, and
- * the GPU skips it. Positions are from the pool's origin, its emitter's place: ten kilometres out a
- * particle still moves by a fraction of a millimetre, which 32-bit world floats round away. The
- * step never reads the origin; drawing adds it back.
+ * The engine's particle pool, spawned and stepped on the GPU (`sdk-browser/src/particles/`): a
+ * fixed capacity, a ring where each birth takes the oldest slot. The processor counts births and
+ * time, never a particle: the GPU draws each newborn from the emitter's modules
+ * (`./particleModules.ts`) by a hash of its birth number and the seed, so one seed and one clock
+ * give one effect. Nothing is compacted or read back: a particle past its lifetime is dead, and
+ * the GPU skips it. A world-space pool's positions are from its anchor, the emitter's place when it
+ * was made — ten kilometres out a particle still moves by a fraction of a millimetre, which 32-bit
+ * world floats round away —; a local-space pool's from the emitter's place and turn now, so its
+ * particles move with it. The step never reads the origin; drawing adds it back.
  */
-import { GRAVITY_PRESETS } from '../physics/options.ts'
 import type { TranslucencyPass } from '../world/constants/index.ts'
-import { clamp } from '../../../math/src/scalar/reals.ts'
+import type { ParticleSpawn } from './emitter.ts'
 
-/** Floats of one particle and of one emission record, the same sixteen words: position from the
- *  origin then age, velocity then lifetime, half width and half height then rotation (and a word
- *  left at 0), colour and opacity at birth. A record's age is zero: the GPU copies it as it is. */
+/** Floats of one particle as the GPU keeps it: position then age, velocity then lifetime, half
+ *  width, half height, rotation and spin at birth, colour and opacity at birth. */
 export const PARTICLE_FLOATS = 16
 /** The largest pool the ring's 32-bit slot arithmetic holds; the device bounds it below that, by
  *  the storage buffer its state takes (the renderer refuses a pool past it, `PARTICLE_CAPACITY`). */
@@ -22,143 +23,115 @@ const MAX_STEP = 1 / 15
 
 /** How particles blend: `additive` light in any order (fire), `premultiplied` cover (smoke). */
 export const PARTICLE_BLENDS = ['additive', 'premultiplied'] as const
-/** How a pool's particles blend (`ParticlePoolSpec.blend`), one of `PARTICLE_BLENDS`. */
+/** How a pool's particles blend (`ParticleSpawn.blend`), one of `PARTICLE_BLENDS`. */
 export type ParticleBlend = (typeof PARTICLE_BLENDS)[number]
 
-/** How a pool is made; the capacity is fixed for its life. */
+/** How a pool is made; fixed for its life. */
 export interface ParticlePoolSpec {
-  /** Particles the pool holds, as many as the device's storage buffers hold; emission past it
-   *  overwrites the oldest. */
+  /** Particles the pool holds, as many as the device's storage buffers hold; births past it
+   *  overwrite the oldest. */
   capacity: number
-  /** Records one image may stage: a sixteenth of the capacity by default, 256 to capacity. */
+  /** Births one image may take: as many as the pool holds by default, 1 to `capacity`; a stalled
+   *  frame's rate past it is dropped (`dropped`). */
   emitPerFrame?: number
-  /** Metres per second squared on every live particle; gravity by default. */
-  acceleration?: readonly [number, number, number]
-  /** The emitter's place in the world, metres, fixed for the pool's life; the origin by default. */
-  origin?: readonly [number, number, number]
-  /** How the particles blend; `additive` by default. */
-  blend?: ParticleBlend
-  /** Linear colour and opacity of a particle born with none of its own (`ParticleLook`); a warm
-   *  white by default. */
-  color?: readonly [number, number, number, number]
-  /** Radius of a particle born with none of its own, metres; 0.1 by default. */
-  size?: number
-  /** What the colour and the opacity are multiplied by at death, from 1 at birth, linearly with
-   *  the age; `[1, 1, 1, 1]`, no change, by default. */
-  fade?: readonly [number, number, number, number]
-  /** Metres over which a particle fades before the surface behind it, along the view's depth; its
-   *  `size` by default. */
-  softness?: number
-  /** The pass of the image the pool is drawn in (`Material.translucencyPass`); after the depth of
-   *  field, apart from the scene, by default; `'afterMotionBlur'` lays it over the image after the
-   *  temporal anti-aliasing and the motion blur. */
-  translucencyPass?: TranslucencyPass
+  /** Where the particles live: `world`, left where they were born when the emitter moves; `local`,
+   *  carried with the emitter's place and turn. @defaultValue 'world' */
+  space?: 'world' | 'local'
 }
 
-/** What a particle is born with besides its motion, each left out for the pool's. */
-export interface ParticleLook {
-  /** Half width and half height of its sprite, metres: one number for both. */
-  size?: number | readonly [number, number]
-  /** Radians the sprite is turned clockwise on the screen. */
-  rotation?: number
-  /** Linear colour and opacity at birth. */
-  color?: readonly [number, number, number, number]
+/** One image's step: `count` births land from ring slot `first`, the first of them birth number
+ *  `born`, then live ones move `dt` s; `from` is where the emitter stood at the step before. */
+export type ParticleStep = {
+  first: number
+  count: number
+  dt: number
+  born: number
+  readonly from: Float64Array
 }
-
-/** One image's step: `count` records land from ring slot `first`, then live ones move `dt` s. */
-export type ParticleStep = { first: number; count: number; dt: number }
 
 export class ParticlePool {
   readonly capacity: number
   readonly emitPerFrame: number
-  readonly acceleration: Float32Array
-  /** The origin in double precision: emission subtracts it before rounding to 32 bits. */
+  readonly space: 'world' | 'local'
+  /** The emitter's place when the pool was made, in double precision: a world-space pool's
+   *  positions are from it. */
+  readonly anchor: Float64Array
+  /** The emitter's place now and its turn, a unit quaternion `x, y, z, w` (`setPlace`). */
   readonly origin: Float64Array
-  readonly blend: ParticleBlend
-  readonly color: Float32Array
-  readonly size: number
-  readonly fade: Float32Array
-  readonly softness: number
-  readonly translucencyPass: TranslucencyPass
-  /** The staged records, `emitPerFrame` of them, read by the renderer up to `step.count`. */
-  readonly staging: Float32Array<ArrayBuffer>
-  /** Records staged since creation, and those refused: the image's staging full, or the pool
-   *  `refused` by a renderer that cannot step it, which it then no longer asks frames for. */
+  readonly orientation = Float64Array.of(0, 0, 0, 1)
+  /** What its particles are born with and moved by, as the emitter resolved it (`ParticleEmitter`):
+   *  `revision` counts its changes, which the renderer reads its words again at. */
+  spawn: ResolvedSpawn
+  revision = 0
+  /** The seed every draw of a newborn hashes with its birth number. */
+  seed = 1
+  /** Births taken since creation, those refused — the image's births full, or the pool `refused`
+   *  by a renderer that cannot step it, which it then no longer asks frames for. */
   emitted = 0
   dropped = 0
   refused = false
-  private readonly step: ParticleStep = { first: 0, count: 0, dt: 0 }
+  /** Seconds the pool has stepped since creation: the drift of a field that moves with time. */
+  clock = 0
+  private readonly step: ParticleStep = {
+    first: 0,
+    count: 0,
+    dt: 0,
+    born: 0,
+    from: new Float64Array(3),
+  }
+  private readonly last = new Float64Array(3)
   private cursor = 0
   private staged = 0
   private pending = 0
   /** Seconds the longest-lived particle may have, one step over: the GPU's 32-bit age lags. */
   private liveFor = 0
 
-  constructor(spec: ParticlePoolSpec) {
-    const { capacity, emitPerFrame, acceleration, origin, blend = 'additive' } = spec,
-      { color = [1, 0.8, 0.5, 1], size = 0.1, softness = size, fade = [1, 1, 1, 1] } = spec
-    const perFrame = emitPerFrame ?? clamp(Math.floor(capacity / 16), 256, capacity)
+  constructor(spec: ParticlePoolSpec, spawn: ResolvedSpawn) {
+    const { capacity, emitPerFrame = capacity, space = 'world' } = spec
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY)
       throw new Error(`PARTICLE_CAPACITY: a pool holds 1 to ${MAX_CAPACITY} particles`)
-    if (!Number.isInteger(perFrame) || perFrame < 1 || perFrame > capacity)
-      throw new Error('PARTICLE_EMISSION: a pool stages 1 to `capacity` records a frame')
-    if (!PARTICLE_BLENDS.includes(blend))
-      throw new Error(`PARTICLE_BLEND: a pool blends as ${PARTICLE_BLENDS.join(' or ')}`)
-    if (!(size > 0) || !(softness > 0))
-      throw new Error('PARTICLE_SIZE: a particle has a positive size and softness')
-    if (![color, fade].every((four) => four.length === 4 && four.every(Number.isFinite)))
-      throw new Error('PARTICLE_COLOR: a colour is four finite numbers, linear RGB and opacity')
+    if (!Number.isInteger(emitPerFrame) || emitPerFrame < 1 || emitPerFrame > capacity)
+      throw new Error('PARTICLE_EMISSION: a pool takes 1 to `capacity` births a frame')
+    if (space !== 'world' && space !== 'local')
+      throw new Error("PARTICLE_SPACE: a pool's particles live in 'world' or 'local' space")
     this.capacity = capacity
-    this.emitPerFrame = perFrame
-    this.acceleration = Float32Array.from(acceleration ?? [0, -GRAVITY_PRESETS.earth, 0])
-    this.origin = Float64Array.from(origin ?? [0, 0, 0])
-    this.staging = new Float32Array(perFrame * PARTICLE_FLOATS)
-    this.blend = blend
-    this.color = Float32Array.from(color)
-    this.fade = Float32Array.from(fade)
-    this.size = size
-    this.softness = softness
-    this.translucencyPass = spec.translucencyPass ?? 'afterDepthOfField'
+    this.emitPerFrame = emitPerFrame
+    this.space = space
+    this.spawn = spawn
+    this.origin = Float64Array.from(spawn.origin)
+    this.anchor = Float64Array.from(spawn.origin)
+    this.last.set(this.origin)
+    this.orientation.set(spawn.orientation)
   }
 
-  /** Stages one particle at world position `x, y, z`, born at the next image, with its `look`
-   *  where it has one; false, and counted, when the image's staging is full. */
-  emit(
-    x: number,
-    y: number,
-    z: number,
-    vx: number,
-    vy: number,
-    vz: number,
-    lifetime: number,
-    look?: ParticleLook,
-  ) {
-    if (this.refused || this.staged === this.emitPerFrame) {
-      this.dropped++
-      return false
-    }
-    const at = this.staged++ * PARTICLE_FLOATS,
-      words = this.staging,
-      origin = this.origin
-    words[at] = x - origin[0]
-    words[at + 1] = y - origin[1]
-    words[at + 2] = z - origin[2]
-    words[at + 3] = 0
-    words[at + 4] = vx
-    words[at + 5] = vy
-    words[at + 6] = vz
-    words[at + 7] = lifetime
-    const size = look?.size ?? this.size
-    words[at + 8] = typeof size === 'number' ? size : size[0]
-    words[at + 9] = typeof size === 'number' ? size : size[1]
-    words[at + 10] = look?.rotation ?? 0
-    words.set(look?.color ?? this.color, at + 12)
-    this.liveFor = Math.max(this.liveFor, lifetime + MAX_STEP)
-    this.emitted++
-    return true
+  /** Takes the emitter's spawn as resolved anew: its place and turn, and every module. */
+  respawn(spawn: ResolvedSpawn) {
+    this.spawn = spawn
+    this.origin.set(spawn.origin)
+    this.orientation.set(spawn.orientation)
+    this.revision++
   }
 
-  /** Whether the next step changes anything: a record staged, or a particle still alive. An idle
+  /** Moves the emitter to `origin` and turns it to `orientation`, each where given: a world-space
+   *  pool's next births spread from where it stood, a local-space pool's particles go with it. */
+  place(origin?: ArrayLike<number>, orientation?: ArrayLike<number>) {
+    if (origin) this.origin.set(origin)
+    if (orientation) this.orientation.set(orientation)
+  }
+
+  /** Asks `count` births at the next image, as many as its births have room for; returns those
+   *  taken, the rest counted in `dropped`. */
+  birth(count: number) {
+    const taken = this.refused ? 0 : Math.min(count, this.emitPerFrame - this.staged)
+    this.dropped += count - taken
+    if (taken <= 0) return 0
+    this.staged += taken
+    this.emitted += taken
+    this.liveFor = Math.max(this.liveFor, this.spawn.lifetimeMost + MAX_STEP)
+    return taken
+  }
+
+  /** Whether the next step changes anything: a birth asked, or a particle still alive. An idle
    *  pool neither dispatches nor keeps the image from being held. */
   get moving() {
     return !this.refused && (this.staged > 0 || this.liveFor > 0)
@@ -170,18 +143,35 @@ export class ParticlePool {
     if (this.moving) this.pending += seconds
   }
 
-  /** The step of the image being encoded, always the same object: the staged records take the
-   *  ring's next slots, and the time advanced since the last step, clamped, is consumed; an idle
-   *  pool's step takes no time. */
+  /** The step of the image being encoded, always the same object: the births take the ring's next
+   *  slots, the time advanced since the last step, clamped, is consumed, and the place the emitter
+   *  stood at is the one it moves from; an idle pool's step takes no time. */
   flush(): Readonly<ParticleStep> {
     const step = this.step
     step.first = this.cursor
     step.count = this.staged
+    step.born = this.emitted - this.staged
     step.dt = Math.min(this.pending, MAX_STEP)
+    step.from.set(this.last)
+    this.last.set(this.origin)
     this.liveFor -= step.dt
+    this.clock += step.dt
     this.cursor = (this.cursor + this.staged) % this.capacity
     this.staged = 0
     this.pending = 0
     return step
   }
+}
+
+/** The emitter's spawn (`ParticleSpawn`) with what the pool and the renderer read at every image
+ *  resolved: its place, its turn, its acceleration, its blend, its softness, its pass, and the
+ *  longest a particle lives. */
+export interface ResolvedSpawn extends Readonly<ParticleSpawn> {
+  readonly origin: readonly [number, number, number]
+  readonly orientation: readonly [number, number, number, number]
+  readonly acceleration: readonly [number, number, number]
+  readonly blend: ParticleBlend
+  readonly softness: number
+  readonly translucencyPass: TranslucencyPass
+  readonly lifetimeMost: number
 }

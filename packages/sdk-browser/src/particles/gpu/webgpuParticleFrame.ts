@@ -45,9 +45,10 @@ export function askParticles(rt: WebgpuPagesRuntime, device: GPUDevice) {
     rt.gpu.particles = code.createWebgpuParticles(device, fail, rt.setup.clipping)
   }
   if (!drawsParticles(rt)) return
-  if (opensDisplayFilter(rt)) rt.gpu.particles.askRouted()
+  const pools = rt.context.particles
+  if (opensDisplayFilter(rt)) rt.gpu.particles.askRouted(pools)
   // The pools lay the holdout where only the layers' own blending asks it (`encodeAlphaHoldout`).
-  if (holdoutPassOn(rt) && !holdoutOn(rt)) rt.gpu.particles.askHoldout()
+  if (holdoutPassOn(rt) && !holdoutOn(rt)) rt.gpu.particles.askHoldout(pools)
 }
 
 /** Whether this image draws the world's pools: it has some, and shows beauty, its chain whole

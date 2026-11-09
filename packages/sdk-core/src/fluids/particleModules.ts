@@ -1,0 +1,195 @@
+/**
+ * The modules of a particle emitter (`ParticleEmitterSpec`), the stack of an effect's emitter as
+ * fields: where a particle is born (`shape`), what it is born with (`ParticleBirth`), how it changes
+ * over its life (`ParticleOverLife`), the forces on it (`ParticleForces`), what ends it
+ * (`killVolume`). A module left out costs no shader work: the GPU programs are compiled for
+ * the set of modules an emitter uses, and emitters of the same set share them. Every field can be
+ * changed while the emitter lives (`ParticleHandle.update`): what a particle is born with, from the
+ * next particle on; the rest, at once. Lengths are metres, times seconds, angles radians, colours
+ * linear RGB and opacity.
+ */
+
+/** A vector of three numbers: a place, a direction, a size or a velocity. */
+export type ParticleVector = readonly [number, number, number]
+/** Linear red, green and blue, then the opacity. */
+export type ParticleColor = readonly [number, number, number, number]
+/** A number, or the `[min, max]` range one is drawn from, uniformly. */
+export type ParticleRange = number | readonly [number, number]
+
+/** What every shape shares. */
+interface ShapeBase {
+  /** Where the shape's centre lies from the emitter, in the emitter's frame. @defaultValue [0, 0, 0] */
+  offset?: ParticleVector
+}
+/** Born at the emitter's place. */
+export interface ParticlePointShape extends ShapeBase {
+  kind: 'point'
+}
+/** Born inside a box, or on its faces. */
+export interface ParticleBoxShape extends ShapeBase {
+  kind: 'box'
+  /** Its full size along the emitter's axes. @defaultValue [1, 1, 1] */
+  size?: ParticleVector
+  /** Born on its six faces, each by its area, instead of inside. @defaultValue false */
+  surface?: boolean
+}
+/** Born inside a sphere, or on it. */
+export interface ParticleSphereShape extends ShapeBase {
+  kind: 'sphere'
+  /** @defaultValue 1 */
+  radius?: number
+  /** Born on the sphere instead of inside. @defaultValue false */
+  surface?: boolean
+}
+/** Born inside an upright cylinder about the emitter's up axis, or on its side. */
+export interface ParticleCylinderShape extends ShapeBase {
+  kind: 'cylinder'
+  /** @defaultValue 1 */
+  radius?: number
+  /** Its full height, centred on the offset. @defaultValue 1 */
+  height?: number
+  /** Born on its curved side instead of inside. @defaultValue false */
+  surface?: boolean
+}
+/** Born on a disc across the emitter's up axis, or on a ring of it. */
+export interface ParticleDiscShape extends ShapeBase {
+  kind: 'disc'
+  /** @defaultValue 1 */
+  radius?: number
+  /** The hole's radius: born between it and `radius`, by area; equal to it, on the circle alone.
+   *  @defaultValue 0 */
+  innerRadius?: number
+}
+/** Born on a mesh's surface, each triangle by its area. */
+export interface ParticleMeshShape extends ShapeBase {
+  kind: 'mesh'
+  /** Its vertices, three numbers each, in the emitter's frame. */
+  positions: ArrayLike<number>
+  /** Three vertex numbers a triangle; absent, every three vertices make one. */
+  indices?: ArrayLike<number>
+}
+/** Where a particle is born, in the emitter's frame (Niagara's Shape Location). */
+export type ParticleShape =
+  | ParticlePointShape
+  | ParticleBoxShape
+  | ParticleSphereShape
+  | ParticleCylinderShape
+  | ParticleDiscShape
+  | ParticleMeshShape
+
+/** A key of a curve over a particle's life: its value at `at`, the share of the life lived, 0 at
+ *  birth and 1 at death; linear between keys, held before the first and after the last. */
+export interface ParticleKey {
+  /** @defaultValue 0 */
+  at: number
+  /** @defaultValue 1 */
+  value: number
+}
+/** A key of the colour curve (`ParticleKey`). */
+export interface ParticleColorKey {
+  /** @defaultValue 0 */
+  at: number
+  /** @defaultValue [1, 1, 1, 1] */
+  color: ParticleColor
+}
+
+/** What a particle is born with besides its motion's direction and speed. */
+export interface ParticleBirth {
+  /** Where it is born; the emitter's place by default. */
+  shape?: ParticleShape
+  /** Half width of its sprite, drawn from the range. @defaultValue 0.1 */
+  size?: ParticleRange
+  /** Half height over half width. @defaultValue 1 */
+  aspect?: number
+  /** Its turn on the screen at birth, clockwise, drawn from the range. @defaultValue 0 */
+  rotation?: ParticleRange
+  /** Radians a second it turns by, drawn from the range. @defaultValue 0 */
+  spin?: ParticleRange
+  /** Its colour at birth: one, or two it is drawn between. @defaultValue [1, 0.8, 0.5, 1] */
+  color?: ParticleColor | readonly [ParticleColor, ParticleColor]
+  /** Metres a second along the shape's outward direction where it is born — from the centre for a
+   *  box, a sphere or a disc, from the axis for a cylinder, the face's normal for a mesh —, drawn
+   *  from the range, added to the cone's. @defaultValue 0 */
+  normalSpeed?: ParticleRange
+  /** Share of the emitter's own velocity a particle is born with. @defaultValue 0 */
+  inheritVelocity?: number
+}
+
+/** How a particle changes over its life, each curve a factor of what it was born with. */
+export interface ParticleOverLife {
+  /** Its colour and opacity multiplied, key by key; `fade` alone, without it. */
+  colorOverLife?: readonly ParticleColorKey[]
+  /** Its size multiplied. */
+  sizeOverLife?: readonly ParticleKey[]
+  /** Its spin multiplied. */
+  spinOverLife?: readonly ParticleKey[]
+  /** Its motion multiplied: 0 holds it where it is, 2 moves it twice as far. */
+  speedOverLife?: readonly ParticleKey[]
+}
+
+/** Air moving the particles, pulling their velocity toward its own. */
+export interface ParticleWind {
+  /** The air's velocity, in the world. @defaultValue [1, 0, 0] */
+  velocity?: ParticleVector
+  /** How fast a particle takes it: the share of the difference closed a second, as `drag`.
+   *  @defaultValue 1 */
+  resistance?: number
+}
+/** A swirling field: the curl of a noise, which moves particles in eddies without gathering them. */
+export interface ParticleCurlNoise {
+  /** Metres per second squared at its strongest. @defaultValue 1 */
+  strength?: number
+  /** Eddies a metre: their size is its inverse. @defaultValue 1 */
+  frequency?: number
+  /** Metres a second the field drifts by, in the world. @defaultValue [0, 0, 0] */
+  pan?: ParticleVector
+  /** Which field: another seed, other eddies. @defaultValue 0 */
+  seed?: number
+}
+/** A point particles fall toward. */
+export interface ParticleAttractor {
+  /** Its place from the emitter, in the emitter's frame. @defaultValue [0, 0, 0] */
+  position?: ParticleVector
+  /** Metres per second squared toward it; below 0, away. @defaultValue 1 */
+  strength?: number
+  /** Beyond it, no pull; 0 pulls at any distance. @defaultValue 0 */
+  radius?: number
+  /** The pull's fall to the radius: `(1 − distance / radius)` to this power. @defaultValue 0 */
+  falloff?: number
+  /** A particle nearer than this dies. @defaultValue 0 */
+  killRadius?: number
+}
+/** A whirl: particles turn about an axis. */
+export interface ParticleVortex {
+  /** The axis, in the emitter's frame. @defaultValue [0, 1, 0] */
+  axis?: ParticleVector
+  /** A point of the axis from the emitter, in the emitter's frame. @defaultValue [0, 0, 0] */
+  center?: ParticleVector
+  /** Radians a second about the axis, counterclockwise looking down it. @defaultValue 1 */
+  speed?: number
+  /** Metres per second squared toward the axis. @defaultValue 0 */
+  pull?: number
+}
+/** The forces on a live particle, besides its `acceleration`. */
+export interface ParticleForces {
+  /** The share of its velocity a particle loses a second, exactly integrated. @defaultValue 0 */
+  drag?: number
+  wind?: ParticleWind
+  curlNoise?: ParticleCurlNoise
+  attractor?: ParticleAttractor
+  vortex?: ParticleVortex
+}
+
+/** A volume a particle dies in. */
+export interface ParticleKillVolume {
+  /** @defaultValue 'box' */
+  kind?: 'box' | 'sphere'
+  /** Its centre from the emitter, in the emitter's frame. @defaultValue [0, 0, 0] */
+  center?: ParticleVector
+  /** A box's full size along the emitter's axes. @defaultValue [1, 1, 1] */
+  size?: ParticleVector
+  /** A sphere's radius. @defaultValue 1 */
+  radius?: number
+  /** Dies outside it instead. @defaultValue false */
+  invert?: boolean
+}

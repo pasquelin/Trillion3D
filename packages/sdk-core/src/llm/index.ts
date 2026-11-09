@@ -5,6 +5,7 @@ export { COMPILER_OPTIONS_SCHEMA } from './compilerOptionsSchema.ts'
 export { SKY_SCHEMA } from './skySchema.ts'
 export { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 export { CINE_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from './sequenceSchema.ts'
+export { PARTICLE_EMITTER_SCHEMA } from './particleEmitterSchema.ts'
 export { WORLD_SETTINGS_SCHEMA, type WorldSettingSchema } from './worldSettingsSchema.ts'
 export {
   MATERIAL_GRAPH_SCHEMA,

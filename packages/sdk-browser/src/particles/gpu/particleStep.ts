@@ -1,54 +1,82 @@
-// The particle step's pipelines (`webgpuParticles.ts`): the layouts of its groups and its three
-// entries compiled.
+// The particle step's pipelines (`webgpuParticles.ts`): the layouts of its groups, `bound` compiled
+// once, and `main` and `emit` compiled once a set of modules (`moduleSet.ts`) — the first pool of a
+// set starts its compile, every pool of that set steps with it once it lands.
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { buildComputeStage } from '../../gpu/core/computeStages.ts'
 import { computeBufferEntries } from '../../gpu/core/computeBindings.ts'
-import { particlesWgsl } from './particlesWgsl.ts'
+import { boundWgsl, stepWgsl } from './stepWgsl.ts'
+import type { StepModules } from './moduleSet.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
-/** The pipelines of the step's three entries (`particlesWgsl`). */
-export type StepPipelines = {
-  main: GPUComputePipeline
-  emit: GPUComputePipeline
-  bound: GPUComputePipeline
-}
+/** The pipelines of a set's two entries (`stepWgsl`). */
+export type StepPipelines = { main: GPUComputePipeline; emit: GPUComputePipeline }
 
-/** The step's buffers — its words, the staged records, the state and the partial windows —, and
- *  the bound's, which adds the window dispatch: the layouts of `main` and `emit`, and of `bound`. */
+/** The step's buffers — its words, the modules' words, the state, the partial windows, the curves'
+ *  table and a mesh shape's triangles —, and the bound's — its words, the state, the partials and
+ *  the window dispatch: the layouts of `main` and `emit`, and of `bound`. */
 export function stepLayouts(device: GPUDevice) {
-  const step: GPUBufferBindingType[] = ['uniform', 'read-only-storage', 'storage', 'storage']
   const layoutOf = (types: GPUBufferBindingType[]) =>
     device.createBindGroupLayout({ entries: computeBufferEntries(types) })
-  return { layout: layoutOf(step), boundLayout: layoutOf([...step, 'storage']) }
+  return {
+    layout: layoutOf([
+      'uniform',
+      'uniform',
+      'storage',
+      'storage',
+      'read-only-storage',
+      'read-only-storage',
+    ]),
+    boundLayout: layoutOf(['uniform', 'storage', 'storage', 'storage']),
+  }
 }
 
-/** The step's three pipelines, compiled off the thread: folded by subgroup where the device has
- *  them, through workgroup memory elsewhere. */
-export async function compileStep(
+/** The step's pipelines: `bound`'s once, and each set of modules' once, compiled off the thread —
+ *  folded by subgroup where the device has them, through workgroup memory elsewhere. `of` gives a
+ *  set's pipelines once they landed, nothing while they compile, `null` when they could not be made
+ *  (`fail` heard why); `bound` the same for `bound`. */
+export function createStepPipelines(
   device: GPUDevice,
-  layout: GPUBindGroupLayout,
-  boundLayout: GPUBindGroupLayout,
-): Promise<StepPipelines> {
+  layouts: ReturnType<typeof stepLayouts>,
+  fail: (error: unknown) => void,
+) {
   const { native, tag } = nativeOrPolyfill(gpuCapsOf(device), 'subgroups')
-  const module = await createCheckedShaderModule(
-    device,
-    particlesWgsl(native),
-    `PARTICLES (${tag})`,
-  )
-  const build = (entryPoint: string, bindGroupLayout: GPUBindGroupLayout) =>
-    buildComputeStage(
-      device,
-      [bindGroupLayout],
-      module,
-      entryPoint,
-      undefined,
-      `${PARTICLES_PASS} ${entryPoint} (${tag})`,
+  const build = async (
+    code: string,
+    name: string,
+    entries: string[],
+    layout: GPUBindGroupLayout,
+  ) => {
+    const module = await createCheckedShaderModule(device, code, `PARTICLES ${name} (${tag})`)
+    return Promise.all(
+      entries.map((entryPoint) =>
+        buildComputeStage(
+          device,
+          [layout],
+          module,
+          entryPoint,
+          undefined,
+          `${PARTICLES_PASS} ${entryPoint} ${name} (${tag})`,
+        ),
+      ),
     )
-  const [main, emit, bound] = await Promise.all([
-    build('main', layout),
-    build('emit', layout),
-    build('bound', boundLayout),
-  ])
-  return { main, emit, bound }
+  }
+  const sets = new Map<string, StepPipelines | null | undefined>()
+  let bound: GPUComputePipeline | null | undefined
+  build(boundWgsl(native), 'bound', ['bound'], layouts.boundLayout)
+    .then(([made]) => (bound = made))
+    .catch((error) => ((bound = null), fail(error)))
+  return {
+    bound: () => bound,
+    /** The pipelines of `modules`, whose key (`moduleKey`) is `key`. */
+    of(key: string, modules: StepModules) {
+      if (!sets.has(key)) {
+        sets.set(key, undefined)
+        build(stepWgsl(native, modules), `[${key}]`, ['main', 'emit'], layouts.layout)
+          .then(([main, emit]) => sets.set(key, { main, emit }))
+          .catch((error) => (sets.set(key, null), fail(error)))
+      }
+      return sets.get(key)
+    },
+  }
 }

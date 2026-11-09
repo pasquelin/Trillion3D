@@ -1,0 +1,55 @@
+// The modules an emitter's step and draw compile (`stepWgsl.ts`, `particlesWgsl.ts`): read from what
+// its spawn holds, so a module it does not use costs no shader work, and emitters of the same set
+// share one program — as Niagara compiles one script per emitter, from its stack.
+import type { ResolvedSpawn } from '../../../../sdk-core/src/fluids/particles.ts'
+import { rangeOf } from '../../../../sdk-core/src/fluids/emitter.ts'
+import type { ShapeKind } from './spawnWgsl.ts'
+
+/** The step's modules: the shape a newborn is drawn in, and each force or end it runs. */
+export interface StepModules {
+  shape: ShapeKind
+  /** A drag, or a wind it pulls toward: the exact exponential move. */
+  drag: boolean
+  curlNoise: boolean
+  attractor: boolean
+  vortex: boolean
+  /** The speed over life, read from the curves' table. */
+  speedCurve: boolean
+  killVolume: boolean
+}
+
+/** The draw's modules: the colour by its curve (else the `fade`), the size by its curve, and a turn
+ *  over the life — at the spin's rate, or by its curve. */
+export interface DrawModules {
+  colorCurve: boolean
+  sizeCurve: boolean
+  spin: 'none' | 'rate' | 'curve'
+}
+
+/** The step's modules of `spawn`. */
+export const stepModules = (spawn: ResolvedSpawn): StepModules => ({
+  shape: spawn.shape?.kind ?? 'point',
+  drag: (spawn.drag ?? 0) > 0 || !!spawn.wind,
+  curlNoise: !!spawn.curlNoise,
+  attractor: !!spawn.attractor,
+  vortex: !!spawn.vortex,
+  speedCurve: !!spawn.speedOverLife,
+  killVolume: !!spawn.killVolume,
+})
+
+/** The draw's modules of `spawn`. */
+export function drawModules(spawn: ResolvedSpawn): DrawModules {
+  const turns = rangeOf(spawn.spin ?? 0).some(Boolean)
+  return {
+    colorCurve: !!spawn.colorOverLife,
+    sizeCurve: !!spawn.sizeOverLife,
+    spin: !turns ? 'none' : spawn.spinOverLife ? 'curve' : 'rate',
+  }
+}
+
+/** One name a set of modules, the key its program is compiled and shared under. */
+export const moduleKey = (modules: StepModules | DrawModules) =>
+  Object.entries(modules)
+    .filter(([, on]) => on && on !== 'none')
+    .map(([name, on]) => (on === true ? name : `${name}:${on}`))
+    .join(' ')

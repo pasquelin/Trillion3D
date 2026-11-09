@@ -136,12 +136,30 @@ export type {
 } from '../../sdk-browser/src/physics/overlap.ts'
 export type { OverlapShape } from '../../sdk-browser/src/physics/raycast.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
-export type { ParticleBlend } from '../../sdk-core/src/fluids/particles.ts'
 export type {
-  ParticleEmitterSpec,
+  ParticleAttractor,
+  ParticleBirth,
+  ParticleBoxShape,
+  ParticleColor,
+  ParticleColorKey,
+  ParticleCurlNoise,
+  ParticleCylinderShape,
+  ParticleDiscShape,
+  ParticleForces,
+  ParticleKey,
+  ParticleKillVolume,
+  ParticleMeshShape,
+  ParticleOverLife,
+  ParticlePointShape,
   ParticleRange,
-  ParticleSpawn,
-} from '../../sdk-core/src/fluids/emitter.ts'
+  ParticleShape,
+  ParticleSphereShape,
+  ParticleVector,
+  ParticleVortex,
+  ParticleWind,
+} from '../../sdk-core/src/fluids/particleModules.ts'
+export type { ParticleBlend, ParticlePoolSpec } from '../../sdk-core/src/fluids/particles.ts'
+export type { ParticleEmitterSpec, ParticleSpawn } from '../../sdk-core/src/fluids/emitter.ts'
 export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
 export type { PhysicsStats } from '../../sdk-browser/src/physics/protocol.ts'

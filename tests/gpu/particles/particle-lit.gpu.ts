@@ -8,7 +8,7 @@
 // softness, half.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ParticlePool } from '../../../packages/sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../packages/sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticles } from '../../../packages/sdk-browser/src/particles/gpu/webgpuParticles.ts'
 import { saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { TRANSLUCENCY_CLEAR } from '../../../packages/sdk-browser/src/blend/translucency.ts'
@@ -61,11 +61,11 @@ async function drawLit(cases: Case[]) {
     device.createTexture({ size: [SIDE, SIDE], format, usage })
   const images: { lit: number[] }[] = []
   for (const { blend, depth } of cases) {
-    const pool = new ParticlePool({
+    const { pool } = new ParticleEmitter({
       ...{ capacity: 64, emitPerFrame: 1, acceleration: [0, 0, 0], blend, color: COLOR },
-      ...{ size: SIZE, softness: SOFTNESS },
+      ...{ size: SIZE, softness: SOFTNESS, speed: 0, lifetime: LIFETIME },
     })
-    pool.emit(0, 0, 0, 0, 0, 0, LIFETIME)
+    pool.birth(1)
     pool.advance(STEP)
     await untilCompiled(() => {
       const encoder = device.createCommandEncoder()

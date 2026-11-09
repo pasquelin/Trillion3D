@@ -5,7 +5,7 @@
 // engine (`liveResources.ts`), the engine's own ledger is read beside them.
 import { EffectChain } from '../../../packages/sdk-core/src/world/effect/chain.ts'
 import { Bloom } from '../../../packages/sdk-core/src/world/effect/bloom.ts'
-import { ParticlePool } from '../../../packages/sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../packages/sdk-core/src/fluids/emitter.ts'
 import { createGuideSet } from '../../../packages/sdk-browser/src/guides/guideSet.ts'
 import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import type { EngineContext } from '../../../packages/sdk-browser/src/session/engine/types.ts'
@@ -60,8 +60,16 @@ function effects() {
 }
 
 function particles() {
-  const pool = new ParticlePool({ capacity: 256, color: [1, 0.5, 0.25, 1], size: 0.2 })
-  for (let i = 0; i < 16; i++) pool.emit(i * 0.1 - 0.8, 0, 0.5, 0, 0.1, 0, 2)
+  const { pool } = new ParticleEmitter({
+    capacity: 256,
+    color: [1, 0.5, 0.25, 1],
+    size: 0.2,
+    origin: [0, 0, 0.5],
+    shape: { kind: 'box', size: [1.6, 0, 0] },
+    speed: 0.1,
+    lifetime: 2,
+  })
+  pool.birth(16)
   pool.advance(1 / 60)
   return [pool]
 }

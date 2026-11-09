@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
-import { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
 import type { TranslucencyPass } from '../../../../sdk-core/src/world/constants/index.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -29,8 +29,8 @@ function drawingPool(chain: EffectChain, passes: readonly TranslucencyPass[]) {
   const kit = fakeDevice()
   const rt = drawing(chain)
   const pools = passes.map((translucencyPass) => {
-    const pool = new ParticlePool({ capacity: 8, origin: [0, 0, -20], translucencyPass })
-    pool.emit(0, 0, -20, 0, 1, 0, 2)
+    const { pool } = new ParticleEmitter({ capacity: 8, origin: [0, 0, -20], translucencyPass })
+    pool.birth(1)
     pool.flush()
     return pool
   })
