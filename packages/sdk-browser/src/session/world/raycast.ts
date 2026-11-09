@@ -30,8 +30,9 @@ export type CanvasPoint = {
 
 /** What `world.raycast` may be told; every field is optional. */
 export interface RaycastOptions {
-  /** The objects tested, with their subtrees — a loaded model each placement alone —; unset, the
-   *  whole scene. */
+  /** The objects tested, with their subtrees — a loaded model each placement alone, a node of its
+   *  file (`getObjectByName`, `bone`) the rows it and its subtree place in that placement —;
+   *  unset, the whole scene. */
   objects?: readonly Object3D[]
   /** The objects passed by, with their subtrees, as `objects` names them; none by default. */
   skip?: readonly Object3D[]

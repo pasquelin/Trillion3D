@@ -97,6 +97,10 @@ export let placedWorld: (model: LoadedModel) => Float64Array
 export let placedNodeOf: (model: LoadedModel, node: Object3D, source?: number) => Object3D
 /** What `model` wears in its slots (`setMaterial`): what its world draws it in. */
 export let placementMaterials: (model: LoadedModel) => PlacementMaterials
+/** The scene node `model` built for each graph node a page, a clip or a body looked up, and for
+ *  their ancestors, by graph node (`nodeOf`): the nodes whose visibility this placement reads
+ *  (`nodeRows.ts`). Read only. */
+export let placedNodes: (model: LoadedModel) => ReadonlyMap<Object3D, Object3D>
 
 /**
  * A compiled model added to a scene like any other object: its pages stream by what the frame
@@ -186,6 +190,7 @@ export class LoadedModel extends Object3D {
   #dress = new PlacementMaterials(() => this._link?.content(this))
   static {
     placementMaterials = (model) => model.#dress
+    placedNodes = (model) => model.looked
     modelWorldRoots = (model) => model.#worldRoots
     keepWorldRoots = (model, roots) => {
       model.#worldRoots = roots

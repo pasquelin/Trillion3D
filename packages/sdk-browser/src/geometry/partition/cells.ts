@@ -462,10 +462,15 @@ export function createPartitionCells(
     },
     /** The placement is shown or hidden — its model and every node above it visible or not, as
      *  its world writes the model's own rows (`session/world/models/models.ts`): hidden, every
-     *  row it places is parked from the next frame on, its cells kept; shown, drawn again. */
-    show(shown: boolean) {
+     *  row it places is parked from the next frame on, its cells kept; shown, drawn again. `hides`,
+     *  when given, are the nodes of its scene it hides (`CellFrame.hides`): the rows hung under
+     *  one of them are parked from the next frame on, the others drawn. */
+    show(shown: boolean, hides?: ReadonlySet<Object3D>) {
       s.shown = shown
+      if (hides) frame.hides = hides
     },
+    /** The node a row of its cells hangs under (`parentOf`): what a node of its scene places. */
+    parentOf: rows.parentOf,
     /** The world roots its HLOD cells are drawn from: the cut's world cells serve those of the
      *  world DAG it packs, whose instance at this placement's pose draws them. */
     world: world as object | undefined,
