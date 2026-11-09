@@ -43,7 +43,8 @@ import { createCellDraws } from './cellDraws.ts'
 const NO_SOURCES = new Uint32Array(0)
 
 /** Row `row` of every link of `mesh` plays `track` of the scene's animation banks (-1: none), is
- *  drawn from `drawn` — a streamed core node's host meshes, by primitive —, from none when unset,
+ *  drawn from `drawn` — a streamed core node's host meshes, by primitive, as a placed model's
+ *  `objects` draw them —, from none when unset,
  *  is drawn at `distance` (none: at every distance), is a far-field row or not, and places an
  *  instance of an assembly whose root's group above each primitive is `parents` names, by
  *  primitive. The track column is made at the rows' capacity, every row -1, by the first row that
@@ -57,6 +58,7 @@ function seatRow(
   distance?: DrawDistance,
   farField = false,
   parents?: ReadonlyMap<number, RootParent>,
+  objects?: CellFrame['objects'],
 ) {
   mesh.links.forEach((link, at) => {
     const rows = link.placements!
@@ -65,8 +67,9 @@ function seatRow(
     seatDrawDistance(rows, row, distance)
     seatFarField(rows, row, farField)
     seatRootParent(rows, row, parents?.get(link.primitives ?? at))
-    const column = mesh.sources?.[at]
-    if (column) column[row] = drawn?.[at] ?? null
+    const column = mesh.sources?.[at],
+      source = drawn?.[at]
+    if (column) column[row] = source ? (objects?.object(source) ?? source) : null
   })
 }
 
@@ -102,6 +105,8 @@ const rowSource = (
 interface CellPlacements {
   root: Object3D
   parents: readonly Object3D[]
+  /** The frame its rows are written in: a placed model's world, poses and objects. */
+  frame: CellFrame
   meshes: ReadonlyMap<number, PlacedMesh>
   streamed: StreamedMeshes | undefined
   held: Map<number, Placement[]>
@@ -148,7 +153,8 @@ function seatNode(
   }
   // Before its flags are written: a row drawn from a source mesh is shown as that mesh is.
   const distance = drawDistanceAt(drawDistances, node)
-  seatRow(mesh, row, track, drawn, distance, farFields?.[node] === 1, instances.get(node))
+  const parents = instances.get(node)
+  seatRow(mesh, row, track, drawn, distance, farFields?.[node] === 1, parents, p.frame.objects)
   // One record for the row in every link: none is changed in place (`proxyCell` writes a copy).
   const cell = at(node)
   for (const link of mesh.links) setRowCell(link.placements!, row, cell)
@@ -254,6 +260,7 @@ function createCellState(
     parents,
     meshes,
     streamed,
+    frame,
     held: new Map<number, Placement[]>(),
     actors: new Map<number, Placement[]>(),
     touched,

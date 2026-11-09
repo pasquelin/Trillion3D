@@ -175,6 +175,9 @@ export const offsetSwitchesOf = (node: object): Readonly<OffsetSwitches> =>
 type SwitchNode = {
   readonly index: number
   readonly _link?: { shadow?(node: unknown): void } | null
+  /** Its rows read every switch of it through objects of their own, which their next write gives
+   *  them (a compiled model's placement): its first switch is told to its world as a row's is. */
+  readonly _rowsReadSwitches?: boolean
 }
 
 /** The switches that hold a value of their own, not counting the revision. */
@@ -323,15 +326,17 @@ const EXCLUSIVE = 'firstPerson and firstPersonWorldSpaceRepresentation exclude e
 
 /** Makes `next` the switches of `node`: refused if a first-person object would also be its own world-space representation; its revision and the
  *  count of edits move once, and its world hears it where a switch its row carries changed
- *  (`ROW_KEYS`). */
+ *  (`ROW_KEYS`), or where they are the first of a node whose rows read them all
+ *  (`_rowsReadSwitches`). */
 function commit(node: SwitchNode, next: OffsetSwitches) {
   if (next.firstPerson && next.worldSpaceRepresentation) throw new RangeError(EXCLUSIVE)
-  const before = offsetSwitchesOf(node)
+  const first = !held.has(node) && node._rowsReadSwitches === true,
+    before = offsetSwitchesOf(node)
   noteNodeWrite(node)
   next.revision++
   held.set(node, next)
   edits++
-  if (ROW_KEYS.some((key) => before[key] !== next[key])) node._link?.shadow?.(node)
+  if (first || ROW_KEYS.some((key) => before[key] !== next[key])) node._link?.shadow?.(node)
 }
 
 /** The refusal of `value` for the node's property `property`, thrown. */

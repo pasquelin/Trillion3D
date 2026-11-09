@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { LoadedModel, type ModelRecord } from './loadedModel.ts'
+import { placedMatrix } from './placementPose.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { Scene } from '../scene.ts'
 import { noModels } from './models.fixture.ts'
@@ -59,7 +60,7 @@ test('every named node of a compiled model is found by name, posed as its graph 
   assert.equal(model.getObjectByName('rotor')!.parent, model.getObjectByName('turbine'))
 })
 
-test('moving a node of a compiled model moves the graph node it is drawn from', () => {
+test('moving a node of a compiled model poses its placement, the graph left at its file’s', () => {
   const { model, turbine, rotor } = compiledModel()
   const scene = new Object3D()
   scene.add(model)
@@ -69,26 +70,32 @@ test('moving a node of a compiled model moves the graph node it is drawn from', 
   node.visible = false
   poses.moved(node)
   poses.apply(scene, new Map(), noModels(), () => {})
-  assert.equal(rotor.position.y, 5, 'the local pose is kept')
-  assert.ok(Math.abs(rotor.quaternion.z - Math.SQRT1_2) < 1e-12, 'the turn reached the graph')
+  const placed = placedMatrix(model, rotor)!
+  assert.deepEqual([placed[12], placed[13]], [10, 5], 'under the turbine, at its own place')
+  assert.ok(Math.abs(placed[0]) < 1e-12 && Math.abs(placed[1] - 1) < 1e-12, 'turned a quarter')
+  assert.deepEqual([rotor.position.y, rotor.quaternion.z], [5, 0], 'the graph is the file’s')
   // Its visibility is this placement's own (`placementHides`): the graph its placements share
   // keeps its file's, so another placement still draws its rotor.
   assert.equal(rotor.visible, true, 'the visibility stays the placement’s')
-  assert.deepEqual([turbine.position.x, turbine.quaternion.z], [10, 0], 'its parent is left')
+  assert.equal(placedMatrix(model, turbine), undefined, 'its parent stands at its file’s')
 })
 
-test('a node whose matrix is its pose is read from and written to its matrix', () => {
+test('a node whose matrix is its pose is read from its matrix, its move the placement’s', () => {
   const { model, rotor } = compiledModel()
   rotor.position.set(0, 0, 0)
   rotor.matrix.makeTranslation(0, 7, 0)
   rotor.matrixAutoUpdate = false
   const node = model.getObjectByName('rotor')!
   assert.equal(node.position.y, 7, 'the pose comes from the matrix')
-  node.position.x = 2
   const poses = createWorldPoses()
   poses.moved(node)
   poses.apply(model, new Map(), noModels(), () => {})
-  assert.deepEqual([rotor.matrix.elements[12], rotor.matrix.elements[13]], [2, 7])
+  assert.equal(placedMatrix(model, rotor), undefined, 'at its file’s pose: nothing of its own')
+  node.position.x = 2
+  poses.moved(node)
+  poses.apply(model, new Map(), noModels(), () => {})
+  assert.deepEqual([...placedMatrix(model, rotor)!.subarray(12, 14)], [12, 7], 'its own pose')
+  assert.deepEqual([rotor.matrix.elements[12], rotor.matrix.elements[13]], [0, 7], 'the file’s')
 })
 
 test('a pose is read into its place, from its fields or its matrix', () => {

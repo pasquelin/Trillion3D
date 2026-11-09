@@ -5,6 +5,7 @@ import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import {
   OBJECT_VIEW_BITS,
   objectBits,
+  objectHoldsSwitches,
   objectOffsetRow,
   switchesOfObject,
 } from '../../geometry/rows/page/offsetRow.ts'
@@ -13,10 +14,7 @@ import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { wpoProgramOf } from '../../materials/graph/wpoProgram.ts'
 import { rootSource } from '../../placement/hidden.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import {
-  holdsOffsetSwitches,
-  offsetSwitchEdits,
-} from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { MOBILITY_SHADOWLESS } from '../../lighting/shadows/mobilityBits.ts'
 import { markRootEntries } from './movedRoot.ts'
@@ -167,7 +165,7 @@ function readRoots(rt: WebgpuPagesRuntime) {
     const root = roots[rank]!,
       facts = factsOf(root.pages, epoch, rasters)
     const node = rootSource(root),
-      switches = node && holdsOffsetSwitches(node) ? switchesOfRoot(root, node) : undefined
+      switches = node && objectHoldsSwitches(node) ? switchesOfRoot(root, node) : undefined
     // A root that wears no offset is held only to be declared every image (`always`), or to carry the bits of its
     // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its lighting channels, what its
     // views see of it). A node that holds no switch has none of them.

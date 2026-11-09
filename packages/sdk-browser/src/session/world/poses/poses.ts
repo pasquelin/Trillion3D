@@ -207,8 +207,8 @@ function writeMovedNodes(state: PoseState, scene: Object3D, frame: PoseFrame) {
   for (let k = 0; k < moved.count; k++) {
     const node = moved.list[k]!
     if (!node._alive) continue
-    // A node of a loaded model is drawn from its graph node, which holds its local pose:
-    // each moved node is written there, its subtree follows in the graph.
+    // A node of a loaded model poses its placement (`placementPose.ts`), never the graph its
+    // placements share: its subtree follows at the placement's next read.
     writeModelNode(node)
     // A node of a model, not a model itself: the nearest model above it.
     const model = isModel(node) ? undefined : modelAbove(node)
@@ -217,7 +217,7 @@ function writeMovedNodes(state: PoseState, scene: Object3D, frame: PoseFrame) {
     if (shown === null) continue
     writeSubtree(state, node, shown, frame, node !== scene)
   }
-  // A model whose node moved is posed once, the node's write in its graph read by its rows.
+  // A model whose node moved is posed once, its rows reading the node's write in its pose.
   for (let k = 0; k < posed.count; k++) {
     const model = posed.list[k] as LoadedModel
     writeModel(state, frame, model, rootedUnder(model, scene, true), false)

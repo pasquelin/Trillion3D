@@ -5,7 +5,7 @@ import { cellRows, decodeCellFile } from './cellDecode.ts'
 import { createPartitionCells, type PartitionCells } from './cells.ts'
 import type { CellPrimeIo } from './cellsPrime.ts'
 import { paged, type CellRecord } from './paged.fixture.ts'
-import { placedMesh, type RowLink } from './rows.ts'
+import { placedMesh, type RowLink, type StreamedMeshes } from './rows.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { StreamPage } from '../streaming/types.ts'
 
@@ -27,13 +27,15 @@ const WORLD_RANGES = [2800, 2800, 5600]
 /** Two cells of one mesh, one near the origin and one 5 km away, each in a region page of its
  *  own; each hangs under a core node standing 10 m up, or under the scene root when its `far` or
  *  `near` is null. `drawn` are the host meshes of its two primitives; `ranges` the grids' loading
- *  ranges; `blocking` the ranks of the grids that block on slow streaming. */
+ *  ranges; `blocking` the ranks of the grids that block on slow streaming; `streamed`, when given,
+ *  the meshes the core node streams, which every node a cell places is drawn from. */
 export function world(
   far: number | null = 0,
   near: number | null = null,
   drawn: readonly Object3D[] = [],
   ranges: readonly number[] = WORLD_RANGES,
   blocking: readonly number[] = [],
+  streamed?: StreamedMeshes,
 ) {
   const node = (x: number, parent: number | null) => ({
     sourceNode: x.toString(16).padStart(8, '0'),
@@ -43,6 +45,7 @@ export function world(
     translation: [x, 1, 2],
     rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2],
     scale: [2, 2, 2],
+    ...(streamed && { source: true }),
   })
   const bodies: Record<string, unknown> = {
     'near.json': { version: 4, nodes: [node(1, near), node(3, near)] },
@@ -70,12 +73,16 @@ export function world(
     { meshes: 7, primitives: 0 },
     { meshes: 7, primitives: 1 },
   ]
+  const placed = placedMesh(links, drawn, streamed && [[], []])
+  // Its rows read their sources where its columns lie, as a prepared scene's (`placed.ts`).
+  links.forEach((link, at) => placed.sources && (link.placements!.sources = placed.sources[at]))
   const cells = createPartitionCells({
     partition,
     base: BASE,
     root,
     parents: [core],
-    meshes: new Map([[7, placedMesh(links, drawn)]]),
+    meshes: new Map([[7, placed]]),
+    streamed,
   })
   const bytes = (url: string) => {
     const name = url.split('/').at(-1)!

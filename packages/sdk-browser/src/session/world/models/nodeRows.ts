@@ -21,6 +21,7 @@ import type { RowsUnder } from '../../../api/query/types.ts'
 import { rowCell } from '../../../geometry/partition/rowCells.ts'
 import { graphNodeOf, shownRevision } from './modelNodes.ts'
 import { modelPartitions, placedNodes, type LoadedModel, type ModelRecord } from './loadedModel.ts'
+import { rowMesh } from './placedRows.ts'
 
 /** No graph node hidden: what a placement hides while every node it reads is shown. */
 const NONE: ReadonlySet<Object3D> = new Set<Object3D>()
@@ -37,7 +38,8 @@ function subtreeOf(graph: Object3D, into = new Set<Object3D>()) {
  *  O(1) a partition of the model (one at most). */
 export function rowAnchor(model: LoadedModel, at: PlacementOf): Object3D | undefined {
   const cell = rowCell(at.rows, at.index)
-  if (!cell) return at.rows.sources?.[at.index] ?? undefined
+  // The file's mesh its row draws, whatever object of it its placement draws (`rowMesh`).
+  if (!cell) return rowMesh(at.rows.sources?.[at.index]) ?? undefined
   for (const cells of modelPartitions(model)) {
     const parent = cells.parentOf(cell, at.index)
     if (parent) return parent

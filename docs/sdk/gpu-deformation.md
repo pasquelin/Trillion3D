@@ -28,11 +28,13 @@ world.invalidate()
 `model.skeleton` is the file's reference skeleton, one per manifest whatever the placements:
 `bones` lists each node the model holds by rank (`index`, the node list's), with the `name`
 `getObjectByName` finds it by, its `parent` rank (-1 at the top) and its rest `position`,
-`quaternion` and `scale`, as read before any clip, page or body moved it; `skins` gives each skin's
+`quaternion` and `scale`, its file's, which no clip, page or body writes; `skins` gives each skin's
 `joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends; `ragdoll` is the
 ragdoll its compile fitted to its skin, or `null` ([Ragdolls](../PHYSICS.md#ragdolls)).
 `model.bone(rank)` or `model.bone(name)` (the first of that name by rank) is the bone as this
-placement poses it, `null` for one the skeleton lacks: the socket, as Unreal attaches to a bone by
+placement poses it — each placement its own pose, joint matrices and morph weights, so two
+placements of one manifest play two clips or two ragdolls —, `null` for one the skeleton lacks:
+the socket, as Unreal attaches to a bone by
 name. The same object at every call, `getObjectByName`'s for a name the file gives once, it carries
 what a page adds under it with the animation (`model.bone('hand').add(sword)`); a pose is reset by
 writing the rest into it. `helper.skeleton(model, color?)` draws a line from each node to its

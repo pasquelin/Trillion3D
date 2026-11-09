@@ -7,6 +7,7 @@ import { createWorldRanks } from '../ranks.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { loadedModel } from './models.fixture.ts'
 import { placeModel } from './loadedModel.ts'
+import { writeModelNode } from './modelNodes.ts'
 import { eachRun } from '../poses/rowRuns.fixture.ts'
 
 test('each drawn mesh of a model is a source at one row, its ranks moved past the models before', () => {
@@ -125,4 +126,30 @@ test('a node hidden in one placement parks its meshes’ rows there alone, and t
   loaded.getObjectByName('arm')!.visible = true
   models.pose(loaded, true)
   assert.deepEqual(live(1), [1, 1], 'drawn again once shown')
+})
+
+test('a placement’s cells read its own poses of their core parents and its objects of streamed meshes', () => {
+  const models = createWorldModels(createWorldRanks())
+  type Posed = [unknown, number, (node: Object3D) => unknown, { object(mesh: object): object }]
+  const posed: Posed[] = []
+  const cells = {
+    pose: (...args: Posed) => void posed.push(args),
+    show() {},
+    placement: () => cells,
+  }
+  const { loaded, drawn, source } = loadedModel([{ meshes: 0 }], { partitions: [cells] })
+  const again = placeModel(loaded)
+  models.place(loaded)
+  models.place(again)
+  drawn[0].name = 'core'
+  const core = again.getObjectByName('core')!
+  core.position.set(0, 4, 0)
+  writeModelNode(core)
+  const [[, , mine, ours], [, rank, theirs, objects]] = posed
+  assert.equal(rank, 1)
+  assert.equal(mine(drawn[0]), undefined, 'the first placement’s core node at its file’s')
+  assert.equal((theirs(drawn[0]) as Float64Array)[13], 4, 'the second’s where it poses it')
+  assert.equal(source.position.y, 0)
+  assert.notEqual(objects.object(drawn[0]), drawn[0], 'its own object of a streamed mesh')
+  assert.notEqual(ours.object(drawn[0]), objects.object(drawn[0]), 'each placement its own')
 })

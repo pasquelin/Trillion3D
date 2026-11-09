@@ -19,7 +19,8 @@ import type { Seat } from './batches.ts'
 import type { ClusterRoot } from '../../geometry/selection/types.ts'
 import { createWorldModels } from './models/models.ts'
 import { loadedModel } from './models/models.fixture.ts'
-import { modelNode, writeModelNode } from './models/modelNodes.ts'
+import { writeModelNode } from './models/modelNodes.ts'
+import { placeModel } from './models/loadedModel.ts'
 import { createWorldRanks } from './ranks.ts'
 
 const box = () => object.mesh(geometry.box(1, 1, 1))
@@ -127,16 +128,22 @@ test('an instanced mesh’s instances are each drawn within its distance, a chan
     assert.deepEqual(rowDrawDistance({ rows, index }), { min: 0, max: 30, perInstance: true })
 })
 
-test('a loaded model’s node takes a draw distance into the rows of the mesh it stands for', () => {
+test('a loaded model’s node takes a draw distance into its placement’s row of the mesh alone', () => {
   const models = createWorldModels(createWorldRanks()),
     { loaded, drawn } = loadedModel([{ meshes: 0 }])
+  const other = placeModel(loaded)
   const draws = models.drawsOf(loaded)
-  const node = modelNode(drawn[0], {})
+  models.place(other)
+  drawn[0].name = 'mesh'
+  const node = loaded.getObjectByName('mesh')!
   node.maxDrawDistance = 60
   writeModelNode(node)
   models.pose(loaded, true)
+  models.pose(other, true)
   const { rows } = draws.rowed[0]
   assert.deepEqual(rowDrawDistance({ rows, index: 0 }), { min: 0, max: 60, perInstance: false })
+  assert.equal(rowDrawDistance({ rows, index: 1 }), undefined, 'the other placement’s is drawn')
+  assert.equal(drawn[0].maxDrawDistance, 0, 'the graph keeps its file’s')
 })
 
 test('the four switches are saved with the world, the defaults not written', async () => {

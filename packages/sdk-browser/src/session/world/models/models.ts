@@ -32,6 +32,8 @@ import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import type { WorldRanks } from '../ranks.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
 import { placementHides } from './nodeRows.ts'
+import { placedMatrix } from './placementPose.ts'
+import { streamedObjects } from './placedRows.ts'
 
 /** The rows that pose the world DAG a model holds: one per placement of its record, each its
  *  placement's world and whether it is shown — a root of the DAG per row, as a mesh source's
@@ -68,7 +70,8 @@ export type ModelDraws = {
   /** The sources a placement wears another material by (`ModelMeshSource.variant`), made since:
    *  a session opens with them beside `draws`, one running takes each as it is made. */
   readonly variants: readonly DrawSource[]
-  readonly rowed: readonly (DrawSource & WorldPose & { readonly local: ArrayLike<number> })[]
+  readonly rowed: readonly (DrawSource &
+    WorldPose & { localOf(model: LoadedModel): ArrayLike<number> })[]
   /** The poses of the world DAG the model holds, once the world draws it (`rootsOf`). */
   world?: WorldPose
 }
@@ -173,11 +176,20 @@ function placeRow(
   }
   placed.add(model)
   draws.rowsHeld = Math.max(draws.rowsHeld, needed, ...sources.map((s) => s.rows.capacity))
-  // Its partitions' scene hangs in this placement's world, which no node of theirs carries; its
-  // rows draw the objects of this placement's instance of the world DAG.
-  for (const cells of modelPartitions(model)) cells.pose(() => placedWorld(model), row)
+  // Its partitions' scene hangs in this placement's world, which no node of theirs carries, each
+  // core parent where this placement poses it; its rows draw the objects of this placement's
+  // instance of the world DAG.
+  const world = () => placedWorld(model),
+    parent = (node: Object3D) => placedMatrix(model, node),
+    objects = streamedObjects(model)
+  for (const cells of modelPartitions(model)) cells.pose(world, row, parent, objects)
   return undefined
 }
+
+/** The placement a row write is for (`ModelMeshSource.write`): one object, filled by each and
+ *  emptied after it. */
+const NOTHING_HIDDEN: ReadonlySet<Object3D> = new Set()
+const placing = { model: undefined as LoadedModel | undefined, hides: NOTHING_HIDDEN }
 
 /** The rows of a placed `model` written from its graph (`createWorldModels`'s `pose`). */
 function writePose(
@@ -202,10 +214,14 @@ function writePose(
     matrices = !composes
   composes?.(draws, row)
   // The nodes of its graph this placement hides — a hidden node of its own, and its subtree.
-  const hides = placementHides(model)
-  // Each mesh in the one source it is dressed by: its file's, or the variant it wears.
+  const hides = (placing.hides = placementHides(model))
+  placing.model = model
+  // Each mesh in the one source it is dressed by: its file's, or the variant it wears; each row
+  // posed, flagged and drawn as this placement holds it (`ModelMeshSource.write`).
   for (const source of draws.rowed)
-    source.write(row, world, shown && source.shows(dress), matrices, hides)
+    source.write(row, world, shown && source.shows(dress), matrices, placing)
+  placing.model = undefined
+  placing.hides = NOTHING_HIDDEN
   draws.world?.write(row, world, shown, matrices)
   // The rows its cells place are shown as these: parked by the cells' next frame while hidden.
   for (const cells of modelPartitions(model)) cells.show(shown, hides)

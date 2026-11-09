@@ -174,12 +174,14 @@ const takesOf = (s: CellsState): CellsState['takes'] => ({
 /** The state of a partition's cells: its index, its streaming, its rows and its HLOD cells. */
 function createState(inputs: Inputs, share: PartitionShare, self: object): CellsState {
   const { partition, base, root, parents, meshes, streamed, world } = inputs
-  const boxes = createCellBoxes(partition.parents, root, parents)
+  const frame: CellFrame = {}
+  const boxes = createCellBoxes(partition.parents, root, parents, (node) =>
+    frame.parentWorld?.(node),
+  )
   const index = createCellIndex(partition.pages, base, boxes)
   const streams = streamingParts(partition, world)
   const { streaming, source, slots, grids, pulls, pulled } = streams
   const holds = createCellHolds(world)
-  const frame: CellFrame = {}
   const rows = createCellPlacements(root, parents, meshes, frame, () => s.instance, streamed)
   /** The rows each HLOD cell's instanced actor places while loaded (`../hlod/hlodRows.ts`). */
   const actors = createActorRows(world, rows)
@@ -445,6 +447,26 @@ function cellsFlow(s: CellsState) {
 /** The decodes asked since the last call: a still camera is drawn again once one lands. */
 const decodesAsked = (s: CellsState) => [...s.pageDecodes.asked(), ...s.decodes.asked()]
 
+/** The cells' `pose`: the scene hangs in the world `world()` gives, its model's, the placement
+ *  `placed` of it (`placementIndex`): the rows are that world times their own, the camera is read
+ *  in the scene's frame through it, and the rows draw the objects of that instance of the world
+ *  DAG. `parent` gives a core parent's world in the scene's frame where that placement poses it
+ *  (`CellFrame.parentWorld`), `objects` its own objects of the streamed meshes its rows are drawn
+ *  from (`CellFrame.objects`). */
+const poser =
+  (s: CellsState) =>
+  (
+    world: () => Float64Array,
+    placed = 0,
+    parent?: CellFrame['parentWorld'],
+    objects?: CellFrame['objects'],
+  ) => {
+    s.frame.world = world
+    s.frame.parentWorld = parent
+    s.frame.objects = objects
+    s.instance = placed
+  }
+
 export function createPartitionCells(
   inputs: Inputs,
   share: PartitionShare = { needs: new Map(), admitted: new Map() },
@@ -453,14 +475,7 @@ export function createPartitionCells(
   const s = createState(inputs, share, {})
   const { frame, rows, index } = s
   const partitionCells = {
-    /** The scene hangs in the world `world()` gives, its model's, the placement `placed` of it
-     *  (`placementIndex`): the rows are that world times their own, the camera is read in the
-     *  scene's frame through it, and the rows draw the objects of that instance of the world
-     *  DAG. */
-    pose(world: () => Float64Array, placed = 0) {
-      frame.world = world
-      s.instance = placed
-    },
+    pose: poser(s),
     /** The placement is shown or hidden — its model and every node above it visible or not, as
      *  its world writes the model's own rows (`session/world/models/models.ts`): hidden, every
      *  row it places is parked from the next frame on, its cells kept; shown, drawn again. `hides`,

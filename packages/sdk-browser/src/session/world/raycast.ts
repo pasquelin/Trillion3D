@@ -15,6 +15,7 @@ import {
   type LoadedModel,
 } from './models/loadedModel.ts'
 import { isModelInstances } from './models/modelInstances.ts'
+import { rowMesh } from './models/placedRows.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
@@ -87,7 +88,9 @@ function topOf(node: Object3D) {
 function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection | null {
   const { placement, source, point, normal, distance, face } = hit
   const hlod = hit.hlod && { hlod: hit.hlod }
-  const graph = topOf(hit.object)
+  // The file's mesh a row of a placement draws, whatever object of it the placement draws.
+  const met = rowMesh(hit.object),
+    graph = topOf(met)
   let placed = false
   for (const model of models) {
     if (model.record.scene.source !== graph) continue
@@ -95,7 +98,7 @@ function placedHit(models: Iterable<LoadedModel>, hit: EngineHit): Intersection 
     if (copy >= 0 && copy < placementRows(model)) {
       if (isModelInstances(model))
         return { object: model, point, normal, distance, face, instanceId: copy, ...hlod }
-      const object = placedNodeOf(model, hit.object, source)
+      const object = placedNodeOf(model, met, source)
       return { object, point, normal, distance, face, ...hlod }
     }
     placed = true

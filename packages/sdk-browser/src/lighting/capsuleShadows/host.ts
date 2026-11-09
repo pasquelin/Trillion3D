@@ -8,11 +8,8 @@ import {
 } from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
 import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { Skeleton } from '../../../../sdk-core/src/world/animation/skeleton.ts'
-import {
-  holdsOffsetSwitches,
-  offsetSwitchesOf,
-  offsetSwitchEdits,
-} from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { objectHoldsSwitches, switchesOfObject } from '../../geometry/rows/page/offsetRow.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { rootSource } from '../../placement/hidden.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -128,8 +125,8 @@ function capsuleObjectsOf(rt: WebgpuPagesRuntime): readonly CapsuleObject[] {
   h.objects = []
   for (const root of roots) {
     const node = rootSource(root)
-    if (!node || !holdsOffsetSwitches(node)) continue
-    const s = offsetSwitchesOf(node)
+    if (!node || !objectHoldsSwitches(node)) continue
+    const s = switchesOfObject(node)
     // An object that casts an indirect shadow needs no capsule when its mesh has a distance field (`capsuleIndirectFactors`).
     if (!(s.castCapsuleDirectShadow && s.shadowCapsules.length) && !s.castCapsuleIndirectShadow)
       continue

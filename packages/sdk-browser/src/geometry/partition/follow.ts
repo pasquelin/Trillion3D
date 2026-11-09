@@ -28,6 +28,7 @@ import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { resolveCameraWorld } from '../../camera/world.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import type { PlacedMesh, RowLink, createTouchedRows } from './rows.ts'
@@ -52,6 +53,16 @@ type Composed = { slots: Map<Object3D, object>; pending: Map<Object3D, Placement
  */
 export type CellFrame = {
   world?: () => Float64Array
+  /** A core parent's world in the scene's frame where the placement poses it, none where it stands
+   *  as its file put it (`session/world/models/placementPose.ts`): a placed model's own pose. */
+  parentWorld?: (parent: Object3D) => Float64Array | undefined
+  /** A placed model's own object of each streamed core node's mesh, and the mesh of each such
+   *  object (`session/world/models/placedRows.ts`): what a row drawn from that mesh reads its skin
+   *  and weights from in that placement. Unset — a scene drawn alone —, the mesh itself. */
+  objects?: {
+    object(mesh: Mesh<object>): Mesh<object>
+    mesh(object: Mesh<object>): Mesh<object>
+  }
   /** Whether the rows draw nothing, whatever else says: the cells are loaded and not activated, or
    *  the placement they place is hidden. */
   hidden?: boolean
@@ -92,7 +103,7 @@ const rowShown = (frame: CellFrame, { mesh, row, parent }: Placement, at: number
   const { hides } = frame
   if (!hides) return sourceShown(mesh, at, row)
   const source = mesh.sources?.[at][row]
-  return !hides.has(parent) && !(source && hides.has(source))
+  return !hides.has(parent) && !(source && hides.has(frame.objects?.mesh(source) ?? source))
 }
 
 /** Whether a row of `mesh` drawn from a source mesh is shown otherwise than its flag says, the
@@ -159,9 +170,10 @@ interface Writes {
   opening: Set<Object3D>
 }
 
-/** The world of `parent` in the world the rows stand in: its own now, times the frame's. */
+/** The world of `parent` in the world the rows stand in: its own now — as the placement poses it
+ *  (`CellFrame.parentWorld`) —, times the frame's. */
 const worldOf = (w: Writes, parent: Object3D) => {
-  const own = resolveCameraWorld(parent).worldMatrix,
+  const own = w.frame.parentWorld?.(parent) ?? resolveCameraWorld(parent).worldMatrix,
     outer = w.frame.world?.()
   return outer ? multiplyMatrix4(w.slotWorld, outer, own) : own
 }

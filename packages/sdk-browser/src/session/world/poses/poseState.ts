@@ -62,8 +62,9 @@ export type PoseState = {
   instances: Map<Object3D, ChangedRuns | null>
   /** Each one's marks, kept from frame to frame: none made anew for an object written again. */
   instanceMarks: WeakMap<Object3D, ChangedRuns>
-  /** How each instanced mesh or model's instances the session composes cast when it was linked,
-   *  and the distance it was drawn within (`maxDrawDistance`): a flip of either writes it whole. */
+  /** How each instanced mesh, or what each loaded model's rows take of it (`rootCasting`), the
+   *  session composes cast when it was linked, and the distance it was drawn within
+   *  (`maxDrawDistance`): a flip of either writes it whole. */
   composedCasting: WeakMap<Object3D, number>
   composedDistance: WeakMap<Object3D, number>
 }

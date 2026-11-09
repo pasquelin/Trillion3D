@@ -11,7 +11,8 @@ import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import type { SceneLink } from '../../../../sdk-core/src/world/object/sceneLink.ts'
 import { createPlacementRows, growPlacementRows } from '../../placement/rows/rows.ts'
 import { createWorldPoses } from './poses/poses.ts'
-import { modelNode, writeModelNode } from './models/modelNodes.ts'
+import { writeModelNode } from './models/modelNodes.ts'
+import { placeModel } from './models/loadedModel.ts'
 import { createWorldModels } from './models/models.ts'
 import { loadedModel } from './models/models.fixture.ts'
 import { createWorldRanks } from './ranks.ts'
@@ -56,18 +57,25 @@ test("a mesh's castShadow reaches its world once per change, and its row carries
   assert.deepEqual([...rows.casting], [0, 0])
 })
 
-test("a model node's flags reach the rows of the mesh it stands for, and its graph", () => {
+test("a model node's flags reach its placement's rows of the mesh, the graph and others left", () => {
   const models = createWorldModels(createWorldRanks()),
     { loaded, drawn } = loadedModel([{ meshes: 0 }])
+  const other = placeModel(loaded)
   const draws = models.drawsOf(loaded)
-  const node = modelNode(drawn[0], {})
+  models.place(other)
+  drawn[0].name = 'mesh'
+  const node = loaded.getObjectByName('mesh')!
   assert.equal(node.castShadow, true, "a node copies the graph's flag")
   node.castShadow = false
   writeModelNode(node)
-  assert.equal(drawn[0].castShadow, false, 'written back into the graph')
+  assert.equal(drawn[0].castShadow, true, 'the graph keeps its file’s')
   models.pose(loaded, true)
-  assert.equal(draws.rowed[0].rows.casting[0], SHADOWLESS_ROOT)
-  assert.equal(modelNode(drawn[0], {}).castShadow, false, 'a node built later copies it')
+  models.pose(other, true)
+  const casting = () => [...draws.rowed[0].rows.casting.subarray(0, 2)]
+  assert.deepEqual(casting(), [SHADOWLESS_ROOT, 0], 'its placement’s row alone')
+  assert.equal(other.getObjectByName('mesh')!.castShadow, true, 'another node copies the file’s')
+  models.pose(other, true)
+  assert.deepEqual(casting(), [SHADOWLESS_ROOT, 0], 'the other placement posed again, still cast')
 })
 
 test('a saved scene keeps each flag, and one of version 1, whose flags were never read, is refused', async () => {
@@ -181,22 +189,25 @@ test('a mesh whose every primitive leaves the shadow maps casts none into them, 
   )
 })
 
-test("a model node's castsShadowMaps reaches its graph node and the rows of the mesh it stands for", () => {
+test("a model node's castsShadowMaps reaches its placement's rows of the mesh alone", () => {
   const models = createWorldModels(createWorldRanks()),
     { loaded, drawn } = loadedModel([{ meshes: 0 }])
+  const other = placeModel(loaded)
   const draws = models.drawsOf(loaded)
-  const node = modelNode(drawn[0], {})
+  models.place(other)
+  drawn[0].name = 'mesh'
+  const node = loaded.getObjectByName('mesh')!
   assert.equal(node.castsShadowMaps, true, "a node copies the graph's flag")
   node.castsShadowMaps = false
   writeModelNode(node)
-  assert.equal(drawn[0].castsShadowMaps, false, 'written back into the graph')
+  assert.equal(drawn[0].castsShadowMaps, true, 'the graph keeps its file’s')
   models.pose(loaded, true)
-  assert.equal(
-    draws.rowed[0].rows.casting[0],
-    SHADOWLESS_ROOT,
-    'a mesh of one primitive casts none into the maps: none at all',
+  models.pose(other, true)
+  assert.deepEqual(
+    [...draws.rowed[0].rows.casting.subarray(0, 2)],
+    [SHADOWLESS_ROOT, 0],
+    'a mesh of one primitive casts none into the maps: none at all, in that placement alone',
   )
-  assert.equal(modelNode(drawn[0], {}).castsShadowMaps, false, 'a node built later copies it')
 })
 
 test('a saved scene keeps a primitive that leaves the shadow maps, written only when it does', async () => {

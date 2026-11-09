@@ -1,5 +1,6 @@
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
+import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
@@ -14,19 +15,30 @@ import {
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import type { PageMesh } from '../../../geometry/pages/pageMesh.ts'
 import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
-import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import type { LoadedModel } from './loadedModel.ts'
+import { placedMatrix } from './placementPose.ts'
+import { placedRowOf, rowCasting, rowSwitches, type PlacedRow } from './placedRows.ts'
 
 /** A placement's world times a mesh's, made here before its row takes it. */
 const composed = new Float64Array(MATRIX_VALUES)
 
+/** What a placement's row of a source is written for: the placement, and the graph objects it
+ *  hides (`placementHides`). */
+type RowPlacement = {
+  readonly model: LoadedModel | undefined
+  readonly hides: ReadonlySet<Object3D>
+}
+
 /**
  * One drawn mesh of a loaded model, drawn at one row per placement of the model (`placeModel`): the
  * mechanism the cells' placed meshes use (`geometry/partition/rows.ts`). Row `k` is placement `k`'s
- * world times the mesh's world inside its graph, which stands in its own frame: the graph hangs
- * from no node of the world (`PlacementRows.local`); the mesh itself stays every row's animation
- * source (`rows.sources`), so its skeleton — whose bones stand in that frame too —, morph weights
- * and waves reach the deformation as a placed resource's do. Each row is a root of its own, cut at
- * its own distance; every row draws the same pages.
+ * world times the mesh's world inside its graph as that placement poses it (`localOf`), which
+ * stands in its own frame: the graph hangs from no node of the world (`PlacementRows.local`). Each
+ * row draws the object its placement draws of the mesh (`placedRowOf`, `rows.sources`): the file's
+ * mesh, or the placement's own — its flags, switches, weights, and its skeleton over the
+ * placement's bones, which stand in that frame too —, so the deformation reads each placement's
+ * skin and weights as a placed resource's. Each row is a root of its own, cut at its own distance;
+ * every row draws the same pages.
  *
  * A placement that wears another material in one of the model's slots draws the mesh from a
  * VARIANT of it (`variant`): the same mesh, primitive, pages and rows' shape, its own surface —
@@ -106,50 +118,71 @@ export class ModelMeshSource implements DrawSource {
     if (this.base) this.surface = surface
     else this.drawn.material = surface
   }
-  /** The mesh's world within its graph: the local matrix the model's composition links its row by. */
-  get local(): ArrayLike<number> {
-    return this.drawn.matrixWorld.elements
+  /** The mesh's world within its graph as `model`'s placement poses it (`placedMatrix`), its
+   *  file's where it does not: the local matrix the model's composition links its row by. */
+  localOf(model: LoadedModel): Float64Array {
+    return placedMatrix(model, this.drawn) ?? (this.drawn.matrixWorld.elements as Float64Array)
   }
   /** What every row of it a model's instances write carries, read once for all of them
-   *  (`modelInstanceRows.ts`): the mesh's world within its graph (`local`), whether it is shown —
-   *  none of `hides`, what the instances hide of their graph (`placementHides`) —, how it casts,
-   *  and the distance it is drawn within (0: none). */
-  copied(hides: ReadonlySet<Object3D>) {
+   *  (`modelInstanceRows.ts`): the object they draw (`placedRowOf`), the mesh's world within the
+   *  graph as they pose it (`localOf`), whether it is shown — none of `hides`, what the instances
+   *  hide of their graph (`placementHides`) —, how it casts, and the distance it is drawn within
+   *  (0: none). */
+  copied(model: LoadedModel, hides: ReadonlySet<Object3D>) {
     const { drawn } = this,
-      switches = offsetSwitchesOf(drawn)
+      object = placedRowOf(model, drawn),
+      switches = rowSwitches(object)
     return {
-      local: drawn.matrixWorld.elements,
+      object,
+      local: this.localOf(model),
       shown: !hides.has(drawn),
-      casting: nodeCasting(drawn, switches),
+      casting: rowCasting(object, switches),
       distance: switches.maxDrawDistance,
     }
   }
-  /** A larger buffer of `capacity` rows, each new one parked and drawn from the same mesh. */
+  /** A larger buffer of `capacity` rows: each row drawing the object it drew, each new one parked
+   *  and drawing the file's mesh. */
   grown(capacity: number) {
-    const rows = growPlacementRows(this.rows, capacity)
-    rows.sources = Array.from({ length: rows.capacity }, () => this.drawn)
+    const before = this.rows.sources,
+      rows = growPlacementRows(this.rows, capacity)
+    rows.sources = Array.from({ length: rows.capacity }, (_, k) => before?.[k] ?? this.drawn)
     return rows
   }
-  /** Writes row `row` from the mesh as its graph holds it: its placement's `world` times its own
-   *  — unless the session composes it (`matrices` false) —, whether it is shown — the placement
-   *  `shown`, the mesh none of `hides`, what that placement hides of its graph
-   *  (`placementHides`) —, whether it casts, and far, and the distance it is drawn within
-   *  (`seatMaxDrawDistance`). */
+  /** Row `row` draws `object` (`placedRowOf`), the file's mesh when none is given. */
+  draw(row: number, object: PlacedRow | Mesh<object> = this.drawn) {
+    const sources = this.rows.sources as (Mesh<object> | PlacedRow | null)[]
+    if (sources[row] !== object) sources[row] = object
+  }
+  /** Rows `from` to `to` (excluded) parked, each drawing the file's mesh again: their placement
+   *  is gone. */
+  forget(from: number, to: number) {
+    this.rows.live.fill(0, from, to)
+    ;(this.rows.sources as (Mesh<object> | null)[]).fill(this.drawn, from, to)
+  }
+  /** Writes row `row` from the mesh as `placed`'s placement poses it: its `world` times the
+   *  mesh's own (`localOf`) — unless the session composes it (`matrices` false) —, the object it
+   *  draws (`placedRowOf`), whether it is shown — the placement `shown`, the mesh none of what it
+   *  hides of its graph (`placementHides`) —, whether it casts, and far, and the distance it is
+   *  drawn within (`seatMaxDrawDistance`), as that object says. With no placement — one gone —,
+   *  its flags alone, the file's mesh drawn. */
   write(
     row: number,
     world: Float64Array | null,
     shown: boolean,
     matrices = true,
-    hides?: ReadonlySet<Object3D>,
+    placed?: RowPlacement,
   ) {
-    const { rows, drawn } = this
-    if (matrices && world)
-      rows.matrices.set(
-        multiplyMatrix4(composed, world, drawn.matrixWorld.elements),
-        row * MATRIX_VALUES,
-      )
-    const switches = offsetSwitchesOf(drawn)
-    writePlacementRow(rows, row, null, shown && !hides?.has(drawn), nodeCasting(drawn, switches))
+    const { rows, drawn } = this,
+      model = placed?.model,
+      object = model ? placedRowOf(model, drawn) : drawn
+    this.draw(row, object)
+    if (matrices && world) {
+      const local = model ? this.localOf(model) : (drawn.matrixWorld.elements as Float64Array)
+      rows.matrices.set(multiplyMatrix4(composed, world, local), row * MATRIX_VALUES)
+    }
+    const switches = rowSwitches(object)
+    const live = shown && !placed?.hides.has(drawn)
+    writePlacementRow(rows, row, null, live, rowCasting(object, switches))
     seatMaxDrawDistance(rows, row, switches.maxDrawDistance, false)
   }
 }

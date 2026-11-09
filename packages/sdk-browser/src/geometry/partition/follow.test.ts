@@ -97,6 +97,52 @@ test('the rows under a core parent follow its world on the GPU: the first rows a
   )
 })
 
+test('a placement that poses a core parent of its own moves the rows under it, the graph left', async () => {
+  const { cells, bytes, core } = world(0, null)
+  const frame = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+  const posed: { core?: Float64Array } = {}
+  // The model's placement poses the core node (`placementPose.ts`): its world in the scene's frame.
+  cells.pose(
+    () => frame,
+    0,
+    (parent) => (parent === core ? posed.core : undefined),
+  )
+  await opened(cells, bytes, false, between)
+  const calls: number[][] = []
+  const { port } = io(bytes)
+  port.compose = (_parent, world) => void calls.push(Array.from(world))
+  cells.frame(between, port, noBudget)
+  const heights = (from: number) =>
+    calls
+      .slice(from)
+      .map((world) => world[13])
+      .sort()
+  assert.deepEqual(heights(0), [0, 10], 'the root, the core node where its file put it')
+  const sent = calls.length
+  posed.core = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 30, 0, 1])
+  cells.frame(between, port, noBudget)
+  assert.deepEqual(heights(sent), [0, 30], 'the core node where the placement poses it')
+  assert.equal(core.position.y, 10, 'the graph’s node left as its file put it')
+})
+
+test('a row drawn from a placement’s own object of a streamed mesh is hidden as that mesh is', () => {
+  const [host, streamed] = [0, 1].map(() => object.mesh(geometry.box(1, 1, 1)))
+  // The placement's object of the streamed node's mesh (`CellFrame.objects`), and back.
+  const own = object.mesh(geometry.box(1, 1, 1))
+  const frame: CellFrame = {
+    hides: new Set<Object3D>([streamed]),
+    objects: { object: () => own, mesh: (drawn) => (drawn === own ? streamed : drawn) },
+  }
+  const writes = createPlacementWrites(createTouchedRows(), frame)
+  const mesh = placedMesh([{}], [host], [[own]])
+  writes.write({ mesh, row: 0, parent: object.group(), local: new Float64Array(16) })
+  assert.equal(mesh.links[0].placements!.live[0], 0, 'its mesh hidden in that placement: parked')
+  frame.hides = new Set()
+  writes.follow([mesh], [])
+  writes.write({ mesh, row: 0, parent: object.group(), local: new Float64Array(16) })
+  assert.equal(mesh.links[0].placements!.live[0], 1, 'shown again: drawn')
+})
+
 test('a frame move reaches every slot even when a row is linked before the next follow', () => {
   const host = object.mesh(geometry.box(1, 1, 1))
   const outer = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])

@@ -21,7 +21,7 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { graphSubtree, modelNode } from './modelNodes.ts'
 import { findNode } from '../../../scene/host/world/nameIndex.ts'
-import { boneRank, holdRest, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
+import { boneRank, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
 import {
   PlacementMaterials,
   recordSlots,
@@ -112,8 +112,9 @@ export let placedNodeOf: (model: LoadedModel, node: Object3D, source?: number) =
 /** What `model` wears in its slots (`setMaterial`): what its world draws it in. */
 export let placementMaterials: (model: LoadedModel) => PlacementMaterials
 /** The scene node `model` built for each graph node a page, a clip or a body looked up, and for
- *  their ancestors, by graph node (`nodeOf`): the nodes whose visibility this placement reads
- *  (`nodeRows.ts`). Read only. */
+ *  their ancestors, by graph node (`nodeOf`): the placement's own state of those nodes — their
+ *  pose (`placementPose.ts`), visibility (`nodeRows.ts`), flags, switches and weights
+ *  (`placedRows.ts`). Read only. */
 export let placedNodes: (model: LoadedModel) => ReadonlyMap<Object3D, Object3D>
 
 /**
@@ -125,6 +126,9 @@ export let placedNodes: (model: LoadedModel) => ReadonlyMap<Object3D, Object3D>
 export class LoadedModel extends Object3D {
   /** Always `true`: tells a loaded model apart from any other object. */
   readonly isLoadedModel = true as const
+  /** Always `true`: its rows read every switch of it through objects of their own
+   *  (`placedRows.ts`), so its first is told to its world. */
+  readonly _rowsReadSwitches = true as const
   /** The box the model fills, in its own frame. */
   readonly bounds: Box3
   /** Lights under the model — those the source file carried, as nodes: a page edits, moves or
@@ -137,9 +141,10 @@ export class LoadedModel extends Object3D {
   get animations(): Clip[] {
     return this.record.scene.clips ?? []
   }
-  /** Its file's nodes at rest — rank, name, parent, pose — and the skins its meshes bend by, as
-   *  read before anything moved them: what a pose resets to and a socket hangs from (`bone`,
-   *  which follows the animation). One for every placement of its record. */
+  /** Its file's nodes at rest — rank, name, parent, pose — and the skins its meshes bend by, read
+   *  from its file's graph, which no placement writes: what a pose resets to and a socket hangs
+   *  from (`bone`, which follows this placement's animation). One for every placement of its
+   *  record. */
   get skeleton(): ModelSkeleton {
     return modelSkeleton(this.record)
   }
@@ -292,16 +297,18 @@ export class LoadedModel extends Object3D {
   }
   /** The scene node standing for each graph node a page looked up, and for its ancestors. */
   private readonly looked = new Map<Object3D, Object3D>()
-  /** The scene node of `graph`, built with its missing ancestors on first ask (`modelNode`). */
+  /** The scene node of `graph`, built with its missing ancestors on first ask (`modelNode`): the
+   *  placement's own state of it. The first one makes its rows draw objects of its own
+   *  (`placedRows.ts`): its world writes them again at its next frame. */
   private nodeOf(graph: Object3D): Object3D {
     let node = this.looked.get(graph)
     if (node) return node
-    // Its pose may be written into the graph from now on: the file's is kept first.
-    holdRest(this.record)
+    const first = !this.looked.size
     node = modelNode(graph, this)
     this.looked.set(graph, node)
     if (graph === this.record.scene.source || !graph.parent) this._addFromFile(node)
     else this.nodeOf(graph.parent).add(node)
+    if (first) node._link?.pose(node)
     return node
   }
   /** The first node below with this name: the model, a node of its source file, then any other

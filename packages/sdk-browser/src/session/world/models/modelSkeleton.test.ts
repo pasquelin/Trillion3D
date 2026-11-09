@@ -83,14 +83,15 @@ function poseFrame(model: LoadedModel, ...nodes: Object3D[]) {
 const near = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && a.every((value, i) => Math.abs(value - b[i]) < 1e-12)
 
-test('a compiled model gives every node of its file at rest, whatever moved its graph since', () => {
+test('a compiled model gives every node of its file at rest, whatever moved its placement since', () => {
   const { model, spine } = character()
-  // A clip, a page or the physics turns the spine: the graph holds the turn, every placement's.
+  // A clip, a page or the physics turns the spine: the placement holds the turn, the graph its
+  // file's.
   const node = model.getObjectByName('spine')!
   node.quaternion.set(0, 0, 0, 1)
   node.position.set(0, 9, 0)
   poseFrame(model, node)
-  assert.deepEqual([spine.position.y, spine.quaternion.z], [9, 0], 'the graph is written')
+  assert.deepEqual(spine.position.y, 0.5, 'the graph is never written')
   const { bones } = model.skeleton
   assert.deepEqual(
     bones.map(({ index, name, parent }) => [index, name, parent]),
