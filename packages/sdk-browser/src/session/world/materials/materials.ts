@@ -6,6 +6,7 @@ import { surfaceVariant } from '../../../geometry/pages/surfaceVariant.ts'
 import { hostSurface, RANK_READINGS, type SurfaceReading } from './surface.ts'
 import { materialKey, repaint, repaintSurfaces, type Refresh } from '../repaint.ts'
 import { notDrawnOf } from './notDrawn.ts'
+import { domainNotDrawnOf } from './domainNotDrawn.ts'
 import { graphReadsVertexColor } from '../../../../../sdk-core/src/world/material/graph/vertexColorRead.ts'
 
 /** An entry of the table: the parameters as they were when the entry was made or repainted, the
@@ -76,9 +77,14 @@ export type RepaintedEntry = { entry: MaterialEntry } & Repaint
  * entry keeps its place under its new key and `takeRepainted` names it, for the session to rewrite
  * what reads it. `counts.duplicates` says how often the table folded one material onto an entry
  * another material had made. A parameter a material holds that no surface draws is told to
- * `notDrawn` by name, once a table (`notDrawn.ts`): the surface is drawn without it.
+ * `notDrawn` by name, once a table (`notDrawn.ts`): the surface is drawn without it. A material of a
+ * domain a mesh's surface does not draw is told to `domainNotDrawn`, once a domain
+ * (`domainNotDrawn.ts`): the surface is drawn as the default material.
  */
-export function createWorldMaterials(notDrawn: MaterialsState['notDrawn'] = () => {}) {
+export function createWorldMaterials(
+  notDrawn: MaterialsState['notDrawn'] = () => {},
+  domainNotDrawn: MaterialsState['domainNotDrawn'] = () => {},
+) {
   const state: MaterialsState = {
     entries: new Map(),
     sources: new Map(),
@@ -88,6 +94,7 @@ export function createWorldMaterials(notDrawn: MaterialsState['notDrawn'] = () =
     ids: 0,
     said: new Set(),
     notDrawn,
+    domainNotDrawn,
   }
   const { entries, sources, repainted } = state
   return {
@@ -147,15 +154,23 @@ export type MaterialsState = {
    *  the world's channel, each by name and why. */
   said: Set<string>
   notDrawn: (parameter: string, reason: string) => void
+  /** Whom a material of a domain no surface draws is said to (`domainNotDrawnOf`), its domain in
+   *  `said` once said. */
+  domainNotDrawn: (domain: string, reason: string) => void
 }
 
 /** Says each parameter `material` holds that no surface draws, once a table. */
-function sayNotDrawn({ said, notDrawn }: MaterialsState, material: Material) {
+function sayNotDrawn({ said, notDrawn, domainNotDrawn }: MaterialsState, material: Material) {
   for (const [parameter, reason] of notDrawnOf(material))
     if (!said.has(parameter)) {
       said.add(parameter)
       notDrawn(parameter, reason)
     }
+  const domain = domainNotDrawnOf(material)
+  if (domain && !said.has(`domain:${domain.domain}`)) {
+    said.add(`domain:${domain.domain}`)
+    domainNotDrawn(domain.domain, domain.reason)
+  }
 }
 
 /** The entry `material` resolves to: its own, repainted in place when it can be, or the one of

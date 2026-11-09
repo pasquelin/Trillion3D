@@ -18,6 +18,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import {
   noticeFolds,
   noticeNotDrawn,
+  noticeDomainNotDrawn,
   noticeOverrideNotDrawn,
   noticeRefused,
   type WorldNotices,
@@ -161,8 +162,9 @@ function newContentsState(
   clock: (() => number) | undefined,
 ): ContentsState {
   const cuts = createWorldCuts(notices),
-    materials = createWorldMaterials((parameter, reason) =>
-      noticeNotDrawn(notices, parameter, reason),
+    materials = createWorldMaterials(
+      (parameter, reason) => noticeNotDrawn(notices, parameter, reason),
+      (domain, reason) => noticeDomainNotDrawn(notices, domain, reason),
     ),
     poses = createWorldPoses()
   const ranks = createWorldRanks()

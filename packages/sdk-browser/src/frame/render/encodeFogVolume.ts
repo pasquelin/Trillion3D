@@ -12,6 +12,7 @@ import { clearFogInputs, fogInputsOf } from './fogInputs.ts'
 import { fogSettingsOf, sceneMedium, sceneShownFog } from './fogSettings.ts'
 import { fogHiddenIn, publishFogView } from './fogView.ts'
 import { skyLightFogOf, type SkyLightFog } from './skyLightFog.ts'
+import { noticeVolumesUnseen } from './volumeFogNotice.ts'
 
 /** What a view holds of the scene's fog beyond the light buffer: the volume's passes, made once a
  *  scene turns the volume on; the cubemap's texture, made for the picture the fog holds; what the
@@ -72,9 +73,11 @@ function startVolume(rt: WebgpuPagesRuntime, device: GPUDevice, held: FogVolumeS
 }
 
 /** Starts the volume's GPU work once a scene turns the volume on, at a frame's entry: the frames
- *  wait for its pipelines. A scene with none makes nothing, and reads no setting. */
+ *  wait for its pipelines. A scene with none makes nothing, and reads no setting; one that holds
+ *  volume objects its fog shows nowhere says so (`noticeVolumesUnseen`). */
 export function askFogVolume(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
+  noticeVolumesUnseen(rt)
   if (gpu.deferred && fogVolumeMedium(rt)) startVolume(rt, device, (gpu.fogVolume ??= newState()))
 }
 
