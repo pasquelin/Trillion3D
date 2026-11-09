@@ -25,6 +25,15 @@ export const isVolumeNode = (node: object): boolean => {
   return material instanceof Material && material.domain === 'volume'
 }
 
+/** A mesh wearing a material of the decal domain (`material.deferredDecal`): it draws no surface,
+ *  the box of its geometry is projected onto the surfaces it holds, an instanced one at each of its
+ *  placements. */
+export const isDecalNode = (node: object): boolean => {
+  if (!(node instanceof Mesh)) return false
+  const material = firstMaterial(node.material as object)
+  return material instanceof Material && material.domain === 'deferredDecal'
+}
+
 /** A mesh drawn at several placements. */
 export const isInstancedNode = (node: object): node is PageInstancedMesh =>
   node instanceof InstancedMesh

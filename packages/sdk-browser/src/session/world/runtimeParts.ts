@@ -5,6 +5,7 @@ import type { createRequestLoop } from './requestLoop.ts'
 import type { createWorldContents } from './contents.ts'
 import type { createWorldLights } from './lights.ts'
 import type { createWorldVolumes } from './volumes.ts'
+import type { createWorldDecals } from './decals.ts'
 import type { createWorldBackground } from './background.ts'
 import type { worldReopens } from './reopen.ts'
 import type { followPageCamera } from './camera.ts'
@@ -46,6 +47,7 @@ export type WorldRuntimeParts = {
   contents: ReturnType<typeof createWorldContents>
   lights: ReturnType<typeof createWorldLights>
   volumes: ReturnType<typeof createWorldVolumes>
+  decals: ReturnType<typeof createWorldDecals>
   background: ReturnType<typeof createWorldBackground>
   track: ReturnType<typeof worldReopens>
   /** The page leads the frames: the world follows the canvas's size before each. */
@@ -70,7 +72,7 @@ async function awaitResolved(parts: WorldRuntimeParts) {
 
 /** The session in place closed, and the plan the next one opens on taken from what the scene holds. */
 function closeForPlan(parts: WorldRuntimeParts) {
-  const { inputs, state, contents, lights, volumes, track } = parts
+  const { inputs, state, contents, lights, volumes, decals, track } = parts
   state.closed = 'its session is opening'
   // What was resolved since the last frame opens with this session, not with the next one.
   if (state.seatWanted) contents.seat()
@@ -83,6 +85,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
   plan.release()
   lights.reset()
   volumes.reset()
+  decals.reset()
   state.lightsChanged = true
   inputs.diagnostic.opening()
   return built
@@ -176,7 +179,7 @@ function seatContents(
 
 /** The change list, applied once before a frame: rows seated, poses written, lights stored. */
 export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
-  const { inputs, state, contents, lights, volumes, background, invalidate } = parts
+  const { inputs, state, contents, lights, volumes, decals, background, invalidate } = parts
   const { poses, cuts } = contents
   const uploads = vertexUploads(
     () => state.explorer,
@@ -221,6 +224,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
     }
     state.lightsChanged = false
     volumes.sync(session)
+    decals.sync(session)
     background.write(session)
   }
 }

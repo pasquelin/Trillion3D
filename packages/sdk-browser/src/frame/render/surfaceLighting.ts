@@ -89,6 +89,7 @@ import {
 } from '../../lighting/manyLightsSampled/frame.ts'
 import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { encodeViewOverrides, finishUncomposed } from './viewOverrides.ts'
+import { encodeDecalEmission, encodeDecals } from '../../decals/decalFrame.ts'
 
 /** The translucency lighting volume's compute pass, after the lit surfaces. */
 const volumeRun = new ComputeRun()
@@ -421,6 +422,8 @@ export function encodeSurfaceLighting(
     throw new Error('DEFERRED_UNAVAILABLE')
   // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
   beginCamera(rt, cam)
+  // The decals laid over the surfaces the resolve wrote, before any pass reads them (`decalFrame.ts`).
+  run.gpuDrawCalls += encodeDecals(rt, device, encoder, cam)
   const overrides = encodeViewOverrides(rt, device, encoder, gpu.surfaces)
   // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`volumetricLightmapVisualize`).
   encodeVolumetricLightmapVisualize(rt, device, encoder, cam)
@@ -456,6 +459,8 @@ export function encodeSurfaceLighting(
   // A path-traced view draws its own lit image: the lighting is set up all the same, and drawn first only where the tracer draws beside it (the wiper).
   const traced = preparePathTracing(rt, device, encoder, cam)
   lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)
+  // The decals' emissions, added to the lit surfaces.
+  run.gpuDrawCalls += encodeDecalEmission(rt, device, encoder)
   if (traced && gpu.depthView) traced.draw(gpu.hdrView, gpu.depthView)
   // The sky lit by rays, added to the lit image once the lights are on it (the reference composites it after the subsurface pass); the indirect pass cut the sky's diffuse for it.
   encodeSkyLightTraced(rt, device, encoder, cam)

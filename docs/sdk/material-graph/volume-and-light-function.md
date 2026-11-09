@@ -33,4 +33,10 @@ gives.
 ## A light function material on a mesh
 
 `material.lightFunction()` draws into the light function atlas alone. A mesh that wears one is drawn
-with the default material (white, unlit): it raises no error.
+with the default material (white, unlit): it raises no error, and the world says it once a domain on
+`material-domain-not-drawn` (a warning naming the domain and what draws it), as for a post-process
+material, or a volume or a decal past a mesh's first material.
+
+A scene that holds volume objects (meshes of `material.volume`, or `addFogVolume`) while its fog
+builds no volume (no height fog, no `heightFog.volumetric`, or the run's settings turning it off)
+says it on `volume-without-volumetric-fog`, once while it lasts.

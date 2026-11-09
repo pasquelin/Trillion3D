@@ -68,6 +68,7 @@ export const EVERY_IMAGE_TERMS = [
   'graphsAnimated',
   'blendGraphsAnimated',
   'fogVolumeAnimated',
+  'decals',
   'clouds',
   'skyCubemaps',
   'skyCaptureOwed',

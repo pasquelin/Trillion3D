@@ -13,6 +13,7 @@ import { createExplorerViewportApi } from './viewportApi.ts'
 import { createExplorerTelemetryApi } from './telemetryApi.ts'
 import { createExplorerLightApi } from './lightApi.ts'
 import { createExplorerFogVolumeApi } from './fogVolumeApi.ts'
+import { createExplorerDecalApi } from './decalApi.ts'
 import { createExplorerHeterogeneousVolumeApi } from './heterogeneousVolumeApi.ts'
 import { createExplorerLocalFogApi } from './localFogApi.ts'
 import { createExplorerReflectionCaptureApi } from './reflectionCaptureApi.ts'
@@ -52,6 +53,7 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
       imported: context.importedLightIds ?? [],
     }),
     ...createExplorerFogVolumeApi({ check, engine, store: context.sceneVolumes }),
+    ...createExplorerDecalApi({ check, engine, store: context.sceneDecals }),
     ...createExplorerHeterogeneousVolumeApi({
       ...{ check, engine },
       store: context.sceneHeterogeneousVolumes,

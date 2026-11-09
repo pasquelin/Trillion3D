@@ -22,6 +22,7 @@ import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/v
 import type { ReadLightmap } from '../../lighting/volumetricLightmap/fileLoad.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
+import type { SceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import type { SceneLocalFogStore } from '../../../../sdk-core/src/scene/localFog/store.ts'
 import type { SceneReflectionCaptureStore } from '../../../../sdk-core/src/scene/reflectionCapture/store.ts'
 import type { ScenePlanarReflectionStore } from '../../../../sdk-core/src/scene/planarReflection/store.ts'
@@ -347,6 +348,7 @@ export interface EngineContext extends SettingOptions {
   /** Reads the bricks of one of its streaming cells (`readVolumetricLightmap`); none for a lightmap with all its bricks in its layers. */
   readVolumetricLightmapCell?: ReadLightmap['readCell']
   sceneVolumes?: SceneFogVolumeStore // the objects voxelised into the fog's volume, shared likewise
+  sceneDecals?: SceneDecalStore // the decals projected onto the opaque surfaces, shared likewise
   sceneLocalFog?: SceneLocalFogStore // the local fog volumes, shared likewise
   sceneReflectionCapture?: SceneReflectionCaptureStore // the reflection captures, shared likewise
   scenePlanarReflection?: ScenePlanarReflectionStore // the planar reflections, shared likewise

@@ -36,7 +36,14 @@ Outputs are cast to their type (scalar repeated, longer vector cut, shorter zero
 An output the domain does not read is refused when wired (`INVALID_MATERIAL`). A light function
 refuses `worldPosition`, `cameraPosition`, `cameraVector`, `vertexNormal`, `pixelNormal` and
 `vertexColor` (`INVALID_MATERIAL`, naming the node); `objectPosition` is zero. The volume domain has
-no normal. `pixelNormal` cannot feed `normal`.
+no normal. `pixelNormal` cannot feed `normal`. The decal domain reads `baseColor`, `metallic`,
+`roughness`, `normal`, `emissive` and `opacity`, and refuses `vertexNormal`, `pixelNormal` and
+`vertexColor` (see "Decals").
+
+A blended surface's `blending` changes what it reads: `'alphaComposite'` what `'normal'` reads (its
+colour taken as already multiplied by its opacity), `'alphaHoldout'` its `opacity`,
+`worldPositionOffset` and `pixelDepthOffset` alone, the others not computed (the reference's
+`EBlendMode`).
 
 A lobe is on where its output is wired (`anisotropy`, `clearCoat`); the material's `anisotropy` and
 `clearcoat` are ignored under a graph.
