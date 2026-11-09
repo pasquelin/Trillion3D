@@ -8,7 +8,10 @@ consecutive frames turns dynamic itself (`geometry-dynamic`). A soft body's geom
 two soft bodies in one geometry are refused with `PHYSICS_FAILED`: give each its own
 (`geometry.clone()`).
 
-Culling reads `geometry.maxBounds` if declared, else a box from the first vertices
+`geometry.maxBounds`, if declared, is the box the vertices may move in and still be written in
+place; past it, the same pages are served again in a larger box, nothing cut. Without it, that box is
+the first vertices' grown by half their size. Culling never reads it: each page is bounded by its own
+vertices where they are, measured at each rewrite
 ([ENGINE.md](../../engine/dynamic-geometry.md#dynamic-geometry)). A frame sends at most
 `DYNAMIC_UPLOAD_BUDGET_BYTES` (4 MiB), every written buffer counted, reported as
 `metrics.dynamicUploadBytes`; a rewrite past it waits for the next frame, in order, never dropped.

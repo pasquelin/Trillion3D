@@ -128,6 +128,7 @@ export function createWorldCuts(notices?: WorldNotices) {
     readings: new WeakMap(),
     drawnBy: new Map(),
     superseded: new Set(),
+    refinedOf: new WeakMap(),
     pending: Promise.resolve(),
     counts,
     dynamic: createWorldDynamic(notices, counts),
@@ -181,6 +182,9 @@ type CutsState = {
   drawnBy: Map<Mesh, Cut>
   /** The resources their refinements replaced that a mesh or a session still reads. */
   superseded: Set<Cut>
+  /** Each superseded resource's refinement: let go with it when no mesh came to wear it — its
+   *  content cut anew before the reread landed (`release`). */
+  refinedOf: WeakMap<Cut, Cut>
   /** The refinements, one after another (`refine`, `behind`). */
   pending: Promise<unknown>
   counts: { duplicates: number; cuts: number }
@@ -193,6 +197,9 @@ function release(state: CutsState, cut: Cut) {
   cut.geometry.dispose()
   if (!state.superseded.delete(cut)) state.byKey.delete(cut.content ?? cut.key)
   state.dynamic.forget(cut)
+  // Its refinement, which no mesh wears nor session reads, goes with it.
+  const refined = state.refinedOf.get(cut)
+  if (refined) release(state, refined)
 }
 
 function leave(state: CutsState, mesh: Mesh) {
@@ -262,6 +269,7 @@ function refine(state: CutsState, first: Cut, pending: Promise<Cut | null>) {
       runtime,
     )
     state.superseded.add(first)
+    state.refinedOf.set(first, refined)
     state.byKey.set(first.key, Promise.resolve(refined))
     for (const mesh of first.users) state.reread(mesh)
     // A swap that fails is said, the chain left settled for the next refinement.

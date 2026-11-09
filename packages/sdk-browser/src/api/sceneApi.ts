@@ -77,12 +77,31 @@ function placementUpdates(check: () => void, engine: Engine) {
       check(),
       engine.growPlacements(from, to)
     ),
+    /** A dynamic geometry's lists were rewritten in place (#573); false when the engine cannot
+     *  take it, and only a new session will draw them. */
+    updateVertices: (...change: Parameters<Engine['updateVertices']>) => (
+      check(),
+      engine.updateVertices(...change)
+    ),
+    vertexBytes: (...change: Parameters<Engine['vertexBytes']>) => engine.vertexBytes(...change),
+  }
+}
+
+/** The sources a world joins to the session while it runs, and lets go of: a mesh's, a model's,
+ *  its world DAG's. */
+function sourceJoins(check: () => void, engine: Engine) {
+  return {
     /** A source the session was not opened with draws a primitive it holds (`Engine.addPlacements`). */
     addPlacements: (source: DrawSource, primitive: Primitive) => (
       check(),
       engine.addPlacements?.(source, primitive) ??
         Promise.resolve('the engine takes no source in place')
     ),
+    /** The last source of a primitive draws no more: its pages are let go
+     *  (`Engine.releasePlacements`); none on an engine that cannot, which keeps them till its close. */
+    releasePlacements:
+      engine.releasePlacements &&
+      ((source: DrawSource) => (check(), engine.releasePlacements!(source))),
     /** A model's manifest was read, its sources to join later (`Engine.foreseeManifest`): never
      *  refused — a session closed meanwhile asks nothing —, a model's read never failing on it. */
     foreseeManifest: (metadata: Pick<ClusterManifest, 'primitives'>) =>
@@ -102,13 +121,6 @@ function placementUpdates(check: () => void, engine: Engine) {
       check(),
       engine.addWorldRoots?.(roots) ?? Promise.resolve(undefined)
     ),
-    /** A dynamic geometry's lists were rewritten in place (#573); false when the engine cannot
-     *  take it, and only a new session will draw them. */
-    updateVertices: (...change: Parameters<Engine['updateVertices']>) => (
-      check(),
-      engine.updateVertices(...change)
-    ),
-    vertexBytes: (...change: Parameters<Engine['vertexBytes']>) => engine.vertexBytes(...change),
   }
 }
 
@@ -148,6 +160,7 @@ export function createExplorerSceneApi(inputs: Inputs) {
       return engine.setMemoryBudgets(budgets)
     },
     ...placementUpdates(check, engine),
+    ...sourceJoins(check, engine),
     ...partitionJoins(check, inputs.partitionsJoin),
     /** Bounced light on or off in the session, at the next frame. */
     setBounce(on: boolean) {

@@ -38,6 +38,7 @@ import {
 } from '../../placement/append/webgpuAppend.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { addWebgpuWorldRoots } from '../../placement/append/webgpuAppendWorld.ts'
+import { releaseWebgpuPlacements } from '../../placement/append/webgpuRelease.ts'
 import { setWebgpuClearColor } from '../io/clearColor.ts'
 import * as materials from '../io/refreshMaterials.ts'
 import { installGpuDeviceLedger, gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
@@ -131,6 +132,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     wearSurface: (assignment) => materials.wearWebgpuSurface(rt, assignment),
     setMemoryBudgets: (budgets) => setWebgpuMemoryBudgets(rt, budgets),
     addPlacements: (source, primitive) => addWebgpuPlacements(rt, source, primitive),
+    releasePlacements: (source) => releaseWebgpuPlacements(rt, source),
     foreseeManifest: (metadata) => foreseeWebgpuManifest(rt, metadata),
     addTextureCaches: (caches) => rt.context.textureCaches.add(...caches),
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),

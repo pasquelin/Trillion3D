@@ -157,3 +157,26 @@ export async function runEditedOnce() {
     })
   return { cases }
 }
+
+/** A static chunk cut again `recuts` times, each settled: the pages the session holds resident
+ *  after each (`FrameMetrics.residentPages`), and its red pixels, the chunk drawn whole each time. */
+export async function runRecutsHeld(recuts = 10) {
+  const { world, close } = open()
+  try {
+    await world.ready
+    floor(world)
+    const shape = chunk(world, false)
+    let digest = await frame(world)
+    const resident: number[] = [],
+      reds: number[] = []
+    for (let recut = 0; recut < recuts; recut++) {
+      dab(shape, recut * 2)
+      digest = await changed(world, digest)
+      resident.push(lastFrameOf(world)?.residentPages ?? -1)
+      reds.push(redOf(await imageOf(world)))
+    }
+    return { resident, reds, sessions: world.diagnostic.sessions }
+  } finally {
+    close()
+  }
+}
