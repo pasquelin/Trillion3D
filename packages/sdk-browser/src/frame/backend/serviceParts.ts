@@ -8,6 +8,7 @@ import { placementSource } from '../render/placementTables.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
 import { createWebgpuPinUpdater } from '../../geometry/residency/pinUpdater.ts'
 import { createWebgpuBootstrap } from '../loop/bootstrap.ts'
+import { leaveRootCover } from '../prepare/rootCover.ts'
 import { createWebgpuResidencyQueue } from '../../geometry/residency/queue.ts'
 import { createPageParents } from '../../geometry/selection/pageParents.ts'
 import type { GroupClosure } from '../../geometry/cut/groupClosure.ts'
@@ -72,8 +73,15 @@ export function createClusterSyncFor(rt: WebgpuPagesCore) {
   })
 }
 
-/** The bootstrap cover: the pages read before the first cut. */
-export function createBootstrapFor(rt: WebgpuPagesCore, hasBytes: (rec: PageRec) => boolean) {
+/** The bootstrap cover: the pages read before the first cut. One it cannot read or load leaves the
+ *  cover (`leaveRootCover`), is never streamed again (`residency.refuse`), and its geometry is said
+ *  by name (`onContentRefused`): the session draws the rest. */
+export function createBootstrapFor(
+  rt: WebgpuPagesCore,
+  hasBytes: (rec: PageRec) => boolean,
+  sets: WebgpuResidencySets,
+  residency: Pick<ReturnType<typeof createWebgpuResidencyQueue>, 'refuse'>,
+) {
   const { run, gpu, diag, context } = rt
   return createWebgpuBootstrap({
     pages: rt.setup.bootstrap,
@@ -87,6 +95,12 @@ export function createBootstrapFor(rt: WebgpuPagesCore, hasBytes: (rec: PageRec)
     getFrame: () => run.frame,
     isLost: () => run.lost,
     hasBytes,
+    leaveOut(pages, cause) {
+      leaveRootCover(rt.setup, sets, pages)
+      residency.refuse(pages)
+      const more = pages.length > 1 ? ` and ${pages.length - 1} more` : ''
+      context.onContentRefused?.(`the geometry of root page ${pages[0].url}${more}`, `${cause}`)
+    },
     engineDiagnostic: diag.engineDiagnostic,
     traceDiagnostic: diag.traceDiagnostic,
     diagnosticFailure: diag.diagnosticFailure,

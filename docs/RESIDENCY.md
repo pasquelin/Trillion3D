@@ -189,7 +189,11 @@ pool is redrawn at half its bytes, down to its floor.
 Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 
 - `pagesDetached` = cut churn; `cacheEvictions` = pressure signal. `uncoveredTriangles` is `null`.
-- A failed URL is retried at most 3 times a session; a cover read failure rejects prepare.
+- A failed URL is retried at most 3 times a session, then given up, `degraded`, never `fatal`. A
+  cover page prepare cannot read or load leaves the cover (`frame/loop/bootstrap.ts`,
+  `leaveRootCover`): no longer awaited nor pinned, never streamed again, its geometry said as
+  `content-refused`; prepare goes on and the session draws the rest. Only a stop — the session
+  closed, the device lost — rejects prepare.
 
 ## Virtual textures
 

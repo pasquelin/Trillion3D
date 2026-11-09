@@ -4,7 +4,7 @@ import { ARRIVAL_QUEUE_BATCH } from '../../session/engine/common.ts'
 import { createViewAsks } from './viewAsks.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { SessionState } from '../../frame/schedule/sessionState.ts'
-import { sayFatal, type ExplorerSession } from '../../session/session.ts'
+import type { ExplorerSession } from '../../session/session.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
 
 type Inputs = {
@@ -15,10 +15,11 @@ type Inputs = {
   budget: FrameClock
 }
 
-/** A page read failed, at its first failure or given up (`givenUp`): `fatal` once it is given up
- *  while the engine holds no whole coarse cover (no engine yet, or none resident); `degraded` else —
- *  a first failure is asked again at once and may pass, and a view on a whole cover stays drawn on
- *  it —; said once per failure by its caller, `failedPages` the reads failing now. */
+/** A page read failed, at its first failure or given up (`givenUp`): `degraded`, never `fatal` — a
+ *  first failure is asked again at once and may pass; one given up leaves its geometry out, a page
+ *  of the root cover dropped from what the opening waits for (`../../frame/loop/bootstrap.ts`), and
+ *  the view draws the rest —; said once per failure by its caller, `failedPages` the reads failing
+ *  now. */
 export function streamFailed(
   session: Pick<ExplorerSession, 'scope' | 'emit' | 'diagnose'>,
   engine: Engine | undefined,
@@ -27,26 +28,21 @@ export function streamFailed(
 ) {
   const { scope, emit, diagnose } = session
   const coverageReady = engine?.metrics().coverageReady
-  const recovered = coverageReady === true
   const code = 'PAGE_STREAM_FAILED'
-  const record = {
-    phase: 'coverage-streaming-failed',
-    message: 'Page load failed; the coarse cover already resident is kept if whole',
-    context: {
+  emit({ eventVersion: 1, type: 'degraded', audience: 'diagnostic', recovered: true, code, detail })
+  diagnose(
+    'coverage-streaming-failed',
+    'Page load failed; its geometry is left out once given up',
+    {
       kind: 'error',
       version: 1,
       error: detail,
       failedPages,
+      givenUp,
       coverageReady: coverageReady ?? null,
-      recovered,
       scope,
     },
-  }
-  // A fatal is said by the one builder of a fatal (`sayFatal`); a first failure, or one a whole
-  // cover outlives, is a diagnostic event of its own type.
-  if (givenUp && !recovered) return sayFatal(session, code, detail, record)
-  emit({ eventVersion: 1, type: 'degraded', audience: 'diagnostic', recovered: true, code, detail })
-  diagnose(record.phase, record.message, record.context)
+  )
 }
 
 /**

@@ -17,12 +17,22 @@ type BootstrapOptions = {
   getFrame: () => number
   isLost: () => boolean
   hasBytes: (page: PageRec) => boolean
+  /** The cover's pages that could not be read or loaded, and the first failure: they leave the
+   *  cover, said by name — the opening goes on without them. */
+  leaveOut: (pages: readonly PageRec[], cause: unknown) => void
   engineDiagnostic: WebgpuDiagnosticChannel['engineDiagnostic']
   traceDiagnostic: WebgpuDiagnosticChannel['traceDiagnostic']
   diagnosticFailure: WebgpuDiagnosticChannel['diagnosticFailure']
 }
 
-/** Pins the complete fallback cover before the first WebGPU image is rendered. */
+/**
+ * Pins the fallback cover before the first WebGPU image is rendered: every root page the scene
+ * holds, read and loaded at open. A page that cannot be — its read given up, its bytes let go with
+ * its geometry meanwhile (`HELD_PAGE_RELEASED`), its load refused — is dropped from what the
+ * opening waits for, its failure said (`coverage-bootstrap-failed`) and its geometry left out
+ * (`leaveOut`): the cover is ready with the rest, one geometry never fails the session. A stop —
+ * the session closed, the device lost — still fails it.
+ */
 export function createWebgpuBootstrap(options: BootstrapOptions) {
   const { pages, readPage, hasBytes, diagnosticFailure } = options
   let ready = false,
@@ -67,8 +77,10 @@ async function loadCover(options: BootstrapOptions, onReady: () => void) {
     slots: getSlots(),
     queueWaitMs: 0,
   }))
-  await readMissing(options)
-  await pinCover(options)
+  const left = new Map<PageRec, unknown>()
+  await readMissing(options, left)
+  await pinCover(options, left)
+  if (left.size) leaveOut(options, left)
   onReady()
   engineDiagnostic('coverage-bootstrap-ready', 'Full cover available on the GPU', {
     version: 1,
@@ -86,22 +98,26 @@ async function loadCover(options: BootstrapOptions, onReady: () => void) {
   }))
 }
 
-/** The cover pages without their bytes read, eight at a time; the first failure is thrown. */
-async function readMissing(options: BootstrapOptions) {
-  const { pages, signal, readPage, acceptPage, isLost, hasBytes } = options
+/** Throws when the bootstrap must stop: the session closed, the device lost. */
+function stopped({ signal, isLost }: BootstrapOptions) {
+  signal?.throwIfAborted()
+  if (isLost()) throw new Error('WEBGPU_LOST')
+}
+
+/** The cover pages without their bytes read, eight at a time: one whose read fails joins `left`
+ *  with its failure; a stop is thrown. */
+async function readMissing(options: BootstrapOptions, left: Map<PageRec, unknown>) {
+  const { pages, readPage, acceptPage, hasBytes } = options
   let next = 0
   const workers = Array.from({ length: Math.min(8, pages.length) }, async () => {
     while (next < pages.length) {
       const page = pages[next++]
-      signal?.throwIfAborted()
-      if (isLost()) throw new Error('WEBGPU_LOST')
-      if (!hasBytes(page)) {
-        const key = pageRequestUrl(page)
-        const data = await readPage!(key)
-        signal?.throwIfAborted()
-        if (isLost()) throw new Error('WEBGPU_LOST')
-        acceptPage(key, data)
-      }
+      stopped(options)
+      if (hasBytes(page)) continue
+      const key = pageRequestUrl(page)
+      const data = await readPage!(key).catch((cause: unknown) => void left.set(page, cause))
+      stopped(options)
+      if (data) acceptPage(key, data)
     }
   })
   const results = await Promise.allSettled(workers)
@@ -110,21 +126,33 @@ async function readMissing(options: BootstrapOptions) {
 }
 
 /**
- * Every cover page is asked for at once, then awaited in order: a page whose bytes the cache must
- * still read starts that read immediately instead of waiting for the previous page's round trip,
- * and the cache's own queue keeps the uploads in order and bounded.
+ * Every cover page read is asked for at once, then awaited in order: a page whose bytes the cache
+ * must still read starts that read immediately instead of waiting for the previous page's round
+ * trip, and the cache's own queue keeps the uploads in order and bounded. One whose load fails
+ * joins `left`; a stop is thrown.
  */
-async function pinCover(options: BootstrapOptions) {
-  const { pages, signal, getCache, isLost } = options
+async function pinCover(options: BootstrapOptions, left: Map<PageRec, unknown>) {
+  const { pages, signal, getCache } = options
   const loads = pages.map((page) => {
+    if (left.has(page)) return undefined
     const job = getCache()!.load(pageAddress(page), signal, true)
     job.catch(() => {})
     return job
   })
   for (let i = 0; i < pages.length; i++) {
-    signal?.throwIfAborted()
-    if (isLost()) throw new Error('WEBGPU_LOST')
+    stopped(options)
     // Held on arrival, inside the cache's queue: a resize queued meanwhile cannot evict it.
-    await loads[i]
+    await loads[i]?.catch((cause: unknown) => {
+      stopped(options)
+      left.set(pages[i], cause)
+    })
   }
+}
+
+/** The pages `left` holds leave the cover: the first failure said as the engine's
+ *  (`coverage-bootstrap-failed`, its stack and cause kept), and handed on with them. */
+function leaveOut(options: BootstrapOptions, left: ReadonlyMap<PageRec, unknown>) {
+  const [cause] = left.values()
+  options.diagnosticFailure('coverage-bootstrap-failed', cause)
+  options.leaveOut([...left.keys()], cause)
 }
