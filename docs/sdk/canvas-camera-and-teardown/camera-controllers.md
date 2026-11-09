@@ -14,7 +14,7 @@ the next. `firstPerson` is the character's head without a body.
 
 | `world.controls.kind` | Motion | Gestures |
 | - | - | - |
-| `'orbit'` | around `target`, up kept | drag turns, secondary drag or two fingers pan, wheel/pinch zoom |
+| `'orbit'` | around `pivot` (else `target`), up kept | drag turns, secondary drag or two fingers pan, wheel/pinch zoom |
 | `'fly'` | 6 degrees of freedom | `W`/`S`, `A`/`D`, `R`/`F`, arrows, `Q`/`E` roll, drag looks |
 | `'firstPerson'` | pointer-locked walk | pointer turns, `W`/`S`/`A`/`D`, `Space`/`Shift` |
 | `'character'` | body that walks, jumps, falls | pointer turns, `W`/`S`/`A`/`D`, `Space` jumps |
@@ -27,6 +27,40 @@ All publish `object.position`, `addEventListener('change')` (fires when the pose
 `removeEventListener` and `dispose()`; the three with a pivot add `target`, `minDistance`,
 `maxDistance`, `enableZoom`, `enablePan` (`true`; kept across `kind`) and `update()` (clamps a pose
 the host wrote).
+
+## Gestures, pivot and held flight
+
+`world.controls.gestures` (`null`, the controller's own) maps each gesture of the orbit, the
+trackball and the pan-zoom to the presses that start it: `rotate` (turn about the pivot), `pan`,
+`dolly` (drag toward `target` and back: up or right nearer, a surface's height about twenty wheel
+notches) and `fly` (the orbit's alone). Each is a list of chords: `button` (`PointerEvent.button`: 0
+left, 1 middle, 2 right; absent, any) and `alt`, `shift`, `ctrl`, `meta` (`true` held, `false` not,
+absent either). A press takes the first gesture it matches in the order `dolly`, `fly`, `rotate`, `pan`
+and keeps it till its button is let go; one that matches none does nothing. The table is kept across
+`kind`.
+
+While a `fly` press is held the drag turns the view about the eye and `W`/`S`, `A`/`D`, `E`/`Q` move
+eye and target together at `movementSpeed` (world units a second, `1`); let go, the orbit turns about
+its pivot again and the keys are the page's.
+
+`world.controls.pivot` (`null`, the target) is the point the orbit turns about apart from `target`:
+eye and target turn rigidly about it, the target kept on the line of sight, within the polar and
+azimuth limits. `pivotAtPointer` (`false`) sets it at each press to the point under the pointer
+(`null` over nothing). A GPU ray is never answered at once, so the world casts one under the pointer
+while it moves with no button held (one in flight) and the press takes the last answer; off, no ray
+is cast.
+
+```js
+world.controls.kind = 'orbit'
+world.controls.gestures = {
+  rotate: [{ button: 0, alt: true }], // the reference editor's Alt + left orbits
+  dolly: [{ button: 2, alt: true }], // Alt + right dollies
+  pan: [{ button: 1 }], // middle pans
+  fly: [{ button: 2, alt: false }], // right held flies, W A S D E Q
+}
+world.controls.pivotAtPointer = true // turn about what was under the pointer at the press
+world.controls.pivot = new Vector3(0, 1, 0) // or a point of the page's own
+```
 
 ## The character's body
 

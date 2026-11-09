@@ -104,8 +104,7 @@ export { declareSurface } from './geometry/pages/surfaceRecord.ts'
 export type { SurfaceColour, SurfaceDeclaration } from './geometry/pages/surfaceDeclaration.ts'
 export type { MatrixElements } from './session/host/matrixElements.ts'
 export { gpuPassBlockOf, gpuPassStageOf } from './diagnostic/time/stage/mapping.ts'
-export { gpuPassBlockTotals } from './gpu/core/passBlocks.ts'
-export type { GpuPassBlockTotals } from './gpu/core/passBlocks.ts'
+export { gpuPassBlockTotals, type GpuPassBlockTotals } from './gpu/core/passBlocks.ts'
 export type { GpuPassBlock } from './diagnostic/time/stage/passDeclaration.ts'
 export { createDiagnosticChannel } from './diagnostic/events/channel.ts'
 export type {
@@ -223,6 +222,7 @@ export type { PathRun } from './camera/path.ts'
 // The camera controllers a session hands out: their contract is public because
 // `explorer.controls()` and its four siblings return it (`docs/SDK.md`, "Camera controllers").
 export type { ChangeListener, PivotCameraControls } from './camera/controls/types.ts'
+export type { GestureChord, PivotGestures } from './camera/controls/gestures.ts'
 export type { OrbitCameraControls } from './camera/controls/orbitControls.ts'
 export type { FlyCameraControls } from './camera/controls/flyControls.ts'
 export type { FirstPersonCameraControls } from './camera/controls/firstPersonControls.ts'

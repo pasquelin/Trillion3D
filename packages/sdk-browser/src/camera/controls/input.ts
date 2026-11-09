@@ -22,7 +22,8 @@ export interface DragHandlers {
   drag(dx: number, dy: number, button: number, event: PointerEvent): void
   /** Two pointers: `ratio` above one means they moved apart; `(dx, dy)` is their midpoint. */
   pinch?(ratio: number, dx: number, dy: number): void
-  down?(event: PointerEvent): void
+  /** A pointer went down; `first` when it is the only one held, the press a drag is read from. */
+  down?(event: PointerEvent, first: boolean): void
   up?(): void
 }
 
@@ -81,7 +82,7 @@ export function trackPointers(surface: HTMLElement, base: ControlBase, handlers:
     if (pointers.size === 2) span = distance()
     capture(surface, event.pointerId, true)
     event.preventDefault()
-    handlers.down?.(event)
+    handlers.down?.(event, pointers.size === 1)
   })
   base.listen<PointerEvent>(surface, 'pointermove', (event) => {
     const previous = pointers.get(event.pointerId)

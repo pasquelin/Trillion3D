@@ -21,6 +21,8 @@ export const CONTROL_SETTINGS = {
   ...FLY_DEFAULTS,
   ...HUMAN_BODY,
   ...ARM_DEFAULTS,
+  // The handle's own: whether a press sets the orbit's pivot to the point under the pointer (`pointerPivot.ts`).
+  pivotAtPointer: false,
   onLand: null as ((impact: number) => void) | null,
   onJump: null as (() => void) | null,
   input: null as CharacterControlInput | null,

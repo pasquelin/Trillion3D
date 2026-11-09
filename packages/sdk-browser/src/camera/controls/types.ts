@@ -11,6 +11,7 @@
  */
 import type { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vec3Input, Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import type { PivotGestures } from './gestures.ts'
 
 /**
  * The camera a controller poses: its LOCAL position and orientation, and the vertical field and
@@ -29,6 +30,8 @@ export interface ControlCamera {
   setViewTarget(target: Vec3Input | null): unknown
   /** Magnification, 1 when the host has none: a pan at zoom 2 moves half as far per pixel. */
   zoom?: number
+  /** How much wider than its field the camera draws (`Camera.overscan`), 0 when the host has none: a pan moves by what it shows. */
+  overscan?: number
   /** `'orthographic'` for a camera that draws a box: a pan then moves by the box, whatever the
    *  distance (`screenWorldLength`). */
   projection?: string
@@ -74,6 +77,10 @@ export interface PivotCameraControls extends CameraControlBase {
   rotateSpeed: number
   /** How fast the wheel zooms. */
   zoomSpeed: number
+  /** Which press does what (`gestures.ts`): `{ rotate, pan, dolly, fly }`, each a list of button and modifier chords; `null` the
+   *  controller's own — the orbit and the trackball turn with the primary button and pan with Shift or any other, the pan-zoom pans
+   *  with any. */
+  gestures: PivotGestures | null
   /**
    * Rewrites the camera from the pose the host may have edited — `object.position` and
    * `target` — clamped by `minDistance`/`maxDistance`. Returns whether anything moved, and

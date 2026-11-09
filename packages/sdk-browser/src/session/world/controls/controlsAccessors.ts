@@ -21,7 +21,7 @@ export interface ControlSettings {
   /** Orbit only: radians per second it turns around `target` on its own, until the first
    *  press or wheel notch; 0 by default. */
   autoRotate: Settings['autoRotate']
-  /** Flight and first person: world units per second at full stick; 1 by default. */
+  /** Flight, first person and the orbit's held flight (`gestures.fly`): world units per second at full stick; 1 by default. */
   movementSpeed: Settings['movementSpeed']
   /** Flight, first person and character: radians the view turns per pixel the pointer moves;
    *  `null` (the default) is half a turn per canvas height (`trackLook`). */
@@ -56,6 +56,19 @@ export interface ControlSettings {
   enablePan: Settings['enablePan']
   /** Flight only: flies forward at `movementSpeed` with no key, W faster, S to a halt. */
   autoForward: Settings['autoForward']
+  /** Pivot controllers: which press does what — `{ rotate, pan, dolly, fly }`, each a list of chords of a button (`PointerEvent.button`)
+   *  and the modifiers held (`alt`, `shift`, `ctrl`, `meta`: `true` held, `false` not, absent either); a press takes the first gesture
+   *  it matches, `dolly`, `fly`, `rotate`, `pan` in that order. `null`, the default, is the controller's own: the primary button turns,
+   *  Shift with it or any other pans (the pan-zoom pans with any). `fly` is the orbit's alone. */
+  gestures: Settings['gestures']
+  /** Orbit only: the point a turn turns about, apart from `target`, which turns with the eye and stays on the line of sight; `null`, the
+   *  default, turns about `target`. */
+  pivot: Settings['pivot']
+  /** Orbit only: whether each press sets `pivot` to the point under the pointer, or to `null` (the target) over nothing. The point is
+   *  known at the press itself: while the pointer moves over the canvas with no button held, the world casts a ray under it (one in
+   *  flight, `world.raycast`), and the press takes the last answer — a GPU ray is never answered at once. Off by default: no ray is
+   *  cast. */
+  pivotAtPointer: Settings['pivotAtPointer']
 }
 
 /**
