@@ -225,18 +225,31 @@ test('a hit names the placement its row draws: a loaded model’s row its rank, 
     pages: [{ drawSource: { node: cell } }],
     placement: { rows: { cells: actors }, index: 0 },
   }
-  for (const [root, object, source] of [
-    [model, mesh, undefined],
-    [partition, cell, 3],
-    [actor, cell, -1],
+  // The HLOD cell each lies in and the level it draws as: none for a model's row, the object
+  // itself (-1) in HLOD 0 cell 0 for the partition's, cell 0's HLOD 0 actor (0) for the actor's.
+  for (const [root, object, source, hlod] of [
+    [model, mesh, undefined, undefined],
+    [partition, cell, 3, { cell: 0, level: -1 }],
+    [actor, cell, -1, { cell: 0, level: 0 }],
   ] as const) {
     const { queue } = rig(1, { kernel: traceDouble, selectionRoots: [root] })
     const hit = await queue.cast(ray(0))
     assert.equal(hit?.object, object, 'the node as the engine holds it: nothing built')
     assert.equal(hit?.placement, 1)
     assert.equal(hit?.source, source, 'the source node a cell’s row places, none for a model’s')
+    assert.deepEqual(hit?.hlod, hlod, 'the HLOD cell it lies in and the level it draws as')
     queue.dispose()
   }
+  // A world actor's page: its chain cell, at that cell's level.
+  const world = {
+    pages: [{ drawSource: { node: cell } }],
+    placement: { rows: { sources: [cell] }, index: 0 },
+    packedBase: 0,
+    hlod: { cells: Int32Array.of(4), layer: Uint8Array.of(0, 0, 0, 0, 2) },
+  }
+  const { queue } = rig(1, { kernel: traceDouble, selectionRoots: [world] })
+  assert.deepEqual((await queue.cast(ray(0)))?.hlod, { cell: 4, level: 2 })
+  queue.dispose()
 })
 
 test('a cast names a loaded model its filter holds as the world lends it (`EngineContext.placedTargets`)', async () => {

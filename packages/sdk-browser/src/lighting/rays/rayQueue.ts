@@ -3,10 +3,17 @@ import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { rootSource } from '../../placement/hidden.ts'
 import { VIS_TRIANGLE_BITS } from '../../visibility/visWords.ts'
-import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
+import type { EngineHit, HlodHit, RayFilter, RayReach } from '../../api/query/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { rayFilterRanks } from './rayFilter.ts'
-import { placementCell, rowPlacement } from '../../geometry/partition/rowCells.ts'
+import {
+  placementCell,
+  rowDrawnAs,
+  rowPlacement,
+  type RowCell,
+} from '../../geometry/partition/rowCells.ts'
+import { isWorldRoot } from '../../frame/prepare/worldRoot.ts'
+import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { createRayQuery, type RayQuery } from './rayQuery.ts'
 import { RAY_QUERY_PASS } from './rayQueryPass.ts'
 import { raySourcesOf } from './raySources.ts'
@@ -76,7 +83,24 @@ function intersectionOf(rt: WebgpuPagesRuntime, ask: Ask, hit: ReturnType<typeof
     placement: rowPlacement(root.placement),
     // A cell's row stands for no graph node but its source's: none for an HLOD actor's.
     source: cell ? (cell.source ?? -1) : undefined,
+    hlod: hlodOf(root, cell, hit.page),
   } satisfies EngineHit
+}
+
+/** The HLOD cell a hit on page `page` of `root` lies in and the level it draws as (`HlodHit`): a
+ *  world actor's page its chain cell and that cell's level; a row a partition placed its HLOD 0
+ *  cell — an actor's instanced row its own cell — and the level the row draws as (`rowDrawnAs`);
+ *  none for a row in no HLOD cell, or a root no world draws. */
+function hlodOf(
+  root: ClusterRoot<PageRec>,
+  cell: RowCell | undefined,
+  page: number,
+): HlodHit | undefined {
+  if (isWorldRoot(root)) {
+    const at = root.hlod.cells[page - (root.packedBase ?? 0)]
+    return at === undefined || at < 0 ? undefined : { cell: at, level: root.hlod.layer[at] }
+  }
+  return cell && cell.hlod >= 0 ? { cell: cell.hlod, level: rowDrawnAs(cell) } : undefined
 }
 
 /** Every ask of `batch` settles to the intersection its hit names, or to none without `hits`. */

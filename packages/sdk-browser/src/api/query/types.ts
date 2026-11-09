@@ -18,7 +18,14 @@ export interface Intersection {
   face: number
   /** For an instanced mesh, the placement hit: its rank among the mesh's matrices. */
   instanceId?: number
+  /** For what a partition or a world's HLOD draws, the HLOD cell hit and the level it draws as. */
+  hlod?: HlodHit
 }
+
+/** The HLOD cell a hit lies in (`WorldRoots.chain`, its rank there) and the level it draws as, the
+ *  HLOD view's colours: -1 the object itself, 0 its HLOD 0 cell's actor, n an actor of level n —
+ *  the cell an object's own HLOD 0 cell, an actor's its own cell. */
+export type HlodHit = { cell: number; level: number }
 
 /** What the engine's ray query answers (`Engine.castRay`): the intersection, its `object`
  *  the node that drew it as the engine holds it — a loaded model's own graph node, which its
