@@ -26,8 +26,8 @@ const NORMAL: [u8; 4] = [128, 128, 255, 255];
 const LARGEST_SUPERSAMPLED: usize = 16384;
 
 /// How many times larger per side a `size` atlas is baked for `multisampling` (`captured`): none at
-/// 0 or 1, nor where the larger side passes `LARGEST_SUPERSAMPLED`; lowered again where the atlas
-/// would then hold more bytes than an atlas may (`flatten::captured_sides`).
+/// 0 or 1, nor where the larger side passes `LARGEST_SUPERSAMPLED`; lowered again, to the largest
+/// whole factor under which the atlas holds what an atlas may (`flatten::captured_side`).
 pub(crate) fn supersampling(size: usize, multisampling: usize) -> usize {
     match multisampling.max(1) {
         factor if size * factor > LARGEST_SUPERSAMPLED => 1,
@@ -80,8 +80,22 @@ pub(crate) fn sized(mut pixels: Vec<u8>, (side, wanted): (usize, usize), srgb: b
     }
 }
 
+/// Refused (`HLOD_ATLAS`) unless each image of `sides` an atlas captured `side` texels a side bakes
+/// is averaged down from it by a whole factor (`sized`), so that it is its own side: no larger
+/// than the capture, never none, and dividing it.
+fn averaged_whole(side: usize, sides: &Sides) -> crate::Result<()> {
+    let images = [sides.base, sides.normal, sides.metal_rough, sides.emission];
+    match images.iter().all(|&image| image > 0 && side % image == 0) {
+        true => Ok(()),
+        false => Err(crate::CompilerError::new(
+            "HLOD_ATLAS",
+            format!("an atlas captured {side} texels a side averages down to no sides {images:?}"),
+        )),
+    }
+}
+
 /// The approximated shell's atlas, captured `side` texels square — its atlas's side times its
-/// supersampling (`supersampling`, `flatten::captured_sides`) —, each image then averaged down to
+/// supersampling (`supersampling`, `flatten::captured_side`) —, each image then averaged down to
 /// its own of `sides` (`HlodAtlasSizing`), `flat` the shell given unique coordinates, read through
 /// `views` of `sources` (`gpu/capture.wgsl`, `capture.rs`), their rays walking the tree `nodes`
 /// over them, the chains `library` holds read from its pages, `maps` baked beside the base colour,
@@ -97,7 +111,8 @@ pub(crate) fn sized(mut pixels: Vec<u8>, (side, wanted): (usize, usize), srgb: b
 /// chart's on every image, the normal map's too, given before the holes are filled (`fill_roles`,
 /// `raster::dilate`), so no black reaches a chart's border, the infill or the averaging down. The
 /// specular rides in the metal-roughness map's first channel; the emission is held over its
-/// strength (`emission`). Stops when the library's cancel token is raised.
+/// strength (`emission`). Stops when the library's cancel token is raised; refused before any
+/// work where an image would not average down to its own side (`averaged_whole`).
 pub(crate) fn captured(
     flat: &Flat,
     (side, sides): (usize, Sides),
@@ -105,6 +120,7 @@ pub(crate) fn captured(
     (nodes, views): (&[Node], &Views),
     (maps, empty): (Maps, HlodEmptyTexels),
 ) -> crate::Result<Atlas> {
+    averaged_whole(side, &sides)?;
     let texels = side * side;
     let (rows, mut occupancy) = placed(flat, side);
     // A channel the map does not bake holds its constant everywhere; a baked one, zero where
@@ -205,3 +221,6 @@ pub(crate) fn captured(
         double_sided: false,
     })
 }
+
+#[cfg(test)]
+mod tests;
