@@ -120,8 +120,8 @@ function validateHairDeepShadowLayerDistribution(light: SceneLight, validated: S
     )
   validated.hairDeepShadowLayerDistribution = value
 }
-/** The classic shadow's two biases of a light, copied onto `validated` when given: each a factor from 0 to 4. The
- *  cascades' own are the light's near levels (`lightShadow.ts`). */
+/** The classic shadow's two biases of a light, copied onto `validated` when given: each a factor
+ *  from 0 to 4. The cascades' own are the light's near levels (`lightShadow.ts`). */
 function validateCascadeFields(light: SceneLight, validated: SceneLight) {
   const fields = [
     ['shadowBias', 0, 4, false],

@@ -33,25 +33,27 @@ export interface LightShaftParameters {
 declare module './light.ts' {
   interface Light {
     /** Directional only: whether the light darkens the fog's inscattering where the scene hides
-     *  it; off by default. A write reaches the world at once. */
+     *  it; off by default. A write reaches the world at once. @defaultValue false */
     shaftOcclusion: boolean
-    /** Directional only: what an occlusion of 0 maps to, 1 darkening nothing; 0.05. */
+    /** Directional only: what an occlusion of 0 maps to, 1 darkening nothing; 0.05.
+     *  @defaultValue 0.05 */
     shaftOcclusionDarkness: number
     /** Directional only: everything closer to the eye than this distance, in metres, occludes the
-     *  shafts; 1000. */
+     *  shafts; 1000. @defaultValue 1000 */
     shaftOcclusionDepthRange: number
     /** Directional only: when not zero, the direction the shafts come from instead of the light's
      *  own; zero. Change it in place with `set`. */
     readonly shaftOverrideDirection: Vector3
-    /** Whether the light adds a bloom around itself; off by default. */
+    /** Whether the light adds a bloom around itself; off by default. @defaultValue false */
     shaftBloom: boolean
-    /** The factor on the colour the bloom adds; 0.2. */
+    /** The factor on the colour the bloom adds; 0.2. @defaultValue 0.2 */
     shaftBloomScale: number
-    /** The brightness the image must pass, after exposure, to bloom; 0. */
+    /** The brightness the image must pass, after exposure, to bloom; 0. @defaultValue 0 */
     shaftBloomThreshold: number
-    /** A brightness above it, after exposure, is brought down to it; 100. */
+    /** A brightness above it, after exposure, is brought down to it; 100. @defaultValue 100 */
     shaftBloomMaxBrightness: number
-    /** The factor on the bloom's colour, linear; white. Change it in place with `set`. */
+    /** The factor on the bloom's colour, linear; white. Change it in place with `set`.
+     *  @defaultValue white */
     readonly shaftBloomTint: Color
   }
 }

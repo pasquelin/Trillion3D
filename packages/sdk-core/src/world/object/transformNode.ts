@@ -32,7 +32,7 @@ const inverse = new Matrix4(),
 export class TransformNode extends SceneNode {
   #name = ''
   // A change of name is counted (`objectEdits`): a name index holds only while the count stands.
-  /** A name to find the node by. */
+  /** A name to find the node by. @defaultValue '' */
   get name() {
     return this.#name
   }
@@ -96,7 +96,7 @@ export class TransformNode extends SceneNode {
     if (this.localView) void this.matrixWorld
     return this.state.tree.version[this.index]
   }
-  /** False when `matrix` IS the pose and nothing recomposes it. */
+  /** False when `matrix` IS the pose and nothing recomposes it. @defaultValue true */
   get matrixAutoUpdate() {
     return (this.state.tree.flags[this.index] & NODE_AUTO_UPDATE) !== 0
   }
@@ -106,7 +106,7 @@ export class TransformNode extends SceneNode {
   /** Set when the local matrix changed and the world matrix has not followed. Setting it is how
    *  numbers written straight into a `matrix.elements` kept from an earlier read, or into storage
    *  of its own, are announced: the write is counted (`nodeWrites`), and the scene watch reads
-   *  it. */
+   *  it. @defaultValue false */
   get matrixWorldNeedsUpdate() {
     return (this.state.tree.flags[this.index] & NODE_WORLD_NEEDS_UPDATE) !== 0
   }

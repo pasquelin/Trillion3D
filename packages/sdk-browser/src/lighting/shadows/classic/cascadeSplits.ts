@@ -7,16 +7,18 @@ import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
  * THE CASCADES OF A SUN'S CLASSIC SHADOW (`shadowVirtualEnable` off): where each cascade of the view's depth begins and ends, and how far it fades into the
  * next. All lengths are centimetres, the unit of the shadow settings (`VSM_CM_PER_UNIT` brings a scene's own to it).
  *
- * The sun's own settings are its light's near levels (`shadowCascades`, `shadowCascadeExponent`, `shadowCascadeTransition`, `shadowDistance`,
- * `../../../../../sdk-core/src/contracts/lightShadowOptions.ts`); by default four cascades, each 3 times as long as the one before, a transition
- * of a tenth of a cascade, a shadow distance of 400 metres.
+ * The sun's own settings are its light's near levels (`shadowCascades`, `shadowCascadeExponent`,
+ * `shadowCascadeTransition`, `shadowDistance`, `../../../../../sdk-core/src/contracts/
+ * lightShadowOptions.ts`); by default four cascades, each 3 times as long as the one before, a
+ * transition of a tenth of a cascade, a shadow distance of 400 metres.
  */
 
 /** What a sun says of its cascades. */
 export interface SunCascadeSettings {
   /** The number of cascades the sun asks (`shadowCascades`). */
   readonly cascades: number
-  /** How much longer each cascade is than the one before: 1 linear, 2 twice as long, … (`shadowCascadeExponent`). */
+  /** How much longer each cascade is than the one before: 1 linear, 2 twice as long, …
+   *  (`shadowCascadeExponent`). */
   readonly exponent: number
   /** The share of a cascade's length it fades into the next over (`shadowCascadeTransition`). */
   readonly transitionFraction: number

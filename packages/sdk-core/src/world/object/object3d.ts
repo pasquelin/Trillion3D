@@ -28,13 +28,15 @@ const aim = new Vector3(),
  *  live values whose writes land in the engine's transform tree, and reach the world it is in. */
 export class Object3D extends TransformNode {
   /** Always `true`: tells a scene node apart. */ readonly isObject3D = true as const
-  /** The kind of node: `'Mesh'`, `'Group'`… */ type = 'Object3D'
+  /** The kind of node: `'Mesh'`, `'Group'`… @defaultValue 'Object3D'; a mesh's `'Mesh'` or its
+   *  primitive, a light's its kind's */
+  type = 'Object3D'
   /** Where the node stands, from its parent. */ readonly position = new Vector3()
   /** How the node is turned, as three angles. */ readonly rotation = new Euler()
   /** How the node is turned, as a quaternion. */ readonly quaternion = new Quaternion()
   /** How the node is stretched on each axis. */ readonly scale = new Vector3(1, 1, 1)
   /** Which way is up for `lookAt`. */ readonly up = new Vector3(0, 1, 0)
-  /** Drawing order among see-through things. */ renderOrder = 0
+  /** Drawing order among see-through things. @defaultValue 0 */ renderOrder = 0
   /** Free room for the page's own data. */ userData: Record<string, unknown> = {}
   private _linkedTo: SceneLink | null = null
   constructor() {
@@ -55,7 +57,7 @@ export class Object3D extends TransformNode {
   static _treeOf(node: Object3D) {
     return node.state.tree
   }
-  /** Whether the node and its children are drawn. */ override get visible() {
+  /** Whether the node and its children are drawn. @defaultValue true */ override get visible() {
     return super.visible
   }
   override set visible(value: boolean) {
@@ -65,7 +67,8 @@ export class Object3D extends TransformNode {
   }
   private _castShadow = false
   /** Whether the node casts shadows: a mesh does unless set `false`, a light only when set `true`.
-   *  A mesh set `false` still receives the shadows of others. */
+   *  A mesh set `false` still receives the shadows of others.
+   *  @defaultValue true for a mesh and a light, false for the other nodes */
   get castShadow() {
     return this._castShadow
   }
@@ -84,7 +87,7 @@ export class Object3D extends TransformNode {
    *  casts nothing at all, the distance fields' shadows included, as one mesh does. A node that casts
    *  none at all says `castShadow = false`, which gates first: `castsShadowMaps = true` never makes a
    *  node with `castShadow = false` cast. A thin opaque trim that costs shadow pages for a shadow
-   *  nobody reads wants it off. */
+   *  nobody reads wants it off. @defaultValue true */
   get castsShadowMaps() {
     return this._castsShadowMaps
   }
@@ -99,7 +102,7 @@ export class Object3D extends TransformNode {
    *  (`hizPrime`, `hizPrimeFarFieldOnly`), a coarse, small draw of the flagged objects that the cut's
    *  main pass tests against when the view has no pyramid of the image before; `false` by default,
    *  on every node. It changes nothing of the image drawn. A compiled object takes the job's
-   *  `farField` of its object settings. */
+   *  `farField` of its object settings. @defaultValue false */
   get farField() {
     return this._farField
   }
@@ -108,54 +111,65 @@ export class Object3D extends TransformNode {
     noteNodeWrite(this)
     this._farField = value
   }
-  /** Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default. */
+  /** Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.
+   *  @defaultValue true */
   declare evaluateWorldPositionOffset: boolean
-  /** Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never. */
+  /** Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.
+   *  @defaultValue 0, never */
   declare worldPositionOffsetDisableDistance: number
-  /** Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default. */
+  /** Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.
+   *  @defaultValue true */
   declare worldPositionOffsetWritesVelocity: boolean
-  /** How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`. */
+  /** How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.
+   *  @defaultValue 'auto' */
   declare shadowCacheInvalidation: ShadowCacheInvalidation
   /** Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from
    *  the frame it joins the scene, `static` and `stationary` in the static layer until it first moves;
    *  `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for
-   *  any other. */
+   *  any other.
+   *  @defaultValue unset: `movable` for an object a skin or a morph deforms, `static` for the others */
   declare mobility: ObjectMobility | undefined
   /** Whether the object is drawn as a first-person one (the hands and the weapon of a player): it
    *  casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat
-   *  apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`. */
+   *  apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`.
+   *  @defaultValue false */
   declare firstPerson: boolean
   /** Whether the object stands, in the world, for a first-person one (the body of the player): the
    *  owner's view does not see it, and it casts its shadow into the first-person clipmap of the suns
    *  (`shadowFirstPersonClipmap`), apart from the regular maps, and the view that owns it (the main
-   *  camera's) does not draw it; `false` by default, and never with `firstPerson`. */
+   *  camera's) does not draw it; `false` by default, and never with `firstPerson`.
+   *  @defaultValue false */
   declare firstPersonWorldSpaceRepresentation: boolean
   /** Whether the object goes on casting its shadows while it is hidden (`visible = false`, or under
    *  a hidden node): no view draws it, the shadow maps do; `false` by default, and read only for an
-   *  object that casts shadows and is no `firstPersonWorldSpaceRepresentation`. */
+   *  object that casts shadows and is no `firstPersonWorldSpaceRepresentation`.
+   *  @defaultValue false */
   declare castHiddenShadow: boolean
   /** Whether the object is held out of the image's alpha: with the alpha holdout in effect
    *  (`primitiveAlphaHoldout`, `propagateAlpha`) its pixels draw black, lit by nothing, and punch a hole
-   *  in it; `false` by default. */
+   *  in it; `false` by default. @defaultValue false */
   declare holdout: boolean
   /** Whether the object stops the contact shadow rays the lights cast from the pixels around it
    *  (`contactShadows`, a light's `contactShadowLength`): `true` by default; `false` lets the rays
-   *  through the object's pixels, which then cast no contact shadow, whatever its material. */
+   *  through the object's pixels, which then cast no contact shadow, whatever its material.
+   *  @defaultValue true */
   declare castContactShadow: boolean
   /** Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs
-   *  a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced. */
+   *  a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.
+   *  @defaultValue true */
   declare affectDistanceFieldLighting: boolean
   /** Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights
-   *  (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow. */
+   *  (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow. @defaultValue false */
   declare castCapsuleDirectShadow: boolean
   /** Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the
-   *  lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow. */
+   *  lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.
+   *  @defaultValue false */
   declare castVolumetricTranslucentShadow: boolean
   /** Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light
-   *  (`capsuleIndirectShadows`); `false` by default. */
+   *  (`capsuleIndirectShadows`); `false` by default. @defaultValue false */
   declare castCapsuleIndirectShadow: boolean
   /** The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1;
-   *  0.1 by default. */
+   *  0.1 by default. @defaultValue 1 */
   declare capsuleIndirectShadowMinVisibility: number
   /** The spheres and capsules, fitted to the object's bones, that cast its capsule shadows: none by
    *  default. The value read is frozen: write a whole list to change it. */
@@ -166,15 +180,18 @@ export class Object3D extends TransformNode {
    *  and lights the object by no light. The value read is frozen: write a whole set to change it. */
   declare lightingChannels: Readonly<LightingChannels>
   /** Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is
-   *  this object or a node above it), still drawn for every other view; `false` by default. */
+   *  this object or a node above it), still drawn for every other view; `false` by default.
+   *  @defaultValue false */
   declare ownerNoSee: boolean
   /** Whether the object is drawn for the views that belong to its owner alone, hidden from every
-   *  other view, those of cameras that name no owner included; `false` by default. */
+   *  other view, those of cameras that name no owner included; `false` by default.
+   *  @defaultValue false */
   declare onlyOwnerSee: boolean
   /** Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a
-   *  post-process material to read; `false` by default. */
+   *  post-process material to read; `false` by default. @defaultValue false */
   declare renderCustomDepth: boolean
-  /** The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default. */
+  /** The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.
+   *  @defaultValue 0 */
   declare customDepthStencilValue: number
   /** How the object writes its stencil value: `'default'` writes the whole value, 255 or one bit (1, 2, 4, 8, 16, 32, 64, 128) the value under
    *  that mask, on the pixels where the object is in front among the objects that ask; the bits are not merged ignoring the depth;
@@ -182,18 +199,19 @@ export class Object3D extends TransformNode {
   declare customDepthStencilWriteMask: CustomDepthStencilWriteMask
   /** Whether the captures of the scene that lights it draw the object: the reflection captures and
    *  the sky light's captured scene; `true` by default. `false` leaves it out of them, the views
-   *  still drawing it. */
+   *  still drawing it. @defaultValue true */
   declare visibleInReflections: boolean
   /** Whether the rays traced through the scene's triangles meet the object (the mirror
-   *  reflections' walk); `true` by default. `false` leaves it to the distance fields alone. */
+   *  reflections' walk); `true` by default. `false` leaves it to the distance fields alone.
+   *  @defaultValue true */
   declare visibleInRayTracing: boolean
   /** Whether the object gives the indirect light: its cards in the surface cache, through which it
    *  bounces light and shows in what the rays read of the scene; `true` by default. `false` gives
-   *  it none: a ray that meets it there reads it dark. */
+   *  it none: a ray that meets it there reads it dark. @defaultValue true */
   declare affectIndirectLighting: boolean
   /** Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled
    *  as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An
-   *  instanced mesh's instances are each tested at their centre. */
+   *  instanced mesh's instances are each tested at their centre. @defaultValue 0, no limit */
   declare maxDrawDistance: number
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
@@ -355,5 +373,5 @@ defineOffsetSwitches(Object3D.prototype)
 /** A node that only groups others. */
 export class Group extends Object3D {
   /** Always `true`: tells a group apart. */ readonly isGroup = true as const
-  /** The kind of node, `'Group'`. */ override type = 'Group'
+  /** The kind of node, `'Group'`. @defaultValue 'Group' */ override type = 'Group'
 }

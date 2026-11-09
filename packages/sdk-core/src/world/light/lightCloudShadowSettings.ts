@@ -35,25 +35,26 @@ export interface LightCloudShadowParameters {
 declare module './light.ts' {
   interface Light {
     /** Whether the cloud march reads the light's opaque shadow map; off by default. A write reaches
-     *  the world at once. */
+     *  the world at once. @defaultValue false */
     shadowsClouds: boolean
-    /** Whether the light has a cloud shadow map; off by default. */
+    /** Whether the light has a cloud shadow map; off by default. @defaultValue false */
     castCloudShadows: boolean
-    /** The weight of the map's extinction and optical depth, from 0; 1. */
+    /** The weight of the map's extinction and optical depth, from 0; 1. @defaultValue 1 */
     cloudShadowStrength: number
-    /** How much of the clouds' shade the air takes, from 0; 1. */
+    /** How much of the clouds' shade the air takes, from 0; 1. @defaultValue 1 */
     cloudShadowOnAtmosphereStrength: number
-    /** How much of the clouds' shade the surfaces take, from 0; 1. */
+    /** How much of the clouds' shade the surfaces take, from 0; 1. @defaultValue 1 */
     cloudShadowOnSurfaceStrength: number
-    /** Added to the depth where the cloud begins, in kilometres; 0. */
+    /** Added to the depth where the cloud begins, in kilometres; 0. @defaultValue 0 */
     cloudShadowDepthBiasKm: number
-    /** The radius round the camera the map covers, in kilometres, from 1; 150. */
+    /** The radius round the camera the map covers, in kilometres, from 1; 150. @defaultValue 150 */
     cloudShadowExtentKm: number
-    /** The factor on the map's 512 texels a side, from 0.25; 1. */
+    /** The factor on the map's 512 texels a side, from 0.25; 1. @defaultValue 1 */
     cloudShadowResolutionScale: number
-    /** The factor on the 16 samples a ray of the map takes, from 0.25; 1. */
+    /** The factor on the 16 samples a ray of the map takes, from 0.25; 1. @defaultValue 1 */
     cloudShadowRaySamplesScale: number
-    /** The factor on the light inside the clouds, linear; white. Change it in place with `set`. */
+    /** The factor on the light inside the clouds, linear; white. Change it in place with `set`.
+     *  @defaultValue white */
     readonly cloudScatteredLuminanceScale: Color
   }
 }

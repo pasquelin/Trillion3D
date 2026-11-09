@@ -1,9 +1,10 @@
 /**
- * The schema of the sky module's fields (`scene.sky`), part by part — the atmosphere, the sun, the
- * sky light, the height fog, the clouds —, each field by its name with its kind, default, bounds or
- * names and meaning: the one way the families of settings are published (`ruleProperties`), here
- * for the parts declared by rule, and its twin for the two declared by their defaults. The meanings
- * live in this folder, not in the parts: a bundle that never reads the schema drops them.
+ * The schema of the sky module's fields (`scene.sky`), part by part — the atmosphere, the sun,
+ * the sky light, the height fog, the clouds —, each field by its name with its kind, default,
+ * bounds or names and meaning: the one way the families of settings are published
+ * (`ruleProperties`), here for the parts declared by rule, and its twin for the two declared by
+ * their defaults. The meanings live in this folder, not in the parts: a bundle that never reads the
+ * schema drops them.
  */
 import type { JsonSchemaProperty } from './types.ts'
 import { ruleProperties } from './settingProperties.ts'

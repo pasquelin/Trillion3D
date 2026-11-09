@@ -37,7 +37,7 @@ export type PhysicsPart = PhysicsPrimitive & {
 export interface PhysicsBodyOptions {
   /** How the body moves. @defaultValue 'dynamic' */
   type?: PhysicsType
-  /** Mass in kilograms; left out, the material's density times the shape's volume. */
+  /** Mass in kilograms. @defaultValue the material's density times the shape's volume */
   mass?: number
   /** The collision shape; left out, inferred from the geometry. */
   shape?: PhysicsShape
@@ -61,9 +61,10 @@ export interface PhysicsBodyOptions {
   /** Debris: meets the static world only, and is simulated only in range and in view. Capped by
    *  `budget.physics.decorative`. @defaultValue false */
   decorative?: boolean
-  /** Overrides the material's friction, 0 and up. */
+  /** Overrides the material's friction, 0 and up. @defaultValue the material's, else 0.7 */
   friction?: number
-  /** Overrides the material's restitution (bounciness), 0 to 1. */
+  /** Overrides the material's restitution (bounciness), 0 to 1. @defaultValue the material's,
+   *  else 0.3 */
   restitution?: number
   /** How much of its speed the body loses by itself, per second, as air and rolling do:
    *  `dv/dt = −c·v`, 0 and up, linear and angular apart; 0 keeps every bit. Set when the body is

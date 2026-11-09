@@ -72,8 +72,8 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
   )
 }
 
-/** `properties`, the schema of the rules by field `rules`, with each colour (`colourSetting`) marked
- *  `format: 'color'`: what a form draws a colour picker for. */
+/** `properties`, the schema of the rules by field `rules`, with each colour (`colourSetting`)
+ *  marked `format: 'color'`: what a form draws a colour picker for. */
 export function colourFormat(
   rules: Readonly<Record<string, SettingRule>>,
   properties: Record<string, JsonSchemaProperty>,
