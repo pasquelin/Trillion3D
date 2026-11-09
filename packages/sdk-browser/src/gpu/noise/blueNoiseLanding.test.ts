@@ -75,6 +75,8 @@ function noiseTexels({ writes, copies }: ReturnType<typeof recordingDevice>, noi
     assert.equal(to.texture, noise)
     const [fx, fy] = from.origin as number[],
       [tx, ty] = to.origin as number[]
+    assert.ok(fx + size[0] <= 256 && fy + size[1] <= 128, 'within the frame')
+    assert.ok(tx + size[0] <= 128 && ty + size[1] <= 8192, 'within the texture')
     for (let row = 0; row < size[1]; row++)
       for (let x = 0; x < size[0]; x++)
         out.set(

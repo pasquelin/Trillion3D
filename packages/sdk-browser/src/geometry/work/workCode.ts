@@ -83,7 +83,7 @@ export async function cutPagesOffThread(
   packed: ArrayBuffer,
   transient = false,
 ): Promise<PageCutPayload> {
-  const answer = await patientTask(op, new Uint8Array(packed), transient ? { transient } : {})
+  const answer = await patientTask(op, new Uint8Array(packed), { transient })
   if (!answer.ok || !answer.cut) throw new Error(answer.ok ? 'PAGE_TASK_FAILED' : answer.message)
   return answer.cut
 }
