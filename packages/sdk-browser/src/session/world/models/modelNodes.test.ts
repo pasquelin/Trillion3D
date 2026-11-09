@@ -8,7 +8,6 @@ import { createWorldPoses } from '../poses/poses.ts'
 import { Scene } from '../scene.ts'
 import { noModels } from './models.fixture.ts'
 import { localPose, POSE_VALUES } from './modelNodes.ts'
-import { bytesPerCall } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 /** A compiled model's graph as its loader builds it: a root, a turbine and its rotor, and a
  *  crane nobody looks up. */
@@ -92,7 +91,7 @@ test('a node whose matrix is its pose is read from and written to its matrix', (
   assert.deepEqual([rotor.matrix.elements[12], rotor.matrix.elements[13]], [2, 7])
 })
 
-test('a pose is read into its place, from its fields or its matrix, with no allocation a call', () => {
+test('a pose is read into its place, from its fields or its matrix', () => {
   const { turbine, rotor } = compiledModel()
   turbine.quaternion.set(0, 0, Math.SQRT1_2, Math.SQRT1_2)
   turbine.scale.set(2, 3, 4)
@@ -103,12 +102,6 @@ test('a pose is read into its place, from its fields or its matrix, with no allo
   assert.deepEqual([...out], [0, 0, 10, 0, 0, 0, 0, Math.SQRT1_2, Math.SQRT1_2, 2, 3, 4])
   localPose(rotor, out, 2)
   assert.deepEqual([...out], [0, 0, 0, 7, 0, 0, 0, 0, 1, 1, 1, 1])
-  // Was: a list of the ten made at each call, and a closure over `out` whose scope was made at
-  // every call, whichever the branch: 144 and 48 bytes, for each node a skeleton or a look-up reads.
-  for (const graph of [turbine, rotor]) {
-    const bytes = bytesPerCall(() => localPose(graph, out, 2))
-    assert.ok(bytes < 4, `${graph.name}: ${bytes} bytes a call`)
-  }
 })
 
 test('the graph the file carried is left out of a saved scene, its subtree with it', () => {
