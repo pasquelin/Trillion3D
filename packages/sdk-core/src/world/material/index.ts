@@ -92,11 +92,11 @@ export const material = {
    */
   deferredDecal: kind(DECAL_MATERIAL_KIND, { transparent: true }),
   /**
-   * A new, empty material graph for `domain` — `'surface'`, `'lightFunction'`, `'volume'`, `'postProcess'` or
-   * `'deferredDecal'` —: nodes
-   * wired into the outputs the domain reads, compiled to the shader that computes them. A material
-   * of that domain wears it with `{ graph }` (`material.lightFunction({ graph })`); its outputs then
-   * replace the parameters they stand for. See `MaterialGraph`.
+   * A new, empty material graph for `domain` — `'surface'`, `'lightFunction'`, `'volume'`,
+   * `'postProcess'` or `'deferredDecal'` —: nodes wired into the outputs the domain reads, compiled
+   * to the shader that computes them. A material of that domain wears it with `{ graph }`
+   * (`material.lightFunction({ graph })`); its outputs then replace the parameters they stand for.
+   * See `MaterialGraph`.
    * @param domain - The domain whose outputs the graph is wired into.
    */
   graph: (domain: MaterialDomain) => new MaterialGraph(domain),

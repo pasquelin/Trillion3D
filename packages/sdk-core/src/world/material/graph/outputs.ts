@@ -68,17 +68,17 @@ export const GRAPH_SHADING_MODELS = {
 /** The name of an output of a graph. */
 export type GraphOutput = keyof typeof GRAPH_OUTPUTS
 
-/** How the surface blends (`alphaModeOf`): what decides whether its opacity or its mask is read;
- *  or one of the two modes of the reference's `EBlendMode` that change what a blended surface reads
- *  (its `blending`): `'alphaComposite'` reads what `'blend'` reads, its colour already multiplied by
- *  its opacity, and `'alphaHoldout'`, which holds out what lies behind by its opacity and adds no
- *  colour, reads its opacity alone (`HOLDOUT_OUTPUTS`). A decal is read under `'blend'` or
+/** How the surface blends (`alphaModeOf`): what decides whether its opacity or its mask is read; or
+ *  one of the two modes of the reference's `EBlendMode` that change what a blended surface reads
+ *  (its `blending`): `'alphaComposite'` reads what `'blend'` reads, its colour already multiplied
+ *  by its opacity, and `'alphaHoldout'`, which holds out what lies behind by its opacity and adds
+ *  no colour, reads its opacity alone (`HOLDOUT_OUTPUTS`). A decal is read under `'blend'` or
  *  `'alphaComposite'` (`decalOutputActive`). */
 export type GraphBlend = AlphaMode | 'alphaComposite' | 'alphaHoldout'
 
 /** Whether a surface of `blend` mixes with what is behind it by its opacity: drawn by the
  *  transparent pass, its mask never read. */
-export const blendsByOpacity = (blend: GraphBlend) => blend !== 'opaque' && blend !== 'mask'
+const blendsByOpacity = (blend: GraphBlend) => blend !== 'opaque' && blend !== 'mask'
 
 /** The outputs each domain reads: a surface all of them; a light function its emission alone; a
  *  volume its albedo (`baseColor`), its extinction (`subsurfaceColor`) and its
@@ -151,9 +151,9 @@ export const isThinTranslucentGraph = (
   outputs: Partial<Record<GraphOutput, unknown>> | undefined,
 ) => !!outputs && THIN_TRANSLUCENT_OUTPUTS.some((name) => outputs[name] !== undefined)
 
-/** The outputs a surface that holds out (`'alphaHoldout'`) reads: its opacity, the offset that moves
- *  its vertices and the depth offset its pixels mark the responsiveness at; it adds no colour, so
- *  nothing else of it is computed. */
+/** The outputs a surface that holds out (`'alphaHoldout'`) reads: its opacity, the offset that
+ *  moves its vertices and the depth offset its pixels mark the responsiveness at; it adds no
+ *  colour, so nothing else of it is computed. */
 const HOLDOUT_OUTPUTS: readonly GraphOutput[] = [
   'opacity',
   'worldPositionOffset',
@@ -182,17 +182,19 @@ export interface GraphReading {
   readonly thin?: boolean
 }
 
-/** Whether a surface reads `name` under `reading`: opacity only translucent (blended), the mask only
- *  masked, the shading model where the opaque, masked or transparent pass lights by it, the refraction only
- *  where the transparent pass draws it, the opacity of an opaque lit surface only where its graph wires the
- *  shading model, and — where the surface is not
- *  lit — nothing but the emission, the opacity, the mask, the offset and the pixel depth offset; one that holds
- *  out (`'alphaHoldout'`) nothing but `HOLDOUT_OUTPUTS`; an inactive output takes its fallback.
- *  A decal reads what its blend lets it (`decalOutputActive`); the other domains read what they list. */
+/** Whether a surface reads `name` under `reading`: opacity only translucent (blended), the mask
+ *  only masked, the shading model where the opaque, masked or transparent pass lights by it, the
+ *  refraction only where the transparent pass draws it, the opacity of an opaque lit surface
+ *  only where its graph wires the shading model, and — where the surface is not lit — nothing
+ *  but the emission, the opacity, the mask, the offset and the pixel depth offset; one that
+ *  holds out (`'alphaHoldout'`) nothing but `HOLDOUT_OUTPUTS`; an inactive output takes its
+ *  fallback. A decal reads what its blend lets it (`decalOutputActive`); the other domains read
+ *  what they list. */
 export function outputActive(domain: MaterialDomain, name: GraphOutput, reading: GraphReading) {
   if (!DOMAIN_OUTPUTS[domain].includes(name)) return false
   if (domain === 'deferredDecal') return decalOutputActive(name, reading.blend)
   if (domain !== 'surface') return true
+  if (reading.blend === 'alphaHoldout') return HOLDOUT_OUTPUTS.includes(name)
   return surfaceOutputActive(name, reading)
 }
 
@@ -208,7 +210,6 @@ function surfaceOutputActive(
     thin = false,
   }: GraphReading,
 ) {
-  if (blend === 'alphaHoldout') return HOLDOUT_OUTPUTS.includes(name)
   const blended = blendsByOpacity(blend)
   if ((WATER_OUTPUTS as readonly string[]).includes(name)) return water && lit
   if ((THIN_TRANSLUCENT_OUTPUTS as readonly string[]).includes(name)) return thin && lit

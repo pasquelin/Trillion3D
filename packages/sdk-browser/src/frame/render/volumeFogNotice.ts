@@ -18,8 +18,8 @@ export const VOLUME_UNSEEN = {
     'the run builds no volume (fogEnabled, volumetricFogQuality, or a volume reaching nowhere)',
 } as const
 
-/** Why the objects of the volume are seen nowhere under the scene's height fog `fog`, which builds a
- *  volume or not (`builds`): none where it builds one. */
+/** Why the objects of the volume are seen nowhere under the scene's height fog `fog`, which builds
+ *  a volume or not (`builds`): none where it builds one. */
 export function volumeUnseenReason(fog: ResolvedHeightFog | undefined, builds: boolean) {
   if (builds) return undefined
   if (!fog) return VOLUME_UNSEEN.noFog
@@ -29,8 +29,9 @@ export function volumeUnseenReason(fog: ResolvedHeightFog | undefined, builds: b
 /** The runtimes whose objects are said to be unseen, until they are seen or gone. */
 const said = new WeakSet<object>()
 
-/** Says, once while it lasts, that the scene's volume objects are seen nowhere: it holds some and its
- *  fog builds no volume. Read at a frame's entry; nothing is read of the fog while it holds none. */
+/** Says, once while it lasts, that the scene's volume objects are seen nowhere: it holds some and
+ *  its fog builds no volume. Read at a frame's entry; nothing is read of the fog while it holds
+ *  none. */
 export function noticeVolumesUnseen(rt: WebgpuPagesRuntime) {
   const objects = rt.context.sceneVolumes?.count ?? 0
   const fog = objects ? sceneShownFog(rt) : undefined

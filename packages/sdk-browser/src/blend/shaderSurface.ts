@@ -121,10 +121,10 @@ fn blendUv(in:VSOut,g:BlendGrads,i:u32)->BlendUv{
 }
 `
 
-/** What tints a fragment's base sample: its colour lane — the material's colour and opacity times the
- *  vertex's —, white for an item that wears a graph, whose lane carries the vertex colour its graph reads
- *  (\`vertexWgsl.ts\`) and whose outputs take the place of the factors, as in the opaque resolve. A module
- *  without graphs reads the lane itself. */
+/** What tints a fragment's base sample: its colour lane — the material's colour and opacity times
+ *  the vertex's —, white for an item that wears a graph, whose lane carries the vertex colour its
+ *  graph reads (`vertexWgsl.ts`) and whose outputs take the place of the factors, as in the
+ *  opaque resolve. A module without graphs reads the lane itself. */
 const BLEND_TINT_GRAPHS = `fn blendTint(in:VSOut)->vec4f{return select(in.color,vec4f(1.0),materialGraphOf(in.${WORDS.material})!=0u);}`
 
 /** The base sample, its opacity and the coverage test, and the graph's tile request. */

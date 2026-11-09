@@ -1,4 +1,5 @@
-// A graph that reads the vertex colour has its geometry's colours carried, whatever its material's switch says.
+// A graph that reads the vertex colour has its geometry's colours carried, whatever its material's
+// switch says.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'

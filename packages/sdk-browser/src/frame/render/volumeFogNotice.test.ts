@@ -1,5 +1,5 @@
-// The volume objects no fog shows are said once while it lasts, with what is missing; a scene without them,
-// or whose fog builds a volume, says nothing.
+// The volume objects no fog shows are said once while it lasts, with what is missing; a scene
+// without them, or whose fog builds a volume, says nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'

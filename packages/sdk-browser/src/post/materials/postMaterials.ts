@@ -288,10 +288,11 @@ export function createPostMaterials(device: GPUDevice) {
 
   return {
     /**
-     * Draws the materials of `call.chain` over `call.input`, each over what the one before wrote, and returns the image after them,
-     * `call.input` itself where none drew; `entries` are all the materials the image holds, whose states are kept. Where the image
-     * written is of another size than the one read (`PostViewInput.output`), the first material reads the input and every later one
-     * the image the one before wrote, of that size.
+     * Draws the materials of `call.chain` over `call.input`, each over what the one before wrote,
+     * and returns the image after them, `call.input` itself where none drew; `entries` are all the
+     * materials the image holds, whose states are kept. Where the image written is of another size
+     * than the one read (`PostViewInput.output`), the first material reads the input and every
+     * later one the image the one before wrote, of that size.
      */
     apply(call: PostCall, entries: readonly { readonly material: Material }[]): GPUTextureView {
       keep(entries)

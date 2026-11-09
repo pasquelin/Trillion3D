@@ -14,13 +14,13 @@ export const POST_PROCESS_MATERIAL_KIND = 'postProcess'
  * `blendableLocation` it names, in the order of its `blendablePriority`.
  */
 
-/** Where a post-process material joins the image, in the order the image is made: ahead of the depth of
- *  field, after it, on the translucency drawn after it (`translucencyAfterDof`: the layers' light and, in
- *  alpha, the share of the scene they let through, before they are composed), on the lit image the next
- *  image's reflections read (`ssrInput`: what the image shows is left as it is), after the temporal pass
- *  and the motion blur and before the bloom, in the place of the tone mapper (`replacingTonemapper`: it
- *  reads the linear image the composition reads and writes the display colour), or over the tone-mapped
- *  image. */
+/** Where a post-process material joins the image, in the order the image is made: ahead of the
+ *  depth of field, after it, on the translucency drawn after it (`translucencyAfterDof`: the
+ *  layers' light and, in alpha, the share of the scene they let through, before they are
+ *  composed), on the lit image the next image's reflections read (`ssrInput`: what the image
+ *  shows is left as it is), after the temporal pass and the motion blur and before the bloom, in
+ *  the place of the tone mapper (`replacingTonemapper`: it reads the linear image the
+ *  composition reads and writes the display colour), or over the tone-mapped image. */
 export const BLENDABLE_LOCATIONS = [
   'sceneColorBeforeDof',
   'sceneColorAfterDof',

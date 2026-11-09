@@ -263,7 +263,8 @@ function drawOverLit(
   )
   // What the image held back for the water is laid after it (`encodeBlend`); an image that did not reach that stage lays it here, none is lost.
   encodeAfterWater(rt)
-  // The post-process materials over the translucency drawn after the depth of field, before any pass composes it.
+  // The post-process materials over the translucency drawn after the depth of field, before any
+  // pass composes it.
   rt.run.gpuDrawCalls += encodeTranslucencyBlendables(rt, device, encoder)
   // An image that shows no effects has no depth of field to wait for, and one the chain does not
   // follow (`overrides.post`) no pass to compose in: its layers are composed at once, under the
@@ -354,7 +355,8 @@ function composeImage(
     displayBlendablesDrawn(rt)
   gpu.canvasOnly = writesDisplay ? undefined : { clear, composed, asIs, source }
   gpu.composedDisplay = gpu.displayTexture
-  // The linear image the composition reads, which the post-process materials in the place of the tone mapper read.
+  // The linear image the composition reads, which the post-process materials in the place of the
+  // tone mapper read.
   noteToneSource(
     rt,
     composed?.color ?? gpu.hdrView!,
@@ -383,7 +385,8 @@ function composeImage(
   encodeOverImage(rt, device, encoder, cam, guided)
   // The transparents read this frame's maps: the frame's buffers swap only now.
   finishVsmFrame(rt, encoder)
-  // The post-process materials over the lit image the next image's reflections read, once every pass of this image read it.
+  // The post-process materials over the lit image the next image's reflections read, once every
+  // pass of this image read it.
   run.gpuDrawCalls += encodeSsrInputBlendables(rt, device, encoder)
   // Every pass of the image that reads or writes the HDR target is encoded: the lit image becomes
   // the view's lit image, and the HDR target the next image lights is the other one.
@@ -434,7 +437,8 @@ export function encodeSurfaceLighting(
     throw new Error('DEFERRED_UNAVAILABLE')
   // The camera of the image before, kept once for the histories that reproject by it (`beginCamera`).
   beginCamera(rt, cam)
-  // The decals laid over the surfaces the resolve wrote, before any pass reads them (`decalFrame.ts`).
+  // The decals laid over the surfaces the resolve wrote, before any pass reads them
+  // (`decalFrame.ts`).
   run.gpuDrawCalls += encodeDecals(rt, device, encoder, cam)
   const overrides = encodeViewOverrides(rt, device, encoder, gpu.surfaces)
   // The lightmap's samples as unlit surfaces, before the motion, the classification and the lighting see the surfaces (`volumetricLightmapVisualize`).

@@ -27,9 +27,6 @@ export const DECAL_BLENDS = ['normal', 'alphaComposite'] as const satisfies read
 /** A way a decal lays its outputs over a surface. */
 export type DecalBlend = (typeof DECAL_BLENDS)[number]
 
-/** Whether `material` is of the decal domain. */
-export const isDecalMaterial = (material: Material) => material.kind === DECAL_MATERIAL_KIND
-
 /** How `material`, a decal, lays its outputs over a surface (`DECAL_BLENDS`). */
 export const decalBlendOf = (material: Pick<Material, 'blending'>): DecalBlend =>
   material.blending === 'alphaComposite' ? 'alphaComposite' : 'normal'

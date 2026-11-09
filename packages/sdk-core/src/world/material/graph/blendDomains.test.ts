@@ -1,4 +1,5 @@
-// What a graph reads under the two blend modes beside the alpha modes (`GraphBlend`), and under the decal domain.
+// What a graph reads under the two blend modes beside the alpha modes (`GraphBlend`), and under the
+// decal domain.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../index.ts'

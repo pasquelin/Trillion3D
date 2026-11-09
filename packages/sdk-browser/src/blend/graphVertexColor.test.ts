@@ -1,5 +1,6 @@
-// The vertex colour in the transparent pass: an item that wears a graph carries it alone in its colour lane, its
-// graph reads it there, and nothing else of the item is tinted by it; a module without graphs is the one it was.
+// The vertex colour in the transparent pass: an item that wears a graph carries it alone in its
+// colour lane, its graph reads it there, and nothing else of the item is tinted by it; a module
+// without graphs is the one it was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'

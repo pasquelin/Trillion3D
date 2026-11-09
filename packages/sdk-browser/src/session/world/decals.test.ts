@@ -1,5 +1,6 @@
-// A mesh wearing a decal material is no surface of the world but a decal of its session: kept apart by its
-// members, written to the session's store with its box and its material's values, removed once hidden.
+// A mesh wearing a decal material is no surface of the world but a decal of its session: kept apart
+// by its members, written to the session's store with its box and its material's values, removed
+// once hidden.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'

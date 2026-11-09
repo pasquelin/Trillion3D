@@ -1,5 +1,6 @@
-// The decal pass's program run in JavaScript: the back faces its box is drawn by, the fade and the lay that
-// together lay the decal over a surface, the normal in the box's axes, and the context a graph reads.
+// The decal pass's program run in JavaScript: the back faces its box is drawn by, the fade and the
+// lay that together lay the decal over a surface, the normal in the box's axes, and the context a
+// graph reads.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
@@ -89,7 +90,8 @@ test('a graph decal reads its coordinate across the box and writes the outputs i
   assert.deepEqual(decalMasks((decalProgramOf({ blend: 'normal' }) as DecalProgram).writes), [7, 0])
 })
 
-/** `dst` under the blend state `state` of the source `src`, for the factors the decal pass takes. */
+/** `dst` under the blend state `state` of the source `src`, for the factors the decal pass
+ *  takes. */
 function blended(state: GPUBlendState, src: number[], dst: number[]) {
   const factor = (name: GPUBlendFactor | undefined) =>
     name === 'one' ? 1 : name === 'src-alpha' ? src[3] : name === 'zero' ? 0 : NaN

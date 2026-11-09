@@ -61,10 +61,10 @@ const kindOf = (
 ): ProgramKind =>
   surface.transparent || (surface.transmission ?? 0) > 0 || surface.water ? 'blend' : 'resolve'
 
-/** The blend a surface's graph is read under: the opacity only where it blends (`alphaModeOf`) — its
- *  colour alone premultiplied where it composes so (`alphaComposite`), its opacity alone where it
- *  holds out (`alphaHoldout`) —, the mask only where the opaque resolve's surface wires one — it is
- *  then a masked surface, cut by the rasters (`maskProgram.ts`). */
+/** The blend a surface's graph is read under: the opacity only where it blends (`alphaModeOf`) —
+ *  its colour alone premultiplied where it composes so (`alphaComposite`), its opacity alone where
+ *  it holds out (`alphaHoldout`) —, the mask only where the opaque resolve's surface wires one — it
+ *  is then a masked surface, cut by the rasters (`maskProgram.ts`). */
 const blendOf = (surface: GraphSurface, kind: ProgramKind): GraphBlend => {
   if (kind === 'blend' && surface.transparent)
     return surface.blending === 'alphaComposite' || surface.blending === 'alphaHoldout'

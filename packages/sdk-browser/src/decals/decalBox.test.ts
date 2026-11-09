@@ -1,5 +1,6 @@
-// A decal's box on the CPU: the unit cube placed on it, and what the camera sees of it — nothing, at no cost,
-// where it lies past a plane of the frustum; and a frame whose scene holds no decal draws none.
+// A decal's box on the CPU: the unit cube placed on it, and what the camera sees of it — nothing,
+// at no cost, where it lies past a plane of the frustum; and a frame whose scene holds no decal
+// draws none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { decalScreenExtent, decalToWorld } from './decalBox.ts'

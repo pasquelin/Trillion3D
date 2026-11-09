@@ -1,6 +1,6 @@
-// The places of the post-process materials drawn where their image is made: an image written at another size than
-// the one read (in the place of the tone mapper), the copy back into the target a later pass reads, and what the
-// frame asks of each place.
+// The places of the post-process materials drawn where their image is made: an image written at
+// another size than the one read (in the place of the tone mapper), the copy back into the target a
+// later pass reads, and what the frame asks of each place.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -123,14 +123,16 @@ test('the display image is written where a material replaces the tone mapper, th
   assert.equal(displayBlendablesDrawn(rt), false)
   chain.add(material.postProcess({ blendableLocation: 'replacingTonemapper' }))
   assert.equal(displayBlendablesDrawn(rt), true)
-  // The translucency is not drawn this image, and no lit image is kept for the reflections: nothing drawn.
+  // The translucency is not drawn this image, and no lit image is kept for the reflections: nothing
+  // drawn.
   const device = {} as GPUDevice,
     encoder = {} as GPUCommandEncoder
   assert.equal(encodeTranslucencyBlendables(rt, device, encoder), 0)
   assert.equal(encodeSsrInputBlendables(rt, device, encoder), 0)
 })
 
-/** A frame on the tests' device whose chain holds `location`'s material: its runtime and records. */
+/** A frame on the tests' device whose chain holds `location`'s material: its runtime and
+ *  records. */
 function placedFrame(location: 'translucencyAfterDof' | 'ssrInput' | 'replacingTonemapper') {
   const made = fakeDevice()
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
