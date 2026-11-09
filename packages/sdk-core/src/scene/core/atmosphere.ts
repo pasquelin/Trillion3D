@@ -33,6 +33,7 @@ import {
   atLeast,
   colourSetting,
   flagSetting,
+  linearRgbSetting,
   nonNegativeSetting,
   numberSetting,
   positiveSetting,
@@ -119,11 +120,16 @@ export type ResolvedAtmosphere = Required<SceneAtmosphere> & { ozoneLayer: Scene
 
 /** The least scale of the march's samples. */
 const LEAST_SAMPLE_SCALE = 0.25
+/** What each channel of a coefficient or a scale takes: a finite number of at least 0, as
+ *  `validateSceneAtmosphere` holds it (`colourOf`). */
+const LINEAR_RANGE = /* @__PURE__ */ atLeast(0)
 
 /**
  * The atmosphere's fields by rule (`../../contracts/settingRules.ts`), the ozone layer's apart
- * (`OZONE_LAYER_RULES`): each its kind — a per-channel linear quantity a colour (`colourSetting`),
- * the planet's place two plain numbers —, its default, an Earth-like planet, and the range
+ * (`OZONE_LAYER_RULES`): each its kind — the ground's albedo a colour a person picks
+ * (`colourSetting`), the scattering and absorption coefficients and the luminance factors linear
+ * per-channel quantities no picker holds (`linearRgbSetting`), the planet's place two plain
+ * numbers —, its default, an Earth-like planet, and the range
  * `validateSceneAtmosphere` holds it to. The anisotropy's open `(−1, 1)` is held off its ends by the
  * 0.999 the reference's slider stops at: no value the rule takes is refused. The one source of the
  * defaults (`ATMOSPHERE_DEFAULTS`) and of the kinds the schema publishes (`../../llm/skySchema.ts`).
@@ -135,16 +141,16 @@ export const ATMOSPHERE_RULES = /* @__PURE__ */ (() =>
     numberSetting('groundHeight', 0, ANY_NUMBER),
     vectorSetting('groundPosition', [0, 0]),
     colourSetting('groundAlbedo', [0.402, 0.402, 0.402]),
-    colourSetting('rayleighScattering', [0.005802, 0.013558, 0.0331]),
+    linearRgbSetting('rayleighScattering', [0.005802, 0.013558, 0.0331], LINEAR_RANGE),
     positiveSetting('rayleighScaleHeight', 8),
-    colourSetting('mieScattering', [0.003996, 0.003996, 0.003996]),
-    colourSetting('mieAbsorption', [0.000444, 0.000444, 0.000444]),
+    linearRgbSetting('mieScattering', [0.003996, 0.003996, 0.003996], LINEAR_RANGE),
+    linearRgbSetting('mieAbsorption', [0.000444, 0.000444, 0.000444], LINEAR_RANGE),
     numberSetting('mieAnisotropy', 0.8, [-0.999, 0.999]),
     positiveSetting('mieScaleHeight', 1.2),
-    colourSetting('ozoneAbsorption', [0.00065, 0.001881, 0.000085]),
+    linearRgbSetting('ozoneAbsorption', [0.00065, 0.001881, 0.000085], LINEAR_RANGE),
     numberSetting('multiScatteringFactor', 1, [0, 100]),
-    colourSetting('skyLuminanceFactor', [1, 1, 1]),
-    colourSetting('skyAndAerialPerspectiveLuminanceFactor', [1, 1, 1]),
+    linearRgbSetting('skyLuminanceFactor', [1, 1, 1], LINEAR_RANGE),
+    linearRgbSetting('skyAndAerialPerspectiveLuminanceFactor', [1, 1, 1], LINEAR_RANGE),
     nonNegativeSetting('aerialPerspectiveDistanceScale', 1),
     nonNegativeSetting('aerialPerspectiveStartDepth', 0.1),
     nonNegativeSetting('heightFogContribution', 1),

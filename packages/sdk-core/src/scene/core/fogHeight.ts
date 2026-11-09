@@ -44,8 +44,10 @@
 import type { LinearRgb } from '../../contracts/material.ts'
 import {
   ANY_NUMBER,
+  atLeast,
   colourSetting,
   flagSetting,
+  linearRgbSetting,
   nonNegativeSetting,
   numberSetting,
   positiveSetting,
@@ -179,8 +181,9 @@ export interface ResolvedHeightFog {
 
 /**
  * A height fog's own fields by rule (`../../contracts/settingRules.ts`), its sun lobe's and its sky
- * light scattering's apart (`FOG_DIRECTIONAL_RULES`, `FOG_SKY_LIGHT_RULES`): each its kind — a
- * per-channel linear quantity a colour (`colourSetting`) —, its default and the range
+ * light scattering's apart (`FOG_DIRECTIONAL_RULES`, `FOG_SKY_LIGHT_RULES`): each its kind — the
+ * fog's colours a colour a person picks (`colourSetting`), the sky's contribution a linear scale
+ * per channel no picker holds (`linearRgbSetting`) —, its default and the range
  * `validateSceneFog` holds it to. The defaults are the converted ones of the engines that fixed
  * them: those of the fog component, whose density 0.02 and falloff 0.2 are `baseDensity` 0.002 and
  * `falloff` 0.02 here, at the origin. The one source of the defaults (`HEIGHT_FOG_DEFAULTS`) and of
@@ -195,7 +198,7 @@ export const HEIGHT_FOG_RULES = /* @__PURE__ */ (() =>
     numberSetting('maxOpacity', 1, [0, 1]),
     nonNegativeSetting('startDistance', 0),
     nonNegativeSetting('cutoffDistance', 0),
-    colourSetting('skyContribution', [1, 1, 1]),
+    linearRgbSetting('skyContribution', [1, 1, 1], atLeast(0)),
     nonNegativeSetting('horizontalLimit', 0),
     flagSetting('inMainView', true),
     flagSetting('inSkyCapture', true),
