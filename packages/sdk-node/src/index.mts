@@ -156,8 +156,9 @@ export type ListNodesOptions = ListOptionsOf<PrepareOptions>
 /**
  * Lists the nodes of a source model as its compile publishes them, compiling nothing: any format
  * the compiler reads — glTF, FBX, USD, OBJ, `.blend` — converted as a compile converts it, each
- * node's rank (what a rule's `match.index` names), its name, its parent and whether it draws a
- * mesh, and the scene's roots.
+ * node's rank (what a rule's `match.index` names), its name, its parent, whether it draws a mesh,
+ * its mesh's and materials' names, its `extras` and the settings the job gives it (`CompiledNode`),
+ * and the scene's roots.
  * @param input - As `prepare`'s.
  * @param cache - The cache folder a conversion writes under, as `prepare`'s; a temporary folder,
  *   removed after, when none is named.
