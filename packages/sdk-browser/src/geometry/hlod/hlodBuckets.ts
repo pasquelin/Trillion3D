@@ -27,7 +27,7 @@ export function createGridBuckets(
 ) {
   const { bounds, level, grid: gridOf } = chain,
     count = level.length
-  const reaches = grids.map(({ range }) => source.radius(range))
+  const reaches = grids.map((grid) => source.radius(grid))
   const filed = new Map<number, { side: number; buckets: Map<number, number[]> }>()
   const newGrid = (grid: number) => ({ side: reaches[grid], buckets: new Map<number, number[]>() })
   for (let cell = 0; cell < count; cell++) {
@@ -51,7 +51,7 @@ export function createGridBuckets(
   let frame = 0
   return {
     /** Whether the view's reach on a grid moved since they were filed. */
-    stale: () => grids.some(({ range }, at) => reaches[at] !== source.radius(range)),
+    stale: () => grids.some((grid, at) => reaches[at] !== source.radius(grid)),
     /** The grids that hold cells above HLOD 0. */
     grids: () => filed.keys(),
     /** Each cell of grid `at` the view's shape for that grid meets from `(x, z)` on the ground

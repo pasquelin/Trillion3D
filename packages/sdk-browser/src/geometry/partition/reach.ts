@@ -54,9 +54,9 @@ export function placedReach(
   pulls: readonly (CoarserPull | null)[] = [],
 ) {
   let reach = 0
-  grids.forEach(({ cell, range, files }, at) => {
+  grids.forEach((grid, at) => {
     const pulled = pulls[at]?.reach ?? 0
-    if (files) reach = Math.max(reach, source.radius(range) + cell * Math.SQRT2 + pulled)
+    if (grid.files) reach = Math.max(reach, source.radius(grid) + grid.cell * Math.SQRT2 + pulled)
   })
   return reach
 }
