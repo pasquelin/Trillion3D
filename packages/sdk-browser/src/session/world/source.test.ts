@@ -62,7 +62,7 @@ function flagWorld(models: LoadedModel[]) {
     buildWorldSource({
       ...{ batches: batches.reopen(), models, ranks },
       worldModels: createWorldModels(ranks),
-    })!
+    })
   return { build }
 }
 

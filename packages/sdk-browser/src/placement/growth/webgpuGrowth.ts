@@ -29,7 +29,7 @@ import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { BlendCopy } from '../../geometry/cluster/blendCopyContract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { forgetRowRoots } from '../update.ts'
-import { growing } from './growthOf.ts'
+import { growing, shut } from './growthOf.ts'
 import { rebindComposedWorlds } from '../compose/gpuCompose.ts'
 import { rebindReaders } from '../compose/composeReaders.ts'
 import { updateWebgpuPlacementRuns, updateWebgpuPlacements } from '../webgpuPlacements.ts'
@@ -64,11 +64,9 @@ export type GrowthInFlight = {
   making?: Promise<void>
   ready?: { cut: GpuSelection; roots: number; inPlace?: true }
 }
-/** Whether the session grows the rows in place, asked before any is (`growth.ts`). */
-function webgpuGrowsInPlace(rt: WebgpuPagesRuntime) {
-  const { run, gpu } = rt
-  return !!gpu.device && !run.lost && !!run.gpuSelection
-}
+/** Whether the session grows the rows in place, asked before any is (`growth.ts`): while it takes
+ *  content (`shut`), its first cut on its way included. */
+const webgpuGrowsInPlace = (rt: WebgpuPagesRuntime) => !shut(rt)
 
 /** Steps 1 and 2 of the contract on a growth `webgpuGrowsInPlace` took: every root of `from` reads
  *  `to`, and one parked root per new row waits for the cut made over all of them, asked of the next

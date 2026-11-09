@@ -19,7 +19,7 @@ import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
 import { rootRankOfRow } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { shut } from './webgpuAppend.ts'
+import { shut } from '../growth/growthOf.ts'
 
 /** The roots that read a row of `source`, one per row a root reads. */
 function rootsOf(rt: WebgpuPagesRuntime, source: DrawSource) {
@@ -64,7 +64,7 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
 /** The session draws `source` no more, nor any other source of its primitive: the pages its roots
  *  read are let go (see the module's note). Nothing on a session that holds no GPU cut. */
 export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSource) {
-  if (shut(rt)) return
+  if (shut(rt) || !rt.run.gpuSelection) return
   const roots = rootsOf(rt, source)
   if (!roots.length) return
   uncover(rt, roots)

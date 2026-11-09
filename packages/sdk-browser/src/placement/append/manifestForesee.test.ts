@@ -10,12 +10,12 @@ import { foreseeWebgpuManifest } from './webgpuAppend.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 
-/** A running session on `device`: what the foresight reads. */
+/** A running session on `device`, its page pool made: what the foresight reads. */
 const running = (device: GPUDevice) =>
   ({
-    gpu: { device },
+    gpu: { device, cache: {} },
     vis: {},
-    run: { lost: false, gpuSelection: {} },
+    run: { lost: false },
   }) as unknown as WebgpuPagesRuntime
 
 const manifest = (deformation: Primitive['deformation']) => ({

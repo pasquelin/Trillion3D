@@ -1,8 +1,10 @@
 # Captures and image checks
 
 `capture.surface(world, { width, height })` and `capture.buffer(world, { width, height })` return
-pixels taken aside from the view. Deterministic image: `world.camera.set(pose)`,
-`await world.awaitPages()`, `world.render()`, then `await capture.buffer(...)`. `awaitPages()`
+pixels taken aside from the view. A capture waits for what the world will draw first
+(`world.awaitPages()`): taken as the world opens, as a model loads or as a shape joins, it shows
+them, an empty scene its background; a world whose session cannot open is refused by name.
+Deterministic image: `world.camera.set(pose)`, then `await capture.buffer(...)`. `awaitPages()`
 rejects a requested URL that failed to load (a background load is retried three times at most); it
 waits for pages, not an image.
 

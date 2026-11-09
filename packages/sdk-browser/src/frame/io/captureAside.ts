@@ -19,6 +19,7 @@ import { fetchHostPages } from './hostPages.ts'
 import { rigViewTemporal, setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { readCutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { growthInFlight } from '../../placement/growth/growthOf.ts'
 
 /** Targets asked of the device, or pools funded again beside them, while a capture draws:
  *  it waits for them and draws again, never reading pages a funding moved. */
@@ -158,16 +159,23 @@ export async function renderForCapture(
  *  the cut back and asks for its pages and rows, a growing table or a time budget adds rounds. */
 const CAPTURE_ROUNDS = 64
 
+/** Whether the capture view's cut is read back: adopted; or none to read — a session whose GPU cut
+ *  selects nothing, a scene of no shape and no model drawing its background and sky alone —, and
+ *  none on its way, a source joining it (`growthInFlight`). */
+const cutRead = ({ run, views, growth }: WebgpuPagesRuntime) =>
+  run.gpuSelection ? !!views.active.cut?.adopted : !growthInFlight(growth)
+
 /**
- * Whether the capture's cut is whole: every page of it the pool accepted is resident, its instance
- * ready for the GPU cut — bytes and cluster record (`../../geometry/clusters/clusterResidency.ts`) —,
- * no record is owed, and the streaming leaves no page to start (`busy`). A page past the budget is
- * drawn by its nearest resident ancestor, as on any image.
+ * Whether the capture's cut is whole: read back (`cutRead`), every page of it the pool accepted
+ * resident, its instance ready for the GPU cut — bytes and cluster record
+ * (`../../geometry/clusters/clusterResidency.ts`) —, no record owed, and the streaming leaves no
+ * page to start (`busy`). A page past the budget is drawn by its nearest resident ancestor, as on
+ * any image.
  */
 function captureSettled(rt: WebgpuPagesRuntime) {
-  const { run, services, views } = rt,
+  const { run, services } = rt,
     { clusters } = rt.layout
-  if (!views.active.cut?.adopted || !services.bootstrapState.ready) return false
+  if (!cutRead(rt) || !services.bootstrapState.ready) return false
   if (services.clustersOwed() || services.residency.busy) return false
   for (let i = 0; i < run.desired.length; i++) {
     const rec = run.desired[i]
@@ -206,6 +214,8 @@ export async function drawResidentCut(
     const absent = await fetchHostPages(rt)
     if (absent) throw new Error(`SURFACE_PAGES_NOT_RESIDENT: ${absent}`)
     await rt.layout.growing
+    // A cut made over a source joining the session lands before the image that adopts it.
+    await rt.growth?.making
     hooks.admitted?.()
     const settled = captureSettled(rt)
     if (!settled && round + 1 >= CAPTURE_ROUNDS) throw new Error('SURFACE_GPU_COVERAGE_INCOMPLETE')

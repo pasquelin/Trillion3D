@@ -96,7 +96,8 @@ world.beforeFrame(() => {
 `world.render()` runs the loop's frame (clips, physics, `beforeFrame` hooks); only the camera's
 controller is left to the host. A world you lead draws in `render()` alone, which draws every
 change since the last (`await world.awaitPages()` waits for pages). A `render()` before the world
-can draw (session opening, engine part loading) steps nothing and is drawn once it can. Values
+can draw (session opening, engine part loading) steps nothing and is drawn once it can; on a world
+that draws nothing yet it opens the session, on an empty scene too. Values
 written on a node (`mesh.position.x = 100`, `mesh.visible = false`, a light's intensity, colour or
 pose) and lights added or removed show next frame, with no call. `world.setTransform(name,
 matrix)` moves a node by its `object.name`, world pose brought into its parent's space. An

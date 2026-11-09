@@ -31,7 +31,8 @@ after(() => {
 
 export type Open = NonNullable<Parameters<typeof createWorldRuntime>[0]['open']>
 
-/** A runtime on a canvas stand-in, whose every failure is handed to `failed`. */
+/** A runtime on a canvas stand-in, whose every failure is handed to `failed`; `more` sets the
+ *  inputs a test reads itself (the page's camera, the loads in flight). */
 export const runtimeOf = (
   scene: Scene,
   ready: Promise<void>,
@@ -39,6 +40,7 @@ export const runtimeOf = (
   open?: Open,
   opening: () => void = () => {},
   canvas = { width: 1, height: 1 } as HTMLCanvasElement,
+  more: Partial<Parameters<typeof createWorldRuntime>[0]> = {},
 ) =>
   createWorldRuntime({
     canvas,
@@ -53,6 +55,7 @@ export const runtimeOf = (
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),
     modules: createWorldModules({ canvas, changed: () => {} }),
     diagnostic: { notices: createWorldNotices(), failed, opening },
+    ...more,
   })
 
 /** A session stand-in: what the runtime writes into it — lights, view, environment — is kept. */

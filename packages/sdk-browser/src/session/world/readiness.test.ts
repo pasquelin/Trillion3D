@@ -1,0 +1,85 @@
+// `world.awaitPages` answers once the world has drawn what it will draw (`readiness.ts`): a model
+// still loading, the session opened on it, the scene's changes and the page's camera handed to the
+// session, then the pages the view reads — never at once on a world whose session is not open yet,
+// nor on the view the last frame left. The editor's thumbnails wait on it, and so does a capture.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import type { MeasuredWorld } from '../explorer.ts'
+import type { LoadedModel } from './models/loadedModel.ts'
+import { loadedModel, meshLinks } from './models/models.fixture.ts'
+import { Scene } from './scene.ts'
+import { awaitViewPages } from './session.ts'
+import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+
+const fail = (error: unknown) => assert.fail(String(error))
+
+/** A session whose page waits note what the steps were, and the openings that return it. */
+function steppedSession() {
+  const { session } = sessionStandIn()
+  const steps: string[] = []
+  const at: number[] = []
+  session.camera.position.set = (...xyz: number[]) => void at.splice(0, 3, ...xyz)
+  Object.assign(session, {
+    awaitPages: async () => void steps.push(`pages at ${at}`),
+    growsInPlace: () => true,
+    addPlacements: async () => void steps.push('joined'),
+  })
+  const open = (async (_c: unknown, _o: unknown, source: { metadata: { primitives: [] } }) => (
+    steps.push(`open on ${source.metadata.primitives.length}`),
+    session
+  )) as unknown as Open
+  return { open, steps }
+}
+
+/** The view a world's wait reads: its runtime's session. */
+const viewOf = (runtime: { explorer: unknown }) => () => runtime.explorer as MeasuredWorld | null
+
+test('world.awaitPages waits for a model still loading, the session opened on it, then its pages', async () => {
+  const { open, steps } = steppedSession()
+  const landing = createDeferred<LoadedModel>()
+  let flying: Promise<unknown> | undefined
+  const scene = new Scene(Object.assign(() => landing.promise, { added: () => {} }))
+  const inFlight = () => flying
+  const runtime = runtimeOf(scene, Promise.resolve(), fail, open, undefined, undefined, {
+    ...{ loading: inFlight, flying: inFlight },
+  })
+  const load = (flying = scene.load('model/manifest.json'))
+  void load.finally(() => (flying = undefined))
+  let answered = false
+  const waited = awaitViewPages(runtime, viewOf(runtime)).then(() => (answered = true))
+  await new Promise(setImmediate)
+  assert.deepEqual([answered, steps], [false, []], 'no answer while the model loads')
+  landing.resolve(loadedModel(meshLinks(2)).loaded)
+  await waited
+  assert.deepEqual(steps, ['open on 2', 'pages at 0,0,0'], 'opened on the model, then its pages')
+  runtime.dispose()
+})
+
+test('world.awaitPages on a world that holds nothing opens its session and waits for its pages', async () => {
+  const { open, steps } = steppedSession()
+  const runtime = runtimeOf(new Scene(), Promise.resolve(), fail, open)
+  await awaitViewPages(runtime, viewOf(runtime))
+  assert.deepEqual(steps, ['open on 0', 'pages at 0,0,0'])
+  runtime.dispose()
+})
+
+test('world.awaitPages hands the session the camera and the scene as they stand', async () => {
+  const { open, steps } = steppedSession()
+  const camera = new Camera('perspective')
+  const scene = new Scene()
+  const runtime = runtimeOf(scene, Promise.resolve(), fail, open, undefined, undefined, {
+    camera: () => camera,
+  })
+  scene.add(object.mesh(geometry.box()))
+  await runtime.settled()
+  // The page moves its camera and adds a shape, no frame drawn since: the wait reads both.
+  camera.position.set(4, 5, 6)
+  scene.add(object.mesh(geometry.sphere()))
+  await awaitViewPages(runtime, viewOf(runtime))
+  assert.deepEqual(steps, ['open on 1', 'joined', 'pages at 4,5,6'])
+  runtime.dispose()
+})
