@@ -27,6 +27,7 @@ import { sunCascadesOf, vsmFirstPersonActive, vsmMapSettings } from './vsmFarSha
 import { followCacheContent } from './cacheContent.ts'
 import { applyCascades } from './vsmCascadeCache.ts'
 import { shadowsOn, tracesTranslucent } from './vsmGates.ts'
+import { castsIntoMaps } from './vsmCasters.ts'
 import { vsmSunLevels, type VsmMapSettings } from '../mapSettings.ts'
 import {
   dropEngineVsmCache,
@@ -187,12 +188,12 @@ export function frameLights(
   return lights
 }
 
-/** Lights the store holds that cast: none while it is unlit or no light takes a shadow
- *  (`shadowsOn`). */
+/** Lights the store holds that cast: none while it is unlit, no light takes a shadow
+ *  (`shadowsOn`) or nothing casts into the maps (`castsIntoMaps`), no set made for them then. */
 export function castingLights(rt: WebgpuPagesRuntime) {
   const { store } = rt.lights
   let count = 0
-  if (!store.unlit && shadowsOn(rt))
+  if (!store.unlit && shadowsOn(rt) && castsIntoMaps(rt))
     for (let slot = 0; slot < store.count; slot++)
       if (store.light(store.ids[slot])?.castsShadow) count++
   return count
@@ -479,8 +480,9 @@ export function projectionLight(
 }
 
 /**
- * A frame in which no light takes a shadow (`shadowsOn`): the maps held are freed
- * (`shadowDynamicDeallocationMode` 1) or kept with their cache dropped (the casters change
+ * A frame in which no light takes a shadow (`castingLights`: the shadows off, no light that casts,
+ * nothing that casts into the maps): no set is made; one held is freed
+ * (`shadowDynamicDeallocationMode` 1) or kept with its cache dropped (the casters change
  * unseen, and a later plan draws every light uncached), the world's change boxes are dropped with
  * the cache they would stale, and no light reads a shadow. Always false: the frame has no plan.
  */
@@ -612,7 +614,7 @@ function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) 
  * channel; called before the light buffer goes up. Returns false when the frame has none.
  */
 export function planVsmFrame(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
-  if (!shadowsOn(rt)) return planNoShadows(rt)
+  if (!castingLights(rt)) return planNoShadows(rt)
   const { lights } = rt,
     { store } = lights
   const ready = readyVsm(rt, device, cam)

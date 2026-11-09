@@ -124,6 +124,8 @@ test('shadowQuality 0 takes every light its shadow: no light casts, and the prog
   const rt = {
     ...bareRuntime(b),
     lights: { store: b.store, pageLayout: {} },
+    // One root that casts, of no object: the lights have something to shadow (`castsIntoMaps`).
+    layout: { selectionRoots: [{ mark: 0, pages: [] }] },
   }
   const run = rt as unknown as WebgpuPagesRuntime
   const sun: SceneLight = {

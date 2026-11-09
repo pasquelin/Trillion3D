@@ -44,18 +44,19 @@ function regrant(losses: number, message: string, wait: (ms: number) => Promise<
 }
 
 /**
- * The one WebGPU device a world holds for its life: every session it opens draws on it. A device
+ * The engine's WebGPU device, held while a world draws on it (`shareWorldDevice`, every world of
+ * the page sharing it): every session of those worlds draws on it. A device
  * lost for any reason but its own `destroy` — a driver reset, a GPU process restarted, the GPU's
  * memory spent — is destroyed at once, so its memory comes back before anything is asked again;
- * `regranted` is told when, once the session heard the loss itself (`claimWebgpuDevice`, which
- * says it): the session closes, and its reopen waits on `pending`. The next device is asked after a
+ * `regranted` is told when, once the sessions heard the loss themselves (`claimWebgpuDevice`, which
+ * says it): they close, and their reopen waits on `pending`. The next device is asked after a
  * wait that grows with each loss in a row (`REGRANT_WAITS_MS`; a session that drew `STEADY_MS`
  * since it `opened` starts the count again), the way the first one was (`probeWorldDevice`); the
  * reopen's notice measures the recovery from the loss, with the
  * pages the world's cache kept (`reopen.ts`). A machine that grants none any more fails that grant
- * by name (`WEBGPU_UNAVAILABLE`); a world lost once more after the last wait asks for none and
- * fails by name (`webgpuLost`). `ready` settles with the first grant, `pending` with the one asked
- * last. `probe` stands for the machine's own, `clock` for its time.
+ * by name (`WEBGPU_UNAVAILABLE`); a device lost once more after the last wait asks for none and
+ * fails by name (`webgpuLost`). `ready` settles with the first grant, `pending` with the one
+ * asked last. `probe` stands for the machine's own, `clock` for its time.
  */
 export function holdWorldDevice(
   regranted: (lostAt: number) => void,
