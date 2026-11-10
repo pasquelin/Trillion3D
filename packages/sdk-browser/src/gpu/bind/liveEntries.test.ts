@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bufferEntry, liveBuffer, liveResources, resourceEntry } from './liveEntries.ts'
 import { entriesIdentity } from './entriesIdentity.ts'
-import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 test('a live buffer, entry and resources keep fast properties, each made twice', () => {
   for (let made = 0; made < 2; made++) {

@@ -17,7 +17,7 @@
  * What holds back work that a later submit must follow arms the handle's queue (`armQueue`): armed,
  * it goes ahead of every submit and every wait of the session; with nothing armed, one test.
  */
-import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import { noteCreated } from './pipelineCache.ts'
 
 const TAG = /@t3d:(\d+)/g
@@ -48,14 +48,15 @@ const CREATES = [
 ] as const
 
 type Labelled = { label?: string } | undefined
-type Queue = Pick<
-  GPUQueue,
-  'writeBuffer' | 'writeTexture' | 'copyExternalImageToTexture' | 'submit' | 'onSubmittedWorkDone'
-> & {
-  /** The submits this session made: what tells a device answer taken at one submit from one that
-   *  later submits have outrun (`queueSubmits`). */
-  readonly submits: number
-}
+type Queue = JoinedObject &
+  Pick<
+    GPUQueue,
+    'writeBuffer' | 'writeTexture' | 'copyExternalImageToTexture' | 'submit' | 'onSubmittedWorkDone'
+  > & {
+    /** The submits this session made: what tells a device answer taken at one submit from one that
+     *  later submits have outrun (`queueSubmits`). */
+    readonly submits: number
+  }
 
 /** How many submits the session's queue has taken, or `undefined` for a device that counts none:
  *  a caller that kept `onSubmittedWorkDone` at a count reuses it only while the count stands. */

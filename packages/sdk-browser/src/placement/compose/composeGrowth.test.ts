@@ -8,15 +8,15 @@ import { composeWebgpuPlacements } from './gpuCompose.ts'
 import { createPlacementRows } from '../rows/rows.ts'
 import { forgetRowRoots } from '../update.ts'
 import { session, turn } from './composeSession.fixture.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 test('a growth keeps every link; a shortened list unlinks them all', () => {
   const { rt, rows, frame } = session()
   const roots = rt.layout.selectionRoots as unknown as object[],
     unlinked: number[] = []
-  rt.run.gpuSelection = {
-    ...rt.run.gpuSelection!,
+  rt.run.gpuSelection = joined(rt.run.gpuSelection!, {
     composedPlacement: (w: number, composed: boolean) => void (!composed && unlinked.push(w)),
-  }
+  })
   const first = {}
   composeWebgpuPlacements(
     rt,

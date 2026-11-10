@@ -8,7 +8,7 @@ import { poolEncoding } from '../texture/blockFormats.ts'
 import { textureDevice } from './textureDevice.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 installGpuGlobals()
 

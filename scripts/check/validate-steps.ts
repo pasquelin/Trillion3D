@@ -13,8 +13,10 @@
 //              and a gate that cannot go green is not a gate;
 //   typescript the `tsc` build and the gates that read its products, the CDN core's gzip budget among them. `check:types:browser` belongs here:
 //              `check:structure` reads `tsconfig.core.json`, which covers `sdk-core` alone, so the
-//              browser SDK — the largest package — was compiled by no gate at all;
-//   native     Clippy and the Rust tests, which read the scene caches the compiled compiler cooks
+//              browser SDK — the largest package — was compiled by no gate at all. `check:joined`
+//              reads the types of the whole tree, the tools' `trillion3d` from the build, so it
+//              comes after `build`;
+//   native    Clippy and the Rust tests, which read the scene caches the compiled compiler cooks
 //              (`committed_colliders_hold_their_published_tolerance`), and the rules printed from
 //              TypeScript into the other languages (`check:shared-rules`), whose Rust it formats
 //              with the toolchain's `rustfmt`;
@@ -56,6 +58,7 @@ export const VALIDATE_GROUPS = {
     'check:dts',
     'check:structure',
     'check:tools-types',
+    'check:joined',
   ],
   native: ['lint:native', 'check:shared-rules', 'build:native', 'compile:caches', 'test:native'],
   unit: ['build:native', 'build', 'test'],

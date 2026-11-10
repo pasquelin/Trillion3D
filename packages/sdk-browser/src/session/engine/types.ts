@@ -48,6 +48,7 @@ import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { WebgpuViewOptions } from '../../frame/backend/state/persistentView.ts'
 import type { TextureCaches } from '../../materials/texture/textureCaches.ts'
 import type { HdrViewsJob } from '../../frame/io/hdrCapture.ts'
+import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 type ViewSize = { width: number; height: number }
 /** A view drawn beside the main one (`Engine.addView`). */
 export interface EngineView {
@@ -64,7 +65,7 @@ export interface EngineView {
 }
 /** The engine: the WebGPU page raster (`../../frame/backend/pages.ts`), the session's one renderer.
  *  Every member is its own and required; a test's stand-in casts a partial one. */
-export interface Engine extends EngineSceneUpdates, EngineProbes {
+export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   id: string
   capabilities: EngineCapabilities
   setDiagnostic(mode: DiagnosticMode): void

@@ -1,4 +1,4 @@
-import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../../selection/types.ts'
 import { createSparseInts } from '../sparseInts.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
@@ -17,7 +17,7 @@ import type { RankList } from './copyRanks.ts'
  * gives it once and for all. Buffers are rewritten in place, never reallocated, and what the
  * reader sees of them is valid until the next cut.
  */
-export type CutDelta = {
+export type CutDelta = JoinedObject & {
   /** Ids that entered and left since the previous cut, and their count. */
   readonly entered: Int32Array
   readonly exited: Int32Array

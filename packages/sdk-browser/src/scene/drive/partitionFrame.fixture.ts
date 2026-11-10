@@ -5,6 +5,7 @@ import type { PartitionCells } from '../../geometry/partition/cells.ts'
 import { createPartitionFrame } from './partitionFrame.ts'
 import { hostFramingCamera } from '../host/scan/graphObjects.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 export type Io = Parameters<PartitionCells['frame']>[1]
 /** No arrival budget: what a test places never depends on the time the machine takes. */
@@ -80,10 +81,9 @@ export function frameOn(
  *  is told (`Engine.streamingBlocks`). */
 export function blockingEngine() {
   const told: boolean[] = []
-  const engine = {
-    ...packsNoWorld(),
+  const engine = joined(packsNoWorld(), {
     streamingBlocks: (blocks: boolean) => void told.push(blocks),
-  } as unknown as Engine
+  })
   return { engine, told }
 }
 
