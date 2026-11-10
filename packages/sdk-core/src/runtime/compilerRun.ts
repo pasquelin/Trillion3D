@@ -5,7 +5,11 @@
  * result `prepare` returns. Each host only starts the program, moves its bytes and makes its errors.
  */
 import type { AssetScope } from '../contracts/base.ts'
-import { DEFAULT_SIMPLIFICATION, LIST_NODES_OPTION } from '../contracts/compilerAbi.ts'
+import {
+  DEFAULT_SIMPLIFICATION,
+  FIT_RAGDOLL_OPTION,
+  LIST_NODES_OPTION,
+} from '../contracts/compilerAbi.ts'
 import { compilerArguments, type CompilerJob } from '../contracts/compilerArguments.ts'
 import type {
   CompilationPointer,
@@ -79,16 +83,23 @@ export function prepareArguments(
  *  image address, so it needs no `resourceBaseUrl`. */
 export type ListOptionsOf<O> = Omit<O, 'resourceBaseUrl'> & { resourceBaseUrl?: string }
 
-/** The compiler's command line for the node list (`LIST_NODES_OPTION`) of the job `job`: its
- *  compile's (`prepareArguments`), with or without a `resourceBaseUrl`. */
+/** The compiler's command line for the node list (`LIST_NODES_OPTION`) of the job `job` — or what
+ *  another `flag` that reads the source without compiling it asks, its ragdoll's fit
+ *  (`fitRagdollFlag`) —: its compile's (`prepareArguments`), with or without a `resourceBaseUrl`. */
 export function listArguments(
   job: PrepareJob,
   options: ListOptionsOf<Omit<PrepareOptions, 'executable' | 'onProgress'>>,
   error: CompilerErrorOf,
+  flag = LIST_NODES_OPTION,
 ): string[] {
   const named = { ...options, resourceBaseUrl: options.resourceBaseUrl || './' }
-  return [LIST_NODES_OPTION, ...prepareArguments(job, named, error)]
+  return [flag, ...prepareArguments(job, named, error)]
 }
+
+/** The flag of a ragdoll's fit (`FIT_RAGDOLL_OPTION`), the bones of the node ranks `forced` made
+ *  parts too: their JSON list after its `=`, none named alone. */
+export const fitRagdollFlag = (forced: readonly number[]) =>
+  forced.length ? `${FIT_RAGDOLL_OPTION}=${JSON.stringify(forced)}` : FIT_RAGDOLL_OPTION
 
 /**
  * The readers of the compiler's two streams, fed their text as it comes: the error stream's lines

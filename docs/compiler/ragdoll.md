@@ -75,3 +75,17 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
 
 A job naming `ragdoll` as `true`, none or the defaults keeps its cache key; `false` or other settings
 change it.
+
+## Fit at run time
+
+The Physics Asset editor regenerates its bodies with other settings, or adds a body to a bone, by
+this very fit, never a second: `--fit-ragdoll` ([Invocation](invocation.md#invocation),
+`rust/compiler/build/fitting.rs`) opens and picks the source as a compile does and answers its
+`ragdoll`, compiling nothing else; `--fit-ragdoll=[ranks]` makes the bones of those node ranks parts
+too (`forced`: never folded by their name, never joined to their parent, kept whatever their size
+while they hold a vertex — their own or the bones' that join them —, as Unreal's `MakeNewBody` with
+`bIncludeChildBones`), the merge's retry asking about the other bones alone. In the page,
+`await ragdoll.refit(model, { source, ragdoll })` runs it in the compiler's module
+([In a browser](in-a-browser.md#in-a-browser)) and checks the bones against the model;
+`await ragdoll.fitPart(model, bone, { source, asset })` takes the part on `bone`, its `parent`
+ranked in `asset` ([Ragdolls](../PHYSICS.md#ragdolls)).

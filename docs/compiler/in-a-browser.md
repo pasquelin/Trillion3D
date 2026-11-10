@@ -65,6 +65,12 @@ and the scene's `roots`. It takes `prepareInBrowser`'s options, `resourceBaseUrl
 needed, and returns the cache folder beside the list, `files`: a converted source's scene lies in
 it, which a `prepareInBrowser` of the same model handed it as `cache` does not convert again.
 
+## Fitting a ragdoll
+
+`ragdoll.refit(model, { source, ragdoll })` and `ragdoll.fitPart(model, bone, { source, asset })`
+fit a model's ragdoll in the page by the compile's own fit (`--fit-ragdoll`,
+[Ragdoll](ragdoll.md#fit-at-run-time)), with `listNodesInBrowser`'s options and run.
+
 ## Building the module
 
 `pnpm run build:compiler-wasm` builds it for `wasm32-wasip1-threads` and places it beside

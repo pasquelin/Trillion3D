@@ -218,9 +218,9 @@ test('generated inventory and explicit facade files are current', async () => {
   // ragdoll, its parts' controls, options, events, reflexes, get-up clips, guides' colours and the
   // page's `ragdoll`, browser only (Ragdoll, RagdollPartControl, RagdollOptions, RagdollEvent,
   // RagdollReflexes, RagdollGetUpClips, RagdollHelperColours, RagdollGuides, RagdollPick,
-  // RagdollPickKind, ragdoll, RagdollCalls, RagdollProblem; LLM kit: checkRagdollAsset). So is a
-  // spline mesh: the page's `object` adds `splineMesh` (SplineCalls), naming its node, points,
-  // axes, ground, options (SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
+  // RagdollPickKind, ragdoll, RagdollCalls, RagdollProblem, RagdollFitOptions,
+  // RagdollPartFitOptions; LLM kit: checkRagdollAsset). So is a spline mesh: `object` adds
+  // `splineMesh` (SplineCalls, SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
   // So are the sequencer and the cine camera, browser only: the page's `animation` adds `sequence`
   // and `curve` (SequenceCalls), its `camera` adds `cine` (CineCalls), and they name a sequence,
   // its settings, tracks, sections, events, sound voice, mixer, action and view (Sequence,
@@ -249,7 +249,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // TerrainGrid, TerrainRegion, TerrainStreamingEvent, TerrainLayer, TerrainPhysicalMaterial,
   // TerrainSurface): its code a family of its own. A body's height field names its shape and the
   // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten).
-  assert.equal(inventory.exports.length, 1154) // + the ragdoll's guides and picks
+  assert.equal(inventory.exports.length, 1156) // + a ragdoll's fit's options
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

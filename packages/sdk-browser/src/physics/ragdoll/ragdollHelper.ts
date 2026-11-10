@@ -7,6 +7,7 @@
  * and one hovered, in their own colours. Nothing of it runs but what the page calls.
  */
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { RAGDOLL_GUIDE_COLOURS } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import {
   PART_POSE_WORDS,
   RAGDOLL_PART_AT,
@@ -27,7 +28,7 @@ import type { Ragdoll, RagdollGuides, RagdollHelperColours, RagdollPick } from '
 /** A cone's length, in multiples of its part's radius. */
 const CONE_RADII = 2
 /** The guides' colours by default (`RagdollHelperColours`). */
-const COLOURS = { capsule: 0xff8800, joint: 0x00ccff, selected: 0x18a0fb, hovered: 0xffff00 }
+const COLOURS: Record<keyof typeof RAGDOLL_GUIDE_COLOURS, ColorInput> = RAGDOLL_GUIDE_COLOURS
 /** A colour read before it is written. */
 const scratch = new Color()
 

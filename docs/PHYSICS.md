@@ -302,6 +302,11 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   turn or axis not unit, a plane axis not normal to the twist axis. `checkRagdollAsset(asset,
   hasBone?)` (`trillion3d/llm`) is the same check, synchronous. `model.ragdoll` and `setAsset`
   refuse an asset by its first.
+- **Fit at run time.** `await ragdoll.refit(model, { source, ragdoll })`: the asset the compile fits
+  with the job's `ragdoll` settings; `await ragdoll.fitPart(model, bone, { source, asset })`: the part
+  it fits to `bone` made a part (Unreal's Add Body), its `parent` ranked in `asset` (the model's
+  own by default). The compiler itself runs it in the page on the model's sources
+  ([Ragdoll](compiler/ragdoll.md#fit-at-run-time)): the same rules, never a second fit.
 - **Simulate in the editor.** A world paused while edited (`world.physics.paused`), run while
   simulating; `world.physics.step()` advances it by hand; `ragdoll.mode = 'animated'` stops the
   simulation, the ragdoll at once on its clip; `setAsset` edits it, paused or running.
