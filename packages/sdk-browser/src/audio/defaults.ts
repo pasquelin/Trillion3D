@@ -9,6 +9,10 @@ import type { SoundClassMix } from './mix.ts'
 /** The highest and lowest cutoff a filter takes, in hertz: the highest leaves the sound open. */
 export const MAX_FILTER = 20000
 export const MIN_FILTER = 20
+/** The `Q` of every low-pass, in the decibels a Web Audio low-pass reads it in: Butterworth's
+ *  `1/√2`, flat to its cutoff, its gain never above 1 — the Web Audio default (1 dB) lifts the
+ *  cutoff by a quarter, which a feedback line rings on. The reference's filters are one-pole. */
+export const FLAT_Q = 20 * Math.log10(Math.SQRT1_2)
 
 /** The attenuation a sound with every field left out has: the reference editor's, in metres. */
 export const ATTENUATION: Required<SoundAttenuation> = {
