@@ -39,6 +39,19 @@ function previewsByAtlas(previews: readonly TexturePreview[]) {
   return (texture: number, atlas: number) => filed.get(`${texture}/${atlas}`)
 }
 
+/** A cache held: its ranks, its previews filed by atlas, the reader of its levels. */
+interface Cook {
+  ranks: TextureCache['ranks']
+  chainAt: ReturnType<typeof previewsByAtlas>
+  read: TextureLevelReader | undefined
+  /** The cache's manifest — its previews, and the file their RGBA8 tails lie in when not in the
+   *  sidecar — and the folder that file is read against. */
+  metadata: TextureCache['metadata']
+  base: string
+  /** The file's one read, shared by every caller; none until a session needs a tail from it. */
+  loading?: Promise<void>
+}
+
 /**
  * THE CACHES A SESSION'S TEXTURES COME FROM: the session's own, then each model a world draws with
  * it — at open, or joining later. A texture's chain is the one the cache whose scene built it
@@ -53,17 +66,7 @@ export function createTextureCaches(
   /** How many times a level read that failed is tried again (`streamingNumRetries`). */
   retries?: () => number,
 ) {
-  const cooks: {
-    ranks: TextureCache['ranks']
-    chainAt: ReturnType<typeof previewsByAtlas>
-    read: TextureLevelReader | undefined
-    /** The cache's manifest — its previews, and the file their RGBA8 tails lie in when not in the
-     *  sidecar — and the folder that file is read against. */
-    metadata: TextureCache['metadata']
-    base: string
-    /** The file's one read, shared by every caller; none until a session needs a tail from it. */
-    loading?: Promise<void>
-  }[] = []
+  const cooks: Cook[] = []
   const previews: TexturePreview[] = []
   return {
     /** Every cache's sidecar entries: what the session's block family is chosen from. */

@@ -138,6 +138,79 @@ interface CastersState {
 }
 const states = new WeakMap<WebgpuPagesRuntime, CastersState>()
 
+/** The state `rt`'s casters keep across images, made at the first. */
+function stateOf(rt: WebgpuPagesRuntime) {
+  let state = states.get(rt)
+  if (!state) {
+    const words = new Uint32Array(CASTERS_PARAMS.words)
+    const hairWords = new Uint32Array(CASTERS_HAIR_PARAMS.words)
+    state = {
+      hairWords,
+      hairFloats: new Float32Array(hairWords.buffer),
+      hairIdentity: createWebgpuBindIdentity(),
+      words,
+      floats: new Float32Array(words.buffer),
+      identity: createWebgpuBindIdentity(),
+      skyIdentity: createWebgpuBindIdentity(),
+    }
+    states.set(rt, state)
+  }
+  return state
+}
+
+/** The group of the sky light the rays read, made again when what it binds moved. */
+function skyGroupOf(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  kit: ReturnType<typeof kitOf>,
+  state: CastersState,
+) {
+  const sky = skyLightReadOf(rt)
+  const skyNext = state.skyIdentity.next
+  skyNext.length = 0
+  skyNext.push(kit.sky, sky.cube, sky.sampler, sky.harmonics, sky.params)
+  if (state.skyIdentity.moved())
+    state.skyGroup = device.createBindGroup({
+      label: 'Trillion3D sampled casters sky light',
+      layout: kit.sky,
+      entries: skyLightReadBindEntries(CASTERS_SKY, sky),
+    })
+  return state.skyGroup!
+}
+
+/** Writes the parameters of a draw of `size` pixels: its size and the display's, the reach of the
+ *  rays, their flags and whether the tone is baked. */
+function writeParams(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  state: CastersState,
+  size: readonly [number, number],
+  baked: boolean,
+) {
+  state.params ??= device.createBuffer({
+    label: 'Trillion3D sampled casters params',
+    size: CASTERS_PARAMS.words * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
+  const values = followSampledLights(rt)
+  const at = CASTERS_PARAMS.at
+  const { words, floats } = state
+  const [width, height] = size
+  words[at.size] = width
+  words[at.size + 1] = height
+  words[at.size + 2] = rt.gpu.displaySize[0]
+  words[at.size + 3] = rt.gpu.displaySize[1]
+  floats[at.trace] = 0
+  floats[at.trace + 1] = REACH
+  words[at.ray] = casterRayFlags(
+    values.sampledLightsEvaluateMaterialMode,
+    values.sampledLightsForceTwoSided,
+  )
+  words[at.ray + 1] = baked ? 1 : 0
+  device.queue.writeBuffer(state.params, 0, state.words)
+  return state.params
+}
+
 /** @internal The ray flags the settings ask for. */
 export const casterRayFlags = (materialMode: number, forceTwoSided: boolean) =>
   (materialMode === 0 ? CASTER_RAY.opaque : 0) | (forceTwoSided ? 0 : CASTER_RAY.cullBack)
@@ -162,52 +235,18 @@ export function encodeCasters(
     .use('sampled casters', '', kit.stageOf, isReady, isPending)
     ?.kernel.get()
   if (!pipeline) return undefined
-  let state = states.get(rt)
-  if (!state) {
-    const words = new Uint32Array(CASTERS_PARAMS.words)
-    const hairWords = new Uint32Array(CASTERS_HAIR_PARAMS.words)
-    state = {
-      hairWords,
-      hairFloats: new Float32Array(hairWords.buffer),
-      hairIdentity: createWebgpuBindIdentity(),
-      words,
-      floats: new Float32Array(words.buffer),
-      identity: createWebgpuBindIdentity(),
-      skyIdentity: createWebgpuBindIdentity(),
-    }
-    states.set(rt, state)
-  }
+  const state = stateOf(rt)
   state.hits = sizedTexture(device, state.hits, size, {
     label: 'Trillion3D sampled casters hits',
     format: CASTER_HITS_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
   if (!state.hits) return undefined
-  state.params ??= device.createBuffer({
-    label: 'Trillion3D sampled casters params',
-    size: CASTERS_PARAMS.words * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const values = followSampledLights(rt)
-  const at = CASTERS_PARAMS.at
-  const { words, floats } = state
-  const [width, height] = size
-  words[at.size] = width
-  words[at.size + 1] = height
-  words[at.size + 2] = rt.gpu.displaySize[0]
-  words[at.size + 3] = rt.gpu.displaySize[1]
-  floats[at.trace] = 0
-  floats[at.trace + 1] = REACH
-  words[at.ray] = casterRayFlags(
-    values.sampledLightsEvaluateMaterialMode,
-    values.sampledLightsForceTwoSided,
-  )
-  words[at.ray + 1] = tone.baked ? 1 : 0
-  device.queue.writeBuffer(state.params, 0, state.words)
+  const params = writeParams(rt, device, state, size, tone.baked)
   const { next } = state.identity
   const { nodes, frames, worlds, tree } = rays.views
   next.length = 0
-  next.push(kit.layout, state.params, state.hits.view, deferred.uniform)
+  next.push(kit.layout, params, state.hits.view, deferred.uniform)
   appendAll(next, tone.resources.slice(1))
   next.push(nodes, frames, worlds, tree)
   if (state.identity.moved())
@@ -215,23 +254,14 @@ export function encodeCasters(
       label: 'Trillion3D sampled casters',
       layout: kit.layout,
       entries: [
-        { binding: B.params, resource: { buffer: state.params } },
+        { binding: B.params, resource: { buffer: params } },
         { binding: B.hits, resource: state.hits.view },
         { binding: B.view, resource: { buffer: deferred.uniform } },
         ...tone.resources.slice(1).map((resource, k) => ({ binding: B.tone + 1 + k, resource })),
         ...dagReadGroupEntries(rays.views),
       ],
     })
-  const sky = skyLightReadOf(rt)
-  const skyNext = state.skyIdentity.next
-  skyNext.length = 0
-  skyNext.push(kit.sky, sky.cube, sky.sampler, sky.harmonics, sky.params)
-  if (state.skyIdentity.moved())
-    state.skyGroup = device.createBindGroup({
-      label: 'Trillion3D sampled casters sky light',
-      layout: kit.sky,
-      entries: skyLightReadBindEntries(CASTERS_SKY, sky),
-    })
+  const skyGroup = skyGroupOf(rt, device, kit, state)
   const pass = encoder.beginComputePass({ label: 'Trillion3D sampled casters' })
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, state.group!)
@@ -239,7 +269,7 @@ export function encodeCasters(
     CASTERS_SCENE.group,
     kit.sceneGroup(kit.scene, rays.sceneTrace, CASTERS_SCENE.first),
   )
-  pass.setBindGroup(CASTERS_SKY.group, state.skyGroup!)
+  pass.setBindGroup(CASTERS_SKY.group, skyGroup)
   pass.dispatchWorkgroups(ceilDiv(size[0], CASTERS_GROUP), ceilDiv(size[1], CASTERS_GROUP))
   pass.end()
   return {

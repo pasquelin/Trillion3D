@@ -378,37 +378,44 @@ function bakeVolume(
     binds.state.boxes = boxHierarchyOf(c, item.volume.id, textures[0], item)
 }
 
-/** Encodes one volume of the image: the build of its part of the lights' shadow maps in the `shadows` phase, else its occlusion, its cache's mask and its passes. */
-export function encodeVolume(c: FrameContext, item: Placed) {
-  const { rt, device, held, sparse, settings } = c
-  const lod = calcLod({
+/** The level of detail of `item` in the image, from the camera, its world box and its fewest voxels along an axis. */
+const lodOf = (c: FrameContext, item: Placed) =>
+  calcLod({
     view: {
       eye: c.cam.eye,
       viewProjection: c.cam.viewProjection,
       tanHalfFov: 1 / Math.abs(c.cam.projection[0]),
       orthographic: c.cam.perspective === 0,
-      viewWidth: rt.gpu.targetSize[0],
+      viewWidth: c.rt.gpu.targetSize[0],
       downsample: c.factor,
       near: c.cam.near,
     },
     bounds: worldBoundsOf(item.toWorld, item.centre, item.extent),
     voxelsMin: minOf(item.entry.resolution),
     mipBias: item.volume.streamingMipBias,
-    bias: settings('heterogeneousVolumesCLODBias'),
-    enabled: !!settings('heterogeneousVolumesCLOD'),
+    bias: c.settings('heterogeneousVolumesCLODBias'),
+    enabled: !!c.settings('heterogeneousVolumesCLOD'),
   })
-  const compiled = compiledOf(item.volume)
-  if (!compiled) return
-  // The program of the volume's passes: the adaptive map's build while the shadows are made as adaptive maps; the march that walks the voxels' boxes
-  // for a preshaded volume that asks for it; else the plain one. The adaptive map is chosen only where the device can bind its program for every volume (`beginFrame`).
-  const wanted: HvVariant = c.shadowed
+
+/** The program of the volume's passes: the adaptive map's build while the shadows are made as adaptive maps; the march that walks the voxels' boxes
+ *  for a preshaded volume that asks for it; else the plain one. The adaptive map is chosen only where the device can bind its program for every volume (`beginFrame`). */
+const variantOf = (c: FrameContext): HvVariant =>
+  c.shadowed
     ? c.shadow.adaptive
       ? 'avsm'
       : 'plain'
-    : settings('heterogeneousVolumesPreshading') &&
-        settings('heterogeneousVolumesHardwareRayTracing')
+    : c.settings('heterogeneousVolumesPreshading') &&
+        c.settings('heterogeneousVolumesHardwareRayTracing')
       ? 'boxes'
       : 'plain'
+
+/** Encodes one volume of the image: the build of its part of the lights' shadow maps in the `shadows` phase, else its occlusion, its cache's mask and its passes. */
+export function encodeVolume(c: FrameContext, item: Placed) {
+  const { rt, device, held, sparse, settings } = c
+  const lod = lodOf(c, item)
+  const compiled = compiledOf(item.volume)
+  if (!compiled) return
+  const wanted = variantOf(c)
   const fits =
     storageBuffersOf(compiled.uses.textures, wanted) <=
     device.limits.maxStorageBuffersPerShaderStage
