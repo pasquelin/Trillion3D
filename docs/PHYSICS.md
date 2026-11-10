@@ -194,7 +194,8 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 - **Specs.** Defaults `VEHICLE_SPECS` (`packages/sdk-core/src/physics/vehicle/vehicleSpec.ts`); every
   number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...). The
   engine's peak is `torquePerKg` × body mass, or `maxTorque` in N·m whatever the mass (Unreal's
-  `MaxTorque`; not both; `maxTorque: 0` is no drive, the very command of `torquePerKg: 0`)
+  `MaxTorque`; not both; `maxTorque: 0` is no drive, the very command of `torquePerKg: 0`: the
+  car rests on its wheels, its engine idling, its inertia never below Unreal's least, 0.01 kg·m²)
   (`vehicleSizes.test.ts`). The steered wheels' lock is read from `turnRadius` and the wheelbase,
   or is `maxSteerAngle` in radians, in (0, π/2), as ADS and Unreal give it (not both)
   (`vehicleWheels.test.ts`).

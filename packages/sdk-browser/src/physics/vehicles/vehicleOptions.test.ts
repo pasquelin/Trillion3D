@@ -8,7 +8,7 @@ import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 // The chassis options of every vehicle — suspension, steering, brakes, driven wheels, tracks and
 // lean — set against its machine's own value on the committed module: each test fails if
-// `vehicles.cpp` ignores the option or reads it at another word. The engine and gearbox's are in
+// `vehicleSettings.cpp` ignores the option or reads it at another word. The engine and gearbox's are in
 // `vehiclePowertrain.test.ts`.
 
 const CAR = VEHICLE_SPECS.car

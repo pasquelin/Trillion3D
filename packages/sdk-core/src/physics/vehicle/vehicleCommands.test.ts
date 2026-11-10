@@ -16,7 +16,7 @@ import {
 import { BIKE, FOUR, HULL, rig } from './vehicle.fixture.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 
-/** Each option's spec word after the VEHICLE header, as `vehicles.cpp` reads it (`s + n`). */
+/** Each option's spec word after the VEHICLE header, as `vehicleSettings.cpp` reads it (`s + n`). */
 const SPEC_WORD = {
   torquePerKg: 0,
   idleRPM: 1,
