@@ -1,12 +1,18 @@
 import { rowsSince, type Texture } from '../../../../sdk-core/src/texture/contract.ts'
-import { texelsRefusal, textureRgba } from '../../visibility/types.ts'
+import {
+  holdsFloats,
+  texelsGoingUp,
+  texelsRefusal,
+  textureFloats,
+  textureRgba,
+  writeRowsUp,
+} from '../texture/rawTexels.ts'
 import { generateMaterialMips } from '../texture/mipBatch.ts'
 import type { MipChain } from '../texture/mipGroups.ts'
-import { materialMipTexture, turnFlags } from '../texture/mips.ts'
+import { floatMipFormat, materialMipTexture, turnFlags } from '../texture/mips.ts'
 import { mipLevelCountFor } from '../texture/tiles.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { videoWithoutFrame } from '../texture/imageExtent.ts'
-import { writeTexels } from './write.ts'
 
 /**
  * Working texture of a host texture: the whole source, transferred once, and its mip chain built
@@ -14,7 +20,9 @@ import { writeTexels } from './write.ts'
  * compute pass (`generateMaterialMips`). Tiles are then copied into the pool, level by level: the levels are
  * stored as `materialMipTexture` says — `rgba8unorm`, viewed in the pool's sRGB format for a
  * colour texture —, a format the pool's copies take (they differ in `-srgb` alone). A picture
- * copy into `rgba8unorm` stores the picture's bytes, as into its sRGB twin.
+ * copy into `rgba8unorm` stores the picture's bytes, as into its sRGB twin. Raw texels of half
+ * floats or floats fill a chain of the colour atlas's half-float pool, in its own format
+ * (`rgba16float`, or `rgba32float` where the pool is), their light past white kept.
  *
  * This is the path of a texture WITHOUT a cooked chain — one a host decoded itself, or a test
  * scene that gives its texels in memory. It costs the whole source every time a tile of that
@@ -47,19 +55,30 @@ export type TileScratch = {
 }
 
 /** What a working texture is made of: its host texture, size and pool format, the error code of a
- *  picture it cannot read. */
+ *  picture it cannot read, and the label its textures are counted by on the device
+ *  (`gpuAllocatedByLabel`): the atlases' working textures share one, a holder of its own picture
+ *  names its own. */
 type ScratchOptions = {
   map: Texture
   width: number
   height: number
   format: GPUTextureFormat
   errorCode: string
+  label?: string
 }
 
+/** The label of the atlases' working textures. */
+const SCRATCH_LABEL = 'Trillion3D texture scratch'
+
 /** The working texture's descriptor: stored as `materialMipTexture` says, its whole chain. */
-function scratchDescriptor({ width, height, format }: ScratchOptions): GPUTextureDescriptor {
+function scratchDescriptor({
+  width,
+  height,
+  format,
+  label = SCRATCH_LABEL,
+}: ScratchOptions): GPUTextureDescriptor {
   return {
-    label: 'Trillion3D texture scratch',
+    label,
     size: { width, height, depthOrArrayLayers: 1 },
     ...materialMipTexture(format),
     mipLevelCount: mipLevelCountFor(width, height),
@@ -73,9 +92,30 @@ function scratchDescriptor({ width, height, format }: ScratchOptions): GPUTextur
   }
 }
 
-/** What a working texture keeps of its raw texels: the `rgba8unorm` texture `writeTexture` fills
- *  when the host texture asks them turned, and the turn its next reduction runs, if one waits. */
+/** What a working texture keeps of its raw texels: the texture of their own format `writeTexture`
+ *  fills when the host texture asks them turned, or they are half floats bound for a chain of
+ *  floats, and the turn its next reduction runs, if one waits. */
 type Raw = { texture?: GPUTexture; turn?: { raw: GPUTexture; flags: number } }
+
+/**
+ * The raw texels of `map` as they go up into a working texture of format `into`, none for a
+ * picture: bytes (`textureRgba`, RGBA8) or half floats and floats (`textureFloats`), each in its own
+ * format. Texels the gate refuses are refused by name (`texelsRefusal`), and so are floats bound
+ * for a chain of bytes — a data map's: only the colour atlas has a half-float pool.
+ */
+function rawTexelsOf(map: Texture, into: GPUTextureFormat) {
+  const floats = holdsFloats(map),
+    rgba = floats ? null : textureRgba(map)
+  if (!floats && !rgba) return null
+  const refusal = texelsRefusal(map)
+  if (refusal) throw new Error(refusal)
+  if (rgba) return { ...rgba, format: 'rgba8unorm' as const, texelBytes: 4 }
+  if (!floatMipFormat(into))
+    throw new Error(
+      `texel format ${map.format.toUpperCase()} is held by a colour map's half-float pool of texels alone`,
+    )
+  return textureFloats(map)
+}
 
 /**
  * Sends the picture as it is now, its mips not built, under the host texture's `flipY` and
@@ -87,23 +127,24 @@ type Raw = { texture?: GPUTexture; turn?: { raw: GPUTexture; flags: number } }
 function uploadPicture(
   device: GPUDevice,
   texture: GPUTexture,
-  { map, width, height, errorCode }: ScratchOptions,
+  { map, width, height, errorCode, label = SCRATCH_LABEL }: ScratchOptions,
   raw: Raw,
 ) {
-  const rgba = textureRgba(map)
-  if (rgba) {
-    const refusal = texelsRefusal(map)
-    if (refusal) throw new Error(refusal)
-    if (rgba.width !== width || rgba.height !== height) throw new Error('TEXTURE_SOURCE_SIZE')
-    const flags = turnFlags(map)
-    if (!flags) return writeTexels(device.queue, texture, [0, 0, 0], rgba.data, width, height)
+  const texels = rawTexelsOf(map, texture.format)
+  if (texels) {
+    if (texels.width !== width || texels.height !== height) throw new Error('TEXTURE_SOURCE_SIZE')
+    const flags = turnFlags(map),
+      up = texelsGoingUp(texels, texture.format)
+    // Raw texels of the chain's own format, asking no turn, are level 0 as they are.
+    if (!flags && up.format === texture.format)
+      return writeRowsUp(device.queue, texture, texels, up, 0, height - 1)
     raw.texture ??= device.createTexture({
-      label: 'Trillion3D texture raw texels',
+      label: label === SCRATCH_LABEL ? 'Trillion3D texture raw texels' : `${label} raw texels`,
       size: { width, height },
-      format: 'rgba8unorm',
+      format: up.format,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     })
-    writeTexels(device.queue, raw.texture, [0, 0, 0], rgba.data, width, height)
+    writeRowsUp(device.queue, raw.texture, texels, up, 0, height - 1)
     raw.turn = { raw: raw.texture, flags }
   } else {
     const image = map.image as GPUCopyExternalImageSource | undefined
@@ -134,20 +175,22 @@ function uploadRows(
   raw: Raw,
   sent: number,
 ) {
-  const rgba = textureRgba(map),
-    flags = turnFlags(map),
-    into = flags ? raw.texture : texture
-  if (!rgba || rgba.width !== width || rgba.height !== height || !into) return false
+  // Texels the gate refuses throw here, as the whole picture's send would.
+  const texels = rawTexelsOf(map, texture.format)
+  if (!texels || texels.width !== width || texels.height !== height) return false
   const rows = rowsSince(map, sent, moved)
   if (!rows) return false
   // Rows past the picture's last hold nothing to send.
   const first = rows[0],
-    last = Math.min(rows[1], height - 1),
-    pitch = 4 * width
+    last = Math.min(rows[1], height - 1)
   if (first > last) return true
-  const texels = rgba.data.subarray(first * pitch, (last + 1) * pitch)
-  writeTexels(device.queue, into, [0, first, 0], texels, width, last - first + 1)
-  if (flags) raw.turn = { raw: into, flags }
+  const flags = turnFlags(map),
+    up = texelsGoingUp(texels, texture.format),
+    // Raw texels went up into `raw` where they ask a turn or are of another format.
+    into = flags || up.format !== texture.format ? raw.texture : texture
+  if (!into) return false
+  writeRowsUp(device.queue, into, texels, up, first, last)
+  if (into === raw.texture) raw.turn = { raw: into, flags }
   return true
 }
 

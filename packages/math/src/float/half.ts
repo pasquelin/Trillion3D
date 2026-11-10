@@ -36,6 +36,20 @@ export function toHalf(value: number) {
     sign = (bits >>> 16) & 0x8000,
     magnitude = bits & 0x7fffffff
   if (magnitude >= 0x47800000) return sign | (magnitude > 0x7f800000 ? 0x7e00 : HALF_INFINITY)
+  const rounded = Math.fround(value)
+  return nearestHalf(
+    sign,
+    magnitude,
+    rounded === value ? undefined : Math.abs(value) > Math.abs(rounded),
+  )
+}
+
+/**
+ * The bits of the half nearest the float32 `magnitude` (below the overflow, `0x47800000`), `sign`
+ * ORed on: a tie goes up where `beyond` says the value lies past the float32 that rounding put on
+ * it, else to the even half.
+ */
+function nearestHalf(sign: number, magnitude: number, beyond?: boolean) {
   const exponent = magnitude >>> 23,
     normal = exponent > 112,
     shift = normal ? 13 : 126 - exponent
@@ -44,12 +58,38 @@ export function toHalf(value: number) {
   const kept = normal ? magnitude - 0x38000000 : (magnitude & 0x7fffff) | 0x800000,
     half = 1 << (shift - 1),
     rest = kept & (2 * half - 1)
-  const rounded = Math.fround(value)
-  const up =
-    rest > half ||
-    (rest === half &&
-      (rounded === value ? (kept >>> shift) & 1 : Math.abs(value) > Math.abs(rounded)))
+  const up = rest > half || (rest === half && (beyond ?? ((kept >>> shift) & 1) === 1))
   return sign | ((kept >>> shift) + (up ? 1 : 0))
+}
+
+/** The bits of the largest finite half, and the float32 magnitude from which the nearest half is
+ *  past it: 65520, the tie up to infinity. */
+const HALF_MAX_BITS = 0x7bff
+const PAST_HALF_MAX = 0x477ff000
+
+/**
+ * The bits of the half a half-float texture keeps of the float32 whose bits are `bits`: the
+ * nearest, ties to even (`toHalf`), but finite — a magnitude whose nearest half is past the
+ * largest finite one is that one, signed, as the engine's float pools clamp their texels — and
+ * NaN as zero. Integers alone, no allocation: a page's floats become half floats so, texel by
+ * texel.
+ */
+export function storedHalf(bits: number) {
+  const sign = (bits >>> 16) & 0x8000,
+    magnitude = bits & 0x7fffffff
+  if (magnitude > 0x7f800000) return 0
+  if (magnitude >= PAST_HALF_MAX) return sign | HALF_MAX_BITS
+  return nearestHalf(sign, magnitude)
+}
+
+/**
+ * The bits of the half a half-float texture keeps of half `bits`, by the rule `storedHalf` keeps a
+ * float32 by: the same, but finite — an infinity the largest finite half, signed — and NaN as zero.
+ * Integers alone: a page's halves are kept so, texel by texel.
+ */
+export function finiteHalf(bits: number) {
+  if ((bits & HALF_INFINITY) !== HALF_INFINITY) return bits
+  return bits & 1023 ? 0 : (bits & 0x8000) | HALF_MAX_BITS
 }
 
 /** The value of half `bits` as a store of it reads back: exponent 31 the infinities (and NaN). */

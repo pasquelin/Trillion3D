@@ -1,11 +1,19 @@
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { previewIsWhole } from '../../../../sdk-core/src/texture/previewLevels.ts'
-import type { PoolEncoding } from '../texture/blockFormats.ts'
+import type { PoolEncoding, PoolLane } from '../texture/blockFormats.ts'
+import { holdsFloats } from '../texture/rawTexels.ts'
 import type { BakedChain } from '../texture/textureCaches.ts'
 import { tileLayout } from '../texture/tiles.ts'
 import { sourceSize } from '../texture/pictureSize.ts'
 import { liveImages } from '../texture/liveImages.ts'
 import type { TileTexture } from './tileTexture.ts'
+
+/** The lane a host texture takes in an atlas of `kind`: the half-float one for raw texels of half
+ *  floats or floats in the colour atlas, where that pool holds texels — Unreal's `PF_FloatRGBA`
+ *  read as it is —, the lossless one for any other, whose working texture refuses floats by name
+ *  (`scratch.ts`). */
+const hostLane = (map: Texture, encoding: PoolEncoding, kind: 'color' | 'data'): PoolLane =>
+  kind === 'color' && holdsFloats(map) && encoding.texelsOf('hdr') ? 'hdr' : 'lossless'
 
 /**
  * Catalogue of an atlas: one entry per source texture, at its slot, with its dimensions, the
@@ -17,15 +25,15 @@ import type { TileTexture } from './tileTexture.ts'
  * comes with the cache and not with an option, so a whole chain wins whatever the host asked of
  * the loader and no level the compiler baked is regenerated. The host texture is the
  * source only where the cache carries no whole chain — an image the cook skipped, texels the
- * page itself built —; then in the lossless lane, the only one a host image can fill. So is a
- * texture whose picture went live over its chain (`liveImages`, `LoadedModel.setImage`): its entry
- * says a chain waits for it (`cooked`), which it reads again once its picture is given back. Slot 0
- * is a white texel, what a material without a map reads.
+      lane,
+      tap: encoding.tapOf(lane),
+      source: chain ? { kind: 'host', map, cooked: true } : { kind: 'host', map },
  */
 export function tileCatalogue(
   maps: readonly Texture[],
   chainFor: (index: number) => BakedChain | undefined,
   encoding: PoolEncoding,
+  kind: 'color' | 'data',
 ): TileTexture[] {
   const textures = maps.map((map, index): TileTexture => {
     const found = chainFor(index)
@@ -54,11 +62,12 @@ export function tileCatalogue(
       }
     }
     const [width, height] = sourceSize(map)
+    const lane = hostLane(map, encoding, kind)
     return {
       layout: tileLayout(width, height),
       texture: map,
-      lane: 'lossless',
-      tap: encoding.tapOf('lossless'),
+      lane,
+      tap: encoding.tapOf(lane),
       source: chain ? { kind: 'host', map, cooked: true } : { kind: 'host', map },
     }
   })
