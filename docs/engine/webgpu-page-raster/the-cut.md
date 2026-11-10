@@ -101,6 +101,18 @@ request per leaf, from `streamingMinRequests` (65 536) to `streamingMaxRequests`
 between frames when the size moves; a cut listing more is adopted by its head, drawn clusters taken
 whole from the visible-cluster list.
 
+**What a frame pays for the cut.** The host reads the lists back sorted: the parse sorts them with the
+native sort below about 5 000 ranks, and past it by a radix sort of three 11-bit digits, equal to the
+native one (`geometry/dag/readoutWords.ts`). The cut it adopts is then a difference, and the difference
+costs what entered and left. The held list and the new one are both increasing, so one merge of the two
+gives the ids that entered and left; an id in both keeps the record it was read with, and only an id that
+entered asks the catalogue for its record and takes a mark, only one that left loses it
+(`geometry/cut/adoption/mergedDifference.ts`). The merge is not taken for a list that is not increasing
+as a whole (a cut adopted by its head, with the pages it held after it) nor after a layout change (the
+packed bases rewritten, `PackedPages.bases`): the difference is then made by hashing every id
+(`hashedDifference.ts`), which gives the same entered, exited, ids and records in the same order, and the
+cut adopted is the same. Neither path makes an array or an object a frame.
+
 **The visible clusters.** Each frame the cut writes one list of drawn clusters
 (`geometry/dag/visible/layout.ts`, written by the cluster cull, `geometry/dag/shader/visibleWgsl.ts`):
 a sixteen-word header (clusters asked of software and hardware raster, both passes', counted past the
