@@ -13,7 +13,8 @@ export interface RootWordSources {
 /**
  * Writes the words of the placements that need it — every placement once on a new layout, else the
  * ones `touch`ed since (they started or stopped moving or casting, were parked or
- * taken, turned static) — and hands each run of words that changed to `push`, as one span. A word
+ * taken, turned static, or were appended in the room held) — and hands each run of words that
+ * changed to `push`, as one span. A word
  * `touch`ed with nothing changed is not pushed. `castFlags` says how a placement casts:
  * `MOBILITY_SHADOWLESS` where it casts no shadow — `castShadow = false`, hidden or parked —, which
  * every caster pass skips, and the others of `castFlagsOf`. `disableSq` is written
@@ -28,7 +29,7 @@ export function writeRootWords(
   push: (first: number, count: number) => void,
   { castFlags, disableSq = () => 0, deformReach = () => 0 }: RootWordSources,
 ) {
-  const placements = s.moving.length
+  const placements = s.count
   if (s.wholeWords) {
     s.wholeWords = false
     s.changed.clear()
@@ -54,7 +55,7 @@ export function writeRootWords(
     for (let rank = pairs[2 * run]; rank <= pairs[2 * run + 1]; rank++) {
       const cast = castFlags(rank),
         was = s.words[rank]
-      if (returns(s, rank, was, cast)) arriveRank(s, rank, cast)
+      if (rank >= s.arrived || returns(s, rank, was, cast)) arriveRank(s, rank, cast)
       if (!(cast & MOBILITY_SHADOWLESS)) s.left[rank] = 0
       const word = rankBits(s, rank, cast),
         disable = Math.fround(disableSq(rank)),
@@ -73,4 +74,6 @@ export function writeRootWords(
   }
   if (first >= 0) push(first, last - first + 1)
   s.changed.clear()
+  // The ones appended since the last write were touched (`appendPlacements`): all weighed now.
+  s.arrived = placements
 }

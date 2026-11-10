@@ -1,12 +1,16 @@
 // A runtime of `count` placements of `pages` pages each, whose buffer of words (`rootWords.ts`) is
-// written into a fake device and replayed onto the GPU's own copy: what the tests of what the host
-// sends read.
+// written into a fake device and replayed onto the GPU's own copy of each buffer made: what the
+// tests of what the host sends read.
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { replayWrites } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { replayWrites, type FakeWrite } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createShadowMobility } from './mobility.ts'
 import { uploadRootWords } from './rootWords.ts'
-import { ROOT_SECTION, ROOT_SECTIONS } from './rootWordsWgsl.ts'
+import { ROOT_SECTION } from './rootWordsWgsl.ts'
+
+/** The room a buffer of words holds for placements: each section's length, its stride, past which
+ *  lies their count. */
+const roomOf = (buffer: GPUBuffer) => (buffer.size / 4 - 1) / Object.keys(ROOT_SECTION).length
 
 export function rootWordsTwin(count: number, pages = 1) {
   const roots: Array<{
@@ -25,26 +29,34 @@ export function rootWordsTwin(count: number, pages = 1) {
     context: {},
     gpu: { device },
   } as unknown as WebgpuPagesRuntime
-  const bytes = new ArrayBuffer(ROOT_SECTIONS * count * 4 + 32)
+  /** The GPU's copy of each buffer made, zero when made. */
+  const copies = new Map<GPUBuffer, ArrayBuffer>()
   /** Whether a write is of the words' section, the first (the others go after it). */
-  const inWords = ({ offset }: { offset?: number }) =>
-    (offset ?? 0) < ROOT_SECTION.state * count * 4
+  const inWords = ({ buffer, offset }: FakeWrite) =>
+    (offset ?? 0) < ROOT_SECTION.state * roomOf(buffer) * 4
   /** The words written since the last call (a write's `size` counts words), held on the GPU's copy. */
   const sent = () => {
     const words = writes.filter(inWords).reduce((sum, { size }) => sum + size!, 0)
-    replayWrites(bytes, writes)
+    for (const write of writes.splice(0)) {
+      if (!copies.has(write.buffer)) copies.set(write.buffer, new ArrayBuffer(write.buffer.size))
+      replayWrites(copies.get(write.buffer)!, [write])
+    }
     return words
   }
-  const held = () => {
+  /** The GPU's copy of the buffer the runtime holds now, as words. */
+  const words = () => {
     sent()
-    return [...new Uint32Array(bytes)].slice(0, count)
+    const buffer = rt.lights.rootWords!
+    return new Uint32Array(copies.get(buffer) ?? new ArrayBuffer(buffer.size))
   }
+  const held = () => [...words()].slice(0, rt.layout.selectionRoots.length)
   /** The reach section the GPU holds. */
   const reach = () => {
-    sent()
-    const at = ROOT_SECTION.reach * count
-    return [...new Float32Array(bytes)].slice(at, at + count)
+    const at = ROOT_SECTION.reach * roomOf(rt.lights.rootWords!)
+    return [...new Float32Array(words().buffer)].slice(at, at + rt.layout.selectionRoots.length)
   }
+  /** The count the GPU holds after the sections, and the room each holds. */
+  const shape = () => [words().at(-1), roomOf(rt.lights.rootWords!)]
   const upload = () => uploadRootWords(rt, device)
-  return { rt, roots, held, sent, reach, upload, writes, inWords }
+  return { rt, roots, held, sent, reach, shape, upload, writes, inWords }
 }

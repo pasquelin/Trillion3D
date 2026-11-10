@@ -126,7 +126,7 @@ test('a placement that casts no shadow lists the box of its transition to dynami
   kernel.place(0, A, MOBILITY_SHADOWLESS | MOBILITY_DEFORMS)
   kernel.step()
   kernel.state()
-  assert.deepEqual(kernel.listedFacts(), [MOBILITY_SHADOWLESS])
+  assert.deepEqual(kernel.listedFacts(), [{ offset: MOBILITY_SHADOWLESS, disableSq: 0 }])
 })
 
 test('a box carries the offset facts of its placement and the square of its distance, at both ends of a move', () => {
