@@ -92,16 +92,16 @@ function nearest(state: TerrainState, held: HeldComponent) {
  *  built, then the rest, the nearest a source first; none when none waits. O(components). */
 function firstWaiting(state: TerrainState) {
   let first: HeldComponent | undefined,
-    firstClass = 3,
+    firstUrgency = 3,
     firstDistance = Infinity
   for (const held of state.held) {
     if (!held || wanted(state, held) === NOTHING) continue
-    const rank = held.level < 0 ? 0 : held.kept[held.target] ? 2 : 1
-    if (rank > firstClass) continue
+    const urgency = held.level < 0 ? 0 : held.kept[held.target] ? 2 : 1
+    if (urgency > firstUrgency) continue
     const distance = nearest(state, held)
-    if (rank < firstClass || distance < firstDistance) {
+    if (urgency < firstUrgency || distance < firstDistance) {
       first = held
-      firstClass = rank
+      firstUrgency = urgency
       firstDistance = distance
     }
   }

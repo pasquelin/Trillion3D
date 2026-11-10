@@ -3,9 +3,8 @@
 // presence, writes rewriting every kept level in place.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assertStitched, bareTerrain } from './terrainFrame.fixture.ts'
+import { assertFresh, assertStitched, bareTerrain } from './terrainFrame.fixture.ts'
 import { hills } from './terrain.fixture.ts'
-import { collapseSide, levelLists } from './levelMesh.ts'
 import type { TerrainStreamingEvent } from './state.ts'
 
 const heightsOf = (count: number, grain: number) => {
@@ -137,16 +136,7 @@ test('a write of heights rewrites every kept level in place, its sides collapsed
   terrain.writeHeights(region, raised)
   frame([0, 20, 0], 400)
   assert.deepEqual(terrain.readHeights(region), raised)
-  for (const held of state.held)
-    for (const kept of held!.kept) {
-      if (!kept) continue
-      const fresh = levelLists(state.data, held!.x, held!.z, kept.level)
-      kept.edges.forEach(
-        (edge, side) => edge >= 0 && collapseSide(state.data, fresh, kept.place, side, edge),
-      )
-      assert.deepEqual(kept.lists.positions, fresh.positions, `${held!.x},${held!.z}`)
-      assert.deepEqual(kept.lists.normals, fresh.normals)
-    }
+  assertFresh(state)
   assertStitched(terrain)
   assert.throws(() => terrain.writeHeights({ ...region, x: 120 }, raised), {
     code: 'INVALID_TERRAIN',

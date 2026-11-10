@@ -4,10 +4,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createFrameBudget } from '../geometry/integration/frameBudget.ts'
-import { bareTerrain } from './terrainFrame.fixture.ts'
+import { assertFresh, bareTerrain } from './terrainFrame.fixture.ts'
 import { hills } from './terrain.fixture.ts'
 import type { TerrainOptions } from './terrain.ts'
-import { collapseSide, levelLists } from './levelMesh.ts'
 
 const side = 4 * 32 + 1
 const heights = Float32Array.from({ length: side * side }, (_, k) =>
@@ -124,14 +123,5 @@ test('heights written over a level being built land in it as in a level built af
         terrain.readHeights(region).map((h) => h + 0.25),
       )
   }
-  for (const held of state.held)
-    for (const kept of held!.kept) {
-      if (!kept) continue
-      const fresh = levelLists(state.data, held!.x, held!.z, kept.level)
-      kept.edges.forEach(
-        (edge, side) => edge >= 0 && collapseSide(state.data, fresh, kept.place, side, edge),
-      )
-      assert.deepEqual(kept.lists.positions, fresh.positions, `${held!.x},${held!.z}`)
-      assert.deepEqual(kept.lists.normals, fresh.normals)
-    }
+  assertFresh(state)
 })
