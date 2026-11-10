@@ -14,8 +14,9 @@ export type TerrainStreamingEvent = {
   readonly loaded: boolean
 }
 
-/** What the world tells a terrain of the view it draws: the main view's eye in world space, the
- *  scale of an error on its screen (`lod.ts`, `lodScale`) and whether it is a perspective one. */
+/** What the world tells a terrain of a view it draws — the main one, or one beside it
+ *  (`world.addView`): its eye in world space, the scale of an error on its screen (`lod.ts`,
+ *  `lodScale`) and whether it is a perspective one. */
 export type TerrainView = {
   readonly eye: ArrayLike<number>
   readonly scale: number
@@ -23,7 +24,7 @@ export type TerrainView = {
 }
 
 /**
- * WHAT A TERRAIN HOLDS BETWEEN FRAMES: its samples, the components it holds and the view it last
+ * WHAT A TERRAIN HOLDS BETWEEN FRAMES: its samples, the components it holds and the views it last
  * chose their levels for; `pending` keeps the frames choosing while a write or a hand-over has
  * not settled, `edges` names the components whose sides are to be drawn again.
  */
@@ -36,11 +37,11 @@ export type TerrainState = {
   loadingRange: number
   /** Whether its held components are solid (`collision.ts`). */
   readonly collision: boolean
-  /** The eye last chosen for, local, and the scale, perspective first: NaN before any. */
-  readonly last: Float64Array
-  /** The eye, local, written each frame. */
-  readonly eye: Float64Array
-  /** The streaming sources, local `(x, z)` pairs — the eye's first, then the page's
+  /** The views last chosen for, five numbers each — whether perspective, the scale, the local eye —,
+   *  written each frame; `viewCount` of them. */
+  views: Float64Array
+  viewCount: number
+  /** The streaming sources, local `(x, z)` pairs — the views' eyes first, then the page's
    *  (`Terrain.streamingSources`) —, written each frame; `sourceCount` of them. A source that
    *  moved, came or went is a moved view. */
   sources: Float64Array
@@ -72,8 +73,8 @@ export function terrainState(
     held: new Array<HeldComponent | undefined>(count),
     loadingRange: Infinity,
     collision,
-    last: new Float64Array(5).fill(NaN),
-    eye: new Float64Array(3),
+    views: new Float64Array(5),
+    viewCount: 0,
     sources: new Float64Array(2),
     sourceCount: 0,
     pending: true,

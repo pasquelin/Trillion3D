@@ -37,6 +37,8 @@ export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
     last: () => frames.last,
     awaitPages: () => world.awaitPages(),
     drawnFrom: runtime.drawnFrom,
+    views: parts.views.sights,
+    mainRect: parts.views.mainRect,
   }
   registerWorld(world, access, switches.held)
   return world
