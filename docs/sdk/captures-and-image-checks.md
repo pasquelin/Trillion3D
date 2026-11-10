@@ -31,7 +31,9 @@ exposure settled — with the world's clock standing, then draws `factor²` new 
 each with a sub-pixel jitter of the Hammersley set and its own noise, and averages the images it
 shows in linear light: each sample is drawn through the whole display — the one exposure, the bloom,
 the tone curve — so a pixel an edge crosses is the mean of displayed values, not yet the display of
-the mean light its samples see. `world.reference` says what it
+the mean light its samples see. A planar mirror's image follows each sample's jitter and is read
+back through the projection it was drawn with: proven by unit test (`encodePlanarReflection.test.ts`)
+alone, the device proof's mirror world drawing no reflection yet. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for),
 `REFERENCE_SHADOWS_REDUCED`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
