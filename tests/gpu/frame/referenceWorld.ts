@@ -254,10 +254,13 @@ export const mirrored = (x: number) => (world: ReturnType<typeof createWorld>) =
   )
   floor.position.set(0, -1.1, 0)
   world.scene.add(floor)
+}
+
+/** The mirror of the floor `mirrored` lays, added to the session once the world draws its scene. */
+export const addFloorMirror = (world: ReturnType<typeof createWorld>) =>
   sessionOf(world).addPlanarReflection({
     id: 'floor',
     matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1, 0, 1],
     screenPercentage: 100,
     prefilterRoughness: 0,
   })
-}

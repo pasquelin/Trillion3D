@@ -14,6 +14,7 @@ import {
   covered,
   emitter,
   flat,
+  addFloorMirror,
   held,
   mirrored,
   openWorld,
@@ -27,8 +28,9 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 const { width: W, height: H } = SIZE
 /** The image of a world, top row first, as the object API's capture gives it. */
 const image = async ({ world }: ProofWorld) => (await capture.buffer(world, SIZE)).data
-/** The image the world shows, top row first: the engine's own capture. */
-const shown = async ({ world }: ProofWorld) => flipRows(await sessionOf(world).capture(), W)
+/** The image the world shows, top row first: the engine's own read of it — in reference mode the
+ *  session's capture is the reference's. */
+const shown = async ({ world }: ProofWorld) => flipRows(await sessionOf(world).engine.capture(), W)
 const luma = (rgba: Uint8Array, at: number) =>
   (rgba[at * 4]! + rgba[at * 4 + 1]! + rgba[at * 4 + 2]!) / 3
 /** The pixels of a rectangle of the image, top-left `x0, y0` to `x1, y1` excluded. */
@@ -253,7 +255,16 @@ const off = (open: typeof openWorld) =>
       // A new image, then its capture, which reads it back: the engine's own, or the reference.
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
-      await (asked ? image(made) : sessionOf(made.world).capture())
+      // Every world draws the frames a reference of two samples a side draws, at its pace: the frame
+      // the capture asks, the hold's, then four each read back. A readback ring keeps the most reads
+      // its world ever had in flight together (`readbackRing.ts`), so the worlds are drawn alike.
+      if (asked) await image(made)
+      else
+        for (let frame = 0; frame < 6; frame++) {
+          made.world.invalidate()
+          made.world.render()
+          if (frame > 1) await sessionOf(made.world).engine.capture()
+        }
       // Past the idle hold of the device's capture ring, which any capture's read takes and keeps a
       // second after its last (`heldReadback.ts`): what is left then is the capture's own.
       await new Promise((done) => setTimeout(done, RING_IDLE_MS))
@@ -262,8 +273,7 @@ const off = (open: typeof openWorld) =>
       const { allocated, ...counts } = lastDrawn(made)
       // The bench's canvases are the harness's, one a world, never released: not the engine's. A
       // stand-in a world binds while a map it reads is not made yet (`standIns.ts`, a few bytes) is
-      // there or not by when its first frames came, whatever the mode. Every world is drawn with
-      // each frame's reads landed before the next (`held`), so its readback rings are alike.
+      // there or not by when its first frames came, whatever the mode.
       const engine = Object.entries(allocated ?? {}).filter(
         ([label]) => label !== 'bench canvas' && !label.startsWith('Trillion3D empty '),
       )
@@ -284,7 +294,9 @@ function ramp(rgba: Uint8Array, y: number) {
  *  directly, in the reference and in the frame the view shows, the most pixels a row ramps over. */
 const mirror = (open: typeof openWorld) =>
   (async () => {
-    const lit = await open({ factor: 4 }, mirrored(0.37))
+    // No bounced light: nothing is lit but the card, which emits.
+    const lit = await open({ factor: 4 }, mirrored(0.37), { bounce: false })
+    addFloorMirror(lit.world)
     flat(lit.world)
     lit.held = await held(lit.world)
     const one = await shown(lit)
@@ -315,8 +327,9 @@ const exposure = (open: typeof openWorld) =>
       (world.exposureSettings = { exposureBias: 0, ...more })
     )
     const settled = async () => {
+      // The meter quick: settled within the hold.
       const made = await open({ factor: 4 }, (world) => lit(world, {}))
-      made.world.exposureSettings = { exposureBias: 2 }
+      made.world.exposureSettings = { exposureBias: 2, exposureSpeedUp: 64, exposureSpeedDown: 64 }
       made.held = await held(made.world)
       return made
     }
