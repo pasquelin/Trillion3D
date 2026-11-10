@@ -88,7 +88,8 @@ weights are read under the texture parameters `terrainWeights0`… : each compon
 instance of the terrain's material holding its own RGBA texture a four layers (`grain + 1` texels a
 side), one program for all. Cost: per pixel one texture read a four layers, and each layer's own
 inputs; per component `4 · (grain + 1)²` bytes a four layers (264 KB at 256 quads); a write paints
-the texels of the components it covers again.
+the texels of the components it covers again and uploads the rows of texels it crossed alone
+(`Texture.writeRows`), as the reference updates a weightmap's region.
 
 `surfaceAt(x, z)` (local metres) gives the quad under the point, the layer dominating it (most
 weight over its four samples, at least its `minimumWeight`; -1 none) and what it is made of: that
