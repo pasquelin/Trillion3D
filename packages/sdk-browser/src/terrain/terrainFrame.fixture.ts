@@ -37,7 +37,8 @@ const ACROSS = [
   [-1, 0, 3, 1],
 ] as const
 
-/** The positions on side `side` of each level `held` may draw now, as sets of keys. */
+/** The points on side `side` of each level `held` may draw now, as sets of keys: each vertex's
+ *  position and normal. */
 function sideKeys(held: HeldComponent, side: number, quad: number, grain: number): Set<string>[] {
   const sets: Set<string>[] = [],
     corner = [held.x * grain * quad, held.z * grain * quad] as const
@@ -45,13 +46,17 @@ function sideKeys(held: HeldComponent, side: number, quad: number, grain: number
     const kept = level >= 0 ? held.kept[level] : undefined
     if (!kept) continue
     const vertices = sideVertices(kept.lists.positions, side, corner, grain * quad)
-    sets.push(new Set(positionKeys(kept.lists.positions, vertices)))
+    const normals = positionKeys(kept.lists.normals, vertices)
+    sets.push(
+      new Set(positionKeys(kept.lists.positions, vertices).map((at, k) => `${at}|${normals[k]}`)),
+    )
   }
   return sets
 }
 
-/** Asserts no crack: on every side two held components share, each level either may draw holds
- *  the very points each level of the other may draw. */
+/** Asserts no crack nor shading seam: on every side two held components share, each level either
+ *  may draw holds the very points, and the very normals at them, each level of the other may
+ *  draw. */
 export function assertStitched(terrain: Terrain) {
   const state = stateOf(terrain),
     { grid } = state.data
