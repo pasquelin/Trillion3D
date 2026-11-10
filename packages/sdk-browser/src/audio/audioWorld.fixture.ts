@@ -52,11 +52,14 @@ export function audioWorld(given: WorldGiven = {}) {
     scene,
     listener,
     /** One drawn frame, `delta` seconds after the last: the scene's poses read, every hook run (the
-     *  camera's pose is read by the audio itself, as the world's frame leaves it). */
+     *  camera's pose is read by the audio itself, as the world's frame leaves it); then the page's
+     *  audio clock moved `delta` on, as the hardware's runs till the next frame. */
     frame(delta = 1 / 60) {
       scene.updateMatrixWorld()
       info.delta = delta
       for (const hook of [...hooks]) hook(info)
+      const audio = families.audio.get()
+      if (audio) (audio.pageAudioContext() as unknown as FakeContext).currentTime += delta
     },
     /** Every ask made so far answered: the family arrived and its promises settled. */
     async settled() {

@@ -172,3 +172,17 @@ test("on the physics, a sound on a part of a body's mesh passes through that bod
   await settle()
   assert.equal(asked[0][CAST_AT.ignored], 3, 'the body of the radio, the nearest above it')
 })
+
+test('frame after frame on the audio clock, a sound is traced again each of its intervals', async () => {
+  const { engine, rays } = engineAnswering()
+  const world = audioWorld({ engine })
+  const sound = object.sound(seconds(4), { loop: true, attenuation: muffled })
+  sound.position.set(0, 0, -5)
+  world.add(sound)
+  await world.settled()
+  for (let frame = 0; frame < 9; frame++) {
+    world.frame(1 / 16)
+    await settle()
+  }
+  assert.equal(rays.length, 5, 'half a second of frames 1/16 s apart: a trace each other frame')
+})
