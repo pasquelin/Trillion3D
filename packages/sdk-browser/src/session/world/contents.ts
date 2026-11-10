@@ -16,6 +16,7 @@ import { worldPlacedTargets } from './models/placedTargets.ts'
 import { createWorldAssemblies } from './assemblies/assemblies.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { stepSpan } from './residentWait.ts'
+import { leave, settle, type Leavings } from './leaving.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import {
   noticeFolds,
@@ -173,6 +174,9 @@ type ContentsState = {
   clock: (() => number) | undefined
   /** When the last hand-over that left a mesh or a dress waiting ran (`handOver`). */
   handed: number | undefined
+  /** The meshes a change list took away while it brought others, drawn until those draw
+   *  (`leaving.ts`). */
+  leavings: Leavings
 }
 
 /** The loaded models a world lists, each watched for its destroy — its own or a node's above it:
@@ -264,6 +268,7 @@ function newContentsState(
     seatEpoch: 0,
     clock,
     handed: undefined,
+    leavings: [],
   }
   watch.bind(state)
   // A resource that took its roots once its meshes were seated: they join their assemblies.
@@ -290,13 +295,15 @@ function forget(state: ContentsState, mesh: Mesh) {
   state.batches.unseat(mesh)
 }
 
-/** Resolves the meshes that entered the scene or were written; forgets those that left. Each mesh
- *  is ready to seat as soon as its own resource lands, `landed` told: a mesh cut at once never
- *  waits for the slowest cut of its burst. True when a light entered or left with them. */
+/** Resolves the meshes that entered the scene or were written; forgets those that left — drawn
+ *  until those that entered with them draw (`leaving.ts`). Each mesh is ready to seat as soon as its
+ *  own resource lands, `landed` told: a mesh cut at once never waits for the slowest cut of its
+ *  burst. True when a light entered or left with them. */
 async function resolve(state: ContentsState, landed?: () => void) {
   const { members, stale, cuts, materials } = state
   const { added, removed, lights } = members.take()
-  removed.forEach((mesh) => forget(state, mesh))
+  const drawn = (mesh: Mesh) => (state.batches.seats.get(mesh)?.row ?? -1) >= 0
+  for (const mesh of leave(state.leavings, removed, added, drawn)) forget(state, mesh)
   const reading = [...new Set([...added, ...stale])].filter((mesh) => members.meshes.has(mesh))
   stale.clear()
   // A mesh read again is seated by this read alone: the resource its last read found, not seated
@@ -392,23 +399,35 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with every
- * page resident (`handMovesOver`), and the batches the hand-overs emptied leave it
- * (`letGoEmptied`). What joined the session since its last image joins its cut first, as that
- * image's entry would join it (`PlacementGrowth.joinLanded`): a row is handed over in the image
- * that follows its join. True while a mesh waits on a frame.
+ * page resident (`handMovesOver`), the meshes that left with others entering go once those draw
+ * (`letLeaversGo`), and the batches the hand-overs emptied leave it (`letGoEmptied`). What joined
+ * the session since its last image joins its cut first, as that image's entry would join it
+ * (`PlacementGrowth.joinLanded`): a row is handed over in the image that follows its join. True
+ * while a mesh waits on a frame.
  */
 function handOver(state: ContentsState, session?: ModelSession) {
   session?.joinLanded?.()
-  // Counted on the world's clock while a mesh or a dress waits (`stepSpan`): read then alone.
-  const waits = state.batches.moving || state.dressing.waiting
+  // Counted on the world's clock while a mesh, a dress or a leaver waits (`stepSpan`): read then
+  // alone.
+  const waits = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
   const t = waits ? (state.clock?.() ?? cpuNow()) : 0,
     dt = waits ? stepSpan(t, state.handed) : 0
   const moving = handMovesOver(state, dt, session)
+  if (state.leavings.length) letLeaversGo(state, dt, session)
   letGoEmptied(state, session)
   // A placement given another material is shown in it once it draws, as a mesh is.
   const dressing = state.dressing.handOver(session, dt)
-  state.handed = moving || dressing ? t : undefined
-  return dressing || moving
+  const leaving = state.leavings.length > 0
+  state.handed = moving || dressing || leaving ? t : undefined
+  return dressing || moving || leaving
+}
+
+/** The meshes that left with others entering, let go in this write once those are drawn as far
+ *  as they will be — by `session` (`batches.settled`), or nothing to draw (`leaving.ts`). */
+function letLeaversGo(state: ContentsState, dt: number, session?: ModelSession) {
+  const arrived = (mesh: Mesh) =>
+    state.resolved.get(mesh) === null || state.batches.settled(mesh, session?.sourceResident)
+  for (const mesh of settle(state.leavings, arrived, dt)) forget(state, mesh)
 }
 
 /**

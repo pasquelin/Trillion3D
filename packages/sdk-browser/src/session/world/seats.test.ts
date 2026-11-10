@@ -3,7 +3,7 @@
 // draws with every page resident, then from that row alone, the one it left parked in the same
 // write. A page that rebuilds it every frame draws the newest row the session joined; a batch the
 // session refuses leaves it drawn as it was until the next opening, which hands every moving mesh
-// over.
+// over. A mesh is drawn as far as it will be once its row draws, or once its batch is refused.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -184,4 +184,19 @@ test('a mesh drawn from no row yet is seated at once', () => {
   batches.join((each) => seated.push(each), grow)
   assert.deepEqual(seated, [late], 'it has no row to keep drawing')
   assert.equal(batches.moving, false)
+})
+
+test('a mesh is drawn as far as it will be once its row draws with every page resident, or once its batch is refused', async () => {
+  for (const refusal of [undefined, 'the device refused the size of the page pool']) {
+    const { batches, grow, drawn, handed } = joining(refusal)
+    const late = mesh()
+    assert.equal(batches.settled(late, grow.sourceResident), false, 'seated nowhere')
+    batches.seat(late, cutOf('late'), entryOf(0))
+    batches.join(() => {}, grow)
+    await new Promise((resolve) => setTimeout(resolve))
+    const what = refusal ? 'refused, it never draws' : 'its pages not resident yet'
+    assert.equal(batches.settled(late, grow.sourceResident), !!refusal, what)
+    drawn.add(handed[0].rows!)
+    assert.equal(batches.settled(late, grow.sourceResident), true, 'drawn')
+  }
 })
