@@ -56,6 +56,7 @@ export function askParticles(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   if (!drawsParticles(rt)) return
   const pools = rt.context.particles
+  rt.gpu.particles.askPictures(pools)
   if (opensDisplayFilter(rt)) rt.gpu.particles.askRouted(pools)
   // The pools lay the holdout where only the layers' own blending asks it (`encodeAlphaHoldout`).
   if (holdoutPassOn(rt) && !holdoutOn(rt)) rt.gpu.particles.askHoldout(pools)

@@ -62,6 +62,30 @@ a millimetre.
 | `align`, `stretch`| `'camera'`: across the view; `'velocity'`: along its velocity as seen (Niagara's velocity-aligned sprite), lengthened by the way it goes across the view in `stretch` seconds — rain, sparks, tracers |
 | `color`           | one colour, or two a newborn's is drawn between                                |
 
+## Its picture
+
+```js
+const smoke = await createImageBitmap(blob, {
+  premultiplyAlpha: 'none',
+  colorSpaceConversion: 'none',
+})
+world.particles.add({
+  capacity: 500,
+  rate: 40,
+  blend: 'premultiplied',
+  flipbook: { image: smoke, grid: [8, 8], blend: true }, // 64 frames over each life
+})
+```
+
+`flipbook` gives the sprites a picture cut into a `grid` of frames, read row after row from the top
+left (Niagara's SubUV): the picture's colour multiplies the particle's, its opacity takes the round
+disc's place. `mode: 'life'` (the default) plays its `frames` once over a particle's life, `'rate'`
+at `rate` frames a second, round and round, `'random'` holds one drawn at birth; `startFrame`, a
+range, starts each particle at another frame, drawn from its birth as the rest is; `blend` blends a
+frame into the next. Pools of one picture share one texture and its mip levels; a pool is drawn once
+its picture is on the device. A picture past the device's textures refuses its pool
+(`PARTICLE_FLIPBOOK`).
+
 ## Over its life
 
 `colorOverLife`, `sizeOverLife`, `spinOverLife` and `speedOverLife` are curves: keys `{ at, value }`
@@ -151,7 +175,7 @@ label.textContent = `${smoke.alive} particles`
 A rate, spawn or module the contract refuses throws by name where the page wrote it, at `add` and
 at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_SPREAD`,
 `PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
-`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_COLLISION`,
+`PARTICLE_SHAPE`, `PARTICLE_FLIPBOOK`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_COLLISION`,
 `PARTICLE_TIME` (a time scale, a warm-up or an advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
 `PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`.
 `capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.

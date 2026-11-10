@@ -2,16 +2,12 @@ import type {
   BloomDirtImage,
   ResolvedBloomDirtMask,
 } from '../../../../../sdk-core/src/contracts/bloomDirtOptions.ts'
-import { mipSize } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
 import { levelView } from '../../../gpu/core/textureViews.ts'
 import { BLOOM_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { mipLevelCountFor } from '../../../materials/texture/tiles.ts'
-import { downsampleGroup, downsampleUniform } from '../../filters/downsampleChain.ts'
 import { filterPrograms } from '../../filters/filterPrograms.ts'
-import { heldImageTexture } from '../../filters/heldImage.ts'
-import { fullscreenDraw } from '../../filters/fullscreenDraw.ts'
+import { drawImageLevels, heldImageTexture } from '../../filters/heldImage.ts'
 
 /** The format the dirt mask is held in: a picture of display colours, read as linear light. */
 const DIRT_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
@@ -36,34 +32,8 @@ export function dirtLevel(mask: BloomDirtImage, image: readonly number[]) {
 }
 
 /**
- * Draws the mip levels 1 to `levels − 1` of `texture` in `encoder`, each the mean of four texels of
- * the one above (the downsample's `halve`). Whether they are drawn: none is while the program
- * compiles, so the caller draws them again.
- */
-function drawLevels(
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  texture: GPUTexture,
-  levels: number,
-) {
-  const filters = filterPrograms(device)
-  const draw = fullscreenDraw(BLOOM_PASS)
-  const pipeline = filters.pipeline('halve', DIRT_FORMAT).get()
-  if (!pipeline) return false
-  const sizeAt = (level: number) => [mipSize(texture.width, level), mipSize(texture.height, level)]
-  for (let level = 1; level < levels; level++) {
-    const uniform = downsampleUniform(device, BLOOM_PASS, sizeAt(level), sizeAt(level - 1))
-    const reads = levelView(texture, level - 1)
-    const group = downsampleGroup(device, filters, reads, uniform)
-    draw(encoder, levelView(texture, level), pipeline, group)
-    retire(device, uniform)
-  }
-  return true
-}
-
-/**
  * THE DIRT MASK ON THE DEVICE: the picture the page gave, copied into a texture, each mip level the
- * mean of four texels of the one above (`drawLevels`), so a mask larger than the image is read at
+ * mean of four texels of the one above (`drawImageLevels`), so a mask larger than the image is read at
  * the level its size asks (`dirtLevel`), not at its own: through a view of that level alone, so the
  * composition reads it as it reads any image. Made at the first image that shows it and again when
  * the page gives another picture.
@@ -83,7 +53,7 @@ export function createDirtMask(device: GPUDevice) {
         leveled = false
         views = []
       }
-      leveled ||= drawLevels(device, encoder, texture, levels)
+      leveled ||= drawImageLevels(device, encoder, texture, levels, DIRT_FORMAT, BLOOM_PASS)
       if (!leveled) return undefined
       return (views[level] ??= levelView(texture, level))
     },

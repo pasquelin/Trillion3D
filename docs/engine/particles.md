@@ -56,6 +56,12 @@ One instanced draw a pool puts its particles over the lit image after the transp
 visibility buffer; it fades each disc on the opaque depth, never hard-edged: by the difference of the
 two depths along the view, over the pool's `softness`. A disc lies across the view, its axes the
 camera's right and up, and turns by its rotation and spin; its size and colour are its own at birth,
-multiplied by their curves over its life, or its colour by the pool's `fade`. A world-space pool is
+multiplied by their curves over its life, or its colour by the pool's `fade`. A flipbook's sprite
+shows a frame of its picture's grid (`particles/gpu/flipbookWgsl.ts`, Niagara's sub-image index):
+from its share of its life, its age times a rate, or a draw at birth — its birth number the last the
+ring's slots took before the pool's next (`draw.born`), hashed with the seed as its newborn was —,
+blended into the next frame where it says so; the texel's colour multiplies the particle's and its
+opacity takes the disc's place. One texture a picture, its mip levels drawn by passes of their own
+ahead of the draw's the first time, every pool of it binding it (`particles/gpu/pictures.ts`). A world-space pool is
 drawn from its anchor, a local-space pool from its emitter's place and turn now, the view's axes and
 clip plane turned into its frame.

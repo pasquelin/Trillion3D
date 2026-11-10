@@ -35,6 +35,9 @@ export const resources = {
     coords: number[],
     layer: number,
   ) => texture.load(coords, layer),
+  // A sampled texture answers its own samples at a place: a picture's texel there.
+  textureSample: (texture: { sample(uv: number[]): number[] }, _sampler: unknown, uv: number[]) =>
+    texture.sample(uv),
   // The texels a side of a bound texture: its own (`size`).
   textureDimensions: (texture: { size: number[] }) => texture.size,
   // The layers a bound array texture holds: its own (`layers`).

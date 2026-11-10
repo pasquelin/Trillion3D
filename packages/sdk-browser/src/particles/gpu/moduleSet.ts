@@ -21,13 +21,18 @@ export interface StepModules {
 }
 
 /** The draw's modules: the colour by its curve (else the `fade`), the size by its curve, a turn
- *  over the life — at the spin's rate, or by its curve —, and a sprite along its velocity. */
+ *  over the life — at the spin's rate, or by its curve —, a sprite along its velocity, and its
+ *  picture's frames. */
 export interface DrawModules {
   colorCurve: boolean
   sizeCurve: boolean
   spin: 'none' | 'rate' | 'curve'
   /** Velocity-aligned (`ParticleBirth.align`), stretched by `stretch`. */
   align: boolean
+  /** How its picture's frame goes (`ParticleFlipbook.mode`); none, a round disc. */
+  flipbook: 'none' | 'life' | 'rate' | 'random'
+  /** Each frame blended into the next (`ParticleFlipbook.blend`). */
+  frameBlend: boolean
 }
 
 /** The step's modules of `spawn`. */
@@ -44,12 +49,15 @@ export const stepModules = (spawn: ResolvedSpawn): StepModules => ({
 
 /** The draw's modules of `spawn`. */
 export function drawModules(spawn: ResolvedSpawn): DrawModules {
-  const turns = rangeOf(spawn.spin ?? 0).some(Boolean)
+  const turns = rangeOf(spawn.spin ?? 0).some(Boolean),
+    book = spawn.flipbook
   return {
     colorCurve: !!spawn.colorOverLife,
     sizeCurve: !!spawn.sizeOverLife,
     spin: !turns ? 'none' : spawn.spinOverLife ? 'curve' : 'rate',
     align: spawn.align === 'velocity',
+    flipbook: book ? (book.mode ?? 'life') : 'none',
+    frameBlend: !!book?.blend,
   }
 }
 

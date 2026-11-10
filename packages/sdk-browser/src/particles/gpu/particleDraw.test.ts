@@ -65,6 +65,7 @@ const view = {} as GPUTextureView,
       }),
       look: PLAIN_LOOK,
       lookKey: '',
+      ring: { born: 0 },
     }) as never
 const frame = (encoder: GPUCommandEncoder) => ({
   encoder,

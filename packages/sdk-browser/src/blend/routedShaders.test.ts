@@ -58,7 +58,7 @@ test('a particle routes its straight colour, where the mask is set', () => {
   type Particle = { fsRouted: (at: object) => Layers }
   const { fsRouted } = shaderRun<Particle>(
     particleDrawShader(PLAIN_LOOK),
-    ['fsRouted', 'particle', 'perspectiveDivide', 'preExposed', ...ROUTE_FUNCTIONS],
+    ['fsRouted', 'shade', 'perspectiveDivide', 'preExposed', ...ROUTE_FUNCTIONS],
     scope,
   )
   // The uniform is read at each call: one run serves both views.

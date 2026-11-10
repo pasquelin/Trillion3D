@@ -1,34 +1,27 @@
-import {
-  PARTICLE_BLENDS,
-  type ParticleBlend,
-  type ParticlePool,
-} from '../../../../sdk-core/src/fluids/particles.ts'
-import { checkShaderModule } from '../../gpu/core/shaderModule.ts'
-import {
-  buildRenderPipeline,
-  preparedPipeline,
-  type PreparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
-import { HOLDOUT_TARGET } from '../../blend/holdout.ts'
-import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
+import { PARTICLE_BLENDS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { DRAW, DRAW_FLOATS, drawOrder, writeDrawWords, writeViewAxes } from '../drawWords.ts'
-import { displayMaskLayout, type DisplayFilter } from '../../blend/display/displayFilter.ts'
-import { DISC_TOPOLOGY, particleDrawShader } from './particlesWgsl.ts'
+import type { DisplayFilter } from '../../blend/display/displayFilter.ts'
 import type { DrawModules } from './moduleSet.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
+import { buildPipelines, type DrawPipelines } from './drawPipelines.ts'
 import { DIRECT_AT } from '../../lighting/deferred/view.ts'
-import { particleTargets } from '../particleTargets.ts'
 import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   sequentialEntries,
   computeBufferEntry,
+  computeSamplerEntry,
   computeTextureEntry,
 } from '../../gpu/core/computeBindings.ts'
+import { createParticlePictures, type ParticlePictures, type PictureHold } from './pictures.ts'
+import { filterPrograms } from '../../post/filters/filterPrograms.ts'
+import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import type { PoolRing } from './poolStep.ts'
 
 /** What the draw keeps in a pool's step state: its words, its group and the depth it was made on
- *  (none: made again at the next draw), its curves' table, and the modules its look compiles and
- *  their key (`poolModules.ts`). */
-export type DrawState = {
+ *  (none: made again at the next draw — a new table or picture forgets it), its curves' table, the modules its look compiles
+ *  and their key (`poolModules.ts`), its ring — whose next birth number gives each slot its
+ *  particle's —, and its picture (`pictures.ts`). */
+export type DrawState = PictureHold & {
   state: GPUBuffer
   draw: GPUBuffer
   drawn?: GPUBindGroup
@@ -36,9 +29,11 @@ export type DrawState = {
   curves?: GPUBuffer
   look: DrawModules
   lookKey: string
+  ring: PoolRing
 }
 
-/** The draw's group layout: its words, the pool's state, the opaque depth and the curves' table. */
+/** The draw's group layout: its words, the pool's state, the opaque depth, the curves' table, and
+ *  a flipbook's picture and its sampler. */
 const drawLayout = (device: GPUDevice) => {
   const { VERTEX, FRAGMENT } = GPUShaderStage
   return device.createBindGroupLayout({
@@ -48,80 +43,10 @@ const drawLayout = (device: GPUDevice) => {
       computeBufferEntry(1, 'read-only-storage', VERTEX),
       computeTextureEntry(2, 'depth', '2d', FRAGMENT),
       computeBufferEntry(3, 'read-only-storage', VERTEX),
+      computeTextureEntry(4, 'float', '2d', FRAGMENT),
+      computeSamplerEntry(5, 'filtering', FRAGMENT),
     ],
   })
-}
-
-/** The routed pipeline of each blend of `module`'s look on `layout`, its layout made by the first
- *  one asked. */
-function routedPipelines(device: GPUDevice, layout: GPUBindGroupLayout, module: GPUShaderModule) {
-  let routedLayout: GPUPipelineLayout | undefined
-  return preparedPipelines((blend: ParticleBlend) =>
-    preparedPipeline(device, {
-      label: `${PARTICLE_DRAW_PASS} ${blend} routed`,
-      layout: (routedLayout ??= device.createPipelineLayout({
-        bindGroupLayouts: [layout, displayMaskLayout(device)],
-      })),
-      vertex: { module, entryPoint: 'vs' },
-      primitive: { topology: DISC_TOPOLOGY },
-      fragment: {
-        module,
-        entryPoint: 'fsRouted',
-        constants: { DISPLAY_ROUTE: 1 },
-        targets: particleTargets(blend, true),
-      },
-    }),
-  )
-}
-
-/** The draw's pipelines of the look `look` on `layout`: the plain one of each blend, compiled in
- *  the background once its module's check passes, and the routed ones, prepared when asked. `fail`
- *  hears a pipeline not made, `failed` holding from then on. `clipping`, the way the module cuts at
- *  a view's plane (the project switch, `../../gpu/core/clipDistances.ts`): none, the text holds none
- *  of it. */
-function buildPipelines(
-  device: GPUDevice,
-  layout: GPUBindGroupLayout,
-  look: DrawModules,
-  fail: (error: unknown) => void,
-  clipping?: Clipping,
-) {
-  const plain: Partial<Record<ParticleBlend, GPURenderPipeline>> = {}
-  // One module, its two fragment entries (`particleDrawShader`): made at once, so a routed
-  // pipeline asked before its check settles builds on it.
-  const module = device.createShaderModule({
-      label: 'PARTICLE_DRAW',
-      code: particleDrawShader(look, clipping),
-    }),
-    plainLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
-  const routed = routedPipelines(device, layout, module)
-  // The alpha holdout's accumulation, made at the first image that draws it.
-  let holdoutPipeline: PreparedPipeline<GPURenderPipeline> | undefined
-  const holdout = () =>
-    (holdoutPipeline ??= preparedPipeline(device, {
-      label: `${PARTICLE_DRAW_PASS} alpha holdout`,
-      layout: plainLayout,
-      vertex: { module, entryPoint: 'vs' },
-      primitive: { topology: DISC_TOPOLOGY },
-      fragment: { module, entryPoint: 'fsHoldout', targets: [HOLDOUT_TARGET] },
-    }))
-  const made = { plain, routed, holdout, failed: false }
-  checkShaderModule(module, 'PARTICLE_DRAW')
-    .then(() =>
-      Promise.all(
-        PARTICLE_BLENDS.map(async (blend) => {
-          plain[blend] = await buildRenderPipeline(device, {
-            label: `${PARTICLE_DRAW_PASS} ${blend}`,
-            layout: plainLayout,
-            vertex: { module, entryPoint: 'vs' },
-            primitive: { topology: DISC_TOPOLOGY },
-            fragment: { module, entryPoint: 'fs', targets: particleTargets(blend) },
-          })
-        }),
-      ),
-    )
-    .catch((error) => ((made.failed = true), fail(error)))
-  return made
 }
 
 const drawTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
@@ -148,18 +73,21 @@ function beginDraw(
   return pass
 }
 
-/** The pool's group on `layout`, made again only when the depth target or its table changed;
- *  `empty` bound where it has no table. */
-function drawGroup(
-  device: GPUDevice,
-  layout: GPUBindGroupLayout,
-  kept: DrawState,
-  depth: GPUTextureView,
-  empty: GPUBuffer,
-) {
+/** The pool's group on `scope`'s layout, made again only when the depth target, its table or its
+ *  picture changed (`kept.depth` forgotten); `empty` bound where it has no table, an empty image
+ *  where it has no picture. */
+function drawGroup(scope: DrawScope, kept: DrawState, depth: GPUTextureView) {
   if (kept.depth !== depth) {
+    const { device, layout, empty } = scope
     const buffers = [kept.draw, kept.state].map((buffer) => ({ buffer }))
-    const entries = sequentialEntries([...buffers, depth, { buffer: kept.curves ?? empty }])
+    const picture = kept.picture ?? filterPrograms(device).empty
+    const entries = sequentialEntries([
+      ...buffers,
+      depth,
+      { buffer: kept.curves ?? empty },
+      picture,
+      postSamplers(device).mipped,
+    ])
     kept.drawn = device.createBindGroup({ label: PARTICLE_DRAW_PASS, layout, entries })
     kept.depth = depth
   }
@@ -217,7 +145,7 @@ export type ParticleView = {
 }
 
 /** A look's pipelines (`buildPipelines`). */
-type Made = ReturnType<typeof buildPipelines>
+type Made = DrawPipelines
 
 /** The pipeline `view` draws `pool` with among `made`, its look's: the alpha holdout's — a
  *  premultiplied pool's alone —, the routed one of its blend, or the plain one; none until it
@@ -238,6 +166,7 @@ type DrawScope = {
   empty: GPUBuffer
   stateOf: (pool: ParticlePool) => DrawState | undefined
   madeOf: (kept: DrawState) => Made
+  pictures: ParticlePictures
   words: Float32Array<ArrayBuffer>
   order: ParticlePool[]
 }
@@ -245,7 +174,7 @@ type DrawScope = {
 /** Draws `pools` as `view` says, far to near, in one pass opened by the first that draws; returns
  *  the draws encoded. */
 function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: ParticleView) {
-  const { device, layout, empty, words } = scope,
+  const { device, words } = scope,
     { encoder, filter } = view,
     [width, height] = view.size
   // The same for every pool, beside the words each pool writes (`writeDrawWords`).
@@ -256,14 +185,15 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
   for (const pool of drawOrder(pools, view.eye, scope.order, view.passes)) {
     const kept = scope.stateOf(pool),
       pipeline = kept && pipelineOf(pool, scope.madeOf(kept), view)
-    if (!kept || !pipeline) continue
-    writeDrawWords(words, pool, view.viewProj, view.clipPlane)
+    // A flipbook's pool waits for its picture (`picture`).
+    if (!kept || !pipeline || (pool.spawn.flipbook && !kept.picture)) continue
+    writeDrawWords(words, pool, view.viewProj, view.clipPlane, kept.ring.born)
     device.queue.writeBuffer(kept.draw, 0, words)
     const routes = view.holdout ? undefined : filter
     pass ??= beginDraw(encoder, view.holdout ?? view.target, routes, width, height)
     if (routes) pass.setBindGroup(1, routes.maskGroup)
     pass.setPipeline(pipeline)
-    pass.setBindGroup(0, drawGroup(device, layout, kept, view.depth, empty))
+    pass.setBindGroup(0, drawGroup(scope, kept, view.depth))
     // The live slots' span the step wrote (`particlesWgsl`): no slot past it is drawn.
     pass.drawIndirect(kept.state, 0)
     draws++
@@ -312,6 +242,7 @@ export function createWebgpuParticleDraw(
     empty,
     stateOf,
     madeOf,
+    pictures: createParticlePictures(device, fail),
     words: new Float32Array(DRAW_FLOATS),
     order: [],
   }
@@ -326,5 +257,17 @@ export function createWebgpuParticleDraw(
     /** Asks the alpha holdout's accumulation of the looks of `pools` off the frame, as `askRouted`
      *  does. */
     askHoldout: (pools: readonly ParticlePool[]) => ask(pools, (made) => made.holdout().ask()),
+    /** Brings a pool's picture to its flipbook's, its levels drawn in the encoder ahead of any
+     *  pass of the image's particles: the step's, before its pass (`pictures.ts`). */
+    picture(pool: ParticlePool, kept: DrawState, encoder: GPUCommandEncoder) {
+      const was = kept.picture
+      // The group binds the picture: made again at the next draw.
+      if (scope.pictures.of(pool, kept, encoder) !== was) kept.depth = undefined
+    },
+    /** Asks the program that draws the pictures' levels off the frame (`pictures.ts`). */
+    askPictures: scope.pictures.ask,
+    /** Gives a pool's picture back, its state freed. */
+    forget: scope.pictures.forget,
+    dispose: scope.pictures.dispose,
   }
 }

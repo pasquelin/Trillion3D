@@ -9,6 +9,8 @@
  * linear RGB and opacity.
  */
 
+import type { HostImage } from '../contracts/hostImage.ts'
+
 /** A vector of three numbers: a place, a direction, a size or a velocity. */
 export type ParticleVector = readonly [number, number, number]
 /** Linear red, green and blue, then the opacity. */
@@ -93,6 +95,33 @@ export interface ParticleColorKey {
   color: ParticleColor
 }
 
+/** A sprite's picture cut into a grid of frames, played over a particle's life (Niagara's sprite
+ *  renderer's `SubImageSize` and its SubUV Animation module): the picture's colour multiplies the
+ *  particle's, its opacity takes the round disc's place. */
+export interface ParticleFlipbook {
+  /** The picture, as the page decoded it (`createImageBitmap(blob, { premultiplyAlpha: 'none',
+   *  colorSpaceConversion: 'none' })`): sRGB colours, a straight opacity. Pools of one picture
+   *  share its texture. */
+  image: HostImage
+  /** Frames across and down the picture, read row after row from the top left (Niagara's
+   *  `SubImageSize`). @defaultValue [1, 1] */
+  grid?: readonly [number, number]
+  /** Frames it plays, from the first; every frame of the grid when left out. */
+  frames?: number
+  /** How a particle's frame goes: once round its frames over its life (`'life'`, Niagara's
+   *  Linear), `rate` frames a second, round and round (`'rate'`, Infinite Cycles), or one frame drawn
+   *  at its birth (`'random'`, Random). @defaultValue "life" */
+  mode?: 'life' | 'rate' | 'random'
+  /** Frames a second, in `'rate'` mode. @defaultValue 30 */
+  rate?: number
+  /** The frame a particle starts at, drawn from the range at its birth (Niagara's start frame
+   *  offset); not read in `'random'` mode. @defaultValue 0 */
+  startFrame?: ParticleRange
+  /** Blends each frame into the next by the time between them (Niagara's linear sub-image
+   *  blend): smooth smoke from few frames. @defaultValue false */
+  blend?: boolean
+}
+
 /** What a particle is born with besides its motion's direction and speed. */
 export interface ParticleBirth {
   /** Where it is born; the emitter's place by default. */
@@ -112,6 +141,8 @@ export interface ParticleBirth {
   /** Seconds of its travel a velocity-aligned sprite's length takes beside its size: a streak as
    *  long as the way it goes across the view in that time (a stretched billboard). @defaultValue 0 */
   stretch?: number
+  /** Its sprite's picture, a grid of frames it plays (`ParticleFlipbook`); none, a round disc. */
+  flipbook?: ParticleFlipbook
   /** Its colour at birth: one, or two it is drawn between. @defaultValue [1, 0.8, 0.5, 1] */
   color?: ParticleColor | readonly [ParticleColor, ParticleColor]
   /** Metres a second along the shape's outward direction where it is born — from the centre for a
