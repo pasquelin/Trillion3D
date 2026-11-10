@@ -2668,6 +2668,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.reflectionDrawn': word('mirror drawn', 'A planar reflection was drawn.'),
   'cause.reflectionChanged': word('mirror changed', "A planar reflection's settings changed."),
   'cause.customDepthMoved': word('custom depth jitter', "The custom depth's jitter moved."),
+  'cause.referenceReleased': word('reference over', 'A reference capture gave the view back.'),
   'cause.mirrorJitterMoved': word(
     'mirror jitter',
     "The jitter a planar reflection's view follows moved.",
