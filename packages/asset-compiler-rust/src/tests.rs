@@ -24,7 +24,7 @@ mod formats;
 mod geometry_page;
 mod lights;
 pub(crate) mod ngons;
-mod scene;
+pub(crate) mod scene;
 pub(crate) mod scene_document;
 pub(crate) mod textures;
 pub(crate) mod thin_shapes;

@@ -172,8 +172,9 @@ type StagedTables = (
 /// published nodes each cell places, with its HLOD 0 cell (`partition::CellMembers`); and the
 /// published scene the tables describe. The cells stream on the job's main `grid`, their files
 /// written in `directory` by the job's `pool`. `assignments` is each node's HLOD layer, read once
-/// for the job (`Hlod::assignments`). The ragdoll is fitted to the published skinned meshes with
-/// the job's `ragdoll` settings, none when it asks for none (`ragdoll.rs`).
+/// for the job (`Hlod::assignments`). The ragdoll is fitted to the published skinned meshes, at
+/// rest as `world` places them, with the job's `ragdoll` settings, none when it asks for none
+/// (`ragdoll.rs`).
 pub(crate) fn stage_scene_tables(
     (g, bin, (hlod, assignments, grid, objects), (materials, ragdoll)): (
         &Value,
@@ -218,7 +219,7 @@ pub(crate) fn stage_scene_tables(
         None => (published, &[][..]),
     };
     let surfaces = surface_tables((g, bin, mesh_map), materials, (described, hlod))?;
-    let ragdoll = ragdoll::ragdoll_table((g, bin), mesh_map, ragdoll)?;
+    let ragdoll = ragdoll::ragdoll_table((g, bin), (mesh_map, world), ragdoll)?;
     let written = write_tables(
         (g, bin, published, objects),
         (&mesh_pages.by_mesh, directory),

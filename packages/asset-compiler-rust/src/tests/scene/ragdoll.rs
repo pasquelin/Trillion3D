@@ -5,13 +5,14 @@
 //! with no skin.
 use super::*;
 use crate::compiler::args::RagdollSettings;
+use crate::compiler::source::node_transform::{world_matrices, Mat4};
 use crate::compiler::source::nodes::node_parents;
 use crate::compiler::tables::ragdoll::ragdoll_table;
 use body::Rig;
 use build::{humanoid, Humanoid};
 
-mod body;
-mod build;
+pub(crate) mod body;
+pub(crate) mod build;
 mod compiled;
 mod fit;
 mod fitted;
@@ -20,10 +21,17 @@ mod mesh;
 const RIGS: [Rig; 3] = [Rig::Mixamo, Rig::Mannequin, Plain];
 use Rig::Plain;
 
-/// The ragdoll of `body` with `settings`, as the tables write it; `null` for none.
+/// Each node's world at rest in `body`.
+fn worlds(body: &Humanoid) -> Vec<Mat4> {
+    world_matrices(&body.gltf).expect("worlds")
+}
+
+/// The ragdoll of `body` with `settings`, its mesh published, as the tables write it; `null` for
+/// none.
 fn ragdoll_of(body: &Humanoid, settings: &RagdollSettings) -> Value {
-    let published = BTreeMap::from([(0, 0)]);
-    ragdoll_table((&body.gltf, &body.bin), &published, Some(settings)).expect("a ragdoll")
+    let (published, world) = (BTreeMap::from([(0, 0)]), worlds(body));
+    let placed = (&published, world.as_slice());
+    ragdoll_table((&body.gltf, &body.bin), placed, Some(settings)).expect("a ragdoll")
 }
 
 /// The parts of `body`'s ragdoll with the default settings, each with its bone's key.
@@ -123,12 +131,13 @@ fn parents_come_before_their_children_and_stand_above_them() {
 #[test]
 fn a_model_with_no_skin_or_no_body_or_asking_none_has_no_ragdoll() {
     let mut body = humanoid(Rig::Mannequin);
-    let published = BTreeMap::from([(0, 0)]);
-    let none = ragdoll_table((&body.gltf, &body.bin), &published, None).expect("none");
+    let (published, world) = (BTreeMap::from([(0, 0)]), worlds(&body));
+    let source = (&body.gltf, body.bin.as_slice());
+    let none = ragdoll_table(source, (&published, &world), None).expect("none");
     assert_eq!(none, Value::Null, "the job asks for none");
     let unpublished = ragdoll_table(
-        (&body.gltf, &body.bin),
-        &BTreeMap::new(),
+        source,
+        (&BTreeMap::new(), &world),
         Some(&RagdollSettings::default()),
     );
     assert_eq!(

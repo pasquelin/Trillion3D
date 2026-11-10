@@ -9,9 +9,14 @@ each bone that counts, the swing-twist joint to its parent part, its mass and it
 `ragdoll: false` (`rust/compiler/tables/ragdoll.rs`). Every cost is paid at compile time: one pass
 over the skinned vertices, then a few over the bones; the runtime reads it once, O(parts).
 
-1. **The skin at rest.** Each vertex of the published skinned meshes is skinned by the joints' rest
-   poses (`Σ wᵢ · world(jointᵢ) · inverseBindᵢ · v`) and counts for the bone of its largest weight
-   (`vertexWeight: "any"`: every bone weighting it), as Unreal's `CalcBoneVertInfos`.
+1. **The skin at rest.** One skeleton is fitted: the joints of the published skins make trees, each
+   joint under the nearest joint above it, and the tree whose skinned meshes hold the most vertices
+   is read (the first by depth, then node, of those holding as many), as Unreal fits a skeletal
+   mesh's one reference skeleton; each mesh is read once by each skin bending it, however many nodes
+   place it, so a crowd costs one model. Each vertex is skinned by the joints' rest poses
+   (`Σ wᵢ · world(jointᵢ) · inverseBindᵢ · v`) and counts for the bone of its largest weight
+   (`vertexWeight: "any"`: every bone weighting it), as Unreal's `CalcBoneVertInfos`. No published
+   node skinned: nothing is read or walked.
 2. **The bones that make a part.**
    - By its name, a finger, a thumb, a toe, an eye, the jaw, a clavicle or shoulder, a helper (IK,
      pole, end, socket, weapon) gives its vertices to its parent.
@@ -21,8 +26,7 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
      passed over. When no bone is large enough, the merge is tried again at 1 cm, as Unreal does.
      A part named as its parent part is, on its side (a twist bone, a second neck bone), joins it.
      `bodyForAll` keeps every bone with a vertex.
-   - Several roots are held by the bone above them all, as Unreal forces the root body; with none,
-     the root holding the most vertices keeps its body alone.
+   - Several roots are held by the bone above them all, as Unreal forces the root body.
 3. **Roles and sides.** By the names first (Mixamo `mixamorig:LeftForeArm`, the mannequin's
    `lowerarm_l`, Blender `forearm.L`, Character Creator, VRM, Biped, Daz); they hold when they name a
    pelvis, a head, and an upper arm and a thigh each side, the chest being the spine part the upper
