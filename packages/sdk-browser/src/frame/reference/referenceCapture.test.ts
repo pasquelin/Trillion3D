@@ -215,3 +215,13 @@ test('a size asked other than the one the view holds is refused once the view ho
   const right = session()
   assert.equal((await referenceCapture(modeOf(), right.inputs)({ width: 4, height: 1 })).length, 16)
 })
+
+test('samples that run past their bound refuse the capture by name before the next sample, no image given', async () => {
+  const slow = session(1, () => ({}), 1)
+  await assert.rejects(referenceCapture(modeOf({ samplesSeconds: 0.003 }), slow.inputs)(), {
+    code: 'REFERENCE_SAMPLE_NOT_DRAWN',
+    details: { sample: 1, seconds: 0.003, bound: 0.003 },
+  })
+  assert.equal(slow.log.filter((step) => step === 'read').length, 1, 'one sample read')
+  assert.equal(slow.log.at(-1), 'release')
+})

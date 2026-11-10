@@ -34,6 +34,8 @@ export type ReferenceOptions =
       holdFrames?: number
       /** The most seconds a capture waits for the view to hold. @defaultValue 60 */
       holdSeconds?: number
+      /** The most seconds a capture's samples take once the view holds. @defaultValue 600 */
+      samplesSeconds?: number
     }
 
 /** What a capture drew: the frames and seconds its hold took before the samples, and the image's
@@ -57,6 +59,8 @@ export interface ReferenceMode {
   readonly holdFrames: number
   /** The most seconds it waits so. */
   readonly holdSeconds: number
+  /** The most seconds its samples take once the view holds. */
+  readonly samplesSeconds: number
   readonly approximations: typeof REFERENCE_APPROXIMATIONS
   /** What the last capture drew; null before the first. */
   readonly last: ReferenceRecord | null
@@ -82,10 +86,10 @@ function count(asked: number | undefined, fallback: number, name: string, twos =
 }
 
 /** A number of seconds above 0, the default where none is asked; any other is refused by name. */
-function seconds(asked: number | undefined) {
-  if (asked === undefined) return REFERENCE_DEFAULTS.holdSeconds
+function seconds(asked: number | undefined, fallback: number, name: string) {
+  if (asked === undefined) return fallback
   if (!(asked > 0) || !Number.isFinite(asked))
-    throw new EngineError('INVALID_REFERENCE', "The reference's holdSeconds is a number above 0")
+    throw new EngineError('INVALID_REFERENCE', `The reference's ${name} is a number above 0`)
   return asked
 }
 
@@ -98,7 +102,12 @@ function createReferenceMode(asked: Exclude<ReferenceOptions, false>): Reference
     factor,
     samples: factor * factor,
     holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames'),
-    holdSeconds: seconds(given.holdSeconds),
+    holdSeconds: seconds(given.holdSeconds, REFERENCE_DEFAULTS.holdSeconds, 'holdSeconds'),
+    samplesSeconds: seconds(
+      given.samplesSeconds,
+      REFERENCE_DEFAULTS.samplesSeconds,
+      'samplesSeconds',
+    ),
     approximations: REFERENCE_APPROXIMATIONS,
     get last() {
       return last
