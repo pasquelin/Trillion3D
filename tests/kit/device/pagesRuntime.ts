@@ -10,6 +10,7 @@ import {
 } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { webgpuPagesEngine } from '../../../packages/sdk-browser/src/frame/backend/pages.ts'
 import { createWhyRecord } from '../../../packages/sdk-browser/src/diagnostic/why/record.ts'
+import { families } from '../../../packages/sdk-browser/src/session/host/families.ts'
 import { openWhy } from '../../../packages/sdk-browser/src/diagnostic/why/window.ts'
 
 /** The page raster as an engine factory, and the runtime of the engine it built last. */
@@ -18,6 +19,28 @@ export function runtimeKeepingEngine() {
   const factory: EngineFactory = (context) =>
     webgpuPagesEngine(context, (kept = createWebgpuPagesRuntime(context)))
   return { factory, runtime: () => kept }
+}
+
+/** The runtime of the world the page opened last by `createWorld`, whose session builds its engine from the renderer
+ *  family's page raster: the family's factory wrapped, from now on, to keep the runtime it makes. */
+export function keepWorldRuntime() {
+  let kept: WebgpuPagesRuntime | undefined
+  const family = families.webgpu
+  const familyGet = family.get.bind(family)
+  family.get = () => {
+    const code = familyGet()
+    return (
+      code && {
+        ...code,
+        webgpuPagesEngine: ((context: never) =>
+          code.webgpuPagesEngine(
+            context,
+            (kept = createWebgpuPagesRuntime(context)),
+          )) as typeof code.webgpuPagesEngine,
+      }
+    )
+  }
+  return () => kept
 }
 
 /** A record of why each image was drawn or held, for the world a proof opens with it
