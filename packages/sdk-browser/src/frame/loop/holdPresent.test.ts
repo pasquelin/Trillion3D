@@ -12,6 +12,8 @@ import type { ViewCamera } from '../../camera/world.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { submitColorCopy } from '../render/encoder.ts'
+import { askDrawingSize } from '../../gpu/core/drawingSize.ts'
+import type { WebgpuView } from '../backend/state/view.ts'
 
 /** A display image's usage, as the engine's targets have it: drawn, sampled, copied out. */
 const display = () =>
@@ -65,6 +67,37 @@ test('the main view at a rectangle of its canvas presents its held image there, 
   passes.length = 0
   submitColorCopy(rt, device, device.createCommandEncoder(), 2, 2)
   assert.equal(passes[0]?.colors[0]?.loadOp, 'clear', 'a drawn image too: the canvas cleared first')
+})
+
+test('a still view at a rectangle of its canvas — a camera that keeps its shape, `world.viewport` — encodes nothing once placed', async () => {
+  const { rt, canvas, device, spent } = await presented()
+  rt.views.main.rect = { x: 1, y: 2, width: 2, height: 2 }
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(spent(), [1, 1], 'placed there once, the canvas cleared around it')
+  for (let i = 0; i < 3; i++) {
+    holdWebgpuFrame(rt, device)
+    assert.deepEqual(spent(), [0, 0], 'the canvas holds it: no encoder, no canvas texture taken')
+  }
+  rt.views.main.rect = { x: 0, y: 2, width: 2, height: 2 }
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(spent(), [1, 1], 'moved: placed again')
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(spent(), [0, 0])
+  askDrawingSize(canvas, 6, 6)
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(spent(), [1, 1], 'the canvas asked at another size: taken at it')
+  assert.deepEqual([canvas.width, canvas.height], [6, 6])
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(spent(), [0, 0])
+  // A view placed on the canvas presents over what the main view took this frame: the main view
+  // presents at each of its held frames, whole or at its rectangle.
+  rt.views.persistent.push({ rect: { x: 0, y: 0, width: 1, height: 1 } } as WebgpuView)
+  for (const rect of [rt.views.main.rect, undefined])
+    for (let i = 0; i < 2; i++) {
+      rt.views.main.rect = rect
+      holdWebgpuFrame(rt, device)
+      assert.deepEqual(spent(), [1, 1], 'a view placed on its canvas: presented each frame')
+    }
 })
 
 test('a view whose camera keeps its own shape presents its held image in its frame, or clears its own canvas', async (t) => {

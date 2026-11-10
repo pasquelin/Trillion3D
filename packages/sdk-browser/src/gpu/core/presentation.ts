@@ -21,9 +21,20 @@ function configureCanvas(
   })
 }
 
+/** Whether `place` is where `at` names, number by number: none, the whole canvas. */
+const samePlace = (place: PresentRect, placed: boolean, at: PresentRect | undefined) =>
+  at
+    ? placed &&
+      place.x === at.x &&
+      place.y === at.y &&
+      place.width === at.width &&
+      place.height === at.height
+    : !placed
+
 /** What a presenter knows of its canvas: whether it is configured — at once, or at the first
- *  present for a canvas that keeps a closed session's image —, the image the whole canvas holds at
- *  its size — nothing once anything else may have reached it —, and the canvas texture the whole
+ *  present for a canvas that keeps a closed session's image —, the image the canvas holds at its
+ *  size, over it whole or at a rectangle of it the rest cleared (the canvas's own view's,
+ *  `presentOn`) — nothing once anything else may have reached it —, and the canvas texture that
  *  image was last drawn into: a view is placed on it alone. */
 function canvasHold(
   device: GPUDevice,
@@ -35,7 +46,9 @@ function canvasHold(
     heldImage: GPUTexture | undefined,
     heldWidth = 0,
     heldHeight = 0,
+    placed = false,
     shown: GPUTexture | undefined
+  const place: PresentRect = { x: 0, y: 0, width: 0, height: 0 }
   const forget = () => void (heldImage = undefined)
   const configure = () => {
     if (configured) return
@@ -61,19 +74,30 @@ function canvasHold(
       shown = context.getCurrentTexture()
       return shown.createView()
     },
-    /** `image`, `width` × `height`, was just drawn over the whole canvas: the canvas holds it. */
-    composed(image: GPUTexture, width: number, height: number) {
+    /** `image` was just drawn over the whole canvas of `width` × `height` — or at `at` of it, the
+     *  rest cleared —: the canvas holds it. */
+    composed(image: GPUTexture, width: number, height: number, at?: PresentRect) {
       heldImage = image
       heldWidth = width
       heldHeight = height
+      placed = !!at
+      if (at) Object.assign(place, at)
     },
-    /** Whether the canvas still shows `image` whole, at `width` × `height` and at that size. */
-    holds: (image: GPUTexture, width: number, height: number) =>
-      heldImage === image &&
-      heldWidth === width &&
-      heldHeight === height &&
-      canvas.width === width &&
-      canvas.height === height,
+    /** Whether the canvas still shows `image` as `composed` drew it: whole at `width` × `height` and
+     *  at that size, or at `at` of a canvas at the size asked of it (`drawingSize`). */
+    holds(image: GPUTexture, width: number, height: number, at?: PresentRect) {
+      const size = at ? drawingSize(canvas) : undefined,
+        across = size ? size.width : width,
+        down = size ? size.height : height
+      return (
+        heldImage === image &&
+        heldWidth === across &&
+        heldHeight === down &&
+        canvas.width === across &&
+        canvas.height === down &&
+        samePlace(place, placed, at)
+      )
+    },
     /** Nothing shown any more. */
     release() {
       shown = undefined
@@ -102,8 +126,8 @@ function withdraw(canvas: HTMLCanvasElement, context: GPUCanvasContext) {
  *
  *  The canvas keeps the image last presented into it: WebGPU replaces its drawing buffer only when
  *  a new texture is taken (`getCurrentTexture`), when it is configured or when it is sized. So the
- *  presenter knows which display image, at which size, the canvas holds (`holds`), and a held frame
- *  that would copy that same image again encodes nothing. */
+ *  presenter knows which display image, at which size and where, the canvas holds (`holds`), and a
+ *  held frame that would copy that same image again encodes nothing. */
 export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement) {
   const context = canvas.getContext('webgpu')
   if (!context) throw new Error('WEBGPU_CANVAS_UNAVAILABLE')
@@ -141,9 +165,11 @@ const presentOn =
     frame?: PresentRect,
   ) => {
     if (at && owns) {
-      const asked = drawingSize(canvas)
-      const view = hold.targetView(asked.width, asked.height)
-      return program.at(encoder, view, image, at, canvas, true)
+      const { width: across, height: down } = drawingSize(canvas)
+      const view = hold.targetView(across, down)
+      if (!program.at(encoder, view, image, at, canvas, true)) return false
+      hold.composed(image, across, down, at)
+      return true
     }
     if (at) {
       // Not this frame's whole image (its targets still asked, say): the canvas keeps the
