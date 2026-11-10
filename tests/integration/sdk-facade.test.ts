@@ -232,10 +232,9 @@ test('generated inventory and explicit facade files are current', async () => {
   // SequenceEventListener, AudioTrack, AudioSection, SequenceSoundVoice, AnimationTrack,
   // AnimationSection, SequenceMixer, SequenceAction, CameraCutTrack, CameraCutSection,
   // SequenceView, and a particle effect's track: ParticlesTrack, SequenceParticleEffect), a curve's
-  // keys and steps (CurveKey, CurveSpec, Extrapolation, KeyInterpolation,
-  // KeyTangentMode, KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (CineCamera,
-  // CineCameraOptions, CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA,
-  // CINE_CAMERA_SCHEMA).
+  // keys and steps (CurveKey, CurveSpec, Extrapolation, KeyInterpolation, KeyTangentMode,
+  // KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (CineCamera, CineCameraOptions,
+  // CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA, CINE_CAMERA_SCHEMA).
   // A particle emitter names its pool's spec and each of its modules — the shapes, the birth, the
   // curves over life and their keys, the forces, the kill volume, the culling, the collision, its
   // vectors and colours — (ParticlePoolSpec, ParticleShape and its six, ParticleBirth,
