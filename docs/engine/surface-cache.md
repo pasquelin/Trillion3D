@@ -44,7 +44,8 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
   (first measured again in their own space), and those made, moved or one of whose cards got its coarsest mip. The
   waiting requests are served again as they were, in the order of the mesh cards. Other eyes (one more, one less, or
   one that is not a point), other limits of the law, translucent placements wanted, or a jump that passes most answers
-  at once ask everything again, in one walk (`cacheWalkCost.test.ts`: such an image costs no more than the full walk).
+  at once ask everything again, in one walk (`cacheWalkCost.test.ts` counts it: every placement judged and every card
+  asked once, no answer taken out one by one; a walk a share of them, a still image nothing).
   Decisions, requests and their order are those of a walk of everything at every image (`cacheWalk.test.ts`); a still
   view over a still world judges and asks nothing. `metrics.surfaceCache` counts what an image walked: `placementsPolled`,
   `placementsCulled`, `cardsAsked`.
