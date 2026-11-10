@@ -1,3 +1,4 @@
+import type { ReferenceOptions } from '../frame/reference/referenceMode.ts'
 import type { WhyRecord } from '../diagnostic/why/record.ts'
 import type { PlacedTargets } from '../api/query/types.ts'
 import type { TimeRecord } from '../diagnostic/time/record.ts'
@@ -138,7 +139,7 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  `capture` the mean of `factor²` whole frames of the view, each shifted to a cell of a grid over
    *  the pixel; what a rendering technique is held to. `true` takes the defaults, an object asks
    *  another `factor` or hold limit. Off by default. */
-  reference?: import('../frame/reference/referenceMode.ts').ReferenceOptions
+  reference?: ReferenceOptions
   /** The world's effect chain, drawn after temporal antialiasing (`world.effects`). */
   effects?: import('../../../sdk-core/src/world/effect/chain.ts').EffectChain
   /** Lines and points drawn over the image, held by the world (`world.guides`). */

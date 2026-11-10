@@ -3,13 +3,13 @@
 // data, printed in every truth's record: change a value here and the next truth says so.
 
 /** The quality preset a truth is drawn at: the highest. */
-export const TRUTH_PRESET = 'cinematic'
+const TRUTH_PRESET = 'cinematic'
 
 /** Samples a pixel and axis: 4 gives the 16 samples of a truth. */
-export const TRUTH_FACTOR = 4
+const TRUTH_FACTOR = 4
 
 /** The most frames a truth waits for the view to hold its image. */
-export const TRUTH_HOLD_FRAMES = 1200
+const TRUTH_HOLD_FRAMES = 1200
 
 /**
  * The maxima of the shadows and the reflections over the preset, each a setting of its group
@@ -17,7 +17,7 @@ export const TRUTH_HOLD_FRAMES = 1200
  * `packages/sdk-core/src/contracts/shadowOptions.ts`, `shadowMapOptions.ts`,
  * `reflectionOptions.ts`). The reflections' level `cinematic` already traces a ray a pixel.
  */
-export const TRUTH_MAXIMA = {
+const TRUTH_MAXIMA = {
   shadows: {
     // Rays and samples per ray of the soft shadows, the sun's and the local lights'.
     shadowRayCountDirectional: 16,
