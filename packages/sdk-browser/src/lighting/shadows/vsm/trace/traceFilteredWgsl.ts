@@ -36,21 +36,20 @@ import { vsmLocalMipAt, vsmTraceMapWgsl } from './traceMapWgsl.ts'
 import { VSM_ORTHO_OCCLUDER_WGSL, vsmTraceRayWgsl } from './traceRayWgsl.ts'
 import { vsmLocalReceiverWgsl } from './traceTapWgsl.ts'
 
-/** The GPU proof's switch of the edge test (`tests/gpu/lighting/shadow-edge.gpu.ts`), never the engine's, which leaves it at
- *  `'test'`: `'taps'` compiles a host's filtered read with its taps alone, as one that binds no bounds; `'flip'` gives a
- *  window the test answers the other answer, lit for umbra and umbra for lit, so that the pixels it answered are told. */
-export const VSM_EDGE_PROOF: { mode: 'test' | 'taps' | 'flip' } = { mode: 'test' }
-
 /** The rounding the plane's sum at a texel may take apart from the edge test's own at the corners of the texels' centres,
  *  a share of the size of its terms: 2⁻²⁰, sixteen roundings of 2⁻²⁴, over the five of either sum and the one of the bound
  *  itself, in whatever order and fusion a compiler takes them (`edgeRounding.test.ts` finds 2⁻²² enough, 2⁻²³ not). */
 const VSM_PCF_EDGE_ROUNDING = 2 ** -20
 
-/** The edge test of the window (`vsmPcfEdge`): its answers, and the test. */
-const EDGE_TEST_TEXT = /* wgsl */ `
+/** The answers of the edge test of the window (`vsmPcfEdge`): the taps' own, or all lit, or all in umbra. */
+const EDGE_ANSWERS_TEXT = /* wgsl */ `
 const VSM_PCF_TAPS:u32=0u;
 const VSM_PCF_LIT:u32=1u;
 const VSM_PCF_UMBRA:u32=2u;
+`
+
+/** The edge test of the window (`vsmPcfEdge`). */
+const EDGE_TEST_TEXT = /* wgsl */ `
 const VSM_PCF_EDGE_ROUNDING:f32=${wgslF32(VSM_PCF_EDGE_ROUNDING)};
 /** The edge test of the window \`vsmPcfWindow\` reads through \`ray\` on map \`h\` (its texels' place \`position\`, \`size\` texels a
  *  side, the plane's lift \`halfClimb\`), from the bounds of the 4×4 tiles its texels lie in (\`vsmEdgeWord\`): \`VSM_PCF_LIT\`
@@ -104,31 +103,9 @@ const WINDOW_PRELUDE = /* wgsl */ ` let size=f32(vsmTexelsAtLevel((*ray).mip));
  // Half a texel of the plane's climb, whichever way it climbs: a texel of a coarser level climbs as many times more.
  let halfClimb=0.5*(abs(slope.x)+abs(slope.y))*texel;`
 
-/** The sixteen taps alone, a host that binds no bounds. */
-const TAPS_TEXT = /* wgsl */ `
- var r=vec3f(0.0);
- for(var y=0u;y<4u;y++){
-  for(var x=0u;x<4u;x++){
-   let centre=clamp(first+vec2f(f32(x),f32(y))*texel,inside,1.0-inside);
-   let t=vsmRayTexel(ray,h,centre);
-   if(!t.valid){continue;}
-   r.z+=wx[x]*wy[y];
-   let stored=vsmClipmapTexelDepth(t,vsmPoolDepth(t.poolTexel));
-   if(stored>point.z+dot(slope,centre-point.xy)+halfClimb*t.span){
-    let w=wx[x]*wy[y];
-    r.x+=w;
-    r.y+=w*stored;
-   }
-  }
- }
- return r;`
-
-/** The taps behind the edge test (`vsmPcfEdge`), a sun's level or a local map's mip through its own pages; `flip` swaps
- *  its answers. */
-const edgeTapsText = (flip: boolean) => /* wgsl */ `
- var edge=vsmPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra);${
-   flip ? '\n edge=select(edge,VSM_PCF_LIT+VSM_PCF_UMBRA-edge,edge!=VSM_PCF_TAPS);' : ''
- }
+/** The taps behind the edge test (`vsmPcfEdge`) when the host binds the bounds, else behind the taps' own answer. */
+const tapsText = (edge: boolean) => /* wgsl */ `
+ let edge=${edge ? 'vsmPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra)' : 'VSM_PCF_TAPS'};
  // Every texel compares lit: nothing is blocked, and a texel's weight says that the window held one.
  if(edge==VSM_PCF_LIT){return vec3f(0.0,0.0,1.0);}
  var r=vec3f(0.0);
@@ -154,14 +131,14 @@ const edgeTapsText = (flip: boolean) => /* wgsl */ `
  }
  return r;`
 
-/** The window (`vsmPcfWindow`) of the sixteen taps, behind the edge test unless `mode` is `'taps'`; `visualize` as the ray's. */
-const windowText = (visualize: boolean, mode: (typeof VSM_EDGE_PROOF)['mode']) => /* wgsl */ `
+/** The window (`vsmPcfWindow`) of the sixteen taps, behind the edge test with `edge`; `visualize` as the ray's. */
+const windowText = (visualize: boolean, edge: boolean) => /* wgsl */ `
 /** The 4 by 4 window around \`point\` (UV and depth) of map \`h\` read through \`ray\` (its kind, mip and kept page set): the
  *  blocked weight (x), that weight times the stored depths (y), and the weight of the texels of it that are mapped (z), 9 where all are: a texel of no page is no light, and a window that holds less than one texel's weight says little of the shadow.
  *  \`umbra\`: the caller reads the share alone, never the occluder's distance (y), which a window the edge test finds
  *  blocked everywhere leaves at 0. */
 fn vsmPcfWindow(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f,umbra:bool)->vec3f{${visualize ? '\n vsmSeen.map=NO_INDEX;' : ''}
-${WINDOW_PRELUDE}${mode === 'taps' ? TAPS_TEXT : edgeTapsText(mode === 'flip')}
+${WINDOW_PRELUDE}${tapsText(edge)}
 }
 `
 
@@ -218,11 +195,9 @@ fn vsmLocalFiltered(m:VsmLightMap,rayStart:f32,normal:vec3f,sceneDepth:f32,share
 
 /** The sun's and a local light's filtered reads, sampling the pages of `pool`; `visualize` as the ray's (`vsmTraceRayWgsl`);
  *  with `edge`, the host binds the pool's edge bounds and the window takes the edge test (`vsmPcfEdge`). */
-export const vsmTraceFilteredWgsl = (pool: WgslDecl, visualize = false, edge = false) => {
-  const mode = edge ? VSM_EDGE_PROOF.mode : 'taps'
-  const tested = mode !== 'taps'
-  return wgslBlock(
-    `vsmTraceFilteredWgsl(${visualize ? 'visualize, ' : ''}${mode})`,
+export const vsmTraceFilteredWgsl = (pool: WgslDecl, visualize = false, edge = false) =>
+  wgslBlock(
+    `vsmTraceFilteredWgsl(${visualize ? 'visualize, ' : ''}${edge ? 'edge' : 'taps'})`,
     [
       VSM_TRACE_RESULT_WGSL,
       vsmTraceMapWgsl(pool),
@@ -232,8 +207,7 @@ export const vsmTraceFilteredWgsl = (pool: WgslDecl, visualize = false, edge = f
       VSM_ORTHO_OCCLUDER_WGSL,
       perspectiveDivide,
       NO_INDEX,
-      ...(tested ? [VSM_EDGE_BOUNDS_WGSL] : []),
+      ...(edge ? [VSM_EDGE_BOUNDS_WGSL] : []),
     ],
-    `${tested ? EDGE_TEST_TEXT : ''}${windowText(visualize, mode)}${READS_TEXT}`,
+    `${EDGE_ANSWERS_TEXT}${edge ? EDGE_TEST_TEXT : ''}${windowText(visualize, edge)}${READS_TEXT}`,
   )
-}

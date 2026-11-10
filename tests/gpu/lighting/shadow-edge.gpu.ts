@@ -1,7 +1,7 @@
 // The shadow projection answers a window from the pool's edge bounds only where the sixteen taps would answer the
 // same, to the bit (`traceFilteredWgsl.ts`, `vsmPcfEdge`): on generated scenes — a soft edge, a lit concave
 // crease, a floor across the clipmap's levels, a local light — the masks drawn with the edge test and with the
-// taps alone (`VSM_EDGE_PROOF`, the proof's switch) are the same word for word, and the test answered pixels
+// taps alone (`edgeProof.fixture.ts`, the proof's switch) are the same word for word, and the test answered pixels
 // (those its swapped answers move), whose share each scene prints.
 //
 //   node bench/dawn/proofs.ts tests/gpu/lighting/shadow-edge.gpu.ts
