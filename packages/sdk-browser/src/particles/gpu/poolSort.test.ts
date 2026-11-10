@@ -98,10 +98,11 @@ test('a sorted pool is sorted after the steps and drawn from its list; a plain o
   const slot = (words.length / 64 - 1) * 64
   const at = SORT_STEP.at
   assert.deepEqual(
+    // A world-space pool's as they are, a zero of either sign the same.
     [
       ...words.subarray(slot + at.eye, slot + at.eye + 3),
       ...words.subarray(slot + at.forward, slot + at.forward + 3),
-    ],
+    ].map((x) => x + 0),
     [-9, 2, 3, -1, 0, 0],
   )
   assert.equal(new Uint32Array(words.buffer, words.byteOffset)[slot + at.capacity], 8)
