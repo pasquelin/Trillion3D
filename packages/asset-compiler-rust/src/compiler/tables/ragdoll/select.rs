@@ -107,38 +107,32 @@ fn merge(
     (kept.collect(), joins)
 }
 
-/// One body: when several kept bones have none kept above them, the lowest bone above them all
-/// is kept too, as Unreal forces the root body; with none, the root holding the most vertices
-/// keeps its body and the others are let go.
-fn one_root(bones: &[Bone], kept: &mut [bool], pool: &[Vec<[f64; 3]>]) {
-    let roots: Vec<usize> = (0..bones.len())
-        .filter(|&at| kept[at] && up(bones, kept, at).is_none())
-        .collect();
+/// The bone held as the one root when several kept bones have none kept above them: the lowest
+/// bone above them all, as Unreal forces the root body (`ForcedRootBoneIndex`); none for a single
+/// root. The bones are one skeleton (`skeleton.rs`): the bone is found, in two passes over them.
+fn forced_root(bones: &[Bone], kept: &[bool]) -> Option<usize> {
+    let n = bones.len();
+    // Whether a kept bone lies above each bone, parents first.
+    let mut held = vec![false; n];
+    for at in 0..n {
+        held[at] = bones[at].parent.is_some_and(|p| kept[p] || held[p]);
+    }
+    let roots: Vec<usize> = (0..n).filter(|&at| kept[at] && !held[at]).collect();
     if roots.len() < 2 {
-        return;
+        return None;
     }
-    let chain = |at: usize| std::iter::successors(Some(at), |&p| bones[p].parent);
-    let common = chain(roots[0]).find(|&a| roots.iter().all(|&r| chain(r).any(|c| c == a)));
-    if let Some(common) = common {
-        kept[common] = true;
-        return;
+    // How many roots lie at or below each bone, children first.
+    let mut below = vec![0usize; n];
+    for &root in &roots {
+        below[root] = 1;
     }
-    let held = |root: usize| -> usize {
-        (0..bones.len())
-            .filter(|&at| kept[at] && chain(at).any(|c| c == root))
-            .map(|at| pool[at].len())
-            .sum()
-    };
-    let largest = roots
-        .iter()
-        .copied()
-        .max_by_key(|&r| (held(r), std::cmp::Reverse(r)));
-    for (at, keeps) in kept.iter_mut().enumerate() {
-        let root = chain(at).filter(|c| roots.contains(c)).last();
-        if *keeps && root.is_some() && root != largest {
-            *keeps = false;
+    for at in (0..n).rev() {
+        if let Some(p) = bones[at].parent {
+            below[p] += below[at];
         }
     }
+    let mut chain = std::iter::successors(Some(roots[0]), |&at| bones[at].parent);
+    chain.find(|&at| below[at] == roots.len())
 }
 
 /// The parts of the ragdoll the bones `bones` make with `settings`, the bones of the nodes `forced`
@@ -170,7 +164,9 @@ pub(super) fn select(bones: &mut [Bone], s: &RagdollSettings, forced: &[usize]) 
             give(&mut pool, at, to);
         }
     }
-    one_root(bones, &mut kept, &pool);
+    if let Some(root) = forced_root(bones, &kept) {
+        kept[root] = true;
+    }
     // Each kept bone's role in its place; one named as its kept parent is, on its side, joins it.
     let mut roles = vec![Role::Other; bones.len()];
     for at in 0..bones.len() {

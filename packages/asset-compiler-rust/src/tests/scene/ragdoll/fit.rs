@@ -21,12 +21,18 @@ fn fit(rig: Rig, job: Option<Value>) -> Value {
     answer["ragdoll"].clone()
 }
 
+/// The ragdoll of `body` with `settings`, its mesh published, the bones of the nodes `forced` made
+/// parts too.
+fn fitted(body: &Humanoid, settings: &RagdollSettings, forced: &[usize]) -> Value {
+    let (published, world) = (BTreeMap::from([(0, 0)]), worlds(body));
+    let placed = (&published, world.as_slice());
+    fitted_table((&body.gltf, &body.bin), placed, Some(settings), forced).expect("a fit")
+}
+
 /// The ragdoll of `body` with the default settings, the bones of `forced`'s keys made parts too.
 fn forced(body: &Humanoid, forced: &[&str]) -> Value {
     let nodes: Vec<usize> = forced.iter().map(|key| body.nodes[*key]).collect();
-    let published = BTreeMap::from([(0, 0)]);
-    let settings = RagdollSettings::default();
-    fitted_table((&body.gltf, &body.bin), &published, Some(&settings), &nodes).expect("a fit")
+    fitted(body, &RagdollSettings::default(), &nodes)
 }
 
 /// The bones of `ragdoll`'s parts, by node.
@@ -105,19 +111,12 @@ fn a_bone_asked_is_made_a_part_the_others_as_the_compile_makes_them() {
 fn a_bone_asked_leaves_the_merge_retry_as_the_compile_tries_it() {
     let body = humanoid(Rig::Mannequin);
     let finger = [body.nodes["index1_l"]];
-    let published = BTreeMap::from([(0, 0)]);
     let fit = |min_bone_size| {
         let settings = RagdollSettings {
             min_bone_size,
             ..RagdollSettings::default()
         };
-        fitted_table(
-            (&body.gltf, &body.bin),
-            &published,
-            Some(&settings),
-            &finger,
-        )
-        .expect("a fit")
+        fitted(&body, &settings, &finger)
     };
     // No bone as large as 5 m: the merge is tried again at 1 cm, the finger asked counting for
     // no bone large enough.

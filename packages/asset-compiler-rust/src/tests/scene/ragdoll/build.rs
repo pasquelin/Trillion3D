@@ -8,7 +8,7 @@ use crate::compiler::source::node_transform::world_matrices;
 
 /// The humanoid as a document: its glTF, its binary, each bone's node by key, and each tube's
 /// bone — the one its vertices weigh on, the nearest bone the rig has — with its vertices.
-pub(in crate::tests) struct Humanoid {
+pub(crate) struct Humanoid {
     pub gltf: Value,
     pub bin: Vec<u8>,
     pub nodes: BTreeMap<String, usize>,
@@ -147,7 +147,7 @@ fn joints(rig: Rig, bones: &[Bone], first: usize) -> (Skeleton<'_>, Vec<Value>) 
 }
 
 /// The humanoid as rig `rig` names and builds it.
-pub(in crate::tests) fn humanoid(rig: Rig) -> Humanoid {
+pub(crate) fn humanoid(rig: Rig) -> Humanoid {
     let bones = bones();
     let first = if rig == Rig::Mixamo { 2 } else { 1 };
     let (skeleton, joint_nodes) = joints(rig, &bones, first);
