@@ -320,10 +320,15 @@ export class Action {
     // Its pose is kept until a playing action writes over it: nothing to draw, no frame asked.
     this.#time = 0
     this._owed = 0
+    this._endFade()
+    return this
+  }
+  /** @internal Ends its fade and a montage's blend out, as a stop does and its clock taking a
+   *  `'once'` action past its end (`moveAction`): played again, it counts in full. */
+  _endFade() {
     this._fade = 1
     this._fadeRate = 0
     this._blendOut = -1
-    return this
   }
   /** Poses the clip at `time` seconds now, by its loop mode, playing or not: a playing action goes
    *  on from there, a stopped one keeps the pose until a playing action of its mixer writes over it. */
