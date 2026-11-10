@@ -112,6 +112,18 @@ export function createWatch() {
   /** No reading held is below it. */
   let least = NONE
   let epoch = -1
+  /** Lists into `due` the indices of the answers the odometer at `reading` passed, let go, the least of the others
+   *  kept. */
+  const listPassed = (reading: number, due: { add(index: number): unknown }) => {
+    least = NONE
+    for (let index = 0; index < until.length; index++) {
+      const held = until[index]
+      if (held < reading) {
+        due.add(index)
+        until[index] = NONE
+      } else least = Math.min(least, held)
+    }
+  }
   return {
     /** Holds the answer at `index` until the reading `reading`, in place of what it held. */
     arm(index: number, reading: number) {
@@ -128,27 +140,22 @@ export function createWatch() {
      *  to be given again, in one walk. */
     due(travel: EyeTravel, due: { add(index: number): unknown }) {
       const { reading } = travel
-      if (epoch === travel.epoch && !(least < reading)) return false
-      let passed = 0,
-        held = 0
-      for (let index = 0; index < until.length && epoch === travel.epoch; index++)
-        if (until[index] < reading) passed++
-        else if (until[index] !== NONE) held++
-      if (epoch !== travel.epoch || passed > held) {
-        epoch = travel.epoch
-        until.fill(NONE)
-        least = NONE
-        return true
+      if (epoch === travel.epoch) {
+        if (!(least < reading)) return false
+        let passed = 0,
+          held = 0
+        for (let index = 0; index < until.length; index++)
+          if (until[index] < reading) passed++
+          else if (until[index] !== NONE) held++
+        if (passed <= held) {
+          listPassed(reading, due)
+          return false
+        }
       }
+      epoch = travel.epoch
+      until.fill(NONE)
       least = NONE
-      for (let index = 0; index < until.length; index++) {
-        const held = until[index]
-        if (held < reading) {
-          due.add(index)
-          until[index] = NONE
-        } else least = Math.min(least, held)
-      }
-      return false
+      return true
     },
   }
 }
