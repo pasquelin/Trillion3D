@@ -2,6 +2,7 @@
 // (`particleEmitterSchema.ts`): their facing, their stretch, their picture, their order; or a
 // ribbon, or a mesh a particle.
 import { flag, number, object, range, vector, type Fields } from './particleSchemaKit.ts'
+import { PARTICLE_FLOORS } from '../fluids/particleBounds.ts'
 
 /** A whole number of 1 or more. */
 const whole = (description: string): Fields[string] => ({
@@ -27,7 +28,7 @@ const FLIPBOOK = object(
       description:
         'life: once round its frames over its life; rate: rate frames a second, round and round; random: one frame drawn at birth.',
     },
-    rate: number('Frames a second, in rate mode.', 30, 0),
+    rate: number('Frames a second, in rate mode.', 30, PARTICLE_FLOORS['flipbook.rate']),
     startFrame: range('The frame a particle starts at, drawn at its birth.', 0),
     blend: flag('Blends each frame into the next by the time between them.'),
   },
@@ -45,7 +46,7 @@ export const LOOK: Fields = {
   stretch: number(
     'Seconds of its travel a velocity-aligned sprite is lengthened by: a streak.',
     0,
-    0,
+    PARTICLE_FLOORS.stretch,
   ),
   flipbook: FLIPBOOK,
   sort: {
