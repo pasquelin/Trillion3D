@@ -46,11 +46,13 @@ const ownWay = (mesh: Mesh) => (isInstancedNode(mesh) ? `/instanced${mesh.id}` :
 const GROWS_NONE: PlacementGrowth = { growsInPlace: () => false, growPlacements() {} }
 
 /** Seats the waiting meshes of the batches the session holds, growing full rows where the session
- *  takes it (`grow`); one it does not take is said by name, once. Returns the batches grown. */
+ *  takes it (`grow`); one it does not take is said by name, once. A batch whose join is in flight is
+ *  not the session's yet: its rows, which the roots on their way read, grow once it lands
+ *  (`joinBatches`). Returns the batches grown. */
 function growHeldBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: PlacementGrowth) {
-  const { short } = state
+  const { short, joining } = state
   return [...short].filter((batch) => {
-    if (!batch.rows) return false
+    if (!batch.rows || joining.has(batch)) return false
     const grown = fit(state, batch, seated, grow ?? GROWS_NONE)
     if (grown === false && grow) refuse(state, batch, 'its rows cannot grow in place')
     return !!grown
@@ -58,8 +60,8 @@ function growHeldBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?:
 }
 
 /** Hands the session the batches it was not opened with, each sized and seated first: it draws
- *  their primitive from now on (`PlacementGrowth.addPlacements`), or refuses by name. Returns the
- *  batches handed. */
+ *  their primitive from now on (`PlacementGrowth.addPlacements`), or refuses by name; one that
+ *  settles with meshes waiting in it asks a seat pass (`landed`). Returns the batches handed. */
 function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: PlacementGrowth) {
   const { short } = state
   if (!grow?.addPlacements) return []
@@ -72,29 +74,35 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
     )
     state.flights.add(done)
     state.joining.add(batch)
-    void done.finally(() => (state.flights.delete(done), state.joining.delete(batch)))
+    void done.finally(() => {
+      state.flights.delete(done)
+      state.joining.delete(batch)
+      if (state.short.has(batch)) state.landed()
+    })
   }
   return joined
 }
 
 /** What a world's batches hold before any mesh is seated (`createWorldBatches`). */
 const newBatchState = (
-  ...[touched, wear, ranks, refused]: Parameters<typeof createWorldBatches>
+  ...[touched, wear, ranks, refused, landed]: Parameters<typeof createWorldBatches>
 ): BatchState => ({
-  ...{ touched, wear, ranks, refused: refused ?? (() => {}) },
+  ...{ touched, wear, ranks, refused: refused ?? (() => {}), landed: landed ?? (() => {}) },
   ...{ refusals: new Set(), flights: new Set(), made: 0, batches: new Map(), seats: new Map() },
   ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
 })
 
 /** The batches of a world and the seats of its meshes, each run of rows taken or parked told to
- *  `touched`, each batch the session refuses said by `refused`. */
+ *  `touched`, each batch the session refuses said by `refused`, each join that settles with meshes
+ *  waiting for rows told to `landed`. */
 export function createWorldBatches(
   touched: (batch: Batch, from: number, to: number) => void,
   wear: BatchWear,
   ranks: WorldRanks,
   refused?: (what: string, reason: string) => void,
+  landed?: () => void,
 ) {
-  const state = newBatchState(touched, wear, ranks, refused)
+  const state = newBatchState(touched, wear, ranks, refused, landed)
   const { seats } = state
   return joined({
     seats,
