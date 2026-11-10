@@ -1,9 +1,10 @@
 import { CallGraph, assertSavable } from './calls.ts'
 import { functionsFromJSON, functionsToJSON } from './functions.ts'
-import type { GraphData, Pin } from './graph.ts'
+import type { GraphData, ParameterValue, Pin } from './graph.ts'
 import { flattenClosures } from './closureFlatten.ts'
 import { MAX_CLOSURES, assertClosureTree, type ClosureOutput, type Operand } from './closures.ts'
 import { isGraphDomain } from './outputs.ts'
+import { parameterDefault } from './parameterValue.ts'
 import { graphError } from './valueType.ts'
 
 /**
@@ -46,6 +47,16 @@ export class MaterialGraph extends CallGraph {
     assertClosureTree(this.closureNodes, root)
     flattenClosures(this.closureNodes, root, MAX_CLOSURES)
     this.setClosureRoot(root)
+  }
+
+  /** The value the parameter `name` takes where the graph is drawn (Unreal's
+   *  `GetScalarParameterValue`, `GetVectorParameterValue`, `GetTextureParameterValue`): the one
+   *  written to it (`set`) — an instance's own, else the nearest of its parents' —, else the
+   *  default of its first node of that name, a node of a function the graph calls among them
+   *  (`parameterDefault`); none for a name no parameter holds.
+   *  @param name - The parameter's name. */
+  parameterValue(name: string): ParameterValue | undefined {
+    return this.values.get(name) ?? parameterDefault(this, name)
   }
 
   /** The graph as a saved world holds it; a graph holding a texture is refused. */
