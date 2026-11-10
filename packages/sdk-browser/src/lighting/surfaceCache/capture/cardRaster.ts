@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { PAGE_SIZE } from '../../../../../sdk-core/src/lighting/surfaceCache/cardResolution.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
@@ -688,7 +689,7 @@ export function createCardRaster(
   }
   compiled()
 
-  return {
+  return joined({
     asking: () => cardsAsking(rt.run),
     ready: (placement) => ranksOf(placement).length > 0 && compiled() && !!sessionOf(rt, session),
     get failure() {
@@ -723,5 +724,5 @@ export function createCardRaster(
       releaseCardRequests(rt.run)
       releaseCardRowCount(rt.run)
     },
-  }
+  })
 }
