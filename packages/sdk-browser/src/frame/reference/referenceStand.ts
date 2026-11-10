@@ -5,6 +5,8 @@ import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { ALL_ASKS, CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { breakHeldFrame } from '../backend/state/view.ts'
 import { createReferenceMean } from './referenceMean.ts'
+import { planarMirrorInView } from '../render/encodePlanarReflection.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -29,26 +31,43 @@ export interface ReferenceStand {
    *  image of the still view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples
    *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
    *  lent to the main view (`ViewOverrides.mean`, `createReferenceMean`), which the display reads: the image the last
-   *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`). */
+   *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`), and
+   *  while a planar mirror is in view (`REFERENCE_PLANAR_MIRROR`). */
   beginSamples(): Promise<void>
   /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
    *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
-   *  fingerprint, the cut and the motion stay those of the still view. */
+   *  fingerprint, the cut and the motion stay those of the still view. Refused by name while a planar mirror is in
+   *  view (`REFERENCE_PLANAR_MIRROR`). */
   sample(offset: SampleOffset): void
   /** The main view as it was: every term asked, no jitter nor mean lent — the mean's targets destroyed —, no draw
    *  forced, and drawn again: the image shown is the reference. */
   release(): void
 }
 
+/** Refuses a reference while a planar mirror is in view (`planarMirrorInView`): its reflection is not drawn in the
+ *  device proof's mirror world, and the capture's hold does not wait for the mirror's own (#1565). */
+function refuseMirror(rt: WebgpuPagesRuntime, mirrorInView: typeof planarMirrorInView) {
+  const mirror = mirrorInView(rt)
+  if (mirror === undefined) return
+  throw new EngineError(
+    'REFERENCE_PLANAR_MIRROR',
+    `The planar mirror ${mirror} is in view: a reference does not draw one yet (#1565), no reference is drawn`,
+    { mirror },
+  )
+}
+
 /**
  * Stands the main view for a reference capture: drawn at render scale 1 — set only where the page asked another, so a
  * view already drawn so keeps its hold — with no temporal antialiasing, the hold asking its standing terms
- * (`ReferenceStand`).
+ * (`ReferenceStand`). Refused by name, before anything is stood, while a planar mirror is in view, and so are the
+ * samples where one came into view during the hold or comes during them (`REFERENCE_PLANAR_MIRROR`).
  */
 export function standReference(
   rt: WebgpuPagesRuntime,
   meanOf: typeof createReferenceMean = createReferenceMean,
+  mirrorInView: typeof planarMirrorInView = planarMirrorInView,
 ): ReferenceStand {
+  refuseMirror(rt, mirrorInView)
   const { main } = rt.views
   const { bounds } = main.scale
   if (bounds.min !== 1 || bounds.max !== 1) setMainRenderScale(rt, 1)
@@ -62,12 +81,14 @@ export function standReference(
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
     async beginSamples() {
+      refuseMirror(rt, mirrorInView)
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
       main.overrides = { ...main.overrides, mean }
       rt.run.gate.hold.noise.anchor = rt.run.frame
     },
     sample({ x, y }) {
+      refuseMirror(rt, mirrorInView)
       jitter.offset[0] = x
       jitter.offset[1] = y
       jitter.grid[0] = rt.gpu.targetSize[0]

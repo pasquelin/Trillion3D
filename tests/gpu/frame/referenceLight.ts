@@ -1,22 +1,12 @@
 // The reference capture's proof on light that reaches a pixel another way (`referenceCapturePage.ts`):
-// a planar mirror's reflection, and the automatic exposure caught on its way.
+// a planar mirror in view, refused, and the automatic exposure caught on its way.
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
-import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
-import { addFloorMirror, flat, held, mirrored, openWorld, pixelOf, wall } from './referenceWorld.ts'
-import { apart, box, H, image, luma, meanApart, shown, W } from './referenceReads.ts'
+import { addFloorMirror, flat, held, mirrored, openWorld, wall } from './referenceWorld.ts'
+import { apart, box, H, image, meanApart, shown, W } from './referenceReads.ts'
 
-/** The pixels row `y` of `rgba` ramps over: its light between 5 % and 95 % of the row's brightest. */
-function ramp(rgba: Uint8Array, y: number) {
-  const light = (p: number) => srgbToLinear(fromUnorm8(rgba[p * 4]!))
-  const row = box(0, y, W, y + 1)
-  const full = maxOf(row.map(light))
-  return row.filter((p) => light(p) > 0.05 * full && light(p) < 0.95 * full).length
-}
-
-/** (7) A white card on a mirror floor: its edge reflected in the floor against the same edge seen
- *  directly, in the reference and in the frame the view shows, the most pixels a row ramps over. */
+/** (7) A white card on a mirror floor, the mirror in view: its capture, refused by name — a reference
+ *  draws no planar mirror until #1565 —, and whether the view held before it. */
 export const mirror = (open: typeof openWorld) =>
   (async () => {
     // No bounced light: nothing is lit but the card, which emits.
@@ -24,22 +14,11 @@ export const mirror = (open: typeof openWorld) =>
     addFloorMirror(lit.world)
     flat(lit.world)
     lit.held = await held(lit.world)
-    const one = await shown(lit)
-    const reference = await image(lit)
-    // Rows of the card seen directly (y from −0.8 to 0.5 m) and of its reflection (−1.2 to −1.6 m).
-    const rows = (heights: number[]) => heights.map((y) => Math.floor(pixelOf(0.37, y, 0)[1]))
-    const [direct, reflected] = [rows([-0.8, -0.5, 0, 0.5]), rows([-1.2, -1.4, -1.6])]
-    const widest = (rgba: Uint8Array, at: number[]) => maxOf(at.map((y) => ramp(rgba, y)))
-    return {
-      held: lit.held,
-      rows: { direct, reflected },
-      reference: { direct: widest(reference, direct), reflected: widest(reference, reflected) },
-      shown: { direct: widest(one, direct), reflected: widest(one, reflected) },
-      // The reflection is drawn: its rows hold the card's light.
-      reflectedLight: maxOf(
-        box(0, reflected[0]!, W, reflected[0]! + 1).map((p) => luma(reference, p)),
-      ),
-    }
+    const refused = await image(lit).then(
+      () => null,
+      (error: { code?: string }) => error.code ?? String(error),
+    )
+    return { held: lit.held, refused }
   })()
 
 /** (8) One still lit view: its reference with the meter settled, and with the meter caught
