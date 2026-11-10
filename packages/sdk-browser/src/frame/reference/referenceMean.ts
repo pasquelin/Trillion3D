@@ -4,6 +4,7 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { buildComputePipeline } from '../../lighting/deferred/fullscreen.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { destroyAll, validationScope } from '../../gpu/core/errorScope.ts'
 
 /** The side of the pass's workgroups. */
 const GROUP = 8
@@ -70,47 +71,59 @@ export async function createReferenceMean(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device!,
     { width, height } = rt.gpu.hdrTexture!
   const usage = GPUTextureUsage.STORAGE_BINDING
-  device.pushErrorScope('out-of-memory')
-  const sums = ['red', 'green', 'blue'].map((channel) =>
-    device.createTexture({
-      label: `Trillion3D reference sum ${channel}`,
-      size: [width, height],
-      format: 'r32float',
-      usage,
-    }),
+  const { value: made, error } = await validationScope(
+    device,
+    () => {
+      const sums = ['red', 'green', 'blue'].map((channel) =>
+        device.createTexture({
+          label: `Trillion3D reference sum ${channel}`,
+          size: [width, height],
+          format: 'r32float',
+          usage,
+        }),
+      )
+      const mean = device.createTexture({
+        label: 'Trillion3D reference mean',
+        size: [width, height],
+        format: HDR_FORMAT,
+        usage: usage | GPUTextureUsage.TEXTURE_BINDING,
+      })
+      const share = device.createBuffer({
+        label: 'Trillion3D reference share',
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      })
+      return { targets: [...sums, mean], share }
+    },
+    'out-of-memory',
   )
-  const mean = device.createTexture({
-    label: 'Trillion3D reference mean',
-    size: [width, height],
-    format: HDR_FORMAT,
-    usage: usage | GPUTextureUsage.TEXTURE_BINDING,
+  const destroy = () => destroyAll([...made.targets, made.share])
+  if (error) throw (destroy(), tooLarge(width, height, error))
+  const pipeline = await pipelineOf(device).catch((refused: unknown) => {
+    throw (destroy(), refused)
   })
-  const share = device.createBuffer({
-    label: 'Trillion3D reference share',
-    size: 16,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  })
-  const destroy = () => {
-    for (const made of [...sums, mean, share]) made.destroy()
-  }
-  const refused = await device.popErrorScope()
-  if (refused) throw (destroy(), tooLarge(width, height, refused))
-  const pipeline = await pipelineOf(device).catch((error: unknown) => {
-    throw (destroy(), error)
-  })
-  const views = [...sums, mean].map((made) => made.createView())
+  const views = made.targets.map((target) => target.createView())
   const words = new Float32Array(4)
-  let count = 0
+  let count = 0,
+    bound: GPUTextureView | undefined,
+    group: GPUBindGroup | undefined
   const lent: LentMean & { destroy(): void } = {
     add(encoder, lit) {
       words[0] = 1 / ++count
-      device.queue.writeBuffer(share, 0, words)
-      const entries = [lit, ...views].map((resource, binding) => ({ binding, resource }))
-      entries.push({ binding: 5, resource: { buffer: share } as never })
-      const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
+      device.queue.writeBuffer(made.share, 0, words)
+      // Bound again only where the lit image is another target: a depth of field's, a resize's.
+      if (lit !== bound) {
+        const entries: GPUBindGroupEntry[] = [lit, ...views].map((resource, binding) => ({
+          binding,
+          resource,
+        }))
+        entries.push({ binding: 5, resource: { buffer: made.share } })
+        group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
+        bound = lit
+      }
       const pass = encoder.beginComputePass({ label: 'Trillion3D reference mean' })
       pass.setPipeline(pipeline)
-      pass.setBindGroup(0, group)
+      pass.setBindGroup(0, group!)
       pass.dispatchWorkgroups(ceilDiv(width, GROUP), ceilDiv(height, GROUP))
       pass.end()
       return views[3]!
