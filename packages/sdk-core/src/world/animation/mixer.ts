@@ -380,6 +380,17 @@ export class Mixer {
     action._blendOut = options.blendOut ?? 0.25
     return action.fadeIn(options.blendIn ?? 0.25)
   }
+  /** @internal Lets go of `action`, as three's `uncacheAction`: stopped, no longer walked nor
+   *  handed out by `clipAction`, its bindings dropped — what a graph or a sequence disposed does
+   *  with the actions it made, so that one made again and again leaves the mixer as it found it. */
+  _forget(action: Action) {
+    action.stop()
+    this.#actions.delete(action)
+    const ofClip = this.#clips.get(action.clip)
+    if (ofClip) for (const [instance, held] of ofClip) if (held === action) ofClip.delete(instance)
+    if (ofClip?.size === 0) this.#clips.delete(action.clip)
+    boundOf.delete(action)
+  }
   /** Stops every action; a mixer a driver holds stays in the world's loop. */ stopAll() {
     for (const action of this.#actions) action.stop()
     if (this._drivers.length > 0) return

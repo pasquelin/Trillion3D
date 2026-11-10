@@ -113,5 +113,7 @@ export interface AnimationGraph {
   /** Goes to the state `name` whatever the ways say, fading over `seconds` (0) — a script's
    *  forced state; the ways lead on from it (`RangeError` for one it lacks). */
   setState(name: string, seconds?: number): this
-  /** Stops its clips and lets go of its mixer; its states play no more. */ dispose(): void
+  /** Stops its clips and lets go of them and of its mixer: its states play no more, and a graph
+   *  made again on the mixer finds it as this one did. */
+  dispose(): void
 }

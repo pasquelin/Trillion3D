@@ -161,6 +161,8 @@ export interface SequenceAction {
 export interface SequenceMixer {
   /** The action of `clip` for one section. */
   clipAction(clip: Clip, options: { instance: unknown }): SequenceAction
+  /** @internal Lets go of a section's action once its sequence is disposed (`Mixer._forget`). */
+  _forget?(action: SequenceAction): void
 }
 
 /** One clip of an animation track (Unreal's Skeletal Animation section). */
@@ -295,6 +297,6 @@ export interface Sequence {
   onFinished(listener: () => void): () => void
   /** Hears each lap, as the head goes round to play it again. @returns What stops hearing it. */
   onLoop(listener: () => void): () => void
-  /** Stops it and lets every listener go. */
+  /** Stops it, lets every listener go and its animation tracks' actions leave their mixers. */
   dispose(): void
 }
