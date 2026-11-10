@@ -15,10 +15,15 @@ import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
  * time are both there whenever the worker keeps up. The clock moves at the frame's start, before
  * the controller (`frames/frames.ts`): everything the frame draws, the character the controller
  * moves first included, reads that one time.
+ *
+ * A paused clock owes nothing but the whole steps a page asks of it (`step`), as Unreal's editor
+ * advances a paused world one frame (`UWorld::bDebugFrameStepExecution`): its next frames take
+ * them, `MAX_CATCH_UP_STEPS` a frame at most and never past `limit`, then it stands still again.
  */
 export function createStepClock(step: number) {
   let steps = 0,
-    owed = 0
+    owed = 0,
+    asked = 0
   /** The time the frame draws: `owed` seconds past the page's step `step`. */
   const drawn = { step: -1, owed: 0 }
   const clock = {
@@ -32,13 +37,24 @@ export function createStepClock(step: number) {
     /** The simulated seconds the last frame moved the clock by, the time dropped not counted: what
      *  a force the page applied acts over (`../session/sessionPushes.ts`). */
     advanced: 0,
+    /** Steps asked of the paused clock (`step`) its frames have not taken yet. */
+    get asked() {
+      return asked
+    },
+    /** Asks the paused clock for `count` more whole steps, taken by its next frames; dropped once
+     *  it runs again. */
+    step(count: number) {
+      asked += count
+    },
     /** A frame `seconds` after the last: it is drawn where the clock stood, and its simulated time
-     *  is owed, the clock never past the page's step `limit`: there it waits, the time beyond
-     *  dropped. Returns the steps it adds. */
+     *  is owed — paused, the steps asked of it alone —, the clock never past the page's step
+     *  `limit`: there it waits, the time beyond dropped. Returns the steps it adds. */
     frame(seconds: number, limit = Infinity) {
       ;[drawn.step, drawn.owed] = [steps - 1, owed]
       clock.advanced = 0
-      if (clock.paused || !(seconds > 0) || steps >= limit) return 0
+      if (clock.paused) return takeAsked(limit)
+      asked = 0
+      if (!(seconds > 0) || steps >= limit) return 0
       const before = owed
       owed = Math.min(owed + seconds * clock.timeScale, MAX_CATCH_UP_STEPS * step)
       let taken = 0
@@ -50,6 +66,14 @@ export function createStepClock(step: number) {
     },
     /** Simulated seconds from the page's step `from` to the time drawn, 0 before it. */
     since: (from: number) => Math.max(0, (drawn.step - from) * step + drawn.owed),
+  }
+  /** The steps asked of the paused clock a frame takes, the clock never past `limit`. */
+  const takeAsked = (limit: number) => {
+    const taken = Math.max(0, Math.min(asked, MAX_CATCH_UP_STEPS, limit - steps))
+    asked -= taken
+    steps += taken
+    clock.advanced = taken * step
+    return taken
   }
   return clock
 }

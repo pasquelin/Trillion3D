@@ -38,6 +38,8 @@ export type PhysicsState = {
   session: PhysicsSession | null
   wanted: boolean
   paused: boolean
+  /** Whole steps asked of the paused simulation (`step`) no session took yet. */
+  stepping: number
   timeScale: number
   range: ReturnType<typeof simulationRangeOf>
   /** The fixed step, s, and the restitution threshold, m/s²: set when the world is made. */
@@ -67,6 +69,7 @@ export function physicsState(
     session: null,
     wanted: false,
     paused: false,
+    stepping: 0,
     timeScale: 1,
     range: simulationRangeOf(settings.simulationRange ?? null),
     timing: Object.freeze({
@@ -87,8 +90,11 @@ export function physicsState(
 export const clocked = (s: PhysicsState) =>
   s.water ? s.surface!.setTime(s.session?.waterTime() ?? 0) : null
 
+/** The clock the handle set — and the steps asked of it — handed to the session, if one runs. */
 export function clock(s: PhysicsState) {
   s.session?.setClock(s.paused, s.timeScale)
+  if (s.session && s.stepping) s.session.step(s.stepping)
+  if (s.session) s.stepping = 0
   s.invalidate()
 }
 
