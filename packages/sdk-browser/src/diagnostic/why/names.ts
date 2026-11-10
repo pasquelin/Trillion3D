@@ -124,6 +124,8 @@ export const DRAWN_BECAUSE = [
 export const BECAUSE = ranksOf(DRAWN_BECAUSE)
 /** One name of `DRAWN_BECAUSE`. */
 export type DrawnBecause = (typeof DRAWN_BECAUSE)[number]
+/** The reason of an image a measurement forces (`run.drawnBecause`): drawn where the view would hold. */
+export const DRAWN_FORCED: DrawnBecause = DRAWN_BECAUSE[BECAUSE.forced]
 
 /**
  * Whether each reason the hold draws an image by (`DRAWN_BECAUSE`) is owed to a clock alone: true for
