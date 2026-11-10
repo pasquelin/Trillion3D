@@ -28,8 +28,10 @@ engine's reference mode: render scale 1, no temporal antialiasing, and its captu
 image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). The capture holds the view on
 its converged image — lighting histories ready, nothing loading, shadows at the detail they ask, the
 exposure settled — with the world's clock standing, then draws `factor²` new images of the still view,
-each with a sub-pixel jitter of the Hammersley set and its own noise, and averages them in linear
-light; the effect chain is drawn and one exposure serves the image. `world.reference` says what it
+each with a sub-pixel jitter of the Hammersley set and its own noise, and averages the images it
+shows in linear light: each sample is drawn through the whole display — the one exposure, the bloom,
+the tone curve — so a pixel an edge crosses is the mean of displayed values, not yet the display of
+the mean light its samples see. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for),
 `REFERENCE_SHADOWS_REDUCED`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
