@@ -66,10 +66,12 @@ grids never block. With `hlodEnabled` off: no HLOD cell held or told, none draws
 cell and no HLOD cell — a small model compiled with the defaults — is that cell at every copy of it
 (`object.instances`). Its load reads nothing more: the first copies read its one page and its cell
 file, once a model (`session/world/models/modelCellRead.ts`), with code fetched then
-(`modelCopiesCode.ts`); they place its every node at each copy, whatever the view, on rows of its
-meshes beside the cells' (`geometry/partition/cellCopies.ts`), the rows they hold counted with every
-placement's view when the rows are sized (`PartitionShare.copies`). Its own placements stream it as
-above.
+(`modelCopiesCode.ts`) — a read that failed refuses the copies that waited on it by name, and the
+next copies read it again, as the reference's next request queues a failed load again
+(`FStreamableManager::StreamInternal`); they place its every node at each copy, whatever the view,
+on rows of its meshes beside the cells' (`geometry/partition/cellCopies.ts`), the rows they hold
+counted with every placement's view when the rows are sized (`PartitionShare.copies`). Its own
+placements stream it as above.
 
 **Several main grids.** A scene compiled with `partitionGrids`
 ([COMPILER.md](../compiler/the-partitions-grids.md#several-streaming-grids-partitiongrids)) has a
