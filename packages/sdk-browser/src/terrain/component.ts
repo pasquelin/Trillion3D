@@ -214,11 +214,34 @@ export function edgeKept(data: TerrainSamples, kept: KeptLevel, side: number, ed
   return true
 }
 
-/** The edge each side of `kept` is drawn at now, written again over its sides: after a write of
- *  its samples, which `rewriteRegion` wrote at the level's own grid. */
-export function edgesAgain(data: TerrainSamples, kept: KeptLevel) {
-  for (let side = 0; side < 4; side++)
-    if (kept.edges[side] !== OWN) collapseSide(data, kept.lists, kept.place, side, kept.edges[side])
+/**
+ * Each side of `kept` collapsed onto a coarser edge that reads a sample of `region` (`[x0, z0, x1,
+ * z1]`) — a position on its line, or a normal on the edge's grid, `2^edge` samples about it, along
+ * and across — collapsed again: after a write of `region`, which `rewriteRegion` wrote at the
+ * level's own grid, `2^level` samples about it alone. Whether any was.
+ */
+export function edgesAgain(data: TerrainSamples, kept: KeptLevel, region: ArrayLike<number>) {
+  const { x, z } = kept.place,
+    size = data.grid.grain
+  let again = false
+  for (let side = 0; side < 4; side++) {
+    const edge = kept.edges[side]
+    if (edge === OWN) continue
+    // Sides 0 and 2 run along x at z and z + size, sides 1 and 3 along z at x + size and x.
+    const alongX = side % 2 === 0,
+      reach = 1 << edge,
+      from = alongX ? x : z,
+      line = side === 0 ? z : side === 1 ? x + size : side === 2 ? z + size : x
+    const a0 = alongX ? region[0] : region[1],
+      a1 = alongX ? region[2] : region[3],
+      c0 = alongX ? region[1] : region[0],
+      c1 = alongX ? region[3] : region[2]
+    if (a1 < from - reach || a0 > from + size + reach || c1 < line - reach || c0 > line + reach)
+      continue
+    collapseSide(data, kept.lists, kept.place, side, edge)
+    again = true
+  }
+  return again
 }
 
 /** `kept`'s triangles read again — holes written —: a new list, which the world cuts anew, the
