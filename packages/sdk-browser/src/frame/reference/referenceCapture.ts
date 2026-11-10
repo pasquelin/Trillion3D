@@ -81,14 +81,12 @@ async function holdView(mode: ReferenceMode, inputs: ReferenceInputs, stand: Ref
     stand.settleExposure()
     inputs.render()
     const metrics = inputs.metrics()
-    const bias = metrics.shadowResolutionBias ?? 0
-    if (held(metrics)) {
-      if (bias) throw shadowsReduced(bias)
-      return { frames, seconds: (inputs.now() - started) / 1000 }
-    }
-    if (bounded(mode, inputs, started, frames)) {
+    const done = held(metrics)
+    if (done || bounded(mode, inputs, started, frames)) {
+      const bias = metrics.shadowResolutionBias ?? 0
       if (bias) throw shadowsReduced(bias)
       const seconds = (inputs.now() - started) / 1000
+      if (done) return { frames, seconds }
       const reason = metrics.drawnBecause ?? metrics.frameVerdict ?? null
       throw new EngineError(
         'REFERENCE_NOT_HELD',
