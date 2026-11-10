@@ -8,9 +8,9 @@ consecutive frames turns dynamic itself in the world that drew the changes (`geo
 once unchanged for half a second to a second (an editor's stroke ended) it is cut static again, with
 its coarser levels, its old pages drawn until the new ones are resident; its next change turns it
 dynamic at once. `usage` reads only what the page declared: the engine never writes it, and a
-declared `usage = 'dynamic'`, even mid-stroke, stays dynamic. A soft
-body's geometry is dynamic; two soft bodies in one geometry are refused with `PHYSICS_FAILED`: give
-each its own (`geometry.clone()`).
+declared `usage = 'dynamic'`, even mid-stroke, stays dynamic. A soft body's geometry is dynamic; two
+soft bodies in one geometry are refused with `PHYSICS_FAILED`: give each its own
+(`geometry.clone()`).
 
 `geometry.maxBounds`, if declared, is the box the vertices may move in and still be written in
 place; past it, the same pages are served again in a larger box, nothing cut. Without it, that box is
