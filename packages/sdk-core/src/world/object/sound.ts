@@ -31,6 +31,7 @@ export interface SoundPlayer {
   /** Its fader goes to `level` over `seconds`, then it stops when asked; `false` while none plays it. */
   fade(sound: Sound, seconds: number, level: number, stop: boolean): boolean
   /** A field the voice reads changed: heard now. */ changed(node: Object3D): void
+  /** The world's sound clock now, in seconds (`world.listener.time`). */ clock(): number
 }
 
 const players = new WeakMap<SceneLink, SoundPlayer>()
@@ -191,6 +192,12 @@ export class Sound extends Object3D {
    *  only. @defaultValue 0 */
   get time() {
     return this._voice?.time() ?? this._start?.offset ?? 0
+  }
+  /** The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a
+   *  sequencer's track measures its drift on, at the clock's pace whatever its pitch; 0 out of
+   *  every world. Read only. @defaultValue 0 */
+  get clock() {
+    return this._player?.clock() ?? 0
   }
   /**
    * Starts it `offset` seconds into its buffer (a loop wraps it); one playing starts over there.

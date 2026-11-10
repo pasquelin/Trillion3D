@@ -132,12 +132,13 @@ binds (or on the scene with `attenuation: null` for a 2D sound):
 | the head jumps (a seek, a loop) | `sound.seek(offset)` | restarts its source exactly at `offset`, now |
 | the head leaves the section | `sound.stop()` | stops it |
 | each frame | `sound.volume = v`, `sound.pitch = p` | written to its nodes only where they changed; no allocation |
-| desync check | `sound.time` | seconds into the buffer now, to re-seek past a tolerance |
+| desync check | `sound.clock` | the world's sound clock now: the head's seconds since the last play or seek against the clock's, re-sought past half a second |
 | the game pauses or slows | `world.listener.paused`, `world.listener.timeScale` | every sound held or paced, the track's included |
 
-A `Sound` thus satisfies `{ play(offset): void; stop(): void; seek(offset): void; volume: number; pitch: number; readonly time: number }`
-with no adapter. The Doppler shift is not counted in `time`: a track that seeks past a tolerance
-takes it back.
+A `Sound` thus satisfies `{ play(offset): void; stop(): void; seek(offset): void; volume: number; pitch: number; readonly clock: number }`
+with no adapter. Its `time` runs at its pitch — the track's pitch curve, its class's, the pace and
+the Doppler shift all counted —, so the track measures the drift on the clock instead, as the
+reference does (`MovieSceneAudioSystem`): a pitch never reads as a drift, a stalled clock does.
 
 ## Occlusion
 
