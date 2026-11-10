@@ -4,10 +4,13 @@ import { Box3, type BoundedNode } from './box3.ts'
 import { Vector3 } from './vector3.ts'
 import { Sphere } from './volumes.ts'
 import { Matrix4 } from './matrix4.ts'
-import { Group } from '../object/object3d.ts'
+import { Group, Object3D } from '../object/object3d.ts'
 import { Mesh } from '../object/mesh.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
+import { geometry } from '../geometry/index.ts'
+import { Material } from '../material/material.ts'
+import { Skeleton } from '../animation/skeleton.ts'
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
@@ -134,4 +137,22 @@ test('point lists, transformed boxes and bounding spheres retain geometry extent
   assert.equal(box.isEmpty(), true)
   box.getBoundingSphere(sphere)
   assert.equal(sphere.isEmpty(), true)
+})
+
+test('a mesh bent by bones spans where each bone stands', () => {
+  const root = new Group(),
+    bone = new Object3D()
+  bone.position.set(5, 0, 0)
+  const skin = new Mesh(geometry.box(2, 2, 2), new Material('meshStandard'))
+  root.add(bone, skin)
+  root.updateMatrixWorld(true)
+  skin.skeleton = new Skeleton([bone])
+  const bent = new Box3().setFromObject(root)
+  assert.deepEqual(
+    [bent.min.toArray(), bent.max.toArray()],
+    [
+      [-1, -1, -1],
+      [5, 1, 1],
+    ],
+  )
 })
