@@ -1,11 +1,13 @@
+import { FLOAT32_MAX } from '../../../../../math/src/constants.ts'
+
 /**
  * THE READER OF AN IES PHOTOMETRIC FILE (IESNA LM-63, the 1986, 1991, 1995 and 2002 editions alike), by the rules of the compiler's
  * own (`asset-compiler-rust/src/light_profile/ies.rs`), so that a profile a page reads is the one a scene's compile makes of the same
  * file.
  *
  * What it reads, in order: the lines up to `TILT=NONE` — the optional edition line and the keywords, stepped over alike (a file with
- * another tilt is refused) —; the numbers of the lamp and the grid; the vertical angles, the horizontal angles, then the candela of every vertical angle of every
- * horizontal angle, each multiplied by the file's candela multiplier; and an optional `END`. The text is read as the format's own
+ * another tilt is refused) —; the numbers of the lamp and the grid; the vertical angles, the horizontal angles, then the candela of
+ * every vertical angle of every horizontal angle, each multiplied by the file's candela multiplier; and an optional `END`. The text is read as the format's own
  * readers read it: a number is the longest decimal prefix of a token (a token that starts with none is 0), a line is at most 255
  * bytes, the bytes up to a space are a token. The numbers are single-precision floats, as the compiler's.
  */
@@ -128,7 +130,7 @@ function header(text: Text) {
 /** `count` numbers, none below the one before. */
 function ascending(text: Text, count: number, why: string) {
   const out = new Float32Array(count)
-  let least = -3.4028234663852886e38
+  let least = -FLOAT32_MAX
   for (let k = 0; k < count; k++) {
     const value = text.float()
     if (value < least) throw new Error(why)
