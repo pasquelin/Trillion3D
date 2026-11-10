@@ -7,6 +7,7 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { CallGraph } from '../../../../../sdk-core/src/world/material/graph/calls.ts'
 import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { shaderRun } from '../../texture/shaderRun.fixture.ts'
 import { texture } from '../../live/index.ts'
 import { PREVIEW_TEXTURES, previewProgram } from './previewProgram.ts'
@@ -82,6 +83,32 @@ test('a preview runs on the device it is given, its pipeline once a program, its
   const staging = buffers.filter((made) => made.usage & GPUBufferUsage.MAP_READ)
   assert.equal(staging.length, 1, 'one staging buffer, the device capture ring’s, for both')
   await assert.rejects(previewGraphNode(g, uv, { device, width: 0 }), /1 to 2048 pixels/)
+})
+
+// An editor previews a node at each edit, each edit a program: a preview's pipeline is its program's,
+// never the device's for its life (`cachedBuild`'s owner), and goes once the program is let go.
+test('a preview’s pipeline goes with its program: previewed again once the program was let go, it is built again', async () => {
+  const { device, computePipelines } = fakeDevice()
+  const g = material.graph('surface')
+  const shown = g.constant(0.125, 0.25, 0.375)
+  await previewGraphNode(g, shown, { device, width: 1, height: 1 })
+  const program = new WeakRef(previewProgram(g, shown).compiled)
+  await previewGraphNode(g, shown, { device, width: 1, height: 1 })
+  assert.equal(computePipelines.length, 1, 'kept while its program is')
+  // Other nodes previewed: the programs kept move on, and the first is let go.
+  let edits = 0
+  while (program.deref() && edits < 4096) {
+    for (let k = 0; k < 64; k++, edits++) {
+      const h = material.graph('surface')
+      previewProgram(h, h.constant(edits / 8192))
+    }
+    await collectUntil(() => !program.deref(), 3, 1)
+  }
+  assert.equal(program.deref(), undefined, 'the program let go')
+  // The finalizers run in tasks of their own.
+  await collectUntil(() => false, 4, 5)
+  await previewGraphNode(g, shown, { device, width: 1, height: 1 })
+  assert.equal(computePipelines.length, 2, 'its pipeline went with it')
 })
 
 test('a preview that reads a texture binds it with its mips at its rank, a blank texture past it, and lets both go', async () => {

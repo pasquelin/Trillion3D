@@ -5,14 +5,20 @@ import type { Pin } from '../../../../../sdk-core/src/world/material/graph/graph
 import { graphError } from '../../../../../sdk-core/src/world/material/graph/valueType.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { buildComputePipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { noteCreated } from '../../../gpu/core/pipelineCache.ts'
+import { noteCreated, releasePipelines } from '../../../gpu/core/pipelineCache.ts'
 import { readGpuBuffer } from '../../../gpu/core/readback.ts'
 import { gpuOf } from '../../../api/capability/capabilities.ts'
 import { createTileScratch, type TileScratch } from '../../virtual/scratch.ts'
 import { prepareHostReductions } from '../../texture/mips.ts'
 import type { PoolEncoding } from '../../texture/blockFormats.ts'
 import { pictureSize } from '../../texture/imageExtent.ts'
-import { PREVIEW_BINDING, PREVIEW_TEXTURES, previewProgram } from './previewProgram.ts'
+import type { CompiledGraph } from '../compile.ts'
+import {
+  PREVIEW_BINDING,
+  PREVIEW_TEXTURES,
+  previewProgram,
+  type PreviewProgram,
+} from './previewProgram.ts'
 
 /** A node's preview: its pixels, top row first, as display bytes and as the values computed. */
 export interface GraphNodePreview {
@@ -61,16 +67,32 @@ const deviceOf = (given?: GPUDevice) =>
         throw error
       }))
 
-/** The pipeline of `code` on `device`: its module noted by its content, the pipeline the device
- *  keeps for it found, or built once (`cachedBuild`) — a node previewed again compiles nothing. */
-function pipelineOf(device: GPUDevice, code: string) {
-  const descriptor = { label: 'Trillion3D graph preview', code }
+/** What owns the pipelines of each preview's program on the device's cache (`cachedBuild`): they go
+ *  with the program — which `compileGraph` keeps while it is asked, an editor making one at each
+ *  edit —, never kept for the device's life. */
+const owners = new WeakMap<CompiledGraph, object>()
+const programGone = new FinalizationRegistry<object>((owner) => releasePipelines(owner))
+function ownerOf(compiled: CompiledGraph) {
+  let owner = owners.get(compiled)
+  if (!owner) {
+    owners.set(compiled, (owner = {}))
+    programGone.register(compiled, owner)
+  }
+  return owner
+}
+
+/** The pipeline of `program` on `device`: its module noted by its content, the pipeline the device
+ *  keeps for it found, or built once (`cachedBuild`) — a node previewed again compiles nothing —,
+ *  owned by its program (`ownerOf`). */
+function pipelineOf(device: GPUDevice, program: PreviewProgram) {
+  const descriptor = { label: 'Trillion3D graph preview', code: program.code }
   const module = device.createShaderModule(descriptor)
   noteCreated('createShaderModule', descriptor, module)
-  return buildComputePipeline(device, {
-    layout: 'auto',
-    compute: { module, entryPoint: 'previewMain' },
-  })
+  return buildComputePipeline(
+    device,
+    { layout: 'auto', compute: { module, entryPoint: 'previewMain' } },
+    ownerOf(program.compiled),
+  )
 }
 
 /** The format a texture is read in: its colours decoded from sRGB, a data texture as stored. */
@@ -140,8 +162,7 @@ function samplerOf(device: GPUDevice, map: Texture | undefined): GPUSampler {
   })
 }
 
-/** The display bytes of linear values: red, green and blue encoded sRGB, alpha opaque.
- *  @internal */
+/** The display bytes of linear values: red, green and blue encoded sRGB, alpha opaque. */
 export function displayBytes(values: Float32Array) {
   const data = new Uint8Array(values.length)
   for (let at = 0; at < values.length; at += 4) {
@@ -164,8 +185,9 @@ function sideOf(side: number | undefined) {
  * pixel of a unit square, computed on a device of the previews' own — one adapter opened once, or
  * the one given — in one compute pass, and read back through the device's capture ring
  * (`readGpuBuffer`). Its program is compiled once a node and shape (`compileGraph`), its pipeline
- * once a device and program (`cachedBuild`); its textures are sent with their mips for the preview
- * alone and let go once it is read, as are its buffers. The code of the `graphPreview` family
+ * once a device and program (`cachedBuild`), let go with the program; its textures are sent with
+ * their mips for the preview alone and let go once it is read, as are its buffers. The code of the
+ * `graphPreview` family
  * (`../../../session/host/families.ts`), fetched by the first preview.
  */
 export async function previewGraphNode(
@@ -177,7 +199,7 @@ export async function previewGraphNode(
     height = sideOf(options.height)
   const program = previewProgram(graph, pin)
   const device = await deviceOf(options.device)
-  const pipeline = await pipelineOf(device, program.code)
+  const pipeline = await pipelineOf(device, program)
   const bytes = width * height * 16
   const usage = GPUBufferUsage
   const buffer = (size: number, use: number) => device.createBuffer({ size, usage: use })
