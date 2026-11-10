@@ -246,17 +246,14 @@ function judge(
 /** The placements the image judges, into `culling.due`: those whose verdict the eyes may have passed, beside those
  *  told since; every one under another epoch of the odometer. */
 function dueOfImage(cache: SurfaceCache) {
-  const { culling, travel } = cache
-  const { due, watch } = culling
-  if (culling.epoch !== travel.epoch) {
-    culling.epoch = travel.epoch
-    watch.clear()
+  const { due, watch } = cache.culling
+  if (watch.due(cache.travel, due, idOf))
     for (const placement of cache.placements.values()) due.add(placement.id)
-    return
-  }
-  for (let passed = watch.passed(travel.reading); passed; passed = watch.passed(travel.reading))
-    due.add(passed.id)
 }
+
+/** What the cull's and the law's watches list an answer by: a placement's id, a mesh cards' index. */
+const idOf = (placement: Placement) => placement.id
+const indexOf = (instance: MeshCardsInstance) => instance.index
 
 /**
  * Gives mesh cards to the placements that deserve them and takes them from those that no longer
@@ -412,17 +409,12 @@ let eyes = new Float64Array(3)
 /** The mesh cards the image looks at, into `law.due`: those whose answers the eyes may have passed, beside those
  *  told since; every one under another epoch of the odometer, which asks them all. Whether it is another epoch. */
 function dueMeshCards(cache: SurfaceCache) {
-  const { law, travel, meshCards } = cache
-  const { due, watch } = law
-  if (law.epoch !== travel.epoch) {
-    law.epoch = travel.epoch
-    watch.clear()
+  const { meshCards } = cache
+  const { due, watch } = cache.law
+  const rearmed = watch.due(cache.travel, due, indexOf)
+  if (rearmed)
     for (let index = 0; index < meshCards.length; index++) if (meshCards.has(index)) due.add(index)
-    return true
-  }
-  for (let passed = watch.passed(travel.reading); passed; passed = watch.passed(travel.reading))
-    due.add(passed.index)
-  return false
+  return rearmed
 }
 
 /** Looks at the mesh cards `law.due` lists, ascending: the eyes measured in its space against where it was asked
