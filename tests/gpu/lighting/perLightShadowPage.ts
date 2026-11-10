@@ -25,7 +25,7 @@ import {
 const OPENING_FRAMES = 1200
 
 /** The device of the world's session, once the first frames have opened it. */
-async function openedDevice(world: ReturnType<typeof createWorld>) {
+export async function openedDevice(world: ReturnType<typeof createWorld>) {
   for (let i = 0; i < OPENING_FRAMES; i++) {
     world.render()
     await animationFrame()
