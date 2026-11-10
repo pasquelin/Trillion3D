@@ -185,7 +185,17 @@ export const card =
     world.scene.add(shape)
   }
 
-/** A small bright emitter before a dim wall, under a dim sun: what the bloom spreads. */
+/** The emitter's lamp, a box `depth` deep centred `z` before the wall: its front face a square of
+ *  `half` a side each way whose edges fall on pixel boundaries, three pixels from the image's centre
+ *  (`pixelOf`), so no sample's sub-pixel offset moves a pixel in or out of it. */
+export const LAMP = (() => {
+  const [z, depth] = [0.5, 0.1]
+  const half = (3 / (SIZE.height / 2)) * (DISTANCE - z - depth / 2) * perspectiveSlope(FOV)
+  return { z, depth, half }
+})()
+
+/** A small bright emitter before a dim wall, under a dim sun: what the bloom spreads. Its lamp's
+ *  edges on pixel boundaries (`LAMP`), the light the bloom spreads is the same at every offset. */
 export function emitter(world: ReturnType<typeof createWorld>) {
   wall(0, false)(world)
   const paint = material.meshStandard({
@@ -193,8 +203,8 @@ export function emitter(world: ReturnType<typeof createWorld>) {
     emissive: 0xffffff,
     emissiveIntensity: 60,
   })
-  const lamp = object.mesh(geometry.box(0.4, 0.4, 0.1), paint)
-  lamp.position.set(0, 0, 0.5)
+  const lamp = object.mesh(geometry.box(2 * LAMP.half, 2 * LAMP.half, LAMP.depth), paint)
+  lamp.position.set(0, 0, LAMP.z)
   world.scene.add(lamp)
 }
 
