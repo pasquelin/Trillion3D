@@ -21,11 +21,15 @@ function upload(map: Texture, [width, height]: [number, number]) {
   installGpuGlobals()
   const { device } = fakeDevice(BACKEND)
   const copies: Copy[] = [],
-    rows: Uint8Array[] = []
+    rows: Uint8Array[] = [],
+    origins: GPUOrigin3D[] = []
   Object.assign(device.queue, {
     copyExternalImageToTexture: (source: Copy['source'], destination: Copy['destination']) =>
       copies.push({ source, destination }),
-    writeTexture: (_to: unknown, data: Uint8Array) => rows.push(new Uint8Array(data)),
+    writeTexture: (to: { origin: GPUOrigin3D }, data: Uint8Array) => {
+      rows.push(new Uint8Array(data))
+      origins.push(to.origin)
+    },
   })
   const scratch = createTileScratch(device, {
     map,
@@ -34,7 +38,7 @@ function upload(map: Texture, [width, height]: [number, number]) {
     format: 'rgba8unorm',
     errorCode: 'NONE',
   })
-  return { copies, rows, scratch }
+  return { copies, rows, origins, scratch }
 }
 
 test('a canvas is copied with its rows flipped, its last row at v = 0', () => {
@@ -119,6 +123,34 @@ test('grey and colour texels go up widened to RGBA8: (g, g, g, 255) and (r, g, b
   const texels = Uint8Array.from({ length: 12 }, (_, i) => i + 1)
   const colour = upload(texture.data(texels, 2, 2, 'rgb'), [2, 2])
   assert.deepEqual([...colour.rows[0]], [1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255])
+})
+
+// A live picture of raw texels written a few rows at a time (`Texture.writeRows`, a terrain's
+// painted weights) sends those rows alone, as Unreal's `UpdateTextureRegions` does; any other
+// write of it, or rows past what the working texture sent, the whole picture.
+test('rows written in place go up alone; a whole write, the whole picture', () => {
+  for (const flipY of [true, false]) {
+    const texels = new Uint8Array(4 * 4 * 8),
+      map = new Texture({ data: texels, width: 4, height: 8 })
+    map.flipY = flipY
+    const { rows, origins, scratch } = upload(map, [4, 8])
+    assert.equal(rows.at(-1)!.length, 4 * 4 * 8, 'its first picture whole')
+    texels.fill(7, 4 * 4 * 2, 4 * 4 * 4)
+    map.writeRows(2, 3)
+    scratch.fill()
+    assert.deepEqual([...rows.at(-1)!], new Array(2 * 16).fill(7), `rows 2 and 3, flipY ${flipY}`)
+    assert.deepEqual(origins.at(-1), [0, 2, 0])
+    map.writeRows(6, 6)
+    map.writeRows(5, 5)
+    scratch.fill()
+    assert.equal(rows.at(-1)!.length, 2 * 16, 'the rows written since: 5 and 6')
+    map.needsUpdate = true
+    scratch.fill()
+    assert.equal(rows.at(-1)!.length, 4 * 4 * 8, 'a whole write: the whole picture')
+    for (let k = 0; k < 17; k++) map.writeRows(1, 1)
+    scratch.fill()
+    assert.equal(rows.at(-1)!.length, 4 * 4 * 8, 'more writes since than are kept: whole')
+  }
 })
 
 // A host texture that says `premultiplyAlpha` lands with its colour times its alpha.

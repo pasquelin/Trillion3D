@@ -10,6 +10,8 @@ import { COLOR_SAMPLE_WGSL } from '../materials/virtual/wgsl.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { blendLayers } from './layerBlend.ts'
 import type { TerrainLayer } from './layers.ts'
+import { rowsSince } from '../../../sdk-core/src/texture/contract.ts'
+import type { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 
 const grass = { name: 'grass', friction: 0.9 },
   rock = { name: 'rock', friction: 0.6, restitution: 0.1 }
@@ -89,7 +91,20 @@ test('each component wears an instance holding its weights; a write paints its t
   assert.deepEqual([texel(left, 15), texel(left, 16)], [255, 128])
   assert.deepEqual([texel(right, 0), texel(right, 1)], [128, 64], 'shared sample 16 is its 0')
   assert.ok(left.dress.textures[1].version > 0, 'told written')
+  // The rows it wrote alone are named, a component's own: the upload sends them alone.
+  const textures = (rank: number) => state.held[rank]!.dress.textures
+  const sent = textures(0).map((texture) => texture.version)
+  terrain.writeWeights(4, { x: 2, z: 5, width: 2, depth: 3 }, new Array(6).fill(0.5))
+  textures(0).forEach((texture, group) =>
+    assert.deepEqual(rowsSince(texture, sent[group], [0, 0]), [5, 7], 'rows 5 to 7, each texture'),
+  )
+  terrain.writeWeights(4, { x: 16, z: 20, width: 1, depth: 2 }, [1, 1])
+  assert.deepEqual(texelRows(textures(3)[1]), [4, 5], "rows 20 and 21 are component 1,1's 4 and 5")
+  assert.deepEqual(texelRows(textures(2)[1]), [4, 5], "and component 0,1's: it shares sample 16")
 })
+
+/** The rows the last write of `texture` moved. */
+const texelRows = (texture: Texture) => rowsSince(texture, texture.version - 1, [0, 0])
 
 test('the blend reads one texture a four layers and compiles as a surface', () => {
   const { terrain } = bareTerrain(options)

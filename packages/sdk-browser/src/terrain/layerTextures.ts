@@ -79,11 +79,17 @@ export function dressComponent(
   return { material: materialInstance(material, values) as Material, textures }
 }
 
-/** The weights of samples `region` written into `held`'s textures, told written: the surface reads
- *  them again at the next frame. */
+/** The weights of samples `region` written into `held`'s textures, the rows of texels they cross
+ *  told written (`Texture.writeRows`): the surface reads them again at the next frame, the upload
+ *  sends those rows alone, as the reference updates a weightmap's region (`AddMipUpdateRegion`). */
 export function weightsMoved(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
+  const { grain } = data.grid,
+    sz = held.z * grain,
+    first = Math.max(region[1], sz) - sz,
+    last = Math.min(region[3], sz + grain) - sz
+  if (first > last) return
   held.dress.textures.forEach((texture, group) => {
     writeTexels(data, held, group, (texture.image as { data: Uint8Array }).data, region)
-    texture.needsUpdate = true
+    texture.writeRows(first, last)
   })
 }

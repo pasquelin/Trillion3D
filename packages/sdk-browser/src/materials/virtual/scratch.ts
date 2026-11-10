@@ -1,4 +1,4 @@
-import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
+import { rowsSince, type Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { texelsRefusal, textureRgba } from '../../visibility/types.ts'
 import { generateMaterialMips } from '../texture/mipBatch.ts'
 import type { MipChain } from '../texture/mipGroups.ts'
@@ -119,14 +119,49 @@ function uploadPicture(
   }
 }
 
+const moved: [number, number] = [0, 0]
+
+/**
+ * The rows of the picture written in place since `sent` (`rowsSince`, `Texture.writeRows`) sent
+ * again alone, as the reference updates a texture's regions (`UpdateTextureRegions`): raw texels,
+ * into level 0, or into `raw`, which the next reduction turns. False when they cannot be — another
+ * kind of picture, another size, raw texels let go, a write since that moved more than rows.
+ */
+function uploadRows(
+  device: GPUDevice,
+  texture: GPUTexture,
+  { map, width, height }: ScratchOptions,
+  raw: Raw,
+  sent: number,
+) {
+  const rgba = textureRgba(map),
+    flags = turnFlags(map),
+    into = flags ? raw.texture : texture
+  if (!rgba || rgba.width !== width || rgba.height !== height || !into) return false
+  const rows = rowsSince(map, sent, moved)
+  if (!rows) return false
+  const [first, last] = rows,
+    pitch = 4 * width
+  const texels = rgba.data.subarray(first * pitch, (last + 1) * pitch)
+  writeTexels(device.queue, into, [0, first, 0], texels, width, last - first + 1)
+  if (flags) raw.turn = { raw: into, flags }
+  return true
+}
+
 export function createTileScratch(device: GPUDevice, options: ScratchOptions): TileScratch {
-  const { width, height, format } = options
+  const { width, height, format, map } = options
   const descriptor = scratchDescriptor(options)
   const texture = device.createTexture(descriptor)
   /** Its raw texels, made at the first picture that asks a turn and kept while it lives. */
   const raw: Raw = {}
-  let stale = true
-  const upload = () => uploadPicture(device, texture, options, raw)
+  let stale = true,
+    /** The version of the picture it last sent (`Texture.version`). */
+    sent = map.version
+  const upload = () => {
+    if (!uploadRows(device, texture, options, raw, sent))
+      uploadPicture(device, texture, options, raw)
+    sent = map.version
+  }
   /** The next reduction's chain, the turn of the picture it waits for taken with it. */
   const chain = (): MipChain => {
     stale = false
@@ -147,7 +182,7 @@ export function createTileScratch(device: GPUDevice, options: ScratchOptions): T
     raw.texture = raw.turn = undefined
   }
   try {
-    upload()
+    uploadPicture(device, texture, options, raw)
   } catch (error) {
     // A picture refused at its first fill leaves no texture behind: its tile asks again.
     destroy()
