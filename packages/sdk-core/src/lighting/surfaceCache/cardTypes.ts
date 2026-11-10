@@ -1,5 +1,4 @@
 import { MIN_RES_LEVEL, RES_LEVELS, mipDesc, mipTexels } from './cardResolution.ts'
-import type { Watched } from './eyeTravel.ts'
 import type { HeldRequest } from './state.ts'
 
 /**
@@ -88,7 +87,7 @@ export interface Card {
 }
 
 /** The cards one placement kept, and where it puts them. */
-export interface MeshCardsInstance extends Watched {
+export interface MeshCardsInstance {
   /** The placement it belongs to. */
   readonly placement: number
   /** Its index in the cache's table of mesh cards, -1 before it is in it. */

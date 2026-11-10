@@ -17,8 +17,6 @@ const placementWanting = (): Placement => ({
   id: 0,
   order: 0,
   distance: Infinity,
-  until: 0,
-  watchAt: -1,
   world: new Float64Array(16),
   mesh: {
     cards: [],

@@ -14,7 +14,7 @@ import {
   followEyes,
   heldUntil,
   roomOf,
-  type Watched,
+  type EyeTravel,
 } from './eyeTravel.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_CACHE_RULES>
@@ -99,20 +99,44 @@ test('other eyes, other limits or the translucent placements wanted move the epo
   }
 })
 
-test('the watch gives back the answers the odometer passed, by their reading, and those alone', () => {
-  const watch = createWatch<Watched & { name: number }>()
-  const items = [5, 1, 9, 3, 7].map((until, name) => ({ until: 0, watchAt: -1, name }))
-  items.forEach((item, at) => watch.arm(item, [5, 1, 9, 3, 7][at]))
-  watch.arm(items[2], 2)
-  watch.disarm(items[4])
-  assert.equal(items[4].watchAt, -1)
-  const passed: number[] = []
-  for (let item = watch.passed(6); item; item = watch.passed(6)) passed.push(item.name)
-  assert.deepEqual(passed, [1, 2, 3, 0], 'by their reading, the one moved to 2 among them')
-  assert.equal(watch.size, 0)
-  assert.ok(items.every((item) => item.watchAt === -1))
-  watch.arm(items[0], 6)
-  assert.equal(watch.passed(6), undefined, 'held until the reading itself')
-  watch.clear()
-  assert.equal(items[0].watchAt, -1)
+test('an eye that is not a point moves the epoch, on its image and on the next: a jump through it is never lost', () => {
+  const travel = createEyeTravel()
+  followEyes(travel, [[0, 0, 0]], limits, false)
+  const first = travel.epoch
+  followEyes(travel, [[Number.NaN, 0, 0]], limits, false)
+  assert.equal(travel.epoch, first + 1, 'not a number')
+  followEyes(travel, [[1e6, 0, 0]], limits, false)
+  assert.equal(travel.epoch, first + 2, 'the eye after it')
+  followEyes(travel, [[Infinity, 0, 0]], limits, false)
+  assert.equal(travel.epoch, first + 3, 'not finite')
+  assert.ok(Number.isFinite(travel.reading))
+})
+
+/** An odometer at `reading`, under the epoch `epoch`. */
+const at = (reading: number, epoch = 1) => ({ reading, epoch }) as EyeTravel
+
+test('the watch lists the answers the odometer passed, and those alone; most of them at once, all given again', () => {
+  const watch = createWatch()
+  const listed: number[] = []
+  const due = { add: (index: number) => listed.push(index) }
+  assert.equal(watch.due(at(0), due), true, 'a new epoch: all given again')
+  ;[5, 1, 9, 3, 7, 20, 30, 40, 50, 60].forEach((until, index) => watch.arm(index, until))
+  watch.arm(2, 2)
+  watch.disarm(4)
+  assert.equal(watch.due(at(6), due), false)
+  assert.deepEqual(
+    listed,
+    [0, 1, 2, 3],
+    'by index, the one moved to 2 among them, the one let go not',
+  )
+  listed.length = 0
+  assert.equal(watch.due(at(6), due), false)
+  assert.deepEqual(listed, [], 'each passed once')
+  watch.arm(0, 6)
+  assert.equal(watch.due(at(6), due), false)
+  assert.deepEqual(listed, [], 'held until the reading itself')
+  assert.equal(watch.due(at(45), due), true, 'four of six passed: all given again')
+  assert.deepEqual(listed, [])
+  watch.arm(3, 50)
+  assert.equal(watch.due(at(40, 2), due), true, 'another epoch')
 })

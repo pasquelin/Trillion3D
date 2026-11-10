@@ -3,13 +3,7 @@ import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.t
 import { DISTANCE_BINS } from './cardResolution.ts'
 import { createCardSharing, type CardSharing } from './cardSharing.ts'
 import type { Card, MeshCards, MeshCardsInstance } from './cardTypes.ts'
-import {
-  createEyeTravel,
-  createWatch,
-  type EyeTravel,
-  type Watch,
-  type Watched,
-} from './eyeTravel.ts'
+import { createEyeTravel, createWatch, type EyeTravel, type Watch } from './eyeTravel.ts'
 import { createKeyedHeap, type KeyedHeap } from './keyedHeap.ts'
 import { createPageAllocator, type PageAllocator } from './pageAllocator.ts'
 import { createSpanArray, type SpanArray } from './spanArray.ts'
@@ -112,7 +106,7 @@ export const isLockedMip = (request: SurfaceRequest) => request.localPage === LO
 export type HeldRequest = { -readonly [K in keyof SurfaceRequest]: SurfaceRequest[K] }
 
 /** A placement of a mesh that has cards: what the scene knows of it. */
-export interface Placement extends Watched {
+export interface Placement {
   readonly id: number
   /** Its place in the order the cache's placements were made in (`SurfaceCache.placements`): the cull's order. */
   readonly order: number
@@ -169,7 +163,7 @@ export type IndexList = ReturnType<typeof createMarkedList>
 /** What the cull of the placements keeps between images (`cullPlacements`). */
 interface PlacementCulling {
   /** The verdicts that hold until the eyes travel past them, and the odometer's epoch they were given under. */
-  readonly watch: Watch<Placement>
+  readonly watch: Watch
   /** The placements judged again at the next image, by id: made, moved, given mesh cards or robbed of them, and
    *  those still waiting to be given them or to lose them. */
   readonly due: IndexList
@@ -182,7 +176,7 @@ interface PlacementCulling {
 interface MeshCardsLaw {
   /** The mesh cards whose answers hold until the eyes travel past them, and the odometer's epoch they were given
    *  under. */
-  readonly watch: Watch<MeshCardsInstance>
+  readonly watch: Watch
   /** The mesh cards asked again at the next image, by index: made, moved, a card served, or gone. */
   readonly due: IndexList
   /** The mesh cards whose cards asked for their coarsest mip when last asked, ascending, `waitingCount` of them;
@@ -261,7 +255,7 @@ export interface SurfaceCache {
 
 /** A cull that holds no verdict: its first image judges every placement. */
 const createCulling = (): PlacementCulling => ({
-  watch: createWatch<Placement>(),
+  watch: createWatch(),
   due: createMarkedList(),
   adds: [],
   removes: [],
@@ -269,7 +263,7 @@ const createCulling = (): PlacementCulling => ({
 
 /** A law that holds no answer: its first image asks every mesh cards. */
 const createLaw = (): MeshCardsLaw => ({
-  watch: createWatch<MeshCardsInstance>(),
+  watch: createWatch(),
   due: createMarkedList(),
   waiting: new Int32Array(64),
   waitingCount: 0,

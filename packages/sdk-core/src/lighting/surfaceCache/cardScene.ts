@@ -328,8 +328,6 @@ export function buildMeshCards(
     lawSlack: 0,
     lawRequests: [],
     lawRequestCount: 0,
-    until: 0,
-    watchAt: -1,
   }
   placeInstance(instance, m)
   const cards = kept.map((at, local) => makeCard(mesh.cards[at], at, local))
