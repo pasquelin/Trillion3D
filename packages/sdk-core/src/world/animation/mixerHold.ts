@@ -204,6 +204,14 @@ export function holdWritten(mixer: Mixer, actions: ReadonlySet<Action>) {
   hold.held = 0
 }
 
+/** Forgets what `mixer`'s last plain update recorded: an update of the rich kind (`mixerRich.ts`)
+ *  wrote a pose the record knows nothing of — a layer, a fade —, so the next plain one writes the
+ *  true pose before it may hold again. The record stays, the rig's reach read with it. */
+export function holdForgotten(mixer: Mixer) {
+  const hold = holds.get(mixer)
+  if (hold) hold.count = -1
+}
+
 function empty(): Hold {
   return {
     count: -1,

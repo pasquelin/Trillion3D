@@ -10,7 +10,15 @@ import type { Object3D } from '../object/object3d.ts'
 import { Blends } from './blend.ts'
 import { clipTimeOf, trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
 import { difference, sample } from './sample.ts'
-import { HELD, UNRECORDED, WRITE, holdFrame, holdWalk, holdWritten } from './mixerHold.ts'
+import {
+  HELD,
+  UNRECORDED,
+  WRITE,
+  holdForgotten,
+  holdFrame,
+  holdWalk,
+  holdWritten,
+} from './mixerHold.ts'
 import { advanceBankClocks } from './bankClock.ts'
 import { hangsUnder } from '../object/hangsUnder.ts'
 import { aloneOf, boundFor, boundOf, slotOf, writesOf } from './actionSlots.ts'
@@ -479,8 +487,11 @@ export class Mixer {
     // Its own writes during the update ask no frame of it.
     this.#resting = false
     let moving: boolean
-    if (this.#asksRich()) moving = this.#stepRich(seconds, seeking)
-    else {
+    if (this.#asksRich()) {
+      // A pose the plain update's record knows nothing of: the next plain one writes, never holds.
+      holdForgotten(this)
+      moving = this.#stepRich(seconds, seeking)
+    } else {
       // The pose held while the view keeps it (`mixerHold.ts`), else written.
       const plan = seeking ? WRITE : holdFrame(this, this.#actions, seconds)
       if (plan !== HELD) {
