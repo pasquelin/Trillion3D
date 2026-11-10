@@ -4,9 +4,13 @@ import {
   GLOBAL_DISTANCE_FIELD_RULES,
   type GlobalDistanceFieldSettings,
 } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  resolveSettingsStamped,
+  settingsRecord,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   readSurfaceCacheSetting,
+  SURFACE_CACHE_RULES,
   type SurfaceCacheSettings,
 } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
@@ -181,7 +185,7 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
   const settings = resolveSurfaceCacheSettings(
     rt.context,
     screenProbeSettingsOf(rt).level,
-    {} as SurfaceCacheSettings,
+    settingsRecord(SURFACE_CACHE_RULES),
   )
   return {
     raster: createCardRaster(
@@ -206,7 +210,7 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
     compressionWhy: null,
     refused: false,
     pass: new LazyComputePass(SURFACE_CACHE_PASS),
-    field: {} as GlobalDistanceFieldSettings,
+    field: settingsRecord(GLOBAL_DISTANCE_FIELD_RULES),
     originHold: createViewOriginHold(),
     updated: false,
     resetHeld: false,
@@ -334,10 +338,11 @@ export function surfaceCacheWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'r
   }
 }
 
-/** The settings of the global distance field the cache's sizes follow: the scene's, or the options' where it has none. */
+/** The settings of the global distance field the cache's sizes follow: the scene's, or the options' where it has none, read
+ *  again only after a write (`resolveSettingsStamped`): an image asks them five times. */
 export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) =>
   rt.distanceFields?.settings ??
-  resolveSettingsInto(GLOBAL_DISTANCE_FIELD_RULES, rt.context, state.field)
+  resolveSettingsStamped(GLOBAL_DISTANCE_FIELD_RULES, rt.context, state.field)
 
 /** @internal The distance the cards are kept to, in centimetres: as far as a reflected ray can meet a surface, at least the half side of the global
  *  distance field's outermost clipmap, as a ray that meets a surface with no card answers black. A ray marched through the field ends at that

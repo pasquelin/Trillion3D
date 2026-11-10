@@ -2,6 +2,7 @@ import { createSparseInts } from '../cut/sparseInts.ts'
 import type { PageRec } from '../selection/types.ts'
 import { pageAddress } from '../rows/page/pageSlots.ts'
 import type { PageResidency, ResidencyChanges } from '../../gpu/core/selection.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 /**
  * WHAT THE CLUSTER RESIDENCY KNOWS OF EACH PACKED PAGE, held for the pages that carry something
@@ -34,16 +35,12 @@ export function createClusterPageState(
       flags.forEach((key) => void (pages[count++] = key))
       return { pages, count }
     },
-    /** The flags as the cut reads them. */
-    residency: {
+    /** The flags as the cut reads them: joined, as a literal holding a getter is a dictionary. */
+    residency: joined({
       get length() {
         return pageCount()
       },
       flag: (at: number) => flags.get(at),
-    } satisfies PageResidency,
-    /** Bytes of the flags: what the resident instances hold, never the pages. */
-    get pageStateBytes() {
-      return flags.byteLength
-    },
+    }) satisfies PageResidency,
   }
 }

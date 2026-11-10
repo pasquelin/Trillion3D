@@ -7,7 +7,14 @@ import {
   SCREEN_PROBE_PRESET_LEVELS,
   SURFACE_CACHE_LEVEL_ROWS,
 } from '../../bounce/screenProbeLevels.ts'
-import { resolveSettings, settingFits, type SettingRule } from '../../contracts/settingRules.ts'
+import {
+  resolveSettings,
+  settingFits,
+  settingsRecord,
+  trackSettings,
+  type SettingRule,
+} from '../../contracts/settingRules.ts'
+import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 import {
   SURFACE_CACHE_RULES,
   type SurfaceCacheSettings,
@@ -156,4 +163,24 @@ test('a big change of the lighting is followed at once by default, at every leve
       level,
     )
   }
+})
+
+test('a tracked context is read once a write at one level, whole again at another', () => {
+  const held: Record<string, unknown> = {}
+  let reads = 0
+  const options = trackSettings(
+    new Proxy(held, { get: (target, key) => (reads++, Reflect.get(target, key)) }),
+  )
+  const into = settingsRecord(SURFACE_CACHE_RULES)
+  resolveSurfaceCacheSettings(options, 'high', into)
+  assert.equal(into.surfaceCacheAtlasSize, 3584, 'the high row')
+  const first = reads
+  resolveSurfaceCacheSettings(options, 'high', into)
+  assert.ok(
+    reads - first < 20,
+    `the same level, no write: the row's fields alone (${reads - first})`,
+  )
+  resolveSurfaceCacheSettings(options, 'ultra', into)
+  assert.deepEqual(into, resolveSettings(SURFACE_CACHE_RULES, {}), 'another level: the row gone')
+  assert.deepEqual(dictionaries({ into }), [])
 })
