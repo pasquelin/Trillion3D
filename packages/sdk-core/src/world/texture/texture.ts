@@ -2,7 +2,7 @@ import { Vector2 } from '../math/vector2.ts'
 import { listen, unlisten } from '../observed.ts'
 import { createListeners } from '../../runtime/listeners.ts'
 import type { ColorSpace, Filter, Wrap } from '../constants/index.ts'
-import type { Texture as TextureRecord } from '../../texture/contract.ts'
+import type { Texture as TextureRecord, TextureRows } from '../../texture/contract.ts'
 import { textureDisposals, textureJournals } from '../../texture/writes.ts'
 import { composeAffine2 } from '../../../../math/src/matrix/matrix3.ts'
 
@@ -25,8 +25,13 @@ const COUNTER: Record<string, 'sampling' | 'placement'> = {
   rotation: 'placement',
   repeatFirst: 'placement',
 }
-/** The keys a write never counts: the counters themselves, and `needsUpdate`, whose setter counts. */
-const UNCOUNTED = new Set(['version', 'sampling', 'placement', 'needsUpdate'])
+/** The keys a write never counts: the counters themselves, `needsUpdate` and `rows`, whose
+ *  writers count. */
+const UNCOUNTED = new Set(['version', 'sampling', 'placement', 'needsUpdate', 'rows'])
+
+/** The writes of rows a texture keeps (`writeRows`): a holder sending its picture each frame
+ *  finds the few since its last; one further behind sends it whole. */
+const ROW_WRITES_KEPT = 16
 
 /**
  * An image and how it is sampled, in a page's words (`wrap`, `filter`, `colorSpace`): the engine's
@@ -78,6 +83,9 @@ export class Texture implements TextureRecord {
   /** Bumped by a write of `repeat`, `offset`, `rotation` or `repeatFirst`: placed again, nothing
    *  sent. */
   placement = 0
+  /** The last writes of rows in place (`writeRows`), oldest first, `ROW_WRITES_KEPT` at most;
+   *  emptied by any other write of the picture. */
+  rows: TextureRows[] = []
   /** `repeat`, `offset` and `rotation` composed into a 3 × 3 matrix, column-major, in the order
    *  `repeatFirst` says: written again by every placement write (`composeAffine2`). */
   readonly transform = new Float64Array(9)
@@ -137,9 +145,23 @@ export class Texture implements TextureRecord {
   get needsUpdate() {
     return false
   }
-  private touch(counter: 'version' | 'sampling' | 'placement' = 'version') {
+  /**
+   * Rows `first` to `last` of a picture of raw texels (`image.data`, row by row) written in place:
+   * the samplers read it again, as `needsUpdate` says, and a holder of the picture sends those rows
+   * alone: a brush stroke over a painted map uploads the rows it crossed.
+   * @example weights.writeRows(12, 14)
+   */
+  writeRows(first: number, last: number) {
+    const { rows } = this
+    if (rows.length === ROW_WRITES_KEPT) rows.shift()
+    rows.push({ version: this.version + 1, first, last })
+    this.touch('version', true)
+  }
+  private touch(counter: 'version' | 'sampling' | 'placement' = 'version', rows = false) {
     if (counter === 'placement')
       composeAffine2(this.transform, this.offset, this.repeat, this.rotation, this.repeatFirst)
+    // Any other write of the picture moves it whole: its rows no longer say what moved.
+    if (counter === 'version' && !rows) this.rows.length = 0
     this[counter]++
     textureJournals.written(this.record)
     this._listeners.emit()
