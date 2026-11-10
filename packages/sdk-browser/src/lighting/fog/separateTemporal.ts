@@ -167,22 +167,19 @@ function fogTemporalHistory(device: GPUDevice, buffer: GPUBuffer, sampler: GPUSa
     state.writtenUnder = 0
     groups.clear()
   }
-  /** Whether the history is not one of `format` and `width × height`: the image starts it. */
-  const fresh = (format: GPUTextureFormat, width: number, height: number) =>
-    !state.held ||
-    state.held.width !== width ||
-    state.held.height !== height ||
-    state.held.format !== format
-  /** The history of `format` and `width × height`, made again where it is not that one. */
+  /** The history of `format` and `width × height`, made again where it is not that one; whether
+   *  it was made (fresh: the image starts it). */
   function historyFor(format: GPUTextureFormat, width: number, height: number) {
-    if (!fresh(format, width, height)) return state.held!
+    const { held } = state
+    if (held && held.width === width && held.height === height && held.format === format)
+      return false
     release()
-    return (state.held = historyTextures(device, format, width, height))
+    state.held = historyTextures(device, format, width, height)
+    return true
   }
   return {
     state,
     release,
-    fresh,
     historyFor,
     /** The group of this turn: `colour`, `depth`, `vectors` and `level` beside the history's two
      *  textures, the one read and the one written. */
@@ -281,8 +278,7 @@ export function createFogTemporalGpu(device: GPUDevice, failed: (error: unknown)
     ) {
       const format = formatOf(input.packed)
       const stage = stageOf(format)
-      const fresh = history.fresh(format, allocated.width, allocated.height)
-      history.historyFor(format, allocated.width, allocated.height)
+      const fresh = history.historyFor(format, allocated.width, allocated.height)
       writeTemporalUniform(block, input, allocated, drawn, fresh, state)
       const vectors = input.vectors ?? noVectorsView
       const group = history.groupOf(stage.layout, colour, input.depth, vectors, level)
