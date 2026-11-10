@@ -46,11 +46,12 @@ brush.setPositions(movedDots) // same count: in place too
 
 - At most `GUIDE_VERTEX_CEILING` (14,913,080) vertices a world, hidden included: what one vertex
   buffer of the largest size every WebGPU device makes (256 MiB) holds, two vertices a segment of
-  36 bytes. Beyond, or a rewrite past it, throws `GUIDE_CEILING` and changes nothing.
-  `world.guides.vertexCount` reads what is held. The buffers grow on demand to what is drawn, each
-  growth admitted by the memory budget (`world.budget.gpu`): one it refuses is said once as
-  `content-refused` (`what: 'guides'`), the layer drawing what it held until there is room, and the
-  session goes on.
+  36 bytes — and two a dot, drawn as a whole segment's instance. Beyond, or a rewrite past it,
+  throws `GUIDE_CEILING` and changes nothing. `world.guides.vertexCount` reads what is held. The
+  buffers grow on demand to what is drawn, never past the device's largest buffer, each growth
+  admitted by the memory budget (`world.budget.gpu`): one it refuses, or a layer past that largest
+  buffer, is said once as `content-refused` (`what: 'guides'`), the layer drawing what it held until
+  there is room, and the session goes on.
 - No guide shown: pass neither built nor encoded. Positions are packed relative to the first guide
   in double precision, so a far guide keeps detail, in place — arrays grown, never reallocated per
   image — and uploaded once a change. Text labels not drawn.
