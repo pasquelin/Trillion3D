@@ -112,19 +112,24 @@ export function createWatch() {
   /** No reading held is below it. */
   let least = NONE
   let epoch = -1
+  /** What it did since it was made: the passes over every number it holds, and the answers it listed one by one. */
+  const counts = { scans: 0, listed: 0 }
   /** Lists into `due` the indices of the answers the odometer at `reading` passed, let go, the least of the others
    *  kept. */
   const listPassed = (reading: number, due: { add(index: number): unknown }) => {
     least = NONE
+    counts.scans++
     for (let index = 0; index < until.length; index++) {
       const held = until[index]
       if (held < reading) {
         due.add(index)
         until[index] = NONE
+        counts.listed++
       } else least = Math.min(least, held)
     }
   }
   return {
+    counts,
     /** Holds the answer at `index` until the reading `reading`, in place of what it held. */
     arm(index: number, reading: number) {
       if (index >= until.length) until = resized(until, index + 1, NONE)
@@ -144,6 +149,7 @@ export function createWatch() {
         if (!(least < reading)) return false
         let passed = 0,
           held = 0
+        counts.scans++
         for (let index = 0; index < until.length; index++)
           if (until[index] < reading) passed++
           else if (until[index] !== NONE) held++
@@ -153,6 +159,7 @@ export function createWatch() {
         }
       }
       epoch = travel.epoch
+      counts.scans++
       until.fill(NONE)
       least = NONE
       return true

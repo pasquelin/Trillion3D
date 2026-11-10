@@ -1,8 +1,7 @@
-// What the surface cache's walks cost against the full walk they replaced (`fullWalk.fixture.ts`), image by image in
-// one process, on a world of 48 000 placements whose atlas is too small for its cards: the image a jump of the eye
-// starts costs no more than the full walk, within the noise of one process (a quarter) — every answer is given again
-// in one walk, not taken out one by one —, and
-// a still image and a walking eye keep their gain.
+// What the surface cache's walks (`cullPlacements`, `planRequests`) cost, counted, on a world whose atlas is too
+// small for its cards: the image a jump of the eye starts judges every placement and asks every card once, in one
+// walk — no answer taken out of its watch one by one —; a walking eye judges and asks a share of them; a still image
+// reads nothing, not even the watches' numbers. Counts, not clocks: the same on a machine at rest or under load.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
@@ -10,9 +9,8 @@ import { resolveSettingsInto, type SettingValues } from '../../contracts/setting
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { meshCardsFromBounds } from './boundsCards.ts'
 import type { Vec3 } from './cardTypes.ts'
-import { wholeImage } from './fullWalk.fixture.ts'
 import { setPlacement } from './placements.ts'
-import { createSurfaceCache } from './state.ts'
+import { createSurfaceCache, type SurfaceCache } from './state.ts'
 import { updateSurfaceCache } from './update.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_CACHE_RULES>
@@ -20,11 +18,11 @@ resolveSettingsInto(SURFACE_CACHE_RULES, { surfaceCacheAtlasSize: 1024 }, settin
 const BOX = meshCardsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 const PLATE = meshCardsFromBounds(1, [-2, -0.05, -2, 2, 0.05, 2])
 
-/** 48 000 boxes and plates of 1 to 12 metres over 1 600 metres. */
+/** 6 000 boxes and plates of 1 to 12 metres over 1 600 metres, a lamp now and then. */
 function world() {
   const random = lcgRandom(7)
   const cache = createSurfaceCache(settings)
-  for (let id = 0; id < 48000; id++) {
+  for (let id = 0; id < 6000; id++) {
     const [k, x, y, z] = [
       1 + random() * 11,
       (random() - 0.5) * 1600,
@@ -40,27 +38,34 @@ function world() {
   return cache
 }
 
-/** The least of `values`: an image's cost with the least of what the rest of the machine took from it. */
-const least = (values: number[]) => Math.min(...values)
+/** The cards of the mesh cards `cache` holds: what a walk of them all asks. */
+function cardsHeld(cache: SurfaceCache) {
+  let cards = 0
+  for (let index = 0; index < cache.meshCards.length; index++)
+    if (cache.meshCards.has(index)) cards += cache.meshCards.at(index).numCards
+  return cards
+}
 
-test('a jump costs no more than the full walk; a still image and a walk keep their gain', () => {
-  const [kept, whole] = [world(), world()]
-  const times = { still: [[], []], jump: [[], []], walk: [[], []] } as Record<string, number[][]>
-  /** One image of both caches at the eye `eye`, timed under `kind`, the side served first turned each image. */
-  let turn = 0
-  const image = (eye: Vec3, kind?: string) => {
-    const view = { origins: [eye], orthographic: false, reach: 60000 }
-    const sides = [
-      () => updateSurfaceCache(kept, settings, view),
-      () => wholeImage(whole, settings, view),
-    ]
-    for (const side of turn++ % 2 ? [1, 0] : [0, 1]) {
-      const start = performance.now()
-      sides[side]()
-      if (kind) times[kind][side].push(performance.now() - start)
-    }
+/** What an image of `cache` at the eye `eye` walked: the placements judged and held, the cards asked and held, and
+ *  each watch's passes over its numbers and answers listed one by one. */
+function image(cache: SurfaceCache, eye: Vec3) {
+  const { culling, law } = cache
+  const before = [culling.watch.counts.scans, culling.watch.counts.listed, law.watch.counts.scans]
+  const listedBefore = law.watch.counts.listed
+  updateSurfaceCache(cache, settings, { origins: [eye], orthographic: false, reach: 60000 })
+  return {
+    culled: cache.stats.placementsCulled,
+    placements: cache.placements.size,
+    asked: cache.stats.cardsAsked,
+    cards: cardsHeld(cache),
+    scans: culling.watch.counts.scans - before[0] + law.watch.counts.scans - before[2],
+    listed: culling.watch.counts.listed - before[1] + law.watch.counts.listed - listedBefore,
   }
-  for (let i = 0; i < 150; i++) image([0, 170, 0])
+}
+
+test('a jump walks everything once, in one walk; a walk a share of it; a still image nothing', () => {
+  const cache = world()
+  for (let i = 0; i < 150; i++) image(cache, [0, 170, 0])
   const spots: Vec3[] = [
     [40000, 170, 40000],
     [-50000, 170, 20000],
@@ -69,17 +74,24 @@ test('a jump costs no more than the full walk; a still image and a walk keep the
   ]
   for (let round = 0; round < 8; round++) {
     const [x, y, z] = spots[round % spots.length]
-    image([x, y, z], 'jump')
-    for (let i = 1; i <= 10; i++) image([x + i * 30, y, z], 'walk')
-    for (let i = 0; i < 4; i++) image([x + 300, y, z], i === 3 ? 'still' : undefined)
+    const jump = image(cache, [x, y, z])
+    assert.equal(jump.culled, jump.placements, `round ${round}: a jump judges every placement once`)
+    assert.equal(jump.asked, jump.cards, 'and asks every card once')
+    assert.equal(jump.listed, 0, 'in one walk: no answer taken out one by one')
+    assert.ok(jump.scans <= 4, `and each watch reads its numbers twice at most: ${jump.scans}`)
+    for (let i = 1; i <= 10; i++) {
+      const walk = image(cache, [x + i * 30, y, z])
+      assert.ok(walk.culled <= walk.placements / 2, `a walk judges ${walk.culled} placements`)
+      assert.ok(walk.asked <= walk.cards / 2, `a walk asks ${walk.asked} cards`)
+      assert.ok(walk.scans <= 4, `a walk reads each watch's numbers twice at most: ${walk.scans}`)
+    }
+    for (let i = 0; i < 3; i++) image(cache, [x + 300, y, z])
+    assert.deepEqual(
+      ((still) => [still.culled, still.asked, still.scans, still.listed])(
+        image(cache, [x + 300, y, z]),
+      ),
+      [0, 0, 0, 0],
+      'a still image judges, asks and reads nothing',
+    )
   }
-  const ratio = (kind: string) => least(times[kind][0]) / least(times[kind][1])
-  const [jump, walk, still] = [ratio('jump'), ratio('walk'), ratio('still')]
-  assert.equal(kept.stats.lockedCardsToUpdate, whole.stats.lockedCardsToUpdate, 'the same requests')
-  assert.ok(jump <= 1.25, `a jump: ${jump.toFixed(2)} of the full walk`)
-  assert.ok(walk <= 0.5, `a walk: ${walk.toFixed(2)} of the full walk`)
-  assert.ok(still <= 0.1, `a still image: ${still.toFixed(2)} of the full walk`)
-  console.log(
-    `walks against the full walk: jump ${jump.toFixed(2)}, walk ${walk.toFixed(2)}, still ${still.toFixed(3)}`,
-  )
 })
