@@ -16,6 +16,7 @@ import {
 } from './layout.ts'
 import { body, read } from './commands.fixture.ts'
 import { alignUp } from '../../../math/src/scalar/integers.ts'
+import { NO_INDEX } from '../../../math/src/constants.ts'
 
 /** Each ADD field's word, as `commands.cpp` reads it (`w + n`): the counts, then the fields past
  *  them (`layout.ts` ADD_AT). */
@@ -63,11 +64,20 @@ test('ADD carries the fastest spin, the centre of mass offset and the inertia sc
   writer.add({ ...body, maxAngularVelocity: 3, ...instance })
   const { floats } = read(writer.take())
   const fields = (at: number) => [
-    ...floats.subarray(at + ADD_AT.maxAngularVelocity, at + ADD_WORDS),
+    ...floats.subarray(at + ADD_AT.maxAngularVelocity, at + ADD_AT.owner),
   ]
   assert.deepEqual(fields(0), [Math.fround(MAX_ANGULAR_VELOCITY), 0, 0, 0, 1, 1, 1])
   assert.deepEqual(fields(ADD_WORDS), [3, 0.5, -0.25, 2, 2, 0.5, 4])
-  assert.equal(ADD_AT.inertiaScale + 3, ADD_WORDS, 'the last fixed words')
+  assert.equal(ADD_AT.inertiaScale + 3, ADD_AT.owner, 'the owner after them')
+})
+
+test('ADD carries the collision group of its owner as a word, none when it has none', () => {
+  const writer = new CommandWriter()
+  writer.add(body)
+  writer.add({ ...body, owner: 7 })
+  const { words } = read(writer.take())
+  assert.deepEqual([words[ADD_AT.owner], words[ADD_WORDS + ADD_AT.owner]], [NO_INDEX, 7])
+  assert.equal(ADD_AT.owner + 1, ADD_WORDS, 'the last fixed word')
 })
 
 test('ADD of a compound carries its parts, then its mass frame, then the next command', () => {

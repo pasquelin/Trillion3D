@@ -161,6 +161,14 @@ test('a skin gives its joints by rank, their inverse bind matrices and the nodes
   assert.equal(skin.skeleton!.boneInverses[12], 0, 'a copy: writing it bends nothing')
 })
 
+test('a node draws through a skin when its mesh, or a part it draws, bends by one; a bone does not', () => {
+  const { model, skin } = character()
+  const skinned = [0, 1, 2, 3, 4, 5].map((index) => model._skinned(index))
+  assert.deepEqual(skinned, [false, false, false, false, true, false], 'the body alone; past: none')
+  skin.skeleton = undefined
+  assert.equal(model._skinned(4), false, 'its mesh bent by none')
+})
+
 test('the record of a loaded model holds the ragdoll its scene tables carry, its skeleton gives it', () => {
   const { model } = character()
   const head = { manifestUrl: 'm', metadataUrl: 'm', base: 'b', metadata: {} as never }

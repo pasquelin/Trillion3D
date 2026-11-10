@@ -80,6 +80,9 @@ struct Rig {
   /// The page's id of the ragdoll (slot and generation), its mode (`RagdollMode`) and its status
   /// after the last step (`RagdollStatus`).
   uint32_t id = 0, mode = RAGDOLL_ANIMATED, status = 0;
+  /// Its model's collision group (RAGDOLL's owner): its parts' and the static bodies' its parts
+  /// never meet (ADD's owner).
+  uint32_t owner = MISS;
   /// Steps left to reach the page's last targets, and whether the parts' motion types and motors
   /// are to be set again (a new drive).
   uint32_t left = 0;

@@ -92,24 +92,40 @@ function bonesOf({ ranks, parents, poses }: Rest, nodes: readonly Object3D[]): M
   })
 }
 
+/** Hands `found` each skeleton the meshes source node `node` draws bend by: its own, and its
+ *  parts' — a part a node draws is its own; a node of the file below it (`indexOf`) is not. */
+function eachSkeleton(
+  node: Object3D,
+  indexOf: ReadonlyMap<Object3D, number>,
+  found: (skeleton: Skeleton) => void,
+) {
+  const skeleton = isDrawnNode(node) ? node.skeleton : undefined
+  if (skeleton) found(skeleton)
+  for (const child of node.children) if (!indexOf.has(child)) eachSkeleton(child, indexOf, found)
+}
+
+/** Whether source node `index` of `nodes` draws a mesh bent by a skin (`ModelSkin.nodes`): a
+ *  skeletal mesh, whose collision is its ragdoll alone. */
+export function drawsThroughSkin(nodes: readonly Object3D[], index: number) {
+  const node = nodes[index]
+  let skinned = false
+  if (node) eachSkeleton(node, sourceIndexOf(nodes), () => (skinned = true))
+  return skinned
+}
+
 /** The skins the meshes of each node of `nodes` bend by, each once, in the order first met. */
 function skinsOf(nodes: readonly Object3D[]): ModelSkin[] {
   const indexOf = sourceIndexOf(nodes)
   const found = new Map<Skeleton, { joints: number[]; inverses: Float64Array; nodes: number[] }>()
-  const visit = (rank: number, node: Object3D) => {
-    const skeleton = isDrawnNode(node) ? node.skeleton : undefined
-    if (skeleton) {
+  for (const [node, rank] of indexOf)
+    eachSkeleton(node, indexOf, (skeleton) => {
       let skin = found.get(skeleton)
       if (!skin) {
         const joints = skeleton.bones.map((bone) => indexOf.get(bone) ?? -1)
         found.set(skeleton, (skin = { joints, inverses: skeleton.boneInverses, nodes: [] }))
       }
       if (!skin.nodes.includes(rank)) skin.nodes.push(rank)
-    }
-    // The parts a node draws are its own; a node of the file below it is visited for itself.
-    for (const child of node.children) if (!indexOf.has(child)) visit(rank, child)
-  }
-  for (const [node, rank] of indexOf) visit(rank, node)
+    })
   return [...found.values()].map(({ joints, inverses, nodes: bent }) =>
     Object.freeze({
       joints: Object.freeze(joints),

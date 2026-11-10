@@ -12,7 +12,7 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { graphSubtree, modelNode } from './modelNodes.ts'
 import { findNode } from '../../../scene/host/world/nameIndex.ts'
-import { boneRank, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
+import { boneRank, drawsThroughSkin, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
 import {
   PlacementMaterials,
   recordSlots,
@@ -333,6 +333,11 @@ export class LoadedModel extends Object3D {
    *  record's nodes by source rank. `null` as for `_nodeAt`. */
   _graphNodeAt(index: number): Object3D | null {
     return this.record.scene.nodes?.[index] ?? null
+  }
+  /** Whether source node `index` draws a mesh bent by a skin (`drawsThroughSkin`): what a cook
+   *  placed by it is its skin at rest, none of its ragdoll's ground. */
+  _skinned(index: number) {
+    return drawsThroughSkin(this.record.scene.nodes ?? [], index)
   }
   /** What the cells that draw this model draw now, as the physics reads it: how many times the set
    *  of source nodes they draw moved (`changes`), and whether they hold source node `node`

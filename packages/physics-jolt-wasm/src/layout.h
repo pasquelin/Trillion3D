@@ -62,14 +62,15 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 2609433880u;
+constexpr uint32_t LAYOUT_DIGEST = 2448604125u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
-constexpr uint32_t ADD_WORDS = 32;
+constexpr uint32_t ADD_WORDS = 33;
 constexpr uint32_t ADD_AT_MAX_ANGULAR_VELOCITY = 25;
 constexpr uint32_t ADD_AT_CENTER_OF_MASS_OFFSET = 26;
 constexpr uint32_t ADD_AT_INERTIA_SCALE = 29;
+constexpr uint32_t ADD_AT_OWNER = 32;
 constexpr uint32_t PART_WORDS = 11;
 constexpr uint32_t FILTER_WORDS = 8;
 constexpr uint32_t MAX_FILTERS = 65536;
@@ -128,7 +129,7 @@ constexpr uint32_t VEHICLE_STATE_WORDS = 5;
 constexpr uint32_t WHEEL_STATE_WORDS = 7;
 constexpr uint32_t TORQUE_POINTS = 5;
 constexpr uint32_t MAX_GEARS = 6;
-constexpr uint32_t RAGDOLL_WORDS = 4;
+constexpr uint32_t RAGDOLL_WORDS = 5;
 constexpr uint32_t RAGDOLL_PART_WORDS = 50;
 constexpr uint32_t RAGDOLL_AT_ENGINE = 0;
 constexpr uint32_t RAGDOLL_AT_PARENT = 1;

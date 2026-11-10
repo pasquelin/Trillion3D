@@ -34,6 +34,8 @@ export type Model = Object3D & {
   _graphNodeAt?(index: number): Object3D | null
   _nodeAt?(index: number): ModelNode | null
   _cells?(): ModelCells | null
+  /** Whether source node `index` draws a mesh bent by a skin (`drawsThroughSkin`). */
+  _skinned?(index: number): boolean
 }
 /** A source node of a model: its scene node, the source indices below it, its drawn radius. */
 export type ModelNode = { node: Object3D; indices: number[]; radius: number }
@@ -47,6 +49,10 @@ export interface Placed {
   shape: TileShape
   /** The glTF material of every triangle the tile holds, `-1` for none: its collider's. */
   material: number
+  /** Whether its node draws through a skin: placed by a cook made before a skinned model's
+   *  collision was its ragdoll, its skin at rest, which that ragdoll never meets (its body of the
+   *  model's collision group, `collisionGroupOf`). */
+  skinned: boolean
   /** Its world box, six values (`boxTransform`). */
   box: Float64Array
   /** The body's engine id once resident, -1 while out. */
@@ -103,12 +109,14 @@ export function placedOf(
     byTile = new Map<CookedTile, { href: string; placed: Placed[] }>()
   for (const instance of cooked.instances) {
     const { tiles, material } = cooked.colliders[instance.collider]
+    const skinned = model._skinned?.(instance.node) ?? false
     for (const tile of tiles) {
       // Its shape set below, once every placement is read.
       const p = {
         model,
         instance,
         material: material ?? -1,
+        skinned,
         box: new Float64Array(6),
         id: -1,
         near: Infinity,
