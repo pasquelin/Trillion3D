@@ -1,16 +1,18 @@
 /**
- * The ragdoll family (`families.ragdoll`): its code is fetched by the first `model.ragdoll()`,
- * `helper.ragdoll()` or `ragdoll.*` call, never by a page without one. Loaded, it tells every
+ * The ragdoll family (`families.ragdoll`): its code is fetched by the first `ragdoll.*`,
+ * `model.ragdoll()` or `helper.ragdoll()` call, never by a page without one. Loaded, it tells every
  * physics session how its ragdolls are made (`ragdollSessions`), which they read at their next
  * reconcile.
  */
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { checkRagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 import { installRich } from '../../../../sdk-core/src/world/animation/mixerRich.ts'
-import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ragdollSessions } from '../session/ragdollHook.ts'
-import { hasBoneOf, RagdollHandle } from './ragdoll.ts'
+import { RagdollHandle } from './ragdoll.ts'
+import { bindAsset } from './ragdollBind.ts'
 import { createSessionRagdolls } from './ragdollSession.ts'
+import { ownAsset, skeletonOf } from './ragdollSkeleton.ts'
 import type { Ragdoll, RagdollOptions } from './ragdollTypes.ts'
 
 export { fillRagdollHelper } from './ragdollHelper.ts'
@@ -21,23 +23,21 @@ ragdollSessions.make = createSessionRagdolls
 // mixer's update of layers and fades comes with this family, as with the graph's.
 installRich()
 
-/** `ragdoll.check`: every problem of `asset`, its bones checked against `model`'s skeleton when
- *  given. */
-export const checkRagdoll = (asset: RagdollAsset, model?: LoadedModel) =>
-  checkRagdollAsset(asset, model && hasBoneOf(model))
+/** `ragdoll.check`: every problem of `asset`, bound to `root`'s skeleton when given. */
+export const checkRagdoll = (asset: RagdollAsset, root?: Object3D) =>
+  root ? bindAsset(asset, skeletonOf(root)).problems : checkRagdollAsset(asset)
 
-/** `model`'s ragdoll of `asset`, its compile's (`skeleton.ragdoll`) when none is given. Throws
- *  `RangeError` for a model that carries none, and for an asset no ragdoll can be made of
- *  (`assertRagdollAsset`). */
+/** `ragdoll.make` and `model.ragdoll`: `root`'s ragdoll of `asset`, a compiled model's own
+ *  (`skeleton.ragdoll`) when none is given. Throws `RangeError` for a root that carries none or
+ *  holds no skeleton, and for an asset no ragdoll can be made of there (`checkRagdoll`'s first
+ *  problem). */
 export function makeRagdoll(
-  model: LoadedModel,
-  asset?: RagdollAsset,
+  root: Object3D,
+  asset?: RagdollAsset | null,
   options: RagdollOptions = {},
 ): Ragdoll {
-  const parts = asset ?? model.skeleton.ragdoll
+  const parts = asset ?? ownAsset(root)
   if (!parts)
-    throw new RangeError(
-      `Model ${model.name || model.record.manifestUrl} carries no ragdoll: give one (model.ragdoll(asset)).`,
-    )
-  return new RagdollHandle(model, parts, options.collision ?? { profile: 'Ragdoll' })
+    throw new RangeError(`${skeletonOf(root).label} carries no ragdoll: give one (its asset).`)
+  return new RagdollHandle(root, parts, options.collision ?? { profile: 'Ragdoll' })
 }

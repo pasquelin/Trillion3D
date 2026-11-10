@@ -10,7 +10,7 @@ import type {
   RagdollPart,
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { assertRagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
+import { refuseRagdollProblems } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 import {
   boundedControl,
   RAGDOLL_CONTROLS,
@@ -24,9 +24,11 @@ import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { bindAsset } from './ragdollBind.ts'
 import { partsOf, type PartControl } from './ragdollParts.ts'
 import { ReflexControl } from './ragdollReflexes.ts'
+import { skeletonOf } from './ragdollSkeleton.ts'
 import type {
   Ragdoll,
   RagdollEvent,
@@ -69,19 +71,15 @@ const TOLD: readonly (readonly [number, RagdollEvent])[] = [
   [RAGDOLL_STATUS.braced, 'braced'],
 ]
 
-/** Whether `model`'s skeleton has a bone of a rank. */
-export function hasBoneOf(model: LoadedModel) {
-  const ranks = new Set(model.skeleton.bones.map(({ index }) => index))
-  return (rank: number) => ranks.has(rank)
+/** `asset` bound to `root`'s skeleton (`bindAsset`), refused by its first problem there, copied
+ *  and frozen. */
+function frozenAsset(root: Object3D, asset: RagdollAsset): RagdollAsset {
+  const bound = bindAsset(asset, skeletonOf(root))
+  refuseRagdollProblems(bound.problems)
+  return Object.freeze({ parts: Object.freeze([...bound.asset.parts]) })
 }
 
-/** `asset` checked against `model`'s skeleton (`assertRagdollAsset`), copied and frozen. */
-function frozenAsset(model: LoadedModel, asset: RagdollAsset): RagdollAsset {
-  assertRagdollAsset(asset, hasBoneOf(model))
-  return Object.freeze({ parts: Object.freeze([...asset.parts]) })
-}
-
-/** A model's ragdoll (`Ragdoll`). */
+/** A ragdoll on a skeleton (`Ragdoll`). */
 export class RagdollHandle implements Ragdoll {
   #parts: readonly PartControl[]
   #asset: RagdollAsset
@@ -100,7 +98,7 @@ export class RagdollHandle implements Ragdoll {
   /** A recovery asked and not yet begun: its seconds. */
   _recover: number | null = null
   _disposed = false
-  /** The session that made it, the model's world scale it was made at, the status the simulation
+  /** The session that made it, its root's world scale it was made at, the status the simulation
    *  last told (`RAGDOLL_STATUS`), and whether the level of detail let it go. */
   _session: RagdollSessionLink | null = null
   _scale = 1
@@ -110,10 +108,10 @@ export class RagdollHandle implements Ragdoll {
    *  (`setAsset`, or after its module lost it) starts where they stand. */
   _shown = false
 
-  readonly model: LoadedModel
+  readonly model: Object3D
   /** What its parts are to the other bodies (`RagdollOptions.collision`). */
   readonly collision: CollisionOptions
-  constructor(model: LoadedModel, asset: RagdollAsset, collision: CollisionOptions) {
+  constructor(model: Object3D, asset: RagdollAsset, collision: CollisionOptions) {
     this.model = model
     this.collision = collision
     this.#asset = frozenAsset(model, asset)

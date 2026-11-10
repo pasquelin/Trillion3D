@@ -1,42 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { ragdoll } from '../../api/ragdollFamily.ts'
-import type { BrowserListOptions, BrowserSource } from '../../compiler/browserCompile.ts'
-import { families } from '../../session/host/families.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-
-/** What the compiler's fit was asked, and what it answers: the page's compiler stood in for by
- *  one that answers `fitted`, `run` then given back its own. */
-async function withCompiler(
-  fitted: (forced: readonly number[]) => RagdollAsset | null,
-  run: (
-    asked: { source: BrowserSource; job: BrowserListOptions; forced: number[] }[],
-  ) => Promise<void>,
-) {
-  const asked: { source: BrowserSource; job: BrowserListOptions; forced: number[] }[] = []
-  const held = families as unknown as Record<string, unknown>
-  const own = held.browserCompiler
-  const fitRagdollInPage = async (
-    source: BrowserSource,
-    job: BrowserListOptions,
-    forced: readonly number[],
-  ) => {
-    asked.push({ source, job, forced: [...forced] })
-    return { ragdoll: fitted(forced), files: new Map() }
-  }
-  held.browserCompiler = { load: async () => ({ fitRagdollInPage }) }
-  try {
-    await run(asked)
-  } finally {
-    held.browserCompiler = own
-  }
-}
-
-const source: BrowserSource = {
-  files: new Map([['body.gltf', new Uint8Array(1)]]),
-  main: 'body.gltf',
-}
+import { source, withCompiler } from './ragdollFit.fixture.ts'
 
 test('refit hands the compiler the sources and the job, and answers its fit, checked', async () => {
   const world = await ragdollWorld()
