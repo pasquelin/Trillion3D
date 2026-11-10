@@ -78,7 +78,8 @@ export const gridBytesPerTexel = (sequence: FrameSequence, { guide }: AnalysisFo
  *  the step, rounded up — what a frame reads without making a pair (`gridSizeOf`). */
 export const gridSideOf = (side: number, step: AnalysisStep) => ceilDiv(side, step)
 
-/** The grid of `step` render texels a side over `width × height` render texels (`gridSideOf`). */
+/** @internal The grid of `step` render texels a side over `width × height` render texels
+ *  (`gridSideOf`); read by `analysisGrid.test.ts`. */
 export const gridSizeOf = (width: number, height: number, step: AnalysisStep) =>
   [gridSideOf(width, step), gridSideOf(height, step)] as const
 
