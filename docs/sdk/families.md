@@ -32,6 +32,12 @@ Nine more, because geometry is **cut into pages** moved in and out of memory:
 | `batch`      | `transformPoints`, `composeMatrix4`, `frustumKeepsBox`       | many matrices at once                 | `batch.composeMatrix4(outputs, positions, quaternions, scales, 1000)`                                                                              |
 | `terrain`    | `create`                                                     | a landscape cut into components       | `await terrain.create(world, { components: [8, 8], grain: 256 })`, [Terrain](terrain.md#terrain)                                                   |
 
+A picture file's first row is its top. `loader.texture` and `loader.data` read it turned
+(`flipY`), as a page's geometry runs its coordinates up (v = 1 at the top): a normal map loaded
+with `loader.data` lines up with the colour map beside it. A glTF's pictures, whose coordinates
+run down (v = 0 at the top), are read as they are by the scene importer; `texture.data` reads its
+pixels' first row at v = 0.
+
 `metric.frame(world)` is never `null`: before the first frame it holds every metric key, totals
 (`cpuFrameMs`, `pageLoads`, `pageBytesRead`) at zero and every measure `null`.
 

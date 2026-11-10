@@ -7,7 +7,7 @@ import { loader } from './loaderFamily.ts'
 
 const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
 
-test('a bitmap and a data picture are the decoder’s own, with no canvas between', async (t) => {
+test('a bitmap and a data picture are the decoder’s own, with no canvas between, the data picture turned as a colour one', async (t) => {
   const asked: unknown[] = [],
     decoded: object[] = []
   const decode = async (_blob: Blob, options?: ImageBitmapOptions) => {
@@ -26,5 +26,10 @@ test('a bitmap and a data picture are the decoder’s own, with no canvas betwee
   const map = await loader.data('https://example.test/normal.png')
   assert.deepEqual(asked, [RAW, RAW])
   assert.equal(map.image, decoded[1], 'the bitmap itself, no pixels read back')
-  assert.deepEqual([map.colorSpace, map.flipY, map.premultiplyAlpha], ['linear', false, false])
+  assert.deepEqual([map.colorSpace, map.premultiplyAlpha], ['linear', false])
+  // A data picture lies on the coordinates as the colour picture of the same file does: a normal
+  // map loaded beside its colour map lines up with it.
+  const colour = await loader.texture('https://example.test/albedo.png')
+  assert.equal(map.flipY, colour.flipY, 'read turned alike')
+  assert.equal(map.flipY, true, 'a page geometry runs its coordinates up')
 })
