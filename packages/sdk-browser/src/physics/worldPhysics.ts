@@ -132,11 +132,12 @@ function linkPhysics(s: PhysicsState) {
   const hear = (node: Object3D) => s.water && s.carry.heard(node)
   s.root._link = physicsLink(s.root._link, {
     structure: (node) => (hear(node), s.session?.structure()),
+    entered: (node) => s.session?.entered(node),
     content: (node) => (hear(node), s.session?.content(node)),
     pose: (node) => (hear(node), s.session?.pose(node)),
     // A model's cook read again or let go of, as the scene is reconciled: at a frame asked now,
     // so a resting world lets its bodies go (and its rays through them) without another redraw.
-    collision: () => s.session && (s.session.structure(), s.invalidate()),
+    collision: (node) => s.session && (s.session.collision(node), s.invalidate()),
   })
 }
 

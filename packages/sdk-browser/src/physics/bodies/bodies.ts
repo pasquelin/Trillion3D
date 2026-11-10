@@ -9,6 +9,7 @@ import { TRIANGLE_BYTES, type PhysicsBudget } from '../../../../sdk-core/src/phy
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { holdsPush, takeHeldPush } from '../../../../sdk-core/src/physics/pushes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { reachOf, worldPoseOf } from './bodyFrame.ts'
 import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
@@ -206,31 +207,47 @@ function remakeBody(
 /**
  * Brings the bodies in line with the scene, once per frame that changed it: a body whose mesh
  * left the scene, whose `physics` was replaced or whose shape or matter changed (`stale`) is
- * removed; every mesh under the scene with physics and no body gets one. A request past a
- * budget is refused and handed to `refused`, the other bodies proceed.
+ * removed; a mesh under the scene with physics and no body gets one. Which meshes are read: every
+ * one of the scene where `arrived` is none — a session's first reconcile —, else those refused
+ * before, the stale ones and those that came into the scene since (`arrived`), as Unreal makes a
+ * component's physics state as it registers, never by a walk of the scene. A request past a
+ * budget is refused and handed to `refused`, the other bodies proceed; it is tried again at each
+ * reconcile while it stands in the scene (`waiting`).
  */
 function reconcileBodies(
   root: Object3D,
   slots: BodySlots,
-  retired: WeakSet<Bodied['physics']>,
+  held: { retired: WeakSet<Bodied['physics']>; waiting: Set<Object3D> },
   edit: { removeAt: (index: number) => void; add: (mesh: Bodied) => void },
-  stale: ReadonlySet<Object3D>,
+  changed: { stale: ReadonlySet<Object3D>; arrived?: readonly Object3D[] },
   refused: (error: unknown) => void,
 ) {
   const { meshes, physicsAt } = slots
+  const { retired, waiting } = held
+  const { stale, arrived } = changed
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i]
     if (mesh && (!mesh._link || mesh.physics !== physicsAt(i) || stale.has(mesh))) edit.removeAt(i)
   }
-  root.traverse((node) => {
-    if (!hasBody(node) || node.physics._host) return
-    if (retired.has(node.physics)) return
+  const add = (node: Object3D) => {
+    // One that holds its body, asks none or was taken out waits for nothing.
+    if (!hasBody(node) || node.physics._host || retired.has(node.physics))
+      return void waiting.delete(node)
     try {
       edit.add(node)
+      waiting.delete(node)
     } catch (error) {
+      waiting.add(node)
       refused(error)
     }
-  })
+  }
+  if (!arrived) return root.traverse(add)
+  for (const node of waiting)
+    if (hangsUnder(node, root)) add(node)
+    else waiting.delete(node)
+  // One refused already in this reconcile is not tried again.
+  for (const nodes of [stale, arrived])
+    for (const node of nodes) if (!waiting.has(node) && hangsUnder(node, root)) add(node)
 }
 
 /**
@@ -255,6 +272,8 @@ export function createPhysicsBodies(
   /** Bodies taken out: asleep decorative or refused ones, their mesh left where it came to rest,
    *  until their `physics` is set again. */
   const retired = new WeakSet<Bodied['physics']>()
+  /** Meshes in the scene whose body was refused, tried again at each reconcile, as they came. */
+  const waiting = new Set<Object3D>()
   const claims = createBodyClaims(writer, { slots, ledger, softMaps }, host, state)
   const { claim, release, removeAt } = claims
   const add = createBodyAdder(writer, root, step, { ledger, softMaps, claims })
@@ -287,9 +306,13 @@ export function createPhysicsBodies(
       removeAt(index)
       if (p) retired.add(p)
     },
-    /** The bodies in line with the scene (`reconcileBodies`). */
-    reconcile: (stale: ReadonlySet<Object3D>, refused: (error: unknown) => void) =>
-      reconcileBodies(root, slots, retired, edit, stale, refused),
+    /** The bodies in line with the scene (`reconcileBodies`): `arrived`, the nodes that came into
+     *  it since the last reconcile, none for a read of the whole scene. */
+    reconcile: (
+      stale: ReadonlySet<Object3D>,
+      refused: (error: unknown) => void,
+      arrived?: readonly Object3D[],
+    ) => reconcileBodies(root, slots, { retired, waiting }, edit, { stale, arrived }, refused),
     /** Every body the world holds, removed (physics turned off or the world disposed). */
     clear() {
       for (let i = 0; i < meshes.length; i++) removeAt(i)

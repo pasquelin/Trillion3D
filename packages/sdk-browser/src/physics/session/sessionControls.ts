@@ -1,5 +1,6 @@
 import type { WaterSpec } from '../../../../sdk-core/src/fluids/buoyancy.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { hasBody } from '../bodies/bodied.ts'
 import { followNode } from '../followNode.ts'
 import type { SessionParts } from './sessionParts.ts'
@@ -50,8 +51,18 @@ export function createSessionControls(c: SessionParts) {
     /** Simulated seconds the water's waves have run at the time the last frame drew: the
      *  waves buoyancy met there. */
     waterTime: () => clock.since(s.waterAt),
-    /** The scene's tree changed: bodies are reconciled before the next frame. */
+    /** The scene's tree changed, or what joins its bodies: they are reconciled before the next frame. */
     structure: () => void (s.dirty = true),
+    /** `node` came into the scene: a mesh with physics or a model is read at the next reconcile. */
+    entered(node: Object3D) {
+      if (hasBody(node) || isLoadedModel(node)) c.arrived?.push(node)
+    },
+    /** A model's `collision` changed (its cook taken or let go of) or its ragdoll's: it is read
+     *  again, with the scene's bodies, before the next frame. */
+    collision(node: Object3D) {
+      c.arrived?.push(node)
+      s.dirty = true
+    },
     /** A mesh's geometry, material or `physics` changed: not a soft body drawn where it is. */
     content(node: Object3D) {
       if (drawnBySoft(node)) return

@@ -22,6 +22,10 @@ export function physicsLink(
       link?.structure(node)
       physics.structure(node)
     },
+    entered(node) {
+      link?.entered?.(node)
+      physics.entered?.(node)
+    },
     content(node) {
       link?.content(node)
       physics.content(node)

@@ -6,15 +6,19 @@ import { viewWorld } from '../view.ts'
 import type { SessionParts } from './sessionParts.ts'
 import { ragdollSessions } from './ragdollHook.ts'
 
-/** The scene's tree or its bodies changed: they are reconciled, with the joints and vehicles. */
+/** The scene's tree or its bodies changed: they are reconciled, with the joints and vehicles —
+ *  the whole scene read at the session's first, the nodes that came into it since after. */
 function reconcileBodies(c: SessionParts) {
-  c.bodies.reconcile(c.stale, (error) => c.failed(error as EngineError))
+  const { arrived } = c
+  c.bodies.reconcile(c.stale, (error) => c.failed(error as EngineError), arrived)
   c.joints.reconcile(c.wanted.joints)
   c.vehicles.reconcile(c.wanted.vehicles)
   c.ragdolls ??= ragdollSessions.make?.(c) ?? null
   c.ragdolls?.reconcile()
-  c.tiles.scan(c.root)
+  c.tiles.scan(c.root, arrived)
   c.stale.clear()
+  if (arrived) arrived.length = 0
+  else c.arrived = []
   c.s.dirty = false
   c.stats.bodies = c.bodies.count.bodies
 }
