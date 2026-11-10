@@ -69,13 +69,16 @@ const QUARTER = [
 /** A coat, its map on the first UV set; an anisotropy strength where a test writes one. */
 const record = {
   lobes: [0, 0, 1, 0.5],
-  coatNormalScale: [1, 1],
+  coatNormalScale: [1, 1, 1],
   channels: 0,
   law: 0,
   sheen: [0, 0, 0, 0],
   maps: [0, 0, 0, COAT_SLOT, 0, 0, 0],
   specular: -1,
 }
+/** The coat map's texel: it leans toward its own +u, (0.6, 0, 0.8) stored as unsigned. */
+const TOWARD_U = [0.8, 0.5, 0.9, 1]
+let coatTexel = TOWARD_U
 const probe = wgslBlock('coatFrameProbe', [PHYSICAL_RESOLVE_WGSL, COTANGENT_FRAME_WGSL], '')
 const { physicalValues } = shaderRun<{
   physicalValues: (...args: unknown[]) => { coatN: number[] }
@@ -87,8 +90,7 @@ const { physicalValues } = shaderRun<{
   uni: { clearCoatNormal: 1 },
   ROUGHNESS_FLOOR: 0.045,
   HAS_SAMPLING: true,
-  // The coat map's texel leans toward its own +u: (0.6, 0, 0.8) stored as unsigned.
-  dataSample: () => [0.8, 0.5, 0.9, 1],
+  dataSample: () => coatTexel,
   dataSlot: (slot: number) => ({ sampling: slot === COAT_SLOT ? SAMPLE_TRANSFORMED : 0 }),
   dataUvTransform: () => QUARTER,
 })
@@ -110,5 +112,33 @@ test('a clear coat map turned a quarter bends the coat toward its own +u, on sto
     coatN.forEach((x, i) =>
       assert.ok(Math.abs(x - [0, -0.6, 0.8][i]!) < 1e-9, `stored ${stored}, ${strength}: ${coatN}`),
     )
+  }
+})
+
+test('the clear coat map takes the second factor of the frame it is bent in, as the base map does', () => {
+  // The texel leans toward its own +v, (0, 0.6, 0.8): turning the second factor of the frame the
+  // coat is bent in mirrors its lean, turning the other frame's changes nothing.
+  const floor = { T: [1, 0, 0], B: [0, -1, 0] }
+  const up = [0, 0, 1]
+  coatTexel = [0.5, 0.8, 0.9, 1]
+  record.lobes[0] = 0
+  const coatOf = (stored: boolean, scales: number[]) => {
+    record.coatNormalScale = scales
+    return physicalValues(up, up, [0, 1, 0], [1, 0, 0], -1, 1, floor, stored).coatN
+  }
+  const near = (a: number[], b: number[], what: string) =>
+    a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9, `${what}: ${a} against ${b}`))
+  try {
+    for (const stored of [true, false]) {
+      const [x, y, z] = coatOf(stored, [1, 1, 1])
+      assert.ok(Math.hypot(x!, y!) > 0.5, 'the coat leans')
+      const own = stored ? [1, 1, -1] : [1, -1, 1]
+      const other = stored ? [1, -1, 1] : [1, 1, -1]
+      near(coatOf(stored, own), [-x!, -y!, z!], `stored ${stored}: its own factor turned`)
+      near(coatOf(stored, other), [x!, y!, z!], `stored ${stored}: the other frame's turned`)
+    }
+  } finally {
+    coatTexel = TOWARD_U
+    record.coatNormalScale = [1, 1, 1]
   }
 })

@@ -38,7 +38,10 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // measure (the facing test) multiplies by (the line's width counts image pixels, whatever the size drawn at), and the function the fragment entries scale their pixel back by (`sceneVsOut`): both (declared once, with the interpolants' structure) leave
 // the text's results as they were at the ratio 1 every other pass holds.
 // The paint-order word (`ordered`, `ORDER_WORD`) widens the interpolants' `words` only in the programs that sort their layers per pixel: the vertex stage pinned here is not one, so its text is the one the translucent layers drawn smaller took.
-const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef'
+// Retaken (with the module) when the lobe extension came to hold the coat normal's second scale per
+// frame (`PhysicalInfo.coatNormalScale`, three scales, the graph's law zero in `physicalAt`): the
+// text changed there and nowhere else, the old digests coming back with those edits undone.
+const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d'
 // Retaken when the blend module took that vertex, the per-material responsiveness it writes for
 // the temporal pass where its material asks one, and the stored tangents' frame in a
 // module of its own (`tangentFrameWgsl.ts`) for the normal map and the lobes both, and then the
@@ -163,7 +166,9 @@ const VERTEX = '9bc6f3a6dc146defb56487ed3f863113a22de3b2c8ec9056205f76da68b5b3ef
 // (`uvCotangentFrame`): the same operations.
 // Retaken when a rect light came to read its barn doors (`rectBarnDoorsWgsl.ts`) and the classic
 // filter its sharpen (`pcfWgsl.ts`): flat or zero-length doors take the old path.
-const BLEND = 'ae0257cf71557546e862049698d311b80794dafd1ac72238b074ab4c6e832b6f'
+// Retaken when the coat normal map came to take the second scale of the frame it is bent in
+// (`physicalValues`, `select(...,stored)`) and the record its three scales (see `VERTEX`).
+const BLEND = '1f8c4e9449cdd288dfc6de37fd62a11a4effbcf1fe4b75e2b8fc0b5a6ae69feb'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

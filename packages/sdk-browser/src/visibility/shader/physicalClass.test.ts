@@ -81,7 +81,7 @@ test('the tangent of a graph’s anisotropy is carried whole to the world and ke
     {
       physicalRecord: {
         lobes: [0.5, 0, 0, 0],
-        coatNormalScale: [1, 1],
+        coatNormalScale: [1, 1, 1],
         channels: 0,
         law: 1,
         sheen: [0, 0, 0, 0],

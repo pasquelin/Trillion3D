@@ -11,7 +11,7 @@ import { Vector2 } from '../../../../../sdk-core/src/world/math/vector2.ts'
 import { decodePng } from '../../../../../sdk-node/src/image/png.mts'
 import { preparedMaterials } from '../../../scene/host/prepared/materials.ts'
 import { entry } from '../../../api/materialApi.fixture.ts'
-import { frameNormalScaleY } from '../../../visibility/frameNormal.ts'
+import { frameCoatNormalScaleY, frameNormalScaleY } from '../../../visibility/frameNormal.ts'
 import { hostSurface } from '../../world/materials/surface.ts'
 import type { GltfDocument } from './document.ts'
 import { accessorValues, asFloats, readGlb } from './glb.fixture.ts'
@@ -143,12 +143,16 @@ test('a normal map is written in the frame a reader bends it in: read back by th
       frameNormalScaleY(page, tangents),
       `material ${rank >> 1}, ${tangents ? 'vertex tangents' : 'a rebuilt frame'}`,
     )
-    if (m !== coated || tangents) continue
-    // The clear coat's record holds one second factor (`relief`), the rebuilt frame's.
+    if (m !== coated) continue
+    // The clear coat's map takes its second factor per frame, as the base map does (`relief`).
     const coat = made.extensions.KHR_materials_clearcoat.clearcoatNormalTexture
     const coatSign = greenSign(json, bin, coat, m.clearcoatNormalMap as Texture)
     assert.equal(back.clearcoatNormalScale![0], page.clearcoatNormalScale![0])
-    assert.equal(back.clearcoatNormalScale![1] * coatSign, page.clearcoatNormalScale![1])
+    assert.equal(
+      frameCoatNormalScaleY(back, tangents) * coatSign,
+      frameCoatNormalScaleY(page, tangents),
+      `the clear coat, ${tangents ? 'vertex tangents' : 'a rebuilt frame'}`,
+    )
   }
   assert.deepEqual(turned, [true, false, false, true, true, false])
 })
