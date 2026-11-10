@@ -239,3 +239,46 @@ test('a geometry no mesh draws any more leaves the dynamic path once quiet, its 
   assert.equal(drawn.plane.usage, 'static', 'said static')
   assert.deepEqual(world.rereads, ['sheet'], 'told once: a world reads again what it holds')
 })
+
+// A world disposed stops the rest of what it turned, a read of it in flight or not: on a fixed time
+// step its clock stands still, and a timer left armed would step it a window after another, holding
+// the world for ever; the read landing after it wakes nothing (#1286).
+test('a world disposed stops its rest: no timer outlives it, nothing of it rests', async (t) => {
+  const world = dynamicOn(t)
+  const drawn = sheet(world)
+  await drawn.read()
+  await world.frame()
+  drawn.rewrite(0.1)
+  await drawn.read()
+  await world.frame()
+  drawn.rewrite(0.2)
+  // Turned, its first resource cut while windows pass: its rest waits on it, its landing watched.
+  const cutting = drawn.read()
+  await Promise.resolve()
+  await world.rest(3 * QUIET_MS, true, true)
+  world.dynamic.dispose()
+  const armed = t.mock.method(globalThis, 'setTimeout')
+  await world.idle(10 * QUIET_MS)
+  await cutting
+  await world.idle(10 * QUIET_MS)
+  assert.equal(armed.mock.callCount(), 0, 'no timer armed after its world')
+  assert.deepEqual(world.rereads, [], 'nothing rests on a dead world')
+})
+
+// A turn whose rest is reached once its world is gone — the family answering after the dispose —
+// arms nothing.
+test('a turn reaching its rest after its world is disposed arms nothing', async (t) => {
+  const world = dynamicOn(t)
+  const drawn = sheet(world)
+  await drawn.read()
+  await world.frame()
+  drawn.rewrite(0.1)
+  await drawn.read()
+  await world.frame()
+  drawn.rewrite(0.2)
+  assert.ok(world.dynamic.wants(drawn.mesh), 'turned: handed to its rest once the family answers')
+  world.dynamic.dispose()
+  const armed = t.mock.method(globalThis, 'setTimeout')
+  await world.idle(10 * QUIET_MS)
+  assert.equal(armed.mock.callCount(), 0, 'no timer armed after its world')
+})

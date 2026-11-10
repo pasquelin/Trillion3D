@@ -65,6 +65,7 @@ export function createWorldDynamic(
     reaching: new Set(),
     clock,
     disposed: false,
+    stop: undefined,
   }
   return {
     wants: (mesh: Mesh) => wants(state, mesh),
@@ -88,9 +89,11 @@ export function createWorldDynamic(
      *  pass `budget` bytes as `uploads` weighs them; one the session does not draw yet waits.
      *  Returns the bytes sent. Nothing is allocated. */
     upload: (budget: number, uploads: VertexUploads) => upload(state, budget, uploads),
-    /** The world is gone: no resource is made for it any more (`make`). */
+    /** The world is gone: no resource is made for it any more (`make`), and the rest of what it
+     *  turned stops — no timer outlives it (`dynamicSettle.ts`). */
     dispose() {
       state.disposed = true
+      state.stop?.()
     },
   }
 }
@@ -119,6 +122,9 @@ export type DynamicState = {
   clock: (() => number) | undefined
   /** The world is gone (`createWorldDynamic.dispose`). */
   disposed: boolean
+  /** Stops the rest of what the world turned, set by that rest once it has one: the core never
+   *  imports its family (`dynamicSettle.ts`). */
+  stop: (() => void) | undefined
 }
 
 const dynamicOf = (cut: Cut) => cut.dynamic!
