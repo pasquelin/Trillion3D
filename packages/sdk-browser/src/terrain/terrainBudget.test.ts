@@ -94,10 +94,9 @@ test('a terrain loading within the budget shows each component once it is whole,
       // A collision in the scene is whole: its last row of heights read.
       const field = held?.collider?.parent && held.collider.physics!.shape
       if (field && field.type === 'heightField')
-        assert.deepEqual(
-          [...field.heights.slice(32 * 33)],
-          [...terrain.readHeights({ x: held.x * 32, z: held.z * 32 + 32, width: 33, depth: 1 })],
-        )
+        assert.deepEqual(Array.from(field.heights).slice(32 * 33), [
+          ...terrain.readHeights({ x: held.x * 32, z: held.z * 32 + 32, width: 33, depth: 1 }),
+        ])
     }
   } while (state.pending && frames < 1000)
   assert.ok(spent.every((ms) => ms <= 2))
