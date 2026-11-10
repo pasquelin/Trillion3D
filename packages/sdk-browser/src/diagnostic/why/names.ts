@@ -262,6 +262,7 @@ export const WHY_CAUSES = [
   'reflectionDrawn',
   'reflectionChanged',
   'customDepthMoved',
+  'mirrorJitterMoved',
   'shadowSettings',
   'shadowOrigin',
   'captureAccumulation',
