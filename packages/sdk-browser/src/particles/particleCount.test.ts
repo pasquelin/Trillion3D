@@ -1,0 +1,151 @@
+// The live particles a page counts (`ParticleHandle.alive`, `gpu/poolCount.ts`): a counted pool is
+// counted after the image's steps, one dispatch over its window into its word, cleared ahead of the
+// pass and copied for the processor after it, read once the image is submitted; a pool nobody
+// counts costs no dispatch; a count taken before a restart is dropped.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { setImmediate as tick } from 'node:timers/promises'
+import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { writtenBytes } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { ParticleEmitter } from '../../../sdk-core/src/fluids/emitter.ts'
+import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
+import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
+import { STEP } from './gpu/stepLayout.ts'
+import { createParticleSet } from './emitterSet.ts'
+import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
+
+/** Two pools stepping on the fake device, the first counted, their pipelines landed. */
+async function counting() {
+  const gpu = fakeDevice()
+  const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
+  const pools = [0, 1].map((seed) => new ParticleEmitter({ capacity: 64, rate: 60, seed }).pool)
+  pools[0].counted = true
+  const frame = () => {
+    for (const pool of pools) pool.advance(1 / 60)
+    const [commands, passes] = [gpu.commands.length, gpu.computePasses.length]
+    const dispatches = particles.run(pools, gpu.device.createCommandEncoder())
+    const entries = gpu.computePasses
+      .slice(passes)
+      .flatMap(({ commands: taken }) =>
+        taken.flatMap(([name, [x]]) =>
+          name === 'setPipeline' ? [(x as { entryPoint: string }).entryPoint] : [],
+        ),
+      )
+    const windows = gpu.computePasses
+      .slice(passes)
+      .flatMap(({ commands: taken }) => taken)
+      .filter(([name]) => name === 'dispatchWorkgroupsIndirect').length
+    return { commands: gpu.commands.slice(commands), entries, dispatches, windows }
+  }
+  for (let i = 0; i < 4; i++, await tick()) frame()
+  return { gpu, particles, pools, frame }
+}
+
+/** The staging buffer the counts are copied into, its words as the GPU would leave them. */
+const stagingOf = (gpu: ReturnType<typeof fakeDevice>) =>
+  gpu.buffers.find(({ usage, label }) => usage & 1 && label?.endsWith('counts'))!
+
+test('WebGPU: a counted pool is counted after the image’s steps, cleared ahead and copied after the pass', async () => {
+  const { gpu, frame } = await counting()
+  const { commands, entries, dispatches, windows } = frame()
+  assert.deepEqual(
+    commands.filter((name) => name !== 'finish'),
+    ['clear', `compute ${PARTICLES_PASS}`, 'copy'],
+  )
+  assert.deepEqual(
+    [dispatches, windows],
+    [7, 3],
+    'two pools’ three, and one count over the counted window',
+  )
+  assert.deepEqual(entries, ['main', 'emit', 'bound', 'count'], 'one count, after the steps')
+  const steps = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).at(-1)!
+  const words = new Uint32Array(writtenBytes(steps).slice().buffer)
+  assert.equal(words[STEP.at.tally], 0, 'the counted pool’s word, its first')
+})
+
+test('WebGPU: two counted pools have a word each, in their own steps’ words', async () => {
+  const { gpu, pools, frame } = await counting()
+  pools[1].counted = true
+  assert.deepEqual(frame().entries, ['main', 'emit', 'bound', 'count'])
+  const steps = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps')).at(-1)!
+  const words = new Uint32Array(writtenBytes(steps).slice().buffer)
+  assert.deepEqual([words[STEP.at.tally], words[64 + STEP.at.tally]], [0, 1])
+})
+
+test('WebGPU: the count comes back once the image is submitted; one taken before a restart is dropped', async () => {
+  const { gpu, particles, pools, frame } = await counting()
+  frame()
+  new Uint32Array(stagingOf(gpu).data.buffer)[0] = 42
+  particles.submitted()
+  for (let i = 0; i < 3; i++) await tick()
+  assert.deepEqual(
+    pools.map(({ alive }) => alive),
+    [42, 0],
+    'read back; the other counts nothing',
+  )
+  frame()
+  new Uint32Array(stagingOf(gpu).data.buffer)[0] = 7
+  pools[0].restart()
+  particles.submitted()
+  for (let i = 0; i < 3; i++) await tick()
+  assert.equal(pools[0].alive, 42, 'a count of before the restart is no one’s')
+  frame()
+  assert.equal(pools[0].alive, 0, 'its window emptied: none alive')
+})
+
+test('WebGPU: an effect made past its culling distance is culled before its first step', async () => {
+  const gpu = fakeDevice()
+  const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
+  const near = new ParticleEmitter({ capacity: 8, rate: 60 }).pool,
+    far = new ParticleEmitter({ capacity: 8, rate: 60, cull: { distance: 10 } }).pool
+  const seen = {
+    viewProj: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    eye: [0, 0, 50],
+    time: 0,
+  }
+  for (let i = 0; i < 3; i++, await tick())
+    particles.run([near], gpu.device.createCommandEncoder(), seen)
+  near.advance(1 / 60)
+  far.advance(1 / 60)
+  assert.equal(
+    particles.run([near, far], gpu.device.createCommandEncoder(), seen),
+    3,
+    'the near one alone',
+  )
+  assert.deepEqual([far.culled, far.moving], [true, false])
+})
+
+test('WebGPU: a count in flight is read back whatever the images without a count did meanwhile', async () => {
+  const { gpu, particles, pools, frame } = await counting()
+  frame()
+  new Uint32Array(stagingOf(gpu).data.buffer)[0] = 42
+  pools[0].counted = false
+  for (let i = 0; i < 5; i++) frame()
+  particles.submitted()
+  for (let i = 0; i < 3; i++) await tick()
+  assert.equal(pools[0].alive, 42)
+})
+
+test('a pool nobody counts costs no dispatch, no clear and no copy', async () => {
+  const { pools, frame } = await counting()
+  pools[0].counted = false
+  const { commands, entries } = frame()
+  assert.deepEqual(entries, ['main', 'emit', 'bound'])
+  assert.deepEqual(
+    commands.filter((name) => name !== 'finish'),
+    [`compute ${PARTICLES_PASS}`],
+  )
+})
+
+test('reading a handle’s live particles counts its pool from then on', () => {
+  const pools: ParticlePool[] = []
+  const set = createParticleSet(pools, {
+    beforeFrame: () => () => {},
+    onFrame: () => () => {},
+    invalidate: () => {},
+  })
+  const handle = set.add({ capacity: 8 })
+  assert.equal(pools[0].counted, false)
+  pools[0].alive = 5
+  assert.deepEqual([handle.alive, pools[0].counted], [5, true])
+})

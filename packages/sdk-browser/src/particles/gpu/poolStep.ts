@@ -24,9 +24,9 @@ export type ParticleStep = {
 }
 
 /** What the renderer keeps of a pool's ring between steps: its next slot and birth number, the
- *  seconds stepped, the rate's fraction owed and the share of the rate it spawns (1 but where the
- *  renderer scales it), the restarts it was emptied at, and where the emitter stood at the last
- *  step. */
+ *  seconds stepped, the rate's fraction owed and the share of the rate it spawns (none while the
+ *  view culls it, `poolCull.ts`), the restarts it was emptied at, the world's time the view last
+ *  saw it, and where the emitter stood at the last step. */
 export type PoolRing = {
   cursor: number
   born: number
@@ -34,6 +34,7 @@ export type PoolRing = {
   owed: number
   share: number
   restarts: number
+  seen: number
   readonly last: Float64Array
 }
 
@@ -45,6 +46,7 @@ export const ringOf = (pool: ParticlePool): PoolRing => ({
   owed: 0,
   share: 1,
   restarts: pool.restarts,
+  seen: -Infinity,
   last: Float64Array.from(pool.origin),
 })
 

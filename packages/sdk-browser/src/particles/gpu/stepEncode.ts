@@ -35,13 +35,12 @@ export function clearStepped(stepped: SteppedPools) {
 }
 
 /** Every round of `stepped`'s steps in `computing` — the pools' windows under their sets' `main`,
- *  their births under `emit`, their bounds under `bound`, each group at its step's slot —, closed
- *  by `end`. Returns the dispatches encoded. */
+ *  their births under `emit`, their bounds under `bound`, each group at its step's slot. Returns the
+ *  dispatches encoded. */
 export function encodeSteps(
   computing: GPUComputePassEncoder,
   bound: GPUComputePipeline,
   stepped: SteppedPools,
-  end: () => void,
 ) {
   const { states, sets, firsts, counts, births, offsets } = stepped
   let dispatches = 0,
@@ -75,6 +74,5 @@ export function encodeSteps(
       dispatches++
     }
   }
-  end()
   return dispatches
 }

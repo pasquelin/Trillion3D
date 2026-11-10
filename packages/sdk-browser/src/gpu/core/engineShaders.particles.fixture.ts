@@ -1,7 +1,7 @@
 // Every particle program the engine can compile, by name: the step of each shape and of each force
-// alone, of every module at once, with and without subgroups; `bound`; the draw of each look, cut at
-// a view's plane or not. The shader checks read them all (`engineShaders.fixture.ts`).
-import { boundWgsl, stepWgsl } from '../../particles/gpu/stepWgsl.ts'
+// alone, of every module at once, with and without subgroups; `bound`; `count`; the draw of each
+// look, cut at a view's plane or not. The shader checks read them all (`engineShaders.fixture.ts`).
+import { boundWgsl, countWgsl, stepWgsl } from '../../particles/gpu/stepWgsl.ts'
 import { particleDrawShader } from '../../particles/gpu/particlesWgsl.ts'
 import type { DrawModules, StepModules } from '../../particles/gpu/moduleSet.ts'
 import type { ShapeKind } from '../../particles/gpu/spawnWgsl.ts'
@@ -33,6 +33,7 @@ export const PARTICLE_SHADERS: Record<string, string> = {
   PARTICLE_STEP_SUBGROUPS: stepWgsl(true, EVERY),
   PARTICLE_BOUND: boundWgsl(false),
   PARTICLE_BOUND_SUBGROUPS: boundWgsl(true),
+  PARTICLE_COUNT: countWgsl(),
   PARTICLE_DRAW: particleDrawShader(PLAIN_LOOK),
   PARTICLE_DRAW_RATE: particleDrawShader({ ...PLAIN_LOOK, spin: 'rate' }),
   PARTICLE_DRAW_CURVES: particleDrawShader(EVERY_LOOK),

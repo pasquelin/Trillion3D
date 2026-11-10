@@ -28,6 +28,11 @@ export type PoolState = DrawState & {
   group?: GPUBindGroup
   bounds?: GPUBindGroup
   generation: number
+  /** The count's group (`poolCount.ts`), the counts' words and the step slots' generation it was
+   *  made on. */
+  counter?: GPUBindGroup
+  counterOf?: GPUBuffer
+  counterAt?: number
   /** A mesh shape's triangles, and the shape they were made from. */
   mesh?: GPUBuffer
   meshOf?: ParticleMeshShape

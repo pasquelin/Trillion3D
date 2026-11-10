@@ -137,6 +137,34 @@ const FORCES: Fields = {
     radius: number('sphere: its radius.', 1, 0),
     invert: flag('Dies outside it instead.'),
   }),
+  cull: object(
+    'When the effect is culled (Niagara’s scalability): past a distance, or out of the view.',
+    {
+      distance: {
+        type: 'number',
+        exclusiveMinimum: 0,
+        description: 'Metres from the eye past which it is culled; none, never.',
+      },
+      radius: {
+        type: 'number',
+        exclusiveMinimum: 0,
+        description:
+          'Metres about the emitter its particles stay within, the sphere tested against the view; none, never culled by the view.',
+      },
+      outsideView: number(
+        'Seconds of the world its sphere stays out of the view before it is culled.',
+        1,
+        0,
+      ),
+      reaction: {
+        type: 'string',
+        enum: ['asleepAndClear', 'asleep', 'pause'],
+        default: 'asleepAndClear',
+        description:
+          'asleepAndClear: cleared, nothing born, started again with its warm-up once it passes; asleep: nothing born, its particles living out; pause: held as it stands, drawn.',
+      },
+    },
+  ),
 }
 
 /** Every field of `ParticleEmitterSpec`: the pool's, the spawn's, and each module's. */

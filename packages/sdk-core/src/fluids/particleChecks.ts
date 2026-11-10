@@ -133,6 +133,18 @@ function checkForces({ drag, wind, curlNoise, attractor, vortex, killVolume }: P
   )
 }
 
+/** A culling: a positive distance and radius, a time of 0 or more, a reaction it names. */
+function checkCull(cull: ParticleSpawn['cull']) {
+  need(
+    atLeast(cull?.distance, 0, true) &&
+      atLeast(cull?.radius, 0, true) &&
+      atLeast(cull?.outsideView, 0) &&
+      [undefined, 'asleepAndClear', 'asleep', 'pause'].includes(cull?.reaction),
+    'PARTICLE_CULL',
+    'a distance and a radius above 0, a time of 0 or more, a reaction asleepAndClear, asleep or pause',
+  )
+}
+
 /** Checks every module of `spawn`, the place and the look; throws the first refused, by name. */
 export function checkModules(spawn: ParticleSpawn) {
   const { origin, orientation: q, acceleration, color, fade } = spawn
@@ -166,4 +178,5 @@ export function checkModules(spawn: ParticleSpawn) {
   ])
     checkCurve(curve)
   checkForces(spawn)
+  checkCull(spawn.cull)
 }

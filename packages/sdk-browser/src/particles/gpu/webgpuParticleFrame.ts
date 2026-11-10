@@ -14,9 +14,13 @@ import { holdoutOn, holdoutPassOn } from '../../frame/prepare/alphaHoldout.ts'
 /** True while one of the world's pools moves: the image changes, and is not held. */
 export const particlesMoved = (rt: WebgpuPagesRuntime) => anyMoving(rt.context.particles)
 
+/** What the step culls the pools against (`SeenView`), rewritten at each image. */
+const seen = { viewProj, eye: [0, 0, 0] as ArrayLike<number>, time: 0 }
+
 /** The world's pools on this image, stepped in the image's command buffer ahead of its
  *  transparent stage, which draws them into the translucency target (#755, `drawParticles`), once
- *  a frame whatever the views drawn. */
+ *  a frame whatever the views drawn; culled against the main view, its eye and the world's clock
+ *  (`../../materials/graph/clocks.ts`, which a pause holds). */
 export function encodeParticles(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -28,7 +32,10 @@ export function encodeParticles(
   // One step a frame, the main view's: a view drawn beside it draws the pools as they stand. The
   // step was made at the frame's entry (`askParticles`).
   if (rt.views.active !== rt.views.main || !rt.gpu.particles) return
-  rt.run.gpuComputeDispatches += rt.gpu.particles.run(pools, encoder)
+  const camera = rt.run.gate.cam
+  seen.eye = camera.eye
+  seen.time = rt.run.graphClocks.time
+  rt.run.gpuComputeDispatches += rt.gpu.particles.run(pools, encoder, seen)
 }
 
 /** At a frame's entry (`../../frame/loop/framePipelines.ts`): the world's pools' step, made by the
