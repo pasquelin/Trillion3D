@@ -20,8 +20,11 @@ function stepping(spec: ParticleEmitterSpec) {
     ring = ringOf(pool),
     step: ParticleStep = { first: 0, count: 0, dt: 0, born: 0, clock: 0, from: new Float64Array(3) }
   const planned = { taken: 0, emptied: false }
-  const image = (seconds = 0, share = 1) => {
+  /** An image `seconds` after the last: the pool's frame hook, then the page's (`move`), then its
+   *  steps. */
+  const image = (seconds = 0, share = 1, move?: () => void) => {
     pool.advance(seconds)
+    move?.()
     restarted(pool, ring)
     ring.share = share
     const steps: { at: string; dt: number; clock: number; from: number[] }[] = []
@@ -73,9 +76,9 @@ test('an image’s step clamps its time and consumes it; an idle pool takes none
 
 test('a step remembers where the emitter stood: a move spreads the next births from there', () => {
   const { emitter, pool, image } = stepping({ capacity: 8, origin: [1, 2, 3] })
-  emitter.update({ origin: [4, 2, 3] })
   pool.birth(2)
-  assert.deepEqual(image(0.01)[0].from, [1, 2, 3])
+  const moved = image(0.01, 1, () => emitter.update({ origin: [4, 2, 3] }))
+  assert.deepEqual(moved[0].from, [1, 2, 3], 'from where it stood at the frame before')
   pool.birth(1)
   assert.deepEqual(image(0.01)[0].from, [4, 2, 3], 'from the place it was moved to on')
 })

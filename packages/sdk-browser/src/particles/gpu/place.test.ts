@@ -22,17 +22,18 @@ const still = (spec: Partial<ParticleEmitterSpec>) =>
 test('a world-space emitter moved between two images spreads their births along the way, then leaves them', () => {
   const emitter = still({})
   const run = stepRun(emitter.pool)
+  // The world's frame, then the page's hook moving the emitter.
+  emitter.pool.advance(1 / 60)
   emitter.update({ origin: [4, 0, 0] })
   emitter.burst(4)
-  emitter.pool.advance(1 / 60)
   run.step()
   // Born at a quarter, half, three quarters and the whole of the way from 0 to 4.
   assert.deepEqual(
     run.particles.slice(0, 4).map((p) => p.position[0]),
     [1, 2, 3, 4],
   )
-  emitter.update({ origin: [100, 0, 0] })
   emitter.pool.advance(1 / 60)
+  emitter.update({ origin: [100, 0, 0] })
   run.step()
   assert.deepEqual(
     run.particles.slice(0, 4).map((p) => p.position[0]),
@@ -54,12 +55,12 @@ test('the emitter’s turn turns its shape and its cone; a newborn inherits its 
   const [p] = run.particles
   assert.ok(near(p.position[0], 0) && near(p.position[2], -1), `${p.position}`)
   assert.ok(near(p.velocity[0], 0) && near(p.velocity[2], -2), `${p.velocity}`)
-  // Moved 0.5 m in a step of 1/50 s: 25 m/s, of which a newborn takes a fifth.
+  // Moved 0.5 m in a frame of 1/50 s: 25 m/s, of which a newborn takes a fifth.
   const moving = still({ inheritVelocity: 0.2 })
   const runMoving = stepRun(moving.pool)
+  moving.pool.advance(1 / 50)
   moving.update({ origin: [0, 0.5, 0] })
   moving.burst(1)
-  moving.pool.advance(1 / 50)
   runMoving.step()
   assert.ok(near(runMoving.particles[0].velocity[1], 5, 1e-4), `${runMoving.particles[0].velocity}`)
 })
