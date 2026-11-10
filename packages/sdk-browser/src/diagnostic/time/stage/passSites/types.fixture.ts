@@ -10,6 +10,7 @@ import {
   functionOf,
   heldValue,
   holderOf,
+  isJoinedCall,
   isMethod,
   joinedPart,
   MAX_DEPTH,
@@ -183,8 +184,7 @@ export function ownerOf(tree: Tree, fn: ts.SignatureDeclaration): string | undef
 export function literalType(tree: Tree, node: ts.Expression): string | undefined {
   const at = node.parent
   if (ts.isAsExpression(at) || ts.isSatisfiesExpression(at)) return at.type.getText()
-  if (ts.isParenthesizedExpression(at) || (ts.isCallExpression(at) && joinedPart(at)))
-    return literalType(tree, at)
+  if (ts.isParenthesizedExpression(at) || isJoinedCall(at)) return literalType(tree, at)
   if (ts.isVariableDeclaration(at)) return at.type?.getText() ?? returnedName(at)
   if (ts.isBinaryExpression(at) && at.right === node) return declaredType(tree, at.left)
   if (ts.isPropertyAssignment(at) && ts.isObjectLiteralExpression(at.parent)) {
