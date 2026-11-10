@@ -43,9 +43,11 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
    along it (first to ninety-ninth percentile); its cylinder as long as the same share of the
    vertices within the radius needs to lie in it, so a rounded head or a tapered end ends near the
    skin.
-5. **Joints** at the bone's origin, twisting along the bone (toward its child's joint, or its
-   capsule's centre at a chain's end), bending about `twist × facing` (the body's left where the bone
-   points along the facing). Limits by role, in degrees (`rust/compiler/tables/ragdoll/joints.rs`):
+5. **Joints** at the bone's origin, twisting along the bone (toward its child's joint; at a chain's
+   end toward the mean of its vertices, the bone's direction as its skin gives it, where Unreal
+   twists about the bone's own axis, which a glTF bone's frame does not give), bending about
+   `twist × facing` (the body's left where the bone points along the facing). Limits by role, in
+   degrees (`rust/compiler/tables/ragdoll/joints.rs`):
 
    | Role | Twist ± | Plane (bend) | Normal (sideways) |
    | - | - | - | - |

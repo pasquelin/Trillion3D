@@ -1,6 +1,8 @@
 //! The swing-twist joint holding a part to its parent part, in the part's bone frame at rest: at
-//! the bone's origin; twisting along the bone — toward its child's joint, or its capsule's centre
-//! at a chain's end, the capsule's axis for a limb —; its plane axis the axis it bends about,
+//! the bone's origin; twisting along the bone — toward its child's joint; at a chain's end toward
+//! its vertices' mean, the bone's direction as its skin gives it, Unreal twisting about the bone's
+//! own axis (`SnapTransformsToDefault`), which a glTF bone's frame does not give; for a part
+//! holding no vertex, along its capsule's axis —; its plane axis the axis it bends about,
 //! `twist × facing` (a knee's and a hip's the body's left, an elbow's in a T-pose the up), the
 //! body's left where the bone points along the facing (a foot). Its limits by role, in degrees
 //! here, written in radians: twist within ±`twist`, the swing `plane` about the plane axis and
