@@ -10,6 +10,9 @@ import type { TruthRecord } from './record.ts'
 /** A capture a play took, under its camera's name (`shotName`). */
 export type Capture = { shot: string; path: string }
 
+/** A camera whose truth the engine refused, with the failure as it named it (`takeTruth`). */
+export type TruthRefusal = { shot: string; refused: string }
+
 /** What one camera's plays came to against its truth. */
 export interface ShotTruth {
   /** The camera (`shotName`). */
