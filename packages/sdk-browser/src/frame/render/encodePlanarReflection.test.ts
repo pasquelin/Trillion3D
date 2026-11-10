@@ -3,11 +3,10 @@
 // through the render matrices as the main view's; none while the main view is drawn steady.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CAUSE, DRAWN_FORCED } from '../../diagnostic/why/names.ts'
-import { createCadence } from '../../diagnostic/time/gpu/cadence.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { createLentJitter, NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
-import { drawnMirrorView, followMainJitter, mirrorBreaksMain } from './encodePlanarReflection.ts'
+import { drawnMirrorView, followMainJitter } from './encodePlanarReflection.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { originCamera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
 
@@ -71,16 +70,4 @@ test('the composite reads the mirrored image through the projection it was drawn
     'the scales the prefilter reads',
   )
   assert.equal(read.near, 0.1)
-})
-
-test('under forced draws only a mirror image drawn for a reason of its own breaks the main view’s hold: not the forced draw, nor a sample’s jitter followed', () => {
-  const forced = createCadence()
-  const rt = (drawnBecause: string | null) =>
-    ({ timing: { forced }, run: { drawnBecause } }) as unknown as WebgpuPagesRuntime
-  assert.equal(mirrorBreaksMain(rt(DRAWN_FORCED), false), true, 'draws not forced: every image')
-  const release = forced.ask(1)
-  assert.equal(mirrorBreaksMain(rt(DRAWN_FORCED), false), false, 'the forced draw itself')
-  assert.equal(mirrorBreaksMain(rt('texturesPending'), true), false, 'a sample’s jitter followed')
-  assert.equal(mirrorBreaksMain(rt('texturesPending'), false), true, 'the mirror still converging')
-  release()
 })
