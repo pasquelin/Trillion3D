@@ -214,9 +214,16 @@ const off = (open: typeof openWorld) =>
       const { allocated, ...counts } = lastDrawn(made)
       // The bench's canvases are the harness's, one a world, never released: not the engine's. A
       // stand-in a world binds while a map it reads is not made yet (`standIns.ts`, a few bytes) is
-      // there or not by when its first frames came, whatever the mode.
+      // there or not by when its first frames came, whatever the mode. So is the GPU timer's resolve
+      // and readbacks, made at the first image it samples and kept (`admission.ts` `startImage`): at
+      // a fixed render scale it samples only while the frame pace wants GPU costs
+      // (`frame/prepare/timing.ts` `controllerEvery`, `framePace.ts` `wantsCosts`), which the wall
+      // clock decides — one world's slow frame makes them, another's none.
       const engine = Object.entries(allocated ?? {}).filter(
-        ([label]) => label !== 'bench canvas' && !label.startsWith('Trillion3D empty '),
+        ([label]) =>
+          label !== 'bench canvas' &&
+          !label.startsWith('Trillion3D empty ') &&
+          !label.startsWith('Trillion3D timestamp '),
       )
       out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(engine) }
     }
