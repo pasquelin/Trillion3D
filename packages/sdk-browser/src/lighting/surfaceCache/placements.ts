@@ -506,29 +506,11 @@ function createReading() {
   }
 }
 
-/** The placements of the scene whose meshes' cards are `cards`. */
-export function createCardPlacements(cards: readonly MeshCards[]) {
-  const state = emptyPlacementState(cards)
-  const reading = createReading()
-  const rankOfRoot = createRanker()
-  const polls = createPolls(state, reading, rankOfRoot)
+/** What the number of a placement held in `state` names: its roots, those of them a capture draws, and their ranks
+ *  (`rankOfRoot`). */
+function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof createRanker>) {
   const rootsOf = (id: number): readonly CardRoot[] => state.ids.get(id)?.roots ?? []
-
-  return joined({
-    /** How many placements are held. */
-    get count() {
-      return state.held.size
-    },
-    /** How many the last sync polled: none where nothing a poll reads moved, the placements the writes named where
-     *  the roots alone did, all of them otherwise. */
-    get polled() {
-      return state.polled
-    },
-    /** Moves when the placements the cache holds or the roots they stand for may have changed: a
-     *  placement that only moved leaves it. */
-    get version() {
-      return state.version
-    },
+  return {
     /** The roots the placement `id` stands for, as the list was last read: the roots of its mesh at its world, one for
      *  each primitive the mesh has, so that a ray that met any primitive finds the cards. None for a number that names none. */
     rootsOf,
@@ -542,35 +524,63 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
      */
     ranksOf: (id: number, roots: readonly TrackedRoot[]) =>
       distinctRanks(shownRoots(rootsOf(id)), roots, rankOfRoot),
-    /**
-     * Brings the cache's placements level with `roots` — the cut's, the HLOD cells' stand-ins joined to
-     * them while the cut draws the cells' actors (`MeshFieldScene.roots`) —; `epoch` changes when the
-     * scene changed shape; `channelsOfRank` gives the mask of the lighting channels of the object of the cut's root of a
-     * rank (`ranksOf`), and `channelsRevision` a count that moves whenever one of those masks may have; `runtimeCards` says
-     * whether the run-time primitives get cards made from their boxes (`runtimeMeshCards`). A sync where nothing a poll
-     * reads moved walks no placement (`createReading`); one where only roots were written, the placements those
-     * writes name, as long as they are few enough for that to pay (`createPolls`).
-     */
-    sync(
-      cache: SurfaceCache,
-      roots: readonly TrackedRoot[],
-      epoch: number,
-      channelsOfRank: (rank: number) => number,
-      runtimeCards: boolean,
-      channelsRevision: number,
-    ) {
-      const reread = reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards
-      if (reread) {
-        state.runtimeCards = runtimeCards
-        resync(state, cache, roots)
-        for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
-        polls.stale(roots)
-      }
-      polls.due(cache, channelsOfRank, reread, channelsRevision)
+  }
+}
+
+/** The placements of the scene whose meshes' cards are `cards`. */
+export function createCardPlacements(cards: readonly MeshCards[]) {
+  const state = emptyPlacementState(cards)
+  const reading = createReading()
+  const rankOfRoot = createRanker()
+  const polls = createPolls(state, reading, rankOfRoot)
+
+  return joined(
+    {
+      /** How many placements are held. */
+      get count() {
+        return state.held.size
+      },
+      /** How many the last sync polled: none where nothing a poll reads moved, the placements the writes named where
+       *  the roots alone did, all of them otherwise. */
+      get polled() {
+        return state.polled
+      },
+      /** Moves when the placements the cache holds or the roots they stand for may have changed: a
+       *  placement that only moved leaves it. */
+      get version() {
+        return state.version
+      },
+      /**
+       * Brings the cache's placements level with `roots` — the cut's, the HLOD cells' stand-ins joined to
+       * them while the cut draws the cells' actors (`MeshFieldScene.roots`) —; `epoch` changes when the
+       * scene changed shape; `channelsOfRank` gives the mask of the lighting channels of the object of the cut's root of a
+       * rank (`ranksOf`), and `channelsRevision` a count that moves whenever one of those masks may have; `runtimeCards` says
+       * whether the run-time primitives get cards made from their boxes (`runtimeMeshCards`). A sync where nothing a poll
+       * reads moved walks no placement (`createReading`); one where only roots were written, the placements those
+       * writes name, as long as they are few enough for that to pay (`createPolls`).
+       */
+      sync(
+        cache: SurfaceCache,
+        roots: readonly TrackedRoot[],
+        epoch: number,
+        channelsOfRank: (rank: number) => number,
+        runtimeCards: boolean,
+        channelsRevision: number,
+      ) {
+        const reread = reading.changed(roots, epoch) || runtimeCards !== state.runtimeCards
+        if (reread) {
+          state.runtimeCards = runtimeCards
+          resync(state, cache, roots)
+          for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
+          polls.stale(roots)
+        }
+        polls.due(cache, channelsOfRank, reread, channelsRevision)
+      },
+      /** Stops hearing the surfaces' writes: these placements are gone. */
+      dispose: reading.dispose,
     },
-    /** Stops hearing the surfaces' writes: these placements are gone. */
-    dispose: reading.dispose,
-  })
+    lookupsOf(state, rankOfRoot),
+  )
 }
 
 /** The surface cache's placements of a scene (`createCardPlacements`). */
