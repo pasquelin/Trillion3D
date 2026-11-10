@@ -2,7 +2,7 @@
 import { CAST_DIFF_WGSL } from './castDiffWgsl.ts'
 import { CAST_HEADER_WORDS, CAST_RECORD_WORDS, CAST_STATE_WORDS } from './castChanges.ts'
 import { ROOT_BOX_DOUBLES } from '../../../placement/roots/rootWorldSends.ts'
-import { ROOT_SECTION, ROOT_SECTIONS } from './rootWordsWgsl.ts'
+import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 
@@ -16,15 +16,18 @@ const bits = new Float32Array(1),
 const floatOf = (word: number) => ((asBits[0] = word), bits[0])
 const bitsOf = (x: number) => ((bits[0] = x), asBits[0])
 
-/** The diff kernel over `ROOTS` placements, run in JavaScript on the shipped text: its boxes and
+/** The diff kernel over `ROOTS` placements, run in JavaScript on the shipped text, in a buffer of
+ *  words with room for `room` (a growth leaves room past them): its boxes and
  *  words set by `place`, its memory kept from step to step, the records of each step returned. The
  *  box widening is left out (the interpreter rounds nothing to single precision, so a widened box
  *  would differ from its stored one by the last bits): the boxes are dyadic, exact. */
-export function diffKernel(roots: number, records = 16) {
+export function diffKernel(roots: number, records = 16, room = roots) {
   const rootBoxes: number[][] = Array.from({ length: roots * ROOT_BOX_DOUBLES }, () => double(0))
   const rootWorlds: number[][] = Array.from({ length: roots * 16 }, () => double(0))
-  // The words, the instances' state, the squares of the offsets' distances, the reach (`ROOT_SECTIONS`).
-  const rootWords = new Array<number>(ROOT_SECTIONS * roots).fill(0)
+  // The words, the instances' state, the squares of the offsets' distances, the reach (`ROOT_SECTION`),
+  // then their count.
+  const rootWords = new Array<number>(rootWordsLength(room)).fill(0)
+  rootWords[rootWords.length - 1] = roots
   const castState = new Array<number>(roots * CAST_STATE_WORDS).fill(0)
   const castChanges = new Array<number>(CAST_HEADER_WORDS + records * CAST_RECORD_WORDS).fill(0)
   // The arrivals: a bit a placement, `diff.arrivals` saying whether any is set.
@@ -69,7 +72,7 @@ export function diffKernel(roots: number, records = 16) {
       for (let c = 0; c < 3; c++) view[3 * c + c] = half[c]!
       for (let k = 0; k < 5; k++) rootBoxes[at + 11 + k] = [singles[2 * k]!, singles[2 * k + 1]!]
       rootWords[r] = word
-      rootWords[2 * roots + r] = bitsOf(disableSq)
+      rootWords[ROOT_SECTION.distance * room + r] = bitsOf(disableSq)
     },
     /** The instances' state per view over every placement, `arrivals` the ranks that arrived since
      *  it last ran; returns the state words (`ROOT_SECTION.state`) it wrote for the rootWords. */
@@ -78,13 +81,16 @@ export function diffKernel(roots: number, records = 16) {
       for (const rank of arrivals) arrived[rank >> 5]! |= 1 << (rank & 31)
       diff.arrivals = arrivals.length ? 1 : 0
       for (let r = 0; r < roots; r++) run.castInstanceState([r, 0, 0], [roots, 1, 1])
-      return rootWords.slice(ROOT_SECTION.state * roots, (ROOT_SECTION.state + 1) * roots)
+      return rootWords.slice(ROOT_SECTION.state * room, ROOT_SECTION.state * room + roots)
     },
-    /** The offset facts word of each record in the list so far, those the instances' state appended
-     *  among them. */
+    /** The offset facts of each record in the list so far, those the instances' state appended
+     *  among them: the word bits, the distance's square. */
     listedFacts() {
       const at = (k: number) => CAST_HEADER_WORDS + k * CAST_RECORD_WORDS
-      return Array.from({ length: castChanges[0]! }, (_, k) => castChanges[at(k) + 11])
+      return Array.from({ length: castChanges[0]! }, (_, k) => ({
+        offset: castChanges[at(k) + 11],
+        disableSq: floatOf(castChanges[at(k) + 15]!),
+      }))
     },
     /** One diff, over every placement: the records it appended, each its box and moving flag, and
      *  beside them the offset facts each carries (the word bits, the distance's square); the

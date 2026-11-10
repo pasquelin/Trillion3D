@@ -2,7 +2,12 @@
 // it carries (`castFlags.ts`), and the arrivals the diff's state per view clears (`mobilityState.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MOBILITY_CAST_BITS, MOBILITY_CHANNELS_SHIFT } from '../mobilityBits.ts'
+import {
+  MOBILITY_CAST_BITS,
+  MOBILITY_CHANNELS_SHIFT,
+  MOBILITY_MOVING,
+  MOBILITY_OFTEN_MOVING,
+} from '../mobilityBits.ts'
 import { castFlagsOf } from './castFlags.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { createShadowMobility } from './mobility.ts'
@@ -83,4 +88,52 @@ test('the arrivals are sent by the words that changed', () => {
   write()
   send(false)
   assert.deepEqual(sent[1], [0, [0, 0, 0x40, 0, 0, 0, 0]])
+})
+
+// Roots a growth appends arrive as the reference's primitives added do — one often moving cached as
+// dynamic from its first image —, past the room the state holds as within it, where the new ones
+// alone are weighed and written: the kept ones are not touched.
+test('roots appended within the room the state holds arrive, them alone', () => {
+  const mobility = createShadowMobility()
+  const cast = [MOBILITY_OFTEN_MOVING, 0, 0, 0, MOBILITY_OFTEN_MOVING, 0]
+  const pushed: number[][] = []
+  const write = () =>
+    mobility.writeRoots((first, count) => pushed.push([first, count]), {
+      castFlags: (rank) => cast[rank]!,
+    })
+  /** The ranks that arrived since the last call, which forgets them. */
+  const arrived = () => {
+    const ranks = [...Array(32 * mobility.arrivals.length).keys()].filter(
+      (rank) => mobility.arrivals[rank >> 5]! & (1 << (rank & 31)),
+    )
+    mobility.clearArrivals()
+    return ranks
+  }
+  const grow = (placements: number) => mobility.ensure(placements, () => new Float64Array(16))
+  grow(3)
+  write()
+  assert.deepEqual(arrived(), [0, 1, 2])
+  for (let frame = 0; frame < 3; frame++) mobility.settle(1)
+  write()
+  pushed.length = 0
+  // Past the room: every word again, the new one arriving.
+  grow(4)
+  write()
+  assert.deepEqual([arrived(), pushed.splice(0)], [[3], [[0, 4]]])
+  // Within it (twice the three it held), two growths before a write: the new ones alone, one of
+  // them often moving.
+  grow(5)
+  grow(6)
+  write()
+  assert.deepEqual([arrived(), pushed.splice(0)], [[4, 5], [[4, 1]]])
+  assert.deepEqual(
+    [...mobility.words.subarray(0, mobility.count)],
+    [MOBILITY_OFTEN_MOVING, 0, 0, 0, MOBILITY_MOVING | MOBILITY_OFTEN_MOVING, 0],
+    'the first settled to static, the new often moving one starts moving',
+  )
+  // Weighed once: touched again, they do not arrive again.
+  mobility.touch(4)
+  mobility.touch(5)
+  write()
+  assert.deepEqual(arrived(), [])
 })

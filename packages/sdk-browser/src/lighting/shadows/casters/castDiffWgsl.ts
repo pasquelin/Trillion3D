@@ -325,9 +325,10 @@ fn worldDigest(r:u32)->vec2u{
  // The worlds are the diff's: named so that both entries bind the same group.
  let worlds=arrayLength(&rootWorlds);
  let base=vsmRootCount();
+ let room=vsmRootRoom();
  let at=r*CAST_STATE_WORDS;
  if(r>=min(diff.roots,base)||worlds==0xffffffffu||at+CAST_STATE_WORDS>arrayLength(&castState)){return;}
- let roots=vsmRootWordsIn(r,base);
+ let roots=vsmRootWordsIn(r,base,room);
  let deforming=(roots.word&MOBILITY_DEFORMS)!=0u;
  // A placement that arrived starts with no cache state in any view, as an instance added to the scene does.
  let previous=select(castState[at+CAST_VIEWS_WORD],0u,arrivedSince(r));
@@ -348,7 +349,7 @@ fn worldDigest(r:u32)->vec2u{
  }
  let allViews=select(0xffffu,(1u<<diff.views)-1u,diff.views<16u);
  castState[at+CAST_VIEWS_WORD]=dynamic|(allViews<<16u);
- rootWords[${ROOT_SECTION.state}u*base+r]=dynamic|(changed<<16u);
+ rootWords[${ROOT_SECTION.state}u*room+r]=dynamic|(changed<<16u);
  if(diff.quiet!=0u||invalidate==0u){return;}
  let cur=instanceBox(r);
  if(cur.has){emitBox(cur,true,invalidate,roots.word,roots.disableSq);}

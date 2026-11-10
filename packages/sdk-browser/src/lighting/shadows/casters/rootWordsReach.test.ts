@@ -1,5 +1,5 @@
 // The reach of a placement's deformation is a section of the placements' buffer of its own
-// (`rootWords.ts`, `ROOT_SECTIONS`), the part of the mark's reach the maps that do not allow its
+// (`rootWords.ts`, `ROOT_SECTION`), the part of the mark's reach the maps that do not allow its
 // offsets keep (`vsmBareReach`): written from the root, written again whenever it changes, and
 // a placement the buffer does not hold has none to cap with.
 
@@ -13,7 +13,9 @@ import { holdOffsetReach, holdReach } from '../../../deformation/halfFloat.ts'
 import { deformationRuntime, unitRoot } from '../../../deformation/deformationRuntime.fixture.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
-import { ROOT_SECTION, ROOT_SECTIONS, ROOT_WORDS_WGSL } from './rootWordsWgsl.ts'
+import { A, diffKernel } from './castDiffKernel.fixture.ts'
+import { MOBILITY_DEFORMS } from '../mobilityBits.ts'
+import { ROOT_SECTION, ROOT_WORDS_WGSL, rootWordsLength } from './rootWordsWgsl.ts'
 
 const ROOTS = 4
 
@@ -33,7 +35,7 @@ test('the reach of each root’s deformation is written in the buffer’s fourth
   upload()
   assert.equal(
     writes.length,
-    ROOT_SECTIONS - 1,
+    Object.keys(ROOT_SECTION).length - 1,
     'one run: a write for each section the host writes (all but the GPU’s state)',
   )
   assert.deepEqual(reach(), [0, 4, 0, 7])
@@ -77,8 +79,13 @@ test('a deformation’s reach marks its placement to be written; the offsets’ 
 })
 
 test('a placement the buffer holds is capped by its deformation’s reach, any other by none', () => {
-  const rootWords = new Array<number>(ROOT_SECTIONS * ROOTS).fill(0)
-  rootWords[ROOT_SECTION.reach * ROOTS + 1] = new Uint32Array(new Float32Array([0.25]).buffer)[0]!
+  // Room for twice the placements it holds, their count after the sections.
+  const room = 2 * ROOTS
+  const rootWords = new Array<number>(rootWordsLength(room)).fill(0)
+  rootWords[rootWords.length - 1] = ROOTS
+  rootWords[ROOT_SECTION.reach * room + 1] = new Uint32Array(new Float32Array([0.25]).buffer)[0]!
+  // A word left in the room past the count: no placement's.
+  rootWords[ROOTS] = 1
   const C = wgslConstants(ROOT_WORDS_WGSL)
   const { vsmRootWords, vsmBareReach } = shaderRun<{
     vsmRootWords(w: number): { deformReach: number; word: number; viewBits: number }
@@ -92,10 +99,28 @@ test('a placement the buffer holds is capped by its deformation’s reach, any o
   assert.equal(held.deformReach, 0.25)
   assert.equal(vsmBareReach(held, 0.75), 0.25, 'the whole reach held to the deformation’s')
   assert.equal(vsmBareReach(held, 0.125), 0.125, 'never beyond the whole')
-  // Past the buffer: no words, no view bits, no distance, and a reach that caps nothing.
+  // Past the count, in the room: no words, no view bits, no distance, and a reach that caps nothing.
   const absent = vsmRootWords(ROOTS)
   assert.deepEqual([absent.word, absent.viewBits], [0, 0])
   assert.equal(vsmBareReach(absent, 0.75), 0.75)
   // The unbounded extent as the shader holds it (an f32): the reach the cap leaves whole.
   assert.equal(vsmBareReach(absent, 1e15), C.UNBOUNDED_EXTENT)
+})
+
+// A growth leaves room past the placements in each section: the state per view reads a placement's
+// words and writes its state at the room's stride, never the count's.
+test('the state per view reads and writes the buffer by the room its sections hold', () => {
+  const kernel = diffKernel(2, 16, 4)
+  kernel.place(1, A, 0, 9)
+  kernel.step(true)
+  kernel.state()
+  // It begins to deform where it stands: the diff and its state turning to dynamic list its box, with
+  // its distance.
+  kernel.place(1, A, MOBILITY_DEFORMS, 9)
+  kernel.step()
+  assert.deepEqual(kernel.state(), [0, 1 | (1 << 16)])
+  assert.deepEqual(kernel.listedFacts(), [
+    { offset: 0, disableSq: 9 },
+    { offset: 0, disableSq: 9 },
+  ])
 })
