@@ -34,6 +34,8 @@ export type TerrainState = {
   readonly root: Object3D
   readonly held: (HeldComponent | undefined)[]
   loadingRange: number
+  /** Whether its held components are solid (`collision.ts`). */
+  readonly collision: boolean
   /** The eye last chosen for, local, and the scale, perspective first: NaN before any. */
   readonly last: Float64Array
   /** The eye and the sources, local, written each frame. */
@@ -50,12 +52,13 @@ export type TerrainState = {
   detach: (() => void) | null
 }
 
-/** The state of a terrain of `data`, under `root`, drawn in `material`. */
+/** The state of a terrain of `data`, under `root`, drawn in `material`, solid if `collision`. */
 export function terrainState(
   data: TerrainSamples,
   root: Object3D,
   material: Material,
   drawnFrom: (mesh: Mesh) => object | undefined,
+  collision = true,
 ): TerrainState {
   const count = data.grid.componentsX * data.grid.componentsZ
   return {
@@ -64,6 +67,7 @@ export function terrainState(
     root,
     held: new Array<HeldComponent | undefined>(count),
     loadingRange: Infinity,
+    collision,
     last: new Float64Array(5).fill(NaN),
     eye: new Float64Array(3),
     sources: new Float64Array(2),

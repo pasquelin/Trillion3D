@@ -78,6 +78,9 @@ public:
   void OnContactPersisted(const JPH::Body &a, const JPH::Body &b, const JPH::ContactManifold &manifold,
                           JPH::ContactSettings &settings) override;
   void OnContactRemoved(const JPH::SubShapeIDPair &pair) override;
+  /// A contact on a height field's hole is none (`terrain.cpp`, `validateTerrain`).
+  JPH::ValidateResult OnContactValidate(const JPH::Body &a, const JPH::Body &b, JPH::RVec3Arg base,
+                                        const JPH::CollideShapeResult &result) override;
   void OnBodyActivated(const JPH::BodyID &, JPH::uint64) override {}
   void OnBodyDeactivated(const JPH::BodyID &id, JPH::uint64 user) override;
   /// A soft body's contacts (`softContacts.cpp`).

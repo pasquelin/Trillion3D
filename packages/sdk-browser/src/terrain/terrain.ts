@@ -27,6 +27,7 @@ import {
 } from './layers.ts'
 import { blendLayers } from './layerBlend.ts'
 import { dressHeld } from './component.ts'
+import { colliderMaterialsMoved } from './collision.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
 
 /** A wire of a material graph. */
@@ -55,6 +56,9 @@ export type TerrainOptions = {
   /** What its quads are made of where no layer dominates (`TerrainLayer.physicalMaterial`).
    *  Left out, the world's default matter. */
   physicalMaterial?: TerrainPhysicalMaterial
+  /** Whether its components are solid: each held one a static height field body of its samples,
+   *  its holes passed through (`PhysicsHeightField`). @defaultValue true */
+  collision?: boolean
 }
 
 /** The state of each terrain, which its frame reads (`frameTerrain`). */
@@ -100,7 +104,7 @@ export class Terrain extends Group {
       checkedLayers(options.layers),
     )
     data.physicalMaterial = options.physicalMaterial
-    states.set(this, terrainState(data, this, material, drawnFrom))
+    states.set(this, terrainState(data, this, material, drawnFrom, options.collision ?? true))
     this.loadingRange = options.loadingRange ?? Infinity
   }
   /** Metres from a streaming source past which a component is let go (`TerrainOptions`). */
@@ -159,7 +163,9 @@ export class Terrain extends Group {
     return stateOf(this).data.physicalMaterial
   }
   set physicalMaterial(material: TerrainPhysicalMaterial | undefined) {
-    stateOf(this).data.physicalMaterial = material
+    const { data, held } = stateOf(this)
+    data.physicalMaterial = material
+    for (const h of held) if (h?.collider) colliderMaterialsMoved(data, h.collider, h.x, h.z)
   }
   /** What the quads of component `(x, z)` no layer dominates are made of, over the terrain's;
    *  `undefined` the terrain's again. */
@@ -168,9 +174,13 @@ export class Terrain extends Group {
     z: number,
     material: TerrainPhysicalMaterial | undefined,
   ) {
-    const { grid, componentMaterials } = stateOf(this).data
-    if (!holdsComponent(grid, x, z)) throw terrainRefusal(`no component at ${x}, ${z}`, { x, z })
-    componentMaterials[componentRank(grid, x, z)] = material
+    const { data, held } = stateOf(this)
+    if (!holdsComponent(data.grid, x, z))
+      throw terrainRefusal(`no component at ${x}, ${z}`, { x, z })
+    const rank = componentRank(data.grid, x, z),
+      collider = held[rank]?.collider
+    data.componentMaterials[rank] = material
+    if (collider) colliderMaterialsMoved(data, collider, x, z)
   }
   /** What the terrain is made of under local point `(x, z)` (metres): its quad, the layer
    *  dominating it (`TerrainLayer.minimumWeight`), and that layer's physical material, else its
@@ -214,7 +224,8 @@ export class Terrain extends Group {
     return out
   }
   /** Writes each sample's horizontal offset in metres over `region`, x then z a sample (the
-   *  reference's retopology): drawn and solid where it moves the sample. */
+   *  reference's retopology): drawn where it moves the sample; its collision stays on the grid, as
+   *  the reference's height field collision does. */
   writeOffsets(region: TerrainRegion, offsets: ArrayLike<number>) {
     writeOffsets(stateOf(this), region, offsets)
   }

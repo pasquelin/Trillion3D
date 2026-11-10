@@ -7,6 +7,11 @@ import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import type { PhysicsBodyOptions, PhysicsOption, PhysicsShape, PhysicsType } from './options.ts'
 import { SOFT_DAMPING, softOf, type SoftBodyType, type SoftSettings } from './soft/soft.ts'
 import { bodyInstanceOf } from './bodyInstance.ts'
+import {
+  checkHeightFieldRegion,
+  type HeightFieldRegion,
+  type HeightFieldWritten,
+} from './heightFieldRegion.ts'
 
 /** What a contact hands its listeners: the other object, the impulse and where it touched. */
 export interface ContactEvent {
@@ -53,6 +58,8 @@ export interface PhysicsHost {
   wake(body: ObjectPhysics): void
   /** A flag of the body changed (contact events wanted, continuous collision): its flags are sent again. */
   flagged(body: ObjectPhysics): void
+  /** A region of its height field was written (`writeHeightField`): it is sent again. */
+  heightField?(body: ObjectPhysics, what: HeightFieldWritten, region: HeightFieldRegion): void
 }
 
 /**
@@ -250,6 +257,18 @@ export class ObjectPhysics {
   /** Wakes the body, asleep or not. */
   wake() {
     this._host?.wake(this)
+  }
+  /**
+   * Sends `region` of its height field again (`PhysicsHeightField`), read from `shape.heights` or
+   * `shape.quadMaterials` as they hold now: the page writes the arrays, then names what it wrote.
+   * The bodies over it wake. Refuses a body of another shape, and a region outside the field.
+   * @example ground.physics.writeHeightField('heights', { x: 4, z: 4, width: 3, depth: 3 })
+   */
+  writeHeightField(what: HeightFieldWritten, region: HeightFieldRegion) {
+    if (this.shape?.type !== 'heightField')
+      throw new TypeError('Only a height field body writes a region of its height field.')
+    checkHeightFieldRegion(this.shape, what, region)
+    this._host?.heightField?.(this, what, region)
   }
   /**
    * Calls `handler` on a contact event of this body.

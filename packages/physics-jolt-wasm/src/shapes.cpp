@@ -4,6 +4,7 @@
 #include "binding.h"
 #include "mesh.h"
 #include "restore.h"
+#include "terrain.h"
 #include "words.h"
 
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -101,6 +102,8 @@ RefConst<Shape> shapeOf(const uint32_t *w) {
     if (!shape || !frame) return shape;
     return new OffsetCenterOfMassShape(shape, vec3(frame) - shape->GetCenterOfMass());
   }
+  // A terrain's height field, static alone: its data words its samples and materials (`terrain.cpp`).
+  if (kind == HEIGHT_FIELD) return motion == 0 ? heightFieldShape(w + ADD_WORDS, w[24], vec3(w + 13)) : nullptr;
   // A mesh has no volume: only a body that never moves by force may be one (the page refuses it).
   if (kind == TRIANGLES && motion == 2) return nullptr;
   // A compound's parts are its data words (indexCount counts them, vertexCount is 0).

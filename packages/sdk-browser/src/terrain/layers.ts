@@ -6,7 +6,8 @@ import type { TerrainSamples } from './samples.ts'
 /** What a quad is made of for the physics, rays and contacts: the reference's physical material
  *  of a layer info (`ULandscapeLayerInfoObject::PhysMaterial`). */
 export type TerrainPhysicalMaterial = {
-  /** The name rays and contacts give back: a footstep's sound, a tyre's grip. */
+  /** Its name, which `surfaceAt` gives back at the point a ray or a contact met: a footstep's
+   *  sound, a tyre's grip. */
   name: string
   /** Friction, 0 and up. Left out, the world's default, 0.7. */
   friction?: number
@@ -67,19 +68,15 @@ export function writeLayerWeights(
  * samples, at least its `minimumWeight` on average; -1 for none (the terrain's own material).
  */
 export function dominantLayer(data: TerrainSamples, i: number, j: number) {
-  const { samplesX } = data.grid,
-    { layers, weights } = data,
-    count = layers.length
+  const { weights, leastSums } = data,
+    count = leastSums.length,
+    below = data.grid.samplesX * count
   let best = -1,
     most = 0
-  const corner = j * samplesX + i
-  for (let l = 0; l < count; l++) {
-    const sum =
-      weights[corner * count + l] +
-      weights[(corner + 1) * count + l] +
-      weights[(corner + samplesX) * count + l] +
-      weights[(corner + samplesX + 1) * count + l]
-    if (sum > most && sum >= 4 * 255 * (layers[l].minimumWeight ?? 0)) {
+  // Layer `l`'s weight at the quad's four corners: `c`, `c` a sample along x, a row along z, both.
+  for (let l = 0, c = (j * data.grid.samplesX + i) * count; l < count; l++, c++) {
+    const sum = weights[c] + weights[c + count] + weights[c + below] + weights[c + below + count]
+    if (sum > most && sum >= leastSums[l]) {
       best = l
       most = sum
     }

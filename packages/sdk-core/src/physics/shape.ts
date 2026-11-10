@@ -5,6 +5,7 @@ import { readPoints } from '../world/geometry/bounds.ts'
 import type { CompoundPart } from './bodyRecord.ts'
 import { SHAPE } from './layout.ts'
 import type { PhysicsPart, PhysicsPrimitive, PhysicsShape, PhysicsType } from './options.ts'
+import { heightFieldShape } from './heightField.ts'
 
 /** A shape ready for the ADD command: a primitive's sizes, or scaled vertices and indices. */
 export interface ResolvedShape {
@@ -131,6 +132,7 @@ export function resolveShape(
 ): ResolvedShape {
   const wanted = declared ?? recipeShape(geometry)
   if (wanted?.type === 'compound') return compound(wanted.parts, scale, name)
+  if (wanted?.type === 'heightField') return heightFieldShape(wanted, scale, type, name)
   const exact = wanted && wanted.type !== 'triangles' && wanted.type !== 'hull'
   const found = exact ? primitive(wanted, scale) : null
   if (found) return found

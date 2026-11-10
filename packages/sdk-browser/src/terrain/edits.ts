@@ -11,6 +11,7 @@ import { unload } from './frame.ts'
 import { writeLayerWeights } from './layers.ts'
 import { weightsMoved } from './layerTextures.ts'
 import type { TerrainState } from './state.ts'
+import { colliderHeightsMoved, colliderQuadsMoved } from './collision.ts'
 
 /** Whether `held`'s samples, widened by `reach` on every side, meet samples `[x0, x1] × [z0, z1]`. */
 function meets(
@@ -68,7 +69,10 @@ export function writeHeights(
   for (let j = 0; j < region.depth; j++)
     for (let i = 0; i < region.width; i++)
       own[(region.z + j) * grid.samplesX + region.x + i] = heights[j * region.width + i]
-  samplesMoved(state, spanOf(region))
+  const span = spanOf(region)
+  samplesMoved(state, span)
+  for (const held of state.held)
+    if (held?.collider) colliderHeightsMoved(state.data, held.collider, held.x, held.z, span)
 }
 
 /** `offsets` (x then z, a pair a sample) written over the samples of `region`
@@ -98,7 +102,8 @@ export function writeOffsets(
 /**
  * `holes` written over the quads of `region`, one a quad (non-zero a hole, `Terrain.writeHoles`):
  * each kept level of each held component over them gets its triangles again — a new list the world
- * cuts anew, drawing the level as it was until its pages are resident —, and is measured again.
+ * cuts anew, drawing the level as it was until its pages are resident —, is measured again, and
+ * its collision's quads are holed or filled.
  */
 export function writeHoles(state: TerrainState, region: TerrainRegion, holes: ArrayLike<number>) {
   const { data } = state,
@@ -114,16 +119,19 @@ export function writeHoles(state: TerrainState, region: TerrainRegion, holes: Ar
     }
   // Quads (x, z) to (x + w - 1, z + d - 1) span samples up to one past them.
   const span = [region.x, region.z, region.x + region.width, region.z + region.depth] as const
+  const quads = [span[0], span[1], span[2] - 1, span[3] - 1] as const
   for (const held of state.held) {
     if (!held || !meets(state, held, span, 0)) continue
     noteWritten(data, held, span)
     for (const kept of held.kept) if (kept) holesKept(data, kept)
+    if (held.collider) colliderQuadsMoved(data, held.collider, held.x, held.z, quads)
   }
   state.pending = true
 }
 
 /** `weights` (0 to 1) of layer `layer` written over the samples of `region`
- *  (`Terrain.writeWeights`): the textures of each held component over them written again. */
+ *  (`Terrain.writeWeights`): the textures and quad materials of each held component over them
+ *  written again. */
 export function writeWeights(
   state: TerrainState,
   layer: number,
@@ -132,8 +140,13 @@ export function writeWeights(
 ) {
   writeLayerWeights(state.data, layer, region, weights)
   const span = spanOf(region)
-  for (const held of state.held)
-    if (held && meets(state, held, span, 0)) weightsMoved(state.data, held, span)
+  // A sample's weight weighs in the four quads about it (`dominantLayer`).
+  const quads = [span[0] - 1, span[1] - 1, span[2], span[3]] as const
+  for (const held of state.held) {
+    if (!held || !meets(state, held, span, 0)) continue
+    weightsMoved(state.data, held, span)
+    if (held.collider) colliderQuadsMoved(state.data, held.collider, held.x, held.z, quads)
+  }
 }
 
 /** Component `(x, z)` present or absent (`Terrain.setComponent`): an absent one is let go at

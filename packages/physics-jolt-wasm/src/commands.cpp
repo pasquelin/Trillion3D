@@ -5,6 +5,7 @@
 #include "binding.h"
 #include "filters.h"
 #include "restore.h"
+#include "terrain.h"
 #include "words.h"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -243,6 +244,11 @@ bool runCommands(const uint32_t *w, uint32_t count) {
     }
     if (op == CHARACTER || op == CHARACTER_MOVE) {
       w += characterCommand(w);
+      continue;
+    }
+    if (op == HEIGHT_FIELD_WRITE) {
+      if (!heightFieldCommand(w)) return false;
+      w += HEIGHT_FIELD_WORDS + w[5] * w[6];
       continue;
     }
     if (op == RESTORE) {

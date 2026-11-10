@@ -1,6 +1,7 @@
 // World creation, collision layers, and the exported entry points.
 #include "binding.h"
 #include "restore.h"
+#include "terrain.h"
 
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
@@ -146,11 +147,12 @@ uint32_t jolt_init(uint32_t maxBodies, uint32_t bodyPairs, uint32_t contactConst
                  trillion::objectVsBroadPhase, trillion::objectPairs);
   // Two materials meet at the mean of their frictions and of their restitutions; a bounce needs
   // the restitution speed of approach to rebound at all.
-  w.system->SetCombineFriction([](const Body &a, const SubShapeID &, const Body &b, const SubShapeID &) {
-    return 0.5f * (a.GetFriction() + b.GetFriction());
+  // A terrain's quad meets at its layer's material (`terrain.cpp`), any other body at its own.
+  w.system->SetCombineFriction([](const Body &a, const SubShapeID &sa, const Body &b, const SubShapeID &sb) {
+    return 0.5f * (trillion::frictionAt(a, sa) + trillion::frictionAt(b, sb));
   });
-  w.system->SetCombineRestitution([](const Body &a, const SubShapeID &, const Body &b, const SubShapeID &) {
-    return 0.5f * (a.GetRestitution() + b.GetRestitution());
+  w.system->SetCombineRestitution([](const Body &a, const SubShapeID &sa, const Body &b, const SubShapeID &sb) {
+    return 0.5f * (trillion::restitutionAt(a, sa) + trillion::restitutionAt(b, sb));
   });
   PhysicsSettings settings = w.system->GetPhysicsSettings();
   settings.mMinVelocityForRestitution = w.restitutionSpeed;
