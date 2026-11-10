@@ -24,6 +24,16 @@ effect. Every step's words are a slot of one uniform buffer written once an imag
 offsets (`stepSlots.ts`); the steps go round after round in the one pass (`stepEncode.ts`). A paused
 pool is drawn as it stands and neither steps nor keeps the image from being held.
 
+Before its steps a pool is culled against the image's main view, as Niagara's scalability culls a
+system (`particles/gpu/poolCull.ts`): past its `cull.distance` from the eye, or its sphere of
+`cull.radius` out of the frustum's planes for `cull.outsideView` seconds of the world's clock.
+Culled, its rate spawns nothing (the ring's share), and its reaction clears it, lets its particles
+live out, or holds its clock. A pool the page counts (`handle.alive`) is counted after the image's
+rounds, one dispatch over its live window adding into its word of one counts buffer
+(`particles/gpu/poolCount.ts`), cleared ahead of the pass and copied after it into a staging buffer
+of the engine's readback ring, mapped once the image is submitted: no image waits, and a count
+taken before a restart is dropped.
+
 The step and the draw are compiled for the modules an emitter uses (`particles/gpu/moduleSet.ts`),
 once a set of modules, every emitter of that set sharing them: a module no emitter uses is in no
 program. A pool's modules are written once a change (`particles/gpu/poolModules.ts`): their words, the

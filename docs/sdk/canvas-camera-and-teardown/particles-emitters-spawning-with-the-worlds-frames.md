@@ -100,12 +100,36 @@ clouds.restart() // from its beginning, warm-up again
 clouds.advance(5) // five seconds on, at the next image
 ```
 
+## Culled, and counted
+
+`cull` is an effect's scalability, as Niagara's: past `distance` metres from the eye it is culled
+at once; with a `radius` — the sphere its particles stay within, Niagara's fixed bounds — it is
+culled once that sphere has been out of the view for `outsideView` seconds of the world (1 by
+default; an effect made out of the view is culled at once). Culled, its rate spawns nothing, and it
+reacts as `reaction` says: `'asleepAndClear'` (the default) clears its particles and starts again,
+warm-up included, once it passes; `'asleep'` lets its particles live out; `'pause'` holds it as it
+stands, drawn. A culled effect steps nothing and keeps no image from being held once its particles
+are gone.
+
+`handle.alive` is its live particles at the GPU's last count, read back a few images late, never
+waited for (Niagara's GPU instance count): 0 until the first count lands. Reading it once keeps its
+pool counted, one dispatch an image it steps; a pool nobody reads costs nothing.
+
+```js
+const smoke = world.particles.add({
+  capacity: 3000,
+  rate: 200,
+  cull: { distance: 150, radius: 4, reaction: 'asleep' },
+})
+label.textContent = `${smoke.alive} particles`
+```
+
 ## Refusals
 
 A rate, spawn or module the contract refuses throws by name where the page wrote it, at `add` and
 at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_SPREAD`,
 `PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
-`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_TIME` (a time scale, a warm-up or an
+`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_TIME` (a time scale, a warm-up or an
 advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
 `PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`.
 `capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.

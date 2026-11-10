@@ -1,5 +1,6 @@
 // The particle step's programs (`webgpuParticles.ts`): `main` and `emit`, compiled for the modules
-// of the emitters that use them (`moduleSet.ts`), and `bound`, one program for every pool.
+// of the emitters that use them (`moduleSet.ts`), and `bound` and `count` (`poolCount.ts`), one
+// program each for every pool.
 import {
   FLAT_INDEX_WGSL,
   GROUP_GRID_WGSL,
@@ -168,4 +169,27 @@ fn bound(@builtin(local_invocation_index) local: u32) {
   }
 }`,
     [STATE_WGSL, STEP_STRUCT, stepFoldWgsl(subgroups), GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL],
+  )
+
+/** `count`: one invocation per slot of the live window the last `bound` wrote; its workgroup adds
+ *  its live slots, then its first lane adds them into the pool's word (`Step.tally`). */
+export const countWgsl = () =>
+  wgslProgram(
+    /* wgsl */ `@group(0) @binding(0) var<uniform> step: Step;
+@group(0) @binding(1) var<storage, read> state: State;
+@group(0) @binding(2) var<storage, read_write> counts: array<atomic<u32>>;
+var<workgroup> tally: atomic<u32>;
+@compute @workgroup_size(WORKGROUP_THREADS)
+fn count(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) local: u32, @builtin(num_workgroups) n: vec3u) {
+  if (local == 0u) { atomicStore(&tally, 0u); }
+  workgroupBarrier();
+  let k = flatIndex(id, n, WORKGROUP_THREADS);
+  if (k < state.window.instances) {
+    let p = state.particles[state.window.first + k];
+    if (p.position.w < p.velocity.w) { atomicAdd(&tally, 1u); }
+  }
+  workgroupBarrier();
+  if (local == 0u) { atomicAdd(&counts[step.tally], atomicLoad(&tally)); }
+}`,
+    [STATE_WGSL, STEP_STRUCT, FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL],
   )

@@ -48,6 +48,30 @@ test('a pool’s time runs at its time scale and stands still while it is paused
   assert.throws(() => emitter.update({ warmup: Number.NaN }), /^Error: PARTICLE_TIME/)
 })
 
+test('a culled pool’s rate spawns nothing; culled to pause, its clock stands; a culling out of bounds is refused', () => {
+  const pool = poolOf({ capacity: 8, rate: 10, cull: { distance: 5 } })
+  pool.culled = true
+  assert.deepEqual([pool.moving, pool.stands], [false, false], 'its rate alone moved it')
+  pool.birth(1)
+  pool.advance(0.1)
+  assert.deepEqual([pool.moving, pool.pending], [true, 0.1], 'its particles live on')
+  const held = poolOf({ capacity: 8, cull: { distance: 5, reaction: 'pause' } })
+  held.birth(1)
+  held.culled = true
+  held.advance(0.1)
+  assert.deepEqual([held.stands, held.moving, held.pending], [true, false, 0])
+  held.ahead = 1
+  held.advance(0.1)
+  assert.deepEqual([held.moving, held.pending], [true, 0], 'stepped ahead, its clock still stands')
+  for (const cull of [
+    { distance: 0 },
+    { radius: -1 },
+    { outsideView: Number.NaN },
+    { reaction: 'kill' as 'pause' },
+  ])
+    assert.throws(() => poolOf({ capacity: 8, cull }), /^Error: PARTICLE_CULL/)
+})
+
 test('a pool asks its warm-up ahead when made and at each restart, which empties it', () => {
   const emitter = new ParticleEmitter({ capacity: 8, warmup: 3, lifetime: 1 })
   const { pool } = emitter

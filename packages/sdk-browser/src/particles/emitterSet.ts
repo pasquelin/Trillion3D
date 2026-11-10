@@ -19,6 +19,9 @@ export interface ParticleHandle {
   /** Empties it and starts its clock again from 0, its `warmup` stepped again (Niagara's reset):
    *  with `advance`, a seek backward replays the same effect. */
   restart(): void
+  /** Its live particles at the GPU's last count, read back a few images late (Niagara's GPU
+   *  instance count): 0 until the first count lands, a read keeping the counts coming. */
+  readonly alive: number
   /** Stops it and gives its pool back; its live particles go with it. */
   dispose(): void
 }
@@ -38,6 +41,11 @@ export function createParticleSet(pools: ParticlePool[], world: PoolHooks) {
         burst: (count) => (emitter.burst(count), changed()),
         advance: (seconds) => (emitter.advance(seconds), changed()),
         restart: () => (emitter.pool.restart(), changed()),
+        get alive() {
+          const { pool } = emitter
+          pool.counted = true
+          return pool.alive
+        },
         // Once: the remover forgets the pool.
         dispose: detach,
       }

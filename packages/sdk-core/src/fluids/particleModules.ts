@@ -193,3 +193,22 @@ export interface ParticleKillVolume {
   /** Dies outside it instead. @defaultValue false */
   invert?: boolean
 }
+
+/** When an effect is culled, as Niagara's scalability culls a system: past its `distance` from the
+ *  eye, or its sphere of `radius` out of the view for `outsideView` seconds; until it passes again it
+ *  reacts as `reaction` says. */
+export interface ParticleCulling {
+  /** Metres from the eye past which it is culled (Niagara's `MaxDistance`); none, never. */
+  distance?: number
+  /** Metres about the emitter its particles stay within (Niagara's fixed bounds), the sphere the
+   *  view is tested against; none, never culled by the view. */
+  radius?: number
+  /** Seconds of the world its sphere stays out of the view before it is culled (Niagara's
+   *  `MaxTimeOutsideViewFrustum`). @defaultValue 1 */
+  outsideView?: number
+  /** What a culled effect does: `'asleepAndClear'` clears its particles and spawns nothing, started
+   *  again, warm-up included, once it passes (Niagara's Asleep and Clear); `'asleep'` spawns nothing,
+   *  its particles living out (Asleep); `'pause'` holds it as it stands, drawn (Pause).
+   *  @defaultValue "asleepAndClear" */
+  reaction?: 'asleepAndClear' | 'asleep' | 'pause'
+}

@@ -186,12 +186,20 @@ test('WebGPU: a draw that cannot compile is heard, and its pools are refused fro
 })
 
 test('WebGPU: the pools step once a frame, on the main view; another view draws them as they are', () => {
-  let steps = 0
+  let steps = 0,
+    culledBy: { eye: ArrayLike<number>; time: number } | undefined
   const [smoke] = scene(),
     main = {},
     views = { main, active: {} },
-    gpu = { particles: { run: () => (steps++, 1) } },
-    rt = { context: { particles: [smoke] }, gpu, run: {}, views }
+    run = (_: unknown, __: unknown, seen: typeof culledBy) => ((culledBy = seen), steps++, 1),
+    gpu = { particles: { run } },
+    camera = { eye: [1, 2, 3] },
+    rt = {
+      context: { particles: [smoke] },
+      gpu,
+      run: { gate: { cam: camera }, graphClocks: { time: 7 } },
+      views,
+    }
   const { device } = fakeDevice()
   const encode = () => encodeParticles(rt as never, device, device.createCommandEncoder())
   encode()
@@ -199,6 +207,11 @@ test('WebGPU: the pools step once a frame, on the main view; another view draws 
   views.active = main
   encode()
   assert.equal(steps, 1)
+  assert.deepEqual(
+    [culledBy?.eye, culledBy?.time],
+    [[1, 2, 3], 7],
+    'culled from the main view, on the world’s clock',
+  )
 })
 
 test("WebGPU: the step is made at the frame's entry on the particles' code the frame waited for (#1353), its draw cutting at the plane the way the session's switch says", async () => {

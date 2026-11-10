@@ -7,8 +7,9 @@ import { wgslStruct } from '../../../../math/src/wgsl/decl.ts'
 /** The image's step: the acceleration in the particles' frame and the time; the ring's births —
  *  first slot, count, capacity, the workgroups of the births `bound` folds — and the first birth's
  *  number; where the emitter stood at the last step (`stood`) and stands now (`stands`), its turn and the
- *  velocity a newborn inherits, all in the particles' frame; the hash's seed; the wind in the
- *  particles' frame and the curl noise's drift, in lattice cells. */
+ *  velocity a newborn inherits, all in the particles' frame; the pool's word in the image's counts
+ *  (`poolCount.ts`); the hash's seed; the wind in the particles' frame and the curl noise's drift, in
+ *  lattice cells. */
 const STEP_FIELDS = [
   ['acceleration', 'vec3f'],
   ['dt', 'f32'],
@@ -22,6 +23,7 @@ const STEP_FIELDS = [
   ['seed', 'u32'],
   ['orientation', 'vec4f'],
   ['inherit', 'vec3f'],
+  ['tally', 'u32'],
   ['wind', 'vec3f'],
   ['pan', 'vec3f'],
 ] as const
