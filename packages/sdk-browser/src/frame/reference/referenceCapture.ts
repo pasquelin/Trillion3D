@@ -119,6 +119,14 @@ async function drawSample(mode: ReferenceMode, inputs: ReferenceInputs, sample: 
   }
 }
 
+/** The samples ran past their bound (`ReferenceMode.samplesSeconds`) before sample `sample`. */
+const samplesSlow = (sample: number, seconds: number, bound: number) =>
+  new EngineError(
+    'REFERENCE_SAMPLE_NOT_DRAWN',
+    `Sample ${sample} was not drawn within the samples' ${bound} s (${seconds.toFixed(1)} s gone): no reference is drawn`,
+    { sample, seconds, bound },
+  )
+
 /** The canvas changed size while the reference was drawn: its samples are of two images. */
 const resized = (details: Record<string, number>) =>
   new EngineError(
@@ -137,7 +145,10 @@ async function drawSamples(
 ) {
   const mean = createLinearMean(width * height)
   stand.beginSamples()
+  const started = inputs.now()
   for (const [sample, offset] of sampleOffsets(mode.factor).entries()) {
+    const seconds = (inputs.now() - started) / 1000
+    if (seconds >= mode.samplesSeconds) throw samplesSlow(sample, seconds, mode.samplesSeconds)
     stand.sample(offset)
     const metrics = await drawSample(mode, inputs, sample)
     if (metrics.shadowResolutionBias) throw shadowsReduced(metrics.shadowResolutionBias)
@@ -182,7 +193,8 @@ export const refusedWhileDrawing = <T>(
  * still view, each drawn with a sub-pixel jitter of its render matrices (`sampleOffsets`), read back
  * and accumulated in linear light. The lighting's histories are not reset between samples, the
  * exposure the hold settled is kept, the noise turns one image a sample. Refused by name while the
- * view does not hold, while the shadows draw coarser than they ask, when a sample draws no image,
+ * view does not hold, while the shadows draw coarser than they ask, when a sample draws no image or
+ * the samples run past `mode.samplesSeconds`,
  * when the canvas changes size, while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and
  * where `asked` is not the size the view holds, before any sample (`CAPTURE_SIZE`). Records what it
  * drew (`ReferenceMode.last`).

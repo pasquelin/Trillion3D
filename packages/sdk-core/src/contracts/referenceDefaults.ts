@@ -7,4 +7,6 @@ export const REFERENCE_DEFAULTS = {
   holdFrames: 600,
   /** The most seconds it waits so. */
   holdSeconds: 60,
+  /** The most seconds its samples take once the view holds. */
+  samplesSeconds: 600,
 } as const

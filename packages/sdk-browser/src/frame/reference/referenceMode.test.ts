@@ -32,12 +32,13 @@ test('reference mode switches off every approximation it names, whatever the pag
 test('the defaults are one number each for the engine, its documentation and its schema', () => {
   const { mode } = referenceOptions({ ...BOSS, reference: true }).reference!
   assert.deepEqual(
-    [mode.factor, mode.samples, mode.holdFrames, mode.holdSeconds],
+    [mode.factor, mode.samples, mode.holdFrames, mode.holdSeconds, mode.samplesSeconds],
     [
       REFERENCE_DEFAULTS.factor,
       REFERENCE_DEFAULTS.factor ** 2,
       REFERENCE_DEFAULTS.holdFrames,
       REFERENCE_DEFAULTS.holdSeconds,
+      REFERENCE_DEFAULTS.samplesSeconds,
     ],
   )
   const schema = JSON.stringify(EXPLORER_OPTIONS_SCHEMA.properties?.reference)
@@ -52,11 +53,11 @@ test('the defaults are one number each for the engine, its documentation and its
 test('the page asks another factor or hold; a value the mode cannot draw is refused by name', () => {
   const { mode } = referenceOptions({
     ...BOSS,
-    reference: { factor: 4, holdFrames: 90, holdSeconds: 12.5 },
+    reference: { factor: 4, holdFrames: 90, holdSeconds: 12.5, samplesSeconds: 30 },
   }).reference!
   assert.deepEqual(
-    [mode.factor, mode.samples, mode.holdFrames, mode.holdSeconds, mode.last],
-    [4, 16, 90, 12.5, null],
+    [mode.factor, mode.samples, mode.holdFrames, mode.holdSeconds, mode.samplesSeconds, mode.last],
+    [4, 16, 90, 12.5, 30, null],
   )
   for (const asked of [
     { factor: 0 },
@@ -67,6 +68,7 @@ test('the page asks another factor or hold; a value the mode cannot draw is refu
     { factor: NaN },
     { holdSeconds: 0 },
     { holdSeconds: Infinity },
+    { samplesSeconds: 0 },
   ])
     assert.throws(() => referenceOptions({ ...BOSS, reference: asked }), {
       code: 'INVALID_REFERENCE',

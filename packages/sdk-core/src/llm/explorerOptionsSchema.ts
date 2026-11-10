@@ -19,11 +19,11 @@ import {
 /** The reference mode: the image a rendering technique is held to. */
 const REFERENCE_OPTION: JsonSchemaProperty = {
   description:
-    'Reference mode: the image a rendering technique is held to. The render scale is 1 and the temporal antialiasing off, and a capture is the mean in linear light of factor² whole frames of the still view, each drawn with a sub-pixel jitter of a Hammersley set, the lighting histories and the exposure kept through them. It is refused by name while the view does not hold its image within holdFrames and holdSeconds, while the shadows draw coarser than they ask, when the canvas changes size, and while another capture of the world runs. Off by default.',
+    'Reference mode: the image a rendering technique is held to. The render scale is 1 and the temporal antialiasing off, and a capture is the mean in linear light of factor² whole frames of the still view, each drawn with a sub-pixel jitter of a Hammersley set, the lighting histories and the exposure kept through them. It is refused by name while the view does not hold its image within holdFrames and holdSeconds, when its samples take more than samplesSeconds, while the shadows draw coarser than they ask, when the canvas changes size, and while another capture of the world runs. Off by default.',
   anyOf: [
     {
       type: 'boolean',
-      description: `true takes the defaults: factor ${REFERENCE_DEFAULTS.factor}, holdFrames ${REFERENCE_DEFAULTS.holdFrames}, holdSeconds ${REFERENCE_DEFAULTS.holdSeconds}.`,
+      description: `true takes the defaults: factor ${REFERENCE_DEFAULTS.factor}, holdFrames ${REFERENCE_DEFAULTS.holdFrames}, holdSeconds ${REFERENCE_DEFAULTS.holdSeconds}, samplesSeconds ${REFERENCE_DEFAULTS.samplesSeconds}.`,
     },
     {
       type: 'object',
@@ -41,6 +41,11 @@ const REFERENCE_OPTION: JsonSchemaProperty = {
           type: 'number',
           exclusiveMinimum: 0,
           description: `The most seconds a capture waits for the view to hold (default ${REFERENCE_DEFAULTS.holdSeconds}).`,
+        },
+        samplesSeconds: {
+          type: 'number',
+          exclusiveMinimum: 0,
+          description: `The most seconds a capture's samples take once the view holds (default ${REFERENCE_DEFAULTS.samplesSeconds}).`,
         },
       },
     },
