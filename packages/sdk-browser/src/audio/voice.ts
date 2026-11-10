@@ -1,5 +1,5 @@
 import type { Sound } from '../../../sdk-core/src/world/object/sound.ts'
-import { FLAT_Q, MAX_FILTER } from './defaults.ts'
+import { EDGE, EDGE_END, FLAT_Q, MAX_FILTER } from './defaults.ts'
 import { Fader } from './fader.ts'
 
 /** Why a voice runs no source, one bit each: the sound's own pause, the world's, and the voices
@@ -10,11 +10,6 @@ const FROZEN = HOLD.paused | HOLD.world
 
 /** Seconds a value written each frame is eased over, so a frame's step is never heard. */
 export const GLIDE = 0.03
-/** The time constant a source's edges are eased over, and the seconds after which a source let go
- *  is stopped: the reference's stop fade of 512 frames (`FMixerSource::Stop`), so no stop, steal,
- *  hold or seek steps the wave. */
-export const EDGE = 0.003
-export const EDGE_END = 0.012
 
 /** A write smaller than this share of its value is not made: a still sound books nothing. */
 const UNCHANGED = 1e-4

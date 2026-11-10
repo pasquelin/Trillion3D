@@ -120,3 +120,38 @@ test("a sound's low-pass lifts no frequency at its cutoff", async () => {
   assert.equal(filter.frequency.value, 800)
   assert.ok(peakGain(filter) <= 1 + 1e-9, `its peak ${peakGain(filter)}`)
 })
+
+type Tail = { getChannelData(channel: number): Float32Array; length: number }
+type Drawn = { convolver: { buffer: Tail | null } }
+/** `unit`'s tail once drawn, the tasks it is drawn across let run. */
+async function tailOf(unit: Network) {
+  const { convolver } = unit as unknown as Drawn
+  for (let turn = 0; turn < 10000 && !convolver.buffer; turn++)
+    await new Promise((settle) => setTimeout(settle, 0))
+  return convolver.buffer!
+}
+
+test('the tail falls by its decay, its trebles faster under a low ratio, at unit energy', async () => {
+  const energy = (data: Float32Array, from: number, to: number) =>
+    data.subarray(from, to).reduce((sum, value) => sum + value * value, 0)
+  const tail = await tailOf(network({ decayTime: 1 }, [10, 10, 10]))
+  const data = tail.getChannelData(0)
+  const unit = energy(data, 0, data.length)
+  assert.ok(Math.abs(unit - 1) < 1e-6, `unit energy, to the samples’ float precision: ${unit}`)
+  const tenth = Math.floor(data.length / 10)
+  assert.ok(
+    energy(data, 0, tenth) > 100 * energy(data, data.length - tenth, data.length),
+    'it decays',
+  )
+  assert.equal(tail.length, 48000, 'one second at 48 kHz')
+  const roughness = async (ratio: number) => {
+    const drawn = await tailOf(network({ decayTime: 2, decayHFRatio: ratio }, [10, 10, 10]))
+    const samples = drawn.getChannelData(0)
+    let steps = 0
+    for (let k = 24000; k < 48000; k++) steps += (samples[k] - samples[k - 1]) ** 2
+    return steps / energy(samples, 24000, 48000)
+  }
+  assert.ok((await roughness(0.2)) < (await roughness(1.5)), 'a low ratio, a darker tail')
+  const lines = network({}, [0.1, 0.1, 0.1]).lines.map((line) => line.delay.delayTime.value)
+  assert.deepEqual(lines, Array(4).fill(128 / 48000 + 1e-4), 'never under a quantum')
+})

@@ -62,9 +62,10 @@ export class FakeNode {
     this.outputs.add(node)
     return node
   }
+  /** As the browser's: a node it does not feed refused (`InvalidAccessError`). */
   disconnect(node?: FakeNode) {
-    if (node) this.outputs.delete(node)
-    else this.outputs.clear()
+    if (node && !this.outputs.delete(node)) throw new Error(`InvalidAccessError: ${this.kind}`)
+    if (!node) this.outputs.clear()
   }
 }
 
