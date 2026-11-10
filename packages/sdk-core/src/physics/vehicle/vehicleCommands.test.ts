@@ -54,10 +54,11 @@ const specOf = (words: Uint32Array) => new Float32Array(words.buffer).subarray(H
 test('VEHICLE carries its header, every option at its own word, then its wheels', () => {
   const { body, wheels } = rig(FOUR)
   // A distinct sentinel in every option: a swapped or shifted word lands another's value.
-  // A shift down below the shift up, as the gearbox is refused otherwise.
+  // A shift down below the shift up, and a redline above it, as the gearbox is refused otherwise.
   const options: Record<string, number> = {
     ...Object.fromEntries(Object.keys(SPEC_WORD).map((name, i) => [name, 101 + i])),
     shiftDownRPM: 51,
+    maxRPM: 151,
   }
   const { trackTurn, maxLean, ...ofCar } = options
   const torqueCurve = [0.1, 0.2, 0.3, 0.4, 0.5].map((rpm, i) => [rpm, 0.61 + i / 10] as const)

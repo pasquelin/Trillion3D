@@ -91,8 +91,10 @@ function refuseSizes(
     fail('a wheel has no bounds: give wheelRadius and wheelWidth, or a wheel with a geometry')
 }
 
-/** Throws through `fail` on a gearbox the module cannot run: a ratio not above 0 (the reverse's is
- *  given positive, the module negates it), a shift down not below the shift up, a shift time
+/** Throws through `fail` on an engine and gearbox the module cannot run, past Jolt's own bounds
+ *  (`WheeledVehicleController`'s constructor): a ratio not above 0 (the reverse's is given
+ *  positive, the module negates it), a redline not above 0, an idle below 0 or past the redline, a
+ *  shift down not above 0 nor below the shift up, a shift up not below the redline, a shift time
  *  below 0, a clutch not above 0. */
 function refuseGearbox(spec: VehicleSpec, fail: (why: string) => void) {
   const positive = (value: number) => value > 0 && value < Infinity
@@ -100,12 +102,12 @@ function refuseGearbox(spec: VehicleSpec, fail: (why: string) => void) {
   if (!positive(spec.reverse)) fail("a reverse above 0 and finite (its sign is the module's)")
   if (!positive(spec.finalDrive)) fail('a finalDrive above 0 and finite')
   if (!positive(spec.clutch)) fail('a clutch above 0 and finite')
-  if (!(
-    spec.shiftDownRPM >= 0 &&
-    spec.shiftDownRPM < spec.shiftUpRPM &&
-    spec.shiftUpRPM < Infinity
-  ))
-    fail('a shiftDownRPM of 0 or above, below shiftUpRPM')
+  if (!positive(spec.maxRPM)) fail('a maxRPM above 0 and finite')
+  if (!(spec.idleRPM >= 0 && spec.idleRPM <= spec.maxRPM))
+    fail('an idleRPM of 0 or above, up to maxRPM')
+  if (!(spec.shiftDownRPM > 0 && spec.shiftDownRPM < spec.shiftUpRPM))
+    fail('a shiftDownRPM above 0, below shiftUpRPM')
+  if (!(spec.shiftUpRPM < spec.maxRPM)) fail('a shiftUpRPM below maxRPM')
   for (const name of ['switchTime', 'clutchReleaseTime', 'switchLatency'] as const)
     if (!(spec[name] >= 0 && spec[name] < Infinity)) fail(`a ${name} of 0 or above`)
 }
