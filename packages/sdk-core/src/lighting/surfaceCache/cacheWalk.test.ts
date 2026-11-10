@@ -165,3 +165,12 @@ test('an image whose eye is not a point is followed by the same decisions as the
     settings: () => settings,
   })
 })
+
+test('an image whose eye is a point too far for the odometer to count on is followed by the full walk', () => {
+  const eyes = (i: number): Vec3 =>
+    i < 30 ? [-3000, 170, 0] : i === 30 ? [1e30, 170, 0] : [2000 + (i - 31) * 500, 170, 4000]
+  sameDecisions(() => world(150), 90, {
+    view: (i) => ({ origins: [eyes(i)], orthographic: false, reach: 20000 }),
+    settings: () => settings,
+  })
+})
