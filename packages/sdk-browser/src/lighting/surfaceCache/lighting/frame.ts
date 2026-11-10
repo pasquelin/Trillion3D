@@ -13,7 +13,6 @@ import { tracedTranslucencyTraced } from '../../reflections/translucency/stage.t
 import { sceneVisualizeTraced } from '../sceneDebug/hardware/wants.ts'
 import { reflectionsTraced } from '../../reflections/hardware.ts'
 import { hardwareRayTracing } from '../../rays/hardwareRayTracing.ts'
-import { pathTracingOn } from '../../pathTracing/enabled.ts'
 import { castersTraced } from '../../manyLightsSampled/debug/casters/casters.ts'
 import { rayTracedAoTraced } from '../../ao/rayTraced/rayTracedAoGate.ts'
 import { skyLightTracedWanted } from '../../skyLightTraced/skyLightTracedGate.ts'
@@ -46,9 +45,8 @@ interface SurfaceLightingFrame {
   readonly lightFunction: GPUTextureView
 }
 
-/** Whether a stage casts through the scene's triangles this image, the reflections' mirror rays apart. The path tracer casts every ray of its view through them, whatever the device's hardware; so do the reservoirs, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`). */
+/** Whether a stage casts through the scene's triangles this image, the reflections' mirror rays apart and the path tracer's, whose trace is its own (`../../pathTracing/ownRays.ts`): the reservoirs do, whatever the device's hardware, once the setting chose them over the probes, the ray traced shadows of the lights that ask for them, the ray traced ambient occlusion, the ray traced sky light, the traced translucency (its own setting is the whole gate), the scene view traced through the triangles (`visualizeHardwareRayTracing`), and the sampled lighting's shadow caster views (`sampledLightsHardwareRayTracing`). */
 const tracesTriangles = (rt: WebgpuPagesRuntime, device: GPUDevice, frame: SurfaceLightingFrame) =>
-  pathTracingOn(rt) ||
   reservoirsTraced(rt) ||
   tracedTranslucencyTraced(rt) ||
   sceneVisualizeTraced(rt) ||
