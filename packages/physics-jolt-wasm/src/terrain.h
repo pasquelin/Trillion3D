@@ -1,0 +1,46 @@
+// A terrain's static height field bodies (`terrain.cpp`): built by ADD (`SHAPE.heightField`),
+// written again by region (`HEIGHT_FIELD_WRITE`), each quad of one material — a hole one no
+// contact, ray nor the character meets. Word layouts: `packages/sdk-core/src/physics/layout.ts`.
+#pragma once
+
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Body/Body.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/Shape/Shape.h>
+
+#include <cstdint>
+
+namespace trillion {
+
+/// The height field an ADD's data words describe (`words` of them), scaled by `scale`; null for
+/// data of another length, or a shape Jolt refuses.
+JPH::RefConst<JPH::Shape> heightFieldShape(const uint32_t *data, uint32_t words, JPH::Vec3 scale);
+
+/// Runs HEIGHT_FIELD_WRITE `w`: false (`world().error` set) for a slot that holds no height field.
+bool heightFieldCommand(const uint32_t *w);
+
+/// Whether sub-shape `id` of `body` is a hole of a height field: nothing meets it.
+bool isHole(const JPH::Body &body, const JPH::SubShapeID &id);
+/// The same of body `body`, looked up: false for a body gone.
+bool holeAt(const JPH::BodyID &body, const JPH::SubShapeID &id);
+
+/// What a contact on sub-shape `id` of `body` validates as: rejected on a hole, every contact of a
+/// pair with a height field asked again (its next one may be a hole), any other pair's accepted
+/// whole as Jolt does by default.
+JPH::ValidateResult validateTerrain(const JPH::Body &a, const JPH::SubShapeID &sa,
+                                    const JPH::Body &b, const JPH::SubShapeID &sb);
+
+/// The friction and restitution a contact on sub-shape `id` of `body` meets: its quad's
+/// material's on a height field, where it names one, else the body's own.
+float frictionAt(const JPH::Body &body, const JPH::SubShapeID &id);
+float restitutionAt(const JPH::Body &body, const JPH::SubShapeID &id);
+
+/// The closest hit of `ray` through what `blocks` and `ignored` let it meet, holes passed through.
+bool castRayPastHoles(const JPH::NarrowPhaseQuery &query, const JPH::RRayCast &ray,
+                      JPH::RayCastResult &hit, const JPH::ObjectLayerFilter &blocks,
+                      const JPH::BodyFilter &ignored);
+
+}  // namespace trillion

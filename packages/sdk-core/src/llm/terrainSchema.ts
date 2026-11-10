@@ -88,15 +88,25 @@ const terrainOptionProperties = (): Record<string, JsonSchemaProperty> => ({
   physicalMaterial: physicalMaterialProperty(
     'What its quads are made of where no layer dominates and their component names nothing.',
   ),
+  collision: {
+    type: 'boolean',
+    default: true,
+    description:
+      'Whether its components are solid: each loaded one a static height field body of its samples, each quad of its dominant layer physical material, its holes passed through by bodies, rays and the character.',
+  },
 })
 
-/** A physical material: the name rays and contacts give back, its friction and restitution. */
+/** A physical material: its name (`surfaceAt` gives it back), its friction and restitution. */
 function physicalMaterialProperty(description: string): JsonSchemaProperty {
   return {
     type: 'object',
     description,
     properties: {
-      name: { type: 'string', description: 'The name rays and contacts give back.' },
+      name: {
+        type: 'string',
+        description:
+          'Its name, which surfaceAt gives back at the point a ray or a contact met: a footstep sound, a tyre grip.',
+      },
       friction: { type: 'number', minimum: 0, description: 'Friction, 0 and up.' },
       restitution: {
         type: 'number',

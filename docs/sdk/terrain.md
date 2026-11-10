@@ -29,6 +29,7 @@ land.streamingSources.push(player.position) // and those near the player held
 | `loadingRange`     | `Infinity`          | Metres from a streaming source past which a component is let go.                                                             |
 | `layers`           | `[]`                | Painted layers, at most 16 ([Painted layers](#painted-layers)).                                                              |
 | `physicalMaterial` | the world's         | What a quad no layer dominates is made of.                                                                                   |
+| `collision`        | `true`              | Whether its components are solid ([Collision](#collision)).                                                                  |
 
 A bad shape is refused by name (`INVALID_TERRAIN`). The terrain is added to the world's scene; move,
 turn or scale it as any node.
@@ -93,6 +94,25 @@ weight over its four samples, at least its `minimumWeight`; -1 none) and what it
 layer's physical material, else its component's (`setComponentPhysicalMaterial`), else the
 terrain's (`physicalMaterial`); `null` off the terrain.
 
+## Collision
+
+Each loaded component is solid: a hidden static mesh under the terrain, at the component's corner,
+whose body is a height field of its `grain + 1` samples a side (`PhysicsHeightField`, Jolt's
+`HeightFieldShape`; the reference's `ULandscapeHeightfieldCollisionComponent`). Each quad is of the
+friction and restitution of the layer dominating it, else of its component's, else of the
+terrain's physical material; one left out is the terrain material's matter. A hole is a quad of
+none: bodies fall through it, rays and the character pass it (the reference's
+`LandscapeHolePhysicalMaterial`); shape casts and overlaps still meet it. A write sends the region
+it moved alone — heights, or the ranks of the quads a hole or a painted weight touches —, and the
+bodies resting there wake. A changed physical material makes the bodies of the components it names
+again. The samples' horizontal offsets stay out of the collision, as the reference's height field
+leaves them. A ray or a contact gives back the collider mesh; `surfaceAt` at its point names the
+layer and material.
+
+Cost: per loaded component, at most `4 · (grain + 1)² + grain²` bytes of static collision (330 KB at
+256 quads) counted against `budget.physics.memoryBytes`, and one ADD of `(grain + 1)² + grain²`
+words; a write sends `7` words and one value a sample or a quad. `collision: false` makes none.
+
 ## Levels of detail
 
 Each component is drawn at the coarsest level whose error — the farthest a sample lies from the
@@ -110,4 +130,6 @@ choosing the levels while the eye moves costs 2.4 µs a frame (median; 51 µs at
 percentile), 0.3 µs a still frame; a frame that switches a level and builds it costs 0.2 ms
 (median), up to 53 ms for a component's finest level (66 049 vertices). A brush dab of 21 × 21
 samples writes in 0.06 ms; the frame that uploads it, the world's dynamic read included, 3.9 ms
-(median) for 176 KB sent. Loading the 64 components at once: 0.9 s, on the main thread.
+(median) for 176 KB sent. Loading the 64 components at once: 0.9 s, on the main thread, of which
+0.1 to 0.4 s builds their collision (4 layers; 34 MB of ADD words sent to the physics worker); a dab
+then sends 1.9 KB to it (0.02 ms).

@@ -6,6 +6,8 @@ import {
   FILTER_AT,
   FILTER_BIT,
   FILTER_WORDS,
+  HEIGHT_FIELD_WORDS,
+  HEIGHT_FIELD_WRITTEN,
   JOINT_WORDS,
   LINEAR_DAMPING,
   MAX_FILTERS,
@@ -27,6 +29,7 @@ import type { JointRecord } from './joint/jointRecord.ts'
 import { SpareBuffers } from './spareBuffers.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
+import type { HeightFieldRegion, HeightFieldWritten } from './heightFieldRegion.ts'
 
 /** The floats of a command that has none. */
 const NO_FLOATS: readonly number[] = []
@@ -151,6 +154,31 @@ export class CommandWriter {
       f.set(part.quaternion, p + 7)
     })
     this.length += ADD_WORDS + vertexCount * 3 + indexCount
+  }
+  /**
+   * Writes region `x, z, width, depth` of height field body `index` again (`HEIGHT_FIELD_WORDS`):
+   * its values read from `source`, a field `side` values a row — heights, floats, or quad ranks,
+   * words, every 0 when it has none.
+   */
+  heightFieldWrite(
+    index: number,
+    what: HeightFieldWritten,
+    region: HeightFieldRegion,
+    source: ArrayLike<number> | undefined,
+    side: number,
+  ) {
+    const { x, z, width, depth } = region
+    this.reserve(HEIGHT_FIELD_WORDS + width * depth)
+    const at = this.length + HEIGHT_FIELD_WORDS,
+      values = what === 'heights' ? this.floats : this.words
+    this.words.set(
+      [OP.heightFieldWrite, index, HEIGHT_FIELD_WRITTEN[what], x, z, width, depth],
+      this.length,
+    )
+    for (let j = 0; j < depth; j++)
+      for (let i = 0; i < width; i++)
+        values[at + j * width + i] = source ? source[(z + j) * side + x + i] : 0
+    this.length = at + width * depth
   }
   /** Removes a body. */
   remove(index: number) {

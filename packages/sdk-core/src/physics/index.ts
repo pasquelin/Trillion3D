@@ -12,6 +12,7 @@ export {
   DEFAULT_PHYSICS_BUDGET,
   type PhysicsType,
   type PhysicsShape,
+  type PhysicsHeightField,
   type PhysicsPrimitive,
   type PhysicsPart,
   type PhysicsBodyOptions,
@@ -21,6 +22,7 @@ export {
   type PhysicsMatter,
   type PhysicsBudget,
 } from './options.ts'
+export type { HeightFieldRegion, HeightFieldWritten } from './heightFieldRegion.ts'
 export {
   channelIndex,
   channelsMeet,

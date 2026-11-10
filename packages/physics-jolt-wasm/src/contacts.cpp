@@ -4,6 +4,7 @@
 // replays them all once `Update` is done in one order that depends on no thread (`canonical`): a
 // pool of any size sends the single thread's events in the single thread's order.
 #include "contacts.h"
+#include "terrain.h"
 
 #include <Jolt/Physics/Collision/EstimateCollisionResponse.h>
 
@@ -105,6 +106,11 @@ void Listener::OnContactAdded(const Body &a, const Body &b, const ContactManifol
   Float3 at;
   point.StoreFloat3(&at);
   deferContact({ContactRecord::ADDED, ia, ib, impulse, at, 0});
+}
+
+ValidateResult Listener::OnContactValidate(const Body &a, const Body &b, RVec3Arg,
+                                          const CollideShapeResult &result) {
+  return validateTerrain(a, result.mSubShapeID1, b, result.mSubShapeID2);
 }
 
 void Listener::OnContactRemoved(const SubShapeIDPair &pair) {

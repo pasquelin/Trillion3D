@@ -6,6 +6,7 @@ import { componentRank } from './grid.ts'
 import { dropLevel, holdComponent, measureWritten, type HeldComponent } from './component.ts'
 import { levelAt } from './lod.ts'
 import { holdsAt } from './streaming.ts'
+import { makeCollider } from './collision.ts'
 import { drawEdges, edgesMoved, settle, wearLevel } from './switching.ts'
 import type { TerrainState, TerrainView } from './state.ts'
 
@@ -38,11 +39,14 @@ function viewMoved(state: TerrainState, view: TerrainView) {
   return moved
 }
 
-/** Component `rank` held now: its drawn mesh made, its level chosen at the next pass. */
+/** Component `rank` held now: its drawn mesh and its collision made, its level chosen at the next
+ *  pass. */
 function load(state: TerrainState, x: number, z: number, rank: number) {
   const mesh = new Mesh(undefined, state.material)
   mesh.name = `terrain component ${x},${z}`
-  state.held[rank] = holdComponent(state.data, x, z, mesh, state.material)
+  const held = (state.held[rank] = holdComponent(state.data, x, z, mesh, state.material))
+  if (state.collision)
+    state.root.add((held.collider = makeCollider(state.data, x, z, state.material)))
   state.streaming.emit({ x, z, loaded: true })
 }
 
@@ -50,6 +54,7 @@ function load(state: TerrainState, x: number, z: number, rank: number) {
  *  at their own. */
 export function unload(state: TerrainState, held: HeldComponent) {
   held.mesh.removeFromParent()
+  held.collider?.removeFromParent()
   for (let level = 0; level < held.kept.length; level++) dropLevel(held, level)
   state.held[componentRank(state.data.grid, held.x, held.z)] = undefined
   held.level = -1

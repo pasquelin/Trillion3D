@@ -46,6 +46,20 @@ it is. The vertices carry their texel's coordinate in their component, at the te
 a four layers, then each layer weighed. The layer dominating a quad — most weight over its four
 samples, at least its `minimumWeight` — names what it is made of (`dominantLayer`).
 
+**Collision.** `collision.ts`: each held component's `collider`, a hidden static mesh under the
+terrain at its corner, wearing the terrain's material; its body a `PhysicsHeightField` over copies of
+its samples and quad ranks (`HEIGHT_FIELD_HOLE` a hole, else one past the dominant layer, 0 for
+none) and one material a rank (the component's, then each layer's). `sdk-core/src/physics/heightField.ts`
+packs the ADD's data words; a write copies the region into the field's arrays and calls
+`writeHeightField`, which the session sends as `HEIGHT_FIELD_WRITE` (`CommandWriter.heightFieldWrite`).
+In the module, `terrain.cpp` builds Jolt's `HeightFieldShape` with the materials and a last hole
+material (`TerrainMaterial`, told apart by its name's address: no RTTI); a write widens the region to
+whole blocks (`GetHeights`, `SetHeights`) or sets the quads' materials (`SetMaterials`), tells the
+body its shape changed and wakes the bodies over it. A hole is rejected in `OnContactValidate`
+(`contacts.cpp`), skipped by the ray collector (`castRayPastHoles`, `restore.cpp`) and by the
+character's listener (`character.cpp`); friction and restitution combine per sub-shape
+(`frictionAt`, `restitutionAt`, `world.cpp`).
+
 **Streaming.** `streaming.ts`: a present component is held while its box, seen from above, lies
 within `loadingRange` of the eye or a source, and let go 10 % past it (`UNLOAD_MARGIN`), as the world
 partition's `hashSet` grids load by a range on the ground. An absent component is let go at once.

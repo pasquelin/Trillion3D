@@ -75,6 +75,7 @@ export type {
   GravityPreset,
   PhysicsBodyOptions,
   PhysicsBudget,
+  PhysicsHeightField,
   PhysicsMaterialPreset,
   PhysicsMatter,
   PhysicsOption,
@@ -118,6 +119,10 @@ export type {
 } from '../../sdk-browser/src/guides/guideSet.ts'
 export type { GuideShapeHandle } from '../../sdk-browser/src/guides/guideShape.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
+export type {
+  HeightFieldRegion,
+  HeightFieldWritten,
+} from '../../sdk-core/src/physics/heightFieldRegion.ts'
 export { helper } from '../../sdk-browser/src/api/helperFamily.ts'
 export type { HlodHit, Intersection } from '../../sdk-browser/src/api/query/types.ts'
 export { joint, Joint } from '../../sdk-core/src/physics/joint/joint.ts'

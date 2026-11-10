@@ -51,6 +51,8 @@ export type HeldComponent = {
   /** The samples written since its errors were read, `[x0, z0, x1, z1]`; NaN while none was. */
   readonly written: Float64Array
   readonly mesh: Mesh
+  /** Its collision (`collision.ts`), none for a terrain without. */
+  collider: Mesh | null
   /** What its meshes wear: the terrain's material, or an instance of it holding the component's
    *  weights (`layerTextures.ts`). */
   dress: { material: Material; textures: Texture[] }
@@ -139,6 +141,7 @@ export function holdComponent(
     measured: levelErrors(data, x, z),
     written: new Float64Array(4).fill(NaN),
     mesh,
+    collider: null,
     dress: { material, textures: [] },
     level: -1,
     previous: -1,
@@ -153,6 +156,7 @@ export function holdComponent(
 export function dressHeld(data: TerrainSamples, held: HeldComponent, material: Material) {
   held.dress = dressComponent(data, held, material)
   held.mesh.material = held.dress.material
+  if (held.collider) held.collider.material = material
   for (const kept of held.kept) if (kept) kept.keeper.material = held.dress.material
 }
 

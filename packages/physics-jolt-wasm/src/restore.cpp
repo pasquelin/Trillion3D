@@ -3,6 +3,7 @@
 #include "binding.h"
 #include "blob.h"
 #include "restore.h"
+#include "terrain.h"
 #include "words.h"
 
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -45,7 +46,8 @@ void cast(const uint32_t *q, uint32_t *out) {
   if (kind == 0) {
     RRayCast ray(origin, travel);
     RayCastResult hit;
-    if (!query.CastRay(ray, hit, {}, blocks, ignored)) return;
+    // A terrain's hole is passed through (`terrain.cpp`).
+    if (!castRayPastHoles(query, ray, hit, blocks, ignored)) return;
     RVec3 point = ray.GetPointOnRay(hit.mFraction);
     return writeHit(out, hit.mBodyID, hit.mFraction, point,
                     [&](const Body &body) { return body.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point); });
