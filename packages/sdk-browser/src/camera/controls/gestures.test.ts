@@ -1,6 +1,6 @@
-// The pivot controllers' table of gestures (`gestures.ts`): a press takes the first gesture it matches, dolly, fly, rotate, pan; a
-// table binds the orbit's turn, its pan, a dolly by drag and a held flight to any button and modifiers, the trackball's and the
-// pan-zoom's drags too; the controllers' own tables keep their gestures.
+// The pivot controllers' table of gestures (`gestures.ts`): a press takes the gesture of the most constrained chord it matches, dolly,
+// fly, rotate, pan among chords as constrained; a table binds the orbit's turn, its pan, a dolly by drag and a held flight to any
+// button and modifiers, the trackball's and the pan-zoom's drags too; the controllers' own tables keep their gestures.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { at, fixtureCamera, fixtureDrag, fixtureOrbit, fixtureSurface } from './controls.fixture.ts'
@@ -39,6 +39,30 @@ test('a chord names its button and the modifiers held or not, the others free; a
   assert.equal(gestureOf(UNREAL, press(0, { altKey: true })), 'rotate')
   assert.equal(gestureOf(UNREAL, press(1, { altKey: true })), 'pan')
   assert.equal(gestureOf(UNREAL, press(0)), null, 'a press no chord names does nothing')
+})
+
+test('a press takes the gesture of the most constrained chord it matches, as an Unreal chord masks the one it adds a modifier to', () => {
+  // Blender's scheme: the middle button turns, Shift with it pans, Ctrl with it dollies.
+  const blender: PivotGestures = {
+    rotate: [{ button: 1 }],
+    pan: [{ button: 1, shift: true }],
+    dolly: [{ button: 1, ctrl: true }],
+  }
+  assert.equal(gestureOf(blender, press(1)), 'rotate')
+  assert.equal(gestureOf(blender, press(1, { shiftKey: true })), 'pan', 'Shift + middle pans')
+  assert.equal(gestureOf(blender, press(1, { ctrlKey: true })), 'dolly')
+  assert.equal(
+    gestureOf(blender, press(1, { shiftKey: true, ctrlKey: true })),
+    'dolly',
+    'as constrained: the order dolly, fly, rotate, pan',
+  )
+  for (const key of ['alt', 'shift', 'ctrl', 'meta'] as const)
+    assert.equal(
+      gestureOf({ rotate: [{}], pan: [{ [key]: false }] }, press(0)),
+      'pan',
+      `${key} not held is a constraint`,
+    )
+  assert.equal(gestureOf({ rotate: [{}], pan: [{ button: 0 }] }, press(0)), 'pan', 'a button too')
 })
 
 test('an orbit follows the table it is given: each gesture on its own press, a plain press free for the page', () => {

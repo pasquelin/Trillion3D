@@ -39,3 +39,38 @@ test('`world.controls` hands its gestures and its pivot to the controllers it ma
   assert.ok(controls.target.distanceTo(target) > 1e-6, 'a turn about the pivot moves the target')
   controls.dispose()
 })
+
+test('a table of gestures or a pivot that is not one is refused by name when set, nothing kept', () => {
+  const camera = new Camera('perspective')
+  const surface = fixtureSurface(400)
+  const controls = worldControlsHandle(
+    'orbit',
+    () => camera,
+    surface.element,
+    () => {},
+  )
+  const refused = (table: unknown, why: RegExp) =>
+    assert.throws(() => (controls.gestures = table as never), why)
+  refused(7, /^TypeError: world\.controls: gestures must be an object of rotate, pan, dolly, fly/)
+  refused({ spin: [] }, /gestures has no field spin/)
+  refused({ pan: {} }, /gestures\.pan must be a list of chords/)
+  refused({ pan: [7] }, /gestures\.pan\[0\] must be an object of button, alt, shift, ctrl, meta/)
+  refused({ pan: [{ key: 'a' }] }, /gestures\.pan\[0\] has no field key/)
+  refused(
+    { dolly: [{}, { button: 'left' }] },
+    /gestures\.dolly\[1\]\.button must be a whole number/,
+  )
+  refused({ rotate: [{ button: -1 }] }, /gestures\.rotate\[0\]\.button/)
+  refused({ fly: [{ shift: 1 }] }, /gestures\.fly\[0\]\.shift must be true or false/)
+  assert.equal(controls.gestures, null, 'nothing kept')
+  for (const pivot of [[0, 1, 2], { x: 0, y: Number.NaN, z: 0 }, 'origin'])
+    assert.throws(() => (controls.pivot = pivot as never), /world\.controls: pivot must be a point/)
+  assert.equal(controls.pivot, null)
+  const table = { pan: [{ button: 1, shift: true }] }
+  controls.gestures = table
+  controls.pivot = new Vector3(1, 2, 3)
+  assert.deepEqual([controls.gestures, controls.pivot?.y], [table, 2], 'a table and a point kept')
+  controls.gestures = null
+  controls.pivot = null
+  controls.dispose()
+})
