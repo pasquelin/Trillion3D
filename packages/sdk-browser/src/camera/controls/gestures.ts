@@ -58,6 +58,9 @@ export const chordMatches = (chord: GestureChord, press: Press) =>
   fits(chord.ctrl, press.ctrlKey) &&
   fits(chord.meta, press.metaKey)
 
+/** The chords of a gesture a table leaves out: none. */
+const NO_CHORDS: readonly GestureChord[] = []
+
 /** How much of a press `chord` names: its button and each modifier it asks held or not. */
 const constraints = (chord: GestureChord) =>
   Number(chord.button !== undefined) +
@@ -73,7 +76,7 @@ export function gestureOf(table: PivotGestures, press: Press): PivotGesture | nu
     most = -1
   for (let rank = 0; rank < ORDER.length; rank++) {
     const gesture = ORDER[rank]!,
-      chords = table[gesture] ?? []
+      chords = table[gesture] ?? NO_CHORDS
     for (let at = 0; at < chords.length; at++) {
       const chord = chords[at]!,
         named = constraints(chord)
