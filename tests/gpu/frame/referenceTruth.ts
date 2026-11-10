@@ -1,6 +1,6 @@
 // The reference capture's proof that a truth is the mean of the light, the display drawn once over it
-// (`referenceCapturePage.ts`): with no random term a reference is the frame the view holds, the bloom's
-// halo too; a hard edge's pixel is the display of the light its samples see, not the mean of displayed
+// (`referenceCapturePage.ts`): with no random term a reference is one plain frame, the bloom's halo
+// too; a hard edge's pixel is the display of the light its samples see, not the mean of displayed
 // images; a noisy wall's mean is the same at sixteen samples and at sixty-four.
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { sampleOffsets } from '../../../packages/sdk-browser/src/frame/reference/referenceSamples.ts'
@@ -9,16 +9,17 @@ import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
-import { card, emitter, flat, held, openWorld, pixelOf, SUN, wall } from './referenceWorld.ts'
+import { card, emitter, flat, held, LAMP, openWorld, pixelOf, SUN, wall } from './referenceWorld.ts'
 
 type World = ReturnType<typeof createWorld>
 
-/** The lamp's shadow on the wall (`emitter`: a 0.4 m square from 0.45 to 0.55 m before it, the sun
- *  from `SUN`), cast along the sun to `z = 0`, in pixels: its box, `margin` pixels wider each way. */
+/** The lamp's shadow on the wall (`emitter`, `LAMP`), the sun from `SUN`, cast along the sun to
+ *  `z = 0`, in pixels: its box, `margin` pixels wider each way. */
 function shadowBox(margin: number) {
-  const corners = [-0.2, 0.2].flatMap((x) =>
-    [-0.2, 0.2].flatMap((y) =>
-      [0.45, 0.55].map((z) => pixelOf(x - (SUN[0] * z) / SUN[2], y - (SUN[1] * z) / SUN[2], 0)),
+  const [near, far] = [LAMP.z - LAMP.depth / 2, LAMP.z + LAMP.depth / 2]
+  const corners = [-LAMP.half, LAMP.half].flatMap((x) =>
+    [-LAMP.half, LAMP.half].flatMap((y) =>
+      [near, far].map((z) => pixelOf(x - (SUN[0] * z) / SUN[2], y - (SUN[1] * z) / SUN[2], 0)),
     ),
   )
   const axis = (k: 0 | 1) => [
@@ -32,37 +33,72 @@ function shadowBox(margin: number) {
   }
 }
 
-/** (4) The emitter under a fixed exposure, the bloom and the tone curve, its light direct alone (no
- *  bounce, no traced reflection nor screen indirect light, no ambient occlusion): the reference
- *  against the frame the view holds, on the wall far from the emitter and in its halo, away from the
- *  edge of the lamp's shadow. */
+/** The emitter's world with no random term: a fixed exposure, its light direct alone (no bounce, no
+ *  traced reflection nor screen indirect light, no ambient occlusion), no dither. */
+const unrandom = (world: World) => {
+  emitter(world)
+  world.exposure = 1.8
+  world.screenSpaceTracing = { reflectionMethod: 'off', globalIlluminationMethod: 'off' }
+  world.ambientOcclusion = { ambientOcclusion: false }
+  world.film = { quantizationDitheringBits: 32 }
+}
+
+/** The displays the direct point reads, each set over the one before: the whole display (the bloom,
+ *  the local exposure, the tone curve), the bloom off, the local exposure off with the bloom back,
+ *  and drawn flat. */
+const DISPLAYS: [string, (world: World) => void][] = [
+  ['whole', () => {}],
+  ['bloomOff', (world) => void (world.bloom = { bloomQuality: 'off' })],
+  [
+    'localExposureOff',
+    (world) => {
+      world.bloom = { bloomQuality: null }
+      world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
+    },
+  ],
+  ['flat', (world) => flat(world)],
+]
+
+/** (4) The emitter with no random term (`unrandom`), its lamp's edges on pixel boundaries: on the wall
+ *  far from the lamp and in its halo away from any edge — the lamp's, its shadow's — a pixel's samples
+ *  see the same light whatever their offset, so the reference is one plain frame: the one the view
+ *  holds in reference mode, no temporal antialiasing, no dither (`truth`, the largest step and the
+ *  mean apart). Beside it, the frame a world with the temporal antialiasing holds (`accumulated`, the
+ *  mean apart): what the antialiasing itself changes. Each over the displays of `DISPLAYS`. */
 export const direct = (open: typeof openWorld) =>
   (async () => {
-    const lit = await open(
-      { factor: 4 },
-      (world) => {
-        emitter(world)
-        world.exposure = 1.8
-        world.screenSpaceTracing = { reflectionMethod: 'off', globalIlluminationMethod: 'off' }
-        world.ambientOcclusion = { ambientOcclusion: false }
-      },
-      { bounce: false },
-    )
-    const one = await shown(lit)
-    const reference = await image(lit)
+    const lit = await open({ factor: 4 }, unrandom, { bounce: false })
+    const taa = await open(undefined, unrandom, { bounce: false, temporalAntialiasing: true })
     const away = (p: number) => length2((p % W) + 0.5 - W / 2, Math.floor(p / W) + 0.5 - H / 2)
     const shadowed = shadowBox(2)
-    const [halo, far] = [
-      box(0, 0, W, H).filter((p) => away(p) > 5 && away(p) < 12 && !shadowed(p)),
-      box(0, 0, W, H).filter((p) => away(p) > 24),
-    ]
-    return {
-      held: lit.held,
-      halo: { light: mean(halo.map((p) => luma(one, p))), largest: largest(reference, one, halo) },
-      haloMean: meanApart(reference, one, halo),
-      far: { light: mean(far.map((p) => luma(one, p))), largest: largest(reference, one, far) },
-      farMean: meanApart(reference, one, far),
+    const regions = {
+      halo: box(0, 0, W, H).filter((p) => away(p) > 5 && away(p) < 12 && !shadowed(p)),
+      far: box(0, 0, W, H).filter((p) => away(p) > 24),
     }
+    const truth: Record<string, unknown> = {},
+      accumulated: Record<string, unknown> = {},
+      light: Record<string, number> = {}
+    for (const [name, display] of DISPLAYS) {
+      for (const made of [lit, taa]) {
+        display(made.world)
+        made.held = (await held(made.world)) && made.held
+      }
+      const [plain, antialiased] = [await shown(lit), await shown(taa)]
+      const reference = await image(lit)
+      const read = (region: number[]) => ({
+        largest: largest(reference, plain, region),
+        mean: meanApart(reference, plain, region),
+      })
+      truth[name] = { halo: read(regions.halo), far: read(regions.far) }
+      accumulated[name] = {
+        halo: meanApart(reference, antialiased, regions.halo),
+        far: meanApart(reference, antialiased, regions.far),
+      }
+      if (name === 'whole')
+        for (const [at, pixels] of Object.entries(regions))
+          light[at] = mean(pixels.map((p) => luma(plain, p)))
+    }
+    return { held: [lit.held, taa.held], light, truth, accumulated }
   })()
 
 /** The card whose left edge the edge point reads, and its light. */
