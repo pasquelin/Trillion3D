@@ -4,6 +4,7 @@
 // image the cache's own (`updateSurfaceCache` before the walks, `processRequests` after).
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
 import {
@@ -89,8 +90,8 @@ function askMeshCards(
   for (let k = 0; k < instance.numCards; k++) {
     const index = instance.firstCard + k
     const card = cache.cards.at(index)
-    const distance = Math.min(
-      ...eyes.map((e) => viewerDistance(boxPointDistance(card.box, 0, e[0], e[1], e[2]))),
+    const distance = minOf(
+      eyes.map((e) => viewerDistance(boxPointDistance(card.box, 0, e[0], e[1], e[2]))),
     )
     const level = cardResLevel(distance, card.maxExtent, instance.resolutionScale, least, limits)
     if (level >= 0) askCard(cache, index, level, distance, plan)
