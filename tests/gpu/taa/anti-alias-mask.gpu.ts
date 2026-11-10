@@ -80,7 +80,7 @@ const kernel = (name: string, asked: string) =>
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
  let p=vec2i(id.xy);
  if(any(p>=vec2i(view.render.xy))){return;}
- out[u32(p.y)*u32(view.render.x)+u32(p.x)]=select(0u,1u,aaAsked(p));
+ out[u32(p.y)*u32(view.render.x)+u32(p.x)]=select(0u,1u,aaAsked(p)&&aaVisible(aaLumas(p)));
 }`,
     [TAA_VIEW_WGSL, wgslBlock(`PROOF_MASK_${name}_WGSL`, aaAskedWgsl('texture').deps, asked)],
   )
@@ -147,8 +147,8 @@ function misses(got: number[]) {
 /** The grid's test in place of the texel's own: the 3×3 of the grid texels around its own, each the
  *  mean of its quad's four lumas. */
 const GRID_MUTANT: [string, string] = [
-  'let l=lumaOf(clampTexel(p+vec2i(k%3-1,k/3-1)));',
-  'let g=clampTexel(analysisCell(p)*2+2*vec2i(k%3-1,k/3-1));let l=0.25*(lumaOf(g)+lumaOf(clampTexel(g+vec2i(1,0)))+lumaOf(clampTexel(g+vec2i(0,1)))+lumaOf(clampTexel(g+vec2i(1,1))));',
+  'lumas[k]=lumaOf(clampTexel(p+vec2i(k%3-1,k/3-1)));',
+  'let g=clampTexel(analysisCell(p)*2+2*vec2i(k%3-1,k/3-1));lumas[k]=0.25*(lumaOf(g)+lumaOf(clampTexel(g+vec2i(1,0)))+lumaOf(clampTexel(g+vec2i(0,1)))+lumaOf(clampTexel(g+vec2i(1,1))));',
 ]
 
 test("the anti-aliaser tests aliasing on its own 3×3, as the base's mask did, never the grid's", async () => {

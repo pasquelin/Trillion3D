@@ -206,8 +206,10 @@ test('the 16-bit variants run where the device grants shader floats of 16 bits a
   assert.doesNotMatch(full, /f16|Half/)
   assert.match(half, /^enable f16;/)
   assert.match(half, /fn findBrowsingH\(c:f16,/)
-  // The luma is read through `lumaOf` whichever its form; the default form is the buffer's.
-  assert.match(half, /fn aaLoad\(p:vec2i,offset:vec2i\)->f16\{return f16\(lumaOf\(/)
+  // The luma is read through `lumaOf` whichever its form (the default form is the buffer's), in 32
+  // bits, and the browse takes it in 16.
+  assert.match(half, /lumas\[k\]=lumaOf\(clampTexel\(/)
+  assert.match(half, /let c=f16\(lumas\[4\]\);/)
   // The position and the offset stay in 32 bits; the 16-bit luma is the program's alone.
   assert.match(half, /fn aaEncode\(offset:vec2f\)->u32/)
   const { device: kit, computePasses } = fakeDevice({ features: ['shader-f16'] })
