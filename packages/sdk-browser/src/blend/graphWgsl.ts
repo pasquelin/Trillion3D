@@ -48,7 +48,7 @@ import { WORDS } from './vertexReadsWgsl.ts'
 export interface BlendGraphs {
   /** The declarations: the functions of the programs, the evaluation and the item's values. */
   readonly decl: WgslDecl
-  /** Tells this set of programs apart: part of the names of what holds it. */
+  /** Tells this set of programs apart, as its text does: part of the names of what holds it. */
   readonly key: string
   /** Whether a program wires the shading model: `BlendGraph.model` exists (`modelOf`). */
   readonly model: boolean
@@ -221,7 +221,9 @@ export function blendGraphs(programs: readonly SurfaceProgram[], lobes: boolean)
   const extras = { water: waterOf(programs), layer: layerOf(programs), depth: depthOf(programs) }
   const { water, layer, depth } = extras
   const model = modelOf(programs)
-  const key = `${programs.map((p) => p.compiled.hash).join(',')}:${lobes}${water ? ':water' : ''}${layer ? ':layer' : ''}${depth ? ':depth' : ''}${model ? ':model' : ''}`
+  // The programs by id: one id a whole text (`idOf`, `surfaceProgram.ts`), and the id the switch
+  // below picks them by, where their text's hash is a word two texts may share (`textWord`).
+  const key = `${programs.map((p) => p.id).join(',')}:${lobes}${water ? ':water' : ''}${layer ? ':layer' : ''}${depth ? ':depth' : ''}${model ? ':model' : ''}`
   const binding = BLEND_BINDINGS.material
   const cases = programs
     .map((p) => `  case ${p.id}u:{return blendGraph${p.compiled.suffix}(in,first);}`)
