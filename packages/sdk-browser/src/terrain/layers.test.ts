@@ -57,6 +57,18 @@ test('the layer dominating a quad names what it is made of, past its least weigh
   assert.equal(terrain.surfaceAt(32, 32)!.quad.join(), '31,31', 'its far edge')
 })
 
+test('a hole and an absent component are made of nothing: no surface there', () => {
+  const { terrain } = bareTerrain({ ...options, physicalMaterial: { name: 'dirt' } })
+  terrain.writeWeights(0, { x: 0, z: 0, width: 4, depth: 4 }, new Array(16).fill(1))
+  terrain.writeHoles({ x: 1, z: 2, width: 1, depth: 1 }, [1])
+  assert.equal(terrain.surfaceAt(1.5, 2.5), null, 'a hole: a ray or a body passes it')
+  assert.equal(terrain.surfaceAt(0.5, 2.5)!.name, 'grass', 'the quad beside it')
+  terrain.setComponent(1, 0, false)
+  assert.equal(terrain.surfaceAt(20, 2), null, 'an absent component')
+  assert.equal(terrain.surfaceAt(16, 2), null, "its first quad, past the shared border's samples")
+  assert.equal(terrain.surfaceAt(15.5, 2)!.physicalMaterial!.name, 'dirt', 'component 0 still')
+})
+
 test('each component wears an instance holding its weights; a write paints its textures again', () => {
   const { terrain, frame, state } = bareTerrain(options)
   const g = material.graph('surface')
