@@ -1,0 +1,50 @@
+// The fields of a particle emitter's schema that say how its sprites are drawn
+// (`particleEmitterSchema.ts`): their facing, their stretch and their picture.
+import { flag, number, object, range, vector, type Fields } from './particleSchemaKit.ts'
+
+/** A whole number of 1 or more. */
+const whole = (description: string): Fields[string] => ({
+  type: 'integer',
+  minimum: 1,
+  description,
+})
+
+const FLIPBOOK = object(
+  'Its sprite’s picture, a grid of frames played over its life (Niagara’s SubUV); none, a round disc.',
+  {
+    image: {
+      type: 'object',
+      description:
+        'The picture, an ImageBitmap decoded without premultiplying nor converting its colours: sRGB colours, a straight opacity.',
+    },
+    grid: vector('Frames across and down the picture, row after row from the top left.', [1, 1], 2),
+    frames: whole('Frames it plays, from the first; every frame of the grid by default.'),
+    mode: {
+      type: 'string',
+      enum: ['life', 'rate', 'random'],
+      default: 'life',
+      description:
+        'life: once round its frames over its life; rate: rate frames a second, round and round; random: one frame drawn at birth.',
+    },
+    rate: number('Frames a second, in rate mode.', 30, 0),
+    startFrame: range('The frame a particle starts at, drawn at its birth.', 0),
+    blend: flag('Blends each frame into the next by the time between them.'),
+  },
+  ['image'],
+)
+
+/** How an emitter's sprites are drawn: their facing, their stretch, their picture. */
+export const LOOK: Fields = {
+  align: {
+    type: 'string',
+    enum: ['camera', 'velocity'],
+    default: 'camera',
+    description: 'camera: across the view; velocity: along its velocity as seen (rain, sparks).',
+  },
+  stretch: number(
+    'Seconds of its travel a velocity-aligned sprite is lengthened by: a streak.',
+    0,
+    0,
+  ),
+  flipbook: FLIPBOOK,
+}

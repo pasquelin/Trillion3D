@@ -23,6 +23,13 @@ import {
 import { planeDistance } from '../../../../math/src/wgsl/geometry.ts'
 import { CURVE_WGSL, curveBinding } from './curveTable.ts'
 import type { DrawModules } from './moduleSet.ts'
+import {
+  flipbookWgsl,
+  frameOut,
+  frameText,
+  PICTURE_BINDINGS_TEXT,
+  texelText,
+} from './flipbookWgsl.ts'
 
 // The particle state the step writes (`stepWgsl.ts`) and the draw reads (`webgpuParticleDraw.ts`), and
 // the draw's program.
@@ -87,6 +94,36 @@ const facingText = (m: DrawModules) =>
 /** The binding of the curves' table in the draw's group. */
 const DRAW_CURVES_BINDING = 3
 
+/** The fragment stage of the modules `m`: the texel it covers with (`texelText`) — its colour
+ *  multiplying the particle's, its opacity the coverage's —, soft where it nears the scene's depth
+ *  along the view; `fs` the lit colour, `fsHoldout` the alpha holdout's accumulation, `fsRouted`
+ *  through the display layers. */
+const fragmentText = (
+  m: DrawModules,
+  clipping?: Clipping,
+) => `fn coverage(in: Out, opacity: f32) -> f32 {
+  let ndc = pixelToNdc(in.at.xy, draw.drawn);
+  let scene = transformHomogeneousPoint(draw.unclip, vec3f(ndc, textureLoad(depth, vec2i(in.at.xy), 0)));
+  let behind = dot(perspectiveDivide(scene) - in.local, draw.forward);
+  let soft = select(1.0, saturate(behind / draw.softness), abs(scene.w) > DIVISOR_FLOOR);
+  return opacity * soft * in.color.a;
+}
+fn texel(in: Out) -> vec4f { return ${texelText(m)}; }
+fn shade(in: Out) -> vec4f {
+  let t = texel(in);
+  return vec4f(preExposedClipped(${m.flipbook === 'none' ? 'in.color.rgb' : 'in.color.rgb * t.rgb'}), coverage(in, t.a));
+}
+${clipping === 'pixel' ? 'fn particleClipped(in: Out) -> bool { return planeDistance(draw.clipPlane, in.local) < 0.0; }\n' : ''}@fragment fn fs(in: Out) -> @location(0) vec4f { let s = shade(in); return vec4f(s.rgb, 1) * s.a; }
+// The alpha holdout's accumulation of a premultiplied pool (\`../../blend/holdout.ts\`), drawn where the alpha holdout is not in effect: it lets \`1 − coverage\` of the path through.
+@fragment fn fsHoldout(in: Out) -> @location(0) vec4f { return vec4f(0.0, 0.0, 0.0, 1.0 - coverage(in, texel(in).a)); }
+struct Routed { @location(0) color: vec4f, @location(1) tint: vec4f, @location(2) add: vec4f }
+@fragment fn fsRouted(in: Out) -> Routed {
+  let s = shade(in);
+  let c = vec4f(s.rgb, 1) * s.a;
+  let r = displayRoute(s.rgb, draw.exposure, u32(draw.curve), draw.unlit != 0, c.a, maskAt(in.at), draw.bake);
+  return Routed(c * r.keep, r.tint, r.add);
+}`
+
 /** Per slot of the step's window, a disc across the view, its size, turn and colour changing with
  *  age as its modules `m` say, soft at its
  *  edge and where it nears the scene's depth along the view; one module, two fragment entries.
@@ -100,38 +137,21 @@ const particleDrawWgsl = (m: DrawModules, clipping?: Clipping) => {
 @group(0) @binding(1) var<storage, read> state: State;
 @group(0) @binding(2) var depth: texture_depth_2d;
 ${curves ? curveBinding(DRAW_CURVES_BINDING) : ''}
-struct Out { ${PARTICLE_OUT.join(', ')} }${clipping === 'distance' ? `\n${clippedStructText('Out', PARTICLE_OUT)}` : ''}
+${m.flipbook === 'none' ? '' : PICTURE_BINDINGS_TEXT}
+struct Out { ${outOf(m).join(', ')} }${clipping === 'distance' ? `\n${clippedStructText('Out', outOf(m))}` : ''}
 @vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> ${clipReturnType('Out', clipping)} {
   let p = state.particles[state.window.first + i];
   var o: Out;
   o.at = vec4f(2, 2, 2, 1);
   if (!(p.position.w < p.velocity.w)) { return ${clipReturn('Out', clipping, 'o', '1.0')}; }
   o.corner = unitToSigned2(vec2f(f32(v & 1u), f32(v >> 1u)));
-  let life = p.position.w / p.velocity.w;${lookText(m)}${facingText(m)}
+  let life = p.position.w / p.velocity.w;${lookText(m)}${facingText(m)}${frameText(m)}
   let turn = vec2f(cos(angle), sin(angle));
   o.local = p.position.xyz + axisRight * (side.x * turn.x + side.y * turn.y) + axisUp * (side.y * turn.x - side.x * turn.y);
   o.at = draw.clip * vec4f(o.local, 1);
   return ${clipReturn('Out', clipping, 'o', 'planeDistance(draw.clipPlane, o.local)')};
 }
-fn coverage(in: Out) -> f32 {
-  let ndc = pixelToNdc(in.at.xy, draw.drawn);
-  let scene = transformHomogeneousPoint(draw.unclip, vec3f(ndc, textureLoad(depth, vec2i(in.at.xy), 0)));
-  let behind = dot(perspectiveDivide(scene) - in.local, draw.forward);
-  let soft = select(1.0, saturate(behind / draw.softness), abs(scene.w) > DIVISOR_FLOOR);
-  return saturate(1 - dot(in.corner, in.corner)) * soft * in.color.a;
-}
-fn particle(in: Out) -> vec4f {
-  return vec4f(preExposedClipped(in.color.rgb), 1) * coverage(in);
-}
-${clipping === 'pixel' ? 'fn particleClipped(in: Out) -> bool { return planeDistance(draw.clipPlane, in.local) < 0.0; }\n' : ''}@fragment fn fs(in: Out) -> @location(0) vec4f { return particle(in); }
-// The alpha holdout's accumulation of a premultiplied pool (\`../../blend/holdout.ts\`), drawn where the alpha holdout is not in effect: it lets \`1 − coverage\` of the path through.
-@fragment fn fsHoldout(in: Out) -> @location(0) vec4f { return vec4f(0.0, 0.0, 0.0, 1.0 - coverage(in)); }
-struct Routed { @location(0) color: vec4f, @location(1) tint: vec4f, @location(2) add: vec4f }
-@fragment fn fsRouted(in: Out) -> Routed {
-  let c = particle(in);
-  let r = displayRoute(preExposedClipped(in.color.rgb), draw.exposure, u32(draw.curve), draw.unlit != 0, c.a, maskAt(in.at), draw.bake);
-  return Routed(c * r.keep, r.tint, r.add);
-}`,
+${fragmentText(m, clipping)}`,
     [
       drawStruct(!!clipping),
       STATE_WGSL,
@@ -146,16 +166,19 @@ struct Routed { @location(0) color: vec4f, @location(1) tint: vec4f, @location(2
       ...clipDirective(clipping),
       ...(clipping ? [planeDistance] : []),
       ...(curves ? [CURVE_WGSL] : []),
+      ...(m.flipbook === 'none' ? [] : [flipbookWgsl(m.flipbook)]),
     ],
   )
 }
 
-/** The members of the draw's vertex output, as the struct both stages share (`Out`). */
-const PARTICLE_OUT = [
+/** The members of the draw's vertex output of the modules `m`, as the struct both stages share
+ *  (`Out`): a flipbook's frames after the disc's own. */
+const outOf = (m: DrawModules) => [
   '@builtin(position) at: vec4f',
   '@location(0) corner: vec2f',
   '@location(1) local: vec3f',
   '@location(2) color: vec4f',
+  ...frameOut(m),
 ]
 
 /** The draw's module of the modules `m`, made to cut at the view's plane (`Clipping`): by the vertex

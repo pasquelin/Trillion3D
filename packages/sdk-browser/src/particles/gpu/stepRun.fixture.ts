@@ -34,7 +34,7 @@ export type RunDepth = {
 }
 
 /** A struct's words as the object `shaderRun` reads: each member of `layout`'s WGSL by its type. */
-function structOf(layout: { wgsl: string; at: Record<string, number> }, words: ArrayBuffer) {
+export function structOf(layout: { wgsl: string; at: Record<string, number> }, words: ArrayBuffer) {
   const floats = new Float32Array(words),
     uints = new Uint32Array(words)
   const out: Record<string, number | number[] | Mat> = {}

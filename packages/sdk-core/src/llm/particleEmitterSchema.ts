@@ -4,71 +4,21 @@
  * bounds and meaning — the defaults the declarations' `@defaultValue` say, which its test holds them
  * to —, as `RAGDOLL_SCHEMA` publishes a ragdoll's.
  */
-import type { JsonSchemaProperty } from './types.ts'
 import { PARTICLE_BLENDS } from '../fluids/particles.ts'
 import { translucencyPass } from '../world/constants/index.ts'
+import {
+  color,
+  curve,
+  flag,
+  number,
+  object,
+  range,
+  vector,
+  type Fields,
+} from './particleSchemaKit.ts'
+import { LOOK } from './particleLookSchema.ts'
 
-type Fields = Record<string, JsonSchemaProperty>
-
-const number = (description: string, value: number, minimum?: number): JsonSchemaProperty => ({
-  type: 'number',
-  default: value,
-  ...(minimum === undefined ? {} : { minimum }),
-  description,
-})
-const flag = (description: string, value = false): JsonSchemaProperty => ({
-  type: 'boolean',
-  default: value,
-  description,
-})
-const vector = (
-  description: string,
-  value?: readonly number[],
-  length = 3,
-): JsonSchemaProperty => ({
-  type: 'array',
-  items: { type: 'number', description: 'One component.' },
-  minItems: length,
-  maxItems: length,
-  ...(value ? { default: value } : {}),
-  description,
-})
-/** Four linear numbers, red, green, blue and opacity: a colour a person picks (`format: 'color'`),
- *  or a factor on one, a scale per channel no picker holds (`format: 'linear-rgb'`). */
-const color = (
-  description: string,
-  value: readonly number[],
-  format: 'color' | 'linear-rgb' = 'color',
-): JsonSchemaProperty => ({
-  ...vector(`${description} Linear red, green, blue and opacity.`, value, 4),
-  format,
-})
-/** A number, or the `[min, max]` range one is drawn from. */
-const range = (description: string, value: number, minimum?: number): JsonSchemaProperty => ({
-  anyOf: [
-    { type: 'number', ...(minimum === undefined ? {} : { minimum }), description: 'One value.' },
-    vector('The range `[min, max]` it is drawn from, uniformly.', undefined, 2),
-  ],
-  default: value,
-  description,
-})
-const object = (description: string, properties: Fields, required?: string[]) => ({
-  type: 'object' as const,
-  description,
-  properties,
-  ...(required ? { required } : {}),
-})
 const OFFSET = vector("Where the shape's centre lies from the emitter, in its frame.", [0, 0, 0])
-/** A curve: keys at shares of the life, linear between, held past the ends. */
-const curve = (description: string, value: JsonSchemaProperty): JsonSchemaProperty => ({
-  type: 'array',
-  minItems: 1,
-  items: object('A key: its share of the life lived, 0 at birth, 1 at death, and its value.', {
-    at: number('The share of the life, from 0 to 1, keys in order.', 0, 0),
-    ...('format' in value || value.type === 'array' ? { color: value } : { value }),
-  }),
-  description: `${description} Linear between keys, held before the first and after the last.`,
-})
 
 const SHAPE = object(
   'Where a particle is born, in the emitter’s frame; the emitter’s place by default.',
@@ -284,17 +234,7 @@ export const PARTICLE_EMITTER_SCHEMA = object(
     aspect: number('Half height over half width.', 1, 0),
     rotation: range('Its turn on the screen at birth, radians, clockwise.', 0),
     spin: range('Radians a second it turns by.', 0),
-    align: {
-      type: 'string',
-      enum: ['camera', 'velocity'],
-      default: 'camera',
-      description: 'camera: across the view; velocity: along its velocity as seen (rain, sparks).',
-    },
-    stretch: number(
-      'Seconds of its travel a velocity-aligned sprite is lengthened by: a streak.',
-      0,
-      0,
-    ),
+    ...LOOK,
     color: {
       anyOf: [
         color('One colour.', [1, 0.8, 0.5, 1]),

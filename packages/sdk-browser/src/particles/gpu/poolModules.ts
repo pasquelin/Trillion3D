@@ -13,16 +13,14 @@ import { PARAMS } from './stepLayout.ts'
 import { bakeCurves, curved, CURVE_FLOATS } from './curveTable.ts'
 import { meshTriangles } from './meshShape.ts'
 import type { DrawState } from './webgpuParticleDraw.ts'
-import type { PoolRing } from './poolStep.ts'
 import type { StepSlots } from './stepSlots.ts'
 
-/** A pool's GPU state: its draw's (`DrawState`), its step's buffers and groups, what its modules
- *  were made from, and its ring as the renderer steps it (`PoolRing`). */
+/** A pool's GPU state: its draw's (`DrawState`, its ring among it), its step's buffers and groups,
+ *  and what its modules were made from. */
 export type PoolState = DrawState & {
   params: GPUBuffer
   partials: GPUBuffer
   args: GPUBuffer
-  ring: PoolRing
   /** The step's and the bound's groups, made again when a table changes or the step slots grow
    *  (`generation`, theirs when made). */
   group?: GPUBindGroup
