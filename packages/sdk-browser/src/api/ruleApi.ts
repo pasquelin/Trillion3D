@@ -1,4 +1,4 @@
-import type { EngineContext } from '../session/engine/types.ts'
+import type { Engine, EngineContext } from '../session/engine/types.ts'
 import type { ExposureCurveOption } from '../../../sdk-core/src/contracts/exposureCurve.ts'
 import {
   exposureCurveScaleTable,
@@ -16,11 +16,16 @@ import { settingsWritten, settingWriter } from '../../../sdk-core/src/contracts/
 import { SETTING_FAMILIES, type FamilyName } from '../../../sdk-core/src/runtime/settingFamilies.ts'
 import { familyWriters } from './familyWriters.ts'
 import type { HostImage } from '../../../sdk-core/src/contracts/hostImage.ts'
-import { createRectLightImages } from '../lighting/rectLightAtlas/images.ts'
+import { createRectLightImages, type RectLightImages } from '../lighting/rectLightAtlas/images.ts'
 import { syncLightPictures } from '../session/world/lightPictures.ts'
 import type { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 
-type Inputs = { check: () => void; context: EngineContext }
+type Inputs = {
+  check: () => void
+  context: EngineContext
+  /** What draws a picture the rect lights hold again (`Engine.refreshLightPictures`). */
+  engine: Pick<Engine, 'refreshLightPictures'>
+}
 
 /** The writer of the family `N`'s settings by field (`settingWriter`): `setCut(field, option)`. */
 type FamilyWriter<N extends FamilyName> = ReturnType<
@@ -265,24 +270,36 @@ export interface ExplorerRuleApi {
   setDepthBucketsMaxZ(metres: number): void
 }
 
-/** The explorer's writers of the run-time settings (`ExplorerRuleApi`): the families' by their
- *  field, the exposure's curve and metering mask, the ambient cubemap's cube, and the cluster raster's five. */
-export function createExplorerRuleApi({ check, context }: Inputs): ExplorerRuleApi {
-  const raster = settingWriter(SETTING_FAMILIES.raster.rules, context, check)
-  /** The rectangles' pictures' writers: what the world's lights hand this session (`syncLightPictures`). */
-  const pictures = {
+/** The rectangles' pictures' writers: what the world's lights hand this session (`syncLightPictures`). A picture registered, replaced,
+ *  forgotten or written in place draws the views again (`Engine.refreshLightPictures`): no setting is written, nothing of the lights is
+ *  read again. */
+function pictureWriters({ check, context, engine }: Inputs) {
+  /** Draws the views again where `write` moved the pictures' version. */
+  const drawn = (write: (images: RectLightImages) => void) => {
+    const images = (context.rectLightImages ??= createRectLightImages()),
+      version = images.version
+    write(images)
+    if (images.version !== version) engine.refreshLightPictures()
+  }
+  return {
     setRectLightTexture(id: string, image: HostImage | null) {
       check()
-      const images = (context.rectLightImages ??= createRectLightImages())
-      images.set(id, image)
-      settingsWritten()
+      drawn((images) => images.set(id, image))
     },
     refreshRectLightTexture(id: string) {
       check()
-      context.rectLightImages?.refresh(id)
-      settingsWritten()
+      drawn((images) => images.refresh(id))
     },
   }
+}
+
+/** The explorer's writers of the run-time settings (`ExplorerRuleApi`): the families' by their
+ *  field, the exposure's curve and metering mask, the ambient cubemap's cube, the rect lights'
+ *  pictures, and the cluster raster's five. */
+export function createExplorerRuleApi(inputs: Inputs): ExplorerRuleApi {
+  const { check, context } = inputs
+  const raster = settingWriter(SETTING_FAMILIES.raster.rules, context, check)
+  const pictures = pictureWriters(inputs)
   return {
     ...(familyWriters(context, check) as FamilyWriters),
     setExposureCurve(option) {

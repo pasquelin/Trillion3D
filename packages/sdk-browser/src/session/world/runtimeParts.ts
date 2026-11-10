@@ -25,6 +25,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   explorer: null,
   seatWanted: false,
   lightsChanged: true,
+  picturesChanged: false,
   disposed: false,
   closed: 'the scene has not been read yet',
   asked: false,
@@ -36,6 +37,8 @@ export type WorldRuntimeState = {
   explorer: MeasuredWorld | null
   seatWanted: boolean
   lightsChanged: boolean
+  /** Only a picture the lights hold was written: handed again alone, the lights as they were. */
+  picturesChanged: boolean
   disposed: boolean
   /** Why no session is open: the first-frame watch says it on the console. */
   closed: string
@@ -263,8 +266,8 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
       // The sky module's parts, after the lights its sun and sky light are: the clouds, their shadow
       // maps and the sky light's capture follow them.
       session.applySky(inputs.modules.sky.resolved)
-    }
-    state.lightsChanged = false
+    } else if (state.picturesChanged) session.syncRectLightPictures(lights.pictures)
+    state.lightsChanged = state.picturesChanged = false
     volumes.sync(session)
     decals.sync(session)
     background.write(session)

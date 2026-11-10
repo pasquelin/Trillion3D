@@ -53,6 +53,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   // A move by name through the session (#972), and the one the world offers its page.
   const moveNamed = namedMove(scene, contents, invalidate)
   const relight = () => ((state.lightsChanged = true), invalidate())
+  const repicture = () => ((state.picturesChanged = true), invalidate())
   // A world its page leads follows its canvas before each frame; a session's own loop, itself.
   const led = inputs.options().interactive === false
   const parts: WorldRuntimeParts = {
@@ -82,7 +83,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
       : `no session has opened, ${state.closed}`
   })
   scene._link = createWorldLink({
-    ...{ contents, lights, invalidate, relight, schedule },
+    ...{ contents, lights, invalidate, relight, repicture, schedule },
     sky: inputs.modules.scene,
   })
   // What the world draws each mesh from now (`drawnFrom.ts`), beside what it reads of its runtime.
