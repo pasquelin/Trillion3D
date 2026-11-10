@@ -10,7 +10,12 @@ import { historySampleLaws } from './historyWgsl.ts'
 import { THIN_GEOMETRY_PERIODS, flickerCountRate, flickerParallaxInverse } from './flickerRates.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { stochasticSlot, type TaaFrameState } from './frameState.ts'
-import { TAA_LEVEL_KNOBS, type AnalysisWork, type TaaLevelKnobs } from './levels.ts'
+import {
+  TAA_LEVEL_KNOBS,
+  type AnalysisStep,
+  type AnalysisWork,
+  type TaaLevelKnobs,
+} from './levels.ts'
 import {
   TEMPORAL_DEFAULTS,
   type TemporalValues,
@@ -36,6 +41,12 @@ export interface TaaHistoryTerms {
   readonly fieldSpeed: number
   readonly resurrects: boolean
   readonly settings: TemporalValues
+}
+
+/** The grid the shading analysis runs on (`writeTaaView`): its textures' size and its step. */
+export interface ShadingGridTerms {
+  readonly grid: readonly number[]
+  readonly step: AnalysisStep
 }
 
 /** The speed floor of the field's anti-aliasing, in render pixels an image: a 64th. */
@@ -235,6 +246,22 @@ function writeParallax(state: TaaFrameState, cam: EngineCamera) {
     packed[T.parallax + row] = transformDirectionRow(last, row, dx, dy, dz)
 }
 
+/** The grid the shading analysis runs on (`shadingGrid`, `shadingStep`): its textures' size, its
+ *  step, and the grid of an image drawn in `render` texels, those over the step rounded up; the
+ *  render-resolution histories' textures `analysisGrid` at the step 1 where none is given. */
+function writeShadingGrid(
+  render: readonly number[],
+  analysisGrid: readonly number[],
+  shading: ShadingGridTerms | undefined,
+) {
+  const step = shading?.step ?? 1
+  writeGrid(packed, T.shadingGrid, shading?.grid ?? analysisGrid)
+  packed[T.shadingStep] = step
+  packed[T.shadingStep + 1] = 1 / step
+  packed[T.shadingStep + 2] = Math.ceil(render[0] / step)
+  packed[T.shadingStep + 3] = Math.ceil(render[1] / step)
+}
+
 /** What the level runs: the flicker measure, the anti-aliaser's iterations, the far neighbour's
  *  move, and the thin geometry detection. */
 function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: TemporalValues) {
@@ -257,7 +284,8 @@ function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: Tempor
  * by default (`AnalysisWork`); the history's size and laws and what of the frame a pixel may be
  * resurrected from the uniform holds (`history`, `TaaHistoryTerms`: the display's size and no
  * resurrection by default), `pre` this image's pre-exposure, `translucencyDrawn` the size the translucency the image was composed
- * with was drawn at where it is smaller than the image (`shownTranslucencyDrawn`; none by default).
+ * with was drawn at where it is smaller than the image (`shownTranslucencyDrawn`; none by default), and the grid the shading
+ * analysis runs on (`shading`: by default the render-resolution histories' textures, at the step 1).
  */
 export function writeTaaView(
   device: GPUDevice,
@@ -278,6 +306,7 @@ export function writeTaaView(
   history?: TaaHistoryTerms,
   pre = 1,
   translucencyDrawn?: ArrayLike<number>,
+  shading?: ShadingGridTerms,
 ) {
   // Inverse of the view-projection WITHOUT jitter: the reprojected pixel is its unshifted centre,
   // with the depth read at the shifted sample. At a fixed camera, history is thus re-read exactly
@@ -311,6 +340,7 @@ export function writeTaaView(
   writeDepthTerms(packed, cam.projection, cam.perspective !== 0, render[0])
   writeGrid(packed, T.prevRender, state.previousRender[0] > 0 ? state.previousRender : render)
   writeGrid(packed, T.analysisGrid, analysisGrid)
+  writeShadingGrid(render, analysisGrid, shading)
   writeQuality(knobs, work, settings)
   packed[T.resurrection + 2] = translucencyDrawn?.[0] ?? 0
   packed[T.resurrection + 3] = translucencyDrawn?.[1] ?? 0

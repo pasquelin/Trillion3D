@@ -116,6 +116,7 @@ export function runtime() {
     frame: velocity.frame,
     inputs: {} as TaaInputs,
     analysisSize: [64, 32],
+    shading: { grid: [32, 16], step: 2 as const },
     shape: FIXTURE_SHAPE,
     wanted: () => FIXTURE_SHAPE,
     historyBytes: 0,

@@ -57,7 +57,7 @@ test('targets follow resolution, history included: 4K is admitted and costed', (
     assert.equal(shape.width, 4 * width * height <= HISTORY_MOST_PIXELS ? 2 * width : width)
     assert.equal(
       ensureTaaTargets(rt, native(width, height)),
-      taaTargetBytes(native(width, height), shape),
+      taaTargetBytes(native(width, height), shape, temporal.shading.step),
     )
   }
   assert.ok(frameTargetBytes(3840, 2160, true) > 288 * MIB, '4K exceeds the old ceiling')
@@ -83,7 +83,10 @@ test('a capture whose view holds the pass has its history costed and made like a
   rt.capture.capturing = true
   rt.gpu.temporalLevel = 'max'
   const shape = wantedShapeOf(rt, temporal, 'max', 64, 64)
-  assert.equal(ensureTaaTargets(rt, native(64, 64)), taaTargetBytes(native(64, 64), shape))
+  assert.equal(
+    ensureTaaTargets(rt, native(64, 64)),
+    taaTargetBytes(native(64, 64), shape, temporal.shading.step),
+  )
 })
 
 // A blended scene pays for the responsive target only when the temporal pass reads the

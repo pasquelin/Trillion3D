@@ -38,12 +38,12 @@ const inputsText = (rows: LaneRows, t: RejectionTypes) => {
   let c=pixel[r];
   let scene=opaque[r]*scale;
   // The flicker luma measured before the translucency, in the gamma space: squared to the measurement's.
-  let measured=textureLoad(measuredLuma,c,0).r;
+  let measured=quadMeasuredLuma(c);
   let inputLuma=measured*measured;
   let change=dot(abs(linearToMeasure(scene)-linearToMeasure(composed[r]*scale)),vec3f(${wgslF32(1 / LUMA_TO_CHANNEL)}));
   modification[r]=${cast(F, `max(max(max(0.0,abs(inputLuma-measureLuma(scene))-${wgslF32(LUMA_STEP_ERROR)}),change),1.0-layers[r].a)`)};
   prev[r]=${cast(V4, 'flickerAt(back[r],c)')};
-  still[r]=${cast(F, '1.0-f32(textureLoad(marks,c,0).b)/255.0')};
+  still[r]=${cast(F, '1.0-f32(quadMoving(c))/255.0')};
   lumas[r]=${V2}(${cast(F, 'inputLuma')},prev[r].x*prev[r].x);
  }
  // The input and the history each held onto the other, then blurred with the luma's modification.

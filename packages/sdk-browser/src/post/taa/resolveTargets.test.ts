@@ -33,7 +33,7 @@ async function updatePasses(timed = true) {
   const compiled = computePipelines
     .filter(({ compute }) => compute.entryPoint === 'resolve')
     .map(({ compute }) => compute.module.label)
-  temporal.resize(taaShape(8, 4), 8, 4)
+  temporal.resize(taaShape(8, 4), 8, 4, 2)
   const encoder = device.createCommandEncoder()
   const view = () => ({}) as GPUTextureView
   const encode = () =>
@@ -141,7 +141,7 @@ test('the measures before the translucency are passes of their own, the coverage
     false,
     'no target before the history is made: nothing measured',
   )
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4)
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
   temporal.measure(device.createCommandEncoder(), view(), visibility, [8, 4], 1, false)
   assert.deepEqual(labels(), [TAA_MEASURE_FLICKERING_LUMA_PASS])
   computePasses.length = 0

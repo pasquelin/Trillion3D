@@ -4,7 +4,10 @@
 import type { TaaPass } from './taaFetchCount.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
-import { analysisBytesPerPixel } from '../../../packages/sdk-browser/src/post/taa/analysisTargets.ts'
+import {
+  analysisBytesPerPixel,
+  gridBytesPerTexel,
+} from '../../../packages/sdk-browser/src/post/taa/analysisTargets.ts'
 import {
   frameSequenceOf,
   slotsOf,
@@ -23,7 +26,7 @@ import { FIELD_FORMAT } from '../../../packages/sdk-browser/src/post/taa/reproje
 import { SCENE_COLOR_WORDS } from '../../../packages/sdk-browser/src/post/taa/colorSpaceWgsl.ts'
 import { outputBytes } from '../../../packages/sdk-browser/src/post/taa/historyResolve.ts'
 import { historyFormatsOf } from '../../../packages/sdk-browser/src/post/taa/historyShape.ts'
-import { taaKnobs } from '../../../packages/sdk-browser/src/post/taa/levels.ts'
+import { analysisStepOf, taaKnobs } from '../../../packages/sdk-browser/src/post/taa/levels.ts'
 import { DEFAULT_TEMPORAL_AA_LEVEL } from '../../../packages/sdk-core/src/contracts/materialAbi.ts'
 
 /** TAA at the default level (`DEFAULT_TEMPORAL_AA_LEVEL`, the one `countTaaFetches` counts) on a
@@ -35,11 +38,13 @@ import { DEFAULT_TEMPORAL_AA_LEVEL } from '../../../packages/sdk-core/src/contra
  *    pixel (`TAA_HALF_BYTES`);
  *  - where the history is larger than the display's, the resolve reads the history's colour again
  *    and writes the display's colour (`TAA_RESOLVE_BYTES`, `outputBytes`);
- *  - a render pixel's analysis targets (`analysisBytesPerPixel` of the frames a still image touches:
- *    the pair of the history that takes turns, none of the resurrection's) are written and read
- *    back — of the pairs that take turns, the shading histories and the flicker histories, one read
- *    and the other written (`TAA_RING_BYTES`), the reprojection's word and the rejection read again
- *    by the passes after the shading rejection (`TAA_REREAD_BYTES`) —, and its render inputs read
+ *  - a render pixel's analysis targets (`analysisBytesPerPixel`, and those of the shading analysis's
+ *    grid, `gridBytesPerTexel` of the frames a still image touches — the pair of the history that
+ *    takes turns, none of the resurrection's —, a grid texel's share of a render pixel
+ *    `TAA_GRID_SHARE`) are written and read back — of the pairs that take turns, the shading
+ *    histories and the flicker histories, one read and the other written (`TAA_RING_BYTES`), the
+ *    reprojection's word and the rejection read again by the passes after the shading rejection
+ *    (`TAA_REREAD_BYTES`) —, and its render inputs read
  *    once: colour, depth, identifier, the r32uint flags, and the responsiveness the blends carry (r8,
  *    `RESPONSIVE_FORMAT`) — bound only where a blend carries some, counted always: the model's frame
  *    does not say —, the colour twice: the reprojection packs it, the shading rejection analyses it
@@ -48,6 +53,10 @@ import { DEFAULT_TEMPORAL_AA_LEVEL } from '../../../packages/sdk-core/src/contra
  *  the display per axis below it, else the display's. */
 const TAA_KNOBS = taaKnobs(DEFAULT_TEMPORAL_AA_LEVEL)
 const TAA_FORMATS = historyFormatsOf(new Set([FEATURE.textureTier1]), true)
+const TAA_SEQUENCE = frameSequenceOf(false, 0, 1)
+/** A grid texel's share of a render pixel: the step of the level's analysis (`analysisStepOf`),
+ *  squared. */
+const TAA_GRID_SHARE = 1 / analysisStepOf(TAA_KNOBS.work) ** 2
 const TAA_HISTORY_PIXELS = (TAA_KNOBS.historyPercent / 100) ** 2,
   TAA_FRAME_BYTES = texelBytesOf(TAA_FORMATS.color) + texelBytesOf(TAA_FORMATS.validity),
   TAA_HALF_BYTES = texelBytesOf(TAA_FORMATS.color) / 4,
@@ -58,20 +67,22 @@ const TAA_HISTORY_PIXELS = (TAA_KNOBS.historyPercent / 100) ** 2,
   TAA_INPUT_BYTES = 8 + 4 + 4 + 4 + 1,
   TAA_COLOR = 8,
   TAA_REREAD_BYTES =
-    2 * texelBytesOf(REPROJECTED_FORMAT) + texelBytesOf(REJECTION_FORMAT) + TAA_COLOR,
+    2 * texelBytesOf(REPROJECTED_FORMAT) +
+    texelBytesOf(REJECTION_FORMAT) * TAA_GRID_SHARE +
+    TAA_COLOR,
   TAA_RING_BYTES =
-    slotsOf(frameSequenceOf(false, 0, 1)) * texelBytesOf(TAA_FORMATS.guide) +
-    2 * texelBytesOf(FLICKER_FORMAT)
+    (slotsOf(TAA_SEQUENCE) * texelBytesOf(TAA_FORMATS.guide) + 2 * texelBytesOf(FLICKER_FORMAT)) *
+    TAA_GRID_SHARE
 export const TAA_DISPLAY_BYTES =
     2 * TAA_HISTORY_PIXELS * TAA_FRAME_BYTES + TAA_HALF_BYTES + TAA_RESOLVE_BYTES,
   TAA_RENDER_BYTES =
     2 *
-      analysisBytesPerPixel(
-        frameSequenceOf(false, 0, 1),
+      (analysisBytesPerPixel(
         TAA_KNOBS.reprojectionField,
         TAA_KNOBS.antiAliasIterations > 0,
         TAA_FORMATS,
       ) +
+        gridBytesPerTexel(TAA_SEQUENCE, TAA_FORMATS) * TAA_GRID_SHARE) +
     TAA_INPUT_BYTES +
     TAA_REREAD_BYTES -
     TAA_RING_BYTES
@@ -91,9 +102,9 @@ export const TAA_DISPLAY_BYTES =
  * - the thin geometry detection reads the coverage and writes its word, which its weight relaxation
  *   reads, writing the mask's and the coverage history's layers;
  * - the shading rejection, whose entry begins with the flicker measure, reads the colour, the
- *   reprojection word, the last image's flicker history, the flicker luma, the last image's shading
- *   history and the thin geometry's mask, and writes this image's flicker and shading histories and
- *   the rejection; the measure's error and count pass in registers;
+ *   reprojection word, the flicker luma and the thin geometry's mask, the last image's flicker and
+ *   shading histories on its grid, and writes this image's flicker and shading histories and the
+ *   rejection there; the measure's error and count pass in registers;
  * - the spatial anti-aliaser reads the LDR luma, the rejection and the reprojection word, and
  *   writes its offset;
  * - the history update reads the rejection, the reprojection word, the scene colour, the offset,
@@ -102,7 +113,9 @@ export const TAA_DISPLAY_BYTES =
  * - the history's resolve reads the history again and writes the display's (`TAA_RESOLVE_BYTES`);
  * - the display layers' resolve, none where no filtering blend is in the frame.
  */
-const TAA_GUIDE = texelBytesOf(TAA_FORMATS.guide),
+const TAA_GUIDE = texelBytesOf(TAA_FORMATS.guide) * TAA_GRID_SHARE,
+  TAA_REJECTION = texelBytesOf(REJECTION_FORMAT) * TAA_GRID_SHARE,
+  TAA_FLICKER = texelBytesOf(FLICKER_FORMAT) * TAA_GRID_SHARE,
   TAA_FIELD = texelBytesOf(FIELD_FORMAT),
   TAA_SCENE_COLOR = 4 * SCENE_COLOR_WORDS,
   TAA_LUMA = 1,
@@ -148,23 +161,22 @@ export const TAA_PASS_BYTES: Record<TaaPass, { display: number; render: number }
     render:
       TAA_COLOR +
       texelBytesOf(REPROJECTED_FORMAT) +
-      texelBytesOf(FLICKER_FORMAT) +
+      TAA_FLICKER +
       TAA_MEASURE +
-      texelBytesOf(FLICKER_FORMAT) +
+      TAA_FLICKER +
       TAA_GUIDE +
       TAA_GUIDE +
-      texelBytesOf(REJECTION_FORMAT) +
+      TAA_REJECTION +
       TAA_MEASURE,
   },
   spatialAntiAliasing: {
     display: 0,
-    render:
-      TAA_LUMA + texelBytesOf(REJECTION_FORMAT) + texelBytesOf(REPROJECTED_FORMAT) + TAA_OFFSET,
+    render: TAA_LUMA + TAA_REJECTION + texelBytesOf(REPROJECTED_FORMAT) + TAA_OFFSET,
   },
   updateHistory: {
     display: 2 * TAA_HISTORY_PIXELS * TAA_FRAME_BYTES + TAA_HALF_BYTES,
     render:
-      texelBytesOf(REJECTION_FORMAT) +
+      TAA_REJECTION +
       texelBytesOf(REPROJECTED_FORMAT) +
       TAA_SCENE_COLOR +
       TAA_OFFSET +

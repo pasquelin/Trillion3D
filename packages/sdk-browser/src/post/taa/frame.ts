@@ -26,7 +26,13 @@ import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
 import type { TaaInputs } from './inputs.ts'
 import { followVelocity, keepImage, readVelocityInputs } from './velocityFrame.ts'
 import { taaViewCode } from '../../visibility/shader/shadeMode.ts'
-import { FULL_ANALYSIS, taaKnobs, type AnalysisWork } from './levels.ts'
+import {
+  FULL_ANALYSIS,
+  analysisStepOf,
+  taaKnobs,
+  type AnalysisStep,
+  type AnalysisWork,
+} from './levels.ts'
 import {
   TEMPORAL_RULES,
   THIN_GEOMETRY_SHADING_RANGES,
@@ -277,9 +283,10 @@ function readSharedInputs(
 type Temporal = NonNullable<WebgpuPagesRuntime['gpu']['temporal']>
 
 /** Remakes the history where the level and these settings ask another shape — a level of another
- *  size, a setting of the resurrection —, which starts again; the pass itself, where the history
- *  formats the setting asks are not the ones it was made with. Returns the shape asked. */
-function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal) {
+ *  size, a setting of the resurrection — or the analysis another `step` of its grid, which starts
+ *  again; the pass itself, where the history formats the setting asks are not the ones it was made
+ *  with. Returns the shape asked. */
+function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal, step: AnalysisStep) {
   const { gpu } = rt
   if (temporal.packed !== settings.temporalHistoryPacked) remakeTemporalFormats(rt, temporal)
   const shape = wantedShapeOf(
@@ -289,9 +296,9 @@ function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal) {
     gpu.displaySize[0],
     gpu.displaySize[1],
   )
-  if (!temporal.shape || !sameShape(temporal.shape, shape)) {
+  if (!temporal.shape || !sameShape(temporal.shape, shape) || temporal.shading.step !== step) {
     const before = temporal.historyBytes
-    if (temporal.resize(shape, ...gpu.allocatedSize)) dropTaaHistory(temporal.frame)
+    if (temporal.resize(shape, ...gpu.allocatedSize, step)) dropTaaHistory(temporal.frame)
     gpu.targetBytes += temporal.historyBytes - before
   }
   return shape
@@ -347,6 +354,7 @@ function writeImageUniform(
     historyTerms,
     pre.now,
     shownTranslucencyDrawn(gpu, translucencyDrawn),
+    temporal.shading,
   )
 }
 
@@ -405,7 +413,7 @@ export function encodeTaaPass(
     viewCode = taaViewCode(run.diagnostic)
   const work = workOf(knobs, viewCode),
     restart = analysisRestarts(state, work)
-  const shape = fitHistory(rt, temporal)
+  const shape = fitHistory(rt, temporal, analysisStepOf(work))
   // The frames this image reads and writes in the history, which starts again with the analysis.
   const holds = state.hasHistory && !restart
   const slices = planFrame(state.ring, holds)

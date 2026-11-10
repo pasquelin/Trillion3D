@@ -19,6 +19,7 @@ import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { REJECTION_BITS } from './rejectionBits.ts'
 import { REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
+import { ANALYSIS_READ_WGSL } from './analysisGridWgsl.ts'
 
 /**
  * The kernel of the current image around render texel `k`, the display pixel's centre `ko` off it
@@ -179,14 +180,14 @@ const updateFieldText = ({ p }: UpdateText) => {
  *  anti-aliaser word. */
 const updateAnalysisText = ({ p }: UpdateText) => {
   const { F, V2, V4 } = p
-  return ` let rejected=${V4}(textureLoad(rejection,at,0));
+  return ` let rejected=${V4}(analysisAt(at));
  var lowFrequency=rejected.r;var clampLift=rejected.g;var validityDrop=rejected.b;
  var bits=u32(round(f32(rejected.a)*255.0));
  let word=textureLoad(reprojected,dilatedAt,0).r;
  var vector=decodeVector(textureLoad(vectors,dilatedAt,0).r);
  var upscale=${F}(1.0);
  if(field){
-  let dilated=${V4}(textureLoad(rejection,dilatedAt,0));
+  let dilated=${V4}(analysisAt(dilatedAt));
   lowFrequency=min(lowFrequency,dilated.r);clampLift=min(clampLift,dilated.g);validityDrop=max(validityDrop,dilated.b);
   bits=u32(round(f32(dilated.a)*255.0));
   // A hole-filled texel's jacobian was written zero by the reprojection.
@@ -294,8 +295,9 @@ ${half ? halfText(wave, p) : ''}}`
  * The history pixel's centre falls at `ppco = uv · render + jitter` in the jittered render grid, in
  * pixel coordinates; the render texel it lies in gives the analysis it reads: the reprojection
  * vector (hole-filled, `reprojectWgsl.ts`) and word — whether the texel restarts —, the shading
- * rejection — the low frequency rejection, how far the clamp is lifted, how far the validity drops,
- * whether the pixel is resurrected (`rejectionBits.ts`) — and the
+ * rejection at the texel's centre (`analysisAt`: its grid's, bilinear where the grid's step is two)
+ * — the low frequency rejection, how far the clamp is lifted, how far the validity drops, whether
+ * the pixel is resurrected (`rejectionBits.ts`) — and the
  * spatial anti-aliaser's offset and noise filtering (`spatialAntiAliasingWgsl.ts`; none, the neutral
  * word, where the level runs no anti-aliaser, `view.quality.y`). Where the level
  * reprojects by the field (`view.fraction.w`, `reprojectionFieldWgsl.ts`), the vector is that of
@@ -375,6 +377,7 @@ export const taaResolveShader = (
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,
       REPROJECTED_FLAGS_WGSL,
+      ANALYSIS_READ_WGSL,
     ],
   )
 }
