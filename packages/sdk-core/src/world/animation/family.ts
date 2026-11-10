@@ -55,9 +55,14 @@ export const animation = {
   weightsTrack: track('weights'),
   /** The bones a skinned mesh bends by: set it on the mesh (`mesh.skeleton`).
    *  @param bones - Its joints, in the order the geometry's `skinIndex` names them.
-   *  @param inverseBindMatrices - Sixteen numbers a bone; omitted, the bones' poses now are the bind pose. */
-  skeleton: (bones: Object3D[], inverseBindMatrices?: ArrayLike<number>) =>
-    new Skeleton(bones, inverseBindMatrices),
+   *  @param inverseBindMatrices - Sixteen numbers a bone; omitted, the bones' poses now are the bind pose.
+   *  @param ranks - Each bone's rank in its file, a glTF skin's `joints`: what a ragdoll's part
+   *  names it by when it names no bone (`ragdoll.make`); omitted, its rank in `bones`. */
+  skeleton: (
+    bones: Object3D[],
+    inverseBindMatrices?: ArrayLike<number>,
+    ranks?: ArrayLike<number>,
+  ) => new Skeleton(bones, inverseBindMatrices, ranks),
   /** Bends a two-bone chain so that its end reaches a point, after the clips of the frame.
    *  @param root - The first bone. @param mid - The second. @param end - What hangs from it.
    *  @param target - The point to reach. @param pole - Where the bend points; omitted, as it does.

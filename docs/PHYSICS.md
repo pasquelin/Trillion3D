@@ -223,15 +223,27 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 
 ## Ragdolls
 
-`await model.ragdoll(asset?, { collision? })` makes a skinned model's ragdoll — Unreal's Physics
-Asset with its physical animation: one capsule body a part, one swing-twist joint to its parent
-part, a part kept off its parent and off the parts it overlaps at rest. `asset` is a `RagdollAsset`
-(`packages/sdk-core/src/physics/ragdoll/ragdollAsset.ts`), the compile's `model.skeleton.ragdoll`
-when left out. Its code is a family of its own, fetched by the first call: a page with no ragdoll
-downloads none of it, and its frames run nothing for it. It is simulated while the model is in a
-world whose physics runs, whatever the model's `collision`; it is the skinned model's collision,
-never its skin at rest ([Compiled models](#compiled-models)); parts are bodies of `budget.physics.bodies`, of the `Ragdoll` collision
-profile unless `collision` says otherwise, and contacts and scene queries name the model.
+`await ragdoll.make(root, asset, { collision? })` makes the ragdoll of a skeleton — Unreal's
+Physics Asset with its physical animation, simulated on any skeletal mesh component: one capsule
+body a part, one swing-twist joint to its parent part, a part kept off its parent and off the parts
+it overlaps at rest. `root` is a compiled model, its bones its file's nodes at rest
+(`model.skeleton`), or any node whose subtree holds skinned meshes (`mesh.skeleton`), its bones
+their joints, ranked as their skeleton says (`animation.skeleton(bones, inverseBindMatrices,
+ranks)`, the file's node ranks — a glTF skin's `joints` —, else their rank in `bones`), at their
+bind pose in the root's frame. `await model.ragdoll(asset?, { collision? })` is the same call on a
+model, the compile's `model.skeleton.ragdoll` when `asset` is left out. `asset` is a
+`RagdollAsset` (`packages/sdk-core/src/physics/ragdoll/ragdollAsset.ts`), bound to the skeleton as
+Unreal binds a physics asset: a part naming its bone (`boneName`, which the compile writes) moves
+the one bone of that name, whatever its rank there — a file saved again ranks its nodes anew —, of
+several the one of its rank, a part naming none the bone of its rank (`bone`); `ragdoll.asset` is the asset bound, each `bone`
+its bone's rank in the skeleton. Its code is a family of its own, fetched by the first call: a page
+with no ragdoll downloads none of it, and its frames run nothing for it. It is simulated while the
+root is in a world whose physics runs, whatever a model's `collision`; it is the skinned model's
+collision, never its skin at rest ([Compiled models](#compiled-models)); parts are bodies of
+`budget.physics.bodies`, of the `Ragdoll` collision profile unless `collision` says otherwise, and
+contacts and scene queries name the root (`ragdoll.model`). Refused (`RangeError`, by name): a root
+with no skinned mesh below it, skeletons giving two bones one rank, a part naming a bone none
+bears, or several none of its rank, and every problem `ragdoll.check` names.
 
 ```js
 const body = await model.ragdoll()
@@ -265,11 +277,12 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
 | `fallen`, `settled` | root dropped below half its standing height under its target (until back within a quarter, or `'animated'`); every part at rest (asleep, or rested after its fall) | — | — |
 | `on(event, fn)` | `'stumbled'` (a step to catch its balance, once a stagger), `'lostBalance'`, `'braced'` (a hand down in the fall), `'fallen'`, `'settled'`, `'gotUp'` | — | other: `RangeError` |
 | `demoted` | let go by the level of detail | — | — |
-| `setAsset(asset)` | the editor's live edit, one call an undoable edit: the whole asset swapped, bodies and joints made again where it stands; a part on a bone a part moved keeps its frame, strength and blend, one on another bone hangs from the part above it as the clip holds it | — | as `model.ragdoll`, the ragdoll left as it was |
+| `setAsset(asset)` | the editor's live edit, one call an undoable edit: the whole asset swapped, bodies and joints made again where it stands; a part on a bone a part moved keeps its frame, strength and blend, one on another bone hangs from the part above it as the clip holds it | — | as `ragdoll.make`, the ragdoll left as it was |
 | `dispose()` | out of the physics, bones back to the clip | — | — |
 
-- **Pose.** Bones are posed through the model's own nodes (`model.bone`), as a clip poses them, and
-  written into its graph once per frame: GPU skinning reads them as an animation. A part's bone is
+- **Pose.** Bones are posed through their own nodes — a model's (`model.bone`), or the joints of a
+  root's skinned meshes —, as a clip poses them, and told to the world once per frame: GPU skinning
+  reads them as an animation, every skinned mesh they bend following. A part's bone is
   drawn between the clip's pose and its body by its `blend`, in its parent's frame; bones between
   parts follow as the clip poses them. The clip's pose is read from the nodes each frame, never the
   ragdoll's own write. Placements of one manifest share their graph, hence their bones.
@@ -312,28 +325,33 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   paused, their fall's reflexes go on where they were, told once.
   An `'animated'` ragdoll whose clip stands still costs nothing; one whose clip plays costs its
   kinematic moves.
-- **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint, selected, hovered })`: each
+- **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint, selected, hovered })`, a ragdoll
+  made on any root: each
   capsule and each joint's swing cone on its parent, at each `update()` (made again after
   `setAsset`). `guides.pick(ray)`: `{ part, kind: 'capsule' | 'cone', distance }`, the nearest
   shown one the ray meets — a capsule exactly, a cone by its drawn surface — or `null`, as Unreal
   picks a body or a constraint; `world.raycast` skips guides. `guides.select(pick | null)` and
   `hover(pick | null)` light one each (Unreal's selection blue, the hovered handle's yellow), the
   selection over the hover.
-- **Check.** `await ragdoll.check(asset, model?)`: every problem of an asset, `{ part, field,
-  message }` each (`part` -1 for the asset itself), the check going on past each, its bones against
-  `model`'s skeleton: no part, a parent not a part before it, a bone none of its skeleton's or two
-  parts on one, a role or side none of the contract's, a number past its bound (`RAGDOLL_SCHEMA`), a
-  turn or axis not unit, a plane axis not normal to the twist axis. `checkRagdollAsset(asset,
-  hasBone?)` (`trillion3d/llm`) is the same check, synchronous. `model.ragdoll` and `setAsset`
-  refuse an asset by its first.
-- **Fit at run time.** `await ragdoll.refit(model, { source, ragdoll })`: the asset the compile fits
-  with the job's `ragdoll` settings; `await ragdoll.fitPart(model, bone, { source, asset })`: the part
-  it fits to `bone` made a part (Unreal's Add Body), its `parent` ranked in `asset` (the model's
-  own by default). The compiler itself runs it in the page on the model's sources
-  ([Ragdoll](compiler/ragdoll.md#fit-at-run-time)): the same rules, never a second fit.
+- **Check.** `await ragdoll.check(asset, root?)`: every problem of an asset, `{ part, field,
+  message }` each (`part` -1 for the asset itself), the check going on past each, bound to `root`'s
+  skeleton: no part, a parent not a part before it, a bone name its skeleton binds none by, a
+  bone none of its skeleton's or two parts on one, a role or side none of the contract's, a number
+  past its bound (`RAGDOLL_SCHEMA`), a turn or axis not unit, a plane axis not normal to the twist
+  axis. `checkRagdollAsset(asset, hasBone?)` (`trillion3d/llm`) is the same check by rank,
+  synchronous. `ragdoll.make` and `setAsset` refuse an asset by its first.
+- **Fit at run time.** `await ragdoll.refit(root, { source, ragdoll })`: the asset the compile fits
+  with the job's `ragdoll` settings, its bones bound to `root`'s skeleton; `await
+  ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a rank, or the name
+  one bone bears) made a part (Unreal's Add Body), its `parent` ranked in `asset` (a model's own by
+  default, none on another root). The compiler itself runs it in the page on the root's sources
+  ([Ragdoll](compiler/ragdoll.md#fit-at-run-time)): the same rules, never a second fit; a root
+  built raw from a file answers as the model compiled from it.
 - **Simulate in the editor.** A world paused while edited (`world.physics.paused`), run while
   simulating; `world.physics.step()` advances it by hand; `ragdoll.mode = 'animated'` stops the
-  simulation, the ragdoll at once on its clip; `setAsset` edits it, paused or running.
+  simulation, the ragdoll at once on its clip; `setAsset` edits it, paused or running. A model the
+  editor draws raw — its skinned meshes built in the page, so an edit shows at once — simulates as
+  its compiled model does: `ragdoll.make(root, asset)`, its skins ranked as its file ranks them.
 - **Schema.** `RAGDOLL_SCHEMA` (`trillion3d/llm`): every field of a part and joint, every control,
   kind, default, bounds and meaning.
 
