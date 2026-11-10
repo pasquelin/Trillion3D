@@ -27,7 +27,6 @@ import type { BodyRecord } from './bodyRecord.ts'
 import { BODY_INSTANCE_DEFAULTS } from './bodyInstance.ts'
 import type { JointRecord } from './joint/jointRecord.ts'
 import { SpareBuffers } from './spareBuffers.ts'
-import { NO_INDEX } from '../../../math/src/constants.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import type { HeightFieldRegion, HeightFieldWritten } from './heightFieldRegion.ts'
@@ -144,7 +143,6 @@ export class CommandWriter {
     f[at + ADD_AT.maxAngularVelocity] = body.maxAngularVelocity ?? d.maxAngularVelocity
     f.set(body.centerOfMassOffset ?? d.centerOfMassOffset, at + ADD_AT.centerOfMassOffset)
     f.set(body.inertiaScale ?? d.inertiaScale, at + ADD_AT.inertiaScale)
-    w[at + ADD_AT.owner] = body.owner ?? NO_INDEX
     if (body.vertices) f.set(body.vertices, at + ADD_WORDS)
     if (body.indices) w.set(body.indices, at + ADD_WORDS + vertexCount * 3)
     if (body.massFrame) f.set(body.massFrame, at + ADD_WORDS + vertexCount * 3 + dataWords)

@@ -34,9 +34,6 @@ export interface BodyRecord {
   centerOfMassOffset?: readonly [number, number, number]
   /** A dynamic body's inertia scaled along its axes (`commands.cpp` modifyMass); left out, 1. */
   inertiaScale?: readonly [number, number, number]
-  /** The collision group of the model it is of, whose ragdoll never meets it (`ADD_AT.owner`);
-   *  left out, none. */
-  owner?: number
   vertices?: ArrayLike<number>
   indices?: ArrayLike<number>
   /** A compound's parts (shape `SHAPE.compound`). */
