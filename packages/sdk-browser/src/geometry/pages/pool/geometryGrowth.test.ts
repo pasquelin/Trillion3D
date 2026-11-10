@@ -7,6 +7,10 @@ import * as G from '../../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { prepareWebgpuGeometry } from './geometryPrepare.ts'
 import type { PageRec } from '../../selection/types.ts'
+import type { PooledTable } from '../../../deformation/pooledRows.ts'
+
+/** A table's rows, as written: none named. */
+const keys = new Float64Array(0)
 
 test('a growth frees the pooled table it replaces and hands the new one', () => {
   const { device } = fakeDevice()
@@ -17,7 +21,8 @@ test('a growth frees the pooled table it replaces and hands the new one', () => 
     upload: () => {
       const table = { freed: false }
       made.push(table)
-      return { table: { destroy: () => (table.freed = true) } as unknown as GPUBuffer, count: 1 }
+      const buffer = { destroy: () => (table.freed = true) } as unknown as GPUBuffer
+      return { table: buffer, count: 1, keys }
     },
   })
   const handed: unknown[] = []
@@ -54,9 +59,10 @@ test('a growth whose table is written into the one held keeps it: none made or f
   const pooledRows = () => ({
     floats: 0,
     rows: 1,
-    upload: (_d: GPUDevice, _b: number, _o: unknown, held?: GPUBuffer) => ({
-      table: held ?? fresh(),
+    upload: (_d: GPUDevice, _b: number, _o: unknown, held?: PooledTable) => ({
+      table: held?.table ?? fresh(),
       count: 1,
+      keys,
     }),
   })
   const handed: unknown[] = []
