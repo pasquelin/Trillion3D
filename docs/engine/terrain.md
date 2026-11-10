@@ -55,7 +55,12 @@ packs the ADD's data words; a write copies the region into the field's arrays an
 In the module, `terrain.cpp` builds Jolt's `HeightFieldShape` with the materials and a last hole
 material (`TerrainMaterial`, told apart by its name's address: no RTTI); a write widens the region to
 whole blocks (`GetHeights`, `SetHeights`) or sets the quads' materials (`SetMaterials`), tells the
-body its shape changed and wakes the bodies over it. A hole is rejected in `OnContactValidate`
+body its shape changed and wakes the bodies over it. Jolt quantizes the heights over the range the
+field was made over and each block to the bits its first heights asked: a height write is read
+back, and one the field cannot hold (past its range, finer than its bits) has the field made again
+over its heights now (`remadeField`, about 0.5 ms at grain 64, 3.7 ms at 256). The page's heights
+are taken by the body's y scale. Ground raised under a resting body lifts it onto the new ground
+(`terrainLift.cpp`): Jolt's field meets a body from above alone. A hole is rejected in `OnContactValidate`
 (`contacts.cpp`), skipped by the ray collector (`castRayPastHoles`, `restore.cpp`) and by the
 character's listener (`character.cpp`); friction and restitution combine per sub-shape
 (`frictionAt`, `restitutionAt`, `world.cpp`).
