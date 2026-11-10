@@ -1,0 +1,86 @@
+// A world on the engine's own session over the mock device (`openMeasuredWorld`), not a stand-in:
+// what the proofs of a world's content reaching the image share — its canvas, its opening, what it
+// refused or failed with, and whether a mesh draws.
+import type { TestContext } from 'node:test'
+import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
+import { openMeasuredWorld } from '../explorer.ts'
+import type { ExplorerSource } from '../prepare.ts'
+import type { Seat } from './batches.ts'
+import { createWorldRuntime } from './runtime.ts'
+import { createWorldModules } from './worldModules.ts'
+import { Scene } from './scene.ts'
+import '../../wasm/sdkWasm.fixture.ts'
+
+/** A canvas whose WebGPU context presents into a mock texture of `device`. */
+function canvasOf(device: GPUDevice) {
+  const context = {
+    configure() {},
+    unconfigure() {},
+    getCurrentTexture: () =>
+      device.createTexture({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
+  }
+  return {
+    ...{ nodeName: 'CANVAS', width: 64, height: 64, clientWidth: 64, clientHeight: 64 },
+    style: {},
+    addEventListener() {},
+    removeEventListener() {},
+    getContext: (kind: string) => (kind === 'webgpu' ? context : null),
+    ownerDocument: { defaultView: undefined },
+  } as unknown as HTMLCanvasElement
+}
+
+/**
+ * A world its page leads (`interactive: false`), built in code — its side files none —, on the
+ * engine's own session over a mock device `gpu`: `opening` hears the source of each opening before
+ * the session opens on it. `said` keeps every content the session left out (`content-refused`) and
+ * every failure; `seatOf` is the row a mesh is drawn from, and `draws` whether it draws now: its row
+ * live, with every page of it resident (`sourceResident`).
+ */
+export function engineWorld(t: TestContext, opening?: (source: ExplorerSource) => void) {
+  t.mock.method(console, 'error', () => {})
+  t.mock.method(console, 'warn', () => {})
+  installGpuGlobals()
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+  const gpu = fakeDevice(BACKEND)
+  const canvas = canvasOf(gpu.device)
+  const said = { refused: [] as string[], failed: [] as string[] }
+  t.after(
+    worldNoticeListeners.subscribe(({ phase, context }) => {
+      if (phase === 'content-refused') said.refused.push(`${context?.what}: ${context?.reason}`)
+    }),
+  )
+  const open: typeof openMeasuredWorld = async (target, options, source) => {
+    opening?.(source!)
+    return openMeasuredWorld(target, { ...options, gpuDevice: gpu.device }, source)
+  }
+  const scene = new Scene(() => Promise.reject(new Error('no loader')))
+  const runtime = createWorldRuntime({
+    ...{ canvas, scene, open, ready: () => Promise.resolve() },
+    camera: () => new Camera('perspective'),
+    viewport: () => undefined,
+    options: () => ({ manifestUrl: '', interactive: false }),
+    ...{ opened() {}, frame() {}, drawn: () => false },
+    display: () => ({ exposure: 1, toneMapping: 'filmic' }),
+    modules: createWorldModules({ canvas, changed: () => {} }),
+    diagnostic: {
+      notices: createWorldNotices(),
+      failed: (error) => void said.failed.push(String(error)),
+      opening() {},
+    },
+  })
+  t.after(() => runtime.dispose())
+  const seatOf = (mesh: Mesh) => scene._link!.seat?.(mesh) as Seat | null
+  const draws = (mesh: Mesh) => {
+    const seat = seatOf(mesh),
+      rows = seat?.batch.rows
+    return (
+      !!rows && rows.live[seat.row] === 1 && !!runtime.explorer?.sourceResident?.(rows, seat.row)
+    )
+  }
+  return { gpu, scene, runtime, said, seatOf, draws }
+}

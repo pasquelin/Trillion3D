@@ -7,7 +7,10 @@ vertex pool (`pages/pool/geometryPrepare.ts`).
 A resource is stamped with the version its lists were read at, before its cut: a rewrite landing
 while the cut runs is read once it is made, never taken as read (`make`). Roots that join a session
 after a rewrite take its reach and its pages' boxes at the join, as a new session's roots do at its
-open (`frame/render/movedGeometry.ts`, `replayRewrites`). A static geometry written is cut again
+open (`frame/render/movedGeometry.ts`, `replayRewrites`). A geometry that is, or turns, dynamic
+joins a running session as any run-time cut does, the pages of its cover read from the host before
+the pool loads them (`placement/append/webgpuAppend.ts`, `joinCatalogued`): it draws from the frame
+its roots join the cut, and every frame after. A static geometry written is cut again
 and keeps drawing its old pages until the new ones are resident (`session/world/seats.ts`,
 `handOver`), the old resource then let go, its pages too (`releasePlacements`).
 
