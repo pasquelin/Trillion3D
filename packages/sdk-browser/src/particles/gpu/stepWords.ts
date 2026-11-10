@@ -1,12 +1,11 @@
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { STEP } from './stepLayout.ts'
 import { CURL_PERIOD } from './forcesWgsl.ts'
 import type { ParticleStep } from './poolStep.ts'
+import { turnedBack } from '../drawWords.ts'
 
 const at = STEP.at
-const turned = new Float64Array(3),
-  back = new Float64Array(4)
+const turned = new Float64Array(3)
 const UNTURNED = [0, 0, 0, 1] as const,
   EAST = [1, 0, 0] as const
 
@@ -23,11 +22,7 @@ function vector(floats: Float32Array, pool: ParticlePool, v: readonly number[], 
     for (let c = 0; c < 3; c++) floats[to + c] = v[c]
     return
   }
-  const q = pool.orientation
-  back.set(q)
-  for (let c = 0; c < 3; c++) back[c] = -q[c]
-  rotateByQuaternion(turned, back, v[0], v[1], v[2])
-  floats.set(turned, to)
+  floats.set(turnedBack(turned, pool.orientation, v[0], v[1], v[2]), to)
 }
 
 /**

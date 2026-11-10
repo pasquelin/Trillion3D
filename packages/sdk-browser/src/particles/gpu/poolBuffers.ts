@@ -2,7 +2,7 @@
 // the device binds — a pool past it refused by name —, its window emptied by the queue, given back
 // with the pool.
 import { PARTICLE_FLOATS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { DRAW_FLOATS } from '../drawWords.ts'
+import { DRAW_BYTES } from '../drawWords.ts'
 import {
   DISC_VERTICES,
   particleGroups,
@@ -100,7 +100,7 @@ export function makeState(device: GPUDevice, pool: ParticlePool): PoolState {
   }
   const params = buffer('params', PARAMS.words * 4, UNIFORM | COPY_DST),
     state = buffer('state', stateBytes(pool), STORAGE | INDIRECT | COPY_DST, [DISC_VERTICES]),
-    draw = buffer('draw', DRAW_FLOATS * 4, UNIFORM | COPY_DST),
+    draw = buffer('draw', DRAW_BYTES, UNIFORM | COPY_DST),
     partials = buffer(
       'partials',
       (particleGroups(pool.capacity) + particleGroups(pool.emitPerFrame)) * PARTICLE_PARTIAL_BYTES,
