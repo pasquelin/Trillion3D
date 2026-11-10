@@ -14,6 +14,9 @@ import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import { isHelper } from '../world/helperMark.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
+import { worldOfScene } from '../world/session.ts'
+import type { World } from '../world/world.ts'
+import { families } from '../host/families.ts'
 import {
   assertSavedScene,
   notSavable,
@@ -21,6 +24,7 @@ import {
   type SavedGeometry,
   type SavedNode,
   type SavedPose,
+  type SavedTerrain,
 } from './format.ts'
 import { legacySky, type LegacySkyLight } from './legacySky.ts'
 
@@ -196,15 +200,33 @@ function readMesh(
   return o
 }
 
-/** A model that could not be read leaves the scene as it was: every load still running is waited
- *  for — one may start another under it — and every model that arrived goes again. */
+/** A model or a terrain that could not be read leaves the scene as it was: every load still running
+ *  is waited for — one may start another under it — and every model that arrived goes again, every
+ *  terrain made leaves its world. */
 async function dropLoads(loads: Promise<Object3D>[]) {
   for (let settled = -1; settled !== loads.length;) {
     settled = loads.length
     await Promise.allSettled(loads)
   }
-  for (const load of await Promise.allSettled(loads))
-    if (load.status === 'fulfilled') load.value.removeFromParent()
+  for (const load of await Promise.allSettled(loads)) {
+    if (load.status !== 'fulfilled') continue
+    const made = load.value as Object3D & { isTerrain?: true; dispose(): void }
+    if (made.isTerrain) made.dispose()
+    else made.removeFromParent()
+  }
+}
+
+/** The terrain `saved` describes, made again in the world `scene` is the scene of, wearing
+ *  `material`: its family fetched by the first (`../../terrain/terrainCode.ts`, `readTerrain`). A
+ *  scene of no world holds none: refused by name. */
+async function readTerrainOf(scene: Target, saved: SavedTerrain, material: Material) {
+  const world = worldOfScene(scene)
+  if (!world)
+    throw new EngineError(
+      'UNSUPPORTED_SCENE_UPDATE',
+      'This scene holds no terrain: it has no world',
+    )
+  return (await families.terrain.load()).readTerrain(world as World, saved, material)
 }
 
 /**
@@ -240,6 +262,10 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     } else if (saved.waterExclusion) {
       o = new WaterExclusionVolume()
       ;(o as WaterExclusionVolume).mode = saved.waterExclusion.mode
+    } else if (saved.terrain) {
+      const load = readTerrainOf(scene, saved.terrain, materials[saved.terrain.material])
+      loads.push(load)
+      o = await load
     } else o = saved.kind === 'group' ? new Group() : new Object3D()
     built.set(saved, o)
     wear(o, saved)

@@ -11,6 +11,9 @@ import { lodScale } from './lod.ts'
 import { terrainFrame } from './frame.ts'
 import { Terrain, stateOf, type TerrainOptions } from './terrain.ts'
 import type { TerrainView } from './state.ts'
+import { writeSaved } from './saved.ts'
+import type { SavedTerrain } from '../session/saved/format.ts'
+import type { Material } from '../../../sdk-core/src/world/material/material.ts'
 
 /**
  * THE TERRAIN FAMILY: the code of `terrain.create`, a chunk of its own that a page drawing no
@@ -116,5 +119,22 @@ export function createTerrain(world: World, options: TerrainOptions) {
   }
   world.scene.add(terrain)
   world.invalidate()
+  return terrain
+}
+
+/** The terrain a saved scene holds (`SavedTerrain`), made again in `world` wearing `material`, what
+ *  was written into it written again (`../session/saved/read.ts`). */
+export function readTerrain(world: World, saved: SavedTerrain, material: Material) {
+  const { components, grain, quad, heights, layers, physicalMaterial, loadingRange } = saved
+  const terrain = createTerrain(world, {
+    ...{ components, grain, quad, heights, layers, physicalMaterial, material, loadingRange },
+    collision: saved.collision ?? true,
+  })
+  try {
+    writeSaved(stateOf(terrain), saved)
+  } catch (error) {
+    terrain.dispose()
+    throw error
+  }
   return terrain
 }

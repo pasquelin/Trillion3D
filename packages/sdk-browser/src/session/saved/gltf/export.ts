@@ -42,12 +42,35 @@ export interface GltfExport {
   skipped: GltfSkipped[]
 }
 
+/** A terrain as an export reads it: each present component at its finest, made for the export. */
+type ExportedTerrain = Object3D & { isTerrain?: true; _exportMeshes(): Mesh[] }
+
+/** The children of each node an export writes, read once each (`children`): those a save writes
+ *  (`writtenChildren`), and before them a terrain's components at their finest, made for the
+ *  export — what Unreal's glTF exporter writes of a landscape, each component at its export level,
+ *  0 by default (`FGLTFLandscapeMeshConverter`); never the meshes, keepers and collision the
+ *  terrain draws with. */
+function exportedChildren() {
+  const read = new Map<Object3D, readonly Object3D[]>()
+  return (o: Object3D) => {
+    let children = read.get(o)
+    if (!children) {
+      const land = o as ExportedTerrain
+      children = land.isTerrain
+        ? [...land._exportMeshes(), ...writtenChildren(o)]
+        : writtenChildren(o)
+      read.set(o, children)
+    }
+    return children
+  }
+}
+
 /** Every node below `tops` the export writes, `tops` included. */
-function collect(tops: readonly Object3D[]) {
+function collect(tops: readonly Object3D[], children: (o: Object3D) => readonly Object3D[]) {
   const found = new Set<Object3D>()
   const visit = (o: Object3D) => {
     found.add(o)
-    writtenChildren(o).forEach(visit)
+    children(o).forEach(visit)
   }
   tops.forEach(visit)
   return found
@@ -58,11 +81,12 @@ function collect(tops: readonly Object3D[]) {
 async function documentOf(root: Object3D, options: GltfExportOptions) {
   root.updateWorldMatrix(true, true)
   options.camera?.updateWorldMatrix(true, false)
-  const tops = (root as { isScene?: boolean }).isScene ? writtenChildren(root) : [root]
-  const exported = collect(tops)
+  const children = exportedChildren()
+  const tops = (root as { isScene?: boolean }).isScene ? children(root) : [root]
+  const exported = collect(tops, children)
   const meshes = [...exported].filter((o) => (o as Mesh).isMesh) as Mesh[]
   await Promise.all(meshes.map((mesh) => mesh.geometry.loadVertices()))
-  const context = exportContext(new GltfWriter(), exported)
+  const context = exportContext(new GltfWriter(), exported, children)
   writeScene(context, tops, options.camera)
   return { ...(await context.writer.finish()), skipped: context.skipped }
 }

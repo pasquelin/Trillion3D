@@ -3,6 +3,7 @@ import type { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/layout.ts'
 import type { PhysicsHeightField } from '../../../sdk-core/src/physics/options.ts'
 import { componentRank } from './grid.ts'
+import { markInternal } from '../session/world/helperMark.ts'
 import { dominantLayer } from './layers.ts'
 import type { TerrainSamples } from './samples.ts'
 
@@ -37,7 +38,7 @@ const fieldOf = (collider: Mesh) => collider.physics!.shape as PhysicsHeightFiel
 export function unwrittenCollider(data: TerrainSamples, x: number, z: number, material: Material) {
   const { grain, quad } = data.grid,
     side = grain + 1
-  const collider = new Mesh(undefined, material)
+  const collider = markInternal(new Mesh(undefined, material))
   collider.name = `terrain collision ${x},${z}`
   collider.visible = false
   collider.castShadow = false

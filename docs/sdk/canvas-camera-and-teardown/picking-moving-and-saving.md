@@ -93,16 +93,20 @@ step.
 
 ## Saving a scene
 
-`scene.toJSON(camera)` writes versioned JSON (`format: 'trillion3d-scene'`, `formatVersion: 5`):
+`scene.toJSON(camera)` writes versioned JSON (`format: 'trillion3d-scene'`, `formatVersion: 7`):
 hierarchy, poses, each shape by its building call (`geometry.box(2, 1, 1)`; changed or hand-written
 ones by vertices), materials by parameters, bodies as `physics` declared them (at rest), lights,
 background, the sky module's word (`sky`), camera pose. Shared shapes and materials written once,
-loaded models by manifest address, `helper` marks omitted. Textures, picture environments, shader
-materials and numbers JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
+loaded models by manifest address, `helper` marks omitted. A terrain is its own kind (`terrain`):
+its options and what was written into it — heights, offsets, holes, absent components, weights,
+physical materials —, never the meshes, keepers and collision it makes for itself, as Unreal saves
+a landscape's height and weight maps. Textures, picture environments, shader materials and numbers
+JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
 
-`await scene.fromJSON(json, camera)` replaces content (`helper` marks kept) and reloads models; its
-reader is a family fetched by the first read (`sceneRead`).
-Versions 2, 3, 4, 5 are read; another format or version is refused (`UNSUPPORTED_SCENE_FORMAT`)
+`await scene.fromJSON(json, camera)` replaces content (`helper` marks kept), reloads models and
+makes each terrain again in the scene's world (a scene of no world holding one is refused,
+`UNSUPPORTED_SCENE_UPDATE`); its reader is a family fetched by the first read (`sceneRead`).
+Versions 2 to 7 are read; another format or version is refused (`UNSUPPORTED_SCENE_FORMAT`)
 before anything is removed. Older versions:
 
 - 2's air, fog and sky light move into the sky module;
@@ -120,6 +124,8 @@ the scene shows it, as a binary glTF 2.0 file another tool reads back — an edi
 file's bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
 `await scene.exportGltf(root?, { camera?, bufferUri? })` resolves to `{ json, buffers, skipped }`:
 the `.gltf` document and the bytes of its one buffer, named `bufferUri` (`'scene.bin'` unset).
+A terrain is written as each present component at its finest level, a mesh each, as Unreal's
+glTF exporter writes a landscape's components at its export level (0 by default).
 
 ```js
 const { glb, skipped } = await world.scene.exportGlb(undefined, { camera: world.camera })

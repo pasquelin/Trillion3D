@@ -5,7 +5,9 @@
  * page's `userData` as `extras`. A top node standing under a moved parent is written at its world
  * matrix, so the export stands where the scene shows it. `helper` marks are left out, and so is
  * what a loaded model's file carried (`loaded-model`): the model's node stays, with its manifest
- * address, and what the page placed under it is written like any child.
+ * address, and what the page placed under it is written like any child. A terrain is written as
+ * its present components at their finest, never the meshes it draws with (`export.ts`,
+ * `exportedChildren`).
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
@@ -17,7 +19,6 @@ import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { sameElements } from '../../../../../math/src/matrix/matrixElements.ts'
 import { jsonCopy } from '../../../../../sdk-core/src/runtime/jsonCopy.ts'
 import type { GltfNode } from './document.ts'
-import { writtenChildren } from '../write.ts'
 import { skip, type ExportContext } from './context.ts'
 import { instancesOf, meshOf, writeSkins } from './meshes.ts'
 import { skinAccessors } from './attributes.ts'
@@ -102,7 +103,7 @@ function writeNode(context: ExportContext, o: Object3D, top: boolean): number {
   const rank = nodes.push(node) - 1
   context.nodes.set(o, rank)
   writeContent(context, o, node)
-  const below = writtenChildren(o)
+  const below = context.children(o)
   const aimed = (o as Light).isLight
     ? writeLight(context, o as Light, node, below.length)
     : undefined
