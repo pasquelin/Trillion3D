@@ -12,8 +12,7 @@ import {
   cameraPostFamilies,
   cameraPostRules,
 } from '../world/camera/postProcess.ts'
-import { SHARPEN_MOST } from '../contracts/filmOptions.ts'
-import { DEFAULT_VIGNETTE } from '../scene/core/environment.ts'
+import { ruleProperties } from './settingProperties.ts'
 
 /** One field a camera's post-process may set. */
 export interface CameraPostProcessFieldSchema {
@@ -28,23 +27,12 @@ export interface CameraPostProcessFieldSchema {
   readonly property: JsonSchemaProperty
 }
 
-/** The vignette's and sharpening's schema, which the world holds beside its settings. */
-const DISPLAY: Readonly<Record<string, JsonSchemaProperty>> = {
-  vignette: {
-    type: 'number',
-    minimum: 0,
-    default: DEFAULT_VIGNETTE,
-    description:
-      "The vignette's strength, as world.vignette sets it: the lit image darkens toward its corners after its exposure and before its curve, 0 none, 1 strong.",
-  },
-  sharpness: {
-    type: 'number',
-    minimum: 0,
-    maximum: SHARPEN_MOST,
-    default: 0,
-    description:
-      "The tonemapper's sharpening, as world.sharpness sets it: 0 none, up to 10, before the curve.",
-  },
+/** What the vignette and sharpening mean, as `world.vignette` and `world.sharpness` set them. */
+const DISPLAY_MEANINGS = {
+  vignette:
+    "The vignette's strength, as world.vignette sets it: the lit image darkens toward its corners after its exposure and before its curve, 0 none, 1 strong.",
+  sharpness:
+    "The tonemapper's sharpening, as world.sharpness sets it: 0 none, up to 10, before the curve.",
 }
 
 /** Every field a camera's post-process may set, by name. */
@@ -52,13 +40,18 @@ export const CAMERA_POST_PROCESS_SCHEMA: Readonly<Record<string, CameraPostProce
   /* @__PURE__ */ (() => {
     const rules = cameraPostRules(),
       families = cameraPostFamilies()
+    const display = ruleProperties(
+      { vignette: rules.vignette!, sharpness: rules.sharpness! },
+      DISPLAY_MEANINGS,
+    )
     return Object.fromEntries(
       Object.entries(rules).map(([field, rule]) => [
         field,
         {
           family: families[field]!,
           blend: cameraPostBlendsWhole(field, rule) ? 'set' : 'lerp',
-          property: DISPLAY[field] ?? EXPLORER_OPTIONS_SCHEMA.properties[field]!,
+          property:
+            display[field as keyof typeof display] ?? EXPLORER_OPTIONS_SCHEMA.properties[field]!,
         },
       ]),
     )
