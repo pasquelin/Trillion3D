@@ -3,21 +3,39 @@ import { createStepPipelines, stepLayouts } from './particleStep.ts'
 import { createPoolStates } from './poolStates.ts'
 import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
-import { particleGroups } from './particlesWgsl.ts'
 import { bindsState, emptyBuffer, emptyWindow, freeState, makeState } from './poolBuffers.ts'
-import { writeStepWords } from './stepWords.ts'
-import { STEP } from './stepLayout.ts'
 import { createPoolCounts } from './poolCount.ts'
 import { cullPool, cullView, seeView } from './poolCull.ts'
-import { poolClip } from '../drawWords.ts'
-import type { PoolSight } from './stepWords.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
-import { refreshModules, stepGroups, type PoolState, type PoolBuffers } from './poolModules.ts'
+import { stepGroups, type PoolState, type PoolBuffers } from './poolModules.ts'
 import { createStepSlots } from './stepSlots.ts'
 import { clearStepped, encodeSteps, steppedPools } from './stepEncode.ts'
-import { planSteps, restarted, type ParticleStep, type PoolSteps } from './poolStep.ts'
+import { restarted } from './poolStep.ts'
+import { createPoolSorts } from './poolSort.ts'
+import { createStepPlanner, sceneDepth, type SeenView } from './stepPlan.ts'
+
+export type { SeenView } from './stepPlan.ts'
+
+/** What an image's step reads and keeps: the step's buffers, each pool's state and draw, the
+ *  pipelines, the pools stepped this image, their counts and sorts, the pass, the view the pools are
+ *  culled against and whether the image has one, the scene depth, and the planner of a pool's
+ *  steps (`stepPlan.ts`). */
+type ImageScope = {
+  buffers: PoolBuffers
+  made: ReturnType<typeof createPoolStates<PoolState>>
+  drawn: ReturnType<typeof createWebgpuParticleDraw>
+  pipelines: ReturnType<typeof createStepPipelines>
+  stepped: ReturnType<typeof steppedPools>
+  counts: ReturnType<typeof createPoolCounts>
+  sorts: ReturnType<typeof createPoolSorts>
+  pass: LazyComputePass
+  view: ReturnType<typeof cullView>
+  seeing: boolean
+  depth: ReturnType<typeof sceneDepth>
+  plan: ReturnType<typeof createStepPlanner>
+}
 
 /**
  * The WebGPU particle step: one compute pass, timed under `PARTICLES_PASS`, where each moving pool
@@ -27,7 +45,8 @@ import { planSteps, restarted, type ParticleStep, type PoolSteps } from './poolS
  * some, then its `bound`, which folds both into the window the draw reads its indirect arguments
  * from (`stepWgsl.ts`, folded by subgroup where the device has them): round after round, every
  * pool's window, then every pool's births, each under the pipeline of its set of modules
- * (`moduleSet.ts`), then every pool's bound under one (`stepEncode.ts`). Every step's words are a
+ * (`moduleSet.ts`), then every pool's bound under one (`stepEncode.ts`); then the counts the page
+ * reads (`poolCount.ts`) and the sorted pools' sorts (`poolSort.ts`). Every step's words are a
  * slot of one uniform buffer, written once an image (`stepSlots.ts`). A pool's partial windows, one
  * a workgroup, sit in a buffer of their own; its window dispatch in another, bound writable by
  * `bound` alone, so no dispatch reads its arguments from a buffer it writes. A pool restarted, or
@@ -46,126 +65,35 @@ export function createWebgpuParticles(
   clipping?: Clipping,
 ) {
   const layouts = stepLayouts(device)
-  const pipelines = createStepPipelines(device, layouts, fail)
   const most = storageBufferCap(device.limits),
     told = new WeakSet<ParticlePool>()
-  const holds = (pool: ParticlePool) => bindsState(pool, most, told, fail)
   const slots = createStepSlots(device)
-  const pass = new LazyComputePass(PARTICLES_PASS)
   const buffers: PoolBuffers = { device, ...layouts, empty: emptyBuffer(device), slots }
   const made = createPoolStates<PoolState>(
     (pool) => makeState(device, pool),
     (kept) => (freeState(kept), drawn.forget(kept)),
   )
-  // The pools stepped this image, their steps' slots and birth workgroups, kept from image to image.
-  const stepped = steppedPools(),
-    step: ParticleStep = {
-      first: 0,
-      count: 0,
-      dt: 0,
-      born: 0,
-      clock: 0,
-      from: new Float64Array(3),
-    },
-    steps: PoolSteps = { taken: 0, emptied: false }
-  let current: ParticlePool, sight: PoolSight | undefined
-  /** Writes the step just taken of `current` into the next slot, the view where it collides. */
-  const took = (taken: Readonly<ParticleStep>) => {
-    const slot = stepped.slots++,
-      groups = particleGroups(taken.count)
-    writeStepWords(slots.reserve(slot), slots.base(slot), current, taken, groups, sight)
-    stepped.births[slot] = groups
-    stepped.offsets[slot] = slots.offset(slot)
-  }
   const drawn = createWebgpuParticleDraw(device, made.peek, fail, clipping)
   const counts = createPoolCounts(device, slots, fail),
-    view = cullView(),
+    pipelines = createStepPipelines(device, layouts, fail),
+    stepped = steppedPools(),
     depth = sceneDepth(device, layouts.depthLayout)
-  // Whether this image culls against a view, and counts.
-  let seeing = false,
-    counting = false
-  /** `pool`'s state `kept` before its steps: culled or woken from the image's view, its window
-   *  emptied at a restart — whether or not it steps: none of it is drawn again. */
-  const ready = (pool: ParticlePool, kept: PoolState) => {
-    if (seeing) cullPool(pool, kept.ring, view)
-    if (restarted(pool, kept.ring)) emptyWindow(device, pool, kept)
-  }
-  /** Lists a counted `pool` stepped this image, its word in its last step's (`slot`) words. */
-  const count = (pool: ParticlePool, kept: PoolState, slot: number) => {
-    if (!pool.counted || !counting) return
-    slots.reserve(slot).uints[slots.base(slot) + STEP.at.tally] = counts.take(pool, kept, slot)
-  }
-  /** `pool`'s state — `held`, or made —, its modules brought up to date, where this image steps it:
-   *  it moves; one `bound` could not compile for, or the device cannot bind, is `refused`. */
-  const takes = (
-    pool: ParticlePool,
-    held: PoolState | undefined,
-    bound: GPUComputePipeline | null,
-  ) => {
-    if (!pool.moving) return undefined
-    pool.refused = !bound || !holds(pool)
-    return pool.refused ? undefined : refreshModules(buffers, held ?? made.of(pool), pool)
-  }
-  /** Plans `pool`'s steps of the image, its state `held`, where its pipelines have landed. */
-  const plan = (
-    pool: ParticlePool,
-    held: PoolState | undefined,
-    bound: GPUComputePipeline | null,
-  ) => {
-    const kept = takes(pool, held, bound),
-      set = kept && pipelines.of(kept.stepKey, kept.stepModules)
-    pool.refused ||= set === null
-    if (!kept || !set) return
-    // A state made this image is culled before its first step.
-    if (!held) ready(pool, kept)
-    if (!pool.moving) return
-    sight = undefined
-    if (set.collides) {
-      // A colliding pool waits for an image with a depth to collide with.
-      if (!(kept.sceneDepth = depth.group())) return
-      sight = poolClip(pool, depth.viewProj!)
-    }
-    const first = stepped.slots
-    current = pool
-    if (planSteps(pool, kept.ring, step, took, steps).emptied) emptyWindow(device, pool, kept)
-    if (!steps.taken) return
-    stepped.states.push(kept)
-    stepped.sets.push(set)
-    stepped.firsts.push(first)
-    stepped.counts.push(steps.taken)
-    count(pool, kept, first + steps.taken - 1)
+  const plan = createStepPlanner({
+    ...{ buffers, pipelines, stepped, counts, depth, of: made.of },
+    holds: (pool) => bindsState(pool, most, told, fail),
+    ready: (pool, kept) => readyPool(scope, pool, kept),
+  })
+  const scope: ImageScope = {
+    ...{ buffers, made, drawn, pipelines, stepped, counts, depth, plan, seeing: false },
+    sorts: createPoolSorts(device, slots),
+    pass: new LazyComputePass(PARTICLES_PASS),
+    view: cullView(),
   }
   return {
     /** Steps `pools` in `encoder`, culled against the image's view where it has one (`seen`): the
      *  world's `viewProj`, its `eye` and its clock `time`. Returns the dispatches encoded. */
-    run(pools: readonly ParticlePool[], encoder: GPUCommandEncoder, seen?: SeenView) {
-      clearStepped(stepped)
-      counts.begin()
-      counting = counts.ready()
-      seeing = !!seen
-      if (seen) seeView(view, seen.viewProj, seen.eye, seen.time)
-      depth.see(seen)
-      const bound = pipelines.bound()
-      for (const pool of pools) {
-        const kept = made.peek(pool)
-        if (kept) ready(pool, kept)
-        // A picture's levels are drawn by passes of their own, ahead of the step's and the draw's.
-        if (kept && (pool.spawn.flipbook || kept.pictureOf)) drawn.picture(pool, kept, encoder)
-        // Until `bound` lands, every pool's births and time wait.
-        if (bound !== undefined) plan(pool, kept, bound)
-      }
-      made.keep(pools)
-      if (!bound || !stepped.states.length) return 0
-      slots.send(stepped.slots)
-      for (const kept of stepped.states) stepGroups(buffers, kept)
-      counts.clear(encoder)
-      const computing = pass.begin(encoder).pass
-      const dispatches =
-        encodeSteps(computing, bound, stepped) + counts.encode(computing, stepped.offsets)
-      pass.end()
-      counts.copy(encoder)
-      return dispatches
-    },
+    run: (pools: readonly ParticlePool[], encoder: GPUCommandEncoder, seen?: SeenView) =>
+      stepImage(scope, pools, encoder, seen),
     /** The image that stepped the pools is submitted: their counts map. */
     submitted: counts.submitted,
     draw: drawn.draw,
@@ -181,41 +109,61 @@ export function createWebgpuParticles(
   }
 }
 
-/** What the step reads of the image, beside what the draw reads (`ParticleView`): the world's
- *  view-projection, the eye and the world's clock in seconds, which the culling reads, and the
- *  scene's opaque depth, which a colliding step reads (`collisionWgsl.ts`). */
-export type SeenView = {
-  viewProj: ArrayLike<number>
-  eye: ArrayLike<number>
-  time: number
-  depth?: GPUTextureView
+/** `pool`'s state `kept` before its steps: culled or woken from the image's view, its window
+ *  emptied at a restart — whether or not it steps: none of it is drawn again. */
+function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState) {
+  if (scope.seeing) cullPool(pool, kept.ring, scope.view)
+  if (restarted(pool, kept.ring)) emptyWindow(scope.buffers.device, pool, kept)
 }
 
-/** The scene's depth of the image as a colliding step binds it: its group, made again when the
- *  image's depth is another view; none while the image has none. */
-function sceneDepth(device: GPUDevice, layout: GPUBindGroupLayout) {
-  let seen: SeenView | undefined, held: GPUTextureView | undefined, made: GPUBindGroup | undefined
-  return {
-    see(next: SeenView | undefined) {
-      seen = next
-    },
-    get viewProj() {
-      return seen?.viewProj
-    },
-    group() {
-      const view = seen?.depth
-      if (!view) return undefined
-      if (view !== held) {
-        held = view
-        made = device.createBindGroup({
-          label: `${PARTICLES_PASS} scene depth`,
-          layout,
-          entries: [{ binding: 0, resource: view }],
-        })
-      }
-      return made
-    },
+/** The image's steps of `pools` in `encoder`, seen by `seen`: each pool readied, its picture brought
+ *  up to date, its steps planned and its sort listed; then encoded. Returns the dispatches. */
+function stepImage(
+  scope: ImageScope,
+  pools: readonly ParticlePool[],
+  encoder: GPUCommandEncoder,
+  seen?: SeenView,
+) {
+  const { stepped, counts, sorts, made, drawn } = scope
+  clearStepped(stepped)
+  counts.begin()
+  sorts.begin(seen)
+  const counting = counts.ready()
+  scope.seeing = !!seen
+  if (seen) seeView(scope.view, seen.viewProj, seen.eye, seen.time)
+  scope.depth.see(seen)
+  const bound = scope.pipelines.bound()
+  for (const pool of pools) {
+    const kept = made.peek(pool)
+    if (kept) readyPool(scope, pool, kept)
+    // A picture's levels are drawn by passes of their own, ahead of the step's and the draw's.
+    if (kept && (pool.spawn.flipbook || kept.pictureOf)) drawn.picture(pool, kept, encoder)
+    // Until `bound` lands, every pool's births and time wait.
+    if (bound !== undefined) scope.plan(pool, kept, bound, counting)
+    // A sorted pool is sorted each image it draws, stepped or not; a state made this image is
+    // sorted from its next.
+    if (kept?.look.sorted) sorts.take(pool, kept, stepped)
   }
+  made.keep(pools)
+  if (!bound || (!stepped.states.length && !sorts.any)) return 0
+  return encodeImage(scope, encoder, bound)
+}
+
+/** The image's pass in `encoder`: its slots sent, its pools' groups made, its steps under `bound`,
+ *  its counts — cleared ahead, copied after — and its sorts. Returns the dispatches. */
+function encodeImage(scope: ImageScope, encoder: GPUCommandEncoder, bound: GPUComputePipeline) {
+  const { stepped, counts, sorts, buffers, pass } = scope
+  buffers.slots.send(stepped.slots)
+  for (const kept of stepped.states) stepGroups(buffers, kept)
+  counts.clear(encoder)
+  const computing = pass.begin(encoder).pass
+  const dispatches =
+    encodeSteps(computing, bound, stepped) +
+    counts.encode(computing, stepped.offsets) +
+    sorts.encode(computing, stepped.offsets)
+  pass.end()
+  counts.copy(encoder)
+  return dispatches
 }
 
 export type WebgpuParticles = ReturnType<typeof createWebgpuParticles>

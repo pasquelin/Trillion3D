@@ -58,7 +58,7 @@ export const frameText = (m: DrawModules) =>
   m.flipbook === 'none'
     ? ''
     : `
-  let frame = frameOf(state.window.first + i, p, life);
+  let frame = frameOf(slot, p, life);
   o.frames = frameUvs(frame, o.corner);${m.frameBlend ? '\n  o.blend = fract(frame);' : ''}`
 
 /** The texel a fragment covers with: the picture's at its frame — blended into the next's —, or a
