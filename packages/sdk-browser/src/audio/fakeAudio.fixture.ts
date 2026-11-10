@@ -1,22 +1,37 @@
 // A Web Audio context for Node: every node records its connections, every parameter its value and
-// the writes made to it (`writes`), every source its starts and stops, the clock moved by hand
+// the writes made to it (`writes`), every source its starts, stops and end, the clock moved by hand
 // (`currentTime`). What the audio family's tests read the engine's work through.
 
 /** Every parameter write of every fake context: what a still frame must leave at zero. */
 export const writes = { count: 0 }
 
-/** A parameter: its value is the last one asked, at once (an eased write lands in the test). */
+/** A WebIDL `float`, as a browser's parameter takes it: a value that is not finite is refused. */
+function float(value: number) {
+  if (!Number.isFinite(value))
+    throw new TypeError(`The provided float value is non-finite: ${value}.`)
+  return value
+}
+
+/** A parameter: its value is the last one asked, at once (an eased write lands in the test); its
+ *  automation recorded, a cancel included. */
 class FakeParam {
   /** Each write: its kind, value and audio time, and an eased one's time constant. */
   readonly calls: { kind: string; value: number; at: number; seconds?: number }[] = []
-  value: number
+  private current: number
   constructor(value = 0) {
-    this.value = value
+    this.current = value
+  }
+  get value() {
+    return this.current
+  }
+  set value(value: number) {
+    this.current = float(value)
   }
   private record(kind: string, value: number, at: number, seconds?: number) {
+    float(value)
     writes.count++
     this.calls.push(seconds === undefined ? { kind, value, at } : { kind, value, at, seconds })
-    this.value = value
+    this.current = value
   }
   setValueAtTime(value: number, at: number) {
     this.record('set', value, at)
@@ -30,7 +45,8 @@ class FakeParam {
     this.record('ramp', value, at)
     return this
   }
-  cancelScheduledValues(_at: number) {
+  cancelScheduledValues(at: number) {
+    this.calls.push({ kind: 'cancel', value: this.current, at })
     return this
   }
 }
@@ -58,6 +74,7 @@ class FakeGain extends FakeNode {
 class FakeFilter extends FakeNode {
   type = 'lowpass'
   readonly frequency = new FakeParam(350)
+  /** The Web Audio default, 1 dB: a low-pass's resonant peak. */ readonly Q = new FakeParam(1)
 }
 class FakePanner extends FakeNode {
   panningModel = 'equalpower'
@@ -75,7 +92,7 @@ class FakeConvolver extends FakeNode {
   normalize = true
 }
 
-/** A source: its starts (`[when, offset]`) and whether it was stopped. */
+/** A source: its starts (`[when, offset]`), whether it was stopped and when, whether it ended. */
 export class FakeSource extends FakeNode {
   buffer: FakeBuffer | null = null
   loop = false
@@ -83,11 +100,20 @@ export class FakeSource extends FakeNode {
   onended: (() => void) | null = null
   started: [number, number] | null = null
   stopped = false
+  stopAt = NaN
+  ended = false
   start(when: number, offset: number) {
     this.started = [when, offset]
   }
-  stop() {
+  stop(when = 0) {
     this.stopped = true
+    this.stopAt = when
+  }
+  /** Ends it, as the audio thread does past its stop or its buffer's end: told once. */
+  end() {
+    if (this.ended) return
+    this.ended = true
+    this.onended?.()
   }
 }
 
@@ -150,6 +176,10 @@ export class FakeContext {
   /** The sources still playing: started and not stopped. */
   playing() {
     return this.sources.filter((source) => source.started && !source.stopped)
+  }
+  /** Every source stopped told it ended, as the audio thread tells them once past their stop. */
+  endStopped() {
+    for (const source of this.sources) if (source.stopped) source.end()
   }
 }
 
