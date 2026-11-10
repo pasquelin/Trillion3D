@@ -9,6 +9,7 @@ import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { overscannedZoom, perspectiveSlope } from '../../../math/src/projection/camera.ts'
 import { registerWorld } from '../session/world/session.ts'
 import type { World } from '../session/world/world.ts'
+import type { ViewSight } from '../session/world/views.ts'
 import { createTerrain } from './terrainCode.ts'
 import { stateOf, type TerrainOptions } from './terrain.ts'
 import { lodScale } from './lod.ts'
@@ -39,7 +40,7 @@ function viewedWorld(main: Camera, views: { camera: Camera; viewport?: object }[
     session: () => null,
     last: () => (drawn ? ({} as FrameMetrics) : null),
     awaitPages: async () => {},
-    views: () => sights,
+    views: () => sights as unknown as readonly ViewSight[],
     mainRect: () => undefined,
   }
   registerWorld(world, access, { particles: [] })

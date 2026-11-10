@@ -8,6 +8,8 @@ import { TRILLION3D_RUNTIME_TOOLS } from '../../../sdk-core/src/llm/runtimeTools
 import { TERRAIN_GRAINS } from '../../../sdk-core/src/contracts/terrainOptions.ts'
 import { Terrain, type TerrainOptions } from './terrain.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
+import type { TerrainRegion } from './grid.ts'
+import type { TerrainPhysicalMaterial } from './layers.ts'
 
 const tool = (name: string) => TRILLION3D_RUNTIME_TOOLS.find((t) => t.name === name)!
 const validOf = (name: string) => new Ajv().compile(tool(name).parameters)
@@ -63,8 +65,20 @@ test('what the create tool accepts makes a terrain, what it refuses the terrain 
   }
 })
 
+/** Every argument a terrain tool takes. */
+type Args = TerrainRegion & {
+  layer: number
+  heights: number[]
+  offsets: number[]
+  weights: number[]
+  holes: number[]
+  present: boolean
+  loadingRange: number
+  physicalMaterial: TerrainPhysicalMaterial
+}
+
 /** What each tool does to a terrain, as a host dispatching it would. */
-const DISPATCH: Record<string, (terrain: Terrain, a: Record<string, never>) => unknown> = {
+const DISPATCH: Record<string, (terrain: Terrain, a: Args) => unknown> = {
   trillion3d_write_terrain_heights: (t, a) => t.writeHeights(a, a.heights),
   trillion3d_write_terrain_offsets: (t, a) => t.writeOffsets(a, a.offsets),
   trillion3d_write_terrain_weights: (t, a) => t.writeWeights(a.layer, a, a.weights),
@@ -120,10 +134,10 @@ test('every terrain tool names its terrain; what each accepts the terrain takes,
     assert.equal(valid({ ...accepted }), false, `${name}: no terrain named`)
     assert.equal(valid({ id: 'land', ...accepted }), true, name)
     const { terrain } = bareTerrain({ components: [2, 1], grain: 16, layers: [{ name: 'grass' }] })
-    DISPATCH[name](terrain, accepted as Record<string, never>)
+    DISPATCH[name](terrain, accepted as Args)
     for (const input of refused) {
       assert.equal(valid({ id: 'land', ...input }), false, `${name}: ${JSON.stringify(input)}`)
-      assert.throws(() => DISPATCH[name](terrain, input as Record<string, never>), {
+      assert.throws(() => DISPATCH[name](terrain, input as Args), {
         code: 'INVALID_TERRAIN',
       })
     }
