@@ -62,6 +62,7 @@ import {
   CAST_SWEPT,
   CAST_SWEPT_MAX,
   CAST_SWEPT_MIN,
+  CAST_TRAIL,
   CAST_VIEWS_WORD,
 } from './castChanges.ts'
 import { CAST_EMIT_WGSL } from './castChangesWgsl.ts'
@@ -106,6 +107,7 @@ ${wgslConsts({
   CAST_SWEPT_MIN,
   CAST_SWEPT_MAX,
   CAST_STATE_WORDS,
+  CAST_TRAIL,
   CAST_VIEWS_WORD,
   ROOT_BOX_DOUBLES,
   ROOT_BOX_AXES,
@@ -216,6 +218,12 @@ fn sweptBox(swept:SweptBounds)->InstanceBox{
  let h=half*(1.0+BOX_SLACK)+vec3f(pad);
  return InstanceBox(centre,vec3f(h.x,0.0,0.0),vec3f(0.0,h.y,0.0),vec3f(0.0,0.0,h.z),true);
 }
+/** Appends the trail of a placement whose word is \`word\`: the box holding \`swept\`, the places it passed while cached
+ *  as dynamic, in the static layer, flagged (\`CAST_TRAIL\`) for the pages that kept their dynamic layer as it passed. */
+fn emitTrail(swept:SweptBounds,word:u32,disableSq:f32){
+ let b=sweptBox(swept);
+ emitCast(b.centre,b.ax,b.ay,b.az,false,ALL_VIEWS,offsetFacts(word)|CAST_TRAIL,disableSq);
+}
 fn sameBox(a:InstanceBox,b:InstanceBox)->bool{
  return all(a.centre==b.centre)&&all(a.ax==b.ax)&&all(a.ay==b.ay)&&all(a.az==b.az);
 }
@@ -279,7 +287,7 @@ fn worldDigest(r:u32)->vec2u{
  castState[at+8u]=digest.x;castState[at+9u]=digest.y;
  if(diff.quiet!=0u){return;}
  // The places the replaced primitive passed hold its shadow in the static layer.
- if(replaced.has){emitBox(sweptBox(replaced),false,ALL_VIEWS,wasWord,roots.disableSq);}
+ if(replaced.has){emitTrail(replaced,wasWord,roots.disableSq);}
  let castsNow=cur.has&&(roots.word&MOBILITY_SHADOWLESS)==0u;
  let castsWas=seen&&wasBoxed&&(wasWord&MOBILITY_SHADOWLESS)==0u;
  let movingNow=(roots.word&MOBILITY_MOVING)!=0u;
@@ -288,17 +296,17 @@ fn worldDigest(r:u32)->vec2u{
  if(castsWas&&!castsNow){
   emitBox(wasBox,dynamicWas,ALL_VIEWS,wasWord,roots.disableSq);
   // The places it passed as a mover hold it too.
-  if(sweptWas.has){emitBox(sweptBox(swept),false,ALL_VIEWS,wasWord,roots.disableSq);}
+  if(sweptWas.has){emitTrail(swept,wasWord,roots.disableSq);}
   return;
  }
  if(!castsNow){return;}
- if(flush){emitBox(sweptBox(swept),false,ALL_VIEWS,roots.word,roots.disableSq);}
+ if(flush){emitTrail(swept,roots.word,roots.disableSq);}
  if(!castsWas){emitBox(cur,dynamicNow,ALL_VIEWS,roots.word,roots.disableSq);return;}
  let pinned=(roots.word&MOBILITY_CACHE_STATIC)!=0u;
  // An arrival that was seen casting left and entered: both of its boxes are stale, a pinned placement's included.
  let moved=arrivedSince(r)||(!pinned&&(worldMoved||!sameBox(cur,wasBox)));
  // It is cached as static again: the static layer must draw it, and the coarse pages, which a mover's
- // box leaves their dynamic layer, hold it at the places it passed: every page over them is staled whole.
+ // box leaves their dynamic layer, hold it at the places it passed: its trail stales them whole.
  let settles=sweptWas.has&&!dynamicNow;
  var staleSwept=false;
  if(moved){
@@ -311,7 +319,7 @@ fn worldDigest(r:u32)->vec2u{
   staleSwept=settles;
   emitBox(cur,dynamicNow&&dynamicWas,ALL_VIEWS,roots.word,roots.disableSq);
  }
- if(staleSwept&&sweptBeyond(swept,cur)){emitBox(sweptBox(swept),false,ALL_VIEWS,roots.word,roots.disableSq);}
+ if(staleSwept&&sweptBeyond(swept,cur)){emitTrail(swept,roots.word,roots.disableSq);}
 }
 /** The instances' cache state per view, one thread a placement (the reference's per-view bit arrays,
  *  one word a placement: bits 0..15 the views it was cached as dynamic in, bits 16..31 the views

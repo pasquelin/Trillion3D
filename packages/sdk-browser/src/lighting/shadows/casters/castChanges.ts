@@ -40,6 +40,11 @@ export const CAST_VIEWS_WORD = 10
 export const CAST_SEEN = 1,
   CAST_BOXED = 2,
   CAST_SWEPT = 4
+/** The bit of a record's facts (its fourth vector's second word, beside its placement's offset facts,
+ *  which never hold it) that says the box is a mover's trail: the places it passed while cached as
+ *  dynamic, staled for the pages that kept their dynamic layer as it passed (`castDiffWgsl.ts`,
+ *  `vsmStaleBoxPages`). */
+export const CAST_TRAIL = 1
 /** The words of a placement's state that hold its swept box: its minimum, then its maximum. */
 export const CAST_SWEPT_MIN = 17,
   CAST_SWEPT_MAX = 20

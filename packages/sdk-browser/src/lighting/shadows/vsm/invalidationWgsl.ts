@@ -28,8 +28,11 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/g
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 
-/** The instance flag: its box is cached as dynamic (its casters already moving), else as static. */
-const VSM_BOX_MOVING = 1
+/** The instance flags: its box is cached as dynamic (its casters already moving), else as static; it
+ *  is a mover's trail (\`CAST_TRAIL\`, \`../casters/castChanges.ts\`), staled for the pages that kept their
+ *  dynamic layer as the mover passed. */
+const VSM_BOX_MOVING = 1,
+  VSM_BOX_TRAIL = 2
 
 /** Group 0: the previous frame's VSM state */
 export const VSM_INVALIDATION_SPECS: readonly VsmBindingSpec[] = [
@@ -52,7 +55,7 @@ const VSM_INVALIDATION_INSTANCE_WGSL = wgslBlock(
   [],
   `
 struct VsmInvalidationInstance{centre:vec3f,flags:u32,axisX:vec3f,views:u32,axisY:vec3f,offsetBits:u32,axisZ:vec3f,offsetDisableSq:f32,}
-${wgslConsts({ VSM_BOX_MOVING, MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES })}
+${wgslConsts({ VSM_BOX_MOVING, VSM_BOX_TRAIL, MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES })}
 `,
 )
 
@@ -137,6 +140,10 @@ fn vsmStaleBoxPages(pd:VsmProjectionData,inst:VsmInvalidationInstance){
   vsmMarkStale(vsmTableEntryAt(vsmTableLevelOrigin(pd.handle,lastMip),lastMip,vec2u(0u,0u)),VSM_META_STATIC_STALE);
   return;
  }
+ // A mover's trail holds no page but those that kept their dynamic layer as it passed: the coarse pages of a map that
+ // keeps theirs. A fine page drew each of its moves again, and one asked fine since it passed was drawn again whole.
+ let trail=(inst.flags&VSM_BOX_TRAIL)!=0u;
+ if(trail&&!pd.coarseDynamicCached){return;}
  let staleBits=select(VSM_META_DYNAMIC_STALE,VSM_META_STATIC_STALE,staticBox);
  let staleStatic=(staleBits&VSM_META_STATIC_STALE)!=0u;
  let mipCount=select(1,i32(VSM_MIPS),pd.levelsLeft<=0);
@@ -156,13 +163,15 @@ fn vsmStaleBoxPages(pd:VsmProjectionData,inst:VsmInvalidationInstance){
    let hzbRect=vsmHzbRectOf(cull,mapTexels);
    let levelOffset=vsmTableLevelOrigin(pd.handle,mip);
    let wantedBits=VSM_PAGE_WANTED|select(0u,VSM_PAGE_FINE,pd.coarseDynamicCached&&!staleStatic);
+   // The marks a page is told by: a trail's leaves out the fine pages.
+   let told=wantedBits|select(0u,VSM_PAGE_FINE,trail);
    for(var y=pagesRect.y;y<=pagesRect.w;y++){
     for(var x=pagesRect.x;x<=pagesRect.z;x++){
      let markCell=vsmTableEntryAt(levelOffset,mip,vec2u(x,y));
      let pageMarks=vsmPageMarkWord(markCell);
      // Every page the map holds, requested last frame or not.
      // A page the box is hidden on, in the previous frame's depth pyramid, keeps its cache.
-     if((pageMarks&wantedBits)==wantedBits&&vsmHzbPageSeen(pd.handle,mip,hzbRect,x,y)){
+     if((pageMarks&told)==wantedBits&&vsmHzbPageSeen(pd.handle,mip,hzbRect,x,y)){
       // Not through the page table: pages not requested last frame are not in it, but still
       // hold cached data. The next page address remap picks the bits up.
       vsmMarkStale(markCell,staleBits);
