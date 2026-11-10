@@ -10,6 +10,9 @@ import { rootOfPacked, type PlacementIndex } from './placements.ts'
 type PackedPages = JoinedObject & {
   readonly length: number
   recordOf(packed: number): PageRec | undefined
+  /** The table the ranks are resolved through, a new one at each layout (`postPackedBases`): what
+   *  tells a reader holding records that they may have changed. Unset by a list that cannot say. */
+  readonly bases?: Int32Array
   /** Where the instance's deformation writes the results of its page, none for a page that is not
    *  deformed (`ClusterRoot.deformationOutputs`). */
   outputOf?(packed: number): DeformationOutput | undefined
@@ -30,6 +33,9 @@ export function createPackedPages(
   return joined({
     get length() {
       return placement.packedCount
+    },
+    get bases() {
+      return placement.baseOfRoot
     },
     recordOf(packed: number) {
       const root = rootOfPacked(placement, packed)

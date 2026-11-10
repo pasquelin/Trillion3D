@@ -46,11 +46,58 @@ function sortingRun(count: number) {
   return sorting.subarray(0, count)
 }
 
+/** Past this many ranks a radix sort beats the native one. */
+const RADIX_FROM = 5000
+const DIGIT_BITS = 11
+const DIGITS = 1 << DIGIT_BITS
+const PASSES = 3
+
+/** The second buffer of the radix sort and its three digit histograms, held like `sorting`. */
+let spare = new Uint32Array(0)
+const histograms = new Uint32Array(PASSES * DIGITS)
+
+/** `run` sorted as integers by three passes of eleven bits, least significant first: a pass whose
+ *  digit is the same for every rank is skipped. Returns the buffer that holds the result in its
+ *  first `run.length` words, `run` or the spare, so no pass copies back. */
+function radixSorted(run: Uint32Array) {
+  const n = run.length
+  if (spare.length < n) spare = new Uint32Array(Math.max(n, 2 * spare.length))
+  histograms.fill(0)
+  for (let i = 0; i < n; i++) {
+    const v = run[i]
+    histograms[v & (DIGITS - 1)]++
+    histograms[DIGITS + ((v >>> DIGIT_BITS) & (DIGITS - 1))]++
+    histograms[2 * DIGITS + (v >>> (2 * DIGIT_BITS))]++
+  }
+  let from: Uint32Array = run,
+    to: Uint32Array = spare
+  for (let pass = 0; pass < PASSES; pass++) {
+    const at = pass * DIGITS,
+      shift = pass * DIGIT_BITS
+    if (histograms[at + ((from[0] >>> shift) & (DIGITS - 1))] === n) continue
+    let sum = 0
+    for (let d = 0; d < DIGITS; d++) {
+      const c = histograms[at + d]
+      histograms[at + d] = sum
+      sum += c
+    }
+    for (let i = 0; i < n; i++) {
+      const v = from[i]
+      to[histograms[at + ((v >>> shift) & (DIGITS - 1))]++] = v
+    }
+    const swap = from
+    from = to
+    to = swap
+  }
+  return from
+}
+
 /** `run` sorted as integers, copied into `into`, cut to its length. */
 function sortedInto(run: Uint32Array, into: number[]) {
-  run.sort()
-  for (let i = 0; i < run.length; i++) into[i] = run[i]
-  into.length = run.length
+  const n = run.length,
+    sorted = n < RADIX_FROM ? (run.sort(), run) : radixSorted(run)
+  for (let i = 0; i < n; i++) into[i] = sorted[i]
+  into.length = n
   return into
 }
 

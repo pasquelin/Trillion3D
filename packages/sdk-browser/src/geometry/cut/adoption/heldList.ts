@@ -17,6 +17,10 @@ export type HeldList = {
   /** The records, rank by rank beside the held ids, when the caller keeps them. */
   readonly pages: PageRec[] | undefined
   epoch: number
+  /** Whether the held ids increase strictly, and the layout their records were read from: what a
+   *  merge needs of the held list (`./mergedDifference.ts`). `undefined` layout: unknown, no merge. */
+  sorted: boolean
+  layout: unknown
   ids: Int32Array
   count: number
   next: Int32Array

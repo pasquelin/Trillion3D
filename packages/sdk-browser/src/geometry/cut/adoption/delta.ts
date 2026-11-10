@@ -6,6 +6,7 @@ import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
 import { createPageCatalogue, type PageList } from '../../selection/catalogue.ts'
 import type { HeldList } from './heldList.ts'
 import { applyHashed } from './hashedDifference.ts'
+import { applyMerged, isIncreasing } from './mergedDifference.ts'
 import type { RankList } from './copyRanks.ts'
 
 /**
@@ -96,6 +97,9 @@ export function createCutDelta(
     ranks,
     // Epochs start at 1: an id without a mark reads 0, never a current or previous epoch.
     epoch: 1,
+    sorted: true,
+    layout: layoutOf(packedPages),
+    layoutOf: () => layoutOf(packedPages),
     ids: new Int32Array(8),
     count: 0,
     next: new Int32Array(8),
@@ -125,7 +129,8 @@ export function createCutDelta(
   return delta
 }
 
-type HeldDelta = HeldList & CutDelta & { readonly ranks: RankList | undefined }
+type HeldDelta = HeldList &
+  CutDelta & { readonly ranks: RankList | undefined; readonly layoutOf: () => unknown }
 
 function heldBytes(delta: HeldDelta) {
   return (
@@ -136,6 +141,14 @@ function heldBytes(delta: HeldDelta) {
     delta.entered.byteLength +
     delta.exited.byteLength
   )
+}
+
+/** What the records of `packedPages` were read from, changed when they may differ for the same id: a
+ *  layout's packed bases, rewritten at each growth; a flat list itself; nothing for a catalogue that
+ *  does not say (`undefined`: the difference never merges). A list of ids alone has no records. */
+function layoutOf(packedPages: PageList | undefined) {
+  if (!packedPages) return null
+  return 'recordOf' in packedPages ? packedPages.bases : packedPages
 }
 
 /** Every list long enough for a cut of `count` after the one held: either difference grows them
@@ -160,7 +173,18 @@ function applyDelta(delta: HeldDelta, ids: ArrayLike<number>, count: number) {
   if (count === delta.publishedCount && sameRange(delta.published, ids, count))
     return holdDelta(delta)
   growFor(delta, count)
-  const next = applyHashed(delta, ids, count)
+  const layout = delta.layoutOf()
+  // Two sorted lists on one layout are merged; any other pair is hashed, which gives the same
+  // difference (`./mergedDifference.ts`).
+  let next =
+    delta.sorted && layout !== undefined && layout === delta.layout
+      ? applyMerged(delta, ids, count)
+      : -1
+  if (next < 0) {
+    next = applyHashed(delta, ids, count)
+    delta.sorted = isIncreasing(delta.next, next)
+  }
+  delta.layout = layout
   delta.publishedCount = count
   // The next list becomes the held one.
   const swap = delta.ids
