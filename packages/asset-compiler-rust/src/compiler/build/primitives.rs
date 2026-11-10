@@ -32,42 +32,14 @@ pub(super) fn compile_primitives(
     // Every node's world transform, walked once for every stage that places (`Placement`), and
     // each mesh's world scale, read before the loop: the bundles' bands are in metres.
     let world = crate::compiler::source::node_transform::world_matrices(g)?;
-    let mut mesh_scales = proxy::placement::mesh_scales(g, chosen, &world)?;
-    // A fallback mesh is placed at the scale of the mesh it stands for.
     let stands_for = fallback_sources(g, mesh_map);
-    for (&fallback, source) in &stands_for {
-        if let Some(&scale) = mesh_scales.get(source) {
-            mesh_scales.insert(fallback, scale);
-        }
-    }
-    let hlod = o.hlod()?;
-    let voxelized = o.voxelize()?.meshes(g, hlod, assignments)?;
-    // What the merged layers take, and of which meshes: once, for every primitive.
-    let mut merged: crate::compiler::primitive::Merged = BTreeMap::new();
-    if let Some(taken) = crate::hlod::chain::merged_lods(o) {
-        for mesh in hlod.merged_meshes(g, chosen, assignments)? {
-            merged.insert(mesh, taken);
-        }
-    }
-    // The meshes a fallback mesh stands for give their fallback (`source/fallback.rs`).
-    for source in stands_for.values() {
-        let own = merged.get(source).and_then(|t| t.calculate);
-        let taken = crate::hlod::flatten::merge::Taken {
-            calculate: own,
-            lowest: true,
-        };
-        merged.insert(*source, taken);
-    }
-    let merged = (!merged.is_empty()).then_some(merged);
+    let mesh_scales = mesh_scales_of(g, chosen, &world, &stands_for)?;
+    let voxelized = o.voxelize()?.meshes(g, o.hlod()?, assignments)?;
+    let skinned = crate::physics_cook::skinned_meshes(g, chosen);
+    let merged = merged_of((o, g), (chosen, assignments), &stands_for)?;
     let plan = AssemblyPlan::of(g, jobs)?;
-    // Each fallback job and the job of the same primitive of its source mesh.
-    let sources: BTreeMap<(usize, usize), (usize, usize)> = (jobs.iter())
-        .filter_map(|&(mesh, primitive)| {
-            Some(((mesh, primitive), (*stands_for.get(&mesh)?, primitive)))
-        })
-        .collect();
-    let no_fallbacks = BTreeMap::new();
-    let no_covers = BTreeMap::new();
+    let sources = fallback_jobs(jobs, &stands_for);
+    let (no_fallbacks, no_covers) = (BTreeMap::new(), BTreeMap::new());
     let (sky, _) = o.materials()?.sky_flags(g);
     let primitive_inputs = PrimitiveInputs {
         o,
@@ -76,6 +48,7 @@ pub(super) fn compile_primitives(
         mesh_values: values(g, "meshes")?,
         mesh_map,
         voxelized: &voxelized,
+        skinned: &skinned,
         merged: merged.as_ref(),
         fallbacks: &no_fallbacks,
         mesh_builds,
@@ -105,6 +78,62 @@ pub(super) fn compile_primitives(
     })?;
     let compiled = compiled.into_iter().flatten().collect();
     Ok((world, compiled, admission.waited))
+}
+
+/// Each fallback job of `jobs` and the job of the same primitive of the source mesh it stands for
+/// (`stands_for`).
+fn fallback_jobs(
+    jobs: &[(usize, usize)],
+    stands_for: &BTreeMap<usize, usize>,
+) -> BTreeMap<(usize, usize), (usize, usize)> {
+    (jobs.iter())
+        .filter_map(|&(mesh, primitive)| {
+            Some(((mesh, primitive), (*stands_for.get(&mesh)?, primitive)))
+        })
+        .collect()
+}
+
+/// Each source mesh's largest world scale under the nodes `chosen` of `g`, placed by `world`, a
+/// fallback mesh at the scale of the mesh it stands for (`stands_for`).
+fn mesh_scales_of(
+    g: &Value,
+    chosen: &BTreeSet<usize>,
+    world: &[Mat4],
+    stands_for: &BTreeMap<usize, usize>,
+) -> Result<BTreeMap<usize, f64>> {
+    let mut scales = proxy::placement::mesh_scales(g, chosen, world)?;
+    for (&fallback, source) in stands_for {
+        if let Some(&scale) = scales.get(source) {
+            scales.insert(fallback, scale);
+        }
+    }
+    Ok(scales)
+}
+
+/// What the merged layers of the job `o` compiles of `g` take, and of which meshes, once for every
+/// primitive: the meshes its HLOD merges of the nodes `chosen` (each node's layer `assignments`),
+/// and each mesh a fallback mesh stands for (`stands_for`), which gives its fallback
+/// (`source/fallback.rs`); none when nothing is taken.
+fn merged_of(
+    (o, g): (&Options, &Value),
+    (chosen, assignments): (&BTreeSet<usize>, &[Assigned]),
+    stands_for: &BTreeMap<usize, usize>,
+) -> Result<Option<crate::compiler::primitive::Merged>> {
+    let mut merged: crate::compiler::primitive::Merged = BTreeMap::new();
+    if let Some(taken) = crate::hlod::chain::merged_lods(o) {
+        for mesh in o.hlod()?.merged_meshes(g, chosen, assignments)? {
+            merged.insert(mesh, taken);
+        }
+    }
+    for source in stands_for.values() {
+        let own = merged.get(source).and_then(|t| t.calculate);
+        let taken = crate::hlod::flatten::merge::Taken {
+            calculate: own,
+            lowest: true,
+        };
+        merged.insert(*source, taken);
+    }
+    Ok((!merged.is_empty()).then_some(merged))
 }
 
 /// Every job of `jobs` compiled by `compile`, which is handed the job's rank and the roots the

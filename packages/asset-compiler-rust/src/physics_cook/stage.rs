@@ -1,9 +1,11 @@
 //! `physics.json`, the cooked physics of a scene: the colliders of its primitives (tiles, their
 //! objects, tolerance and measured error), the static placements of those colliders by the nodes
-//! that draw them, each with the matter its source declares, and the rigid (`declared.rs`) and soft
-//! (`soft.rs`) bodies its nodes declare. Its `formatVersion` is its own, and it names the stage and
+//! that draw them — never by one drawing through a skin, whose collision is its ragdoll
+//! (`skinned.rs`) —, each with the matter its source declares, and the rigid (`declared.rs`) and
+//! soft (`soft.rs`) bodies its nodes declare. Its `formatVersion` is its own, and it names the stage and
 //! the Jolt commit that cooked it: a reader refuses any other.
 use super::declared::{declared_bodies, declared_matter};
+use super::skinned::drawn_through_skin;
 use super::soft::soft_bodies;
 use super::{
     JOLT_COMMIT, PHYSICS_COOK_STAGE, PHYSICS_COOK_VERSION, PHYSICS_FILE, PHYSICS_FORMAT_VERSION,
@@ -46,34 +48,22 @@ pub(crate) fn gathered(primitives: &[Value], collisions: &[Value]) -> Gathered {
     (colliders, slot, refused)
 }
 
-/// Writes `physics.json` from each primitive's collision (`cook_primitive`, `null` for one without
-/// a DAG, `{"refused": reason}` for one Jolt refused); returns the product and the manifest's
-/// `physics` descriptor, which names every object the file cites so a prune keeps them, and
-/// carries the stage's report.
-pub(crate) fn stage_physics(
+/// The static placements of the colliders `slot` names by every node of `scene` drawn as it stands
+/// — none of the soft bodies `soft`, none drawing through a skin, whose joints bend it away from
+/// its rest at once —, each with the matter its node declares; and how many a sheared transform
+/// left unplaced. A node the source declares moving is placed too, beside its `bodies` entry,
+/// until the page restores that body.
+fn static_instances(
     scene: &DepthLayerScene<'_>,
-    primitives: &[Value],
-    collisions: &[Value],
-    directory: &Path,
-) -> Result<(Product, Value)> {
-    let DepthLayerScene {
-        o,
-        g,
-        bin,
-        shown,
-        mesh_map,
-        placement,
-        ..
-    } = scene;
-    let crate::proxy::placement::Placement { world, by_mesh } = placement;
+    slot: &BTreeMap<usize, usize>,
+    soft: &BTreeSet<usize>,
+) -> Result<(Vec<Value>, usize)> {
+    let (g, mesh_map) = (scene.g, scene.mesh_map);
+    let crate::proxy::placement::Placement { world, by_mesh } = scene.placement;
     let nodes = values(g, "nodes")?;
-    let (colliders, slot, refused) = gathered(primitives, collisions);
-    let (soft_bodies, soft_refused, soft) = soft_bodies(o, (g, bin), shown, world)?;
-    let (bodies, bodies_refused) = declared_bodies(o, (g, bin), (shown, &soft), world)?;
     let (mut instances, mut unplaced) = (Vec::new(), 0usize);
-    // Every drawn node but a soft body is static ground, as drawn: a node the source declares
-    // moving is placed too, beside its `bodies` entry, until the page restores that body.
-    for &node in shown.difference(&soft) {
+    let still = |node: &&usize| !drawn_through_skin(&nodes[**node]);
+    for &node in scene.shown.difference(soft).filter(still) {
         let old = required_index(nodes[node].get("mesh"), "node.mesh")?;
         let Some(mesh) = mesh_map.get(&old) else {
             continue;
@@ -94,6 +84,27 @@ pub(crate) fn stage_physics(
             }
         }
     }
+    Ok((instances, unplaced))
+}
+
+/// Writes `physics.json` from each primitive's collision (`cook_primitive`, `null` for one without
+/// a DAG or drawn through a skin alone, `{"refused": reason}` for one Jolt refused); returns the
+/// product and the manifest's `physics` descriptor, which names every object the file cites so a
+/// prune keeps them, and carries the stage's report.
+pub(crate) fn stage_physics(
+    scene: &DepthLayerScene<'_>,
+    primitives: &[Value],
+    collisions: &[Value],
+    directory: &Path,
+) -> Result<(Product, Value)> {
+    let DepthLayerScene {
+        o, g, bin, shown, ..
+    } = scene;
+    let world = &scene.placement.world;
+    let (colliders, slot, refused) = gathered(primitives, collisions);
+    let (soft_bodies, soft_refused, soft) = soft_bodies(o, (g, bin), shown, world)?;
+    let (bodies, bodies_refused) = declared_bodies(o, (g, bin), (shown, &soft), world)?;
+    let (instances, unplaced) = static_instances(scene, &slot, &soft)?;
     let largest = |key: &str| {
         colliders
             .iter()

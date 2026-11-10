@@ -6,6 +6,7 @@ use crate::compiler::hierarchy::{dag_hierarchy, ranks_of};
 use crate::compiler::pages::bundles::{assign_pages, Laying};
 use crate::compiler::primitive::climb::level0_collision;
 use crate::dag::{DagBuild, DagCluster, DagGroup};
+use crate::physics_cook::cook_primitive;
 use crate::*;
 use trillion3d_page_codec::bits::grid::PageGrid;
 use trillion3d_page_codec::culling::{CullingNode, CULLING_MEASURES, CULLING_STRIDE};
@@ -21,12 +22,34 @@ pub(super) struct Paged {
     pub culling_report: Value,
 }
 
+/// The collider a primitive's pages are cooked beside (`page_dag`).
+#[derive(Clone, Copy)]
+pub(super) enum Collider {
+    /// None: a primitive drawn through a skin alone, whose collision is its model's ragdoll
+    /// (`physics_cook::skinned_meshes`); its collision is `null`, as a primitive's with no DAG.
+    None,
+    /// The cut of its DAG at the object's tolerance (`physics_cook::cook_primitive`).
+    Cut,
+    /// Its own level 0 alone (`level0_collision`): a primitive that carries an assembly's levels.
+    OwnLevel0,
+}
+
+impl Collider {
+    /// The collider of a primitive that `collides` or not, cooked over its `own` level 0 alone or not.
+    pub(super) fn of(collides: bool, own: bool) -> Self {
+        match (collides, own) {
+            (false, _) => Self::None,
+            (true, true) => Self::OwnLevel0,
+            (true, false) => Self::Cut,
+        }
+    }
+}
+
 /// The pages of the DAG `built`, whose clusters index the positions `pos` and the attributes
 /// `carried`, on `grid`: each cluster encoded, then the streaming pages, over the encoded bytes —
 /// the cluster ranks are their fill order, and the hierarchy's leaves their group parts
 /// (`compiler/hierarchy.rs`); metres per object unit, by `object_units`, band them —,
-/// then the collider and the pages' bytes side by side. `own_collider` cooks the collider over the
-/// primitive's own level 0 alone (`level0_collision`).
+/// then the `collider` and the pages' bytes side by side.
 ///
 /// No slot of a primitive is held by a cell: every one is the pinned cover's, and the root pages
 /// are its mesh's (`Laying`; only the world's HLOD holds slots, `hlod/chain/bundles.rs`). The
@@ -37,7 +60,7 @@ pub(super) struct Paged {
 pub(super) fn page_dag(
     (o, laps): (&Options, &mut crate::support::perf::Laps),
     (built, pos, carried): (&DagBuild, &[f32], &[&encode::Attribute]),
-    (grid, root_pages, scale, own_collider): (PageGrid, usize, Option<f64>, bool),
+    (grid, root_pages, scale, collider): (PageGrid, usize, Option<f64>, Collider),
     encode_packed: EncodePage<'_>,
 ) -> Result<Paged> {
     let (dag, groups, indices) = (&built.clusters[..], &built.groups[..], &built.indices[..]);
@@ -67,9 +90,10 @@ pub(super) fn page_dag(
     laps.lap("cullingMs");
     let rank_of = ranks_of(&order);
     let (collision, paged) = laps.join(
-        ("physicsMs", || match own_collider {
-            true => level0_collision(o, dag, (pos, indices), grid),
-            false => crate::physics_cook::cook_primitive(o, dag, &order, &culling, pos, indices),
+        ("physicsMs", || match collider {
+            Collider::None => Ok(Value::Null),
+            Collider::OwnLevel0 => level0_collision(o, dag, (pos, indices), grid),
+            Collider::Cut => cook_primitive(o, dag, &order, &culling, pos, indices),
         }),
         ("pagesMs", || {
             let over = (dag, groups, &clusters[..]);

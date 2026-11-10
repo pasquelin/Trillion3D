@@ -10,7 +10,9 @@
 //! source declares through `KHR_physics_rigid_bodies` (`declared.rs`); the rigid bodies its nodes
 //! declare, a shapeless one given one convex hull (`hull.rs`) and the exact mass of its closed mesh
 //! (`mass.rs`), a breakable one also cut into weighed convex pieces (`pieces.rs`, `voronoi.rs`); and the soft bodies its nodes declare, each the engine's `SoftBodySharedSettings` as the
-//! physics worker would build them (`soft.rs`).
+//! physics worker would build them (`soft.rs`). A node drawing its mesh through a skin is no static
+//! ground, and a mesh only such nodes draw cooks no collider: a skinned model's collision is its
+//! ragdoll (`skinned.rs`).
 use crate::dag::DagCluster;
 use crate::{CompilerError, Options, Result};
 use serde_json::{json, Value};
@@ -25,6 +27,8 @@ mod hull;
 mod mass;
 mod pieces;
 mod rules;
+mod skinned;
+pub(crate) use skinned::skinned_meshes;
 mod soft;
 pub(crate) use soft::declared_soft;
 mod soft_record;

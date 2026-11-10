@@ -13,6 +13,7 @@ use build::{humanoid, Humanoid};
 
 pub(crate) mod body;
 pub(crate) mod build;
+mod collision;
 mod compiled;
 mod fit;
 mod fitted;

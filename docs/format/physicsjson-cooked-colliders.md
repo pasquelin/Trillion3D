@@ -12,6 +12,9 @@ instances.
   ([World partition](prepared-scene-tables.md#world-partition)), each cell node naming the source node
   it draws; the runtime finds a body's node by that source rank, and makes the body while a placed cell
   draws it.
+- No instance is placed by a node drawing its mesh through a skin, and a mesh only such nodes draw
+  has no collider: a skinned model's collision is its ragdoll, in the scene tables
+  (`rust/physics_cook/skinned.rs`).
 
 ## `bodies` — declared rigid bodies
 
