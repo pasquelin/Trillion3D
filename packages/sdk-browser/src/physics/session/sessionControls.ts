@@ -74,9 +74,8 @@ export function createSessionControls(c: SessionParts) {
       new Promise<Uint32Array>((resolve) => ask(c, 'overlap', query, true, resolve)),
     /** The world's revision: it moves when what a scene query tells could (`SessionState.revision`). */
     revision: () => s.revision,
-    /** The node an engine id names — the model of a tile body, the mesh of a body, the character's
-     *  camera for its inner capsule, as its contacts name it —, or `null`. */
-    objectOf: (id: number) => (id === c.touched.id ? c.touched.eye : bodies.slots.objectOf(id)),
+    /** The node an engine id names (`SessionParts.objectOf`). */
+    objectOf: c.objectOf,
     /** The engine id of `node`'s body, the character's inner capsule for the camera it carries; -1
      *  while it is not simulated. */
     engineIdOf(node: Object3D) {

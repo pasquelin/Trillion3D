@@ -50,6 +50,7 @@ export function createPhysicsSession(
   const worker = startPhysicsWorker(budget, timing)
   const link = createWorkerLink(s, worker, writer, clock, step)
   const ready = createDeferred<void>()
+  const touched: SessionParts['touched'] = { id: budget.bodies, eye: null }
   const parts: SessionParts = {
     root,
     budget,
@@ -60,7 +61,8 @@ export function createPhysicsSession(
     vehicles: createPhysicsVehicles(writer, bodies, invalidate),
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
-    ...{ touched: { id: budget.bodies, eye: null }, casts: new Map() },
+    ...{ touched, casts: new Map() },
+    objectOf: (id: number) => (id === touched.id ? touched.eye : bodies.slots.objectOf(id)),
     worker,
     tiles: createTileStreamer(writer, budget, bodies, invalidate, (error) => failed(error)),
     // The capsule is the slot past the page's bodies (`touched.id`); its sweeps go as the page's.

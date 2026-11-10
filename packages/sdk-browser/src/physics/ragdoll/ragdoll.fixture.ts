@@ -73,7 +73,7 @@ const WAYS = {
 
 /** A humanoid compiled model, its graph as its loader builds it: the bones of `BONES` and a body
  *  mesh skinned by them; its ragdoll asset fitted to it, a part a bone but the hands. */
-function humanoid() {
+export function humanoid() {
   const root = new Object3D()
   root.name = 'Scene'
   const nodes = new Map<string, Object3D>()

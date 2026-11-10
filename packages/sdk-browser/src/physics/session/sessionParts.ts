@@ -44,6 +44,10 @@ export interface SessionParts {
   stats: PhysicsStats
   /** The character's inner capsule is the slot past the page's; its contacts name the camera. */
   touched: { id: number; eye: Object3D | null }
+  /** The node an engine id names — the model of a tile, cooked or ragdoll body, the mesh of a
+   *  body, the character's camera for its inner capsule —, or `null`: what a contact tells the
+   *  other side, and a scene query its hit. */
+  objectOf: (id: number) => Object3D | null
   worker: ReturnType<typeof startPhysicsWorker>
   tiles: ReturnType<typeof createTileStreamer>
   casts: Map<number, (hits: Uint32Array) => void>
