@@ -229,12 +229,12 @@ export interface CompilerEvent {
    *  a bone that counts, its swing-twist joint to its parent part with limits by its role, its mass
    *  —, written into the scene tables and read as `model.skeleton.ragdoll`: `true` every default,
    *  `false` none, or `{ minBoneSize, minWeldSize, minVertices, vertexWeight, bodyForAll,
-   *  radiusPercentile, mass }` — the size in metres under which a bone joins its parent (0.07), the
-   *  one under which it is passed over (0.000001), the fewest vertices of a part (8), whether a
-   *  vertex counts for its `'dominant'` bone or `'any'` weighting it, whether every bone makes a
-   *  part (`false`), the share of a part's vertices its radius reaches (0.9) and the kilograms of
-   *  a body 1.8 m tall (75) (`resolveRagdoll`); left out, the
-   *  model has none and the cache key is unchanged. */
+   *  radiusPercentile, mass }` — the size in metres under which a bone joins its parent, the one
+   *  under which it is passed over, the fewest vertices of a part, whether a vertex counts for its
+   *  `'dominant'` bone or `'any'` weighting it, whether every bone makes a part, the share of a
+   *  part's vertices its radius reaches and the kilograms of a body 1.8 m tall; each setting's
+   *  default and bounds are its rule's (`RAGDOLL_RULES`, `resolveRagdoll`); left out, the model has
+   *  none and the cache key is unchanged. */
   ragdoll?: RagdollOption
   /** Stops the job when aborted. */ signal?: AbortSignal
   /** Called on each event. */

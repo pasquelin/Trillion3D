@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { job, validate } from '../llm/compilerOptionsSchema.fixture.ts'
 import { jobOptionFields, jobOptionFlags } from './jobOptions.ts'
 import { ragdollJob } from './ragdollOptions.ts'
-import type { RagdollOption } from './ragdollAbi.ts'
+import { RAGDOLL_RULES, type RagdollOption } from './ragdollAbi.ts'
 
 /** What the job puts in its `ragdoll` field for `option`, none when it names nothing. */
 const wire = (option: RagdollOption | null | undefined) =>
@@ -36,4 +37,13 @@ test('ragdoll settings that do not read are refused by name, schema and resolver
   }
   // A field it does not know is refused by the resolver and the compiler, as every option's.
   assert.throws(() => wire({ bones: 2 } as never), /ragdoll has no field bones/)
+})
+
+test('the job contract points to the ragdoll rules and copies none of their defaults', () => {
+  const source = readFileSync(new URL('./compilerJob.ts', import.meta.url), 'utf8')
+  const doc = /\/\*\*(?:(?!\*\/)[^])*\*\/\s*ragdoll\?:/.exec(source)![0]
+  assert.match(doc, /RAGDOLL_RULES/)
+  for (const rule of Object.values(RAGDOLL_RULES))
+    if (rule.kind === 'float' || rule.kind === 'int')
+      assert.equal(doc.includes(`(${rule.default})`), false, `${rule.field} default copied`)
 })
