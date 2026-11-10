@@ -14,6 +14,7 @@ import {
   colourSetting,
   linearRgbSetting,
   resolveSetting,
+  settingFits,
   settingTakes,
   vectorSetting,
 } from '../contracts/settingRules.ts'
@@ -57,7 +58,11 @@ test('a colour rule is a linear colour of three, a linear rule three quantities 
   assert.match(toolTint.description, /linear RGB colour/)
   assert.match(toolScale.description, /never a colour/)
   assert.equal(toolScale.items!.minimum, 0)
-  assert.equal(toolTint.items!.minimum, undefined)
+  // A colour has no channel below 0, as the runtime checks it: the schema and the rule say so too.
+  assert.equal(toolTint.items!.minimum, 0)
+  assert.equal(settingFits(tint, [-5, 0, 0]), false)
+  assert.equal(settingFits(tint, [4, 0, 0]), true)
+  assert.throws(() => resolveSetting(tint, [0, -0.1, 0]), /tint.*each of at least 0/)
   const weights = vectorSetting('weights', [1, 2, 3])
   const rules = { tint, scale, weights }
   const marked = ruleFormats(rules, ruleProperties(rules, MEANT))
