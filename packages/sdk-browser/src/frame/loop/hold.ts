@@ -17,7 +17,7 @@ import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
-import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
+import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 /**
  * What a held frame actually did, published as such.
  *
@@ -240,7 +240,7 @@ function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, uns
 
 /** Whether the session's draws are forced (`WebgpuTimingState.forced`): the one integer test of
  *  the hold where it would hold still (`holdWebgpuFrame`). */
-const drawsForced = (rt: WebgpuPagesRuntime) => rt.timing.forced.every !== NEVER
+const drawsForced = (rt: WebgpuPagesRuntime) => isAsked(rt.timing.forced)
 
 /** The reason of an image a measurement forces (`run.drawnBecause`). */
 const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
