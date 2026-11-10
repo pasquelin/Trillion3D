@@ -45,7 +45,7 @@ test('a core scene and camera hold no field the engine needs beyond a page one',
   const camera = new Camera('perspective')
   // The shape rule and the post-process override are a page's own camera settings (`constrainAspectRatio`,
   // `postProcessSettings`, `postProcessBlendWeight`), each held in one field. The view's set — its clip plane, its hidden and shown objects — is the camera's own (`_set`), the point
-  // it frames its `viewTarget`.
+  // it frames its `viewTarget`, and its projection, which switches live behind `projection` (`_projection`).
   assert.deepEqual(own(camera), [
     'isCamera',
     '_optics',
@@ -55,7 +55,7 @@ test('a core scene and camera hold no field the engine needs beyond a page one',
     '_postWeight',
     '_set',
     'viewTarget',
-    'projection',
+    '_projection',
   ])
   void camera.projectionMatrix
   assert.deepEqual(own(camera), [
@@ -67,7 +67,7 @@ test('a core scene and camera hold no field the engine needs beyond a page one',
     '_postWeight',
     '_set',
     'viewTarget',
-    'projection',
+    '_projection',
     '_projectionMatrix',
   ])
   await assert.rejects(new Scene().load('model.json'), { code: 'UNSUPPORTED_SCENE_UPDATE' })
