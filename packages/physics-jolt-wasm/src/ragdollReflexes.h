@@ -14,17 +14,20 @@
 //    pressure at p = ξ + (ξ − r), r the animation's centre where the feet stand, held within the
 //    support polygon of the planted feet (their footprints' hull, padded by their radius), and
 //    the hips `HIP_REACH`·balance past it; the ground then pushes the centre by
-//    a = ω²·(flat(c) − p), which drives ξ to r at the rate ω. The animated pose is held around the
-//    real centre of mass — its parts' world holds aimed there carry their weight and keep its shape
-//    but give the centre no horizontal force —, the legs reach their planted ankles by two-bone IK
-//    (knees bending as the animation's), the pelvis lowered when they cannot; the hip strategy
-//    bends the trunk away from the fall by the share of the hips' reach it uses. A STEP: when ξ
-//    leaves the padded polygon by more than the hips' reach, the leg on its side (else the one
-//    behind) swings its ankle to ξ plus its own place under the animated pose, in 0.9/ω seconds,
-//    lifted `STEP_LIFT` of the leg, its target following ξ for the first `STEP_RETARGET` of the
-//    swing; a step longer than `STEP_REACH`·balance legs, `MAX_STEPS` steps in a row, no foot down
-//    for `UNSUPPORTED_TIME`, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a leg
-//    lose the balance: the holds let go and the body falls.
+//    a = ω²·(flat(c) − p), through a sole on it alone, which drives ξ to r at the rate ω. The
+//    animated pose is held around the real centre of mass — its parts' world holds aimed there
+//    carry their weight and keep its shape but give the centre no horizontal force —, the legs
+//    reach their planted ankles by two-bone IK (knees bending as the animation's), the pelvis
+//    lowered when they cannot; the hip strategy bends the trunk away from the fall by the share of
+//    the hips' reach it uses. A STEP (`ragdollStep.cpp`): when ξ leaves the padded polygon by more
+//    than the hips' reach, a sole down, the leg on its side (else the one behind) swings its ankle
+//    to ξ plus its own place under the animated pose, in 0.9/ω seconds, lifted `STEP_LIFT` of the
+//    leg, its target following ξ for the first `STEP_RETARGET` of the swing; a step longer than
+//    `STEP_REACH`·balance legs, `MAX_STEPS` steps in a row, no foot down for `UNSUPPORTED_TIME`, a
+//    step on its way or not, the trunk tilted past 60° or the pelvis dropped `DROP_LOST` of a leg
+//    lose the balance: the holds let go and the body falls. So does a fall the balance never saw
+//    — off, or on legs the animation moves —: the root dropped below half its standing height
+//    (`RAGDOLL_STATUS_FALLEN`).
 // 2. BRACE (`ragdollBrace.cpp`), falling: the impact is predicted from the chest's ballistic path,
 //    c(t) = c + v·t + g·t²/2 over `PREDICT_TIME`, cast through the scene in `PREDICT_CHORDS` chords
 //    against what the ragdoll collides with; each hand reaches the impact point beside its shoulder,
@@ -133,7 +136,8 @@ void reflexControl(Rig &rig, float dt);
 /// Reads the body the reflexes drive from the RAGDOLL at `w` (`settle`'s rig, its masses evened).
 void mapReflexBody(Rig &rig, const uint32_t *w);
 /// Takes the strengths of RAGDOLL_DRIVE `w` for a ragdoll whose mode was `was`, its phase started
-/// again when the animation took it or lets it go, and sets its controller.
+/// again when the animation took it or lets it go, and sets its controller; asleep, it is paused,
+/// its controller and phase kept for the mode it wakes in.
 void setReflexes(Rig &rig, const uint32_t *w, uint32_t was);
 /// A ragdoll put on its targets at once: standing again where it is put.
 void resetReflexes(Rig &rig);
