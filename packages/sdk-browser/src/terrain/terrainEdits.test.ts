@@ -2,9 +2,8 @@
 // again wherever a written sample reaches them, positions and normals, and nothing else redone.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assertStitched, bareTerrain } from './terrainFrame.fixture.ts'
+import { assertFresh, assertStitched, bareTerrain } from './terrainFrame.fixture.ts'
 import { hills } from './terrain.fixture.ts'
-import { collapseSide, levelLists } from './levelMesh.ts'
 import { drawEdges, wearLevel } from './switching.ts'
 import type { TerrainOptions } from './terrain.ts'
 
@@ -27,21 +26,6 @@ function wornAt(levels: number[]) {
   for (const held of bare.state.held) held!.previous = -1
   drawEdges(bare.state)
   return bare
-}
-
-/** Asserts every kept level of `state` holds the lists built anew with its sides as collapsed. */
-function assertFresh(state: ReturnType<typeof bareTerrain>['state']) {
-  for (const held of state.held)
-    for (const kept of held!.kept) {
-      if (!kept) continue
-      const fresh = levelLists(state.data, held!.x, held!.z, kept.level)
-      kept.edges.forEach(
-        (edge, side) => edge >= 0 && collapseSide(state.data, fresh, kept.place, side, edge),
-      )
-      const where = `${held!.x},${held!.z} level ${kept.level}`
-      assert.deepEqual(kept.lists.positions, fresh.positions, where)
-      assert.deepEqual(kept.lists.normals, fresh.normals, where)
-    }
 }
 
 test('a write past a level grid reach but within a collapsed side normals collapses it again', () => {
