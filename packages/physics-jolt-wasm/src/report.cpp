@@ -1,9 +1,9 @@
-// The pose buffer, and the distance and view rules that decide what is simulated and what is sent.
-// Distance decides what is simulated: a dynamic body beyond the view's range is deactivated, its
-// velocities kept, and given them back when it returns. View decides only what is sent: a body out
-// of the view cone, or hidden by the page, sends no pose, and its latest one is sent once it is seen
-// again (it keeps falling meanwhile), or when it falls asleep. A decorative body is simulated only
-// when in range and in view.
+// The pose buffer, and the distance and view rules that decide what is simulated. Distance: a
+// dynamic body beyond the view's range is frozen — deactivated, its velocities kept, given them back
+// when it returns. View: a decorative body is simulated only when in range and in view (in the
+// cone, not hidden by the page). Every body sends its pose at each step it moves, seen or not, and
+// once as it falls asleep or freezes: game code reads where a body is whatever the view, as Unreal
+// writes every awake body's transform to its component at each frame.
 #include "binding.h"
 
 #include <cmath>
@@ -20,7 +20,8 @@ namespace {
 uint32_t placeVisits = 0;
 
 struct Placement {
-  bool far, seen;
+  /** Simulated no more until it returns: beyond the range, or decorative and out of view. */
+  bool frozen;
   /** How far the eye may travel before a far body could be in range: a lower bound (the float
    *  rounding of its distance taken off), negative when not far. */
   double slack;
@@ -43,19 +44,21 @@ Placement place(const World &w, const Slot &slot, const Body &body) {
   ++placeVisits;
   const View &v = w.view;
   AABox bounds = body.GetWorldSpaceBounds();
+  // In range by its box's distance to the eye, the rule the page's tiles are wanted by
+  // (`tilePlace.ts` `nearness`).
+  float gap = std::sqrt(bounds.GetSqDistanceTo(v.eye));
+  // A body or an eye gone non-finite is placed nowhere: nothing is frozen (a body's pose, checked,
+  // makes it leave, `put`).
+  if (!std::isfinite(gap)) return {false, -1.0};
+  bool far = v.range > 0 && gap > v.range;
+  // The view decides a decorative body's simulation alone: for any other, nothing more to measure.
+  if (!far && !(slot.flags & DECORATIVE)) return {false, -1.0};
   Vec3 to = Vec3(bounds.GetCenter()) - v.eye;
   float radius = bounds.GetExtent().Length(), distance = to.Length();
-  // A body gone non-finite is placed nowhere: seen, so its pose is checked and it leaves (`put`).
-  if (!std::isfinite(distance - radius)) return {false, true};
-  // In range by its box's distance to the eye, the rule the page's tiles are wanted by
-  // (`tilePlace.ts` `nearness`); the cone below takes the sphere about the box.
-  float gap = std::sqrt(bounds.GetSqDistanceTo(v.eye));
-  bool far = v.range > 0 && gap > v.range;
-  // The cone is measured only when it decides something: not for a body far or hidden.
-  bool seen = !far && !(slot.flags & HIDDEN) &&
-              (v.halfCone <= 0 || distance <= radius || inCone(v, to, radius, distance));
-  double slack = double(gap - v.range) - 1e-3 - 1e-5 * double(distance + radius + v.range);
-  return {far, seen, far ? slack : -1.0};
+  if (far) return {true, double(gap - v.range) - 1e-3 - 1e-5 * double(distance + radius + v.range)};
+  // Seen: not hidden by the page, the sphere about its box in the cone.
+  bool seen = !(slot.flags & HIDDEN) && (v.halfCone <= 0 || distance <= radius || inCone(v, to, radius, distance));
+  return {!seen, -1.0};
 }
 
 /// Notes how far the eye may travel before the frozen body of `slot` must be measured again.
@@ -102,7 +105,6 @@ uint32_t writePoses() {
   uint32_t count = 0;
   // One record per body and step, so the buffer (a record per body) always holds the step's.
   auto send = [&](Slot &slot, const Body &body, bool asleep) {
-    slot.withheld = false;
     if (slot.sent == w.step) return;
     slot.sent = w.step;
     // A diverged body sends no pose: it leaves the simulation after the step (`jolt_step`).
@@ -120,26 +122,23 @@ uint32_t writePoses() {
     Slot &slot = w.slots[index];
     // A ragdoll's part is written in its ragdoll's record (`ragdoll.cpp`).
     if (slot.part || slot.rests(!asleep, 1)) return;
-    // Awake is not frozen, even when a contact woke a frozen body.
-    if (!asleep) slot.frozen = false;
-    Placement at = place(w, slot, body);
-    bool decorative = (slot.flags & DECORATIVE) != 0;
-    bool frozen = false;
-    if (!asleep && (at.far || (decorative && !at.seen))) {
-      slot.frozen = frozen = true;
-      noteFar(w, slot, at);
-      slot.linear = body.GetLinearVelocity();
-      slot.angular = body.GetAngularVelocity();
-      bodies.DeactivateBody(slot.id);
+    if (!asleep) {
+      // Awake is not frozen, even when a contact woke a frozen body: placed, it may freeze again.
+      Placement at = place(w, slot, body);
+      slot.frozen = at.frozen;
+      if (at.frozen) {
+        noteFar(w, slot, at);
+        slot.linear = body.GetLinearVelocity();
+        slot.angular = body.GetAngularVelocity();
+        bodies.DeactivateBody(slot.id);
+        wait(slot, index);
+      }
     }
-    // A body that fell asleep sends its last pose even out of view, once: the page's `asleep` and
-    // pose are then true, and a decorative body can leave the simulation. A frozen one is not
-    // asleep (it resumes with its velocities), and sends nothing while it is out of view.
-    if (at.seen || asleep) send(slot, body, asleep);
-    else slot.withheld = true;
-    if (frozen || (asleep && slot.withheld)) wait(slot, index);
+    // Its pose where this step left it, seen or not: moving, fallen asleep, or frozen — still, its
+    // velocities kept for its return —, after which it sends none until it thaws.
+    send(slot, body, asleep);
   };
-  // Waiting bodies first: a thawed one joins the active list below in this same step's order.
+  // Frozen bodies first: a thawed one joins the active list below in this same step's order.
   static std::vector<uint32_t> waiting;
   waiting.clear();
   waiting.swap(w.waiting);
@@ -148,27 +147,24 @@ uint32_t writePoses() {
     // Listed twice (removed, then added again while listed): examined once.
     if (!slot.waiting) continue;
     slot.waiting = false;
-    if (!slot.used || !(slot.withheld || slot.frozen)) continue;
+    if (!slot.used || !slot.frozen) continue;
     BodyLockRead lock(locks, slot.id);
     if (!lock.Succeeded() || lock.GetBody().IsActive()) continue;
-    // Frozen beyond the range, and the eye has not travelled its margin since: still beyond it,
-    // so still frozen, unseen and waiting — what measuring it again would conclude.
-    if (slot.frozen && slot.farEpoch == w.viewEpoch && w.travel < slot.farUntil) {
+    // The eye has not travelled its margin since: still beyond the range, so still frozen and
+    // waiting — what measuring it again would conclude.
+    if (slot.farEpoch == w.viewEpoch && w.travel < slot.farUntil) {
       wait(slot, index);
       continue;
     }
-    const Body &body = lock.GetBody();
-    Placement at = place(w, slot, body);
-    bool decorative = (slot.flags & DECORATIVE) != 0;
-    if (slot.frozen) noteFar(w, slot, at);
-    if (slot.frozen && !at.far && (!decorative || at.seen)) {
-      slot.frozen = false;
-      bodies.ActivateBody(slot.id);
-      bodies.SetLinearAndAngularVelocity(slot.id, slot.linear, slot.angular);
+    Placement at = place(w, slot, lock.GetBody());
+    noteFar(w, slot, at);
+    if (at.frozen) {
+      wait(slot, index);
       continue;
     }
-    if (slot.withheld && at.seen) send(slot, body, true);
-    if (slot.withheld || slot.frozen) wait(slot, index);
+    slot.frozen = false;
+    bodies.ActivateBody(slot.id);
+    bodies.SetLinearAndAngularVelocity(slot.id, slot.linear, slot.angular);
   }
   uint32_t active = w.system->GetNumActiveBodies(EBodyType::RigidBody);
   const BodyID *ids = w.system->GetActiveBodiesUnsafe(EBodyType::RigidBody);
