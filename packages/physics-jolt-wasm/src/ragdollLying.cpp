@@ -25,27 +25,18 @@ bool resting(const Rig &rig) {
   return true;
 }
 
-/// Each joint's lying turn (`RagdollPartState::lie`): its turn as the body lies now.
-void layDown(Rig &rig) {
-  for (RagdollPartState &part : rig.parts)
-    if (part.parent >= 0) part.lie = (rig.parts[part.parent].nowTurn.Conjugated() * part.nowTurn).Normalized();
-}
-
 }  // namespace
 
 void beginLying(Rig &rig) {
   Reflexes &r = rig.reflexes;
   r.phase = Phase::Lying;
   r.time = r.still = 0;
-  layDown(rig);
+  for (RagdollPartState &part : rig.parts)
+    if (part.parent >= 0) part.lie = (rig.parts[part.parent].nowTurn.Conjugated() * part.nowTurn).Normalized();
 }
 
 void lie(Rig &rig, float dt, bool asleep) {
   Reflexes &r = rig.reflexes;
-  // At rest, its relaxed muscles hold it where it lies now, however it settles on after it was told
-  // at rest, until Jolt sleeps it: woken — a drive asked anew, the level of detail taking it back —,
-  // they drag it nowhere.
-  if (r.phase == Phase::Rested) layDown(rig);
   float span = WRITHE_TIME * r.writhe;
   float envelope = span > 0 ? std::max(0.0f, 1 - r.time / span) : 0.0f;
   float tone = envelope > 0 ? WRITHE_TONE * r.writhe : RELAX_TONE;
