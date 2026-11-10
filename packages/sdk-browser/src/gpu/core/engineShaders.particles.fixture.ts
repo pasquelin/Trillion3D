@@ -3,6 +3,7 @@
 // look — a flipbook's of each mode among them —, cut at a view's plane or not. The shader checks read them all (`engineShaders.fixture.ts`).
 import { boundWgsl, countWgsl, stepWgsl } from '../../particles/gpu/stepWgsl.ts'
 import { particleDrawShader } from '../../particles/gpu/particlesWgsl.ts'
+import { depthSortWgsl } from '../../particles/gpu/depthSortWgsl.ts'
 import type { DrawModules, StepModules } from '../../particles/gpu/moduleSet.ts'
 import type { ShapeKind } from '../../particles/gpu/spawnWgsl.ts'
 
@@ -34,6 +35,7 @@ const EVERY_LOOK: DrawModules = {
   align: true,
   flipbook: 'life',
   frameBlend: true,
+  sorted: true,
 }
 /** The draw's modules of an emitter none of whose looks change over its life. */
 export const PLAIN_LOOK: DrawModules = {
@@ -43,6 +45,7 @@ export const PLAIN_LOOK: DrawModules = {
   align: false,
   flipbook: 'none',
   frameBlend: false,
+  sorted: false,
 }
 
 export const PARTICLE_SHADERS: Record<string, string> = {
@@ -61,6 +64,9 @@ export const PARTICLE_SHADERS: Record<string, string> = {
   PARTICLE_DRAW_RATE: particleDrawShader({ ...PLAIN_LOOK, spin: 'rate' }),
   PARTICLE_DRAW_ALIGNED: particleDrawShader({ ...PLAIN_LOOK, align: true }),
   PARTICLE_DRAW_CURVES: particleDrawShader(EVERY_LOOK),
+  PARTICLE_DRAW_SORTED: particleDrawShader({ ...PLAIN_LOOK, sorted: true }),
+  PARTICLE_SORT_DEPTH: depthSortWgsl('viewDepth'),
+  PARTICLE_SORT_DISTANCE: depthSortWgsl('viewDistance'),
   PARTICLE_DRAW_FLIPBOOK_RATE: particleDrawShader({ ...PLAIN_LOOK, flipbook: 'rate' }),
   PARTICLE_DRAW_FLIPBOOK_RANDOM: particleDrawShader({ ...PLAIN_LOOK, flipbook: 'random' }),
   PARTICLE_DRAW_FLIPBOOK_PIXEL: particleDrawShader(EVERY_LOOK, 'pixel'),

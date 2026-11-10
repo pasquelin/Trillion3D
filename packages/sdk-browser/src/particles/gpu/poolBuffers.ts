@@ -48,9 +48,17 @@ export function emptyWindow(device: GPUDevice, pool: ParticlePool, kept: PoolSta
 
 /** Gives `kept`'s buffers back. */
 export const freeState = (kept: PoolState) =>
-  [kept.params, kept.state, kept.draw, kept.partials, kept.args, kept.curves, kept.mesh].forEach(
-    (gone) => gone?.destroy(),
-  )
+  [
+    kept.params,
+    kept.state,
+    kept.draw,
+    kept.partials,
+    kept.args,
+    kept.curves,
+    kept.mesh,
+    kept.sortWords,
+    kept.sortList,
+  ].forEach((gone) => gone?.destroy())
 
 /** The one word every pool binds where it has no curves' table or no mesh: a storage binding is
  *  never empty. */

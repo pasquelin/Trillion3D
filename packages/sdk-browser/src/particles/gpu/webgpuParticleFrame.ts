@@ -8,7 +8,7 @@ import { opensDisplayFilter } from '../../frame/render/encodeDisplayFilter.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
 import { viewClipPlane } from '../../frame/render/viewClip.ts'
 import { openTranslucency } from '../../blend/drawColour.ts'
-import { anyDrawn } from '../drawWords.ts'
+import { anyDrawn } from '../drawOrder.ts'
 import { holdoutOn, holdoutPassOn } from '../../frame/prepare/alphaHoldout.ts'
 import type { SeenView } from './webgpuParticles.ts'
 
@@ -36,6 +36,7 @@ export function encodeParticles(
   if (rt.views.active !== rt.views.main || !rt.gpu.particles) return
   const camera = rt.run.gate.cam
   seen.eye = camera.eye
+  seen.world = camera.world
   seen.time = rt.run.graphClocks.time
   seen.depth = rt.gpu.depthView
   rt.run.gpuComputeDispatches += rt.gpu.particles.run(pools, encoder, seen)

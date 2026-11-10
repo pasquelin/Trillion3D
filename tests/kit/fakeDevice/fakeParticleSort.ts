@@ -1,0 +1,68 @@
+import { shaderRun } from '../../../packages/sdk-browser/src/materials/texture/shaderRun.fixture.ts'
+import { boundWords, type BoundBuffer } from './fakeBuffers.ts'
+import { sortPool } from '../../../packages/sdk-browser/src/gpu/sort/sort.fixture.ts'
+import {
+  SORT_STEP,
+  SORTED_HEAD,
+  SORTED_START,
+} from '../../../packages/sdk-browser/src/particles/gpu/depthSortWgsl.ts'
+import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
+
+/** Words of a pool's state before its particles (`PARTICLE_STATE_HEAD`): its window's. */
+const WINDOW_WORDS = 8
+
+/**
+ * A sorted pool's list (`depthSortWgsl.ts`), replayed on the sort's last dispatch (`poolScatter`) by
+ * the program `code` its pipeline runs, over the words its kernels read: the live window's key range
+ * folded as `sortRange` folds it, each slot ranked by the program's own `poolSlotRank`, the highest
+ * first (`sortPool`), the list's total and slots written, its range emptied as the places leave it.
+ */
+export function fakeParticleSort(
+  code: string,
+  entries: readonly BoundBuffer[],
+  offsets: readonly number[] = [0],
+) {
+  const state = boundWords(entries, 0),
+    list = boundWords(entries, 2),
+    floats = new Float32Array(state.buffer, state.byteOffset, state.length),
+    uni = boundWords(entries, 3).subarray(offsets[0] / 4),
+    unit = new Float32Array(uni.buffer, uni.byteOffset, SORT_STEP.words)
+  const [first, instances] = [state[4], state[1]]
+  const particles = Array.from(
+    { length: (state.length - WINDOW_WORDS) / PARTICLE_FLOATS },
+    (_, i) => {
+      const at = WINDOW_WORDS + i * PARTICLE_FLOATS
+      const take = (from: number) => Array.from(floats.subarray(at + from, at + from + 4))
+      return { position: take(0), velocity: take(4), shape: take(8), color: take(12) }
+    },
+  )
+  const sortStep = {
+    eye: Array.from(unit.subarray(SORT_STEP.at.eye, SORT_STEP.at.eye + 3)),
+    forward: Array.from(unit.subarray(SORT_STEP.at.forward, SORT_STEP.at.forward + 3)),
+    capacity: uni[SORT_STEP.at.capacity],
+  }
+  const sorted = Array.from(list.subarray(0, SORTED_HEAD))
+  const program = shaderRun<{
+    sortAlive: (j: number) => boolean
+    sortKey: (j: number) => number
+    poolSlotRank: (j: number) => number
+  }>(code, ['sortAlive', 'sortKey', 'poolSlotRank'], {
+    state: { window: { first, instances }, particles },
+    sortStep,
+    sorted,
+  })
+  const keys: number[] = []
+  for (let j = 0; j < instances; j++) if (program.sortAlive(j)) keys.push(program.sortKey(j))
+  // The range in the words `sortRange` folds it into: the bits of a key are ordered as it is.
+  const bits = new Uint32Array(
+    Float32Array.from(keys.length ? [Math.min(...keys), Math.max(...keys)] : [Infinity, 0]).buffer,
+  )
+  ;[sorted[4], sorted[5]] = [bits[0], bits[1]]
+  const { queue, total } = sortPool(instances, program.poolSlotRank, sortStep.capacity)
+  list.set(SORTED_START)
+  list[1] = total
+  list.set(
+    queue.map((j) => first + j),
+    SORTED_HEAD,
+  )
+}

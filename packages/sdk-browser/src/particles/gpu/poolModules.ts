@@ -33,6 +33,11 @@ export type PoolState = DrawState & {
   counterAt?: number
   /** The scene depth's group a colliding step binds this image (`collisionWgsl.ts`). */
   sceneDepth?: GPUBindGroup
+  /** A sorted pool's sort words, and its sort's group with the step slots' generation it was made
+   *  on (`poolSort.ts`). */
+  sortWords?: GPUBuffer
+  sortGroup?: GPUBindGroup
+  sortGroupAt?: number
   /** A mesh shape's triangles, and the shape they were made from. */
   mesh?: GPUBuffer
   meshOf?: ParticleMeshShape

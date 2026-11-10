@@ -11,7 +11,7 @@ import { ParticleEmitter, type ParticleEmitterSpec } from '../../../sdk-core/src
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
-import { anyDrawn } from './drawWords.ts'
+import { anyDrawn } from './drawOrder.ts'
 import { anyMoving } from './gpu/poolStates.ts'
 import { createParticleSet } from './emitterSet.ts'
 

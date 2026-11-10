@@ -143,6 +143,10 @@ export interface ParticleBirth {
   stretch?: number
   /** Its sprite's picture, a grid of frames it plays (`ParticleFlipbook`); none, a round disc. */
   flipbook?: ParticleFlipbook
+  /** The order its pool's particles are drawn in, each image (Niagara's sort mode): as they lie in
+   *  the pool (`'none'`), or the farthest first along the view (`'viewDepth'`) or from the eye
+   *  (`'viewDistance'`) — smoke that covers itself as it should. @defaultValue "none" */
+  sort?: 'none' | 'viewDepth' | 'viewDistance'
   /** Its colour at birth: one, or two it is drawn between. @defaultValue [1, 0.8, 0.5, 1] */
   color?: ParticleColor | readonly [ParticleColor, ParticleColor]
   /** Metres a second along the shape's outward direction where it is born — from the centre for a

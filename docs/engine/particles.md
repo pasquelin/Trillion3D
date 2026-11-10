@@ -62,6 +62,16 @@ from its share of its life, its age times a rate, or a draw at birth — its bir
 ring's slots took before the pool's next (`draw.born`), hashed with the seed as its newborn was —,
 blended into the next frame where it says so; the texel's colour multiplies the particle's and its
 opacity takes the disc's place. One texture a picture, its mip levels drawn by passes of their own
-ahead of the draw's the first time, every pool of it binding it (`particles/gpu/pictures.ts`). A world-space pool is
+ahead of the draw's the first time, every pool of it binding it (`particles/gpu/pictures.ts`).
+
+A sorted pool (`particles/gpu/poolSort.ts`, as Niagara's `NiagaraSortKeyGen.usf` keys a GPU
+emitter) is sorted at every image it draws, stepped or not, after the image's steps, its words a slot
+of the step slots — the eye and the view's axis turned into the pool's frame, its capacity: one
+dispatch over its live window folds its keys' range — the depth along the view or the distance from
+the eye, 0 behind it —, a workgroup's least and most through its memory, then the engine's pool sort
+(`gpu/sort/sortWgsl.ts`, `particles/gpu/depthSortWgsl.ts`) ranks each live slot by its key's share
+of the range in 1,024 steps and lists them, the farthest first, a rank's slots in slot order, the
+dead never. The total is the draw's instances, the slots the particles it reads; the places empty the
+range for the next image. A world-space pool is
 drawn from its anchor, a local-space pool from its emitter's place and turn now, the view's axes and
 clip plane turned into its frame.

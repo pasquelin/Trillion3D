@@ -1,5 +1,6 @@
 import { PARTICLE_BLENDS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { DRAW, DRAW_FLOATS, drawOrder, writeDrawWords, writeViewAxes } from '../drawWords.ts'
+import { DRAW, DRAW_FLOATS, writeDrawWords, writeViewAxes } from '../drawWords.ts'
+import { drawOrder } from '../drawOrder.ts'
 import type { DisplayFilter } from '../../blend/display/displayFilter.ts'
 import type { DrawModules } from './moduleSet.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
@@ -16,6 +17,7 @@ import { createParticlePictures, type ParticlePictures, type PictureHold } from 
 import { filterPrograms } from '../../post/filters/filterPrograms.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { PoolRing } from './poolStep.ts'
+import { emptyBuffer } from './poolBuffers.ts'
 
 /** What the draw keeps in a pool's step state: its words, its group and the depth it was made on
  *  (none: made again at the next draw — a new table or picture forgets it), its curves' table, the modules its look compiles
@@ -30,10 +32,12 @@ export type DrawState = PictureHold & {
   look: DrawModules
   lookKey: string
   ring: PoolRing
+  /** A sorted pool's list: the draw's arguments, then the slots it draws (`poolSort.ts`). */
+  sortList?: GPUBuffer
 }
 
-/** The draw's group layout: its words, the pool's state, the opaque depth, the curves' table, and
- *  a flipbook's picture and its sampler. */
+/** The draw's group layout: its words, the pool's state, the opaque depth, the curves' table, a
+ *  flipbook's picture and its sampler, and a sorted pool's list. */
 const drawLayout = (device: GPUDevice) => {
   const { VERTEX, FRAGMENT } = GPUShaderStage
   return device.createBindGroupLayout({
@@ -45,6 +49,7 @@ const drawLayout = (device: GPUDevice) => {
       computeBufferEntry(3, 'read-only-storage', VERTEX),
       computeTextureEntry(4, 'float', '2d', FRAGMENT),
       computeSamplerEntry(5, 'filtering', FRAGMENT),
+      computeBufferEntry(6, 'read-only-storage', VERTEX),
     ],
   })
 }
@@ -73,9 +78,9 @@ function beginDraw(
   return pass
 }
 
-/** The pool's group on `scope`'s layout, made again only when the depth target, its table or its
- *  picture changed (`kept.depth` forgotten); `empty` bound where it has no table, an empty image
- *  where it has no picture. */
+/** The pool's group on `scope`'s layout, made again only when the depth target, its table, its
+ *  picture or its list changed (`kept.depth` forgotten); `empty` bound where it has no table or no
+ *  list, an empty image where it has no picture. */
 function drawGroup(scope: DrawScope, kept: DrawState, depth: GPUTextureView) {
   if (kept.depth !== depth) {
     const { device, layout, empty } = scope
@@ -87,6 +92,7 @@ function drawGroup(scope: DrawScope, kept: DrawState, depth: GPUTextureView) {
       { buffer: kept.curves ?? empty },
       picture,
       postSamplers(device).mipped,
+      { buffer: kept.sortList ?? empty },
     ])
     kept.drawn = device.createBindGroup({ label: PARTICLE_DRAW_PASS, layout, entries })
     kept.depth = depth
@@ -185,8 +191,9 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
   for (const pool of drawOrder(pools, view.eye, scope.order, view.passes)) {
     const kept = scope.stateOf(pool),
       pipeline = kept && pipelineOf(pool, scope.madeOf(kept), view)
-    // A flipbook's pool waits for its picture (`picture`).
-    if (!kept || !pipeline || (pool.spawn.flipbook && !kept.picture)) continue
+    // A flipbook's pool waits for its picture (`picture`), a sorted pool for its first list.
+    const listed = kept?.look.sorted ? kept.sortList : kept?.state
+    if (!kept || !pipeline || !listed || (pool.spawn.flipbook && !kept.picture)) continue
     writeDrawWords(words, pool, view.viewProj, view.clipPlane, kept.ring.born)
     device.queue.writeBuffer(kept.draw, 0, words)
     const routes = view.holdout ? undefined : filter
@@ -194,8 +201,9 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
     if (routes) pass.setBindGroup(1, routes.maskGroup)
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, drawGroup(scope, kept, view.depth))
-    // The live slots' span the step wrote (`particlesWgsl`): no slot past it is drawn.
-    pass.drawIndirect(kept.state, 0)
+    // The live slots' span the step wrote (`particlesWgsl`): no slot past it is drawn; a sorted
+    // pool's live slots its sort listed.
+    pass.drawIndirect(listed, 0)
     draws++
   }
   pass?.end()
@@ -217,11 +225,7 @@ export function createWebgpuParticleDraw(
 ) {
   const layout = drawLayout(device),
     looks = new Map<string, Made>(),
-    empty = device.createBuffer({
-      label: `${PARTICLE_DRAW_PASS} empty`,
-      size: 16,
-      usage: GPUBufferUsage.STORAGE,
-    })
+    empty = emptyBuffer(device)
   /** The pipelines of `kept`'s look, started by its first pool. */
   const madeOf = (kept: DrawState) => {
     let made = looks.get(kept.lookKey)
