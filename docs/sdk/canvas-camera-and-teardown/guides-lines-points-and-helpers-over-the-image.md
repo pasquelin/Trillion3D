@@ -31,8 +31,26 @@ marks.remove()
 - Each call returns a handle: `setVisible(on)`, `setTransform(matrix)` (sixteen column-major numbers
   or a matrix), `remove()`; `world.guides.clear()` removes all. Re-placing a guide at its pose
   changes nothing, so a still view stays held.
-- At most `GUIDE_VERTEX_CEILING` (65,536) vertices a world, hidden included; beyond throws
-  `GUIDE_CEILING`, adds nothing. `world.guides.vertexCount` reads what is held.
+- `lines` and `points` take `colors`, one linear `r, g, b` an end or a dot in place of `color` (a
+  segment shades from one end's to the other's), and their handle is rewritten in place:
+  `setPositions(positions)`, `setColors(colors | null)`, `setColor(color)`. A rewrite that keeps the
+  count of vertices writes the guide's instances again where they lie and uploads them alone, never
+  its layer whole — a brush's dots or a sculpted mesh's edges each stroke; another count packs its
+  layer again. A count of colours that is not one a vertex is a `TypeError`, nothing changed.
+
+```js
+const brush = world.guides.points({ positions: dots, colors: falloff, size: 6 })
+brush.setColors(nextFalloff) // in place: the brush's instances alone go up
+brush.setPositions(movedDots) // same count: in place too
+```
+
+- At most `GUIDE_VERTEX_CEILING` (14,913,080) vertices a world, hidden included: what one vertex
+  buffer of the largest size every WebGPU device makes (256 MiB) holds, two vertices a segment of
+  36 bytes. Beyond, or a rewrite past it, throws `GUIDE_CEILING` and changes nothing.
+  `world.guides.vertexCount` reads what is held. The buffers grow on demand to what is drawn, each
+  growth admitted by the memory budget (`world.budget.gpu`): one it refuses is said once as
+  `content-refused` (`what: 'guides'`), the layer drawing what it held until there is room, and the
+  session goes on.
 - No guide shown: pass neither built nor encoded. Positions are packed relative to the first guide
   in double precision, so a far guide keeps detail, in place — arrays grown, never reallocated per
   image — and uploaded once a change. Text labels not drawn.

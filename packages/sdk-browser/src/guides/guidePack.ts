@@ -1,9 +1,12 @@
 import { transformAffinePoint } from '../../../math/src/vector/vector.ts'
 import { grownLength } from '../../../math/src/sequence/resized.ts'
+import { linearToSrgb8 } from '../../../math/src/color/color.ts'
+import { saturate } from '../../../math/src/scalar/reals.ts'
 import type { GuidePiece } from './guideObject.ts'
+import type { GuideGroup } from './guideSet.ts'
 
-/** Floats of one drawn instance: two ends, the packed colour, the width in pixels. */
-export const GUIDE_INSTANCE_FLOATS = 8
+/** Floats of one drawn instance: two ends, the packed colour of each, the width in pixels. */
+export const GUIDE_INSTANCE_FLOATS = 9
 /** Floats of one corner of a face: its position and the packed colour. */
 export const GUIDE_CORNER_FLOATS = 4
 
@@ -11,13 +14,15 @@ export const GUIDE_CORNER_FLOATS = 4
 const placed = new Float64Array(3)
 
 /** One guide a page drew: its pieces, what the ceiling counts of it, its pose and visibility, and
- *  whether it is drawn in the foreground (`Guides.add`). */
+ *  whether it is drawn in the foreground (`Guides.add`); `at`, the instance its segments start at in
+ *  its group's last whole packing, where a rewrite in place writes them (`repackGuide`). */
 export interface GuideEntry {
   pieces: GuidePiece[]
   vertices: number
   matrix: Float64Array
   visible: boolean
   foreground?: boolean
+  at?: number
 }
 
 /**
@@ -26,7 +31,10 @@ export interface GuideEntry {
  * (`GUIDE_CORNER_FLOATS` each, `corners` of them, the `opaque` first, the translucent after), the
  * arrays grown when a packing outgrows them, never otherwise; `anchor` the world point they are
  * taken relative to; `stamp` the change of the set it was packed at, its packer's to write: what an
- * upload compares.
+ * upload compares. `packs` counts the whole packings, `dirty` the instances rewritten in place since
+ * the last (`repackGuide`, `[from, to)`, empty while `from` is past `to`): an upload that holds the
+ * last whole packing sends that range alone. `shaped`, the change of the set's shapes it was
+ * packed whole at (`GuideGroup.shaped`).
  */
 export interface GuidePacking {
   data: Float32Array<ArrayBuffer>
@@ -38,6 +46,9 @@ export interface GuidePacking {
   opaque: number
   anchor: Float64Array
   stamp: number
+  shaped: number
+  packs: number
+  dirty: [from: number, to: number]
 }
 
 /** A packing that holds nothing yet. */
@@ -54,6 +65,9 @@ export function createGuidePacking(): GuidePacking {
     opaque: 0,
     anchor: new Float64Array(3),
     stamp: 0,
+    shaped: 0,
+    packs: 0,
+    dirty: [0, 0],
   }
 }
 
@@ -62,7 +76,28 @@ const packedColour = (color: number, opacity = 1) =>
   ((color >> 16) & 255) |
   (color & 0xff00) |
   ((color & 255) << 16) |
-  (Math.round(Math.min(1, Math.max(0, opacity)) * 255) << 24)
+  (Math.round(saturate(opacity) * 255) << 24)
+
+/** The packed colour of the linear `r`, `g`, `b`, opaque, each encoded to its sRGB byte as
+ *  `Color.getHex` encodes a colour. */
+export const packedLinear = (r: number, g: number, b: number) =>
+  (linearToSrgb8(r) | (linearToSrgb8(g) << 8) | (linearToSrgb8(b) << 16) | (255 << 24)) >>> 0
+
+/** The packed colour of each end of `piece` where it carries one a vertex (`GuidePiece.colors`):
+ *  a segment's ends their own, a dot's two its one. Made at its first packing and kept on it — a
+ *  rewrite makes a new piece. */
+function endWords(piece: GuidePiece) {
+  const { colors } = piece
+  if (!colors || piece.endWords) return piece.endWords
+  const ends = piece.ends.length / 3,
+    perVertex = ends / piece.vertices,
+    words = new Uint32Array(ends)
+  for (let e = 0; e < ends; e++) {
+    const v = Math.floor(e / perVertex) * 3
+    words[e] = packedLinear(colors[v]!, colors[v + 1]!, colors[v + 2]!)
+  }
+  return (piece.endWords = words)
+}
 
 /** Whether a piece of faces is drawn translucent, blended after the opaque ones. */
 const translucent = (piece: GuidePiece) => piece.faces === true && (piece.opacity ?? 1) < 1
@@ -85,24 +120,22 @@ function packFaces(
   return at
 }
 
-/** The segments of a piece as instances, placed by `m`, `anchor` taken off, from instance `at` on. */
-function packSegments(
-  m: Float64Array,
-  piece: GuidePiece,
-  colour: number,
-  into: GuidePacking,
-  at: number,
-) {
+/** The segments of a piece as instances, placed by `m`, `anchor` taken off, from instance `at` on:
+ *  each end in its vertex's colour where the piece carries one a vertex, else in `colour`. */
+function packSegments(m: Float64Array, piece: GuidePiece, into: GuidePacking, at: number) {
   const { ends, width } = piece,
-    { data, words, anchor } = into
+    { data, words, anchor } = into,
+    colour = packedColour(piece.color, piece.opacity),
+    own = endWords(piece)
   for (let s = 0; s < ends.length; s += 6) {
     const o = at++ * GUIDE_INSTANCE_FLOATS
     for (let e = 0; e < 6; e += 3) {
       transformAffinePoint(placed, m, ends[s + e], ends[s + e + 1], ends[s + e + 2])
       for (let c = 0; c < 3; c++) data[o + e + c] = placed[c] - anchor[c]
     }
-    words[o + 6] = colour
-    data[o + 7] = width
+    words[o + 6] = own ? own[s / 3]! : colour
+    words[o + 7] = own ? own[s / 3 + 1]! : colour
+    data[o + 8] = width
   }
   return at
 }
@@ -126,7 +159,8 @@ function grow(into: GuidePacking, count: number, corners: number) {
  * The visible guides of one layer packed into `into` (`GuidePacking`): world positions taken
  * relative to `anchor` — the first visible guide's origin — in double precision, so the
  * single-precision upload keeps the detail of a guide far from the world's origin; the opaque faces'
- * corners first, the translucent ones after. Nothing allocated but an array outgrown.
+ * corners first, the translucent ones after; each guide's first instance kept on it (`at`).
+ * Nothing allocated but an array outgrown, or a piece's colours a vertex at its first packing.
  */
 export function packGuides(entries: Iterable<GuideEntry>, into = createGuidePacking()) {
   let count = 0,
@@ -151,15 +185,55 @@ export function packGuides(entries: Iterable<GuideEntry>, into = createGuidePack
     clear = opaque
   for (const entry of entries) {
     if (!entry.visible) continue
+    entry.at = segment
     for (const piece of entry.pieces) {
+      if (!piece.faces) {
+        segment = packSegments(entry.matrix, piece, into, segment)
+        continue
+      }
       const colour = packedColour(piece.color, piece.opacity)
-      if (!piece.faces) segment = packSegments(entry.matrix, piece, colour, into, segment)
-      else if (translucent(piece)) clear = packFaces(entry.matrix, piece.ends, colour, into, clear)
+      if (translucent(piece)) clear = packFaces(entry.matrix, piece.ends, colour, into, clear)
       else solid = packFaces(entry.matrix, piece.ends, colour, into, solid)
     }
   }
   into.count = count
   into.corners = corners
   into.opaque = opaque
+  into.packs++
+  into.dirty[0] = count
+  into.dirty[1] = 0
   return into
+}
+
+/**
+ * Rewrites the segments of `entry` — one piece of them, `lines` or `points` — in place in `into`,
+ * at the instance its last whole packing put them at, with the count it was packed with: the range
+ * marked `dirty`, what an upload sends alone, never the layer whole.
+ */
+export function repackGuide(into: GuidePacking, entry: GuideEntry) {
+  const from = entry.at!,
+    to = packSegments(entry.matrix, entry.pieces[0]!, into, from)
+  into.dirty[0] = Math.min(into.dirty[0], from)
+  into.dirty[1] = Math.max(into.dirty[1], to)
+}
+
+/** A group's packing that holds nothing: what a camera with no guide of its own reads. */
+const NONE = createGuidePacking()
+
+/**
+ * `group`'s packing (`GuidePacking`), made at its first read, packed again only when the group
+ * changed since (`GuideGroup.stamp`): whole where its shapes changed (`GuideGroup.shaped`), else
+ * only the guides rewritten in place since (`GuideGroup.patched`, `repackGuide`). `NONE` for no
+ * group.
+ */
+export function packGroup(group: GuideGroup | undefined) {
+  if (!group) return NONE
+  const packing = (group.packing ??= createGuidePacking())
+  if (packing.stamp === group.stamp) return packing
+  if (packing.shaped !== group.shaped) packGuides(group.entries, packing)
+  else for (const entry of group.patched) repackGuide(packing, entry)
+  group.patched.clear()
+  packing.shaped = group.shaped
+  packing.stamp = group.stamp
+  return packing
 }

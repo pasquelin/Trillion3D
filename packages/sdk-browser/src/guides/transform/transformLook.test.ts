@@ -12,6 +12,11 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { fixtureDrag } from '../../camera/controls/controls.fixture.ts'
 import { buildTransformHandles, type TransformStyle } from './transformHandles.ts'
 import { hover, near, rig, unit } from './transform.fixture.ts'
+import { families } from '../../session/host/families.ts'
+import { GUIDE_INSTANCE_FLOATS } from '../guidePack.ts'
+// The packing a pass uploads is the guides' code, a family on demand (`packGroup`): loaded as a
+// frame that shows a guide loads it.
+await families.guides.load()
 
 test('the plane squares and the centre at the opacity asked: blended, opaque again while lit', () => {
   const { surface, camera, gizmo, guides } = rig(
@@ -43,7 +48,7 @@ test('shafts drawn as lines as wide as asked, taken as wide as they are drawn', 
   assert.equal(xArrow().primitive, 'lineSegments', 'a line, not a cylinder')
   const packed = guides.pack(true, camera)
   assert.equal(packed.count, 3, 'one segment a shaft')
-  assert.equal(packed.data[7], 1.5, 'its width in CSS pixels')
+  assert.equal(packed.data[GUIDE_INSTANCE_FLOATS - 1], 1.5, 'its width in CSS pixels')
   // On the x shaft, 2 px above its line: taken.
   fixtureDrag(surface, 40, 0, { clientX: 243, clientY: 198 })
   assert.ok(near(box.position.x, 40 * unit), `${box.position.x}`)

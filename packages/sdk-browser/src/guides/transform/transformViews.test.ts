@@ -10,6 +10,10 @@ import { createGuideSet } from '../guideSet.ts'
 import { createTransformControls, type TransformHost } from './transform.ts'
 import { colourOf, hover, unit } from './transform.fixture.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { families } from '../../session/host/families.ts'
+// The packing a pass uploads is the guides' code, a family on demand (`packGroup`): loaded as a
+// frame that shows a guide loads it.
+await families.guides.load()
 
 /** A 400 px canvas, a 50° camera ten units in front of the origin, and a control whose host's
  *  camera and viewport the test reads through `looking` and `viewport`. */

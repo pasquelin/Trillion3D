@@ -14,7 +14,9 @@ import {
   sequentialEntries,
 } from '../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
-import { heldBuffers } from '../gpu/core/heldBuffers.ts'
+import { budgetRefused, ledgerTentative } from '../gpu/core/deviceLedger.ts'
+import { retire } from '../gpu/core/frameRetire.ts'
+import { grownLength } from '../../../math/src/sequence/resized.ts'
 import { preparedPipelines } from '../gpu/core/preparedPipelines.ts'
 import { releaseSized, sizedTexture, type SizedTexture } from '../gpu/core/sizedTexture.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
@@ -23,7 +25,8 @@ import { DEPTH_CLEAR } from '../camera/depthConvention.ts'
 const STRIDE = GUIDE_INSTANCE_FLOATS * 4,
   CORNER_STRIDE = GUIDE_CORNER_FLOATS * 4
 
-/** The vertex layouts: a segment an instance, a face's corner a vertex. */
+/** The vertex layouts: a segment an instance — its ends, the colour of each, its width —, a face's
+ *  corner a vertex. */
 const SEGMENTS: GPUVertexBufferLayout = {
   arrayStride: STRIDE,
   stepMode: 'instance',
@@ -31,7 +34,8 @@ const SEGMENTS: GPUVertexBufferLayout = {
     { shaderLocation: 0, offset: 0, format: 'float32x3' },
     { shaderLocation: 1, offset: 12, format: 'float32x3' },
     { shaderLocation: 2, offset: 24, format: 'unorm8x4' },
-    { shaderLocation: 3, offset: 28, format: 'float32' },
+    { shaderLocation: 4, offset: 28, format: 'unorm8x4' },
+    { shaderLocation: 3, offset: 32, format: 'float32' },
   ],
 }
 const CORNERS: GPUVertexBufferLayout = {
@@ -134,26 +138,93 @@ const FRONT: GPURenderPassDescriptor = {
   depthStencilAttachment: frontDepth,
 }
 
-/** A packing's instances and corners, each grown by the engine's rule, the outgrown one retired,
- *  and uploaded only when it was packed anew (`GuidePacking.stamp`). */
-function packingVertices(device: GPUDevice, label: string) {
+/** What a packing's buffers hold, as its last whole upload left them: what is drawn. */
+type Held = Pick<GuidePacking, 'count' | 'corners' | 'opaque' | 'anchor'>
+/** Buffers that hold nothing. */
+const EMPTY: Held = { count: 0, corners: 0, opaque: 0, anchor: new Float64Array(3) }
+
+/** A vertex buffer of `bytes` at least in place of `held`: `held` itself when it holds them, else
+ *  one made at the engine's grown size (`grownLength`), tentatively on the device's ledger — refused,
+ *  it throws and nothing is made (`ledgerTentative`). */
+const madeFor = (device: GPUDevice, held: GPUBuffer | undefined, bytes: number, label: string) =>
+  !bytes || (held && held.size >= bytes)
+    ? held
+    : ledgerTentative(device, () =>
+        device.createBuffer({
+          label,
+          size: grownLength(held?.size ?? 0, bytes),
+          usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        }),
+      )
+
+/**
+ * A packing's instances and corners, uploaded only when it changed (`GuidePacking.stamp`): whole
+ * when it was packed whole since, else only the instances rewritten in place (`GuidePacking.dirty`).
+ * Each buffer is grown by the engine's rule, the two made before either outgrown one is retired:
+ * the memory budget refusing one, neither changes, the packing keeps drawing what it held (`held`),
+ * `refused` is told the reason once until one grows again, and the next image asks again.
+ */
+function packingVertices(device: GPUDevice, label: string, refused: (reason: string) => void) {
   let instances: GPUBuffer | undefined,
     corners: GPUBuffer | undefined,
-    uploaded = -1
-  const held = heldBuffers()
-  const usage = GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+    uploaded = -1,
+    packs = -1,
+    told = false
+  const held: Held = { count: 0, corners: 0, opaque: 0, anchor: new Float64Array(3) }
+  /** Both buffers grown to hold `packed`; refused, it throws and neither changed. */
+  const room = (packed: GuidePacking) => {
+    const nextInstances = madeFor(device, instances, packed.count * STRIDE, label)
+    let nextCorners: GPUBuffer | undefined
+    try {
+      nextCorners = madeFor(device, corners, packed.corners * CORNER_STRIDE, `${label} faces`)
+    } catch (error) {
+      if (nextInstances !== instances) nextInstances?.destroy()
+      throw error
+    }
+    if (instances && nextInstances !== instances) retire(device, instances)
+    if (corners && nextCorners !== corners) retire(device, corners)
+    instances = nextInstances
+    corners = nextCorners
+  }
+  /** `packed` uploaded whole into buffers grown for it; false where the budget refused them. */
+  const whole = (packed: GuidePacking) => {
+    try {
+      room(packed)
+    } catch (error) {
+      if (!budgetRefused(error)) throw error
+      if (!told) refused(`the memory budget refused the ${error.requested} bytes of ${label}`)
+      told = true
+      return false
+    }
+    told = false
+    if (packed.count)
+      device.queue.writeBuffer(instances!, 0, packed.data, 0, packed.count * GUIDE_INSTANCE_FLOATS)
+    if (packed.corners)
+      device.queue.writeBuffer(corners!, 0, packed.faces, 0, packed.corners * GUIDE_CORNER_FLOATS)
+    held.count = packed.count
+    held.corners = packed.corners
+    held.opaque = packed.opaque
+    held.anchor.set(packed.anchor)
+    packs = packed.packs
+    return true
+  }
   return {
-    upload(packed: GuidePacking) {
-      if (uploaded === packed.stamp) return
-      if (packed.count) {
-        instances = held.grow(device, label, packed.count * STRIDE, usage)
-        device.queue.writeBuffer(instances, 0, packed.data, 0, packed.count * GUIDE_INSTANCE_FLOATS)
-      }
-      if (packed.corners) {
-        corners = held.grow(device, `${label} faces`, packed.corners * CORNER_STRIDE, usage)
-        device.queue.writeBuffer(corners, 0, packed.faces, 0, packed.corners * GUIDE_CORNER_FLOATS)
-      }
+    /** `packed` uploaded, whole or by the instances rewritten in place: what the buffers hold. */
+    upload(packed: GuidePacking): Held {
+      if (uploaded === packed.stamp) return held
+      const [from, to] = packed.dirty
+      if (packs !== packed.packs) {
+        if (!whole(packed)) return held
+      } else if (to > from)
+        device.queue.writeBuffer(
+          instances!,
+          from * STRIDE,
+          packed.data,
+          from * GUIDE_INSTANCE_FLOATS,
+          (to - from) * GUIDE_INSTANCE_FLOATS,
+        )
       uploaded = packed.stamp
+      return held
     },
     get instances() {
       return instances!
@@ -162,10 +233,11 @@ function packingVertices(device: GPUDevice, label: string) {
       return corners!
     },
     drop() {
-      held.drop(device, label)
-      held.drop(device, `${label} faces`)
+      instances?.destroy()
+      corners?.destroy()
       instances = corners = undefined
-      uploaded = -1
+      uploaded = packs = -1
+      held.count = held.corners = held.opaque = 0
     },
   }
 }
@@ -187,13 +259,13 @@ type ViewOf = {
   scene: ArrayLike<number> | undefined
 }
 
-/** `packed`'s segments and opaque faces, or its translucent faces (`blended`), from `vertices`
- *  with `group` bound, over `pass`'s target. */
+/** The segments and opaque faces `vertices` hold (`packed`), or their translucent faces
+ *  (`blended`), with `group` bound, over `pass`'s target. */
 function drawPacking(
   pass: GPURenderPassEncoder,
   group: GPUBindGroup,
   vertices: ReturnType<typeof packingVertices>,
-  packed: GuidePacking,
+  packed: Held,
   drawn: Programs,
   blended: boolean,
 ) {
@@ -221,29 +293,38 @@ function drawPacking(
  * One packing's buffers — its uniform (the view, at its own anchor), its instances and corners
  * (`packingVertices`), and the group binding the uniform and the scene depth.
  */
-function createPackingBuffers(device: GPUDevice, layout: GPUBindGroupLayout, label: string) {
+function createPackingBuffers(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  label: string,
+  refused: (reason: string) => void,
+) {
   let uniform: GPUBuffer | undefined, group: GPUBindGroup | undefined
   const view = new Float32Array(GUIDE_UNIFORM_FLOATS)
   /** The group binds the uniform and the depth target, made again when one moved — a resize gives
    *  the depth a new view (`createWebgpuBindIdentity`). */
   const bound = createWebgpuBindIdentity()
-  const vertices = packingVertices(device, label)
+  const vertices = packingVertices(device, label, refused)
   return {
-    /** The uniform made at the first image, the vertices uploaded, the group bound to `depth`,
-     *  the view written (`writeGuideView`) at the packing's anchor. */
-    prepare(packed: GuidePacking, depth: GPUTextureView, of: ViewOf) {
+    /** The uniform made at the first image, then the packing's vertices uploaded: what its
+     *  buffers hold (`packingVertices`). */
+    upload(packed: GuidePacking) {
       uniform ??= device.createBuffer({
         label,
         size: GUIDE_UNIFORM_FLOATS * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       })
-      vertices.upload(packed)
-      bound.next[0] = uniform
+      return vertices.upload(packed)
+    },
+    /** The group bound to `depth`, the view written (`writeGuideView`) at the anchor of what the
+     *  buffers hold (`packed`), after an upload. */
+    prepare(packed: Held, depth: GPUTextureView, of: ViewOf) {
+      bound.next[0] = uniform!
       bound.next[1] = depth
       if (bound.moved())
         group = device.createBindGroup({
           layout,
-          entries: sequentialEntries([{ buffer: uniform }, depth]),
+          entries: sequentialEntries([{ buffer: uniform! }, depth]),
         })
       const [width, height] = of.size
       writeGuideView(
@@ -256,10 +337,10 @@ function createPackingBuffers(device: GPUDevice, layout: GPUBindGroupLayout, lab
         of.jitter,
         of.scene,
       )
-      device.queue.writeBuffer(uniform, 0, view)
+      device.queue.writeBuffer(uniform!, 0, view)
     },
     /** Its segments and opaque faces, or its translucent faces (`blended`), over the pass's target. */
-    draw: (pass: GPURenderPassEncoder, packed: GuidePacking, drawn: Programs, blended: boolean) =>
+    draw: (pass: GPURenderPassEncoder, packed: Held, drawn: Programs, blended: boolean) =>
       drawPacking(pass, group!, vertices, packed, drawn, blended),
     dispose() {
       uniform?.destroy()
@@ -273,14 +354,14 @@ type PackingBuffers = ReturnType<typeof createPackingBuffers>
 /** The scene's layer then the foreground's; the opaque parts then the translucent faces. */
 const BOTH = [false, true] as const
 
-/** Whether a packing holds anything to draw. */
-const drawsAny = (packed: GuidePacking) => packed.count + packed.corners > 0
+/** Whether a packing, or what its buffers hold, has anything to draw. */
+const drawsAny = (packed: Held) => packed.count + packed.corners > 0
 
-/** The programs a layer of `shared` and `own` draws with, in the foreground or not: none while one
- *  compiles, the layer then left to a later image. */
+/** The programs a layer draws with what the buffers of `shared` and `own` hold, in the foreground
+ *  or not: none while one compiles, the layer then left to a later image. */
 function programsOf(
   programs: ReturnType<typeof createGuidePrograms>,
-  [shared, own]: readonly GuidePacking[],
+  [shared, own]: readonly Held[],
   front: boolean,
   into: Programs,
 ) {
@@ -320,11 +401,16 @@ function writeView(
 
 /** Each packing's buffers, made at its first image and dropped once it draws nothing, and its
  *  layers drawn from them. */
-function createPackings(device: GPUDevice, layout: GPUBindGroupLayout) {
+function createPackings(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  refused: (reason: string) => void,
+) {
   const buffers = new Map<GuidePacking, PackingBuffers>()
   const buffersOf = (packed: GuidePacking) => {
     let made = buffers.get(packed)
-    if (!made) buffers.set(packed, (made = createPackingBuffers(device, layout, GUIDE_PASS)))
+    if (!made)
+      buffers.set(packed, (made = createPackingBuffers(device, layout, GUIDE_PASS, refused)))
     return made
   }
   return {
@@ -332,20 +418,26 @@ function createPackings(device: GPUDevice, layout: GPUBindGroupLayout) {
       buffers.get(packed)?.dispose()
       buffers.delete(packed)
     },
-    /** One layer of `packs` drawn in a pass of its own over the target: the scene's, or the
-     *  foreground's on its own depth `front`; the opaque parts first, the translucent after. */
+    /** `packed` uploaded where it draws anything or has buffers: what they hold now. */
+    upload: (packed: GuidePacking) =>
+      drawsAny(packed) || buffers.has(packed) ? buffersOf(packed).upload(packed) : EMPTY,
+    /** One layer of `packs` drawn in a pass of its own over the target, as their buffers hold them
+     *  (`held`): the scene's, or the foreground's on its own depth `front`; the opaque parts first,
+     *  the translucent after. */
     drawLayer(
       encoder: GPUCommandEncoder,
       packs: readonly GuidePacking[],
+      held: readonly Held[],
       [depth, of, drawn]: readonly [GPUTextureView, ViewOf, Programs],
       front: SizedTexture | undefined,
     ) {
-      for (const packed of packs) if (drawsAny(packed)) buffersOf(packed).prepare(packed, depth, of)
+      for (let k = 0; k < packs.length; k++)
+        if (drawsAny(held[k]!)) buffersOf(packs[k]!).prepare(held[k]!, depth, of)
       if (front) frontDepth.view = front.view
       const pass = encoder.beginRenderPass(front ? FRONT : GUIDE)
       for (const blended of BOTH)
-        for (const packed of packs)
-          if (drawsAny(packed)) buffers.get(packed)!.draw(pass, packed, drawn, blended)
+        for (let k = 0; k < packs.length; k++)
+          if (drawsAny(held[k]!)) buffers.get(packs[k]!)!.draw(pass, held[k]!, drawn, blended)
       pass.end()
     },
     dispose() {
@@ -406,15 +498,21 @@ const ANY_VIEW: GuideViewer = { camera: undefined, key: {} }
  * parts first, their translucent faces blended after, hidden by the opaque ones in front.
  *
  * Each layer draws every view's guides and those of the camera the view looks through
- * (`GuideViewer`), each packing apart with its own buffers, uploaded only when it was packed anew:
- * the views of one world share the first, and each draws its own beside them. Nothing is allocated
- * per image.
+ * (`GuideViewer`), each packing apart with its own buffers, uploaded only when it changed — the
+ * instances a guide rewrote in place alone where it was not packed whole (`packingVertices`): the
+ * views of one world share the first, and each draws its own beside them. Nothing is allocated per
+ * image. A buffer the memory budget refuses to grow is told to `refused` with the reason, once
+ * until one grows again; its packing keeps drawing what it held.
  */
-export function createWebgpuGuidePass(device: GPUDevice) {
+export function createWebgpuGuidePass(
+  device: GPUDevice,
+  refused: (reason: string) => void = () => {},
+) {
   const programs = createGuidePrograms(device)
-  const packings = createPackings(device, programs.layout),
+  const packings = createPackings(device, programs.layout, refused),
     fronts = createFrontDepths(device)
   const packs: GuidePacking[] = [],
+    held: Held[] = [],
     drawn: Programs = { segments: null, faces: null, blended: null }
   const of = viewOf()
   /** What a layer is drawn with: the scene depth, the view, the programs; held, never made again. */
@@ -450,12 +548,14 @@ export function createWebgpuGuidePass(device: GPUDevice) {
         packs[1] = viewer.camera ? guides.pack(front, viewer.camera) : NOTHING
         // A camera's guides gone: their buffers with them.
         if (!drawsAny(packs[1])) packings.drop(packs[1]!)
-        const shows = drawsAny(packs[0]) || drawsAny(packs[1])
-        const ready = shows && programsOf(programs, packs, front, drawn)
+        held[0] = packings.upload(packs[0])
+        held[1] = packings.upload(packs[1])
+        const shows = drawsAny(held[0]) || drawsAny(held[1])
+        const ready = shows && programsOf(programs, held, front, drawn)
         // The foreground's depth while it shows, released once it shows none.
         const own = front ? fronts.of(viewer.key, size, shows) : undefined
         if (!ready || (front && !own)) continue
-        packings.drawLayer(encoder, packs, reads, own)
+        packings.drawLayer(encoder, packs, held, reads, own)
         encoded = true
       }
       return encoded
