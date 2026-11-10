@@ -113,7 +113,7 @@ function taaConverging(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * The index in `EVERY_IMAGE_TERMS` of the first term the hold asks (`FrameHold.terms`: every one,
+ * The index in `EVERY_IMAGE_TERMS` of the first term the hold asks (`HoldAsks.terms`: every one,
  * those not owed to a clock alone while the world's clock stands) that draws a quiet view again all
  * the same (a temporal pass that runs until its history is whole, the frame-difference view, which
  * compares each image with the one before, and the rest), -1 none. The hold reads it every frame,
@@ -122,7 +122,7 @@ function taaConverging(rt: WebgpuPagesRuntime) {
 export function drawsEveryImage(rt: WebgpuPagesRuntime) {
   const own = ownTerm(rt.views.active.overrides)
   if (own >= 0) return TERMS[own]!(rt) ? own : -1
-  for (const at of rt.run.gate.hold.terms) if (TERMS[at]!(rt)) return at
+  for (const at of rt.run.gate.hold.asks.terms) if (TERMS[at]!(rt)) return at
   return -1
 }
 

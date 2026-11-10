@@ -123,15 +123,21 @@ const meterInput = {} as MeterInput
  *  else from the image clock. */
 const clockOf = (rt: WebgpuPagesRuntime) => rt.run.graphClocks.time
 
-/** Whether the view's exposure is still moving toward what its image asks, or its settings have
- *  changed since the last image, so a view that rests is drawn again
- *  (`../../frame/loop/unsettled.ts`). A view with no meter has none to wait for, nor a view that
- *  shows raw values or is not lit, which `encodeExposure` does not meter: a setting changed there
- *  would stay changed. */
-export function exposureMoving(rt: WebgpuPagesRuntime) {
-  const meter = rt.gpu.exposure
-  if (!meter || !wantsContractLighting(rt) || showsRaw(rt.run.diagnostic)) return false
-  return meter.moving || meter.changed(exposureSettings(rt), exposureCurvesOf(rt), meterMaskOf(rt))
+/** The view's meter where `encodeExposure` meters its image: none for a view with no meter, nor
+ *  for one that shows raw values or is not lit — a setting changed there would stay changed. */
+const meteredBy = (rt: WebgpuPagesRuntime) =>
+  wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic) ? rt.gpu.exposure : undefined
+
+/** Whether the view's exposure is still adapting toward what its image asks, on the world's
+ *  seconds, so a view that rests is drawn again (`../../frame/loop/unsettled.ts`): what a clock
+ *  that stands never moves on. */
+export const exposureAdapting = (rt: WebgpuPagesRuntime) => !!meteredBy(rt)?.moving
+
+/** Whether the exposure's settings, curve or mask have changed since the last image: the view is
+ *  drawn again to show them. */
+export function exposureChanged(rt: WebgpuPagesRuntime) {
+  const meter = meteredBy(rt)
+  return !!meter?.changed(exposureSettings(rt), exposureCurvesOf(rt), meterMaskOf(rt))
 }
 
 /**

@@ -2,7 +2,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createLentJitter } from '../backend/state/viewOverrides.ts'
 import { setMainRenderScale } from '../backend/state/renderScale.ts'
 import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
-import { ALL_TERMS, STANDING_TERMS } from '../../diagnostic/why/names.ts'
+import { ALL_ASKS, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -13,11 +13,13 @@ export interface SampleOffset {
 /**
  * The engine's side of a reference capture on the main view (`referenceCapture.ts`), from `standReference` to its
  * `release`. The world's clock stands meanwhile, as the capture takes no step of the world: the hold asks only the
- * every-image terms not owed to a clock alone (`STANDING_TERMS`), since none of the others changes the image.
+ * every-image terms and the unsettled work not owed to a clock alone (`STANDING_ASKS`), since none of the others
+ * changes the image.
  */
 export interface ReferenceStand {
   /** Before a frame of the hold: the exposure jumps to its target at the next image drawn, as at a view cut — the
-   *  meter's own jump, which no world's seconds are needed for (`ExposureMeter.jumpNext`). */
+   *  meter's own jump, which no world's seconds are needed for (`ExposureMeter.jumpNext`); its adaptation, which the
+   *  standing clock never moves on, is asked of no image (`STANDING_ASKS`). */
   settleExposure(): void
   /** After the hold: the exposure it settled is kept for every sample, and the main view's draws are forced
    *  (`WebgpuTimingState.forced`): each frame draws a new image of the still view, the noise's clock one image on,
@@ -45,7 +47,7 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
   const overrides = main.overrides,
     jitter = createLentJitter()
   main.overrides = { ...overrides, jitter }
-  rt.run.gate.hold.terms = STANDING_TERMS
+  rt.run.gate.hold.asks = STANDING_ASKS
   let releaseForced: (() => void) | undefined
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
@@ -61,7 +63,7 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
       jitter.grid[1] = rt.gpu.targetSize[1]
     },
     release() {
-      rt.run.gate.hold.terms = ALL_TERMS
+      rt.run.gate.hold.asks = ALL_ASKS
       main.overrides = overrides
       releaseForced?.()
     },
