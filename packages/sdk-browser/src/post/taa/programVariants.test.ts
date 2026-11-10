@@ -140,8 +140,7 @@ test('the wave program gathers the half-size image through the subgroup, the pla
 // The shading rejection's network shuffles across a subgroup of the tile's width and keeps only each
 // subgroup's first and last rows in workgroup memory; any other subgroup runs the plain network.
 test('the shading rejection runs as a wave only where the subgroup is the tile’s width', () => {
-  const text = (wave?: Wave) =>
-    rejectShadingShader('rgba8unorm', 'rgba16float', false, 'buffer', 'buffer', wave)
+  const text = (wave?: Wave) => rejectShadingShader('rgba8unorm', false, wave)
   const plain = text()
   assert.doesNotMatch(plain, /subgroup/)
   assert.equal(text({ lanes: 16, pinned: true }), plain, 'a subgroup of another size')

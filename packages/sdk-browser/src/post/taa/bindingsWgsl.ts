@@ -18,6 +18,7 @@ export const TAA_BINDINGS = {
   vectors: 4,
   antiAliasing: 5,
   view: 6,
+  reprojected: 7,
   validityHistory: 8,
   ...layer.LAYER_BINDINGS,
   historyResurrected: 14,
@@ -44,13 +45,15 @@ export interface UpdateShape {
  *  A `filtered` one binds the layers'; one that writes the half-size image binds it. */
 export function createTaaLayout(device: GPUDevice, shape: UpdateShape) {
   const entries: GPUBindGroupLayoutEntry[] = [
-    // The scene colour the shading rejection wrote, in the history's colour format
-    // (`sceneColorWgsl`, `rejectionWgsl.ts`).
+    // The scene colour the reprojection wrote, in the history's colour format
+    // (`sceneColorWgsl`, `reprojectWgsl.ts`).
     computeBufferEntry(TAA_BINDINGS.sceneColor, 'read-only-storage'),
     computeTextureEntry(TAA_BINDINGS.history, 'float'),
     computeSamplerEntry(TAA_BINDINGS.historySampler, 'filtering'),
     // The shading rejection of each render texel (`rejectionWgsl.ts`).
     computeTextureEntry(TAA_BINDINGS.rejection, 'float'),
+    // The reprojection's word of each render texel (`reprojectWgsl.ts`): whether it restarts.
+    computeTextureEntry(TAA_BINDINGS.reprojected, 'uint'),
     // The reprojection vector of each render texel, hole-filled (`reprojectWgsl.ts`).
     computeTextureEntry(TAA_BINDINGS.vectors, 'uint'),
     // The spatial anti-aliaser's offset and noise filtering (`spatialAntiAliasingWgsl.ts`).
@@ -203,6 +206,7 @@ export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'ha
 @group(0) @binding(${TAA_BINDINGS.history}) var history:texture_2d<f32>;
 @group(0) @binding(${TAA_BINDINGS.historySampler}) var historySampler:sampler;
 @group(0) @binding(${TAA_BINDINGS.rejection}) var rejection:texture_2d<f32>;
+@group(0) @binding(${TAA_BINDINGS.reprojected}) var reprojected:texture_2d<u32>;
 @group(0) @binding(${TAA_BINDINGS.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${TAA_BINDINGS.antiAliasing}) var antiAliasing:texture_2d<u32>;
 @group(0) @binding(${TAA_BINDINGS.view}) var<uniform> view:TaaView;
