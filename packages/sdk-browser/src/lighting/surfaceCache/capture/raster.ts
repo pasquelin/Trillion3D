@@ -1,5 +1,6 @@
 import type { CapturePage } from '../../../../../sdk-core/src/lighting/surfaceCache/captures.ts'
 import type { CardView } from '../../../../../sdk-core/src/lighting/surfaceCache/cardViews.ts'
+import type { JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 
 /**
  * THE SEAM BETWEEN THE SURFACE CACHE AND THE RASTER OF THE CARDS' VIEWS (`cardRaster.ts`). The surface
@@ -51,7 +52,7 @@ export interface CardImage {
 }
 
 /** A raster of the cards' views. */
-export interface CardRaster {
+export interface CardRaster extends JoinedObject {
   /** Whether what it drew lacked clusters it asked the streaming for: what the cards show is about to change. */
   asking(): boolean
   /** Whether the mesh of `placement` can be drawn now: the cut holds it, the raster is compiled. A

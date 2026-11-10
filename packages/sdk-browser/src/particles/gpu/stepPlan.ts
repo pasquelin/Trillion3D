@@ -3,6 +3,7 @@
 // written into the next slot of the image's step slots, the pool listed for the image's pass, and
 // its count asked where the page reads it.
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { particleGroups } from './particlesWgsl.ts'
 import { emptyWindow, uncounted } from './poolBuffers.ts'
 import { writeStepWords, type PoolSight } from './stepWords.ts'
@@ -33,7 +34,7 @@ export type SeenView = {
  *  image's depth is another view; none while the image has none. */
 export function sceneDepth(device: GPUDevice, layout: GPUBindGroupLayout) {
   let seen: SeenView | undefined, held: GPUTextureView | undefined, made: GPUBindGroup | undefined
-  return {
+  return joined({
     see(next: SeenView | undefined) {
       seen = next
     },
@@ -56,7 +57,7 @@ export function sceneDepth(device: GPUDevice, layout: GPUBindGroupLayout) {
       }
       return made
     },
-  }
+  })
 }
 
 /** What plans the steps: the step's buffers (their device and slots among them), its pipelines,
