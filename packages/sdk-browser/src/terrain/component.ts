@@ -1,0 +1,203 @@
+import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
+import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts'
+import { Box3 } from '../../../sdk-core/src/world/math/box3.ts'
+import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
+import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
+import type { Material } from '../../../sdk-core/src/world/material/material.ts'
+import {
+  collapseSide,
+  levelIndices,
+  levelLists,
+  levelPlace,
+  type LevelLists,
+  type LevelPlace,
+} from './levelMesh.ts'
+import { samplePosition, type TerrainSamples } from './samples.ts'
+import { levelErrors, remeasure, type LevelErrors } from './levelErrors.ts'
+
+/** A side's edge drawn at the level's own grid: nothing collapsed. */
+const OWN = -1
+
+/**
+ * One level of a loaded component, kept: its lists, worn as a dynamic geometry (its vertices
+ * written in place, `../session/world/dynamic/dynamic.ts`) by a hidden keeper mesh — the
+ * resource stays cut and resident while kept, so the component switches to it with no cut — and
+ * by the component's drawn mesh while it draws it. `edges` is the level each side is collapsed to
+ * now (`OWN` for none).
+ */
+export type KeptLevel = {
+  readonly level: number
+  readonly place: LevelPlace
+  readonly lists: LevelLists
+  readonly geometry: Geometry
+  readonly keeper: Mesh
+  readonly edges: Int8Array
+}
+
+/**
+ * A component a terrain holds: its box and its levels' errors, its drawn mesh, the level it wears
+ * (`level`) and, while the world has not handed it over to it yet, the one it may still draw
+ * (`previous`, -1 once drawn as worn). Its kept levels run from the one finer than it wears — so a
+ * nearer eye finds it cut — to the coarsest.
+ */
+export type HeldComponent = {
+  readonly x: number
+  readonly z: number
+  /** Its local box: grown by every write, never shrunk — a nearer eye only asks a finer level. */
+  readonly box: Float64Array
+  readonly measured: LevelErrors
+  /** The samples written since its errors were read, `[x0, z0, x1, z1]`; NaN while none was. */
+  readonly written: Float64Array
+  readonly mesh: Mesh
+  level: number
+  previous: number
+  readonly kept: (KeptLevel | undefined)[]
+}
+
+/** The geometry of `lists`: dynamic, bounded by `box` grown by a quarter of its extent and a metre,
+ *  within which a write of heights is uploaded in place. */
+function levelGeometry(lists: LevelLists, box: Float64Array) {
+  const geometry = new Geometry()
+  geometry.setAttribute('position', new BufferAttribute(lists.positions, 3))
+  geometry.setAttribute('normal', new BufferAttribute(lists.normals, 3))
+  geometry.setAttribute('uv', new BufferAttribute(lists.uvs, 2))
+  geometry.setIndex(new BufferAttribute(lists.indices, 1))
+  geometry.usage = 'dynamic'
+  const grow = 1 + 0.25 * Math.max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
+  geometry.maxBounds = new Box3(
+    new Vector3(box[0] - grow, box[1] - grow, box[2] - grow),
+    new Vector3(box[3] + grow, box[4] + grow, box[5] + grow),
+  )
+  return geometry
+}
+
+const corner = new Float32Array(3)
+
+/** `held`'s box grown by its samples `[x0, z0, x1, z1]`, held to its own. */
+function growBox(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
+  const { grain } = data.grid,
+    box = held.box
+  const i0 = Math.max(region[0], held.x * grain),
+    i1 = Math.min(region[2], (held.x + 1) * grain),
+    j0 = Math.max(region[1], held.z * grain),
+    j1 = Math.min(region[3], (held.z + 1) * grain)
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      samplePosition(data, i, j, corner, 0)
+      for (let k = 0; k < 3; k++) {
+        box[k] = Math.min(box[k], corner[k])
+        box[k + 3] = Math.max(box[k + 3], corner[k])
+      }
+    }
+}
+
+/** Samples `[x0, z0, x1, z1]` of `held` written: its box grown now, its errors read again before
+ *  its next level is chosen (`measureWritten`). */
+export function noteWritten(
+  data: TerrainSamples,
+  held: HeldComponent,
+  region: readonly [number, number, number, number],
+) {
+  growBox(data, held, region)
+  const written = held.written
+  if (Number.isNaN(written[0])) written.set(region)
+  else {
+    written[0] = Math.min(written[0], region[0])
+    written[1] = Math.min(written[1], region[1])
+    written[2] = Math.max(written[2], region[2])
+    written[3] = Math.max(written[3], region[3])
+  }
+}
+
+/** `held`'s errors read again over the samples written since (`remeasure`), when any was. */
+export function measureWritten(data: TerrainSamples, held: HeldComponent) {
+  const written = held.written
+  if (Number.isNaN(written[0])) return
+  remeasure(data, held.x, held.z, held.measured, [written[0], written[1], written[2], written[3]])
+  written.fill(NaN)
+}
+
+/** A component of `data` held, drawn by `mesh` once it wears a level (`wearLevel`). */
+export function holdComponent(data: TerrainSamples, x: number, z: number, mesh: Mesh) {
+  const { grain, levels } = data.grid
+  const held: HeldComponent = {
+    x,
+    z,
+    box: Float64Array.of(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity),
+    measured: levelErrors(data, x, z),
+    written: new Float64Array(4).fill(NaN),
+    mesh,
+    level: -1,
+    previous: -1,
+    kept: new Array<KeptLevel | undefined>(levels),
+  }
+  growBox(data, held, [x * grain, z * grain, (x + 1) * grain, (z + 1) * grain])
+  return held
+}
+
+/** Level `level` of `held` kept: its lists read, a hidden keeper wearing it under `parent`. */
+export function keepLevel(
+  data: TerrainSamples,
+  held: HeldComponent,
+  level: number,
+  material: Material,
+  add: (keeper: Mesh) => void,
+) {
+  const found = held.kept[level]
+  if (found) return found
+  const lists = levelLists(data, held.x, held.z, level)
+  const geometry = levelGeometry(lists, held.box)
+  const keeper = new Mesh(geometry, material)
+  keeper.visible = false
+  keeper.name = `terrain keeper ${held.x},${held.z} level ${level}`
+  add(keeper)
+  const place = levelPlace(data, held.x, held.z, level)
+  const kept: KeptLevel = {
+    level,
+    place,
+    lists,
+    geometry,
+    keeper,
+    edges: new Int8Array(4).fill(OWN),
+  }
+  held.kept[level] = kept
+  return kept
+}
+
+/** Side `side` of `kept` drawn against a neighbour at edge level `edge`: rewritten in place when
+ *  it changed. Whether it was. */
+export function edgeKept(data: TerrainSamples, kept: KeptLevel, side: number, edge: number) {
+  const wanted = edge > kept.level ? edge : OWN
+  if (kept.edges[side] === wanted) return false
+  collapseSide(data, kept.lists, kept.place, side, wanted === OWN ? kept.level : wanted)
+  kept.edges[side] = wanted
+  return true
+}
+
+/** The edge each side of `kept` is drawn at now, written again over its sides: after a write of
+ *  its samples, which `rewriteRegion` wrote at the level's own grid. */
+export function edgesAgain(data: TerrainSamples, kept: KeptLevel) {
+  for (let side = 0; side < 4; side++)
+    if (kept.edges[side] !== OWN) collapseSide(data, kept.lists, kept.place, side, kept.edges[side])
+}
+
+/** `kept`'s triangles read again — holes written —: a new list, which the world cuts anew, the
+ *  level drawn as it was until its new pages are resident. */
+export function holesKept(data: TerrainSamples, kept: KeptLevel) {
+  const indices = levelIndices(data, kept.place)
+  kept.lists.indices = indices
+  kept.geometry.setIndex(new BufferAttribute(indices, 1))
+}
+
+/** `kept`'s lists told written: the world reads them again and uploads what moved. */
+export const touchKept = (kept: KeptLevel) => {
+  kept.geometry.attributes.position.needsUpdate = true
+}
+
+/** Level `level` of `held` let go: its keeper leaves, its resource with the last mesh wearing it. */
+export function dropLevel(held: HeldComponent, level: number) {
+  const kept = held.kept[level]
+  if (!kept) return
+  kept.keeper.removeFromParent()
+  held.kept[level] = undefined
+}

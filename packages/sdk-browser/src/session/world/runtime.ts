@@ -1,4 +1,6 @@
 import { createRequestLoop } from './requestLoop.ts'
+import { drawnFrom } from './drawnFrom.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldContents } from './contents.ts'
 import { createWorldLights } from './lights.ts'
 import { createWorldVolumes } from './volumes.ts'
@@ -80,7 +82,9 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     ...{ contents, lights, invalidate, relight, schedule },
     sky: inputs.modules.scene,
   })
-  return runtimeHandle(parts, reopens, frame, relight)
+  // What the world draws each mesh from now (`drawnFrom.ts`), beside what it reads of its runtime.
+  const drawn = (mesh: Mesh) => drawnFrom(contents.seats, mesh)
+  return Object.assign(runtimeHandle(parts, reopens, frame, relight), { drawnFrom: drawn })
 }
 
 /** The scene's contents, lights, volumes, decals and background, each fed by the one scene. */

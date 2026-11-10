@@ -16,9 +16,11 @@ import '../../../wasm/sdkWasm.fixture.ts'
  *  carried and `boxes` a copy of its pages' boxes; `served` counts its pages,
  *  `placed` the row ranges sent it (`updatePlacements`).
  *  `frame` draws as a host's `render()` does, `loop` as the session's own loop: `beforeFrame`, the
- *  draw, then `afterDraw`, the `onFrame` a world opens its sessions with (`../world.ts`). */
-export function dynamicWorld() {
+ *  draw, then `afterDraw`, the `onFrame` a world opens its sessions with (`../world.ts`).
+ *  `grows`: the stand-in grows a held batch's rows in place, as a WebGPU session does. */
+export function dynamicWorld({ grows = false } = {}) {
   const { session } = sessionStandIn()
+  if (grows) Object.assign(session, { growsInPlace: () => true, growPlacements() {} })
   const rewrites: VertexRange[][] = [],
     reaches: number[] = [],
     boxes: (Float64Array | undefined)[] = [],

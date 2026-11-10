@@ -103,6 +103,9 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## Spline meshes
 [engine/spline-meshes.md](engine/spline-meshes.md)
 
+## Terrain
+[engine/terrain.md](engine/terrain.md)
+
 ## Physics
 [engine/physics.md](engine/physics.md)
 

@@ -1,0 +1,42 @@
+# Terrain
+
+The public side is [SDK.md](../sdk/terrain.md#terrain). The family's files are under
+`packages/sdk-browser/src/terrain/`; `terrainCode.ts` is its chunk's entry (`terrain` in
+`session/host/families.ts`, `scripts/build/bundle-fold.ts`).
+
+**What a component draws.** Each held component keeps a list of its levels (`component.ts`,
+`KeptLevel`): one sample in `2^L` (`levelMesh.ts`), vertices ring first then row by row, every quad
+cut along the same diagonal, a level quad left out when every level-0 quad under it is a hole. Each
+kept level is a dynamic geometry (`usage: 'dynamic'`, `maxBounds` the component's box grown by a
+quarter and a metre: `session/world/dynamic/dynamic.ts`) worn by a hidden keeper mesh, so its
+resource stays cut while kept; the component's drawn mesh wears the level chosen. Kept: from the
+level finer than the one drawn — cut before a nearer eye asks it — to the coarsest, and the one the
+mesh may still draw.
+
+**Choosing a level.** `lod.ts`: the coarsest level whose error (`levelErrors.ts`, kept per level
+quad, measured again over a write's quads alone) times the view's scale (half the drawn height over
+the field's slope, over the world's `pixelError`) is under the distance from the eye to the
+component's box; a coarser level only past 10 % more (`COARSER_MARGIN`). `frame.ts` runs before
+each frame the world draws, from the main view: a still eye and nothing written is one comparison.
+
+**Switching.** The drawn mesh takes the new level's geometry; the world draws the level it wore
+until every page of the new one is resident (`session/world/seats.ts`, `handOver`). Until the world
+draws the mesh from the resource the new level's keeper is drawn from (`session/world/drawnFrom.ts`,
+reached by `session.ts`, `drawnFromIn`), the component may draw either level (`previous`), and no
+other switch starts.
+
+**Stitching.** `switching.ts`, `drawEdges`: each side shared by two held components is drawn at the
+coarsest level either may draw now, both levels of each during a switch. Each of those levels
+collapses its side's inner points onto that level's grid (`collapseSide`, the reference's collapse
+of a finer edge onto a coarser one), with that grid's normals; a component's corners take the
+level-0 normal in every level. Two sides meet bit for bit; the triangles a collapse empties draw
+nothing. Sides are written in place, ring first: a few hundred vertices uploaded.
+
+**Writes.** `edits.ts`: a write of heights or offsets rewrites, in each kept level that reads them —
+a normal reads up to its level's step away —, the vertices over them, then its collapsed sides; the
+world uploads what moved (`dynamicRanges.ts`, `changedRanges`), nothing cut. Holes rebuild the
+kept levels' triangles: a new list the world cuts anew, drawing the old one meanwhile.
+
+**Streaming.** `streaming.ts`: a present component is held while its box, seen from above, lies
+within `loadingRange` of the eye or a source, and let go 10 % past it (`UNLOAD_MARGIN`), as the world
+partition's `hashSet` grids load by a range on the ground. An absent component is let go at once.

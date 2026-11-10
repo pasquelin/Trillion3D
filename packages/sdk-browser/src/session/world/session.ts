@@ -3,6 +3,7 @@ import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import type { World } from './world.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
 import { families } from '../host/families.ts'
 
@@ -12,6 +13,8 @@ type Access = {
   session: () => MeasuredWorld | null
   last: () => FrameMetrics | null
   awaitPages: () => Promise<void>
+  /** The resource a mesh is drawn from now (`drawnFrom.ts`). */
+  drawnFrom?: (mesh: Mesh) => object | undefined
 }
 /** What the world holds for every session it opens (`switches.ts`). */
 type Held = { particles: ParticlePool[] }
@@ -72,6 +75,10 @@ export function attachParticles(world: World, pool: ParticlePool) {
   if (!pools) throw new Error('PARTICLES_ATTACH: no world')
   return attachPool(pools, world, pool)
 }
+
+/** The resource `world` draws `mesh` from now (`drawnFrom.ts`); none for a world that draws
+ *  nothing or a mesh drawn from no row. */
+export const drawnFromIn = (world: object, mesh: Mesh) => worlds.get(world)?.drawnFrom?.(mesh)
 
 /** The metrics of the last frame `world` drew, null before its first. */
 export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
