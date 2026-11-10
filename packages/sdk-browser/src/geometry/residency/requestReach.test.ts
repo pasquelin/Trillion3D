@@ -6,6 +6,7 @@ import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import { ruleDag } from '../cut/cutRule.fixture.ts'
 import { createGroupClosure } from '../cut/groupClosure.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { createPageParents } from '../selection/pageParents.ts'
 import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createUnitParents } from './queueHold.ts'
@@ -16,7 +17,7 @@ import { referenceRequests } from './pageRequests.fixture.ts'
  *  level the cover; the catalogue keys its reads count (`calls`). */
 function world(leaves: number) {
   const dag = ruleDag(leaves)
-  const top = Math.max(...dag.pages.map((page) => page.level))
+  const top = maxOf(dag.pages.map((page) => page.level))
   const records = dag.pages.map(
     (page, rank) =>
       ({
@@ -83,7 +84,7 @@ function reach(leaves: number, spread: number) {
   requests.take([cut])
   // The coarsest level of 64 pages at least; a streaming page well inside it.
   const atLevel = (level: number) => w.records.filter((rec) => rec.level === level)
-  let level = Math.max(...w.records.map((rec) => rec.level ?? 0))
+  let level = maxOf(w.records.map((rec) => rec.level ?? 0))
   while (atLevel(level).length < 64) level--
   const coarse = w.tracking.units.of(w.tracking.keyOf(atLevel(level)[16]))
   const missing = (unit: number) => unit === coarse

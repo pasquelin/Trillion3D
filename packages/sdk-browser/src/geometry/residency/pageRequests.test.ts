@@ -4,6 +4,7 @@ import type { PageRec } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createPageRequests } from './pageRequests.ts'
@@ -140,7 +141,7 @@ test('a request naming pages of two streaming pages gives the second its priorit
   // Every leaf of the second primitive's first placement asked at 10, its two roots at 1000.
   const pages = world.roots[1].pages,
     base = world.placement.baseOfRoot[1],
-    top = Math.max(...pages.map((rec) => rec.level ?? 0)),
+    top = maxOf(pages.map((rec) => rec.level ?? 0)),
     root = pages.findIndex((rec) => rec.level === top)
   assert.equal(pages[root + 1].level, top, 'two roots side by side')
   const leaves = pages.flatMap((rec, at) => (rec.level === 0 ? [base + at] : []))

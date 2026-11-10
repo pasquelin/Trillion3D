@@ -24,6 +24,7 @@ import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { hasPage } from '../rows/page/pageSlots.ts'
 import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { mulberry32, type Random } from '../../../../math/src/sequence/random.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { createUnitParents } from './queueHold.ts'
 
@@ -43,7 +44,7 @@ function unitOf(k: number, level: number, rank: number, top: number) {
 
 export function requestWorld() {
   const dags = [ruleDag(64), ruleDag(40)]
-  const top = dags.map((dag) => Math.max(...dag.pages.map((page) => page.level)))
+  const top = dags.map((dag) => maxOf(dag.pages.map((page) => page.level)))
   const records = dags.map((dag, k) =>
     dag.pages.map(
       (page, rank) =>
