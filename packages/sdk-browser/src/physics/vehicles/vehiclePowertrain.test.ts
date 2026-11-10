@@ -6,7 +6,7 @@ import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleS
 import { driveCar, type VehicleRig } from './vehicles.fixture.ts'
 
 // The engine and gearbox options of a car, set against its machine's own value on the committed
-// module: each test fails if `vehicles.cpp` ignores the option or reads it at another word.
+// module: each test fails if `vehicleSettings.cpp` ignores the option or reads it at another word.
 
 const CAR = VEHICLE_SPECS.car
 /** The car's wheel radius in the rig (`vehicles.fixture.ts`), m. */

@@ -41,7 +41,7 @@ export interface VehicleOptions extends Partial<VehicleSpec> {
   wheels: readonly Object3D[]
 }
 
-/** The options a kind never reads (`vehicles.cpp`), and why: given, they would be ignored. */
+/** The options a kind never reads (`vehicleSettings.cpp`), and why: given, they would be ignored. */
 const IGNORED: Readonly<Record<VehicleKind, Partial<Record<keyof VehicleSpec, string>>>> = {
   car: {
     trackTurn: 'it has no tracks',

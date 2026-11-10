@@ -1,6 +1,7 @@
 /**
- * The vehicles' word layouts, shared with `packages/physics-jolt-wasm/src/vehicles.cpp`; part of
- * `PHYSICS_LAYOUT_VERSION` (`../layout.ts`), which a change here bumps.
+ * The vehicles' word layouts, shared with `packages/physics-jolt-wasm/src/vehicles.cpp` and
+ * `vehicleSettings.cpp`; part of `PHYSICS_LAYOUT_VERSION` (`../layout.ts`), which a change here
+ * bumps.
  */
 
 /** Vehicle kinds of the VEHICLE command, each on the module's `VehicleConstraint` and its controller. */

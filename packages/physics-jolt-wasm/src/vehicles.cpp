@@ -1,18 +1,19 @@
 // The world's vehicles: Jolt's own `VehicleConstraint` on a body, driven by its wheeled, motorcycle
 // or tracked controller — engine, gearbox, differentials, suspension and anti-roll bars are
-// the physics module's, never rewritten. Here only the driver's pedals and wheel become the controller's input,
-// and each step's wheels are written back for the page to draw. Word layouts:
+// the physics module's, never rewritten, set from the page's machine (`vehicleSettings.cpp`). Here
+// only the driver's pedals and wheel become the controller's input, and each step's wheels are
+// written back for the page to draw. Word layouts:
 // `packages/sdk-core/src/physics/vehicle/vehicleLayout.ts` (VEHICLE, UNVEHICLE, DRIVE).
-#include "contacts.h"
+#include "binding.h"
 #include "slotLists.h"
 #include "terrain.h"
+#include "vehicleSettings.h"
 #include "words.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
-#include <Jolt/Physics/Vehicle/MotorcycleController.h>
 #include <Jolt/Physics/Vehicle/TrackedVehicleController.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
@@ -26,20 +27,9 @@ namespace trillion {
 
 namespace {
 
-enum Kind : uint32_t { CAR, MOTORCYCLE, TRACKED };
-enum Role : uint32_t { STEERS = 1, DRIVEN = 2, HANDBRAKE = 4, SPROCKET = 8 };
-/// The engine's objects face −z, up +y: so do its vehicles, in their body's frame.
-const Vec3 FORWARD(0, 0, -1), UP(0, 1, 0), RIGHT(1, 0, 0);
 /// Below this forward speed a vehicle stands still: the brake pedal then backs it up, and a
 /// tracked vehicle steered turns on the spot (m/s; 0.1 and 1).
 constexpr float STOPPED = 0.1f, PIVOT = 1.0f;
-/// A motorcycle's lean controller rights it at a natural frequency and damping
-/// ratio — 5,000 N·m/rad and 1,000 N·m·s on a body of 32 kg·m² about its roll axis — for any
-/// body's roll inertia: rad/s, and a ratio.
-constexpr float LEAN_OMEGA = 12.5f, LEAN_DAMPING = 1.25f;
-/// A track's grip along and across itself on firm ground, and its share of the vehicle's mass,
-/// turning at its sprocket's radius (vehicleSpec.ts TRACKS).
-constexpr float TRACK_GRIP = 1.0f, TRACK_SLIDE = 0.5f, TRACK_MASS = 0.05f;
 /// Writes of a resting vehicle's state before it goes quiet until it moves: the step it fell
 /// asleep measured its wheels before, the next after; the page keeps the last one.
 constexpr uint32_t REST_WRITES = 2;
@@ -64,155 +54,6 @@ std::vector<Vehicle> vehicles;
 SlotLists<uint32_t> onBody;
 /** After a step, the vehicles' state (`VEHICLE_STATE_WORDS`, `WHEEL_STATE_WORDS` per wheel). */
 std::vector<uint32_t> state;
-
-/// The index of the wheel on the other side of `i` nearest along the body, among `wanted`, or -1
-/// when none shares its axle (within its radius).
-int partnerOf(const std::vector<const uint32_t *> &wheels, size_t i, uint32_t wanted) {
-  int best = -1;
-  float x = f32(wheels[i]), z = f32(wheels[i] + 2), gap = f32(wheels[i] + 3);
-  for (size_t j = 0; j < wheels.size(); ++j) {
-    float dz = std::abs(f32(wheels[j] + 2) - z);
-    bool role = !wanted || (uint32_t(f32(wheels[j] + 5)) & wanted);
-    if ((f32(wheels[j]) < 0) != (x < 0) && role && dz < gap) best = int(j), gap = dz;
-  }
-  return best;
-}
-
-/// The engine and gearbox of the spec at `s` (the VEHICLE words after the header), for a body of
-/// `mass` kilograms.
-void powertrainOf(VehicleEngineSettings &engine, VehicleTransmissionSettings &gearbox, const uint32_t *s, float mass) {
-  // The absolute torque, the spec's word before its three shift times (the last words, past the
-  // header's five), where it is given; else per kilogram of the body.
-  float absolute = f32(s + (VEHICLE_WORDS - 5 - 4));
-  engine.mMaxTorque = absolute > 0 ? absolute : f32(s) * mass;
-  // The physics module's default engine is 0.5 kg·m² for 500 N·m; an engine's inertia, and the friction its
-  // damping stands for, grow with its size (vehicleSpec.ts ENGINE).
-  engine.mInertia = 0.5f * engine.mMaxTorque / 500.0f;
-  engine.mMinRPM = f32(s + 1);
-  engine.mMaxRPM = f32(s + 2);
-  engine.mNormalizedTorque.Clear();
-  for (uint32_t p = 0; p < TORQUE_POINTS && f32(s + 3 + 2 * p) >= 0; ++p)
-    engine.mNormalizedTorque.AddPoint(f32(s + 3 + 2 * p), f32(s + 4 + 2 * p));
-  gearbox.mShiftUpRPM = f32(s + 13);
-  gearbox.mShiftDownRPM = f32(s + 14);
-  gearbox.mClutchStrength = f32(s + 15);
-  gearbox.mGearRatios.clear();
-  for (uint32_t g = 0; g < MAX_GEARS && f32(s + 16 + g) > 0; ++g) gearbox.mGearRatios.push_back(f32(s + 16 + g));
-  gearbox.mReverseGearRatios = {-f32(s + 22)};
-  gearbox.mSwitchTime = f32(s + (VEHICLE_WORDS - 5 - 3));
-  gearbox.mClutchReleaseTime = f32(s + (VEHICLE_WORDS - 5 - 2));
-  gearbox.mSwitchLatency = f32(s + (VEHICLE_WORDS - 5 - 1));
-}
-
-/// The settings of a vehicle on `body` from the VEHICLE words at `w`.
-VehicleConstraintSettings settingsOf(const uint32_t *w, const Body &body) {
-  const uint32_t kind = w[2], count = w[4], *s = w + 5;
-  float mass = 1.0f / std::max(body.GetMotionProperties()->GetInverseMass(), 1e-9f);
-  float frequency = f32(s + 24), damping = f32(s + 25), travel = f32(s + 26), antiRoll = f32(s + 27);
-  float maxSteer = f32(s + 28), grip = f32(s + 30), finalDrive = f32(s + 23);
-  float omega = 2 * JPH_PI * frequency, gravity = world().system->GetGravity().Length();
-  // Brakes are sized on Earth, whatever the world's gravity (vehicleSpec.ts BRAKES).
-  float share = mass / float(count), lock = grip * share * STANDARD_GRAVITY;
-  const Mat44 inverse = body.GetMotionProperties()->GetLocalSpaceInverseInertia();
-  VehicleConstraintSettings settings;
-  settings.mUp = UP;
-  settings.mForward = FORWARD;
-  std::vector<const uint32_t *> wheels;
-  std::vector<float> felts;
-  for (uint32_t i = 0; i < count; ++i) {
-    const uint32_t *p = w + VEHICLE_WORDS + i * WHEEL_WORDS;
-    wheels.push_back(p);
-    float radius = f32(p + 3);
-    uint32_t role = uint32_t(f32(p + 5));
-    Ref<WheelSettings> wheel;
-    if (kind == TRACKED) {
-      auto *tv = new WheelSettingsTV;
-      tv->mLongitudinalFriction = TRACK_GRIP, tv->mLateralFriction = TRACK_SLIDE;
-      wheel = tv;
-    }
-    else {
-      auto *wv = new WheelSettingsWV;
-      wv->mMaxSteerAngle = role & STEERS ? maxSteer : 0.0f;
-      wv->mMaxBrakeTorque = lock * radius;
-      wv->mMaxHandBrakeTorque = role & HANDBRAKE ? 2 * lock * radius : 0.0f;
-      wheel = wv;
-    }
-    // Each spring is as stiff as its frequency asks of the body's mass as felt at that wheel,
-    // about the centre of mass; under its share of the weight it sags `share g / (felt (2π f)²)`.
-    // The suspension hangs from one radius above the wheel at full bump, and the wheel rests where
-    // that sag leaves it: the centre the page placed it at. The stiffness and damping are handed
-    // to Jolt as they are: its own frequency mode takes the arm from the body's origin
-    // (`VehicleConstraint.cpp`, `SetupVelocityConstraint`), millimetres off once `lower` moved the
-    // centre of mass between the wheels.
-    Vec3 arm = (vec3(p) - body.GetShape()->GetCenterOfMass()).Cross(-UP);
-    float felt = 1.0f / inverseMassAlong(body, body.GetRotation() * arm);
-    felts.push_back(felt);
-    float sag = share * gravity / (felt * omega * omega);
-    wheel->mSuspensionMinLength = radius;
-    wheel->mSuspensionMaxLength = radius + travel;
-    wheel->mPosition = vec3(p) + UP * std::max(radius, radius + travel - sag);
-    wheel->mSuspensionSpring = SpringSettings(ESpringMode::StiffnessAndDamping, felt * omega * omega,
-                                              2 * felt * damping * omega);
-    wheel->mWheelForward = FORWARD;
-    wheel->mRadius = radius;
-    wheel->mWidth = f32(p + 4);
-    settings.mWheels.push_back(wheel);
-  }
-  if (kind == TRACKED) {
-    auto *tracked = new TrackedVehicleControllerSettings;
-    powertrainOf(tracked->mEngine, tracked->mTransmission, s, mass);
-    for (uint32_t i = 0; i < count; ++i) {
-      VehicleTrackSettings &track = tracked->mTracks[f32(wheels[i]) < 0 ? 0 : 1];
-      track.mWheels.push_back(i);
-      if (uint32_t(f32(wheels[i] + 5)) & SPROCKET) {
-        track.mDrivenWheel = i;
-        track.mDifferentialRatio = finalDrive;
-        track.mMaxBrakeTorque = lock * float(count) / 2 * f32(wheels[i] + 3);
-        track.mInertia = TRACK_MASS * mass * Square(f32(wheels[i] + 3));
-      }
-    }
-    settings.mController = tracked;
-    return settings;
-  }
-  auto *wheeled = kind == MOTORCYCLE ? new MotorcycleControllerSettings : new WheeledVehicleControllerSettings;
-  if (kind == MOTORCYCLE) {
-    auto *bike = static_cast<MotorcycleControllerSettings *>(wheeled);
-    float roll = 1.0f / std::max(FORWARD.Dot(inverse.Multiply3x3(FORWARD)), 1e-9f);
-    bike->mMaxLeanAngle = f32(s + 32);
-    bike->mLeanSpringConstant = roll * LEAN_OMEGA * LEAN_OMEGA;
-    bike->mLeanSpringDamping = 2 * LEAN_DAMPING * LEAN_OMEGA * roll;
-  }
-  powertrainOf(wheeled->mEngine, wheeled->mTransmission, s, mass);
-  // One differential per driven axle, left and right; a wheel alone (a motorcycle's) drives by
-  // itself. Each axle takes an even share of the engine's torque.
-  for (uint32_t i = 0; i < count; ++i) {
-    int j = partnerOf(wheels, i, 0);
-    if (antiRoll > 0 && f32(wheels[i]) < 0 && j >= 0) {
-      VehicleAntiRollBar bar;
-      bar.mLeftWheel = int(i), bar.mRightWheel = j;
-      // Jolt adds a bar's `stiffness × travel × dt` to its wheels' suspension constraint as a
-      // velocity bias, which the soft spring turns into an impulse through its effective mass
-      // `1 / (1 / felt + softness)`, softness `1 / (dt (c + dt k))` (`SpringPart.h`), dt the
-      // page's fixed step, the only one a vehicle is driven by: the stiffness handed to Jolt is the
-      // bar's over that mass, so that the bar pushes with its own N/m at any mass.
-      float felt = (felts[i] + felts[j]) / 2, dt = world().fixedStep;
-      float softness = 1 / (felt * dt * (2 * damping * omega + dt * omega * omega));
-      bar.mStiffness = antiRoll * felt * omega * omega * (1 / felt + softness);
-      settings.mAntiRollBars.push_back(bar);
-    }
-    if (!(uint32_t(f32(wheels[i] + 5)) & DRIVEN)) continue;
-    int k = partnerOf(wheels, i, DRIVEN);
-    if (k >= 0 && f32(wheels[i]) >= 0) continue;  // the pair is made from its left wheel
-    VehicleDifferentialSettings differential;
-    differential.mLeftWheel = f32(wheels[i]) < 0 ? int(i) : -1;
-    differential.mRightWheel = f32(wheels[i]) < 0 ? k : int(i);
-    differential.mDifferentialRatio = finalDrive;
-    wheeled->mDifferentials.push_back(differential);
-  }
-  for (VehicleDifferentialSettings &d : wheeled->mDifferentials) d.mEngineTorqueRatio = 1.0f / float(wheeled->mDifferentials.size());
-  settings.mController = wheeled;
-  return settings;
-}
 
 /// Gives `body` the shape `shape` and the mass properties the body was made with for `mass` (its
 /// mass, that shape's inertia scaled to it: `commands.cpp`), keeping its origin where it is; the
