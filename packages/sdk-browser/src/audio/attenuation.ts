@@ -233,10 +233,6 @@ export function focusFactor(settings: SoundAttenuation | null, azimuth: number) 
   return azimuth >= inner ? 1 : 0
 }
 
-/** `focus` and `nonFocus` mixed by the focus factor. */
-export const focused = (inFocus: number, outOfFocus: number, factor: number) =>
-  inFocus + (outOfFocus - inFocus) * factor
-
 /** The two distances the reverb's share runs between: those the settings name, else the shape's
  *  first extent and that plus the falloff. */
 export function reverbDistances(settings: SoundAttenuation | null) {
