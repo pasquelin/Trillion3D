@@ -11,7 +11,8 @@ import { hitHeight, startModule } from './module.fixture.ts'
 import { body, id } from './records.fixture.ts'
 
 /** A height field of `count` samples a side, 1 m apart, each of `height(i, j)`; each quad of the
- *  body's own material, or a hole where `rank(i, j)` is `HEIGHT_FIELD_HOLE`. */
+ *  body's own material, or of the rank `rank(i, j)` names: 0 that material, `HEIGHT_FIELD_HOLE` a
+ *  hole. */
 export function fieldOf(
   count: number,
   height: (i: number, j: number) => number,

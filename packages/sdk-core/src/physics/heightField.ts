@@ -49,11 +49,11 @@ function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: s
     throw refusal(name, 'has (sampleCount − 1)² quad materials', { quadMaterials: ranks.length })
   if (!(materials >= 1 && materials < HEIGHT_FIELD_HOLE))
     throw refusal(name, `has 1 to ${HEIGHT_FIELD_HOLE - 1} materials`, { materials })
-  const rank = ranks ? firstFailing(ranks, (r) => !isQuadRank(r, materials)) : -1
+  const rank = firstFailing(ranks ?? [], (r) => !isQuadRank(r, materials))
   if (rank >= 0)
     throw refusal(name, `has quad ranks of its ${materials} materials or the hole`, {
       at: rank,
-      rank: ranks![rank],
+      rank: ranks?.[rank],
     })
   if (!(field.quad > 0 && s.x > 0 && s.y > 0 && s.z > 0))
     throw refusal(name, 'has a positive quad and scale', { quad: field.quad, scale: s })
