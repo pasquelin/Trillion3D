@@ -64,6 +64,8 @@ export type BatchState = {
   ranks: WorldRanks
   /** Told, by name, when the session does not take a batch. */
   refused: (what: string, reason: string) => void
+  /** Told when a batch's join settled with meshes waiting in it: a seat pass grows its rows now. */
+  landed: () => void
   /** The batches the session refused and said, until the next opening. */
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */

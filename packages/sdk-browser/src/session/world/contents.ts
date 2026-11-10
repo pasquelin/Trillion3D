@@ -198,6 +198,22 @@ function createModelWatch() {
   return watch
 }
 
+/** The batches of a world's contents, worn as its materials make their surfaces; a join that
+ *  settles with meshes waiting in its batch asks the seat pass that grows its rows (`hooks.wake`). */
+function worldBatches(
+  { poses, materials, ranks }: Pick<ContentsState, 'poses' | 'materials' | 'ranks'>,
+  refused: (what: string, reason: string) => void,
+  hooks: AssemblyHooks,
+) {
+  return createWorldBatches(
+    poses.touchRange,
+    (entry, cut, twoSided) => materials.surfaceOf(entry, cut.drawn, twoSided),
+    ranks,
+    refused,
+    () => hooks.wake?.(true),
+  )
+}
+
 /** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
  *  and joins built over them; its assemblies ask the runtime by `hooks`. */
 function newContentsState(
@@ -219,12 +235,7 @@ function newContentsState(
     write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
   })
-  const batches = createWorldBatches(
-    poses.touchRange,
-    (entry, cut, twoSided) => materials.surfaceOf(entry, cut.drawn, twoSided),
-    ranks,
-    refused,
-  )
+  const batches = worldBatches({ poses, materials, ranks }, refused, hooks)
   const state: ContentsState = {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
     assemblies: createWorldAssemblies({
