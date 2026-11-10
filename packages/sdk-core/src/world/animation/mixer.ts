@@ -323,6 +323,8 @@ export class Mixer {
   /** Its actions, in the order they were made. */ readonly #actions = new Set<Action>()
   /** Its actions by clip, then by instance (`clipAction`): `undefined`, the clip's own. */
   readonly #clips = new Map<Clip, Map<unknown, Action>>()
+  /** Each action's earlier instances, made as a montage played again while it played (`#carryOn`). */
+  readonly #ghosts = new Map<Action, Action[]>()
   /** The properties its actions write, blended each update; `#` keeps the type off the API. */
   readonly #blends = new Blends()
   /** Whether its last update moved nothing, or it plays nothing: a write of an action's time,
@@ -369,16 +371,58 @@ export class Mixer {
    * Plays `clip` once from its start as Unreal plays a montage: in a layer over the base pose
    * (`layer`, its slot), on some bones only (`bones`), fading in (`blendIn`) and, `blendOut`
    * seconds before its end, out again; then it stops (`onFinished`). `action.fadeOut` stops it
-   * early.
+   * early. As Unreal's `Montage_PlayInternal`, it is a new instance: the montages of its layer
+   * blend out over its blend in, one at a time a group (`StopAllMontagesByGroupName`), and what
+   * its action played goes on blending out in an action of its own (`#carryOn`).
    */
   playMontage(clip: Clip, options: MontageOptions = {}): Action {
-    const action = this.clipAction(clip, options).stop()
-    action.layer = options.layer ?? 1
+    const action = this.clipAction(clip, options),
+      layer = options.layer ?? 1,
+      blendIn = options.blendIn ?? 0.25
+    for (const other of this.#actions)
+      if (
+        other.playingNow &&
+        !(other._fadeRate < 0) &&
+        (other === action || (other._blendOut >= 0 && other.layer === layer))
+      )
+        other.fadeOut(blendIn)
+    if (action.playingNow) this.#carryOn(action)
+    action.stop()
+    action.layer = layer
     action.bones = options.bones ?? null
     action.loop = 'once'
     action.timeScale = options.timeScale ?? 1
     action._blendOut = options.blendOut ?? 0.25
-    return action.fadeIn(options.blendIn ?? 0.25)
+    return action.fadeIn(blendIn)
+  }
+  /**
+   * Hands what `action` plays — its clip at its time, its layer, mask, weight and fade — to an
+   * action of its own, which goes on with it as Unreal's earlier montage instance does while
+   * `action` starts anew: a stopped one made before for it, else a new one. The earlier instance
+   * tells nothing: its listeners stay with `action`.
+   */
+  #carryOn(action: Action) {
+    let ghosts = this.#ghosts.get(action)
+    if (!ghosts) this.#ghosts.set(action, (ghosts = []))
+    let ghost = ghosts.find((made) => !made.playingNow)
+    if (!ghost) {
+      ghosts.push((ghost = new Action(this, action.clip)))
+      this.#actions.add(ghost)
+    }
+    ghost.layer = action.layer
+    ghost.bones = action.bones
+    ghost.trackWeights = action.trackWeights
+    ghost.blendMode = action.blendMode
+    ghost.rootMotion = action.rootMotion
+    ghost.loop = action.loop
+    ghost.timeScale = action.timeScale
+    ghost.weight = action.weight
+    ghost.time = action.time
+    ghost._owed = action._owed
+    ghost._fade = action._fade
+    ghost._fadeRate = action._fadeRate
+    ghost._blendOut = action._blendOut
+    ghost.play()
   }
   /** @internal Lets go of `action`, as three's `uncacheAction`: stopped, no longer walked nor
    *  handed out by `clipAction`, its bindings dropped — what a graph or a sequence disposed does
