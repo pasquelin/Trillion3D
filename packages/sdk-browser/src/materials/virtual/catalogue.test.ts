@@ -93,11 +93,13 @@ test('a half-float chain is filed as the colour entry of its texture and takes t
   const data = { ...preview(256, 128, 2), texture: 3, atlas: PREVIEW_ATLAS_DATA }
   const texture = map()
   const caches = createTextureCaches(createPageCache())
-  caches.add({
-    ranks: new Map([[texture, 3]]),
-    metadata: { key: 'k', texturePreviews: [hdr, data] },
-    base: '',
-  })
+  caches.add([
+    {
+      ranks: new Map([[texture, 3]]),
+      metadata: { key: 'k', texturePreviews: [hdr, data] },
+      base: '',
+    },
+  ])
   const previewAt = (atlas: number) => caches.chainOf(texture, atlas)?.preview
   assert.equal(previewAt(PREVIEW_ATLAS_COLOR), hdr)
   assert.equal(previewAt(PREVIEW_ATLAS_DATA), data)

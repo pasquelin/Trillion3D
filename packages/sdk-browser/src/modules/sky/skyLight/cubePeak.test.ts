@@ -17,6 +17,7 @@ import {
   cubeDownsampleMaxShader,
   cubeMaxLuminanceShader,
 } from './cubePeakWgsl.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** A mip of `side` texels a face: four channels a texel, six faces, row by row. */
 type Mip = { side: number; texels: number[][] }
@@ -54,11 +55,11 @@ test('every texel of a mip is the largest of the texels it covers, so the last m
   const random = lcgRandom(4101)
   for (const size of [1, 2, 8, 5, 12, 33]) {
     let mip = mipOf(size, random)
-    const expected = Math.max(...mip.texels.flatMap(([r, g, b]) => [r, g, b]))
+    const expected = maxOf(mip.texels.flatMap(([r, g, b]) => [r, g, b]))
     for (let level = 1; level < cubemapMipCount(size); level++)
       mip = downsampled(mip, mipSize(size, level))
     assert.equal(mip.side, 1)
-    const found = Math.max(...mip.texels.flatMap(([r, g, b]) => [r, g, b]))
+    const found = maxOf(mip.texels.flatMap(([r, g, b]) => [r, g, b]))
     assert.equal(found, expected, `side ${size}`)
   }
 })

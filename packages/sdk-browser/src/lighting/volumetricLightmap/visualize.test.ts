@@ -9,6 +9,7 @@ import {
   visualizeInstances,
   visualizeQuadIndices,
 } from './visualizeWgsl.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('the sample spheres default to the reference', () => {
   const s = resolveSettings(VOLUMETRIC_LIGHTMAP_RULES, {})
@@ -27,7 +28,7 @@ test('the program draws unlit surfaces from the lightmap in group 1', () => {
 test('eight quads an instance: forty-eight indices over thirty-two vertices, and the instances that cover the samples', () => {
   const indices = visualizeQuadIndices()
   assert.equal(indices.length, 48)
-  assert.equal(Math.max(...indices), 31)
+  assert.equal(maxOf(indices), 31)
   assert.deepEqual([...indices.slice(0, 6)], [0, 1, 2, 2, 1, 3])
   assert.deepEqual([...indices.slice(42)], [28, 29, 30, 30, 29, 31])
   assert.equal(visualizeInstances(64), 8)

@@ -18,6 +18,7 @@ import { taaWanted } from '../../frame/backend/state/gpu.ts'
 import { TAA_CAPABILITIES } from './capability.ts'
 import { velocityOf } from './velocityFrame.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * Rig temporal antialiasing after deferred lighting, at the level the host asks
@@ -221,7 +222,7 @@ function dropTemporalAntialiasing(rt: WebgpuPagesRuntime, error: unknown) {
   const main = mainViewGpu(rt)
   main.temporal?.dispose()
   main.temporal = undefined
-  rt.capabilities.unsupported.push(...TAA_CAPABILITIES)
+  appendAll(rt.capabilities.unsupported, TAA_CAPABILITIES)
   rt.diag.diagnosticFailure('temporal-antialiasing-unavailable', error)
 }
 

@@ -21,6 +21,7 @@ import {
 } from '../../../packages/sdk-browser/src/visibility/types.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../../packages/sdk-browser/src/visibility/shader/pageWgsl.ts'
 import { wgslStructLayout } from '../../../packages/sdk-browser/src/lighting/shadows/vsm/wgslStructLayout.fixture.ts'
+import { spliceAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A buffer of the stage, by its shader name. */
 export type BufferName = 'indices' | 'positions' | 'pages'
@@ -63,7 +64,7 @@ const SLOT = 17,
 // The page as the install pass writes it, which the kernel reads.
 const resident = residentGeometryPage(page.data)
 const pool = new Array<number>(SLOT + resident.length / 4).fill(0)
-pool.splice(SLOT, resident.length / 4, ...new Uint32Array(resident.buffer, resident.byteOffset))
+spliceAll(pool, SLOT, resident.length / 4, new Uint32Array(resident.buffer, resident.byteOffset))
 
 /** The skin and morph record: one joint moving +2 along x, one target at full weight. */
 const skinned = recordLayout({ joints: 1, targets: 1, waves: 0 })

@@ -17,6 +17,7 @@ import { type HvVariant } from './liveShadingProgram.ts'
 import { HV_VIEW_BYTES, packView } from './liveShadingView.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 type Placed = ReturnType<typeof placementOf>
 type Resources = NonNullable<ReturnType<typeof volumeResourcesOf>>
@@ -391,7 +392,7 @@ export function encodeVolume(c: FrameContext, item: Placed) {
       near: c.cam.near,
     },
     bounds: worldBoundsOf(item.toWorld, item.centre, item.extent),
-    voxelsMin: Math.min(...item.entry.resolution),
+    voxelsMin: minOf(item.entry.resolution),
     mipBias: item.volume.streamingMipBias,
     bias: settings('heterogeneousVolumesCLODBias'),
     enabled: !!settings('heterogeneousVolumesCLOD'),

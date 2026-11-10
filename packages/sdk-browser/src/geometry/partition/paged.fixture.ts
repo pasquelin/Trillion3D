@@ -5,6 +5,7 @@ import {
   type TableCell,
 } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { createCellBoxes } from './boxes.ts'
 import { createCellIndex, type CellIndex, type IndexPage } from './cellIndex.ts'
 
@@ -20,7 +21,7 @@ let serial = 0
 
 /** The union of `boxes`. */
 const union = (boxes: readonly Box[]) =>
-  [0, 1, 2, 3, 4, 5].map((axis) => (axis < 3 ? Math.min : Math.max)(...boxes.map((b) => b[axis])))
+  [0, 1, 2, 3, 4, 5].map((axis) => (axis < 3 ? minOf : maxOf)(boxes.map((b) => b[axis])))
 
 /** The core ranks `cells` hang nodes under, each once in rank order, eight hexadecimal digits
  *  each, run together. */

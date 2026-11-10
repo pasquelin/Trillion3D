@@ -36,6 +36,7 @@ import { ModelMeshSource } from './modelMeshSource.ts'
 import { placementHides } from './nodeRows.ts'
 import { placedMatrix } from './placementPose.ts'
 import { streamedObjects } from './placedRows.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** The rows that pose the world DAG a model holds: one per placement of its record, each its
  *  placement's world and whether it is shown — a root of the DAG per row, as a mesh source's
@@ -166,7 +167,7 @@ function placeRow(
     sources = grownOf(draws),
     froms = sources.map((source) => source.rows)
   const short = froms.some((rows) => rows.capacity < needed)
-  const capacity = short ? grownLength(Math.max(...froms.map((rows) => rows.capacity)), needed) : 0
+  const capacity = short ? grownLength(maxOf(froms.map((rows) => rows.capacity)), needed) : 0
   if (short && grow && !grow.growsInPlace(froms, capacity))
     return `the session grows no row for another placement of ${record.manifestUrl}`
   // A model's instances copying their model's one cell take its rows first: refused, nothing grew.
@@ -183,7 +184,7 @@ function placeRow(
     }
   }
   placed.add(model)
-  draws.rowsHeld = Math.max(draws.rowsHeld, needed, ...sources.map((s) => s.rows.capacity))
+  draws.rowsHeld = Math.max(draws.rowsHeld, needed, maxOf(sources.map((s) => s.rows.capacity)))
   // Its partitions' scene hangs in this placement's world, which no node of theirs carries, each
   // core parent where this placement poses it; its rows draw the objects of this placement's
   // instance of the world DAG.

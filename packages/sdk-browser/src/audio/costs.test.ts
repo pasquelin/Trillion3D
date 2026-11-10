@@ -37,7 +37,7 @@ test("a frame reads each audio volume's place once, however many sounds it hears
     return volume
   })
   const sounds = row(8)
-  world.add(...volumes, ...sounds)
+  for (const node of [...volumes, ...sounds]) world.add(node)
   await world.settled()
   world.frame()
   let reads = 0
@@ -53,7 +53,7 @@ test("a frame reads each audio volume's place once, however many sounds it hears
 test('a burst of writes between two frames ranks the voices once', async () => {
   const world = audioWorld()
   const sounds: Sound[] = row(8)
-  world.add(...sounds)
+  for (const sound of sounds) world.add(sound)
   await world.settled()
   const calls = counted(world, 'rank')
   for (const sound of sounds) sound.volume = 0.5
@@ -65,7 +65,7 @@ test('a burst of writes between two frames ranks the voices once', async () => {
 
 test("the listener's level is written to its master alone, no voice heard again for it", async () => {
   const world = audioWorld()
-  world.add(...row(8))
+  for (const sound of row(8)) world.add(sound)
   await world.settled()
   const calls = counted(world, 'heardNow')
   world.listener.volume = 0.5

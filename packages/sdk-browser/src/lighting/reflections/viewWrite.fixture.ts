@@ -6,6 +6,7 @@ import { createReflectionViewWriter } from './viewWrite.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** A device whose queue lays each write into the words of one view uniform: what the buffer holds
  *  after each call, and the writes it took. */
@@ -25,7 +26,7 @@ export function viewDevice() {
     },
     /** The word past the last one written. */
     get last() {
-      return Math.max(0, ...gpu.writes.map((w) => (w.offset + w.data.byteLength) / 4))
+      return Math.max(0, maxOf(gpu.writes.map((w) => (w.offset + w.data.byteLength) / 4)))
     },
   }
   return { device: gpu.device, buffer, held }

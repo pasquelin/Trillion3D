@@ -12,6 +12,7 @@ import { dagFixture } from '../selection/dag.fixture.ts'
 import { packed } from './selection/selectionHelpers.fixture.ts'
 import { hostStretches } from './hostStretches.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 const LIMIT = 64 << 10
 /** A thousand pages over ten nodes and ten primitives, `big` past one 64 KiB binding. */
@@ -49,7 +50,7 @@ test('every table past one binding is a record table: five storage buffers, what
   // bytes.
   const roots = { ...dag(), worldCount: 20000, nodeCount: 20000 }
   const rowSizes = Object.values(cameraCutBuffers(roots).rows).map((row) => row.size)
-  const section = { maxStorageBufferBindingSize: Math.max(...rowSizes) }
+  const section = { maxStorageBufferBindingSize: maxOf(rowSizes) }
   const { shape } = cameraCutBuffers(roots)
   assert.ok(
     shape.queueWords * 4 > section.maxStorageBufferBindingSize,
@@ -67,7 +68,7 @@ test('`work` holds no word per page: the binding holds the list of visible clust
   // nine frame counters — the lists' group counts among them —, then the word of the filter's bits
   // that the one placement takes (a bit a placement), and the word of the shadows' casters' behind it.
   assert.equal(rows.work.size, 380, `\`work\` is ${rows.work.size} bytes for a thousand pages`)
-  const largest = Math.max(...Object.values(rows).map((row) => row.size))
+  const largest = maxOf(Object.values(rows).map((row) => row.size))
   assert.equal(dagDeviceRefusal({ maxStorageBufferBindingSize: largest }, pages), undefined)
   assert.equal(
     (dagDeviceRefusal({ maxStorageBufferBindingSize: largest - 1 }, pages) as { bytes?: number })

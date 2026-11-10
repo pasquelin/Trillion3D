@@ -1,6 +1,7 @@
 import { HLOD_OPTION, JOB_FIELDS, type JobField } from './compilerAbi.ts'
 import { resolveHlod, type HlodOptions } from './hlodOptions.ts'
 import { jobOptionFlags, type JobOptions } from './jobOptions.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** The value of every job field, `threads` a count: none named is the compiler's own default
  *  (`machine_threads`), an empty value on its command line. */
@@ -27,6 +28,6 @@ export function compilerArguments(
   )
   const hlod = resolveHlod(options.hlod)
   if (hlod) args.push(`${HLOD_OPTION}${JSON.stringify(hlod)}`)
-  args.push(...jobOptionFlags(options))
+  appendAll(args, jobOptionFlags(options))
   return args
 }

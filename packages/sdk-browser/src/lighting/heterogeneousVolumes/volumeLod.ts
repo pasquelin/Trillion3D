@@ -1,5 +1,6 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME (`CalcLOD`, `HeterogeneousVolumes.cpp:801-871`): how many times coarser than its own resolution a
@@ -66,7 +67,7 @@ export function worldBoundsOf(
       Math.abs(toWorld[8 + r]) * extent[2],
   )
   const scale = Math.sqrt(
-    Math.max(...[0, 4, 8].map((c) => toWorld[c] ** 2 + toWorld[c + 1] ** 2 + toWorld[c + 2] ** 2)),
+    maxOf([0, 4, 8].map((c) => toWorld[c] ** 2 + toWorld[c + 1] ** 2 + toWorld[c + 2] ** 2)),
   )
   return {
     origin: origin as [number, number, number],
@@ -128,7 +129,7 @@ export function calcLod(c: {
           ) - bounds.radius,
           view.near,
         )
-    const coverage = (2 * Math.max(...bounds.extent)) / (distance * pixelWidth)
+    const coverage = (2 * maxOf(bounds.extent)) / (distance * pixelWidth)
     lod = clamp(Math.log2(c.voxelsMin / coverage), 0, maxLod)
   }
   return { lod, bias: Math.min(c.mipBias + c.bias, maxLod - lod) }

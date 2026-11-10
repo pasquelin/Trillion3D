@@ -6,6 +6,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { coneSolidAngle, sampleConeLocal } from '../../../../math/src/wgsl/coneSampling.ts'
 import { PT_MONTE_CARLO_WGSL } from './monteCarloWgsl.ts'
 import { PT_RANDOM_WGSL } from './randomWgsl.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type Run = Record<string, (...args: never[]) => unknown>
 const monteCarlo = () =>
@@ -96,9 +97,9 @@ test('the pixel’s place along the curve visits a block of 16 by 16 pixels in 2
     const indices = new Set<number>()
     for (let x = 0; x < 16; x++)
       for (let y = 0; y < 16; y++) indices.add(ptCurveIndex(bx * 16 + x, by * 16 + y))
-    const low = Math.min(...indices)
+    const low = minOf(indices)
     assert.equal(indices.size, 256)
-    assert.equal(Math.max(...indices) - low, 255, `block ${bx},${by}`)
+    assert.equal(maxOf(indices) - low, 255, `block ${bx},${by}`)
     assert.equal(low % 256, 0)
   }
 })

@@ -4,6 +4,7 @@
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { ms } from '../report/reportText.ts'
 import { table } from '../../core/table.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** One variant's numbers, medians over its frames: `cut` null is the shader whole. */
 export type Variant = { cut: string | null; frameMs: number; passMs: number; iqrMs: number }
@@ -17,14 +18,14 @@ export function stepsOf(cuts: readonly string[], variants: readonly Variant[]) {
   const by = new Map(variants.filter((v) => v.cut !== null).map((v) => [v.cut!, v]))
   // The whole shader was played between cuts: how far those plays spread is how far the machine went.
   const wholes = whole.map((v) => v.frameMs)
-  const drift = Math.max(...wholes) - Math.min(...wholes)
+  const drift = maxOf(wholes) - minOf(wholes)
   const base = mean(wholes)
   const wholePass = mean(whole.map((v) => v.passMs))
   const points = [
     ...cuts.map((c) => [c, by.get(c)!] as const),
     ['end', { frameMs: base, passMs: wholePass }] as const,
   ]
-  const noise = Math.max(drift, ...variants.map((v) => v.iqrMs / 4))
+  const noise = Math.max(drift, maxOf(variants.map((v) => v.iqrMs / 4)))
   const steps: Step[] = points.map(([to, v], i) => {
     const before = i ? points[i - 1][1] : { frameMs: 0, passMs: 0 }
     const from = i ? points[i - 1][0] : 'start'

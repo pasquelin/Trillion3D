@@ -32,6 +32,7 @@ import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { computeBufferEntry } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { bufferHolding } from '../../kit/device/computeReadback.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A cell record — its count, the shadow flag in its high bit, where its list starts in the pool —
  *  and the resolve reading it: `contractLighting`, with `perLight` its surface taken per light
@@ -86,7 +87,10 @@ export async function run(scenes: ResolveScene[]) {
         opened
           .compile(resolveHarness(r.narrow, !r.unshadowed, !r.rectless, !!r.lobes, r.perLight))
           .then(({ module, compilation: errors }) => {
-            compilation.push(...errors.map((error) => `${key}: ${error}`))
+            appendAll(
+              compilation,
+              errors.map((error) => `${key}: ${error}`),
+            )
             if (errors.length) return undefined
             const pipeline = (entryPoint: string) =>
               device.createComputePipeline({

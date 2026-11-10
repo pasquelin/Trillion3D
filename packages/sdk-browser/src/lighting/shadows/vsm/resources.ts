@@ -54,6 +54,7 @@ import {
 } from './layoutBytes.ts'
 import { VSM_FILTER_ARGS_INIT, vsmHistoryHeader, vsmHistoryLayout } from './prefilteredConstants.ts'
 import { wgslBlock, type WgslDecl, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** One frame's buffers; `pageTable`, `receiverCover` and `staleRects` are the same
  *  buffer in both frames (`SHARED_FRAME_MEMBERS`). */
@@ -215,7 +216,7 @@ function createVsmTables(device: GPUDevice, layout: VsmLayout, made: VsmMade[]) 
   const sizes = tableBufferSizes(layout)
   const textures: GPUTexture[] = []
   const kept = layout.occlusion ? createKeptTables(device, layout, textures) : undefined
-  made.push(...textures)
+  appendAll(made, textures)
   return {
     frames,
     nextMaps: buffer('nextMaps', sizes.nextMaps),

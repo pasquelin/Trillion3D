@@ -19,6 +19,7 @@ import {
   type QualityRows,
   type QualityWorld,
 } from './qualityRows.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** What the panel's own controls need of a world (`world.diagnostic`): its view mode, read and
  *  written, the modes it offers, its cut's freeze; its quality (`QualityWorld`); and a frame asked
@@ -154,7 +155,7 @@ function viewChoices(words: PanelWords, seen: ViewSeen): Listed[] {
     const choices = seen.modes
       .filter((mode) => viewGroupOf(mode) === group)
       .map((mode) => viewChoice(words, seen, mode))
-    if (group === 'render') listed.push(...choices)
+    if (group === 'render') appendAll(listed, choices)
     else if (choices.length)
       listed.push({
         label: words.labelOf(`viewGroup.${group}`),

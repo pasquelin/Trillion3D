@@ -11,6 +11,7 @@ import {
   type ComplexityList,
 } from './entries.ts'
 import { dotVector3, lengthSqVector3 } from '../../../../../../math/src/vector/vector.ts'
+import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 
 /** The pixel size of a text cell, and so of a character (`textSegments`: four cells across) and of a row. */
 const CELL = 2
@@ -108,7 +109,7 @@ const dumpPlace = (light: ComplexityLight) => `(${light.place.map((v) => v.toFix
 
 /** The text the dump writes to the console: the lights in their order, a column each for the name, the share and the weight, the visibility, the kind and the place or direction. */
 export function dumpText(list: ComplexityList, names: (rank: number) => string) {
-  const width = Math.max(9, ...list.lights.map((light) => names(light.rank).length))
+  const width = Math.max(9, maxOf(list.lights.map((light) => names(light.rank).length)))
   const rows = list.lights.map((light) => {
     const share = `${shareOf(light, list.sum).toFixed(3)} (${light.weight.toFixed(3)})`
     return `${names(light.rank).padStart(width)} ,${share.padStart(21)} , ${light.seen.toFixed(3).padStart(10)} , ${(COMPLEXITY_KIND_NAMES[light.kind] ?? 'Unknown').padStart(9)} , ${dumpPlace(light)}`

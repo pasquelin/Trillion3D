@@ -18,6 +18,7 @@ import { writeFileSync } from 'node:fs'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { FAMILY_SIZE, familyCase } from './runtimeFamilyCases.ts'
 import { expectedFloor, judge, TOLERANCE } from './runtimeFamilyExpect.ts'
+import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const PASS_RATE = 0.95
 /** Cases that must reach the pass rate: all of them. */
@@ -76,5 +77,5 @@ for (let index = 0; index < FAMILY_SIZE; index++)
     )
 
 test('the worst case of the family', () => {
-  console.log(JSON.stringify({ worstRate: Math.min(...rates), cases: rates.length }))
+  console.log(JSON.stringify({ worstRate: minOf(rates), cases: rates.length }))
 })

@@ -105,7 +105,7 @@ test('a frame where nothing moved reads no settings and writes no parameter', as
     sound.position.set(k, 0, -10)
     return sound
   })
-  world.add(...sounds)
+  for (const sound of sounds) world.add(sound)
   await world.settled()
   world.frame()
   const [readBefore, writtenBefore] = [reads, writes.count]

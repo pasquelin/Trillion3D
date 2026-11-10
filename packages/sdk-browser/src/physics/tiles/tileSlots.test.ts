@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import type { PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
 import { crate, owners, repeated, residentAt } from './tileShapes.fixture.ts'
 import { cooked, landed, place, settle, streamedModel, tile } from './tiles.fixture.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** A model placing one tile `count` times, opened within `bodies` bodies and `budget`, and
  *  settled around the origin: the streamer. */
@@ -22,7 +23,7 @@ test('a body refused for its bytes takes no tile body’s slot: one is taken onl
   assert.throws(() => bodies.claim(1e12, 0, owner), { code: 'PHYSICS_BUDGET' })
   assert.equal(bodies.count.bodies, 8, 'every tile body kept')
   bodies.claim(0, 0, owner)
-  assert.deepEqual([bodies.count.bodies, Math.max(...residentAt(bodies, 8))], [8, 60])
+  assert.deepEqual([bodies.count.bodies, maxOf(residentAt(bodies, 8))], [8, 60])
 })
 
 test('a page body refused as decorative or for its triangles evicts no tile body', async () => {
@@ -36,7 +37,7 @@ test('a page body refused as decorative or for its triangles evicts no tile body
     refused.map((error) => error.details.budget),
     ['decorative', 'memoryBytes'],
   )
-  assert.deepEqual([bodies.count.bodies, Math.max(...residentAt(bodies, 8))], [8, 70])
+  assert.deepEqual([bodies.count.bodies, maxOf(residentAt(bodies, 8))], [8, 70])
 })
 
 test('a page body no slot is left for, even after the tiles’, is refused before it is built', async () => {
@@ -96,14 +97,14 @@ test('a refused placement leaves its opening of a hundred thousand alone, the re
   assert.equal(bodies.count.bodies, 0)
   await settle(streamer, [0, 0, 0], 1e6)
   // The next nearest sixty-four, none of the refused.
-  assert.deepEqual([bodies.count.bodies, Math.min(...residentAt(bodies, 64))], [64, 640])
+  assert.deepEqual([bodies.count.bodies, minOf(residentAt(bodies, 64))], [64, 640])
 })
 
 test('a burst of page bodies takes the farthest tile bodies’ slots, farthest first', async () => {
   const { bodies, scene } = await filled(100, 8)
   for (let i = 0; i < 3; i++) scene.add(crate('dynamic'))
   reconciled(bodies)
-  assert.deepEqual([bodies.count.bodies, Math.max(...residentAt(bodies, 8))], [8, 40])
+  assert.deepEqual([bodies.count.bodies, maxOf(residentAt(bodies, 8))], [8, 40])
 })
 
 test('a page mesh past the share the tiles fill lets the farthest tiles go, and they stay out', async () => {

@@ -96,7 +96,10 @@ test('the expansion kernel writes what its CPU model writes, word for word', asy
         { maxVertexWords: VERTEX_WORDS, vertexShift: 6 },
         { exclude: 0, require: 0, instanceBase: input.base.instances, argsBase: input.base.args },
       ),
-      plan: Uint32Array.of(...input.order, ...input.runs.subarray(0, input.runCount * RUN_WORDS)),
+      plan: Uint32Array.from([
+        ...input.order,
+        ...input.runs.subarray(0, input.runCount * RUN_WORDS),
+      ]),
       entries: input.order.length,
       runs: input.runCount,
       keep: input.keep,

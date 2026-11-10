@@ -9,6 +9,7 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { jointRig, type Rig } from '../joints/joints.fixture.ts'
 import { flatRig, placeVehicle } from './vehicles.fixture.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The module's penetration slop (`PhysicsSettings::mPenetrationSlop`, m): the overlap its contacts
  *  leave by design, and all two bodies at rest against each other may share. */
@@ -31,7 +32,7 @@ function depth(rig: Rig, a: Mesh, point: readonly number[], b: Mesh, [min, max]:
     p.z - min[2],
     max[2] - p.z,
   ]
-  return Math.max(0, Math.min(...inside))
+  return Math.max(0, minOf(inside))
 }
 
 /**
@@ -40,8 +41,8 @@ function depth(rig: Rig, a: Mesh, point: readonly number[], b: Mesh, [min, max]:
  */
 function drawn({ size, wheels, radius, width }: ReturnType<typeof placeVehicle>['machine']) {
   const [hx, hy, hz] = size.map((side) => side / 2)
-  const x = Math.max(...wheels.map(([x]) => Math.abs(x))) + width / 2
-  const z = Math.max(...wheels.map(([, , z]) => Math.abs(z))) + radius
+  const x = maxOf(wheels.map(([x]) => Math.abs(x))) + width / 2
+  const z = maxOf(wheels.map(([, , z]) => Math.abs(z))) + radius
   const hull: Box = [
     [-hx, -hy, -hz],
     [hx, hy, hz],
@@ -78,8 +79,8 @@ async function carBehindTank(gap: number, slope = 0) {
   const regions = drawn(tank.machine)
   /** How deep the car's corners (`front`: its front face's) lie in the tank's `region`. */
   const inside = (region: keyof typeof regions, front = false) =>
-    Math.max(
-      ...corners
+    maxOf(
+      corners
         .slice(0, front ? 4 : 8)
         .map((corner) => depth(rig, car.body, corner, tank.body, regions[region])),
     )
@@ -147,7 +148,7 @@ test('the running gear of a vehicle is solid, clear of flat ground, and goes whe
   const under = () => rig.at(tank.body)[1] - size[1] / 2 - 0.05
   const gear = await meets(rig, [-10, under(), 0], across)
   assert.equal(gear?.object, tank.body)
-  const edge = Math.max(...wheels.map(([x]) => Math.abs(x))) + width / 2
+  const edge = maxOf(wheels.map(([x]) => Math.abs(x))) + width / 2
   assert.ok(Math.abs(gear!.point.x + edge) < 0.01, `to its tracks' edge: ${gear!.point.x}`)
   rig.driven.delete(tank.vehicle)
   rig.run(1)

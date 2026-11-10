@@ -5,6 +5,7 @@ import { extrude, shape } from './shape.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { crossVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type G = ReturnType<typeof shape>
 const arrays = (g: G) => ({
@@ -29,7 +30,7 @@ function bounds(g: G) {
   const p = arrays(g).position
   return [0, 1, 2].map((k) => {
     const axis = p.filter((_, i) => i % 3 === k)
-    return [Math.min(...axis), Math.max(...axis)].map((v) => Math.round(v * 1e6) / 1e6)
+    return [minOf(axis), maxOf(axis)].map((v) => Math.round(v * 1e6) / 1e6)
   })
 }
 

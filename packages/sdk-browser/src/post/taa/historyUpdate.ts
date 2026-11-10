@@ -14,6 +14,7 @@ import { INPUTS, taaGroupEntries, type TaaInputs } from './inputs.ts'
 import type { createTaaFilterHistory } from './layers.ts'
 import type { TaaResolves, Update } from './resolve.ts'
 import type { TaaExecution } from './waveOps.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What the history update names and writes: the resolves, the history's frames, the display
  *  layers' history, the analysis whose targets it reads, the resolve that brings a larger history
@@ -98,9 +99,10 @@ function updateGroup(
       uniform,
       analysis.views,
     )
-    entries.push(
-      ...filterHistory.entries(inputs.filter, layersRead),
-      ...namedEntries(TAA_BINDINGS, {
+    appendAll(entries, filterHistory.entries(inputs.filter, layersRead))
+    appendAll(
+      entries,
+      namedEntries(TAA_BINDINGS, {
         historyOut: frame.color,
         validityOut: frame.validity,
         ...(wrote && { halfOut: history.half! }),

@@ -23,6 +23,7 @@ import { xorshiftRandom } from '../../../packages/math/src/sequence/random.ts'
 import { draws } from '../../kit/device/randomDraw.ts'
 import { runSelectionKernel } from './selectionKernel.ts'
 import { cullingInPlace } from '../../../packages/sdk-browser/src/geometry/dag/culling.fixture.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const CLUSTERS = 20000,
   THRESHOLD = 0.75
@@ -109,7 +110,7 @@ test('CPU and GPU take the same clusters, but within the f32 rounding band', asy
   for (const page of readings[0].drawn) onGpu[page] = 1
   /** The relative distance to the threshold of the nearer of a cluster's two errors' reaches. */
   const margin = (...reaches: number[]) =>
-    Math.min(...reaches.map((p) => Math.abs(p - THRESHOLD) / THRESHOLD))
+    minOf(reaches.map((p) => Math.abs(p - THRESHOLD) / THRESHOLD))
   const disagreements = clusters
     .map((c, i) => {
       const own = projected(c.lodError, c.sphere),
@@ -119,7 +120,7 @@ test('CPU and GPU take the same clusters, but within the f32 rounding band', asy
     })
     .filter(({ cpu, gpu }) => cpu !== gpu)
     .map(({ margin }) => margin)
-  const worst = Math.max(0, ...disagreements)
+  const worst = Math.max(0, maxOf(disagreements))
   console.log(
     JSON.stringify({
       adapter,

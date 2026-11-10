@@ -8,6 +8,7 @@ import {
   tessellationWanted,
 } from '../../../../visibility/tessellation/wanted.ts'
 import { shadowLodScale } from './shadowLodScale.ts'
+import { spliceAll } from '../../../../../../math/src/sequence/lists.ts'
 
 /**
  * The shadow settings that change what a page of the maps holds: the level of detail of the casters, the clipmap levels and their bias, the resolution and the
@@ -59,6 +60,6 @@ export function followCacheContent(rt: WebgpuPagesRuntime) {
   const was = kept.get(cache)
   if (!was) return void kept.set(cache, [...key])
   if (key.every((value, at) => Object.is(value, was[at]))) return
-  was.splice(0, was.length, ...key)
+  spliceAll(was, 0, was.length, key)
   cache.invalidate()
 }

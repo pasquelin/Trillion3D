@@ -12,6 +12,7 @@ import { roomFrame } from './roomFrame.ts'
 import { settledImage } from './rigImage.ts'
 import { rgbAt } from './rigFrame.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const WIDTH = 320,
   HEIGHT = 180
@@ -51,12 +52,12 @@ export function run(cases: VeilCase[]) {
           if (!onFloor(p)) continue
           pixels++
           const v = value(p)
-          minimum = Math.min(minimum, ...v)
-          maximum = Math.max(maximum, ...v)
+          minimum = Math.min(minimum, minOf(v))
+          maximum = Math.max(maximum, maxOf(v))
           for (const q of [p + 1, p + WIDTH])
             if (q < WIDTH * HEIGHT && onFloor(q) && (q !== p + 1 || x + 1 < WIDTH)) {
               const w = value(q)
-              step = Math.max(step, ...v.map((c, k) => Math.abs(c - w[k])))
+              step = Math.max(step, maxOf(v.map((c, k) => Math.abs(c - w[k]))))
             }
         }
       result.poses.push({ minimum, maximum, step, pixels })

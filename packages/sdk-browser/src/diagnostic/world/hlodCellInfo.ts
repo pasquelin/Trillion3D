@@ -29,6 +29,7 @@ import {
   placedNodeOf,
   type LoadedModel,
 } from '../../session/world/models/loadedModel.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** One HLOD cell of the world's chain (`world.diagnostic.hlodCellInfo`). */
 export type HlodCellInfo = {
@@ -56,7 +57,7 @@ function leavesOf(chain: Pick<WorldRoots['chain'], 'parent' | 'level'>, cell: nu
   for (const stack = [cell]; stack.length;) {
     const at = stack.pop()!
     if (chain.level[at] === 0) leaves.push(at)
-    stack.push(...below[at])
+    appendAll(stack, below[at])
   }
   return leaves.sort((a, b) => a - b)
 }

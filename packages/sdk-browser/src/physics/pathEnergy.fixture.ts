@@ -2,6 +2,7 @@
 // the energy it keeps over a lap (`pathEnergy.test.ts`).
 import { joint } from '../../../sdk-core/src/physics/joint/joint.ts'
 import { gap, jointRig } from './joints/joints.fixture.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** Gravity in the rigs, m/s², and their step, s. */
 export const G = 9.81
@@ -39,6 +40,6 @@ export async function energiesOverALap(path: [number, number, number][], speed: 
     energies.push(0.5 * (step / DT) ** 2 + (G * (at[1] + before[1])) / 2)
     before = at
   }
-  const drift = Math.max(...energies.map((e) => Math.abs(e - energies[0])))
+  const drift = maxOf(energies.map((e) => Math.abs(e - energies[0])))
   return { drift, fastest, lapped: travelled >= perimeter }
 }

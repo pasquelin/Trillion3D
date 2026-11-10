@@ -20,6 +20,7 @@ import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { colorAt, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import * as K from '../../kit/device/sharedSceneProof.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The voxels' side; the brick spans [-0.5, 0.5]² about its placement, one voxel thick. */
 const SIDE = 0.25
@@ -173,8 +174,8 @@ export const run = () =>
     const voxels = await shot(device, events, (b) => brick(b, normals()))
     const plane = await shot(device, events, (b) => void square(b, normals(), 0))
     result.samples = SAMPLES.length
-    result.normalGap = Math.max(
-      ...SAMPLES.flatMap(([x, y, z]) => {
+    result.normalGap = maxOf(
+      SAMPLES.flatMap(([x, y, z]) => {
         const a = colorAt(voxels, camera, x, y, z),
           b = colorAt(plane, camera, x, y, z)
         return a.map((c, i) => Math.abs(c - b[i]))

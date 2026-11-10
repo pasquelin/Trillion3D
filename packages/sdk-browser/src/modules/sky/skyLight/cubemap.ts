@@ -9,6 +9,7 @@ import { CONVERT_BUDGET } from './cubeFloatUpload.ts'
 import { convertCubeHalf } from './cubeHalf.ts'
 import { sceneCubeFace } from './cubeTurn.ts'
 import { CUBE_FACES } from './layout.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** `GPUTextureUsage`'s flags, written in the clear. */
 const TEXTURE_BINDING = 4,
@@ -116,7 +117,9 @@ export function cubemapPairFit(
 ) {
   const peaks = cubes.map((cube) => (cube ? cubePeak(device, cube, owner, keep(cube)) : 0))
   const found = peaks.filter((peak) => peak !== undefined)
-  return found.length === peaks.length ? skyLightCubemapScales(Math.max(0, ...found)) : undefined
+  return found.length === peaks.length
+    ? skyLightCubemapScales(Math.max(0, maxOf(found)))
+    : undefined
 }
 
 /** The cubes whose peak is being measured on `device` for `owner`, kept in step with the ones it wants now: its hold on the measure of a cube it no longer wants is given up. */

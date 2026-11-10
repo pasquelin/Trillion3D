@@ -10,6 +10,7 @@ import {
 } from './gaussianKernel.ts'
 import { BLUR_BYTES, BLUR_EDGES, BLUR_PARAMS } from './gaussianWgsl.ts'
 import { halfOf } from './levelSizes.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const AT = BLUR_PARAMS.at
 /** How a blur takes a read past the image's edge (`BLUR_EDGES`). */
@@ -191,8 +192,11 @@ export function createBlurUniforms(device: GPUDevice, edge: Edge, label: string)
       const tintHeld = held.red === tint[0] && held.green === tint[1] && held.blue === tint[2]
       if (kernelHeld && tintHeld && reads.adds === adds) return
       if (!blocks.length) {
-        blocks.push(...uniformPair(device, label))
-        buffers.push(...blocks.map(({ buffer }) => buffer))
+        appendAll(blocks, uniformPair(device, label))
+        appendAll(
+          buffers,
+          blocks.map(({ buffer }) => buffer),
+        )
       }
       if (!sameSize) {
         size = [width, height, half]

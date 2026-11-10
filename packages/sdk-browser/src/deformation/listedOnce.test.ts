@@ -15,6 +15,7 @@ import { WORKGROUP_THREADS } from '../gpu/dispatch/grid.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ComputeRun } from '../gpu/core/lazyComputePass.ts'
 import { createDeformationCompute } from './compute.ts'
+import { spliceAll } from '../../../math/src/sequence/lists.ts'
 
 type Page = Record<string, number>
 const VERTICES = 3
@@ -71,7 +72,7 @@ function stage() {
      *  a listed cluster, every lane of it. */
     dispatch(decoded: Page[], rows: number[], frame: number) {
       image[0] = frame
-      pages.splice(0, pages.length, ...decoded)
+      spliceAll(pages, 0, pages.length, decoded)
       listed[DEFORM.at + DEFORM.count] = rows.length
       listed.set(rows, DEFORM.at + DEFORM.list)
       for (let group = 0; group < rows.length; group++)
@@ -81,7 +82,7 @@ function stage() {
     /** The rows of a table `rows` deformed by the image record `record`: a group a row. */
     table(rows: Page[], record: ArrayLike<number>) {
       image.splice(0, 2, record[0], record[1])
-      pages.splice(0, pages.length, ...rows)
+      spliceAll(pages, 0, pages.length, rows)
       for (let group = 0; group < rows.length; group++)
         for (let lane = 0; lane < WORKGROUP_THREADS; lane++)
           run.deform([group, 0, 0], lane, [rows.length, 1, 1])

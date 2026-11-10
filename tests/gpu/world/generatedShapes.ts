@@ -11,6 +11,7 @@ import { bufferPacker } from '../../../scripts/dev/fixtures/gltf.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
+import { appendAll, maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The glTF of one mesh, `positions` and `normals` of `count` vertices and its `indices`, painted
  *  `color`, under `nodes` (the mesh node first), its binary beside it as `shape.bin`; `skin`, extra
@@ -47,12 +48,8 @@ export function shapeSource(
   const padded = Buffer.concat(
     parts.map((part) => Buffer.concat([part, Buffer.alloc((4 - (part.length % 4)) % 4)])),
   )
-  const lows = [0, 1, 2].map((axis) =>
-    Math.min(...shape.positions.filter((_, i) => i % 3 === axis)),
-  )
-  const highs = [0, 1, 2].map((axis) =>
-    Math.max(...shape.positions.filter((_, i) => i % 3 === axis)),
-  )
+  const lows = [0, 1, 2].map((axis) => minOf(shape.positions.filter((_, i) => i % 3 === axis)))
+  const highs = [0, 1, 2].map((axis) => maxOf(shape.positions.filter((_, i) => i % 3 === axis)))
   const gltf = {
     asset: { version: '2.0' },
     scene: 0,
@@ -104,8 +101,8 @@ function sphere(rings: number, segments: number) {
       const v = (r / rings) * PI,
         u = (s / segments) * TAU
       const n = [Math.sin(v) * Math.cos(u), Math.cos(v), Math.sin(v) * Math.sin(u)]
-      positions.push(...n)
-      normals.push(...n)
+      appendAll(positions, n)
+      appendAll(normals, n)
     }
   for (let r = 0; r < rings; r++)
     for (let s = 0; s < segments; s++) {
@@ -156,8 +153,8 @@ export interface Shape {
 export function quad(c: Vec[], n: Vec, shape: Shape = { positions: [], normals: [], indices: [] }) {
   const base = shape.positions.length / 3
   for (const corner of c) {
-    shape.positions.push(...corner)
-    shape.normals.push(...n)
+    appendAll(shape.positions, corner)
+    appendAll(shape.normals, n)
   }
   shape.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
   return shape

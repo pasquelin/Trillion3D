@@ -84,14 +84,14 @@ export class FakeElement extends EventTarget {
     for (const node of nodes) if (node instanceof FakeElement) this.appendChild(node)
   }
   prepend(...nodes: unknown[]) {
-    this.append(...nodes)
+    for (const node of nodes) this.append(node)
   }
   insertBefore<T extends FakeElement>(child: T) {
     return this.appendChild(child)
   }
   replaceChildren(...nodes: unknown[]) {
     for (const child of this.children.splice(0)) child.parentElement = null
-    this.append(...nodes)
+    for (const node of nodes) this.append(node)
   }
   removeChild<T extends FakeElement>(child: T) {
     child.remove()

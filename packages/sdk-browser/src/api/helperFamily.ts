@@ -23,6 +23,7 @@ import type {
   RagdollHelperColours,
 } from '../physics/ragdoll/ragdollTypes.ts'
 import type { RagdollLit } from '../physics/ragdoll/ragdollHelper.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** The four sides of the square of half-width `h` in the `xy` plane. */
 // prettier-ignore
@@ -46,7 +47,7 @@ function following(target: Object3D, marks: Object3D[]) {
       target.matrixWorld.decompose(group.position, group.quaternion, group.scale)
     },
   })
-  group.add(...marks)
+  for (const mark of marks) group.add(mark)
   group.update()
   markFollowing(group, target)
   return group
@@ -147,7 +148,7 @@ export const helper = markedFamily({
       const [x, z] = circlePoint(point, radius, a)
       out.push(0, 0, 0, x, 0, z)
     }
-    for (let r = 1; r <= rings; r++) out.push(...circle((radius * r) / rings, 64))
+    for (let r = 1; r <= rings; r++) appendAll(out, circle((radius * r) / rings, 64))
     return lines(out, color)
   },
   /** The outline of the box around an object, or of a box itself — a shape's own
@@ -202,8 +203,10 @@ export const helper = markedFamily({
         [i, (i + 1) % 4],
         [i + 4, ((i + 1) % 4) + 4],
         [i, i + 4],
-      ])
-        out.push(...corners[a], ...corners[b])
+      ]) {
+        appendAll(out, corners[a])
+        appendAll(out, corners[b])
+      }
     return following(c, [lines(out, 0xffaa00)])
   },
   /** A square and a line showing where a directional light points.

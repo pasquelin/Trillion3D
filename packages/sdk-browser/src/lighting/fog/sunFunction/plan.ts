@@ -2,6 +2,7 @@ import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { cascadeSphere } from '../../shadows/classic/cascadeSplits.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /**
  * THE VIEW OF THE SUN'S LIGHT FUNCTION FOR THE VOLUMETRIC FOG, the numbers of it (`sunFog.ts` draws it, `sunFogReadWgsl.ts` reads it): the
@@ -51,7 +52,7 @@ export function sunFogSide(
     Math.abs(dot(direction, camera.up)) * grid[1],
     Math.abs(dot(direction, camera.forward)) * grid[2],
   ]
-  const estimate = Math.trunc(Math.max(...weights) * supersample)
+  const estimate = Math.trunc(maxOf(weights) * supersample)
   const snapped = ceilDiv(estimate, SNAP) * SNAP
   return clampLowWins(snapped, SNAP, maxSide)
 }

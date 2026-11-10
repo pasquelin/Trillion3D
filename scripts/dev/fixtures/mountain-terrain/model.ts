@@ -1,4 +1,5 @@
 import { mean } from '../../../../packages/math/src/scalar/quantile.ts'
+import { appendAll } from '../../../../packages/math/src/sequence/lists.ts'
 
 const gaussian = (
   x: number,
@@ -64,7 +65,7 @@ export function mountainTerrain(detail = 96): Terrain {
       ]) {
         triangle.forEach((index, i) => (heights[i] = positions[index * 3 + 1]))
         const height = mean(heights)
-        bands[bandFor(height)].push(...triangle)
+        appendAll(bands[bandFor(height)], triangle)
       }
     }
   const river: number[] = [],

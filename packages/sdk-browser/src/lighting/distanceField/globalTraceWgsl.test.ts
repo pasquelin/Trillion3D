@@ -16,6 +16,7 @@ import { GDF_VIEW, GDF_VIEW_FLAG } from './globalReadWgsl.ts'
 import { build, SIDE, type Input, type Vec3 } from './syntheticField.fixture.ts'
 import { writeGdfView } from './view.ts'
 import { DOWN, START, march, plane } from './globalTrace.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('a ray meets a plane at its place less the half voxel it expands the surface by, within a voxel', () => {
   const field = build({ extents: [140], sdf: plane })
@@ -35,7 +36,7 @@ test('a ray meets a plane at its place less the half voxel it expands the surfac
 test('a ray meets a box on its way within a voxel, from outside', () => {
   const box = (p: Vec3) => {
     const q = [Math.abs(p[0]) - 30, Math.abs(p[1] - 40) - 20, Math.abs(p[2]) - 30]
-    return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(Math.max(...q), 0)
+    return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
   }
   const field = build({ extents: [140], sdf: box })
   // The box's top face is at y = 60; a ray falls on it from 130 along y.
@@ -49,7 +50,7 @@ test('a ray keeps where it came near a surface it left its own for, however far 
   // A block of half widths 5, 10 and 30 cm: a ray falls 8 cm beside it, within a voxel of 10 cm and past the 5 it expands the surface by, and meets nothing.
   const block = (p: Vec3) => {
     const q = [Math.abs(p[0]) - 5, Math.abs(p[1] - 40) - 10, Math.abs(p[2]) - 30]
-    return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(Math.max(...q), 0)
+    return Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
   }
   const passing = march(build({ extents: [140], sdf: block }, true), [13, 120, 0], DOWN, 200)
   assert.equal(passing.hitTime, -1)

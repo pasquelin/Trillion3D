@@ -21,6 +21,7 @@ import {
 import { createSkyTable, skyTableBytes, type SkyTable } from '../skyTable/skyTable.ts'
 import { queueWords } from './queueWgsl.ts'
 import { PT_STEPS, PT_VIEW_STRIDE } from './viewWgsl.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The accumulated images of one parity of the ping-pong: a sample reads the image before's and writes this one's, and the next reverses them. */
 export interface PathTracingImages {
@@ -335,7 +336,7 @@ export class PathTracingGpu {
     )
     this.releaseCloudMap()
     this.cloudMaps = maps
-    this.made.push(...this.cloudMaps)
+    appendAll(this.made, this.cloudMaps)
     this.cloudMapViews = this.cloudMaps.map((map) => map.createView())
     this.cloudNames = this.cloudMapViews.map((view) => [this.cloud, view])
     this.cloudNamesOf = undefined

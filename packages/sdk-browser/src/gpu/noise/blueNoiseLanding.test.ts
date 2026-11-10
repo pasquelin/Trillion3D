@@ -21,6 +21,7 @@ import { askDeviceNoise } from '../../frame/prepare/blueNoiseAsk.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { phasesOf, session } from '../../frame/render/noiseFrame.fixture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const FILE = readFileSync(join(import.meta.dirname, 'blueNoise.bin'))
 
@@ -58,7 +59,7 @@ function recordingDevice() {
       writeTexture: (target: GPUTexelCopyTextureInfo, data: Uint8Array) =>
         writes.push({ texture: target.texture, data }),
       submit: (buffers: Copy[][]) => {
-        for (const encoded of buffers) copies.push(...encoded)
+        for (const encoded of buffers) appendAll(copies, encoded)
         events.push('submit')
       },
     },

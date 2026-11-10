@@ -37,6 +37,7 @@ import { growRowItems, growRowRoots, rekeyRebound, type Rebound } from './growth
 import { pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { rebindDeformedWorlds } from '../../deformation/growth.ts'
 import { type PlacementRows } from '../rows/rows.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The rows the session follows and grows in place (`EngineSceneUpdates`). */
 export const webgpuPlacementApi = (rt: WebgpuPagesRuntime) => ({
@@ -94,8 +95,8 @@ function growWebgpuPlacements(rt: WebgpuPagesRuntime, from: PlacementRows, to: P
   // The paged copies held by the view of their root's row stand on the row's new view.
   rekeyRebound(setup.pagedBlendCopies, rebound)
   rebindDeformedWorlds(rt, rebound)
-  setup.blendCopies.push(...copies)
-  growth.copies.push(...copies)
+  appendAll(setup.blendCopies, copies)
+  appendAll(growth.copies, copies)
   if (growth.roots.length || copies.length) growth.asked = true
 }
 
@@ -108,8 +109,8 @@ export function joinGrownRoots(
   copies: readonly BlendCopy[],
 ) {
   const growth = growing(rt)
-  growth.roots.push(...roots)
-  growth.copies.push(...copies)
+  appendAll(growth.roots, roots)
+  appendAll(growth.copies, copies)
   if (growth.roots.length || growth.copies.length) growth.asked = true
 }
 

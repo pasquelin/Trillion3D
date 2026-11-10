@@ -9,6 +9,7 @@ import { dagFixture } from '../selection/dag.fixture.ts'
 import { packed } from './selection/selectionHelpers.fixture.ts'
 import { SHADOW_LIMITS } from '../../frame/backend/testScenes.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('the camera cut makes the buffers its table names', async () => {
   const { dag } = packed(dagFixture())
@@ -24,7 +25,7 @@ test('the camera cut makes the buffers its table names', async () => {
 test('the device check refuses the first row past one binding, by the one rule', () => {
   const { dag } = packed(dagFixture())
   const rows = { ...cameraCutBuffers(dag).rows, out: readoutRow(1) }
-  const largest = Math.max(...Object.values(rows).map((row) => row.size))
+  const largest = maxOf(Object.values(rows).map((row) => row.size))
   const limits = { maxStorageBufferBindingSize: largest - 1 }
   const past = pastBinding(limits, rows)
   assert.equal(past?.bytes, largest)

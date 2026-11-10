@@ -19,6 +19,7 @@ import {
 } from '../../kit/device/sharedSceneProof.ts'
 import { compilePages } from './compiledPages.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const camera = cameraFace()
 /** A one-texel data map of `rgba` (0–255), linear, as a glTF stores its data maps. */
@@ -113,7 +114,7 @@ export const level = (pixels: number[], x: number, y: number) =>
 function brightest(pixels: number[]) {
   const sums: number[] = []
   for (let i = 0; i < pixels.length; i += 4) sums.push(pixels[i] + pixels[i + 1] + pixels[i + 2])
-  const top = Math.max(...sums)
+  const top = maxOf(sums)
   let x = 0,
     y = 0,
     n = 0

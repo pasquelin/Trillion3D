@@ -204,7 +204,8 @@ test('one geometry worn by many: one mesh, a node its own weights where they dif
   drawn.morphAttributes.position = []
   drawn.morphAttributes.normal = []
   const scene = new Scene()
-  scene.add(...herd, object.mesh(flat, paint), object.mesh(drawn, paint))
+  for (const mesh of herd) scene.add(mesh)
+  scene.add(object.mesh(flat, paint), object.mesh(drawn, paint))
   const { glb, skipped } = await scene.exportGlb()
   const { json } = readGlb(glb)
   assert.deepEqual(skipped, [

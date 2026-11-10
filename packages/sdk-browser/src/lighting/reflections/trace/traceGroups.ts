@@ -20,6 +20,7 @@ import {
   REFLECTION_TRACE_BINDINGS,
   traceLayouts,
 } from './traceBindings.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** What the trace reads of the frame: its surface targets, the lights, the global
  *  distance field its scene stage marches and the surface cache its hits are read in. */
@@ -339,7 +340,7 @@ function recordGroupInputs(reflection: TraceResources, stages: object, inputs: T
   next.push(hit.tables, hit.depth, hit.final, hit.feedback, hit.grid, hit.instances)
   for (const side of reflection.closureSides?.sides ?? [])
     next.push(side.flagsView, side.resolvedView, side.targetView, side.grids)
-  next.push(...(inputs.closureNormals ?? []))
+  appendAll(next, inputs.closureNormals ?? [])
 }
 
 /** The bind groups of `reflection`'s trace over `inputs` on `layouts`, made again when a resource

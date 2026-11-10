@@ -24,6 +24,7 @@ import {
 } from '../dag/types.ts'
 import { structureIndex } from '../selection/structure.ts'
 import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 export type RulePage = {
   url: string
@@ -173,12 +174,12 @@ function levelHierarchy(pages: readonly RulePage[]) {
     const base = at * CULL_STRIDE,
       held = pages.slice(first, first + pageCount)
     for (let a = 0; a < 3; a++) {
-      nodes[base + CULL_MIN + a] = Math.min(...held.map((p) => p.min[a]))
-      nodes[base + CULL_MAX + a] = Math.max(...held.map((p) => p.max[a]))
+      nodes[base + CULL_MIN + a] = minOf(held.map((p) => p.min[a]))
+      nodes[base + CULL_MAX + a] = maxOf(held.map((p) => p.max[a]))
     }
     nodes.set(held.map((p) => p.parentSphere ?? p.sphere).reduce(enclose), base + CULL_SPHERE)
     nodes[base + CULL_CEIL] = -1
-    nodes[base + CULL_FLOOR] = Math.min(...held.map((p) => p.lodError))
+    nodes[base + CULL_FLOOR] = minOf(held.map((p) => p.lodError))
   }
   node(0, 0, pages.length)
   nodes[CULL_FIRST_CHILD] = 1

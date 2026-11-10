@@ -7,6 +7,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { envBrdfF90, slabF90 } from '../../../../math/src/wgsl/lighting.ts'
 import { ENVIRONMENT_BRDF_WGSL } from './environmentBrdfWgsl.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Vec3 = [number, number, number]
 const near = (got: number[], want: number[], what: string) =>
@@ -22,7 +23,7 @@ const weighed = (f0: Vec3, pair: [number, number], grazing: (f0: Vec3) => number
 /** The grazing value of the water's and the coat's composites, the green channel's (`envBrdfF90`), and of the slab's, the greatest
  *  channel's (`slabF90`), as the tests state them. */
 const green = (f0: Vec3) => Math.min(Math.max(50 * f0[1], 0), 1)
-const greatest = (f0: Vec3) => Math.min(Math.max(50 * Math.max(...f0), 0), 1)
+const greatest = (f0: Vec3) => Math.min(Math.max(50 * maxOf(f0), 0), 1)
 
 test('the grazing value of the environment BRDF is the green channel’s, held to one: a reflectance whose green is low is dimmed, whatever its red', () => {
   // Red 0.5, green 0.01: the green channel says 0.5 of a grazing value, the greatest channel would say 1.

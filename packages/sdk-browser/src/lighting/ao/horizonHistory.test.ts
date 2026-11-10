@@ -10,9 +10,10 @@ import {
 import { ambientOcclusionSettling } from './frame.ts'
 import { runHorizon } from './horizon/chain.fixture.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 const worstOf = (a: number[][], b: number[][]) =>
-  Math.max(...a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
+  maxOf(a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
 
 test('the horizon history counts the images drawn on it: a cut or a remade view starts the count again, a change of intensity does not', async () => {
   const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
@@ -44,16 +45,13 @@ test('the spatial filter stores the occlusion held from 0 to 1, so that the sky 
     const run = runHorizon({ floor: 1.5 }, options)
     const stored = run.wgsl.spatial
     const flat = stored.flat()
-    assert.ok(
-      Math.max(...flat) <= 1 && Math.min(...flat) >= 0,
-      `held from 0 to 1: ${Math.max(...flat)}`,
-    )
+    assert.ok(maxOf(flat) <= 1 && minOf(flat) >= 0, `held from 0 to 1: ${maxOf(flat)}`)
     assert.equal(stored[5][32], 1, 'the sky is exactly the unoccluded 1')
     assert.ok(worstOf(stored, run.apart.spatial) < 1e-6, 'and so is the filter written apart')
     // The temporal filter reads it a texel's eighth off the pixel's centre: the first image, over a white history, is the
     // pixel's value taken a tenth up and mixed a tenth in. Along the skyline it is that of the held values, and never above 1.
     const out = run.wgsl.history1
-    assert.ok(Math.max(...out.flat()) <= 1 + 1e-6, 'nothing above the unoccluded 1')
+    assert.ok(maxOf(out.flat()) <= 1 + 1e-6, 'nothing above the unoccluded 1')
     for (let y = 0; y < stored.length - 1; y++)
       for (const x of [31, 32, 33]) {
         const current =

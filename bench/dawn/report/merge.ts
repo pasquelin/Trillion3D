@@ -6,6 +6,7 @@ import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import { spread, STABLE_SPREAD } from './summary.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const pixels = (path: string) => decodePng(readFileSync(path)).rgba
 
@@ -50,8 +51,8 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     wallMs: across('wallMs'),
     loopMs: across('loopMs'),
     engineCpuMs: across('engineCpuMs'),
-    worstGpuMs: Math.max(...of.map((segment) => segment.numbers.worstGpuMs)),
-    worstCpuMs: Math.max(...of.map((segment) => segment.numbers.worstCpuMs)),
+    worstGpuMs: maxOf(of.map((segment) => segment.numbers.worstGpuMs)),
+    worstCpuMs: maxOf(of.map((segment) => segment.numbers.worstCpuMs)),
     hitchFrames: of.map((segment) => segment.numbers.hitchFrames),
     /** The first play's hitches, each with what it made and sent. */
     hitches: of[0].numbers.hitches,
@@ -64,7 +65,7 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     counterMax: Object.fromEntries(
       [...new Set(of.flatMap((s) => Object.keys(s.numbers.counterMax)))].map((key) => [
         key,
-        Math.max(...of.map((s) => s.numbers.counterMax[key] ?? 0)),
+        maxOf(of.map((s) => s.numbers.counterMax[key] ?? 0)),
       ]),
     ) as Record<string, number>,
     /** The middle play's frame time over all its frames: median, p95, dispersion. */

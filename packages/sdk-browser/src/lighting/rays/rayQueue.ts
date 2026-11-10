@@ -23,6 +23,7 @@ import { RAY_HIT, RAY_RECORD, RAY_REACH_MAX, readHit, writeRay } from './rayReco
 import { createRayRecords } from './rayRecords.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /** One ray cast and not answered yet: its doubles, its bounds, its filter and its promise's
  *  settlement. */
@@ -208,7 +209,7 @@ function flushQueue(q: QueueState) {
   }
   const staging = ring.take(batch, batch.asks.length * RAY_HIT.words * 4)
   // Every staging buffer in flight: the batch waits, and a landing calls the queue again.
-  if (!staging) return void asks.unshift(...batch.asks)
+  if (!staging) return void spliceAll(asks, 0, 0, batch.asks)
   judgeBatch(q, batch, staging, sources, judge)
 }
 

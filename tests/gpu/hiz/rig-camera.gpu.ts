@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { runPageProof, assertSoundProof } from '../../kit/device/enginePageProof.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 type Reading = Awaited<ReturnType<typeof import('./rigCameraPage.ts').runRigCamera>>
 
@@ -49,6 +50,6 @@ test('under a moved rig, the Hi-Z test reads the new view’s rectangles', async
   }
   // Without an occlusion flip along the poses, matching the witness would prove nothing.
   const slab = steps.map((step) => step.slab)
-  assert.equal(Math.min(...slab), 0, 'the slab is never occluded: the Hi-Z test decides nothing')
-  assert.ok(Math.max(...slab) > 0, 'the slab is never visible: the Hi-Z test decides nothing')
+  assert.equal(minOf(slab), 0, 'the slab is never occluded: the Hi-Z test decides nothing')
+  assert.ok(maxOf(slab) > 0, 'the slab is never visible: the Hi-Z test decides nothing')
 })

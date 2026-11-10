@@ -11,6 +11,7 @@ import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
 import { ROOT_WORLD_WORDS } from './rootWorldSends.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const at = (x: number) => ({
   world: { elements: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1) },
@@ -90,7 +91,8 @@ test('roots taken in place are not sent again when they join: the one the cut ne
   sendRootWorlds(rt, device)
   held.roots.ranks.clear()
   // They join at the ranks they were taken at, with a third the cut never took.
-  selectionRoots.push(...growth.roots, at(5))
+  appendAll(selectionRoots, growth.roots)
+  selectionRoots.push(at(5))
   growth.appended = 0
   fake.writes.length = 0
   sendRootWorlds(rt, device)

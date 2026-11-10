@@ -24,6 +24,7 @@ import { pictureFills, pictureFits } from '../../materials/virtual/live.ts'
 import { sourceSize } from '../../materials/texture/pictureSize.ts'
 import { videoWithoutFrame } from '../../materials/texture/imageExtent.ts'
 import { restackWearers } from './restack.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The slots of an atlas's textures. */
 export const slotsOf = ({ vis }: WebgpuPagesRuntime, kind: 'color' | 'data') =>
@@ -274,7 +275,7 @@ export function reseatWebgpuTexture(
       old = slotsOf(rt, kind).get(texture)
     if (old === undefined || !atlas || pictureFits(atlas.textures[old])) return
     if (videoWithoutFrame(texture.image)) return
-    const largest = Math.max(...sourceSize(texture)),
+    const largest = maxOf(sourceSize(texture)),
       limit = rt.gpu.device?.limits.maxTextureDimension2D ?? largest
     if (largest > limit)
       throw new EngineError('TEXTURE_BUDGET', 'the picture is past what the device holds', {

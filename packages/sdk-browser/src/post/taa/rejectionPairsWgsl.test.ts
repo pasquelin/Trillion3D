@@ -17,6 +17,7 @@ import {
   wrapped,
 } from './rejectionNetwork.fixture.ts'
 import { GUARANTEED_WORKGROUP_BYTES } from '../../gpu/core/textureLimits.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** An operator of a width: the names of the network's operators end in the width's suffix. */
 type Operator<T> = (...values: Column[]) => T
@@ -111,14 +112,14 @@ test('the box beside its plus, from one share, is the box and the box over the t
     around.plus.lo.forEach((lo, r) =>
       assert.deepEqual(
         lo,
-        channels.map((k) => Math.min(...cross(r).map((t) => t[k]))),
+        channels.map((k) => minOf(cross(r).map((t) => t[k]))),
         `${where} plus lowest`,
       ),
     )
     around.plus.hi.forEach((hi, r) =>
       assert.deepEqual(
         hi,
-        channels.map((k) => Math.max(...cross(r).map((t) => t[k]))),
+        channels.map((k) => maxOf(cross(r).map((t) => t[k]))),
         `${where} plus highest`,
       ),
     )

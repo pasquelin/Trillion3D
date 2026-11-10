@@ -5,6 +5,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { isProgram, programOf } from '../graph/surfaceProgram.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { valid } from './surfaceClosures.fixture.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('every operator blends: the weight scales the coverage, the mix and the add share by coverage, the layering weighs top and base', () => {
   const g = material.graph('surface')
@@ -63,7 +64,7 @@ function addSlabs(a: Slab, b: Slab): Slab {
     dk = d.reduce((s, x, i) => s + x * k[i]!, 0),
     uk = k[0]! + k[1]! + k[2]!,
     det = 3 * dd - du * du
-  const grey = Math.min(...k, 0.08)
+  const grey = Math.min(minOf(k), 0.08)
   const fitted = det > 1e-4 * dd
   const c = fitted
     ? Math.max(0, (3 * dk - du * uk) / det)

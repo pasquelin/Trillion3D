@@ -18,6 +18,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { deviceOwner, untag } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 test('every object a session creates names it; the device names none', () => {
   const gpu = fakeDevice(BACKEND)
@@ -136,7 +137,7 @@ test("a session's door: no hook, the device's own encoder and a submit told no o
   assert.ok(
     hookSession(handle, {
       encoder: (descriptor) => (made.push(descriptor?.label), rawEncoder(handle, descriptor)),
-      submitted: (buffers) => void told.push(...buffers),
+      submitted: (buffers) => void appendAll(told, buffers),
     }),
   )
   const buffer = handle.createCommandEncoder({ label: 'tiles' }).finish()

@@ -13,6 +13,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { SIZE, type Captured } from './worldReadyPage.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 type Images = Record<'empty' | 'boxed' | 'joined' | 'beside', Captured>
 
@@ -21,8 +22,7 @@ const at = ({ body }: Captured, x: number, y: number) => [
   ...body.subarray((y * SIZE.width + x) * 4, (y * SIZE.width + x) * 4 + 3),
 ]
 /** The largest channel gap between two pixels. */
-const apart = (a: number[], b: number[]) =>
-  Math.max(...a.map((value, c) => Math.abs(value - b[c]!)))
+const apart = (a: number[], b: number[]) => maxOf(a.map((value, c) => Math.abs(value - b[c]!)))
 /** Where the box lies, in the middle, and the sphere, to its right. */
 const BOX = [SIZE.width >> 1, SIZE.height >> 1] as const,
   SPHERE = [48, SIZE.height >> 1] as const
@@ -44,7 +44,7 @@ test('a world captured as it changes shows what it holds, its background or what
       ),
     }),
   )
-  assert.ok(Math.max(...ground) > 40, `the background is drawn, not left black: ${ground}`)
+  assert.ok(maxOf(ground) > 40, `the background is drawn, not left black: ${ground}`)
   for (let y = 0; y < SIZE.height; y++)
     for (let x = 0; x < SIZE.width; x++)
       assert.ok(apart(at(images.empty, x, y), ground) <= 2, `an even background at ${x}, ${y}`)

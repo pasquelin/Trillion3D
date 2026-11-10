@@ -12,6 +12,7 @@ import {
 import { AVSM_BLOCK_MARK, avsmSettingsOf, packAvsmMaps } from './liveShadingAvsm.ts'
 import { bufferOf, stepImage, type State } from './liveShadingState.ts'
 import { fitAvsmResolution } from './volumetricShadow/avsmBlockPlan.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** What one image holds for the maps of the volumes' shadows: the lights that have one, the size of their faces, how to reach the
  *  uniform and the images of a light, the count of volumes built into each, and the binding of a pass that builds none. The
@@ -48,7 +49,7 @@ export function shadowSetup(
         lights.map((light) => light.faces),
         avsmSettingsOf(settings).maxSampleCount,
         device.limits.maxStorageBufferBindingSize,
-        2 + Math.max(...lights.map((light) => light.slice), 0),
+        2 + Math.max(maxOf(lights.map((light) => light.slice)), 0),
       )
     : requested
   const uniformOf = (rank: number) =>

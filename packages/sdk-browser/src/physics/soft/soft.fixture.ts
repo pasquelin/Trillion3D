@@ -18,6 +18,7 @@ import { fromArrays } from '../../../../sdk-core/src/world/geometry/builder.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { startModule, type Module } from '../module.fixture.ts'
 import { FLAT, body, id } from '../records.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The engine ids of the floor in slot 0, the soft body in slot 1, the box in slot 2. */
 export const FLOOR = id(0),
@@ -124,7 +125,7 @@ export const ropeLine = (count: number, length: number) =>
 
 /** The most any vertex of `vertices` strays from `rest` once `offset` is taken off. */
 export const strayed = (vertices: Float32Array, rest: ArrayLike<number>, offset = [0, 0, 0]) =>
-  Math.max(...Array.from(vertices, (x, i) => Math.abs(x - offset[i % 3] - rest[i])))
+  maxOf(Array.from(vertices, (x, i) => Math.abs(x - offset[i % 3] - rest[i])))
 
 /** The vertex `v` of `vertices`. */
 export const at = (vertices: Float32Array, v: number) => [...vertices.subarray(v * 3, v * 3 + 3)]

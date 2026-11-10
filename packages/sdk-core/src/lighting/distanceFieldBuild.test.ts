@@ -4,6 +4,7 @@ import { DISTANCE_FIELD_BRICK, DISTANCE_FIELD_UNIQUE_BRICK } from '../contracts/
 import { buildDistanceField, sphere } from './distanceFieldCpu.fixture.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
 import type { MeshDistanceField } from './distanceFieldFile.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 const UNIQUE = DISTANCE_FIELD_UNIQUE_BRICK
 const BRICK = DISTANCE_FIELD_BRICK
@@ -31,7 +32,7 @@ function voxelsOf(field: MeshDistanceField, mipRank = 0) {
   const mip = field.mips[mipRank]
   const [x, y, z] = mip.indirectionSize
   const centre = field.min.map((l, k) => 50 * (l + field.max[k])) // metres to centimetres, halved
-  const halfMax = Math.max(...field.min.map((l, k) => 50 * (field.max[k] - l)))
+  const halfMax = maxOf(field.min.map((l, k) => 50 * (field.max[k] - l)))
   const toVolume = 1 / halfMax
   const voxels: { at: number[]; distance: number }[] = []
   const total = mip.indirectionSize.map((b) => b * UNIQUE)
@@ -105,7 +106,7 @@ test("a cube's voxels hold its distance to the surface, negative inside, positiv
   for (const { at, distance } of voxels) {
     // The signed distance to a box of half side 50: positive outside.
     const q = at.map((c) => Math.abs(c) - 50)
-    const exact = Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(Math.max(...q), 0)
+    const exact = Math.hypot(...q.map((c) => Math.max(c, 0))) + Math.min(maxOf(q), 0)
     const held = Math.max(-band, Math.min(band, exact))
     // Past half the band a voxel's rays reach too few faces to say it is inside (they are as long as the band): the compiler's own limit.
     if (exact < -band / 2) continue

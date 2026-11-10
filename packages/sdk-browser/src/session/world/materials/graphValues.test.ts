@@ -37,7 +37,7 @@ async function world(...worn: (Material | Material[])[]) {
     invalidate: () => void asked.frames++,
   })
   const meshes = worn.map((m) => object.mesh(geometry.box(1, 1, 1), m))
-  scene.add(...meshes)
+  for (const mesh of meshes) scene.add(mesh)
   contents.changed(scene)
   await contents.resolve()
   contents.seat()

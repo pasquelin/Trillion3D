@@ -23,6 +23,7 @@ import { translucentCloudVertex } from './cloudVertex.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import type { CloudShadowSet } from '../lighting/atmosphere/cloudShadowRead.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 const FRONT = 'front' as unknown as GPURenderPipeline,
   BACK = 'back' as unknown as GPURenderPipeline,
@@ -50,7 +51,7 @@ function joue(items: ReturnType<typeof item>[]) {
     itemBuffer: {} as GPUBuffer,
     viewBuffer: {} as GPUBuffer,
   })
-  blendState.blendGpu.push(...(items as unknown as (typeof blendState.blendGpu)[number][]))
+  appendAll(blendState.blendGpu, items as unknown as (typeof blendState.blendGpu)[number][])
   buildBlendStatics(blendState, uniformStride())
   refreshBlendPlan(blendState)
   // Frame ranking sets the frustum verdict and slices the plan into runs: it is what decides how

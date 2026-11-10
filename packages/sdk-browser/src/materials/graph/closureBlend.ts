@@ -11,6 +11,7 @@ import {
 } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { SRGB_LUMINANCE } from '../../../../math/src/color/color.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE PARAMETER BLENDING OF A BLENDED CLOSURE: a subtree of the closure tree that does not fit the pixel's closures is mixed into
@@ -192,7 +193,7 @@ export function blendBody(
         lines.push(
           `let f${id}=saturate(${a}.cov)/max(${EPSILON},saturate(${a}.cov)+saturate(${b}.cov));`,
         )
-        lines.push(...addReflectance(id, a, b))
+        appendAll(lines, addReflectance(id, a, b))
         const reflectance: Record<string, string> = {
           base: `ab${id}`,
           metal: `am${id}`,

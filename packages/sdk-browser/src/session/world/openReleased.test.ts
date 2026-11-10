@@ -121,7 +121,7 @@ function sevenMeshes(scene: Scene) {
     mesh.position.set(3 * k, 0, 0)
     return mesh
   })
-  scene.add(...meshes)
+  for (const mesh of meshes) scene.add(mesh)
   return meshes
 }
 

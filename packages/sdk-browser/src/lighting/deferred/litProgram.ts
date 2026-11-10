@@ -47,6 +47,7 @@ import { TILE_CLASS, TILE_CLASS_NAMES, TILE_CLASSES, type TileClass } from './ti
 import { createPerLightProgram, type PerLightProgram } from './perLightProgram.ts'
 import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
 import type { VsmHairMasks } from '../shadows/vsm/projection/hairProjectionPass.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What a program is made from: whether it reads the probes (`bounce`), the key of the lights it
  *  lights (`ContractKey`: its list width, its cuts of shadow, rectangle and lobe code), whether it
@@ -801,7 +802,8 @@ function hairGroup(
     locals = masks.locals ?? r.mask
   const named = p.named.hair
   named.length = 0
-  named.push(...p.named.local, suns, locals)
+  appendAll(named, p.named.local)
+  named.push(suns, locals)
   const { cloudShadow } = r
   named.push(cloudShadow.block, cloudShadow.maps[0], cloudShadow.maps[1], cloudShadow.sampler)
   return p.groups.hair.get(named, () => [
@@ -860,7 +862,8 @@ function oneLightGroup(
 ) {
   const named = p.named.oneLight
   named.length = 0
-  named.push(...p.named.local, perLight.records)
+  appendAll(named, p.named.local)
+  named.push(perLight.records)
   return p.groups.oneLight.get(named, () => [
     ...localEntries(p, shared, r, fallback),
     {

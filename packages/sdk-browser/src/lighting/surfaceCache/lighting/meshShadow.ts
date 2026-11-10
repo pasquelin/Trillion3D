@@ -30,6 +30,7 @@ import { dfshPrograms, dfshProgramsReady } from '../../distanceField/shadow/pipe
 import { ensureDfshView } from '../../distanceField/shadow/view.ts'
 import { viewResources } from '../../distanceField/viewResources.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /**
  * THE MESHES' FIELDS THE SUNS' SHADOW ON THE CARDS IS TRACED THROUGH (`fieldShadowMesh`, `fieldShadowWgsl.ts`), listed before the lighting.
@@ -284,14 +285,14 @@ export function encodeMeshShadow(
   const held = state.dfsh.view?.shape
   const made = ensureDfshView(state.dfsh.view, device, {
     objects: Math.max(held?.objects ?? 0, objectCapacity(objects.count)),
-    tiles: Math.max(held?.tiles ?? 0, ...sides),
+    tiles: Math.max(held?.tiles ?? 0, maxOf(sides)),
     perTile: settings.perTile,
   })
   state.dfsh.view = made.view
   state.dfsh.why = made.why
   const view = made.view
   if (!view) return undefined
-  const entries = Math.max(...sides.map((side) => settings.perTile * side * side))
+  const entries = maxOf(sides.map((side) => settings.perTile * side * side))
   const store = ensureStore(state, device, { tiles: view.shape.tiles, entries })
   if (!store) return undefined
   const tilesPerSun = view.shape.tiles * view.shape.tiles

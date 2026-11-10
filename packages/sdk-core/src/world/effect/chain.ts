@@ -1,4 +1,5 @@
 import { Blendables } from './blendables.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * Where a pass sits relative to the temporal pass and the display curve: on the lit image, before
@@ -60,7 +61,7 @@ export class EffectChain {
    */
   constructor(changed: () => void = () => {}, passes: readonly EffectPass[] = []) {
     this.notify = changed
-    this.list.push(...passes)
+    appendAll(this.list, passes)
     for (const pass of passes) pass._chain = this
   }
   /** Counts the changes: an image drawn at another revision is out of date. */

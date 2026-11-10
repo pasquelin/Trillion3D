@@ -23,6 +23,7 @@ import type { ConvolutionTargets } from './convolutionTargets.ts'
 import { applyConstants, type ApplyConstants, type KernelStats, type Vec4 } from './kernelStats.ts'
 import { planConvolution, type ConvolutionPlan } from './plan.ts'
 import { writeTransformWords } from './transformShape.ts'
+import { spliceAll } from '../../../../../../math/src/sequence/lists.ts'
 
 const PASS: GPUComputePassDescriptor = { label: BLOOM_PASS }
 
@@ -59,7 +60,7 @@ function createPlanner(device: GPUDevice, programs: Programs) {
   ) => {
     const now = [view[0], view[1], percent, size, bufferScale]
     if (plan && sameValues(asked, now)) return plan
-    asked.splice(0, 5, ...now)
+    spliceAll(asked, 0, 5, now)
     const limits = convolutionLimits(device, programs)
     return (plan = planConvolution({ view, percent, size, bufferScale }, limits))
   }

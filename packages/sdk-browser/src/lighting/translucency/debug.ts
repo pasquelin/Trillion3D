@@ -21,6 +21,7 @@ import {
 } from './debugWgsl.ts'
 import { disposeTranslucencyVolumeSpheres } from './debugSpheres.ts'
 import { TRANSLUCENCY_CASCADES } from './layout.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 const LABEL = 'Trillion3D translucency volume'
 /** The most groups a dispatch holds along an axis: a cube whose depth slabs stacked pass it is not counted nor boxed. */
@@ -146,9 +147,7 @@ function writeTable(state: DebugState, published: PublishedVolume, marking: bool
       '- Boxes dropped = ',
       `${ceilDiv(edges - state.lines.capacity, BOX_EDGES)} (lines full)`,
     ])
-  const width = Math.max(
-    ...rows.map(([label, value = '']) => (label.length + value.length) * ADVANCE),
-  )
+  const width = maxOf(rows.map(([label, value = '']) => (label.length + value.length) * ADVANCE))
   state.text.lines.filled(
     TABLE_AT - ADVANCE / 2,
     TABLE_AT - TEXT_LINE / 2,

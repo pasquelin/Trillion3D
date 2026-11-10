@@ -18,6 +18,7 @@ import type {
 import { OBJECT_DECLARATIONS, objectFields, type ObjectType } from '../../sdkApi/object-fields.ts'
 import { MAKERS, type Maker } from './objectMakers.ts'
 import { header } from './statements.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** `value` as JSON, `where` naming it: a colour its linear `[r, g, b]`, unset `null`. */
 function json(value: unknown, where: string): JsonValue {
@@ -71,7 +72,7 @@ export function objectDefaults(): ObjectDefaultsSchema {
     types[type] = { plain: maker.plain, kinds }
     const plain = maker.make(maker.plain)
     const plainRows = names.map((field) => row(type, maker, plain.object, field))
-    defaults.push(...plainRows)
+    appendAll(defaults, plainRows)
     for (const kind of kinds.filter((kind) => kind !== maker.plain)) {
       const fresh = maker.make(kind)
       for (const [at, field] of names.entries()) {

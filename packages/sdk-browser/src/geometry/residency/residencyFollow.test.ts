@@ -13,6 +13,7 @@ import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import type { PageRec } from '../selection/types.ts'
 import { createPackedInstances } from '../rows/instances.ts'
 import { postPackedBases } from '../selection/placements.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const LIMITS = { maxBufferSize: 1 << 20, maxStorageBufferBindingSize: 1 << 20 }
 
@@ -71,7 +72,7 @@ test('a key that moved is followed once per primitive page, by its least rank, w
     table: { instances },
     getCache: () => ({
       drainResidencyChanges: (into: string[], slots: number[]) => (
-        into.push(...keys.splice(0)),
+        appendAll(into, keys.splice(0)),
         slots.push(4)
       ),
     }),

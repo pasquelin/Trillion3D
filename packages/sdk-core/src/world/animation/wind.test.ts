@@ -5,6 +5,7 @@ import { Object3D } from '../object/object3d.ts'
 import { Quaternion } from '../math/quaternion.ts'
 import { Vector3 } from '../math/vector3.ts'
 import type { Track } from './clip.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** Each key of a quaternion track. */
 const keys = (track: Track) =>
@@ -17,7 +18,7 @@ const lean = (key: Quaternion, rest = new Quaternion()) => {
 /** The key at which the bone leans most. */
 const peak = (track: Track) => {
   const leans = keys(track).map((key) => lean(key))
-  const at = leans.indexOf(Math.max(...leans))
+  const at = leans.indexOf(maxOf(leans))
   return { at, time: track.times[at], lean: leans[at], key: keys(track)[at] }
 }
 

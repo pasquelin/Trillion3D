@@ -10,6 +10,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createFrameGateCore } from './gateCore.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** A source graph and the entry list that names the node the engine draws. */
 function scene() {
@@ -127,7 +128,7 @@ test('a node the host reparented has the roots under it read, not every root; a 
   const moved: unknown[] = []
   new Group().add(mesh)
   gate.readScene(source, drawn)
-  const write = gate.updateWorlds(world, (nodes) => moved.push(...heldNodes(nodes)))
+  const write = gate.updateWorlds(world, (nodes) => appendAll(moved, heldNodes(nodes)))
   assert.equal(write && write.reshaped, false)
   assert.deepEqual(moved, [mesh])
   assert.deepEqual(write && write.flipped, [mesh])

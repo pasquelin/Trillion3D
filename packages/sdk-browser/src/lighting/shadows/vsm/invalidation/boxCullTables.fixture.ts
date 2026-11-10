@@ -14,6 +14,7 @@ import { hash } from '../pageWorld.fixture.ts'
 import { vsmLayout } from '../layout.ts'
 import { TAU } from '../../../../../../math/src/constants.ts'
 import { crossVector3 } from '../../../../../../math/src/vector/vector.ts'
+import { spliceAll } from '../../../../../../math/src/sequence/lists.ts'
 
 export type Draw = ReturnType<typeof inputs>
 const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 63 })
@@ -90,7 +91,7 @@ export const record = (...entry: unknown[]) => void current.writes.push(entry)
 export function use(t: Tables) {
   current = t
   Object.assign(vsm, t.vsm)
-  vsmMappedRects.splice(0, vsmMappedRects.length, ...t.bounds)
+  spliceAll(vsmMappedRects, 0, vsmMappedRects.length, t.bounds)
   return t
 }
 /** The functions `names` of a WGSL text, over the tables `use` sets (and `more`). */

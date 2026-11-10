@@ -7,6 +7,7 @@ import { TAU } from '../../../../math/src/constants.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { circle } from '../../api/helperLines.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** Sides of a drawn circle, and of a cone's rim. */
 const SIDES = 24
@@ -17,7 +18,7 @@ export function capsuleLines(radius: number, half: number) {
   for (const y of [-half, half]) {
     const rim = circle(radius, SIDES, 'xz')
     for (let i = 1; i < rim.length; i += 3) rim[i] = y
-    out.push(...rim)
+    appendAll(out, rim)
   }
   for (const [x, z] of [
     [radius, 0],
@@ -73,8 +74,14 @@ export function coneRim(f: Float32Array, o: number, length: number): ConeRim {
 export function coneLines({ apex, rim }: ConeRim) {
   const out: number[] = []
   rim.forEach((point, i) => {
-    if (i < SIDES) out.push(...point.toArray(), ...rim[i + 1].toArray())
-    if (i % (SIDES / 4) === 0) out.push(...apex.toArray(), ...point.toArray())
+    if (i < SIDES) {
+      appendAll(out, point.toArray())
+      appendAll(out, rim[i + 1].toArray())
+    }
+    if (i % (SIDES / 4) === 0) {
+      appendAll(out, apex.toArray())
+      appendAll(out, point.toArray())
+    }
   })
   return out
 }
@@ -83,7 +90,10 @@ export function coneLines({ apex, rim }: ConeRim) {
  *  is open —, and what a pick meets. */
 export function coneTriangles({ apex, rim }: ConeRim) {
   const out: number[] = []
-  for (let i = 0; i < rim.length - 1; i++)
-    out.push(...apex.toArray(), ...rim[i].toArray(), ...rim[i + 1].toArray())
+  for (let i = 0; i < rim.length - 1; i++) {
+    appendAll(out, apex.toArray())
+    appendAll(out, rim[i].toArray())
+    appendAll(out, rim[i + 1].toArray())
+  }
   return Float64Array.from(out)
 }

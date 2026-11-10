@@ -32,6 +32,7 @@ import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 type Collected = {
   roots: ClusterRoot<PageRec>[]
@@ -80,7 +81,7 @@ export function withWorldRoot<T extends Collected>(collected: T, context: Engine
   if (!worldFits(dag, roots, worldInstances(hold))) return collected
   const placed = worldDagRoots(hold, roots)
   if (!placed.length) return collected
-  roots.push(...placed)
+  appendAll(roots, placed)
   for (const page of placed[0].pages) allPages.push(page)
   return { ...collected, requests: indexPageRequests(allPages) }
 }

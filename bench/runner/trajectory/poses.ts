@@ -6,6 +6,7 @@ import { lerp } from '../../../packages/math/src/scalar/reals.ts'
 import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
 import type { Street } from '../street/street.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const PATH_VERSION = 9
 /** Where a path point stands. `street`: at the model's street (`street/street.ts`), `x` and `z` as shares
@@ -42,8 +43,8 @@ const POINTS: PathPoint[] = [
 ]
 /** The farthest a street point stands from its column, as a share of the clearance: the square the
  *  probe keeps open over the street (`street/street.ts`) and the disc every street segment stays in. */
-export const STREET_REACH = Math.max(
-  ...POINTS.filter((p) => p.at === 'street').map((p) => length2(p.x, p.z)),
+export const STREET_REACH = maxOf(
+  POINTS.filter((p) => p.at === 'street').map((p) => length2(p.x, p.z)),
 )
 const FRAMES_PER_SEGMENT = 60
 /** One pose per frame, `FRAMES_PER_SEGMENT` frames between two consecutive points. */

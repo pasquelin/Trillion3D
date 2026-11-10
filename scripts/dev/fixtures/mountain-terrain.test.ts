@@ -5,6 +5,7 @@ import { REPOSITORY_ROOT } from '../../git/repository-files.ts'
 import { assertSourceReproduced, compiledManifest } from './source-reproduced.ts'
 import { mountainTerrain, terrainHeight } from './mountain-terrain/model.ts'
 import { writeMountainTerrain } from './mountain-terrain/write.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 const committed = resolve(REPOSITORY_ROOT, 'tests/fixtures/scenes/mountain-terrain')
 
 test('mountain terrain is deterministic with deep relief, strata, and a river', () => {
@@ -21,10 +22,10 @@ test('mountain terrain is deterministic with deep relief, strata, and a river', 
   const riverVertices = [...new Set(first.river)].map((index) =>
     first.positions.slice(index * 3, index * 3 + 3),
   )
-  assert.ok(Math.min(...riverVertices.map(([, , z]) => z)) > -5.1)
-  assert.ok(Math.max(...riverVertices.map(([, , z]) => z)) < 5.1)
+  assert.ok(minOf(riverVertices.map(([, , z]) => z)) > -5.1)
+  assert.ok(maxOf(riverVertices.map(([, , z]) => z)) < 5.1)
   for (const [x, y, z] of riverVertices) assert.ok(Math.abs(y - terrainHeight(x, z) - 0.08) < 1e-9)
-  assert.ok(Math.max(...heights) - Math.min(...heights) > 4.5)
+  assert.ok(maxOf(heights) - minOf(heights) > 4.5)
   assert.ok(heights.some((height) => height > 2.4))
   assert.ok(heights.some((height) => height < -0.5))
   assert.ok(first.positions.every(Number.isFinite))

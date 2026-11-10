@@ -177,12 +177,8 @@ function assembler(
     }
     if (declared.camera !== null)
       carried.push(reference('camera', declared.camera, cameras.get(declared.camera)!))
-    const node =
-      carried.length === 1
-        ? carried[0]
-        : carried.length
-          ? new Group().add(...carried)
-          : new Object3D()
+    const node = carried.length === 1 ? carried[0] : carried.length ? new Group() : new Object3D()
+    if (carried.length > 1) for (const part of carried) node.add(part)
     if (declared.name) node.userData.name = declared.name
     if (nodeNames.get(id)) node.name = nodeNames.get(id)!
     pose(node, declared)

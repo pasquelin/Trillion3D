@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** Each part's distance from where the animation holds it, metres. */
 function strays(ragdoll: Ragdoll, targets: readonly number[][]) {
@@ -18,7 +19,7 @@ test('an active ragdoll holds the animated pose, and recovers after a hit', asyn
   const targets = ragdoll.parts.map(({ position }) => [...position.elements])
   ragdoll.mode = 'active'
   world.run(120)
-  const held = Math.max(...strays(ragdoll, targets))
+  const held = maxOf(strays(ragdoll, targets))
   assert.ok(held < 0.02, `it stands as animated, every part within 2 cm (${held.toFixed(4)} m)`)
   // Drawn from its bodies: the arm's bone is where its body stands, in its parent's frame.
   const arm = ragdoll.part('lowerArm', -1)
@@ -30,7 +31,7 @@ test('an active ragdoll holds the animated pose, and recovers after a hit', asyn
   assert.ok(knocked > 0.04, `the hit moved the arm (${knocked.toFixed(3)} m)`)
   assert.ok(model.bone(arm.bone)!.quaternion.y !== 0, 'its bone turned with it')
   world.run(120)
-  const back = Math.max(...strays(ragdoll, targets))
+  const back = maxOf(strays(ragdoll, targets))
   assert.ok(back < 0.02, `it is back in its animated pose (${back.toFixed(4)} m)`)
   assert.ok(!ragdoll.fallen, 'held, it never fell')
 })

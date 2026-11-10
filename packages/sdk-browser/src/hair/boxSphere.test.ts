@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boxSphereOf, expandInto, maximumAxisScale, transformBox, unionInto } from './boxSphere.ts'
 import { copyBoxSphere } from './boxSphere.fixture.ts'
+import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 const near = (a: ArrayLike<number>, b: ArrayLike<number>, why: string) => {
   assert.equal(a.length, b.length, why)
@@ -34,8 +35,8 @@ test('a matrix carries the box to the box of its eight corners', () => {
     ]
   })
   for (let axis = 0; axis < 3; axis++) {
-    assert.ok(Math.abs(moved[axis]! - Math.min(...corners.map((c) => c[axis]!))) < 1e-12)
-    assert.ok(Math.abs(moved[3 + axis]! - Math.max(...corners.map((c) => c[axis]!))) < 1e-12)
+    assert.ok(Math.abs(moved[axis]! - minOf(corners.map((c) => c[axis]!))) < 1e-12)
+    assert.ok(Math.abs(moved[3 + axis]! - maxOf(corners.map((c) => c[axis]!))) < 1e-12)
   }
 })
 

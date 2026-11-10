@@ -4,6 +4,7 @@ import { topLevelBitmaskEntries } from './topLevelBitmaskWgsl.ts'
 import { VG_CLEAR_ROW_WORDS } from './clearTopLevelWgsl.ts'
 import { packMajorantParams } from './gridPack.ts'
 import { VG_MAJORANT_PARAMS_BYTES } from './majorantWgsl.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -25,7 +26,7 @@ export const gridBytes = (resolution: Vec3) => ({
 export function majorantChain(resolution: Vec3): Vec3[] {
   const chain: Vec3[] = []
   let size = resolution
-  while (Math.max(...size) > 1) {
+  while (maxOf(size) > 1) {
     size = size.map((n) => ceilDiv(n, 4)) as unknown as Vec3
     chain.push(size)
   }

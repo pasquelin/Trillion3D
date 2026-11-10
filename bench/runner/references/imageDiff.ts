@@ -5,6 +5,7 @@ import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compare
 import type { Capture } from '../../../tests/kit/server/staticServer.ts'
 import { flipMap } from './flip.ts'
 import type { ImageDiff, BenchReport } from '../report/types.ts'
+import { spliceAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** True when no pixel carries light: RGB 0 everywhere, whatever the alpha. */
 function black({ body }: NonNullable<Capture>) {
@@ -22,7 +23,7 @@ export function refuseBlackCaptures(
   for (const [file, capture] of captures)
     if (capture && black(capture))
       refused.push({ kind: 'black-capture', message: `${file}: RGB 0 everywhere` })
-  errors.unshift(...refused)
+  spliceAll(errors, 0, 0, refused)
 }
 
 /** The mean and the 99.9th percentile of the colour channels' errors, in 1/255 steps: what a

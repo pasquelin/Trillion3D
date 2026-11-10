@@ -1,3 +1,4 @@
+import { minOf } from '../../../math/src/sequence/lists.ts'
 /**
  * The names of the quality a page asks, with no import: the presets, the resolution modes, the
  * least scale a page asks, the engine's own resolution, which the panel's Auto writes, and that
@@ -32,7 +33,7 @@ export const RESOLUTION_MODE_NAMES = Object.keys(RESOLUTION_MODES) as readonly R
  *  mode's, a third of the display per axis (the upscalers' Ultra Performance), so every mode is
  *  drawn at its own fraction. The temporal resolve rebuilds any ratio down to it, its jitter cycle
  *  lengthened with the ratio (`upscalePhases`). */
-export const MIN_RENDER_SCALE = Math.min(...Object.values(RESOLUTION_MODES))
+export const MIN_RENDER_SCALE = minOf(Object.values(RESOLUTION_MODES))
 
 /** The engine's own resolution, the one a page that asks no render scale draws at: the display's
  *  default fraction (`displayResolutionFraction`), fixed, as the reference's screen percentage

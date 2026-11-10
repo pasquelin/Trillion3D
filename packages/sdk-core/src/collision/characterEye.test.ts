@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCharacterEye } from './characterEye.ts'
 import { HUMAN_BODY, RUN_CADENCE } from './characterSettings.ts'
+import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 const JOG = [HUMAN_BODY.walkSpeed, 0, 0],
   REST = [0, 0, 0]
@@ -21,8 +22,8 @@ function offsets(
 test('a jog bobs the eye by headBob, once a step, and a stop leaves it level', () => {
   const eye = createCharacterEye(HUMAN_BODY)
   const seen = offsets(eye, 2, JOG)
-  assert.ok(Math.abs(Math.max(...seen) - HUMAN_BODY.headBob) < 1e-4)
-  assert.ok(Math.abs(Math.min(...seen) + HUMAN_BODY.headBob) < 1e-4)
+  assert.ok(Math.abs(maxOf(seen) - HUMAN_BODY.headBob) < 1e-4)
+  assert.ok(Math.abs(minOf(seen) + HUMAN_BODY.headBob) < 1e-4)
   // One low point per step, at each foot strike after the first: 2 s hold 5 of them.
   const lows = seen.filter(
     (y, i) => i > 0 && i + 1 < seen.length && y < seen[i - 1] && y <= seen[i + 1],
@@ -35,7 +36,7 @@ test('a landing dips the eye impact × landingDip / e, then it settles to exactl
   const eye = createCharacterEye(HUMAN_BODY)
   eye.land(4)
   const seen = offsets(eye, 1, REST, 1 / 1000)
-  const low = Math.min(...seen),
+  const low = minOf(seen),
     at = (seen.indexOf(low) + 1) / 1000
   assert.ok(Math.abs(low + (4 * HUMAN_BODY.landingDip) / Math.E) < 1e-4, `dip ${low}`)
   assert.ok(Math.abs(at - HUMAN_BODY.landingDip) < 2e-3, `lowest at ${at} s`)

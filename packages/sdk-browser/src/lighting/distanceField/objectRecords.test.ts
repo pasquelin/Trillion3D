@@ -15,6 +15,7 @@ import {
   writeObjectRecord,
   type ObjectSource,
 } from './objectRecords.ts'
+import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 const CM = 100
 const BOUNDS = OBJECT_BOUNDS_STRIDE * 4
@@ -111,7 +112,7 @@ function spelled(source: ObjectSource, share: number) {
   const high = parts.map(([h]) => h)
   const volume = [0, 1, 2].map((k) => 0.5 * (field.min[k] + field.max[k]))
   const half = [0, 1, 2].map((k) => 0.5 * (field.max[k] - field.min[k]))
-  const toVolume = 1 / Math.max(...half)
+  const toVolume = 1 / maxOf(half)
   const linear = [0, 1, 2, 4, 5, 6, 8, 9, 10].map((k) => world[k] * CM)
   const relative = [0, 1, 2].map((k) => world[12 + k] * CM - high[k])
   const inverse = inverse3(linear)
@@ -177,7 +178,7 @@ function placements(count: number) {
     const min = [-rnd() - 0.1, -rnd() - 0.1, -rnd() - 0.1]
     const max = [rnd() + 0.1, rnd() + 0.1, rnd() + 0.1]
     if (n % 11 === 0) min[Math.floor(rnd() * 3)] = pick(SPECIAL)
-    if (n % 13 === 0) max.splice(0, 3, ...min) // No volume at all: the factor is infinite.
+    if (n % 13 === 0) spliceAll(max, 0, 3, min) // No volume at all: the factor is infinite.
     const field = fieldOf(min, max, n % 2 === 0, n % 17 === 0 ? [0, 1, 2] : [8, 16, 4])
     const drawDistance =
       n % 3 === 0 ? { min: rnd() * 5, max: n % 6 === 0 ? 0 : rnd() * 50 } : undefined

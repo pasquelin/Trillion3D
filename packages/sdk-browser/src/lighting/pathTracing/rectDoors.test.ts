@@ -10,6 +10,7 @@ import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { buildPathTracingLights, PT_LIGHT, PT_LIGHT_AT, PT_LIGHT_FLOATS } from './lightRecords.ts'
 import { PT_LIGHTS_WGSL, PT_T_MAX } from './lightsWgsl.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type Vec3 = [number, number, number]
 
@@ -95,7 +96,7 @@ test('a point beside the doors is drawn the part of the face they leave it, and 
     const met = ptTraceLight(P, s.direction, 0, PT_T_MAX, 0)
     assert.ok(Math.abs(met.pdf - s.pdf) < 2e-3 * s.pdf && Math.abs(met.hitT - s.distance) < 1e-3)
   }
-  assert.ok(Math.min(...xs) < -0.9 && Math.max(...xs) > 0.8, `spread over the part shown: ${xs}`)
+  assert.ok(minOf(xs) < -0.9 && maxOf(xs) > 0.8, `spread over the part shown: ${xs}`)
   const behind = ptTraceLight(P, unit([0.95 - P[0], 0, 10]), 0, PT_T_MAX, 0)
   assert.equal(behind.pdf, 0, 'the face behind a door is not met')
   assert.ok(ptTraceLight(P, unit([0.5 - P[0], 0, 10]), 0, PT_T_MAX, 0).pdf > 0)

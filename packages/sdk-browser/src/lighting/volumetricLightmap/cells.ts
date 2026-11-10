@@ -12,6 +12,7 @@ import {
   type VolumetricLightmapCellData,
   type VolumetricLightmapData,
 } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE FINEST BRICKS OF THE VOLUMETRIC LIGHTMAP, STREAMED BY CELL. The layers of the file hold the
@@ -252,7 +253,7 @@ function unloadCell(s: StreamerState, key: string) {
   const slots = s.loaded.get(key)
   s.loaded.delete(key)
   if (!slots) return
-  s.free.push(...slots)
+  appendAll(s.free, slots)
   const { coordinates } = s.table.get(key)!
   const { low, size } = s.grid.box(coordinates)
   s.grid.copyRows(low, size, s.data.indirection.bytes, s.live, false)

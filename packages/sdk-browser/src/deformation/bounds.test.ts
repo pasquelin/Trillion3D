@@ -13,6 +13,7 @@ import { readCameraWorld } from '../camera/world.ts'
 import { createHeldResidency } from '../geometry/cut/held.fixture.ts'
 import { lcgRandom } from '../../../math/src/sequence/random.ts'
 import { graphDraws } from '../geometry/selection/drawSource.ts'
+import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 /** A seeded generator, so a failure names the case it met. */
 function random(seed: number) {
@@ -38,8 +39,8 @@ test('every vertex a palette carries lies within its rest box grown by the palet
       ]
       palette.set(rows.flat(), j * PALETTE_FLOATS)
     }
-    const low = [0, 1, 2].map((c) => Math.min(...vertices.map((v) => v[c]))),
-      high = [0, 1, 2].map((c) => Math.max(...vertices.map((v) => v[c])))
+    const low = [0, 1, 2].map((c) => minOf(vertices.map((v) => v[c]))),
+      high = [0, 1, 2].map((c) => maxOf(vertices.map((v) => v[c])))
     const centre = low.map((l, c) => (l + high[c]) / 2),
       radius = Math.hypot(...high.map((h, c) => h - centre[c]))
     const reach = paletteReach(palette, 0, 2, [...centre, radius, ...centre, radius])

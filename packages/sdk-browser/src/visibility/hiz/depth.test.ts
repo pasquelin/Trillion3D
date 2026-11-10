@@ -18,6 +18,7 @@ import { rasterVisibilityIds } from '../../../../../bench/oracles/browser/cpu-im
 import { packVisibilityId } from '../../../../../bench/oracles/browser/cpu-image/ids.ts'
 import { hizSquareStart } from '../../../../sdk-core/src/hiz/oracles.fixture.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('no page and a zero viewport both stay pure background', () => {
   const depth = visibilityDepth(
@@ -162,7 +163,7 @@ test('every pyramid texel is the farthest (the minimum) of the block it covers, 
           )
         }
     }
-    assert.equal(pyramid.data[pyramid.offsets[pyramid.count - 1]], Math.min(...depth))
+    assert.equal(pyramid.data[pyramid.offsets[pyramid.count - 1]], minOf(depth))
   }
 })
 

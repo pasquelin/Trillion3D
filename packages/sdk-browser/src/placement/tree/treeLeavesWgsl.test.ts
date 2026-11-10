@@ -24,6 +24,7 @@ import {
   REACH_UNBOUNDED,
 } from '../../geometry/dag/placement/placementTree.ts'
 import { generated, pair } from '../compose/composeDoubles.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('every leaf the GPU writes is the CPU formula’s, word for word', () => {
   const next = lcgRandom(41),
@@ -108,9 +109,9 @@ test('an instance’s leaf holds its group’s ball and error as its world carri
       [x, y, z, r] = parent!.sphere,
       scale = [0, 4, 8].map((c) => Math.hypot(m[c], m[c + 1], m[c + 2]))
     const exact = [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i])
-    const radius = r * Math.max(...scale),
-      error = parent!.error * Math.max(...scale),
-      far = Math.max(...exact.map(Math.abs)) + radius
+    const radius = r * maxOf(scale),
+      error = parent!.error * maxOf(scale),
+      far = maxOf(exact.map(Math.abs)) + radius
     const off = Math.hypot(...exact.map((v, i) => leaf.centre[i] - v))
     assert.ok(off + radius <= leaf.radius, `placement ${w}: the ball holds the group's`)
     assert.ok(leaf.radius <= radius + 2 ** -12 * far, `placement ${w}: the ball is not loose`)

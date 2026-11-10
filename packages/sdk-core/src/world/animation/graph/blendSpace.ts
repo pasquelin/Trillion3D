@@ -5,6 +5,7 @@
 // (`GetSamples2D`). Both read the samples in their box made unit, as Unreal normalises its axes.
 // The triangulation is made once; a reading makes nothing.
 import { saturate } from '../../../../../math/src/scalar/reals.ts'
+import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** A sample's place: along x, and along y in two dimensions. */
 export type BlendPoint = { readonly x: number; readonly y?: number }
@@ -36,8 +37,8 @@ export function blendSpaceOf(points: readonly BlendPoint[], two: boolean): Blend
     size: [number, number] = [1, 1]
   for (const axis of [0, 1]) {
     const values = raw.map((p) => p[axis])
-    low[axis] = Math.min(...values)
-    size[axis] = Math.max(...values) - low[axis] || 1
+    low[axis] = minOf(values)
+    size[axis] = maxOf(values) - low[axis] || 1
   }
   const at = new Float64Array(2 * n)
   raw.forEach((p, i) => {

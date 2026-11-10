@@ -9,6 +9,7 @@ import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { rootWorldBox } from '../../geometry/selection/rootWorld.ts'
 import { ROOT_BOXES_WGSL } from '../roots/rootBoxesWgsl.ts'
 import { DOUBLE_HELPERS, generated, pair, type Pair } from './composeDoubles.fixture.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 const FAMILY = 400
 const STRETCH = ['dDiv', 'dRsqrt', 'dSqrt', 'chebyshevRoot', 'maxStretchOf']
@@ -58,7 +59,12 @@ test('the world box a world derives is the CPU formula’s, word for word', () =
     }
     const doubles = Array.from(world, pair)
     // The box is one the root's local box carries: its inputs as the root boxes pass reads them.
-    roots.rootInputs.splice(0, 7, ...[...local, 0].map((v) => pair(v)))
+    spliceAll(
+      roots.rootInputs,
+      0,
+      7,
+      [...local, 0].map((v) => pair(v)),
+    )
     roots.rootInputs[6] = [root.worldBox ? 1 : 0, 0]
     boxes.composeRoot(0, doubles)
     if (root.worldBox) {
@@ -86,7 +92,12 @@ test('a box with a bound not finite is carried as the CPU carries it: every boun
       localBox: Float64Array.from(local),
       worldBox: new Float64Array(6),
     }
-    roots.rootInputs.splice(0, 7, ...[...local, 1].map((v) => pair(v)))
+    spliceAll(
+      roots.rootInputs,
+      0,
+      7,
+      [...local, 1].map((v) => pair(v)),
+    )
     roots.rootBoxes.length = 0
     boxes.composeRoot(0, Array.from(world, pair))
     const cpu = [...rootWorldBox(root as never)!]
@@ -98,7 +109,12 @@ test('a box with a bound not finite is carried as the CPU carries it: every boun
 test('the oriented box a world derives: each column of its linear part times the local half extent along it', () => {
   // A world that scales by (2, 3, 4) and turns a quarter about z: column 0 (0, 2, 0), column 1 (-3, 0, 0).
   const world = [0, 2, 0, 0, -3, 0, 0, 0, 0, 0, 4, 0, 5, 6, 7, 1]
-  roots.rootInputs.splice(0, 7, ...[-1, -2, -3, 1, 2, 3, 0].map((v) => pair(v)))
+  spliceAll(
+    roots.rootInputs,
+    0,
+    7,
+    [-1, -2, -3, 1, 2, 3, 0].map((v) => pair(v)),
+  )
   roots.rootInputs[6] = [1, 0]
   roots.rootBoxes.length = 0
   boxes.composeRoot(0, world.map(pair))

@@ -1,6 +1,7 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { SUBSURFACE_KERNEL_SIZE } from '../../contracts/subsurfaceScatteringOptions.ts'
 import { CM_TO_MM, albedoAndDmfpOfFalloff, meanFreePathOf } from './burleyMath.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** How the profile is scattered: adaptive filtered importance sampling (the accurate one) or the
  *  two separable passes (the fast one, for a large covering such as ice or snow). */
@@ -113,7 +114,7 @@ export function upgradedProfile(profile: SubsurfaceProfile): SubsurfaceProfile {
     }
     out.surfaceAlbedo = albedo as SubsurfaceProfile['surfaceAlbedo']
     out.meanFreePathColor = mfp as SubsurfaceProfile['meanFreePathColor']
-    const max = Math.max(...mfp)
+    const max = maxOf(mfp)
     if (max > 1) {
       out.meanFreePathColor = mfp.map((v) => v / max) as SubsurfaceProfile['meanFreePathColor']
       out.meanFreePathDistance = clamp(out.scatterRadius * max, 0.1, 50)
@@ -125,7 +126,7 @@ export function upgradedProfile(profile: SubsurfaceProfile): SubsurfaceProfile {
   if (!out.meanFreePath) {
     const old = out.meanFreePathColor.map((v) => v * out.meanFreePathDistance),
       mfp = old.map((v, c) => meanFreePathOf(out.surfaceAlbedo[c]!, v)),
-      max = Math.max(...mfp)
+      max = maxOf(mfp)
     out.meanFreePathDistance = max
     out.meanFreePathColor = mfp.map((v) => v / max) as SubsurfaceProfile['meanFreePathColor']
     if (max < 0.1) {
