@@ -2,6 +2,7 @@
 // by HEIGHT_FIELD_WRITE — what the page sends, read without the module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { FLOAT32_MAX } from '../../../math/src/constants.ts'
 import { box } from '../world/geometry/basic.ts'
 import { HEIGHT_FIELD_HOLE, HEIGHT_FIELD_WORDS, HEIGHT_FIELD_WRITTEN, OP, SHAPE } from './layout.ts'
 import { TRIANGLE_BYTES, type PhysicsHeightField } from './options.ts'
@@ -70,6 +71,23 @@ test('a height field that moves, or whose sizes disagree, is refused', () => {
   )
 })
 
+test('a height field of under 3 samples, a height not finite or a rank of no material is refused', () => {
+  const refused = (shape: PhysicsHeightField) =>
+    assert.throws(() => resolveShape(box(), unit, 'static', shape, 'ground'), {
+      code: 'PHYSICS_FAILED',
+      message: /"ground"/,
+    })
+  // Two samples a side are one block of Jolt's: it makes none.
+  refused({ ...field(), sampleCount: 2, heights: [0, 0, 0, 0], quadMaterials: [0] })
+  for (const height of [NaN, Infinity, -Infinity, 1e39])
+    refused({ ...field(), heights: [0, 1, 2, 3, height, 5, 6, 7, 8] })
+  for (const rank of [2, 254, -1, 0.5]) refused({ ...field(), quadMaterials: [0, rank, 1, 1] })
+  const { materials: _, ...owned } = field()
+  refused(owned)
+  const noGround = { ...field(), heights: new Array(9).fill(FLOAT32_MAX) }
+  assert.doesNotThrow(() => resolveShape(box(), unit, 'static', noGround), 'no ground is a height')
+})
+
 test('a region written again: its header, then its values row by row from the field', () => {
   const writer = new CommandWriter(),
     shape = field()
@@ -115,4 +133,22 @@ test('a body writes a region of its height field through its host; outside it, r
       new ObjectPhysics('static').writeHeightField('heights', { x: 0, z: 0, width: 1, depth: 1 }),
     TypeError,
   )
+})
+
+test('a region written again of a height not finite or a rank of no material is refused', () => {
+  const calls: unknown[][] = []
+  const host = { heightField: (...args: unknown[]) => calls.push(args) } as unknown as PhysicsHost
+  const shape = field(),
+    body = new ObjectPhysics({ type: 'static', shape })
+  body._host = host
+  ;(shape.heights as Float32Array)[4] = NaN
+  ;(shape.quadMaterials as Uint8Array)[0] = 2
+  const one = { x: 1, z: 1, width: 1, depth: 1 }
+  assert.throws(() => body.writeHeightField('heights', one), /finite: NaN at \(1, 1\)/)
+  assert.throws(() => body.writeHeightField('materials', { ...one, x: 0, z: 0 }), /2 at \(0, 0\)/)
+  assert.equal(calls.length, 0, 'nothing refused is sent')
+  // Outside the region, values are not sent: not read.
+  body.writeHeightField('heights', { x: 0, z: 0, width: 1, depth: 1 })
+  body.writeHeightField('materials', one)
+  assert.equal(calls.length, 2)
 })

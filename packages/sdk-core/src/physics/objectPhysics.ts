@@ -261,7 +261,9 @@ export class ObjectPhysics {
   /**
    * Sends `region` of its height field again (`PhysicsHeightField`), read from `shape.heights` or
    * `shape.quadMaterials` as they hold now: the page writes the arrays, then names what it wrote.
-   * The bodies over it wake. Refuses a body of another shape, and a region outside the field.
+   * The bodies over it wake, those raised ground would bury lifted. Refuses a body of another
+   * shape, a region outside the field, and one holding a height not finite or a rank of no
+   * material.
    * @example ground.physics.writeHeightField('heights', { x: 4, z: 4, width: 3, depth: 3 })
    */
   writeHeightField(what: HeightFieldWritten, region: HeightFieldRegion) {
