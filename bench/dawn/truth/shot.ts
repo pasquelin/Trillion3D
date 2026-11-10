@@ -4,15 +4,10 @@ import { writeFileSync } from 'node:fs'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { BenchClock } from '../capture/frames.ts'
+import { benchCapture } from '../page/page.ts'
 import type { BenchOptions } from '../runs/options.ts'
 import { truthSubject, writeTruthRecord, truthStem, type TruthRecord } from './record.ts'
 import { TRUTH_SETTINGS } from './settings.ts'
-
-/** The object API's capture of the page's engine (`page/page.ts` keeps it): the same module the
- *  page's world was made by. */
-type CaptureApi = {
-  buffer(world: object, size: { width: number; height: number }): Promise<{ data: Uint8Array }>
-}
 
 /** What the main view's images were drawn or held for while the capture ran
  *  (`world.diagnostic.why`): each verdict and reason counted, and the last images. */
@@ -55,7 +50,7 @@ export async function takeTruth(
   options: BenchOptions,
   { segment, shot }: { segment: string; shot: string },
 ) {
-  const api = (globalThis as { benchCapture?: CaptureApi }).benchCapture
+  const api = benchCapture()
   const mode = world.reference
   if (!api || !mode) throw new Error('BENCH_TRUTH: the page opened no world in reference mode')
   const { width, height } = canvas
