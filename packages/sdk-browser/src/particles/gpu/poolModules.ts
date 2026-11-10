@@ -11,7 +11,7 @@ import { drawModules, moduleKey, stepModules, type StepModules } from './moduleS
 import { writeParams } from './paramWords.ts'
 import { PARAMS } from './stepLayout.ts'
 import { bakeCurves, curved, CURVE_FLOATS } from './curveTable.ts'
-import { meshTriangles } from './meshShape.ts'
+import { meshTriangles, triangleCount } from './meshShape.ts'
 import type { DrawState } from './webgpuParticleDraw.ts'
 import { refreshCorners } from './meshDraw.ts'
 import type { StepSlots } from './stepSlots.ts'
@@ -44,6 +44,9 @@ export type PoolState = DrawState & {
   meshOf?: ParticleMeshShape
   /** The pool's revision its modules were written at; -1 before the first. */
   revision: number
+  /** Times the processor knew its window held no live particle — emptied, every particle dead,
+   *  its state given back —: a count taken before the last is no one's (`poolCount.ts`). */
+  epoch: number
   stepModules: StepModules
   stepKey: string
 }
@@ -80,18 +83,19 @@ function refreshCurves({ device }: PoolBuffers, kept: PoolState, pool: ParticleP
   return fresh
 }
 
-/** The triangles of `pool`'s mesh shape in `kept.mesh`, uploaded when the shape is a new one;
- *  `true` when the buffer is new. Returns their count too. */
+/** The triangles of `pool`'s mesh shape in `kept.mesh`, uploaded when the shape is a new one, given
+ *  back when it is no mesh; `fresh` when the buffer is new or gone. Returns their count too. */
 function refreshMesh({ device }: PoolBuffers, kept: PoolState, pool: ParticlePool) {
-  const shape = pool.spawn.shape
-  if (shape?.kind !== 'mesh') return { fresh: false, triangles: 0 }
-  if (kept.meshOf === shape)
-    return { fresh: false, triangles: (shape.indices?.length ?? shape.positions.length / 3) / 3 }
-  const { words: triangles, count } = meshTriangles(shape)
+  const shape = pool.spawn.shape,
+    mesh = shape?.kind === 'mesh' ? shape : undefined
+  if (kept.meshOf === mesh) return { fresh: false, triangles: mesh ? triangleCount(mesh) : 0 }
   kept.mesh?.destroy()
+  kept.mesh = kept.meshOf = undefined
+  if (!mesh) return { fresh: true, triangles: 0 }
+  const { words: triangles, count } = meshTriangles(mesh)
   kept.mesh = storageOf(device, 'mesh', triangles.byteLength)
   device.queue.writeBuffer(kept.mesh, 0, triangles)
-  kept.meshOf = shape
+  kept.meshOf = mesh
   return { fresh: true, triangles: count }
 }
 

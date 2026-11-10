@@ -59,6 +59,24 @@ function culls(pool: ParticlePool, ring: PoolRing, view: CullView) {
   return view.time - ring.seen > (cull.outsideView ?? 1)
 }
 
+/** The ring a pool that holds no state on the device is culled with (`cullUnheld`). */
+const unheld: PoolRing = {
+  cursor: 0,
+  born: 0,
+  clock: 0,
+  owed: 0,
+  share: 1,
+  restarts: 0,
+  seen: -Infinity,
+}
+
+/** Culls or wakes `pool`, which holds no state on the device, from `view` as at its first image,
+ *  never seen before (`cullPool`): an effect the view culls from its birth is never made. */
+export function cullUnheld(pool: ParticlePool, view: CullView) {
+  unheld.seen = -Infinity
+  cullPool(pool, unheld, view)
+}
+
 /**
  * Culls or wakes `pool` from `view` (`culls`): culled, its rate spawns nothing, else its share at
  * the world's effects quality (`PoolRing.share`, `rateShare`).

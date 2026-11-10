@@ -73,13 +73,17 @@ test('a burst is a whole number of particles, 0 or more; any other count is refu
   assert.deepEqual([emitter.pool.staged, emitter.pool.dropped], [3, 0])
 })
 
-test('a culled pool’s rate spawns nothing; culled to pause, its clock stands; a culling out of bounds is refused', () => {
-  const pool = poolOf({ capacity: 8, rate: 10, cull: { distance: 5 } })
+test('a culled pool’s rate spawns nothing; culled to clear, nothing; to pause, its clock stands; a culling out of bounds is refused', () => {
+  const pool = poolOf({ capacity: 8, rate: 10, cull: { distance: 5, reaction: 'asleep' } })
   pool.culled = true
   assert.deepEqual([pool.moving, pool.stands], [false, false], 'its rate alone moved it')
   pool.birth(1)
   pool.advance(0.1)
-  assert.deepEqual([pool.moving, pool.pending], [true, 0.1], 'its particles live on')
+  assert.deepEqual([pool.moving, pool.pending], [true, 0.1], 'asleep: its particles live on')
+  const cleared = poolOf({ capacity: 8, rate: 10, cull: { distance: 5 } })
+  cleared.culled = true
+  cleared.ahead = 1
+  assert.deepEqual([cleared.cleared, cleared.birth(1), cleared.moving], [true, 0, false])
   const held = poolOf({ capacity: 8, cull: { distance: 5, reaction: 'pause' } })
   held.birth(1)
   held.culled = true
