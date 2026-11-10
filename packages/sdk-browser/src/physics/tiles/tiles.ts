@@ -3,6 +3,7 @@ import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { collisionBytesOf, type PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
 import { createModelBodies } from '../modelBodies.ts'
 import { SharedShapes } from '../sharedShapes.ts'
@@ -64,28 +65,30 @@ function openModel(
   return opening
 }
 
-/** Finds the compiled models under `root`, opening the new ones (`open`) and forgetting the gone
- *  (`drop`): a model that collides with nothing (`collision` false) is none of them. */
+/** Finds the compiled models under `root`, forgetting the gone (`drop`) and opening the new ones
+ *  (`open`): a model that collides with nothing (`collision` false) is none of them. The new ones
+ *  are read among `arrived`, the nodes that came into the scene since the last scan, or a model
+ *  whose `collision` changed; every node of the scene where it is none. */
 function scanModels(
   parts: TileParts,
   models: Map<Model, TileOpening>,
   root: Object3D,
+  arrived: readonly Object3D[] | undefined,
   edit: { open: (model: Model) => void; drop: (model: Model, opening: TileOpening) => void },
 ) {
-  const seen = new Set<Model>()
-  root.traverse((node) => {
-    if (!isModel(node) || node.collision === false) return
-    seen.add(node)
-    if (!models.has(node)) edit.open(node)
-  })
   const opened = models.size
   for (const [model, opening] of models)
-    if (!seen.has(model)) {
+    if (model.collision === false || !hangsUnder(model, root)) {
       edit.drop(model, opening)
       models.delete(model)
     }
   // A model gone: no list names its placements any more.
   if (models.size < opened) parts.schedule.trim()
+  const open = (node: Object3D) => {
+    if (isModel(node) && node.collision !== false && !models.has(node)) edit.open(node)
+  }
+  if (!arrived) root.traverse(open)
+  else for (const node of arrived) if (hangsUnder(node, root)) open(node)
   parts.shapes.settle()
 }
 
@@ -169,8 +172,10 @@ export function createTileStreamer(
     declared.forget(model)
   }
   return {
-    /** Finds the compiled models under `root`, opening the new ones and forgetting the gone. */
-    scan: (root: Object3D) => scanModels(parts, models, root, { open, drop }),
+    /** Finds the compiled models under `root`, opening the new ones — among `arrived`, the nodes
+     *  that came into it since the last scan, where it is given — and forgetting the gone. */
+    scan: (root: Object3D, arrived?: readonly Object3D[]) =>
+      scanModels(parts, models, root, arrived, { open, drop }),
     update(eye: ArrayLike<number>, range: number) {
       if (models.size) updateTiles(held, eye, range)
     },
