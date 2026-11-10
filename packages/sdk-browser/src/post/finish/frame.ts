@@ -1,4 +1,4 @@
-import { environmentVignette } from '../../../../sdk-core/src/scene/core/environment.ts'
+import { viewVignette } from '../../frame/render/cameraPost.ts'
 import {
   EXPOSURE_RULES,
   type ExposureValues,
@@ -206,9 +206,8 @@ export function finishedGroup(
   gpu.finishPending = false
   const { finish, deferred } = gpu
   if (!post || !finish || !deferred) return undefined
-  const { environment } = rt.lights.store
   const film = finish.usedFilm
-  const vignette = environmentVignette(environment)
+  const vignette = viewVignette(rt)
   const grain = grainOn(film)
   if (!composesFinish(rt)) {
     gpu.finishPending = true

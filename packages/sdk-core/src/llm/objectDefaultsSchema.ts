@@ -312,6 +312,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Camera', field: 'type', default: 'PerspectiveCamera' },
     { type: 'Camera', field: 'fitAspect', default: true },
     { type: 'Camera', field: 'constrainAspectRatio', default: false },
+    { type: 'Camera', field: 'postProcessBlendWeight', default: 1 },
     { type: 'Camera', field: 'renderOrder', default: 0 },
     { type: 'Camera', field: 'visible', default: true },
     { type: 'Camera', field: 'castShadow', default: false },
