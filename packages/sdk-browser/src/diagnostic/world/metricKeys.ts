@@ -28,6 +28,8 @@ export const ENGINE_METRIC_KEYS = [
   'frustumRejected',
   'occluded',
   'postHidden',
+  'residencyRequestsWalked',
+  'residencyUnitsWalked',
   'voxelStepsMean',
   'voxelStepsMax',
   'lodLevel',

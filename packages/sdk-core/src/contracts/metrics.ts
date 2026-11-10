@@ -147,6 +147,14 @@ export interface FrameMetrics
   /** Page bytes read so far. */ pageBytesRead: number
   /** Pages asked for. */ pagesRequested?: number | null
   /** Pages on their way. */ pagesLoading?: number | null
+  /** The requests the geometry streaming's last update walked for priorities: those whose closure
+   *  reaches a streaming page neither started nor resident, 0 on a converged view. Null without a
+   *  GPU cut. */
+  residencyRequestsWalked?: number | null
+  /** The streaming pages the geometry streaming's last update walked: those it kept requested,
+   *  walked again when one started or stopped holding a request, and those its priorities noted;
+   *  0 when no request moved. Null without a GPU cut. */
+  residencyUnitsWalked?: number | null
   /** Page reads served from cache. */ cacheHits?: number | null
   /** Page reads that missed the cache. */ cacheMisses?: number | null
   /**

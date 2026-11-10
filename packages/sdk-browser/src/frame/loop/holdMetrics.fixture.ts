@@ -42,7 +42,10 @@ export function heldFrame() {
     cache: undefined,
   })
   Object.assign(rt, { setup: { geometryPool: { slots: 0 }, texturePool: {} } })
-  Object.assign(rt.services, { residencySets: { keepCount: 0 } })
+  Object.assign(rt.services, {
+    residencySets: { keepCount: 0 },
+    residency: { counters: { walkedRequests: 0, walkedUnits: 0 } },
+  })
   Object.assign(rt.lights, { memory: { bias: 0, events: [] } })
   Object.assign(rt.blendState, { visibleBlend: [] })
   // Two identical frames arm the hold.
