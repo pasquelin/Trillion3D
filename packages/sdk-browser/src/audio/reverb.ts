@@ -1,5 +1,5 @@
 import type { SoundReverb } from '../../../sdk-core/src/world/object/soundSettings.ts'
-import { MAX_FILTER, REVERB as R, read } from './defaults.ts'
+import { FLAT_Q, MAX_FILTER, REVERB as R, read } from './defaults.ts'
 import { SPEED_OF_SOUND } from './attenuation.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
 
@@ -131,6 +131,8 @@ export class ReverbUnit {
       absorb = this.context.createBiquadFilter(),
       back = this.context.createGain()
     absorb.type = 'lowpass'
+    // Flat, its gain at most 1: each loop's gain stays its feedback's, under 1, and dies away.
+    absorb.Q.value = FLAT_Q
     this.scale.connect(delay)
     this.mix.connect(delay)
     delay.connect(absorb).connect(back)

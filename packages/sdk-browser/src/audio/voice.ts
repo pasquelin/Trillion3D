@@ -1,5 +1,5 @@
 import type { Sound } from '../../../sdk-core/src/world/object/sound.ts'
-import { MAX_FILTER } from './defaults.ts'
+import { FLAT_Q, MAX_FILTER } from './defaults.ts'
 
 /** Why a voice runs no source, one bit each: the sound's own pause, the world's, and the voices
  *  the world holds silent (out of `maxVoices`, or out of earshot). The first two stop its time,
@@ -96,6 +96,7 @@ export class Voice {
     this.filter = context.createBiquadFilter()
     this.filter.type = 'lowpass'
     this.filter.frequency.value = MAX_FILTER
+    this.filter.Q.value = FLAT_Q
     this.send = context.createGain()
     this.send.gain.value = 0
     const spatial = !!sound.attenuation && sound.attenuation.spatialize !== false
