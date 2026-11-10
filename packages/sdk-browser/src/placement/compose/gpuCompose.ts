@@ -109,8 +109,9 @@ export function composeWebgpuPlacements(
     return
   }
   // A set linked again as it stands — a still parent's, every frame — relinks nothing.
-  relinked = linkRanks(rt, state, { slot, ranks, links: rooted, whole }) || relinked
-  const moved = settleSlot(rt, state, { slot, p, world, relinked })
+  const anew = linkRanks(rt, state, { slot, ranks, links: rooted, whole })
+  relinked = anew.length > 0 || relinked
+  const moved = settleSlot(rt, state, { slot, p, world, relinked, anew })
   // Its readers' views read their rows composed: a move composes none until one is read, and a
   // set linked again as it stands keeps them.
   if (relinked && readers.length)
