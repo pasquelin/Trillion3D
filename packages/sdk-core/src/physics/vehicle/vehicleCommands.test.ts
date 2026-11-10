@@ -34,6 +34,9 @@ const SPEC_WORD = {
   brakeGrip: 30,
   trackTurn: 31,
   maxLean: 32,
+  switchTime: 34,
+  clutchReleaseTime: 35,
+  switchLatency: 36,
 } as const
 /** Words of the VEHICLE header before the spec: `op, id, kind, body, wheel count`. */
 const HEADER = 5
@@ -51,7 +54,11 @@ const specOf = (words: Uint32Array) => new Float32Array(words.buffer).subarray(H
 test('VEHICLE carries its header, every option at its own word, then its wheels', () => {
   const { body, wheels } = rig(FOUR)
   // A distinct sentinel in every option: a swapped or shifted word lands another's value.
-  const options = Object.fromEntries(Object.keys(SPEC_WORD).map((name, i) => [name, 101 + i]))
+  // A shift down below the shift up, as the gearbox is refused otherwise.
+  const options: Record<string, number> = {
+    ...Object.fromEntries(Object.keys(SPEC_WORD).map((name, i) => [name, 101 + i])),
+    shiftDownRPM: 51,
+  }
   const { trackTurn, maxLean, ...ofCar } = options
   const torqueCurve = [0.1, 0.2, 0.3, 0.4, 0.5].map((rpm, i) => [rpm, 0.61 + i / 10] as const)
   const gears = [6.1, 5.1, 4.1, 3.1, 2.1, 1.1]

@@ -91,6 +91,25 @@ function refuseSizes(
     fail('a wheel has no bounds: give wheelRadius and wheelWidth, or a wheel with a geometry')
 }
 
+/** Throws through `fail` on a gearbox the module cannot run: a ratio not above 0 (the reverse's is
+ *  given positive, the module negates it), a shift down not below the shift up, a shift time
+ *  below 0, a clutch not above 0. */
+function refuseGearbox(spec: VehicleSpec, fail: (why: string) => void) {
+  const positive = (value: number) => value > 0 && value < Infinity
+  if (!spec.gears.every(positive)) fail('gears above 0 and finite')
+  if (!positive(spec.reverse)) fail("a reverse above 0 and finite (its sign is the module's)")
+  if (!positive(spec.finalDrive)) fail('a finalDrive above 0 and finite')
+  if (!positive(spec.clutch)) fail('a clutch above 0 and finite')
+  if (!(
+    spec.shiftDownRPM >= 0 &&
+    spec.shiftDownRPM < spec.shiftUpRPM &&
+    spec.shiftUpRPM < Infinity
+  ))
+    fail('a shiftDownRPM of 0 or above, below shiftUpRPM')
+  for (const name of ['switchTime', 'clutchReleaseTime', 'switchLatency'] as const)
+    if (!(spec[name] >= 0 && spec[name] < Infinity)) fail(`a ${name} of 0 or above`)
+}
+
 /** Throws `RangeError` on what no vehicle of its kind can be made of, or an option it would
  *  ignore (`options`, as given; `IGNORED`). */
 function refuse(vehicle: Vehicle, options: Partial<VehicleSpec>) {
@@ -106,6 +125,7 @@ function refuse(vehicle: Vehicle, options: Partial<VehicleSpec>) {
   if (kind === 'car' && wheels.length < 3) fail('three wheels or more')
   if (kind === 'motorcycle' && wheels.length !== 2) fail('two wheels')
   if (spec.gears.length < 1 || spec.gears.length > MAX_GEARS) fail(`1 to ${MAX_GEARS} gears`)
+  refuseGearbox(spec, fail)
   const points = spec.torqueCurve.length
   if (points < 1 || points > TORQUE_POINTS) fail(`1 to ${TORQUE_POINTS} torque curve points`)
   for (const [option, why] of Object.entries(IGNORED[kind]))
