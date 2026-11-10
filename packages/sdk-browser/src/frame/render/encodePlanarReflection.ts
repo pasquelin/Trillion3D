@@ -355,6 +355,14 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
     }
 }
 
+/** The id of a planar reflection whose mirrored view the main view's last image drew — the viewer faces its plane and its
+ *  box meets the frustum (`Held.active`) —, none while no mirror is in view. */
+export function planarMirrorInView(rt: WebgpuPagesRuntime) {
+  const state = states.get(rt)
+  if (state) for (const held of state.held.values()) if (held.active) return held.reflection.id
+  return undefined
+}
+
 /** The session's planar reflections given up with it: their mirrored views are counted again, and the session releases the persistent ones whole, and their images are destroyed. */
 export function disposePlanarReflections(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
