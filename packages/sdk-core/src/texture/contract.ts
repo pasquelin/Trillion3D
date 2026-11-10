@@ -85,7 +85,8 @@ export interface Texture {
   readonly colorSpace: ColorSpace
   /** What the image holds beyond its pixels: `'data'` for raw texels `{ data, width, height }`. */
   readonly layout: string
-  /** How each raw texel is stored: `'rgba'`, `'rgb'`, `'r'`. */
+  /** How each raw texel is stored (`TexelFormat`, `./texelFormats.ts`): `'rgba'`, `'rgb'`, `'r'` in
+   *  bytes, `'rgba16f'`, `'rgb16f'` in half floats, `'rgba32f'`, `'rgb32f'` in floats. */
   readonly format: string
   /** UV transform of the sampler, `KHR_texture_transform` composed into a 3 × 3 matrix stored
    *  column-major: entries 0 to 2 the first column, 6 and 7 the translation. */

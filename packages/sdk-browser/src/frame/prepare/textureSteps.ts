@@ -7,14 +7,9 @@ import {
   createWebgpuTileStreamer,
   type SeatOptions,
 } from '../../materials/virtual/streamer/streamer.ts'
-import {
-  chooseBlockFormat,
-  hdr32Of,
-  hdrBlocksOf,
-  channelPoolOf,
-  poolEncoding,
-} from '../../materials/texture/blockFormats.ts'
+import { chooseBlockFormat } from '../../materials/texture/blockFormats.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
+import { sessionEncoding } from './sessionEncoding.ts'
 import type { TexturePool } from '../../geometry/residency/memoryBudgets.ts'
 import { catalogueReport, pageTablesReport } from './textureCensus.ts'
 import {
@@ -64,12 +59,7 @@ export function textureCatalogues(
   const choice = chooseBlockFormat(gpuDevice.features, caches.previews, textureCompression)
   // 32-bit float textures are held as such where the device filters them, else in 16 bits, said once.
   const filterable = gpuCapsOf(gpuDevice).float32Filterable
-  const encoding = poolEncoding(
-    choice.block,
-    hdrBlocksOf(choice.block, caches.previews),
-    channelPoolOf(choice.block, caches.previews, filterable),
-    hdr32Of(caches.previews, filterable),
-  )
+  const encoding = sessionEncoding(choice.block, caches.previews, maps, filterable)
   const exact = caches.previews.filter((preview) =>
     ['float32', 'single-float'].includes(preview.layouts[PREVIEW_STORED_FORMAT]),
   )
@@ -82,8 +72,8 @@ export function textureCatalogues(
   // Each record's chain, in the cache whose scene built it, with that cache's reader.
   const chainOf = (atlas: number, list: typeof maps) => (index: number) =>
     caches.chainOf(list[index], atlas)
-  const color = tileCatalogue(maps, chainOf(PREVIEW_ATLAS_COLOR, maps), encoding)
-  const data = tileCatalogue(dataMaps, chainOf(PREVIEW_ATLAS_DATA, dataMaps), encoding)
+  const color = tileCatalogue(maps, chainOf(PREVIEW_ATLAS_COLOR, maps), encoding, 'color')
+  const data = tileCatalogue(dataMaps, chainOf(PREVIEW_ATLAS_DATA, dataMaps), encoding, 'data')
   stackTextures({ color, data }, siblings)
   return { choice, encoding, color, data }
 }

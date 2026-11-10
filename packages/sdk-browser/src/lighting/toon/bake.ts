@@ -9,7 +9,7 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { TOON_PROFILE_BAKE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { textureRgba } from '../../visibility/types.ts'
+import { holdsFloats, textureRgba } from '../../materials/texture/rawTexels.ts'
 import { sourceSize } from '../../materials/texture/pictureSize.ts'
 import { videoWithoutFrame } from '../../materials/texture/imageExtent.ts'
 import { writeTexels } from '../../materials/virtual/write.ts'
@@ -83,6 +83,8 @@ export type ImageState = 'absent' | 'loading' | 'decoded' | 'failed'
 
 export function imageState(texture: Texture): ImageState {
   if (textureRgba(texture)) return 'decoded'
+  // A pattern is a picture of bytes: half floats or floats bake none, said as a failed image.
+  if (holdsFloats(texture)) return 'failed'
   const picture = texture.image as {
     complete?: boolean
     currentSrc?: string

@@ -1,5 +1,5 @@
 import { previewLevelSize } from '../../../../sdk-core/src/texture/previewLevels.ts'
-import { levelTurnPipeline, levelView, MATERIAL_MIP_FORMAT, materialMipPipeline } from './mips.ts'
+import { levelTurnPipeline, levelView, materialMipPipeline } from './mips.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 
@@ -14,8 +14,8 @@ export type MipChain = {
   width: number
   height: number
   /** Raw texels to store into level 0 turned by `flags` (`turnLevel`, `mipsWgsl.ts`) before any
-   *  level reads it: what `writeTexture` put in `raw`, an `rgba8unorm` texture of the picture's
-   *  size. */
+   *  level reads it: what `writeTexture` put in `raw`, a texture of the picture's size in the
+   *  texels' own format (`rgba8unorm`, `rgba16float`, `rgba32float`). */
   turn?: { raw: GPUTexture; flags: number }
 }
 
@@ -48,6 +48,18 @@ const levelViews = (
   format?: GPUTextureFormat,
 ) => Array.from({ length: count }, (_, level) => levelView(texture, level, format))
 
+/** What `texture` holds for `levels` levels read in `format`: its views made again only when it
+ *  holds fewer levels, its groups then made again too. */
+function heldViews(texture: GPUTexture, levels: number, format: GPUTextureFormat): Held {
+  const kept = held.get(texture)
+  if (kept && kept.reads.length >= levels) return kept
+  const reads = levelViews(texture, levels, format)
+  const writes = format === texture.format ? reads : levelViews(texture, levels)
+  const made: Held = { reads, writes, place: createWebgpuBindIdentity(), sizes: [], reduce: [] }
+  held.set(texture, made)
+  return made
+}
+
 /**
  * The dispatch inputs of one chain of a batch: its pipeline, its level sizes and the group reducing
  * each level from the one above (`reduce[level - 1]`). Views are made once per texture; groups once
@@ -62,15 +74,7 @@ export function chainGroups(
 ) {
   const { texture, format, width, height } = chain
   const { layout, pipeline } = materialMipPipeline(shared, format)
-  let kept = held.get(texture)
-  if (!kept || kept.reads.length < levels) {
-    const reads = levelViews(texture, levels, format)
-    const writes = format === MATERIAL_MIP_FORMAT ? reads : levelViews(texture, levels)
-    held.set(
-      texture,
-      (kept = { reads, writes, place: createWebgpuBindIdentity(), sizes: [], reduce: [] }),
-    )
-  }
+  const kept = heldViews(texture, levels, format)
   // The place written in the identity's one array: nothing allocated while it holds.
   const { next } = kept.place
   next[0] = layout
@@ -97,7 +101,7 @@ export function chainGroups(
   }
   // The turn of level 0, on the reduction's layout: the raw texels its source, level 0 written.
   const turn = chain.turn && {
-    pipeline: levelTurnPipeline(shared, chain.turn.flags),
+    pipeline: levelTurnPipeline(shared, chain.turn.flags, format),
     group: device.createBindGroup({
       layout,
       entries: sequentialEntries([

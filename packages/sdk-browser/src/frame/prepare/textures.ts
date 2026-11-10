@@ -23,6 +23,19 @@ const hostKinds = (catalogues: Record<'color' | 'data', readonly TileTexture[]>)
     catalogues[kind].some(({ source }) => source.kind === 'host'),
   )
 
+/** What the host textures' mips are reduced with, compiled ahead (`prepareHostReductions`): the
+ *  atlases holding one, and the colour atlas's half-float pool where one is of floats. */
+const hostReductions = (
+  device: GPUDevice,
+  { encoding, color, data }: ReturnType<typeof textureCatalogues>,
+) =>
+  prepareHostReductions(
+    device,
+    encoding,
+    hostKinds({ color, data }),
+    color.some(({ source, lane }) => source.kind === 'host' && lane === 'hdr'),
+  )
+
 /** The census of the scene's material textures, their slots written in the atlases' layers: taken
  *  before the frame targets, which make a feedback target only for a scene that wears one
  *  (`./feedbackVariant.ts`). */
@@ -90,7 +103,7 @@ async function openTextures(
   textureStarted: number,
 ) {
   const { vis, diag } = rt
-  const { choice, encoding, color, data } = catalogues
+  const { choice, encoding } = catalogues
   // The previews' RGBA8 tails lying in their own file load beside the reductions below, and are
   // awaited before the grant, whose streamer pins the tails.
   const tailLevels = rt.context.textureCaches.ensureLevels(encoding, rt.signal)
@@ -100,7 +113,7 @@ async function openTextures(
   // their first step —, compiled off the thread beside the pools' grant, before the tails below
   // are reduced (`../../materials/texture/mips.ts`); a scene of cooked chains alone reduces nothing on
   // the device, and compiles none.
-  const reductions = prepareHostReductions(gpuDevice, encoding, hostKinds({ color, data }))
+  const reductions = hostReductions(gpuDevice, catalogues)
   // The lanes settle here, where the textures are known.
   const { demand, tails, poolFor, atFloors } = lanePools(gpuDevice, catalogues)
   const streamer = tileStreamerFor(rt, gpuDevice, catalogues)

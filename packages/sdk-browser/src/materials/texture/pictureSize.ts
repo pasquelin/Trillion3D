@@ -1,5 +1,5 @@
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
-import { textureRgba } from '../../visibility/types.ts'
+import { textureRgba } from './rawTexels.ts'
 import { pictureSize } from './imageExtent.ts'
 
 /** The size of a texture's texels: its bytes in memory, else its picture's. */

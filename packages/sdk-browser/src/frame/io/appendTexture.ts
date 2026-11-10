@@ -74,7 +74,7 @@ async function appendNow(
   // Its chain, in the cache whose scene built it — a joined model's own —: the levels it baked.
   const atlasRank = kind === 'color' ? PREVIEW_ATLAS_COLOR : PREVIEW_ATLAS_DATA
   const chain = () => rt.context.textureCaches.chainOf(texture, atlasRank)
-  const [, entry] = tileCatalogue([texture], chain, encoding)
+  const [, entry] = tileCatalogue([texture], chain, encoding, kind)
   // A slot of the device's pages already gives its tiles — another world wears it —: taken, nothing
   // grown, nothing sent (`../../materials/virtual/streamer/residency.ts`).
   rt.signal.throwIfAborted()
@@ -90,7 +90,8 @@ async function appendNow(
   if ((await growLane(rt, a)) === 'moved') return appendNow(rt, texture, kind, replacing)
   // A host texture's mips reduce on the device, its raw texels turned as their first step: what
   // they take compiled before its tail does.
-  if (entry.source.kind === 'host') await prepareHostReductions(device, encoding, [kind])
+  if (entry.source.kind === 'host')
+    await prepareHostReductions(device, encoding, [kind], entry.lane === 'hdr')
   rt.signal.throwIfAborted()
   if (replacing !== undefined && (slots.get(texture) !== replacing || !pictureFills(entry)))
     return replacing

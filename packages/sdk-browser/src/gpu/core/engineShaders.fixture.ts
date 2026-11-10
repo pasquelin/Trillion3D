@@ -93,7 +93,7 @@ import { FRAME_DIFFERENCE_WGSL } from '../../diagnostic/see/frameDifferenceWgsl.
 import { GUIDE_WGSL } from '../../guides/guideShaders.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { lightTilesShader } from '../../lighting/tiles/shader.ts'
-import { MATERIAL_MIP_WGSL } from '../../materials/texture/mipsWgsl.ts'
+import { MATERIAL_MIP_WGSL, materialFloatMipWgsl } from '../../materials/texture/mipsWgsl.ts'
 import { SHADE_SHADER, shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { visShader, visXrayShader } from '../../visibility/shader/visWgsl.ts'
 import { VIS_SHADER } from '../../visibility/shader/visShader.fixture.ts'
@@ -224,6 +224,9 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SCREEN_PROBE_TILE_OVERFLOW: tileShader(1, 0, [4, 4], true),
   SCREEN_PROBE_INTEGRATE_OVERFLOW: integrateShader(1, 1, 0, [4, 4], false, false, 1, true, true),
   MATERIAL_MIP_WGSL,
+  // The mips and the turn of a page's half floats and floats (`materials/texture/mipsWgsl.ts`).
+  MATERIAL_HALF_MIP_WGSL: materialFloatMipWgsl('rgba16float'),
+  MATERIAL_FLOAT_MIP_WGSL: materialFloatMipWgsl('rgba32float'),
   VIS_SHADER,
   VIS_DIAGNOSTIC: visShader({ diagnostic: diagnosticVisWgsl(false) }),
   VIS_DIAGNOSTIC_WIDE: visShader({ diagnostic: diagnosticVisWgsl(true), wide: true }),

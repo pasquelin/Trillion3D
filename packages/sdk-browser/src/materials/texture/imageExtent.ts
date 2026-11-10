@@ -1,5 +1,3 @@
-import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
-
 /**
  * The size of a texture's picture in pixels, as the GPU copies it: a video's frame size
  * (`videoWidth`), not the box its element is laid out in (`width`, zero unless set), and a
@@ -46,8 +44,3 @@ export function videoWithoutFrame(image: unknown) {
     readyState !== undefined && !(readyState >= HAVE_CURRENT_DATA && (video?.videoWidth ?? 0) > 0)
   )
 }
-
-/** Bytes of `width` × `height` RGBA8 texels, rows packed, the one texel table's (`texelBytesOf`):
- *  a decoded bitmap's, a tail level's, a texel image's, a working texture's source. */
-export const rgbaBytes = (width: number, height: number) =>
-  width * height * texelBytesOf('rgba8unorm')

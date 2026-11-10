@@ -3,7 +3,7 @@ import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import { createTileScratch, type TileScratch } from './scratch.ts'
 import { generateMaterialMips } from '../texture/mipBatch.ts'
 import type { TileCounters } from './counters.ts'
-import { rgbaBytes } from '../texture/imageExtent.ts'
+import { formatTexelCost } from '../../gpu/core/textureBytes.ts'
 import { pictureFills } from './live.ts'
 
 /** The working texture of host texture `slot` of `atlas`, built now — its picture up on the queue
@@ -17,18 +17,20 @@ export function buildHostScratch(
 ) {
   const { layout, source } = atlas.textures[slot]
   if (source.kind !== 'host') throw new Error('TEXTURE_SOURCE_NOT_HOST')
+  const format = atlas.poolOf(slot).texture.format
   const scratch = createTileScratch(device, {
     map: source.map,
     width: layout.width,
     height: layout.height,
-    format: atlas.poolOf(slot).texture.format,
+    format,
     errorCode:
       atlas.kind === 'color'
         ? 'MATERIAL_COLOR_TEXTURE_UNAVAILABLE'
         : 'MATERIAL_DATA_TEXTURE_UNAVAILABLE',
   })
   counters.scratches++
-  counters.uploadedBytes += rgbaBytes(layout.width, layout.height)
+  // A texel of the pool's format: four bytes, eight in half floats, sixteen in floats.
+  counters.uploadedBytes += layout.width * layout.height * formatTexelCost(format)
   return scratch
 }
 

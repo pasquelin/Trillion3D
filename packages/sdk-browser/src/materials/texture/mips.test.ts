@@ -81,6 +81,39 @@ test('a chain’s reductions run in one labelled compute pass', () => {
   assert.deepEqual(passes, [])
 })
 
+// An HDR chain (a page's half floats or floats) is reduced by the program of its own format: its
+// levels read as unfilterable floats and written through its own storage, no sRGB curve.
+test('a float chain reduces in its own format, no sRGB constant, no byte storage', () => {
+  const { device, computePipelines } = scratch()
+  const layouts: GPUBindGroupLayoutDescriptor[] = [],
+    createLayout = device.createBindGroupLayout.bind(device)
+  device.createBindGroupLayout = (desc) => (layouts.push(desc), createLayout(desc))
+  for (const format of ['rgba16float', 'rgba32float'] as const) {
+    const chain = device.createTexture({
+      size: [4, 4],
+      format,
+      mipLevelCount: mipLevelCountFor(4, 4),
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+    })
+    oneChain(device, chain, format)
+  }
+  const reductions = computePipelines.filter(({ compute }) => compute.entryPoint === REDUCE)
+  assert.deepEqual(
+    reductions.map(({ compute }) => compute.constants),
+    [{}, {}],
+  )
+  assert.deepEqual(
+    layouts.map(({ entries }) => [
+      [...entries][0].texture?.sampleType,
+      [...entries][2].storageTexture?.format,
+    ]),
+    [
+      ['unfilterable-float', 'rgba16float'],
+      ['unfilterable-float', 'rgba32float'],
+    ],
+  )
+})
+
 // A live texture reduces at every new picture, alone: its views and groups are made once, a chain
 // with no sRGB view reading and writing through the same views.
 test('a texture reduced again at the same place makes no view nor group again', () => {

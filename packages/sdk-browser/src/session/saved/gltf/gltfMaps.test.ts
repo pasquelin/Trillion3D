@@ -12,7 +12,7 @@ import { decodePng } from '../../../../../sdk-node/src/image/png.mts'
 import type { GltfDocument } from './document.ts'
 import { accessorValues, readGlb } from './glb.fixture.ts'
 import { texture } from '../../../materials/live/index.ts'
-import { textureRgba } from '../../../visibility/types.ts'
+import { textureRgba } from '../../../materials/texture/rawTexels.ts'
 
 /** The texel at column `x`, row `y` from the top of the pictures below: red, green, blue apart. */
 const texel = (x: number, y: number) => [10 * x + y, 100 + 10 * x + y, 200 - 10 * x - y, 255]
