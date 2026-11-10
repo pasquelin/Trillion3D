@@ -1,4 +1,4 @@
-import type { JsonSchemaObject } from './types.ts'
+import type { JsonSchemaObject, JsonSchemaProperty } from './types.ts'
 import { choiceOrFlag, int } from './schemaParts.ts'
 import { ASSET_SCOPES, DEFAULT_SCOPE } from '../contracts/base.ts'
 import { EXPLORER_ONLY_OPTIONS, explorerSwitchDefault } from '../runtime/explorerSwitches.ts'
@@ -15,6 +15,29 @@ import {
   streamingProperties,
 } from './settingProperties.ts'
 
+/** The reference mode: the image a rendering technique is held to. */
+const REFERENCE_OPTION: JsonSchemaProperty = {
+  description:
+    'Reference mode: the image a rendering technique is held to. The render scale is 1 and the temporal antialiasing off, and a capture is the mean in linear light of factor² whole frames of the view, each shifted to a cell of a grid over the pixel, the lighting histories and the exposure kept through them. It is refused by name while the view does not hold its image within holdFrames, while the shadows draw coarser than they ask, and when the canvas changes size. Off by default.',
+  anyOf: [
+    { type: 'boolean', description: 'true takes the defaults: factor 8, holdFrames 600.' },
+    {
+      type: 'object',
+      description: 'The samples and the hold limit.',
+      properties: {
+        factor: int(
+          'Samples per pixel and axis; the image is the mean of factor² frames (default 8).',
+          1,
+        ),
+        holdFrames: int(
+          'The most frames a capture draws waiting for the view to hold (default 600).',
+          1,
+        ),
+      },
+    },
+  ],
+}
+
 /** The manifest, the asset scope and the memory pools of the explorer. */
 const SESSION_OPTIONS = /* @__PURE__ */ (() =>
   ({
@@ -26,27 +49,7 @@ const SESSION_OPTIONS = /* @__PURE__ */ (() =>
       description:
         'Browser-owned controls, CSS size, device pixel ratio and demand-driven rendering. Defaults to direct WebGPU; rejects when unavailable.',
     },
-    reference: {
-      description:
-        'Reference mode: the image a rendering technique is held to. The render scale is 1 and the temporal antialiasing off, and a capture is the mean in linear light of factor² whole frames of the view, each shifted to a cell of a grid over the pixel, the lighting histories and the exposure kept through them. It is refused by name while the view does not hold its image within holdFrames, while the shadows draw coarser than they ask, and when the canvas changes size. Off by default.',
-      anyOf: [
-        { type: 'boolean', description: 'true takes the defaults: factor 8, holdFrames 600.' },
-        {
-          type: 'object',
-          description: 'The samples and the hold limit.',
-          properties: {
-            factor: int(
-              'Samples per pixel and axis; the image is the mean of factor² frames (default 8).',
-              1,
-            ),
-            holdFrames: int(
-              'The most frames a capture draws waiting for the view to hold (default 600).',
-              1,
-            ),
-          },
-        },
-      ],
-    },
+    reference: REFERENCE_OPTION,
     manifestUrl: {
       type: 'string',
       description: 'Absolute or relative URL to the compiled scene manifest.json.',
