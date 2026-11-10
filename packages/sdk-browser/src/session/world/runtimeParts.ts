@@ -1,4 +1,3 @@
-import { syncLightPictures } from './lightPictures.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import { families } from '../host/families.ts'
 import { buildWorldSource } from './source.ts'
@@ -260,7 +259,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
         irradiance: lights.sync(session),
       })
       // The rectangles' pictures their lights hold, handed to the session's atlas once each, again where written.
-      syncLightPictures(session, lights.pictures)
+      session.syncRectLightPictures(lights.pictures)
       // The sky module's parts, after the lights its sun and sky light are: the clouds, their shadow
       // maps and the sky light's capture follow them.
       session.applySky(inputs.modules.sky.resolved)
