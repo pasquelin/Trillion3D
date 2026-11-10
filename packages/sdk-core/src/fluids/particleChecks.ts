@@ -204,9 +204,10 @@ export function checkModules(spawn: ParticleSpawn) {
       finite(spawn.inheritVelocity, 1) &&
       atLeast(spawn.stretch, 0) &&
       [undefined, 'camera', 'velocity'].includes(spawn.align) &&
-      [undefined, 'none', 'viewDepth', 'viewDistance'].includes(spawn.sort),
+      [undefined, 'none', 'viewDepth', 'viewDistance'].includes(spawn.sort) &&
+      [undefined, 'segments', 'age'].includes(spawn.ribbon && spawn.ribbon.uv),
     'PARTICLE_LOOK',
-    'a rotation, a spin and a normal speed are finite, an aspect positive, a stretch 0 or more, an alignment camera or velocity, a sort none, viewDepth or viewDistance',
+    'a rotation, a spin and a normal speed are finite, an aspect positive, a stretch 0 or more, an alignment camera or velocity, a sort none, viewDepth or viewDistance, a ribbon uv segments or age',
   )
   if (spawn.shape) checkShape(spawn.shape)
   checkFlipbook(spawn.flipbook)

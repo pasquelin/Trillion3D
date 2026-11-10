@@ -1,5 +1,5 @@
 // The fields of a particle emitter's schema that say how its sprites are drawn
-// (`particleEmitterSchema.ts`): their facing, their stretch, their picture and their order.
+// (`particleEmitterSchema.ts`): their facing, their stretch, their picture, their order, or a ribbon.
 import { flag, number, object, range, vector, type Fields } from './particleSchemaKit.ts'
 
 /** A whole number of 1 or more. */
@@ -54,4 +54,16 @@ export const LOOK: Fields = {
     description:
       'The order its particles are drawn in each image: as they lie, or the farthest first along the view or from the eye (smoke).',
   },
+  ribbon: object(
+    'Drawn as one ribbon through its live particles from the oldest to the newest instead of sprites: a trail, a streamer, a bolt.',
+    {
+      uv: {
+        type: 'string',
+        enum: ['segments', 'age'],
+        default: 'segments',
+        description:
+          'segments: the picture stretched once over its particles, the newest at the start; age: each particle at its share of its life, the picture flowing with them.',
+      },
+    },
+  ),
 }

@@ -4,7 +4,6 @@ import { sortPool } from '../../../packages/sdk-browser/src/gpu/sort/sort.fixtur
 import {
   SORT_STEP,
   SORTED_HEAD,
-  SORTED_START,
 } from '../../../packages/sdk-browser/src/particles/gpu/depthSortWgsl.ts'
 import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
 
@@ -15,7 +14,8 @@ const WINDOW_WORDS = 8
  * A sorted pool's list (`depthSortWgsl.ts`), replayed on the sort's last dispatch (`poolScatter`) by
  * the program `code` its pipeline runs, over the words its kernels read: the live window's key range
  * folded as `sortRange` folds it, each slot ranked by the program's own `poolSlotRank`, the highest
- * first (`sortPool`), the list's total and slots written, its range emptied as the places leave it.
+ * first (`sortPool`), the list's head as its own `poolPlaced` leaves it, then its slots — a ribbon's
+ * birth order as a sort's.
  */
 export function fakeParticleSort(
   code: string,
@@ -40,13 +40,15 @@ export function fakeParticleSort(
     eye: Array.from(unit.subarray(SORT_STEP.at.eye, SORT_STEP.at.eye + 3)),
     forward: Array.from(unit.subarray(SORT_STEP.at.forward, SORT_STEP.at.forward + 3)),
     capacity: uni[SORT_STEP.at.capacity],
+    cursor: uni[SORT_STEP.at.cursor],
   }
   const sorted = Array.from(list.subarray(0, SORTED_HEAD))
   const program = shaderRun<{
     sortAlive: (j: number) => boolean
     sortKey: (j: number) => number
     poolSlotRank: (j: number) => number
-  }>(code, ['sortAlive', 'sortKey', 'poolSlotRank'], {
+    poolPlaced: (total: number) => void
+  }>(code, ['sortAlive', 'sortKey', 'poolSlotRank', 'poolPlaced'], {
     state: { window: { first, instances }, particles },
     sortStep,
     sorted,
@@ -59,8 +61,9 @@ export function fakeParticleSort(
   )
   ;[sorted[4], sorted[5]] = [bits[0], bits[1]]
   const { queue, total } = sortPool(instances, program.poolSlotRank, sortStep.capacity)
-  list.set(SORTED_START)
-  list[1] = total
+  // The draw's arguments as the program's places leave them: a sort's instances, a ribbon's vertices.
+  program.poolPlaced(total)
+  list.set(sorted)
   list.set(
     queue.map((j) => first + j),
     SORTED_HEAD,
