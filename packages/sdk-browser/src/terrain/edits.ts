@@ -13,20 +13,21 @@ import { weightsMoved } from './layerTextures.ts'
 import type { TerrainState } from './state.ts'
 import { colliderHeightsMoved, colliderQuadsMoved } from './collision.ts'
 
-/** Whether `held`'s samples, widened by `reach` on every side, meet samples `[x0, x1] × [z0, z1]`. */
+/** Whether `held`'s samples — its quads for `quads`, one fewer a side —, widened by `reach` on
+ *  every side, meet cells `[x0, x1] × [z0, z1]` of the same kind. */
 function meets(
   state: TerrainState,
   held: HeldComponent,
   region: readonly [number, number, number, number],
   reach: number,
+  quads = false,
 ) {
   const { grain } = state.data.grid,
-    [x0, z0, x1, z1] = region
+    [x0, z0, x1, z1] = region,
+    last = quads ? grain - 1 : grain
   const sx = held.x * grain,
     sz = held.z * grain
-  return (
-    x1 >= sx - reach && x0 <= sx + grain + reach && z1 >= sz - reach && z0 <= sz + grain + reach
-  )
+  return x1 >= sx - reach && x0 <= sx + last + reach && z1 >= sz - reach && z0 <= sz + last + reach
 }
 
 /**
@@ -125,7 +126,8 @@ export function writeHoles(state: TerrainState, region: TerrainRegion, holes: Ar
   const span = [region.x, region.z, region.x + region.width, region.z + region.depth] as const
   const quads = [span[0], span[1], span[2] - 1, span[3] - 1] as const
   for (const held of state.held) {
-    if (!held || !meets(state, held, span, 0)) continue
+    // Its own quads alone: a neighbour sharing the border samples has none of them.
+    if (!held || !meets(state, held, quads, 0, true)) continue
     noteWritten(data, held, span)
     for (const kept of held.kept) if (kept) holesKept(data, kept)
     if (held.collider) colliderQuadsMoved(data, held.collider, held.x, held.z, quads)
