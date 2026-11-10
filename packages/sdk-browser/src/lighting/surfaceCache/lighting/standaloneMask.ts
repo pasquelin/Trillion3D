@@ -241,16 +241,13 @@ export function readyStandalone(
   return { ready, pending }
 }
 
-/**
- * Writes the blocks of `ready` lights, a stride apart, and the bits that mark their lights, and gives the dispatches. With no
- * light, no bit is marked and no dispatch is made.
- */
-export function uploadStandalone(
+/** Writes the bits that mark the lights of `ready`, one a light's slot, where they changed. */
+function writeLightBits(
   state: StandaloneState,
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   ready: readonly ReadyLight[],
-): StandalonePrepared {
+) {
   const words = Math.max(1, ceilDiv(rt.lights.store.count, 32))
   if (words > state.flagWords) {
     retire(device, state.flags)
@@ -266,6 +263,19 @@ export function uploadStandalone(
     state.flagsNext = state.flagsHeld
     state.flagsHeld = bits
   }
+}
+
+/**
+ * Writes the blocks of `ready` lights, a stride apart, and the bits that mark their lights, and gives the dispatches. With no
+ * light, no bit is marked and no dispatch is made.
+ */
+export function uploadStandalone(
+  state: StandaloneState,
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  ready: readonly ReadyLight[],
+): StandalonePrepared {
+  writeLightBits(state, rt, device, ready)
   if (!ready.length) return { passes: [], flags: state.flags, given: undefined }
   const align = device.limits.minUniformBufferOffsetAlignment
   const stride = alignUp(maxOf(ready.map((r) => r.bytes)), align)

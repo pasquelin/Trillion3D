@@ -193,10 +193,7 @@ export function createBlurUniforms(device: GPUDevice, edge: Edge, label: string)
       if (kernelHeld && tintHeld && reads.adds === adds) return
       if (!blocks.length) {
         appendAll(blocks, uniformPair(device, label))
-        appendAll(
-          buffers,
-          blocks.map(({ buffer }) => buffer),
-        )
+        for (const { buffer } of blocks) buffers.push(buffer)
       }
       if (!sameSize) {
         size = [width, height, half]
