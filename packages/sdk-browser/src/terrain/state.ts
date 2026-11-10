@@ -38,9 +38,13 @@ export type TerrainState = {
   readonly collision: boolean
   /** The eye last chosen for, local, and the scale, perspective first: NaN before any. */
   readonly last: Float64Array
-  /** The eye and the sources, local, written each frame. */
+  /** The eye, local, written each frame. */
   readonly eye: Float64Array
+  /** The streaming sources, local `(x, z)` pairs — the eye's first, then the page's
+   *  (`Terrain.streamingSources`) —, written each frame; `sourceCount` of them. A source that
+   *  moved, came or went is a moved view. */
   sources: Float64Array
+  sourceCount: number
   pending: boolean
   readonly edges: Uint8Array
   /** The resource the world draws a mesh from now, none while it draws it from no row
@@ -71,6 +75,7 @@ export function terrainState(
     last: new Float64Array(5).fill(NaN),
     eye: new Float64Array(3),
     sources: new Float64Array(2),
+    sourceCount: 0,
     pending: true,
     edges: new Uint8Array(count),
     drawnFrom,
